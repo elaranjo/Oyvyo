@@ -37,6 +37,7 @@ export const App: React.FC = () => {
   const [settings, setSettings] = useState<SettingsState>(() => loadSettings());
   const socketRef = useRef<WebSocket | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [mode, setMode] = useState<'USER' | 'AI'>('USER');
   const [lastAction, setLastAction] = useState<string | undefined>();
   const [connectionStatus, setConnectionStatus] = useState<
@@ -96,13 +97,24 @@ export const App: React.FC = () => {
     socketRef.current.send(JSON.stringify(payload));
   };
 
-  const handleSendMessage = (text: string) => {
+  const handleSendMessage = async (text: string) => {
+    if (!activeTabId) return;
+
     const message: ChatMessage = {
       id: `user-${Date.now()}`,
       role: 'user',
       text,
     };
+    
+    // Add to local state
     setMessages((prev) => [...prev, message]);
+    
+    // Save to tab
+    if (window.electronBrowser) {
+      await window.electronBrowser.addTabMessage(activeTabId, message);
+    }
+    
+    // Send to WebSocket
     sendPayload({ type: 'chat', text });
   };
 
@@ -147,17 +159,39 @@ export const App: React.FC = () => {
   };
 
   const togglePanel = () => {
-    setIsPanelOpen(!isPanelOpen);
+    const newState = !isPanelOpen;
+    setIsPanelOpen(newState);
+    
+    // Update BrowserView layout
+    if (window.electronBrowser) {
+      window.electronBrowser.updateLayout(newState ? panelWidth : 0);
+    }
   };
 
   const openChat = () => {
-    setPanelView('chat');
     setIsPanelOpen(true);
+    setPanelView('chat');
+    // Update BrowserView layout
+    if (window.electronBrowser) {
+      window.electronBrowser.updateLayout(panelWidth);
+    }
   };
 
   const openSettings = () => {
-    setPanelView('settings');
     setIsPanelOpen(true);
+    setPanelView('settings');
+    // Update BrowserView layout
+    if (window.electronBrowser) {
+      window.electronBrowser.updateLayout(panelWidth);
+    }
+  };
+
+  const closePanel = () => {
+    setIsPanelOpen(false);
+    // Update BrowserView layout (panel width = 0)
+    if (window.electronBrowser) {
+      window.electronBrowser.updateLayout(0);
+    }
   };
 
   // Listen for panel open events from browser toolbar
@@ -176,6 +210,36 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  // Load messages when active tab changes
+  useEffect(() => {
+    if (!activeTabId || !window.electronBrowser) return;
+
+    window.electronBrowser.getTabMessages(activeTabId).then(({ messages: tabMessages }) => {
+      setMessages(tabMessages);
+    });
+  }, [activeTabId]);
+
+  // Listen for tab updates to track active tab
+  useEffect(() => {
+    if (!window.electronBrowser) return;
+
+    const cleanupTabsUpdated = window.electronBrowser.onTabsUpdated(({ activeTabId: newActiveTabId }) => {
+      setActiveTabId(newActiveTabId);
+    });
+
+    // Listen for tab message updates
+    const cleanupMessagesUpdated = window.electronBrowser.onTabMessagesUpdated(({ tabId, messages: updatedMessages }) => {
+      if (tabId === activeTabId) {
+        setMessages(updatedMessages);
+      }
+    });
+
+    return () => {
+      cleanupTabsUpdated();
+      cleanupMessagesUpdated();
+    };
+  }, [activeTabId]);
+
   // Handle panel resizing
   useEffect(() => {
     if (!isResizing) return;
@@ -184,7 +248,13 @@ export const App: React.FC = () => {
       const newWidth = window.innerWidth - e.clientX;
       const minWidth = 300;
       const maxWidth = window.innerWidth * 0.5; // 50% max
-      setPanelWidth(Math.max(minWidth, Math.min(newWidth, maxWidth)));
+      const clampedWidth = Math.max(minWidth, Math.min(newWidth, maxWidth));
+      setPanelWidth(clampedWidth);
+      
+      // Update BrowserView layout in real-time
+      if (window.electronBrowser && isPanelOpen) {
+        window.electronBrowser.updateLayout(clampedWidth);
+      }
     };
 
     const handleMouseUp = () => {
@@ -198,7 +268,7 @@ export const App: React.FC = () => {
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [isResizing]);
+  }, [isResizing, isPanelOpen]);
 
   const handleResizeStart = () => {
     setIsResizing(true);

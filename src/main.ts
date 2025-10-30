@@ -26,9 +26,24 @@ interface AgentExtensions {
   humanInteraction: HumanInteraction;
 }
 
+interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+interface BrowserTab {
+  id: string;
+  view: BrowserView;
+  url: string;
+  title: string;
+  messages: ChatMessage[];
+}
+
 let extensions: AgentExtensions | undefined;
 let mainWindow: BrowserWindow | null = null;
-let browserView: BrowserView | null = null;
+const browserTabs: Map<string, BrowserTab> = new Map();
+let activeTabId: string | null = null;
 let bridge: WebSocketBridge | null = null;
 
 const browserManager = new BrowserManager();
@@ -77,38 +92,133 @@ function createClientStub(): Client {
   } as unknown as Client;
 }
 
-function createBrowserView(): void {
+function createTab(url: string = 'https://www.google.com'): string {
   if (!mainWindow) {
     // eslint-disable-next-line no-console
-    console.log('[BrowserView] No main window available');
-    return;
+    console.log('[Tab] No main window available');
+    return '';
   }
 
-  browserView = new BrowserView({
+  const tabId = `tab-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  
+  const view = new BrowserView({
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
     },
   });
 
-  mainWindow.setBrowserView(browserView);
+  const tab: BrowserTab = {
+    id: tabId,
+    view,
+    url,
+    title: 'New Tab',
+    messages: [],
+  };
+
+  browserTabs.set(tabId, tab);
   
-  // Position the browser view - initially hidden, will be positioned by renderer
-  const bounds = mainWindow.getContentBounds();
-  browserView.setBounds({ x: 0, y: 0, width: bounds.width, height: bounds.height });
-  browserView.setAutoResize({ width: true, height: true });
-  
-  // eslint-disable-next-line no-console
-  console.log('[BrowserView] Created and positioned:', { width: bounds.width, height: bounds.height });
-  
-  // Load initial page
-  browserView.webContents.loadURL('https://www.google.com').then(() => {
-    // eslint-disable-next-line no-console
-    console.log('[BrowserView] Initial page loaded');
-  }).catch((err) => {
-    // eslint-disable-next-line no-console
-    console.error('[BrowserView] Failed to load initial page:', err);
+  // Listen for navigation events
+  view.webContents.on('did-navigate', (_event, newUrl) => {
+    tab.url = newUrl;
+    if (mainWindow) {
+      mainWindow.webContents.send('tab-updated', { id: tabId, url: newUrl, title: tab.title });
+    }
   });
+
+  view.webContents.on('page-title-updated', (_event, title) => {
+    tab.title = title;
+    if (mainWindow) {
+      mainWindow.webContents.send('tab-updated', { id: tabId, url: tab.url, title });
+    }
+  });
+
+  // Load URL
+  view.webContents.loadURL(url).catch((err) => {
+    // eslint-disable-next-line no-console
+    console.error('[Tab] Failed to load URL:', err);
+  });
+
+  // eslint-disable-next-line no-console
+  console.log('[Tab] Created:', tabId);
+
+  return tabId;
+}
+
+// Track current panel width
+let currentPanelWidth = 0;
+
+function switchToTab(tabId: string): void {
+  if (!mainWindow) return;
+
+  const tab = browserTabs.get(tabId);
+  if (!tab) {
+    // eslint-disable-next-line no-console
+    console.log('[Tab] Tab not found:', tabId);
+    return;
+  }
+
+  // Hide current tab
+  if (activeTabId && activeTabId !== tabId) {
+    mainWindow.setBrowserView(null);
+  }
+
+  // Show new tab
+  mainWindow.setBrowserView(tab.view);
+  activeTabId = tabId;
+
+  // Position the BrowserView correctly, accounting for panel width
+  const bounds = mainWindow.getContentBounds();
+  const toolbarHeight = 108; // Tab bar (~48px) + Toolbar (~60px)
+  tab.view.setBounds({ 
+    x: 0, 
+    y: toolbarHeight, 
+    width: bounds.width - currentPanelWidth, 
+    height: bounds.height - toolbarHeight 
+  });
+
+  // eslint-disable-next-line no-console
+  console.log('[Tab] Switched to:', tabId, 'bounds:', { 
+    x: 0, 
+    y: toolbarHeight, 
+    width: bounds.width - currentPanelWidth, 
+    height: bounds.height - toolbarHeight 
+  }, 'panelWidth:', currentPanelWidth);
+}
+
+function closeTab(tabId: string): void {
+  const tab = browserTabs.get(tabId);
+  if (!tab) return;
+
+  // If this is the active tab, hide it
+  if (activeTabId === tabId && mainWindow && !mainWindow.isDestroyed()) {
+    try {
+      mainWindow.setBrowserView(null);
+    } catch (error) {
+      // Window might be closing, ignore error
+    }
+    activeTabId = null;
+  }
+
+  // Destroy the view
+  try {
+    if (!tab.view.webContents.isDestroyed()) {
+      // Close the webContents to free resources
+      tab.view.webContents.close();
+    }
+  } catch (error) {
+    // View might already be destroyed, ignore error
+  }
+  
+  browserTabs.delete(tabId);
+
+  // eslint-disable-next-line no-console
+  console.log('[Tab] Closed:', tabId);
+}
+
+function getActiveTab(): BrowserTab | null {
+  if (!activeTabId) return null;
+  return browserTabs.get(activeTabId) || null;
 }
 
 async function createMainWindow(): Promise<void> {
@@ -124,10 +234,8 @@ async function createMainWindow(): Promise<void> {
     },
   });
 
-  // Create browser view immediately
-  // eslint-disable-next-line no-console
-  console.log('[Main] Creating BrowserView...');
-  createBrowserView();
+  // Increase max listeners to prevent warnings
+  mainWindow.setMaxListeners(20);
 
   const htmlPath = path.join(__dirname, 'ui', 'index.html');
   if (fs.existsSync(htmlPath)) {
@@ -138,96 +246,262 @@ async function createMainWindow(): Promise<void> {
     );
   }
 
+  // Create initial tab immediately
+  const initialTabId = createTab('https://www.google.com');
+  switchToTab(initialTabId);
+
+  // Send initial tab list after UI loads
+  mainWindow.webContents.once('did-finish-load', () => {
+    if (mainWindow) {
+      const tabs = Array.from(browserTabs.values()).map(t => ({
+        id: t.id,
+        url: t.url,
+        title: t.title,
+      }));
+      mainWindow.webContents.send('tabs-list', { tabs, activeTabId: initialTabId });
+      
+      // eslint-disable-next-line no-console
+      console.log('[Main] Initial tab list sent:', tabs.length, 'tabs');
+    }
+  });
+
+  // Update BrowserView bounds when window is resized
+  mainWindow.on('resize', () => {
+    const tab = getActiveTab();
+    if (tab && mainWindow) {
+      const windowBounds = mainWindow.getContentBounds();
+      const toolbarHeight = 108; // Tab bar (~48px) + Toolbar (~60px)
+      
+      tab.view.setBounds({
+        x: 0,
+        y: toolbarHeight,
+        width: windowBounds.width - currentPanelWidth,
+        height: windowBounds.height - toolbarHeight,
+      });
+      
+      // eslint-disable-next-line no-console
+      console.log('[Window] Resized, updating BrowserView bounds:', {
+        width: windowBounds.width - currentPanelWidth,
+        height: windowBounds.height - toolbarHeight,
+        panelWidth: currentPanelWidth,
+      });
+    }
+  });
+
   mainWindow.on('closed', () => {
+    // Close all tabs
+    browserTabs.forEach((_, tabId) => closeTab(tabId));
+    browserTabs.clear();
     mainWindow = null;
-    browserView = null;
+    activeTabId = null;
   });
 }
 
-// IPC handlers for browser control
+// IPC handlers for tab management
+ipcMain.handle('tab-create', async (_event, url?: string) => {
+  const tabId = createTab(url);
+  switchToTab(tabId);
+  
+  const tab = browserTabs.get(tabId);
+  if (tab && mainWindow) {
+    const tabs = Array.from(browserTabs.values()).map(t => ({
+      id: t.id,
+      url: t.url,
+      title: t.title,
+    }));
+    mainWindow.webContents.send('tabs-list', { tabs, activeTabId: tabId });
+  }
+  
+  return { success: true, tabId };
+});
+
+ipcMain.handle('tab-close', async (_event, tabId: string) => {
+  closeTab(tabId);
+  
+  // If we closed the active tab, switch to another one
+  if (activeTabId === null && browserTabs.size > 0) {
+    const firstTab = Array.from(browserTabs.keys())[0];
+    switchToTab(firstTab);
+  }
+  
+  if (mainWindow) {
+    const tabs = Array.from(browserTabs.values()).map(t => ({
+      id: t.id,
+      url: t.url,
+      title: t.title,
+    }));
+    mainWindow.webContents.send('tabs-list', { tabs, activeTabId });
+  }
+  
+  return { success: true };
+});
+
+ipcMain.handle('tab-switch', async (_event, tabId: string) => {
+  switchToTab(tabId);
+  return { success: true };
+});
+
+ipcMain.handle('tab-get-list', async () => {
+  const tabs = Array.from(browserTabs.values()).map(t => ({
+    id: t.id,
+    url: t.url,
+    title: t.title,
+  }));
+  return { tabs, activeTabId };
+});
+
+// IPC handlers for tab-specific chat
+ipcMain.handle('tab-get-messages', async (_event, tabId: string) => {
+  const tab = browserTabs.get(tabId);
+  if (tab) {
+    return { messages: tab.messages };
+  }
+  return { messages: [] };
+});
+
+ipcMain.handle('tab-add-message', async (_event, tabId: string, message: ChatMessage) => {
+  const tab = browserTabs.get(tabId);
+  if (tab) {
+    tab.messages.push(message);
+    if (mainWindow) {
+      mainWindow.webContents.send('tab-messages-updated', { tabId, messages: tab.messages });
+    }
+    return { success: true };
+  }
+  return { success: false };
+});
+
+ipcMain.handle('tab-clear-messages', async (_event, tabId: string) => {
+  const tab = browserTabs.get(tabId);
+  if (tab) {
+    tab.messages = [];
+    if (mainWindow) {
+      mainWindow.webContents.send('tab-messages-updated', { tabId, messages: [] });
+    }
+    return { success: true };
+  }
+  return { success: false };
+});
+
+// IPC handlers for browser control (active tab)
 ipcMain.handle('browser-navigate', async (_event, url: string) => {
-  // eslint-disable-next-line no-console
-  console.log('[IPC] browser-navigate:', url);
-  if (browserView) {
-    await browserView.webContents.loadURL(url);
+  const tab = getActiveTab();
+  if (tab) {
+    await tab.view.webContents.loadURL(url);
     return { success: true };
   }
   return { success: false };
 });
 
 ipcMain.handle('browser-go-back', async () => {
-  if (browserView && browserView.webContents.canGoBack()) {
-    browserView.webContents.goBack();
+  const tab = getActiveTab();
+  if (tab && tab.view.webContents.canGoBack()) {
+    tab.view.webContents.goBack();
     return { success: true };
   }
   return { success: false };
 });
 
 ipcMain.handle('browser-go-forward', async () => {
-  if (browserView && browserView.webContents.canGoForward()) {
-    browserView.webContents.goForward();
+  const tab = getActiveTab();
+  if (tab && tab.view.webContents.canGoForward()) {
+    tab.view.webContents.goForward();
     return { success: true };
   }
   return { success: false };
 });
 
 ipcMain.handle('browser-reload', async () => {
-  if (browserView) {
-    browserView.webContents.reload();
+  const tab = getActiveTab();
+  if (tab) {
+    tab.view.webContents.reload();
     return { success: true };
   }
   return { success: false };
 });
 
 ipcMain.handle('browser-get-url', async () => {
-  if (browserView) {
-    return { url: browserView.webContents.getURL() };
+  const tab = getActiveTab();
+  if (tab) {
+    return { url: tab.view.webContents.getURL() };
   }
   return { url: '' };
 });
 
 ipcMain.handle('browser-set-bounds', async (_event, bounds: { x: number; y: number; width: number; height: number }) => {
-  if (browserView) {
-    browserView.setBounds(bounds);
+  const tab = getActiveTab();
+  if (tab) {
+    tab.view.setBounds(bounds);
+    // eslint-disable-next-line no-console
+    console.log('[BrowserView] Bounds updated:', bounds);
+    return { success: true };
+  }
+  return { success: false };
+});
+
+// Handler to update BrowserView bounds when panel changes
+ipcMain.handle('browser-update-layout', async (_event, panelWidth: number) => {
+  // Save current panel width
+  currentPanelWidth = panelWidth;
+  
+  const tab = getActiveTab();
+  if (tab && mainWindow) {
+    const windowBounds = mainWindow.getContentBounds();
+    const toolbarHeight = 108; // Tab bar (~48px) + Toolbar (~60px)
+    
+    const newBounds = {
+      x: 0,
+      y: toolbarHeight,
+      width: windowBounds.width - panelWidth,
+      height: windowBounds.height - toolbarHeight,
+    };
+    
+    tab.view.setBounds(newBounds);
+    // eslint-disable-next-line no-console
+    console.log('[BrowserView] Layout updated for panel width:', panelWidth, 'new bounds:', newBounds);
     return { success: true };
   }
   return { success: false };
 });
 
 ipcMain.handle('browser-open-devtools', async () => {
-  if (browserView) {
-    browserView.webContents.openDevTools({ mode: 'detach' });
+  const tab = getActiveTab();
+  if (tab) {
+    tab.view.webContents.openDevTools({ mode: 'detach' });
     return { success: true };
   }
   return { success: false };
 });
 
 ipcMain.handle('browser-close-devtools', async () => {
-  if (browserView) {
-    browserView.webContents.closeDevTools();
+  const tab = getActiveTab();
+  if (tab) {
+    tab.view.webContents.closeDevTools();
     return { success: true };
   }
   return { success: false };
 });
 
 ipcMain.handle('browser-toggle-devtools', async () => {
-  if (browserView) {
-    if (browserView.webContents.isDevToolsOpened()) {
-      browserView.webContents.closeDevTools();
+  const tab = getActiveTab();
+  if (tab) {
+    if (tab.view.webContents.isDevToolsOpened()) {
+      tab.view.webContents.closeDevTools();
     } else {
-      browserView.webContents.openDevTools({ mode: 'detach' });
+      tab.view.webContents.openDevTools({ mode: 'detach' });
     }
-    return { success: true, isOpen: browserView.webContents.isDevToolsOpened() };
+    return { success: true, isOpen: tab.view.webContents.isDevToolsOpened() };
   }
   return { success: false };
 });
 
 ipcMain.handle('browser-show', async () => {
-  if (browserView && mainWindow) {
-    mainWindow.setBrowserView(browserView);
-    // eslint-disable-next-line no-console
-    console.log('[BrowserView] Shown');
-    return { success: true };
+  if (activeTabId && mainWindow) {
+    const tab = browserTabs.get(activeTabId);
+    if (tab) {
+      mainWindow.setBrowserView(tab.view);
+      return { success: true };
+    }
   }
   return { success: false };
 });
@@ -235,8 +509,6 @@ ipcMain.handle('browser-show', async () => {
 ipcMain.handle('browser-hide', async () => {
   if (mainWindow) {
     mainWindow.setBrowserView(null);
-    // eslint-disable-next-line no-console
-    console.log('[BrowserView] Hidden');
     return { success: true };
   }
   return { success: false };

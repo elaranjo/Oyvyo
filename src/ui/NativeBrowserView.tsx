@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import TabBar, { Tab } from './TabBar';
 
 interface NativeBrowserViewProps {
   onNavigate?: (url: string) => void;
@@ -14,11 +15,22 @@ declare global {
       reload: () => Promise<{ success: boolean }>;
       getURL: () => Promise<{ url: string }>;
       setBounds: (bounds: { x: number; y: number; width: number; height: number }) => Promise<{ success: boolean }>;
+      updateLayout: (panelWidth: number) => Promise<{ success: boolean }>;
       openDevTools: () => Promise<{ success: boolean }>;
       closeDevTools: () => Promise<{ success: boolean }>;
       toggleDevTools: () => Promise<{ success: boolean; isOpen?: boolean }>;
       show: () => Promise<{ success: boolean }>;
       hide: () => Promise<{ success: boolean }>;
+      createTab: (url?: string) => Promise<{ success: boolean; tabId: string }>;
+      closeTab: (tabId: string) => Promise<{ success: boolean }>;
+      switchTab: (tabId: string) => Promise<{ success: boolean }>;
+      getTabList: () => Promise<{ tabs: Tab[]; activeTabId: string | null }>;
+      getTabMessages: (tabId: string) => Promise<{ messages: any[] }>;
+      addTabMessage: (tabId: string, message: any) => Promise<{ success: boolean }>;
+      clearTabMessages: (tabId: string) => Promise<{ success: boolean }>;
+      onTabsUpdated: (callback: (data: { tabs: Tab[]; activeTabId: string | null }) => void) => () => void;
+      onTabUpdated: (callback: (data: { id: string; url: string; title: string }) => void) => () => void;
+      onTabMessagesUpdated: (callback: (data: { tabId: string; messages: any[] }) => void) => () => void;
     };
   }
 }
@@ -26,10 +38,11 @@ declare global {
 export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState('https://www.google.com');
-  const [currentUrl, setCurrentUrl] = useState('https://www.google.com');
   const [isLoading, setIsLoading] = useState(false);
   const [canGoBack, setCanGoBack] = useState(false);
   const [canGoForward, setCanGoForward] = useState(false);
+  const [tabs, setTabs] = useState<Tab[]>([]);
+  const [activeTabId, setActiveTabId] = useState<string | null>(null);
 
   useEffect(() => {
     // Show browser view when component mounts
@@ -42,26 +55,6 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
       });
     }
 
-    // Update browser view bounds when container size changes
-    const updateBounds = () => {
-      if (containerRef.current && window.electronBrowser) {
-        const rect = containerRef.current.getBoundingClientRect();
-        window.electronBrowser.setBounds({
-          x: Math.round(rect.left),
-          y: Math.round(rect.top),
-          width: Math.round(rect.width),
-          height: Math.round(rect.height),
-        });
-        // eslint-disable-next-line no-console
-        console.log('[NativeBrowserView] Bounds updated:', {
-          x: Math.round(rect.left),
-          y: Math.round(rect.top),
-          width: Math.round(rect.width),
-          height: Math.round(rect.height),
-        });
-      }
-    };
-
     // Handle F12 key for DevTools
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'F12' && window.electronBrowser) {
@@ -70,19 +63,6 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
       }
     };
 
-    // Initial bounds update
-    setTimeout(updateBounds, 100);
-    
-    // Use ResizeObserver to detect container size changes
-    const resizeObserver = new ResizeObserver(() => {
-      updateBounds();
-    });
-
-    if (containerRef.current) {
-      resizeObserver.observe(containerRef.current);
-    }
-    
-    window.addEventListener('resize', updateBounds);
     window.addEventListener('keydown', handleKeyDown);
 
     return () => {
@@ -90,8 +70,6 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
       if (window.electronBrowser) {
         window.electronBrowser.hide();
       }
-      resizeObserver.disconnect();
-      window.removeEventListener('resize', updateBounds);
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
@@ -113,7 +91,6 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
 
     try {
       await window.electronBrowser.navigate(targetUrl);
-      setCurrentUrl(targetUrl);
       if (onNavigate) {
         onNavigate(targetUrl);
       }
@@ -135,7 +112,6 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
     if (window.electronBrowser) {
       await window.electronBrowser.goBack();
       const result = await window.electronBrowser.getURL();
-      setCurrentUrl(result.url);
       setUrl(result.url);
     }
   };
@@ -144,7 +120,6 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
     if (window.electronBrowser) {
       await window.electronBrowser.goForward();
       const result = await window.electronBrowser.getURL();
-      setCurrentUrl(result.url);
       setUrl(result.url);
     }
   };
@@ -161,8 +136,86 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
     }
   };
 
+  const handleNewTab = async () => {
+    if (window.electronBrowser) {
+      await window.electronBrowser.createTab();
+    }
+  };
+
+  const handleTabClick = async (tabId: string) => {
+    if (window.electronBrowser) {
+      await window.electronBrowser.switchTab(tabId);
+    }
+  };
+
+  const handleTabClose = async (tabId: string) => {
+    if (window.electronBrowser) {
+      await window.electronBrowser.closeTab(tabId);
+    }
+  };
+
+  // Listen for tab updates
+  useEffect(() => {
+    if (!window.electronBrowser) return;
+
+    // Get initial tab list
+    window.electronBrowser.getTabList().then(({ tabs: initialTabs, activeTabId: initialActiveTabId }) => {
+      setTabs(initialTabs);
+      setActiveTabId(initialActiveTabId);
+      
+      // Update URL from active tab
+      if (initialActiveTabId) {
+        const activeTab = initialTabs.find(t => t.id === initialActiveTabId);
+        if (activeTab) {
+          setUrl(activeTab.url);
+        }
+      }
+    });
+
+    // Listen for tab list updates
+    const handleTabsUpdated = ({ tabs: updatedTabs, activeTabId: updatedActiveTabId }: any) => {
+      setTabs(updatedTabs);
+      setActiveTabId(updatedActiveTabId);
+      
+      // Update URL from active tab
+      if (updatedActiveTabId) {
+        const activeTab = updatedTabs.find((t: any) => t.id === updatedActiveTabId);
+        if (activeTab) {
+          setUrl(activeTab.url);
+        }
+      }
+    };
+
+    // Listen for individual tab updates
+    const handleTabUpdated = ({ id, url: tabUrl }: any) => {
+      setTabs(prevTabs => 
+        prevTabs.map(t => t.id === id ? { ...t, url: tabUrl } : t)
+      );
+      
+      // Update URL bar if this is the active tab
+      if (id === activeTabId) {
+        setUrl(tabUrl);
+      }
+    };
+
+    const cleanupTabsUpdated = window.electronBrowser.onTabsUpdated(handleTabsUpdated);
+    const cleanupTabUpdated = window.electronBrowser.onTabUpdated(handleTabUpdated);
+
+    return () => {
+      cleanupTabsUpdated();
+      cleanupTabUpdated();
+    };
+  }, [activeTabId]);
+
   return (
     <div className="browser-view">
+      <TabBar
+        tabs={tabs}
+        activeTabId={activeTabId}
+        onTabClick={handleTabClick}
+        onTabClose={handleTabClose}
+        onNewTab={handleNewTab}
+      />
       <div className="browser-view__toolbar">
         <div className="browser-view__navigation">
           <button
