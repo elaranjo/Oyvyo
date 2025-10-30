@@ -1,43 +1,32 @@
 module.exports = {
-  env: {
-    node: true,
-    browser: true,
-    es2021: true,
-  },
-  parser: '@typescript-eslint/parser',
+  root: true,
+  parser: "@typescript-eslint/parser",
   parserOptions: {
-    ecmaVersion: 'latest',
-    sourceType: 'module',
+    ecmaVersion: 2022,
+    sourceType: "module",
+    ecmaFeatures: { jsx: true }
   },
-  plugins: ['@typescript-eslint'],
+  plugins: ["@typescript-eslint", "react", "react-hooks"],
   extends: [
-    'eslint:recommended',
-    'plugin:@typescript-eslint/recommended',
-    'prettier',
+    "eslint:recommended",
+    "plugin:@typescript-eslint/recommended",
+    "plugin:react/recommended",
+    "plugin:react-hooks/recommended",
+    "prettier"
   ],
+  env: {
+    browser: true,
+    node: true,
+    es2022: true
+  },
   settings: {
-    react: {
-      version: 'detect',
-    },
+    react: { version: "detect" }
   },
-  overrides: [
-    {
-      files: ['*.tsx'],
-      parserOptions: {
-        ecmaFeatures: {
-          jsx: true,
-        },
-      },
-    },
-    {
-      files: ['src/ui/**/*.ts', 'src/ui/**/*.tsx'],
-      rules: {
-        '@typescript-eslint/explicit-function-return-type': 'off',
-      },
-    },
-  ],
   rules: {
-    '@typescript-eslint/no-explicit-any': 'off',
-    '@typescript-eslint/explicit-module-boundary-types': 'off',
-  },
+    "no-console": "off",
+    "@typescript-eslint/no-explicit-any": "off",
+    "@typescript-eslint/explicit-module-boundary-types": "off",
+    "react/prop-types": "off",
+    "react/react-in-jsx-scope": "off"
+  }
 };

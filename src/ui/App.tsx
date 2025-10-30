@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ChatPanel, { ChatMessage } from './ChatPanel';
 import SettingsPanel, { SettingsState } from './SettingsPanel';
+import NativeBrowserView from './NativeBrowserView';
 import './styles.css';
 
 const SETTINGS_KEY = 'aether-browser-settings';
@@ -34,13 +35,14 @@ const loadSettings = (): SettingsState => {
 
 export const App: React.FC = () => {
   const [settings, setSettings] = useState<SettingsState>(() => loadSettings());
-  const [socket, setSocket] = useState<WebSocket | null>(null);
+  const socketRef = useRef<WebSocket | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [mode, setMode] = useState<'USER' | 'AI'>('USER');
   const [lastAction, setLastAction] = useState<string | undefined>();
   const [connectionStatus, setConnectionStatus] = useState<
     'connecting' | 'open' | 'closed' | 'error'
   >('connecting');
+  const [activeTab, setActiveTab] = useState<'browser' | 'ai' | 'settings'>('browser');
 
   useEffect(() => {
     window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -48,8 +50,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const ws = new WebSocket(DEFAULT_WS_URL);
-    setSocket(ws);
-    setConnectionStatus('connecting');
+    socketRef.current = ws;
 
     ws.onopen = () => setConnectionStatus('open');
     ws.onclose = () => setConnectionStatus('closed');
@@ -86,10 +87,10 @@ export const App: React.FC = () => {
   }, []);
 
   const sendPayload = (payload: unknown) => {
-    if (!socket || socket.readyState !== WebSocket.OPEN) {
+    if (!socketRef.current || socketRef.current.readyState !== WebSocket.OPEN) {
       return;
     }
-    socket.send(JSON.stringify(payload));
+    socketRef.current.send(JSON.stringify(payload));
   };
 
   const handleSendMessage = (text: string) => {
@@ -132,23 +133,60 @@ export const App: React.FC = () => {
     return `${mode} • last: ${lastAction}`;
   }, [mode, lastAction]);
 
+  const handleNavigate = (url: string) => {
+    sendPayload({
+      type: 'action',
+      command: {
+        type: 'navigate',
+        data: { url },
+      },
+    });
+  };
+
   return (
     <main className="app">
       <header className={`app__banner app__banner--${mode.toLowerCase()}`}>
         {statusBanner}
       </header>
-      <ChatPanel
-        messages={messages}
-        mode={mode}
-        onSendMessage={handleSendMessage}
-        connectionStatus={connectionStatus}
-      />
-      <SettingsPanel
-        settings={settings}
-        onSettingsChange={setSettings}
-        onToggleAiControl={handleToggleAiControl}
-        onToggleSimulateHuman={handleToggleSimulateHuman}
-      />
+      <nav className="app__tabs">
+        <button
+          className={`app__tab ${activeTab === 'browser' ? 'app__tab--active' : ''}`}
+          onClick={() => setActiveTab('browser')}
+        >
+          🌐 Browser
+        </button>
+        <button
+          className={`app__tab ${activeTab === 'ai' ? 'app__tab--active' : ''}`}
+          onClick={() => setActiveTab('ai')}
+        >
+          🤖 AI Assistant
+        </button>
+        <button
+          className={`app__tab ${activeTab === 'settings' ? 'app__tab--active' : ''}`}
+          onClick={() => setActiveTab('settings')}
+        >
+          ⚙️ Settings
+        </button>
+      </nav>
+      <div className="app__content">
+        {activeTab === 'browser' && <NativeBrowserView onNavigate={handleNavigate} />}
+        {activeTab === 'ai' && (
+          <ChatPanel
+            messages={messages}
+            mode={mode}
+            onSendMessage={handleSendMessage}
+            connectionStatus={connectionStatus}
+          />
+        )}
+        {activeTab === 'settings' && (
+          <SettingsPanel
+            settings={settings}
+            onSettingsChange={setSettings}
+            onToggleAiControl={handleToggleAiControl}
+            onToggleSimulateHuman={handleToggleSimulateHuman}
+          />
+        )}
+      </div>
     </main>
   );
 };

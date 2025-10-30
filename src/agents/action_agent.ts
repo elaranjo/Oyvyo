@@ -1,6 +1,7 @@
 import type WebSocket from 'ws';
 import { AIControl, ControlMode } from '../ai/ai_control_mode';
 import { HumanInteraction } from '../ai/human_interaction';
+import type { BrowserManager } from '../core/browser_manager';
 
 export type ActionCommand =
   | {
@@ -42,11 +43,34 @@ export type ActionCommand =
       data: {
         mode: ControlMode;
       };
+    }
+  | {
+      type: 'navigate';
+      data: {
+        url: string;
+      };
+    }
+  | {
+      type: 'goBack';
+      data?: Record<string, never>;
+    }
+  | {
+      type: 'goForward';
+      data?: Record<string, never>;
+    }
+  | {
+      type: 'reload';
+      data?: Record<string, never>;
+    }
+  | {
+      type: 'checkCDP';
+      data?: Record<string, never>;
     };
 
 export interface ActionAgentOptions {
   aiControl: AIControl;
   humanInteraction: HumanInteraction;
+  browserManager?: BrowserManager;
   statusPublisher?: (payload: Record<string, unknown>) => void;
 }
 
@@ -57,6 +81,7 @@ export interface ActionAgentOptions {
 export class ActionAgent {
   private readonly aiControl: AIControl;
   private readonly humanInteraction: HumanInteraction;
+  private readonly browserManager?: BrowserManager;
   private readonly sockets = new Set<WebSocket>();
   private readonly publishStatus?: (payload: Record<string, unknown>) => void;
   private pointerPosition = { x: 0, y: 0 };
@@ -64,6 +89,7 @@ export class ActionAgent {
   constructor(options: ActionAgentOptions) {
     this.aiControl = options.aiControl;
     this.humanInteraction = options.humanInteraction;
+    this.browserManager = options.browserManager;
     this.publishStatus = options.statusPublisher;
   }
 
@@ -171,6 +197,65 @@ export class ActionAgent {
         this.aiControl.setMode(requestedMode);
         activeMode = this.aiControl.getMode();
         lastAction = `toggleMode:${requestedMode}`;
+        break;
+      }
+      case 'navigate': {
+        const { url } = command.data;
+        if (this.browserManager) {
+          const cdp = await this.browserManager.connect();
+          if (cdp) {
+            await cdp.Page.enable();
+            await cdp.Page.navigate({ url });
+            lastAction = `navigate:${url}`;
+          }
+        }
+        break;
+      }
+      case 'goBack': {
+        if (this.browserManager) {
+          const cdp = await this.browserManager.connect();
+          if (cdp) {
+            const history = await cdp.Page.getNavigationHistory();
+            if (history.currentIndex > 0) {
+              await cdp.Page.navigateToHistoryEntry({
+                entryId: history.entries[history.currentIndex - 1].id,
+              });
+              lastAction = 'goBack';
+            }
+          }
+        }
+        break;
+      }
+      case 'goForward': {
+        if (this.browserManager) {
+          const cdp = await this.browserManager.connect();
+          if (cdp) {
+            const history = await cdp.Page.getNavigationHistory();
+            if (history.currentIndex < history.entries.length - 1) {
+              await cdp.Page.navigateToHistoryEntry({
+                entryId: history.entries[history.currentIndex + 1].id,
+              });
+              lastAction = 'goForward';
+            }
+          }
+        }
+        break;
+      }
+      case 'reload': {
+        if (this.browserManager) {
+          const cdp = await this.browserManager.connect();
+          if (cdp) {
+            await cdp.Page.reload();
+            lastAction = 'reload';
+          }
+        }
+        break;
+      }
+      case 'checkCDP': {
+        // Check if CDP is connected
+        const connected = this.browserManager ? !!(await this.browserManager.connect()) : false;
+        this.publishStatus?.({ type: 'cdpStatus', connected });
+        lastAction = 'checkCDP';
         break;
       }
       default:

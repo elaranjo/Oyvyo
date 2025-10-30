@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Scaffold for Aether Browser: Chromium-based automation with AI agents and UI control stubs.",
   "license": "MIT",
+  "main": "dist/main.js",
   "type": "commonjs",
   "engines": {
     "node": ">=20.0.0"
@@ -13,7 +14,7 @@
     "build:ui": "npm run copy:ui && esbuild src/ui/index.tsx --bundle --outfile=dist/ui/bundle.js --format=esm --loader:.ts=ts --loader:.tsx=tsx --loader:.css=css --sourcemap",
     "typecheck": "tsc --noEmit",
     "build": "npm run clean && npm run build:ui && tsc -p tsconfig.json",
-    "dev:backend": "ts-node --project tsconfig.json src/main.ts",
+    "dev:backend": "tsc --watch --preserveWatchOutput & electron .",
     "dev:ui": "esbuild src/ui/index.tsx --bundle --outfile=dist/ui/bundle.js --format=esm --loader:.ts=ts --loader:.tsx=tsx --loader:.css=css --sourcemap --watch",
     "dev": "concurrently \"npm:dev:backend\" \"npm:dev:ui\"",
     "start": "node dist/main.js",
@@ -22,7 +23,6 @@
   },
   "dependencies": {
     "chrome-remote-interface": "^0.33.0",
-    "electron": "^29.3.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "ws": "^8.17.0"
@@ -37,9 +37,12 @@
     "@typescript-eslint/eslint-plugin": "^7.2.0",
     "@typescript-eslint/parser": "^7.2.0",
     "concurrently": "^8.2.2",
+    "electron": "^39.0.0",
     "esbuild": "^0.20.2",
     "eslint": "^8.57.0",
     "eslint-config-prettier": "^9.1.0",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.0.1",
     "prettier": "^3.2.5",
     "rimraf": "^5.0.5",
     "ts-node": "^10.9.2",

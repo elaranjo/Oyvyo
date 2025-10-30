@@ -24,17 +24,53 @@ Aether Browser is an experimental scaffold that wraps Chromium (via CEF or an El
 
 Session logs and explicit consent acknowledgements are written under `/logs` when the app runs (`session-*.json` and `consent-*.json`).
 
-## Prerequisites
-
-- Node.js 20 or newer (the dev scripts use `ts-node` and modern ECMAScript features).
-- npm (ships with Node 20).
-- Chromium / Chrome / Edge launched with remote debugging if you want live DOM control:
+## Quick Start
 
 ```bash
-chromium --remote-debugging-port=9222
+npm install
+npm run build
+npm run dev
 ```
 
-If a CDP target is not available at `ws://localhost:9222`, the agent falls back to a safe no-op stub so that the rest of the stack can still start.
+## Using the Browser with CDP
+
+The Aether Browser uses Chrome DevTools Protocol (CDP) for full browser control. To use the browser feature:
+
+### 1. Launch Chrome with Remote Debugging
+
+**macOS:**
+
+```bash
+/Applications/Google\ Chrome.app/Contents/MacOS/Google\ Chrome --remote-debugging-port=9222 --user-data-dir=/tmp/chrome-debug
+```
+
+**Linux:**
+
+```bash
+chromium --remote-debugging-port=9222 --user-data-dir=/tmp/chrome-debug
+```
+
+**Windows:**
+
+```bash
+"C:\Program Files\Google\Chrome\Application\chrome.exe" --remote-debugging-port=9222 --user-data-dir=C:\temp\chrome-debug
+```
+
+### 2. Start Aether Browser
+
+```bash
+npm run dev
+```
+
+### 3. Use the Browser
+
+- Click on the **🌐 Browser** tab
+- If Chrome CDP is connected, you'll see a green 🟢 indicator
+- Enter any URL or search term in the address bar
+- The browser will display screenshots of the page via CDP
+- Use navigation buttons (←, →, ↻) to navigate
+
+> **Note:** If CDP is not connected, you'll see instructions in the browser tab. The AI Assistant and Settings will still work without CDP.
 
 ## Setup
 

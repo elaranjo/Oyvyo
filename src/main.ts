@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, BrowserView, ipcMain } from 'electron';
 import type { Client } from 'chrome-remote-interface';
 import { BrowserManager } from './core/browser_manager';
 import { AIControl } from './ai/ai_control_mode';
@@ -28,6 +28,7 @@ interface AgentExtensions {
 
 let extensions: AgentExtensions | undefined;
 let mainWindow: BrowserWindow | null = null;
+let browserView: BrowserView | null = null;
 let bridge: WebSocketBridge | null = null;
 
 const browserManager = new BrowserManager();
@@ -76,17 +77,57 @@ function createClientStub(): Client {
   } as unknown as Client;
 }
 
+function createBrowserView(): void {
+  if (!mainWindow) {
+    // eslint-disable-next-line no-console
+    console.log('[BrowserView] No main window available');
+    return;
+  }
+
+  browserView = new BrowserView({
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+    },
+  });
+
+  mainWindow.setBrowserView(browserView);
+  
+  // Position the browser view - initially hidden, will be positioned by renderer
+  const bounds = mainWindow.getContentBounds();
+  browserView.setBounds({ x: 0, y: 0, width: bounds.width, height: bounds.height });
+  browserView.setAutoResize({ width: true, height: true });
+  
+  // eslint-disable-next-line no-console
+  console.log('[BrowserView] Created and positioned:', { width: bounds.width, height: bounds.height });
+  
+  // Load initial page
+  browserView.webContents.loadURL('https://www.google.com').then(() => {
+    // eslint-disable-next-line no-console
+    console.log('[BrowserView] Initial page loaded');
+  }).catch((err) => {
+    // eslint-disable-next-line no-console
+    console.error('[BrowserView] Failed to load initial page:', err);
+  });
+}
+
 async function createMainWindow(): Promise<void> {
   mainWindow = new BrowserWindow({
-    width: 420,
-    height: 720,
-    title: 'Aether Browser — Control Panel',
+    width: 1200,
+    height: 800,
+    title: 'Aether Browser — AI-Powered Web Browser',
     webPreferences: {
       sandbox: false,
       contextIsolation: true,
       nodeIntegration: false,
+      preload: path.join(__dirname, 'preload.js'),
     },
   });
+
+  // Create browser view immediately
+  // eslint-disable-next-line no-console
+  console.log('[Main] Creating BrowserView...');
+  createBrowserView();
 
   const htmlPath = path.join(__dirname, 'ui', 'index.html');
   if (fs.existsSync(htmlPath)) {
@@ -99,8 +140,107 @@ async function createMainWindow(): Promise<void> {
 
   mainWindow.on('closed', () => {
     mainWindow = null;
+    browserView = null;
   });
 }
+
+// IPC handlers for browser control
+ipcMain.handle('browser-navigate', async (_event, url: string) => {
+  // eslint-disable-next-line no-console
+  console.log('[IPC] browser-navigate:', url);
+  if (browserView) {
+    await browserView.webContents.loadURL(url);
+    return { success: true };
+  }
+  return { success: false };
+});
+
+ipcMain.handle('browser-go-back', async () => {
+  if (browserView && browserView.webContents.canGoBack()) {
+    browserView.webContents.goBack();
+    return { success: true };
+  }
+  return { success: false };
+});
+
+ipcMain.handle('browser-go-forward', async () => {
+  if (browserView && browserView.webContents.canGoForward()) {
+    browserView.webContents.goForward();
+    return { success: true };
+  }
+  return { success: false };
+});
+
+ipcMain.handle('browser-reload', async () => {
+  if (browserView) {
+    browserView.webContents.reload();
+    return { success: true };
+  }
+  return { success: false };
+});
+
+ipcMain.handle('browser-get-url', async () => {
+  if (browserView) {
+    return { url: browserView.webContents.getURL() };
+  }
+  return { url: '' };
+});
+
+ipcMain.handle('browser-set-bounds', async (_event, bounds: { x: number; y: number; width: number; height: number }) => {
+  if (browserView) {
+    browserView.setBounds(bounds);
+    return { success: true };
+  }
+  return { success: false };
+});
+
+ipcMain.handle('browser-open-devtools', async () => {
+  if (browserView) {
+    browserView.webContents.openDevTools({ mode: 'detach' });
+    return { success: true };
+  }
+  return { success: false };
+});
+
+ipcMain.handle('browser-close-devtools', async () => {
+  if (browserView) {
+    browserView.webContents.closeDevTools();
+    return { success: true };
+  }
+  return { success: false };
+});
+
+ipcMain.handle('browser-toggle-devtools', async () => {
+  if (browserView) {
+    if (browserView.webContents.isDevToolsOpened()) {
+      browserView.webContents.closeDevTools();
+    } else {
+      browserView.webContents.openDevTools({ mode: 'detach' });
+    }
+    return { success: true, isOpen: browserView.webContents.isDevToolsOpened() };
+  }
+  return { success: false };
+});
+
+ipcMain.handle('browser-show', async () => {
+  if (browserView && mainWindow) {
+    mainWindow.setBrowserView(browserView);
+    // eslint-disable-next-line no-console
+    console.log('[BrowserView] Shown');
+    return { success: true };
+  }
+  return { success: false };
+});
+
+ipcMain.handle('browser-hide', async () => {
+  if (mainWindow) {
+    mainWindow.setBrowserView(null);
+    // eslint-disable-next-line no-console
+    console.log('[BrowserView] Hidden');
+    return { success: true };
+  }
+  return { success: false };
+});
 
 async function initialiseAgents(): Promise<void> {
   const client = (await browserManager.connect()) ?? createClientStub();
@@ -112,6 +252,7 @@ async function initialiseAgents(): Promise<void> {
   const actionAgent = new ActionAgent({
     aiControl,
     humanInteraction,
+    browserManager,
     statusPublisher: (payload) => {
       const mode =
         (payload.mode as 'AI' | 'USER') ?? (aiControl.getMode() as 'AI' | 'USER');
@@ -162,6 +303,7 @@ async function bootstrap(): Promise<void> {
     await bridge.connectRemote(REMOTE_MODEL_URL);
   }
 
+  // Initialize Electron UI
   await app.whenReady();
   await createMainWindow();
 
