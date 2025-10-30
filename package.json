@@ -1,0 +1,49 @@
+{
+  "name": "aether-browser",
+  "version": "0.1.0",
+  "description": "Scaffold for Aether Browser: Chromium-based automation with AI agents and UI control stubs.",
+  "license": "MIT",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "clean": "rimraf dist",
+    "copy:ui": "ts-node src/scripts/copy_ui_assets.ts",
+    "build:ui": "npm run copy:ui && esbuild src/ui/index.tsx --bundle --outfile=dist/ui/bundle.js --format=esm --loader:.ts=ts --loader:.tsx=tsx --loader:.css=css --sourcemap",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run clean && npm run build:ui && tsc -p tsconfig.json",
+    "dev:backend": "ts-node --project tsconfig.json src/main.ts",
+    "dev:ui": "esbuild src/ui/index.tsx --bundle --outfile=dist/ui/bundle.js --format=esm --loader:.ts=ts --loader:.tsx=tsx --loader:.css=css --sourcemap --watch",
+    "dev": "concurrently \"npm:dev:backend\" \"npm:dev:ui\"",
+    "start": "node dist/main.js",
+    "lint": "eslint \"src/**/*.{ts,tsx}\"",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "chrome-remote-interface": "^0.33.0",
+    "electron": "^29.3.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "ws": "^8.17.0"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.248",
+    "@types/chrome-remote-interface": "^0.31.14",
+    "@types/node": "^20.11.30",
+    "@types/react": "^18.2.66",
+    "@types/react-dom": "^18.2.22",
+    "@types/ws": "^8.5.10",
+    "@typescript-eslint/eslint-plugin": "^7.2.0",
+    "@typescript-eslint/parser": "^7.2.0",
+    "concurrently": "^8.2.2",
+    "esbuild": "^0.20.2",
+    "eslint": "^8.57.0",
+    "eslint-config-prettier": "^9.1.0",
+    "prettier": "^3.2.5",
+    "rimraf": "^5.0.5",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.4.2",
+    "vitest": "^1.4.0"
+  }
+}

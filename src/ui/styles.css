@@ -1,0 +1,144 @@
+.app {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem;
+  background: #12131a;
+  color: #f4f4f8;
+  min-height: 100vh;
+}
+
+.app__banner {
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.app__banner--user {
+  background: rgba(52, 199, 89, 0.2);
+  color: #34c759;
+}
+
+.app__banner--ai {
+  background: rgba(88, 86, 214, 0.2);
+  color: #685df7;
+}
+
+.chat-panel,
+.settings-panel {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 8px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.chat-panel__header h2,
+.settings-panel h2 {
+  margin: 0;
+}
+
+.chat-panel__status {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.85rem;
+}
+
+.chat-panel__messages {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 260px;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.chat-panel__empty {
+  color: rgba(255, 255, 255, 0.5);
+  font-style: italic;
+}
+
+.chat-panel__form {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.chat-panel__form input {
+  flex: 1;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  padding: 0.5rem;
+  background: rgba(0, 0, 0, 0.3);
+  color: inherit;
+}
+
+.chat-panel__form button {
+  background: #685df7;
+  border: none;
+  color: white;
+  border-radius: 4px;
+  padding: 0.5rem 0.8rem;
+  cursor: pointer;
+}
+
+.chat-panel__form button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.message {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+}
+
+.message__role {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  opacity: 0.6;
+  margin-bottom: 0.3rem;
+}
+
+.message--assistant {
+  border-left: 3px solid #685df7;
+}
+
+.message--user {
+  border-left: 3px solid #34c759;
+}
+
+.settings-panel label,
+.settings-panel fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.95rem;
+}
+
+.settings-panel input[type='text'] {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  padding: 0.4rem;
+  background: rgba(0, 0, 0, 0.3);
+  color: inherit;
+}
+
+.settings-panel__toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.settings-panel__toggle-warning {
+  color: #ff9f0a;
+}
+
+.settings-panel__consent {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.7);
+}
