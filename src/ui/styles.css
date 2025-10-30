@@ -433,6 +433,106 @@ body {
   transform: scale(1.05);
 }
 
+/* === Bookmark Bar === */
+.bookmark-bar {
+  display: flex;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.3);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 0.4rem 0.75rem;
+  gap: 0.5rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  min-height: 36px;
+}
+
+.bookmark-bar::-webkit-scrollbar {
+  height: 4px;
+}
+
+.bookmark-bar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 2px;
+}
+
+.bookmark-bar__items {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.bookmark-bar__item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.6rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+  position: relative;
+}
+
+.bookmark-bar__item:hover {
+  background: rgba(138, 111, 255, 0.15);
+  border-color: rgba(138, 111, 255, 0.3);
+}
+
+.bookmark-bar__item-icon {
+  font-size: 0.9rem;
+}
+
+.bookmark-bar__item-title {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bookmark-bar__item-remove {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 0.7rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+}
+
+.bookmark-bar__item:hover .bookmark-bar__item-remove {
+  opacity: 1;
+}
+
+.bookmark-bar__item-remove:hover {
+  background: rgba(255, 59, 48, 0.3);
+  color: #fff;
+}
+
+.bookmark-bar__show-more {
+  padding: 0.3rem 0.6rem;
+  background: rgba(138, 111, 255, 0.1);
+  border: 1px solid rgba(138, 111, 255, 0.3);
+  border-radius: 4px;
+  color: #8a6fff;
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.bookmark-bar__show-more:hover {
+  background: rgba(138, 111, 255, 0.2);
+}
+
 /* === Browser View === */
 .browser-view {
   display: flex;

@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { BookmarkManager } from './BookmarkManager';
 
 export interface AgentModelConfig {
   controller: string;
@@ -28,6 +29,64 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   onToggleAiControl,
   onToggleSimulateHuman,
 }) => {
+  const [browsers, setBrowsers] = useState<any[]>([]);
+  const [selectedBrowser, setSelectedBrowser] = useState<any>(null);
+  const [importing, setImporting] = useState(false);
+  const [importStatus, setImportStatus] = useState<string>('');
+
+  // Detect browsers on mount
+  useEffect(() => {
+    if (window.electronBrowser?.detectBrowsers) {
+      window.electronBrowser.detectBrowsers().then((result: any) => {
+        if (result.success) {
+          setBrowsers(result.browsers);
+        }
+      });
+    }
+  }, []);
+
+  const handleAddTestBookmarks = () => {
+    const testBookmarks = [
+      { title: 'Google', url: 'https://www.google.com' },
+      { title: 'GitHub', url: 'https://github.com' },
+      { title: 'Stack Overflow', url: 'https://stackoverflow.com' },
+      { title: 'MDN Web Docs', url: 'https://developer.mozilla.org' },
+      { title: 'YouTube', url: 'https://www.youtube.com' },
+    ];
+    
+    const count = BookmarkManager.import(testBookmarks);
+    setImportStatus(`Added ${count} test bookmarks!`);
+  };
+
+  const handleImport = async () => {
+    if (!selectedBrowser || !window.electronBrowser?.importBrowserData) return;
+    
+    setImporting(true);
+    setImportStatus('Importing...');
+    
+    try {
+      const result = await window.electronBrowser.importBrowserData(selectedBrowser);
+      if (result.success) {
+        const { bookmarks } = result.data;
+        
+        // Save bookmarks using BookmarkManager
+        const importedCount = BookmarkManager.import(bookmarks);
+        
+        if (importedCount > 0) {
+          setImportStatus(`Imported ${importedCount} new bookmarks successfully! (${bookmarks.length - importedCount} duplicates skipped)`);
+        } else {
+          setImportStatus(`No new bookmarks to import. All ${bookmarks.length} bookmarks already exist.`);
+        }
+      } else {
+        setImportStatus(`Error: ${result.error}`);
+      }
+    } catch (error) {
+      setImportStatus(`Error: ${error}`);
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const handleModelChange = (field: keyof AgentModelConfig, value: string) => {
     onSettingsChange({
       ...settings,
@@ -79,6 +138,43 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   return (
     <section className="settings-panel">
       <h2>Settings</h2>
+      
+      {/* Browser Import Section */}
+      <fieldset>
+        <legend>Import Browser Data</legend>
+        <button 
+          onClick={handleAddTestBookmarks}
+          style={{ marginBottom: '1rem' }}
+        >
+          Add Test Bookmarks
+        </button>
+        {browsers.length > 0 ? (
+          <>
+            <label>
+              Select Browser Profile
+              <select onChange={(e) => setSelectedBrowser(browsers[parseInt(e.target.value)])}>
+                <option value="">-- Select a browser --</option>
+                {browsers.map((browser, index) => (
+                  <option key={index} value={index}>
+                    {browser.browser} - {browser.profileName}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button 
+              onClick={handleImport} 
+              disabled={!selectedBrowser || importing}
+              style={{ marginTop: '0.5rem' }}
+            >
+              {importing ? 'Importing...' : 'Import Bookmarks'}
+            </button>
+            {importStatus && <p style={{ marginTop: '0.5rem', color: importStatus.includes('Error') ? '#ff3b30' : '#34c759' }}>{importStatus}</p>}
+          </>
+        ) : (
+          <p>No browsers detected. Make sure Chrome, Edge, Firefox, or other browsers are installed.</p>
+        )}
+      </fieldset>
+
       <label>
         Ollama API URL
         <input

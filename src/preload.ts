@@ -29,6 +29,10 @@ contextBridge.exposeInMainWorld('electronBrowser', {
   addTabMessage: (tabId: string, message: any) => ipcRenderer.invoke('tab-add-message', tabId, message),
   clearTabMessages: (tabId: string) => ipcRenderer.invoke('tab-clear-messages', tabId),
   
+  // Browser import
+  detectBrowsers: () => ipcRenderer.invoke('browser-import-detect'),
+  importBrowserData: (profile: any) => ipcRenderer.invoke('browser-import-data', profile),
+  
   // Tab events
   onTabsUpdated: (callback: (data: any) => void) => {
     const handler = (_event: any, data: any) => callback(data);

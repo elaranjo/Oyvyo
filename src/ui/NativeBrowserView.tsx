@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import TabBar, { Tab } from './TabBar';
+import BookmarkBar from './BookmarkBar';
 
 interface NativeBrowserViewProps {
   onNavigate?: (url: string) => void;
@@ -28,6 +29,8 @@ declare global {
       getTabMessages: (tabId: string) => Promise<{ messages: any[] }>;
       addTabMessage: (tabId: string, message: any) => Promise<{ success: boolean }>;
       clearTabMessages: (tabId: string) => Promise<{ success: boolean }>;
+      detectBrowsers: () => Promise<{ success: boolean; browsers?: any[] }>;
+      importBrowserData: (profile: any) => Promise<{ success: boolean; data?: any; error?: string }>;
       onTabsUpdated: (callback: (data: { tabs: Tab[]; activeTabId: string | null }) => void) => () => void;
       onTabUpdated: (callback: (data: { id: string; url: string; title: string }) => void) => () => void;
       onTabMessagesUpdated: (callback: (data: { tabId: string; messages: any[] }) => void) => () => void;
@@ -216,6 +219,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
         onTabClose={handleTabClose}
         onNewTab={handleNewTab}
       />
+      <BookmarkBar onNavigate={handleNavigate} />
       <div className="browser-view__toolbar">
         <div className="browser-view__navigation">
           <button

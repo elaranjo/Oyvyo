@@ -7,6 +7,7 @@ import { AIControl } from './ai/ai_control_mode';
 import { HumanInteraction } from './ai/human_interaction';
 import { ActionAgent } from './agents/action_agent';
 import { WebSocketBridge } from './ai/websocket_bridge';
+import { detectBrowsers, importBrowserData, BrowserProfile } from './browserImporter';
 
 const WS_PORT = Number(process.env.AETHER_WS_PORT ?? 9424);
 const REMOTE_MODEL_URL = process.env.AETHER_REMOTE_WS;
@@ -603,6 +604,27 @@ async function bootstrap(): Promise<void> {
   if (REMOTE_MODEL_URL) {
     await bridge.connectRemote(REMOTE_MODEL_URL);
   }
+
+  // Browser import handlers
+  ipcMain.handle('browser-import-detect', async () => {
+    try {
+      const browsers = detectBrowsers();
+      return { success: true, browsers };
+    } catch (error) {
+      console.error('[BrowserImport] Error detecting browsers:', error);
+      return { success: false, error: String(error) };
+    }
+  });
+
+  ipcMain.handle('browser-import-data', async (_event, profile: BrowserProfile) => {
+    try {
+      const data = await importBrowserData(profile);
+      return { success: true, data };
+    } catch (error) {
+      console.error('[BrowserImport] Error importing data:', error);
+      return { success: false, error: String(error) };
+    }
+  });
 
   // Initialize Electron UI
   await app.whenReady();
