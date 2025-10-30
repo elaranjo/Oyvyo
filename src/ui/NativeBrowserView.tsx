@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import TabBar, { Tab } from './TabBar';
 import BookmarkBar from './BookmarkBar';
+import Icon from './Icon';
 
 interface NativeBrowserViewProps {
   onNavigate?: (url: string) => void;
@@ -228,7 +229,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
             disabled={!canGoBack}
             title="Go back"
           >
-            ←
+            <Icon name="back" category="navigation" size={20} />
           </button>
           <button
             className="browser-view__nav-button"
@@ -236,21 +237,21 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
             disabled={!canGoForward}
             title="Go forward"
           >
-            →
+            <Icon name="forward" category="navigation" size={20} />
           </button>
           <button
             className="browser-view__nav-button"
             onClick={handleRefresh}
             title="Refresh"
           >
-            {isLoading ? '⏸' : '↻'}
+            <Icon name="refresh" category="navigation" size={20} />
           </button>
           <button
             className="browser-view__nav-button browser-view__devtools-button"
             onClick={handleToggleDevTools}
             title="Toggle DevTools (F12)"
           >
-            🔧
+            <Icon name="puzzle" category="ui" size={20} />
           </button>
           {onNavigate && (
             <>
@@ -262,7 +263,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
                 }}
                 title="AI Assistant (Ctrl+K)"
               >
-                🤖
+                <Icon name="water_drop" category="aqua" size={20} />
               </button>
               <button
                 className="browser-view__nav-button browser-view__settings-button"
@@ -272,7 +273,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
                 }}
                 title="Settings"
               >
-                ⚙️
+                <Icon name="settings" category="ui" size={20} />
               </button>
             </>
           )}

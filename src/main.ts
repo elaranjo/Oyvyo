@@ -186,7 +186,7 @@ function switchToTab(tabId: string): void {
 
   // Position the BrowserView correctly, accounting for panel width
   const bounds = mainWindow.getContentBounds();
-  const toolbarHeight = 100; // Tab bar + Toolbar + borders
+  const toolbarHeight = 170; // Tab bar + Bookmark bar + Toolbar + borders
   tab.view.setBounds({ 
     x: 0, 
     y: toolbarHeight, 
@@ -289,7 +289,7 @@ async function createMainWindow(): Promise<void> {
     const tab = getActiveTab();
     if (tab && mainWindow) {
       const windowBounds = mainWindow.getContentBounds();
-      const toolbarHeight = 100; // Tab bar + Toolbar + borders
+      const toolbarHeight = 170; // Tab bar + Bookmark bar + Toolbar + borders
       
       tab.view.setBounds({
         x: 0,
@@ -477,7 +477,7 @@ ipcMain.handle('browser-update-layout', async (_event, panelWidth: number) => {
   const tab = getActiveTab();
   if (tab && mainWindow) {
     const windowBounds = mainWindow.getContentBounds();
-    const toolbarHeight = 100; // Tab bar + Toolbar + borders
+    const toolbarHeight = 170; // Tab bar + Bookmark bar + Toolbar + borders
     
     const newBounds = {
       x: 0,
