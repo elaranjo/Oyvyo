@@ -42,7 +42,10 @@ export const App: React.FC = () => {
   const [connectionStatus, setConnectionStatus] = useState<
     'connecting' | 'open' | 'closed' | 'error'
   >('connecting');
-  const [activeTab, setActiveTab] = useState<'browser' | 'ai' | 'settings'>('browser');
+  const [isPanelOpen, setIsPanelOpen] = useState(false);
+  const [panelView, setPanelView] = useState<'chat' | 'settings'>('chat');
+  const [panelWidth, setPanelWidth] = useState(400); // Default 400px
+  const [isResizing, setIsResizing] = useState(false);
 
   useEffect(() => {
     window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -143,51 +146,129 @@ export const App: React.FC = () => {
     });
   };
 
+  const togglePanel = () => {
+    setIsPanelOpen(!isPanelOpen);
+  };
+
+  const openChat = () => {
+    setPanelView('chat');
+    setIsPanelOpen(true);
+  };
+
+  const openSettings = () => {
+    setPanelView('settings');
+    setIsPanelOpen(true);
+  };
+
+  // Listen for panel open events from browser toolbar
+  useEffect(() => {
+    const handleOpenPanel = (event: CustomEvent) => {
+      if (event.detail === 'chat') {
+        openChat();
+      } else if (event.detail === 'settings') {
+        openSettings();
+      }
+    };
+
+    window.addEventListener('openAIPanel', handleOpenPanel as EventListener);
+    return () => {
+      window.removeEventListener('openAIPanel', handleOpenPanel as EventListener);
+    };
+  }, []);
+
+  // Handle panel resizing
+  useEffect(() => {
+    if (!isResizing) return;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      const newWidth = window.innerWidth - e.clientX;
+      const minWidth = 300;
+      const maxWidth = window.innerWidth * 0.5; // 50% max
+      setPanelWidth(Math.max(minWidth, Math.min(newWidth, maxWidth)));
+    };
+
+    const handleMouseUp = () => {
+      setIsResizing(false);
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isResizing]);
+
+  const handleResizeStart = () => {
+    setIsResizing(true);
+  };
+
   return (
-    <main className="app">
-      <header className={`app__banner app__banner--${mode.toLowerCase()}`}>
-        {statusBanner}
-      </header>
-      <nav className="app__tabs">
-        <button
-          className={`app__tab ${activeTab === 'browser' ? 'app__tab--active' : ''}`}
-          onClick={() => setActiveTab('browser')}
-        >
-          🌐 Browser
-        </button>
-        <button
-          className={`app__tab ${activeTab === 'ai' ? 'app__tab--active' : ''}`}
-          onClick={() => setActiveTab('ai')}
-        >
-          🤖 AI Assistant
-        </button>
-        <button
-          className={`app__tab ${activeTab === 'settings' ? 'app__tab--active' : ''}`}
-          onClick={() => setActiveTab('settings')}
-        >
-          ⚙️ Settings
-        </button>
-      </nav>
-      <div className="app__content">
-        {activeTab === 'browser' && <NativeBrowserView onNavigate={handleNavigate} />}
-        {activeTab === 'ai' && (
-          <ChatPanel
-            messages={messages}
-            mode={mode}
-            onSendMessage={handleSendMessage}
-            connectionStatus={connectionStatus}
-          />
-        )}
-        {activeTab === 'settings' && (
-          <SettingsPanel
-            settings={settings}
-            onSettingsChange={setSettings}
-            onToggleAiControl={handleToggleAiControl}
-            onToggleSimulateHuman={handleToggleSimulateHuman}
-          />
-        )}
+    <div className="app">
+      {/* Browser View */}
+      <div 
+        className="app__browser"
+        style={{
+          width: isPanelOpen ? `calc(100% - ${panelWidth}px)` : '100%',
+          transition: isResizing ? 'none' : 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+        }}
+      >
+        <NativeBrowserView onNavigate={handleNavigate} />
       </div>
-    </main>
+
+      {/* Panel */}
+      <div 
+        className={`app__panel ${isPanelOpen ? 'app__panel--open' : ''}`}
+        style={{
+          width: `${panelWidth}px`,
+          transition: isResizing ? 'none' : 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+        }}
+      >
+        {/* Resize Handle */}
+        <div 
+          className="app__panel-resize-handle"
+          onMouseDown={handleResizeStart}
+        />
+        <div className="app__panel-header">
+          <div className="app__panel-tabs">
+            <button
+              className={`app__panel-tab ${panelView === 'chat' ? 'app__panel-tab--active' : ''}`}
+              onClick={() => setPanelView('chat')}
+            >
+              💬 Chat
+            </button>
+            <button
+              className={`app__panel-tab ${panelView === 'settings' ? 'app__panel-tab--active' : ''}`}
+              onClick={() => setPanelView('settings')}
+            >
+              ⚙️ Settings
+            </button>
+          </div>
+          <button className="app__panel-close" onClick={togglePanel}>
+            ✕
+          </button>
+        </div>
+        <div className="app__panel-content">
+          {panelView === 'chat' && (
+            <ChatPanel
+              messages={messages}
+              mode={mode}
+              onSendMessage={handleSendMessage}
+              connectionStatus={connectionStatus}
+            />
+          )}
+          {panelView === 'settings' && (
+            <SettingsPanel
+              settings={settings}
+              onSettingsChange={setSettings}
+              onToggleAiControl={handleToggleAiControl}
+              onToggleSimulateHuman={handleToggleSimulateHuman}
+            />
+          )}
+        </div>
+      </div>
+    </div>
   );
 };
 

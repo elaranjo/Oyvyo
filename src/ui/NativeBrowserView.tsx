@@ -52,6 +52,13 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
           width: Math.round(rect.width),
           height: Math.round(rect.height),
         });
+        // eslint-disable-next-line no-console
+        console.log('[NativeBrowserView] Bounds updated:', {
+          x: Math.round(rect.left),
+          y: Math.round(rect.top),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+        });
       }
     };
 
@@ -66,6 +73,15 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
     // Initial bounds update
     setTimeout(updateBounds, 100);
     
+    // Use ResizeObserver to detect container size changes
+    const resizeObserver = new ResizeObserver(() => {
+      updateBounds();
+    });
+
+    if (containerRef.current) {
+      resizeObserver.observe(containerRef.current);
+    }
+    
     window.addEventListener('resize', updateBounds);
     window.addEventListener('keydown', handleKeyDown);
 
@@ -74,6 +90,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
       if (window.electronBrowser) {
         window.electronBrowser.hide();
       }
+      resizeObserver.disconnect();
       window.removeEventListener('resize', updateBounds);
       window.removeEventListener('keydown', handleKeyDown);
     };
@@ -178,6 +195,30 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
           >
             🔧
           </button>
+          {onNavigate && (
+            <>
+              <button
+                className="browser-view__nav-button browser-view__ai-button"
+                onClick={() => {
+                  const event = new CustomEvent('openAIPanel', { detail: 'chat' });
+                  window.dispatchEvent(event);
+                }}
+                title="AI Assistant (Ctrl+K)"
+              >
+                🤖
+              </button>
+              <button
+                className="browser-view__nav-button browser-view__settings-button"
+                onClick={() => {
+                  const event = new CustomEvent('openAIPanel', { detail: 'settings' });
+                  window.dispatchEvent(event);
+                }}
+                title="Settings"
+              >
+                ⚙️
+              </button>
+            </>
+          )}
         </div>
         <input
           type="text"
@@ -187,9 +228,6 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
           onKeyDown={handleKeyDown}
           placeholder="Enter URL or search..."
         />
-        <button className="browser-view__go-button" onClick={handleNavigate}>
-          {isLoading ? '⏳' : 'Go'}
-        </button>
       </div>
       <div
         ref={containerRef}
