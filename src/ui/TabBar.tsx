@@ -35,6 +35,7 @@ export const TabBar: React.FC<TabBarProps> = ({
 
   return (
     <div className="tab-bar">
+      <div className="tab-bar__drag-area" />
       <div className="tab-bar__tabs">
         {tabs.map((tab) => (
           <div
@@ -56,6 +57,7 @@ export const TabBar: React.FC<TabBarProps> = ({
           </div>
         ))}
       </div>
+      <div className="tab-bar__drag-spacer" />
       <button className="tab-bar__new-tab" onClick={onNewTab} title="New tab (Ctrl+T)">
         +
       </button>

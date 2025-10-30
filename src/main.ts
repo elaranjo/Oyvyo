@@ -119,17 +119,33 @@ function createTab(url: string = 'https://www.google.com'): string {
   browserTabs.set(tabId, tab);
   
   // Listen for navigation events
-  view.webContents.on('did-navigate', (_event, newUrl) => {
-    tab.url = newUrl;
-    if (mainWindow) {
-      mainWindow.webContents.send('tab-updated', { id: tabId, url: newUrl, title: tab.title });
+  view.webContents.on('did-navigate', (_event, url) => {
+    tab.url = url;
+    if (mainWindow && activeTabId === tabId) {
+      mainWindow.webContents.send('tab-updated', { id: tabId, url, title: tab.title });
     }
   });
 
+  view.webContents.on('did-navigate-in-page', (_event, url) => {
+    tab.url = url;
+    if (mainWindow && activeTabId === tabId) {
+      mainWindow.webContents.send('tab-updated', { id: tabId, url, title: tab.title });
+    }
+  });
+
+  // Listen for title updates
   view.webContents.on('page-title-updated', (_event, title) => {
     tab.title = title;
     if (mainWindow) {
       mainWindow.webContents.send('tab-updated', { id: tabId, url: tab.url, title });
+      
+      // Also update the tabs list
+      const tabs = Array.from(browserTabs.values()).map(t => ({
+        id: t.id,
+        url: t.url,
+        title: t.title,
+      }));
+      mainWindow.webContents.send('tabs-list', { tabs, activeTabId });
     }
   });
 
@@ -169,7 +185,7 @@ function switchToTab(tabId: string): void {
 
   // Position the BrowserView correctly, accounting for panel width
   const bounds = mainWindow.getContentBounds();
-  const toolbarHeight = 108; // Tab bar (~48px) + Toolbar (~60px)
+  const toolbarHeight = 100; // Tab bar + Toolbar + borders
   tab.view.setBounds({ 
     x: 0, 
     y: toolbarHeight, 
@@ -226,6 +242,8 @@ async function createMainWindow(): Promise<void> {
     width: 1200,
     height: 800,
     title: 'Aether Browser — AI-Powered Web Browser',
+    titleBarStyle: 'hiddenInset', // Hide native title bar on macOS
+    trafficLightPosition: { x: 10, y: 10 }, // Position macOS window controls
     webPreferences: {
       sandbox: false,
       contextIsolation: true,
@@ -270,7 +288,7 @@ async function createMainWindow(): Promise<void> {
     const tab = getActiveTab();
     if (tab && mainWindow) {
       const windowBounds = mainWindow.getContentBounds();
-      const toolbarHeight = 108; // Tab bar (~48px) + Toolbar (~60px)
+      const toolbarHeight = 100; // Tab bar + Toolbar + borders
       
       tab.view.setBounds({
         x: 0,
@@ -338,6 +356,17 @@ ipcMain.handle('tab-close', async (_event, tabId: string) => {
 
 ipcMain.handle('tab-switch', async (_event, tabId: string) => {
   switchToTab(tabId);
+  
+  // Send updated tab list with new active tab
+  if (mainWindow) {
+    const tabs = Array.from(browserTabs.values()).map(t => ({
+      id: t.id,
+      url: t.url,
+      title: t.title,
+    }));
+    mainWindow.webContents.send('tabs-list', { tabs, activeTabId: tabId });
+  }
+  
   return { success: true };
 });
 
@@ -447,7 +476,7 @@ ipcMain.handle('browser-update-layout', async (_event, panelWidth: number) => {
   const tab = getActiveTab();
   if (tab && mainWindow) {
     const windowBounds = mainWindow.getContentBounds();
-    const toolbarHeight = 108; // Tab bar (~48px) + Toolbar (~60px)
+    const toolbarHeight = 100; // Tab bar + Toolbar + borders
     
     const newBounds = {
       x: 0,
