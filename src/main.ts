@@ -18,6 +18,9 @@ const SESSION_LOG = path.join(
 );
 const CONSENT_FILE_PREFIX = 'consent-';
 
+// UI Layout Constants
+const TOOLBAR_HEIGHT = 170; // Tab bar + Bookmark bar + Toolbar + borders
+
 type SessionLogEntry = Record<string, unknown> & { timestamp: string };
 
 interface AgentExtensions {
@@ -186,20 +189,19 @@ function switchToTab(tabId: string): void {
 
   // Position the BrowserView correctly, accounting for panel width
   const bounds = mainWindow.getContentBounds();
-  const toolbarHeight = 170; // Tab bar + Bookmark bar + Toolbar + borders
   tab.view.setBounds({ 
     x: 0, 
-    y: toolbarHeight, 
+    y: TOOLBAR_HEIGHT, 
     width: bounds.width - currentPanelWidth, 
-    height: bounds.height - toolbarHeight 
+    height: bounds.height - TOOLBAR_HEIGHT 
   });
 
   // eslint-disable-next-line no-console
   console.log('[Tab] Switched to:', tabId, 'bounds:', { 
     x: 0, 
-    y: toolbarHeight, 
+    y: TOOLBAR_HEIGHT, 
     width: bounds.width - currentPanelWidth, 
-    height: bounds.height - toolbarHeight 
+    height: bounds.height - TOOLBAR_HEIGHT 
   }, 'panelWidth:', currentPanelWidth);
 }
 
@@ -256,6 +258,11 @@ async function createMainWindow(): Promise<void> {
   // Increase max listeners to prevent warnings
   mainWindow.setMaxListeners(20);
 
+  // Clear cache in development
+  if (!app.isPackaged) {
+    await mainWindow.webContents.session.clearCache();
+  }
+
   const htmlPath = path.join(__dirname, 'ui', 'index.html');
   if (fs.existsSync(htmlPath)) {
     await mainWindow.loadFile(htmlPath);
@@ -289,19 +296,18 @@ async function createMainWindow(): Promise<void> {
     const tab = getActiveTab();
     if (tab && mainWindow) {
       const windowBounds = mainWindow.getContentBounds();
-      const toolbarHeight = 170; // Tab bar + Bookmark bar + Toolbar + borders
       
       tab.view.setBounds({
         x: 0,
-        y: toolbarHeight,
+        y: TOOLBAR_HEIGHT,
         width: windowBounds.width - currentPanelWidth,
-        height: windowBounds.height - toolbarHeight,
+        height: windowBounds.height - TOOLBAR_HEIGHT,
       });
       
       // eslint-disable-next-line no-console
       console.log('[Window] Resized, updating BrowserView bounds:', {
         width: windowBounds.width - currentPanelWidth,
-        height: windowBounds.height - toolbarHeight,
+        height: windowBounds.height - TOOLBAR_HEIGHT,
         panelWidth: currentPanelWidth,
       });
     }
@@ -477,13 +483,12 @@ ipcMain.handle('browser-update-layout', async (_event, panelWidth: number) => {
   const tab = getActiveTab();
   if (tab && mainWindow) {
     const windowBounds = mainWindow.getContentBounds();
-    const toolbarHeight = 170; // Tab bar + Bookmark bar + Toolbar + borders
     
     const newBounds = {
       x: 0,
-      y: toolbarHeight,
+      y: TOOLBAR_HEIGHT,
       width: windowBounds.width - panelWidth,
-      height: windowBounds.height - toolbarHeight,
+      height: windowBounds.height - TOOLBAR_HEIGHT,
     };
     
     tab.view.setBounds(newBounds);

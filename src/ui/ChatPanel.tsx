@@ -33,14 +33,14 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
   return (
     <section className="chat-panel">
-      <header className="chat-panel__header">
+      {/* <header className="chat-panel__header">
         <div>
           <h2>Chat</h2>
           <p className="chat-panel__status">
             WebSocket: {connectionStatus} • Mode: {mode}
           </p>
         </div>
-      </header>
+      </header> */}
       <div className="chat-panel__messages">
         {messages.length === 0 ? (
           <p className="chat-panel__empty">No messages yet. Start by typing a prompt.</p>

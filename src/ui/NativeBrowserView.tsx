@@ -220,7 +220,6 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
         onTabClose={handleTabClose}
         onNewTab={handleNewTab}
       />
-      <BookmarkBar onNavigate={handleNavigate} />
       <div className="browser-view__toolbar">
         <div className="browser-view__navigation">
           <button
@@ -287,6 +286,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
           placeholder="Enter URL or search..."
         />
       </div>
+      <BookmarkBar onNavigate={handleNavigate} />
       <div
         ref={containerRef}
         className="browser-view__native-container"
