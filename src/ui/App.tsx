@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ChatPanel, { ChatMessage } from './ChatPanel';
 import SettingsPanel, { SettingsState } from './SettingsPanel';
 import NativeBrowserView from './NativeBrowserView';
+import Icon from './Icon';
 import './styles.css';
 
 const SETTINGS_KEY = 'aether-browser-settings';
@@ -291,8 +292,11 @@ export const App: React.FC = () => {
       <div 
         className={`app__panel ${isPanelOpen ? 'app__panel--open' : ''}`}
         style={{
-          width: `${panelWidth}px`,
-          transition: isResizing ? 'none' : 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+          width: isPanelOpen ? `${panelWidth}px` : '0px',
+          transition: isResizing
+            ? 'none'
+            : 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), width 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+          overflow: 'hidden'
         }}
       >
         {/* Resize Handle */}
@@ -306,17 +310,23 @@ export const App: React.FC = () => {
               className={`app__panel-tab ${panelView === 'chat' ? 'app__panel-tab--active' : ''}`}
               onClick={() => setPanelView('chat')}
             >
-              💬 Chat
+              <Icon name="profile" size={18} />
+              <span>Chat</span>
             </button>
             <button
               className={`app__panel-tab ${panelView === 'settings' ? 'app__panel-tab--active' : ''}`}
               onClick={() => setPanelView('settings')}
             >
-              ⚙️ Settings
+              <Icon name="settings" size={18} />
+              <span>Settings</span>
             </button>
           </div>
-          <button className="app__panel-close" onClick={togglePanel}>
-            ✕
+          <button
+            className="app__panel-close"
+            onClick={togglePanel}
+            aria-label="Close panel"
+          >
+            <Icon name="close" size={16} />
           </button>
         </div>
         <div className="app__panel-content">

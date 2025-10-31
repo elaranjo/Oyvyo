@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import TabBar, { Tab } from './TabBar';
 import BookmarkBar from './BookmarkBar';
 import Icon from './Icon';
+import TextInput from './TextInput';
 
 interface NativeBrowserViewProps {
   onNavigate?: (url: string) => void;
@@ -228,7 +229,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
             disabled={!canGoBack}
             title="Go back"
           >
-            <Icon name="back" category="navigation" size={20} />
+            <Icon name="back" size={20} />
           </button>
           <button
             className="browser-view__nav-button"
@@ -236,21 +237,21 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
             disabled={!canGoForward}
             title="Go forward"
           >
-            <Icon name="forward" category="navigation" size={20} />
+            <Icon name="forward" size={20} />
           </button>
           <button
             className="browser-view__nav-button"
             onClick={handleRefresh}
             title="Refresh"
           >
-            <Icon name="refresh" category="navigation" size={20} />
+            <Icon name="refresh" size={20} />
           </button>
           <button
             className="browser-view__nav-button browser-view__devtools-button"
             onClick={handleToggleDevTools}
             title="Toggle DevTools (F12)"
           >
-            <Icon name="puzzle" category="ui" size={20} />
+            <Icon name="devtools" size={20} />
           </button>
           {onNavigate && (
             <>
@@ -262,23 +263,12 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
                 }}
                 title="AI Assistant (Ctrl+K)"
               >
-                <Icon name="water_drop" category="aqua" size={20} />
-              </button>
-              <button
-                className="browser-view__nav-button browser-view__settings-button"
-                onClick={() => {
-                  const event = new CustomEvent('openAIPanel', { detail: 'settings' });
-                  window.dispatchEvent(event);
-                }}
-                title="Settings"
-              >
-                <Icon name="settings" category="ui" size={20} />
+                <Icon name="water_drop" size={20} />
               </button>
             </>
           )}
         </div>
-        <input
-          type="text"
+        <TextInput
           className="browser-view__url-bar"
           value={url}
           onChange={(e) => setUrl(e.target.value)}

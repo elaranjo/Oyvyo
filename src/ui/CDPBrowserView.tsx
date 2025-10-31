@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import TextInput from './TextInput';
 
 interface CDPBrowserViewProps {
   onNavigate?: (url: string) => void;
@@ -193,8 +194,7 @@ export const CDPBrowserView: React.FC<CDPBrowserViewProps> = ({ onNavigate }) =>
             {connectionStatus === 'connected' ? '🟢' : '🔴'} CDP
           </div>
         </div>
-        <input
-          type="text"
+        <TextInput
           className="browser-view__url-bar"
           value={url}
           onChange={(e) => setUrl(e.target.value)}

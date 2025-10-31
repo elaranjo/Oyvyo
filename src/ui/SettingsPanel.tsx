@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { BookmarkManager } from './BookmarkManager';
+import TextInput from './TextInput';
+import SelectInput from './SelectInput';
 
 export interface AgentModelConfig {
   controller: string;
@@ -152,14 +154,29 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           <>
             <label>
               Select Browser Profile
-              <select onChange={(e) => setSelectedBrowser(browsers[parseInt(e.target.value)])}>
-                <option value="">-- Select a browser --</option>
-                {browsers.map((browser, index) => (
-                  <option key={index} value={index}>
-                    {browser.browser} - {browser.profileName}
-                  </option>
-                ))}
-              </select>
+              <SelectInput
+                options={[
+                  { value: '', label: '-- Select a browser --' },
+                  ...browsers.map((browser, index) => ({
+                    value: `${index}`,
+                    label: `${browser.browser} - ${browser.profileName}`,
+                  })),
+                ]}
+                value={
+                  selectedBrowser
+                    ? `${browsers.findIndex((browser) => browser === selectedBrowser)}`
+                    : ''
+                }
+                onChange={(optionValue) => {
+                  if (optionValue === '') {
+                    setSelectedBrowser(null);
+                  } else {
+                    const browser = browsers[parseInt(optionValue, 10)];
+                    setSelectedBrowser(browser ?? null);
+                  }
+                }}
+                placeholder="-- Select a browser --"
+              />
             </label>
             <button 
               onClick={handleImport} 
@@ -177,8 +194,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
       <label>
         Ollama API URL
-        <input
-          type="text"
+        <TextInput
+          type="url"
           value={settings.ollamaUrl}
           onChange={(event) => handleOllamaUrlChange(event.target.value)}
           placeholder="https://api.ollama.cloud/api/generate"
@@ -188,7 +205,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         <legend>Models</legend>
         <label>
           Controller
-          <input
+          <TextInput
             type="text"
             value={settings.models.controller}
             onChange={(event) => handleModelChange('controller', event.target.value)}
@@ -196,7 +213,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         </label>
         <label>
           Perception
-          <input
+          <TextInput
             type="text"
             value={settings.models.perception}
             onChange={(event) => handleModelChange('perception', event.target.value)}
@@ -204,7 +221,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         </label>
         <label>
           Action
-          <input
+          <TextInput
             type="text"
             value={settings.models.action}
             onChange={(event) => handleModelChange('action', event.target.value)}
@@ -212,7 +229,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         </label>
         <label>
           Planning
-          <input
+          <TextInput
             type="text"
             value={settings.models.planning}
             onChange={(event) => handleModelChange('planning', event.target.value)}

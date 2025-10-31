@@ -53,14 +53,14 @@ export const TabBar: React.FC<TabBarProps> = ({
               }}
               title="Close tab"
             >
-              <Icon name="close_tab" category="tabs" size={14} />
+              <Icon name="close" size={14} />
             </button>
           </div>
         ))}
       </div>
       <div className="tab-bar__drag-spacer" />
       <button className="tab-bar__new-tab" onClick={onNewTab} title="New tab (Ctrl+T)">
-        <Icon name="new_tab" category="tabs" size={18} />
+        <Icon name="plus" size={18} />
       </button>
     </div>
   );

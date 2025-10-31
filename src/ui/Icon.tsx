@@ -1,101 +1,119 @@
-import React from 'react';
+import React, { ReactElement, ReactNode } from 'react';
 
 interface IconProps {
   name: string;
-  category?: 'navigation' | 'tabs' | 'security' | 'bookmarks' | 'menu' | 'actions' | 'ui' | 'aqua';
   size?: number;
   className?: string;
   style?: React.CSSProperties;
 }
 
-/**
- * Icon component for Aqua Flow Design System
- * Renders inline SVG for proper color control via currentColor
- */
-const Icon: React.FC<IconProps> = ({ 
-  name, 
-  category = 'ui', 
-  size = 24, 
-  className = '', 
-  style = {} 
-}) => {
-  // Map of icon names to their SVG paths
-  const iconPaths: Record<string, string> = {
-    // Navigation
-    'back': 'M19 12H5M12 19l-7-7 7-7',
-    'forward': 'M5 12h14M12 5l7 7-7 7',
-    'refresh': 'M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2',
-    'home': 'M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
-    'history': 'M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',
-    
-    // Tabs
-    'new_tab': 'M12 5v14m-7-7h14',
-    'close_tab': 'M18 6L6 18M6 6l12 12',
-    
-    // Security
-    'lock': 'M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zM7 11V7a5 5 0 0 1 10 0v4',
-    'unlock': 'M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zM7 11V7a5 5 0 0 1 9.9-1',
-    'shield': 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
-    
-    // Bookmarks
-    'star': 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z',
-    'star_filled': 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z',
-    
-    // Menu
-    'menu': 'M3 12h18M3 6h18M3 18h18',
-    'more_vertical': 'M12 12h.01M12 6h.01M12 18h.01',
-    'more_horizontal': 'M12 12h.01M6 12h.01M18 12h.01',
-    
-    // Actions
-    'download': 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-5l5 5 5-5m-5 5V3',
-    'upload': 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m14-7l-5-5-5 5m5-5v12',
-    'share': 'M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4m4-4v13',
-    'print': 'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z',
-    
-    // UI
-    'search': 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35',
-    'settings': 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
-    'zoom_in': 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35M11 8v6m-3-3h6',
-    'zoom_out': 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35M8 11h6',
-    'eye': 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z',
-    'eye_off': 'M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1l22 22',
-    'puzzle': 'M19.439 15.439v4.122a1.44 1.44 0 0 1-1.439 1.439h-4.122m0-14.122V2.756a1.44 1.44 0 0 0-1.439-1.439h-4.122m0 14.122v4.122a1.44 1.44 0 0 1-1.439 1.439H2.756',
-    
-    // Aqua
-    'water_drop': 'M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z',
-    'waves': 'M2 12c.6-.6 1.5-1 2.5-1s1.9.4 2.5 1c.6.6 1.5 1 2.5 1s1.9-.4 2.5-1c.6-.6 1.5-1 2.5-1s1.9.4 2.5 1c.6.6 1.5 1 2.5 1s1.9-.4 2.5-1M2 18c.6-.6 1.5-1 2.5-1s1.9.4 2.5 1c.6.6 1.5 1 2.5 1s1.9-.4 2.5-1c.6-.6 1.5-1 2.5-1s1.9.4 2.5 1c.6.6 1.5 1 2.5 1s1.9-.4 2.5-1',
-    
-    // Additional icons
-    'send': 'M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z',
-    'user': 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
-    'bot': 'M12 8V4m0 0H8m4 0h4M3 12a9 9 0 0 1 9-9m-9 9a9 9 0 0 0 9 9m-9-9h18m-9-9a9 9 0 0 1 9 9m-9-9v18m9-9a9 9 0 0 1-9 9',
-    'close': 'M18 6L6 18M6 6l12 12',
-  };
+const BASE_PROPS: React.SVGProps<SVGSVGElement> = {
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.75,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+};
 
-  const pathData = iconPaths[name] || iconPaths['search'];
-  const fill = name === 'star_filled' ? 'currentColor' : 'none';
+const createIcon = (
+  children: ReactNode,
+  customProps: Partial<React.SVGProps<SVGSVGElement>> = {}
+): ReactElement =>
+  React.createElement('svg', { ...BASE_PROPS, ...customProps }, children);
 
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill={fill}
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={`icon ${className}`}
-      style={{
-        display: 'inline-block',
-        verticalAlign: 'middle',
-        ...style
-      }}
-    >
-      <path d={pathData} />
-    </svg>
-  );
+const ICON_MAP: Record<string, ReactElement> = {
+  back: createIcon(<path d="M15 18l-6-6 6-6" />),
+  forward: createIcon(<path d="M9 6l6 6-6 6" />),
+  refresh: createIcon(
+    <>
+      <polyline points="23 4 23 10 17 10" />
+      <polyline points="1 20 1 14 7 14" />
+      <path d="M3.51 9a9 9 0 0 1 14.13-3.36L23 10" />
+      <path d="M20.49 15a9 9 0 0 1-14.13 3.36L1 14" />
+    </>
+  ),
+  home: createIcon(
+    <>
+      <path d="M3 10L12 3L21 10" />
+      <path d="M5 10V21H19V10" />
+    </>
+  ),
+  eye: createIcon(
+    <>
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  eye_off: createIcon(
+    <>
+      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a20.3 20.3 0 0 1 5.1-6.35" />
+      <path d="M1 1l22 22" />
+      <path d="M9.88 9.88A3 3 0 0 0 12 15a3 3 0 0 0 2.12-.88" />
+    </>
+  ),
+  settings: createIcon(
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l0 0a2 2 0 1 1-2.83 2.83l0 0a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v0a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l0 0a2 2 0 1 1-2.83-2.83l0 0a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h0a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l0 0a2 2 0 1 1 2.83-2.83l0 0a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v0a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l0 0a2 2 0 1 1 2.83 2.83l0 0a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h0a1.65 1.65 0 0 0-1.51 1z" />
+    </>
+  ),
+  profile: createIcon(
+    <>
+      <circle cx="12" cy="7" r="4" />
+      <path d="M5.5 21a6.5 6.5 0 0 1 13 0" />
+    </>
+  ),
+  close: createIcon(
+    <>
+      <line x1="18" y1="6" x2="6" y2="18" />
+      <line x1="6" y1="6" x2="18" y2="18" />
+    </>
+  ),
+  plus: createIcon(
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="4" />
+      <line x1="12" y1="8" x2="12" y2="16" />
+      <line x1="8" y1="12" x2="16" y2="12" />
+    </>
+  ),
+  puzzle: createIcon(
+    <path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.611a2.404 2.404 0 0 1-1.705.706 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z" />,
+    { strokeWidth: 2 }
+  ),
+  water_drop: createIcon(
+    <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />,
+    { strokeWidth: 2 }
+  ),
+  devtools: createIcon(
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9 9l-3 3 3 3" />
+      <path d="M15 9l3 3-3 3" />
+      <path d="M12 8v8" />
+    </>
+  ),
+  send: createIcon(
+    <>
+      <path d="M22 2L11 13" />
+      <path d="M22 2l-7 20-4-9-9-4z" />
+    </>
+  ),
+};
+
+const Icon: React.FC<IconProps> = ({ name, size = 24, className = '', style = {} }) => {
+  const icon = ICON_MAP[name] || ICON_MAP.settings;
+
+  return React.cloneElement(icon, {
+    width: size,
+    height: size,
+    className: `icon ${className}`,
+    style: {
+      display: 'inline-block',
+      verticalAlign: 'middle',
+      ...style
+    }
+  });
 };
 
 export default Icon;

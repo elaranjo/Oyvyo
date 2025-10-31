@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import Icon from './Icon';
+import TextInput from './TextInput';
 
 export interface ChatMessage {
   id: string;
@@ -54,14 +56,14 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         )}
       </div>
       <form className="chat-panel__form" onSubmit={handleSubmit}>
-        <input
-          type="text"
+        <TextInput
           value={draft}
           placeholder="Describe the goal or action…"
           onChange={(event) => setDraft(event.target.value)}
+          className="chat-panel__input"
         />
         <button type="submit" disabled={!draft.trim()}>
-          Send
+          <Icon name="send" size={18} />
         </button>
       </form>
     </section>

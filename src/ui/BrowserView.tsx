@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import TextInput from './TextInput';
 
 interface BrowserViewProps {
   onNavigate?: (url: string) => void;
@@ -146,8 +147,7 @@ export const BrowserView: React.FC<BrowserViewProps> = ({ onNavigate }) => {
             {isLoading ? '⏸' : '↻'}
           </button>
         </div>
-        <input
-          type="text"
+        <TextInput
           className="browser-view__url-bar"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
