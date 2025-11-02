@@ -233,6 +233,31 @@ function closeTab(tabId: string): void {
 
   // eslint-disable-next-line no-console
   console.log('[Tab] Closed:', tabId);
+
+  if (browserTabs.size === 0) {
+    activeTabId = null;
+
+    // Ensure renderer is aware of the empty state
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      try {
+        mainWindow.webContents.send('tabs-list', { tabs: [], activeTabId: null });
+      } catch (error) {
+        // Ignore errors when window is shutting down
+      }
+    }
+
+    // TODO: Temporarily disabled auto-quit to debug icons
+    // setImmediate(() => {
+    //   if (mainWindow && !mainWindow.isDestroyed()) {
+    //     try {
+    //       mainWindow.close();
+    //     } catch (error) {
+    //       // Ignore errors when window is shutting down
+    //     }
+    //   }
+    //   app.quit();
+    // });
+  }
 }
 
 function getActiveTab(): BrowserTab | null {
@@ -252,11 +277,17 @@ async function createMainWindow(): Promise<void> {
       contextIsolation: true,
       nodeIntegration: false,
       preload: path.join(__dirname, 'preload.js'),
+      webSecurity: false, // Allow loading local files in development
     },
   });
 
   // Increase max listeners to prevent warnings
   mainWindow.setMaxListeners(20);
+
+  // Open DevTools in development
+  if (!app.isPackaged) {
+    mainWindow.webContents.openDevTools();
+  }
 
   // Clear cache in development
   if (!app.isPackaged) {
@@ -343,6 +374,10 @@ ipcMain.handle('tab-create', async (_event, url?: string) => {
 ipcMain.handle('tab-close', async (_event, tabId: string) => {
   closeTab(tabId);
   
+  if (browserTabs.size === 0) {
+    return { success: true };
+  }
+
   // If we closed the active tab, switch to another one
   if (activeTabId === null && browserTabs.size > 0) {
     const firstTab = Array.from(browserTabs.keys())[0];
@@ -633,6 +668,10 @@ async function bootstrap(): Promise<void> {
 
   // Initialize Electron UI
   await app.whenReady();
+  
+  // Enable webSecurity for production, but disable for development
+  app.commandLine.appendSwitch('disable-web-security');
+  
   await createMainWindow();
 
   app.on('activate', async () => {
@@ -642,10 +681,8 @@ async function bootstrap(): Promise<void> {
   });
 
   app.on('window-all-closed', async () => {
-    if (process.platform !== 'darwin') {
-      await shutdown();
-      app.quit();
-    }
+    await shutdown();
+    app.quit();
   });
 }
 

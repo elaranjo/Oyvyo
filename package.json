@@ -11,12 +11,14 @@
   "scripts": {
     "clean": "rimraf dist",
     "copy:ui": "ts-node src/scripts/copy_ui_assets.ts",
+    "generate:icons": "ts-node src/scripts/generate_icons.ts",
+    "watch:icons": "ts-node src/scripts/watch_icons.ts",
     "build:ui": "npm run copy:ui && esbuild src/ui/index.tsx --bundle --outfile=dist/ui/bundle.js --format=esm --loader:.ts=ts --loader:.tsx=tsx --loader:.css=css --sourcemap",
     "typecheck": "tsc --noEmit",
-    "build": "npm run clean && npm run build:ui && tsc -p tsconfig.json",
+    "build": "npm run clean && npm run build:ui && tsc -p tsconfig.json && npm run generate:icons",
     "dev:backend": "tsc --watch --preserveWatchOutput & electron .",
     "dev:ui": "esbuild src/ui/index.tsx --bundle --outfile=dist/ui/bundle.js --format=esm --loader:.ts=ts --loader:.tsx=tsx --loader:.css=css --sourcemap --watch",
-    "dev": "concurrently \"npm:dev:backend\" \"npm:dev:ui\"",
+    "dev": "concurrently \"npm:dev:backend\" \"npm:dev:ui\" \"npm:watch:icons\"",
     "start": "node dist/main.js",
     "lint": "eslint \"src/**/*.{ts,tsx}\"",
     "test": "vitest run"
