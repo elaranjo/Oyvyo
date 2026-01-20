@@ -2,10 +2,10 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 
-const container = document.getElementById('aether-root');
+const container = document.getElementById('abytu-root');
 
 if (!container) {
-  throw new Error('Root container #aether-root not found');
+  throw new Error('Root container #abytu-root not found');
 }
 
 const root = createRoot(container);

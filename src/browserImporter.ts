@@ -146,9 +146,9 @@ export function detectBrowsers(): BrowserProfile[] {
             const itemPath = path.join(basePath, item);
             const bookmarksPath = path.join(itemPath, 'Bookmarks');
             const historyPath = path.join(itemPath, 'History');
-            
+
             if (fs.existsSync(bookmarksPath) || fs.existsSync(historyPath)) {
-              const profileName = item === 'Default' ? 'Default' : item.replace('Profile ', 'Profile ');
+              const profileName = item === 'Default' ? 'Default' : item;
               profiles.push({
                 browser: browser.charAt(0).toUpperCase() + browser.slice(1),
                 profileName,
@@ -229,7 +229,7 @@ export async function importBrowserData(profile: BrowserProfile): Promise<Import
   const history: HistoryItem[] = [];
 
   const browserLower = profile.browser.toLowerCase();
-  
+
   if (['chrome', 'edge', 'opera', 'brave'].includes(browserLower)) {
     bookmarks = importChromiumBookmarks(profile.profilePath);
   } else if (browserLower === 'firefox') {

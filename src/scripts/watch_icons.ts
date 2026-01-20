@@ -2,8 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { spawn } from 'child_process';
 
-const ICONS_DIR = path.join(__dirname, '../../dist/ui/assets/icons/svg');
-const GENERATE_SCRIPT = path.join(__dirname, 'generate_icons.ts');
+const ICONS_DIR = path.join('', '../../dist/ui/assets/icons/svg');
+const GENERATE_SCRIPT = path.join('./', 'generate_icons.ts');
 
 // Função para executar o script de geração de ícones
 function generateIcons() {

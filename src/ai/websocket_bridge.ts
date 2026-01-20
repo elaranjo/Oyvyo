@@ -1,18 +1,33 @@
 import WebSocket, { WebSocketServer } from 'ws';
 import type { ServerOptions } from 'ws';
-import type { ActionCommand } from '../agents/action_agent';
 import { ActionAgent } from '../agents/action_agent';
+import type { ActionCommand } from '../agents/action_agent';
+import type { ActionQueueSnapshot } from '../agents/action_queue';
+import type {
+  AssistantProgressEvent,
+  CommandExecutionSummary,
+} from './assistant_response';
 
 export interface BridgeServerOptions extends ServerOptions {
   port: number;
 }
 
+export type BridgeMessageType = 'chat' | 'action' | 'status' | 'settings';
+
 export interface BridgeMessage {
-  type: 'chat' | 'action' | 'status';
+  type: BridgeMessageType;
   text?: string;
   command?: ActionCommand;
   mode?: 'AI' | 'USER';
   lastAction?: string;
+  busy?: boolean;
+  thinking?: string;
+  plan?: ActionCommand[];
+  execution?: CommandExecutionSummary[];
+  success?: boolean;
+  progress?: AssistantProgressEvent;
+  queue?: ActionQueueSnapshot;
+  data?: unknown;
 }
 
 /**
@@ -26,20 +41,23 @@ export class WebSocketBridge {
   private readonly sockets = new Set<WebSocket>();
   private remoteConnection?: WebSocket;
   private statusHandler?: (message: BridgeMessage, origin: WebSocket) => void;
+  private chatHandler?: (message: string, origin: WebSocket) => Promise<void>;
+  private settingsHandler?: (settings: unknown, origin: WebSocket) => Promise<void>;
 
   constructor(options: { agent: ActionAgent }) {
     this.agent = options.agent;
   }
 
-  public startServer(options: BridgeServerOptions): void {
+  public startServer(options: BridgeServerOptions & { host?: string }): void {
     if (this.server) {
       return;
     }
-    this.server = new WebSocketServer(options);
+    const { host = '127.0.0.1', ...serverOptions } = options;
+    this.server = new WebSocketServer({ ...serverOptions, host });
     this.server.on('connection', (socket) => this.registerSocket(socket));
     this.server.on('listening', () => {
       // eslint-disable-next-line no-console
-      console.info(`[WebSocketBridge] Listening on port ${options.port}`);
+      console.info(`[WebSocketBridge] Listening on ${host}:${options.port}`);
     });
   }
 
@@ -69,12 +87,32 @@ export class WebSocketBridge {
     }
   }
 
-  public sendStatus(payload: { mode: 'AI' | 'USER'; lastAction?: string }): void {
+  public sendStatus(payload: {
+    mode: 'AI' | 'USER';
+    lastAction?: string;
+    busy?: boolean;
+    thinking?: string;
+    plan?: ActionCommand[];
+    execution?: CommandExecutionSummary[];
+    success?: boolean;
+    progress?: AssistantProgressEvent;
+    queue?: ActionQueueSnapshot;
+  }): void {
     this.broadcast({ type: 'status', ...payload });
   }
 
   public onStatus(handler: (message: BridgeMessage, origin: WebSocket) => void): void {
     this.statusHandler = handler;
+  }
+
+  public onChat(handler: (message: string, origin: WebSocket) => Promise<void>): void {
+    this.chatHandler = handler;
+  }
+
+  public onSettings(
+    handler: (settings: unknown, origin: WebSocket) => Promise<void>,
+  ): void {
+    this.settingsHandler = handler;
   }
 
   public stop(): void {
@@ -98,16 +136,38 @@ export class WebSocketBridge {
     try {
       const payload = JSON.parse(raw) as BridgeMessage;
       if (payload.type === 'chat' && payload.text) {
-        await this.agent.interpret(payload.text);
+        if (this.chatHandler) {
+          await this.chatHandler(payload.text, origin);
+        } else {
+          await this.agent.interpret(payload.text);
+        }
+        this.forwardMessage(payload, origin);
       } else if (payload.type === 'action' && payload.command) {
         await this.agent.execute(payload.command);
       } else if (payload.type === 'status') {
         this.statusHandler?.(payload, origin);
         this.forwardStatus(payload, origin);
+      } else if (payload.type === 'settings' && payload.data) {
+        if (this.settingsHandler) {
+          await this.settingsHandler(payload.data, origin);
+        }
+        this.forwardMessage(payload, origin);
       }
     } catch (error) {
       // eslint-disable-next-line no-console
       console.warn('[WebSocketBridge] Failed to handle message', error);
+    }
+  }
+
+  private forwardMessage(message: BridgeMessage, origin: WebSocket): void {
+    const data = JSON.stringify(message);
+    for (const socket of this.sockets) {
+      if (socket !== origin && socket.readyState === WebSocket.OPEN) {
+        socket.send(data);
+      }
+    }
+    if (this.remoteConnection && this.remoteConnection !== origin && this.remoteConnection.readyState === WebSocket.OPEN) {
+      this.remoteConnection.send(data);
     }
   }
 

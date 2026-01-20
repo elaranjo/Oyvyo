@@ -32,6 +32,10 @@ contextBridge.exposeInMainWorld('electronBrowser', {
   // Browser import
   detectBrowsers: () => ipcRenderer.invoke('browser-import-detect'),
   importBrowserData: (profile: any) => ipcRenderer.invoke('browser-import-data', profile),
+  // Agents
+  getAgentStatus: () => ipcRenderer.invoke('agent-status'),
+  runBrowserActions: (actions: BrowserActionPayload[]) =>
+    ipcRenderer.invoke('agent-browser-run', actions),
   
   // Tab events
   onTabsUpdated: (callback: (data: any) => void) => {
@@ -50,3 +54,11 @@ contextBridge.exposeInMainWorld('electronBrowser', {
     return () => ipcRenderer.removeListener('tab-messages-updated', handler);
   },
 });
+
+type BrowserActionPayload =
+  | { type: 'goto'; url: string }
+  | { type: 'waitFor'; selector: string; timeoutMs?: number }
+  | { type: 'click'; selector: string; waitForVisible?: boolean }
+  | { type: 'type'; selector: string; text: string; submit?: boolean; replace?: boolean }
+  | { type: 'scroll'; selector?: string; amount?: number }
+  | { type: 'pause'; durationMs: number };

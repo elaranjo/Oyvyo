@@ -40,6 +40,7 @@ export interface VirtualDeviceController {
  */
 export class AIControl implements VirtualDeviceController {
   private mode: ControlMode = 'USER';
+  private robot: any = null;
 
   public getMode(): ControlMode {
     return this.mode;
@@ -50,33 +51,66 @@ export class AIControl implements VirtualDeviceController {
   }
 
   public async initVirtualDevices(): Promise<void> {
-    // TODO(offline): Wire this up to your platform HID stack.
-    // eslint-disable-next-line no-console
-    console.info('[AIControl] initVirtualDevices() called — stub implementation.');
+    try {
+      this.robot = require('robotjs');
+      console.info('[AIControl] robotjs initialized.');
+
+      // Configurar delay e velocidade padrão
+      this.robot.setMouseDelay(2);
+      this.robot.setKeyboardDelay(2);
+
+    } catch (error) {
+      console.error('[AIControl] Failed to initialize robotjs:', error);
+      this.robot = null;
+    }
   }
 
   public moveMouseRel(dx: number, dy: number): void {
-    // TODO(offline): emit relative mouse events via HID libraries.
-    // eslint-disable-next-line no-console
-    console.info('[AIControl] moveMouseRel stub', { dx, dy });
+    if (!this.robot) return;
+
+    try {
+      const mouse = this.robot.getMousePos();
+      this.robot.moveMouse(mouse.x + dx, mouse.y + dy);
+      console.info('[AIControl] moveMouseRel', { dx, dy, to: { x: mouse.x + dx, y: mouse.y + dy } });
+    } catch (err) {
+      console.error('[AIControl] moveMouseRel failed', err);
+    }
   }
 
   public click(button: 'left' | 'right' | 'middle'): void {
-    // TODO(offline): emit button events via HID libraries.
-    // eslint-disable-next-line no-console
-    console.info('[AIControl] click stub', { button });
+    if (!this.robot) return;
+
+    try {
+      // Mapear botões se necessário, robotjs usa strings
+      this.robot.mouseClick(button);
+      console.info('[AIControl] click', { button });
+    } catch (err) {
+      console.error('[AIControl] click failed', err);
+    }
   }
 
   public typeKey(key: string): void {
-    // TODO(offline): emit keyboard events via HID libraries.
-    // eslint-disable-next-line no-console
-    console.info('[AIControl] typeKey stub', { key });
+    if (!this.robot) return;
+
+    try {
+      // Mapeamento básico para teclas especiais pode ser necessário
+      const specialKeys: Record<string, string> = {
+        '\n': 'enter',
+        'Enter': 'enter',
+        'Initial': 'enter', // Comum em alguns contextos
+      };
+
+      const mappedKey = specialKeys[key] || key;
+      this.robot.keyTap(mappedKey);
+      console.info('[AIControl] typeKey', { key, mappedKey });
+    } catch (err) {
+      console.error('[AIControl] typeKey failed', err);
+    }
   }
 
   public async shutdown(): Promise<void> {
-    // TODO(offline): tear down virtual devices and release handles.
-    // eslint-disable-next-line no-console
-    console.info('[AIControl] shutdown() called — stub implementation.');
+    this.robot = null;
+    console.info('[AIControl] shutdown() called.');
   }
 }
 

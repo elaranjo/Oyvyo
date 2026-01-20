@@ -1,7 +1,7 @@
 {
-  "name": "aether-browser",
+  "name": "ybytu",
   "version": "0.1.0",
-  "description": "Scaffold for Aether Browser: Chromium-based automation with AI agents and UI control stubs.",
+  "description": "Scaffold for Ybytu: Chromium-based automation with AI agents and UI control stubs.",
   "license": "MIT",
   "main": "dist/main.js",
   "type": "commonjs",
@@ -24,9 +24,13 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@mlc-ai/web-llm": "^0.2.79",
+    "@mlc-ai/web-tokenizers": "^0.1.6",
     "chrome-remote-interface": "^0.33.0",
+    "ollama": "^0.6.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "robotjs": "^0.6.0",
     "ws": "^8.17.0"
   },
   "devDependencies": {
@@ -38,6 +42,7 @@
     "@types/ws": "^8.5.10",
     "@typescript-eslint/eslint-plugin": "^7.2.0",
     "@typescript-eslint/parser": "^7.2.0",
+    "@webgpu/types": "^0.1.66",
     "concurrently": "^8.2.2",
     "electron": "^39.0.0",
     "esbuild": "^0.20.2",

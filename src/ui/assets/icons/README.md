@@ -1,4 +1,4 @@
-# 🎯 Ícones do Aether Browser
+# 🎯 Ícones do Ybytu Browser
 
 ## 📁 Estrutura de Diretórios
 

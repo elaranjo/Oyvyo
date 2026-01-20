@@ -12,7 +12,7 @@ export interface BookmarkFolder {
   bookmarks: Bookmark[];
 }
 
-const STORAGE_KEY = 'aether-bookmarks';
+const STORAGE_KEY = 'abytu-bookmarks';
 
 export class BookmarkManager {
   static getAll(): Bookmark[] {

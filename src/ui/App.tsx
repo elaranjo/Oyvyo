@@ -1,15 +1,15 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ChatPanel, { ChatMessage } from './ChatPanel';
 import SettingsPanel, { SettingsState } from './SettingsPanel';
 import NativeBrowserView from './NativeBrowserView';
 import Icon from './Icon';
 import './styles.css';
 
-const SETTINGS_KEY = 'aether-browser-settings';
-const DEFAULT_WS_URL = 'ws://localhost:9424';
+const SETTINGS_KEY = 'abytu-browser-settings';
+const DEFAULT_WS_URL = 'ws://127.0.0.1:9424';
 
 const DEFAULT_SETTINGS: SettingsState = {
-  ollamaUrl: 'https://api.ollama.cloud/api/generate',
+  ollamaUrl: 'https://ollama.com',
   models: {
     controller: 'llama3.1',
     perception: 'mistral',
@@ -18,6 +18,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   },
   simulateHuman: true,
   aiControlEnabled: false,
+  apiKey: undefined,
   aiControlConsentAt: undefined,
 };
 
@@ -34,16 +35,36 @@ const loadSettings = (): SettingsState => {
   }
 };
 
+const normalizeChatMessage = (message: any): ChatMessage => {
+  const baseId = typeof message?.id === 'string' ? message.id : `msg-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const role = message?.role === 'assistant' ? 'assistant' : 'user';
+  const content = typeof message?.content === 'string' ? message.content : typeof message?.text === 'string' ? message.text : '';
+  const plan = Array.isArray(message?.plan) ? message.plan : [];
+  const currentStep = typeof message?.currentStep === 'number' ? message.currentStep : undefined;
+  const mode = typeof message?.mode === 'string' ? message.mode : undefined;
+  return {
+    id: baseId,
+    role,
+    content,
+    thinking: typeof message?.thinking === 'string' ? message.thinking : undefined,
+    plan,
+    currentStep,
+    mode,
+  };
+};
+
 export const App: React.FC = () => {
   const [settings, setSettings] = useState<SettingsState>(() => loadSettings());
   const socketRef = useRef<WebSocket | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
-  const [mode, setMode] = useState<'USER' | 'AI'>('USER');
-  const [lastAction, setLastAction] = useState<string | undefined>();
   const [connectionStatus, setConnectionStatus] = useState<
     'connecting' | 'open' | 'closed' | 'error'
   >('connecting');
+  const [agentBusy, setAgentBusy] = useState(false);
+  const [lastAgentAction, setLastAgentAction] = useState<string | null>(null);
+  const [lastThinking, setLastThinking] = useState<string | null>(null);
+  const [isThinkingOpen, setIsThinkingOpen] = useState(false);
   const [isPanelOpen, setIsPanelOpen] = useState(false);
   const [panelView, setPanelView] = useState<'chat' | 'settings'>('chat');
   const [panelWidth, setPanelWidth] = useState(400); // Default 400px
@@ -54,68 +75,113 @@ export const App: React.FC = () => {
   }, [settings]);
 
   useEffect(() => {
-    const ws = new WebSocket(DEFAULT_WS_URL);
-    socketRef.current = ws;
+    let reconnectDelay = 1000;
+    let reconnectTimer: number | undefined;
+    let shouldReconnect = true;
 
-    ws.onopen = () => setConnectionStatus('open');
-    ws.onclose = () => setConnectionStatus('closed');
-    ws.onerror = () => setConnectionStatus('error');
-    ws.onmessage = (event) => {
-      try {
-        const payload = JSON.parse(event.data?.toString() ?? '{}');
-        if (payload.type === 'status') {
-          if (payload.mode === 'AI' || payload.mode === 'USER') {
-            setMode(payload.mode);
-          }
-          if (typeof payload.lastAction === 'string') {
-            setLastAction(payload.lastAction);
-          }
-        } else if (payload.type === 'chat' && typeof payload.text === 'string') {
-          setMessages((prev) => [
-            ...prev,
-            {
+    const connect = () => {
+      setConnectionStatus('connecting');
+      const ws = new WebSocket(DEFAULT_WS_URL);
+      socketRef.current = ws;
+
+      ws.onopen = () => {
+        reconnectDelay = 1000;
+        setConnectionStatus('open');
+      };
+      ws.onclose = () => {
+        setConnectionStatus('closed');
+        if (!shouldReconnect) {
+          return;
+        }
+        reconnectTimer = window.setTimeout(() => {
+          reconnectDelay = Math.min(reconnectDelay * 1.5, 10_000);
+          connect();
+        }, reconnectDelay);
+      };
+      ws.onerror = () => {
+        setConnectionStatus('error');
+        ws.close();
+      };
+      ws.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data?.toString() ?? '{}');
+          if (payload.type === 'status') {
+            if (payload.mode === 'AI' || payload.mode === 'USER') {
+              // mode is updated in status but not used locally
+            }
+            if (typeof payload.lastAction === 'string') {
+              setLastAgentAction(payload.lastAction);
+            }
+            if (typeof payload.busy === 'boolean') {
+              setAgentBusy(payload.busy);
+            }
+          } else if (payload.type === 'chat' && typeof payload.text === 'string') {
+            const normalized = normalizeChatMessage({
               id: `assistant-${Date.now()}`,
               role: 'assistant',
-              text: payload.text,
-            },
-          ]);
+              content: payload.text,
+              plan: payload.plan,
+              currentStep: payload.currentStep,
+              mode: payload.mode,
+              thinking: payload.thinking,
+            });
+            setMessages((prev) => [...prev, normalized]);
+            if (typeof payload.thinking === 'string') {
+              setLastThinking(payload.thinking);
+              setIsThinkingOpen(false);
+            }
+          }
+        } catch (error) {
+          // eslint-disable-next-line no-console
+          console.warn('[UI] Failed to parse socket payload', error);
         }
-      } catch (error) {
-        // eslint-disable-next-line no-console
-        console.warn('[UI] Failed to parse socket payload', error);
-      }
+      };
     };
 
+    connect();
+
     return () => {
-      ws.close();
+      shouldReconnect = false;
+      if (reconnectTimer) {
+        window.clearTimeout(reconnectTimer);
+      }
+      socketRef.current?.close();
     };
   }, []);
 
-  const sendPayload = (payload: unknown) => {
+  const sendPayload = useCallback((payload: unknown) => {
     if (!socketRef.current || socketRef.current.readyState !== WebSocket.OPEN) {
       return;
     }
     socketRef.current.send(JSON.stringify(payload));
-  };
+  }, []);
 
-  const handleSendMessage = async (text: string) => {
-    if (!activeTabId) return;
-
-    const message: ChatMessage = {
-      id: `user-${Date.now()}`,
-      role: 'user',
-      text,
-    };
-    
-    // Add to local state
-    setMessages((prev) => [...prev, message]);
-    
-    // Save to tab
-    if (window.electronBrowser) {
-      await window.electronBrowser.addTabMessage(activeTabId, message);
+  const handleSendMessage = (text: string) => {
+    if (!activeTabId) {
+      return;
     }
-    
-    // Send to WebSocket
+
+    // Adicionar mensagem do usuário imediatamente
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `user-${Date.now()}`,
+        role: 'user',
+        content: text,
+      },
+    ]);
+
+    if (!socketRef.current || socketRef.current.readyState !== WebSocket.OPEN) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `system-${Date.now()}`,
+          role: 'assistant',
+          content: 'Unable to send message: WebSocket is not connected.',
+        },
+      ]);
+      return;
+    }
     sendPayload({ type: 'chat', text });
   };
 
@@ -127,27 +193,15 @@ export const App: React.FC = () => {
         data: { mode: enabled ? 'AI' : 'USER' },
       },
     });
-    sendPayload({
-      type: 'status',
-      mode: enabled ? 'AI' : 'USER',
-      lastAction: enabled ? 'consent:ai-control:on' : 'consent:ai-control:off',
-    });
+    sendPayload({ type: 'settings', data: { ...settings, aiControlEnabled: enabled } });
   };
 
   const handleToggleSimulateHuman = (enabled: boolean) => {
     sendPayload({
-      type: 'status',
-      mode,
-      lastAction: enabled ? 'simulate-human:on' : 'simulate-human:off',
+      type: 'settings',
+      data: { ...settings, simulateHuman: enabled },
     });
   };
-
-  const statusBanner = useMemo(() => {
-    if (!lastAction) {
-      return mode === 'AI' ? 'AI mode enabled' : 'User mode';
-    }
-    return `${mode} • last: ${lastAction}`;
-  }, [mode, lastAction]);
 
   const handleNavigate = (url: string) => {
     sendPayload({
@@ -159,41 +213,38 @@ export const App: React.FC = () => {
     });
   };
 
-  const togglePanel = () => {
-    const newState = !isPanelOpen;
-    setIsPanelOpen(newState);
-    
-    // Update BrowserView layout
-    if (window.electronBrowser) {
-      window.electronBrowser.updateLayout(newState ? panelWidth : 0);
+  useEffect(() => {
+    if (connectionStatus === 'open') {
+      sendPayload({ type: 'settings', data: settings });
     }
-  };
+  }, [connectionStatus, sendPayload, settings]);
 
-  const openChat = () => {
+  const syncLayout = useCallback(
+    (open: boolean) => {
+      if (window.electronBrowser) {
+        window.electronBrowser.updateLayout(open ? panelWidth : 0);
+      }
+    },
+    [panelWidth],
+  );
+
+  const togglePanel = useCallback(() => {
+    const newOpen = !isPanelOpen;
+    setIsPanelOpen(newOpen);
+    syncLayout(newOpen);
+  }, [isPanelOpen, syncLayout]);
+
+  const openChat = useCallback(() => {
     setIsPanelOpen(true);
     setPanelView('chat');
-    // Update BrowserView layout
-    if (window.electronBrowser) {
-      window.electronBrowser.updateLayout(panelWidth);
-    }
-  };
+    syncLayout(true);
+  }, [syncLayout]);
 
-  const openSettings = () => {
+  const openSettings = useCallback(() => {
     setIsPanelOpen(true);
     setPanelView('settings');
-    // Update BrowserView layout
-    if (window.electronBrowser) {
-      window.electronBrowser.updateLayout(panelWidth);
-    }
-  };
-
-  const closePanel = () => {
-    setIsPanelOpen(false);
-    // Update BrowserView layout (panel width = 0)
-    if (window.electronBrowser) {
-      window.electronBrowser.updateLayout(0);
-    }
-  };
+    syncLayout(true);
+  }, [syncLayout]);
 
   // Listen for panel open events from browser toolbar
   useEffect(() => {
@@ -209,14 +260,20 @@ export const App: React.FC = () => {
     return () => {
       window.removeEventListener('openAIPanel', handleOpenPanel as EventListener);
     };
-  }, []);
+  }, [openChat, openSettings]);
 
   // Load messages when active tab changes
   useEffect(() => {
     if (!activeTabId || !window.electronBrowser) return;
 
     window.electronBrowser.getTabMessages(activeTabId).then(({ messages: tabMessages }) => {
-      setMessages(tabMessages);
+      const normalized = Array.isArray(tabMessages) ? tabMessages.map(normalizeChatMessage) : [];
+      setMessages(normalized);
+      const latestThinking = [...normalized]
+        .reverse()
+        .find((message) => message.role === 'assistant' && typeof message.thinking === 'string')?.thinking;
+      setLastThinking(latestThinking ?? null);
+      setIsThinkingOpen(false);
     });
   }, [activeTabId]);
 
@@ -231,7 +288,8 @@ export const App: React.FC = () => {
     // Listen for tab message updates
     const cleanupMessagesUpdated = window.electronBrowser.onTabMessagesUpdated(({ tabId, messages: updatedMessages }) => {
       if (tabId === activeTabId) {
-        setMessages(updatedMessages);
+        const normalized = Array.isArray(updatedMessages) ? updatedMessages.map(normalizeChatMessage) : [];
+        setMessages(normalized);
       }
     });
 
@@ -251,7 +309,7 @@ export const App: React.FC = () => {
       const maxWidth = window.innerWidth * 0.5; // 50% max
       const clampedWidth = Math.max(minWidth, Math.min(newWidth, maxWidth));
       setPanelWidth(clampedWidth);
-      
+
       // Update BrowserView layout in real-time
       if (window.electronBrowser && isPanelOpen) {
         window.electronBrowser.updateLayout(clampedWidth);
@@ -278,7 +336,7 @@ export const App: React.FC = () => {
   return (
     <div className="app">
       {/* Browser View */}
-      <div 
+      <div
         className="app__browser"
         style={{
           width: isPanelOpen ? `calc(100% - ${panelWidth}px)` : '100%',
@@ -289,7 +347,7 @@ export const App: React.FC = () => {
       </div>
 
       {/* Panel */}
-      <div 
+      <div
         className={`app__panel ${isPanelOpen ? 'app__panel--open' : ''}`}
         style={{
           width: isPanelOpen ? `${panelWidth}px` : '0px',
@@ -300,7 +358,7 @@ export const App: React.FC = () => {
         }}
       >
         {/* Resize Handle */}
-        <div 
+        <div
           className="app__panel-resize-handle"
           onMouseDown={handleResizeStart}
         />
@@ -333,9 +391,13 @@ export const App: React.FC = () => {
           {panelView === 'chat' && (
             <ChatPanel
               messages={messages}
-              mode={mode}
               onSendMessage={handleSendMessage}
               connectionStatus={connectionStatus}
+              agentBusy={agentBusy}
+              lastAction={lastAgentAction}
+              lastThinking={lastThinking}
+              thinkingOpen={isThinkingOpen}
+              onToggleThinking={() => setIsThinkingOpen((prev) => !prev)}
             />
           )}
           {panelView === 'settings' && (

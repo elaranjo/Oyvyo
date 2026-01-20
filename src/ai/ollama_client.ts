@@ -1,0 +1,223 @@
+import { Ollama } from 'ollama';
+
+export interface OllamaClientOptions {
+  baseUrl: string;
+  defaultModel: string;
+  defaultStream?: boolean;
+  defaultOptions?: Record<string, unknown>;
+  apiKey?: string;
+}
+
+export interface OllamaGenerateRequest {
+  prompt: string;
+  model?: string;
+  stream?: boolean;
+  options?: Record<string, unknown>;
+  format?: string;
+}
+
+export interface OllamaGenerateResult {
+  response: string;
+}
+
+export interface OllamaChatMessage {
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+}
+
+export interface OllamaChatRequest {
+  model?: string;
+  messages: OllamaChatMessage[];
+  stream?: boolean;
+  options?: Record<string, unknown>;
+  format?: string;
+}
+
+export interface OllamaChatResult {
+  response: string;
+}
+
+export class OllamaClient {
+  private baseUrl: string;
+  private defaultModel: string;
+  private defaultStream: boolean;
+  private defaultOptions: Record<string, unknown>;
+  private apiKey?: string;
+  private client: Ollama;
+
+  constructor(options: OllamaClientOptions) {
+    this.baseUrl = this.normaliseHost(options.baseUrl);
+    this.defaultModel = options.defaultModel;
+    this.defaultStream = options.defaultStream ?? false;
+    this.defaultOptions = options.defaultOptions ?? {};
+    this.apiKey = options.apiKey?.trim() || undefined;
+    this.client = this.createClient();
+  }
+
+  public updateDefaults(options: Partial<OllamaClientOptions>): void {
+    let shouldRefreshClient = false;
+
+    if (options.baseUrl) {
+      const normalised = this.normaliseHost(options.baseUrl);
+      if (normalised !== this.baseUrl) {
+        this.baseUrl = normalised;
+        shouldRefreshClient = true;
+      }
+    }
+    if (options.defaultModel) {
+      this.defaultModel = options.defaultModel;
+    }
+    if (typeof options.defaultStream === 'boolean') {
+      this.defaultStream = options.defaultStream;
+    }
+    if (options.defaultOptions) {
+      this.defaultOptions = options.defaultOptions;
+    }
+    if (Object.prototype.hasOwnProperty.call(options, 'apiKey')) {
+      const nextKey = options.apiKey?.trim() || undefined;
+      if (nextKey !== this.apiKey) {
+        this.apiKey = nextKey;
+        shouldRefreshClient = true;
+      }
+    }
+
+    if (shouldRefreshClient) {
+      this.client = this.createClient();
+    }
+  }
+
+  public async generate(request: OllamaGenerateRequest): Promise<OllamaGenerateResult> {
+    const model = request.model ?? this.defaultModel;
+    const stream = request.stream ?? this.defaultStream;
+    const mergedOptions = {
+      ...this.defaultOptions,
+      ...(request.options ?? {}),
+    };
+    const options = Object.keys(mergedOptions).length > 0 ? mergedOptions : undefined;
+    const format = request.format;
+
+    try {
+      if (stream) {
+        let aggregated = '';
+        const iterator = await this.client.generate({
+          model,
+          prompt: request.prompt,
+          stream: true,
+          options,
+          format,
+        });
+        for await (const part of iterator) {
+          if (typeof part.response === 'string') {
+            aggregated += part.response;
+          }
+        }
+        return { response: aggregated.trim() };
+      }
+
+      const result = await this.client.generate({
+        model,
+        prompt: request.prompt,
+        stream: false,
+        options,
+        format,
+      });
+
+      if (!result || typeof result.response !== 'string') {
+        throw new Error('[OllamaClient] Unexpected response payload');
+      }
+
+      return { response: result.response.trim() };
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : typeof error === 'string' ? error : 'Unknown error';
+      throw new Error(`[OllamaClient] ${message}`);
+    }
+  }
+
+  public async chat(request: OllamaChatRequest): Promise<OllamaChatResult> {
+    const model = request.model ?? this.defaultModel;
+    const stream = request.stream ?? this.defaultStream;
+    const mergedOptions = {
+      ...this.defaultOptions,
+      ...(request.options ?? {}),
+    };
+    const options = Object.keys(mergedOptions).length > 0 ? mergedOptions : undefined;
+    const format = request.format;
+
+    try {
+      if (stream) {
+        let aggregated = '';
+        const response = await this.client.chat({
+          model,
+          messages: request.messages,
+          stream: true,
+          options,
+          format,
+        });
+        for await (const part of response) {
+          if (part.message && typeof part.message.content === 'string') {
+            aggregated += part.message.content;
+          }
+        }
+        return { response: aggregated.trim() };
+      }
+
+      const result = await this.client.chat({
+        model,
+        messages: request.messages,
+        stream: false,
+        options,
+        format,
+      });
+
+      if (!result || !result.message || typeof result.message.content !== 'string') {
+        throw new Error('[OllamaClient] Unexpected chat response payload');
+      }
+
+      return { response: result.message.content.trim() };
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : typeof error === 'string' ? error : 'Unknown error';
+      throw new Error(`[OllamaClient] ${message}`);
+    }
+  }
+
+  public async listModels(): Promise<string[]> {
+    try {
+      const response = await this.client.list();
+      return response.models.map((m) => m.name);
+    } catch (error) {
+      console.error('[OllamaClient] Failed to list models:', error);
+      return [];
+    }
+  }
+
+  private createClient(): Ollama {
+    const headers = this.apiKey
+      ? {
+        Authorization: `Bearer ${this.apiKey}`,
+      }
+      : undefined;
+
+    return new Ollama({
+      host: this.baseUrl,
+      headers,
+    });
+  }
+
+  private normaliseHost(input: string): string {
+    const trimmed = input.trim();
+    if (!trimmed) {
+      return 'https://ollama.com';
+    }
+
+    let host = trimmed.replace(/\/+$/, '');
+    const generateSuffix = '/api/generate';
+    if (host.endsWith(generateSuffix)) {
+      host = host.slice(0, -generateSuffix.length);
+    }
+    return host || 'https://ollama.com';
+  }
+}
+
+export default OllamaClient;

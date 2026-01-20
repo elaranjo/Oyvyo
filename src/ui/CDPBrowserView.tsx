@@ -17,7 +17,6 @@ export const CDPBrowserView: React.FC<CDPBrowserViewProps> = ({ onNavigate }) =>
   useEffect(() => {
     // Connect to WebSocket bridge to communicate with CDP
     const ws = new WebSocket('ws://localhost:9424');
-    let cdpConnected = false;
 
     ws.onopen = () => {
       // Check CDP status
@@ -40,11 +39,10 @@ export const CDPBrowserView: React.FC<CDPBrowserViewProps> = ({ onNavigate }) =>
     ws.onmessage = (event) => {
       try {
         const payload = JSON.parse(event.data);
-        
+
         if (payload.type === 'cdpStatus') {
           // CDP connection status response
           if (payload.connected) {
-            cdpConnected = true;
             setConnectionStatus('connected');
             // Request initial navigation
             ws.send(JSON.stringify({
@@ -79,8 +77,6 @@ export const CDPBrowserView: React.FC<CDPBrowserViewProps> = ({ onNavigate }) =>
           }
         }
       } catch (error) {
-        // eslint-disable-next-line no-console
-        console.error('[CDPBrowserView] Failed to parse message:', error);
       }
     };
 
@@ -93,7 +89,7 @@ export const CDPBrowserView: React.FC<CDPBrowserViewProps> = ({ onNavigate }) =>
     if (!url) return;
 
     setIsLoading(true);
-    
+
     // Normalize URL
     let targetUrl = url.trim();
     if (!targetUrl.match(/^[a-zA-Z]+:\/\//)) {
@@ -105,7 +101,7 @@ export const CDPBrowserView: React.FC<CDPBrowserViewProps> = ({ onNavigate }) =>
     }
 
     setCurrentUrl(targetUrl);
-    
+
     if (onNavigate) {
       onNavigate(targetUrl);
     }

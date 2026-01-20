@@ -8,56 +8,16 @@ interface NativeBrowserViewProps {
   onNavigate?: (url: string) => void;
 }
 
-// Extend Window interface to include our electron API
-declare global {
-  interface Window {
-    electronBrowser?: {
-      navigate: (url: string) => Promise<{ success: boolean }>;
-      goBack: () => Promise<{ success: boolean }>;
-      goForward: () => Promise<{ success: boolean }>;
-      reload: () => Promise<{ success: boolean }>;
-      getURL: () => Promise<{ url: string }>;
-      setBounds: (bounds: { x: number; y: number; width: number; height: number }) => Promise<{ success: boolean }>;
-      updateLayout: (panelWidth: number) => Promise<{ success: boolean }>;
-      openDevTools: () => Promise<{ success: boolean }>;
-      closeDevTools: () => Promise<{ success: boolean }>;
-      toggleDevTools: () => Promise<{ success: boolean; isOpen?: boolean }>;
-      show: () => Promise<{ success: boolean }>;
-      hide: () => Promise<{ success: boolean }>;
-      createTab: (url?: string) => Promise<{ success: boolean; tabId: string }>;
-      closeTab: (tabId: string) => Promise<{ success: boolean }>;
-      switchTab: (tabId: string) => Promise<{ success: boolean }>;
-      getTabList: () => Promise<{ tabs: Tab[]; activeTabId: string | null }>;
-      getTabMessages: (tabId: string) => Promise<{ messages: any[] }>;
-      addTabMessage: (tabId: string, message: any) => Promise<{ success: boolean }>;
-      clearTabMessages: (tabId: string) => Promise<{ success: boolean }>;
-      detectBrowsers: () => Promise<{ success: boolean; browsers?: any[] }>;
-      importBrowserData: (profile: any) => Promise<{ success: boolean; data?: any; error?: string }>;
-      onTabsUpdated: (callback: (data: { tabs: Tab[]; activeTabId: string | null }) => void) => () => void;
-      onTabUpdated: (callback: (data: { id: string; url: string; title: string }) => void) => () => void;
-      onTabMessagesUpdated: (callback: (data: { tabId: string; messages: any[] }) => void) => () => void;
-    };
-  }
-}
-
 export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState('https://www.google.com');
-  const [isLoading, setIsLoading] = useState(false);
-  const [canGoBack, setCanGoBack] = useState(false);
-  const [canGoForward, setCanGoForward] = useState(false);
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
 
   useEffect(() => {
     // Show browser view when component mounts
-    // eslint-disable-next-line no-console
-    console.log('[NativeBrowserView] Component mounted, electronBrowser available:', !!window.electronBrowser);
     if (window.electronBrowser) {
-      window.electronBrowser.show().then(() => {
-        // eslint-disable-next-line no-console
-        console.log('[NativeBrowserView] BrowserView shown');
-      });
+      window.electronBrowser.show();
     }
 
     // Handle F12 key for DevTools
@@ -82,8 +42,6 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
   const handleNavigate = async () => {
     if (!url || !window.electronBrowser) return;
 
-    setIsLoading(true);
-
     // Normalize URL
     let targetUrl = url.trim();
     if (!targetUrl.match(/^[a-zA-Z]+:\/\//)) {
@@ -100,10 +58,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
         onNavigate(targetUrl);
       }
     } catch (error) {
-      // eslint-disable-next-line no-console
       console.error('Navigation failed:', error);
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -167,7 +122,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
     window.electronBrowser.getTabList().then(({ tabs: initialTabs, activeTabId: initialActiveTabId }) => {
       setTabs(initialTabs);
       setActiveTabId(initialActiveTabId);
-      
+
       // Update URL from active tab
       if (initialActiveTabId) {
         const activeTab = initialTabs.find(t => t.id === initialActiveTabId);
@@ -181,8 +136,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
     const handleTabsUpdated = ({ tabs: updatedTabs, activeTabId: updatedActiveTabId }: any) => {
       setTabs(updatedTabs);
       setActiveTabId(updatedActiveTabId);
-      
-      // Update URL from active tab
+
       if (updatedActiveTabId) {
         const activeTab = updatedTabs.find((t: any) => t.id === updatedActiveTabId);
         if (activeTab) {
@@ -193,11 +147,10 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
 
     // Listen for individual tab updates
     const handleTabUpdated = ({ id, url: tabUrl }: any) => {
-      setTabs(prevTabs => 
+      setTabs(prevTabs =>
         prevTabs.map(t => t.id === id ? { ...t, url: tabUrl } : t)
       );
-      
-      // Update URL bar if this is the active tab
+
       if (id === activeTabId) {
         setUrl(tabUrl);
       }
@@ -226,7 +179,6 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
           <button
             className="browser-view__nav-button"
             onClick={handleGoBack}
-            disabled={!canGoBack}
             title="Go back"
           >
             <Icon name="back" size={20} />
@@ -234,7 +186,6 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
           <button
             className="browser-view__nav-button"
             onClick={handleGoForward}
-            disabled={!canGoForward}
             title="Go forward"
           >
             <Icon name="forward" size={20} />
@@ -287,7 +238,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
         }}
       >
         <div className="browser-view__overlay-message">
-          Browser content is rendered here by Electron's native BrowserView
+          Browser content is rendered here by Electron&apos;s native BrowserView
         </div>
       </div>
     </div>

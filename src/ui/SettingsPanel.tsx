@@ -15,7 +15,9 @@ export interface SettingsState {
   models: AgentModelConfig;
   simulateHuman: boolean;
   aiControlEnabled: boolean;
+  apiKey?: string;
   aiControlConsentAt?: string;
+  useEmbeddedModels?: boolean;
 }
 
 export interface SettingsPanelProps {
@@ -23,18 +25,33 @@ export interface SettingsPanelProps {
   onSettingsChange: (settings: SettingsState) => void;
   onToggleAiControl: (enabled: boolean) => void;
   onToggleSimulateHuman: (enabled: boolean) => void;
+  onToggleEmbeddedModels?: (enabled: boolean) => void;
 }
+
 
 export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   settings,
   onSettingsChange,
   onToggleAiControl,
   onToggleSimulateHuman,
+  onToggleEmbeddedModels,
 }) => {
   const [browsers, setBrowsers] = useState<any[]>([]);
   const [selectedBrowser, setSelectedBrowser] = useState<any>(null);
   const [importing, setImporting] = useState(false);
   const [importStatus, setImportStatus] = useState<string>('');
+  const [availableModels, setAvailableModels] = useState<string[]>([]);
+
+  // Fetch available models
+  useEffect(() => {
+    if (window.electron?.ipcRenderer) {
+      window.electron.ipcRenderer.invoke('ollama-list-models').then((result: any) => {
+        if (result.success && Array.isArray(result.models)) {
+          setAvailableModels(result.models);
+        }
+      });
+    }
+  }, []);
 
   // Detect browsers on mount
   useEffect(() => {
@@ -55,25 +72,25 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       { title: 'MDN Web Docs', url: 'https://developer.mozilla.org' },
       { title: 'YouTube', url: 'https://www.youtube.com' },
     ];
-    
+
     const count = BookmarkManager.import(testBookmarks);
     setImportStatus(`Added ${count} test bookmarks!`);
   };
 
   const handleImport = async () => {
     if (!selectedBrowser || !window.electronBrowser?.importBrowserData) return;
-    
+
     setImporting(true);
     setImportStatus('Importing...');
-    
+
     try {
       const result = await window.electronBrowser.importBrowserData(selectedBrowser);
       if (result.success) {
         const { bookmarks } = result.data;
-        
+
         // Save bookmarks using BookmarkManager
         const importedCount = BookmarkManager.import(bookmarks);
-        
+
         if (importedCount > 0) {
           setImportStatus(`Imported ${importedCount} new bookmarks successfully! (${bookmarks.length - importedCount} duplicates skipped)`);
         } else {
@@ -114,6 +131,16 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     onToggleSimulateHuman(checked);
   };
 
+  const handleEmbeddedModelsToggle = (checked: boolean) => {
+    onSettingsChange({
+      ...settings,
+      useEmbeddedModels: checked,
+    });
+    if (onToggleEmbeddedModels) {
+      onToggleEmbeddedModels(checked);
+    }
+  };
+
   const handleAiControlToggle = (checked: boolean) => {
     if (checked) {
       const confirmed = window.confirm(
@@ -140,11 +167,11 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   return (
     <section className="settings-panel">
       <h2>Settings</h2>
-      
+
       {/* Browser Import Section */}
       <fieldset>
         <legend>Import Browser Data</legend>
-        <button 
+        <button
           onClick={handleAddTestBookmarks}
           style={{ marginBottom: '1rem' }}
         >
@@ -178,8 +205,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 placeholder="-- Select a browser --"
               />
             </label>
-            <button 
-              onClick={handleImport} 
+            <button
+              onClick={handleImport}
               disabled={!selectedBrowser || importing}
               style={{ marginTop: '0.5rem' }}
             >
@@ -198,43 +225,59 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           type="url"
           value={settings.ollamaUrl}
           onChange={(event) => handleOllamaUrlChange(event.target.value)}
-          placeholder="https://api.ollama.cloud/api/generate"
+          placeholder="https://ollama.com"
+        />
+      </label>
+      <label>
+        Ollama API Key
+        <TextInput
+          type="password"
+          value={settings.apiKey ?? ''}
+          onChange={(event) => onSettingsChange({
+            ...settings,
+            apiKey: event.target.value.trim() || undefined,
+          })}
+          placeholder="sk-..."
         />
       </label>
       <fieldset>
         <legend>Models</legend>
-        <label>
-          Controller
-          <TextInput
-            type="text"
-            value={settings.models.controller}
-            onChange={(event) => handleModelChange('controller', event.target.value)}
-          />
-        </label>
-        <label>
-          Perception
-          <TextInput
-            type="text"
-            value={settings.models.perception}
-            onChange={(event) => handleModelChange('perception', event.target.value)}
-          />
-        </label>
-        <label>
-          Action
-          <TextInput
-            type="text"
-            value={settings.models.action}
-            onChange={(event) => handleModelChange('action', event.target.value)}
-          />
-        </label>
-        <label>
-          Planning
-          <TextInput
-            type="text"
-            value={settings.models.planning}
-            onChange={(event) => handleModelChange('planning', event.target.value)}
-          />
-        </label>
+        <p style={{ fontSize: '0.9em', color: '#666', marginBottom: '1rem' }}>
+          Select the AI models to power each agent role. Models are detected from your local Ollama installation.
+        </p>
+
+        {['controller', 'perception', 'action', 'planning'].map((role) => (
+          <label key={role}>
+            {role.charAt(0).toUpperCase() + role.slice(1)} Model
+            {availableModels.length > 0 ? (
+              <SelectInput
+                options={[
+                  { value: '', label: '-- Select a model --' },
+                  ...availableModels.map(m => ({ value: m, label: m }))
+                ]}
+                value={availableModels.findIndex(m => m === settings.models[role as keyof AgentModelConfig]).toString()}
+                onChange={(indexStr) => {
+                  const model = availableModels[parseInt(indexStr)];
+                  if (model) handleModelChange(role as keyof AgentModelConfig, model);
+                }}
+                placeholder={settings.models[role as keyof AgentModelConfig] || "-- Select a model --"}
+              />
+            ) : (
+              <TextInput
+                type="text"
+                value={settings.models[role as keyof AgentModelConfig]}
+                onChange={(event) => handleModelChange(role as keyof AgentModelConfig, event.target.value)}
+                placeholder="e.g. qwen3-vl:8b"
+              />
+            )}
+          </label>
+        ))}
+
+        {availableModels.length === 0 && (
+          <div style={{ padding: '10px', background: '#f8f9fa', borderRadius: '4px', fontSize: '0.85em', marginTop: '10px' }}>
+            <strong>Note:</strong> Could not detect local models. Make sure Ollama is running safely. You can still type the model name manually above.
+          </div>
+        )}
       </fieldset>
       <div className="settings-panel__toggles">
         <label>
@@ -244,6 +287,14 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             onChange={(event) => handleSimulateHumanToggle(event.target.checked)}
           />
           Simulate human interaction (DOM)
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={settings.useEmbeddedModels ?? true}
+            onChange={(event) => handleEmbeddedModelsToggle(event.target.checked)}
+          />
+          Use embedded models (WebGPU)
         </label>
         <label className="settings-panel__toggle-warning">
           <input

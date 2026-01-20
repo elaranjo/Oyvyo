@@ -20,6 +20,51 @@ export class HumanInteraction {
     this.notifyPointer = options.pointerUpdateCallback;
   }
 
+  public async replaceText(text: string): Promise<boolean> {
+    const evaluation = await this.client.Runtime.evaluate({
+      expression: `
+        (() => {
+          const active = document.activeElement;
+          if (!active) {
+            return { success: false };
+          }
+          const metadata: { success: boolean; length: number } = {
+            success: false,
+            length: 0,
+          };
+          if ('value' in active) {
+            const input = active as HTMLInputElement | HTMLTextAreaElement;
+            metadata.success = true;
+            metadata.length = input.value.length;
+            return metadata;
+          }
+          if (active.isContentEditable) {
+            metadata.success = true;
+            metadata.length = active.textContent?.length ?? 0;
+            return metadata;
+          }
+          return metadata;
+        })();
+      `,
+      awaitPromise: false,
+    });
+
+    const payload = evaluation.result.value as
+      | { success: boolean; length: number }
+      | undefined;
+
+    if (!payload?.success) {
+      return false;
+    }
+
+    if (payload.length > 0) {
+      await this.deleteCharacters(payload.length);
+    }
+
+    await this.typeText(text);
+    return true;
+  }
+
   /**
    * Move the virtual cursor to an absolute viewport position.
    * @param x Horizontal coordinate in CSS pixels.
@@ -72,13 +117,35 @@ export class HumanInteraction {
         type: 'keyDown',
         text: char,
         unmodifiedText: char,
+        key: char,
       });
       await this.client.Input.dispatchKeyEvent({
         type: 'keyUp',
         text: char,
         unmodifiedText: char,
+        key: char,
       });
     }
+  }
+
+  /**
+   * Press the Enter key using low-level key events, matching a real keyboard action.
+   */
+  public async pressEnter(): Promise<void> {
+    await this.client.Input.dispatchKeyEvent({
+      type: 'keyDown',
+      key: 'Enter',
+      code: 'Enter',
+      windowsVirtualKeyCode: 13,
+      nativeVirtualKeyCode: 13,
+    });
+    await this.client.Input.dispatchKeyEvent({
+      type: 'keyUp',
+      key: 'Enter',
+      code: 'Enter',
+      windowsVirtualKeyCode: 13,
+      nativeVirtualKeyCode: 13,
+    });
   }
 
   /**
@@ -128,6 +195,25 @@ export class HumanInteraction {
       `,
       awaitPromise: false,
     });
+  }
+
+  private async deleteCharacters(count: number): Promise<void> {
+    for (let index = 0; index < count; index += 1) {
+      await this.client.Input.dispatchKeyEvent({
+        type: 'keyDown',
+        key: 'Backspace',
+        code: 'Backspace',
+        windowsVirtualKeyCode: 8,
+        nativeVirtualKeyCode: 8,
+      });
+      await this.client.Input.dispatchKeyEvent({
+        type: 'keyUp',
+        key: 'Backspace',
+        code: 'Backspace',
+        windowsVirtualKeyCode: 8,
+        nativeVirtualKeyCode: 8,
+      });
+    }
   }
 }
 

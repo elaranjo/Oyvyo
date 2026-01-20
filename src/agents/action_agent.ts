@@ -2,76 +2,102 @@ import type WebSocket from 'ws';
 import { AIControl, ControlMode } from '../ai/ai_control_mode';
 import { HumanInteraction } from '../ai/human_interaction';
 import type { BrowserManager } from '../core/browser_manager';
+import type { ResultSelector } from '../ai/result_selector';
+import { ActionQueue, type ActionQueueSnapshot } from './action_queue';
 
 export type ActionCommand =
   | {
-      type: 'click';
-      data: {
-        x?: number;
-        y?: number;
-        button?: 'left' | 'right' | 'middle';
-      };
-    }
-  | {
-      type: 'move';
-      data:
-        | {
-            x: number;
-            y: number;
-            relative?: false;
-          }
-        | {
-            dx: number;
-            dy: number;
-            relative: true;
-          };
-    }
-  | {
-      type: 'scroll';
-      data: {
-        amount: number;
-      };
-    }
-  | {
-      type: 'type';
-      data: {
-        text: string;
-      };
-    }
-  | {
-      type: 'toggleMode';
-      data: {
-        mode: ControlMode;
-      };
-    }
-  | {
-      type: 'navigate';
-      data: {
-        url: string;
-      };
-    }
-  | {
-      type: 'goBack';
-      data?: Record<string, never>;
-    }
-  | {
-      type: 'goForward';
-      data?: Record<string, never>;
-    }
-  | {
-      type: 'reload';
-      data?: Record<string, never>;
-    }
-  | {
-      type: 'checkCDP';
-      data?: Record<string, never>;
+    type: 'click';
+    data: {
+      x?: number;
+      y?: number;
+      button?: 'left' | 'right' | 'middle';
     };
+  }
+  | {
+    type: 'move';
+    data:
+    | {
+      x: number;
+      y: number;
+      relative?: false;
+    }
+    | {
+      dx: number;
+      dy: number;
+      relative: true;
+    };
+  }
+  | {
+    type: 'scroll';
+    data: {
+      amount: number;
+    };
+  }
+  | {
+    type: 'replaceText';
+    data: {
+      text: string;
+      submit?: boolean;
+    };
+  }
+  | {
+    type: 'type';
+    data: {
+      text: string;
+      submit?: boolean;
+    };
+  }
+  | {
+    type: 'toggleMode';
+    data: {
+      mode: ControlMode;
+    };
+  }
+  | {
+    type: 'navigate';
+    data: {
+      url: string;
+    };
+  }
+  | {
+    type: 'goBack';
+    data?: Record<string, never>;
+  }
+  | {
+    type: 'goForward';
+    data?: Record<string, never>;
+  }
+  | {
+    type: 'reload';
+    data?: Record<string, never>;
+  }
+  | {
+    type: 'checkCDP';
+    data?: Record<string, never>;
+  }
+  | {
+    type: 'clickResult';
+    data: {
+      index: number;
+    };
+  };
 
 export interface ActionAgentOptions {
   aiControl: AIControl;
   humanInteraction: HumanInteraction;
   browserManager?: BrowserManager;
-  statusPublisher?: (payload: Record<string, unknown>) => void;
+  resultSelector?: ResultSelector;
+  statusPublisher?: (payload: ActionAgentStatusPayload) => void;
+}
+
+export interface ActionAgentStatusPayload {
+  type?: string;
+  mode?: ControlMode;
+  lastAction?: string;
+  busy?: boolean;
+  queue?: ActionQueueSnapshot;
+  [key: string]: unknown;
 }
 
 /**
@@ -82,15 +108,29 @@ export class ActionAgent {
   private readonly aiControl: AIControl;
   private readonly humanInteraction: HumanInteraction;
   private readonly browserManager?: BrowserManager;
+  private readonly resultSelector?: ResultSelector;
   private readonly sockets = new Set<WebSocket>();
-  private readonly publishStatus?: (payload: Record<string, unknown>) => void;
+  private readonly publishStatus?: (payload: ActionAgentStatusPayload) => void;
   private pointerPosition = { x: 0, y: 0 };
+  private readonly actionQueue: ActionQueue;
+  private lastAction?: string;
+  private lastQueueSnapshot?: ActionQueueSnapshot;
 
   constructor(options: ActionAgentOptions) {
     this.aiControl = options.aiControl;
     this.humanInteraction = options.humanInteraction;
     this.browserManager = options.browserManager;
+    this.resultSelector = options.resultSelector;
     this.publishStatus = options.statusPublisher;
+
+    this.actionQueue = new ActionQueue(async (command) => this.performCommand(command), {
+      maxHistory: 50,
+    });
+    this.actionQueue.onSnapshot((snapshot) => {
+      this.lastQueueSnapshot = snapshot;
+      this.emitStatus({ queue: snapshot });
+    });
+    this.emitStatus();
   }
 
   /**
@@ -117,16 +157,12 @@ export class ActionAgent {
   }
 
   /**
-   * Interpret a free-form textual instruction, transform it into an ActionCommand,
-   * and execute it.
+   * interpret previously had programmatic heuristics to parse intent.
+   * This has been removed in favor of pure LLM-driven actions.
    */
   public async interpret(message: string): Promise<ActionCommand | null> {
-    const command = this.parseIntent(message);
-    if (!command) {
-      return null;
-    }
-    await this.execute(command);
-    return command;
+    console.warn('[ActionAgent] Programmatic interpretation is disabled. Use the LLM planning flow.', message);
+    return null;
   }
 
   /**
@@ -134,6 +170,32 @@ export class ActionAgent {
    * or the AIControl stubs, depending on the current operating mode.
    */
   public async execute(command: ActionCommand): Promise<void> {
+    await this.actionQueue.enqueue(command);
+  }
+
+  private emitStatus(extra: Partial<ActionAgentStatusPayload> = {}): void {
+    const snapshot =
+      extra.queue ?? this.lastQueueSnapshot ?? this.actionQueue.snapshot();
+    if (snapshot) {
+      this.lastQueueSnapshot = snapshot;
+    }
+
+    const busy =
+      extra.busy ??
+      (snapshot ? snapshot.isProcessing || snapshot.pending.length > 0 : false);
+
+    const payload: ActionAgentStatusPayload = {
+      type: 'status',
+      mode: (extra.mode as ControlMode | undefined) ?? this.aiControl.getMode(),
+      lastAction: extra.lastAction ?? this.lastAction,
+      busy,
+      queue: snapshot,
+      ...extra,
+    };
+    this.publishStatus?.(payload);
+  }
+
+  private async performCommand(command: ActionCommand): Promise<void> {
     let lastAction: string = command.type;
     let activeMode = this.aiControl.getMode();
     switch (command.type) {
@@ -159,19 +221,76 @@ export class ActionAgent {
         }
         break;
       case 'click': {
-        const { x, y, button = 'left' } = command.data;
+        const { x, y, button = 'left', selector } = command.data as { x?: number; y?: number; button?: 'left' | 'right' | 'middle'; selector?: string };
+
+        // Se tiver seletor, tentar resolver para coordenadas
+        let targetX = x;
+        let targetY = y;
+
+        if (selector && this.browserManager) {
+          const coords = await this.browserManager.resolveSelector(selector);
+          if (coords) {
+            targetX = coords.x;
+            targetY = coords.y;
+            console.log(`[ActionAgent] Resolved selector "${selector}" to (${targetX}, ${targetY})`);
+          } else {
+            console.warn(`[ActionAgent] Could not resolve selector "${selector}"`);
+          }
+        }
+
+        if (typeof targetX !== 'number' || typeof targetY !== 'number') {
+          console.warn('[ActionAgent] Click command missing coordinates and selector failed or was absent. Falling back to current pointer position:', this.pointerPosition);
+          targetX = this.pointerPosition.x;
+          targetY = this.pointerPosition.y;
+        }
+
         if (activeMode === 'AI') {
+          // Se tiver coordenadas, mover antes de clicar
+          this.pointerPosition = { x: targetX, y: targetY };
           this.aiControl.click(button);
         } else {
-          if (typeof x === 'number' && typeof y === 'number') {
-            this.pointerPosition = { x, y };
-            await this.humanInteraction.moveMouse(x, y);
-          }
+          // Modo USER (HID real)
+          this.pointerPosition = { x: targetX, y: targetY };
+          await this.humanInteraction.moveMouse(targetX, targetY);
           await this.humanInteraction.click(
-            x ?? undefined,
-            y ?? undefined,
+            targetX,
+            targetY,
             button,
           );
+        }
+        break;
+      }
+      case 'clickResult': {
+        const { index } = command.data as { index: number };
+
+        if (!this.resultSelector) {
+          console.warn('[ActionAgent] ResultSelector not available for clickResult');
+          break;
+        }
+
+        const result = await this.resultSelector.selectResultByIndex(index);
+        if (!result) {
+          console.warn(`[ActionAgent] Could not find search result with index ${index}`);
+          break;
+        }
+
+        if (result.position) {
+          const targetX = result.position.x;
+          const targetY = result.position.y;
+
+          console.log(`[ActionAgent] Clicking search result ${index} at (${targetX}, ${targetY})`);
+
+          this.pointerPosition = { x: targetX, y: targetY };
+
+          if (activeMode === 'AI') {
+            this.aiControl.click('left');
+          } else {
+            await this.humanInteraction.moveMouse(targetX, targetY);
+            await this.humanInteraction.click(targetX, targetY, 'left');
+          }
+        } else if (result.url) {
+          console.log(`[ActionAgent] No position for result ${index}, navigating to ${result.url}`);
+          await this.execute({ type: 'navigate', data: { url: result.url } });
         }
         break;
       }
@@ -181,14 +300,38 @@ export class ActionAgent {
         await this.humanInteraction.scrollSmooth(amount);
         break;
       }
+      case 'replaceText': {
+        const { text, submit } = command.data;
+        const replaced = await this.humanInteraction.replaceText(text);
+        if (!replaced) {
+          await this.humanInteraction.typeText(text);
+        }
+        if (submit) {
+          if (activeMode === 'AI') {
+            this.aiControl.typeKey('\n');
+          } else {
+            await this.humanInteraction.pressEnter();
+          }
+          lastAction = `${lastAction}:submit`;
+        }
+        break;
+      }
       case 'type': {
-        const { text } = command.data;
+        const { text, submit } = command.data;
         if (activeMode === 'AI') {
           for (const char of text.split('')) {
             this.aiControl.typeKey(char);
           }
         } else {
           await this.humanInteraction.typeText(text);
+        }
+        if (submit) {
+          if (activeMode === 'AI') {
+            this.aiControl.typeKey('\n');
+          } else {
+            await this.humanInteraction.pressEnter();
+          }
+          lastAction = `${lastAction}:submit`;
         }
         break;
       }
@@ -265,67 +408,8 @@ export class ActionAgent {
 
     // Keep mode fresh in case downstream toggled state during execution.
     activeMode = this.aiControl.getMode();
-    this.publishStatus?.({ type: 'status', mode: activeMode, lastAction });
-  }
-
-  /**
-   * Lightweight heuristics to translate natural language into structured commands.
-   * This intentionally covers the most common intents; external planners can send
-   * structured payloads for more advanced behaviours.
-   */
-  public parseIntent(message: string): ActionCommand | null {
-    const normalized = message.trim().toLowerCase();
-    if (!normalized) {
-      return null;
-    }
-
-    if (normalized.includes('toggle') && normalized.includes('ai')) {
-      return {
-        type: 'toggleMode',
-        data: { mode: normalized.includes('off') ? 'USER' : 'AI' },
-      };
-    }
-
-    if (normalized.startsWith('click')) {
-      const button: 'left' | 'right' | 'middle' = normalized.includes('right')
-        ? 'right'
-        : normalized.includes('middle')
-        ? 'middle'
-        : 'left';
-      return { type: 'click', data: { button } };
-    }
-
-    if (normalized.startsWith('scroll')) {
-      const amount = normalized.includes('up') ? -400 : 400;
-      return { type: 'scroll', data: { amount } };
-    }
-
-    if (normalized.startsWith('move')) {
-      if (normalized.includes('left')) {
-        return { type: 'move', data: { dx: -50, dy: 0, relative: true } };
-      }
-      if (normalized.includes('right')) {
-        return { type: 'move', data: { dx: 50, dy: 0, relative: true } };
-      }
-      if (normalized.includes('up')) {
-        return { type: 'move', data: { dx: 0, dy: -50, relative: true } };
-      }
-      if (normalized.includes('down')) {
-        return { type: 'move', data: { dx: 0, dy: 50, relative: true } };
-      }
-    }
-
-    if (normalized.startsWith('type ')) {
-      const text = message.slice(5).trim();
-      return { type: 'type', data: { text } };
-    }
-
-    if (normalized.startsWith('enter ') || normalized.startsWith('input ')) {
-      const text = normalized.replace(/^enter\s+|^input\s+/u, '');
-      return { type: 'type', data: { text } };
-    }
-
-    return null;
+    this.lastAction = lastAction;
+    this.emitStatus();
   }
 }
 

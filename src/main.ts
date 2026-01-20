@@ -6,17 +6,118 @@ import { BrowserManager } from './core/browser_manager';
 import { AIControl } from './ai/ai_control_mode';
 import { HumanInteraction } from './ai/human_interaction';
 import { ActionAgent } from './agents/action_agent';
+import type { ActionCommand } from './agents/action_agent';
+import { BrowserAgent, BrowserAction } from './agents/browser_agent';
 import { WebSocketBridge } from './ai/websocket_bridge';
+import { OllamaClient } from './ai/ollama_client';
+import { LocalModels } from './ai/local_models';
+import { ResultSelector } from './ai/result_selector';
+import { EmbeddedModels } from './ai/embedded_models';
+import type { SettingsState } from './ui/SettingsPanel';
 import { detectBrowsers, importBrowserData, BrowserProfile } from './browserImporter';
+import {
+  buildSystemPrompt,
+  runAssistantInteraction,
+  type CommandExecutionSummary,
+} from './ai/assistant_response';
 
-const WS_PORT = Number(process.env.AETHER_WS_PORT ?? 9424);
-const REMOTE_MODEL_URL = process.env.AETHER_REMOTE_WS;
-const LOG_DIR = path.resolve(process.cwd(), 'logs');
-const SESSION_LOG = path.join(
-  LOG_DIR,
-  `session-${new Date().toISOString().replace(/[:.]/g, '-')}.json`,
-);
+// 1. Switches MUST be before anything else
+app.commandLine.appendSwitch('remote-debugging-port', '9336');
+app.commandLine.appendSwitch('disable-web-security');
+
+const WS_PORT = Number(process.env.YBYTU_WS_PORT ?? 9424);
+const REMOTE_MODEL_URL = process.env.YBYTU_REMOTE_WS;
+const REMOTE_DEBUG_PORT = 9336;
+
+// 2. Delay side-effects like Date API or FS calls
+let LOG_DIR = '';
+let SESSION_LOG = '';
 const CONSENT_FILE_PREFIX = 'consent-';
+
+const DEFAULT_AGENT_SETTINGS: SettingsState = {
+  ollamaUrl: 'http://localhost:11434',
+  models: {
+    controller: 'llama3.2',
+    perception: 'llama3.2',
+    action: 'llama3.2',
+    planning: 'llama3.2',
+  },
+  simulateHuman: true,
+  aiControlEnabled: false,
+  apiKey: undefined,
+  aiControlConsentAt: undefined,
+  useEmbeddedModels: false,
+};
+
+// ... (existing code)
+
+// Auto-configure models on startup if defaults are missing
+async function configureModelsOnStartup(client: OllamaClient) {
+  console.log(`[Main] Tentando conectar ao Ollama em ${settingsCache.ollamaUrl}...`);
+
+  try {
+    const availableModels = await client.listModels();
+
+    if (availableModels.length === 0) {
+      console.warn('[Main] ⚠️ Ollama conectado, mas nenhum modelo encontrado. Execute: ollama pull llama3.2');
+      return;
+    }
+
+    console.log(`[Main] ✅ Ollama conectado! Modelos disponíveis: ${availableModels.join(', ')}`);
+
+    const currentModels = settingsCache.models;
+    const configuredModel = currentModels.controller;
+
+    // Check if configured model exists
+    if (configuredModel && !availableModels.includes(configuredModel)) {
+      console.warn(`[Main] ⚠️ Modelo configurado "${configuredModel}" não encontrado. Disponíveis: ${availableModels.join(', ')}`);
+
+      // Auto-select first available model
+      const bestModel = availableModels[0];
+      console.log(`[Main] Auto-selecionando: ${bestModel}`);
+
+      const newModels = {
+        controller: bestModel,
+        perception: bestModel,
+        action: bestModel,
+        planning: bestModel,
+      };
+
+      applyAgentSettings({
+        ...settingsCache,
+        models: newModels
+      });
+
+      broadcastSettings();
+    } else if (!configuredModel) {
+      // No model configured, use first available
+      const bestModel = availableModels[0];
+      console.log(`[Main] Nenhum modelo configurado, usando: ${bestModel}`);
+
+      const newModels = {
+        controller: bestModel,
+        perception: bestModel,
+        action: bestModel,
+        planning: bestModel,
+      };
+
+      applyAgentSettings({
+        ...settingsCache,
+        models: newModels
+      });
+
+      broadcastSettings();
+    } else {
+      console.log(`[Main] Usando modelo configurado: ${configuredModel}`);
+    }
+  } catch (err) {
+    const errorMessage = err instanceof Error ? err.message : String(err);
+    console.error(`[Main] ❌ Falha ao conectar com Ollama: ${errorMessage}`);
+    console.error('[Main] Certifique-se de que o Ollama está rodando: ollama serve');
+  }
+}
+
+// Switch moved to top
 
 // UI Layout Constants
 const TOOLBAR_HEIGHT = 170; // Tab bar + Bookmark bar + Toolbar + borders
@@ -28,12 +129,40 @@ interface AgentExtensions {
   aiControl: AIControl;
   browserManager: BrowserManager;
   humanInteraction: HumanInteraction;
+  browserAgent: BrowserAgent;
+  ollamaClient: OllamaClient;
+  localModels: LocalModels;
+  resultSelector: ResultSelector;
+  embeddedModels: EmbeddedModels;
+  isBusy: boolean;
+}
+
+// Movido para assistant_response.ts
+// Mantido aqui apenas para compatibilidade
+import { AssistantProgressEvent } from './ai/assistant_response';
+
+export interface AssistantExecutionDeps {
+  actionAgent: ActionAgent | null;
+  browserManager?: {
+    evaluate: <T>(expression: string) => Promise<T>;
+  };
+  log?: (payload: Record<string, unknown>) => void;
+  progress?: (event: AssistantProgressEvent) => void;
+}
+
+function createMessageId(role: ChatMessage['role']): string {
+  const counter = messageCounter++;
+  return `${role}-${Date.now()}-${counter}`;
 }
 
 interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   text: string;
+  thinking?: string;
+  plan?: ActionCommand[];
+  execution?: CommandExecutionSummary[];
+  success?: boolean;
 }
 
 interface BrowserTab {
@@ -44,16 +173,347 @@ interface BrowserTab {
   messages: ChatMessage[];
 }
 
-let extensions: AgentExtensions | undefined;
+let extensions: AgentExtensions | null = null;
 let mainWindow: BrowserWindow | null = null;
 const browserTabs: Map<string, BrowserTab> = new Map();
 let activeTabId: string | null = null;
 let bridge: WebSocketBridge | null = null;
+let messageCounter = 0;
 
-const browserManager = new BrowserManager();
+const browserManager = new BrowserManager({
+  host: '127.0.0.1',
+  port: REMOTE_DEBUG_PORT,
+});
 const aiControl = new AIControl();
+let settingsCache: SettingsState = { ...DEFAULT_AGENT_SETTINGS };
+const ollamaClient = new OllamaClient({
+  baseUrl: settingsCache.ollamaUrl,
+  defaultModel: settingsCache.models.controller,
+  apiKey: settingsCache.apiKey,
+});
+
+function applyAgentSettings(next: SettingsState): void {
+  settingsCache = {
+    ...next,
+    models: { ...next.models },
+  };
+  ollamaClient.updateDefaults({
+    baseUrl: settingsCache.ollamaUrl,
+    defaultModel: settingsCache.models.controller,
+    apiKey: settingsCache.apiKey,
+  });
+
+  if (extensions?.localModels) {
+    extensions.localModels.updateModels({
+      perception: settingsCache.models.perception,
+      planning: settingsCache.models.planning,
+    });
+  }
+}
+
+function coerceSettings(payload: unknown): SettingsState | null {
+  if (!payload || typeof payload !== 'object') {
+    return null;
+  }
+  const candidate = payload as Partial<SettingsState> & {
+    models?: Partial<SettingsState['models']>;
+  };
+  if (typeof candidate.ollamaUrl !== 'string') {
+    return null;
+  }
+  const models = candidate.models;
+  if (!models) {
+    return null;
+  }
+  const requiredModelKeys: Array<keyof SettingsState['models']> = [
+    'controller',
+    'perception',
+    'action',
+    'planning',
+  ];
+  for (const key of requiredModelKeys) {
+    if (typeof models[key] !== 'string') {
+      return null;
+    }
+  }
+  if (typeof candidate.simulateHuman !== 'boolean') {
+    return null;
+  }
+  if (typeof candidate.aiControlEnabled !== 'boolean') {
+    return null;
+  }
+  if (
+    candidate.apiKey !== undefined &&
+    typeof candidate.apiKey !== 'string'
+  ) {
+    return null;
+  }
+  if (
+    candidate.aiControlConsentAt !== undefined &&
+    typeof candidate.aiControlConsentAt !== 'string'
+  ) {
+    return null;
+  }
+
+  return {
+    ollamaUrl: candidate.ollamaUrl,
+    models: {
+      controller: models.controller!,
+      perception: models.perception!,
+      action: models.action!,
+      planning: models.planning!,
+    },
+    simulateHuman: candidate.simulateHuman,
+    aiControlEnabled: candidate.aiControlEnabled,
+    apiKey: candidate.apiKey?.trim() || undefined,
+    aiControlConsentAt: candidate.aiControlConsentAt,
+  };
+}
+
+function broadcastSettings(): void {
+  if (bridge) {
+    const { ...sanitised } = settingsCache;
+    bridge.broadcast({ type: 'settings', data: sanitised });
+  }
+}
+
+// Função removida pois não é mais utilizada
+
+function pushTabMessage(tabId: string, message: ChatMessage): boolean {
+  const tab = browserTabs.get(tabId);
+  if (!tab) {
+    return false;
+  }
+  tab.messages.push(message);
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('tab-messages-updated', {
+      tabId,
+      messages: tab.messages,
+    });
+  }
+  return true;
+}
+
+async function handleChatInput(text: string): Promise<{ success: boolean; error?: string }> {
+  if (!extensions) {
+    return { success: false, error: 'Agents not initialised' };
+  }
+
+  if (extensions.isBusy) {
+    return { success: false, error: 'Agent is busy' };
+  }
+
+  extensions.isBusy = true;
+  try {
+    const tab = getActiveTab();
+    if (!tab) {
+      return { success: false, error: 'No active tab' };
+    }
+
+    const url = tab.url;
+    const messageId = createMessageId('user');
+    const userMessage: ChatMessage = {
+      id: messageId,
+      role: 'user',
+      text,
+    };
+
+    tab.messages.push(userMessage);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('tab-messages-updated', {
+        tabId: tab.id,
+        messages: tab.messages,
+      });
+    }
+
+    // Analisar a página atual usando modelos locais
+    let pageAnalysis = null;
+    let searchResults = null;
+
+    try {
+      // Usar LocalModels para analisar a página
+      pageAnalysis = await extensions.localModels.analyzePageContent();
+
+      // Extrair resultados de pesquisa se houver
+      if (text.toLowerCase().includes('acesse') || text.toLowerCase().includes('clique')) {
+        searchResults = await extensions.resultSelector.extractResults();
+      }
+    } catch (error) {
+      console.error('[Chat] Error analyzing page:', error);
+    }
+
+    // Build chat history for context
+    const history = tab.messages
+      .slice(-6) // Last 6 messages for context
+      .map((msg) => ({
+        role: msg.role,
+        content: msg.text,
+      }));
+
+    // Adicionar contexto da página ao prompt
+    let pageContext = `URL atual: ${url}\n`;
+    if (pageAnalysis) {
+      pageContext += `Conteúdo da página: ${pageAnalysis.description || pageAnalysis.mainContent || ''}\n`;
+    }
+    if (searchResults && searchResults.length > 0) {
+      pageContext += `Resultados disponíveis:\n${searchResults
+        .slice(0, 5)
+        .map((r, i) => `${i + 1}. ${r.text} (${r.url})`)
+        .join('\n')}\n`;
+    }
+
+    // Prepare prompt with system instructions and chat history
+    const systemPrompt = buildSystemPrompt();
+    const prompt = `${systemPrompt}\n\n${history
+      .map((msg) => `${msg.role === 'user' ? 'User' : 'Assistant'}: ${msg.content}`)
+      .join('\n')}\n\n${pageContext}\n\nAssistant:`;
+
+    const manager = extensions?.browserManager ?? null;
+
+    // Escolher entre modelos embarcados ou Ollama
+    const useEmbedded = settingsCache.useEmbeddedModels !== undefined ? settingsCache.useEmbeddedModels : false;
+    const modelClient = useEmbedded ? extensions.embeddedModels : extensions.ollamaClient;
+    console.log(`[Chat] Usando ${useEmbedded ? 'modelos embarcados' : 'Ollama'} para processamento`);
+
+    // Executar interação com o assistente
+    const interaction = await runAssistantInteraction({
+      ollamaClient: modelClient,
+      prompt,
+      model: settingsCache.models.controller,
+      localModels: extensions.localModels,
+      deps: {
+        actionAgent: extensions?.actionAgent ?? null,
+        log: (entry) => appendSessionLog(entry),
+        browserManager: manager
+          ? {
+            evaluate: (expression: string) => manager.evaluate(expression),
+          }
+          : undefined,
+      },
+    });
+
+    // Exibir plano de ação no console para debug
+    if (interaction.parsed?.plan && interaction.parsed.plan.length > 0) {
+      console.log('[Chat] Plano de ação:', JSON.stringify(interaction.parsed.plan, null, 2));
+      console.log('[Chat] Modo de execução:', interaction.parsed.mode);
+      console.log('[Chat] Passo atual:', interaction.parsed.currentStep);
+
+      // Atualizar o header com o plano de ação
+      if (mainWindow) {
+        mainWindow.webContents.send('update-plan', {
+          plan: interaction.parsed.plan,
+          currentStep: interaction.parsed.currentStep,
+          mode: interaction.parsed.mode
+        });
+      }
+    }
+
+    const displayText = interaction.reply;
+    const plan = interaction.parsed?.commands ?? [];
+    const execution = interaction.execution;
+    const thinkingDetails = JSON.stringify(
+      {
+        plan,
+        execution,
+        success: interaction.success,
+        mode: interaction.mode,
+      },
+      null,
+      2,
+    );
+    const assistantMessage: ChatMessage = {
+      id: createMessageId('assistant'),
+      role: 'assistant',
+      text: displayText,
+      thinking: thinkingDetails,
+      plan,
+      execution,
+      success: interaction.success,
+    };
+    // Enviar resposta para o cliente
+    if (mainWindow) {
+      mainWindow.webContents.send('chat-response', {
+        id: messageId,
+        text: displayText,
+        thinking: thinkingDetails,
+        plan: interaction.parsed?.plan || [],
+        currentStep: interaction.parsed?.currentStep || 0,
+        mode: interaction.parsed?.mode || 'analyze',
+      });
+    }
+    pushTabMessage(tab.id, assistantMessage);
+    appendSessionLog({
+      event: 'chat',
+      role: 'assistant',
+      text: assistantMessage.text,
+      tabId: tab.id,
+    });
+    bridge?.broadcast({
+      type: 'chat',
+      text: assistantMessage.text,
+      thinking: assistantMessage.thinking,
+      plan,
+      execution,
+      success: interaction.success,
+    });
+    if (interaction.mode === 'aborted') {
+      appendSessionLog({ event: 'chat-aborted', raw: interaction.raw, tabId: tab.id });
+    }
+  } catch (error) {
+    const messageText =
+      error instanceof Error
+        ? `[Assistant Error] ${error.message}`
+        : `[Assistant Error] ${String(error)}`;
+    const assistantMessage: ChatMessage = {
+      id: createMessageId('assistant'),
+      role: 'assistant',
+      text: messageText,
+    };
+
+    // Obter a tab novamente para garantir que ainda é válida
+    const currentTab = getActiveTab();
+    if (currentTab) {
+      pushTabMessage(currentTab.id, assistantMessage);
+      appendSessionLog({
+        event: 'chat-error',
+        detail: messageText,
+        tabId: currentTab.id,
+      });
+    } else {
+      appendSessionLog({
+        event: 'chat-error',
+        detail: messageText,
+        tabId: 'unknown',
+      });
+    }
+
+    bridge?.broadcast({ type: 'chat', text: messageText });
+  } finally {
+    if (extensions) {
+      extensions.isBusy = false;
+      bridge?.sendStatus({
+        mode: extensions.aiControl.getMode() as 'AI' | 'USER',
+        lastAction: 'idle',
+        busy: false,
+      });
+    }
+  }
+
+  return { success: true };
+}
+
+applyAgentSettings(settingsCache);
 
 function ensureLogDirectory(): void {
+  if (!LOG_DIR) {
+    LOG_DIR = path.resolve(process.cwd(), 'logs');
+  }
+  if (!SESSION_LOG) {
+    SESSION_LOG = path.join(
+      LOG_DIR,
+      `session-${new Date().toISOString().replace(/[:.]/g, '-')}.json`,
+    );
+  }
   if (!fs.existsSync(LOG_DIR)) {
     fs.mkdirSync(LOG_DIR, { recursive: true });
   }
@@ -82,7 +542,7 @@ function recordConsent(status: 'granted' | 'revoked'): void {
 }
 
 function createClientStub(): Client {
-  const noop = async () => {};
+  const noop = async () => { };
   return {
     Input: {
       dispatchMouseEvent: noop,
@@ -104,7 +564,7 @@ function createTab(url: string = 'https://www.google.com'): string {
   }
 
   const tabId = `tab-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-  
+
   const view = new BrowserView({
     webPreferences: {
       nodeIntegration: false,
@@ -121,7 +581,7 @@ function createTab(url: string = 'https://www.google.com'): string {
   };
 
   browserTabs.set(tabId, tab);
-  
+
   // Listen for navigation events
   view.webContents.on('did-navigate', (_event, url) => {
     tab.url = url;
@@ -142,7 +602,7 @@ function createTab(url: string = 'https://www.google.com'): string {
     tab.title = title;
     if (mainWindow) {
       mainWindow.webContents.send('tab-updated', { id: tabId, url: tab.url, title });
-      
+
       // Also update the tabs list
       const tabs = Array.from(browserTabs.values()).map(t => ({
         id: t.id,
@@ -189,19 +649,19 @@ function switchToTab(tabId: string): void {
 
   // Position the BrowserView correctly, accounting for panel width
   const bounds = mainWindow.getContentBounds();
-  tab.view.setBounds({ 
-    x: 0, 
-    y: TOOLBAR_HEIGHT, 
-    width: bounds.width - currentPanelWidth, 
-    height: bounds.height - TOOLBAR_HEIGHT 
+  tab.view.setBounds({
+    x: 0,
+    y: TOOLBAR_HEIGHT,
+    width: bounds.width - currentPanelWidth,
+    height: bounds.height - TOOLBAR_HEIGHT
   });
 
   // eslint-disable-next-line no-console
-  console.log('[Tab] Switched to:', tabId, 'bounds:', { 
-    x: 0, 
-    y: TOOLBAR_HEIGHT, 
-    width: bounds.width - currentPanelWidth, 
-    height: bounds.height - TOOLBAR_HEIGHT 
+  console.log('[Tab] Switched to:', tabId, 'bounds:', {
+    x: 0,
+    y: TOOLBAR_HEIGHT,
+    width: bounds.width - currentPanelWidth,
+    height: bounds.height - TOOLBAR_HEIGHT
   }, 'panelWidth:', currentPanelWidth);
 }
 
@@ -228,7 +688,7 @@ function closeTab(tabId: string): void {
   } catch (error) {
     // View might already be destroyed, ignore error
   }
-  
+
   browserTabs.delete(tabId);
 
   // eslint-disable-next-line no-console
@@ -269,7 +729,7 @@ async function createMainWindow(): Promise<void> {
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
-    title: 'Aether Browser — AI-Powered Web Browser',
+    title: 'Ybytu — AI-Powered Web Browser',
     titleBarStyle: 'hiddenInset', // Hide native title bar on macOS
     trafficLightPosition: { x: 10, y: 10 }, // Position macOS window controls
     webPreferences: {
@@ -277,7 +737,7 @@ async function createMainWindow(): Promise<void> {
       contextIsolation: true,
       nodeIntegration: false,
       preload: path.join(__dirname, 'preload.js'),
-      webSecurity: false, // Allow loading local files in development
+      webSecurity: true,
     },
   });
 
@@ -299,7 +759,7 @@ async function createMainWindow(): Promise<void> {
     await mainWindow.loadFile(htmlPath);
   } else {
     mainWindow.loadURL(
-      'data:text/html,<h1>Aether Browser UI bundle missing</h1><p>Run npm run build:ui</p>',
+      'data:text/html,<h1>Ybytu UI bundle missing</h1><p>Run npm run build:ui</p>',
     );
   }
 
@@ -316,7 +776,7 @@ async function createMainWindow(): Promise<void> {
         title: t.title,
       }));
       mainWindow.webContents.send('tabs-list', { tabs, activeTabId: initialTabId });
-      
+
       // eslint-disable-next-line no-console
       console.log('[Main] Initial tab list sent:', tabs.length, 'tabs');
     }
@@ -327,19 +787,12 @@ async function createMainWindow(): Promise<void> {
     const tab = getActiveTab();
     if (tab && mainWindow) {
       const windowBounds = mainWindow.getContentBounds();
-      
+
       tab.view.setBounds({
         x: 0,
         y: TOOLBAR_HEIGHT,
         width: windowBounds.width - currentPanelWidth,
         height: windowBounds.height - TOOLBAR_HEIGHT,
-      });
-      
-      // eslint-disable-next-line no-console
-      console.log('[Window] Resized, updating BrowserView bounds:', {
-        width: windowBounds.width - currentPanelWidth,
-        height: windowBounds.height - TOOLBAR_HEIGHT,
-        panelWidth: currentPanelWidth,
       });
     }
   });
@@ -357,7 +810,7 @@ async function createMainWindow(): Promise<void> {
 ipcMain.handle('tab-create', async (_event, url?: string) => {
   const tabId = createTab(url);
   switchToTab(tabId);
-  
+
   const tab = browserTabs.get(tabId);
   if (tab && mainWindow) {
     const tabs = Array.from(browserTabs.values()).map(t => ({
@@ -367,13 +820,13 @@ ipcMain.handle('tab-create', async (_event, url?: string) => {
     }));
     mainWindow.webContents.send('tabs-list', { tabs, activeTabId: tabId });
   }
-  
+
   return { success: true, tabId };
 });
 
 ipcMain.handle('tab-close', async (_event, tabId: string) => {
   closeTab(tabId);
-  
+
   if (browserTabs.size === 0) {
     return { success: true };
   }
@@ -383,7 +836,7 @@ ipcMain.handle('tab-close', async (_event, tabId: string) => {
     const firstTab = Array.from(browserTabs.keys())[0];
     switchToTab(firstTab);
   }
-  
+
   if (mainWindow) {
     const tabs = Array.from(browserTabs.values()).map(t => ({
       id: t.id,
@@ -392,13 +845,13 @@ ipcMain.handle('tab-close', async (_event, tabId: string) => {
     }));
     mainWindow.webContents.send('tabs-list', { tabs, activeTabId });
   }
-  
+
   return { success: true };
 });
 
 ipcMain.handle('tab-switch', async (_event, tabId: string) => {
   switchToTab(tabId);
-  
+
   // Send updated tab list with new active tab
   if (mainWindow) {
     const tabs = Array.from(browserTabs.values()).map(t => ({
@@ -408,7 +861,7 @@ ipcMain.handle('tab-switch', async (_event, tabId: string) => {
     }));
     mainWindow.webContents.send('tabs-list', { tabs, activeTabId: tabId });
   }
-  
+
   return { success: true };
 });
 
@@ -422,6 +875,20 @@ ipcMain.handle('tab-get-list', async () => {
 });
 
 // IPC handlers for tab-specific chat
+ipcMain.handle('ollama-list-models', async () => {
+  if (!extensions?.ollamaClient) {
+    return { success: false, error: 'Ollama client not initialized' };
+  }
+  try {
+    const models = await extensions.ollamaClient.listModels();
+    return { success: true, models };
+  } catch (error) {
+    return { success: false, error: String(error) };
+  }
+});
+
+// function removed
+
 ipcMain.handle('tab-get-messages', async (_event, tabId: string) => {
   const tab = browserTabs.get(tabId);
   if (tab) {
@@ -504,7 +971,6 @@ ipcMain.handle('browser-set-bounds', async (_event, bounds: { x: number; y: numb
   if (tab) {
     tab.view.setBounds(bounds);
     // eslint-disable-next-line no-console
-    console.log('[BrowserView] Bounds updated:', bounds);
     return { success: true };
   }
   return { success: false };
@@ -514,21 +980,19 @@ ipcMain.handle('browser-set-bounds', async (_event, bounds: { x: number; y: numb
 ipcMain.handle('browser-update-layout', async (_event, panelWidth: number) => {
   // Save current panel width
   currentPanelWidth = panelWidth;
-  
+
   const tab = getActiveTab();
   if (tab && mainWindow) {
     const windowBounds = mainWindow.getContentBounds();
-    
+
     const newBounds = {
       x: 0,
       y: TOOLBAR_HEIGHT,
       width: windowBounds.width - panelWidth,
       height: windowBounds.height - TOOLBAR_HEIGHT,
     };
-    
+
     tab.view.setBounds(newBounds);
-    // eslint-disable-next-line no-console
-    console.log('[BrowserView] Layout updated for panel width:', panelWidth, 'new bounds:', newBounds);
     return { success: true };
   }
   return { success: false };
@@ -569,7 +1033,10 @@ ipcMain.handle('browser-show', async () => {
   if (activeTabId && mainWindow) {
     const tab = browserTabs.get(activeTabId);
     if (tab) {
-      mainWindow.setBrowserView(tab.view);
+      // Evitar chamadas redundantes se já estiver visível
+      if (mainWindow.getBrowserView() !== tab.view) {
+        mainWindow.setBrowserView(tab.view);
+      }
       return { success: true };
     }
   }
@@ -578,17 +1045,42 @@ ipcMain.handle('browser-show', async () => {
 
 ipcMain.handle('browser-hide', async () => {
   if (mainWindow) {
-    mainWindow.setBrowserView(null);
+    if (mainWindow.getBrowserView() !== null) {
+      mainWindow.setBrowserView(null);
+    }
     return { success: true };
   }
   return { success: false };
+});
+
+ipcMain.handle('agent-status', async () => {
+  if (!extensions) {
+    return { success: false };
+  }
+  return {
+    success: true,
+    mode: extensions.aiControl.getMode(),
+  };
+});
+
+ipcMain.handle('agent-browser-run', async (_event, actions: BrowserAction[]) => {
+  if (!extensions) {
+    return { success: false, error: 'Agents not initialised' };
+  }
+  try {
+    await extensions.browserAgent.run(actions);
+    return { success: true };
+  } catch (error) {
+    console.error('[BrowserAgent] run failed', error);
+    return { success: false, error: String(error) };
+  }
 });
 
 async function initialiseAgents(): Promise<void> {
   const client = (await browserManager.connect()) ?? createClientStub();
   const humanInteraction = new HumanInteraction({ client });
 
-  let lastStatus: { mode: 'AI' | 'USER'; lastAction?: string } | undefined;
+  let lastStatus: { mode: 'AI' | 'USER'; lastAction?: string; busy?: boolean } | undefined;
   appendSessionLog({ event: 'session-start' });
 
   const actionAgent = new ActionAgent({
@@ -601,12 +1093,15 @@ async function initialiseAgents(): Promise<void> {
       const status = {
         mode,
         lastAction: typeof payload.lastAction === 'string' ? payload.lastAction : undefined,
+        busy: typeof payload.busy === 'boolean' ? payload.busy : undefined,
+        queue: payload.queue,
       };
-      bridge?.sendStatus(status);
+      bridge?.sendStatus({ ...payload, ...status });
       if (
         !lastStatus ||
         lastStatus.mode !== status.mode ||
-        lastStatus.lastAction !== status.lastAction
+        lastStatus.lastAction !== status.lastAction ||
+        lastStatus.busy !== status.busy
       ) {
         appendSessionLog({ event: 'status', ...status });
         lastStatus = status;
@@ -614,22 +1109,90 @@ async function initialiseAgents(): Promise<void> {
     },
   });
 
+  const browserAgent = new BrowserAgent({
+    actionAgent,
+    browserManager,
+    humanInteraction,
+    aiControl,
+  });
+
+  // Inicializar modelos locais
+  // Inicializar seletor de resultados
+  const resultSelector = new ResultSelector({
+    browserManager,
+    actionAgent,
+  });
+
+  const localModels = new LocalModels({
+    ollamaClient,
+    browserManager,
+    resultSelector,
+    models: {
+      perception: settingsCache.models.perception,
+      planning: settingsCache.models.planning,
+    },
+  });
+
+  // Re-inicializar ActionAgent com o resultSelector se necessário (ou via setter/opção)
+  // Como as opções são passadas na criação e o resultSelector precisa do actionAgent,
+  // e o actionAgent opcionalmente precisa do resultSelector, o padrão de inicialização
+  // precisa de atenção. O ActionAgent já recebe resultSelector nas opções.
+
+  // Vamos atualizar o bootstrapping para garantir que o actionAgent tenha o resultSelector
+  // @ts-ignore - Acesso privado para injeção de dependência circular controlada
+  actionAgent.resultSelector = resultSelector;
+
+  // Inicializar modelos embarcados
+  const embeddedModels = new EmbeddedModels({
+    browserManager,
+  });
+
+  // Inicializar modelos
+  try {
+    await localModels.initialize();
+  } catch (error) {
+    console.error('[Main] Erro ao inicializar modelos locais:', error);
+  }
+
+  try {
+    await embeddedModels.initialize();
+  } catch (error) {
+    console.error('[Main] Erro ao inicializar modelos embarcados:', error);
+  }
+
   extensions = {
     actionAgent,
     aiControl,
     browserManager,
     humanInteraction,
+    browserAgent,
+    ollamaClient,
+    localModels,
+    resultSelector,
+    embeddedModels,
+    isBusy: false,
   };
+
+  // Tentar configurar modelos automaticamente
+  setTimeout(() => {
+    configureModelsOnStartup(ollamaClient);
+  }, 1000);
 }
 
 async function bootstrap(): Promise<void> {
+  await app.whenReady();
+
+  ensureLogDirectory();
+
+  await createMainWindow();
+
   await initialiseAgents();
   if (!extensions) {
     throw new Error('Failed to bootstrap agents');
   }
 
   bridge = new WebSocketBridge({ agent: extensions.actionAgent });
-  bridge.startServer({ port: WS_PORT });
+  bridge.startServer({ port: WS_PORT, host: '127.0.0.1' });
   bridge.onStatus((message) => {
     if (
       message.lastAction === 'consent:ai-control:on' ||
@@ -644,6 +1207,20 @@ async function bootstrap(): Promise<void> {
   if (REMOTE_MODEL_URL) {
     await bridge.connectRemote(REMOTE_MODEL_URL);
   }
+  bridge.onChat(async (text) => {
+    await handleChatInput(text);
+  });
+  bridge.onSettings(async (payload) => {
+    const next = coerceSettings(payload);
+    if (!next) {
+      return;
+    }
+    applyAgentSettings(next);
+    broadcastSettings();
+  });
+
+  // Share initial configuration with connected clients
+  broadcastSettings();
 
   // Browser import handlers
   ipcMain.handle('browser-import-detect', async () => {
@@ -666,15 +1243,7 @@ async function bootstrap(): Promise<void> {
     }
   });
 
-  // Initialize Electron UI
-  await app.whenReady();
-  
-  // Enable webSecurity for production, but disable for development
-  app.commandLine.appendSwitch('disable-web-security');
-  
-  await createMainWindow();
-
-  app.on('activate', async () => {
+  app.on('ready', async () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       await createMainWindow();
     }

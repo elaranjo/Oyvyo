@@ -1,6 +1,6 @@
-# Aether Browser Scaffold
+# Ybytu Scaffold
 
-Aether Browser is an experimental scaffold that wraps Chromium (via CEF or an Electron fallback) to let AI agents observe and act on web content. The current codebase focuses on providing the infrastructure required to plug local/remote language models (e.g. Ollama Cloud) into an environment with:
+Ybytu is an experimental scaffold that wraps Chromium (via CEF or an Electron fallback) to let AI agents observe and act on web content. The current codebase focuses on providing the infrastructure required to plug local/remote language models (e.g. Ollama Cloud) into an environment with:
 
 - A sidebar UI with chat and settings panels powered by React.
 - An agent layer (controller/action/perception/planning) ready to consume instructions from models or human operators.
@@ -34,7 +34,7 @@ npm run dev
 
 ## Using the Browser with CDP
 
-The Aether Browser uses Chrome DevTools Protocol (CDP) for full browser control. To use the browser feature:
+Ybytu uses Chrome DevTools Protocol (CDP) for full browser control. To use the browser feature:
 
 ### 1. Launch Chrome with Remote Debugging
 
@@ -56,7 +56,7 @@ chromium --remote-debugging-port=9222 --user-data-dir=/tmp/chrome-debug
 "C:\Program Files\Google\Chrome\Application\chrome.exe" --remote-debugging-port=9222 --user-data-dir=C:\temp\chrome-debug
 ```
 
-### 2. Start Aether Browser
+### 2. Start Ybytu
 
 ```bash
 npm run dev
@@ -124,7 +124,7 @@ The scaffold does not yet ship with an Ollama client, but the controller agent i
 {
   "model": "llama3.1",
   "messages": [
-    { "role": "system", "content": "You are the Aether controller..." },
+    { "role": "system", "content": "You are the Ybytu controller..." },
     { "role": "user", "content": "Scroll down to the login form" }
   ]
 }
