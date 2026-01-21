@@ -149,58 +149,7 @@ export class EmbeddedModels {
     }
   }
 
-  /**
-   * Identifica e extrai links de resultados de pesquisa
-   */
-  public async extractSearchResults(): Promise<{ text: string; url: string; index: number }[] | null> {
-    if (!this.browserManager) {
-      return null;
-    }
 
-    try {
-      // Executar script no navegador para extrair links de resultados
-      const results = await this.browserManager.evaluate<any[]>(`(() => {
-        // Padrões de seletores para resultados de pesquisa em diferentes motores
-        const patterns = [
-          // Google
-          { container: '#search .g', link: 'a', title: 'h3' },
-          // Bing
-          { container: '#b_results .b_algo', link: 'a', title: 'h2' },
-          // DuckDuckGo
-          { container: '.results .result', link: 'a', title: 'h2' },
-          // Yahoo
-          { container: '#web .algo', link: 'a', title: 'h3' },
-          // Genérico
-          { container: 'article, .result, .card, .item', link: 'a', title: 'h2, h3, .title' }
-        ];
-        
-        // Função para limpar texto
-        const cleanText = (text) => text ? text.trim().replace(/\\s+/g, ' ') : '';
-        
-        // Procurar resultados usando os padrões
-        let results = [];
-        
-        for (const pattern of patterns) {
-                });
-              }
-            }
-            
-            // Se encontramos resultados com este padrão, não precisamos continuar
-            if (results.length > 0) {
-              break;
-            }
-          }
-        }
-        
-        return results.slice(0, 10); // Limitar a 10 resultados
-      })()`);
-
-      return Array.isArray(results) ? results : null;
-    } catch (error) {
-      console.error('[EmbeddedModels] Erro ao extrair resultados de pesquisa:', error);
-      return null;
-    }
-  }
 
   /**
    * Captura screenshot da página atual

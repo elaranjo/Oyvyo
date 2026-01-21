@@ -143,6 +143,7 @@ export class VisualPerceptionLayer {
       if (Array.isArray(markedElements)) {
         this.currentMarks.clear();
         markedElements.forEach(m => this.currentMarks.set(m.id, m));
+        console.log(`[VisualPerception] Marked ${markedElements.length} elements with IDs:`, markedElements.map(m => m.id));
         return markedElements;
       }
       return [];
@@ -172,7 +173,28 @@ export class VisualPerceptionLayer {
    * Retrieves a marked element by its ID.
    */
   public getElementById(id: number): MarkedElement | undefined {
-    return this.currentMarks.get(id);
+    console.log(`[VisualPerception] Searching for ID ${id}, currentMarks has ${this.currentMarks.size} elements`);
+    console.log(`[VisualPerception] Available IDs:`, Array.from(this.currentMarks.keys()));
+    const element = this.currentMarks.get(id);
+    if (!element) {
+      console.warn(`[VisualPerception] ID ${id} not found in currentMarks Map`);
+    } else {
+      console.log(`[VisualPerception] Found element with ID ${id}:`, element);
+    }
+    return element;
+  }
+
+  /**
+   * Finds marked elements matching a predicate function.
+   */
+  public findMatchingElements(predicate: (element: MarkedElement) => boolean): MarkedElement[] {
+    const matches: MarkedElement[] = [];
+    for (const element of this.currentMarks.values()) {
+      if (predicate(element)) {
+        matches.push(element);
+      }
+    }
+    return matches.sort((a, b) => a.id - b.id);
   }
 
   /**

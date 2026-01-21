@@ -2,7 +2,6 @@ import type WebSocket from 'ws';
 import { AIControl, ControlMode } from '../ai/ai_control_mode';
 import { HumanInteraction } from '../ai/human_interaction';
 import type { BrowserManager } from '../core/browser_manager';
-import type { ResultSelector } from '../ai/result_selector';
 import type { VisualPerceptionLayer } from '../ai/visual_perception';
 import { ActionQueue, type ActionQueueSnapshot } from './action_queue';
 
@@ -78,12 +77,6 @@ export type ActionCommand =
     data?: Record<string, never>;
   }
   | {
-    type: 'clickResult';
-    data: {
-      index: number;
-    };
-  }
-  | {
     type: 'clickId';
     data: {
       id: number;
@@ -94,7 +87,6 @@ export interface ActionAgentOptions {
   aiControl: AIControl;
   humanInteraction: HumanInteraction;
   browserManager?: BrowserManager;
-  resultSelector?: ResultSelector;
   visualPerception?: VisualPerceptionLayer;
   statusPublisher?: (payload: ActionAgentStatusPayload) => void;
 }
@@ -116,7 +108,6 @@ export class ActionAgent {
   private readonly aiControl: AIControl;
   private readonly humanInteraction: HumanInteraction;
   private readonly browserManager?: BrowserManager;
-  private readonly resultSelector?: ResultSelector;
   public visualPerception?: VisualPerceptionLayer;
   private readonly sockets = new Set<WebSocket>();
   private readonly publishStatus?: (payload: ActionAgentStatusPayload) => void;
@@ -129,7 +120,6 @@ export class ActionAgent {
     this.aiControl = options.aiControl;
     this.humanInteraction = options.humanInteraction;
     this.browserManager = options.browserManager;
-    this.resultSelector = options.resultSelector;
     this.visualPerception = options.visualPerception;
     this.publishStatus = options.statusPublisher;
 
@@ -239,42 +229,18 @@ export class ActionAgent {
       case 'click': {
         const { x, y, button = 'left', selector } = command.data as { x?: number; y?: number; button?: 'left' | 'right' | 'middle'; selector?: string };
 
-        // Se tiver seletor, tentar resolver para coordenadas
+        // Pure Visual Agent Policy: Selectors are strictly forbidden.
+        // The VLM must use 'clickId' (Visual Perception) or explicit coordinates.
+        if (selector) {
+          console.warn(`[ActionAgent] Selector-based clicking is deprecated in Visual Mode. Ignoring selector: "${selector}"`);
+        }
+
         let targetX = x;
         let targetY = y;
 
-        if (selector && this.browserManager) {
-          // Automatic Correction: Check if selector is actually a SoM ID (e.g. "#11" or "11")
-          // This fixes cases where the VLM confuses "click by ID" with "click by selector"
-          const idMatch = selector.match(/^#?(\d+)$/);
-          if (idMatch && this.visualPerception) {
-            const id = parseInt(idMatch[1], 10);
-            console.log(`[ActionAgent] Automatic Correction: Interpreting selector "${selector}" as SoM ID ${id}`);
-            const element = this.visualPerception.getElementById(id);
-            if (element) {
-              targetX = element.center.x;
-              targetY = element.center.y;
-              console.log(`[ActionAgent] Resolved SoM ID ${id} to (${targetX}, ${targetY})`);
-            } else {
-              console.warn(`[ActionAgent] Could not find element with SoM ID ${id}`);
-            }
-          } else {
-            // Normal CSS Selector processing
-            const coords = await this.browserManager.resolveSelector(selector);
-            if (coords) {
-              targetX = coords.x;
-              targetY = coords.y;
-              console.log(`[ActionAgent] Resolved selector "${selector}" to (${targetX}, ${targetY})`);
-            } else {
-              console.warn(`[ActionAgent] Could not resolve selector "${selector}"`);
-            }
-          }
-        }
-
         if (typeof targetX !== 'number' || typeof targetY !== 'number') {
-          console.warn('[ActionAgent] Click command missing coordinates and selector failed or was absent. Falling back to current pointer position:', this.pointerPosition);
-          targetX = this.pointerPosition.x;
-          targetY = this.pointerPosition.y;
+          console.warn('[ActionAgent] Click command missing coordinates. Aborting.');
+          break;
         }
 
         // Visual Feedback
@@ -298,45 +264,7 @@ export class ActionAgent {
         }
         break;
       }
-      case 'clickResult': {
-        const { index } = command.data as { index: number };
-
-        if (!this.resultSelector) {
-          console.warn('[ActionAgent] ResultSelector not available for clickResult');
-          break;
-        }
-
-        const result = await this.resultSelector.selectResultByIndex(index);
-        if (!result) {
-          console.warn(`[ActionAgent] Could not find search result with index ${index}`);
-          break;
-        }
-
-        if (result.position) {
-          const targetX = result.position.x;
-          const targetY = result.position.y;
-
-          console.log(`[ActionAgent] Clicking search result ${index} at (${targetX}, ${targetY})`);
-
-          // Visual Feedback
-          if (this.visualPerception) {
-            await this.visualPerception.visualizeClick(targetX, targetY);
-          }
-
-          this.pointerPosition = { x: targetX, y: targetY };
-
-          if (activeMode === 'AI') {
-            this.aiControl.click('left');
-          } else {
-            await this.humanInteraction.moveMouse(targetX, targetY);
-            await this.humanInteraction.click(targetX, targetY, 'left');
-          }
-        } else if (result.url) {
-          console.log(`[ActionAgent] No position for result ${index}, navigating to ${result.url}`);
-          await this.execute({ type: 'navigate', data: { url: result.url } });
-        }
-        break;
-      }
+      // clickResult removed (Legacy scraper logic)
       case 'clickId': {
         const { id } = command.data as { id: number };
 

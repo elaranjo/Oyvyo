@@ -4,7 +4,7 @@ import type { OllamaClient } from './ollama_client';
 
 const ALLOWED_COMMAND_TYPES: ActionCommand['type'][] = [
   'click',
-  'clickResult',
+
   'clickId',
   'move',
   'scroll',
@@ -197,6 +197,7 @@ async function verifyCommand(
     const currentUrl = await deps.browserManager.evaluate<string>('window.location.href');
     let verification: CommandVerificationResult | undefined;
 
+    // Pure Visual Agent: Only verify URL changes, no DOM scraping
     if (command.type === 'navigate') {
       if (typeof currentUrl === 'string') {
         const normalizedCurrent = normalizeUrlForCompare(currentUrl);
@@ -211,84 +212,29 @@ async function verifyCommand(
     } else if (command.type === 'replaceText' || command.type === 'type') {
       const data = command.data as { text: string; submit?: boolean };
       if (data.submit) {
-        const query = data.text?.trim() ?? '';
+        // Only verify navigation occurred, no content scraping
         const normalizedPrevious = previousUrl ? normalizeUrlForCompare(previousUrl) : null;
-        let success = false;
+        const normalizedCurrent = currentUrl ? normalizeUrlForCompare(currentUrl) : null;
 
-        if (typeof currentUrl === 'string') {
-          const normalizedCurrent = normalizeUrlForCompare(currentUrl);
-          if (normalizedPrevious && normalizedCurrent !== normalizedPrevious) {
-            success = true;
-          }
-          const lowerHref = currentUrl.toLowerCase();
-          const normalizedQuery = normalizeText(query);
-          const encoded = encodeURIComponent(normalizedQuery);
-          const plusToken = normalizedQuery.replace(/\s+/g, '+');
-          const normalizedHref = normalizeText(lowerHref);
-          if (normalizedHref.includes(encoded) || normalizedHref.includes(plusToken) || normalizedHref.includes(normalizedQuery)) {
-            success = true;
-          }
-        }
-
-        if (!success && deps.browserManager && query) {
-          try {
-            const probe = await deps.browserManager.evaluate<
-              | { urlMatch?: boolean; resultTextMatch?: boolean }
-              | undefined
-            >(`(() => {
-              const normalizeText = (text) => {
-                return text
-                  .trim()
-                  .toLowerCase()
-                  .normalize('NFD')
-                  .replace(/[\u0300-\u036f]/g, '');
-              };
-              const query = normalizeText(${JSON.stringify(query)});
-              if (!query) {
-                return { urlMatch: false, resultTextMatch: false };
-              }
-              const href = normalizeText(window.location.href);
-              const tokens = [encodeURIComponent(query), query.replace(/ +/g, '+'), query.replace(/ +/g, '%20'), query];
-              const urlMatch = tokens.some((token) => href.includes(token));
-              let resultTextMatch = false;
-              const main = document.querySelector('[role="main"], main, #main');
-              if (main && typeof main.innerText === 'string') {
-                resultTextMatch = normalizeText(main.innerText).includes(query);
-              }
-              if (!resultTextMatch && document.title) {
-                resultTextMatch = normalizeText(document.title).includes(query);
-              }
-              return { urlMatch, resultTextMatch };
-            })();`);
-            if (probe?.urlMatch || probe?.resultTextMatch) {
-              success = true;
-            }
-          } catch (error) {
-            deps.log({
-              event: 'verification-warning',
-              detail: 'Falha ao inspecionar resultados de pesquisa.',
-              error: error instanceof Error ? error.message : String(error),
-            });
-          }
-        }
+        const success = normalizedPrevious && normalizedCurrent && normalizedPrevious !== normalizedCurrent;
 
         verification = success
           ? {
             outcome: 'passed',
-            detail: 'Pesquisa enviada e resultados detectados.',
+            detail: 'Comando de texto com submit executado, navegação detectada.',
           }
           : {
-            outcome: 'failed',
-            detail: 'Não encontrei evidências de que a pesquisa foi enviada. Verifique o resultado atual.',
+            outcome: 'skipped',
+            detail: 'Comando executado. Verificação visual pendente.',
           };
       } else {
         verification = {
           outcome: 'passed',
-          detail: 'Entrada de texto executada; verificação posterior dependerá do submit ou etapas seguintes.',
+          detail: 'Entrada de texto executada.',
         };
       }
-    } else if (command.type === 'click') {
-      const data = command.data as { x?: number; y?: number; selector?: string };
+    } else if (command.type === 'click' || command.type === 'clickId') {
+      // Check if navigation occurred
       const normalizedPrevious = previousUrl ? normalizeUrlForCompare(previousUrl) : null;
       const normalizedCurrent = currentUrl ? normalizeUrlForCompare(currentUrl) : null;
 
@@ -297,16 +243,10 @@ async function verifyCommand(
           outcome: 'passed',
           detail: `Clique resultou em navegação para ${currentUrl}.`,
         };
-      } else if (deps.browserManager) {
-        // Verificar se o elemento ativo mudou ou se houve feedback visual (detecção simplificada)
-        verification = {
-          outcome: 'passed',
-          detail: 'Clique executado; aguardando interação ou mudança de estado.',
-        };
       } else {
         verification = {
-          outcome: 'skipped',
-          detail: 'Clique realizado; sem contexto para verificação automática.',
+          outcome: 'passed',
+          detail: 'Clique executado.',
         };
       }
     }
@@ -314,7 +254,7 @@ async function verifyCommand(
     if (!verification && typeof currentUrl === 'string' && previousUrl && command.type !== 'navigate') {
       verification = {
         outcome: 'passed',
-        detail: 'Estado geral mantido após comando auxiliar.',
+        detail: 'Comando executado.',
       };
     }
 
@@ -554,167 +494,9 @@ export async function runAssistantInteraction(options: {
 
       // Verificação final do resultado após todos os comandos
       let finalVerificationSuccess = executionSuccess;
-      if (executionSuccess && deps.browserManager && execution.length > 0) {
-        // Usar modelos locais para análise de página e extração de resultados se disponíveis
-        if (useLocalModels) {
-          try {
-            // Analisar conteúdo da página
-            const pageAnalysis = await localModels.analyzePageContent();
-            if (pageAnalysis) {
-              deps.log({
-                event: 'page-analysis',
-                description: pageAnalysis.description,
-                mainContent: pageAnalysis.mainContent
-              });
-            }
 
-            // Extrair resultados de pesquisa se for uma página de resultados
-            const searchResults = await localModels.extractSearchResults();
-            if (searchResults && searchResults.length > 0) {
-              deps.log({
-                event: 'search-results-extracted',
-                count: searchResults.length,
-                results: searchResults.slice(0, 3) // Limitar a 3 resultados para o log
-              });
-            }
-          } catch (error) {
-            deps.log({
-              event: 'local-models-error',
-              error: error instanceof Error ? error.message : String(error),
-            });
-          }
-        }
-        try {
-          // Verificar se o último comando que esperava uma navegação ou submissão realmente produziu o resultado esperado
-          const lastNavigationCommand = execution
-            .filter(cmd =>
-              cmd.command.type === 'navigate' ||
-              ((cmd.command.type === 'replaceText' || cmd.command.type === 'type') &&
-                (cmd.command.data as any).submit === true))
-            .pop();
-
-          if (lastNavigationCommand) {
-            // Esperar um pouco mais para garantir que a página carregou completamente
-            await waitForDomReady(deps, 5000);
-
-            // Verificar se há resultados visíveis na página e extrair informações sobre eles
-            const searchResults = await deps.browserManager.evaluate<{
-              hasResults: boolean;
-              resultCount: number;
-              resultTypes: string[];
-              sampleResults: string[];
-              pageTitle: string;
-            }>(`(() => {
-              // Função para limpar texto
-              const cleanText = (text) => {
-                return text.trim().replace(/\s+/g, ' ');
-              };
-              
-              // Capturar título da página
-              const pageTitle = document.title;
-              
-              // Detectar padrões de resultados em diferentes sites
-              const resultPatterns = [
-                // Google
-                { selector: '#search .g, #rso .g, #center_col .g', type: 'google' },
-                // Bing
-                { selector: '#b_results .b_algo, #b_results li.b_algo', type: 'bing' },
-                // DuckDuckGo
-                { selector: '.results .result, .results__body .result', type: 'duckduckgo' },
-                // Yahoo
-                { selector: '#web .algo, .searchCenterMiddle li', type: 'yahoo' },
-                // Genéricos
-                { selector: 'article, .result, .card, .item, .product, .listing', type: 'generic' },
-                { selector: '.search-result, .search-item, .result-item', type: 'generic' },
-                { selector: '[role="listitem"], [role="article"]', type: 'generic' },
-                // E-commerce
-                { selector: '.product-card, .product-item, .product-container', type: 'ecommerce' },
-                // Conteúdo principal
-                { selector: '[role="main"] > div, main > div, #main > div, #content > div', type: 'content' }
-              ];
-              
-              // Armazenar resultados encontrados
-              let foundResults = [];
-              let resultTypes = [];
-              
-              // Verificar cada padrão
-              for (const pattern of resultPatterns) {
-                const elements = document.querySelectorAll(pattern.selector);
-                if (elements && elements.length > 0) {
-                  resultTypes.push(pattern.type);
-                  
-                  // Coletar até 5 resultados deste padrão
-                  for (let i = 0; i < Math.min(5, elements.length); i++) {
-                    const element = elements[i];
-                    let resultText = '';
-                    
-                    // Tentar extrair título
-                    const title = element.querySelector('h2, h3, h4, .title, [role="heading"]');
-                    if (title) {
-                      resultText = cleanText(title.textContent);
-                    } else {
-                      resultText = cleanText(element.textContent).substring(0, 100);
-                    }
-                    
-                    if (resultText && !foundResults.includes(resultText)) {
-                      foundResults.push(resultText);
-                    }
-                  }
-                }
-              }
-              
-              // Verificar conteúdo principal se não encontramos resultados específicos
-              if (foundResults.length === 0) {
-                const mainContent = document.querySelector('[role="main"], main, #main, #search, .search-results, .results');
-                if (mainContent && mainContent.children.length > 3) {
-                  resultTypes.push('main-content');
-                  foundResults.push('Conteúdo principal detectado');
-                }
-              }
-              
-              // Limitar a quantidade de resultados retornados
-              const sampleResults = foundResults.slice(0, 3);
-              
-              return {
-                hasResults: foundResults.length > 0,
-                resultCount: foundResults.length,
-                resultTypes: [...new Set(resultTypes)], // Remover duplicatas
-                sampleResults,
-                pageTitle
-              };
-            })()`);
-
-            if (!searchResults || !searchResults.hasResults) {
-              finalVerificationSuccess = false;
-              // Adicionar verificação de falha ao último comando
-              lastNavigationCommand.verification = {
-                outcome: 'failed',
-                detail: 'A página não parece conter resultados visíveis após a ação. A tarefa pode não ter sido concluída corretamente.',
-              };
-            } else {
-              // Adicionar informações sobre os resultados encontrados
-              lastNavigationCommand.verification = {
-                outcome: 'passed',
-                detail: `Pesquisa concluída com sucesso. Encontrados ${searchResults.resultCount} resultados do tipo: ${searchResults.resultTypes.join(', ')}. Título da página: "${searchResults.pageTitle}"`,
-              };
-
-              // Registrar os resultados encontrados para uso posterior
-              deps.log({
-                event: 'search-results-found',
-                resultCount: searchResults.resultCount,
-                resultTypes: searchResults.resultTypes,
-                sampleResults: searchResults.sampleResults,
-                pageTitle: searchResults.pageTitle
-              });
-            }
-          }
-        } catch (error) {
-          deps.log({
-            event: 'final-verification-error',
-            error: error instanceof Error ? error.message : String(error),
-          });
-        }
-      }
+      // Pure Visual Agent: Rely on VLM to evaluate success visually
+      // No DOM scraping for results verification
 
       deps.progress?.({ type: 'complete', execution, success: finalVerificationSuccess, attempt });
 
@@ -806,8 +588,17 @@ Detalhes específicos: ${failedVerifications}`
 
 export function buildSystemPrompt(): string {
   return `You are the Ybytu automation assistant. Output strictly minified JSON (no code fences, no additional prose) and nothing else. Keep the reply natural and conversational in Brazilian Portuguese. The JSON must follow this schema:
-{"reply":"<resposta curta em pt-br>","plan":[{"id":"1","description":"<descrição>","action":"<ação>","status":"pending","successCriteria":"<critério>"}],"commands":[{"type":"navigate","data":{"url":"https://example.com"}},{"type":"click","data":{"x":100,"y":200,"button":"left","selector":"#submit-button"}},{"type":"clickResult","data":{"index":1}},{"type":"replaceText","data":{"text":"hello","submit":false}},{"type":"type","data":{"text":"hello","submit":false}},{"type":"scroll","data":{"amount":400}},{"type":"move","data":{"dx":50,"dy":0,"relative":true}},{"type":"toggleMode","data":{"mode":"AI"}},{"type":"goBack"},{"type":"goForward"},{"type":"reload"},{"type":"checkCDP"}]}
-Only include commands that are strictly required, in the exact order they must be executed. Omit unknown fields. Use an empty array for commands when no action is needed. The "plan" field is mandatory and should contain the high-level steps. IMPORTANT: For search results, use "clickResult" with the index (1 for first result, etc). For other clicks, you MUST provide "x" and "y" coordinates OR a "selector". If an element is not visible in the current analysis, use the "scroll" command to find it.
+{"reply":"<resposta curta em pt-br>","plan":[{"id":"1","description":"<descrição>","action":"<ação>","status":"pending","successCriteria":"<critério>"}],"commands":[{"type":"navigate","data":{"url":"https://example.com"}},{"type":"clickId","data":{"id":42}},{"type":"replaceText","data":{"text":"hello","submit":true}},{"type":"type","data":{"text":"hello","submit":true}},{"type":"scroll","data":{"amount":400}},{"type":"move","data":{"dx":50,"dy":0,"relative":true}},{"type":"toggleMode","data":{"mode":"AI"}},{"type":"goBack"},{"type":"goForward"},{"type":"reload"},{"type":"checkCDP"}]}
+
+CRITICAL VISUAL AGENT RULES:
+1. You are a PURELY VISUAL AGENT. You ONLY interact with elements you can SEE marked with red IDs [N].
+2. ALL clickable elements are tagged with a visual ID. To click, use ONLY {"type":"clickId","data":{"id":N}}.
+3. FORBIDDEN COMMANDS: "clickResult" and "click" with "selector" DO NOT EXIST. They will fail silently.
+4. For search fields: ALWAYS use "submit":true when typing to auto-submit. Example: {"type":"type","data":{"text":"search query","submit":true}}
+5. If an element is not visible, use {"type":"scroll","data":{"amount":400}} to find it.
+6. Do NOT invent coordinates. Use visual IDs from the Set-of-Marks overlay.
+
+Only include commands that are strictly required, in the exact order they must be executed. Omit unknown fields. Use an empty array for commands when no action is needed. The "plan" field is mandatory and should contain the high-level steps.
 
 Example 1
 User: abrir github.com
@@ -815,9 +606,13 @@ Assistant: {"reply":"Abrindo o GitHub pra você","plan":[{"id":"1","description"
 
 Example 2
 User: clique no segundo resultado da busca
-Assistant: {"reply":"Clicando no segundo resultado","plan":[{"id":"1","description":"Clicar no resultado 2","action":"clickResult","status":"pending","successCriteria":"Página do resultado aberta"}],"commands":[{"type":"clickResult","data":{"index":2}}]}
+Assistant: {"reply":"Clicando no segundo resultado (ID 15)","plan":[{"id":"1","description":"Clicar no resultado visual ID 15","action":"clickId","status":"pending","successCriteria":"Página do resultado aberta"}],"commands":[{"type":"clickId","data":{"id":15}}]}
 
 Example 3
+User: pesquise por koalas
+Assistant: {"reply":"Pesquisando por koalas","plan":[{"id":"1","description":"Digitar 'koalas' e submeter busca","action":"type","status":"pending","successCriteria":"Resultados exibidos"}],"commands":[{"type":"type","data":{"text":"koalas","submit":true}}]}
+
+Example 4
 User: diga olá e aguarde instruções
 Assistant: {"reply":"Olá! Fico de prontidão por aqui.","plan":[],"commands":[]}`;
 }

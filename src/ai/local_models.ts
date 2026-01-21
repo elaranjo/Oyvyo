@@ -5,13 +5,12 @@
 
 import { OllamaClient } from './ollama_client';
 import type { BrowserManager } from '../core/browser_manager';
-import type { ResultSelector } from './result_selector';
 import { VisualPerceptionLayer } from './visual_perception';
 
 export interface LocalModelOptions {
   ollamaClient: OllamaClient;
   browserManager?: BrowserManager;
-  resultSelector?: ResultSelector;
+  visualPerception?: VisualPerceptionLayer; // Shared instance from main.ts
   models?: {
     perception?: string;
     planning?: string;
@@ -44,7 +43,6 @@ export interface PlanningResult {
 export class LocalModels {
   private ollamaClient: OllamaClient;
   private browserManager?: BrowserManager;
-  private resultSelector?: ResultSelector;
   private visualPerception?: VisualPerceptionLayer;
   private visionModel = 'gemma3:270m';
   private planningModel = 'qwen3:0.6b';
@@ -53,10 +51,17 @@ export class LocalModels {
   constructor(options: LocalModelOptions) {
     this.ollamaClient = options.ollamaClient;
     this.browserManager = options.browserManager;
-    this.resultSelector = options.resultSelector;
-    if (this.browserManager) {
+
+    // CRITICAL: Use shared instance passed from main.ts, DO NOT create new instance!
+    // Creating multiple instances breaks getElementById because marks are stored per-instance
+    if (options.visualPerception) {
+      this.visualPerception = options.visualPerception;
+      console.log('[LocalModels] Using shared VisualPerceptionLayer instance');
+    } else if (this.browserManager) {
       this.visualPerception = new VisualPerceptionLayer(this.browserManager);
+      console.warn('[LocalModels] Creating new VisualPerceptionLayer (should use shared instance!)');
     }
+
     if (options.models) {
       if (options.models.perception) this.visionModel = options.models.perception;
       if (options.models.planning) this.planningModel = options.models.planning;
@@ -136,12 +141,6 @@ export class LocalModels {
         visualContext = this.visualPerception.getContextPrompt(markedElements);
       }
 
-      // 2. Extrair resultados de pesquisa (legado/fallback)
-      let foundResults: any[] = [];
-      if (this.resultSelector) {
-        foundResults = await this.resultSelector.extractResults();
-      }
-
       // Construir prompt para o modelo de visão com contexto visual
       const prompt = `
         Analise esta página web:
@@ -160,15 +159,17 @@ export class LocalModels {
         
         Texto visível: ${visibleText.substring(0, 1000)}...
         
-        Descreva o conteúdo principal da página.
-        IMPORTANTE (REGRAS DE INTERAÇÃO):
-        1. TODOS os elementos interativos (botões, links, inputs, resultados de busca) estão visivelmente marcados com etiquetas vermelhas contendo um número [N].
-        2. USE EXCLUSIVAMENTE o comando "clickId" com o número da etiqueta para clicar.
-        3. PROIBIDO usar "clickResult", "click" com seletores, ou tentar adivinhar posições. Se você quer clicar em um resultado de busca, olhe para o número da etiqueta dele.
-        4. Exemplo: Se o primeiro resultado tem a etiqueta [12], gere o comando: {"type": "clickId", "data": {"id": 12}}.
-        5. Se a informação desejada NÃO estiver visível (Porcentagem Vista < 100%), use o comando "scroll" para rolar a página.
+        Descreva o conteúdo principal da página e LISTE os elementos interativos relevantes.
         
-        Forneça uma descrição concisa do que o usuário está vendo e quais números correspondem aos elementos relevantes.
+        IMPORTANTE (REGRAS DO AGENTE VISUAL):
+        1. Você é um AGENTE PURAMENTE VISUAL. IGNORE COMPLETAMENTE o código HTML e seletores CSS.
+        2. TODOS os elementos clicáveis estão marcados em vermelho com um ID [N].
+        3. PARA CLICAR, use APENAS o comando "clickId" com o número da etiqueta. Exemplo: {"type": "clickId", "data": {"id": 42}}
+        4. PROIBIDO: NUNCA use o comando "click" com "selector". Seletores CSS (ex: input[name='btnK']) NÃO FUNCIONAM.
+        5. AO DIGITAR EM CAMPOS DE BUSCA: OBRIGATÓRIO usar "submit": true no comando "type" para enviar. NÃO tente clicar no botão de "Pesquisar" se ele não tiver uma etiqueta [N].
+        6. Se a informação desejada NÃO estiver visível, use o comando "scroll".
+        
+        Se você tentar usar um seletor CSS, a ação falhará. Use APENAS o que você VÊ.
       `;
 
       let description = '';
@@ -194,8 +195,17 @@ export class LocalModels {
       // Processar e estruturar a resposta
       return {
         description,
-        elements: [],
-        searchResults: foundResults.map(r => ({ index: r.index, title: r.text })),
+        elements: markedElements.map((el: any) => ({
+          type: el.tagName || 'unknown',
+          text: String(el.id), // Use the ID number as text
+          location: el.bounds ? {
+            x: el.bounds.x,
+            y: el.bounds.y,
+            width: el.bounds.width,
+            height: el.bounds.height
+          } : undefined
+        })),
+        searchResults: [], // Legacy field kept empty to satisfy interface for now, or remove if interface allows
         mainContent: visibleText.substring(0, 500)
       };
     } catch (error) {
@@ -267,59 +277,7 @@ export class LocalModels {
     }
   }
 
-  /**
-   * Identifica e extrai links de resultados de pesquisa
-   */
-  public async extractSearchResults(): Promise<{ text: string; url: string; index: number }[] | null> {
-    if (this.resultSelector) {
-      const results = await this.resultSelector.extractResults();
-      return results.map(r => ({ text: r.text, url: r.url, index: r.index }));
-    }
 
-    if (!this.browserManager) {
-      return null;
-    }
-
-    try {
-      const results = await this.browserManager.evaluate<any[]>(`(() => {
-        const patterns = [
-          { container: '#search .g', link: 'a', title: 'h3' },
-          { container: '#b_results .b_algo', link: 'a', title: 'h2' },
-          { container: '.results .result', link: 'a', title: 'h2' },
-          { container: '#web .algo', link: 'a', title: 'h3' },
-          { container: 'article, .result, .card, .item', link: 'a', title: 'h2, h3, .title' }
-        ];
-
-        const cleanText = (text) => text ? text.trim().replace(/\\s+/g, ' ') : '';
-        let results = [];
-
-        for (const pattern of patterns) {
-          const containers = document.querySelectorAll(pattern.container);
-          if (containers && containers.length > 0) {
-            for (let i = 0; i < containers.length; i++) {
-              const container = containers[i];
-              const link = container.querySelector(pattern.link);
-              const titleEl = container.querySelector(pattern.title) || link;
-              if (link && link.href) {
-                results.push({
-                  text: cleanText(titleEl ? titleEl.textContent : link.textContent),
-                  url: link.href,
-                  index: i + 1
-                });
-              }
-            }
-            if (results.length > 0) break;
-          }
-        }
-        return results.slice(0, 10);
-      })()`);
-
-      return Array.isArray(results) ? results : null;
-    } catch (error) {
-      console.error('[LocalModels] Erro ao extrair resultados de pesquisa:', error);
-      return null;
-    }
-  }
 
   /**
    * Processa a resposta do modelo de planejamento

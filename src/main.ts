@@ -11,7 +11,7 @@ import { BrowserAgent, BrowserAction } from './agents/browser_agent';
 import { WebSocketBridge } from './ai/websocket_bridge';
 import { OllamaClient } from './ai/ollama_client';
 import { LocalModels } from './ai/local_models';
-import { ResultSelector } from './ai/result_selector';
+
 import { VisualPerceptionLayer } from './ai/visual_perception';
 import { EmbeddedModels } from './ai/embedded_models';
 import type { SettingsState } from './ui/SettingsPanel';
@@ -133,7 +133,7 @@ interface AgentExtensions {
   browserAgent: BrowserAgent;
   ollamaClient: OllamaClient;
   localModels: LocalModels;
-  resultSelector: ResultSelector;
+
   embeddedModels: EmbeddedModels;
   isBusy: boolean;
 }
@@ -335,10 +335,7 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
       // Usar LocalModels para analisar a página
       pageAnalysis = await extensions.localModels.analyzePageContent();
 
-      // Extrair resultados de pesquisa se houver
-      if (text.toLowerCase().includes('acesse') || text.toLowerCase().includes('clique')) {
-        searchResults = await extensions.resultSelector.extractResults();
-      }
+
     } catch (error) {
       console.error('[Chat] Error analyzing page:', error);
     }
@@ -354,14 +351,20 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
     // Adicionar contexto da página ao prompt
     let pageContext = `URL atual: ${url}\n`;
     if (pageAnalysis) {
-      pageContext += `Conteúdo da página: ${pageAnalysis.description || pageAnalysis.mainContent || ''}\n`;
+      pageContext += `Descrição visual: ${pageAnalysis.description || pageAnalysis.mainContent || ''}\n`;
+
+      // CRITICAL: Include visual IDs (Set-of-Marks) so the LLM knows what to click
+      if (pageAnalysis.elements && pageAnalysis.elements.length > 0) {
+        pageContext += `\nElementos interativos marcados (use "clickId" com estes números):\n`;
+        pageAnalysis.elements.slice(0, 20).forEach((el) => {
+          const idInfo = el.text ? `ID ${el.text}: ${el.type}` : `ID desconhecido: ${el.type}`;
+          pageContext += `- ${idInfo}\n`;
+        });
+      } else {
+        pageContext += `\n(Aguardando marcação visual dos elementos. Use "scroll" se precisar explorar a página.)\n`;
+      }
     }
-    if (searchResults && searchResults.length > 0) {
-      pageContext += `Resultados disponíveis:\n${searchResults
-        .slice(0, 5)
-        .map((r, i) => `${i + 1}. ${r.text} (${r.url})`)
-        .join('\n')}\n`;
-    }
+
 
     // Prepare prompt with system instructions and chat history
     const systemPrompt = buildSystemPrompt();
@@ -1119,10 +1122,7 @@ async function initialiseAgents(): Promise<void> {
 
   // Inicializar modelos locais
   // Inicializar seletor de resultados
-  const resultSelector = new ResultSelector({
-    browserManager,
-    actionAgent,
-  });
+
 
   // Inicializar camada de percepção visual
   const visualPerception = new VisualPerceptionLayer(browserManager);
@@ -1130,7 +1130,7 @@ async function initialiseAgents(): Promise<void> {
   const localModels = new LocalModels({
     ollamaClient,
     browserManager,
-    resultSelector,
+
     // @ts-ignore
     visualPerception,
     models: {
@@ -1147,7 +1147,7 @@ async function initialiseAgents(): Promise<void> {
   // Vamos atualizar o bootstrapping para garantir que o actionAgent tenha o resultSelector
   // Re-inicializar ActionAgent com dependências
   // @ts-ignore - Acesso privado para injeção de dependência circular controlada
-  actionAgent.resultSelector = resultSelector;
+
   // @ts-ignore
   actionAgent.visualPerception = visualPerception;
 
@@ -1177,7 +1177,7 @@ async function initialiseAgents(): Promise<void> {
     browserAgent,
     ollamaClient,
     localModels,
-    resultSelector,
+
     embeddedModels,
     isBusy: false,
   };
