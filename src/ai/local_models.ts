@@ -6,6 +6,7 @@
 import { OllamaClient } from './ollama_client';
 import type { BrowserManager } from '../core/browser_manager';
 import type { ResultSelector } from './result_selector';
+import { VisualPerceptionLayer } from './visual_perception';
 
 export interface LocalModelOptions {
   ollamaClient: OllamaClient;
@@ -44,6 +45,7 @@ export class LocalModels {
   private ollamaClient: OllamaClient;
   private browserManager?: BrowserManager;
   private resultSelector?: ResultSelector;
+  private visualPerception?: VisualPerceptionLayer;
   private visionModel = 'gemma3:270m';
   private planningModel = 'qwen3:0.6b';
   private isInitialized = false;
@@ -52,6 +54,9 @@ export class LocalModels {
     this.ollamaClient = options.ollamaClient;
     this.browserManager = options.browserManager;
     this.resultSelector = options.resultSelector;
+    if (this.browserManager) {
+      this.visualPerception = new VisualPerceptionLayer(this.browserManager);
+    }
     if (options.models) {
       if (options.models.perception) this.visionModel = options.models.perception;
       if (options.models.planning) this.planningModel = options.models.planning;
@@ -111,29 +116,59 @@ export class LocalModels {
       const title = await this.browserManager.evaluate<string>('document.title');
       const url = await this.browserManager.evaluate<string>('window.location.href');
 
-      // Extrair resultados para enriquecer o contexto se disponível
+      // Obter dimensões de scroll
+      const scrollInfo = await this.browserManager.evaluate<{
+        scrollTop: number;
+        scrollHeight: number;
+        viewportHeight: number;
+      }>(`(() => ({
+        scrollTop: window.scrollY,
+        scrollHeight: document.documentElement.scrollHeight,
+        viewportHeight: window.innerHeight
+      }))()`);
+
+      // 1. Mark interactive elements using SoM (visual grounding)
+      let markedElements: any[] = [];
+      let visualContext = '';
+
+      if (this.visualPerception) {
+        markedElements = await this.visualPerception.markInteractiveElements();
+        visualContext = this.visualPerception.getContextPrompt(markedElements);
+      }
+
+      // 2. Extrair resultados de pesquisa (legado/fallback)
       let foundResults: any[] = [];
       if (this.resultSelector) {
         foundResults = await this.resultSelector.extractResults();
       }
 
-      // Construir prompt para o modelo de visão
+      // Construir prompt para o modelo de visão com contexto visual
       const prompt = `
         Analise esta página web:
         
         Título: ${title}
         URL: ${url}
+        
+        CONTEXTO VISUAL (Set-of-Marks):
+        ${visualContext}
+
+        ESTADO DE NAVEGAÇÃO:
+        - Scroll Atual: ${scrollInfo?.scrollTop ?? 0}px
+        - Altura Total: ${scrollInfo?.scrollHeight ?? 0}px
+        - Altura da Janela: ${scrollInfo?.viewportHeight ?? 0}px
+        - Porcentagem Vista: ${scrollInfo ? Math.round(((scrollInfo.scrollTop + scrollInfo.viewportHeight) / scrollInfo.scrollHeight) * 100) : 0}%
+        
         Texto visível: ${visibleText.substring(0, 1000)}...
         
-        Descreva o conteúdo principal da página, identifique elementos importantes como:
-        - Links de navegação
-        - Resultados de pesquisa
-        - Botões e formulários
-        - Imagens relevantes
+        Descreva o conteúdo principal da página.
+        IMPORTANTE (REGRAS DE INTERAÇÃO):
+        1. TODOS os elementos interativos (botões, links, inputs, resultados de busca) estão visivelmente marcados com etiquetas vermelhas contendo um número [N].
+        2. USE EXCLUSIVAMENTE o comando "clickId" com o número da etiqueta para clicar.
+        3. PROIBIDO usar "clickResult", "click" com seletores, ou tentar adivinhar posições. Se você quer clicar em um resultado de busca, olhe para o número da etiqueta dele.
+        4. Exemplo: Se o primeiro resultado tem a etiqueta [12], gere o comando: {"type": "clickId", "data": {"id": 12}}.
+        5. Se a informação desejada NÃO estiver visível (Porcentagem Vista < 100%), use o comando "scroll" para rolar a página.
         
-        ${this.resultSelector && foundResults.length > 0 ? 'IMPORTANTE: Esta página contém resultados de pesquisa identificados abaixo. Sempre que o usuário pedir para clicar em um resultado, use o comando "clickResult" com o índice correspondente.' : ''}
-        
-        Forneça uma descrição concisa do que o usuário está vendo.
+        Forneça uma descrição concisa do que o usuário está vendo e quais números correspondem aos elementos relevantes.
       `;
 
       let description = '';

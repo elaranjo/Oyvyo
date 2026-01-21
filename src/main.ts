@@ -12,6 +12,7 @@ import { WebSocketBridge } from './ai/websocket_bridge';
 import { OllamaClient } from './ai/ollama_client';
 import { LocalModels } from './ai/local_models';
 import { ResultSelector } from './ai/result_selector';
+import { VisualPerceptionLayer } from './ai/visual_perception';
 import { EmbeddedModels } from './ai/embedded_models';
 import type { SettingsState } from './ui/SettingsPanel';
 import { detectBrowsers, importBrowserData, BrowserProfile } from './browserImporter';
@@ -1123,10 +1124,15 @@ async function initialiseAgents(): Promise<void> {
     actionAgent,
   });
 
+  // Inicializar camada de percepção visual
+  const visualPerception = new VisualPerceptionLayer(browserManager);
+
   const localModels = new LocalModels({
     ollamaClient,
     browserManager,
     resultSelector,
+    // @ts-ignore
+    visualPerception,
     models: {
       perception: settingsCache.models.perception,
       planning: settingsCache.models.planning,
@@ -1139,8 +1145,11 @@ async function initialiseAgents(): Promise<void> {
   // precisa de atenção. O ActionAgent já recebe resultSelector nas opções.
 
   // Vamos atualizar o bootstrapping para garantir que o actionAgent tenha o resultSelector
+  // Re-inicializar ActionAgent com dependências
   // @ts-ignore - Acesso privado para injeção de dependência circular controlada
   actionAgent.resultSelector = resultSelector;
+  // @ts-ignore
+  actionAgent.visualPerception = visualPerception;
 
   // Inicializar modelos embarcados
   const embeddedModels = new EmbeddedModels({

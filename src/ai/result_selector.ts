@@ -40,16 +40,20 @@ export class ResultSelector {
       const results = await this.browserManager.evaluate<any[]>(`(() => {
         // Padrões de seletores para resultados de pesquisa em diferentes motores
         const patterns = [
-          // Google
+          // Google (Modern & Classic)
           { container: '#search .g', link: 'a', title: 'h3' },
+          { container: 'div[data-header-feature="0"]', link: 'a', title: 'h3' },
+          { container: '#rso > div', link: 'a', title: 'h3' },
           // Bing
           { container: '#b_results .b_algo', link: 'a', title: 'h2' },
           // DuckDuckGo
           { container: '.results .result', link: 'a', title: 'h2' },
           // Yahoo
           { container: '#web .algo', link: 'a', title: 'h3' },
-          // Genérico
-          { container: 'article, .result, .card, .item', link: 'a', title: 'h2, h3, .title' }
+          // Genérico (Catch-all)
+          { container: 'article', link: 'a', title: 'h2, h3' },
+          { container: '.result', link: 'a', title: 'h2, h3' },
+          { container: '[role="main"] a > h3', link: '..', title: 'h3' }
         ];
         
         // Função para limpar texto
@@ -167,7 +171,7 @@ export class ResultSelector {
   public async selectResultByText(text: string): Promise<SearchResult | null> {
     const results = await this.extractResults();
     const normalizedText = text.toLowerCase().trim();
-    
+
     return results.find(r => r.text.toLowerCase().includes(normalizedText)) || null;
   }
 
@@ -186,10 +190,10 @@ export class ResultSelector {
           }
           return false;
         })()`);
-        
+
         if (clicked) return true;
       }
-      
+
       if (result.position) {
         // Tentar clicar usando posição
         const command: ActionCommand = {
@@ -199,11 +203,11 @@ export class ResultSelector {
             y: result.position.y
           }
         };
-        
+
         await this.actionAgent.execute(command);
         return true;
       }
-      
+
       // Última tentativa: navegar diretamente para a URL
       if (result.url) {
         const command: ActionCommand = {
@@ -212,11 +216,11 @@ export class ResultSelector {
             url: result.url
           }
         };
-        
+
         await this.actionAgent.execute(command);
         return true;
       }
-      
+
       return false;
     } catch (error) {
       console.error('[ResultSelector] Erro ao clicar no resultado:', error);
@@ -230,7 +234,7 @@ export class ResultSelector {
   public async clickResultByIndex(index: number): Promise<boolean> {
     const result = await this.selectResultByIndex(index);
     if (!result) return false;
-    
+
     return this.clickResult(result);
   }
 
@@ -240,7 +244,7 @@ export class ResultSelector {
   public async clickResultByText(text: string): Promise<boolean> {
     const result = await this.selectResultByText(text);
     if (!result) return false;
-    
+
     return this.clickResult(result);
   }
 }

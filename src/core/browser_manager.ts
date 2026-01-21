@@ -30,9 +30,20 @@ export class BrowserManager {
   }
 
   public async connect(): Promise<Client | undefined> {
+    // If client exists, check if it's actually alive
     if (this.client) {
-      return this.client;
+      try {
+        await this.client.Runtime.evaluate({
+          expression: "'ping'",
+          awaitPromise: true,
+        });
+        return this.client;
+      } catch (err) {
+        console.warn('[BrowserManager] Existing client unresponsive, reconnecting...', err);
+        this.client = undefined;
+      }
     }
+
     let lastError: unknown;
     for (let attempt = 1; attempt <= this.maxConnectAttempts; attempt += 1) {
       try {
@@ -49,6 +60,13 @@ export class BrowserManager {
               port: this.port,
               target: endpoint,
             });
+
+            // Setup disconnect handler
+            this.client.on('disconnect', () => {
+              console.warn('[BrowserManager] CDP Disconnected');
+              this.client = undefined;
+            });
+
             return this.client;
           }
         }
@@ -69,12 +87,21 @@ export class BrowserManager {
     return undefined;
   }
 
+  public async ensureConnection(): Promise<Client | undefined> {
+    return this.connect();
+  }
+
   public async targetPage(): Promise<TargetDescriptor | undefined> {
-    const targets = (await CDP.List({
-      host: this.host,
-      port: this.port,
-    })) as TargetDescriptor[];
-    return targets.find((target) => target.type === 'page') ?? targets[0];
+    try {
+      const targets = (await CDP.List({
+        host: this.host,
+        port: this.port,
+      })) as TargetDescriptor[];
+      return targets.find((target) => target.type === 'page') ?? targets[0];
+    } catch (error) {
+      console.warn('[BrowserManager] Failed to list targets:', error);
+      return undefined;
+    }
   }
 
   public getCDP(): Client | undefined {
@@ -82,28 +109,36 @@ export class BrowserManager {
   }
 
   public async evaluate<T = unknown>(expression: string): Promise<T | undefined> {
-    if (!this.client) {
+    const client = await this.ensureConnection();
+    if (!client) {
+      console.warn('[BrowserManager] evaluate: No connection available');
       return undefined;
     }
-    const result = await this.client.Runtime.evaluate({
-      expression,
-      awaitPromise: true,
-      returnByValue: true,
-    });
-    return result.result.value as T;
+    try {
+      const result = await client.Runtime.evaluate({
+        expression,
+        awaitPromise: true,
+        returnByValue: true,
+      });
+      return result.result.value as T;
+    } catch (error) {
+      console.error('[BrowserManager] evaluate failed:', error);
+      return undefined;
+    }
   }
 
   public async resolveSelector(selector: string): Promise<{ x: number; y: number } | undefined> {
-    if (!this.client) {
+    const client = await this.ensureConnection();
+    if (!client) {
       return undefined;
     }
 
     try {
       // 1. Encontrar o elemento usando DOM.querySelector
-      const doc = await this.client.DOM.getDocument({ depth: 0 });
+      const doc = await client.DOM.getDocument({ depth: 0 });
       const rootNodeId = doc.root.nodeId;
 
-      const { nodeId } = await this.client.DOM.querySelector({
+      const { nodeId } = await client.DOM.querySelector({
         nodeId: rootNodeId,
         selector: selector,
       });
@@ -115,7 +150,7 @@ export class BrowserManager {
 
       // 1.5. Garantir que o elemento seja visível rolando até ele
       try {
-        await this.client.Runtime.evaluate({
+        await client.Runtime.evaluate({
           expression: `
             (() => {
               const el = document.querySelector(${JSON.stringify(selector)});
@@ -134,15 +169,41 @@ export class BrowserManager {
         console.warn('[BrowserManager] Failed to scroll element into view:', scrollError);
       }
 
-      // 2. Obter o modelo de caixa (bounding box) atualizado
-      const { model } = await this.client.DOM.getBoxModel({ nodeId });
+      // 2. Tentar obter o modelo de caixa via CDP
+      try {
+        const { model } = await client.DOM.getBoxModel({ nodeId });
+        // content é [x1, y1, x2, y2, x3, y3, x4, y4]
+        const x = (model.content[0] + model.content[4]) / 2;
+        const y = (model.content[1] + model.content[5]) / 2;
+        return { x, y };
+      } catch (boxError) {
+        console.warn('[BrowserManager] CDP getBoxModel failed, falling back to JS:', boxError);
 
-      // content é [x1, y1, x2, y2, x3, y3, x4, y4]
-      // Pegar o centro
-      const x = (model.content[0] + model.content[4]) / 2;
-      const y = (model.content[1] + model.content[5]) / 2;
+        // 3. Fallback: Obter coordenadas via JS
+        const rect = await client.Runtime.evaluate({
+          expression: `
+            (() => {
+              const el = document.querySelector(${JSON.stringify(selector)});
+              if (!el) return null;
+              const r = el.getBoundingClientRect();
+              return { x: r.left + r.width / 2, y: r.top + r.height / 2, width: r.width, height: r.height };
+            })()
+          `,
+          awaitPromise: true,
+          returnByValue: true
+        });
 
-      return { x, y };
+        if (rect && rect.result && rect.result.value) {
+          const res = rect.result.value as { x: number; y: number; width: number; height: number };
+          if (!res || (res.width === 0 && res.height === 0)) {
+            console.warn(`[BrowserManager] Element "${selector}" has 0 dimensions (hidden/detached).`);
+            return undefined;
+          }
+          return { x: res.x, y: res.y };
+        }
+
+        throw boxError;
+      }
     } catch (error) {
       console.error('[BrowserManager] Failed to resolve selector:', error);
       return undefined;

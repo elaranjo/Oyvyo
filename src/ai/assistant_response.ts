@@ -5,6 +5,7 @@ import type { OllamaClient } from './ollama_client';
 const ALLOWED_COMMAND_TYPES: ActionCommand['type'][] = [
   'click',
   'clickResult',
+  'clickId',
   'move',
   'scroll',
   'replaceText',
