@@ -327,6 +327,20 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
       });
     }
 
+    // Creating assistant message immediately for feedback
+    const assistantMessage: ChatMessage = {
+      id: createMessageId('assistant'),
+      role: 'assistant',
+      text: 'Analisando a página...',
+      thinking: undefined,
+      plan: [],
+      execution: [],
+      success: undefined,
+    };
+
+    // Push the "Thinking..." message immediately
+    pushTabMessage(tab.id, assistantMessage);
+
     // Analisar a página atual usando modelos locais
     let pageAnalysis = null;
     let searchResults = null;
@@ -335,7 +349,14 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
       // Usar LocalModels para analisar a página
       pageAnalysis = await extensions.localModels.analyzePageContent();
 
-
+      // Update text to show progress
+      if (mainWindow) {
+        assistantMessage.text = 'Analisando conteúdo visual...';
+        mainWindow.webContents.send('tab-messages-updated', {
+          tabId: tab.id,
+          messages: tab.messages,
+        });
+      }
     } catch (error) {
       console.error('[Chat] Error analyzing page:', error);
     }
@@ -343,6 +364,8 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
     // Build chat history for context
     const history = tab.messages
       .slice(-6) // Last 6 messages for context
+      // Filter out the current "Thinking" message to avoid confusion in prompt
+      .filter(msg => msg.id !== assistantMessage.id)
       .map((msg) => ({
         role: msg.role,
         content: msg.text,
@@ -378,6 +401,15 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
     const useEmbedded = settingsCache.useEmbeddedModels !== undefined ? settingsCache.useEmbeddedModels : false;
     const modelClient = useEmbedded ? extensions.embeddedModels : extensions.ollamaClient;
     console.log(`[Chat] Usando ${useEmbedded ? 'modelos embarcados' : 'Ollama'} para processamento`);
+
+    // Update status to "Planning"
+    if (mainWindow) {
+      assistantMessage.text = 'Gerando plano de ação...';
+      mainWindow.webContents.send('tab-messages-updated', {
+        tabId: tab.id,
+        messages: tab.messages,
+      });
+    }
 
     // Executar interação com o assistente
     const interaction = await runAssistantInteraction({
@@ -425,19 +457,24 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
       null,
       2,
     );
-    const assistantMessage: ChatMessage = {
-      id: createMessageId('assistant'),
-      role: 'assistant',
-      text: displayText,
-      thinking: thinkingDetails,
-      plan,
-      execution,
-      success: interaction.success,
-    };
-    // Enviar resposta para o cliente
+
+    // UPDATE the existing message object IN PLACE
+    assistantMessage.text = displayText;
+    assistantMessage.thinking = thinkingDetails;
+    assistantMessage.plan = plan;
+    assistantMessage.execution = execution;
+    assistantMessage.success = interaction.success;
+
+    // Notify UI of the final update
     if (mainWindow) {
+      mainWindow.webContents.send('tab-messages-updated', {
+        tabId: tab.id,
+        messages: tab.messages,
+      });
+
+      // Also send chat-response as legacy/fallback if needed, but using the same ID
       mainWindow.webContents.send('chat-response', {
-        id: messageId,
+        id: assistantMessage.id,
         text: displayText,
         thinking: thinkingDetails,
         plan: interaction.parsed?.plan || [],
@@ -445,7 +482,10 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
         mode: interaction.parsed?.mode || 'analyze',
       });
     }
-    pushTabMessage(tab.id, assistantMessage);
+
+    // pushTabMessage was already called at start, so no need to call it again.
+    // The object reference in 'tab.messages' is already updated.
+
     appendSessionLog({
       event: 'chat',
       role: 'assistant',

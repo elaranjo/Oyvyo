@@ -290,10 +290,10 @@ export class ActionAgent {
         this.pointerPosition = { x: targetX, y: targetY };
 
         if (activeMode === 'AI') {
-          this.aiControl.click('left');
-          // Important: Unmark after click to enforce re-perception? 
-          // Or let the next analysis cycle handle re-marking. 
-          // For now, let's keep marks until next analysis clears them.
+          // AI Mode currently disabled for web interactions due to coordinate mapping issues (Viewport vs Screen).
+          // Fallback to CDP for reliability.
+          await this.humanInteraction.moveMouse(targetX, targetY);
+          await this.humanInteraction.click(targetX, targetY, 'left');
         } else {
           await this.humanInteraction.moveMouse(targetX, targetY);
           await this.humanInteraction.click(targetX, targetY, 'left');
@@ -313,30 +313,20 @@ export class ActionAgent {
           await this.humanInteraction.typeText(text);
         }
         if (submit) {
-          if (activeMode === 'AI') {
-            this.aiControl.typeKey('\n');
-          } else {
-            await this.humanInteraction.pressEnter();
-          }
+          await this.humanInteraction.pressEnter();
           lastAction = `${lastAction}:submit`;
         }
         break;
       }
       case 'type': {
         const { text, submit } = command.data;
-        if (activeMode === 'AI') {
-          for (const char of text.split('')) {
-            this.aiControl.typeKey(char);
-          }
-        } else {
-          await this.humanInteraction.typeText(text);
-        }
+        console.log(`[ActionAgent] Typing "${text}" (submit: ${submit}) via CDP`);
+
+        // Always use CDP for text input to ensure correct target focusing
+        await this.humanInteraction.typeText(text);
+
         if (submit) {
-          if (activeMode === 'AI') {
-            this.aiControl.typeKey('\n');
-          } else {
-            await this.humanInteraction.pressEnter();
-          }
+          await this.humanInteraction.pressEnter();
           lastAction = `${lastAction}:submit`;
         }
         break;

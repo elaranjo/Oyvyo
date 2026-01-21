@@ -117,7 +117,7 @@ export const App: React.FC = () => {
             }
           } else if (payload.type === 'chat' && typeof payload.text === 'string') {
             const normalized = normalizeChatMessage({
-              id: `assistant-${Date.now()}`,
+              id: typeof payload.id === 'string' ? payload.id : `assistant-${Date.now()}`,
               role: 'assistant',
               content: payload.text,
               plan: payload.plan,
@@ -125,11 +125,22 @@ export const App: React.FC = () => {
               mode: payload.mode,
               thinking: payload.thinking,
             });
-            setMessages((prev) => [...prev, normalized]);
             if (typeof payload.thinking === 'string') {
               setLastThinking(payload.thinking);
               setIsThinkingOpen(false);
             }
+
+            setMessages((prev) => {
+              const existingIndex = prev.findIndex((m) => m.id === normalized.id);
+              if (existingIndex !== -1) {
+                // Update existing message
+                const newMessages = [...prev];
+                newMessages[existingIndex] = { ...newMessages[existingIndex], ...normalized };
+                return newMessages;
+              }
+              // Append new message
+              return [...prev, normalized];
+            });
           }
         } catch (error) {
           // eslint-disable-next-line no-console
