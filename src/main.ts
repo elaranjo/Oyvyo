@@ -576,6 +576,17 @@ function createTab(url: string = 'https://www.google.com'): string {
     },
   });
 
+  // Intercept window.open and links with target="_blank"
+  view.webContents.setWindowOpenHandler((details) => {
+    // eslint-disable-next-line no-console
+    console.log('[Tab] Intercepted new window request:', details.url);
+    const newTabId = createTab(details.url);
+    if (newTabId) {
+      switchToTab(newTabId);
+    }
+    return { action: 'deny' };
+  });
+
   const tab: BrowserTab = {
     id: tabId,
     view,
