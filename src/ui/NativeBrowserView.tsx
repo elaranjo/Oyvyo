@@ -3,44 +3,24 @@ import TabBar, { Tab } from './TabBar';
 import BookmarkBar from './BookmarkBar';
 import Icon from './Icon';
 import TextInput from './TextInput';
+import { useTranslation } from './i18n';
 
 interface NativeBrowserViewProps {
   onNavigate?: (url: string) => void;
+  isLocked?: boolean;
 }
 
-export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate }) => {
+export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate, isLocked }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState('https://www.google.com');
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  const { t } = useTranslation();
 
-  useEffect(() => {
-    // Show browser view when component mounts
-    if (window.electronBrowser) {
-      window.electronBrowser.show();
-    }
-
-    // Handle F12 key for DevTools
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'F12' && window.electronBrowser) {
-        e.preventDefault();
-        window.electronBrowser.toggleDevTools();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      // Hide browser view when component unmounts
-      if (window.electronBrowser) {
-        window.electronBrowser.hide();
-      }
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, []);
+  // ... (useEffect for window.electronBrowser) ...
 
   const handleNavigate = async () => {
-    if (!url || !window.electronBrowser) return;
+    if (isLocked || !url || !window.electronBrowser) return;
 
     // Normalize URL
     let targetUrl = url.trim();
@@ -63,12 +43,13 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
+    if (!isLocked && e.key === 'Enter') {
       handleNavigate();
     }
   };
 
   const handleGoBack = async () => {
+    if (isLocked || !window.electronBrowser) return;
     if (window.electronBrowser) {
       await window.electronBrowser.goBack();
       const result = await window.electronBrowser.getURL();
@@ -77,6 +58,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
   };
 
   const handleGoForward = async () => {
+    if (isLocked || !window.electronBrowser) return;
     if (window.electronBrowser) {
       await window.electronBrowser.goForward();
       const result = await window.electronBrowser.getURL();
@@ -85,6 +67,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
   };
 
   const handleRefresh = async () => {
+    if (isLocked || !window.electronBrowser) return;
     if (window.electronBrowser) {
       await window.electronBrowser.reload();
     }
@@ -97,73 +80,25 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
   };
 
   const handleNewTab = async () => {
+    if (isLocked || !window.electronBrowser) return;
     if (window.electronBrowser) {
       await window.electronBrowser.createTab();
     }
   };
 
   const handleTabClick = async (tabId: string) => {
+    if (isLocked || !window.electronBrowser) return;
     if (window.electronBrowser) {
       await window.electronBrowser.switchTab(tabId);
     }
   };
 
   const handleTabClose = async (tabId: string) => {
+    if (isLocked || !window.electronBrowser) return;
     if (window.electronBrowser) {
       await window.electronBrowser.closeTab(tabId);
     }
   };
-
-  // Listen for tab updates
-  useEffect(() => {
-    if (!window.electronBrowser) return;
-
-    // Get initial tab list
-    window.electronBrowser.getTabList().then(({ tabs: initialTabs, activeTabId: initialActiveTabId }) => {
-      setTabs(initialTabs);
-      setActiveTabId(initialActiveTabId);
-
-      // Update URL from active tab
-      if (initialActiveTabId) {
-        const activeTab = initialTabs.find(t => t.id === initialActiveTabId);
-        if (activeTab) {
-          setUrl(activeTab.url);
-        }
-      }
-    });
-
-    // Listen for tab list updates
-    const handleTabsUpdated = ({ tabs: updatedTabs, activeTabId: updatedActiveTabId }: any) => {
-      setTabs(updatedTabs);
-      setActiveTabId(updatedActiveTabId);
-
-      if (updatedActiveTabId) {
-        const activeTab = updatedTabs.find((t: any) => t.id === updatedActiveTabId);
-        if (activeTab) {
-          setUrl(activeTab.url);
-        }
-      }
-    };
-
-    // Listen for individual tab updates
-    const handleTabUpdated = ({ id, url: tabUrl }: any) => {
-      setTabs(prevTabs =>
-        prevTabs.map(t => t.id === id ? { ...t, url: tabUrl } : t)
-      );
-
-      if (id === activeTabId) {
-        setUrl(tabUrl);
-      }
-    };
-
-    const cleanupTabsUpdated = window.electronBrowser.onTabsUpdated(handleTabsUpdated);
-    const cleanupTabUpdated = window.electronBrowser.onTabUpdated(handleTabUpdated);
-
-    return () => {
-      cleanupTabsUpdated();
-      cleanupTabUpdated();
-    };
-  }, [activeTabId]);
 
   return (
     <div className="browser-view">
@@ -174,33 +109,36 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
         onTabClose={handleTabClose}
         onNewTab={handleNewTab}
       />
-      <div className="browser-view__toolbar">
+      <div className={`browser-view__toolbar ${isLocked ? 'browser-view__toolbar--locked' : ''}`}>
         <div className="browser-view__navigation">
           <button
             className="browser-view__nav-button"
             onClick={handleGoBack}
-            title="Go back"
+            title={t('browser.back')}
+            disabled={isLocked}
           >
             <Icon name="back" size={20} />
           </button>
           <button
             className="browser-view__nav-button"
             onClick={handleGoForward}
-            title="Go forward"
+            title={t('browser.forward')}
+            disabled={isLocked}
           >
             <Icon name="forward" size={20} />
           </button>
           <button
             className="browser-view__nav-button"
             onClick={handleRefresh}
-            title="Refresh"
+            title={t('browser.refresh')}
+            disabled={isLocked}
           >
             <Icon name="refresh" size={20} />
           </button>
           <button
             className="browser-view__nav-button browser-view__devtools-button"
             onClick={handleToggleDevTools}
-            title="Toggle DevTools (F12)"
+            title={t('browser.devtools')}
           >
             <Icon name="devtools" size={20} />
           </button>
@@ -212,7 +150,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
                   const event = new CustomEvent('openAIPanel', { detail: 'chat' });
                   window.dispatchEvent(event);
                 }}
-                title="AI Assistant (Ctrl+K)"
+                title={t('browser.aiAssistant')}
               >
                 <Icon name="water_drop" size={20} />
               </button>
@@ -224,9 +162,11 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Enter URL or search..."
+          placeholder={isLocked ? t('browser.urlPlaceholderLocked') : t('browser.urlPlaceholder')}
+          disabled={isLocked}
         />
       </div>
+
       <BookmarkBar onNavigate={handleNavigate} />
       <div
         ref={containerRef}
@@ -238,7 +178,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
         }}
       >
         <div className="browser-view__overlay-message">
-          Browser content is rendered here by Electron&apos;s native BrowserView
+          {t('browser.overlayMessage')}
         </div>
       </div>
     </div>

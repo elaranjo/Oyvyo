@@ -4,6 +4,7 @@
  */
 
 import { OllamaClient } from './ollama_client';
+import { t } from '../i18n/i18n';
 import type { BrowserManager } from '../core/browser_manager';
 import { VisualPerceptionLayer } from './visual_perception';
 
@@ -56,10 +57,10 @@ export class LocalModels {
     // Creating multiple instances breaks getElementById because marks are stored per-instance
     if (options.visualPerception) {
       this.visualPerception = options.visualPerception;
-      console.log('[LocalModels] Using shared VisualPerceptionLayer instance');
+      console.log(t('localmodels.using_shared_vp'));
     } else if (this.browserManager) {
       this.visualPerception = new VisualPerceptionLayer(this.browserManager);
-      console.warn('[LocalModels] Creating new VisualPerceptionLayer (should use shared instance!)');
+      console.warn(t('localmodels.creating_new_vp'));
     }
 
     if (options.models) {
@@ -84,7 +85,7 @@ export class LocalModels {
     try {
       // Verificar se o Ollama está disponível e tem os modelos necessários
       if (!this.ollamaClient) {
-        console.warn('[LocalModels] OllamaClient não disponível, usando modo simulado');
+          console.warn(t('localmodels.ollama_not_available_simulated'));
         this.isInitialized = true;
         return true;
       }
@@ -92,7 +93,7 @@ export class LocalModels {
       this.isInitialized = true;
       return true;
     } catch (error) {
-      console.error('[LocalModels] Falha ao inicializar modelos:', error);
+        console.error(t('localmodels.initializing_error'), error);
       // Mesmo com erro, marcamos como inicializado para usar modo simulado
       this.isInitialized = true;
       return true;
@@ -111,7 +112,7 @@ export class LocalModels {
       // Capturar screenshot da página
       const screenshot = await this.captureScreenshot();
       if (!screenshot) {
-        throw new Error('Falha ao capturar screenshot');
+          throw new Error(t('localmodels.failed_capture_screenshot'));
       }
 
       // Extrair texto visível da página
@@ -185,7 +186,7 @@ export class LocalModels {
           });
           description = result.response;
         } catch (modelError) {
-          console.warn('[LocalModels] Erro ao usar modelo Ollama, usando análise simplificada');
+            console.warn(t('localmodels.ollama_error_fallback'));
           description = `Página "${title}" com conteúdo visível extraído.`;
         }
       } else {
@@ -209,7 +210,7 @@ export class LocalModels {
         mainContent: visibleText.substring(0, 500)
       };
     } catch (error) {
-      console.error('[LocalModels] Erro ao analisar conteúdo da página:', error);
+        console.error(t('localmodels.analyzing_error'), error);
       return null;
     }
   }
@@ -235,7 +236,7 @@ export class LocalModels {
       })()`);
       return text || '';
     } catch (error) {
-      console.error('[LocalModels] Erro ao extrair texto visível:', error);
+      console.error(t('localmodels.extract_text_error'), error);
       return '';
     }
   }
@@ -272,7 +273,7 @@ export class LocalModels {
 
       return this.parsePlanningResponse(result.response);
     } catch (error) {
-      console.error('[LocalModels] Erro ao planejar ações:', error);
+      console.error(t('localmodels.planning_error'), error);
       return null;
     }
   }

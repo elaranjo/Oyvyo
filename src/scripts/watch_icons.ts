@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { t } from '../i18n/i18n';
 import path from 'path';
 import { spawn } from 'child_process';
 
@@ -7,7 +8,7 @@ const GENERATE_SCRIPT = path.join('./', 'generate_icons.ts');
 
 // Função para executar o script de geração de ícones
 function generateIcons() {
-  console.log('🔄 Detectada alteração nos ícones. Atualizando componente...');
+  console.log(t('icons.changed'));
   
   const process = spawn('ts-node', [GENERATE_SCRIPT], {
     stdio: 'inherit',
@@ -16,7 +17,7 @@ function generateIcons() {
   
   process.on('close', (code) => {
     if (code === 0) {
-      console.log('✅ Componente de ícones atualizado com sucesso!');
+      console.log(t('icons.updated'));
     } else {
       console.error(`❌ Erro ao atualizar componente de ícones (código ${code})`);
     }
@@ -27,7 +28,7 @@ function generateIcons() {
 function watchIconsDirectory() {
   if (!fs.existsSync(ICONS_DIR)) {
     console.error(`Diretório de ícones não encontrado: ${ICONS_DIR}`);
-    console.log('Certifique-se de executar o build primeiro para copiar os assets.');
+    console.log(t('assets.build_first'));
     return;
   }
   

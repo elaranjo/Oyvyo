@@ -4,6 +4,7 @@
  */
 
 import type { BrowserManager } from '../core/browser_manager';
+import { t } from '../i18n/i18n';
 
 // Importar bibliotecas necessárias quando adicionadas ao projeto
 // import * as webllm from '@mlc-ai/web-llm';
@@ -57,7 +58,7 @@ export class EmbeddedModels {
     try {
       // Aqui implementaremos a inicialização dos modelos usando @mlc-ai/web-llm
       // Por enquanto, simulamos a inicialização bem-sucedida
-      console.log('[EmbeddedModels] Inicializando modelos embarcados...');
+      console.log(t('embedded.initializing'));
 
       // Simulação de inicialização bem-sucedida
       this.isInitialized = true;
@@ -74,7 +75,7 @@ export class EmbeddedModels {
    */
   public async generate(request: ModelGenerateRequest): Promise<ModelGenerateResult> {
     if (!this.isInitialized) {
-      throw new Error('[EmbeddedModels] Modelos não inicializados');
+      throw new Error(t('embedded.models_not_initialized'));
     }
 
     const model = request.model || this.defaultPlanningModel;
@@ -132,7 +133,7 @@ export class EmbeddedModels {
 
       // Implementação usando modelos embarcados
       // Por enquanto, usamos uma análise simplificada baseada no texto extraído
-      console.log('[EmbeddedModels] Analisando conteúdo da página...');
+      console.log(t('embedded.analyzing_page'));
 
       // Análise baseada no texto extraído
       const title = await this.browserManager.evaluate<string>('document.title');
@@ -144,7 +145,7 @@ export class EmbeddedModels {
         mainContent: visibleText.substring(0, 500)
       };
     } catch (error) {
-      console.error('[EmbeddedModels] Erro ao analisar conteúdo da página:', error);
+      console.error(t('embedded.analyzing_error'), error);
       return null;
     }
   }
@@ -164,7 +165,7 @@ export class EmbeddedModels {
       // Por enquanto, simulamos
       return "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
     } catch (error) {
-      console.error('[EmbeddedModels] Erro ao capturar screenshot:', error);
+      console.error(t('embedded.error_capture_screenshot'), error);
       return null;
     }
   }

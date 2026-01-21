@@ -227,7 +227,7 @@ async function generateIconsCode() {
     // Verifica se o diretório de ícones existe
     if (!fs.existsSync(ICONS_DIR)) {
       console.error(`Diretório de ícones não encontrado: ${ICONS_DIR}`);
-      console.log('Certifique-se de executar o build primeiro para copiar os assets.');
+      console.log(t('assets.build_first'));
       return;
     }
 
@@ -270,7 +270,7 @@ async function generateIconsCode() {
     const finalContent = HEADER_TEMPLATE + iconRegistrations + FOOTER_TEMPLATE;
     await writeFile(ICON_COMPONENT_PATH, finalContent);
     
-    console.log(`✅ Componente de ícones atualizado com ${svgFiles.length} ícones.`);
+    console.log(t('icons.updated'));
   } catch (error) {
     console.error('Erro ao gerar código de ícones:', error);
   }

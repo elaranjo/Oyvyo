@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BookmarkManager, Bookmark } from './BookmarkManager';
+import { useTranslation } from './i18n';
 
 interface BookmarkBarProps {
   onNavigate?: (url: string) => void;
@@ -8,6 +9,7 @@ interface BookmarkBarProps {
 export const BookmarkBar: React.FC<BookmarkBarProps> = ({ onNavigate }) => {
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [showAll, setShowAll] = useState(false);
+  const { t } = useTranslation();
 
   useEffect(() => {
     const allBookmarks = BookmarkManager.getAll();
@@ -28,7 +30,7 @@ export const BookmarkBar: React.FC<BookmarkBarProps> = ({ onNavigate }) => {
 
   const handleRemoveBookmark = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (window.confirm('Remove this bookmark?')) {
+    if (window.confirm(t('bookmarks.removeConfirm'))) {
       BookmarkManager.remove(id);
       loadBookmarks();
     }
@@ -55,7 +57,7 @@ export const BookmarkBar: React.FC<BookmarkBarProps> = ({ onNavigate }) => {
             <button
               className="bookmark-bar__item-remove"
               onClick={(e) => handleRemoveBookmark(bookmark.id, e)}
-              title="Remove bookmark"
+              title={t('bookmarks.removeTitle')}
             >
               ✕
             </button>
@@ -66,7 +68,9 @@ export const BookmarkBar: React.FC<BookmarkBarProps> = ({ onNavigate }) => {
             className="bookmark-bar__show-more"
             onClick={() => setShowAll(!showAll)}
           >
-            {showAll ? '« Less' : `+ ${bookmarks.length - 10} more`}
+            {showAll
+              ? t('bookmarks.less')
+              : t('bookmarks.more', { count: bookmarks.length - 10 })}
           </button>
         )}
       </div>

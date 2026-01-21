@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Icon from './Icon';
 import TextInput from './TextInput';
+import { useTranslation } from './i18n';
 
 export interface ChatMessage {
   id: string;
@@ -42,9 +43,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   thinkingOpen,
   onToggleThinking,
 }) => {
+  const { t } = useTranslation();
   const [message, setMessage] = useState('');
-  const [showThinking, setShowThinking] = useState(false);
-  const [showPlan, setShowPlan] = useState(true);
+
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,25 +55,32 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     }
   };
 
-  const togglePlan = () => {
-    setShowPlan(!showPlan);
-  };
-
-  const statusLabel = agentBusy ? 'Trabalhando' : 'Disponível';
+  const statusLabel = agentBusy ? t('chat.status.busy') : t('chat.status.available');
   const statusDetail = lastAction ? ` • ${lastAction}` : '';
+  const modeLabel =
+    messages.length > 0 && messages[0].mode === 'AI'
+      ? t('chat.mode.ai')
+      : t('chat.mode.user');
+  const connectionLabel = t(
+    (`chat.connection.${connectionStatus}`) as
+      | 'chat.connection.connecting'
+      | 'chat.connection.open'
+      | 'chat.connection.closed'
+      | 'chat.connection.error',
+  );
 
   return (
     <section className="chat-panel">
       <header className="chat-panel__header">
         <div>
-          <h2>Chat</h2>
+          <h2>{t('chat.title')}</h2>
           <p className="chat-panel__status">
             <span className={`chat-panel__status-indicator chat-panel__status-indicator--${agentBusy ? 'busy' : 'idle'}`} />
             {statusLabel}
             {statusDetail}
           </p>
           <p className="chat-panel__meta">
-            WebSocket: {connectionStatus} • Modo: {messages.length > 0 ? messages[0].mode : 'USER'}
+            {t('chat.status.line', { status: connectionLabel, mode: modeLabel })}
           </p>
           {lastThinking && (
             <div className="chat-panel__thinking">
@@ -82,7 +90,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                 onClick={onToggleThinking}
                 aria-expanded={thinkingOpen}
               >
-                {thinkingOpen ? 'Ocultar planejamento' : 'Ver planejamento'}
+                {thinkingOpen ? t('chat.thinking.toggle.hide') : t('chat.thinking.toggle.show')}
               </button>
               {thinkingOpen && (
                 <div className="chat-panel__thinking-content" role="region">
@@ -95,57 +103,13 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       </header>
       <div className="chat-panel__messages">
         {messages.map((msg) => (
-          <div
-            key={msg.id}
-            className={`chat-panel__message chat-panel__message--${msg.role}`}
-          >
-            <div className="chat-panel__message-header">
-              {msg.role === 'assistant' ? 'Assistant' : 'You'}
-              {msg.role === 'assistant' && msg.thinking && (
-                <button
-                  className="chat-panel__thinking-toggle"
-                  onClick={() => setShowThinking(!showThinking)}
-                >
-                  {showThinking ? 'Hide thinking' : 'Show thinking'}
-                </button>
-              )}
-              {msg.role === 'assistant' && msg.plan && msg.plan.length > 0 && (
-                <button
-                  className="chat-panel__plan-toggle"
-                  onClick={togglePlan}
-                >
-                  {showPlan ? 'Hide plan' : 'Show plan'}
-                </button>
-              )}
-            </div>
-            <div className="chat-panel__message-content">{msg.content}</div>
-            {msg.role === 'assistant' && msg.plan && msg.plan.length > 0 && showPlan && (
-              <div className="chat-panel__plan">
-                <h4>Plano de ação</h4>
-                <ol>
-                  {msg.plan.map((step, index) => (
-                    <li key={step.id} className={`plan-step ${msg.currentStep === index ? 'current-step' : ''} ${step.status}`}>
-                      <strong>{step.description}</strong>
-                      <div className="step-details">
-                        <span className="step-status">{step.status}</span>
-                        <span className="step-criteria">Critério de sucesso: {step.successCriteria}</span>
-                        {step.result && <span className="step-result">Resultado: {step.result}</span>}
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            )}
-            {msg.role === 'assistant' && msg.thinking && showThinking && (
-              <pre className="chat-panel__thinking">{msg.thinking}</pre>
-            )}
-          </div>
+          <ChatMessageItem key={msg.id} msg={msg} />
         ))}
       </div>
       <form className="chat-panel__form" onSubmit={handleSubmit}>
         <TextInput
           value={message}
-          placeholder="Describe the goal or action…"
+          placeholder={t('chat.input.placeholder')}
           onChange={(event) => setMessage(event.target.value)}
           className="chat-panel__input"
         />
@@ -154,6 +118,76 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         </button>
       </form>
     </section>
+  );
+};
+
+const ChatMessageItem: React.FC<{ msg: ChatMessage }> = ({ msg }) => {
+  const { t } = useTranslation();
+  const [showThinking, setShowThinking] = useState(false);
+  const [showPlan, setShowPlan] = useState(true);
+
+  const togglePlan = () => {
+    setShowPlan(!showPlan);
+  };
+
+  return (
+    <div className={`chat-panel__message chat-panel__message--${msg.role}`}>
+      <div className="chat-panel__message-header">
+        {msg.role === 'assistant' ? t('chat.message.assistant') : t('chat.message.user')}
+        {msg.role === 'assistant' && msg.thinking && (
+          <button
+            className="chat-panel__thinking-toggle"
+            onClick={() => setShowThinking(!showThinking)}
+          >
+            {showThinking ? t('chat.message.thinking.hide') : t('chat.message.thinking.show')}
+          </button>
+        )}
+        {msg.role === 'assistant' && msg.plan && msg.plan.length > 0 && (
+          <button
+            className="chat-panel__plan-toggle"
+            onClick={togglePlan}
+          >
+            {showPlan ? t('chat.message.plan.hide') : t('chat.message.plan.show')}
+          </button>
+        )}
+      </div>
+      <div className="chat-panel__message-content">{msg.content}</div>
+      {msg.role === 'assistant' && msg.plan && msg.plan.length > 0 && showPlan && (
+        <div className="chat-panel__plan">
+          <h4>{t('chat.plan.title')}</h4>
+          <ol>
+            {msg.plan.map((step, index) => (
+              <li
+                key={step.id}
+                className={`plan-step ${msg.currentStep === index ? 'current-step' : ''} ${step.status}`}
+              >
+                <strong>{step.description}</strong>
+                <div className="step-details">
+                  <span className="step-status">
+                    {t(
+                      `chat.plan.status.${step.status}` as
+                        | 'chat.plan.status.pending'
+                        | 'chat.plan.status.in_progress'
+                        | 'chat.plan.status.completed'
+                        | 'chat.plan.status.failed',
+                    )}
+                  </span>
+                  <span className="step-criteria">
+                    {t('chat.plan.successCriteria')}: {step.successCriteria}
+                  </span>
+                  {step.result && (
+                    <span className="step-result">{t('chat.plan.result')}: {step.result}</span>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+      {msg.role === 'assistant' && msg.thinking && showThinking && (
+        <pre className="chat-panel__thinking">{msg.thinking}</pre>
+      )}
+    </div>
   );
 };
 

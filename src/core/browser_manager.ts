@@ -1,4 +1,5 @@
 import CDP, { type Client } from 'chrome-remote-interface';
+import { t } from '../i18n/i18n';
 
 type TargetDescriptor = Awaited<ReturnType<typeof CDP.List>> extends (infer U)[]
   ? U
@@ -63,7 +64,7 @@ export class BrowserManager {
 
             // Setup disconnect handler
             this.client.on('disconnect', () => {
-              console.warn('[BrowserManager] CDP Disconnected');
+              console.warn(t('browserManager.cdp_disconnected'));
               this.client = undefined;
             });
 
@@ -111,7 +112,7 @@ export class BrowserManager {
   public async evaluate<T = unknown>(expression: string): Promise<T | undefined> {
     const client = await this.ensureConnection();
     if (!client) {
-      console.warn('[BrowserManager] evaluate: No connection available');
+      console.warn(t('browserManager.evaluate_no_connection'));
       return undefined;
     }
     try {
@@ -205,7 +206,7 @@ export class BrowserManager {
         throw boxError;
       }
     } catch (error) {
-      console.error('[BrowserManager] Failed to resolve selector:', error);
+      console.error(t('browserManager.resolve_selector_failed'), error);
       return undefined;
     }
   }

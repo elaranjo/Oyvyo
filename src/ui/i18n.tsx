@@ -1,0 +1,257 @@
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+
+export type Locale = 'en' | 'pt-BR';
+
+const enTranslations = {
+  'app.tabs.chat': 'Chat',
+  'app.tabs.settings': 'Settings',
+  'app.closePanel': 'Close panel',
+  'chat.title': 'Chat',
+  'chat.status.available': 'Available',
+  'chat.status.busy': 'Working',
+  'chat.status.line': 'WebSocket: {status} • Mode: {mode}',
+  'chat.connection.connecting': 'connecting',
+  'chat.connection.open': 'open',
+  'chat.connection.closed': 'closed',
+  'chat.connection.error': 'error',
+  'chat.mode.user': 'User',
+  'chat.mode.ai': 'AI',
+  'chat.thinking.toggle.show': 'View planning',
+  'chat.thinking.toggle.hide': 'Hide planning',
+  'chat.input.placeholder': 'Describe the goal or action…',
+  'chat.message.assistant': 'Assistant',
+  'chat.message.user': 'You',
+  'chat.message.thinking.show': 'Show thinking',
+  'chat.message.thinking.hide': 'Hide thinking',
+  'chat.message.plan.show': 'Show plan',
+  'chat.message.plan.hide': 'Hide plan',
+  'chat.plan.title': 'Action plan',
+  'chat.plan.successCriteria': 'Success criteria',
+  'chat.plan.result': 'Result',
+  'chat.plan.status.pending': 'Pending',
+  'chat.plan.status.in_progress': 'In progress',
+  'chat.plan.status.completed': 'Completed',
+  'chat.plan.status.failed': 'Failed',
+  'chat.websocketUnavailable': 'Unable to send message: WebSocket is not connected.',
+  'bookmarks.removeConfirm': 'Remove this bookmark?',
+  'bookmarks.removeTitle': 'Remove bookmark',
+  'bookmarks.more': '+ {count} more',
+  'bookmarks.less': '« Less',
+  'settings.title': 'Settings',
+  'settings.language.label': 'Language',
+  'settings.language.en': 'English',
+  'settings.language.pt': 'Portuguese (Brazil)',
+  'settings.import.title': 'Import Browser Data',
+  'settings.import.addTests': 'Add Test Bookmarks',
+  'settings.import.selectLabel': 'Select Browser Profile',
+  'settings.import.placeholder': '-- Select a browser --',
+  'settings.import.button': 'Import Bookmarks',
+  'settings.import.importing': 'Importing...',
+  'settings.import.success': 'Imported {count} new bookmarks successfully! ({skipped} duplicates skipped)',
+  'settings.import.none': 'No new bookmarks to import. All {total} bookmarks already exist.',
+  'settings.import.error': 'Error: {error}',
+  'settings.import.noBrowser': 'No browsers detected. Make sure Chrome, Edge, Firefox, or other browsers are installed.',
+  'settings.import.testsAdded': 'Added {count} test bookmarks!',
+  'settings.ollama.url': 'Ollama API URL',
+  'settings.ollama.key': 'Ollama API Key',
+  'settings.models.title': 'Models',
+  'settings.models.description': 'Select the AI models to power each agent role. Models are detected from your local Ollama installation.',
+  'settings.models.role.controller': 'Controller Model',
+  'settings.models.role.perception': 'Perception Model',
+  'settings.models.role.action': 'Action Model',
+  'settings.models.role.planning': 'Planning Model',
+  'settings.models.placeholder': '-- Select a model --',
+  'settings.models.manualPlaceholder': 'e.g. qwen3-vl:8b',
+  'settings.models.note': 'Note: Could not detect local models. Make sure Ollama is running safely. You can still type the model name manually above.',
+  'settings.toggle.simulateHuman': 'Simulate human interaction (DOM)',
+  'settings.toggle.embedded': 'Use embedded models (WebGPU)',
+  'settings.toggle.aiControl': 'Enable AI Control (HID stubs)',
+  'settings.toggle.aiControlNote': 'Physical HID drivers are NOT bundled. Review the repository README before enabling.',
+  'settings.toggle.aiControlConsentRecorded': 'Consent recorded at {timestamp}',
+  'settings.toggle.aiControlConsentRequired': 'AI control requires explicit consent before activation.',
+  'settings.toggle.aiControlConfirm': 'AI Control (HID) requires explicit consent. Continue enabling?',
+  'tabs.new': 'New Tab',
+  'tabs.closeTitle': 'Close tab',
+  'tabs.newTitle': 'New tab (Ctrl+T)',
+  'browser.back': 'Go back',
+  'browser.forward': 'Go forward',
+  'browser.refresh': 'Refresh',
+  'browser.urlPlaceholder': 'Enter URL or search...',
+  'browser.urlPlaceholderLocked': 'Agent is working...',
+  'browser.go': 'Go',
+  'browser.aiAssistant': 'AI Assistant (Ctrl+K)',
+  'browser.devtools': 'Toggle DevTools (F12)',
+  'browser.overlayMessage': "Browser content is rendered here by Electron's native BrowserView",
+  'cdp.notConnected': 'Chrome CDP Not Connected',
+  'cdp.launchHint': 'To use the browser, launch Chrome with remote debugging:',
+  'cdp.refreshHint': 'Then refresh this window.',
+  'select.placeholder': 'Select…',
+} as const;
+
+type TranslationKey = keyof typeof enTranslations;
+
+const ptBRTranslations: Record<TranslationKey, string> = {
+  'app.tabs.chat': 'Chat',
+  'app.tabs.settings': 'Configurações',
+  'app.closePanel': 'Fechar painel',
+  'chat.title': 'Chat',
+  'chat.status.available': 'Disponível',
+  'chat.status.busy': 'Trabalhando',
+  'chat.status.line': 'WebSocket: {status} • Modo: {mode}',
+  'chat.connection.connecting': 'conectando',
+  'chat.connection.open': 'conectado',
+  'chat.connection.closed': 'desconectado',
+  'chat.connection.error': 'erro',
+  'chat.mode.user': 'Usuário',
+  'chat.mode.ai': 'IA',
+  'chat.thinking.toggle.show': 'Ver planejamento',
+  'chat.thinking.toggle.hide': 'Ocultar planejamento',
+  'chat.input.placeholder': 'Descreva o objetivo ou ação…',
+  'chat.message.assistant': 'Assistente',
+  'chat.message.user': 'Você',
+  'chat.message.thinking.show': 'Mostrar raciocínio',
+  'chat.message.thinking.hide': 'Esconder raciocínio',
+  'chat.message.plan.show': 'Mostrar plano',
+  'chat.message.plan.hide': 'Esconder plano',
+  'chat.plan.title': 'Plano de ação',
+  'chat.plan.successCriteria': 'Critério de sucesso',
+  'chat.plan.result': 'Resultado',
+  'chat.plan.status.pending': 'Pendente',
+  'chat.plan.status.in_progress': 'Em progresso',
+  'chat.plan.status.completed': 'Concluído',
+  'chat.plan.status.failed': 'Falhou',
+  'chat.websocketUnavailable': 'Não foi possível enviar a mensagem: o WebSocket não está conectado.',
+  'bookmarks.removeConfirm': 'Remover este favorito?',
+  'bookmarks.removeTitle': 'Remover favorito',
+  'bookmarks.more': '+ {count} mais',
+  'bookmarks.less': '« Menos',
+  'settings.title': 'Configurações',
+  'settings.language.label': 'Idioma',
+  'settings.language.en': 'Inglês',
+  'settings.language.pt': 'Português (Brasil)',
+  'settings.import.title': 'Importar dados do navegador',
+  'settings.import.addTests': 'Adicionar favoritos de teste',
+  'settings.import.selectLabel': 'Selecionar perfil do navegador',
+  'settings.import.placeholder': '-- Selecione um navegador --',
+  'settings.import.button': 'Importar favoritos',
+  'settings.import.importing': 'Importando...',
+  'settings.import.success': 'Importados {count} novos favoritos! ({skipped} duplicados ignorados)',
+  'settings.import.none': 'Nenhum favorito novo para importar. Todos os {total} já existem.',
+  'settings.import.error': 'Erro: {error}',
+  'settings.import.noBrowser': 'Nenhum navegador detectado. Certifique-se de que Chrome, Edge, Firefox ou outros estejam instalados.',
+  'settings.import.testsAdded': '{count} favoritos de teste adicionados!',
+  'settings.ollama.url': 'URL da API do Ollama',
+  'settings.ollama.key': 'Chave da API do Ollama',
+  'settings.models.title': 'Modelos',
+  'settings.models.description': 'Selecione os modelos de IA para cada papel. Os modelos são detectados da sua instalação local do Ollama.',
+  'settings.models.role.controller': 'Modelo do controlador',
+  'settings.models.role.perception': 'Modelo de percepção',
+  'settings.models.role.action': 'Modelo de ação',
+  'settings.models.role.planning': 'Modelo de planejamento',
+  'settings.models.placeholder': '-- Selecione um modelo --',
+  'settings.models.manualPlaceholder': 'ex.: qwen3-vl:8b',
+  'settings.models.note': 'Aviso: não foi possível detectar modelos locais. Certifique-se de que o Ollama esteja em execução. Você ainda pode digitar o nome do modelo acima.',
+  'settings.toggle.simulateHuman': 'Simular interação humana (DOM)',
+  'settings.toggle.embedded': 'Usar modelos embarcados (WebGPU)',
+  'settings.toggle.aiControl': 'Ativar controle por IA (HID stubs)',
+  'settings.toggle.aiControlNote': 'Drivers HID físicos não estão inclusos. Leia o README antes de habilitar.',
+  'settings.toggle.aiControlConsentRecorded': 'Consentimento registrado em {timestamp}',
+  'settings.toggle.aiControlConsentRequired': 'O controle por IA exige consentimento expresso antes da ativação.',
+  'settings.toggle.aiControlConfirm': 'O controle por IA (HID) requer consentimento explícito. Deseja continuar?',
+  'tabs.new': 'Nova guia',
+  'tabs.closeTitle': 'Fechar guia',
+  'tabs.newTitle': 'Nova guia (Ctrl+T)',
+  'browser.back': 'Voltar',
+  'browser.forward': 'Avançar',
+  'browser.refresh': 'Recarregar',
+  'browser.urlPlaceholder': 'Digite a URL ou pesquisa...',
+  'browser.urlPlaceholderLocked': 'O agente está trabalhando...',
+  'browser.go': 'Ir',
+  'browser.aiAssistant': 'Assistente de IA (Ctrl+K)',
+  'browser.devtools': 'Alternar DevTools (F12)',
+  'browser.overlayMessage': 'O conteúdo do navegador é renderizado aqui pelo BrowserView nativo do Electron',
+  'cdp.notConnected': 'Chrome CDP não conectado',
+  'cdp.launchHint': 'Para usar o navegador, inicie o Chrome com depuração remota:',
+  'cdp.refreshHint': 'Depois atualize esta janela.',
+  'select.placeholder': 'Selecione…',
+};
+
+const translations: Record<Locale, Record<TranslationKey, string>> = {
+  en: enTranslations,
+  'pt-BR': ptBRTranslations,
+};
+
+interface I18nContextValue {
+  locale: Locale;
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string;
+  setLocale: (locale: Locale) => void;
+}
+
+const I18nContext = createContext<I18nContextValue>({
+  locale: 'en',
+  t: (key: TranslationKey) => key,
+  setLocale: () => {},
+});
+
+const formatTemplate = (template: string, params?: Record<string, string | number>): string => {
+  if (!params) return template;
+  return template.replace(/\{(\w+)\}/g, (match, token) => (token in params ? String(params[token]) : match));
+};
+
+const translate = (locale: Locale, key: TranslationKey, params?: Record<string, string | number>): string => {
+  const template =
+    translations[locale]?.[key] ??
+    translations.en[key] ??
+    key;
+  return formatTemplate(template, params);
+};
+
+export const translateForLocale = (
+  locale: Locale,
+  key: TranslationKey,
+  params?: Record<string, string | number>,
+): string => translate(locale, key, params);
+
+export const I18nProvider: React.FC<{
+  locale: Locale;
+  onLocaleChange?: (locale: Locale) => void;
+  children: React.ReactNode;
+}> = ({ locale, onLocaleChange, children }) => {
+  const [currentLocale, setCurrentLocale] = useState<Locale>(locale);
+
+  useEffect(() => {
+    setCurrentLocale(locale);
+  }, [locale]);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = currentLocale;
+    }
+  }, [currentLocale]);
+
+  const value = useMemo<I18nContextValue>(() => ({
+    locale: currentLocale,
+    t: (key, params) => translate(currentLocale, key, params),
+    setLocale: (next) => {
+      setCurrentLocale(next);
+      if (onLocaleChange) {
+        onLocaleChange(next);
+      }
+    },
+  }), [currentLocale, onLocaleChange]);
+
+  return (
+    <I18nContext.Provider value={value}>
+      {children}
+    </I18nContext.Provider>
+  );
+};
+
+export const useTranslation = (): I18nContextValue => useContext(I18nContext);
+
+export const getDefaultLocale = (): Locale => {
+  if (typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('pt')) {
+    return 'pt-BR';
+  }
+  return 'en';
+};

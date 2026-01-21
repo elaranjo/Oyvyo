@@ -53,7 +53,7 @@ export class AIControl implements VirtualDeviceController {
   public async initVirtualDevices(): Promise<void> {
     try {
       this.robot = require('robotjs');
-      console.info('[AIControl] robotjs initialized.');
+      console.info(t('ai.robotjs_initialized'));
 
       // Configurar delay e velocidade padrão
       this.robot.setMouseDelay(2);
@@ -110,7 +110,7 @@ export class AIControl implements VirtualDeviceController {
 
   public async shutdown(): Promise<void> {
     this.robot = null;
-    console.info('[AIControl] shutdown() called.');
+    console.info(t('ai.shutdown_called'));
   }
 }
 

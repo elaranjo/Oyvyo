@@ -458,7 +458,7 @@ export async function runAssistantInteraction(options: {
       } else {
         result = await (ollamaClient as any).generate({ prompt: promptForAttempt, model, format: 'json' });
       }
-      console.log('[AssistantResponse] Resposta recebida do Ollama');
+      console.log(t('assistant_response.received'));
     } catch (ollamaError) {
       const errorMessage = ollamaError instanceof Error ? ollamaError.message : String(ollamaError);
       console.error('[AssistantResponse] Erro ao chamar Ollama:', errorMessage);

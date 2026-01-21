@@ -4,6 +4,7 @@ import SettingsPanel, { SettingsState } from './SettingsPanel';
 import NativeBrowserView from './NativeBrowserView';
 import Icon from './Icon';
 import './styles.css';
+import { getDefaultLocale, I18nProvider, translateForLocale, type Locale } from './i18n';
 
 const SETTINGS_KEY = 'abytu-browser-settings';
 const DEFAULT_WS_URL = 'ws://127.0.0.1:9424';
@@ -20,6 +21,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   aiControlEnabled: false,
   apiKey: undefined,
   aiControlConsentAt: undefined,
+  language: getDefaultLocale(),
 };
 
 const loadSettings = (): SettingsState => {
@@ -29,7 +31,7 @@ const loadSettings = (): SettingsState => {
       return DEFAULT_SETTINGS;
     }
     const parsed = JSON.parse(raw) as SettingsState;
-    return { ...DEFAULT_SETTINGS, ...parsed };
+    return { ...DEFAULT_SETTINGS, ...parsed, language: parsed.language ?? DEFAULT_SETTINGS.language };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -160,6 +162,35 @@ export const App: React.FC = () => {
     };
   }, []);
 
+  // Listen for tab updates to track active tab
+  useEffect(() => {
+    if (!window.electronBrowser) return;
+
+    // Get initial tab state
+    window.electronBrowser.getTabList().then(({ activeTabId: initialActiveTabId }) => {
+      if (initialActiveTabId) {
+        setActiveTabId(initialActiveTabId);
+      }
+    });
+
+    const cleanupTabsUpdated = window.electronBrowser.onTabsUpdated(({ activeTabId: newActiveTabId }) => {
+      setActiveTabId(newActiveTabId);
+    });
+
+    // Listen for tab message updates
+    const cleanupMessagesUpdated = window.electronBrowser.onTabMessagesUpdated(({ tabId, messages: updatedMessages }) => {
+      if (tabId === activeTabId) {
+        const normalized = Array.isArray(updatedMessages) ? updatedMessages.map(normalizeChatMessage) : [];
+        setMessages(normalized);
+      }
+    });
+
+    return () => {
+      cleanupTabsUpdated();
+      cleanupMessagesUpdated();
+    };
+  }, [activeTabId]);
+
   const sendPayload = useCallback((payload: unknown) => {
     if (!socketRef.current || socketRef.current.readyState !== WebSocket.OPEN) {
       return;
@@ -182,15 +213,19 @@ export const App: React.FC = () => {
       },
     ]);
 
+    // Optimistically set busy state to lock UI immediately
+    setAgentBusy(true);
+
     if (!socketRef.current || socketRef.current.readyState !== WebSocket.OPEN) {
       setMessages((prev) => [
         ...prev,
         {
           id: `system-${Date.now()}`,
           role: 'assistant',
-          content: 'Unable to send message: WebSocket is not connected.',
+          content: translateForLocale(settings.language, 'chat.websocketUnavailable'),
         },
       ]);
+      setAgentBusy(false); // Revert if failed
       return;
     }
     sendPayload({ type: 'chat', text });
@@ -240,10 +275,11 @@ export const App: React.FC = () => {
   );
 
   const togglePanel = useCallback(() => {
+    if (agentBusy) return; // Locked when busy
     const newOpen = !isPanelOpen;
     setIsPanelOpen(newOpen);
     syncLayout(newOpen);
-  }, [isPanelOpen, syncLayout]);
+  }, [isPanelOpen, syncLayout, agentBusy]);
 
   const openChat = useCallback(() => {
     setIsPanelOpen(true);
@@ -273,42 +309,7 @@ export const App: React.FC = () => {
     };
   }, [openChat, openSettings]);
 
-  // Load messages when active tab changes
-  useEffect(() => {
-    if (!activeTabId || !window.electronBrowser) return;
-
-    window.electronBrowser.getTabMessages(activeTabId).then(({ messages: tabMessages }) => {
-      const normalized = Array.isArray(tabMessages) ? tabMessages.map(normalizeChatMessage) : [];
-      setMessages(normalized);
-      const latestThinking = [...normalized]
-        .reverse()
-        .find((message) => message.role === 'assistant' && typeof message.thinking === 'string')?.thinking;
-      setLastThinking(latestThinking ?? null);
-      setIsThinkingOpen(false);
-    });
-  }, [activeTabId]);
-
-  // Listen for tab updates to track active tab
-  useEffect(() => {
-    if (!window.electronBrowser) return;
-
-    const cleanupTabsUpdated = window.electronBrowser.onTabsUpdated(({ activeTabId: newActiveTabId }) => {
-      setActiveTabId(newActiveTabId);
-    });
-
-    // Listen for tab message updates
-    const cleanupMessagesUpdated = window.electronBrowser.onTabMessagesUpdated(({ tabId, messages: updatedMessages }) => {
-      if (tabId === activeTabId) {
-        const normalized = Array.isArray(updatedMessages) ? updatedMessages.map(normalizeChatMessage) : [];
-        setMessages(normalized);
-      }
-    });
-
-    return () => {
-      cleanupTabsUpdated();
-      cleanupMessagesUpdated();
-    };
-  }, [activeTabId]);
+  // ... (Load messages effect) ...
 
   // Handle panel resizing
   useEffect(() => {
@@ -341,11 +342,21 @@ export const App: React.FC = () => {
   }, [isResizing, isPanelOpen]);
 
   const handleResizeStart = () => {
-    setIsResizing(true);
+    if (!agentBusy) {
+      setIsResizing(true);
+    }
   };
 
+  const handleLocaleChange = useCallback((locale: Locale) => {
+    setSettings((prev) => ({ ...prev, language: locale }));
+  }, []);
+
+  const t = (key: Parameters<typeof translateForLocale>[1], params?: Record<string, string | number>) =>
+    translateForLocale(settings.language, key, params);
+
   return (
-    <div className="app">
+    <I18nProvider locale={settings.language} onLocaleChange={handleLocaleChange}>
+      <div className="app">
       {/* Browser View */}
       <div
         className="app__browser"
@@ -354,7 +365,10 @@ export const App: React.FC = () => {
           transition: isResizing ? 'none' : 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
         }}
       >
-        <NativeBrowserView onNavigate={handleNavigate} />
+        <NativeBrowserView
+          onNavigate={handleNavigate}
+          isLocked={agentBusy}
+        />
       </div>
 
       {/* Panel */}
@@ -370,33 +384,36 @@ export const App: React.FC = () => {
       >
         {/* Resize Handle */}
         <div
-          className="app__panel-resize-handle"
+          className={`app__panel-resize-handle ${agentBusy ? 'app__panel-resize-handle--locked' : ''}`}
           onMouseDown={handleResizeStart}
+          style={{ cursor: agentBusy ? 'not-allowed' : 'col-resize' }}
         />
         <div className="app__panel-header">
           <div className="app__panel-tabs">
             <button
-              className={`app__panel-tab ${panelView === 'chat' ? 'app__panel-tab--active' : ''}`}
-              onClick={() => setPanelView('chat')}
-            >
-              <Icon name="profile" size={18} />
-              <span>Chat</span>
-            </button>
-            <button
-              className={`app__panel-tab ${panelView === 'settings' ? 'app__panel-tab--active' : ''}`}
-              onClick={() => setPanelView('settings')}
-            >
-              <Icon name="settings" size={18} />
-              <span>Settings</span>
-            </button>
-          </div>
-          <button
-            className="app__panel-close"
-            onClick={togglePanel}
-            aria-label="Close panel"
+            className={`app__panel-tab ${panelView === 'chat' ? 'app__panel-tab--active' : ''}`}
+            onClick={() => setPanelView('chat')}
           >
-            <Icon name="close" size={16} />
+            <Icon name="profile" size={18} />
+            <span>{t('app.tabs.chat')}</span>
           </button>
+          <button
+            className={`app__panel-tab ${panelView === 'settings' ? 'app__panel-tab--active' : ''}`}
+            onClick={() => setPanelView('settings')}
+          >
+            <Icon name="settings" size={18} />
+            <span>{t('app.tabs.settings')}</span>
+          </button>
+        </div>
+        <button
+          className="app__panel-close"
+          onClick={togglePanel}
+          aria-label={t('app.closePanel')}
+          disabled={agentBusy}
+          style={{ opacity: agentBusy ? 0.5 : 1, cursor: agentBusy ? 'not-allowed' : 'pointer' }}
+        >
+          <Icon name="close" size={16} />
+        </button>
         </div>
         <div className="app__panel-content">
           {panelView === 'chat' && (
@@ -421,7 +438,8 @@ export const App: React.FC = () => {
           )}
         </div>
       </div>
-    </div>
+      </div>
+    </I18nProvider>
   );
 };
 

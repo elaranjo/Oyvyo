@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from './i18n';
 
 export interface SelectOption {
   value: string;
@@ -21,12 +22,14 @@ const SelectInput: React.FC<SelectInputProps> = ({
   onChange,
   className = '',
 }) => {
+  const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const [dropdownStyles, setDropdownStyles] = useState<React.CSSProperties>({});
   const portalTarget = typeof document !== 'undefined' ? document.body : null;
+  const effectivePlaceholder = placeholder ?? t('select.placeholder');
 
   const selectedOption = useMemo(
     () => options.find((option) => option.value === value),
@@ -119,7 +122,7 @@ const SelectInput: React.FC<SelectInputProps> = ({
         ref={buttonRef}
       >
         <span className={`select-input__value ${selectedOption ? '' : 'select-input__value--placeholder'}`}>
-          {selectedOption ? selectedOption.label : placeholder}
+          {selectedOption ? selectedOption.label : effectivePlaceholder}
         </span>
         <span className="select-input__icon" aria-hidden="true" />
       </button>

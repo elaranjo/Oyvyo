@@ -1,5 +1,6 @@
 import React from 'react';
 import Icon from './Icon';
+import { useTranslation } from './i18n';
 
 export interface Tab {
   id: string;
@@ -22,15 +23,16 @@ export const TabBar: React.FC<TabBarProps> = ({
   onTabClose,
   onNewTab,
 }) => {
+  const { t } = useTranslation();
   const getTabTitle = (tab: Tab): string => {
-    if (tab.title && tab.title !== 'New Tab') {
+    if (tab.title && tab.title !== t('tabs.new')) {
       return tab.title;
     }
     try {
       const url = new URL(tab.url);
       return url.hostname || tab.url;
     } catch {
-      return tab.url || 'New Tab';
+      return tab.url || t('tabs.new');
     }
   };
 
@@ -51,7 +53,7 @@ export const TabBar: React.FC<TabBarProps> = ({
                 e.stopPropagation();
                 onTabClose(tab.id);
               }}
-              title="Close tab"
+              title={t('tabs.closeTitle')}
             >
               <Icon name="close" size={14} />
             </button>
@@ -59,7 +61,7 @@ export const TabBar: React.FC<TabBarProps> = ({
         ))}
       </div>
       <div className="tab-bar__drag-spacer" />
-      <button className="tab-bar__new-tab" onClick={onNewTab} title="New tab (Ctrl+T)">
+      <button className="tab-bar__new-tab" onClick={onNewTab} title={t('tabs.newTitle')}>
         <Icon name="plus" size={18} />
       </button>
     </div>

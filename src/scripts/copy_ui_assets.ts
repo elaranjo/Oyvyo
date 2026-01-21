@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { t } from '../i18n/i18n';
 
 const sourceHtml = path.resolve(__dirname, '../ui/index.html');
 const sourceAssets = path.resolve(__dirname, '../ui/assets');
@@ -7,7 +8,7 @@ const targetDir = path.resolve(process.cwd(), 'dist/ui');
 const targetAssets = path.join(targetDir, 'assets');
 
 if (!fs.existsSync(sourceHtml)) {
-  throw new Error('UI entry point not found. Expected src/ui/index.html');
+  throw new Error(t('error.ui_entry_point_missing'));
 }
 
 // Copy HTML

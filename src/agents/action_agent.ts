@@ -4,6 +4,7 @@ import { HumanInteraction } from '../ai/human_interaction';
 import type { BrowserManager } from '../core/browser_manager';
 import type { VisualPerceptionLayer } from '../ai/visual_perception';
 import { ActionQueue, type ActionQueueSnapshot } from './action_queue';
+import { t } from '../i18n/i18n';
 
 export type ActionCommand =
   | {
@@ -239,7 +240,7 @@ export class ActionAgent {
         let targetY = y;
 
         if (typeof targetX !== 'number' || typeof targetY !== 'number') {
-          console.warn('[ActionAgent] Click command missing coordinates. Aborting.');
+          console.warn(t('actionagent.click_missing_coords'));
           break;
         }
 
@@ -269,7 +270,7 @@ export class ActionAgent {
         const { id } = command.data as { id: number };
 
         if (!this.visualPerception) {
-          console.warn('[ActionAgent] VisualPerception not available for clickId');
+          console.warn(t('actionagent.visualperception_unavailable'));
           break;
         }
 

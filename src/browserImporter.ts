@@ -208,7 +208,7 @@ function importChromiumBookmarks(profilePath: string): Bookmark[] {
 function importFirefoxBookmarks(profilePath: string): Bookmark[] {
   // Firefox uses places.sqlite which requires sqlite3
   // For now, we'll return empty and implement later if needed
-  console.log('Firefox bookmark import not yet implemented');
+  console.log(t('browserImporter.firefox_not_implemented'));
   return [];
 }
 
@@ -219,7 +219,7 @@ function importSafariBookmarks(profilePath: string): Bookmark[] {
 
   // Safari uses plist format which requires a parser
   // For now, we'll return empty and implement later if needed
-  console.log('Safari bookmark import not yet implemented');
+  console.log(t('browserImporter.safari_not_implemented'));
   return [];
 }
 

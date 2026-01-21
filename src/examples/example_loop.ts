@@ -4,6 +4,7 @@ import { HumanInteraction } from '../ai/human_interaction';
 import { AIControl } from '../ai/ai_control_mode';
 import { ActionAgent } from '../agents/action_agent';
 import { WebSocketBridge } from '../ai/websocket_bridge';
+import { t } from '../i18n/i18n';
 
 function createClientStub(): Client {
   const noop = async () => {};
@@ -37,7 +38,7 @@ export async function runExampleLoop(): Promise<void> {
 
   await humanInteraction.moveMouse(320, 240);
   await humanInteraction.click(320, 240, 'left');
-  await humanInteraction.typeText('Hello from Ybytu example loop!');
+  await humanInteraction.typeText(t('example.hello'));
   await humanInteraction.scrollSmooth(600);
 
   bridge.sendStatus({ mode: aiControl.getMode(), lastAction: 'example-loop:end' });

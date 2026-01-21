@@ -1107,12 +1107,14 @@ body {
 
 .chat-panel__message {
   display: flex;
-  gap: var(--space-md);
+  flex-direction: column;
+  gap: var(--space-xs);
   animation: fade-in var(--duration-fast) var(--ease-water);
 }
 
 .chat-panel__message--user {
-  flex-direction: row-reverse;
+  /* Removed row-reverse as we switched to column layout */
+  align-items: flex-start;
 }
 
 .chat-panel__message-avatar {

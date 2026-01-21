@@ -15,6 +15,7 @@ import { LocalModels } from './ai/local_models';
 import { VisualPerceptionLayer } from './ai/visual_perception';
 import { EmbeddedModels } from './ai/embedded_models';
 import type { SettingsState } from './ui/SettingsPanel';
+import { t } from './i18n/i18n';
 import { detectBrowsers, importBrowserData, BrowserProfile } from './browserImporter';
 import {
   buildSystemPrompt,
@@ -48,6 +49,7 @@ const DEFAULT_AGENT_SETTINGS: SettingsState = {
   apiKey: undefined,
   aiControlConsentAt: undefined,
   useEmbeddedModels: false,
+  language: 'en',
 };
 
 // ... (existing code)
@@ -60,7 +62,7 @@ async function configureModelsOnStartup(client: OllamaClient) {
     const availableModels = await client.listModels();
 
     if (availableModels.length === 0) {
-      console.warn('[Main] ⚠️ Ollama conectado, mas nenhum modelo encontrado. Execute: ollama pull llama3.2');
+      console.warn('[Main] ' + t('main.ollama_connected_no_models', undefined, settingsCache.language as any));
       return;
     }
 
@@ -71,7 +73,7 @@ async function configureModelsOnStartup(client: OllamaClient) {
 
     // Check if configured model exists
     if (configuredModel && !availableModels.includes(configuredModel)) {
-      console.warn(`[Main] ⚠️ Modelo configurado "${configuredModel}" não encontrado. Disponíveis: ${availableModels.join(', ')}`);
+      console.warn('[Main] ' + t('main.model_not_found', { model: configuredModel, available: availableModels.join(', ') }, settingsCache.language as any));
 
       // Auto-select first available model
       const bestModel = availableModels[0];
@@ -80,7 +82,7 @@ async function configureModelsOnStartup(client: OllamaClient) {
       const newModels = {
         controller: bestModel,
         perception: bestModel,
-        action: bestModel,
+    title: t('app.title', undefined, settingsCache.language as any),
         planning: bestModel,
       };
 
@@ -109,9 +111,11 @@ async function configureModelsOnStartup(client: OllamaClient) {
 
       broadcastSettings();
     } else {
-      console.log(`[Main] Usando modelo configurado: ${configuredModel}`);
-    }
-  } catch (err) {
+    const titleMissing = t('ui.bundle_missing.title', undefined, settingsCache.language as any);
+    const hint = t('ui.bundle_missing.hint', undefined, settingsCache.language as any);
+    mainWindow.loadURL(
+      `data:text/html,${encodeURIComponent(`<h1>${titleMissing}</h1><p>${hint}</p>`)}`,
+    );
     const errorMessage = err instanceof Error ? err.message : String(err);
     console.error(`[Main] ❌ Falha ao conectar com Ollama: ${errorMessage}`);
     console.error('[Main] Certifique-se de que o Ollama está rodando: ollama serve');
@@ -180,6 +184,108 @@ const browserTabs: Map<string, BrowserTab> = new Map();
 let activeTabId: string | null = null;
 let bridge: WebSocketBridge | null = null;
 let messageCounter = 0;
+let overlayView: BrowserView | null = null;
+  title: t('tab.new', undefined, settingsCache.language as any),
+const overlayHtml = (busyText: string) => `
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+    body {
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background: rgba(255, 255, 255, 0.8);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      user-select: none;
+      -webkit-app-region: no-drag;
+    }
+    .container {
+      text-align: center;
+      background: white;
+      padding: 24px 48px;
+      border-radius: 12px;
+      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.1);
+      border: 1px solid rgba(0, 0, 0, 0.05);
+      animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .spinner {
+      width: 24px;
+      height: 24px;
+      border: 3px solid #e2e8f0;
+      border-top-color: #3b82f6;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 16px;
+    }
+    .text {
+      color: #1e293b;
+      font-weight: 500;
+      font-size: 14px;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes popIn {
+      from { transform: scale(0.95); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="spinner"></div>
+    <div class="text">${busyText}</div>
+  </div>
+</body>
+</html>
+`;
+
+function ensureOverlayView(): BrowserView {
+  if (overlayView && !overlayView.webContents.isDestroyed()) {
+    return overlayView;
+  }
+
+  overlayView = new BrowserView({
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+    },
+  });
+
+  overlayView.webContents.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(overlayHtml(t('overlay.busy', undefined, settingsCache.language as any)))}`);
+  return overlayView;
+}
+
+function updateOverlayState(isBusy: boolean): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+
+  if (isBusy) {
+    const overlay = ensureOverlayView();
+    const bounds = mainWindow.getContentBounds();
+
+    // Ensure overlay covers the content area but respects toolbar
+    overlay.setBounds({
+      x: 0,
+      y: TOOLBAR_HEIGHT,
+      width: bounds.width - currentPanelWidth,
+      height: bounds.height - TOOLBAR_HEIGHT
+    });
+
+    // Add overlay on top of existing views
+    mainWindow.addBrowserView(overlay);
+  } else {
+    if (overlayView) {
+      mainWindow.removeBrowserView(overlayView);
+      // Optional: destroy to save resources, or keep for performance
+      // overlayView.webContents.destroy(); 
+      // overlayView = null;
+    }
+  }
+}
+
 
 const browserManager = new BrowserManager({
   host: '127.0.0.1',
@@ -255,6 +361,16 @@ function coerceSettings(payload: unknown): SettingsState | null {
   ) {
     return null;
   }
+  if (
+    candidate.useEmbeddedModels !== undefined &&
+    typeof candidate.useEmbeddedModels !== 'boolean'
+  ) {
+    return null;
+  }
+  const language = candidate.language;
+  if (language !== undefined && language !== 'en' && language !== 'pt-BR') {
+    return null;
+  }
 
   return {
     ollamaUrl: candidate.ollamaUrl,
@@ -268,6 +384,8 @@ function coerceSettings(payload: unknown): SettingsState | null {
     aiControlEnabled: candidate.aiControlEnabled,
     apiKey: candidate.apiKey?.trim() || undefined,
     aiControlConsentAt: candidate.aiControlConsentAt,
+    useEmbeddedModels: candidate.useEmbeddedModels ?? false,
+    language: language ?? 'en',
   };
 }
 
@@ -297,18 +415,19 @@ function pushTabMessage(tabId: string, message: ChatMessage): boolean {
 
 async function handleChatInput(text: string): Promise<{ success: boolean; error?: string }> {
   if (!extensions) {
-    return { success: false, error: 'Agents not initialised' };
+    return { success: false, error: t('error.agents_not_initialised', undefined, settingsCache.language as any) };
   }
 
   if (extensions.isBusy) {
-    return { success: false, error: 'Agent is busy' };
+    return { success: false, error: t('error.agent_busy', undefined, settingsCache.language as any) };
   }
 
   extensions.isBusy = true;
+  updateOverlayState(true);
   try {
     const tab = getActiveTab();
     if (!tab) {
-      return { success: false, error: 'No active tab' };
+      return { success: false, error: t('error.no_active_tab', undefined, settingsCache.language as any) };
     }
 
     const url = tab.url;
@@ -331,7 +450,7 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
     const assistantMessage: ChatMessage = {
       id: createMessageId('assistant'),
       role: 'assistant',
-      text: 'Analisando a página...',
+      text: t('analyzing.page', undefined, settingsCache.language as any),
       thinking: undefined,
       plan: [],
       execution: [],
@@ -351,7 +470,7 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
 
       // Update text to show progress
       if (mainWindow) {
-        assistantMessage.text = 'Analisando conteúdo visual...';
+        assistantMessage.text = t('analyzing.visual', undefined, settingsCache.language as any);
         mainWindow.webContents.send('tab-messages-updated', {
           tabId: tab.id,
           messages: tab.messages,
@@ -404,7 +523,7 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
 
     // Update status to "Planning"
     if (mainWindow) {
-      assistantMessage.text = 'Gerando plano de ação...';
+      assistantMessage.text = t('generating.plan', undefined, settingsCache.language as any);
       mainWindow.webContents.send('tab-messages-updated', {
         tabId: tab.id,
         messages: tab.messages,
@@ -535,6 +654,7 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
   } finally {
     if (extensions) {
       extensions.isBusy = false;
+      updateOverlayState(false);
       bridge?.sendStatus({
         mode: extensions.aiControl.getMode() as 'AI' | 'USER',
         lastAction: 'idle',
@@ -631,7 +751,7 @@ function createTab(url: string = 'https://www.google.com'): string {
     id: tabId,
     view,
     url,
-    title: 'New Tab',
+    title: t('tab.new', undefined, settingsCache.language as any),
     messages: [],
   };
 
@@ -710,6 +830,11 @@ function switchToTab(tabId: string): void {
     width: bounds.width - currentPanelWidth,
     height: bounds.height - TOOLBAR_HEIGHT
   });
+
+  // Re-apply overlay if busy, as setBrowserView clears others
+  if (extensions?.isBusy) {
+    updateOverlayState(true);
+  }
 
   // eslint-disable-next-line no-console
   console.log('[Tab] Switched to:', tabId, 'bounds:', {
@@ -813,9 +938,9 @@ async function createMainWindow(): Promise<void> {
   if (fs.existsSync(htmlPath)) {
     await mainWindow.loadFile(htmlPath);
   } else {
-    mainWindow.loadURL(
-      'data:text/html,<h1>Ybytu UI bundle missing</h1><p>Run npm run build:ui</p>',
-    );
+    const titleMissing = t('ui.bundle_missing.title', undefined, settingsCache.language as any);
+    const hint = t('ui.bundle_missing.hint', undefined, settingsCache.language as any);
+    mainWindow.loadURL(`data:text/html,${encodeURIComponent(`<h1>${titleMissing}</h1><p>${hint}</p>`)}`);
   }
 
   // Create initial tab immediately
@@ -932,7 +1057,7 @@ ipcMain.handle('tab-get-list', async () => {
 // IPC handlers for tab-specific chat
 ipcMain.handle('ollama-list-models', async () => {
   if (!extensions?.ollamaClient) {
-    return { success: false, error: 'Ollama client not initialized' };
+    return { success: false, error: t('error.ollama_client_not_initialized', undefined, settingsCache.language as any) };
   }
   try {
     const models = await extensions.ollamaClient.listModels();
@@ -1120,7 +1245,7 @@ ipcMain.handle('agent-status', async () => {
 
 ipcMain.handle('agent-browser-run', async (_event, actions: BrowserAction[]) => {
   if (!extensions) {
-    return { success: false, error: 'Agents not initialised' };
+    return { success: false, error: t('error.agents_not_initialised', undefined, settingsCache.language as any) };
   }
   try {
     await extensions.browserAgent.run(actions);
@@ -1248,7 +1373,7 @@ async function bootstrap(): Promise<void> {
 
   await initialiseAgents();
   if (!extensions) {
-    throw new Error('Failed to bootstrap agents');
+    throw new Error(t('error.failed_bootstrap_agents', undefined, settingsCache.language as any));
   }
 
   bridge = new WebSocketBridge({ agent: extensions.actionAgent });
@@ -1325,7 +1450,7 @@ export async function shutdown(): Promise<void> {
 
 export function getAgentExtensions(): AgentExtensions {
   if (!extensions) {
-    throw new Error('Agents not initialised yet');
+    throw new Error(t('error.agents_not_initialised', undefined, settingsCache.language as any));
   }
   return extensions;
 }

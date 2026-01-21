@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { BookmarkManager } from './BookmarkManager';
 import TextInput from './TextInput';
 import SelectInput from './SelectInput';
+import type { Locale } from './i18n';
+import { useTranslation } from './i18n';
 
 export interface AgentModelConfig {
   controller: string;
@@ -18,6 +20,7 @@ export interface SettingsState {
   apiKey?: string;
   aiControlConsentAt?: string;
   useEmbeddedModels?: boolean;
+  language: Locale;
 }
 
 export interface SettingsPanelProps {
@@ -36,6 +39,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   onToggleSimulateHuman,
   onToggleEmbeddedModels,
 }) => {
+  const { t } = useTranslation();
   const [browsers, setBrowsers] = useState<any[]>([]);
   const [selectedBrowser, setSelectedBrowser] = useState<any>(null);
   const [importing, setImporting] = useState(false);
@@ -74,14 +78,14 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     ];
 
     const count = BookmarkManager.import(testBookmarks);
-    setImportStatus(`Added ${count} test bookmarks!`);
+    setImportStatus(t('settings.import.testsAdded', { count }));
   };
 
   const handleImport = async () => {
     if (!selectedBrowser || !window.electronBrowser?.importBrowserData) return;
 
     setImporting(true);
-    setImportStatus('Importing...');
+    setImportStatus(t('settings.import.importing'));
 
     try {
       const result = await window.electronBrowser.importBrowserData(selectedBrowser);
@@ -92,15 +96,26 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         const importedCount = BookmarkManager.import(bookmarks);
 
         if (importedCount > 0) {
-          setImportStatus(`Imported ${importedCount} new bookmarks successfully! (${bookmarks.length - importedCount} duplicates skipped)`);
+          setImportStatus(
+            t('settings.import.success', {
+              count: importedCount,
+              skipped: bookmarks.length - importedCount,
+            }),
+          );
         } else {
-          setImportStatus(`No new bookmarks to import. All ${bookmarks.length} bookmarks already exist.`);
+          setImportStatus(
+            t('settings.import.none', { total: bookmarks.length }),
+          );
         }
       } else {
-        setImportStatus(`Error: ${result.error}`);
+        setImportStatus(
+          t('settings.import.error', { error: String(result.error ?? '') }),
+        );
       }
     } catch (error) {
-      setImportStatus(`Error: ${error}`);
+      setImportStatus(
+        t('settings.import.error', { error: String(error) }),
+      );
     } finally {
       setImporting(false);
     }
@@ -143,9 +158,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
   const handleAiControlToggle = (checked: boolean) => {
     if (checked) {
-      const confirmed = window.confirm(
-        'AI Control (HID) requires explicit consent. Continue enabling?',
-      );
+      const confirmed = window.confirm(t('settings.toggle.aiControlConfirm'));
       if (!confirmed) {
         return;
       }
@@ -164,26 +177,45 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     onToggleAiControl(checked);
   };
 
+  const handleLanguageChange = (nextLocale: Locale) => {
+    onSettingsChange({
+      ...settings,
+      language: nextLocale,
+    });
+  };
+
   return (
     <section className="settings-panel">
-      <h2>Settings</h2>
+      <h2>{t('settings.title')}</h2>
+
+      <fieldset>
+        <legend>{t('settings.language.label')}</legend>
+        <SelectInput
+          options={[
+            { value: 'en', label: t('settings.language.en') },
+            { value: 'pt-BR', label: t('settings.language.pt') },
+          ]}
+          value={settings.language}
+          onChange={(value) => handleLanguageChange(value as Locale)}
+        />
+      </fieldset>
 
       {/* Browser Import Section */}
       <fieldset>
-        <legend>Import Browser Data</legend>
+        <legend>{t('settings.import.title')}</legend>
         <button
           onClick={handleAddTestBookmarks}
           style={{ marginBottom: '1rem' }}
         >
-          Add Test Bookmarks
+          {t('settings.import.addTests')}
         </button>
         {browsers.length > 0 ? (
           <>
             <label>
-              Select Browser Profile
+              {t('settings.import.selectLabel')}
               <SelectInput
                 options={[
-                  { value: '', label: '-- Select a browser --' },
+                  { value: '', label: t('settings.import.placeholder') },
                   ...browsers.map((browser, index) => ({
                     value: `${index}`,
                     label: `${browser.browser} - ${browser.profileName}`,
@@ -202,7 +234,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     setSelectedBrowser(browser ?? null);
                   }
                 }}
-                placeholder="-- Select a browser --"
+                placeholder={t('settings.import.placeholder')}
               />
             </label>
             <button
@@ -210,17 +242,17 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               disabled={!selectedBrowser || importing}
               style={{ marginTop: '0.5rem' }}
             >
-              {importing ? 'Importing...' : 'Import Bookmarks'}
+              {importing ? t('settings.import.importing') : t('settings.import.button')}
             </button>
-            {importStatus && <p style={{ marginTop: '0.5rem', color: importStatus.includes('Error') ? '#ff3b30' : '#34c759' }}>{importStatus}</p>}
+            {importStatus && <p style={{ marginTop: '0.5rem', color: importStatus.includes('Error') || importStatus.includes('Erro') ? '#ff3b30' : '#34c759' }}>{importStatus}</p>}
           </>
         ) : (
-          <p>No browsers detected. Make sure Chrome, Edge, Firefox, or other browsers are installed.</p>
+          <p>{t('settings.import.noBrowser')}</p>
         )}
       </fieldset>
 
       <label>
-        Ollama API URL
+        {t('settings.ollama.url')}
         <TextInput
           type="url"
           value={settings.ollamaUrl}
@@ -229,7 +261,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         />
       </label>
       <label>
-        Ollama API Key
+        {t('settings.ollama.key')}
         <TextInput
           type="password"
           value={settings.apiKey ?? ''}
@@ -241,18 +273,24 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         />
       </label>
       <fieldset>
-        <legend>Models</legend>
+        <legend>{t('settings.models.title')}</legend>
         <p style={{ fontSize: '0.9em', color: '#666', marginBottom: '1rem' }}>
-          Select the AI models to power each agent role. Models are detected from your local Ollama installation.
+          {t('settings.models.description')}
         </p>
 
         {['controller', 'perception', 'action', 'planning'].map((role) => (
           <label key={role}>
-            {role.charAt(0).toUpperCase() + role.slice(1)} Model
+            {t(
+              (`settings.models.role.${role}`) as
+                | 'settings.models.role.controller'
+                | 'settings.models.role.perception'
+                | 'settings.models.role.action'
+                | 'settings.models.role.planning',
+            )}
             {availableModels.length > 0 ? (
               <SelectInput
                 options={[
-                  { value: '', label: '-- Select a model --' },
+                  { value: '', label: t('settings.models.placeholder') },
                   ...availableModels.map(m => ({ value: m, label: m }))
                 ]}
                 value={availableModels.findIndex(m => m === settings.models[role as keyof AgentModelConfig]).toString()}
@@ -260,14 +298,14 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   const model = availableModels[parseInt(indexStr)];
                   if (model) handleModelChange(role as keyof AgentModelConfig, model);
                 }}
-                placeholder={settings.models[role as keyof AgentModelConfig] || "-- Select a model --"}
+                placeholder={settings.models[role as keyof AgentModelConfig] || t('settings.models.placeholder')}
               />
             ) : (
               <TextInput
                 type="text"
                 value={settings.models[role as keyof AgentModelConfig]}
                 onChange={(event) => handleModelChange(role as keyof AgentModelConfig, event.target.value)}
-                placeholder="e.g. qwen3-vl:8b"
+                placeholder={t('settings.models.manualPlaceholder')}
               />
             )}
           </label>
@@ -275,7 +313,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
         {availableModels.length === 0 && (
           <div style={{ padding: '10px', background: '#f8f9fa', borderRadius: '4px', fontSize: '0.85em', marginTop: '10px' }}>
-            <strong>Note:</strong> Could not detect local models. Make sure Ollama is running safely. You can still type the model name manually above.
+            {t('settings.models.note')}
           </div>
         )}
       </fieldset>
@@ -286,7 +324,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             checked={settings.simulateHuman}
             onChange={(event) => handleSimulateHumanToggle(event.target.checked)}
           />
-          Simulate human interaction (DOM)
+          {t('settings.toggle.simulateHuman')}
         </label>
         <label>
           <input
@@ -294,7 +332,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             checked={settings.useEmbeddedModels ?? true}
             onChange={(event) => handleEmbeddedModelsToggle(event.target.checked)}
           />
-          Use embedded models (WebGPU)
+          {t('settings.toggle.embedded')}
         </label>
         <label className="settings-panel__toggle-warning">
           <input
@@ -302,19 +340,21 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             checked={settings.aiControlEnabled}
             onChange={(event) => handleAiControlToggle(event.target.checked)}
           />
-          Enable AI Control (HID stubs)
+          {t('settings.toggle.aiControl')}
         </label>
         <small>
-          Physical HID drivers are NOT bundled. Review the repository README before enabling.
+          {t('settings.toggle.aiControlNote')}
         </small>
       </div>
       {settings.aiControlConsentAt ? (
         <p className="settings-panel__consent">
-          Consent recorded at {new Date(settings.aiControlConsentAt).toLocaleString()}
+          {t('settings.toggle.aiControlConsentRecorded', {
+            timestamp: new Date(settings.aiControlConsentAt).toLocaleString(),
+          })}
         </p>
       ) : (
         <p className="settings-panel__consent">
-          AI control requires explicit consent before activation.
+          {t('settings.toggle.aiControlConsentRequired')}
         </p>
       )}
     </section>

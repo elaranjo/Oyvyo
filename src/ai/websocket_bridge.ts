@@ -74,7 +74,7 @@ export class WebSocketBridge {
     remote.on('message', (raw) => this.handleIncoming(raw.toString(), remote));
     remote.on('close', () => {
       // eslint-disable-next-line no-console
-      console.info('[WebSocketBridge] Remote connection closed');
+      console.info(t('websocket.remote_closed'));
     });
   }
 
