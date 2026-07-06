@@ -3,13 +3,13 @@
  * Fornece interfaces para carregar e usar modelos Gemma3 e Qwen3 localmente
  */
 
-import { OllamaClient } from './ollama_client';
+import type { ModelClient } from './model_client';
 import { t } from '../i18n/i18n';
 import type { BrowserManager } from '../core/browser_manager';
 import { VisualPerceptionLayer } from './visual_perception';
 
 export interface LocalModelOptions {
-  ollamaClient: OllamaClient;
+  ollamaClient: ModelClient;
   browserManager?: BrowserManager;
   visualPerception?: VisualPerceptionLayer; // Shared instance from main.ts
   models?: {
@@ -42,7 +42,7 @@ export interface PlanningResult {
  * Gerencia modelos locais para visão e planejamento
  */
 export class LocalModels {
-  private ollamaClient: OllamaClient;
+  private ollamaClient: ModelClient;
   private browserManager?: BrowserManager;
   private visualPerception?: VisualPerceptionLayer;
   private visionModel = 'gemma3:270m';
@@ -79,6 +79,13 @@ export class LocalModels {
   }
 
   /**
+   * Troca o client subjacente quando o usuário muda de provider nas settings.
+   */
+  public updateClient(client: ModelClient): void {
+    this.ollamaClient = client;
+  }
+
+  /**
    * Verifica se os modelos necessários estão disponíveis localmente
    */
   public async initialize(): Promise<boolean> {
@@ -109,12 +116,6 @@ export class LocalModels {
     }
 
     try {
-      // Capturar screenshot da página
-      const screenshot = await this.captureScreenshot();
-      if (!screenshot) {
-          throw new Error(t('localmodels.failed_capture_screenshot'));
-      }
-
       // Extrair texto visível da página
       const visibleText = await this.extractVisibleText();
 
@@ -141,6 +142,10 @@ export class LocalModels {
         markedElements = await this.visualPerception.markInteractiveElements();
         visualContext = this.visualPerception.getContextPrompt(markedElements);
       }
+
+      // Screenshot DEPOIS das marcas visuais, pra elas aparecerem na imagem
+      // que vai pro modelo de visão.
+      const screenshot = await this.captureScreenshot();
 
       // Construir prompt para o modelo de visão com contexto visual
       const prompt = `
@@ -177,16 +182,27 @@ export class LocalModels {
 
       if (this.ollamaClient) {
         try {
-          const result = await this.ollamaClient.generate({
-            prompt,
-            model: this.visionModel,
-            options: {
-              temperature: 0.2,
-            },
-          });
-          description = result.response;
+          // Provider com visão nativa (Claude/Gemini) recebe a imagem com as
+          // marcas Set-of-Marks; senão, cai no fluxo texto-só.
+          if (screenshot && typeof this.ollamaClient.analyzeImage === 'function') {
+            const result = await this.ollamaClient.analyzeImage(
+              screenshot,
+              prompt,
+              this.visionModel,
+            );
+            description = result.response;
+          } else {
+            const result = await this.ollamaClient.generate({
+              prompt,
+              model: this.visionModel,
+              options: {
+                temperature: 0.2,
+              },
+            });
+            description = result.response;
+          }
         } catch (modelError) {
-            console.warn(t('localmodels.ollama_error_fallback'));
+            console.warn(t('localmodels.ollama_error_fallback'), modelError);
           description = `Página "${title}" com conteúdo visível extraído.`;
         }
       } else {
@@ -216,11 +232,12 @@ export class LocalModels {
   }
 
   /**
-   * Captura screenshot da página atual
+   * Captura screenshot da página atual (PNG base64, sem prefixo data:).
    */
   private async captureScreenshot(): Promise<string | null> {
     if (!this.browserManager) return null;
-    return "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    const data = await this.browserManager.captureScreenshot();
+    return data ?? null;
   }
 
   /**

@@ -1,6 +1,7 @@
 import type { ActionAgent, ActionCommand } from '../agents/action_agent';
 import type { BrowserManager } from '../core/browser_manager';
 import type { OllamaClient } from './ollama_client';
+import { t } from '../i18n/i18n';
 
 const ALLOWED_COMMAND_TYPES: ActionCommand['type'][] = [
   'click',
@@ -17,6 +18,69 @@ const ALLOWED_COMMAND_TYPES: ActionCommand['type'][] = [
   'reload',
   'checkCDP',
 ];
+
+/**
+ * JSON Schema da resposta do agente. Providers com structured output nativo
+ * (Anthropic json_schema, Gemini responseSchema) usam isto pra garantir JSON
+ * válido; os demais seguem só a instrução do system prompt.
+ */
+export const AGENT_RESPONSE_SCHEMA: Record<string, unknown> = {
+  type: 'object',
+  properties: {
+    reply: { type: 'string', description: 'Resposta curta em pt-BR para o usuário' },
+    plan: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          description: { type: 'string' },
+          action: { type: 'string' },
+          status: {
+            type: 'string',
+            enum: ['pending', 'in_progress', 'completed', 'failed'],
+          },
+          successCriteria: { type: 'string' },
+        },
+        required: ['id', 'description', 'action', 'status', 'successCriteria'],
+        additionalProperties: false,
+      },
+    },
+    currentStep: { type: 'integer' },
+    mode: { type: 'string', enum: ['analyze', 'execute_plan', 'verify_result'] },
+    commands: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          type: { type: 'string', enum: [...ALLOWED_COMMAND_TYPES] },
+          data: {
+            type: 'object',
+            properties: {
+              url: { type: 'string' },
+              id: { type: 'integer' },
+              text: { type: 'string' },
+              submit: { type: 'boolean' },
+              amount: { type: 'number' },
+              x: { type: 'number' },
+              y: { type: 'number' },
+              dx: { type: 'number' },
+              dy: { type: 'number' },
+              relative: { type: 'boolean' },
+              button: { type: 'string', enum: ['left', 'right', 'middle'] },
+              mode: { type: 'string', enum: ['AI', 'USER'] },
+            },
+            additionalProperties: false,
+          },
+        },
+        required: ['type'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['reply', 'plan', 'commands'],
+  additionalProperties: false,
+};
 
 export interface ParsedAgentResponse {
   reply: string;
@@ -454,9 +518,15 @@ export async function runAssistantInteraction(options: {
           messages: [{ role: 'user', content: promptForAttempt }],
           model,
           format: 'json',
+          schema: AGENT_RESPONSE_SCHEMA,
         });
       } else {
-        result = await (ollamaClient as any).generate({ prompt: promptForAttempt, model, format: 'json' });
+        result = await (ollamaClient as any).generate({
+          prompt: promptForAttempt,
+          model,
+          format: 'json',
+          schema: AGENT_RESPONSE_SCHEMA,
+        });
       }
       console.log(t('assistant_response.received'));
     } catch (ollamaError) {

@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { app, BrowserWindow, BrowserView, ipcMain } from 'electron';
+import { app, BrowserWindow, BrowserView, ipcMain, safeStorage } from 'electron';
 import type { Client } from 'chrome-remote-interface';
 import { BrowserManager } from './core/browser_manager';
 import { AIControl } from './ai/ai_control_mode';
@@ -10,6 +10,9 @@ import type { ActionCommand } from './agents/action_agent';
 import { BrowserAgent, BrowserAction } from './agents/browser_agent';
 import { WebSocketBridge } from './ai/websocket_bridge';
 import { OllamaClient } from './ai/ollama_client';
+import { AnthropicClient } from './ai/anthropic_client';
+import { GeminiClient } from './ai/gemini_client';
+import type { ModelClient, ModelProvider } from './ai/model_client';
 import { LocalModels } from './ai/local_models';
 
 import { VisualPerceptionLayer } from './ai/visual_perception';
@@ -37,6 +40,7 @@ let SESSION_LOG = '';
 const CONSENT_FILE_PREFIX = 'consent-';
 
 const DEFAULT_AGENT_SETTINGS: SettingsState = {
+  provider: 'ollama',
   ollamaUrl: 'http://localhost:11434',
   models: {
     controller: 'llama3.2',
@@ -47,6 +51,8 @@ const DEFAULT_AGENT_SETTINGS: SettingsState = {
   simulateHuman: true,
   aiControlEnabled: false,
   apiKey: undefined,
+  anthropicApiKey: undefined,
+  geminiApiKey: undefined,
   aiControlConsentAt: undefined,
   useEmbeddedModels: false,
   language: 'en',
@@ -82,7 +88,7 @@ async function configureModelsOnStartup(client: OllamaClient) {
       const newModels = {
         controller: bestModel,
         perception: bestModel,
-    title: t('app.title', undefined, settingsCache.language as any),
+        action: bestModel,
         planning: bestModel,
       };
 
@@ -111,11 +117,9 @@ async function configureModelsOnStartup(client: OllamaClient) {
 
       broadcastSettings();
     } else {
-    const titleMissing = t('ui.bundle_missing.title', undefined, settingsCache.language as any);
-    const hint = t('ui.bundle_missing.hint', undefined, settingsCache.language as any);
-    mainWindow.loadURL(
-      `data:text/html,${encodeURIComponent(`<h1>${titleMissing}</h1><p>${hint}</p>`)}`,
-    );
+      console.log(`[Main] Modelo configurado (${configuredModel}) já está disponível.`);
+    }
+  } catch (err) {
     const errorMessage = err instanceof Error ? err.message : String(err);
     console.error(`[Main] ❌ Falha ao conectar com Ollama: ${errorMessage}`);
     console.error('[Main] Certifique-se de que o Ollama está rodando: ollama serve');
@@ -185,7 +189,6 @@ let activeTabId: string | null = null;
 let bridge: WebSocketBridge | null = null;
 let messageCounter = 0;
 let overlayView: BrowserView | null = null;
-  title: t('tab.new', undefined, settingsCache.language as any),
 const overlayHtml = (busyText: string) => `
 <!DOCTYPE html>
 <html>
@@ -298,6 +301,113 @@ const ollamaClient = new OllamaClient({
   defaultModel: settingsCache.models.controller,
   apiKey: settingsCache.apiKey,
 });
+let anthropicClient: AnthropicClient | null = null;
+let geminiClient: GeminiClient | null = null;
+
+function refreshApiClients(): void {
+  if (settingsCache.anthropicApiKey) {
+    if (anthropicClient) {
+      anthropicClient.updateDefaults({
+        apiKey: settingsCache.anthropicApiKey,
+        defaultModel: settingsCache.models.controller,
+      });
+    } else {
+      anthropicClient = new AnthropicClient({
+        apiKey: settingsCache.anthropicApiKey,
+        defaultModel: settingsCache.models.controller,
+      });
+    }
+  } else {
+    anthropicClient = null;
+  }
+
+  if (settingsCache.geminiApiKey) {
+    if (geminiClient) {
+      geminiClient.updateDefaults({
+        apiKey: settingsCache.geminiApiKey,
+        defaultModel: settingsCache.models.controller,
+      });
+    } else {
+      geminiClient = new GeminiClient({
+        apiKey: settingsCache.geminiApiKey,
+        defaultModel: settingsCache.models.controller,
+      });
+    }
+  } else {
+    geminiClient = null;
+  }
+}
+
+/**
+ * Client ativo segundo settings.provider. Nunca devolve lista de modelos
+ * hard-coded — modelos vêm sempre de listModels() do próprio provider.
+ */
+function getActiveModelClient(): ModelClient | null {
+  switch (settingsCache.provider) {
+    case 'anthropic':
+      return anthropicClient;
+    case 'gemini':
+      return geminiClient;
+    case 'embedded':
+      return (extensions?.embeddedModels as unknown as ModelClient) ?? null;
+    case 'ollama':
+    default:
+      return ollamaClient;
+  }
+}
+
+// --- Persistência criptografada de chaves de API (Electron safeStorage) ---
+
+const API_KEY_FIELDS = ['apiKey', 'anthropicApiKey', 'geminiApiKey'] as const;
+type ApiKeyField = (typeof API_KEY_FIELDS)[number];
+
+function apiKeysFilePath(): string {
+  return path.join(app.getPath('userData'), 'api-keys.json');
+}
+
+function saveApiKeys(): void {
+  if (!app.isReady()) return;
+  if (!safeStorage.isEncryptionAvailable()) {
+    console.warn('[Main] safeStorage indisponível; chaves de API não serão persistidas em disco.');
+    return;
+  }
+  try {
+    const payload: Record<string, string> = {};
+    for (const field of API_KEY_FIELDS) {
+      const value = settingsCache[field];
+      if (value) {
+        payload[field] = safeStorage.encryptString(value).toString('base64');
+      }
+    }
+    fs.writeFileSync(apiKeysFilePath(), JSON.stringify(payload), { mode: 0o600 });
+  } catch (error) {
+    console.error('[Main] Falha ao salvar chaves de API:', error);
+  }
+}
+
+function loadApiKeys(): void {
+  if (!safeStorage.isEncryptionAvailable()) return;
+  try {
+    const file = apiKeysFilePath();
+    if (!fs.existsSync(file)) return;
+    const payload = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, string>;
+    for (const field of API_KEY_FIELDS) {
+      const encrypted = payload[field];
+      if (encrypted && !settingsCache[field]) {
+        try {
+          (settingsCache as Record<ApiKeyField, string | undefined>)[field] =
+            safeStorage.decryptString(Buffer.from(encrypted, 'base64'));
+        } catch (error) {
+          console.warn(`[Main] Não foi possível descriptografar ${field}:`, error);
+        }
+      }
+    }
+    refreshApiClients();
+    ollamaClient.updateDefaults({ apiKey: settingsCache.apiKey });
+  } catch (error) {
+    console.error('[Main] Falha ao carregar chaves de API:', error);
+  }
+}
 
 function applyAgentSettings(next: SettingsState): void {
   settingsCache = {
@@ -309,12 +419,18 @@ function applyAgentSettings(next: SettingsState): void {
     defaultModel: settingsCache.models.controller,
     apiKey: settingsCache.apiKey,
   });
+  refreshApiClients();
+  saveApiKeys();
 
   if (extensions?.localModels) {
     extensions.localModels.updateModels({
       perception: settingsCache.models.perception,
       planning: settingsCache.models.planning,
     });
+    const activeClient = getActiveModelClient();
+    if (activeClient) {
+      extensions.localModels.updateClient(activeClient);
+    }
   }
 }
 
@@ -356,6 +472,28 @@ function coerceSettings(payload: unknown): SettingsState | null {
     return null;
   }
   if (
+    candidate.anthropicApiKey !== undefined &&
+    typeof candidate.anthropicApiKey !== 'string'
+  ) {
+    return null;
+  }
+  if (
+    candidate.geminiApiKey !== undefined &&
+    typeof candidate.geminiApiKey !== 'string'
+  ) {
+    return null;
+  }
+  const provider = candidate.provider;
+  if (
+    provider !== undefined &&
+    provider !== 'ollama' &&
+    provider !== 'anthropic' &&
+    provider !== 'gemini' &&
+    provider !== 'embedded'
+  ) {
+    return null;
+  }
+  if (
     candidate.aiControlConsentAt !== undefined &&
     typeof candidate.aiControlConsentAt !== 'string'
   ) {
@@ -372,7 +510,19 @@ function coerceSettings(payload: unknown): SettingsState | null {
     return null;
   }
 
+  // Compat: settings antigos sem provider usam o toggle useEmbeddedModels.
+  const resolvedProvider: ModelProvider =
+    provider ?? (candidate.useEmbeddedModels ? 'embedded' : 'ollama');
+
+  // Payloads da UI podem mascarar chaves já salvas; preservar cache nesses casos.
+  const resolveKey = (incoming: string | undefined, cached: string | undefined) => {
+    const trimmed = incoming?.trim();
+    if (trimmed === undefined) return cached;
+    return trimmed || undefined;
+  };
+
   return {
+    provider: resolvedProvider,
     ollamaUrl: candidate.ollamaUrl,
     models: {
       controller: models.controller!,
@@ -382,16 +532,26 @@ function coerceSettings(payload: unknown): SettingsState | null {
     },
     simulateHuman: candidate.simulateHuman,
     aiControlEnabled: candidate.aiControlEnabled,
-    apiKey: candidate.apiKey?.trim() || undefined,
+    apiKey: resolveKey(candidate.apiKey, settingsCache.apiKey),
+    anthropicApiKey: resolveKey(candidate.anthropicApiKey, settingsCache.anthropicApiKey),
+    geminiApiKey: resolveKey(candidate.geminiApiKey, settingsCache.geminiApiKey),
     aiControlConsentAt: candidate.aiControlConsentAt,
-    useEmbeddedModels: candidate.useEmbeddedModels ?? false,
+    useEmbeddedModels: resolvedProvider === 'embedded',
     language: language ?? 'en',
   };
 }
 
 function broadcastSettings(): void {
   if (bridge) {
-    const { ...sanitised } = settingsCache;
+    // Nunca transmitir chaves de API pelo WebSocket; clientes só precisam
+    // saber SE há chave configurada.
+    const { apiKey, anthropicApiKey, geminiApiKey, ...rest } = settingsCache;
+    const sanitised = {
+      ...rest,
+      hasOllamaKey: Boolean(apiKey),
+      hasAnthropicKey: Boolean(anthropicApiKey),
+      hasGeminiKey: Boolean(geminiApiKey),
+    };
     bridge.broadcast({ type: 'settings', data: sanitised });
   }
 }
@@ -516,10 +676,15 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
 
     const manager = extensions?.browserManager ?? null;
 
-    // Escolher entre modelos embarcados ou Ollama
-    const useEmbedded = settingsCache.useEmbeddedModels !== undefined ? settingsCache.useEmbeddedModels : false;
-    const modelClient = useEmbedded ? extensions.embeddedModels : extensions.ollamaClient;
-    console.log(`[Chat] Usando ${useEmbedded ? 'modelos embarcados' : 'Ollama'} para processamento`);
+    // Client do provider selecionado nas settings (ollama/anthropic/gemini/embedded)
+    const modelClient = getActiveModelClient();
+    if (!modelClient) {
+      return {
+        success: false,
+        error: t('error.provider_not_configured', { provider: settingsCache.provider }, settingsCache.language as any),
+      };
+    }
+    console.log(`[Chat] Usando provider "${settingsCache.provider}" para processamento`);
 
     // Update status to "Planning"
     if (mainWindow) {
@@ -1067,6 +1232,39 @@ ipcMain.handle('ollama-list-models', async () => {
   }
 });
 
+// Modelos do provider ativo — sempre dinâmico via listModels() do provider.
+ipcMain.handle('provider-list-models', async (_event, provider?: ModelProvider) => {
+  const target = provider ?? settingsCache.provider;
+  let client: ModelClient | null;
+  switch (target) {
+    case 'anthropic':
+      client = anthropicClient;
+      break;
+    case 'gemini':
+      client = geminiClient;
+      break;
+    case 'embedded':
+      client = (extensions?.embeddedModels as unknown as ModelClient) ?? null;
+      break;
+    case 'ollama':
+    default:
+      client = ollamaClient;
+  }
+  if (!client) {
+    return {
+      success: false,
+      provider: target,
+      error: t('error.provider_not_configured', { provider: target }, settingsCache.language as any),
+    };
+  }
+  try {
+    const models = typeof client.listModels === 'function' ? await client.listModels() : [];
+    return { success: true, provider: target, models };
+  } catch (error) {
+    return { success: false, provider: target, error: String(error) };
+  }
+});
+
 // function removed
 
 ipcMain.handle('tab-get-messages', async (_event, tabId: string) => {
@@ -1368,6 +1566,7 @@ async function bootstrap(): Promise<void> {
   await app.whenReady();
 
   ensureLogDirectory();
+  loadApiKeys();
 
   await createMainWindow();
 

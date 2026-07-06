@@ -12,13 +12,19 @@ export interface AgentModelConfig {
   planning: string;
 }
 
+export type ModelProvider = 'ollama' | 'anthropic' | 'gemini' | 'embedded';
+
 export interface SettingsState {
+  provider: ModelProvider;
   ollamaUrl: string;
   models: AgentModelConfig;
   simulateHuman: boolean;
   aiControlEnabled: boolean;
   apiKey?: string;
+  anthropicApiKey?: string;
+  geminiApiKey?: string;
   aiControlConsentAt?: string;
+  /** @deprecated use provider === 'embedded' */
   useEmbeddedModels?: boolean;
   language: Locale;
 }
@@ -45,17 +51,29 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const [importing, setImporting] = useState(false);
   const [importStatus, setImportStatus] = useState<string>('');
   const [availableModels, setAvailableModels] = useState<string[]>([]);
+  const [modelsError, setModelsError] = useState<string>('');
 
-  // Fetch available models
+  // Modelos vêm sempre do provider ativo (nunca hard-coded); refaz ao trocar
+  // provider ou chave.
   useEffect(() => {
-    if (window.electron?.ipcRenderer) {
-      window.electron.ipcRenderer.invoke('ollama-list-models').then((result: any) => {
-        if (result.success && Array.isArray(result.models)) {
-          setAvailableModels(result.models);
-        }
-      });
-    }
-  }, []);
+    const api = (window as any).electronBrowser;
+    if (!api?.listProviderModels) return;
+
+    let cancelled = false;
+    setAvailableModels([]);
+    setModelsError('');
+    api.listProviderModels(settings.provider).then((result: any) => {
+      if (cancelled) return;
+      if (result?.success && Array.isArray(result.models)) {
+        setAvailableModels(result.models);
+      } else if (result?.error) {
+        setModelsError(String(result.error));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [settings.provider, settings.apiKey, settings.anthropicApiKey, settings.geminiApiKey, settings.ollamaUrl]);
 
   // Detect browsers on mount
   useEffect(() => {
@@ -251,27 +269,85 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         )}
       </fieldset>
 
-      <label>
-        {t('settings.ollama.url')}
-        <TextInput
-          type="url"
-          value={settings.ollamaUrl}
-          onChange={(event) => handleOllamaUrlChange(event.target.value)}
-          placeholder="https://ollama.com"
+      <fieldset>
+        <legend>{t('settings.provider.title')}</legend>
+        <SelectInput
+          options={[
+            { value: 'ollama', label: t('settings.provider.ollama') },
+            { value: 'anthropic', label: t('settings.provider.anthropic') },
+            { value: 'gemini', label: t('settings.provider.gemini') },
+            { value: 'embedded', label: t('settings.provider.embedded') },
+          ]}
+          value={settings.provider}
+          onChange={(value) =>
+            onSettingsChange({
+              ...settings,
+              provider: value as SettingsState['provider'],
+              useEmbeddedModels: value === 'embedded',
+            })
+          }
         />
-      </label>
-      <label>
-        {t('settings.ollama.key')}
-        <TextInput
-          type="password"
-          value={settings.apiKey ?? ''}
-          onChange={(event) => onSettingsChange({
-            ...settings,
-            apiKey: event.target.value.trim() || undefined,
-          })}
-          placeholder="sk-..."
-        />
-      </label>
+
+        {settings.provider === 'ollama' && (
+          <>
+            <label>
+              {t('settings.ollama.url')}
+              <TextInput
+                type="url"
+                value={settings.ollamaUrl}
+                onChange={(event) => handleOllamaUrlChange(event.target.value)}
+                placeholder="https://ollama.com"
+              />
+            </label>
+            <label>
+              {t('settings.ollama.key')}
+              <TextInput
+                type="password"
+                value={settings.apiKey ?? ''}
+                onChange={(event) => onSettingsChange({
+                  ...settings,
+                  apiKey: event.target.value.trim() || undefined,
+                })}
+                placeholder="sk-..."
+              />
+            </label>
+          </>
+        )}
+
+        {settings.provider === 'anthropic' && (
+          <label>
+            {t('settings.provider.anthropicKey')}
+            <TextInput
+              type="password"
+              value={settings.anthropicApiKey ?? ''}
+              onChange={(event) => onSettingsChange({
+                ...settings,
+                anthropicApiKey: event.target.value.trim() || undefined,
+              })}
+              placeholder="sk-ant-..."
+            />
+          </label>
+        )}
+
+        {settings.provider === 'gemini' && (
+          <label>
+            {t('settings.provider.geminiKey')}
+            <TextInput
+              type="password"
+              value={settings.geminiApiKey ?? ''}
+              onChange={(event) => onSettingsChange({
+                ...settings,
+                geminiApiKey: event.target.value.trim() || undefined,
+              })}
+              placeholder="AIza..."
+            />
+          </label>
+        )}
+
+        {modelsError && (
+          <p style={{ color: '#ff3b30', fontSize: '0.85em' }}>{modelsError}</p>
+        )}
+      </fieldset>
       <fieldset>
         <legend>{t('settings.models.title')}</legend>
         <p style={{ fontSize: '0.9em', color: '#666', marginBottom: '1rem' }}>
@@ -293,9 +369,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   { value: '', label: t('settings.models.placeholder') },
                   ...availableModels.map(m => ({ value: m, label: m }))
                 ]}
-                value={availableModels.findIndex(m => m === settings.models[role as keyof AgentModelConfig]).toString()}
-                onChange={(indexStr) => {
-                  const model = availableModels[parseInt(indexStr)];
+                value={settings.models[role as keyof AgentModelConfig] ?? ''}
+                onChange={(model) => {
                   if (model) handleModelChange(role as keyof AgentModelConfig, model);
                 }}
                 placeholder={settings.models[role as keyof AgentModelConfig] || t('settings.models.placeholder')}

@@ -211,6 +211,24 @@ export class BrowserManager {
     }
   }
 
+  /**
+   * Captura screenshot da página atual via CDP.
+   * Retorna PNG em base64 (sem prefixo data:), ou undefined sem conexão.
+   */
+  public async captureScreenshot(): Promise<string | undefined> {
+    const client = await this.ensureConnection();
+    if (!client) {
+      return undefined;
+    }
+    try {
+      const { data } = await client.Page.captureScreenshot({ format: 'png' });
+      return data;
+    } catch (error) {
+      console.error('[BrowserManager] captureScreenshot failed:', error);
+      return undefined;
+    }
+  }
+
   public async disconnect(): Promise<void> {
     if (this.client) {
       await this.client.close();

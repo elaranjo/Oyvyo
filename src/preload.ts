@@ -32,6 +32,9 @@ contextBridge.exposeInMainWorld('electronBrowser', {
   // Browser import
   detectBrowsers: () => ipcRenderer.invoke('browser-import-detect'),
   importBrowserData: (profile: any) => ipcRenderer.invoke('browser-import-data', profile),
+  // Model providers
+  listProviderModels: (provider?: string) =>
+    ipcRenderer.invoke('provider-list-models', provider),
   // Agents
   getAgentStatus: () => ipcRenderer.invoke('agent-status'),
   runBrowserActions: (actions: BrowserActionPayload[]) =>

@@ -10,6 +10,7 @@ const SETTINGS_KEY = 'abytu-browser-settings';
 const DEFAULT_WS_URL = 'ws://127.0.0.1:9424';
 
 const DEFAULT_SETTINGS: SettingsState = {
+  provider: 'ollama',
   ollamaUrl: 'https://ollama.com',
   models: {
     controller: 'llama3.1',
@@ -73,7 +74,13 @@ export const App: React.FC = () => {
   const [isResizing, setIsResizing] = useState(false);
 
   useEffect(() => {
-    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    // Chaves de API nunca vão pro localStorage (texto plano); o main process
+    // persiste criptografadas via safeStorage.
+    const { apiKey, anthropicApiKey, geminiApiKey, ...persistable } = settings;
+    void apiKey;
+    void anthropicApiKey;
+    void geminiApiKey;
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(persistable));
   }, [settings]);
 
   useEffect(() => {
