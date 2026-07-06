@@ -24,6 +24,8 @@
  * explicit user consent.
  */
 
+import { t } from '../i18n/i18n';
+
 export type ControlMode = 'USER' | 'AI';
 
 export interface VirtualDeviceController {

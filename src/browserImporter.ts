@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { app } from 'electron';
+import { t } from './i18n/i18n';
 
 export interface BrowserProfile {
   browser: string;

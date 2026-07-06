@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { promisify } from 'util';
+import { t } from '../i18n/i18n';
 
 const readdir = promisify(fs.readdir);
 const readFile = promisify(fs.readFile);

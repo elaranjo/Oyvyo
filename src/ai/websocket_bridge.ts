@@ -7,6 +7,7 @@ import type {
   AssistantProgressEvent,
   CommandExecutionSummary,
 } from './assistant_response';
+import { t } from '../i18n/i18n';
 
 export interface BridgeServerOptions extends ServerOptions {
   port: number;
