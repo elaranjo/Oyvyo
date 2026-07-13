@@ -10,8 +10,12 @@ import type { ActionCommand } from './agents/action_agent';
 import { BrowserAgent, BrowserAction } from './agents/browser_agent';
 import { WebSocketBridge } from './ai/websocket_bridge';
 import { OllamaClient } from './ai/ollama_client';
-import { AnthropicClient } from './ai/anthropic_client';
-import { GeminiClient } from './ai/gemini_client';
+// SDK clients are required lazily inside refreshApiClients(): loading
+// @anthropic-ai/sdk at boot intermittently SIGSEGVs the Electron main
+// process (V8/JIT crash observed on Electron 39 + Linux). Type-only
+// imports are erased at compile time and keep the boot path SDK-free.
+import type { AnthropicClient } from './ai/anthropic_client';
+import type { GeminiClient } from './ai/gemini_client';
 import type { ModelClient, ModelProvider } from './ai/model_client';
 import { LocalModels } from './ai/local_models';
 
@@ -312,7 +316,10 @@ function refreshApiClients(): void {
         defaultModel: settingsCache.models.controller,
       });
     } else {
-      anthropicClient = new AnthropicClient({
+      const { AnthropicClient: LazyAnthropicClient } =
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        require('./ai/anthropic_client') as typeof import('./ai/anthropic_client');
+      anthropicClient = new LazyAnthropicClient({
         apiKey: settingsCache.anthropicApiKey,
         defaultModel: settingsCache.models.controller,
       });
@@ -328,7 +335,10 @@ function refreshApiClients(): void {
         defaultModel: settingsCache.models.controller,
       });
     } else {
-      geminiClient = new GeminiClient({
+      const { GeminiClient: LazyGeminiClient } =
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        require('./ai/gemini_client') as typeof import('./ai/gemini_client');
+      geminiClient = new LazyGeminiClient({
         apiKey: settingsCache.geminiApiKey,
         defaultModel: settingsCache.models.controller,
       });
