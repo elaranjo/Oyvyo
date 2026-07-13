@@ -675,6 +675,22 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
     // Push the "Thinking..." message immediately
     pushTabMessage(tab.id, assistantMessage);
 
+    // Falha depois do placeholder: substitui o "Analisando..." pelo erro e
+    // avisa o painel de chat — sem isso a UI fica presa no loading.
+    const failChat = (errorText: string): { success: boolean } => {
+      assistantMessage.text = errorText;
+      assistantMessage.success = false;
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('tab-messages-updated', {
+          tabId: tab.id,
+          messages: tab.messages,
+        });
+      }
+      bridge?.broadcast({ type: 'chat', text: errorText, success: false });
+      appendSessionLog({ event: 'chat-error', detail: errorText, tabId: tab.id });
+      return { success: false };
+    };
+
     // Analisar a página atual usando modelos locais
     let pageAnalysis = null;
     let searchResults = null;
@@ -734,16 +750,14 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
     // Client do provider selecionado nas settings (ollama/anthropic/gemini/embedded)
     const modelClient = getActiveModelClient();
     if (!modelClient) {
-      return {
-        success: false,
-        error: t('error.provider_not_configured', { provider: settingsCache.provider }, settingsCache.language as any),
-      };
+      return failChat(
+        t('error.provider_not_configured', { provider: settingsCache.provider }, settingsCache.language as any),
+      );
     }
     if (!settingsCache.models.controller) {
-      return {
-        success: false,
-        error: t('error.model_not_selected', { provider: settingsCache.provider }, settingsCache.language as any),
-      };
+      return failChat(
+        t('error.model_not_selected', { provider: settingsCache.provider }, settingsCache.language as any),
+      );
     }
     console.log(`[Chat] Usando provider "${settingsCache.provider}" para processamento`);
 
@@ -1659,7 +1673,12 @@ async function bootstrap(): Promise<void> {
     await bridge.connectRemote(REMOTE_MODEL_URL);
   }
   bridge.onChat(async (text) => {
-    await handleChatInput(text);
+    const result = await handleChatInput(text);
+    // Erros que acontecem antes do placeholder de chat existir (agente
+    // ocupado, sem tab ativa) ainda precisam chegar ao painel.
+    if (!result.success && result.error) {
+      bridge?.broadcast({ type: 'chat', text: result.error, success: false });
+    }
   });
   bridge.onSettings(async (payload) => {
     const next = coerceSettings(payload);
