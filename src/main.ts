@@ -425,6 +425,44 @@ function loadApiKeys(): void {
   }
 }
 
+// Settings não-secretos persistidos no main: sem isso, o boot roda com o
+// provider default (ollama) até o renderer conectar e mandar os settings
+// via WebSocket — janela em que autoconfig/chat usam o provider errado.
+function settingsFilePath(): string {
+  return path.join(app.getPath('userData'), 'settings.json');
+}
+
+function saveMainSettings(): void {
+  if (!app.isReady()) return;
+  try {
+    const { apiKey, anthropicApiKey, geminiApiKey, ...persistable } = settingsCache;
+    void apiKey;
+    void anthropicApiKey;
+    void geminiApiKey;
+    fs.writeFileSync(settingsFilePath(), JSON.stringify(persistable));
+  } catch (error) {
+    console.error('[Main] Falha ao salvar settings:', error);
+  }
+}
+
+function loadMainSettings(): void {
+  try {
+    const file = settingsFilePath();
+    if (!fs.existsSync(file)) return;
+    const parsed = coerceSettings(JSON.parse(fs.readFileSync(file, 'utf-8')));
+    if (parsed) {
+      settingsCache = parsed;
+      ollamaClient.updateDefaults({
+        baseUrl: settingsCache.ollamaUrl,
+        defaultModel: settingsCache.models.controller,
+        apiKey: settingsCache.apiKey,
+      });
+    }
+  } catch (error) {
+    console.error('[Main] Falha ao carregar settings:', error);
+  }
+}
+
 function applyAgentSettings(next: SettingsState): void {
   settingsCache = {
     ...next,
@@ -437,6 +475,7 @@ function applyAgentSettings(next: SettingsState): void {
   });
   refreshApiClients();
   saveApiKeys();
+  saveMainSettings();
 
   if (extensions?.localModels) {
     extensions.localModels.updateModels({
@@ -1593,6 +1632,7 @@ async function bootstrap(): Promise<void> {
   await app.whenReady();
 
   ensureLogDirectory();
+  loadMainSettings();
   loadApiKeys();
 
   await createMainWindow();
