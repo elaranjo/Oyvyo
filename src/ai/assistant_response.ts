@@ -501,7 +501,8 @@ export async function runAssistantInteraction(options: {
   const { ollamaClient, prompt, model, deps, localModels } = options;
   const providerName = options.providerName ?? 'ollama';
   const basePrompt = prompt;
-  const maxAttempts = 2;
+  const maxAttempts = 2; // retries dentro de um mesmo passo do plano
+  const maxRounds = 6; // limite de passos/re-consultas por interação
 
   // Usar modelos locais se disponíveis
   const useLocalModels = localModels && deps.browserManager;
@@ -509,6 +510,28 @@ export async function runAssistantInteraction(options: {
   let lastParsed: ParsedAgentResponse | null = null;
   let lastExecution: CommandExecutionSummary[] = [];
   let lastRaw = '';
+  let round = 1;
+  const allExecution: CommandExecutionSummary[] = [];
+
+  // Estado atual da página (Set-of-Marks re-marcado) para continuar o plano.
+  const buildPageContextBlock = async (): Promise<string> => {
+    if (!useLocalModels) return '';
+    try {
+      const analysis = await localModels.analyzePageContent();
+      if (!analysis) return '';
+      let ctx = `Descrição visual: ${analysis.description || analysis.mainContent || ''}\n`;
+      if (Array.isArray(analysis.elements) && analysis.elements.length > 0) {
+        ctx += 'Elementos interativos marcados (use "clickId" com estes números):\n';
+        analysis.elements.slice(0, 20).forEach((el: any) => {
+          ctx += `- ID ${el.text ?? '?'}: ${el.type}\n`;
+        });
+      }
+      return ctx;
+    } catch (error) {
+      console.warn('[AssistantResponse] Falha ao reanalisar página para continuação:', error);
+      return '';
+    }
+  };
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     // Preferir usar o método 'chat' se estiver disponível (melhor para Ollama Cloud)
@@ -558,6 +581,7 @@ export async function runAssistantInteraction(options: {
       console.log('[AssistantResponse] Plano de ação:', JSON.stringify(parsed.plan, null, 2));
       deps.progress?.({ type: 'planReady', plan: parsed.commands, attempt });
       const execution = await executeCommands(parsed.commands, deps, attempt);
+      allExecution.push(...execution);
       lastParsed = parsed;
       lastExecution = execution;
 
@@ -577,8 +601,33 @@ export async function runAssistantInteraction(options: {
       deps.progress?.({ type: 'complete', execution, success: finalVerificationSuccess, attempt });
 
       if (finalVerificationSuccess) {
+        // Plano multi-passo: o modelo devolve só os comandos do passo atual.
+        // Enquanto houver passos pendentes, reanalisa a página e re-consulta
+        // o modelo para o próximo passo — sem isso o agente para no passo 1.
+        const planSteps = Array.isArray(parsed.plan) ? parsed.plan.length : 0;
+        const hasPendingSteps =
+          parsed.mode === 'execute_plan' && planSteps > 0 && parsed.currentStep < planSteps;
+        if (hasPendingSteps && round < maxRounds) {
+          round += 1;
+          const nextStep = parsed.currentStep + 1;
+          console.log(`[AssistantResponse] Passo ${parsed.currentStep}/${planSteps} concluído; continuando para o passo ${nextStep} (round ${round})`);
+          deps.progress?.({ type: 'planReady', plan: parsed.commands, attempt });
+          const pageCtx = await buildPageContextBlock();
+          promptForAttempt = `${basePrompt}
+
+[CONTINUAÇÃO DO PLANO — passo ${nextStep} de ${planSteps}]
+Plano em execução: ${JSON.stringify(parsed.plan)}
+Passos até ${parsed.currentStep} já foram executados com sucesso. Resultado: ${summarizeExecution(execution)}
+
+Estado atual da página (elementos re-marcados; IDs antigos não valem mais):
+${pageCtx}
+Responda com os comandos apenas do passo ${nextStep} (currentStep=${nextStep}). Não repita passos concluídos.`;
+          attempt = 0; // reinicia as tentativas para o novo passo
+          continue;
+        }
+
         // Verificar se temos resultados de busca para incluir no relatório
-        const searchResultsLog = execution
+        const searchResultsLog = allExecution
           .filter(item => item.verification?.detail?.includes('Encontrados'))
           .pop();
 
@@ -595,7 +644,7 @@ export async function runAssistantInteraction(options: {
           reply: enhancedReply,
           parsed,
           mode: 'parsed',
-          execution,
+          execution: allExecution,
           success: true,
         };
       }
@@ -623,7 +672,7 @@ Detalhes específicos: ${failedVerifications}`
         reply: `${parsed.reply} (A ação falhou mesmo após ${maxAttempts} tentativas. Motivo: ${summary})`,
         parsed,
         mode: 'parsed',
-        execution,
+        execution: allExecution,
         success: false,
       };
     }
@@ -657,7 +706,7 @@ Detalhes específicos: ${failedVerifications}`
     reply: lastParsed?.reply ?? 'Não consegui concluir a ação solicitada.',
     parsed: lastParsed,
     mode: lastParsed ? 'parsed' : 'aborted',
-    execution: lastExecution,
+    execution: allExecution.length > 0 ? allExecution : lastExecution,
     success: false,
   };
 }
@@ -675,6 +724,8 @@ CRITICAL VISUAL AGENT RULES:
 6. Do NOT invent coordinates. Use visual IDs from the Set-of-Marks overlay.
 
 Only include commands that are strictly required, in the exact order they must be executed. Omit unknown fields. Use an empty array for commands when no action is needed. The "plan" field is mandatory and should contain the high-level steps.
+
+MULTI-STEP PLANS: also output "mode" and "currentStep". For plans with more than one step, set "mode":"execute_plan", put in "commands" ONLY the commands for the current step, and set "currentStep" to that step's number (1-based). After each step executes you will be called again with the fresh page state (new visual IDs) to provide the next step's commands. When the final step is done, set "currentStep" to the total number of steps.
 
 Example 1
 User: abrir github.com
