@@ -700,6 +700,12 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
         error: t('error.provider_not_configured', { provider: settingsCache.provider }, settingsCache.language as any),
       };
     }
+    if (!settingsCache.models.controller) {
+      return {
+        success: false,
+        error: t('error.model_not_selected', { provider: settingsCache.provider }, settingsCache.language as any),
+      };
+    }
     console.log(`[Chat] Usando provider "${settingsCache.provider}" para processamento`);
 
     // Update status to "Planning"

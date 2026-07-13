@@ -85,6 +85,38 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     };
   }, [settings.provider, settings.apiKey, settings.anthropicApiKey, settings.geminiApiKey, settings.ollamaUrl]);
 
+  // Cada provider tem seu próprio conjunto de modelos; ao trocar de provider,
+  // salva a seleção atual e restaura a última seleção usada naquele provider
+  // (evita ex.: modelos do Ollama vazando para o Gemini).
+  const MODELS_BY_PROVIDER_KEY = 'ybytu-models-by-provider';
+  const handleProviderChange = (value: string) => {
+    const provider = value as SettingsState['provider'];
+    let stored: Record<string, AgentModelConfig> = {};
+    try {
+      stored = JSON.parse(localStorage.getItem(MODELS_BY_PROVIDER_KEY) ?? '{}');
+    } catch {
+      stored = {};
+    }
+    stored[settings.provider] = settings.models;
+    try {
+      localStorage.setItem(MODELS_BY_PROVIDER_KEY, JSON.stringify(stored));
+    } catch {
+      // localStorage indisponível; segue sem memória por provider
+    }
+    const restored = stored[provider] ?? {
+      controller: '',
+      perception: '',
+      action: '',
+      planning: '',
+    };
+    onSettingsChange({
+      ...settings,
+      provider,
+      useEmbeddedModels: provider === 'embedded',
+      models: restored,
+    });
+  };
+
   // Detect browsers on mount
   useEffect(() => {
     if (window.electronBrowser?.detectBrowsers) {
@@ -289,13 +321,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             { value: 'embedded', label: t('settings.provider.embedded') },
           ]}
           value={settings.provider}
-          onChange={(value) =>
-            onSettingsChange({
-              ...settings,
-              provider: value as SettingsState['provider'],
-              useEmbeddedModels: value === 'embedded',
-            })
-          }
+          onChange={handleProviderChange}
         />
 
         {settings.provider === 'ollama' && (
