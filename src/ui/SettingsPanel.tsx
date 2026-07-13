@@ -60,18 +60,28 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     if (!api?.listProviderModels) return;
 
     let cancelled = false;
+    let retryTimer: number | undefined;
     setAvailableModels([]);
     setModelsError('');
-    api.listProviderModels(settings.provider).then((result: any) => {
-      if (cancelled) return;
-      if (result?.success && Array.isArray(result.models)) {
-        setAvailableModels(result.models);
-      } else if (result?.error) {
-        setModelsError(String(result.error));
-      }
-    });
+    const fetchModels = (attempt: number) => {
+      api.listProviderModels(settings.provider).then((result: any) => {
+        if (cancelled) return;
+        if (result?.success && Array.isArray(result.models)) {
+          setAvailableModels(result.models);
+        } else if (attempt < 2) {
+          // Settings (chave/provider) viajam ao main via WebSocket; este IPC
+          // pode chegar antes. Retenta antes de mostrar erro.
+          retryTimer = window.setTimeout(() => fetchModels(attempt + 1), 700);
+        } else if (result?.error) {
+          setModelsError(String(result.error));
+        }
+      });
+    };
+    const debounceTimer = window.setTimeout(() => fetchModels(0), 400);
     return () => {
       cancelled = true;
+      window.clearTimeout(debounceTimer);
+      if (retryTimer) window.clearTimeout(retryTimer);
     };
   }, [settings.provider, settings.apiKey, settings.anthropicApiKey, settings.geminiApiKey, settings.ollamaUrl]);
 

@@ -1,20 +1,10 @@
-import fs from 'fs';
-import path from 'path';
+import EN_BUNDLE from './en.json';
+import PT_BUNDLE from './pt-BR.json';
 
 export type Locale = 'en' | 'pt-BR';
 
-const loadJson = (file: string) => {
-  try {
-    const content = fs.readFileSync(file, 'utf-8');
-    return JSON.parse(content) as Record<string, string>;
-  } catch (e) {
-    return {} as Record<string, string>;
-  }
-};
-
-const BUNDLE_DIR = path.join(__dirname, 'i18n');
-const EN = loadJson(path.join(BUNDLE_DIR, 'en.json'));
-const PT = loadJson(path.join(BUNDLE_DIR, 'pt-BR.json'));
+const EN = EN_BUNDLE as Record<string, string>;
+const PT = PT_BUNDLE as Record<string, string>;
 
 const bundles: Record<Locale, Record<string, string>> = {
   en: EN,
