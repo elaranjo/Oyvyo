@@ -492,12 +492,14 @@ async function executeCommands(
 
 export async function runAssistantInteraction(options: {
   ollamaClient: any; // Using any for flexibility between OllamaClient and EmbeddedModels
+  providerName?: string;
   prompt: string;
   model: string;
   deps: AssistantExecutionDeps;
   localModels?: any; // Tipo simplificado para LocalModels
 }): Promise<AssistantInteractionResult> {
   const { ollamaClient, prompt, model, deps, localModels } = options;
+  const providerName = options.providerName ?? 'ollama';
   const basePrompt = prompt;
   const maxAttempts = 2;
 
@@ -512,7 +514,7 @@ export async function runAssistantInteraction(options: {
     // Preferir usar o método 'chat' se estiver disponível (melhor para Ollama Cloud)
     let result: { response: string };
     try {
-      console.log(`[AssistantResponse] Chamando Ollama (modelo: ${model}, tentativa: ${attempt})`);
+      console.log(`[AssistantResponse] Chamando provider "${providerName}" (modelo: ${model}, tentativa: ${attempt})`);
       if ((ollamaClient as any).chat) {
         result = await (ollamaClient as any).chat({
           messages: [{ role: 'user', content: promptForAttempt }],
@@ -531,12 +533,16 @@ export async function runAssistantInteraction(options: {
       console.log(t('assistant_response.received'));
     } catch (ollamaError) {
       const errorMessage = ollamaError instanceof Error ? ollamaError.message : String(ollamaError);
-      console.error('[AssistantResponse] Erro ao chamar Ollama:', errorMessage);
-      deps.log?.({ event: 'ollama-error', error: errorMessage, model, attempt });
+      console.error(`[AssistantResponse] Erro ao chamar provider "${providerName}":`, errorMessage);
+      deps.log?.({ event: 'model-error', provider: providerName, error: errorMessage, model, attempt });
 
       // Return error to user instead of failing silently
+      const hint =
+        providerName === 'ollama'
+          ? ' Verifique se o Ollama está rodando em http://localhost:11434'
+          : '';
       return {
-        reply: `Erro ao conectar com Ollama: ${errorMessage}. Verifique se o Ollama está rodando em http://localhost:11434`,
+        reply: `Erro ao chamar o modelo "${model}" (provider ${providerName}): ${errorMessage}.${hint}`,
         success: false,
         mode: 'aborted',
         parsed: null,

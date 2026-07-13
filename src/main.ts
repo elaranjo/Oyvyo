@@ -71,6 +71,12 @@ async function configureModelsOnStartup(client: OllamaClient) {
   try {
     const availableModels = await client.listModels();
 
+    // Provider pode ter mudado enquanto a listagem estava em andamento;
+    // nunca sobrescrever modelos de outro provider com a lista do Ollama.
+    if (settingsCache.provider !== 'ollama') {
+      return;
+    }
+
     if (availableModels.length === 0) {
       console.warn('[Main] ' + t('main.ollama_connected_no_models', undefined, settingsCache.language as any));
       return;
@@ -708,6 +714,7 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
     // Executar interação com o assistente
     const interaction = await runAssistantInteraction({
       ollamaClient: modelClient,
+      providerName: settingsCache.provider,
       prompt,
       model: settingsCache.models.controller,
       localModels: extensions.localModels,
@@ -1566,9 +1573,13 @@ async function initialiseAgents(): Promise<void> {
     isBusy: false,
   };
 
-  // Tentar configurar modelos automaticamente
+  // Tentar configurar modelos automaticamente (só faz sentido para Ollama;
+  // outros providers têm seus próprios modelos e não podem ser sobrescritos
+  // pela lista do Ollama).
   setTimeout(() => {
-    configureModelsOnStartup(ollamaClient);
+    if (settingsCache.provider === 'ollama') {
+      configureModelsOnStartup(ollamaClient);
+    }
   }, 1000);
 }
 
