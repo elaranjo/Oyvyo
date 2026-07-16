@@ -34,6 +34,15 @@ import {
 // 1. Switches MUST be before anything else
 app.commandLine.appendSwitch('remote-debugging-port', '9336');
 app.commandLine.appendSwitch('disable-web-security');
+// Linux: o backend gnome_libsecret do safeStorage devolve uma chave diferente
+// a cada sessão neste ambiente (decryptString falha em toda reinicialização),
+// o que inviabiliza persistir as API keys. "basic" usa uma chave fixa do
+// Chromium — ofuscação local protegida por permissão de arquivo (0600), não
+// criptografia forte, mas estável entre sessões. As chaves seguem fora do
+// renderer e nunca são difundidas via WebSocket.
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('password-store', 'basic');
+}
 
 const WS_PORT = Number(process.env.YBYTU_WS_PORT ?? 9424);
 const REMOTE_MODEL_URL = process.env.YBYTU_REMOTE_WS;
@@ -384,6 +393,11 @@ function apiKeysFilePath(): string {
   return path.join(app.getPath('userData'), 'api-keys.json');
 }
 
+// Ciphertexts que não conseguimos descriptografar nesta sessão (ex.: keyring
+// bloqueado). Preservados no arquivo para não destruir chaves recuperáveis
+// numa sessão futura.
+let unreadableApiKeys: Partial<Record<ApiKeyField, string>> = {};
+
 function saveApiKeys(): void {
   if (!app.isReady()) return;
   if (!safeStorage.isEncryptionAvailable()) {
@@ -396,6 +410,9 @@ function saveApiKeys(): void {
       const value = settingsCache[field];
       if (value) {
         payload[field] = safeStorage.encryptString(value).toString('base64');
+        delete unreadableApiKeys[field];
+      } else if (unreadableApiKeys[field]) {
+        payload[field] = unreadableApiKeys[field]!;
       }
     }
     fs.writeFileSync(apiKeysFilePath(), JSON.stringify(payload), { mode: 0o600 });
@@ -418,6 +435,7 @@ function loadApiKeys(): void {
             safeStorage.decryptString(Buffer.from(encrypted, 'base64'));
         } catch (error) {
           console.warn(`[Main] Não foi possível descriptografar ${field}:`, error);
+          unreadableApiKeys[field] = encrypted;
         }
       }
     }
@@ -1656,6 +1674,13 @@ async function initialiseAgents(): Promise<void> {
 
 async function bootstrap(): Promise<void> {
   await app.whenReady();
+
+  // Com password-store=basic (Linux), o Electron exige opt-in explícito para
+  // habilitar encryptString/decryptString com a chave fixa do backend basic;
+  // sem isso isEncryptionAvailable() fica false e nada persiste.
+  if (process.platform === 'linux' && typeof safeStorage.setUsePlainTextEncryption === 'function') {
+    safeStorage.setUsePlainTextEncryption(true);
+  }
 
   ensureLogDirectory();
   loadMainSettings();
