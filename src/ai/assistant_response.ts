@@ -576,7 +576,16 @@ export async function runAssistantInteraction(options: {
     lastRaw = result.response;
     const parsed = parseAgentResponse(result.response);
 
-    if (parsed && parsed.commands.length > 0) {
+    // Um passo "informativo" (ex: só verificação) pode vir sem comandos — se
+    // ainda há passos pendentes no plano, isso não é o fim da interação.
+    const stepHasPendingWork =
+      !!parsed &&
+      parsed.mode === 'execute_plan' &&
+      Array.isArray(parsed.plan) &&
+      parsed.plan.length > 0 &&
+      parsed.currentStep < parsed.plan.length;
+
+    if (parsed && (parsed.commands.length > 0 || stepHasPendingWork)) {
       console.log('[AssistantResponse] Comandos recebidos para execução:', JSON.stringify(parsed.commands, null, 2));
       console.log('[AssistantResponse] Plano de ação:', JSON.stringify(parsed.plan, null, 2));
       deps.progress?.({ type: 'planReady', plan: parsed.commands, attempt });
@@ -664,6 +673,34 @@ Detalhes específicos: ${failedVerifications}`
           : summary;
 
         promptForAttempt = buildRetryPrompt(basePrompt, attempt + 1, enhancedSummary);
+        continue;
+      }
+
+      // Retries do passo atual esgotados. Se ainda há passos pendentes no
+      // plano, não aborta a interação inteira — segue pro próximo passo
+      // avisando o modelo do que falhou, em vez de travar o plano aqui.
+      const planStepsAfterFailure = Array.isArray(parsed.plan) ? parsed.plan.length : 0;
+      const hasPendingStepsAfterFailure =
+        parsed.mode === 'execute_plan' &&
+        planStepsAfterFailure > 0 &&
+        parsed.currentStep < planStepsAfterFailure;
+      if (hasPendingStepsAfterFailure && round < maxRounds) {
+        round += 1;
+        const nextStep = parsed.currentStep + 1;
+        console.log(`[AssistantResponse] Passo ${parsed.currentStep}/${planStepsAfterFailure} falhou após ${maxAttempts} tentativas; seguindo para o passo ${nextStep} (round ${round})`);
+        deps.progress?.({ type: 'retry', reason: `Passo ${parsed.currentStep} falhou: ${summary}`, attempt: 1 });
+        const pageCtx = await buildPageContextBlock();
+        promptForAttempt = `${basePrompt}
+
+[CONTINUAÇÃO DO PLANO — passo ${nextStep} de ${planStepsAfterFailure}]
+Plano em execução: ${JSON.stringify(parsed.plan)}
+O passo ${parsed.currentStep} falhou mesmo após ${maxAttempts} tentativas. Motivo: ${summary}
+Decida se deve tentar novamente esse passo de outra forma ou seguir para o passo ${nextStep}.
+
+Estado atual da página (elementos re-marcados; IDs antigos não valem mais):
+${pageCtx}
+Responda com os comandos apenas do passo ${nextStep} (currentStep=${nextStep}), a menos que precise refazer o passo ${parsed.currentStep}.`;
+        attempt = 0;
         continue;
       }
 

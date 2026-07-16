@@ -124,7 +124,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 const ChatMessageItem: React.FC<{ msg: ChatMessage }> = ({ msg }) => {
   const { t } = useTranslation();
   const [showThinking, setShowThinking] = useState(false);
-  const [showPlan, setShowPlan] = useState(true);
+  const [showPlan, setShowPlan] = useState(false);
 
   const togglePlan = () => {
     setShowPlan(!showPlan);
