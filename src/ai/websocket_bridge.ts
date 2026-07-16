@@ -6,6 +6,7 @@ import type { ActionQueueSnapshot } from '../agents/action_queue';
 import type {
   AssistantProgressEvent,
   CommandExecutionSummary,
+  PlanStep,
 } from './assistant_response';
 import { t } from '../i18n/i18n';
 
@@ -17,13 +18,21 @@ export type BridgeMessageType = 'chat' | 'action' | 'status' | 'settings';
 
 export interface BridgeMessage {
   type: BridgeMessageType;
+  // Mensagens 'chat': id da mensagem no painel — permite à UI atualizar a
+  // bolha existente em vez de duplicá-la.
+  id?: string;
   text?: string;
   command?: ActionCommand;
-  mode?: 'AI' | 'USER';
+  // 'AI' | 'USER' em mensagens 'status'/'action'; modo do plano do agente
+  // ('analyze' | 'execute_plan' | 'verify_result') em mensagens 'chat'.
+  mode?: string;
   lastAction?: string;
   busy?: boolean;
   thinking?: string;
-  plan?: ActionCommand[];
+  // PlanStep[] em mensagens 'chat' (plano exibido no painel);
+  // ActionCommand[] em mensagens 'status' (fila de comandos em execução).
+  plan?: PlanStep[] | ActionCommand[];
+  currentStep?: number;
   execution?: CommandExecutionSummary[];
   success?: boolean;
   progress?: AssistantProgressEvent;

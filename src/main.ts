@@ -28,6 +28,7 @@ import {
   buildSystemPrompt,
   runAssistantInteraction,
   type CommandExecutionSummary,
+  type PlanStep,
 } from './ai/assistant_response';
 
 // 1. Switches MUST be before anything else
@@ -179,7 +180,9 @@ interface ChatMessage {
   role: 'user' | 'assistant';
   text: string;
   thinking?: string;
-  plan?: ActionCommand[];
+  plan?: PlanStep[];
+  currentStep?: number;
+  mode?: string;
   execution?: CommandExecutionSummary[];
   success?: boolean;
 }
@@ -686,7 +689,7 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
           messages: tab.messages,
         });
       }
-      bridge?.broadcast({ type: 'chat', text: errorText, success: false });
+      bridge?.broadcast({ type: 'chat', id: assistantMessage.id, text: errorText, success: false });
       appendSessionLog({ event: 'chat-error', detail: errorText, tabId: tab.id });
       return { success: false };
     };
@@ -805,11 +808,15 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
     }
 
     const displayText = interaction.reply;
-    const plan = interaction.parsed?.commands ?? [];
+    const commands = interaction.parsed?.commands ?? [];
+    const plan = interaction.parsed?.plan ?? [];
+    const currentStep = interaction.parsed?.currentStep ?? 0;
+    const planMode = interaction.parsed?.mode || 'analyze';
     const execution = interaction.execution;
     const thinkingDetails = JSON.stringify(
       {
         plan,
+        commands,
         execution,
         success: interaction.success,
         mode: interaction.mode,
@@ -822,6 +829,8 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
     assistantMessage.text = displayText;
     assistantMessage.thinking = thinkingDetails;
     assistantMessage.plan = plan;
+    assistantMessage.currentStep = currentStep;
+    assistantMessage.mode = planMode;
     assistantMessage.execution = execution;
     assistantMessage.success = interaction.success;
 
@@ -837,9 +846,9 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
         id: assistantMessage.id,
         text: displayText,
         thinking: thinkingDetails,
-        plan: interaction.parsed?.plan || [],
-        currentStep: interaction.parsed?.currentStep || 0,
-        mode: interaction.parsed?.mode || 'analyze',
+        plan,
+        currentStep,
+        mode: planMode,
       });
     }
 
@@ -854,9 +863,12 @@ async function handleChatInput(text: string): Promise<{ success: boolean; error?
     });
     bridge?.broadcast({
       type: 'chat',
+      id: assistantMessage.id,
       text: assistantMessage.text,
       thinking: assistantMessage.thinking,
       plan,
+      currentStep,
+      mode: planMode,
       execution,
       success: interaction.success,
     });
