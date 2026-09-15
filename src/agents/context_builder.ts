@@ -15,6 +15,6 @@ export function buildAgentContext(input: ContextInput): BuiltContext {
   const history = input.history.map((message) => `${message.role === 'user' ? 'User' : 'Assistant'}: ${message.content}`).join('\n');
   const results = input.results?.length ? `\nTool results:\n${JSON.stringify(input.results)}` : '';
   const raw = `${input.system}\n\n${history}\n\n${input.page}${results}\n\nAssistant:`;
-  const bounded = compactContext(raw, input.maxChars ?? 60_000);
+  const bounded = compactContext(raw, input.maxChars ?? 480_000);
   return { text: bounded.text, compacted: bounded.compacted, before: bounded.before, after: bounded.after };
 }

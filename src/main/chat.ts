@@ -145,12 +145,12 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
       pageContext += `\n${extensions.pageUnderstanding.toContext(pageUnderstanding)}\n`;
     }
     if (pageAnalysis) {
-      pageContext += `Descrição visual: ${pageAnalysis.description || pageAnalysis.mainContent || ''}\n`;
-
-      // CRITICAL: Include visual IDs (Set-of-Marks) so the LLM knows what to click
+      // The free-form visual description is intentionally not forwarded to the
+      // controller: it can hallucinate marker numbers. Page understanding plus
+      // the structured marker records below are the controller's evidence.
       if (pageAnalysis.elements && pageAnalysis.elements.length > 0) {
-        pageContext += `\nElementos interativos marcados (use "clickId" com estes números):\n`;
-        pageAnalysis.elements.slice(0, 20).forEach((el) => {
+        pageContext += `\nBEGIN_DYNAMIC_VISUAL_OBSERVATION\nALVOS EXECUTÁVEIS DA OBSERVAÇÃO VISUAL ATUAL (use "clickId" somente com o número após "marker"):\n`;
+        pageAnalysis.elements.forEach((el) => {
           const semantic = [
             el.inputType ? `type=${el.inputType}` : '',
             el.role ? `role=${el.role}` : '',
@@ -160,9 +160,12 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
             el.editable === true ? 'editable' : el.editable === false ? 'not-editable' : '',
             el.disabled ? 'disabled' : '',
           ].filter(Boolean).join(' ');
-          const idInfo = el.text ? `ID ${el.text}: <${el.type}${semantic ? ` ${semantic}` : ''}>` : `ID desconhecido: <${el.type}${semantic ? ` ${semantic}` : ''}>`;
-          pageContext += `- ${idInfo}\n`;
+          const markerId = Number.isInteger(el.id) ? el.id : Number(el.text);
+          const label = el.text && String(el.text) !== String(markerId) ? ` "${el.text}"` : '';
+          const idInfo = Number.isInteger(markerId) ? `marker ${markerId}${label}` : 'marker desconhecido';
+          pageContext += `- ${idInfo}: <${el.type}${semantic ? ` ${semantic}` : ''}>\n`;
         });
+        pageContext += 'END_DYNAMIC_VISUAL_OBSERVATION\n';
       } else {
         pageContext += `\n(Aguardando marcação visual dos elementos. Use "scroll" se precisar explorar a página.)\n`;
       }
@@ -175,7 +178,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
       system: systemPrompt,
       history,
       page: pageContext,
-      maxChars: 60_000,
+      maxChars: 480_000,
     }).text;
 
     const manager = extensions?.browserManager ?? null;

@@ -720,10 +720,9 @@ export async function runAssistantInteraction(options: {
   // O primeiro contexto contém IDs visuais válidos apenas para a primeira
   // decisão. As continuações devem preservar o objetivo e o histórico, mas
   // nunca carregar candidatos antigos como se ainda fossem executáveis.
-  const continuationBasePrompt = basePrompt.replace(
-    /\nElementos interativos marcados[\s\S]*?(?=\n\n|\n\(Aguardando|$)/g,
-    '\n',
-  );
+  const continuationBasePrompt = basePrompt
+    .replace(/\nBEGIN_DYNAMIC_VISUAL_OBSERVATION[\s\S]*?END_DYNAMIC_VISUAL_OBSERVATION\n?/g, '\n')
+    .replace(/\nElementos interativos marcados[\s\S]*?(?=\n\n|\n\(Aguardando|$)/g, '\n');
   const maxAttempts = 2; // retries dentro de um mesmo passo do plano
   const maxRounds = 6; // limite de passos/re-consultas por interação
 
@@ -770,11 +769,13 @@ export async function runAssistantInteraction(options: {
     try {
       const analysis = await localModels.analyzePageContent();
       if (!analysis) return ctx;
-      ctx += `Descrição visual (observação visual atual): ${analysis.description || analysis.mainContent || ''}\n`;
+      // The free-form VLM description is not an executable source of truth.
+      // Page understanding already supplies the content; only the structured
+      // marker records below may contribute a clickId.
       ctx += 'IMPORTANTE: esta é a observação mais recente; ignore quaisquer clickId de observações anteriores e escolha somente IDs listados abaixo.\n';
       if (Array.isArray(analysis.elements) && analysis.elements.length > 0) {
-        ctx += 'Elementos interativos marcados na observação visual atual (use "clickId" somente com estes números):\n';
-        analysis.elements.slice(0, 20).forEach((el: any) => {
+        ctx += 'ALVOS EXECUTÁVEIS DA OBSERVAÇÃO VISUAL ATUAL (use "clickId" somente com o número após "marker"):\n';
+        analysis.elements.forEach((el: any) => {
           const semantic = [
             el.inputType ? `type=${el.inputType}` : '',
             el.role ? `role=${el.role}` : '',
@@ -784,7 +785,9 @@ export async function runAssistantInteraction(options: {
             el.editable === true ? 'editable' : el.editable === false ? 'not-editable' : '',
             el.disabled ? 'disabled' : '',
           ].filter(Boolean).join(' ');
-          ctx += `- ID ${el.text ?? '?'}: <${el.type}${semantic ? ` ${semantic}` : ''}>\n`;
+          const markerId = Number.isInteger(el.id) ? el.id : Number(el.text);
+          const label = el.text && String(el.text) !== String(markerId) ? ` "${el.text}"` : '';
+          ctx += `- marker ${Number.isInteger(markerId) ? markerId : '?'}${label}: <${el.type}${semantic ? ` ${semantic}` : ''}>\n`;
         });
       }
       return ctx;
@@ -801,7 +804,7 @@ export async function runAssistantInteraction(options: {
     }
     loopState.round += 1;
     emitPhase('context');
-    const boundedContext = compactContext(promptForAttempt, 60_000);
+    const boundedContext = compactContext(promptForAttempt, 480_000);
     if (boundedContext.compacted) {
       emitPhase('compaction');
       deps.progress?.({ type: 'compacted', before: boundedContext.before, after: boundedContext.after });

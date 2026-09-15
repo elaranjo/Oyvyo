@@ -33,7 +33,9 @@ export const DEFAULT_AGENT_LOOP_LIMITS: AgentLoopLimits = {
   maxRetriesPerCommand: 2,
   maxCommandsPerRound: 10,
   maxTotalMs: 120_000,
-  maxContextChars: 60_000,
+  // Operational approximation: 4 characters per token. Providers still
+  // enforce their own exact tokenizer/window limits.
+  maxContextChars: 480_000,
 };
 
 export interface AgentLoopState {
