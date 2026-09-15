@@ -234,6 +234,7 @@ export function createTab(url: string = 'https://www.google.com'): string {
   };
 
   browserTabs.set(tabId, tab);
+  mainWindow.addBrowserView(view);
 
   // Listen for navigation events
   view.webContents.on('did-navigate', (_event, url) => {
@@ -285,24 +286,19 @@ export function createTab(url: string = 'https://www.google.com'): string {
   return tabId;
 }
 
-export function switchToTab(tabId: string): void {
+export function switchToTab(tabId: string): boolean {
   const mainWindow = getMainWindow();
-  if (!mainWindow) return;
+  if (!mainWindow) return false;
 
   const tab = browserTabs.get(tabId);
   if (!tab) {
     // eslint-disable-next-line no-console
     console.log('[Tab] Tab not found:', tabId);
-    return;
+    return false;
   }
 
-  // Hide current tab
-  if (activeTabId && activeTabId !== tabId) {
-    mainWindow.setBrowserView(null);
-  }
-
-  // Show new tab
-  mainWindow.setBrowserView(tab.view);
+  // Show the selected view above the other registered views.
+  mainWindow.setTopBrowserView(tab.view);
   activeTabId = tabId;
 
   // Notificar o BrowserManager para chavear a sessão CDP para a aba ativa
@@ -343,21 +339,29 @@ export function switchToTab(tabId: string): void {
     width: bounds.width - currentPanelWidth,
     height: bounds.height - TOOLBAR_HEIGHT,
   }, 'panelWidth:', currentPanelWidth);
+  return true;
 }
 
-export function closeTab(tabId: string): void {
+export function closeTab(tabId: string): boolean {
   const tab = browserTabs.get(tabId);
-  if (!tab) return;
+  if (!tab) return false;
   const mainWindow = getMainWindow();
 
   // If this is the active tab, hide it
   if (activeTabId === tabId && mainWindow && !mainWindow.isDestroyed()) {
     try {
-      mainWindow.setBrowserView(null);
+      activeTabId = null;
     } catch (error) {
       // Window might be closing, ignore error
     }
-    activeTabId = null;
+  }
+
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    try {
+      mainWindow.removeBrowserView(tab.view);
+    } catch (error) {
+      // View might already be detached, ignore error
+    }
   }
 
   // Destroy the view
@@ -371,6 +375,11 @@ export function closeTab(tabId: string): void {
   }
 
   browserTabs.delete(tabId);
+
+  if (activeTabId === null && browserTabs.size > 0) {
+    const nextTabId = Array.from(browserTabs.keys())[0];
+    switchToTab(nextTabId);
+  }
 
   // eslint-disable-next-line no-console
   console.log('[Tab] Closed:', tabId);
@@ -388,4 +397,5 @@ export function closeTab(tabId: string): void {
       }
     }
   }
+  return true;
 }

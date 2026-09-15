@@ -56,6 +56,7 @@ const {
       webContents: { send: vi.fn() },
       addBrowserView: vi.fn(),
       removeBrowserView: vi.fn(),
+      setTopBrowserView: vi.fn(),
       setBrowserView: vi.fn(),
       getBrowserView: vi.fn(() => null),
       getContentBounds: vi.fn(() => ({ x: 0, y: 0, width: 1200, height: 800 })),
@@ -203,7 +204,8 @@ describe('tabs module', () => {
     const id = createTab('https://example.com');
     switchToTab(id);
     expect(getActiveTabId()).toBe(id);
-    expect(mockMainWindow.setBrowserView).toHaveBeenCalled();
+    expect(mockMainWindow.addBrowserView).toHaveBeenCalledTimes(1);
+    expect(mockMainWindow.setTopBrowserView).toHaveBeenCalled();
   });
 
   it('closeTab removes the tab and closes its webContents', () => {
@@ -211,6 +213,43 @@ describe('tabs module', () => {
     closeTab(id);
     expect(getBrowserTabs().has(id)).toBe(false);
     const view = mockBrowserViewCtor.mock.results[0].value;
+    expect(mockMainWindow.removeBrowserView).toHaveBeenCalledWith(view);
     expect(view.webContents.close).toHaveBeenCalled();
+  });
+
+  it('keeps existing tabs selectable after creating a second tab', () => {
+    const firstId = createTab('https://one.example');
+    const secondId = createTab('https://two.example');
+    switchToTab(secondId);
+    switchToTab(firstId);
+
+    expect(getBrowserTabs().size).toBe(2);
+    expect(getActiveTabId()).toBe(firstId);
+    expect(mockBrowserViewCtor.mock.results[1].value.webContents.close).not.toHaveBeenCalled();
+  });
+
+  it('opens target blank links as active tabs without losing the source tab', () => {
+    const sourceId = createTab('https://source.example');
+    switchToTab(sourceId);
+    const sourceView = mockBrowserViewCtor.mock.results[0].value;
+    const handler = sourceView.webContents.setWindowOpenHandler.mock.calls[0][0];
+
+    const result = handler({ url: 'https://destination.example' });
+
+    expect(result).toEqual({ action: 'deny' });
+    expect(getBrowserTabs().size).toBe(2);
+    expect(getActiveTabId()).not.toBe(sourceId);
+    switchToTab(sourceId);
+    expect(getActiveTabId()).toBe(sourceId);
+  });
+
+  it('selects a surviving tab when closing the active tab', () => {
+    const firstId = createTab('https://one.example');
+    const secondId = createTab('https://two.example');
+    switchToTab(firstId);
+    closeTab(firstId);
+
+    expect(getActiveTabId()).toBe(secondId);
+    expect(mockMainWindow.setTopBrowserView).toHaveBeenLastCalledWith(mockBrowserViewCtor.mock.results[1].value);
   });
 });
