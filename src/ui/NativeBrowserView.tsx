@@ -4,6 +4,7 @@ import BookmarkBar from './BookmarkBar';
 import Icon from './Icon';
 import TextInput from './TextInput';
 import { useTranslation } from './i18n';
+import { getActiveTabUrl, shouldSyncActiveTabUrl } from './urlSync';
 
 interface NativeBrowserViewProps {
   onNavigate?: (url: string) => void;
@@ -16,6 +17,8 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
   const [url, setUrl] = useState('https://www.google.com');
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  const activeTabIdRef = useRef<string | null>(null);
+  const tabsRef = useRef<Tab[]>([]);
   const { t } = useTranslation();
 
   useEffect(() => {
@@ -24,8 +27,12 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
     const loadTabs = async () => {
       try {
         const result = await window.electronBrowser!.getTabList();
+        tabsRef.current = result.tabs;
+        activeTabIdRef.current = result.activeTabId;
         setTabs(result.tabs);
         setActiveTabId(result.activeTabId);
+        const activeUrl = getActiveTabUrl(result.tabs, result.activeTabId);
+        if (activeUrl !== null) setUrl(activeUrl);
       } catch (error) {
         console.error('Failed to load tab list:', error);
       }
@@ -34,16 +41,26 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
     loadTabs();
 
     const unsubscribeTabs = window.electronBrowser.onTabsUpdated((data) => {
+      tabsRef.current = data.tabs;
+      activeTabIdRef.current = data.activeTabId;
       setTabs(data.tabs);
       setActiveTabId(data.activeTabId);
+      const activeUrl = getActiveTabUrl(data.tabs, data.activeTabId);
+      if (activeUrl !== null) setUrl(activeUrl);
     });
 
     const unsubscribeTab = window.electronBrowser.onTabUpdated((data) => {
+      tabsRef.current = tabsRef.current.map((tab) =>
+        tab.id === data.id ? { ...tab, url: data.url, title: data.title } : tab
+      );
       setTabs((prevTabs) =>
         prevTabs.map((tab) =>
           tab.id === data.id ? { ...tab, url: data.url, title: data.title } : tab
         )
       );
+      if (shouldSyncActiveTabUrl(data.id, activeTabIdRef.current)) {
+        setUrl(data.url);
+      }
     });
 
     return () => {
