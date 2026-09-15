@@ -31,6 +31,8 @@ export interface ChatPanelProps {
   lastThinking: string | null;
   thinkingOpen: boolean;
   onToggleThinking: () => void;
+  permissionRequest?: { id: string; description: string; risk: string } | null;
+  onPermissionDecision?: (approved: boolean) => void;
 }
 
 export const ChatPanel: React.FC<ChatPanelProps> = ({
@@ -42,6 +44,8 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   lastThinking,
   thinkingOpen,
   onToggleThinking,
+  permissionRequest,
+  onPermissionDecision,
 }) => {
   const { t } = useTranslation();
   const [message, setMessage] = useState('');
@@ -106,6 +110,16 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           <ChatMessageItem key={msg.id} msg={msg} />
         ))}
       </div>
+      {permissionRequest && (
+        <div className="chat-panel__permission" role="alertdialog">
+          <strong>Confirmação necessária</strong>
+          <span>{permissionRequest.description} (risco: {permissionRequest.risk})</span>
+          <div>
+            <button type="button" onClick={() => onPermissionDecision?.(false)}>Rejeitar</button>
+            <button type="button" onClick={() => onPermissionDecision?.(true)}>Aprovar</button>
+          </div>
+        </div>
+      )}
       <form className="chat-panel__form" onSubmit={handleSubmit}>
         <TextInput
           value={message}
@@ -159,7 +173,7 @@ const ChatMessageItem: React.FC<{ msg: ChatMessage }> = ({ msg }) => {
             {msg.plan.map((step, index) => (
               <li
                 key={step.id}
-                className={`plan-step ${msg.currentStep === index ? 'current-step' : ''} ${step.status}`}
+                className={`plan-step ${msg.currentStep === index + 1 ? 'current-step' : ''} ${step.status}`}
               >
                 <strong>{step.description}</strong>
                 <div className="step-details">

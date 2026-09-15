@@ -13,6 +13,8 @@ export type ActionCommand =
       x?: number;
       y?: number;
       button?: 'left' | 'right' | 'middle';
+      selector?: string;
+      sensitive?: boolean;
     };
   }
   | {
@@ -30,6 +32,28 @@ export type ActionCommand =
     };
   }
   | {
+    type: 'hover';
+    data: {
+      id?: number;
+      x?: number;
+      y?: number;
+    };
+  }
+  | {
+    type: 'selectOption';
+    data: {
+      id?: number;
+      value: string;
+    };
+  }
+  | {
+    type: 'keyPress';
+    data: {
+      key: string;
+      modifiers?: number;
+    };
+  }
+  | {
     type: 'scroll';
     data: {
       amount: number;
@@ -38,6 +62,7 @@ export type ActionCommand =
   | {
     type: 'replaceText';
     data: {
+      id?: number;
       text: string;
       submit?: boolean;
     };
@@ -45,6 +70,7 @@ export type ActionCommand =
   | {
     type: 'type';
     data: {
+      id?: number;
       text: string;
       submit?: boolean;
     };
@@ -81,6 +107,7 @@ export type ActionCommand =
     type: 'clickId';
     data: {
       id: number;
+      sensitive?: boolean;
     };
   };
 
@@ -103,7 +130,8 @@ export interface ActionAgentStatusPayload {
 
 /**
  * ActionAgent receives high level textual or structured commands and routes them to
- * the appropriate interaction mode (DOM simulation or virtual HID control stubs).
+ * simulated DOM input via CDP primitives. All mouse and keyboard input executes in
+ * viewport coordinates.
  */
 export class ActionAgent {
   private readonly aiControl: AIControl;
@@ -134,10 +162,6 @@ export class ActionAgent {
     this.emitStatus();
   }
 
-  /**
-   * Attach a raw WebSocket connection so that external controllers can send commands
-   * directly to the agent. All traffic is validated before execution.
-   */
   public attachWebSocket(socket: WebSocket): void {
     this.sockets.add(socket);
     socket.on('message', async (event) => {
@@ -149,29 +173,28 @@ export class ActionAgent {
           await this.execute(payload.command as ActionCommand);
         }
       } catch (error) {
-        // Intentionally swallow malformed messages to keep the agent resilient.
-        // eslint-disable-next-line no-console
         console.warn('[ActionAgent] Failed to handle socket message', error);
       }
     });
     socket.on('close', () => this.sockets.delete(socket));
   }
 
-  /**
-   * interpret previously had programmatic heuristics to parse intent.
-   * This has been removed in favor of pure LLM-driven actions.
-   */
   public async interpret(message: string): Promise<ActionCommand | null> {
     console.warn('[ActionAgent] Programmatic interpretation is disabled. Use the LLM planning flow.', message);
     return null;
   }
 
-  /**
-   * Execute a structured ActionCommand by delegating to either simulated DOM input
-   * or the AIControl stubs, depending on the current operating mode.
-   */
   public async execute(command: ActionCommand): Promise<void> {
     await this.actionQueue.enqueue(command);
+  }
+
+  /** Executes only independent, read-only probes concurrently. Mutating browser
+   * commands intentionally remain on the serial action queue. */
+  public async executeParallel(commands: ActionCommand[]): Promise<void> {
+    if (commands.some((command) => command.type !== 'checkCDP')) {
+      throw new Error('Parallel execution is restricted to read-only checkCDP probes');
+    }
+    await Promise.all(commands.map((command) => this.performCommand(command)));
   }
 
   private emitStatus(extra: Partial<ActionAgentStatusPayload> = {}): void {
@@ -198,7 +221,6 @@ export class ActionAgent {
 
   private async performCommand(command: ActionCommand): Promise<void> {
     let lastAction: string = command.type;
-    let activeMode = this.aiControl.getMode();
 
     // Ensure CDP connection is alive before attempting actions
     if (this.browserManager) {
@@ -209,75 +231,111 @@ export class ActionAgent {
       case 'move':
         if ('relative' in command.data && command.data.relative) {
           const { dx, dy } = command.data;
-          if (activeMode === 'AI') {
-            this.aiControl.moveMouseRel(dx, dy);
-          } else {
-            this.pointerPosition = {
-              x: this.pointerPosition.x + dx,
-              y: this.pointerPosition.y + dy,
-            };
-            await this.humanInteraction.moveMouse(
-              this.pointerPosition.x,
-              this.pointerPosition.y,
-            );
-          }
+          this.pointerPosition = {
+            x: this.pointerPosition.x + dx,
+            y: this.pointerPosition.y + dy,
+          };
+          await this.humanInteraction.moveMouse(
+            this.pointerPosition.x,
+            this.pointerPosition.y,
+          );
         } else if ('x' in command.data && 'y' in command.data) {
           const { x, y } = command.data as { x: number; y: number };
           this.pointerPosition = { x, y };
           await this.humanInteraction.moveMouse(x, y);
         }
         break;
-      case 'click': {
-        const { x, y, button = 'left', selector } = command.data as { x?: number; y?: number; button?: 'left' | 'right' | 'middle'; selector?: string };
 
-        // Pure Visual Agent Policy: Selectors are strictly forbidden.
-        // The VLM must use 'clickId' (Visual Perception) or explicit coordinates.
-        if (selector) {
-          console.warn(`[ActionAgent] Selector-based clicking is deprecated in Visual Mode. Ignoring selector: "${selector}"`);
-        }
-
+      case 'hover': {
+        const { id, x, y } = command.data;
         let targetX = x;
         let targetY = y;
 
-        if (typeof targetX !== 'number' || typeof targetY !== 'number') {
-          console.warn(t('actionagent.click_missing_coords'));
-          break;
+        if (typeof id === 'number' && !this.visualPerception) {
+          throw new Error(`${t('actionagent.visualperception_unavailable')}; cannot resolve visual element ID ${id}`);
+        }
+        if (typeof id === 'number' && this.visualPerception) {
+          const el = this.visualPerception.getElementById(id);
+          if (!el) {
+            throw new Error(`[ActionAgent] Visual element ID ${id} is no longer available; use an ID from the current observation`);
+          }
+          targetX = el.center.x;
+          targetY = el.center.y;
         }
 
-        // Visual Feedback
+        if (typeof targetX !== 'number' || typeof targetY !== 'number') {
+          throw new Error('[ActionAgent] Hover requires a visual element ID or explicit coordinates');
+        }
+        this.pointerPosition = { x: targetX, y: targetY };
+        await this.humanInteraction.hover(targetX, targetY);
+        lastAction = `hover:${targetX},${targetY}`;
+        break;
+      }
+
+      case 'selectOption': {
+        const { id, value } = command.data;
+        if (typeof id === 'number' && this.visualPerception) {
+          const el = this.visualPerception.getElementById(id);
+          if (!el) {
+            throw new Error(`[ActionAgent] Visual element ID ${id} is no longer available; use an ID from the current observation`);
+          }
+          if (el.disabled) {
+            throw new Error(`[ActionAgent] Visual element ID ${id} is disabled; choose an enabled element from the current observation`);
+          }
+          await this.humanInteraction.click(el.center.x, el.center.y, 'left');
+        } else if (typeof id === 'number') {
+          throw new Error(`${t('actionagent.visualperception_unavailable')}; cannot resolve visual element ID ${id}`);
+        }
+        const selected = await this.humanInteraction.selectOption(value);
+        if (!selected) {
+          throw new Error('[ActionAgent] No select element is focused; choose the observed select element before selecting an option');
+        }
+        lastAction = `selectOption:${value}`;
+        break;
+      }
+
+      case 'keyPress': {
+        const { key, modifiers = 0 } = command.data;
+        await this.humanInteraction.pressKey(key, modifiers);
+        lastAction = `keyPress:${key}`;
+        break;
+      }
+
+      case 'click': {
+        const { x, y, button = 'left', selector } = command.data;
+
+        if (selector) {
+          throw new Error(`Selector-based clicking is forbidden in Visual Mode: ${selector}`);
+        }
+
+        const targetX = x;
+        const targetY = y;
+
+        if (typeof targetX !== 'number' || typeof targetY !== 'number') {
+          throw new Error(t('actionagent.click_missing_coords'));
+        }
+
         if (this.visualPerception) {
           await this.visualPerception.visualizeClick(targetX, targetY);
         }
 
-        if (activeMode === 'AI') {
-          // Se tiver coordenadas, mover antes de clicar
-          this.pointerPosition = { x: targetX, y: targetY };
-          this.aiControl.click(button);
-        } else {
-          // Modo USER (HID real)
-          this.pointerPosition = { x: targetX, y: targetY };
-          await this.humanInteraction.moveMouse(targetX, targetY);
-          await this.humanInteraction.click(
-            targetX,
-            targetY,
-            button,
-          );
-        }
+        this.pointerPosition = { x: targetX, y: targetY };
+        await this.humanInteraction.moveMouse(targetX, targetY);
+        await this.humanInteraction.click(targetX, targetY, button);
         break;
       }
-      // clickResult removed (Legacy scraper logic)
+
       case 'clickId': {
-        const { id } = command.data as { id: number };
+        const { id } = command.data;
 
         if (!this.visualPerception) {
-          console.warn(t('actionagent.visualperception_unavailable'));
-          break;
+          throw new Error(`${t('actionagent.visualperception_unavailable')}; cannot resolve visual element ID ${id}`);
         }
 
         const element = this.visualPerception.getElementById(id);
         if (!element) {
           console.warn(`[ActionAgent] Could not find element with ID ${id}`);
-          break;
+          throw new Error(`[ActionAgent] Visual element ID ${id} is no longer available; use an ID from the current observation`);
         }
 
         const targetX = element.center.x;
@@ -285,30 +343,27 @@ export class ActionAgent {
 
         console.log(`[ActionAgent] Clicking ID ${id} (<${element.tagName}>) at (${targetX}, ${targetY})`);
 
-        // Visual Feedback
         await this.visualPerception.visualizeClick(targetX, targetY);
 
         this.pointerPosition = { x: targetX, y: targetY };
+        await this.humanInteraction.moveMouse(targetX, targetY);
+        await this.humanInteraction.click(targetX, targetY, 'left');
 
-        if (activeMode === 'AI') {
-          // AI Mode currently disabled for web interactions due to coordinate mapping issues (Viewport vs Screen).
-          // Fallback to CDP for reliability.
-          await this.humanInteraction.moveMouse(targetX, targetY);
-          await this.humanInteraction.click(targetX, targetY, 'left');
-        } else {
-          await this.humanInteraction.moveMouse(targetX, targetY);
-          await this.humanInteraction.click(targetX, targetY, 'left');
-        }
         break;
       }
+
       case 'scroll': {
         const { amount } = command.data;
-        // Scroll can be handled through DOM simulation even when AI mode is set.
         await this.humanInteraction.scrollSmooth(amount);
+        await this.visualPerception?.markInteractiveElements();
         break;
       }
+
       case 'replaceText': {
-        const { text, submit } = command.data;
+        const { text, submit, id } = command.data;
+        if (!await this.ensureEditableFocus(id)) {
+          throw new Error('[ActionAgent] No editable element available for text input');
+        }
         const replaced = await this.humanInteraction.replaceText(text);
         if (!replaced) {
           await this.humanInteraction.typeText(text);
@@ -319,26 +374,36 @@ export class ActionAgent {
         }
         break;
       }
+
       case 'type': {
-        const { text, submit } = command.data;
-        console.log(`[ActionAgent] Typing "${text}" (submit: ${submit}) via CDP`);
-
-        // Always use CDP for text input to ensure correct target focusing
-        await this.humanInteraction.typeText(text);
-
+        const { text, submit, id } = command.data;
+        console.log(`[ActionAgent] Typing "${text}" (submit: ${submit}${id !== undefined ? `, id: ${id}` : ''}) via CDP`);
+        if (!await this.ensureEditableFocus(id)) {
+          throw new Error('[ActionAgent] No editable element available for text input');
+        }
+        const hasExisting = await this.hasExistingText();
+        if (submit && hasExisting) {
+          const replaced = await this.humanInteraction.replaceText(text);
+          if (!replaced) {
+            await this.humanInteraction.typeText(text);
+          }
+        } else {
+          await this.humanInteraction.typeText(text);
+        }
         if (submit) {
           await this.humanInteraction.pressEnter();
           lastAction = `${lastAction}:submit`;
         }
         break;
       }
+
       case 'toggleMode': {
         const { mode: requestedMode } = command.data;
         this.aiControl.setMode(requestedMode);
-        activeMode = this.aiControl.getMode();
         lastAction = `toggleMode:${requestedMode}`;
         break;
       }
+
       case 'navigate': {
         const { url } = command.data;
         if (this.browserManager) {
@@ -346,11 +411,13 @@ export class ActionAgent {
           if (cdp) {
             await cdp.Page.enable();
             await cdp.Page.navigate({ url });
+            await this.visualPerception?.markInteractiveElements();
             lastAction = `navigate:${url}`;
           }
         }
         break;
       }
+
       case 'goBack': {
         if (this.browserManager) {
           const cdp = await this.browserManager.ensureConnection();
@@ -360,12 +427,14 @@ export class ActionAgent {
               await cdp.Page.navigateToHistoryEntry({
                 entryId: history.entries[history.currentIndex - 1].id,
               });
+              await this.visualPerception?.markInteractiveElements();
               lastAction = 'goBack';
             }
           }
         }
         break;
       }
+
       case 'goForward': {
         if (this.browserManager) {
           const cdp = await this.browserManager.ensureConnection();
@@ -375,39 +444,140 @@ export class ActionAgent {
               await cdp.Page.navigateToHistoryEntry({
                 entryId: history.entries[history.currentIndex + 1].id,
               });
+              await this.visualPerception?.markInteractiveElements();
               lastAction = 'goForward';
             }
           }
         }
         break;
       }
+
       case 'reload': {
         if (this.browserManager) {
           const cdp = await this.browserManager.ensureConnection();
           if (cdp) {
             await cdp.Page.reload();
+            await this.visualPerception?.markInteractiveElements();
             lastAction = 'reload';
           }
         }
         break;
       }
+
       case 'checkCDP': {
-        // Check if CDP is connected
         const connected = this.browserManager ? !!(await this.browserManager.ensureConnection()) : false;
         this.publishStatus?.({ type: 'cdpStatus', connected });
         lastAction = 'checkCDP';
         break;
       }
+
       default:
-        // eslint-disable-next-line no-console
         console.warn('[ActionAgent] Unknown command received', command);
     }
 
-    // Keep mode fresh in case downstream toggled state during execution.
-    activeMode = this.aiControl.getMode();
     this.lastAction = lastAction;
     this.emitStatus();
   }
+
+  private async ensureEditableFocus(id?: number): Promise<boolean> {
+    if (typeof id === 'number' && this.visualPerception) {
+      const element = this.visualPerception.getElementById(id);
+      const nonEditableInputTypes = new Set([
+        'hidden', 'button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'image', 'range', 'color',
+      ]);
+      const tagName = element?.tagName.toLowerCase();
+      const isEditable = Boolean(element?.editable ?? (
+        element && (
+          tagName === 'textarea' ||
+          (tagName === 'input' && !nonEditableInputTypes.has(element.inputType ?? ''))
+        )
+      ));
+      if (!element) {
+        throw new Error(`[ActionAgent] Visual element ID ${id} is no longer available; use an ID from the current observation`);
+      }
+      if (element.disabled) {
+        throw new Error(`[ActionAgent] Visual element ID ${id} is disabled; choose an enabled element from the current observation`);
+      }
+      if (!isEditable) {
+        const semantic = [element.tagName, element.inputType ? `type=${element.inputType}` : '', element.role ? `role=${element.role}` : '', element.name ? `name=${element.name}` : ''].filter(Boolean).join(' ');
+        throw new Error(`[ActionAgent] Visual element ID ${id} is not editable (${semantic}); choose a current editable element for text input`);
+      }
+      if (element) {
+        const targetX = element.center.x;
+        const targetY = element.center.y;
+        this.pointerPosition = { x: targetX, y: targetY };
+        await this.humanInteraction.moveMouse(targetX, targetY);
+        await this.humanInteraction.click(targetX, targetY, 'left');
+        if (this.browserManager && element.xpath) {
+          try {
+            await this.browserManager.evaluate(`(() => {
+              try {
+                const el = document.evaluate(${JSON.stringify(element.xpath)}, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue;
+                if (el && typeof el.focus === 'function') {
+                  el.focus();
+                }
+              } catch {}
+            })()`);
+          } catch {
+            // ignore evaluate error
+          }
+        }
+        return true;
+      }
+    }
+
+    if (typeof id === 'number') {
+      throw new Error(`[ActionAgent] Visual element ID ${id} cannot be resolved; use an ID from the current observation`);
+    }
+
+    if (!this.browserManager) {
+      // HumanInteraction pode estar ligado a um cliente estático (uso legado
+      // e testes); nesse caso preservamos o foco que a página já possui.
+      return typeof id !== 'number';
+    }
+
+    try {
+      const result = await this.browserManager.evaluate<{ focused: boolean }>(`(() => {
+        const active = document.activeElement;
+        const isEditable = active && (
+          (active.tagName === 'INPUT' && !['hidden', 'button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'image', 'range', 'color'].includes((active.getAttribute('type') || '').toLowerCase())) ||
+          active.tagName === 'TEXTAREA' ||
+          active.isContentEditable ||
+          active.getAttribute('role') === 'textbox' ||
+          active.getAttribute('contenteditable') === 'true'
+        );
+        const disabled = Boolean(active && 'disabled' in active && active.disabled);
+        return { focused: Boolean(isEditable && !disabled) };
+      })()`);
+
+      return Boolean(result?.focused);
+    } catch {
+      return false;
+    }
+  }
+
+  private async hasExistingText(): Promise<boolean> {
+    if (!this.browserManager) {
+      return false;
+    }
+    try {
+      const len = await this.browserManager.evaluate<number>(`(() => {
+        const active = document.activeElement;
+        if (!active) return 0;
+        if ('value' in active && typeof active.value === 'string') {
+          return active.value.trim().length;
+        }
+        if (active.isContentEditable) {
+          return (active.textContent || '').trim().length;
+        }
+        return 0;
+      })()`);
+      return typeof len === 'number' && len > 0;
+    } catch {
+      return false;
+    }
+  }
+
 }
 
 export default ActionAgent;

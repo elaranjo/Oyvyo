@@ -8,16 +8,49 @@ import { useTranslation } from './i18n';
 interface NativeBrowserViewProps {
   onNavigate?: (url: string) => void;
   isLocked?: boolean;
+  cdpConnected?: boolean | null;
 }
 
-export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate, isLocked }) => {
+export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate, isLocked, cdpConnected }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState('https://www.google.com');
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const { t } = useTranslation();
 
-  // ... (useEffect for window.electronBrowser) ...
+  useEffect(() => {
+    if (!window.electronBrowser) return;
+
+    const loadTabs = async () => {
+      try {
+        const result = await window.electronBrowser!.getTabList();
+        setTabs(result.tabs);
+        setActiveTabId(result.activeTabId);
+      } catch (error) {
+        console.error('Failed to load tab list:', error);
+      }
+    };
+
+    loadTabs();
+
+    const unsubscribeTabs = window.electronBrowser.onTabsUpdated((data) => {
+      setTabs(data.tabs);
+      setActiveTabId(data.activeTabId);
+    });
+
+    const unsubscribeTab = window.electronBrowser.onTabUpdated((data) => {
+      setTabs((prevTabs) =>
+        prevTabs.map((tab) =>
+          tab.id === data.id ? { ...tab, url: data.url, title: data.title } : tab
+        )
+      );
+    });
+
+    return () => {
+      unsubscribeTabs();
+      unsubscribeTab();
+    };
+  }, []);
 
   const handleNavigate = async () => {
     if (isLocked || !url || !window.electronBrowser) return;
@@ -157,6 +190,29 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
             </>
           )}
         </div>
+        <div
+          className={`browser-view__cdp-indicator ${
+            cdpConnected === true
+              ? 'browser-view__cdp-indicator--connected'
+              : cdpConnected === false
+                ? 'browser-view__cdp-indicator--disconnected'
+                : ''
+          }`}
+          title={
+            cdpConnected === true
+              ? t('browser.cdpConnected')
+              : cdpConnected === false
+                ? t('browser.cdpDisconnected')
+                : t('browser.cdpUnknown')
+          }
+          aria-label={
+            cdpConnected === true
+              ? t('browser.cdpConnected')
+              : cdpConnected === false
+                ? t('browser.cdpDisconnected')
+                : t('browser.cdpUnknown')
+          }
+        />
         <TextInput
           className="browser-view__url-bar"
           value={url}

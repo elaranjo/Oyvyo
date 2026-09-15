@@ -14,7 +14,7 @@ export interface BridgeServerOptions extends ServerOptions {
   port: number;
 }
 
-export type BridgeMessageType = 'chat' | 'action' | 'status' | 'settings';
+export type BridgeMessageType = 'chat' | 'action' | 'status' | 'settings' | 'cdpStatus';
 
 export interface BridgeMessage {
   type: BridgeMessageType;
@@ -37,6 +37,7 @@ export interface BridgeMessage {
   success?: boolean;
   progress?: AssistantProgressEvent;
   queue?: ActionQueueSnapshot;
+  connected?: boolean;
   data?: unknown;
 }
 
@@ -109,6 +110,10 @@ export class WebSocketBridge {
     queue?: ActionQueueSnapshot;
   }): void {
     this.broadcast({ type: 'status', ...payload });
+  }
+
+  public sendCdpStatus(connected: boolean): void {
+    this.broadcast({ type: 'cdpStatus', connected });
   }
 
   public onStatus(handler: (message: BridgeMessage, origin: WebSocket) => void): void {

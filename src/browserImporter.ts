@@ -1,8 +1,17 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { app } from 'electron';
-import { t } from './i18n/i18n';
+
+let Database: typeof import('better-sqlite3') | null = null;
+try {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  Database = require('better-sqlite3');
+} catch (error) {
+  console.error('better-sqlite3 unavailable, SQLite-based import disabled:', error);
+}
+
+// FILETIME epoch offset (1601-01-01) in microseconds; used for Chromium last_visit_time.
+const WINDOWS_EPOCH_OFFSET_US = 11644473600000000;
 
 export interface BrowserProfile {
   browser: string;
@@ -207,36 +216,150 @@ function importChromiumBookmarks(profilePath: string): Bookmark[] {
 
 // Import bookmarks from Firefox
 function importFirefoxBookmarks(profilePath: string): Bookmark[] {
-  // Firefox uses places.sqlite which requires sqlite3
-  // For now, we'll return empty and implement later if needed
-  console.log(t('browserImporter.firefox_not_implemented'));
-  return [];
+  const placesPath = path.join(profilePath, 'places.sqlite');
+  if (!fs.existsSync(placesPath)) return [];
+  if (!Database) return [];
+
+  try {
+    const db = new Database(placesPath, { readonly: true });
+    try {
+      const rows = db
+        .prepare(
+          `SELECT b.title, p.url, b.dateAdded
+           FROM moz_bookmarks b
+           LEFT JOIN moz_places p ON b.fk = p.id
+           WHERE b.type = 1 AND p.url IS NOT NULL`
+        )
+        .all() as Array<{ title: string; url: string; dateAdded: number }>;
+
+      return rows.map((row) => ({
+        title: row.title || 'Untitled',
+        url: row.url,
+        folder: undefined,
+        // Firefox dateAdded is in microseconds since the Unix epoch.
+        dateAdded: row.dateAdded ? Math.floor(row.dateAdded / 1000) : undefined,
+      }));
+    } finally {
+      db.close();
+    }
+  } catch (error) {
+    console.error('Error importing Firefox bookmarks:', error);
+    return [];
+  }
 }
 
 // Import bookmarks from Safari
-function importSafariBookmarks(profilePath: string): Bookmark[] {
+async function importSafariBookmarks(profilePath: string): Promise<Bookmark[]> {
   const bookmarksPath = path.join(profilePath, 'Bookmarks.plist');
   if (!fs.existsSync(bookmarksPath)) return [];
 
-  // Safari uses plist format which requires a parser
-  // For now, we'll return empty and implement later if needed
-  console.log(t('browserImporter.safari_not_implemented'));
-  return [];
+  let parse: ((input: Buffer | string) => any) | null = null;
+  try {
+    // `plist` v5 é ESM-only; `Function('return import(...)')()` preserva o
+    // `import()` literal no output CommonJS para carregá-lo em runtime.
+    const mod = await (Function('return import("plist")')() as Promise<{ parse: (input: Buffer | string) => any }>);
+    parse = mod.parse;
+  } catch (error) {
+    console.error('plist unavailable, Safari bookmark import disabled:', error);
+    return [];
+  }
+  if (!parse) return [];
+
+  try {
+    const raw = fs.readFileSync(bookmarksPath);
+    const parsed = parse(raw);
+    const bookmarks: Bookmark[] = [];
+
+    const walk = (node: any, folder = '') => {
+      if (!node || typeof node !== 'object') return;
+      const type = node.WebBookmarkType;
+      if (type === 'WebBookmarkTypeLeaf') {
+        const url = node.URLString || node.URLWebResourceURL;
+        if (!url) return;
+        bookmarks.push({
+          title: node.WebBookmarkTitle || 'Untitled',
+          url,
+          folder,
+          dateAdded: node.WebBookmarkDateAdded
+            ? new Date(node.WebBookmarkDateAdded).getTime()
+            : undefined,
+        });
+      } else if (type === 'WebBookmarkTypeList' && Array.isArray(node.Children)) {
+        const newFolder = folder ? `${folder}/${node.WebBookmarkTitle || ''}` : node.WebBookmarkTitle || '';
+        for (const child of node.Children) {
+          walk(child, newFolder);
+        }
+      }
+    };
+
+    const children = parsed && parsed.Children;
+    if (Array.isArray(children)) {
+      for (const child of children) {
+        walk(child);
+      }
+    }
+
+    return bookmarks;
+  } catch (error) {
+    console.error('Error importing Safari bookmarks:', error);
+    return [];
+  }
+}
+
+// Import history from Chromium-based browsers (History SQLite database)
+function importChromiumHistory(profilePath: string): HistoryItem[] {
+  const historyPath = path.join(profilePath, 'History');
+  if (!fs.existsSync(historyPath)) return [];
+  if (!Database) return [];
+
+  try {
+    const db = new Database(historyPath, { readonly: true });
+    try {
+      const rows = db
+        .prepare(`SELECT url, title, visit_count, last_visit_time FROM urls`)
+        .all() as Array<{
+        url: string;
+        title: string | null;
+        visit_count: number;
+        last_visit_time: number;
+      }>;
+
+      return rows.map((row) => {
+        const lastVisitUs = row.last_visit_time || 0;
+        // Chrome last_visit_time is microseconds since 1601-01-01 (FILETIME).
+        const lastVisitMs = lastVisitUs
+          ? Math.floor((lastVisitUs - WINDOWS_EPOCH_OFFSET_US) / 1000)
+          : 0;
+        return {
+          title: row.title || '',
+          url: row.url,
+          visitCount: row.visit_count || 0,
+          lastVisitTime: lastVisitMs,
+        };
+      });
+    } finally {
+      db.close();
+    }
+  } catch (error) {
+    console.error('Error importing Chromium history:', error);
+    return [];
+  }
 }
 
 // Main import function
 export async function importBrowserData(profile: BrowserProfile): Promise<ImportedData> {
   let bookmarks: Bookmark[] = [];
-  const history: HistoryItem[] = [];
+  let history: HistoryItem[] = [];
 
   const browserLower = profile.browser.toLowerCase();
 
   if (['chrome', 'edge', 'opera', 'brave'].includes(browserLower)) {
     bookmarks = importChromiumBookmarks(profile.profilePath);
+    history = importChromiumHistory(profile.profilePath);
   } else if (browserLower === 'firefox') {
     bookmarks = importFirefoxBookmarks(profile.profilePath);
   } else if (browserLower === 'safari') {
-    bookmarks = importSafariBookmarks(profile.profilePath);
+    bookmarks = await importSafariBookmarks(profile.profilePath);
   }
 
   return {

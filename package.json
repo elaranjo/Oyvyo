@@ -19,7 +19,7 @@
     "dev:backend": "tsc --watch --preserveWatchOutput & electron .",
     "dev:ui": "esbuild src/ui/index.tsx --bundle --outfile=dist/ui/bundle.js --format=esm --loader:.ts=ts --loader:.tsx=tsx --loader:.css=css --sourcemap --watch",
     "dev": "concurrently \"npm:dev:backend\" \"npm:dev:ui\" \"npm:watch:icons\"",
-    "start": "node dist/main.js",
+    "start": "electron .",
     "lint": "eslint \"src/**/*.{ts,tsx}\"",
     "test": "vitest run"
   },
@@ -28,14 +28,19 @@
     "@google/genai": "^2.10.0",
     "@mlc-ai/web-llm": "^0.2.79",
     "@mlc-ai/web-tokenizers": "^0.1.6",
+    "better-sqlite3": "^13.0.3",
     "chrome-remote-interface": "^0.33.0",
+    "node-llama-cpp": "^3.20.0",
     "ollama": "^0.6.2",
+    "plist": "^5.0.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "robotjs": "^0.6.0",
     "ws": "^8.17.0"
   },
   "devDependencies": {
+    "@electron/rebuild": "^4.2.0",
+    "@types/better-sqlite3": "^9.6.0",
     "@types/chrome": "^0.0.248",
     "@types/chrome-remote-interface": "^0.31.14",
     "@types/node": "^20.11.30",

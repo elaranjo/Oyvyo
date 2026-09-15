@@ -1,0 +1,356 @@
+import { t } from '../i18n/i18n';
+import { buildSystemPrompt, runAssistantInteraction } from '../ai/assistant_response';
+import { settingsCache, getActiveModelClient } from './settings';
+import {
+  getActiveTab,
+  getMainWindowRef,
+  pushTabMessage,
+  updateOverlayState,
+  type ChatMessage,
+} from './tabs';
+import type { AgentExtensions } from '../main';
+import type { WebSocketBridge } from '../ai/websocket_bridge';
+import { evaluatePermission, sharedPermissionManager } from '../agents/agent_permissions';
+import { buildAgentContext } from '../agents/context_builder';
+
+export interface ChatRuntime {
+  getExtensions: () => AgentExtensions | null;
+  getBridge: () => WebSocketBridge | null;
+  appendSessionLog: (entry: Record<string, unknown>) => void;
+}
+
+let chatRuntime: ChatRuntime = {
+  getExtensions: () => null,
+  getBridge: () => null,
+  appendSessionLog: () => {},
+};
+
+export function registerChatRuntime(runtime: ChatRuntime): void {
+  chatRuntime = runtime;
+}
+
+function getBridge(): WebSocketBridge | null {
+  return chatRuntime.getBridge();
+}
+
+let messageCounter = 0;
+
+function createMessageId(role: ChatMessage['role']): string {
+  const counter = messageCounter++;
+  return `${role}-${Date.now()}-${counter}`;
+}
+
+export async function handleChatInput(text: string): Promise<{ success: boolean; error?: string }> {
+  const extensions = chatRuntime.getExtensions();
+  if (!extensions) {
+    return { success: false, error: t('error.agents_not_initialised', undefined, settingsCache.language as any) };
+  }
+
+  if (extensions.isBusy) {
+    return { success: false, error: t('error.agent_busy', undefined, settingsCache.language as any) };
+  }
+
+  extensions.isBusy = true;
+  updateOverlayState(true);
+  let interactionSuccess = false;
+  try {
+    const tab = getActiveTab();
+    if (!tab) {
+      return { success: false, error: t('error.no_active_tab', undefined, settingsCache.language as any) };
+    }
+
+    const url = tab.url;
+    const messageId = createMessageId('user');
+    const userMessage: ChatMessage = {
+      id: messageId,
+      role: 'user',
+      text,
+    };
+
+    tab.messages.push(userMessage);
+    const mainWindow = getMainWindowRef();
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('tab-messages-updated', {
+        tabId: tab.id,
+        messages: tab.messages,
+      });
+    }
+
+    // Creating assistant message immediately for feedback
+    const assistantMessage: ChatMessage = {
+      id: createMessageId('assistant'),
+      role: 'assistant',
+      text: t('analyzing.page', undefined, settingsCache.language as any),
+      thinking: undefined,
+      plan: [],
+      execution: [],
+      success: undefined,
+    };
+
+    // Push the "Thinking..." message immediately
+    pushTabMessage(tab.id, assistantMessage);
+
+    // Falha depois do placeholder: substitui o "Analisando..." pelo erro e
+    // avisa o painel de chat — sem isso a UI fica presa no loading.
+    const failChat = (errorText: string): { success: boolean } => {
+      assistantMessage.text = errorText;
+      assistantMessage.success = false;
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('tab-messages-updated', {
+          tabId: tab.id,
+          messages: tab.messages,
+        });
+      }
+      getBridge()?.broadcast({ type: 'chat', id: assistantMessage.id, text: errorText, success: false });
+      chatRuntime.appendSessionLog({ event: 'chat-error', detail: errorText, tabId: tab.id });
+      return { success: false };
+    };
+
+    // Capturar o documento inteiro de forma determinística. A percepção visual
+    // continua complementar, mas não é mais responsável por descobrir texto.
+    const pageUnderstanding = await extensions.pageUnderstanding.capture();
+
+    // Analisar a página atual usando modelos locais (somente evidência visual)
+    let pageAnalysis = null;
+
+    try {
+      // Usar LocalModels para analisar a página
+      pageAnalysis = await extensions.localModels.analyzePageContent();
+
+      // Update text to show progress
+      if (mainWindow) {
+        assistantMessage.text = t('analyzing.visual', undefined, settingsCache.language as any);
+        mainWindow.webContents.send('tab-messages-updated', {
+          tabId: tab.id,
+          messages: tab.messages,
+        });
+      }
+    } catch (error) {
+      console.error('[Chat] Error analyzing page:', error);
+    }
+
+    // Build chat history for context
+    const history = tab.messages
+      .slice(-6) // Last 6 messages for context
+      // Filter out the current "Thinking" message to avoid confusion in prompt
+      .filter(msg => msg.id !== assistantMessage.id)
+      .map((msg) => ({
+        role: msg.role,
+        content: msg.text,
+      }));
+
+    // Adicionar contexto da página ao prompt
+    let pageContext = `URL atual: ${url}\n`;
+    if (pageUnderstanding) {
+      pageContext += `\n${extensions.pageUnderstanding.toContext(pageUnderstanding)}\n`;
+    }
+    if (pageAnalysis) {
+      pageContext += `Descrição visual: ${pageAnalysis.description || pageAnalysis.mainContent || ''}\n`;
+
+      // CRITICAL: Include visual IDs (Set-of-Marks) so the LLM knows what to click
+      if (pageAnalysis.elements && pageAnalysis.elements.length > 0) {
+        pageContext += `\nElementos interativos marcados (use "clickId" com estes números):\n`;
+        pageAnalysis.elements.slice(0, 20).forEach((el) => {
+          const semantic = [
+            el.inputType ? `type=${el.inputType}` : '',
+            el.role ? `role=${el.role}` : '',
+            el.name ? `name=${el.name}` : '',
+            el.ariaLabel ? `aria-label=${el.ariaLabel}` : '',
+            el.placeholder ? `placeholder=${el.placeholder}` : '',
+            el.editable === true ? 'editable' : el.editable === false ? 'not-editable' : '',
+            el.disabled ? 'disabled' : '',
+          ].filter(Boolean).join(' ');
+          const idInfo = el.text ? `ID ${el.text}: <${el.type}${semantic ? ` ${semantic}` : ''}>` : `ID desconhecido: <${el.type}${semantic ? ` ${semantic}` : ''}>`;
+          pageContext += `- ${idInfo}\n`;
+        });
+      } else {
+        pageContext += `\n(Aguardando marcação visual dos elementos. Use "scroll" se precisar explorar a página.)\n`;
+      }
+    }
+
+
+    // Prepare prompt with system instructions and chat history
+    const systemPrompt = buildSystemPrompt();
+    const prompt = buildAgentContext({
+      system: systemPrompt,
+      history,
+      page: pageContext,
+      maxChars: 60_000,
+    }).text;
+
+    const manager = extensions?.browserManager ?? null;
+
+    // Client do provider selecionado nas settings (ollama/anthropic/gemini/embedded)
+    const modelClient = getActiveModelClient();
+    if (!modelClient) {
+      return failChat(
+        t('error.provider_not_configured', { provider: settingsCache.provider }, settingsCache.language as any),
+      );
+    }
+    if (!settingsCache.models.controller) {
+      return failChat(
+        t('error.model_not_selected', { provider: settingsCache.provider }, settingsCache.language as any),
+      );
+    }
+    console.log(`[Chat] Usando provider "${settingsCache.provider}" para processamento`);
+    const legacyRuntime = process.env.YBYTU_AGENT_RUNTIME_LEGACY === 'true';
+    if (legacyRuntime) console.warn('[Chat] Agent loop compatibility mode enabled');
+
+    // Update status to "Planning"
+    if (mainWindow) {
+      assistantMessage.text = t('generating.plan', undefined, settingsCache.language as any);
+      mainWindow.webContents.send('tab-messages-updated', {
+        tabId: tab.id,
+        messages: tab.messages,
+      });
+    }
+
+    // Executar interação com o assistente
+    const interaction = await runAssistantInteraction({
+      ollamaClient: modelClient,
+      providerName: settingsCache.provider,
+      prompt,
+      model: settingsCache.models.controller,
+      localModels: extensions.localModels,
+      deps: {
+        actionAgent: extensions?.actionAgent ?? null,
+        pageUnderstanding: extensions.pageUnderstanding,
+        log: (entry) => chatRuntime.appendSessionLog(entry),
+        progress: (event) => {
+          getBridge()?.broadcast({ type: 'status', progress: event });
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('agent-status', { progress: event, busy: true });
+          }
+        },
+        authorizeCommand: legacyRuntime ? undefined : async (command) => {
+          const policy = evaluatePermission(command);
+          if (policy.decision === 'deny') return { allowed: false, reason: policy.reason };
+          if (policy.decision === 'allow') return { allowed: true, reason: policy.reason };
+          const approved = await sharedPermissionManager.request(command);
+          return { allowed: approved, reason: approved ? undefined : 'Ação rejeitada ou confirmação expirada.' };
+        },
+        browserManager: manager
+          ? {
+            evaluate: (expression: string) => manager.evaluate(expression),
+            waitForStability: () => manager.waitForStability(),
+          }
+          : undefined,
+      },
+    });
+    interactionSuccess = interaction.success;
+
+    // Exibir plano de ação no console para debug
+    if (interaction.parsed?.plan && interaction.parsed.plan.length > 0) {
+      console.log('[Chat] Plano de ação:', JSON.stringify(interaction.parsed.plan, null, 2));
+      console.log('[Chat] Modo de execução:', interaction.parsed.mode);
+      console.log('[Chat] Passo atual:', interaction.parsed.currentStep);
+    }
+
+    const displayText = interaction.reply;
+    const commands = interaction.parsed?.commands ?? [];
+    const plan = interaction.parsed?.plan ?? [];
+    const currentStep = interaction.parsed?.currentStep ?? 0;
+    const planMode = interaction.parsed?.mode || 'analyze';
+    const execution = interaction.execution;
+    const thinkingDetails = JSON.stringify(
+      {
+        plan,
+        commands,
+        execution,
+        success: interaction.success,
+        mode: interaction.mode,
+      },
+      null,
+      2,
+    );
+
+    // UPDATE the existing message object IN PLACE
+    assistantMessage.text = displayText;
+    assistantMessage.thinking = thinkingDetails;
+    assistantMessage.plan = plan;
+    assistantMessage.currentStep = currentStep;
+    assistantMessage.mode = planMode;
+    assistantMessage.execution = execution;
+    assistantMessage.success = interaction.success;
+
+    // Notify UI of the final update
+    if (mainWindow) {
+      mainWindow.webContents.send('tab-messages-updated', {
+        tabId: tab.id,
+        messages: tab.messages,
+      });
+    }
+
+    // pushTabMessage was already called at start, so no need to call it again.
+    // The object reference in 'tab.messages' is already updated.
+
+    chatRuntime.appendSessionLog({
+      event: 'chat',
+      role: 'assistant',
+      text: assistantMessage.text,
+      tabId: tab.id,
+    });
+    getBridge()?.broadcast({
+      type: 'chat',
+      id: assistantMessage.id,
+      text: assistantMessage.text,
+      thinking: assistantMessage.thinking,
+      plan,
+      currentStep,
+      mode: planMode,
+      execution,
+      success: interaction.success,
+    });
+    if (interaction.mode === 'aborted') {
+      chatRuntime.appendSessionLog({ event: 'chat-aborted', raw: interaction.raw, tabId: tab.id });
+    }
+  } catch (error) {
+    const messageText =
+      error instanceof Error
+        ? `[Assistant Error] ${error.message}`
+        : `[Assistant Error] ${String(error)}`;
+    const assistantMessage: ChatMessage = {
+      id: createMessageId('assistant'),
+      role: 'assistant',
+      text: messageText,
+    };
+
+    // Obter a tab novamente para garantir que ainda é válida
+    const currentTab = getActiveTab();
+    if (currentTab) {
+      pushTabMessage(currentTab.id, assistantMessage);
+      chatRuntime.appendSessionLog({
+        event: 'chat-error',
+        detail: messageText,
+        tabId: currentTab.id,
+      });
+    } else {
+      chatRuntime.appendSessionLog({
+        event: 'chat-error',
+        detail: messageText,
+        tabId: 'unknown',
+      });
+    }
+
+    getBridge()?.broadcast({ type: 'chat', text: messageText });
+  } finally {
+    if (extensions) {
+      extensions.isBusy = false;
+      updateOverlayState(false);
+      getBridge()?.sendStatus({
+        mode: extensions.aiControl.getMode() as 'AI' | 'USER',
+        lastAction: 'idle',
+        busy: false,
+      });
+      // Marcadores de Set-of-Marks devem sumir sempre — sucesso, erro ou
+      // interrupção — senão ficam presos na página até a próxima interação.
+      try {
+        await extensions.actionAgent?.visualPerception?.unmarkElements();
+      } catch (error) {
+        console.error('[Chat] Failed to clear visual marks:', error);
+      }
+    }
+  }
+
+  return { success: interactionSuccess };
+}

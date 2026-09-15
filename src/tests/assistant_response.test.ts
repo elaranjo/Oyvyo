@@ -5,7 +5,6 @@ import {
   buildSystemPrompt,
   type AssistantExecutionDeps,
 } from '../ai/assistant_response';
-import type { OllamaClient } from '../ai/ollama_client';
 import type { ActionAgent, ActionCommand } from '../agents/action_agent';
 
 const createDeps = () => {
@@ -50,6 +49,8 @@ describe('assistant_response helpers', () => {
           ],
         }),
       })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
     };
     const { deps, execute, interpret, logs } = createDeps();
 
@@ -71,6 +72,8 @@ describe('assistant_response helpers', () => {
   it('fails when JSON is invalid and no fallback exists', async () => {
     const mockClient = {
       chat: vi.fn(async () => ({ response: 'Clique no botão pesquisar' })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
     };
     const { deps, execute, interpret } = createDeps();
 
@@ -86,6 +89,34 @@ describe('assistant_response helpers', () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
+  it('does not execute a command denied by authorization', async () => {
+    const mockClient = {
+      chat: vi.fn(async () => ({ response: JSON.stringify({ reply: 'não', commands: [{ type: 'navigate', data: { url: 'https://example.com' } }] }) })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+    const { deps, execute, logs } = createDeps();
+    deps.authorizeCommand = async () => ({ allowed: false, reason: 'negado pelo teste' });
+    const result = await runAssistantInteraction({ ollamaClient: mockClient, prompt: 'test', model: 'test', deps });
+    expect(execute).not.toHaveBeenCalled();
+    expect(result.success).toBe(false);
+    expect(logs.some((entry) => entry.event === 'command-denied')).toBe(true);
+  });
+
+  it('stops before the provider when the interaction is cancelled', async () => {
+    const mockClient = {
+      chat: vi.fn(async () => ({ response: JSON.stringify({ reply: 'não', commands: [] }) })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+    const { deps } = createDeps();
+    deps.isCancelled = () => true;
+    const result = await runAssistantInteraction({ ollamaClient: mockClient, prompt: 'test', model: 'test', deps });
+    expect(mockClient.chat).not.toHaveBeenCalled();
+    expect(result.mode).toBe('aborted');
+    expect(result.success).toBe(false);
+  });
+
   it('handles valid JSON without commands', async () => {
     const payload = {
       reply: 'Tudo certo, aguardando.',
@@ -93,6 +124,8 @@ describe('assistant_response helpers', () => {
     };
     const mockClient = {
       chat: vi.fn(async () => ({ response: JSON.stringify(payload) })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
     };
     const { deps, execute, interpret } = createDeps();
 
@@ -120,5 +153,377 @@ describe('assistant_response helpers', () => {
 
     const invalidCommands = JSON.stringify({ reply: 'oi', commands: [{}] });
     expect(parseAgentResponse(invalidCommands)?.commands).toHaveLength(0);
+  });
+
+  it('aborts a multi-step plan when the model repeats currentStep (no infinite loop)', async () => {
+    // The model keeps returning the SAME 2-step plan with currentStep=1 (1-based),
+    // which used to cause an infinite loop (the agent re-executed step 1 forever).
+    const stalePayload = JSON.stringify({
+      reply: 'Pesquisando',
+      plan: [
+        {
+          id: '1',
+          description: 'Digitar termo',
+          action: 'type',
+          status: 'pending',
+          successCriteria: 'Resultados exibidos',
+        },
+        {
+          id: '2',
+          description: 'Clicar resultado',
+          action: 'clickId',
+          status: 'pending',
+          successCriteria: 'Página aberta',
+        },
+      ],
+      currentStep: 1,
+      mode: 'execute_plan',
+      commands: [{ type: 'type', data: { text: 'carnotauros', submit: true } }],
+    });
+
+    const mockClient = {
+      chat: vi.fn(async () => ({ response: stalePayload })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+    const { deps, execute } = createDeps();
+
+    const result = await runAssistantInteraction({
+      ollamaClient: mockClient,
+      prompt: 'test prompt',
+      model: 'test-model',
+      deps,
+    });
+
+    // Must not loop forever re-typing step 1. It should abort after REPEAT_LIMIT.
+    expect(result.success).toBe(false);
+    // REPEAT_LIMIT=2: step 1 executed once, then 2 repeats detected → stops.
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(result.reply).toContain('não conseguiu avançar');
+  });
+
+  it('advances a search-to-result-to-summary plan without repeating the search', async () => {
+    const responses = [
+      { reply: 'Pesquisando coalas', currentStep: 1, mode: 'execute_plan', plan: [
+        { id: '1', description: 'Pesquisar', action: 'type', status: 'pending', successCriteria: 'Resultados exibidos' },
+        { id: '2', description: 'Abrir terceiro resultado', action: 'clickId', status: 'pending', successCriteria: 'Artigo aberto' },
+        { id: '3', description: 'Resumir', action: 'summarize', status: 'pending', successCriteria: 'Resumo entregue' },
+      ], commands: [{ type: 'type', data: { id: 11, text: 'coalas', submit: true } }] },
+      { reply: 'Abrindo o terceiro resultado', currentStep: 2, mode: 'execute_plan', plan: [
+        { id: '1', description: 'Pesquisar', action: 'type', status: 'success', successCriteria: 'Resultados exibidos' },
+        { id: '2', description: 'Abrir terceiro resultado', action: 'clickId', status: 'pending', successCriteria: 'Artigo aberto' },
+        { id: '3', description: 'Resumir', action: 'summarize', status: 'pending', successCriteria: 'Resumo entregue' },
+      ], commands: [{ type: 'clickId', data: { id: 31 } }] },
+      { reply: 'Coalas vivem em árvores e se alimentam principalmente de folhas de eucalipto.', currentStep: 3, mode: 'execute_plan', plan: [
+        { id: '1', description: 'Pesquisar', action: 'type', status: 'success', successCriteria: 'Resultados exibidos' },
+        { id: '2', description: 'Abrir terceiro resultado', action: 'clickId', status: 'success', successCriteria: 'Artigo aberto' },
+        { id: '3', description: 'Resumir', action: 'summarize', status: 'pending', successCriteria: 'Resumo entregue' },
+      ], commands: [] },
+    ];
+    const mockClient = {
+      chat: vi.fn(async () => ({ response: JSON.stringify(responses.shift()) })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+    const { deps, execute } = createDeps();
+    const result = await runAssistantInteraction({ ollamaClient: mockClient, prompt: 'pesquise sobre coalas', model: 'test-model', deps });
+    expect(result.success).toBe(true);
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(execute.mock.calls[0][0].type).toBe('type');
+    expect(execute.mock.calls[1][0].type).toBe('clickId');
+    expect(result.reply).toContain('Coalas vivem');
+  });
+
+  it('aborts (does not report success) when a pending plan returns empty commands mid-plan', async () => {
+    // Model claims it will act but returns commands:[] for a NON-final pending
+    // step (there are still steps after it), WITHOUT advancing currentStep —
+    // the "said it'd act, did nothing" bug. A final step with commands:[] is
+    // legitimate (the result is in the reply), but a mid-plan empty is a failure.
+    const emptyPayload = JSON.stringify({
+      reply: 'Vou clicar no resultado',
+      plan: [
+        {
+          id: '1',
+          description: 'Clicar resultado',
+          action: 'clickId',
+          status: 'pending',
+          successCriteria: 'Página aberta',
+        },
+        {
+          id: '2',
+          description: 'Resumir',
+          action: 'summarize',
+          status: 'pending',
+          successCriteria: 'Resumo entregue',
+        },
+      ],
+      currentStep: 0,
+      mode: 'execute_plan',
+      commands: [],
+    });
+
+    const mockClient = {
+      chat: vi.fn(async () => ({ response: emptyPayload })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+    const { deps, execute } = createDeps();
+
+    const result = await runAssistantInteraction({
+      ollamaClient: mockClient,
+      prompt: 'test prompt',
+      model: 'test-model',
+      deps,
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.reply).toContain('não retornou comandos');
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('executes a single-step plan once and returns success without re-querying', async () => {
+    const payload = JSON.stringify({
+      reply: 'Abrindo',
+      plan: [
+        {
+          id: '1',
+          description: 'Navegar',
+          action: 'navigate',
+          status: 'pending',
+          successCriteria: 'URL correta',
+        },
+      ],
+      mode: 'execute_plan',
+      currentStep: 1,
+      commands: [{ type: 'navigate', data: { url: 'https://example.com' } }],
+    });
+
+    const mockClient = {
+      chat: vi.fn(async () => ({ response: payload })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+    const { deps, execute } = createDeps();
+
+    const result = await runAssistantInteraction({
+      ollamaClient: mockClient,
+      prompt: 'test prompt',
+      model: 'test-model',
+      deps,
+    });
+
+    expect(result.success).toBe(true);
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(mockClient.chat).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts a deliberately commandless final step and delivers its reply', async () => {
+    // Plano de 4 passos: 3 com comandos + o 4º é "faça um resumo" (sem comandos;
+    // o resultado está no reply). O modelo sinaliza explicitamente currentStep=4
+    // com commands:[]. Sem esse caso, o resumo nunca era entregue.
+    const navigationPayload = JSON.stringify({
+      reply: 'Navegando',
+      plan: [
+        { id: '1', description: 'Voltar ao Google', action: 'navigate', status: 'pending', successCriteria: 'Google aberto' },
+        { id: '2', description: 'Pesquisar', action: 'type', status: 'pending', successCriteria: 'Resultados exibidos' },
+        { id: '3', description: 'Clicar 3º resultado', action: 'clickId', status: 'pending', successCriteria: 'Página aberta' },
+        { id: '4', description: 'Resumir o conteúdo', action: 'resumo', status: 'pending', successCriteria: 'Resumo entregue' },
+      ],
+      currentStep: 1,
+      mode: 'execute_plan',
+      commands: [{ type: 'navigate', data: { url: 'https://google.com' } }],
+    });
+    const searchPayload = JSON.stringify({
+      reply: 'Pesquisando',
+      plan: [
+        { id: '1', description: 'Voltar ao Google', action: 'navigate', status: 'success', successCriteria: 'Google aberto' },
+        { id: '2', description: 'Pesquisar', action: 'type', status: 'pending', successCriteria: 'Resultados exibidos' },
+        { id: '3', description: 'Clicar 3º resultado', action: 'clickId', status: 'pending', successCriteria: 'Página aberta' },
+        { id: '4', description: 'Resumir o conteúdo', action: 'resumo', status: 'pending', successCriteria: 'Resumo entregue' },
+      ],
+      currentStep: 2,
+      mode: 'execute_plan',
+      commands: [{ type: 'type', data: { text: 'carnotauro', submit: true } }],
+    });
+    const clickPayload = JSON.stringify({
+      reply: 'Abrindo o resultado',
+      plan: [
+        { id: '1', description: 'Voltar ao Google', action: 'navigate', status: 'success', successCriteria: 'Google aberto' },
+        { id: '2', description: 'Pesquisar', action: 'type', status: 'success', successCriteria: 'Resultados exibidos' },
+        { id: '3', description: 'Clicar 3º resultado', action: 'clickId', status: 'pending', successCriteria: 'Página aberta' },
+        { id: '4', description: 'Fazer resumo', action: 'resumo', status: 'pending', successCriteria: 'Resumo entregue' },
+      ],
+      currentStep: 3,
+      mode: 'execute_plan',
+      commands: [{ type: 'clickId', data: { id: 7 } }],
+    });
+    const summaryPayload = JSON.stringify({
+      reply: 'Resumo: o carnotauro foi um dinossauro carnívoro do Cretáceo.',
+      plan: [
+        { id: '1', description: 'Voltar', action: 'navigate', status: 'success', successCriteria: 'ok' },
+        { id: '2', description: 'Pesquisar', action: 'type', status: 'success', successCriteria: 'ok' },
+        { id: '3', description: 'Clicar 3º', action: 'clickId', status: 'success', successCriteria: 'ok' },
+        { id: '4', description: 'Resumir', action: 'resumo', status: 'success', successCriteria: 'ok' },
+      ],
+      currentStep: 4,
+      mode: 'execute_plan',
+      commands: [],
+    });
+
+    const mockClient = {
+      chat: vi.fn()
+        .mockResolvedValueOnce({ response: navigationPayload })
+        .mockResolvedValueOnce({ response: searchPayload })
+        .mockResolvedValueOnce({ response: clickPayload })
+        .mockResolvedValueOnce({ response: summaryPayload }),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+    const { deps, execute } = createDeps();
+
+    const result = await runAssistantInteraction({
+      ollamaClient: mockClient,
+      prompt: 'test prompt',
+      model: 'test-model',
+      deps,
+      localModels: undefined,
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.reply).toContain('Resumo');
+    // 3 steps with commands executed; the 4th (summary) needs no commands.
+    expect(execute).toHaveBeenCalledTimes(3);
+    expect(mockClient.chat).toHaveBeenCalledTimes(4);
+  });
+
+  it('marks submit verification as failed when neither URL changes nor DOM mutates', async () => {
+    const payload = JSON.stringify({
+      reply: 'Pesquisando',
+      commands: [{ type: 'type', data: { text: 'termo', submit: true } }],
+    });
+
+    const mockClient = {
+      chat: vi.fn(async () => ({ response: payload })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+
+    const { deps } = createDeps();
+    deps.navigationTimeoutMs = 200;
+    // browserManager que mantém mesma URL e mesmo snapshot de nós
+    deps.browserManager = {
+      evaluate: vi.fn(async (expr: string) => {
+        if (expr.includes('window.location.href')) return 'https://example.com/search?q=old';
+        if (expr.includes('document.readyState')) return 'complete';
+        if (expr.includes('nodeCount')) return { nodeCount: 50 };
+        return undefined;
+      }) as any,
+    };
+
+    const result = await runAssistantInteraction({
+      ollamaClient: mockClient,
+      prompt: 'test prompt',
+      model: 'test-model',
+      deps,
+    });
+
+    // Como o submit não gerou navegação nem mutação, a verificação deve falhar e não mascarar como sucesso
+    expect(result.success).toBe(false);
+    expect(result.execution[0].verification?.outcome).toBe('inconclusive');
+  });
+
+  it('keeps a successful submit verified when navigation changes the URL', async () => {
+    const mockClient = {
+      chat: vi.fn(async () => ({ response: JSON.stringify({ reply: 'Busca enviada', commands: [{ type: 'type', data: { text: 'coalas', submit: true } }] }) })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+    const { deps } = createDeps();
+    let hrefCalls = 0;
+    deps.navigationTimeoutMs = 50;
+    deps.browserManager = {
+      evaluate: vi.fn(async (expr: string) => {
+        if (expr.includes('window.location.href')) return hrefCalls++ === 0 ? 'https://google.com' : 'https://google.com/search?q=coalas';
+        if (expr.includes('document.readyState')) return 'complete';
+        return { nodeCount: 50 };
+      }) as any,
+    };
+    const result = await runAssistantInteraction({ ollamaClient: mockClient, prompt: 'buscar', model: 'test', deps });
+    expect(result.success).toBe(true);
+    expect(result.execution[0].verification?.outcome).toBe('passed');
+  });
+
+  it('marks submit verification as passed when DOM mutation occurs in SPA without URL change', async () => {
+    const payload = JSON.stringify({
+      reply: 'Pesquisando no SPA',
+      commands: [{ type: 'type', data: { text: 'termo', submit: true } }],
+    });
+
+    const mockClient = {
+      chat: vi.fn(async () => ({ response: payload })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+
+    let callCount = 0;
+    const { deps } = createDeps();
+    deps.navigationTimeoutMs = 200;
+    deps.browserManager = {
+      evaluate: vi.fn(async (expr: string) => {
+        if (expr.includes('window.location.href')) return 'https://example.com/spa-app';
+        if (expr.includes('document.readyState')) return 'complete';
+        if (expr.includes('nodeCount')) {
+          callCount++;
+          // Primeiro snapshot: 50 nós, após o submit: 65 nós (mutação de DOM)
+          return { nodeCount: callCount === 1 ? 50 : 65 };
+        }
+        return undefined;
+      }) as any,
+    };
+
+    const result = await runAssistantInteraction({
+      ollamaClient: mockClient,
+      prompt: 'test prompt',
+      model: 'test-model',
+      deps,
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.execution[0].verification?.outcome).toBe('passed');
+    expect(result.execution[0].verification?.detail).toContain('SPA');
+  });
+
+  it('retries a command whose execution succeeded but verification failed', async () => {
+    const responses = [
+      { reply: 'Tentando', commands: [{ type: 'type', data: { text: 'termo', submit: true } }], plan: [
+        { id: '1', description: 'Pesquisar', action: 'type', status: 'pending', successCriteria: 'Resultados' },
+        { id: '2', description: 'Continuar', action: 'clickId', status: 'pending', successCriteria: 'Página aberta' },
+      ], mode: 'execute_plan', currentStep: 1 },
+      { reply: 'Tentando novamente', commands: [{ type: 'type', data: { text: 'termo', submit: true } }], plan: [
+        { id: '1', description: 'Pesquisar', action: 'type', status: 'pending', successCriteria: 'Resultados' },
+        { id: '2', description: 'Continuar', action: 'clickId', status: 'pending', successCriteria: 'Página aberta' },
+      ], mode: 'execute_plan', currentStep: 1 },
+    ];
+    let responseIndex = 0;
+    const mockClient = {
+      chat: vi.fn(async () => ({ response: JSON.stringify(responses[Math.min(responseIndex++, responses.length - 1)]) })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+    const { deps, execute } = createDeps();
+    deps.navigationTimeoutMs = 1;
+    deps.browserManager = {
+      evaluate: vi.fn(async (expr: string) => {
+        if (expr.includes('window.location.href')) return 'https://example.com';
+        if (expr.includes('document.readyState')) return 'complete';
+        if (expr.includes('nodeCount')) return { nodeCount: 10 };
+        return undefined;
+      }) as any,
+    };
+    const result = await runAssistantInteraction({ ollamaClient: mockClient, prompt: 'test', model: 'test', deps });
+
+    expect(execute.mock.calls.length).toBeGreaterThan(1);
+    expect(result.execution.length).toBeGreaterThan(1);
+    expect(result.success).toBe(false);
   });
 });

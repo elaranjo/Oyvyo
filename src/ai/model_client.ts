@@ -34,6 +34,11 @@ export interface ModelResult {
   response: string;
 }
 
+export interface ModelStreamEvent {
+  type: 'delta' | 'complete';
+  text: string;
+}
+
 export interface ModelClient {
   chat(request: ModelChatRequest): Promise<ModelResult>;
   generate(request: ModelGenerateRequest): Promise<ModelResult>;
@@ -42,6 +47,7 @@ export interface ModelClient {
    * Retorna [] em caso de falha (ex.: chave inválida, sem rede).
    */
   listModels(): Promise<string[]>;
+  stream?(request: ModelChatRequest | ModelGenerateRequest): AsyncIterable<ModelStreamEvent>;
   /**
    * Análise de imagem (screenshot base64 PNG) quando o provider tem visão nativa.
    * Ausente = provider sem suporte a visão por este caminho.

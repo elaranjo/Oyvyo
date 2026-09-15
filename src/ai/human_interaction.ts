@@ -1,7 +1,8 @@
 import type { Client } from 'chrome-remote-interface';
 
 export interface HumanInteractionOptions {
-  client: Client;
+  client?: Client;
+  getClient?: () => Client | undefined;
   pointerUpdateCallback?: (coords: { x: number; y: number }) => void;
 }
 
@@ -12,12 +13,22 @@ export interface HumanInteractionOptions {
  * delays, and event batching on top of these primitives.
  */
 export class HumanInteraction {
-  private readonly client: Client;
+  private readonly staticClient?: Client;
+  private readonly getClientFn?: () => Client | undefined;
   private readonly notifyPointer?: (coords: { x: number; y: number }) => void;
 
   constructor(options: HumanInteractionOptions) {
-    this.client = options.client;
+    this.staticClient = options.client;
+    this.getClientFn = options.getClient;
     this.notifyPointer = options.pointerUpdateCallback;
+  }
+
+  private get client(): Client {
+    const c = this.getClientFn ? this.getClientFn() : this.staticClient;
+    if (!c) {
+      throw new Error('[HumanInteraction] No active CDP client available');
+    }
+    return c;
   }
 
   public async replaceText(text: string): Promise<boolean> {
@@ -28,19 +39,34 @@ export class HumanInteraction {
           if (!active) {
             return { success: false };
           }
-          const metadata: { success: boolean; length: number } = {
+          const metadata = {
             success: false,
             length: 0,
+            selected: false,
           };
           if ('value' in active) {
-            const input = active as HTMLInputElement | HTMLTextAreaElement;
+            const input = active;
             metadata.success = true;
-            metadata.length = input.value.length;
+            metadata.length = input.value ? input.value.length : 0;
+            if (typeof input.select === 'function') {
+              input.select();
+              metadata.selected = true;
+            }
             return metadata;
           }
           if (active.isContentEditable) {
             metadata.success = true;
             metadata.length = active.textContent?.length ?? 0;
+            try {
+              const range = document.createRange();
+              range.selectNodeContents(active);
+              const sel = window.getSelection();
+              if (sel) {
+                sel.removeAllRanges();
+                sel.addRange(range);
+                metadata.selected = true;
+              }
+            } catch {}
             return metadata;
           }
           return metadata;
@@ -49,15 +75,31 @@ export class HumanInteraction {
       awaitPromise: false,
     });
 
-    const payload = evaluation.result.value as
-      | { success: boolean; length: number }
+    const payload = evaluation.result?.value as
+      | { success: boolean; length: number; selected?: boolean }
       | undefined;
 
     if (!payload?.success) {
       return false;
     }
 
-    if (payload.length > 0) {
+    if (payload.selected && payload.length > 0) {
+      // Se selecionou tudo, um único Backspace limpa o campo instantaneamente
+      await this.client.Input.dispatchKeyEvent({
+        type: 'keyDown',
+        key: 'Backspace',
+        code: 'Backspace',
+        windowsVirtualKeyCode: 8,
+        nativeVirtualKeyCode: 8,
+      });
+      await this.client.Input.dispatchKeyEvent({
+        type: 'keyUp',
+        key: 'Backspace',
+        code: 'Backspace',
+        windowsVirtualKeyCode: 8,
+        nativeVirtualKeyCode: 8,
+      });
+    } else if (payload.length > 0) {
       await this.deleteCharacters(payload.length);
     }
 
@@ -149,38 +191,6 @@ export class HumanInteraction {
   }
 
   /**
-   * Paste text into the focused element using DOM APIs. Some pages require
-   * clipboard permissions; this approach uses execCommand as a portable fallback.
-   */
-  public async pasteText(text: string): Promise<void> {
-    await this.client.Runtime.evaluate({
-      expression: `
-        (() => {
-          const active = document.activeElement;
-          if (!active) { return { success: false }; }
-          const pasteEvent = new ClipboardEvent('paste', {
-            bubbles: true,
-            cancelable: true,
-            dataType: 'text/plain',
-            data: ${JSON.stringify(text)},
-          });
-          active.dispatchEvent(pasteEvent);
-          if ('value' in active) {
-            const start = active.selectionStart ?? active.value.length;
-            const end = active.selectionEnd ?? active.value.length;
-            active.value = active.value.slice(0, start) + ${JSON.stringify(
-              text,
-            )} + active.value.slice(end);
-            active.selectionStart = active.selectionEnd = start + ${text.length};
-          }
-          return { success: true };
-        })();
-      `,
-      awaitPromise: false,
-    });
-  }
-
-  /**
    * Scroll the page smoothly by the provided offset in CSS pixels.
    * Positive values scroll down; negative values scroll up.
    */
@@ -194,6 +204,46 @@ export class HumanInteraction {
         true;
       `,
       awaitPromise: false,
+    });
+  }
+
+  public async hover(x: number, y: number): Promise<void> {
+    await this.moveMouse(x, y);
+  }
+
+  public async selectOption(selectorOrValue: string, value?: string): Promise<boolean> {
+    const targetVal = value ?? selectorOrValue;
+    const expr = `
+      (() => {
+        const active = document.activeElement;
+        const selectEl = active instanceof HTMLSelectElement && !active.disabled ? active : null;
+        if (selectEl) {
+          selectEl.value = ${JSON.stringify(targetVal)};
+          selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+          selectEl.dispatchEvent(new Event('input', { bubbles: true }));
+          return true;
+        }
+        return false;
+      })()
+    `;
+    const res = await this.client.Runtime.evaluate({
+      expression: expr,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    return Boolean(res?.result?.value);
+  }
+
+  public async pressKey(key: string, modifiers: number = 0): Promise<void> {
+    await this.client.Input.dispatchKeyEvent({
+      type: 'keyDown',
+      key,
+      modifiers,
+    });
+    await this.client.Input.dispatchKeyEvent({
+      type: 'keyUp',
+      key,
+      modifiers,
     });
   }
 

@@ -1,0 +1,320 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ActionAgent } from '../agents/action_agent';
+import type { ControlMode } from '../ai/ai_control_mode';
+import type { MarkedElement } from '../ai/visual_perception';
+
+function makeMockAIControl(initial: ControlMode = 'USER') {
+  let mode: ControlMode = initial;
+  return {
+    moveMouseRel: vi.fn(),
+    click: vi.fn(),
+    getMode: vi.fn(() => mode),
+    setMode: vi.fn((m: ControlMode) => {
+      mode = m;
+    }),
+  };
+}
+
+function makeHumanInteractionMock() {
+  return {
+    moveMouse: vi.fn(async () => undefined),
+    click: vi.fn(async () => undefined),
+    typeText: vi.fn(async () => undefined),
+    pressEnter: vi.fn(async () => undefined),
+    replaceText: vi.fn(async () => true),
+    scrollSmooth: vi.fn(async () => undefined),
+    hover: vi.fn(async () => undefined),
+    selectOption: vi.fn(async () => true),
+    pressKey: vi.fn(async () => undefined),
+  };
+}
+
+describe('ActionAgent', () => {
+  it('routes absolute move to humanInteraction', async () => {
+    const ai = makeMockAIControl('USER');
+    const human = makeHumanInteractionMock();
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+    });
+
+    await agent.execute({ type: 'move', data: { x: 30, y: 40 } });
+
+    expect(human.moveMouse).toHaveBeenCalledWith(30, 40);
+  });
+
+  it('routes relative move to humanInteraction', async () => {
+    const ai = makeMockAIControl('AI');
+    const human = makeHumanInteractionMock();
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+    });
+
+    await agent.execute({ type: 'move', data: { dx: 12, dy: 8, relative: true } });
+
+    expect(human.moveMouse).toHaveBeenCalledWith(12, 8);
+  });
+
+  it('routes click to humanInteraction via CDP', async () => {
+    const ai = makeMockAIControl('AI');
+    const human = makeHumanInteractionMock();
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+    });
+
+    await agent.execute({ type: 'click', data: { x: 10, y: 20, button: 'right' } });
+
+    expect(human.moveMouse).toHaveBeenCalledWith(10, 20);
+    expect(human.click).toHaveBeenCalledWith(10, 20, 'right');
+  });
+
+  it('rejects selector-based clicks in visual mode', async () => {
+    const agent = new ActionAgent({
+      aiControl: makeMockAIControl('AI') as never,
+      humanInteraction: makeHumanInteractionMock() as never,
+    });
+    await expect(agent.execute({ type: 'click', data: { selector: '#submit', x: 1, y: 1 } })).rejects.toThrow('Selector-based clicking is forbidden');
+  });
+
+  it('executes clickId by resolving the marked element coordinates', async () => {
+    const ai = makeMockAIControl('USER');
+    const human = makeHumanInteractionMock();
+    const marked: MarkedElement = {
+      id: 1,
+      tagName: 'button',
+      text: 'Submit',
+      xpath: 'id("submit")',
+      rect: { x: 90, y: 190, width: 20, height: 20 },
+      center: { x: 100, y: 200 },
+    };
+    const visualPerception = {
+      getElementById: vi.fn((id: number) => (id === 1 ? marked : undefined)),
+      visualizeClick: vi.fn(async () => undefined),
+    };
+
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+      visualPerception: visualPerception as never,
+    });
+
+    await agent.execute({ type: 'clickId', data: { id: 1 } });
+
+    expect(visualPerception.getElementById).toHaveBeenCalledWith(1);
+    expect(visualPerception.visualizeClick).toHaveBeenCalledWith(100, 200);
+    expect(human.moveMouse).toHaveBeenCalledWith(100, 200);
+    expect(human.click).toHaveBeenCalledWith(100, 200, 'left');
+  });
+
+  it('rejects clickId with an unknown id instead of reporting a false success', async () => {
+    const ai = makeMockAIControl('USER');
+    const human = makeHumanInteractionMock();
+    const visualPerception = {
+      getElementById: vi.fn(() => undefined),
+      visualizeClick: vi.fn(async () => undefined),
+    };
+
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+      visualPerception: visualPerception as never,
+    });
+
+    await expect(agent.execute({ type: 'clickId', data: { id: 99 } })).rejects.toThrow('no longer available');
+
+    expect(visualPerception.getElementById).toHaveBeenCalledWith(99);
+    expect(human.click).not.toHaveBeenCalled();
+    expect(human.moveMouse).not.toHaveBeenCalled();
+  });
+
+  it('routes hover to humanInteraction', async () => {
+    const ai = makeMockAIControl('USER');
+    const human = makeHumanInteractionMock();
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+    });
+
+    await agent.execute({ type: 'hover', data: { x: 50, y: 60 } });
+
+    expect(human.hover).toHaveBeenCalledWith(50, 60);
+  });
+
+  it('routes selectOption to humanInteraction', async () => {
+    const ai = makeMockAIControl('USER');
+    const human = makeHumanInteractionMock();
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+    });
+
+    await agent.execute({ type: 'selectOption', data: { value: 'option2' } });
+
+    expect(human.selectOption).toHaveBeenCalledWith('option2');
+  });
+
+  it('rejects selectOption when the focused element cannot accept the option', async () => {
+    const ai = makeMockAIControl('USER');
+    const human = makeHumanInteractionMock();
+    human.selectOption.mockResolvedValue(false);
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+    });
+
+    await expect(agent.execute({ type: 'selectOption', data: { value: 'option2' } }))
+      .rejects.toThrow('No select element is focused');
+  });
+
+  it('routes keyPress to humanInteraction', async () => {
+    const ai = makeMockAIControl('USER');
+    const human = makeHumanInteractionMock();
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+    });
+
+    await agent.execute({ type: 'keyPress', data: { key: 'Escape', modifiers: 0 } });
+
+    expect(human.pressKey).toHaveBeenCalledWith('Escape', 0);
+  });
+
+  it('routes type through execute to humanInteraction', async () => {
+    const ai = makeMockAIControl('USER');
+    const human = makeHumanInteractionMock();
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+    });
+
+    await agent.execute({ type: 'type', data: { text: 'hello', submit: true } });
+
+    expect(human.typeText).toHaveBeenCalledWith('hello');
+    expect(human.pressEnter).toHaveBeenCalled();
+  });
+
+  it('routes type with id by resolving visual element before typing', async () => {
+    const ai = makeMockAIControl('USER');
+    const human = makeHumanInteractionMock();
+    const marked: MarkedElement = {
+      id: 5,
+      tagName: 'input',
+      text: '',
+      xpath: 'id("search")',
+      rect: { x: 50, y: 60, width: 100, height: 30 },
+      center: { x: 100, y: 75 },
+    };
+    const visualPerception = {
+      getElementById: vi.fn((id: number) => (id === 5 ? marked : undefined)),
+    };
+
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+      visualPerception: visualPerception as never,
+    });
+
+    await agent.execute({ type: 'type', data: { id: 5, text: 'query', submit: true } });
+
+    expect(visualPerception.getElementById).toHaveBeenCalledWith(5);
+    expect(human.moveMouse).toHaveBeenCalledWith(100, 75);
+    expect(human.click).toHaveBeenCalledWith(100, 75, 'left');
+    expect(human.typeText).toHaveBeenCalledWith('query');
+    expect(human.pressEnter).toHaveBeenCalled();
+  });
+
+  it('does not treat a submit input mark as a text field', async () => {
+    const ai = makeMockAIControl('USER');
+    const human = makeHumanInteractionMock();
+    const browserManager = {
+      ensureConnection: vi.fn(async () => ({})),
+      evaluate: vi.fn(async () => ({ focused: true, autoFocused: true })),
+    };
+    const visualPerception = {
+      getElementById: vi.fn(() => ({
+        id: 11,
+        tagName: 'input',
+        inputType: 'submit',
+        text: 'Pesquisa Google',
+        xpath: 'id("submit")',
+        rect: { x: 0, y: 0, width: 100, height: 30 },
+        center: { x: 50, y: 15 },
+      })),
+    };
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+      browserManager: browserManager as never,
+      visualPerception: visualPerception as never,
+    });
+
+    await expect(agent.execute({ type: 'type', data: { id: 11, text: 'coalas', submit: true } })).rejects.toThrow('is not editable');
+
+    expect(human.click).not.toHaveBeenCalled();
+    expect(browserManager.evaluate).not.toHaveBeenCalled();
+    expect(human.typeText).not.toHaveBeenCalled();
+    expect(human.pressEnter).not.toHaveBeenCalled();
+  });
+
+  it('does not guess a text field when no element id or editable focus exists', async () => {
+    const ai = makeMockAIControl('USER');
+    const human = makeHumanInteractionMock();
+    const browserManager = {
+      ensureConnection: vi.fn(async () => ({})),
+      evaluate: vi.fn(async () => ({ focused: false })),
+    };
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+      browserManager: browserManager as never,
+    });
+
+    await expect(agent.execute({ type: 'type', data: { text: 'coalas' } })).rejects.toThrow('No editable element available');
+    expect(human.typeText).not.toHaveBeenCalled();
+  });
+
+  it('replaces existing text when type has submit: true and input already has text', async () => {
+    const ai = makeMockAIControl('USER');
+    const human = makeHumanInteractionMock();
+    const browserManager = {
+      ensureConnection: vi.fn(async () => ({})),
+      evaluate: vi.fn(async (expr: string) => {
+        if (expr.includes('trim().length')) return 5; // tem texto existente
+        return { focused: true };
+      }),
+    };
+
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+      browserManager: browserManager as never,
+    });
+
+    await agent.execute({ type: 'type', data: { text: 'newQuery', submit: true } });
+
+    expect(human.replaceText).toHaveBeenCalledWith('newQuery');
+    expect(human.pressEnter).toHaveBeenCalled();
+  });
+
+  it('routes toggleMode to aiControl.setMode', async () => {
+    const ai = makeMockAIControl('USER');
+    const human = makeHumanInteractionMock();
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+    });
+
+    await agent.execute({ type: 'toggleMode', data: { mode: 'AI' } });
+
+    expect(ai.setMode).toHaveBeenCalledWith('AI');
+    expect(ai.getMode()).toBe('AI');
+  });
+
+  it('allows only read-only probes in parallel', async () => {
+    const agent = new ActionAgent({ aiControl: makeMockAIControl() as never, humanInteraction: makeHumanInteractionMock() as never });
+    await expect(agent.executeParallel([{ type: 'checkCDP', data: {} }, { type: 'checkCDP', data: {} }])).resolves.toBeUndefined();
+    await expect(agent.executeParallel([{ type: 'navigate', data: { url: 'https://example.com' } }])).rejects.toThrow('read-only');
+  });
+});

@@ -9,6 +9,16 @@ import { getDefaultLocale, I18nProvider, translateForLocale, type Locale } from 
 const SETTINGS_KEY = 'abytu-browser-settings';
 const DEFAULT_WS_URL = 'ws://127.0.0.1:9424';
 
+function formatAgentProgress(progress: { type?: string; phase?: string; command?: { type?: string }; result?: string }): string {
+  if (progress.type === 'phase') return progress.phase ?? 'phase';
+  if (progress.type === 'commandStart') return `command:${progress.command?.type ?? 'unknown'}`;
+  if (progress.type === 'commandEnd') return `result:${progress.result ?? 'unknown'}`;
+  if (progress.type === 'retry') return 'retry';
+  if (progress.type === 'compacted') return 'context-compacted';
+  if (progress.type === 'complete') return 'complete';
+  return progress.type ?? 'agent-progress';
+}
+
 const DEFAULT_SETTINGS: SettingsState = {
   provider: 'ollama',
   ollamaUrl: 'https://ollama.com',
@@ -66,12 +76,14 @@ export const App: React.FC = () => {
   >('connecting');
   const [agentBusy, setAgentBusy] = useState(false);
   const [lastAgentAction, setLastAgentAction] = useState<string | null>(null);
+  const [cdpConnected, setCdpConnected] = useState<boolean | null>(null);
   const [lastThinking, setLastThinking] = useState<string | null>(null);
   const [isThinkingOpen, setIsThinkingOpen] = useState(false);
   const [isPanelOpen, setIsPanelOpen] = useState(false);
   const [panelView, setPanelView] = useState<'chat' | 'settings'>('chat');
   const [panelWidth, setPanelWidth] = useState(400); // Default 400px
   const [isResizing, setIsResizing] = useState(false);
+  const [permissionRequest, setPermissionRequest] = useState<{ id: string; description: string; risk: string } | null>(null);
 
   useEffect(() => {
     // Chaves de API nunca vão pro localStorage (texto plano); o main process
@@ -84,6 +96,55 @@ export const App: React.FC = () => {
   }, [settings]);
 
   useEffect(() => {
+    // Se estiver no Electron com IPC disponível, priorizar IPC nativo
+    if (window.electronBrowser) {
+      setConnectionStatus('open');
+      const queryCdp = () => {
+        if (window.electronBrowser?.checkCDP) {
+          window.electronBrowser.checkCDP().then((res) => {
+            if (typeof res?.connected === 'boolean') {
+              setCdpConnected(res.connected);
+            }
+          }).catch(() => undefined);
+        }
+      };
+
+      queryCdp();
+      // Retry a couple of times during startup bootstrapping
+      const t1 = setTimeout(queryCdp, 500);
+      const t2 = setTimeout(queryCdp, 1500);
+
+      if (window.electronBrowser.getAgentStatus) {
+        window.electronBrowser.getAgentStatus().then((st) => {
+          if (typeof st?.busy === 'boolean') setAgentBusy(st.busy);
+        }).catch(() => undefined);
+      }
+      const cleanupStatus = window.electronBrowser.onAgentStatus?.((payload) => {
+        if (typeof payload.busy === 'boolean') {
+          setAgentBusy(payload.busy);
+        }
+        if (typeof payload.lastAction === 'string') {
+          setLastAgentAction(payload.lastAction);
+        }
+        if (payload.progress) setLastAgentAction(formatAgentProgress(payload.progress));
+      });
+      const cleanupCdpStatus = window.electronBrowser.onCdpStatus?.((payload) => {
+        if (typeof payload.connected === 'boolean') {
+          setCdpConnected(payload.connected);
+        }
+      });
+      const cleanupPermission = window.electronBrowser.onPermissionRequest?.((request) => {
+        if (request?.id && request?.description && request?.risk) setPermissionRequest(request);
+      });
+      return () => {
+        clearTimeout(t1);
+        clearTimeout(t2);
+        cleanupStatus?.();
+        cleanupCdpStatus?.();
+        cleanupPermission?.();
+      };
+    }
+
     let reconnectDelay = 1000;
     let reconnectTimer: number | undefined;
     let shouldReconnect = true;
@@ -96,6 +157,7 @@ export const App: React.FC = () => {
       ws.onopen = () => {
         reconnectDelay = 1000;
         setConnectionStatus('open');
+        ws.send(JSON.stringify({ type: 'action', command: { type: 'checkCDP' } }));
       };
       ws.onclose = () => {
         setConnectionStatus('closed');
@@ -115,15 +177,15 @@ export const App: React.FC = () => {
         try {
           const payload = JSON.parse(event.data?.toString() ?? '{}');
           if (payload.type === 'status') {
-            if (payload.mode === 'AI' || payload.mode === 'USER') {
-              // mode is updated in status but not used locally
-            }
             if (typeof payload.lastAction === 'string') {
               setLastAgentAction(payload.lastAction);
             }
             if (typeof payload.busy === 'boolean') {
               setAgentBusy(payload.busy);
             }
+            if (payload.progress) setLastAgentAction(formatAgentProgress(payload.progress));
+          } else if (payload.type === 'cdpStatus' && typeof payload.connected === 'boolean') {
+            setCdpConnected(payload.connected);
           } else if (payload.type === 'chat' && typeof payload.text === 'string') {
             const normalized = normalizeChatMessage({
               id: typeof payload.id === 'string' ? payload.id : `assistant-${Date.now()}`,
@@ -165,7 +227,9 @@ export const App: React.FC = () => {
       if (reconnectTimer) {
         window.clearTimeout(reconnectTimer);
       }
-      socketRef.current?.close();
+      if (socketRef.current) {
+        socketRef.current.close();
+      }
     };
   }, []);
 
@@ -205,7 +269,7 @@ export const App: React.FC = () => {
     socketRef.current.send(JSON.stringify(payload));
   }, []);
 
-  const handleSendMessage = (text: string) => {
+  const handleSendMessage = async (text: string) => {
     if (!activeTabId) {
       return;
     }
@@ -222,6 +286,34 @@ export const App: React.FC = () => {
 
     // Optimistically set busy state to lock UI immediately
     setAgentBusy(true);
+
+    if (window.electronBrowser?.sendChat) {
+      try {
+        const res = await window.electronBrowser.sendChat(text);
+        if (res && !res.success && res.error) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `system-${Date.now()}`,
+              role: 'assistant',
+              content: res.error ?? 'Erro ao processar mensagem.',
+            },
+          ]);
+          setAgentBusy(false);
+        }
+      } catch (err) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `system-${Date.now()}`,
+            role: 'assistant',
+            content: `Erro ao enviar mensagem via IPC: ${String(err)}`,
+          },
+        ]);
+        setAgentBusy(false);
+      }
+      return;
+    }
 
     if (!socketRef.current || socketRef.current.readyState !== WebSocket.OPEN) {
       setMessages((prev) => [
@@ -253,6 +345,15 @@ export const App: React.FC = () => {
     sendPayload({
       type: 'settings',
       data: { ...settings, simulateHuman: enabled },
+    });
+  };
+
+  const handleToggleEmbeddedModels = (enabled: boolean) => {
+    const next = { ...settings, useEmbeddedModels: enabled };
+    setSettings(next);
+    sendPayload({
+      type: 'settings',
+      data: next,
     });
   };
 
@@ -375,6 +476,7 @@ export const App: React.FC = () => {
         <NativeBrowserView
           onNavigate={handleNavigate}
           isLocked={agentBusy}
+          cdpConnected={cdpConnected}
         />
       </div>
 
@@ -433,6 +535,13 @@ export const App: React.FC = () => {
               lastThinking={lastThinking}
               thinkingOpen={isThinkingOpen}
               onToggleThinking={() => setIsThinkingOpen((prev) => !prev)}
+              permissionRequest={permissionRequest}
+              onPermissionDecision={(approved) => {
+                if (permissionRequest && window.electronBrowser?.resolvePermission) {
+                  void window.electronBrowser.resolvePermission(permissionRequest.id, approved);
+                  setPermissionRequest(null);
+                }
+              }}
             />
           )}
           {panelView === 'settings' && (
@@ -441,6 +550,7 @@ export const App: React.FC = () => {
               onSettingsChange={setSettings}
               onToggleAiControl={handleToggleAiControl}
               onToggleSimulateHuman={handleToggleSimulateHuman}
+              onToggleEmbeddedModels={handleToggleEmbeddedModels}
             />
           )}
         </div>

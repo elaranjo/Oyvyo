@@ -1,0 +1,111 @@
+import { describe, expect, it, vi } from 'vitest';
+
+/**
+ * preload.ts exposes `window.electronBrowser` via contextBridge. We mock the
+ * electron module to capture the object handed to exposeInMainWorld, then
+ * assert each method routes to the correct ipcRenderer.invoke channel.
+ */
+
+const { exposeInMainWorldMock, invokeMock, onMock, removeListenerMock } = vi.hoisted(() => ({
+  exposeInMainWorldMock: vi.fn(),
+  invokeMock: vi.fn(async () => undefined),
+  onMock: vi.fn(),
+  removeListenerMock: vi.fn(),
+}));
+
+vi.mock('electron', () => ({
+  contextBridge: {
+    exposeInMainWorld: exposeInMainWorldMock,
+  },
+  ipcRenderer: {
+    invoke: invokeMock,
+    on: onMock,
+    removeListener: removeListenerMock,
+  },
+}));
+
+import '../preload';
+
+type ExposedApi = Record<string, (...args: unknown[]) => unknown>;
+
+let exposed: ExposedApi;
+
+describe('preload', () => {
+  it('exposes window.electronBrowser with the expected methods', () => {
+    expect(exposeInMainWorldMock).toHaveBeenCalledTimes(1);
+    expect(exposeInMainWorldMock).toHaveBeenCalledWith(
+      'electronBrowser',
+      expect.any(Object),
+    );
+    exposed = exposeInMainWorldMock.mock.calls[0][1] as ExposedApi;
+  });
+
+  it('browser control methods invoke the correct channels', async () => {
+    await exposed.navigate('https://example.com');
+    expect(invokeMock).toHaveBeenCalledWith('browser-navigate', 'https://example.com');
+
+    await exposed.goBack();
+    expect(invokeMock).toHaveBeenCalledWith('browser-go-back');
+
+    await exposed.goForward();
+    expect(invokeMock).toHaveBeenCalledWith('browser-go-forward');
+
+    await exposed.reload();
+    expect(invokeMock).toHaveBeenCalledWith('browser-reload');
+
+    await exposed.getURL();
+    expect(invokeMock).toHaveBeenCalledWith('browser-get-url');
+
+    await exposed.toggleDevTools();
+    expect(invokeMock).toHaveBeenCalledWith('browser-toggle-devtools');
+
+    await exposed.updateLayout(300);
+    expect(invokeMock).toHaveBeenCalledWith('browser-update-layout', 300);
+  });
+
+  it('tab management methods invoke the correct channels', async () => {
+    await exposed.createTab('https://example.com');
+    expect(invokeMock).toHaveBeenCalledWith('tab-create', 'https://example.com');
+
+    await exposed.closeTab('tab-1');
+    expect(invokeMock).toHaveBeenCalledWith('tab-close', 'tab-1');
+
+    await exposed.switchTab('tab-2');
+    expect(invokeMock).toHaveBeenCalledWith('tab-switch', 'tab-2');
+
+    await exposed.getTabList();
+    expect(invokeMock).toHaveBeenCalledWith('tab-get-list');
+  });
+
+  it('model methods invoke the correct channels', async () => {
+    await exposed.listProviderModels('ollama');
+    expect(invokeMock).toHaveBeenCalledWith('provider-list-models', 'ollama');
+  });
+
+  it('event subscription methods wire ipcRenderer.on and return an unsubscribe fn', () => {
+    invokeMock.mockClear();
+
+    const unsubTabs = exposed.onTabsUpdated(vi.fn()) as () => void;
+    expect(onMock).toHaveBeenCalledWith('tabs-list', expect.any(Function));
+    expect(typeof unsubTabs).toBe('function');
+    unsubTabs();
+    expect(removeListenerMock).toHaveBeenCalledWith('tabs-list', expect.any(Function));
+
+    const unsubTab = exposed.onTabUpdated(vi.fn()) as () => void;
+    expect(onMock).toHaveBeenCalledWith('tab-updated', expect.any(Function));
+    unsubTab();
+
+    const unsubMsgs = exposed.onTabMessagesUpdated(vi.fn()) as () => void;
+    expect(onMock).toHaveBeenCalledWith('tab-messages-updated', expect.any(Function));
+    unsubMsgs();
+
+    const unsubPermission = exposed.onPermissionRequest(vi.fn()) as () => void;
+    expect(onMock).toHaveBeenCalledWith('agent-permission-request', expect.any(Function));
+    unsubPermission();
+  });
+
+  it('resolves permission decisions through IPC', async () => {
+    await exposed.resolvePermission('permission-1', true);
+    expect(invokeMock).toHaveBeenCalledWith('agent-permission-resolve', { requestId: 'permission-1', approved: true });
+  });
+});

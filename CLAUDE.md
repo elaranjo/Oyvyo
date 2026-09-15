@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Ybytu (package name `ybytu`, repo dir `Aether-Browser`) — an Electron-based browser shell that lets AI agents observe and act on web content. UI is React, agent orchestration is TypeScript, browser control goes over Chrome DevTools Protocol (CDP).
 
-Real HID (hardware input device) integration is **not implemented** — `src/ai/ai_control_mode.ts` is a stub. Do not wire up real `uinput`/`IOHIDFamily`/`ViGEm` drivers without an explicit, separate security review.
+`AIControl` (`src/ai/ai_control_mode.ts`) uses **robotjs** for real system input (mouse/teclado a nível de SO) via `require('robotjs')`, activated only after explicit user consent (the "Enable AI Control" toggle + modal confirmation, recorded in `/logs/consent-*.json`). Native drivers `uinput`/`IOHIDFamily`/`ViGEm` remain **not implemented** — do not wire them up without an explicit, separate security review.
 
 ## Commands
 

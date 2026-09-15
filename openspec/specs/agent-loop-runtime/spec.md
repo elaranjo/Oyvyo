@@ -1,0 +1,72 @@
+## Purpose
+
+Define um ciclo de agente observável e limitado, capaz de decidir ações com contexto atualizado, executar somente ações autorizadas, verificar evidências e continuar ou encerrar sem falso sucesso.
+
+## Requirements
+
+### Requirement: Ciclo de decisão e observação
+O runtime SHALL executar as fases de montar contexto, obter decisão estruturada, validar comandos, autorizar, executar, observar resultados e decidir entre continuar ou finalizar. A decisão de continuação SHALL usar o estado reconciliado dos passos, e não apenas o `currentStep` informado pelo modelo.
+
+#### Scenario: Ação concluída com continuação
+- **WHEN** comandos válidos de um passo são autorizados e sua evidência confirma o critério
+- **THEN** o runtime marca o passo como concluído, atualiza a observação e consulta o modelo para o próximo passo pendente
+
+#### Scenario: Resposta informativa sem ações
+- **WHEN** o modelo retorna uma resposta válida sem comandos e sem trabalho pendente
+- **THEN** o runtime encerra com sucesso sem executar ação no navegador
+
+#### Scenario: Ciclo completo
+- **WHEN** uma interação recebe uma solicitação executável
+- **THEN** o runtime percorre contexto, decisão, validação, autorização, execução e observação
+
+#### Scenario: Decisão baseada em página atual
+- **WHEN** o modelo precisa escolher uma ação
+- **THEN** recebe conteúdo, regiões, elementos, estados e referências da observação atual
+
+#### Scenario: Estado alterado sem navegação
+- **WHEN** uma ação altera um componente sem mudar a URL
+- **THEN** o runtime atualiza o contexto antes de pedir o próximo comando
+
+### Requirement: Resultado estruturado de ferramenta
+Cada comando executado SHALL produzir resultado com estado, tentativa, timestamps, erro e evidência quando aplicável, disponível para a próxima decisão. A evidência SHALL distinguir execução confirmada, falha e estado inconclusivo da página.
+
+#### Scenario: Resultado disponível
+- **WHEN** um comando termina
+- **THEN** a próxima decisão recebe seu estado, tentativa, timestamps e evidência
+
+#### Scenario: Ação confirmada por estado
+- **WHEN** a ação é executada e o snapshot posterior confirma a mudança esperada
+- **THEN** o resultado fica como sucesso com evidência do estado
+
+#### Scenario: Ação sem evidência suficiente
+- **WHEN** a execução termina mas não é possível observar o efeito
+- **THEN** o resultado fica inconclusivo e não avança silenciosamente um passo dependente
+
+### Requirement: Limites e abortamento seguro
+O runtime SHALL impor limites de rounds, retries por comando e repetições de passo, mas uma repetição detectada SHALL ser tratada primeiro como correção de prompt; o loop somente aborta quando a correção falhar ou outro limite terminal for atingido.
+
+#### Scenario: Modelo em loop
+- **WHEN** o modelo continua repetindo um passo já concluído após receber o próximo passo exigido
+- **THEN** o runtime aborta, preserva o histórico e informa que a tarefa não foi concluída
+
+#### Scenario: Cancelamento ou perda de conexão
+- **WHEN** o usuário cancela ou o alvo CDP fica indisponível
+- **THEN** nenhuma nova ação é iniciada e o estado final é `cancelled` ou `failed`
+
+#### Scenario: Limite atingido
+- **WHEN** um limite operacional é atingido
+- **THEN** o runtime encerra com estado explícito e não executa ações adicionais
+
+### Requirement: Progresso incremental
+O runtime SHALL emitir eventos ordenados de fases, comandos, retry, permissão, compactação e conclusão.
+
+#### Scenario: Eventos ordenados
+- **WHEN** o runtime processa uma rodada
+- **THEN** emite eventos observáveis na ordem das fases executadas
+
+### Requirement: Contexto com compactação
+O runtime SHALL medir o contexto, preservar objetivo, plano, mensagem atual e resultados recentes, compactando antes de exceder o orçamento.
+
+#### Scenario: Contexto excedente
+- **WHEN** o contexto se aproxima do orçamento
+- **THEN** o runtime compacta dados antigos e preserva objetivo, plano e resultados recentes

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Complex Page Fixture</title>
+  <style>
+    body { font-family: sans-serif; padding: 20px; }
+    .adjacent-container { display: flex; gap: 4px; margin-top: 20px; }
+    .btn { padding: 4px 8px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h1>Test Page</h1>
+  <button id="regular-btn">Regular Button</button>
+  <a href="#test" id="regular-link">Test Link</a>
+
+  <!-- Custom element with Shadow DOM -->
+  <div id="shadow-host"></div>
+
+  <!-- Adjacent compact buttons for anti-collision test -->
+  <div class="adjacent-container">
+    <button id="adj-1" class="btn">Btn 1</button>
+    <button id="adj-2" class="btn">Btn 2</button>
+    <button id="adj-3" class="btn">Btn 3</button>
+  </div>
+
+  <!-- Accessible iframe fixture -->
+  <iframe id="test-frame" srcdoc="
+    <html>
+      <body>
+        <button id='frame-btn'>Frame Button</button>
+        <input id='frame-input' type='text' placeholder='Inside Frame' />
+      </body>
+    </html>
+  "></iframe>
+
+  <script>
+    // Attach Shadow DOM
+    const host = document.getElementById('shadow-host');
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.innerHTML = `
+      <div class="shadow-inner">
+        <button id="shadow-btn">Shadow Button</button>
+        <input id="shadow-input" type="text" placeholder="Inside Shadow" />
+      </div>
+    `;
+  </script>
+</body>
+</html>

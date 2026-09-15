@@ -1,4 +1,5 @@
 import { Ollama } from 'ollama';
+import { ModelClient, ModelChatRequest, ModelGenerateRequest, ModelResult, ModelStreamEvent } from './model_client';
 
 export interface OllamaClientOptions {
   baseUrl: string;
@@ -8,36 +9,7 @@ export interface OllamaClientOptions {
   apiKey?: string;
 }
 
-export interface OllamaGenerateRequest {
-  prompt: string;
-  model?: string;
-  stream?: boolean;
-  options?: Record<string, unknown>;
-  format?: string;
-}
-
-export interface OllamaGenerateResult {
-  response: string;
-}
-
-export interface OllamaChatMessage {
-  role: 'user' | 'assistant' | 'system';
-  content: string;
-}
-
-export interface OllamaChatRequest {
-  model?: string;
-  messages: OllamaChatMessage[];
-  stream?: boolean;
-  options?: Record<string, unknown>;
-  format?: string;
-}
-
-export interface OllamaChatResult {
-  response: string;
-}
-
-export class OllamaClient {
+export class OllamaClient implements ModelClient {
   private baseUrl: string;
   private defaultModel: string;
   private defaultStream: boolean;
@@ -86,9 +58,9 @@ export class OllamaClient {
     }
   }
 
-  public async generate(request: OllamaGenerateRequest): Promise<OllamaGenerateResult> {
+  public async generate(request: ModelGenerateRequest): Promise<ModelResult> {
     const model = request.model ?? this.defaultModel;
-    const stream = request.stream ?? this.defaultStream;
+    const stream = this.defaultStream;
     const mergedOptions = {
       ...this.defaultOptions,
       ...(request.options ?? {}),
@@ -134,9 +106,9 @@ export class OllamaClient {
     }
   }
 
-  public async chat(request: OllamaChatRequest): Promise<OllamaChatResult> {
+  public async chat(request: ModelChatRequest): Promise<ModelResult> {
     const model = request.model ?? this.defaultModel;
-    const stream = request.stream ?? this.defaultStream;
+    const stream = this.defaultStream;
     const mergedOptions = {
       ...this.defaultOptions,
       ...(request.options ?? {}),
@@ -180,6 +152,24 @@ export class OllamaClient {
         error instanceof Error ? error.message : typeof error === 'string' ? error : 'Unknown error';
       throw new Error(`[OllamaClient] ${message}`);
     }
+  }
+
+  public async *stream(request: ModelChatRequest | ModelGenerateRequest): AsyncIterable<ModelStreamEvent> {
+    const model = request.model ?? this.defaultModel;
+    const options = Object.keys({ ...this.defaultOptions, ...(request.options ?? {}) }).length > 0
+      ? { ...this.defaultOptions, ...(request.options ?? {}) } : undefined;
+    const response = 'messages' in request
+      ? await this.client.chat({ model, messages: request.messages, stream: true, options, format: request.format })
+      : await this.client.generate({ model, prompt: request.prompt, stream: true, options, format: request.format });
+    let aggregate = '';
+    for await (const part of response as any) {
+      const text = 'message' in part ? part.message?.content : part.response;
+      if (typeof text === 'string' && text) {
+        aggregate += text;
+        yield { type: 'delta', text };
+      }
+    }
+    yield { type: 'complete', text: aggregate };
   }
 
   public async listModels(): Promise<string[]> {

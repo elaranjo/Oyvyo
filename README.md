@@ -5,9 +5,9 @@ Ybytu is an experimental scaffold that wraps Chromium (via CEF or an Electron fa
 - A sidebar UI with chat and settings panels powered by React.
 - An agent layer (controller/action/perception/planning) ready to consume instructions from models or human operators.
 - A Chrome DevTools Protocol bridge for DOM-level “human” interaction.
-- Stubbed HID control interfaces that can later be replaced with audited drivers for physical input devices.
+- Real system input via `robotjs` (mouse/keyboard at the OS level) for AI control, enabled only after explicit user consent.
 
-> **Important:** HID drivers are **not** implemented. The repository only provides TypeScript interfaces and stub methods. Real integrations must be performed offline with explicit review and user consent.
+> **Important:** Real system input via `robotjs` is **active** but only after explicit user consent (the "Enable AI Control" toggle + modal confirmation, recorded in `/logs/consent-*.json`). Native HID drivers (`uinput`/`IOHIDFamily`/`ViGEm`) remain **not implemented**; wiring them up requires explicit, separate offline review.
 
 ## Project Layout
 
@@ -108,9 +108,23 @@ npm start   # launches dist/main.js (Electron fallback); ensure Chromium CDP is 
 The control panel exposes:
 
 - **Chat Panel** – send prompts to the controller agent, stream status updates, display chat history.
-- **Settings Panel** – configure Ollama endpoint and model names per agent, toggle DOM-level “human interaction”, and (with explicit confirmation) enable the AI control mode.
 
-When the “Enable AI Control (HID)” switch is turned on, the UI:
+### Agent loop rollout
+
+#### Troubleshooting: loop interrompido após repetir um passo
+
+Quando o agente exibe “não conseguiu avançar para o próximo passo”, verifique primeiro os eventos `step-completed`, `step-repeated` e `next-step-requested` no log da sessão. Isso indica falha de progressão ou de evidência, não necessariamente falha do navegador.
+
+- Erros `trust_store_mac`, `Autofill.enable` e `Diretório de ícones não encontrado` são avisos de infraestrutura do Chromium/build e não explicam, por si só, a repetição do passo.
+- Se o `type`/submit aparece como executado, mas o passo não é confirmado, confira se URL, conteúdo ou DOM mudaram e se os marks foram renovados antes do `clickId` seguinte.
+- IDs visuais antigos devem ser rejeitados; reinicie a observação antes de tentar o terceiro resultado.
+
+The agent loop uses visual Set-of-Marks targeting, structured command results, bounded retries/rounds, optional model streaming, and explicit confirmation for mutating actions. Read-only CDP probes may run concurrently up to the configured limit; browser mutations remain serialized. If confirmation expires or the context cannot be compacted, the interaction fails explicitly and does not continue with an unverified action.
+
+The compatibility path can be controlled with `YBYTU_AGENT_RUNTIME_LEGACY=true` during rollout. The default path is the guarded runtime; rollback consists of restarting with the compatibility flag and preserving the existing session log.
+- **Settings Panel** – configure Ollama endpoint and model names per agent, toggle DOM-level “human interaction”, and (with explicit confirmation) enable the AI control mode (real system input via `robotjs`).
+
+When the “Enable AI Control” switch is turned on, the UI:
 
 1. Requests explicit confirmation via a modal dialog.
 2. Stores the consent timestamp in `localStorage`.
@@ -134,7 +148,8 @@ The default settings page provides placeholders for controller, perception, acti
 
 ## Security & Safety Notes
 
-- The `AIControl` class is a **stub**. Replace its methods with audited integrations:
+- Real system input (`robotjs`) lets `AIControl` move the mouse and type at the OS level, outside the browser. It is enabled only after explicit user consent (toggle + modal confirmation, logged under `/logs/consent-*.json`) and defaults to `USER` mode. Never rely on it without consent.
+- The native HID drivers are **not** implemented — `uinput` (Linux), `IOHIDFamily` (macOS) and `ViGEm` (Windows) each require a separate, offline security review before wiring up:
   - Linux: `uinput`
   - macOS: `IOHIDFamily`
   - Windows: `ViGEm`
@@ -168,7 +183,7 @@ This connects to CDP, moves the mouse, performs a click, types sample text and b
 
 ## Next Steps / TODOs
 
-- Implement audited HID integrations offline by replacing the stubs in `src/ai/ai_control_mode.ts`.
+- Wire up native HID integrations (`uinput`/`IOHIDFamily`/`ViGEm`) offline, with explicit security review, to replace the `robotjs`-based system input.
 - Integrate OCR / vision models for semantic DOM targeting.
 - Add perception feedback loops and planning agent orchestration.
 - Replace the Electron fallback with a native CEF harness when available.

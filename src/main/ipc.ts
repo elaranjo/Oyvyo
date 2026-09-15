@@ -1,0 +1,260 @@
+import { ipcMain } from 'electron';
+import type { BrowserWindow } from 'electron';
+import { t } from '../i18n/i18n';
+import type { ModelProvider } from '../ai/model_client';
+import { detectBrowsers, importBrowserData, BrowserProfile } from '../browserImporter';
+import { settingsCache, getClientForProvider } from './settings';
+import { handleChatInput } from './chat';
+import {
+  createTab,
+  switchToTab,
+  closeTab,
+  getActiveTab,
+  getActiveTabId,
+  getBrowserTabs,
+  setPanelWidth,
+  TOOLBAR_HEIGHT,
+} from './tabs';
+import type { AgentExtensions } from '../main';
+import { sharedPermissionManager } from '../agents/agent_permissions';
+
+export interface IpcDeps {
+  getMainWindow: () => BrowserWindow | null;
+  getExtensions: () => AgentExtensions | null;
+  getBrowserManager?: () => any;
+}
+
+export function registerIpcHandlers(deps: IpcDeps): void {
+  const { getMainWindow, getExtensions, getBrowserManager } = deps;
+  sharedPermissionManager.setRequestHandler((request) => getMainWindow()?.webContents.send('agent-permission-request', request));
+
+  // IPC handlers for tab management
+  ipcMain.handle('tab-create', async (_event, url?: string) => {
+    const tabId = createTab(url);
+    switchToTab(tabId);
+    const mainWindow = getMainWindow();
+
+    const tab = getBrowserTabs().get(tabId);
+    if (tab && mainWindow) {
+      const tabs = Array.from(getBrowserTabs().values()).map(t => ({
+        id: t.id,
+        url: t.url,
+        title: t.title,
+      }));
+      mainWindow.webContents.send('tabs-list', { tabs, activeTabId: tabId });
+    }
+
+    return { success: true, tabId };
+  });
+
+  ipcMain.handle('tab-close', async (_event, tabId: string) => {
+    closeTab(tabId);
+    const mainWindow = getMainWindow();
+
+    if (getBrowserTabs().size === 0) {
+      return { success: true };
+    }
+
+    // If we closed the active tab, switch to another one
+    if (getActiveTabId() === null && getBrowserTabs().size > 0) {
+      const firstTab = Array.from(getBrowserTabs().keys())[0];
+      switchToTab(firstTab);
+    }
+
+    if (mainWindow) {
+      const tabs = Array.from(getBrowserTabs().values()).map(t => ({
+        id: t.id,
+        url: t.url,
+        title: t.title,
+      }));
+      mainWindow.webContents.send('tabs-list', { tabs, activeTabId: getActiveTabId() });
+    }
+
+    return { success: true };
+  });
+
+  ipcMain.handle('tab-switch', async (_event, tabId: string) => {
+    switchToTab(tabId);
+    const mainWindow = getMainWindow();
+
+    // Send updated tab list with new active tab
+    if (mainWindow) {
+      const tabs = Array.from(getBrowserTabs().values()).map(t => ({
+        id: t.id,
+        url: t.url,
+        title: t.title,
+      }));
+      mainWindow.webContents.send('tabs-list', { tabs, activeTabId: tabId });
+    }
+
+    return { success: true };
+  });
+
+  ipcMain.handle('tab-get-list', async () => {
+    const tabs = Array.from(getBrowserTabs().values()).map(t => ({
+      id: t.id,
+      url: t.url,
+      title: t.title,
+    }));
+    return { tabs, activeTabId: getActiveTabId() };
+  });
+
+  // IPC handlers for tab-specific chat
+  ipcMain.handle('ollama-list-models', async () => {
+    const extensions = getExtensions();
+    if (!extensions?.ollamaClient) {
+      return { success: false, error: t('error.ollama_client_not_initialized', undefined, settingsCache.language as any) };
+    }
+    try {
+      const models = await extensions.ollamaClient.listModels();
+      return { success: true, models };
+    } catch (error) {
+      return { success: false, error: String(error) };
+    }
+  });
+
+  // Modelos do provider ativo — sempre dinâmico via listModels() do provider.
+  ipcMain.handle('provider-list-models', async (_event, provider?: ModelProvider) => {
+    const target = provider ?? settingsCache.provider;
+    const client = getClientForProvider(target);
+    if (!client) {
+      return {
+        success: false,
+        provider: target,
+        error: t('error.provider_not_configured', { provider: target }, settingsCache.language as any),
+      };
+    }
+    try {
+      const models = typeof client.listModels === 'function' ? await client.listModels() : [];
+      return { success: true, provider: target, models };
+    } catch (error) {
+      return { success: false, provider: target, error: String(error) };
+    }
+  });
+
+  // IPC handlers for browser control (active tab)
+  ipcMain.handle('browser-navigate', async (_event, url: string) => {
+    const tab = getActiveTab();
+    if (tab) {
+      await tab.view.webContents.loadURL(url);
+      return { success: true };
+    }
+    return { success: false };
+  });
+
+  ipcMain.handle('browser-go-back', async () => {
+    const tab = getActiveTab();
+    if (tab && tab.view.webContents.canGoBack()) {
+      tab.view.webContents.goBack();
+      return { success: true };
+    }
+    return { success: false };
+  });
+
+  ipcMain.handle('browser-go-forward', async () => {
+    const tab = getActiveTab();
+    if (tab && tab.view.webContents.canGoForward()) {
+      tab.view.webContents.goForward();
+      return { success: true };
+    }
+    return { success: false };
+  });
+
+  ipcMain.handle('browser-reload', async () => {
+    const tab = getActiveTab();
+    if (tab) {
+      tab.view.webContents.reload();
+      return { success: true };
+    }
+    return { success: false };
+  });
+
+  ipcMain.handle('browser-get-url', async () => {
+    const tab = getActiveTab();
+    if (tab) {
+      return { url: tab.view.webContents.getURL() };
+    }
+    return { url: '' };
+  });
+
+  // Handler to update BrowserView bounds when panel changes
+  ipcMain.handle('browser-update-layout', async (_event, panelWidth: number) => {
+    // Save current panel width
+    setPanelWidth(panelWidth);
+
+    const tab = getActiveTab();
+    const mainWindow = getMainWindow();
+    if (tab && mainWindow) {
+      const windowBounds = mainWindow.getContentBounds();
+
+      const newBounds = {
+        x: 0,
+        y: TOOLBAR_HEIGHT,
+        width: windowBounds.width - panelWidth,
+        height: windowBounds.height - TOOLBAR_HEIGHT,
+      };
+
+      tab.view.setBounds(newBounds);
+      return { success: true };
+    }
+    return { success: false };
+  });
+
+  ipcMain.handle('browser-toggle-devtools', async () => {
+    const tab = getActiveTab();
+    if (tab) {
+      if (tab.view.webContents.isDevToolsOpened()) {
+        tab.view.webContents.closeDevTools();
+      } else {
+        tab.view.webContents.openDevTools({ mode: 'detach' });
+      }
+      return { success: true, isOpen: tab.view.webContents.isDevToolsOpened() };
+    }
+    return { success: false };
+  });
+
+  // Browser import handlers
+  ipcMain.handle('browser-import-detect', async () => {
+    try {
+      const browsers = detectBrowsers();
+      return { success: true, browsers };
+    } catch (error) {
+      console.error('[BrowserImport] Error detecting browsers:', error);
+      return { success: false, error: String(error) };
+    }
+  });
+
+  ipcMain.handle('browser-import-data', async (_event, profile: BrowserProfile) => {
+    try {
+      const data = await importBrowserData(profile);
+      return { success: true, data };
+    } catch (error) {
+      console.error('[BrowserImport] Error importing data:', error);
+      return { success: false, error: String(error) };
+    }
+  });
+
+  // Agent Chat and Status via IPC
+  ipcMain.handle('agent-send-chat', async (_event, text: string) => {
+    return handleChatInput(text);
+  });
+
+  ipcMain.handle('agent-check-cdp', async () => {
+    const bm = getBrowserManager?.() ?? getExtensions()?.browserManager;
+    const connected = bm ? !!(await bm.ensureConnection()) : false;
+    return { connected };
+  });
+
+  ipcMain.handle('agent-get-status', async () => {
+    const ext = getExtensions();
+    return {
+      busy: ext?.isBusy ?? false,
+      mode: ext?.aiControl.getMode() ?? 'USER',
+    };
+  });
+
+  ipcMain.handle('agent-permission-resolve', async (_event, payload: { requestId?: string; approved?: boolean }) => {
+    if (!payload?.requestId || typeof payload.approved !== 'boolean') return { success: false };
+    return { success: sharedPermissionManager.resolve(payload.requestId, payload.approved) };
+  });
+}

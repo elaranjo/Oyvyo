@@ -64,6 +64,11 @@
   --text-secondary: rgba(11, 45, 54, 0.75);
   --text-tertiary: rgba(11, 45, 54, 0.55);
   --border-color: rgba(255, 255, 255, 0.45);
+
+  /* Status indicator colors */
+  --success: #2E9E5B;
+  --warning: #E5A63B;
+  --danger: #D64545;
   
   /* Hierarchy Levels */
   --bg-level-0: #F2FBFF;  /* Base - Browser View */
@@ -445,6 +450,25 @@ body {
   align-items: center;
 }
 
+.browser-view__cdp-indicator {
+  width: 10px;
+  height: 10px;
+  min-width: 10px;
+  border-radius: 50%;
+  background-color: var(--text-tertiary);
+  flex-shrink: 0;
+}
+
+.browser-view__cdp-indicator--connected {
+  background-color: var(--success);
+  box-shadow: 0 0 6px var(--success);
+}
+
+.browser-view__cdp-indicator--disconnected {
+  background-color: var(--danger);
+  box-shadow: 0 0 6px var(--danger);
+}
+
 .browser-view__nav-button {
   width: 36px;
   height: 36px;
@@ -779,9 +803,7 @@ body {
 
 .chat-panel__status-indicator--busy {
   background-color: var(--warning);
-}
-
-.chat-panel__meta {
+}.chat-panel__meta {
   margin: 0.25rem 0;
   font-size: 0.75rem;
   color: var(--text-tertiary);

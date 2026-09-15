@@ -1,7 +1,7 @@
 import CDP, { type Client } from 'chrome-remote-interface';
 import { t } from '../i18n/i18n';
 
-type TargetDescriptor = Awaited<ReturnType<typeof CDP.List>> extends (infer U)[]
+export type TargetDescriptor = Awaited<ReturnType<typeof CDP.List>> extends (infer U)[]
   ? U
   : never;
 
@@ -12,12 +12,21 @@ export interface BrowserManagerOptions {
   connectRetryDelayMs?: number;
 }
 
+export interface TargetHint {
+  url?: string;
+  title?: string;
+  targetId?: string;
+}
+
 /**
- * BrowserManager wraps chrome-remote-interface to provide a single point of
- * access to the DevTools Protocol target that the agents operate on.
+ * BrowserManager wraps chrome-remote-interface to provide dynamic access
+ * to the DevTools Protocol target that agents operate on, supporting active tab
+ * retargeting, network/DOM stabilization, and lifecycle monitoring.
  */
 export class BrowserManager {
   private client?: Client;
+  private currentTabId?: string;
+  private currentTargetId?: string;
   private readonly host: string;
   private readonly port: number;
   private readonly maxConnectAttempts: number;
@@ -30,8 +39,51 @@ export class BrowserManager {
     this.connectRetryDelayMs = options.connectRetryDelayMs ?? 250;
   }
 
+  public getCurrentTabId(): string | undefined {
+    return this.currentTabId;
+  }
+
+  public getCurrentTargetId(): string | undefined {
+    return this.currentTargetId;
+  }
+
+  public async listTargets(): Promise<TargetDescriptor[]> {
+    try {
+      const targets = (await CDP.List({
+        host: this.host,
+        port: this.port,
+      })) as TargetDescriptor[];
+      return Array.isArray(targets) ? targets : [];
+    } catch (error) {
+      console.warn('[BrowserManager] Failed to list targets:', error);
+      return [];
+    }
+  }
+
+  public async targetPage(): Promise<TargetDescriptor | undefined> {
+    const targets = await this.listTargets();
+    if (this.currentTargetId) {
+      const matched = targets.find((t) => (t as any).id === this.currentTargetId);
+      if (matched && this.isAgentPageTarget(matched)) return matched;
+    }
+    const candidates = targets.filter((target) => this.isAgentPageTarget(target));
+    // Sem correspondência explícita, uma escolha entre várias páginas também
+    // é insegura: o agente poderia marcar uma aba diferente da ativa.
+    return candidates.length === 1 ? candidates[0] : undefined;
+  }
+
+  private isAgentPageTarget(target: TargetDescriptor): boolean {
+    if (target.type !== 'page' || !target.webSocketDebuggerUrl) return false;
+    const url = target.url ?? '';
+    return !url.startsWith('devtools://') && !url.startsWith('chrome-devtools://') &&
+      !url.startsWith('file://') && !url.startsWith('data:') && url !== 'about:blank';
+  }
+
+  /**
+   * Connects to a target. If tabId is specified or previously set, attaches to that tab.
+   */
   public async connect(): Promise<Client | undefined> {
-    // If client exists, check if it's actually alive
+    // If client exists and is alive, return it
     if (this.client) {
       try {
         await this.client.Runtime.evaluate({
@@ -56,6 +108,7 @@ export class BrowserManager {
           if (!endpoint) {
             lastError = new Error('Target missing webSocketDebuggerUrl.');
           } else {
+            this.currentTargetId = (target as any).id;
             this.client = await CDP({
               host: this.host,
               port: this.port,
@@ -68,6 +121,7 @@ export class BrowserManager {
               this.client = undefined;
             });
 
+            await this.setupTargetListeners();
             return this.client;
           }
         }
@@ -80,7 +134,6 @@ export class BrowserManager {
       }
     }
 
-    // eslint-disable-next-line no-console
     console.warn(
       `[BrowserManager] Failed to connect to CDP at ws://${this.host}:${this.port} after ${this.maxConnectAttempts} attempts`,
       lastError,
@@ -88,21 +141,123 @@ export class BrowserManager {
     return undefined;
   }
 
-  public async ensureConnection(): Promise<Client | undefined> {
-    return this.connect();
-  }
+  /**
+   * Dynamically retargets CDP to a specific tab.
+   */
+  public async attachToTab(
+    tabId: string,
+    hint?: TargetHint | TargetDescriptor,
+  ): Promise<Client | undefined> {
+    if (this.currentTabId === tabId && this.client) {
+      try {
+        await this.client.Runtime.evaluate({
+          expression: "'ping'",
+          awaitPromise: true,
+        });
+        return this.client;
+      } catch {
+        this.client = undefined;
+      }
+    }
 
-  public async targetPage(): Promise<TargetDescriptor | undefined> {
-    try {
-      const targets = (await CDP.List({
-        host: this.host,
-        port: this.port,
-      })) as TargetDescriptor[];
-      return targets.find((target) => target.type === 'page') ?? targets[0];
-    } catch (error) {
-      console.warn('[BrowserManager] Failed to list targets:', error);
+    this.currentTabId = tabId;
+
+    let matchedTarget: TargetDescriptor | undefined;
+    const hintedTarget = hint && typeof (hint as any).webSocketDebuggerUrl === 'string'
+      ? hint as TargetDescriptor
+      : undefined;
+    const targetHint = hint && !hintedTarget ? hint as TargetHint : undefined;
+
+    // did-navigate pode chegar alguns ms antes de CDP.List refletir a nova
+    // URL. Tentar novamente evita fechar o cliente válido durante essa janela.
+    for (let attempt = 0; attempt < 20 && !matchedTarget; attempt += 1) {
+      const targets = await this.listTargets();
+      if (hintedTarget && this.isAgentPageTarget(hintedTarget)) {
+        matchedTarget = targets.find((t) => (t as any).id === (hintedTarget as any).id) ?? hintedTarget;
+      } else if (targetHint) {
+        if (targetHint.targetId) {
+          matchedTarget = targets.find((t) => this.isAgentPageTarget(t) && (t as any).id === targetHint.targetId);
+        }
+        if (!matchedTarget && targetHint.url) {
+          matchedTarget = targets.find((t) => this.isAgentPageTarget(t) && t.url === targetHint.url);
+        }
+        if (!matchedTarget && targetHint.title) {
+          matchedTarget = targets.find((t) => this.isAgentPageTarget(t) && t.title === targetHint.title);
+        }
+      } else {
+        // Nunca escolher outro documento como fallback: isso injeta SoM no
+        // BrowserWindow/DevTools quando a aba ainda está carregando.
+        const candidates = targets.filter((t) => this.isAgentPageTarget(t));
+        if (candidates.length === 1) matchedTarget = candidates[0];
+      }
+      if (!matchedTarget && attempt < 19) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    }
+
+    if (!matchedTarget || !matchedTarget.webSocketDebuggerUrl) {
+      console.warn(`[BrowserManager] No matching target found for tab ${tabId}`);
       return undefined;
     }
+
+    if (this.client) {
+      try {
+        await this.client.close();
+      } catch (err) {
+        console.warn('[BrowserManager] Error closing previous tab client:', err);
+      }
+      this.client = undefined;
+    }
+
+    this.currentTargetId = (matchedTarget as any).id;
+
+    try {
+      this.client = await CDP({
+        host: this.host,
+        port: this.port,
+        target: matchedTarget.webSocketDebuggerUrl,
+      });
+
+      this.client.on('disconnect', () => {
+        console.warn(t('browserManager.cdp_disconnected'));
+        this.client = undefined;
+      });
+
+      await this.setupTargetListeners();
+      return this.client;
+    } catch (error) {
+      console.error(`[BrowserManager] Failed to attach to tab ${tabId}:`, error);
+      this.client = undefined;
+      return undefined;
+    }
+  }
+
+  private async setupTargetListeners(): Promise<void> {
+    if (!this.client) return;
+
+    try {
+      const targetApi = this.client.Target as any;
+      if (targetApi) {
+        if (typeof targetApi.setDiscoverTargets === 'function') {
+          await targetApi.setDiscoverTargets({ discover: true });
+        }
+        if (typeof targetApi.targetDestroyed === 'function') {
+          targetApi.targetDestroyed(({ targetId }: { targetId: string }) => {
+            if (targetId === this.currentTargetId) {
+              console.warn(`[BrowserManager] Target ${targetId} for current tab destroyed`);
+              this.client = undefined;
+              this.currentTargetId = undefined;
+            }
+          });
+        }
+      }
+    } catch {
+      // Ignore if Target domain is restricted on sub-targets
+    }
+  }
+
+  public async ensureConnection(): Promise<Client | undefined> {
+    return this.connect();
   }
 
   public getCDP(): Client | undefined {
@@ -135,7 +290,6 @@ export class BrowserManager {
     }
 
     try {
-      // 1. Encontrar o elemento usando DOM.querySelector
       const doc = await client.DOM.getDocument({ depth: 0 });
       const rootNodeId = doc.root.nodeId;
 
@@ -149,7 +303,6 @@ export class BrowserManager {
         return undefined;
       }
 
-      // 1.5. Garantir que o elemento seja visível rolando até ele
       try {
         await client.Runtime.evaluate({
           expression: `
@@ -164,23 +317,17 @@ export class BrowserManager {
           `,
           awaitPromise: true,
         });
-        // Pequeno atraso para o layout estabilizar se necessário
-        await new Promise(r => setTimeout(r, 50));
+        await new Promise((r) => setTimeout(r, 50));
       } catch (scrollError) {
         console.warn('[BrowserManager] Failed to scroll element into view:', scrollError);
       }
 
-      // 2. Tentar obter o modelo de caixa via CDP
       try {
         const { model } = await client.DOM.getBoxModel({ nodeId });
-        // content é [x1, y1, x2, y2, x3, y3, x4, y4]
         const x = (model.content[0] + model.content[4]) / 2;
         const y = (model.content[1] + model.content[5]) / 2;
         return { x, y };
       } catch (boxError) {
-        console.warn('[BrowserManager] CDP getBoxModel failed, falling back to JS:', boxError);
-
-        // 3. Fallback: Obter coordenadas via JS
         const rect = await client.Runtime.evaluate({
           expression: `
             (() => {
@@ -191,7 +338,7 @@ export class BrowserManager {
             })()
           `,
           awaitPromise: true,
-          returnByValue: true
+          returnByValue: true,
         });
 
         if (rect && rect.result && rect.result.value) {
@@ -211,10 +358,6 @@ export class BrowserManager {
     }
   }
 
-  /**
-   * Captura screenshot da página atual via CDP.
-   * Retorna PNG em base64 (sem prefixo data:), ou undefined sem conexão.
-   */
   public async captureScreenshot(): Promise<string | undefined> {
     const client = await this.ensureConnection();
     if (!client) {
@@ -229,10 +372,191 @@ export class BrowserManager {
     }
   }
 
+  /**
+   * Waits until pending network requests remain at 0 for idleTimeMs, or timeout occurs.
+   */
+  public async waitForNetworkIdle(
+    options: { idleTimeMs?: number; timeoutMs?: number } = {},
+  ): Promise<boolean> {
+    const client = await this.ensureConnection();
+    if (!client) return false;
+
+    const idleTimeMs = options.idleTimeMs ?? 500;
+    const timeoutMs = options.timeoutMs ?? 4000;
+
+    try {
+      await client.Network.enable();
+    } catch {
+      // Network domain may already be enabled
+    }
+
+    return new Promise<boolean>((resolve) => {
+      let pendingRequests = 0;
+      let idleTimer: NodeJS.Timeout | null = null;
+      let settled = false;
+
+      const cleanup = () => {
+        if (idleTimer) clearTimeout(idleTimer);
+        settled = true;
+      };
+
+      const overallTimeout = setTimeout(() => {
+        cleanup();
+        resolve(false);
+      }, timeoutMs);
+
+      const checkIdle = () => {
+        if (settled) return;
+        if (pendingRequests === 0) {
+          if (idleTimer) clearTimeout(idleTimer);
+          idleTimer = setTimeout(() => {
+            cleanup();
+            clearTimeout(overallTimeout);
+            resolve(true);
+          }, idleTimeMs);
+        } else {
+          if (idleTimer) {
+            clearTimeout(idleTimer);
+            idleTimer = null;
+          }
+        }
+      };
+
+      if (client.Network?.requestWillBeSent) {
+        client.Network.requestWillBeSent(() => {
+          if (settled) return;
+          pendingRequests += 1;
+          checkIdle();
+        });
+      }
+
+      if (client.Network?.loadingFinished) {
+        client.Network.loadingFinished(() => {
+          if (settled) return;
+          pendingRequests = Math.max(0, pendingRequests - 1);
+          checkIdle();
+        });
+      }
+
+      if (client.Network?.loadingFailed) {
+        client.Network.loadingFailed(() => {
+          if (settled) return;
+          pendingRequests = Math.max(0, pendingRequests - 1);
+          checkIdle();
+        });
+      }
+
+      checkIdle();
+    });
+  }
+
+  /**
+   * Observes DOM mutations and waits for a period of silence (e.g. 200ms) without mutations.
+   */
+  public async waitForDomMutations(
+    options: { silenceMs?: number; timeoutMs?: number } = {},
+  ): Promise<boolean> {
+    const client = await this.ensureConnection();
+    if (!client) return false;
+
+    const silenceMs = options.silenceMs ?? 200;
+    const timeoutMs = options.timeoutMs ?? 3000;
+
+    try {
+      const evaluation = await client.Runtime.evaluate({
+        expression: `
+          new Promise((resolve) => {
+            let timer = null;
+            const timeout = setTimeout(() => {
+              if (observer) observer.disconnect();
+              resolve(false);
+            }, ${timeoutMs});
+
+            const resetTimer = () => {
+              if (timer) clearTimeout(timer);
+              timer = setTimeout(() => {
+                clearTimeout(timeout);
+                if (observer) observer.disconnect();
+                resolve(true);
+              }, ${silenceMs});
+            };
+
+            const observer = new MutationObserver(() => {
+              resetTimer();
+            });
+
+            observer.observe(document.documentElement || document.body, {
+              childList: true,
+              subtree: true,
+              attributes: true,
+              characterData: true,
+            });
+
+            resetTimer();
+          })
+        `,
+        awaitPromise: true,
+        returnByValue: true,
+      });
+
+      return Boolean(evaluation?.result?.value);
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Waits for layout and scroll position stability across consecutive animation frames.
+   */
+  public async waitForLayoutStability(timeoutMs = 1000): Promise<boolean> {
+    const client = await this.ensureConnection();
+    if (!client) return false;
+
+    try {
+      const result = await client.Runtime.evaluate({
+        expression: `
+          new Promise((resolve) => {
+            let frames = 0;
+            const check = () => {
+              frames++;
+              if (frames >= 3) {
+                resolve(true);
+                return;
+              }
+              requestAnimationFrame(check);
+            };
+            requestAnimationFrame(check);
+            setTimeout(() => resolve(false), ${timeoutMs});
+          })
+        `,
+        awaitPromise: true,
+        returnByValue: true,
+      });
+      return Boolean(result?.result?.value);
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Composite stabilization waiter for SPAs.
+   */
+  public async waitForStability(
+    options: { networkTimeoutMs?: number; mutationSilenceMs?: number } = {},
+  ): Promise<void> {
+    await Promise.all([
+      this.waitForNetworkIdle({ timeoutMs: options.networkTimeoutMs ?? 2500 }),
+      this.waitForDomMutations({ silenceMs: options.mutationSilenceMs ?? 200 }),
+    ]);
+    await this.waitForLayoutStability(800);
+  }
+
   public async disconnect(): Promise<void> {
     if (this.client) {
       await this.client.close();
       this.client = undefined;
+      this.currentTabId = undefined;
+      this.currentTargetId = undefined;
     }
   }
 }

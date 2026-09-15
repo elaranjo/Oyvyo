@@ -32,7 +32,6 @@ export interface VirtualDeviceController {
   initVirtualDevices(): Promise<void>;
   moveMouseRel(dx: number, dy: number): void;
   click(button: 'left' | 'right' | 'middle'): void;
-  typeKey(key: string): void;
   shutdown(): Promise<void>;
 }
 
@@ -44,6 +43,10 @@ export class AIControl implements VirtualDeviceController {
   private mode: ControlMode = 'USER';
   private robot: any = null;
 
+  constructor(initialRobot?: unknown) {
+    this.robot = initialRobot ?? null;
+  }
+
   public getMode(): ControlMode {
     return this.mode;
   }
@@ -53,6 +56,9 @@ export class AIControl implements VirtualDeviceController {
   }
 
   public async initVirtualDevices(): Promise<void> {
+    if (this.robot) {
+      return;
+    }
     try {
       this.robot = require('robotjs');
       console.info(t('ai.robotjs_initialized'));
@@ -67,8 +73,16 @@ export class AIControl implements VirtualDeviceController {
     }
   }
 
+  private assertRobot(): void {
+    if (!this.robot) {
+      throw new Error(
+        '[AIControl] robotjs não inicializado — chame initVirtualDevices() primeiro ou verifique a instalação',
+      );
+    }
+  }
+
   public moveMouseRel(dx: number, dy: number): void {
-    if (!this.robot) return;
+    this.assertRobot();
 
     try {
       const mouse = this.robot.getMousePos();
@@ -80,7 +94,7 @@ export class AIControl implements VirtualDeviceController {
   }
 
   public click(button: 'left' | 'right' | 'middle'): void {
-    if (!this.robot) return;
+    this.assertRobot();
 
     try {
       // Mapear botões se necessário, robotjs usa strings
@@ -88,25 +102,6 @@ export class AIControl implements VirtualDeviceController {
       console.info('[AIControl] click', { button });
     } catch (err) {
       console.error('[AIControl] click failed', err);
-    }
-  }
-
-  public typeKey(key: string): void {
-    if (!this.robot) return;
-
-    try {
-      // Mapeamento básico para teclas especiais pode ser necessário
-      const specialKeys: Record<string, string> = {
-        '\n': 'enter',
-        'Enter': 'enter',
-        'Initial': 'enter', // Comum em alguns contextos
-      };
-
-      const mappedKey = specialKeys[key] || key;
-      this.robot.keyTap(mappedKey);
-      console.info('[AIControl] typeKey', { key, mappedKey });
-    } catch (err) {
-      console.error('[AIControl] typeKey failed', err);
     }
   }
 

@@ -1,12 +1,17 @@
 import type { ActionAgent, ActionCommand } from '../agents/action_agent';
 import type { BrowserManager } from '../core/browser_manager';
-import type { OllamaClient } from './ollama_client';
+import type { ModelClient } from './model_client';
+import type { LocalModels } from './local_models';
+import type { PageUnderstandingService } from './page_understanding_service';
 import { t } from '../i18n/i18n';
+import { compactContext, createAgentLoopState, reconcileStepProgress, type StepProgressState, type ToolResult } from '../agents/agent_loop_runtime';
 
 const ALLOWED_COMMAND_TYPES: ActionCommand['type'][] = [
   'click',
-
   'clickId',
+  'hover',
+  'selectOption',
+  'keyPress',
   'move',
   'scroll',
   'replaceText',
@@ -60,6 +65,9 @@ export const AGENT_RESPONSE_SCHEMA: Record<string, unknown> = {
               url: { type: 'string' },
               id: { type: 'integer' },
               text: { type: 'string' },
+              value: { type: 'string' },
+              key: { type: 'string' },
+              modifiers: { type: 'integer' },
               submit: { type: 'boolean' },
               amount: { type: 'number' },
               x: { type: 'number' },
@@ -91,24 +99,31 @@ export interface ParsedAgentResponse {
 }
 
 export interface CommandVerificationResult {
-  outcome: 'passed' | 'failed' | 'skipped';
+  outcome: 'passed' | 'failed' | 'inconclusive' | 'skipped';
   detail: string;
 }
 
 export interface CommandExecutionSummary {
   command: ActionCommand;
-  result: 'success' | 'error';
+  result: 'success' | 'error' | 'denied';
   error?: string;
   verification?: CommandVerificationResult;
   attempt: number;
+  startedAt?: number;
+  finishedAt?: number;
+  toolResult?: ToolResult;
 }
 
 export type AssistantProgressEvent =
+  | { type: 'phase'; phase: string; round: number }
+  | { type: 'compacted'; before: number; after: number }
   | { type: 'planReady'; plan: ActionCommand[]; attempt: number }
   | { type: 'commandStart'; index: number; total: number; command: ActionCommand; attempt: number }
   | { type: 'commandEnd'; index: number; total: number; summary: CommandExecutionSummary; attempt: number }
   | { type: 'complete'; execution: CommandExecutionSummary[]; success: boolean; attempt: number }
   | { type: 'retry'; reason: string; attempt: number }
+  | { type: 'stepCompleted'; step: number; total: number; evidence: ToolResult[] }
+  | { type: 'nextStepRequested'; step: number; total: number }
   | { type: 'aborted'; reason: 'fallback' | 'no-commands'; raw: string };
 
 type AssistantProgressCallback = (event: AssistantProgressEvent) => void;
@@ -124,20 +139,22 @@ function normalizeUrlForCompare(url: string): string {
   }
 }
 
-function normalizeText(text: string): string {
-  return text
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, ''); // Remove diacritics (accents)
-}
-
 async function waitForDomReady(
   deps: AssistantExecutionDeps,
   timeoutMs: number = 5_000,
 ): Promise<void> {
   if (!deps.browserManager) {
     return;
+  }
+
+  // Tenta sincronização avançada se disponível (NetworkIdle + DomMutations + Layout)
+  if (typeof deps.browserManager.waitForStability === 'function') {
+    try {
+      await deps.browserManager.waitForStability();
+      return;
+    } catch {
+      // Fallback para checagem de document.readyState
+    }
   }
 
   const start = Date.now();
@@ -202,7 +219,7 @@ async function waitForLocationChange(
 
 function summarizeExecution(execution: CommandExecutionSummary[]): string {
   const issues = execution.filter(
-    (item) => item.result !== 'success' || item.verification?.outcome === 'failed',
+    (item) => item.result !== 'success' || item.verification?.outcome === 'failed' || item.verification?.outcome === 'inconclusive',
   );
 
   if (issues.length === 0) {
@@ -226,14 +243,17 @@ function summarizeExecution(execution: CommandExecutionSummary[]): string {
     .join(' || ');
 }
 
-function buildRetryPrompt(basePrompt: string, attempt: number, summary: string): string {
+function buildRetryPrompt(basePrompt: string, attempt: number, summary: string, pageContext = ''): string {
   if (!summary.trim()) {
     return basePrompt;
   }
 
   const marker = 'Assistant:';
   const previousAttempt = Math.max(1, attempt - 1);
-  const observation = `Observação após a tentativa ${previousAttempt}: ${summary}. Ajuste o plano para superar esse ponto e confirme o resultado antes de finalizar.\n`;
+  const refreshedContext = pageContext.trim()
+    ? `\nEstado atual da página após a falha (IDs re-marcados; não reutilize IDs sem confirmar o novo contexto):\n${pageContext.trim()}\n`
+    : '';
+  const observation = `Observação após a tentativa ${previousAttempt}: ${summary}. A tentativa falhou; não repita a mesma combinação de comando e elemento sem corrigir a seleção. Reanalise o contexto observado, escolha o elemento/ação compatível com a intenção do usuário e confirme o resultado antes de finalizar.${refreshedContext}\n`;
 
   if (basePrompt.endsWith(marker)) {
     return `${basePrompt.slice(0, -marker.length)}${observation}${marker}`;
@@ -242,16 +262,43 @@ function buildRetryPrompt(basePrompt: string, attempt: number, summary: string):
   return `${basePrompt}\n${observation}${marker}`;
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
-}
+
 
 // function removed
+
+interface DomSnapshot {
+  nodeCount: number;
+  activeTag?: string;
+  activeValue?: string | null;
+  activeText?: string | null;
+  ariaExpanded?: string | null;
+  checked?: boolean | null;
+  selected?: string | null;
+  bodyTextLength?: number;
+  scrollY?: number;
+}
+
+const DOM_SNAPSHOT_EXPRESSION = `(() => {
+  const active = document.activeElement;
+  const input = active;
+  return {
+    nodeCount: document.querySelectorAll('*').length,
+    activeTag: active?.tagName,
+    activeValue: typeof input?.value === 'string' ? input.value : null,
+    activeText: active?.textContent?.slice(0, 500) ?? null,
+    ariaExpanded: active?.getAttribute('aria-expanded'),
+    checked: typeof input?.checked === 'boolean' ? input.checked : null,
+    selected: active instanceof HTMLSelectElement ? active.value : null,
+    bodyTextLength: document.body?.innerText?.length ?? 0,
+    scrollY: window.scrollY,
+  };
+})()`;
 
 async function verifyCommand(
   command: ActionCommand,
   deps: AssistantExecutionDeps,
   previousUrl: string | null,
+  preSnapshot?: DomSnapshot | null,
 ): Promise<{ result?: CommandVerificationResult; currentUrl?: string } | null> {
   if (!deps.browserManager) {
     return null;
@@ -261,7 +308,6 @@ async function verifyCommand(
     const currentUrl = await deps.browserManager.evaluate<string>('window.location.href');
     let verification: CommandVerificationResult | undefined;
 
-    // Pure Visual Agent: Only verify URL changes, no DOM scraping
     if (command.type === 'navigate') {
       if (typeof currentUrl === 'string') {
         const normalizedCurrent = normalizeUrlForCompare(currentUrl);
@@ -275,30 +321,63 @@ async function verifyCommand(
       }
     } else if (command.type === 'replaceText' || command.type === 'type') {
       const data = command.data as { text: string; submit?: boolean };
-      if (data.submit) {
-        // Only verify navigation occurred, no content scraping
+      const postSnapshot = await deps.browserManager.evaluate<DomSnapshot>(DOM_SNAPSHOT_EXPRESSION);
+      const textConfirmed = Boolean(postSnapshot?.activeValue?.includes(data.text) || postSnapshot?.activeText?.includes(data.text));
+      if (textConfirmed && !data.submit) {
+        verification = { outcome: 'passed', detail: 'Texto confirmado no estado do campo ativo.' };
+      } else if (data.submit) {
         const normalizedPrevious = previousUrl ? normalizeUrlForCompare(previousUrl) : null;
         const normalizedCurrent = currentUrl ? normalizeUrlForCompare(currentUrl) : null;
 
-        const success = normalizedPrevious && normalizedCurrent && normalizedPrevious !== normalizedCurrent;
+        const urlChanged = Boolean(normalizedPrevious && normalizedCurrent && normalizedPrevious !== normalizedCurrent);
 
-        verification = success
-          ? {
+        if (urlChanged) {
+          verification = {
             outcome: 'passed',
             detail: 'Comando de texto com submit executado, navegação detectada.',
-          }
-          : {
-            outcome: 'skipped',
-            detail: 'Comando executado. Verificação visual pendente.',
           };
+        } else if (preSnapshot && postSnapshot) {
+          try {
+            const nodeDiff = postSnapshot ? Math.abs(postSnapshot.nodeCount - preSnapshot.nodeCount) : 0;
+            const bodyTextChanged = postSnapshot && postSnapshot.bodyTextLength !== preSnapshot.bodyTextLength;
+            const componentStateChanged = postSnapshot && (
+              postSnapshot.activeValue !== preSnapshot.activeValue ||
+              postSnapshot.activeText !== preSnapshot.activeText ||
+              postSnapshot.ariaExpanded !== preSnapshot.ariaExpanded ||
+              postSnapshot.checked !== preSnapshot.checked ||
+              postSnapshot.selected !== preSnapshot.selected ||
+              postSnapshot.bodyTextLength !== preSnapshot.bodyTextLength ||
+              postSnapshot.scrollY !== preSnapshot.scrollY
+            );
+            if (nodeDiff >= 10 || bodyTextChanged || componentStateChanged) {
+              verification = {
+                outcome: 'passed',
+                detail: `Submit em SPA confirmado por mudança observável de estado (DOM: ${nodeDiff} nós, texto: ${bodyTextChanged ? 'alterado' : 'inalterado'}).`,
+              };
+            } else {
+              verification = textConfirmed
+                ? { outcome: 'passed', detail: 'Submit confirmado pelo estado do campo e do componente.' }
+                : { outcome: 'inconclusive', detail: 'Submit executado, mas não houve navegação nem mudança observável suficiente.' };
+            }
+          } catch {
+            verification = {
+              outcome: 'failed',
+              detail: 'Submissão não gerou navegação de URL.',
+            };
+          }
+        } else {
+          verification = {
+            outcome: 'failed',
+            detail: 'Submissão não gerou navegação de URL.',
+          };
+        }
       } else {
         verification = {
-          outcome: 'passed',
-          detail: 'Entrada de texto executada.',
+          outcome: 'inconclusive',
+          detail: 'Texto enviado, mas o estado do campo não pôde ser confirmado.',
         };
       }
     } else if (command.type === 'click' || command.type === 'clickId') {
-      // Check if navigation occurred
       const normalizedPrevious = previousUrl ? normalizeUrlForCompare(previousUrl) : null;
       const normalizedCurrent = currentUrl ? normalizeUrlForCompare(currentUrl) : null;
 
@@ -307,12 +386,63 @@ async function verifyCommand(
           outcome: 'passed',
           detail: `Clique resultou em navegação para ${currentUrl}.`,
         };
+      } else if (preSnapshot) {
+        try {
+          const postSnapshot = await deps.browserManager.evaluate<DomSnapshot>(DOM_SNAPSHOT_EXPRESSION);
+
+          const nodeDiff = postSnapshot ? postSnapshot.nodeCount - preSnapshot.nodeCount : 0;
+          const ariaChanged = postSnapshot && postSnapshot.ariaExpanded !== preSnapshot.ariaExpanded;
+          const focusChanged = postSnapshot && postSnapshot.activeTag !== preSnapshot.activeTag;
+          const componentStateChanged = postSnapshot && (
+            postSnapshot.ariaExpanded !== preSnapshot.ariaExpanded ||
+            postSnapshot.checked !== preSnapshot.checked ||
+            postSnapshot.selected !== preSnapshot.selected ||
+            postSnapshot.bodyTextLength !== preSnapshot.bodyTextLength
+          );
+
+          if (nodeDiff !== 0) {
+            verification = {
+              outcome: 'passed',
+              detail: `Clique confirmado: mutação no DOM detectada (${nodeDiff > 0 ? '+' : ''}${nodeDiff} nós).`,
+            };
+          } else if (ariaChanged || focusChanged || componentStateChanged) {
+            verification = {
+              outcome: 'passed',
+              detail: `Clique confirmado: estado do elemento alterado (${ariaChanged ? 'aria-expanded' : 'foco'}).`,
+            };
+          } else {
+            verification = {
+              outcome: 'inconclusive',
+              detail: 'Clique executado (sem mutação detectada no DOM).',
+            };
+          }
+        } catch {
+          verification = {
+            outcome: 'inconclusive',
+            detail: 'Clique enviado, mas não foi possível ler o estado posterior da página para confirmar o efeito.',
+          };
+        }
       } else {
         verification = {
           outcome: 'passed',
           detail: 'Clique executado.',
         };
       }
+    } else if (command.type === 'hover') {
+      verification = {
+        outcome: 'passed',
+        detail: 'Hover executado no elemento.',
+      };
+    } else if (command.type === 'selectOption') {
+      verification = {
+        outcome: 'passed',
+        detail: `Opção selecionada: ${(command.data as any).value}`,
+      };
+    } else if (command.type === 'keyPress') {
+      verification = {
+        outcome: 'passed',
+        detail: `Tecla pressionada: ${(command.data as any).key}`,
+      };
     }
 
     if (!verification && typeof currentUrl === 'string' && previousUrl && command.type !== 'navigate') {
@@ -389,10 +519,16 @@ export function parseAgentResponse(raw: string): ParsedAgentResponse | null {
 }
 
 export interface AssistantExecutionDeps {
-  actionAgent: Pick<ActionAgent, 'execute' | 'interpret'> | null;
+  actionAgent: Pick<ActionAgent, 'execute' | 'interpret'> & { executeParallel?: (commands: ActionCommand[]) => Promise<void> } | null;
   log: (entry: Record<string, unknown>) => void;
-  browserManager?: Pick<BrowserManager, 'evaluate'>;
+  browserManager?: Pick<BrowserManager, 'evaluate'> & {
+    waitForStability?: () => Promise<void>;
+  };
   progress?: AssistantProgressCallback;
+  navigationTimeoutMs?: number;
+  authorizeCommand?: (command: ActionCommand) => Promise<{ allowed: boolean; reason?: string }>;
+  isCancelled?: () => boolean;
+  pageUnderstanding?: PageUnderstandingService;
 }
 
 export interface AssistantInteractionResult {
@@ -420,6 +556,29 @@ async function executeCommands(
   const { progress } = deps;
   const total = commands.length;
 
+  if (total > 1 && commands.every((command) => command.type === 'checkCDP') && deps.actionAgent.executeParallel) {
+    const startedAt = Date.now();
+    for (let index = 0; index < commands.length; index += 1) {
+      progress?.({ type: 'commandStart', index, total, command: commands[index], attempt });
+    }
+    try {
+      await deps.actionAgent.executeParallel(commands);
+      const finishedAt = Date.now();
+      return commands.map((command, index) => {
+        const summary: CommandExecutionSummary = { command, result: 'success', attempt, startedAt, finishedAt };
+        progress?.({ type: 'commandEnd', index, total, summary, attempt });
+        return summary;
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return commands.map((command, index) => {
+        const summary: CommandExecutionSummary = { command, result: 'error', error: message, attempt, startedAt, finishedAt: Date.now() };
+        progress?.({ type: 'commandEnd', index, total, summary, attempt });
+        return summary;
+      });
+    }
+  }
+
   if (deps.browserManager) {
     try {
       const url = await deps.browserManager.evaluate<string>('window.location.href');
@@ -437,30 +596,74 @@ async function executeCommands(
 
   for (let index = 0; index < commands.length; index += 1) {
     const command = commands[index];
+    const previousUrlForVerification = lastKnownUrl;
     const summary: CommandExecutionSummary = {
       command,
       result: 'success',
       attempt,
+      startedAt: Date.now(),
     };
     await waitForDomReady(deps);
     progress?.({ type: 'commandStart', index, total, command, attempt });
+    const isClick = command.type === 'click' || command.type === 'clickId';
+    const isTextSubmit =
+      (command.type === 'replaceText' || command.type === 'type') &&
+      Boolean((command.data as { submit?: boolean }).submit);
+
+    let preSnapshot: DomSnapshot | null = null;
+    if (deps.browserManager && (isClick || isTextSubmit)) {
+      try {
+        preSnapshot = await deps.browserManager.evaluate<DomSnapshot>(DOM_SNAPSHOT_EXPRESSION) ?? null;
+      } catch {
+        // Ignora falha na captura de snapshot pré-ação
+      }
+    }
     try {
+      if (deps.authorizeCommand) {
+        const authorization = await deps.authorizeCommand(command);
+        if (!authorization.allowed) {
+          summary.result = 'denied';
+          summary.error = authorization.reason ?? 'Comando não autorizado.';
+          summary.finishedAt = Date.now();
+          summary.toolResult = {
+            id: `tool-${attempt}-${index + 1}-${summary.startedAt}`,
+            command,
+            status: 'denied',
+            attempt,
+            startedAt: summary.startedAt ?? Date.now(),
+            finishedAt: summary.finishedAt,
+            error: summary.error,
+            evidence: [{ kind: 'none', detail: 'Execução impedida pela política de permissões.' }],
+          };
+          summaries.push(summary);
+          deps.log({ event: 'command-denied', command, reason: summary.error });
+          progress?.({ type: 'commandEnd', index, total, summary, attempt });
+          continue;
+        }
+      }
       await deps.actionAgent.execute(command);
       deps.log({ event: 'command-executed', command });
 
-      const expectsNavigation =
-        command.type === 'navigate' ||
-        ((command.type === 'replaceText' || command.type === 'type') &&
-          Boolean((command.data as { submit?: boolean }).submit));
-      if (expectsNavigation) {
-        const navigatedUrl = await waitForLocationChange(deps, lastKnownUrl);
+      const isTextSubmit =
+        (command.type === 'replaceText' || command.type === 'type') &&
+        Boolean((command.data as { submit?: boolean }).submit);
+      if (command.type === 'navigate' || isTextSubmit) {
+        // Submit pode alterar o estado e só depois trocar a URL. A espera é
+        // curta e serve para estabilizar a transição; a confirmação continua
+        // sendo feita pelo snapshot do componente/evidência resultante.
+        const defaultTimeout = command.type === 'navigate' ? 3000 : 1000;
+        const waitTimeout = deps.navigationTimeoutMs ?? defaultTimeout;
+        const navigatedUrl = await waitForLocationChange(deps, lastKnownUrl, waitTimeout);
         if (navigatedUrl) {
           lastKnownUrl = navigatedUrl;
         }
       }
 
       await waitForDomReady(deps);
-      const verification = await verifyCommand(command, deps, lastKnownUrl);
+      // A URL anterior precisa ser preservada: waitForLocationChange atualiza
+      // lastKnownUrl quando a navegação ocorre. Comparar contra o valor já
+      // atualizado fazia submits válidos parecerem sem efeito.
+      const verification = await verifyCommand(command, deps, previousUrlForVerification, preSnapshot);
       if (verification?.result) {
         summary.verification = verification.result;
         deps.log({
@@ -482,6 +685,19 @@ async function executeCommands(
     }
 
     summaries.push(summary);
+    summary.finishedAt = Date.now();
+    summary.toolResult = {
+      id: `tool-${attempt}-${index + 1}-${summary.startedAt}`,
+      command,
+      status: summary.result === 'success'
+        ? (summary.verification?.outcome === 'failed' ? 'inconclusive' : 'success')
+        : summary.result === 'denied' ? 'denied' : 'failed',
+      attempt,
+      startedAt: summary.startedAt ?? Date.now(),
+      finishedAt: summary.finishedAt,
+      error: summary.error,
+      evidence: summary.verification ? [{ kind: 'dom', detail: summary.verification.detail }] : [{ kind: 'none', detail: 'Nenhuma evidência específica registrada.' }],
+    };
     progress?.({ type: 'commandEnd', index, total, summary, attempt });
   }
 
@@ -491,16 +707,23 @@ async function executeCommands(
 // fallbackInterpretation removed. We favor pure structured LLM outputs.
 
 export async function runAssistantInteraction(options: {
-  ollamaClient: any; // Using any for flexibility between OllamaClient and EmbeddedModels
+  ollamaClient: ModelClient;
   providerName?: string;
   prompt: string;
   model: string;
   deps: AssistantExecutionDeps;
-  localModels?: any; // Tipo simplificado para LocalModels
+  localModels?: LocalModels;
 }): Promise<AssistantInteractionResult> {
   const { ollamaClient, prompt, model, deps, localModels } = options;
   const providerName = options.providerName ?? 'ollama';
   const basePrompt = prompt;
+  // O primeiro contexto contém IDs visuais válidos apenas para a primeira
+  // decisão. As continuações devem preservar o objetivo e o histórico, mas
+  // nunca carregar candidatos antigos como se ainda fossem executáveis.
+  const continuationBasePrompt = basePrompt.replace(
+    /\nElementos interativos marcados[\s\S]*?(?=\n\n|\n\(Aguardando|$)/g,
+    '\n',
+  );
   const maxAttempts = 2; // retries dentro de um mesmo passo do plano
   const maxRounds = 6; // limite de passos/re-consultas por interação
 
@@ -512,18 +735,56 @@ export async function runAssistantInteraction(options: {
   let lastRaw = '';
   let round = 1;
   const allExecution: CommandExecutionSummary[] = [];
+  const loopState = createAgentLoopState({ maxRounds });
+  const emitPhase = (phase: 'context' | 'decision' | 'validation' | 'authorization' | 'execution' | 'observation' | 'compaction' | 'complete') => {
+    loopState.phase = phase;
+    deps.progress?.({ type: 'phase', phase, round: loopState.round });
+  };
+
+  // Progresso do plano rastreado LOCALMENTE. `completedSteps` avança apenas
+  // quando um passo é REALMENTE executado e verificado — nunca confiamos no
+  // `currentStep` do modelo (ele omite/não incrementa, causando loops ou
+  // falso sucesso). `planSteps` é estabilizado na primeira resposta com plano.
+  let completedSteps = 0;
+  let planSteps = 0;
+  let repeatCount = 0;
+  let stepCorrections = 0;
+  let emptyCommandCount = 0;
+  const REPEAT_LIMIT = 2;
+  const EMPTY_COMMAND_LIMIT = 2;
+  const executedCommandSigs = new Set<string>();
+  const stepFailureCounts = new Map<number, number>();
 
   // Estado atual da página (Set-of-Marks re-marcado) para continuar o plano.
   const buildPageContextBlock = async (): Promise<string> => {
-    if (!useLocalModels) return '';
+    let ctx = '';
+    if (deps.pageUnderstanding) {
+      try {
+        const snapshot = await deps.pageUnderstanding.capture();
+        if (snapshot) ctx += `${deps.pageUnderstanding.toContext(snapshot)}\n`;
+      } catch (error) {
+        console.warn('[AssistantResponse] Falha ao capturar entendimento da página:', error);
+      }
+    }
+    if (!useLocalModels) return ctx;
     try {
       const analysis = await localModels.analyzePageContent();
-      if (!analysis) return '';
-      let ctx = `Descrição visual: ${analysis.description || analysis.mainContent || ''}\n`;
+      if (!analysis) return ctx;
+      ctx += `Descrição visual (observação visual atual): ${analysis.description || analysis.mainContent || ''}\n`;
+      ctx += 'IMPORTANTE: esta é a observação mais recente; ignore quaisquer clickId de observações anteriores e escolha somente IDs listados abaixo.\n';
       if (Array.isArray(analysis.elements) && analysis.elements.length > 0) {
-        ctx += 'Elementos interativos marcados (use "clickId" com estes números):\n';
+        ctx += 'Elementos interativos marcados na observação visual atual (use "clickId" somente com estes números):\n';
         analysis.elements.slice(0, 20).forEach((el: any) => {
-          ctx += `- ID ${el.text ?? '?'}: ${el.type}\n`;
+          const semantic = [
+            el.inputType ? `type=${el.inputType}` : '',
+            el.role ? `role=${el.role}` : '',
+            el.name ? `name=${el.name}` : '',
+            el.ariaLabel ? `aria-label=${el.ariaLabel}` : '',
+            el.placeholder ? `placeholder=${el.placeholder}` : '',
+            el.editable === true ? 'editable' : el.editable === false ? 'not-editable' : '',
+            el.disabled ? 'disabled' : '',
+          ].filter(Boolean).join(' ');
+          ctx += `- ID ${el.text ?? '?'}: <${el.type}${semantic ? ` ${semantic}` : ''}>\n`;
         });
       }
       return ctx;
@@ -534,19 +795,49 @@ export async function runAssistantInteraction(options: {
   };
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    if (deps.isCancelled?.()) {
+      deps.progress?.({ type: 'aborted', reason: 'fallback', raw: lastRaw });
+      return { raw: lastRaw, reply: 'Interação cancelada pelo usuário.', parsed: lastParsed, mode: 'aborted', execution: allExecution, success: false };
+    }
+    loopState.round += 1;
+    emitPhase('context');
+    const boundedContext = compactContext(promptForAttempt, 60_000);
+    if (boundedContext.compacted) {
+      emitPhase('compaction');
+      deps.progress?.({ type: 'compacted', before: boundedContext.before, after: boundedContext.after });
+      deps.log({ event: 'context-compacted', before: boundedContext.before, after: boundedContext.after });
+      promptForAttempt = boundedContext.text;
+    }
     // Preferir usar o método 'chat' se estiver disponível (melhor para Ollama Cloud)
+    emitPhase('decision');
     let result: { response: string };
     try {
       console.log(`[AssistantResponse] Chamando provider "${providerName}" (modelo: ${model}, tentativa: ${attempt})`);
-      if ((ollamaClient as any).chat) {
-        result = await (ollamaClient as any).chat({
+      if (ollamaClient.stream) {
+        let streamed = '';
+        for await (const event of ollamaClient.stream({
+          messages: [{ role: 'user', content: promptForAttempt }],
+          model,
+          format: 'json',
+          schema: AGENT_RESPONSE_SCHEMA,
+        })) {
+          if (event.type === 'delta') {
+            streamed += event.text;
+            deps.log({ event: 'model-delta', text: event.text, attempt });
+          } else if (event.type === 'complete') {
+            streamed = event.text;
+          }
+        }
+        result = { response: streamed.trim() };
+      } else if (ollamaClient.chat) {
+        result = await ollamaClient.chat({
           messages: [{ role: 'user', content: promptForAttempt }],
           model,
           format: 'json',
           schema: AGENT_RESPONSE_SCHEMA,
         });
       } else {
-        result = await (ollamaClient as any).generate({
+        result = await ollamaClient.generate({
           prompt: promptForAttempt,
           model,
           format: 'json',
@@ -576,61 +867,184 @@ export async function runAssistantInteraction(options: {
     lastRaw = result.response;
     const parsed = parseAgentResponse(result.response);
 
-    // Um passo "informativo" (ex: só verificação) pode vir sem comandos — se
-    // ainda há passos pendentes no plano, isso não é o fim da interação.
-    const stepHasPendingWork =
-      !!parsed &&
+    if (!parsed) {
+      deps.progress?.({ type: 'aborted', reason: 'no-commands', raw: result.response });
+      return {
+        raw: result.response,
+        reply: result.response,
+        parsed: null,
+        mode: 'aborted',
+        execution: [],
+        success: false,
+      };
+    }
+    emitPhase('validation');
+
+    // Estado do plano. `planSteps` é estabilizado na primeira resposta com
+    // plano (para o modelo não inflar/shrinkar o plano e burlar a conclusão).
+    const isPlan =
       parsed.mode === 'execute_plan' &&
       Array.isArray(parsed.plan) &&
-      parsed.plan.length > 0 &&
-      parsed.currentStep < parsed.plan.length;
+      parsed.plan.length > 0;
+    if (isPlan && planSteps === 0) {
+      planSteps = parsed.plan.length;
+    }
+    const pendingWork = isPlan && completedSteps < planSteps;
+    // `currentStep` do modelo é 1-based; -1 quando omitido (não confiável).
+    const modelStep = parsed.currentStep > 0 ? parsed.currentStep : -1;
 
-    if (parsed && (parsed.commands.length > 0 || stepHasPendingWork)) {
+    // GUARD_REPEAT: detecta repetição por CONTEÚDO (comandos idênticos já
+    // executados com sucesso), não por `currentStep` — o modelo (ex.: gemma)
+    // não incrementa `currentStep` de forma confiável, causando falso positivo.
+    // NÃO re-executamos comandos repetidos.
+    const commandSig = (cmd: ActionCommand): string => {
+      const data = { ...(cmd.data ?? {}) } as Record<string, unknown>;
+      // IDs são artefatos da geração de marks; não devem mascarar repetição
+      // da mesma intenção após uma nova observação.
+      if (cmd.type === 'type' || cmd.type === 'replaceText') delete data.id;
+      return `${cmd.type}:${JSON.stringify(data)}`;
+    };
+    const modelRepeatsCompletedStep = isPlan && modelStep > 0 && modelStep <= completedSteps;
+    // Uma falha de execução/verificação não torna a intenção concluída: ela
+    // deve permanecer disponível para retry ou para uma estratégia diferente.
+    // Apenas comandos confirmadamente bem-sucedidos bloqueiam repetição.
+    const allCommandsRepeated =
+      parsed.commands.length > 0 &&
+      parsed.commands.every((cmd) => executedCommandSigs.has(commandSig(cmd)));
+    if (isPlan && (allCommandsRepeated || modelRepeatsCompletedStep)) {
+      repeatCount += 1;
+      stepCorrections += 1;
+      deps.progress?.({ type: 'retry', reason: `passo repetido; próximo passo esperado: ${completedSteps + 1}`, attempt });
+      if (repeatCount > REPEAT_LIMIT) {
+        console.log(
+          `[AssistantResponse] Modelo não avançou após ${REPEAT_LIMIT} repetições; abortando plano.`,
+        );
+        deps.progress?.({ type: 'aborted', reason: 'no-commands', raw: result.response });
+        return {
+          raw: result.response,
+          reply: `${parsed.reply} (O modelo não conseguiu avançar para o próximo passo do plano após ${REPEAT_LIMIT} tentativas. Interrompi para não repetir ações.)`,
+          parsed,
+          mode: 'parsed',
+          execution: allExecution,
+          success: false,
+        };
+      }
+      console.log(
+        `[AssistantResponse] Modelo repetiu comandos já executados (${repeatCount}/${REPEAT_LIMIT}). Re-prompt do passo ${completedSteps + 1}.`,
+      );
+      if (round < maxRounds) {
+        round += 1;
+        const pageCtx = await buildPageContextBlock();
+        promptForAttempt = `${continuationBasePrompt}
+
+[CONTINUAÇÃO DO PLANO — passo ${completedSteps + 1} de ${planSteps}]
+Plano em execução: ${JSON.stringify(parsed.plan)}
+Passos 1..${completedSteps} já foram executados e CONFIRMADOS com sucesso. Não os repita.
+IMPORTANTE: Você retornou um passo já concluído. Responda SOMENTE com os comandos do passo ${completedSteps + 1} (currentStep=${completedSteps + 1}).
+
+Estado atual da página (elementos re-marcados; IDs antigos não valem mais):
+${pageCtx}
+Não repita passos já concluídos.`;
+        attempt = 0;
+        continue;
+      }
+    }
+
+    // EXECUTE / CONTINUE / DONE: há comandos reais para executar.
+    if (parsed.commands.length > 0) {
+      if (parsed.commands.length > 10) {
+        const reason = 'A rodada excedeu o limite de 10 comandos.';
+        deps.log({ event: 'command-limit', count: parsed.commands.length, limit: 10 });
+        return {
+          raw: result.response,
+          reply: `${parsed.reply} (${reason})`,
+          parsed,
+          mode: 'parsed',
+          execution: allExecution,
+          success: false,
+        };
+      }
       console.log('[AssistantResponse] Comandos recebidos para execução:', JSON.stringify(parsed.commands, null, 2));
       console.log('[AssistantResponse] Plano de ação:', JSON.stringify(parsed.plan, null, 2));
       deps.progress?.({ type: 'planReady', plan: parsed.commands, attempt });
+      emitPhase('authorization');
       const execution = await executeCommands(parsed.commands, deps, attempt);
+      emitPhase('observation');
       allExecution.push(...execution);
       lastParsed = parsed;
       lastExecution = execution;
 
-      // Verificar se todos os comandos foram executados com sucesso
-      const executionSuccess = execution.every(
-        (item) =>
-          item.result === 'success' &&
-          (!item.verification || item.verification.outcome !== 'failed'),
-      );
+      // Só conta como sucesso se REALMENTE executou algo (evita verdade vácua
+      // de `[].every()`). `executeCommands` pode retornar [] se não há agente.
+      const actuallyExecuted = execution.length > 0;
+      const executionSuccess =
+        actuallyExecuted &&
+        execution.every(
+          (item) =>
+            item.result === 'success' &&
+            (!item.verification || (item.verification.outcome !== 'failed' && item.verification.outcome !== 'inconclusive')),
+        );
 
-      // Verificação final do resultado após todos os comandos
-      let finalVerificationSuccess = executionSuccess;
+      deps.progress?.({ type: 'complete', execution, success: executionSuccess, attempt });
 
-      // Pure Visual Agent: Rely on VLM to evaluate success visually
-      // No DOM scraping for results verification
+      if (executionSuccess) {
+        // Passo concluído de verdade → avança o contador LOCAL e registra as
+        // assinaturas dos comandos executados (para detectar repetição).
+        if (isPlan) {
+          completedSteps += 1;
+          const reconciled: StepProgressState = reconcileStepProgress({
+            state: { completedSteps: completedSteps - 1, pendingStep: completedSteps, planSteps, corrections: stepCorrections },
+            modelStep,
+            planSteps,
+            execution: execution.map((item): ToolResult => item.toolResult ?? {
+              id: `tool-${attempt}-${allExecution.length + 1}`,
+              command: item.command,
+              status: 'success',
+              attempt,
+              startedAt: item.startedAt ?? Date.now(),
+              finishedAt: item.finishedAt ?? Date.now(),
+              evidence: item.verification ? [{ kind: 'dom', detail: item.verification.detail }] : undefined,
+            }),
+          });
+          completedSteps = reconciled.completedSteps;
+          stepCorrections = reconciled.corrections;
+          deps.progress?.({ type: 'stepCompleted', step: completedSteps, total: planSteps, evidence: execution.map((item): ToolResult => item.toolResult ?? {
+            id: `tool-${attempt}-step-${completedSteps}`,
+            command: item.command,
+            status: 'success',
+            attempt,
+            startedAt: item.startedAt ?? Date.now(),
+            finishedAt: item.finishedAt ?? Date.now(),
+          }) });
+        }
+        parsed.commands.forEach((cmd) => executedCommandSigs.add(commandSig(cmd)));
+        emptyCommandCount = 0;
+        repeatCount = 0;
 
-      deps.progress?.({ type: 'complete', execution, success: finalVerificationSuccess, attempt });
-
-      if (finalVerificationSuccess) {
-        // Plano multi-passo: o modelo devolve só os comandos do passo atual.
-        // Enquanto houver passos pendentes, reanalisa a página e re-consulta
-        // o modelo para o próximo passo — sem isso o agente para no passo 1.
-        const planSteps = Array.isArray(parsed.plan) ? parsed.plan.length : 0;
-        const hasPendingSteps =
-          parsed.mode === 'execute_plan' && planSteps > 0 && parsed.currentStep < planSteps;
-        if (hasPendingSteps && round < maxRounds) {
+        if (isPlan && completedSteps < planSteps && round < maxRounds) {
           round += 1;
-          const nextStep = parsed.currentStep + 1;
-          console.log(`[AssistantResponse] Passo ${parsed.currentStep}/${planSteps} concluído; continuando para o passo ${nextStep} (round ${round})`);
           deps.progress?.({ type: 'planReady', plan: parsed.commands, attempt });
           const pageCtx = await buildPageContextBlock();
-          promptForAttempt = `${basePrompt}
+          const nextStepNum = completedSteps + 1;
+          deps.progress?.({ type: 'nextStepRequested', step: nextStepNum, total: planSteps });
+          const isNextStepFinal = nextStepNum === planSteps;
 
-[CONTINUAÇÃO DO PLANO — passo ${nextStep} de ${planSteps}]
+          const guidance = isNextStepFinal
+            ? `Se o passo ${nextStepNum} for a conclusão/resumo/resposta final (sem novas ações no navegador), forneça o TEXTO COMPLETO E DETALHADO do resumo/resposta no campo "reply" e envie "commands": []. NÃO responda com promessas como "Vou analisar" ou "Aguarde"; forneça o resumo completo agora com base no conteúdo da página!`
+            : `Responda com os comandos APENAS do passo ${nextStepNum} (currentStep=${nextStepNum}). Não repita passos já concluídos.`;
+
+          promptForAttempt = `${continuationBasePrompt}
+
+[CONTINUAÇÃO DO PLANO — passo ${nextStepNum} de ${planSteps}]
 Plano em execução: ${JSON.stringify(parsed.plan)}
-Passos até ${parsed.currentStep} já foram executados com sucesso. Resultado: ${summarizeExecution(execution)}
+Passos 1..${completedSteps} já foram executados e CONFIRMADOS com sucesso. Não os repita.
+Resultado do último passo: ${summarizeExecution(execution)}
+Resultados estruturados dos comandos: ${JSON.stringify(execution)}
 
 Estado atual da página (elementos re-marcados; IDs antigos não valem mais):
 ${pageCtx}
-Responda com os comandos apenas do passo ${nextStep} (currentStep=${nextStep}). Não repita passos concluídos.`;
+
+${guidance}`;
           attempt = 0; // reinicia as tentativas para o novo passo
           continue;
         }
@@ -658,10 +1072,10 @@ Responda com os comandos apenas do passo ${nextStep} (currentStep=${nextStep}). 
         };
       }
 
+      // Falha na execução/verificação.
       const summary = summarizeExecution(execution);
       if (attempt < maxAttempts) {
         deps.progress?.({ type: 'retry', reason: summary, attempt: attempt + 1 });
-        // Adicionar contexto específico sobre o que falhou na verificação
         const failedVerifications = execution
           .filter(item => item.verification?.outcome === 'failed')
           .map(item => `${item.command.type}: ${item.verification?.detail}`)
@@ -672,34 +1086,30 @@ Responda com os comandos apenas do passo ${nextStep} (currentStep=${nextStep}). 
 Detalhes específicos: ${failedVerifications}`
           : summary;
 
-        promptForAttempt = buildRetryPrompt(basePrompt, attempt + 1, enhancedSummary);
+        const refreshedPageContext = await buildPageContextBlock();
+        promptForAttempt = buildRetryPrompt(continuationBasePrompt, attempt + 1, enhancedSummary, refreshedPageContext);
         continue;
       }
 
-      // Retries do passo atual esgotados. Se ainda há passos pendentes no
-      // plano, não aborta a interação inteira — segue pro próximo passo
-      // avisando o modelo do que falhou, em vez de travar o plano aqui.
-      const planStepsAfterFailure = Array.isArray(parsed.plan) ? parsed.plan.length : 0;
-      const hasPendingStepsAfterFailure =
-        parsed.mode === 'execute_plan' &&
-        planStepsAfterFailure > 0 &&
-        parsed.currentStep < planStepsAfterFailure;
-      if (hasPendingStepsAfterFailure && round < maxRounds) {
-        round += 1;
-        const nextStep = parsed.currentStep + 1;
-        console.log(`[AssistantResponse] Passo ${parsed.currentStep}/${planStepsAfterFailure} falhou após ${maxAttempts} tentativas; seguindo para o passo ${nextStep} (round ${round})`);
-        deps.progress?.({ type: 'retry', reason: `Passo ${parsed.currentStep} falhou: ${summary}`, attempt: 1 });
-        const pageCtx = await buildPageContextBlock();
-        promptForAttempt = `${basePrompt}
+      // Retries esgotados. Se ainda há passos pendentes, segue pro próximo
+      // avisando o modelo do que falhou; senão, falha a interação.
+      const stepFailures = (stepFailureCounts.get(completedSteps + 1) ?? 0) + 1;
+      stepFailureCounts.set(completedSteps + 1, stepFailures);
 
-[CONTINUAÇÃO DO PLANO — passo ${nextStep} de ${planStepsAfterFailure}]
+      if (isPlan && completedSteps < planSteps && round < maxRounds && stepFailures < 2) {
+        round += 1;
+        deps.progress?.({ type: 'retry', reason: `Passo ${completedSteps + 1} falhou: ${summary}`, attempt: 1 });
+        const pageCtx = await buildPageContextBlock();
+        promptForAttempt = `${continuationBasePrompt}
+
+[CONTINUAÇÃO DO PLANO — passo ${completedSteps + 1} de ${planSteps}]
 Plano em execução: ${JSON.stringify(parsed.plan)}
-O passo ${parsed.currentStep} falhou mesmo após ${maxAttempts} tentativas. Motivo: ${summary}
-Decida se deve tentar novamente esse passo de outra forma ou seguir para o passo ${nextStep}.
+O passo ${completedSteps + 1} falhou mesmo após ${maxAttempts} tentativas. Motivo: ${summary}
+Decida se deve tentar novamente esse passo de outra forma ou seguir adiante.
 
 Estado atual da página (elementos re-marcados; IDs antigos não valem mais):
 ${pageCtx}
-Responda com os comandos apenas do passo ${nextStep} (currentStep=${nextStep}), a menos que precise refazer o passo ${parsed.currentStep}.`;
+Responda com os comandos do próximo passo (currentStep=${completedSteps + 1}).`;
         attempt = 0;
         continue;
       }
@@ -714,18 +1124,114 @@ Responda com os comandos apenas do passo ${nextStep} (currentStep=${nextStep}), 
       };
     }
 
-    if (!parsed) {
-      deps.progress?.({ type: 'aborted', reason: 'no-commands', raw: result.response });
-      return {
-        raw: result.response,
-        reply: result.response,
-        parsed: null,
-        mode: 'aborted',
-        execution: [],
-        success: false,
-      };
+    // EMPTY COMMANDS: o modelo não emitiu comandos.
+    // Três casos: (a) plano concluído de verdade; aceitamos. (b) passo final
+    // deliberadamente sem comandos; aceitamos e seguimos. (c) currentStep
+    // omitido/atrasado com passos restantes — o modelo disse que agiria mas
+    // não retornou comandos; re-prompt e aborta após EMPTY_COMMAND_LIMIT.
+    if (isPlan && pendingWork) {
+      const isLastStep = completedSteps + 1 === planSteps;
+      const explicitNoOpAdvance = modelStep === completedSteps + 1;
+      if (isLastStep || explicitNoOpAdvance) {
+        // Se for o passo final e o modelo respondeu com uma promessa/placeholder (ex.: "Vou analisar...", "Aguarde..."),
+        // re-promptamos para ele de fato entregar o texto completo do resumo/resposta com base na página.
+        const trimmedReply = parsed.reply.trim();
+        const isPlaceholder =
+          /^(vou\s+(analisar|fazer|resumir|verificar|checar|acessar)|aguarde|deixe-me|irei\s+(analisar|fazer|resumir))\b/i.test(trimmedReply) &&
+          trimmedReply.length < 150;
+
+        if (isPlaceholder && round < maxRounds) {
+          round += 1;
+          const pageCtx = await buildPageContextBlock();
+          promptForAttempt = `${continuationBasePrompt}
+
+[CONTINUAÇÃO DO PLANO — passo final: entrega da resposta/resumo]
+Plano em execução: ${JSON.stringify(parsed.plan)}
+Você respondeu com uma mensagem de espera: "${parsed.reply}".
+Agora que os passos anteriores foram concluídos, forneça o RESUMO/RESPOSTA COMPLETO E DETALHADO no campo "reply".
+
+Estado atual da página:
+${pageCtx}
+
+Responda com JSON contendo o texto final no campo "reply" e "commands": [].`;
+          attempt = 0;
+          continue;
+        }
+
+        // Passo sem comandos: o resultado do passo está no reply (ex.: um
+        // resumo). Avança sem executar.
+        completedSteps += 1;
+        emptyCommandCount = 0;
+        repeatCount = 0;
+        if (completedSteps < planSteps && round < maxRounds) {
+          round += 1;
+          const pageCtx = await buildPageContextBlock();
+          promptForAttempt = `${continuationBasePrompt}
+
+[CONTINUAÇÃO DO PLANO — passo ${completedSteps + 1} de ${planSteps}]
+Plano em execução: ${JSON.stringify(parsed.plan)}
+Passos 1..${completedSteps} já foram processados. Não os repita.
+
+Estado atual da página (elementos re-marcados; IDs antigos não valem mais):
+${pageCtx}
+Responda com os comandos APENAS do passo ${completedSteps + 1} (currentStep=${completedSteps + 1}).`;
+          attempt = 0;
+          continue;
+        }
+        deps.progress?.({ type: 'complete', execution: [], success: true, attempt });
+        return {
+          raw: result.response,
+          reply: parsed.reply,
+          parsed,
+          mode: 'parsed',
+          execution: allExecution,
+          success: true,
+        };
+      }
+
+      emptyCommandCount += 1;
+      if (emptyCommandCount > EMPTY_COMMAND_LIMIT) {
+        console.log(
+          `[AssistantResponse] Modelo não emitiu comandos para o passo ${completedSteps + 1}/${planSteps} após ${EMPTY_COMMAND_LIMIT} tentativas; abortando plano.`,
+        );
+        deps.progress?.({ type: 'aborted', reason: 'no-commands', raw: result.response });
+        return {
+          raw: result.response,
+          reply: `${parsed.reply} (O modelo não retornou comandos para o passo ${completedSteps + 1}/${planSteps} após ${EMPTY_COMMAND_LIMIT} tentativas. Interrompi para não reportar uma ação que não executei.)`,
+          parsed,
+          mode: 'parsed',
+          execution: allExecution,
+          success: false,
+        };
+      }
+      if (round >= maxRounds) {
+        deps.progress?.({ type: 'aborted', reason: 'no-commands', raw: result.response });
+        return {
+          raw: result.response,
+          reply: `${parsed.reply} (Orçamento de tentativas esgotado sem comandos para o passo ${completedSteps + 1}. Interrompi.)`,
+          parsed,
+          mode: 'parsed',
+          execution: allExecution,
+          success: false,
+        };
+      }
+      round += 1;
+      const pageCtx = await buildPageContextBlock();
+      promptForAttempt = `${continuationBasePrompt}
+
+[CONTINUAÇÃO DO PLANO — passo ${completedSteps + 1} de ${planSteps}]
+Plano em execução: ${JSON.stringify(parsed.plan)}
+Você afirmou que vai agir, mas retornou uma lista de comandos vazia.
+Retorne SOMENTE os comandos do passo ${completedSteps + 1} (currentStep=${completedSteps + 1}).
+
+Estado atual da página (elementos re-marcados; IDs antigos não valem mais):
+${pageCtx}
+Se o passo ${completedSteps + 1} não requer comandos (ex.: um resumo), confirme definindo currentStep=${completedSteps + 1} e coloque o texto no reply.`;
+      attempt = 0;
+      continue;
     }
 
+    // NOOP: sem comandos e sem plano pendente → resposta informativa legítima.
     deps.progress?.({ type: 'planReady', plan: parsed.commands, attempt });
     deps.progress?.({ type: 'complete', execution: [], success: true, attempt });
     return {
@@ -753,12 +1259,12 @@ export function buildSystemPrompt(): string {
 {"reply":"<resposta curta em pt-br>","plan":[{"id":"1","description":"<descrição>","action":"<ação>","status":"pending","successCriteria":"<critério>"}],"commands":[{"type":"navigate","data":{"url":"https://example.com"}},{"type":"clickId","data":{"id":42}},{"type":"replaceText","data":{"text":"hello","submit":true}},{"type":"type","data":{"text":"hello","submit":true}},{"type":"scroll","data":{"amount":400}},{"type":"move","data":{"dx":50,"dy":0,"relative":true}},{"type":"toggleMode","data":{"mode":"AI"}},{"type":"goBack"},{"type":"goForward"},{"type":"reload"},{"type":"checkCDP"}]}
 
 CRITICAL VISUAL AGENT RULES:
-1. You are a PURELY VISUAL AGENT. You ONLY interact with elements you can SEE marked with red IDs [N].
-2. ALL clickable elements are tagged with a visual ID. To click, use ONLY {"type":"clickId","data":{"id":N}}.
-3. FORBIDDEN COMMANDS: "clickResult" and "click" with "selector" DO NOT EXIST. They will fail silently.
-4. For search fields: ALWAYS use "submit":true when typing to auto-submit. Example: {"type":"type","data":{"text":"search query","submit":true}}
-5. If an element is not visible, use {"type":"scroll","data":{"amount":400}} to find it.
-6. Do NOT invent coordinates. Use visual IDs from the Set-of-Marks overlay.
+1. You are an observation-grounded browser agent. Interact only with elements you can SEE marked with red IDs [N], using the semantic metadata as context rather than replacing your own analysis.
+2. The observation includes semantic details such as tag, input type, role, label, name, editability and disabled state. Understand those details and choose the element that matches the user's intent.
+3. ALL clickable elements are tagged with a visual ID. To click, use ONLY {"type":"clickId","data":{"id":N}}.
+4. FORBIDDEN COMMANDS: "clickResult" and "click" with "selector" DO NOT EXIST. Do not invent selectors or coordinates.
+5. For text entry, target the marked element that is actually editable. Use "replaceText" only when the existing value should be replaced. Use "submit":true only when the user's requested action requires submitting; otherwise omit it. If submission is needed, choose the appropriate observed interaction (keyboard submit or an explicitly marked submit control) based on the current page context.
+6. If an element is not visible, use {"type":"scroll","data":{"amount":400}} to find it.
 
 Only include commands that are strictly required, in the exact order they must be executed. Omit unknown fields. Use an empty array for commands when no action is needed. The "plan" field is mandatory and should contain the high-level steps.
 
@@ -773,10 +1279,6 @@ User: clique no segundo resultado da busca
 Assistant: {"reply":"Clicando no segundo resultado (ID 15)","plan":[{"id":"1","description":"Clicar no resultado visual ID 15","action":"clickId","status":"pending","successCriteria":"Página do resultado aberta"}],"commands":[{"type":"clickId","data":{"id":15}}]}
 
 Example 3
-User: pesquise por koalas
-Assistant: {"reply":"Pesquisando por koalas","plan":[{"id":"1","description":"Digitar 'koalas' e submeter busca","action":"type","status":"pending","successCriteria":"Resultados exibidos"}],"commands":[{"type":"type","data":{"text":"koalas","submit":true}}]}
-
-Example 4
 User: diga olá e aguarde instruções
 Assistant: {"reply":"Olá! Fico de prontidão por aqui.","plan":[],"commands":[]}`;
 }

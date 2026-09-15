@@ -6,28 +6,16 @@ import { ActionAgent } from '../agents/action_agent';
 import { WebSocketBridge } from '../ai/websocket_bridge';
 import { t } from '../i18n/i18n';
 
-function createClientStub(): Client {
-  const noop = async () => {};
-  return {
-    Input: {
-      dispatchMouseEvent: noop,
-      dispatchKeyEvent: noop,
-      insertText: noop,
-    },
-    Runtime: {
-      evaluate: noop,
-    },
-    close: noop,
-  } as unknown as Client;
-}
-
 /**
  * Demonstrates how to connect to a Chromium target, perform scripted actions and
  * stream status updates through the WebSocket bridge.
  */
 export async function runExampleLoop(): Promise<void> {
   const manager = new BrowserManager();
-  const client = (await manager.connect()) ?? createClientStub();
+  const client = await manager.connect();
+  if (!client) {
+    throw new Error('[example_loop] CDP não conectado — inicie o Chromium com --remote-debugging-port=9222');
+  }
   const humanInteraction = new HumanInteraction({ client });
   const aiControl = new AIControl();
   const agent = new ActionAgent({ aiControl, humanInteraction });

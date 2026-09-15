@@ -22,20 +22,19 @@ export interface VisionAnalysisResult {
   description: string;
   elements: {
     type: string;
+    inputType?: string;
+    role?: string;
+    ariaLabel?: string;
+    name?: string;
+    placeholder?: string;
+    editable?: boolean;
+    disabled?: boolean;
     text?: string;
     location?: { x: number; y: number; width: number; height: number };
     confidence?: number;
   }[];
   searchResults?: { index: number; title: string }[];
   mainContent?: string;
-}
-
-export interface PlanningResult {
-  plan: {
-    steps: string[];
-    reasoning: string;
-  };
-  commands: any[];
 }
 
 /**
@@ -116,6 +115,15 @@ export class LocalModels {
     }
 
     try {
+      // Garantir estabilização da página antes da captura e marcação
+      if (typeof this.browserManager.waitForStability === 'function') {
+        try {
+          await this.browserManager.waitForStability();
+        } catch {
+          // prosseguir se estabilização falhar
+        }
+      }
+
       // Extrair texto visível da página
       const visibleText = await this.extractVisibleText();
 
@@ -168,11 +176,11 @@ export class LocalModels {
         Descreva o conteúdo principal da página e LISTE os elementos interativos relevantes.
         
         IMPORTANTE (REGRAS DO AGENTE VISUAL):
-        1. Você é um AGENTE PURAMENTE VISUAL. IGNORE COMPLETAMENTE o código HTML e seletores CSS.
+        1. Você é um agente orientado pela observação: use a imagem e os metadados semânticos fornecidos. Não invente seletores nem tente consultar o DOM diretamente.
         2. TODOS os elementos clicáveis estão marcados em vermelho com um ID [N].
         3. PARA CLICAR, use APENAS o comando "clickId" com o número da etiqueta. Exemplo: {"type": "clickId", "data": {"id": 42}}
         4. PROIBIDO: NUNCA use o comando "click" com "selector". Seletores CSS (ex: input[name='btnK']) NÃO FUNCIONAM.
-        5. AO DIGITAR EM CAMPOS DE BUSCA: OBRIGATÓRIO usar "submit": true no comando "type" para enviar. NÃO tente clicar no botão de "Pesquisar" se ele não tiver uma etiqueta [N].
+        5. Descreva os elementos pelo que está visível e pelos atributos semânticos observados: tipo, papel, rótulo, nome, estado e se aceitam texto. Não atribua uma intenção específica a um elemento só por causa do site ou do texto.
         6. Se a informação desejada NÃO estiver visível, use o comando "scroll".
         
         Se você tentar usar um seletor CSS, a ação falhará. Use APENAS o que você VÊ.
@@ -214,12 +222,19 @@ export class LocalModels {
         description,
         elements: markedElements.map((el: any) => ({
           type: el.tagName || 'unknown',
+          inputType: el.inputType,
+          role: el.role,
+          ariaLabel: el.ariaLabel,
+          name: el.name,
+          placeholder: el.placeholder,
+          editable: el.editable,
+          disabled: el.disabled,
           text: String(el.id), // Use the ID number as text
-          location: el.bounds ? {
-            x: el.bounds.x,
-            y: el.bounds.y,
-            width: el.bounds.width,
-            height: el.bounds.height
+          location: el.rect ? {
+            x: el.rect.x,
+            y: el.rect.y,
+            width: el.rect.width,
+            height: el.rect.height
           } : undefined
         })),
         searchResults: [], // Legacy field kept empty to satisfy interface for now, or remove if interface allows
@@ -258,61 +273,6 @@ export class LocalModels {
     }
   }
 
-  /**
-   * Planeja ações com base na análise da página e na intenção do usuário
-   */
-  public async planActions(
-    userIntent: string,
-    pageAnalysis: VisionAnalysisResult
-  ): Promise<PlanningResult | null> {
-    if (!this.isInitialized) {
-      return null;
-    }
-
-    try {
-      // O prompt já deve conter as instruções de sistema via buildSystemPrompt()
-      // Aqui apenas enviamos o contexto específico para o modelo.
-      const prompt = `
-        Intenção do usuário: "${userIntent}"
-        
-        Análise da página atual:
-        ${JSON.stringify(pageAnalysis, null, 2)}
-      `;
-
-      const result = await this.ollamaClient.generate({
-        prompt,
-        model: this.planningModel,
-        format: 'json',
-        options: {
-          temperature: 0.1,
-        },
-      });
-
-      return this.parsePlanningResponse(result.response);
-    } catch (error) {
-      console.error(t('localmodels.planning_error'), error);
-      return null;
-    }
-  }
-
-
-
-  /**
-   * Processa a resposta do modelo de planejamento
-   */
-  private parsePlanningResponse(response: string): PlanningResult {
-    try {
-      return JSON.parse(response);
-    } catch (error) {
-      return {
-        plan: {
-          steps: ["Analisar página", "Executar ação"],
-          reasoning: "Plano simplificado devido a erro de parsing"
-        },
-        commands: []
-      };
-    }
-  }
 }
 
 export default LocalModels;
