@@ -66,7 +66,7 @@ describe('VisualPerceptionLayer', () => {
     expect(vp.getElementById(2)).toBeUndefined();
   });
 
-  it('does not reuse IDs across remarking generations', async () => {
+  it('resets IDs for each remarking generation', async () => {
     const browser = { evaluate: vi.fn()
       .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce([{ id: 1, tagName: 'button', text: 'A', xpath: '', rect: { x: 0, y: 0, width: 1, height: 1 }, center: { x: 0, y: 0 } }])
@@ -76,7 +76,25 @@ describe('VisualPerceptionLayer', () => {
     const layer = new VisualPerceptionLayer(browser);
     await layer.markInteractiveElements();
     await layer.markInteractiveElements();
-    expect(layer.getElementById(1)).toBeUndefined();
-    expect(layer.getElementById(2)).toBeDefined();
+    expect(layer.getElementById(1)).toBeDefined();
+    expect(layer.getElementById(2)).toBeUndefined();
+  });
+
+  it('serializes every marker instead of truncating the model context', async () => {
+    const browser = makeBrowserManagerMock();
+    const marks = Array.from({ length: 61 }, (_, index) => ({
+      id: index + 1,
+      tagName: 'button',
+      text: `Button ${index + 1}`,
+      xpath: `button[${index + 1}]`,
+      rect: { x: 0, y: index, width: 10, height: 10 },
+      center: { x: 5, y: index + 5 },
+    }));
+    browser.evaluate.mockResolvedValue(marks);
+    const layer = new VisualPerceptionLayer(browser as never);
+    const result = await layer.markInteractiveElements();
+    const context = layer.getContextPrompt(result);
+    expect(context).toContain('[1]');
+    expect(context).toContain('[61]');
   });
 });

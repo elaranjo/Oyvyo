@@ -44,3 +44,40 @@ Os testes de regressão cobrem o ID de submit usado como campo de texto, ID visu
 - `src/ai/human_interaction.ts`
 - `src/main/chat.ts`
 - `src/tests/action_agent.test.ts`
+
+## Incidente adicional: `clickId` fora da observação atual
+
+### Evidência
+
+Após a busca, o log registrou `PageUnderstanding` com 134 elementos e
+`VisualPerception` com marcadores executáveis de 1 a 62. Mesmo assim, o
+controlador retornou `{"type":"clickId","data":{"id":88}}` e o
+`ActionAgent` rejeitou corretamente o comando porque o marcador 88 não
+existia na observação vigente.
+
+### Causa raiz
+
+O contexto textual apresentava os elementos semânticos como `ref 1` até
+`ref 134`. Esses números pertenciam a outra camada e não eram alvos de ação,
+mas compartilhavam a mesma aparência numérica dos marcadores Set-of-Marks.
+Além disso, a resposta estruturada do modelo visual descartava o texto real
+do elemento e mantinha esse campo apenas como o número do marcador, reduzindo
+a capacidade do controlador de relacionar o alvo visual ao conteúdo da página.
+
+### Correção
+
+- referências semânticas do `PageUnderstanding` não exibem mais índices
+  numéricos nem são descritas como `clickId`;
+- `VisionAnalysisResult` preserva `id` numérico do marcador e o texto real do
+  elemento separadamente;
+- o contexto do controlador lista todos os marcadores atuais como `marker N`,
+  acompanhados de texto e atributos semânticos;
+- a descrição livre do VLM não é usada como fonte de IDs executáveis;
+- a regressão cobre a escolha de `88` após uma falha e confirma a recuperação
+  com o marcador atual `3`.
+
+### Verificação adicional
+
+- `npm run typecheck`
+- testes direcionados de assistant response, local models, page understanding
+  e visual perception: 29 testes passando

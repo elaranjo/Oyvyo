@@ -63,7 +63,7 @@ describe('LocalModels', () => {
 
   it('analyzePageContent() builds a structured result using the browser and model', async () => {
     const visualPerception = {
-      markInteractiveElements: vi.fn(async () => [{ id: 1, tagName: 'BUTTON' }]),
+      markInteractiveElements: vi.fn(async () => [{ id: 1, tagName: 'BUTTON', text: 'Pesquisar' }]),
       getContextPrompt: vi.fn(() => '[1] Button'),
     } as unknown as VisualPerceptionLayer;
     const lm = new LocalModels({
@@ -82,7 +82,7 @@ describe('LocalModels', () => {
     expect(browserManager.captureScreenshot).toHaveBeenCalled();
     expect(ollamaClient.analyzeImage).toHaveBeenCalled();
     expect(result?.elements).toContainEqual(
-      expect.objectContaining({ type: 'BUTTON', text: '1' }),
+      expect.objectContaining({ id: 1, type: 'BUTTON', text: 'Pesquisar' }),
     );
   });
 

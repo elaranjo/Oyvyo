@@ -40,8 +40,11 @@ export class VisualPerceptionLayer {
     try {
       // Clean up previous marks first
       await this.unmarkElements();
+      // IDs belong to one observation only. Never carry the numeric namespace
+      // across navigation, scroll, or re-analysis generations.
+      this.nextMarkId = 1;
 
-      const markedElements = await this.browserManager.evaluate<MarkedElement[]>(`(() => {
+      let markedElements = await this.browserManager.evaluate<MarkedElement[]>(`(() => {
         const MARKER_CONTAINER_ID = 'ybytu-som-container';
         const Z_INDEX = 2147483647;
 
@@ -144,7 +147,7 @@ export class VisualPerceptionLayer {
         const rawItems = collectInteractive(document, 0, 0);
         const marked = [];
         const placedBoxes = [];
-        let counter = ${this.nextMarkId};
+        let counter = 1;
 
         // Anti-collision marker positioning helper
         function resolveMarkerPosition(desiredX, desiredY) {
@@ -236,11 +239,10 @@ export class VisualPerceptionLayer {
       })()`);
 
       if (Array.isArray(markedElements)) {
+        markedElements = markedElements.map((mark, index) => ({ ...mark, id: index + 1 }));
         this.currentMarks.clear();
         markedElements.forEach((m) => this.currentMarks.set(m.id, m));
-        if (markedElements.length > 0) {
-          this.nextMarkId = Math.max(...markedElements.map((m) => m.id)) + 1;
-        }
+        this.nextMarkId = markedElements.length + 1;
         console.log(`[VisualPerception] Marked ${markedElements.length} elements with IDs:`, markedElements.map((m) => m.id));
         return markedElements;
       }
@@ -279,14 +281,12 @@ export class VisualPerceptionLayer {
   public getContextPrompt(elements: MarkedElement[]): string {
     if (elements.length === 0) return '';
 
-    const visibleItems = elements.slice(0, 60);
-
     return `
 INTERACTIVE ELEMENTS (Marked with Red Numbers):
-The following interactive elements are visible and labeled on the screen. 
+The following interactive elements are visible and labeled on the screen. Every marker from this observation is listed below.
 To interact with them, use the corresponding ID number.
 
-${visibleItems.map((e) => {
+${elements.map((e) => {
       const semantic = [
         e.inputType ? `type=${e.inputType}` : '',
         e.role ? `role=${e.role}` : '',
@@ -297,8 +297,7 @@ ${visibleItems.map((e) => {
         e.disabled ? 'disabled' : '',
       ].filter(Boolean).join(' ');
       return `[${e.id}] <${e.tagName}${semantic ? ` ${semantic}` : ''}> "${e.text}"`;
-    }).join('\n')}
-${elements.length > 60 ? `...and ${elements.length - 60} more elements.` : ''}
+}).join('\n')}
 `;
   }
 

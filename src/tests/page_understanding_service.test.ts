@@ -19,6 +19,8 @@ describe('PageUnderstandingService', () => {
     expect(snapshot?.interactiveElements[0].ref.visualId).toBe(1);
     expect(service.isCurrent(snapshot!.interactiveElements[0].ref)).toBe(true);
     expect(service.toContext(snapshot!)).toContain('Filtrar');
+    expect(service.toContext(snapshot!)).not.toContain('ref 1');
+    expect(service.toContext(snapshot!)).not.toContain('clickId');
   });
 
   it('invalidates references after a new observation', async () => {

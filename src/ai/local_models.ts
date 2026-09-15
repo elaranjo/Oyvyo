@@ -21,6 +21,7 @@ export interface LocalModelOptions {
 export interface VisionAnalysisResult {
   description: string;
   elements: {
+    id: number;
     type: string;
     inputType?: string;
     role?: string;
@@ -221,6 +222,7 @@ export class LocalModels {
       return {
         description,
         elements: markedElements.map((el: any) => ({
+          id: Number(el.id),
           type: el.tagName || 'unknown',
           inputType: el.inputType,
           role: el.role,
@@ -229,7 +231,7 @@ export class LocalModels {
           placeholder: el.placeholder,
           editable: el.editable,
           disabled: el.disabled,
-          text: String(el.id), // Use the ID number as text
+          text: el.text || '',
           location: el.rect ? {
             x: el.rect.x,
             y: el.rect.y,

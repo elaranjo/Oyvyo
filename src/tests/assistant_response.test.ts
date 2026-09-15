@@ -234,6 +234,58 @@ describe('assistant_response helpers', () => {
     expect(result.reply).toContain('Coalas vivem');
   });
 
+  it('does not confuse semantic page references with executable visual markers after a stale click', async () => {
+    const responses = [
+      { reply: 'Abrindo o terceiro resultado', plan: [{ id: '1', description: 'Abrir resultado', action: 'clickId', status: 'pending', successCriteria: 'Página aberta' }], currentStep: 1, mode: 'execute_plan', commands: [{ type: 'clickId', data: { id: 88 } }] },
+      { reply: 'Resultado aberto', plan: [{ id: '1', description: 'Abrir resultado', action: 'clickId', status: 'success', successCriteria: 'Página aberta' }], currentStep: 1, mode: 'execute_plan', commands: [{ type: 'clickId', data: { id: 3 } }] },
+    ];
+    let responseIndex = 0;
+    const mockClient = {
+      chat: vi.fn(async () => ({ response: JSON.stringify(responses[Math.min(responseIndex++, responses.length - 1)]) })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+    const { deps } = createDeps();
+    let snapshotCalls = 0;
+    deps.browserManager = {
+      evaluate: vi.fn(async (expression: string) => {
+        if (expression.includes('window.location.href')) return 'https://google.test/search?q=coalas';
+        if (expression.includes('document.readyState')) return 'complete';
+        if (expression.includes('nodeCount')) {
+          snapshotCalls += 1;
+          return { nodeCount: 50, activeTag: 'A', bodyTextLength: 100 + snapshotCalls };
+        }
+        return undefined;
+      }) as any,
+    };
+    deps.actionAgent = {
+      execute: vi.fn(async (command: ActionCommand) => {
+        if (command.type === 'clickId' && command.data.id === 88) throw new Error('Visual element ID 88 is no longer available');
+      }),
+      interpret: vi.fn(async () => null),
+    };
+    const localModels = {
+      analyzePageContent: vi.fn(async () => ({
+        description: 'A visão mencionou o marcador [88], mas isso não é um alvo atual.',
+        elements: [{ id: 3, type: 'A', text: 'Biologia Net' }],
+      })),
+    };
+
+    const result = await runAssistantInteraction({
+      ollamaClient: mockClient,
+      prompt: 'Abra o terceiro resultado.',
+      model: 'test-model',
+      deps,
+      localModels: localModels as never,
+    });
+
+    const retryPrompt = String((mockClient.chat.mock.calls as any[])[1]?.[0]?.messages?.[0]?.content ?? '');
+    expect(result.success).toBe(true);
+    expect(retryPrompt).toContain('marker 3 "Biologia Net"');
+    expect(retryPrompt).not.toContain('ref 88');
+    expect(retryPrompt).not.toContain('marcador [88]');
+  });
+
   it('aborts (does not report success) when a pending plan returns empty commands mid-plan', async () => {
     // Model claims it will act but returns commands:[] for a NON-final pending
     // step (there are still steps after it), WITHOUT advancing currentStep —
