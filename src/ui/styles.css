@@ -191,7 +191,7 @@ body {
 
 .tab-bar__tabs {
   display: flex;
-  gap: var(--space-sm);
+  gap: 0;
   flex: 0 1 auto;
   overflow-x: auto;
   overflow-y: hidden;
@@ -229,7 +229,16 @@ body {
   white-space: nowrap;
   position: relative;
   overflow: hidden;
+  margin-right: -1px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 4px 10px rgba(3, 92, 120, 0.08);
+}
+
+.tab-bar__tab-favicon {
+  width: 16px;
+  height: 16px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  object-fit: contain;
 }
 
 .tab-bar__tab::before {

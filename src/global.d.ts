@@ -8,7 +8,8 @@ declare global {
             goForward: () => Promise<{ success: boolean }>;
             reload: () => Promise<{ success: boolean }>;
             getURL: () => Promise<{ url: string }>;
-            updateLayout: (panelWidth: number) => Promise<{ success: boolean }>;
+            updateLayout: (panelWidth: number, toolbarHeight?: number) => Promise<{ success: boolean }>;
+            setToolbarHeight?: (height: number) => Promise<{ success: boolean }>;
             toggleDevTools: () => Promise<{ success: boolean; isOpen?: boolean }>;
             createTab: (url?: string) => Promise<{ success: boolean; tabId: string }>;
             closeTab: (tabId: string) => Promise<{ success: boolean }>;
@@ -20,7 +21,7 @@ declare global {
             getSettings: () => Promise<{ success: boolean; settings?: any; error?: string }>;
             updateSettings: (settings: any) => Promise<{ success: boolean; settings?: any; error?: string }>;
             onTabsUpdated: (callback: (data: { tabs: Tab[]; activeTabId: string | null }) => void) => () => void;
-            onTabUpdated: (callback: (data: { id: string; url: string; title: string }) => void) => () => void;
+            onTabUpdated: (callback: (data: { id: string; url: string; title: string; favicon?: string }) => void) => () => void;
             onTabMessagesUpdated: (callback: (data: { tabId: string; messages: any[] }) => void) => () => void;
             onTabLoading: (callback: (data: { tabId: string; isLoading: boolean }) => void) => () => void;
             sendChat: (text: string) => Promise<{ success: boolean; error?: string }>;

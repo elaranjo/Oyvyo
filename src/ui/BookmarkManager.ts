@@ -13,8 +13,27 @@ export interface BookmarkFolder {
 }
 
 const STORAGE_KEY = 'abytu-bookmarks';
+const BAR_VISIBLE_KEY = 'abytu-bookmarks-bar-visible';
 
 export class BookmarkManager {
+  static isBarVisible(): boolean {
+    try {
+      const stored = localStorage.getItem(BAR_VISIBLE_KEY);
+      return stored !== null ? stored === 'true' : true;
+    } catch {
+      return true;
+    }
+  }
+
+  static setBarVisible(visible: boolean): void {
+    try {
+      localStorage.setItem(BAR_VISIBLE_KEY, String(visible));
+      window.dispatchEvent(new CustomEvent('bookmarks-bar-visibility-changed', { detail: visible }));
+    } catch (error) {
+      console.error('Error saving bookmark bar visibility:', error);
+    }
+  }
+
   static getAll(): Bookmark[] {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);

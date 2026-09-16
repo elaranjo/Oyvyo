@@ -6,6 +6,7 @@ export interface Tab {
   id: string;
   url: string;
   title: string;
+  favicon?: string;
   isLoading?: boolean;
 }
 
@@ -37,30 +38,58 @@ export const TabBar: React.FC<TabBarProps> = ({
     }
   };
 
+  const getFaviconUrl = (tab: Tab): string | null => {
+    if (tab.favicon) return tab.favicon;
+    if (tab.url && (tab.url.startsWith('http://') || tab.url.startsWith('https://'))) {
+      try {
+        return `${new URL(tab.url).origin}/favicon.ico`;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  };
+
   return (
     <div className="tab-bar">
       <div className="tab-bar__drag-area" />
       <div className="tab-bar__tabs">
-        {tabs.map((tab) => (
-          <div
-            key={tab.id}
-            className={`tab-bar__tab ${activeTabId === tab.id ? 'tab-bar__tab--active' : ''}`}
-            onClick={() => onTabClick(tab.id)}
-          >
-            {tab.isLoading && <span className="tab-bar__tab-spinner" />}
-            <span className="tab-bar__tab-title">{getTabTitle(tab)}</span>
-            <button
-              className="tab-bar__tab-close"
-              onClick={(e) => {
-                e.stopPropagation();
-                onTabClose(tab.id);
-              }}
-              title={t('tabs.closeTitle')}
+        {tabs.map((tab) => {
+          const faviconUrl = getFaviconUrl(tab);
+          return (
+            <div
+              key={tab.id}
+              className={`tab-bar__tab ${activeTabId === tab.id ? 'tab-bar__tab--active' : ''}`}
+              onClick={() => onTabClick(tab.id)}
             >
-              <Icon name="close" size={14} />
-            </button>
-          </div>
-        ))}
+              {tab.isLoading ? (
+                <span className="tab-bar__tab-spinner" />
+              ) : (
+                faviconUrl && (
+                  <img
+                    src={faviconUrl}
+                    className="tab-bar__tab-favicon"
+                    alt=""
+                    onError={(e) => {
+                      (e.currentTarget as HTMLElement).style.display = 'none';
+                    }}
+                  />
+                )
+              )}
+              <span className="tab-bar__tab-title">{getTabTitle(tab)}</span>
+              <button
+                className="tab-bar__tab-close"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onTabClose(tab.id);
+                }}
+                title={t('tabs.closeTitle')}
+              >
+                <Icon name="close" size={14} />
+              </button>
+            </div>
+          );
+        })}
       </div>
       <div className="tab-bar__drag-spacer" />
       <button className="tab-bar__new-tab" onClick={onNewTab} title={t('tabs.newTitle')}>

@@ -13,6 +13,9 @@ import {
   getActiveTabId,
   getBrowserTabs,
   setPanelWidth,
+  getPanelWidth,
+  getToolbarHeight,
+  setToolbarHeight,
   TOOLBAR_HEIGHT,
 } from './tabs';
 import type { AgentExtensions } from '../main';
@@ -65,6 +68,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         id: t.id,
         url: t.url,
         title: t.title,
+        favicon: t.favicon,
         isLoading: t.isLoading,
       }));
       mainWindow.webContents.send('tabs-list', { tabs, activeTabId: getActiveTabId() });
@@ -85,6 +89,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         id: t.id,
         url: t.url,
         title: t.title,
+        favicon: t.favicon,
         isLoading: t.isLoading,
       }));
       mainWindow.webContents.send('tabs-list', { tabs, activeTabId: tabId });
@@ -98,6 +103,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       id: t.id,
       url: t.url,
       title: t.title,
+      favicon: t.favicon,
       isLoading: t.isLoading,
     }));
     return { tabs, activeTabId: getActiveTabId() };
@@ -196,24 +202,49 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   });
 
   // Handler to update BrowserView bounds when panel changes
-  ipcMain.handle('browser-update-layout', async (_event, panelWidth: number) => {
+  ipcMain.handle('browser-update-layout', async (_event, panelWidth: number, toolbarHeight?: number) => {
     // Save current panel width
     setPanelWidth(panelWidth);
+    if (typeof toolbarHeight === 'number' && toolbarHeight > 0) {
+      setToolbarHeight(toolbarHeight);
+    }
 
     const tab = getActiveTab();
     const mainWindow = getMainWindow();
     if (tab && mainWindow) {
       const windowBounds = mainWindow.getContentBounds();
+      const th = getToolbarHeight();
 
       const newBounds = {
         x: 0,
-        y: TOOLBAR_HEIGHT,
+        y: th,
         width: windowBounds.width - panelWidth,
-        height: windowBounds.height - TOOLBAR_HEIGHT,
+        height: windowBounds.height - th,
       };
 
       tab.view.setBounds(newBounds);
       return { success: true };
+    }
+    return { success: false };
+  });
+
+  // Handler to update BrowserView bounds when toolbar height changes dynamically
+  ipcMain.handle('browser-set-toolbar-height', async (_event, height: number) => {
+    if (typeof height === 'number' && height > 0) {
+      setToolbarHeight(height);
+      const tab = getActiveTab();
+      const mainWindow = getMainWindow();
+      if (tab && mainWindow) {
+        const windowBounds = mainWindow.getContentBounds();
+        const newBounds = {
+          x: 0,
+          y: height,
+          width: windowBounds.width - getPanelWidth(),
+          height: windowBounds.height - height,
+        };
+        tab.view.setBounds(newBounds);
+        return { success: true };
+      }
     }
     return { success: false };
   });

@@ -9,7 +9,11 @@ contextBridge.exposeInMainWorld('electronBrowser', {
   goForward: () => ipcRenderer.invoke('browser-go-forward'),
   reload: () => ipcRenderer.invoke('browser-reload'),
   getURL: () => ipcRenderer.invoke('browser-get-url'),
-  updateLayout: (panelWidth: number) => ipcRenderer.invoke('browser-update-layout', panelWidth),
+  updateLayout: (panelWidth: number, toolbarHeight?: number) =>
+    toolbarHeight !== undefined
+      ? ipcRenderer.invoke('browser-update-layout', panelWidth, toolbarHeight)
+      : ipcRenderer.invoke('browser-update-layout', panelWidth),
+  setToolbarHeight: (height: number) => ipcRenderer.invoke('browser-set-toolbar-height', height),
   toggleDevTools: () => ipcRenderer.invoke('browser-toggle-devtools'),
 
   // Tab management

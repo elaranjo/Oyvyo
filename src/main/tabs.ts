@@ -24,11 +24,23 @@ export interface BrowserTab {
   view: BrowserView;
   url: string;
   title: string;
+  favicon?: string;
   isLoading?: boolean;
   messages: ChatMessage[];
 }
 
-export const TOOLBAR_HEIGHT = 170; // Tab bar + Bookmark bar + Toolbar + borders
+export const DEFAULT_TOOLBAR_HEIGHT = 124;
+let currentToolbarHeight = DEFAULT_TOOLBAR_HEIGHT;
+
+export function getToolbarHeight(): number {
+  return currentToolbarHeight;
+}
+
+export function setToolbarHeight(height: number): void {
+  currentToolbarHeight = height;
+}
+
+export const TOOLBAR_HEIGHT = DEFAULT_TOOLBAR_HEIGHT; // Tab bar + Bookmark bar + Toolbar + borders
 
 // --- Tabs runtime (dependency injection) ---------------------------------
 // main.ts owns mainWindow/extensions state and registers accessors so this
@@ -289,16 +301,42 @@ export function createTab(url: string = 'https://www.google.com'): string {
     tab.title = title;
     const win = getMainWindow();
     if (win) {
-      win.webContents.send('tab-updated', { id: tabId, url: tab.url, title });
+      win.webContents.send('tab-updated', { id: tabId, url: tab.url, title, favicon: tab.favicon });
 
       // Also update the tabs list
       const tabs = Array.from(browserTabs.values()).map(t => ({
         id: t.id,
         url: t.url,
         title: t.title,
+        favicon: t.favicon,
         isLoading: t.isLoading,
       }));
       win.webContents.send('tabs-list', { tabs, activeTabId });
+    }
+  });
+
+  // Listen for favicon updates
+  view.webContents.on('page-favicon-updated', (_event, favicons) => {
+    if (favicons && favicons.length > 0) {
+      tab.favicon = favicons[0];
+      const win = getMainWindow();
+      if (win && !win.isDestroyed()) {
+        win.webContents.send('tab-updated', {
+          id: tabId,
+          url: tab.url,
+          title: tab.title,
+          favicon: tab.favicon,
+        });
+
+        const tabs = Array.from(browserTabs.values()).map(t => ({
+          id: t.id,
+          url: t.url,
+          title: t.title,
+          favicon: t.favicon,
+          isLoading: t.isLoading,
+        }));
+        win.webContents.send('tabs-list', { tabs, activeTabId });
+      }
     }
   });
 
@@ -346,13 +384,14 @@ export function switchToTab(tabId: string): boolean {
       });
   }
 
-  // Position the BrowserView correctly, accounting for panel width
+  // Position the BrowserView correctly, accounting for panel width and dynamic toolbar height
   const bounds = mainWindow.getContentBounds();
+  const th = getToolbarHeight();
   tab.view.setBounds({
     x: 0,
-    y: TOOLBAR_HEIGHT,
+    y: th,
     width: bounds.width - currentPanelWidth,
-    height: bounds.height - TOOLBAR_HEIGHT,
+    height: bounds.height - th,
   });
 
   // Re-apply overlay if busy, as setBrowserView clears others
@@ -363,9 +402,9 @@ export function switchToTab(tabId: string): boolean {
   // eslint-disable-next-line no-console
   console.log('[Tab] Switched to:', tabId, 'bounds:', {
     x: 0,
-    y: TOOLBAR_HEIGHT,
+    y: th,
     width: bounds.width - currentPanelWidth,
-    height: bounds.height - TOOLBAR_HEIGHT,
+    height: bounds.height - th,
   }, 'panelWidth:', currentPanelWidth);
   return true;
 }

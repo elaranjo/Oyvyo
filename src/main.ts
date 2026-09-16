@@ -34,6 +34,7 @@ import {
   getBrowserTabs,
   getPanelWidth,
   registerTabsRuntime,
+  getToolbarHeight,
   TOOLBAR_HEIGHT,
 } from './main/tabs';
 import { handleChatInput, registerChatRuntime } from './main/chat';
@@ -215,12 +216,13 @@ async function createMainWindow(): Promise<void> {
     const tab = getActiveTab();
     if (tab && mainWindow) {
       const windowBounds = mainWindow.getContentBounds();
+      const th = getToolbarHeight();
 
       tab.view.setBounds({
         x: 0,
-        y: TOOLBAR_HEIGHT,
+        y: th,
         width: windowBounds.width - getPanelWidth(),
-        height: windowBounds.height - TOOLBAR_HEIGHT,
+        height: windowBounds.height - th,
       });
     }
   });

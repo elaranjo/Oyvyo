@@ -52,6 +52,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const [importStatus, setImportStatus] = useState<string>('');
   const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [modelsError, setModelsError] = useState<string>('');
+  const [showBookmarksBar, setShowBookmarksBar] = useState<boolean>(() => BookmarkManager.isBarVisible());
 
   // Modelos vêm sempre do provider ativo (nunca hard-coded); refaz ao trocar
   // provider ou chave.
@@ -260,9 +261,22 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         />
       </fieldset>
 
-      {/* Browser Import Section */}
+      {/* Bookmarks Section */}
       <fieldset>
-        <legend>{t('settings.import.title')}</legend>
+        <legend>{t('settings.bookmarks.title')}</legend>
+        <label style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '8px', cursor: 'pointer', marginBottom: '1rem' }}>
+          <input
+            type="checkbox"
+            checked={showBookmarksBar}
+            onChange={(e) => {
+              const visible = e.target.checked;
+              setShowBookmarksBar(visible);
+              BookmarkManager.setBarVisible(visible);
+            }}
+            style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+          />
+          <span style={{ userSelect: 'none' }}>{t('settings.bookmarks.showBar')}</span>
+        </label>
         <button
           onClick={handleAddTestBookmarks}
           style={{ marginBottom: '1rem' }}

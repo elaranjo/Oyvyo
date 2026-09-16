@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import TabBar, { Tab } from './TabBar';
 import BookmarkBar from './BookmarkBar';
+import { BookmarkManager } from './BookmarkManager';
 import Icon from './Icon';
 import TextInput from './TextInput';
 import { useTranslation } from './i18n';
@@ -17,6 +18,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
   const [url, setUrl] = useState('https://www.google.com');
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  const [showBookmarksBar, setShowBookmarksBar] = useState<boolean>(() => BookmarkManager.isBarVisible());
   const activeTabIdRef = useRef<string | null>(null);
   const tabsRef = useRef<Tab[]>([]);
   const { t } = useTranslation();
@@ -51,11 +53,11 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
 
     const unsubscribeTab = window.electronBrowser.onTabUpdated((data) => {
       tabsRef.current = tabsRef.current.map((tab) =>
-        tab.id === data.id ? { ...tab, url: data.url, title: data.title } : tab
+        tab.id === data.id ? { ...tab, url: data.url, title: data.title, favicon: data.favicon ?? tab.favicon } : tab
       );
       setTabs((prevTabs) =>
         prevTabs.map((tab) =>
-          tab.id === data.id ? { ...tab, url: data.url, title: data.title } : tab
+          tab.id === data.id ? { ...tab, url: data.url, title: data.title, favicon: data.favicon ?? tab.favicon } : tab
         )
       );
       if (shouldSyncActiveTabUrl(data.id, activeTabIdRef.current)) {
@@ -80,6 +82,45 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
       unsubscribeLoading?.();
     };
   }, []);
+
+  useEffect(() => {
+    const handleVisibilityChange = (e: Event) => {
+      const customEvent = e as CustomEvent<boolean>;
+      setShowBookmarksBar(customEvent.detail);
+    };
+    window.addEventListener('bookmarks-bar-visibility-changed', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('bookmarks-bar-visibility-changed', handleVisibilityChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!containerRef.current || !window.electronBrowser) return;
+
+    const syncToolbarHeight = () => {
+      if (!containerRef.current || !window.electronBrowser) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      const top = Math.round(rect.top);
+      if (top > 0 && window.electronBrowser.setToolbarHeight) {
+        window.electronBrowser.setToolbarHeight(top);
+      }
+    };
+
+    syncToolbarHeight();
+    const rafId = requestAnimationFrame(syncToolbarHeight);
+
+    const resizeObserver = new ResizeObserver(() => {
+      syncToolbarHeight();
+    });
+    resizeObserver.observe(containerRef.current);
+    window.addEventListener('resize', syncToolbarHeight);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      resizeObserver.disconnect();
+      window.removeEventListener('resize', syncToolbarHeight);
+    };
+  }, [showBookmarksBar]);
 
   const handleNavigate = async () => {
     if (isLocked || !url || !window.electronBrowser) return;
@@ -255,7 +296,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
         />
       </div>
 
-      <BookmarkBar onNavigate={handleNavigate} />
+      {showBookmarksBar && <BookmarkBar onNavigate={handleNavigate} />}
       <div
         ref={containerRef}
         className="browser-view__native-container"
