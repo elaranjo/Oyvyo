@@ -556,7 +556,7 @@ export const App: React.FC = () => {
             className={`app__panel-tab ${panelView === 'chat' ? 'app__panel-tab--active' : ''}`}
             onClick={() => setPanelView('chat')}
           >
-            <Icon name="profile" size={18} />
+            <Icon name="sparkles" size={18} />
             <span>{t('app.tabs.chat')}</span>
           </button>
           <button

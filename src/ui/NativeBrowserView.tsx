@@ -217,7 +217,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
                 }}
                 title={t('browser.aiAssistant')}
               >
-                <Icon name="water_drop" size={20} />
+                <Icon name="sparkles" size={20} />
               </button>
             </>
           )}

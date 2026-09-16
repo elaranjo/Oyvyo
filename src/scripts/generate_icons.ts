@@ -112,6 +112,9 @@ function generateAliases(iconName: string): string[] {
     case 'water_drop':
       aliases.push('water-drop', 'water');
       break;
+    case 'sparkles':
+      aliases.push('sparkle', 'agent', 'ai', 'bot');
+      break;
     case 'eye_off':
       aliases.push('eye-off', 'visibility_off');
       break;
@@ -147,16 +150,12 @@ function generateAliases(iconName: string): string[] {
 // Função para criar um SVG simples para um ícone de aba
 function createTabIcon(isClose: boolean): string {
   if (isClose) {
-    return `<svg viewBox="0 0 24 24" fill="none" stroke="#00BCD4" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="6" width="12" height="12" rx="2" />
-      <rect x="9" y="4" width="12" height="12" rx="2" />
-      <path d="M16.5 6l2.5 2.5M19 6l-2.5 2.5" />
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="#00BCD4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M18 6L6 18M6 6l12 12" />
     </svg>`;
   } else {
-    return `<svg viewBox="0 0 24 24" fill="none" stroke="#00BCD4" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="6" width="12" height="12" rx="2" />
-      <rect x="9" y="4" width="12" height="12" rx="2" />
-      <path d="M15 10h6M18 7v6" />
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="#00BCD4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 5v14M5 12h14" />
     </svg>`;
   }
 }
