@@ -43,7 +43,7 @@ Cada comando executado SHALL produzir resultado com estado, tentativa, timestamp
 - **THEN** o resultado fica inconclusivo e não avança silenciosamente um passo dependente
 
 ### Requirement: Limites e abortamento seguro
-O runtime SHALL impor limites de rounds, retries por comando e repetições de passo, mas uma repetição detectada SHALL ser tratada primeiro como correção de prompt; o loop somente aborta quando a correção falhar ou outro limite terminal for atingido.
+O runtime SHALL impor limites de rounds, retries por comando e repetições de passo, mas uma repetição detectada SHALL ser tratada primeiro como correção de prompt; o loop somente aborta quando a correção falhar ou outro limite terminal for atingido. Em qualquer encerramento de loop (conclusão, erro, timeout ou abortamento por ação do usuário), o sistema SHALL notificar os canais IPC e de WebSocket liberando imediatamente o bloqueio interativo da UI com status desocupado.
 
 #### Scenario: Modelo em loop
 - **WHEN** o modelo continua repetindo um passo já concluído após receber o próximo passo exigido
@@ -51,11 +51,15 @@ O runtime SHALL impor limites de rounds, retries por comando e repetições de p
 
 #### Scenario: Cancelamento ou perda de conexão
 - **WHEN** o usuário cancela ou o alvo CDP fica indisponível
-- **THEN** nenhuma nova ação é iniciada e o estado final é `cancelled` ou `failed`
+- **THEN** nenhuma nova ação é iniciada, o estado final é `cancelled` ou `failed` e a interface gráfica recebe a notificação de desbloqueio
 
 #### Scenario: Limite atingido
 - **WHEN** um limite operacional é atingido
 - **THEN** o runtime encerra com estado explícito e não executa ações adicionais
+
+#### Scenario: Encerramento normal ou por erro desbloqueia a interface
+- **WHEN** a interação do agente finaliza com sucesso ou termina por exceção de execução
+- **THEN** o sistema envia o evento de status com `busy: false` e `lastAction: 'idle'` via IPC e WebSocket, restaurando a interatividade do navegador
 
 ### Requirement: Progresso incremental
 O runtime SHALL emitir eventos ordenados de fases, comandos, retry, permissão, compactação e conclusão.

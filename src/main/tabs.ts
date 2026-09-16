@@ -24,6 +24,7 @@ export interface BrowserTab {
   view: BrowserView;
   url: string;
   title: string;
+  isLoading?: boolean;
   messages: ChatMessage[];
 }
 
@@ -230,11 +231,37 @@ export function createTab(url: string = 'https://www.google.com'): string {
     view,
     url,
     title: t('tab.new', undefined, settingsCache.language as any),
+    isLoading: false,
     messages: [],
   };
 
   browserTabs.set(tabId, tab);
   mainWindow.addBrowserView(view);
+
+  // Listen for loading events
+  view.webContents.on('did-start-loading', () => {
+    tab.isLoading = true;
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('tab-loading', { tabId, isLoading: true });
+    }
+  });
+
+  view.webContents.on('did-stop-loading', () => {
+    tab.isLoading = false;
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('tab-loading', { tabId, isLoading: false });
+    }
+  });
+
+  view.webContents.on('did-fail-load', () => {
+    tab.isLoading = false;
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('tab-loading', { tabId, isLoading: false });
+    }
+  });
 
   // Listen for navigation events
   view.webContents.on('did-navigate', (_event, url) => {
@@ -269,6 +296,7 @@ export function createTab(url: string = 'https://www.google.com'): string {
         id: t.id,
         url: t.url,
         title: t.title,
+        isLoading: t.isLoading,
       }));
       win.webContents.send('tabs-list', { tabs, activeTabId });
     }

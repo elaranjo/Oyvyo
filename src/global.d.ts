@@ -22,7 +22,9 @@ declare global {
             onTabsUpdated: (callback: (data: { tabs: Tab[]; activeTabId: string | null }) => void) => () => void;
             onTabUpdated: (callback: (data: { id: string; url: string; title: string }) => void) => () => void;
             onTabMessagesUpdated: (callback: (data: { tabId: string; messages: any[] }) => void) => () => void;
+            onTabLoading: (callback: (data: { tabId: string; isLoading: boolean }) => void) => () => void;
             sendChat: (text: string) => Promise<{ success: boolean; error?: string }>;
+            abortAgent: () => Promise<{ success: boolean }>;
             checkCDP: () => Promise<{ connected: boolean }>;
             getAgentStatus: () => Promise<{ busy: boolean; mode: string }>;
             onAgentStatus: (callback: (data: { busy?: boolean; mode?: string; lastAction?: string; progress?: { type?: string; phase?: string } }) => void) => () => void;

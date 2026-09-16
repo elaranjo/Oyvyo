@@ -4,7 +4,7 @@ import { t } from '../i18n/i18n';
 import type { ModelProvider } from '../ai/model_client';
 import { detectBrowsers, importBrowserData, BrowserProfile } from '../browserImporter';
 import { settingsCache, getClientForProvider, getSettingsCache, applyAgentSettings, coerceSettings } from './settings';
-import { handleChatInput } from './chat';
+import { handleChatInput, abortCurrentChat } from './chat';
 import {
   createTab,
   switchToTab,
@@ -42,6 +42,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         id: t.id,
         url: t.url,
         title: t.title,
+        isLoading: t.isLoading,
       }));
       mainWindow.webContents.send('tabs-list', { tabs, activeTabId: tabId });
     }
@@ -64,6 +65,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         id: t.id,
         url: t.url,
         title: t.title,
+        isLoading: t.isLoading,
       }));
       mainWindow.webContents.send('tabs-list', { tabs, activeTabId: getActiveTabId() });
     }
@@ -83,6 +85,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         id: t.id,
         url: t.url,
         title: t.title,
+        isLoading: t.isLoading,
       }));
       mainWindow.webContents.send('tabs-list', { tabs, activeTabId: tabId });
     }
@@ -95,6 +98,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       id: t.id,
       url: t.url,
       title: t.title,
+      isLoading: t.isLoading,
     }));
     return { tabs, activeTabId: getActiveTabId() };
   });
@@ -251,6 +255,11 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   // Agent Chat and Status via IPC
   ipcMain.handle('agent-send-chat', async (_event, text: string) => {
     return handleChatInput(text);
+  });
+
+  ipcMain.handle('agent-abort', async () => {
+    const aborted = abortCurrentChat();
+    return { success: aborted };
   });
 
   ipcMain.handle('agent-check-cdp', async () => {

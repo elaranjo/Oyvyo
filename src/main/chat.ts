@@ -35,6 +35,16 @@ function getBridge(): WebSocketBridge | null {
 
 let messageCounter = 0;
 
+let activeCancellation: { isCancelled: boolean } | null = null;
+
+export function abortCurrentChat(): boolean {
+  if (activeCancellation) {
+    activeCancellation.isCancelled = true;
+    return true;
+  }
+  return false;
+}
+
 function createMessageId(role: ChatMessage['role']): string {
   const counter = messageCounter++;
   return `${role}-${Date.now()}-${counter}`;
@@ -52,6 +62,8 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
 
   extensions.isBusy = true;
   updateOverlayState(true);
+  const cancellationToken = { isCancelled: false };
+  activeCancellation = cancellationToken;
   let interactionSuccess = false;
   try {
     const tab = getActiveTab();
@@ -222,6 +234,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
       model: settingsCache.models.controller,
       localModels: extensions.localModels,
       deps: {
+        isCancelled: () => cancellationToken.isCancelled,
         actionAgent: extensions?.actionAgent ?? null,
         pageUnderstanding: extensions.pageUnderstanding,
         log: (entry) => chatRuntime.appendSessionLog(entry),
@@ -344,6 +357,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
 
     getBridge()?.broadcast({ type: 'chat', text: messageText });
   } finally {
+    activeCancellation = null;
     if (extensions) {
       extensions.isBusy = false;
       updateOverlayState(false);
@@ -359,6 +373,10 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
       } catch (error) {
         console.error('[Chat] Failed to clear visual marks:', error);
       }
+    }
+    const mainWindow = getMainWindowRef();
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('agent-status', { busy: false, lastAction: 'idle' });
     }
   }
 

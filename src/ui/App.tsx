@@ -394,6 +394,12 @@ export const App: React.FC = () => {
     });
   };
 
+  const handleAbortAgent = useCallback(async () => {
+    if (window.electronBrowser?.abortAgent) {
+      await window.electronBrowser.abortAgent();
+    }
+  }, []);
+
   useEffect(() => {
     if (!isSettingsLoadedRef.current) {
       return;
@@ -576,6 +582,7 @@ export const App: React.FC = () => {
             <ChatPanel
               messages={messages}
               onSendMessage={handleSendMessage}
+              onAbortAgent={handleAbortAgent}
               connectionStatus={connectionStatus}
               agentBusy={agentBusy}
               lastAction={lastAgentAction}

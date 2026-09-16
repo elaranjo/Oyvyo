@@ -63,9 +63,21 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
       }
     });
 
+    const unsubscribeLoading = window.electronBrowser.onTabLoading?.((data) => {
+      tabsRef.current = tabsRef.current.map((tab) =>
+        tab.id === data.tabId ? { ...tab, isLoading: data.isLoading } : tab
+      );
+      setTabs((prevTabs) =>
+        prevTabs.map((tab) =>
+          tab.id === data.tabId ? { ...tab, isLoading: data.isLoading } : tab
+        )
+      );
+    });
+
     return () => {
       unsubscribeTabs();
       unsubscribeTab();
+      unsubscribeLoading?.();
     };
   }, []);
 
@@ -150,6 +162,9 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
     }
   };
 
+  const activeTab = tabs.find((t) => t.id === activeTabId);
+  const isActiveTabLoading = Boolean(activeTab?.isLoading);
+
   return (
     <div className="browser-view">
       <TabBar
@@ -178,12 +193,12 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
             <Icon name="forward" size={20} />
           </button>
           <button
-            className="browser-view__nav-button"
+            className={`browser-view__nav-button ${isActiveTabLoading ? 'browser-view__nav-button--loading' : ''}`}
             onClick={handleRefresh}
-            title={t('browser.refresh')}
+            title={isActiveTabLoading ? 'Carregando...' : t('browser.refresh')}
             disabled={isLocked}
           >
-            <Icon name="refresh" size={20} />
+            <Icon name="refresh" size={20} className={isActiveTabLoading ? 'icon--spin' : ''} />
           </button>
           <button
             className="browser-view__nav-button browser-view__devtools-button"

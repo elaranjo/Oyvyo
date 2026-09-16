@@ -6,6 +6,7 @@ export interface Tab {
   id: string;
   url: string;
   title: string;
+  isLoading?: boolean;
 }
 
 interface TabBarProps {
@@ -46,6 +47,7 @@ export const TabBar: React.FC<TabBarProps> = ({
             className={`tab-bar__tab ${activeTabId === tab.id ? 'tab-bar__tab--active' : ''}`}
             onClick={() => onTabClick(tab.id)}
           >
+            {tab.isLoading && <span className="tab-bar__tab-spinner" />}
             <span className="tab-bar__tab-title">{getTabTitle(tab)}</span>
             <button
               className="tab-bar__tab-close"

@@ -82,3 +82,14 @@ Quando uma página solicita uma nova janela ou tab, o navegador SHALL criar uma 
 #### Scenario: Navegação independente entre tabs
 - **WHEN** o usuário alterna entre tabs com páginas diferentes
 - **THEN** cada tab exibe seu próprio `BrowserView` e mantém seu histórico/URL independentemente das demais
+
+### Requirement: Indicador visual de carregamento de abas e páginas
+O gerenciador de abas e a interface do navegador SHALL monitorar os eventos de início, término e falha de carregamento de cada aba e fornecer retorno visual imediato na aba ativa e nos controles de navegação.
+
+#### Scenario: Início de carregamento exibe estado ativo
+- **WHEN** a página de uma aba inicia carregamento (`did-start-loading`)
+- **THEN** a aba exibe um indicador visual de carregamento e o botão de recarregar pode ser alternado ou exibir animação indicando atividade
+
+#### Scenario: Fim de carregamento restaura estado normal
+- **WHEN** o carregamento da aba finaliza (`did-stop-loading` ou `did-fail-load`)
+- **THEN** o indicador visual de carregamento é desativado e o botão de recarregar volta ao estado estático padrão

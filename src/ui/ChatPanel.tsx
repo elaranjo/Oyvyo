@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Icon from './Icon';
 import TextInput from './TextInput';
 import { useTranslation } from './i18n';
@@ -25,6 +25,7 @@ export interface PlanStep {
 export interface ChatPanelProps {
   messages: ChatMessage[];
   onSendMessage: (message: string) => void;
+  onAbortAgent?: () => void;
   connectionStatus: 'connecting' | 'open' | 'closed' | 'error';
   agentBusy: boolean;
   lastAction: string | null;
@@ -38,6 +39,7 @@ export interface ChatPanelProps {
 export const ChatPanel: React.FC<ChatPanelProps> = ({
   messages,
   onSendMessage,
+  onAbortAgent,
   connectionStatus,
   agentBusy,
   lastAction,
@@ -49,13 +51,43 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 }) => {
   const { t } = useTranslation();
   const [message, setMessage] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  const adjustTextareaHeight = () => {
+    const el = textareaRef.current;
+    if (el) {
+      el.style.height = 'auto';
+      const newHeight = Math.min(Math.max(el.scrollHeight, 40), 160);
+      el.style.height = `${newHeight}px`;
+    }
+  };
+
+  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setMessage(e.target.value);
+    adjustTextareaHeight();
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (message.trim() && !agentBusy) {
+        onSendMessage(message);
+        setMessage('');
+        if (textareaRef.current) {
+          textareaRef.current.style.height = 'auto';
+        }
+      }
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (message.trim()) {
+    if (message.trim() && !agentBusy) {
       onSendMessage(message);
       setMessage('');
+      if (textareaRef.current) {
+        textareaRef.current.style.height = 'auto';
+      }
     }
   };
 
@@ -80,8 +112,14 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           <h2>{t('chat.title')}</h2>
           <p className="chat-panel__status">
             <span className={`chat-panel__status-indicator chat-panel__status-indicator--${agentBusy ? 'busy' : 'idle'}`} />
-            {statusLabel}
-            {statusDetail}
+            <span className="chat-panel__status-text">{statusLabel}</span>
+            {agentBusy && (
+              <span className="chat-panel__status-badge">
+                <span className="chat-panel__status-pulse" />
+                {lastAction || t('chat.status.busy')}
+              </span>
+            )}
+            {!agentBusy && statusDetail}
           </p>
           <p className="chat-panel__meta">
             {t('chat.status.line', { status: connectionLabel, mode: modeLabel })}
@@ -121,15 +159,39 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         </div>
       )}
       <form className="chat-panel__form" onSubmit={handleSubmit}>
-        <TextInput
-          value={message}
-          placeholder={t('chat.input.placeholder')}
-          onChange={(event) => setMessage(event.target.value)}
-          className="chat-panel__input"
-        />
-        <button type="submit" disabled={!message.trim()}>
-          <Icon name="send" size={18} />
-        </button>
+        <div className="chat-panel__input-container">
+          <textarea
+            ref={textareaRef}
+            value={message}
+            placeholder={t('chat.input.placeholder')}
+            onChange={handleChange}
+            onKeyDown={handleKeyDown}
+            className="chat-panel__textarea"
+            rows={1}
+          />
+          {agentBusy ? (
+            <button
+              type="button"
+              className="chat-panel__abort-button"
+              onClick={onAbortAgent}
+              title={t('chat.abort.button')}
+              aria-label={t('chat.abort.button')}
+            >
+              <span className="chat-panel__abort-icon" />
+              <span>{t('chat.abort.button')}</span>
+            </button>
+          ) : (
+            <button
+              type="submit"
+              className="chat-panel__send-button"
+              disabled={!message.trim()}
+              title={t('chat.send')}
+              aria-label={t('chat.send')}
+            >
+              <Icon name="send" size={18} />
+            </button>
+          )}
+        </div>
       </form>
     </section>
   );

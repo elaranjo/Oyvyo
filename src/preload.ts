@@ -45,9 +45,15 @@ contextBridge.exposeInMainWorld('electronBrowser', {
     ipcRenderer.on('tab-messages-updated', handler);
     return () => ipcRenderer.removeListener('tab-messages-updated', handler);
   },
+  onTabLoading: (callback: (data: { tabId: string; isLoading: boolean }) => void) => {
+    const handler = (_event: any, data: any) => callback(data);
+    ipcRenderer.on('tab-loading', handler);
+    return () => ipcRenderer.removeListener('tab-loading', handler);
+  },
 
   // Agent Chat & Status over IPC
   sendChat: (text: string) => ipcRenderer.invoke('agent-send-chat', text),
+  abortAgent: () => ipcRenderer.invoke('agent-abort'),
   checkCDP: () => ipcRenderer.invoke('agent-check-cdp'),
   getAgentStatus: () => ipcRenderer.invoke('agent-get-status'),
   onAgentStatus: (callback: (data: any) => void) => {
