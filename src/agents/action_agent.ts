@@ -12,6 +12,7 @@ export type ActionCommand =
     data: {
       x?: number;
       y?: number;
+      id?: number;
       button?: 'left' | 'right' | 'middle';
       selector?: string;
       sensitive?: boolean;
@@ -65,6 +66,8 @@ export type ActionCommand =
       id?: number;
       text: string;
       submit?: boolean;
+      x?: number;
+      y?: number;
     };
   }
   | {
@@ -73,6 +76,8 @@ export type ActionCommand =
       id?: number;
       text: string;
       submit?: boolean;
+      x?: number;
+      y?: number;
     };
   }
   | {
@@ -219,6 +224,16 @@ export class ActionAgent {
     this.publishStatus?.(payload);
   }
 
+  private async updateCursor(x: number, y: number, action: 'move' | 'click' | 'type' = 'move'): Promise<void> {
+    if (typeof this.visualPerception?.updateVirtualCursor === 'function') {
+      try {
+        await this.visualPerception.updateVirtualCursor(x, y, action);
+      } catch {
+        // ignore cursor visual update errors
+      }
+    }
+  }
+
   private async performCommand(command: ActionCommand): Promise<void> {
     let lastAction: string = command.type;
 
@@ -235,6 +250,7 @@ export class ActionAgent {
             x: this.pointerPosition.x + dx,
             y: this.pointerPosition.y + dy,
           };
+          await this.updateCursor(this.pointerPosition.x, this.pointerPosition.y, 'move');
           await this.humanInteraction.moveMouse(
             this.pointerPosition.x,
             this.pointerPosition.y,
@@ -242,6 +258,7 @@ export class ActionAgent {
         } else if ('x' in command.data && 'y' in command.data) {
           const { x, y } = command.data as { x: number; y: number };
           this.pointerPosition = { x, y };
+          await this.updateCursor(x, y, 'move');
           await this.humanInteraction.moveMouse(x, y);
         }
         break;
@@ -267,6 +284,7 @@ export class ActionAgent {
           throw new Error('[ActionAgent] Hover requires a visual element ID or explicit coordinates');
         }
         this.pointerPosition = { x: targetX, y: targetY };
+        await this.updateCursor(targetX, targetY, 'move');
         await this.humanInteraction.hover(targetX, targetY);
         lastAction = `hover:${targetX},${targetY}`;
         break;
@@ -302,14 +320,22 @@ export class ActionAgent {
       }
 
       case 'click': {
-        const { x, y, button = 'left', selector } = command.data;
+        const { x, y, button = 'left', selector, id } = command.data;
 
         if (selector) {
           throw new Error(`Selector-based clicking is forbidden in Visual Mode: ${selector}`);
         }
 
-        const targetX = x;
-        const targetY = y;
+        let targetX = x;
+        let targetY = y;
+
+        if ((targetX === undefined || targetY === undefined) && typeof id === 'number' && this.visualPerception) {
+          const element = this.visualPerception.getElementById(id);
+          if (element) {
+            targetX = element.center.x;
+            targetY = element.center.y;
+          }
+        }
 
         if (typeof targetX !== 'number' || typeof targetY !== 'number') {
           throw new Error(t('actionagent.click_missing_coords'));
@@ -322,6 +348,7 @@ export class ActionAgent {
         this.pointerPosition = { x: targetX, y: targetY };
         await this.humanInteraction.moveMouse(targetX, targetY);
         await this.humanInteraction.click(targetX, targetY, button);
+        await new Promise((resolve) => setTimeout(resolve, 350));
         break;
       }
 
@@ -348,6 +375,7 @@ export class ActionAgent {
         this.pointerPosition = { x: targetX, y: targetY };
         await this.humanInteraction.moveMouse(targetX, targetY);
         await this.humanInteraction.click(targetX, targetY, 'left');
+        await new Promise((resolve) => setTimeout(resolve, 350));
 
         break;
       }
@@ -360,14 +388,12 @@ export class ActionAgent {
       }
 
       case 'replaceText': {
-        const { text, submit, id } = command.data;
-        if (!await this.ensureEditableFocus(id)) {
+        const { text, submit, id, x, y } = command.data;
+        const focused = await this.ensureEditableFocus(id, { x, y });
+        if (!focused) {
           throw new Error('[ActionAgent] No editable element available for text input');
         }
-        const replaced = await this.humanInteraction.replaceText(text);
-        if (!replaced) {
-          await this.humanInteraction.typeText(text);
-        }
+        await this.humanInteraction.replaceText(text);
         if (submit) {
           await this.humanInteraction.pressEnter();
           lastAction = `${lastAction}:submit`;
@@ -376,17 +402,15 @@ export class ActionAgent {
       }
 
       case 'type': {
-        const { text, submit, id } = command.data;
-        console.log(`[ActionAgent] Typing "${text}" (submit: ${submit}${id !== undefined ? `, id: ${id}` : ''}) via CDP`);
-        if (!await this.ensureEditableFocus(id)) {
+        const { text, submit, id, x, y } = command.data;
+        console.log(`[ActionAgent] Typing "${text}" (submit: ${submit}${id !== undefined ? `, id: ${id}` : ''}${x !== undefined && y !== undefined ? `, at: (${x}, ${y})` : ''}) via CDP`);
+        const focused = await this.ensureEditableFocus(id, { x, y });
+        if (!focused) {
           throw new Error('[ActionAgent] No editable element available for text input');
         }
         const hasExisting = await this.hasExistingText();
         if (submit && hasExisting) {
-          const replaced = await this.humanInteraction.replaceText(text);
-          if (!replaced) {
-            await this.humanInteraction.typeText(text);
-          }
+          await this.humanInteraction.replaceText(text);
         } else {
           await this.humanInteraction.typeText(text);
         }
@@ -479,7 +503,48 @@ export class ActionAgent {
     this.emitStatus();
   }
 
-  private async ensureEditableFocus(id?: number): Promise<boolean> {
+  private async ensureEditableFocus(id?: number, coords?: { x?: number; y?: number }): Promise<boolean> {
+    if (typeof coords?.x === 'number' && typeof coords?.y === 'number') {
+      const targetX = coords.x;
+      const targetY = coords.y;
+
+      this.pointerPosition = { x: targetX, y: targetY };
+      await this.updateCursor(targetX, targetY, 'click');
+      await this.humanInteraction.moveMouse(targetX, targetY);
+      await this.humanInteraction.click(targetX, targetY, 'left');
+      if (this.visualPerception) {
+        await this.visualPerception.visualizeClick(targetX, targetY);
+      }
+
+      if (this.browserManager) {
+        try {
+          await this.browserManager.evaluate(`(() => {
+            const hit = document.elementFromPoint(${targetX}, ${targetY});
+            const target = hit && (hit.closest?.('[contenteditable]:not([contenteditable="false"]), [role="textbox"], textarea, input') || hit);
+            if (target && typeof target.focus === 'function') {
+              try {
+                target.focus();
+                if (target.isContentEditable) {
+                  const range = document.createRange();
+                  range.selectNodeContents(target);
+                  range.collapse(false);
+                  const sel = window.getSelection();
+                  if (sel) {
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                  }
+                }
+              } catch {}
+            }
+          })()`);
+        } catch (err) {
+          console.warn('[ActionAgent] Falha na ativação de foco para coordenadas:', err);
+        }
+      }
+
+      return true;
+    }
+
     if (typeof id === 'number' && this.visualPerception) {
       const element = this.visualPerception.getElementById(id);
       const nonEditableInputTypes = new Set([
@@ -506,6 +571,7 @@ export class ActionAgent {
         const targetX = element.center.x;
         const targetY = element.center.y;
         this.pointerPosition = { x: targetX, y: targetY };
+        await this.updateCursor(targetX, targetY, 'click');
         await this.humanInteraction.moveMouse(targetX, targetY);
         await this.humanInteraction.click(targetX, targetY, 'left');
         if (this.browserManager && element.xpath) {
@@ -531,25 +597,42 @@ export class ActionAgent {
     }
 
     if (!this.browserManager) {
-      // HumanInteraction pode estar ligado a um cliente estático (uso legado
-      // e testes); nesse caso preservamos o foco que a página já possui.
-      return typeof id !== 'number';
+      return true;
     }
 
     try {
-      const result = await this.browserManager.evaluate<{ focused: boolean }>(`(() => {
+      const result = await this.browserManager.evaluate<{ focused: boolean; clickTarget?: { x: number; y: number } }>(`(() => {
+        const nonEditableTypes = new Set(['hidden', 'button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'image', 'range', 'color']);
+        const isEditable = (el) => Boolean(el && (
+          (el.tagName === 'INPUT' && !nonEditableTypes.has((el.getAttribute('type') || '').toLowerCase())) ||
+          el.tagName === 'TEXTAREA' ||
+          el.isContentEditable ||
+          el.getAttribute('role') === 'textbox' ||
+          (el.hasAttribute('contenteditable') && el.getAttribute('contenteditable') !== 'false') ||
+          el.closest?.('[contenteditable]:not([contenteditable="false"]), [role="textbox"], textarea, input')
+        ));
+        const isDisabled = (el) => Boolean(el && (('disabled' in el && el.disabled) || el.getAttribute('aria-disabled') === 'true'));
+        const isVisible = (el) => {
+          if (!el) return false;
+          const rect = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          return rect.width > 0 && rect.height > 0 && rect.bottom >= 0 && rect.right >= 0 && rect.top <= innerHeight && rect.left <= innerWidth && style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
+        };
+
         const active = document.activeElement;
-        const isEditable = active && (
-          (active.tagName === 'INPUT' && !['hidden', 'button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'image', 'range', 'color'].includes((active.getAttribute('type') || '').toLowerCase())) ||
-          active.tagName === 'TEXTAREA' ||
-          active.isContentEditable ||
-          active.getAttribute('role') === 'textbox' ||
-          active.getAttribute('contenteditable') === 'true'
-        );
-        const disabled = Boolean(active && 'disabled' in active && active.disabled);
-        return { focused: Boolean(isEditable && !disabled) };
+        if (isEditable(active) && !isDisabled(active) && isVisible(active)) {
+          return { focused: true };
+        }
+
+        return { focused: false };
       })()`);
 
+      if (result?.clickTarget) {
+        await this.updateCursor(result.clickTarget.x, result.clickTarget.y, 'click');
+        await this.humanInteraction.moveMouse(result.clickTarget.x, result.clickTarget.y);
+        await this.humanInteraction.click(result.clickTarget.x, result.clickTarget.y, 'left');
+        return true;
+      }
       return Boolean(result?.focused);
     } catch {
       return false;

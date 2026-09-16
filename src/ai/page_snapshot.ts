@@ -64,6 +64,7 @@ export interface InteractiveElementSnapshot {
   inputType?: string;
   role?: string;
   label?: string;
+  semanticHint?: string;
   name?: string;
   placeholder?: string;
   text: string;

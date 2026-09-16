@@ -83,6 +83,7 @@ export interface AssistantExecutionDeps {
   actionAgent: ActionAgent | null;
   browserManager?: {
     evaluate: <T>(expression: string) => Promise<T>;
+    captureScreenshot?: () => Promise<string | undefined>;
   };
   log?: (payload: Record<string, unknown>) => void;
   progress?: (event: AssistantProgressEvent) => void;
@@ -96,6 +97,21 @@ let bridge: WebSocketBridge | null = null;
 const browserManager = new BrowserManager({
   host: '127.0.0.1',
   port: REMOTE_DEBUG_PORT,
+});
+browserManager.setScreenshotProvider(async () => {
+  const tab = getActiveTab();
+  if (tab?.view?.webContents && !tab.view.webContents.isDestroyed()) {
+    try {
+      const image = await tab.view.webContents.capturePage();
+      const png = image.toPNG();
+      if (png && png.length > 0) {
+        return png.toString('base64');
+      }
+    } catch (err) {
+      console.warn('[BrowserManager] Native capturePage failed:', err);
+    }
+  }
+  return undefined;
 });
 const aiControl = new AIControl();
 

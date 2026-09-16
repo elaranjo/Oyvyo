@@ -33,14 +33,24 @@ export class GeminiClient implements ModelClient {
     const model = this.resolveModel(request.model);
 
     const systemParts: string[] = [];
-    const contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
-    for (const msg of request.messages) {
+    const contents: Array<{ role: 'user' | 'model'; parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> }> = [];
+    const nonSystemMsgs = request.messages.filter((m) => m.role !== 'system');
+    for (let i = 0; i < request.messages.length; i++) {
+      const msg = request.messages[i];
       if (msg.role === 'system') {
         systemParts.push(msg.content);
       } else {
+        const isLastNonSystem = msg === nonSystemMsgs[nonSystemMsgs.length - 1];
+        const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [];
+        if (isLastNonSystem && request.images?.length) {
+          for (const img of request.images) {
+            parts.push({ inlineData: { mimeType: 'image/png', data: img } });
+          }
+        }
+        parts.push({ text: msg.content });
         contents.push({
           role: msg.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: msg.content }],
+          parts,
         });
       }
     }

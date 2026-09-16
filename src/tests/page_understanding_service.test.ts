@@ -23,6 +23,20 @@ describe('PageUnderstandingService', () => {
     expect(service.toContext(snapshot!)).not.toContain('clickId');
   });
 
+  it('includes semantic intent for post composer controls', async () => {
+    const evaluate = vi.fn(async () => ({
+      url: 'https://www.linkedin.com/feed/', title: 'Feed | LinkedIn', fullText: 'Start a post',
+      contentPartial: false, regions: [], contentBlocks: [],
+      interactiveElements: [{ tag: 'button', text: 'Start a post', semanticHint: 'compose-content', editable: false, disabled: false,
+        state: { focused: false, disabled: false, visible: true }, rect: { x: 10, y: 20, width: 180, height: 48 }, signals: [], confidence: 0.9 }],
+      viewport: { width: 1000, height: 700, scrollX: 0, scrollY: 0, scrollHeight: 1400 },
+    }));
+    const service = new PageUnderstandingService({ evaluate } as unknown as BrowserManager);
+    const snapshot = await service.capture();
+    expect(service.toContext(snapshot!)).toContain('intent=compose-content');
+    expect(service.toContext(snapshot!)).toContain('Start a post');
+  });
+
   it('invalidates references after a new observation', async () => {
     const evaluate = vi.fn(async () => ({ url: 'https://app.test', title: '', fullText: '', contentPartial: false,
       regions: [], contentBlocks: [], interactiveElements: [{ tag: 'button', text: 'A', editable: false, disabled: false,

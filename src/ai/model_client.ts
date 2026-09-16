@@ -20,6 +20,7 @@ export interface ModelChatRequest {
   schema?: Record<string, unknown>;
   /** Opções específicas do provider (ex.: temperature no Ollama). Ignorado se não suportado. */
   options?: Record<string, unknown>;
+  images?: string[];
 }
 
 export interface ModelGenerateRequest {
@@ -28,6 +29,7 @@ export interface ModelGenerateRequest {
   format?: string;
   schema?: Record<string, unknown>;
   options?: Record<string, unknown>;
+  images?: string[];
 }
 
 export interface ModelResult {

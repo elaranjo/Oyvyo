@@ -6,6 +6,7 @@ interface MockClient {
   Input: {
     dispatchMouseEvent: ReturnType<typeof vi.fn>;
     dispatchKeyEvent: ReturnType<typeof vi.fn>;
+    insertText: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -15,6 +16,7 @@ function makeClient(): MockClient {
     Input: {
       dispatchMouseEvent: vi.fn().mockResolvedValue(undefined),
       dispatchKeyEvent: vi.fn().mockResolvedValue(undefined),
+      insertText: vi.fn().mockResolvedValue(undefined),
     },
   };
 }
@@ -90,27 +92,36 @@ describe('HumanInteraction', () => {
     });
   });
 
-  it('typeText dispatches a keyDown and keyUp pair for each character', async () => {
+  it('typeText uses CDP insertText for multi-character text', async () => {
     const client = makeClient();
     const hi = new HumanInteraction({ client: client as never });
 
     await hi.typeText('ab');
 
-    expect(client.Input.dispatchKeyEvent).toHaveBeenCalledTimes(4);
-    for (const [index, char] of ['a', 'b'].entries()) {
-      expect(client.Input.dispatchKeyEvent).toHaveBeenNthCalledWith(index * 2 + 1, {
-        type: 'keyDown',
-        text: char,
-        unmodifiedText: char,
-        key: char,
-      });
-      expect(client.Input.dispatchKeyEvent).toHaveBeenNthCalledWith(index * 2 + 2, {
-        type: 'keyUp',
-        text: char,
-        unmodifiedText: char,
-        key: char,
-      });
-    }
+    expect(client.Input.insertText).toHaveBeenCalledWith({ text: 'ab' });
+    expect(client.Input.dispatchKeyEvent).not.toHaveBeenCalled();
+  });
+
+  it('typeText keeps key events for a single character', async () => {
+    const client = makeClient();
+    const hi = new HumanInteraction({ client: client as never });
+
+    await hi.typeText('a');
+
+    expect(client.Input.insertText).not.toHaveBeenCalled();
+    expect(client.Input.dispatchKeyEvent).toHaveBeenCalledTimes(2);
+    expect(client.Input.dispatchKeyEvent).toHaveBeenNthCalledWith(1, {
+      type: 'keyDown',
+      text: 'a',
+      unmodifiedText: 'a',
+      key: 'a',
+    });
+    expect(client.Input.dispatchKeyEvent).toHaveBeenNthCalledWith(2, {
+      type: 'keyUp',
+      text: 'a',
+      unmodifiedText: 'a',
+      key: 'a',
+    });
   });
 
   it('scrollSmooth evaluates a window.scrollBy expression with the offset', async () => {
