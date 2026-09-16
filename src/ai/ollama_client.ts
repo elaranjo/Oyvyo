@@ -77,6 +77,7 @@ export class OllamaClient implements ModelClient {
           stream: true,
           options,
           format,
+          images: request.images,
         });
         for await (const part of iterator) {
           if (typeof part.response === 'string') {
@@ -92,6 +93,7 @@ export class OllamaClient implements ModelClient {
         stream: false,
         options,
         format,
+        images: request.images,
       });
 
       if (!result || typeof result.response !== 'string') {
@@ -116,12 +118,20 @@ export class OllamaClient implements ModelClient {
     const options = Object.keys(mergedOptions).length > 0 ? mergedOptions : undefined;
     const format = request.format;
 
+    const messages = request.images?.length
+      ? request.messages.map((message, index) =>
+          index === request.messages.length - 1
+            ? { ...message, images: request.images }
+            : message,
+        )
+      : request.messages;
+
     try {
       if (stream) {
         let aggregated = '';
         const response = await this.client.chat({
           model,
-          messages: request.messages,
+          messages,
           stream: true,
           options,
           format,
@@ -136,7 +146,7 @@ export class OllamaClient implements ModelClient {
 
       const result = await this.client.chat({
         model,
-        messages: request.messages,
+        messages,
         stream: false,
         options,
         format,
@@ -158,9 +168,33 @@ export class OllamaClient implements ModelClient {
     const model = request.model ?? this.defaultModel;
     const options = Object.keys({ ...this.defaultOptions, ...(request.options ?? {}) }).length > 0
       ? { ...this.defaultOptions, ...(request.options ?? {}) } : undefined;
-    const response = 'messages' in request
-      ? await this.client.chat({ model, messages: request.messages, stream: true, options, format: request.format })
-      : await this.client.generate({ model, prompt: request.prompt, stream: true, options, format: request.format });
+
+    let response: any;
+    if ('messages' in request) {
+      const messages = request.images?.length
+        ? request.messages.map((message, index) =>
+            index === request.messages.length - 1
+              ? { ...message, images: request.images }
+              : message,
+          )
+        : request.messages;
+      response = await this.client.chat({
+        model,
+        messages,
+        stream: true,
+        options,
+        format: request.format,
+      });
+    } else {
+      response = await this.client.generate({
+        model,
+        prompt: request.prompt,
+        stream: true,
+        options,
+        format: request.format,
+        images: request.images,
+      });
+    }
     let aggregate = '';
     for await (const part of response as any) {
       const text = 'message' in part ? part.message?.content : part.response;
@@ -178,14 +212,24 @@ export class OllamaClient implements ModelClient {
       return response.models.map((m) => m.name);
     } catch (error) {
       console.error('[OllamaClient] Failed to list models:', error);
-      return [];
+      throw error;
     }
   }
 
+  public async analyzeImage(base64Png: string, prompt: string, model?: string): Promise<ModelResult> {
+    return this.generate({ prompt, model: model ?? this.defaultModel, images: [base64Png] });
+  }
+
   private createClient(): Ollama {
-    const headers = this.apiKey
+    const authHeader = this.apiKey
+      ? this.apiKey.startsWith('Bearer ')
+        ? this.apiKey
+        : `Bearer ${this.apiKey}`
+      : undefined;
+
+    const headers = authHeader
       ? {
-        Authorization: `Bearer ${this.apiKey}`,
+        Authorization: authHeader,
       }
       : undefined;
 
@@ -197,8 +241,8 @@ export class OllamaClient implements ModelClient {
 
   private normaliseHost(input: string): string {
     const trimmed = input.trim();
-    if (!trimmed) {
-      return 'https://ollama.com';
+    if (!trimmed || trimmed === 'https://ollama.com') {
+      return 'http://localhost:11434';
     }
 
     let host = trimmed.replace(/\/+$/, '');
@@ -206,7 +250,7 @@ export class OllamaClient implements ModelClient {
     if (host.endsWith(generateSuffix)) {
       host = host.slice(0, -generateSuffix.length);
     }
-    return host || 'https://ollama.com';
+    return host || 'http://localhost:11434';
   }
 }
 

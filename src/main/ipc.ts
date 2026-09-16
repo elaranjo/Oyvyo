@@ -3,7 +3,7 @@ import type { BrowserWindow } from 'electron';
 import { t } from '../i18n/i18n';
 import type { ModelProvider } from '../ai/model_client';
 import { detectBrowsers, importBrowserData, BrowserProfile } from '../browserImporter';
-import { settingsCache, getClientForProvider } from './settings';
+import { settingsCache, getClientForProvider, getSettingsCache, applyAgentSettings, coerceSettings } from './settings';
 import { handleChatInput } from './chat';
 import {
   createTab,
@@ -31,7 +31,9 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   // IPC handlers for tab management
   ipcMain.handle('tab-create', async (_event, url?: string) => {
     const tabId = createTab(url);
-    switchToTab(tabId);
+    if (!tabId || !switchToTab(tabId)) {
+      return { success: false, tabId: '' };
+    }
     const mainWindow = getMainWindow();
 
     const tab = getBrowserTabs().get(tabId);
@@ -48,17 +50,13 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   });
 
   ipcMain.handle('tab-close', async (_event, tabId: string) => {
-    closeTab(tabId);
+    if (!closeTab(tabId)) {
+      return { success: false };
+    }
     const mainWindow = getMainWindow();
 
     if (getBrowserTabs().size === 0) {
       return { success: true };
-    }
-
-    // If we closed the active tab, switch to another one
-    if (getActiveTabId() === null && getBrowserTabs().size > 0) {
-      const firstTab = Array.from(getBrowserTabs().keys())[0];
-      switchToTab(firstTab);
     }
 
     if (mainWindow) {
@@ -74,7 +72,9 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   });
 
   ipcMain.handle('tab-switch', async (_event, tabId: string) => {
-    switchToTab(tabId);
+    if (!switchToTab(tabId)) {
+      return { success: false };
+    }
     const mainWindow = getMainWindow();
 
     // Send updated tab list with new active tab
@@ -130,6 +130,20 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     } catch (error) {
       return { success: false, provider: target, error: String(error) };
     }
+  });
+
+  // Configurações do agente sincronizadas entre UI e Main Process
+  ipcMain.handle('settings-get', async () => {
+    return { success: true, settings: getSettingsCache() };
+  });
+
+  ipcMain.handle('settings-update', async (_event, nextSettings: any) => {
+    const coerced = coerceSettings(nextSettings);
+    if (!coerced) {
+      return { success: false, error: 'Invalid settings payload' };
+    }
+    applyAgentSettings(coerced);
+    return { success: true, settings: getSettingsCache() };
   });
 
   // IPC handlers for browser control (active tab)

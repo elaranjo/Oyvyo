@@ -2,12 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { BrowserManager } from '../core/browser_manager';
 import type {
   ContentBlock,
-  ContentBlockType,
-  ElementState,
   EvidenceSignal,
   InteractiveElementSnapshot,
   PageRegion,
-  PageRegionRole,
   PageUnderstandingLimits,
   PageUnderstandingSnapshot,
   PageRect,
@@ -37,10 +34,22 @@ const DEFAULT_LIMITS: Required<PageUnderstandingLimits> = {
 
 const EXTRACTION_EXPRESSION = (limits: Required<PageUnderstandingLimits>): string => `(() => {
   const clean = (value) => String(value || '').replace(/\\s+/g, ' ').trim();
-  const textOf = (el) => clean(el.innerText || el.textContent || el.value || el.getAttribute('aria-label') || '');
+  const attr = (el, name) => el.getAttribute(name) || undefined;
+  const labelledByText = (el) => {
+    const ids = clean(attr(el, 'aria-labelledby') || '').split(' ').filter(Boolean);
+    return ids.map((id) => document.getElementById(id)).filter(Boolean).map((node) => clean(node.innerText || node.textContent || '')).filter(Boolean).join(' ');
+  };
+  const accessibleTextOf = (el) => clean(attr(el, 'aria-label') || labelledByText(el) || attr(el, 'title') || attr(el, 'placeholder') || el.value || el.innerText || el.textContent || '');
+  const textOf = (el) => accessibleTextOf(el);
+  const semanticHintOf = (el) => {
+    const text = clean([accessibleTextOf(el), attr(el, 'name'), attr(el, 'data-control-name'), attr(el, 'class')].filter(Boolean).join(' ')).toLowerCase();
+    if (/\\b(start|write|create|compose|new|add|escrever|criar|novo|nova)\\b/.test(text) && /\\b(post|article|artigo|publica[cç][aã]o|publicar)\\b/.test(text)) return 'compose-content';
+    if (/\\b(search|buscar|pesquisar)\\b/.test(text)) return 'search';
+    if (/\\b(send|submit|publish|postar|publicar|enviar)\\b/.test(text)) return 'submit';
+    return undefined;
+  };
   const rectOf = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; };
   const visible = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden' && s.opacity !== '0'; };
-  const attr = (el, name) => el.getAttribute(name) || undefined;
   const signal = (source, value, weight) => ({ source, value, weight });
   const regions = [];
   const blocks = [];
@@ -66,13 +75,43 @@ const EXTRACTION_EXPRESSION = (limits: Required<PageUnderstandingLimits>): strin
     let depth = 0; let node = el; while (node && node.parentElement && depth < ${limits.maxDepth}) { depth++; node = node.parentElement; }
     return depth <= ${limits.maxDepth};
   });
-  const regionElements = all.filter((el) => roleFor(el) && visible(el)).slice(0, ${limits.maxRegions});
+  const zIndexOf = (el) => { let node = el; let maxZ = 0; while (node && node !== document.body && node !== document.documentElement) { const style = window.getComputedStyle(node); const val = Number(style.zIndex); if (Number.isFinite(val) && val > maxZ) maxZ = val; node = node.parentElement; } return maxZ; };
+  const areaOf = (el) => { const r = el.getBoundingClientRect(); return r.width * r.height; };
+  const isModalDialog = (el) => {
+    if (!visible(el)) return false;
+    if (!el || el === document.body || el === document.documentElement || el.tagName === 'BODY' || el.tagName === 'HTML') return false;
+    const viewportArea = innerWidth * innerHeight; const area = areaOf(el);
+    if (area >= viewportArea * 0.95 || area < 2000) return false;
+    const tag = el.tagName.toLowerCase(); const role = (attr(el, 'role') || '').toLowerCase(); const ariaModal = attr(el, 'aria-modal');
+    if (tag === 'dialog' || role === 'dialog' || role === 'alertdialog' || ariaModal === 'true') return true;
+    const style = getComputedStyle(el); const isPositioned = style.position === 'fixed' || style.position === 'absolute' || zIndexOf(el) > 0;
+    const hasInteractive = Boolean(el.querySelector && el.querySelector('button, input, textarea, [contenteditable], [role="button"], [role="textbox"], a[href]'));
+    return isPositioned && hasInteractive && area > viewportArea * 0.04;
+  };
+  const findActiveModal = () => {
+    const explicitCandidates = Array.from(document.querySelectorAll('dialog[open],[role="dialog"]:not([aria-hidden="true"]),[role="alertdialog"]:not([aria-hidden="true"]),[aria-modal="true"]:not([aria-hidden="true"])')).filter(isModalDialog);
+    if (explicitCandidates.length > 0) return explicitCandidates.sort((a, b) => (zIndexOf(b) - zIndexOf(a)) || (areaOf(a) - areaOf(b)))[0];
+    const overlays = Array.from(document.querySelectorAll('[class*="overlay" i],[class*="backdrop" i],[class*="modal" i]')).filter((el) => {
+      if (!visible(el) || el === document.body || el === document.documentElement) return false;
+      const style = getComputedStyle(el); return (style.position === 'fixed' || style.position === 'absolute') && zIndexOf(el) >= 10;
+    });
+    for (const overlay of overlays) {
+      const inner = overlay.querySelector('dialog,[role="dialog"],[class*="modal" i]:not([class*="overlay" i]),[class*="dialog" i],[class*="content" i],[class*="sheet" i],[class*="drawer" i]');
+      if (inner && isModalDialog(inner)) return inner;
+    }
+    const genericCandidates = Array.from(document.querySelectorAll('[class*="modal" i],[class*="dialog" i],[class*="sheet" i],[class*="drawer" i],[class*="popup" i]')).filter(isModalDialog);
+    if (genericCandidates.length > 0) return genericCandidates.sort((a, b) => (zIndexOf(b) - zIndexOf(a)) || (areaOf(a) - areaOf(b)))[0];
+    return null;
+  };
+  const modal = findActiveModal();
+  const scopedAll = modal ? Array.from(modal.querySelectorAll('*')) : all;
+  const regionElements = scopedAll.filter((el) => roleFor(el) && visible(el)).slice(0, ${limits.maxRegions});
   regionElements.forEach((el, index) => {
     const inferred = roleFor(el); const item = { role: inferred.role, label: attr(el, 'aria-label') || attr(el, 'id'), text: textOf(el).slice(0, 2000), rect: rectOf(el), confidence: inferred.confidence, signals: inferred.signals };
     regions.push(item); regionByElement.set(el, index);
   });
   const blockSelector = 'h1,h2,h3,h4,h5,h6,p,li,dt,dd,table,article,form,img,video,[role="article"],[role="heading"]';
-  Array.from(document.querySelectorAll(blockSelector)).filter(visible).slice(0, ${limits.maxBlocks}).forEach((el) => {
+  Array.from((modal || document).querySelectorAll(blockSelector)).filter(visible).slice(0, ${limits.maxBlocks}).forEach((el) => {
     const tag = el.tagName.toLowerCase(); const role = attr(el, 'role');
     let type = 'unknown'; let level;
     if (/^h[1-6]$/.test(tag) || role === 'heading') { type = 'heading'; level = Number(attr(el, 'aria-level') || tag.slice(1)) || undefined; }
@@ -88,16 +127,17 @@ const EXTRACTION_EXPRESSION = (limits: Required<PageUnderstandingLimits>): strin
     while (parent && regionIndex === undefined) { regionIndex = regionByElement.get(parent); parent = parent.parentElement; }
     if (text || type === 'image' || type === 'table') blocks.push({ type, text: text.slice(0, 8000), headingLevel: level, rect: rectOf(el), regionIndex: regionByElement.get(el.parentElement) });
   });
-  const interactiveSelector = 'a[href],button,input,textarea,select,summary,[role="button"],[role="link"],[role="checkbox"],[role="menuitem"],[role="option"],[role="tab"],[role="textbox"],[tabindex]:not([tabindex="-1"]),[onclick]';
+  const interactiveSelector = 'a[href],button,input,textarea,select,summary,[role="button"],[role="link"],[role="checkbox"],[role="menuitem"],[role="option"],[role="tab"],[role="textbox"],[tabindex]:not([tabindex="-1"]),[onclick],[contenteditable]:not([contenteditable="false"])';
   const nonEditable = new Set(['hidden','button','submit','reset','checkbox','radio','file','image','range','color']);
-  Array.from(document.querySelectorAll(interactiveSelector)).filter(visible).slice(0, ${limits.maxElements}).forEach((el, index) => {
+  Array.from((modal || document).querySelectorAll(interactiveSelector)).filter(visible).slice(0, ${limits.maxElements}).forEach((el, index) => {
     const tag = el.tagName.toLowerCase(); const inputType = attr(el, 'type')?.toLowerCase(); const role = attr(el, 'role');
-    const label = attr(el, 'aria-label') || attr(el, 'title') || (el.labels && el.labels[0] ? textOf(el.labels[0]) : undefined);
-    const editable = tag === 'textarea' || (tag === 'input' && !nonEditable.has(inputType || '')) || el.isContentEditable || attr(el, 'contenteditable') === 'true' || role === 'textbox';
+    const label = attr(el, 'aria-label') || labelledByText(el) || attr(el, 'title') || attr(el, 'placeholder') || (el.labels && el.labels[0] ? textOf(el.labels[0]) : undefined);
+    const semanticHint = semanticHintOf(el);
+    const editable = tag === 'textarea' || (tag === 'input' && !nonEditable.has(inputType || '')) || el.isContentEditable || (el.hasAttribute('contenteditable') && attr(el, 'contenteditable') !== 'false') || role === 'textbox';
     const state = { focused: document.activeElement === el, expanded: attr(el, 'aria-expanded') === undefined ? undefined : attr(el, 'aria-expanded') === 'true', selected: attr(el, 'aria-selected') === undefined ? undefined : attr(el, 'aria-selected') === 'true', checked: typeof el.checked === 'boolean' ? el.checked : undefined, disabled: Boolean(el.disabled || attr(el, 'aria-disabled') === 'true'), visible: true, value: typeof el.value === 'string' ? el.value.slice(0, 1000) : undefined };
     const style = getComputedStyle(el); const signals = [signal('attribute', tag, 0.4)];
-    if (role) signals.push(signal('aria', 'role=' + role, 0.9)); if (label) signals.push(signal('text', 'label=' + label, 0.7)); if (attr(el, 'onclick') || el.onclick) signals.push(signal('behavior', 'click-handler', 0.6)); if (style.cursor === 'pointer') signals.push(signal('style', 'cursor-pointer', 0.5)); if (el.tabIndex >= 0) signals.push(signal('attribute', 'tabindex', 0.5));
-    elements.push({ tag, inputType, role, label, name: attr(el, 'name'), placeholder: attr(el, 'placeholder'), text: textOf(el).slice(0, 500), editable, disabled: state.disabled, state, rect: rectOf(el), signals, confidence: role || tag !== 'div' ? 0.9 : 0.55 });
+    if (role) signals.push(signal('aria', 'role=' + role, 0.9)); if (label) signals.push(signal('text', 'label=' + label, 0.7)); if (semanticHint) signals.push(signal('text', 'intent=' + semanticHint, 0.8)); if (attr(el, 'onclick') || el.onclick) signals.push(signal('behavior', 'click-handler', 0.6)); if (style.cursor === 'pointer') signals.push(signal('style', 'cursor-pointer', 0.5)); if (el.tabIndex >= 0) signals.push(signal('attribute', 'tabindex', 0.5));
+    elements.push({ tag, inputType, role, label, semanticHint, name: attr(el, 'name'), placeholder: attr(el, 'placeholder'), text: textOf(el).slice(0, 500), editable, disabled: state.disabled, state, rect: rectOf(el), signals, confidence: role || tag !== 'div' ? 0.9 : 0.55 });
     if (state.focused) focusedElementIndex = index;
   });
   const fullText = clean(document.body?.innerText || document.documentElement?.innerText || '');
@@ -168,7 +208,7 @@ export class PageUnderstandingService {
     if (!snapshot) return '';
     const regions = snapshot.regions.map((region) => `- ${region.role} (${Math.round(region.confidence * 100)}%): ${region.text.slice(0, 400)}`).join('\n');
     const blocks = snapshot.contentBlocks.map((block) => `- ${block.type}${block.headingLevel ? ` h${block.headingLevel}` : ''}: ${block.text}`).join('\n');
-    const elements = snapshot.interactiveElements.map((element) => `- [elemento da página; referência não acionável] [${element.tag}${element.inputType ? ` type=${element.inputType}` : ''}${element.role ? ` role=${element.role}` : ''}] ${element.editable ? 'editable' : 'not-editable'}${element.disabled ? ' disabled' : ''}: ${element.label || element.text}`).join('\n');
+    const elements = snapshot.interactiveElements.map((element) => `- [elemento da página; referência não acionável] [${element.tag}${element.inputType ? ` type=${element.inputType}` : ''}${element.role ? ` role=${element.role}` : ''}${element.semanticHint ? ` intent=${element.semanticHint}` : ''}] ${element.editable ? 'editable' : 'not-editable'}${element.disabled ? ' disabled' : ''}: ${element.label || element.text}`).join('\n');
     return `PAGE UNDERSTANDING (observation=${snapshot.observationId}, generation=${snapshot.generation})\nURL: ${snapshot.url}\nTítulo: ${snapshot.title}\nConteúdo${snapshot.contentPartial ? ' (parcial)' : ''}:\n${snapshot.fullText}\nRegiões:\n${regions || '- unknown'}\nBlocos:\n${blocks || '- nenhum'}\nElementos interativos observados (somente evidência semântica; não são alvos executáveis):\n${elements || '- nenhum'}`;
   }
 

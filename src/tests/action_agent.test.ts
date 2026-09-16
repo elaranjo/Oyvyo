@@ -298,6 +298,74 @@ describe('ActionAgent', () => {
     expect(human.pressEnter).toHaveBeenCalled();
   });
 
+  it('continues typing when editable focus is recovered from the visible page surface', async () => {
+    const ai = makeMockAIControl('USER');
+    const human = makeHumanInteractionMock();
+    const browserManager = {
+      ensureConnection: vi.fn(async () => ({})),
+      evaluate: vi.fn(async (expr: string) => {
+        if (expr.includes('trim().length')) return 0;
+        return { focused: true, recovered: true };
+      }),
+    };
+
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+      browserManager: browserManager as never,
+    });
+
+    await agent.execute({ type: 'type', data: { text: 'post draft' } });
+
+    expect(browserManager.evaluate).toHaveBeenCalled();
+    expect(human.typeText).toHaveBeenCalledWith('post draft');
+  });
+
+  it('types after clicking a detected rich-editor or modal composition surface', async () => {
+    const ai = makeMockAIControl('USER');
+    const human = makeHumanInteractionMock();
+    const browserManager = {
+      ensureConnection: vi.fn(async () => ({})),
+      evaluate: vi.fn(async (expr: string) => {
+        if (expr.includes('trim().length')) return 0;
+        return { focused: true, clickTarget: { x: 420, y: 260 } };
+      }),
+    };
+
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+      browserManager: browserManager as never,
+    });
+
+    await agent.execute({ type: 'replaceText', data: { text: 'draft for rich editor' } });
+
+    expect(browserManager.evaluate).toHaveBeenCalled();
+    expect(human.moveMouse).toHaveBeenCalledWith(420, 260);
+    expect(human.click).toHaveBeenCalledWith(420, 260, 'left');
+    expect(human.replaceText).toHaveBeenCalledWith('draft for rich editor');
+  });
+
+  it('rejects text input when no editable surface or candidate exists', async () => {
+    const ai = makeMockAIControl('USER');
+    const human = makeHumanInteractionMock();
+    const browserManager = {
+      ensureConnection: vi.fn(async () => ({})),
+      evaluate: vi.fn(async () => ({ focused: false })),
+    };
+
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+      browserManager: browserManager as never,
+    });
+
+    await expect(agent.execute({ type: 'replaceText', data: { text: 'orphan text' } }))
+      .rejects.toThrow('No editable element available for text input');
+
+    expect(human.replaceText).not.toHaveBeenCalled();
+  });
+
   it('routes toggleMode to aiControl.setMode', async () => {
     const ai = makeMockAIControl('USER');
     const human = makeHumanInteractionMock();
@@ -310,6 +378,32 @@ describe('ActionAgent', () => {
 
     expect(ai.setMode).toHaveBeenCalledWith('AI');
     expect(ai.getMode()).toBe('AI');
+  });
+
+  it('respects visual coordinates verbatim when typing with x, y', async () => {
+    const ai = makeMockAIControl('USER');
+    const human = makeHumanInteractionMock();
+    const visualPerception = {
+      visualizeClick: vi.fn(async () => undefined),
+    };
+    const browserManager = {
+      ensureConnection: vi.fn(async () => ({})),
+      evaluate: vi.fn(async () => undefined),
+    };
+
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+      browserManager: browserManager as never,
+      visualPerception: visualPerception as never,
+    });
+
+    await agent.execute({ type: 'replaceText', data: { text: 'Hello visual world', x: 480, y: 210 } });
+
+    expect(human.moveMouse).toHaveBeenCalledWith(480, 210);
+    expect(human.click).toHaveBeenCalledWith(480, 210, 'left');
+    expect(visualPerception.visualizeClick).toHaveBeenCalledWith(480, 210);
+    expect(human.replaceText).toHaveBeenCalledWith('Hello visual world');
   });
 
   it('allows only read-only probes in parallel', async () => {

@@ -27,6 +27,7 @@ export class BrowserManager {
   private client?: Client;
   private currentTabId?: string;
   private currentTargetId?: string;
+  private screenshotProvider?: () => Promise<string | undefined>;
   private readonly host: string;
   private readonly port: number;
   private readonly maxConnectAttempts: number;
@@ -358,12 +359,30 @@ export class BrowserManager {
     }
   }
 
+  public setScreenshotProvider(provider: () => Promise<string | undefined>): void {
+    this.screenshotProvider = provider;
+  }
+
   public async captureScreenshot(): Promise<string | undefined> {
+    if (this.screenshotProvider) {
+      try {
+        const data = await this.screenshotProvider();
+        if (data && data.length > 0) {
+          return data;
+        }
+      } catch (err) {
+        console.warn('[BrowserManager] screenshotProvider falhou; tentando fallback CDP:', err);
+      }
+    }
+
     const client = await this.ensureConnection();
     if (!client) {
       return undefined;
     }
     try {
+      if (typeof client.Page?.enable === 'function') {
+        await client.Page.enable().catch(() => {});
+      }
       const { data } = await client.Page.captureScreenshot({ format: 'png' });
       return data;
     } catch (error) {

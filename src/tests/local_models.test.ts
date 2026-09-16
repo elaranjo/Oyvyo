@@ -18,7 +18,7 @@ type FakeBrowserManager = {
 
 function makeBrowserManager(overrides: Partial<FakeBrowserManager> = {}): FakeBrowserManager {
   return {
-    evaluate: vi.fn(async (_expression: string) => 'sample value'),
+    evaluate: vi.fn(async () => 'sample value'),
     captureScreenshot: vi.fn(async () => 'base64png'),
     ...overrides,
   };
@@ -63,7 +63,8 @@ describe('LocalModels', () => {
 
   it('analyzePageContent() builds a structured result using the browser and model', async () => {
     const visualPerception = {
-      markInteractiveElements: vi.fn(async () => [{ id: 1, tagName: 'BUTTON', text: 'Pesquisar' }]),
+      unmarkElements: vi.fn(async () => undefined),
+      markInteractiveElements: vi.fn(async () => [{ id: 1, tagName: 'BUTTON', text: 'Pesquisar', semanticHint: 'search' }]),
       getContextPrompt: vi.fn(() => '[1] Button'),
     } as unknown as VisualPerceptionLayer;
     const lm = new LocalModels({
@@ -81,12 +82,15 @@ describe('LocalModels', () => {
     expect(browserManager.evaluate).toHaveBeenCalled();
     expect(browserManager.captureScreenshot).toHaveBeenCalled();
     expect(ollamaClient.analyzeImage).toHaveBeenCalled();
+    expect((visualPerception.unmarkElements as any).mock.invocationCallOrder[0]).toBeLessThan((browserManager.captureScreenshot as any).mock.invocationCallOrder[0]);
+    expect((browserManager.captureScreenshot as any).mock.invocationCallOrder[0]).toBeLessThan((visualPerception.markInteractiveElements as any).mock.invocationCallOrder[0]);
+    expect(visualPerception.markInteractiveElements).toHaveBeenCalledWith({ renderMarkers: false });
     expect(result?.elements).toContainEqual(
-      expect.objectContaining({ id: 1, type: 'BUTTON', text: 'Pesquisar' }),
+      expect.objectContaining({ id: 1, type: 'BUTTON', text: 'Pesquisar', semanticHint: 'search' }),
     );
   });
 
-  it('analyzePageContent() falls back to the generate flow when the client has no analyzeImage', async () => {
+  it('analyzePageContent() uses an explicit text fallback when the client has no analyzeImage', async () => {
     const textOnlyClient = makeOllamaClient();
     delete (textOnlyClient as Partial<ModelClient>).analyzeImage;
 
@@ -99,8 +103,9 @@ describe('LocalModels', () => {
 
     const result = await lm.analyzePageContent();
 
-    expect(result?.description).toBe('analyzed page content');
-    expect(textOnlyClient.generate).toHaveBeenCalled();
+    expect(result?.description).toContain('provider sem suporte a visão');
+    expect(result?.observation.source).toBe('text-fallback');
+    expect(textOnlyClient.generate).not.toHaveBeenCalled();
   });
 
   it('analyzePageContent() returns null before initialize() or without a browserManager', async () => {

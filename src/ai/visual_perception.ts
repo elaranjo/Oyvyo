@@ -13,6 +13,7 @@ export interface MarkedElement {
   inputType?: string;
   role?: string;
   ariaLabel?: string;
+  semanticHint?: string;
   name?: string;
   placeholder?: string;
   disabled?: boolean;
@@ -21,6 +22,10 @@ export interface MarkedElement {
   xpath: string;
   rect: { x: number; y: number; width: number; height: number };
   center: { x: number; y: number };
+}
+
+export interface MarkInteractiveElementsOptions {
+  renderMarkers?: boolean;
 }
 
 export class VisualPerceptionLayer {
@@ -36,7 +41,7 @@ export class VisualPerceptionLayer {
    * Injects visual markers (numbered tags) over all interactive elements in the viewport.
    * Traverses open Shadow DOM and accessible iframes.
    */
-  public async markInteractiveElements(): Promise<MarkedElement[]> {
+  public async markInteractiveElements(options: MarkInteractiveElementsOptions = {}): Promise<MarkedElement[]> {
     try {
       // Clean up previous marks first
       await this.unmarkElements();
@@ -44,24 +49,28 @@ export class VisualPerceptionLayer {
       // across navigation, scroll, or re-analysis generations.
       this.nextMarkId = 1;
 
+      const renderMarkers = options.renderMarkers ?? true;
       let markedElements = await this.browserManager.evaluate<MarkedElement[]>(`(() => {
+        const RENDER_MARKERS = ${renderMarkers ? 'true' : 'false'};
         const MARKER_CONTAINER_ID = 'ybytu-som-container';
         const Z_INDEX = 2147483647;
 
-        // Remove existing container if any
-        const existing = document.getElementById(MARKER_CONTAINER_ID);
-        if (existing) existing.remove();
+        // Remove existing containers from previous observations.
+        document.querySelectorAll('[id^="' + MARKER_CONTAINER_ID + '"]').forEach((node) => node.remove());
 
-        const container = document.createElement('div');
-        container.id = MARKER_CONTAINER_ID;
-        container.style.position = 'fixed';
-        container.style.top = '0';
-        container.style.left = '0';
-        container.style.width = '100vw';
-        container.style.height = '100vh';
-        container.style.pointerEvents = 'none';
-        container.style.zIndex = Z_INDEX.toString();
-        document.body.appendChild(container);
+        const container = RENDER_MARKERS ? (() => {
+          const host = document.createElement('div');
+          host.id = MARKER_CONTAINER_ID;
+          host.style.position = 'fixed';
+          host.style.top = '0';
+          host.style.left = '0';
+          host.style.width = '100vw';
+          host.style.height = '100vh';
+          host.style.pointerEvents = 'none';
+          host.style.zIndex = Z_INDEX.toString();
+          document.body.appendChild(host);
+          return host;
+        })() : null;
 
         function isVisible(el, offsetX = 0, offsetY = 0) {
           const rect = el.getBoundingClientRect();
@@ -70,12 +79,91 @@ export class VisualPerceptionLayer {
           const left = rect.left + offsetX;
           const right = rect.right + offsetX;
 
-          if (rect.width === 0 || rect.height === 0 || bottom < 0 || top > window.innerHeight || right < 0 || left > window.innerWidth) {
+          if (rect.width <= 0 || rect.height <= 0 || bottom <= 0 || top >= window.innerHeight || right <= 0 || left >= window.innerWidth) {
             return false;
           }
           const style = window.getComputedStyle(el);
           return style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
         }
+
+        function zIndexOf(el) {
+          let node = el;
+          let maxZ = 0;
+          while (node && node !== document.body && node !== document.documentElement) {
+            const style = window.getComputedStyle(node);
+            const val = Number(style.zIndex);
+            if (Number.isFinite(val) && val > maxZ) {
+              maxZ = val;
+            }
+            node = node.parentElement;
+          }
+          return maxZ;
+        }
+
+        function areaOf(el) {
+          const rect = el.getBoundingClientRect();
+          return rect.width * rect.height;
+        }
+
+        function isModalDialog(el) {
+          if (!isVisible(el)) return false;
+          if (!el || el === document.body || el === document.documentElement || el.tagName === 'BODY' || el.tagName === 'HTML') return false;
+          const tag = (el.tagName || '').toLowerCase();
+          const role = (el.getAttribute('role') || '').toLowerCase();
+          const ariaModal = el.getAttribute('aria-modal');
+
+          if (tag === 'dialog' || role === 'dialog' || role === 'alertdialog' || ariaModal === 'true') {
+            return Boolean(el.querySelector && el.querySelector('button, input, textarea, [contenteditable], [role="button"], [role="textbox"], a[href]'));
+          }
+
+          const style = window.getComputedStyle(el);
+          const isPositioned = style.position === 'fixed' || style.position === 'absolute' || zIndexOf(el) > 0;
+          const hasInteractive = Boolean(el.querySelector && el.querySelector('button, input, textarea, [contenteditable], [role="button"], [role="textbox"], a[href]'));
+          return isPositioned && hasInteractive && (areaOf(el) > 1000 || zIndexOf(el) >= 5);
+        }
+
+        function findActiveModal() {
+          const explicitCandidates = Array.from(document.querySelectorAll('dialog[open],[role="dialog"]:not([aria-hidden="true"]),[role="alertdialog"]:not([aria-hidden="true"]),[aria-modal="true"]:not([aria-hidden="true"])'))
+            .filter(isModalDialog);
+
+          if (explicitCandidates.length > 0) {
+            const sorted = explicitCandidates.sort((a, b) => (zIndexOf(b) - zIndexOf(a)) || (areaOf(a) - areaOf(b)));
+            return sorted[0];
+          }
+
+          if (typeof document.elementFromPoint === 'function') {
+            const centerEl = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
+            if (centerEl && centerEl !== document.body && centerEl !== document.documentElement) {
+              const modalAncestor = centerEl.closest('dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]');
+              if (modalAncestor && isModalDialog(modalAncestor)) {
+                return modalAncestor;
+              }
+            }
+          }
+
+          const genericCandidates = Array.from(document.querySelectorAll('[class*="modal" i]:not([class*="overlay" i]):not([class*="backdrop" i]):not([class*="header" i]),[class*="dialog" i]:not([class*="header" i])'))
+            .filter(isModalDialog);
+
+          if (genericCandidates.length > 0) {
+            return genericCandidates.sort((a, b) => (zIndexOf(b) - zIndexOf(a)) || (areaOf(a) - areaOf(b)))[0];
+          }
+
+          return null;
+        }
+
+        // Dialogs/top-layer overlays hide the page below. In that state the
+        // agent must ground itself on the foreground surface, not on stale page
+        // controls visible through the dimmed backdrop.
+        const modal = findActiveModal();
+        const modalContainer = modal && RENDER_MARKERS ? (() => {
+          const host = document.createElement('div');
+          host.id = MARKER_CONTAINER_ID + '-modal';
+          host.style.position = 'fixed'; host.style.inset = '0';
+          host.style.width = '100vw'; host.style.height = '100vh';
+          host.style.pointerEvents = 'none'; host.style.zIndex = Z_INDEX.toString();
+          (modal.parentElement || document.body).appendChild(host);
+          return host;
+        })() : null;
 
         function getXPath(element) {
           if (element.id && element.id !== '') return 'id("' + element.id + '")';
@@ -93,9 +181,61 @@ export class VisualPerceptionLayer {
         const selectors = [
           'a[href]', 'button', 'input', 'textarea', 'select', 
           '[role="button"]', '[role="link"]', '[role="checkbox"]', '[role="menuitem"]',
+          '[role="textbox"]', '[role="searchbox"]', '[role="combobox"]',
           '[tabindex]:not([tabindex="-1"])',
-          '[onclick]', '.btn', '.button'
+          '[onclick]', '[contenteditable]:not([contenteditable="false"])', '.btn', '.button',
+          '[data-placeholder]'
         ];
+
+        function clean(value) {
+          return String(value || '').replace(/\\s+/g, ' ').trim();
+        }
+
+        function labelledByText(el) {
+          const ids = clean(el.getAttribute && el.getAttribute('aria-labelledby')).split(' ').filter(Boolean);
+          return ids.map((id) => document.getElementById(id)).filter(Boolean).map((node) => clean(node.innerText || node.textContent || '')).filter(Boolean).join(' ');
+        }
+
+        function accessibleTextOf(el) {
+          return clean(
+            (el.getAttribute && el.getAttribute('aria-label')) ||
+            labelledByText(el) ||
+            (el.getAttribute && el.getAttribute('title')) ||
+            (el.getAttribute && el.getAttribute('placeholder')) ||
+            el.value ||
+            el.innerText ||
+            el.textContent ||
+            ''
+          );
+        }
+
+        function semanticHintOf(el) {
+          const attrs = [
+            accessibleTextOf(el),
+            el.getAttribute && el.getAttribute('name'),
+            el.getAttribute && el.getAttribute('data-control-name'),
+            el.getAttribute && el.getAttribute('class'),
+          ];
+          const text = clean(attrs.filter(Boolean).join(' ')).toLowerCase();
+          if (/\\b(start|write|create|compose|new|add|escrever|criar|novo|nova)\\b/.test(text) && /\\b(post|article|artigo|publica[cç][aã]o|publicar)\\b/.test(text)) return 'compose-content';
+          if (/\\b(search|buscar|pesquisar)\\b/.test(text)) return 'search';
+          if (/\\b(send|submit|publish|postar|publicar|enviar)\\b/.test(text)) return 'submit';
+          return undefined;
+        }
+
+        function isTopmost(el, offsetX = 0, offsetY = 0) {
+          if (modal && (modal === el || modal.contains(el))) {
+            return true;
+          }
+          if (typeof document.elementFromPoint !== 'function') return true;
+          const r = el.getBoundingClientRect();
+          const cx = Math.max(0, Math.min(window.innerWidth - 1, r.left + offsetX + Math.min(r.width / 2, 40)));
+          const cy = Math.max(0, Math.min(window.innerHeight - 1, r.top + offsetY + Math.min(r.height / 2, 28)));
+          const hit = document.elementFromPoint(cx, cy);
+          if (!hit) return false;
+          if (hit.id && hit.id.startsWith('ybytu-')) return true;
+          return Boolean(hit === el || el.contains(hit) || hit.contains(el) || el.parentElement?.contains(hit));
+        }
 
         // Recursive collection traversing Shadow DOM and accessible iframes
         function collectInteractive(root, offsetX = 0, offsetY = 0) {
@@ -105,7 +245,7 @@ export class VisualPerceptionLayer {
           try {
             const found = root.querySelectorAll ? root.querySelectorAll(selectors.join(',')) : [];
             found.forEach((el) => {
-              if (isVisible(el, offsetX, offsetY)) {
+              if (isVisible(el, offsetX, offsetY) && isTopmost(el, offsetX, offsetY)) {
                 const r = el.getBoundingClientRect();
                 items.push({
                   el,
@@ -144,7 +284,8 @@ export class VisualPerceptionLayer {
           return items;
         }
 
-        const rawItems = collectInteractive(document, 0, 0);
+        const rawItems = collectInteractive(modal || document, 0, 0);
+        const effectiveItems = (modal && rawItems.length === 0) ? collectInteractive(document, 0, 0) : rawItems;
         const marked = [];
         const placedBoxes = [];
         let counter = 1;
@@ -178,29 +319,31 @@ export class VisualPerceptionLayer {
           return { x, y };
         }
 
-        rawItems.forEach(({ el, rect }) => {
+        effectiveItems.forEach(({ el, rect }) => {
           const centerX = rect.x + rect.width / 2;
           const centerY = rect.y + rect.height / 2;
 
-          const tagPos = resolveMarkerPosition(rect.x - 2, rect.y - 18);
+          if (RENDER_MARKERS && container) {
+            const tagPos = resolveMarkerPosition(rect.x - 2, rect.y - 18);
+            const tag = document.createElement('div');
+            tag.textContent = counter.toString();
+            tag.style.position = 'fixed';
+            tag.style.left = tagPos.x + 'px';
+            tag.style.top = tagPos.y + 'px';
+            tag.style.backgroundColor = '#FF0000';
+            tag.style.color = '#FFFFFF';
+            tag.style.border = '2px solid #FFFFFF';
+            tag.style.borderRadius = '4px';
+            tag.style.padding = '2px 6px';
+            tag.style.fontSize = '12px';
+            tag.style.fontWeight = 'bold';
+            tag.style.fontFamily = 'monospace';
+            tag.style.boxShadow = '0 2px 4px rgba(0,0,0,0.5)';
+            tag.style.zIndex = (Z_INDEX + 1).toString();
 
-          const tag = document.createElement('div');
-          tag.textContent = counter.toString();
-          tag.style.position = 'absolute';
-          tag.style.left = tagPos.x + 'px';
-          tag.style.top = tagPos.y + 'px';
-          tag.style.backgroundColor = '#FF0000';
-          tag.style.color = '#FFFFFF';
-          tag.style.border = '2px solid #FFFFFF';
-          tag.style.borderRadius = '4px';
-          tag.style.padding = '2px 6px';
-          tag.style.fontSize = '12px';
-          tag.style.fontWeight = 'bold';
-          tag.style.fontFamily = 'monospace';
-          tag.style.boxShadow = '0 2px 4px rgba(0,0,0,0.5)';
-          tag.style.zIndex = (Z_INDEX + 1).toString();
-
-          container.appendChild(tag);
+            const inModal = Boolean(modal && (el === modal || (modal.contains && modal.contains(el))));
+            (inModal && modalContainer ? modalContainer : container).appendChild(tag);
+          }
 
           marked.push({
             id: counter,
@@ -208,6 +351,7 @@ export class VisualPerceptionLayer {
             inputType: el.getAttribute && el.getAttribute('type') ? el.getAttribute('type').toLowerCase() : undefined,
             role: el.getAttribute ? el.getAttribute('role') || undefined : undefined,
             ariaLabel: el.getAttribute ? el.getAttribute('aria-label') || undefined : undefined,
+            semanticHint: semanticHintOf(el),
             name: el.getAttribute ? el.getAttribute('name') || undefined : undefined,
             placeholder: el.getAttribute ? el.getAttribute('placeholder') || undefined : undefined,
             disabled: Boolean(el.disabled),
@@ -215,10 +359,10 @@ export class VisualPerceptionLayer {
               (el.tagName === 'TEXTAREA') ||
               (el.tagName === 'INPUT' && !['hidden', 'button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'image', 'range', 'color'].includes((el.getAttribute('type') || '').toLowerCase())) ||
               el.isContentEditable ||
-              el.getAttribute('contenteditable') === 'true' ||
+              (el.hasAttribute('contenteditable') && el.getAttribute('contenteditable') !== 'false') ||
               el.getAttribute('role') === 'textbox'
             ),
-            text: (el.textContent || el.value || el.placeholder || '').slice(0, 50).replace(/\\n/g, ' ').trim(),
+            text: accessibleTextOf(el).slice(0, 80),
             xpath: getXPath(el),
             rect: {
               x: rect.x,
@@ -259,8 +403,7 @@ export class VisualPerceptionLayer {
   public async unmarkElements(): Promise<void> {
     try {
       await this.browserManager.evaluate<void>(`(() => {
-        const container = document.getElementById('ybytu-som-container');
-        if (container) container.remove();
+        document.querySelectorAll('[id^="ybytu-som-container"]').forEach((node) => node.remove());
       })()`);
       this.currentMarks.clear();
     } catch {
@@ -282,9 +425,9 @@ export class VisualPerceptionLayer {
     if (elements.length === 0) return '';
 
     return `
-INTERACTIVE ELEMENTS (Marked with Red Numbers):
-The following interactive elements are visible and labeled on the screen. Every marker from this observation is listed below.
-To interact with them, use the corresponding ID number.
+INTERACTION CANDIDATES:
+The following visible interactive elements were collected from the current observation. IDs are executable fallback references; visible red labels may or may not be rendered on screen.
+For clicks, use the corresponding ID only when the visual/contextual evidence is not enough by itself.
 
 ${elements.map((e) => {
       const semantic = [
@@ -292,6 +435,7 @@ ${elements.map((e) => {
         e.role ? `role=${e.role}` : '',
         e.name ? `name=${e.name}` : '',
         e.ariaLabel ? `aria-label=${e.ariaLabel}` : '',
+        e.semanticHint ? `intent=${e.semanticHint}` : '',
         e.placeholder ? `placeholder=${e.placeholder}` : '',
         e.editable === true ? 'editable' : e.editable === false ? 'not-editable' : '',
         e.disabled ? 'disabled' : '',
@@ -302,39 +446,104 @@ ${elements.map((e) => {
   }
 
   /**
-   * Creates a visual ripple effect at the specified coordinates to feedback interaction to the user.
+   * Updates or creates the stylized virtual cursor on the page at the specified coordinates.
    */
-  public async visualizeClick(x: number, y: number): Promise<void> {
+  public async updateVirtualCursor(x: number, y: number, action: 'move' | 'click' | 'type' = 'move'): Promise<void> {
     try {
       await this.browserManager.evaluate(`(() => {
-        const clickVisual = document.createElement('div');
-        clickVisual.style.position = 'fixed';
-        clickVisual.style.left = '${x}px';
-        clickVisual.style.top = '${y}px';
-        clickVisual.style.width = '20px';
-        clickVisual.style.height = '20px';
-        clickVisual.style.backgroundColor = 'rgba(255, 0, 0, 0.5)';
-        clickVisual.style.border = '2px solid white';
-        clickVisual.style.borderRadius = '50%';
-        clickVisual.style.transform = 'translate(-50%, -50%) scale(0)';
-        clickVisual.style.transition = 'transform 0.3s ease-out, opacity 0.3s ease-out';
-        clickVisual.style.zIndex = '2147483647';
-        clickVisual.style.pointerEvents = 'none';
+        const CURSOR_ID = 'ybytu-virtual-cursor';
+        let cursor = document.getElementById(CURSOR_ID);
+        if (!cursor) {
+          cursor = document.createElement('div');
+          cursor.id = CURSOR_ID;
+          cursor.style.position = 'fixed';
+          cursor.style.left = '0';
+          cursor.style.top = '0';
+          cursor.style.pointerEvents = 'none';
+          cursor.style.userSelect = 'none';
+          cursor.style.zIndex = '2147483647';
+          cursor.style.transition = 'transform 0.1s cubic-bezier(0.2, 0, 0.2, 1)';
+          cursor.style.willChange = 'transform';
+          cursor.style.transform = 'translate3d(' + ${x} + 'px, ' + ${y} + 'px, 0)';
 
-        document.body.appendChild(clickVisual);
+          const pointer = document.createElement('div');
+          pointer.style.position = 'relative';
+          pointer.style.width = '24px';
+          pointer.style.height = '24px';
+          pointer.style.pointerEvents = 'none';
+          pointer.style.userSelect = 'none';
 
-        requestAnimationFrame(() => {
-          clickVisual.style.transform = 'translate(-50%, -50%) scale(1.5)';
-          clickVisual.style.opacity = '0';
-        });
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('width', '24');
+          svg.setAttribute('height', '24');
+          svg.setAttribute('viewBox', '0 0 24 24');
+          svg.style.filter = 'drop-shadow(0 2px 5px rgba(0,0,0,0.5)) drop-shadow(0 0 4px rgba(59,130,246,0.6))';
+          svg.style.pointerEvents = 'none';
+          svg.style.userSelect = 'none';
 
-        setTimeout(() => {
-          clickVisual.remove();
-        }, 400);
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          path.setAttribute('d', 'M2 2L9.5 21L13.5 13.5L21 9.5L2 2Z');
+          path.setAttribute('fill', '#2563EB');
+          path.setAttribute('stroke', '#FFFFFF');
+          path.setAttribute('stroke-width', '1.5');
+          path.setAttribute('stroke-linejoin', 'round');
+          svg.appendChild(path);
+
+          const dot = document.createElement('div');
+          dot.style.position = 'absolute';
+          dot.style.left = '-3px';
+          dot.style.top = '-3px';
+          dot.style.width = '7px';
+          dot.style.height = '7px';
+          dot.style.borderRadius = '50%';
+          dot.style.backgroundColor = '#38BDF8';
+          dot.style.border = '1.5px solid #FFFFFF';
+          dot.style.boxShadow = '0 0 8px #38BDF8';
+          dot.style.pointerEvents = 'none';
+          dot.style.userSelect = 'none';
+
+          pointer.appendChild(svg);
+          pointer.appendChild(dot);
+          cursor.appendChild(pointer);
+          (document.documentElement || document.body).appendChild(cursor);
+        } else {
+          cursor.style.transform = 'translate3d(' + ${x} + 'px, ' + ${y} + 'px, 0)';
+        }
+
+        if ('${action}' === 'click') {
+          const ripple = document.createElement('div');
+          ripple.style.position = 'fixed';
+          ripple.style.left = '${x}px';
+          ripple.style.top = '${y}px';
+          ripple.style.width = '16px';
+          ripple.style.height = '16px';
+          ripple.style.borderRadius = '50%';
+          ripple.style.border = '2px solid #2563EB';
+          ripple.style.backgroundColor = 'rgba(37, 99, 235, 0.25)';
+          ripple.style.boxShadow = '0 0 12px rgba(37, 99, 235, 0.8)';
+          ripple.style.transform = 'translate(-50%, -50%) scale(0.3)';
+          ripple.style.transition = 'transform 0.35s ease-out, opacity 0.35s ease-out';
+          ripple.style.zIndex = '2147483646';
+          ripple.style.pointerEvents = 'none';
+          ripple.style.userSelect = 'none';
+          (document.documentElement || document.body).appendChild(ripple);
+          requestAnimationFrame(() => {
+            ripple.style.transform = 'translate(-50%, -50%) scale(3.5)';
+            ripple.style.opacity = '0';
+          });
+          setTimeout(() => ripple.remove(), 380);
+        }
       })()`);
     } catch (error) {
-      console.warn('[VisualPerception] Failed to visualize click:', error);
+      console.warn('[VisualPerception] Failed to update virtual cursor:', error);
     }
+  }
+
+  /**
+   * Creates a visual ripple effect at the specified coordinates and updates virtual cursor position.
+   */
+  public async visualizeClick(x: number, y: number): Promise<void> {
+    await this.updateVirtualCursor(x, y, 'click');
   }
 }
 

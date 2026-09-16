@@ -106,15 +106,18 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
       return { success: false };
     };
 
-    // Capturar o documento inteiro de forma determinística. A percepção visual
-    // continua complementar, mas não é mais responsável por descobrir texto.
-    const pageUnderstanding = await extensions.pageUnderstanding.capture();
+    // Garantir que o browserManager está conectado à aba ativa
+    const manager = extensions?.browserManager ?? null;
+    if (manager && typeof manager.attachToTab === 'function') {
+      await manager.attachToTab(tab.id, { url: tab.url, title: tab.title }).catch((err) => {
+        console.warn('[Chat] Failed to attach to active tab:', err);
+      });
+    }
 
-    // Analisar a página atual usando modelos locais (somente evidência visual)
+    // Analisar a página atual usando modelos locais (percepção visual primária)
     let pageAnalysis = null;
 
     try {
-      // Usar LocalModels para analisar a página
       pageAnalysis = await extensions.localModels.analyzePageContent();
 
       // Update text to show progress
@@ -126,7 +129,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
         });
       }
     } catch (error) {
-      console.error('[Chat] Error analyzing page:', error);
+      console.error('[Chat] Error analyzing visual page content:', error);
     }
 
     // Build chat history for context
@@ -139,35 +142,40 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
         content: msg.text,
       }));
 
-    // Adicionar contexto da página ao prompt
+    // Adicionar contexto da página ao prompt (Prioridade: Visão Computacional. Fallback: DOM Parsing)
     let pageContext = `URL atual: ${url}\n`;
-    if (pageUnderstanding) {
-      pageContext += `\n${extensions.pageUnderstanding.toContext(pageUnderstanding)}\n`;
-    }
-    if (pageAnalysis) {
-      // The free-form visual description is intentionally not forwarded to the
-      // controller: it can hallucinate marker numbers. Page understanding plus
-      // the structured marker records below are the controller's evidence.
-      if (pageAnalysis.elements && pageAnalysis.elements.length > 0) {
-        pageContext += `\nBEGIN_DYNAMIC_VISUAL_OBSERVATION\nALVOS EXECUTÁVEIS DA OBSERVAÇÃO VISUAL ATUAL (use "clickId" somente com o número após "marker"):\n`;
+    const hasVisualEvidence = Boolean(pageAnalysis && (pageAnalysis.description || (pageAnalysis.elements && pageAnalysis.elements.length > 0)));
+
+    if (hasVisualEvidence && pageAnalysis) {
+      const visualDescription = pageAnalysis.description
+        .replace(/\b(?:marker|marcador)\s*#?\s*\[?\d+\]?/gi, 'controle visual identificado')
+        .replace(/\b(?:clickId|visual\s*id)\s*[:=]?\s*\d+/gi, 'referência visual');
+      pageContext += `\nBEGIN_VISUAL_PAGE_OBSERVATION\n${visualDescription}\nEND_VISUAL_PAGE_OBSERVATION\n`;
+      pageContext += 'IMPORTANTE: Navegação 100% visual via visão computacional, mouse e teclado virtuais. Interaja observando a tela e indicando as coordenadas (x, y) de cada controle.\n';
+
+      const isTextOnlyModel = pageAnalysis.observation?.source !== 'vision' || !pageAnalysis.description || pageAnalysis.description.length < 120;
+      if (isTextOnlyModel && pageAnalysis.elements && pageAnalysis.elements.length > 0) {
+        pageContext += `\nCONTROLES VISUAIS IDENTIFICADOS NA TELA (use as coordenadas x,y reais para direcionar o mouse com precisão):\n`;
         pageAnalysis.elements.forEach((el) => {
-          const semantic = [
-            el.inputType ? `type=${el.inputType}` : '',
-            el.role ? `role=${el.role}` : '',
-            el.name ? `name=${el.name}` : '',
-            el.ariaLabel ? `aria-label=${el.ariaLabel}` : '',
-            el.placeholder ? `placeholder=${el.placeholder}` : '',
-            el.editable === true ? 'editable' : el.editable === false ? 'not-editable' : '',
-            el.disabled ? 'disabled' : '',
-          ].filter(Boolean).join(' ');
           const markerId = Number.isInteger(el.id) ? el.id : Number(el.text);
-          const label = el.text && String(el.text) !== String(markerId) ? ` "${el.text}"` : '';
-          const idInfo = Number.isInteger(markerId) ? `marker ${markerId}${label}` : 'marker desconhecido';
-          pageContext += `- ${idInfo}: <${el.type}${semantic ? ` ${semantic}` : ''}>\n`;
+          const rawLabel = (el.text && String(el.text) !== String(markerId) ? el.text : '') || el.ariaLabel || el.placeholder || el.name || '';
+          const label = rawLabel ? ` "${rawLabel.slice(0, 60)}"` : '';
+          const coords = el.location ? ` em (x: ${Math.round(el.location.x + el.location.width / 2)}, y: ${Math.round(el.location.y + el.location.height / 2)})` : '';
+          const kind = el.editable ? 'campo editável' : (el.role === 'button' || el.type === 'button' || el.semanticHint === 'submit' ? 'botão' : (el.role === 'link' || el.type === 'a' ? 'link' : 'controle'));
+          const state = [el.editable ? 'editável' : '', el.disabled ? 'desabilitado' : ''].filter(Boolean).join(', ');
+          const stateStr = state ? ` [${state}]` : '';
+          pageContext += `- [ID ${markerId}] ${kind}${label}${coords}${stateStr}\n`;
         });
-        pageContext += 'END_DYNAMIC_VISUAL_OBSERVATION\n';
-      } else {
-        pageContext += `\n(Aguardando marcação visual dos elementos. Use "scroll" se precisar explorar a página.)\n`;
+      }
+    } else {
+      // Fallback para modelos sem capacidade de visão ou falha na captura visual
+      try {
+        const pageUnderstanding = await extensions.pageUnderstanding.capture();
+        if (pageUnderstanding) {
+          pageContext += `\n${extensions.pageUnderstanding.toContext(pageUnderstanding)}\n`;
+        }
+      } catch (error) {
+        console.warn('[Chat] Falha no fallback de entendimento da página:', error);
       }
     }
 
@@ -180,8 +188,6 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
       page: pageContext,
       maxChars: 480_000,
     }).text;
-
-    const manager = extensions?.browserManager ?? null;
 
     // Client do provider selecionado nas settings (ollama/anthropic/gemini/embedded)
     const modelClient = getActiveModelClient();
@@ -236,6 +242,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
           ? {
             evaluate: (expression: string) => manager.evaluate(expression),
             waitForStability: () => manager.waitForStability(),
+            captureScreenshot: () => manager.captureScreenshot(),
           }
           : undefined,
       },

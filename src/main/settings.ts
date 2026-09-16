@@ -81,6 +81,12 @@ export function getGeminiClient(): GeminiClient | null {
 }
 
 export function refreshApiClients(): void {
+  ollamaClient.updateDefaults({
+    baseUrl: settingsCache.ollamaUrl,
+    defaultModel: settingsCache.models.controller,
+    apiKey: settingsCache.apiKey,
+  });
+
   if (settingsCache.anthropicApiKey) {
     if (anthropicClient) {
       anthropicClient.updateDefaults({
@@ -244,11 +250,7 @@ export function loadMainSettings(): void {
     const parsed = coerceSettings(JSON.parse(fs.readFileSync(file, 'utf-8')));
     if (parsed) {
       settingsCache = parsed;
-      ollamaClient.updateDefaults({
-        baseUrl: settingsCache.ollamaUrl,
-        defaultModel: settingsCache.models.controller,
-        apiKey: settingsCache.apiKey,
-      });
+      refreshApiClients();
     }
   } catch (error) {
     console.error('[Main] Falha ao carregar settings:', error);
@@ -369,9 +371,13 @@ export function coerceSettings(payload: unknown): SettingsState | null {
     return trimmed || undefined;
   };
 
+  const rawUrl = candidate.ollamaUrl.trim();
+  const normalizedOllamaUrl =
+    (!rawUrl || rawUrl === 'https://ollama.com') ? 'http://localhost:11434' : rawUrl;
+
   return {
     provider: resolvedProvider,
-    ollamaUrl: candidate.ollamaUrl,
+    ollamaUrl: normalizedOllamaUrl,
     models: {
       controller: models.controller!,
       perception: models.perception!,

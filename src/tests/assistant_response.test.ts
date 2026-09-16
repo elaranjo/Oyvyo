@@ -148,11 +148,42 @@ describe('assistant_response helpers', () => {
     expect(prompt).toContain('commands":[]');
   });
 
-  it('parseAgentResponse returns null for malformed payload', () => {
+  it('parseAgentResponse returns null for malformed payload without valid reply', () => {
     expect(parseAgentResponse('not json')).toBeNull();
 
     const invalidCommands = JSON.stringify({ reply: 'oi', commands: [{}] });
     expect(parseAgentResponse(invalidCommands)?.commands).toHaveLength(0);
+  });
+
+  it('parses JSON with markdown fences, unescaped newlines, and trailing commas', () => {
+    const rawWithNewlines = '```json\n{\n  "reply": "Escrevendo publicação...",\n  "mode": "execute_plan",\n  "currentStep": 1,\n  "commands": [\n    {\n      "type": "replaceText",\n      "data": {\n        "text": "Primeira linha do post\nSegunda linha do post\n#tech",\n        "submit": false,\n      },\n    },\n  ],\n}\n```';
+    const parsed = parseAgentResponse(rawWithNewlines);
+    expect(parsed).not.toBeNull();
+    expect(parsed?.reply).toBe('Escrevendo publicação...');
+    expect(parsed?.commands).toHaveLength(1);
+    expect((parsed?.commands[0]?.data as any)?.text).toContain('Primeira linha do post\nSegunda linha do post');
+  });
+
+  it('parses JSON wrapped in conversational text', () => {
+    const rawConversational = 'Aqui está a resposta estruturada:\n{"reply":"Pronto para postar","mode":"analyze","commands":[]}\nEspero que ajude!';
+    const parsed = parseAgentResponse(rawConversational);
+    expect(parsed).not.toBeNull();
+    expect(parsed?.reply).toBe('Pronto para postar');
+    expect(parsed?.commands).toHaveLength(0);
+  });
+
+  it('parses sceneDescription and targetElement from model response', () => {
+    const raw = JSON.stringify({
+      reply: 'Clicando no botão',
+      sceneDescription: 'Página inicial do LinkedIn com feed de postagens e cabeçalho',
+      targetElement: 'Botão "Começar publicação" na parte superior central',
+      commands: [{ type: 'click', data: { x: 450, y: 170 } }],
+      plan: [],
+    });
+    const parsed = parseAgentResponse(raw);
+    expect(parsed).not.toBeNull();
+    expect(parsed?.sceneDescription).toBe('Página inicial do LinkedIn com feed de postagens e cabeçalho');
+    expect(parsed?.targetElement).toBe('Botão "Começar publicação" na parte superior central');
   });
 
   it('aborts a multi-step plan when the model repeats currentStep (no infinite loop)', async () => {
@@ -281,7 +312,7 @@ describe('assistant_response helpers', () => {
 
     const retryPrompt = String((mockClient.chat.mock.calls as any[])[1]?.[0]?.messages?.[0]?.content ?? '');
     expect(result.success).toBe(true);
-    expect(retryPrompt).toContain('marker 3 "Biologia Net"');
+    expect(retryPrompt).toContain('[ID 3] controle "Biologia Net"');
     expect(retryPrompt).not.toContain('ref 88');
     expect(retryPrompt).not.toContain('marcador [88]');
   });
@@ -577,5 +608,47 @@ describe('assistant_response helpers', () => {
     expect(execute.mock.calls.length).toBeGreaterThan(1);
     expect(result.execution.length).toBeGreaterThan(1);
     expect(result.success).toBe(false);
+  });
+
+  it('captures screenshot and provides images to multimodal model in chat/stream requests', async () => {
+    let capturedRequest: any = null;
+    const mockClient = {
+      chat: vi.fn(async (req: any) => {
+        capturedRequest = req;
+        return {
+          response: JSON.stringify({
+            reply: 'Visualmente identificado',
+            commands: [{ type: 'click', data: { x: 500, y: 300 } }],
+            plan: [{ id: '1', description: 'Clicar', action: 'click', status: 'pending', successCriteria: 'ok' }],
+          }),
+        };
+      }),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+
+    const { deps } = createDeps();
+    deps.navigationTimeoutMs = 1;
+    deps.browserManager = {
+      evaluate: vi.fn(async (expr: string) => {
+        if (expr.includes('document.readyState')) return 'complete';
+        if (expr.includes('window.location.href')) return 'https://example.com';
+        return undefined;
+      }) as any,
+      captureScreenshot: vi.fn(async () => 'fake-base64-screenshot-png-data'),
+    };
+
+    const result = await runAssistantInteraction({
+      ollamaClient: mockClient,
+      prompt: 'clique no botão',
+      model: 'gemma4:31b',
+      deps,
+    });
+
+    expect(deps.browserManager.captureScreenshot).toHaveBeenCalled();
+    expect(mockClient.chat).toHaveBeenCalled();
+    expect(capturedRequest).toBeDefined();
+    expect(capturedRequest.images).toEqual(['fake-base64-screenshot-png-data']);
+    expect(result.reply).toBe('Visualmente identificado');
   });
 });

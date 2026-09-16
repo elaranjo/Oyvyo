@@ -25,6 +25,10 @@ contextBridge.exposeInMainWorld('electronBrowser', {
   listProviderModels: (provider?: string) =>
     ipcRenderer.invoke('provider-list-models', provider),
 
+  // Settings
+  getSettings: () => ipcRenderer.invoke('settings-get'),
+  updateSettings: (settings: any) => ipcRenderer.invoke('settings-update', settings),
+
   // Tab events
   onTabsUpdated: (callback: (data: any) => void) => {
     const handler = (_event: any, data: any) => callback(data);

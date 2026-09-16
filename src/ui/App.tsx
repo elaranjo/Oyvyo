@@ -21,16 +21,18 @@ function formatAgentProgress(progress: { type?: string; phase?: string; command?
 
 const DEFAULT_SETTINGS: SettingsState = {
   provider: 'ollama',
-  ollamaUrl: 'https://ollama.com',
+  ollamaUrl: 'http://localhost:11434',
   models: {
-    controller: 'llama3.1',
-    perception: 'mistral',
-    action: 'codellama',
-    planning: 'deepseek',
+    controller: 'llama3.2',
+    perception: 'llama3.2',
+    action: 'llama3.2',
+    planning: 'llama3.2',
   },
   simulateHuman: true,
   aiControlEnabled: false,
   apiKey: undefined,
+  anthropicApiKey: undefined,
+  geminiApiKey: undefined,
   aiControlConsentAt: undefined,
   language: getDefaultLocale(),
 };
@@ -84,6 +86,31 @@ export const App: React.FC = () => {
   const [panelWidth, setPanelWidth] = useState(400); // Default 400px
   const [isResizing, setIsResizing] = useState(false);
   const [permissionRequest, setPermissionRequest] = useState<{ id: string; description: string; risk: string } | null>(null);
+  const isSettingsLoadedRef = useRef(false);
+  const prevProviderRef = useRef<string>(settings.provider);
+
+  useEffect(() => {
+    if (window.electronBrowser?.getSettings) {
+      window.electronBrowser
+        .getSettings()
+        .then((res: any) => {
+          if (res?.success && res?.settings) {
+            setSettings((prev) => ({
+              ...prev,
+              ...res.settings,
+            }));
+            prevProviderRef.current = res.settings.provider;
+          }
+          isSettingsLoadedRef.current = true;
+        })
+        .catch((err: any) => {
+          console.warn('[UI] Falha ao carregar configurações do backend:', err);
+          isSettingsLoadedRef.current = true;
+        });
+    } else {
+      isSettingsLoadedRef.current = true;
+    }
+  }, []);
 
   useEffect(() => {
     // Chaves de API nunca vão pro localStorage (texto plano); o main process
@@ -368,9 +395,29 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    if (connectionStatus === 'open') {
-      sendPayload({ type: 'settings', data: settings });
+    if (!isSettingsLoadedRef.current) {
+      return;
     }
+
+    const syncSettings = () => {
+      if (window.electronBrowser?.updateSettings) {
+        window.electronBrowser.updateSettings(settings).catch((err: any) => {
+          console.error('[UI] Falha ao sincronizar configurações via IPC:', err);
+        });
+      } else if (connectionStatus === 'open') {
+        sendPayload({ type: 'settings', data: settings });
+      }
+    };
+
+    // Se o provider mudou, sincronizar imediatamente; caso contrário debounce para digitação
+    if (settings.provider !== prevProviderRef.current) {
+      prevProviderRef.current = settings.provider;
+      syncSettings();
+      return;
+    }
+
+    const timer = setTimeout(syncSettings, 250);
+    return () => clearTimeout(timer);
   }, [connectionStatus, sendPayload, settings]);
 
   const syncLayout = useCallback(

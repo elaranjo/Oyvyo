@@ -45,21 +45,40 @@ export class AnthropicClient implements ModelClient {
     // API exige que system vá em campo separado e mensagens alternem user/assistant.
     const systemParts: string[] = [];
     const messages: Anthropic.MessageParam[] = [];
-    for (const msg of request.messages) {
+    const nonSystemMsgs = request.messages.filter((m) => m.role !== 'system');
+    for (let i = 0; i < request.messages.length; i++) {
+      const msg = request.messages[i];
       if (msg.role === 'system') {
         systemParts.push(msg.content);
       } else {
-        messages.push({ role: msg.role, content: msg.content });
+        const isLastNonSystem = msg === nonSystemMsgs[nonSystemMsgs.length - 1];
+        let textContent = msg.content;
+        if (wantsJson && isLastNonSystem) {
+          textContent += JSON_INSTRUCTION;
+        }
+        if (isLastNonSystem && request.images?.length) {
+          const contentBlocks: Anthropic.ContentBlockParam[] = [
+            ...request.images.map((img) => ({
+              type: 'image' as const,
+              source: {
+                type: 'base64' as const,
+                media_type: 'image/png' as const,
+                data: img,
+              },
+            })),
+            {
+              type: 'text' as const,
+              text: textContent,
+            },
+          ];
+          messages.push({ role: msg.role, content: contentBlocks });
+        } else {
+          messages.push({ role: msg.role, content: textContent });
+        }
       }
     }
     if (messages.length === 0) {
       throw new Error('[AnthropicClient] chat requires at least one non-system message');
-    }
-    if (wantsJson) {
-      const last = messages[messages.length - 1];
-      if (last.role === 'user' && typeof last.content === 'string') {
-        last.content += JSON_INSTRUCTION;
-      }
     }
 
     const baseParams = {

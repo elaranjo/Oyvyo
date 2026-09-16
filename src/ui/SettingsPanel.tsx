@@ -332,7 +332,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 type="url"
                 value={settings.ollamaUrl}
                 onChange={(event) => handleOllamaUrlChange(event.target.value)}
-                placeholder="https://ollama.com"
+                placeholder="http://localhost:11434"
               />
             </label>
             <label>

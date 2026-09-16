@@ -17,6 +17,8 @@ declare global {
             detectBrowsers: () => Promise<{ success: boolean; browsers?: any[] }>;
             importBrowserData: (profile: any) => Promise<{ success: boolean; data?: any; error?: string }>;
             listProviderModels: (provider?: string) => Promise<{ success: boolean; provider?: string; models?: any[]; error?: string }>;
+            getSettings: () => Promise<{ success: boolean; settings?: any; error?: string }>;
+            updateSettings: (settings: any) => Promise<{ success: boolean; settings?: any; error?: string }>;
             onTabsUpdated: (callback: (data: { tabs: Tab[]; activeTabId: string | null }) => void) => () => void;
             onTabUpdated: (callback: (data: { id: string; url: string; title: string }) => void) => () => void;
             onTabMessagesUpdated: (callback: (data: { tabId: string; messages: any[] }) => void) => () => void;

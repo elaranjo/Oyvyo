@@ -35,18 +35,35 @@ export class HumanInteraction {
     const evaluation = await this.client.Runtime.evaluate({
       expression: `
         (() => {
-          const active = document.activeElement;
-          if (!active) {
-            return { success: false };
+          let active = document.activeElement;
+          const isEditable = (el) => Boolean(el && (
+            ('value' in el && !['hidden', 'button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'image', 'range', 'color'].includes((el.type || '').toLowerCase())) ||
+            el.isContentEditable ||
+            el.getAttribute('role') === 'textbox' ||
+            (el.hasAttribute('contenteditable') && el.getAttribute('contenteditable') !== 'false')
+          ));
+
+          if (!isEditable(active)) {
+            const sel = window.getSelection();
+            if (sel && sel.anchorNode) {
+              let node = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+              while (node && !isEditable(node)) {
+                node = node.parentElement;
+              }
+              if (node) active = node;
+            }
+          }
+
+          if (!active || !isEditable(active)) {
+            return { success: false, length: 0, selected: false };
           }
           const metadata = {
-            success: false,
+            success: true,
             length: 0,
             selected: false,
           };
-          if ('value' in active) {
+          if ('value' in active && typeof active.value === 'string') {
             const input = active;
-            metadata.success = true;
             metadata.length = input.value ? input.value.length : 0;
             if (typeof input.select === 'function') {
               input.select();
@@ -54,8 +71,7 @@ export class HumanInteraction {
             }
             return metadata;
           }
-          if (active.isContentEditable) {
-            metadata.success = true;
+          if (active.isContentEditable || active.getAttribute('role') === 'textbox' || (active.hasAttribute('contenteditable') && active.getAttribute('contenteditable') !== 'false')) {
             metadata.length = active.textContent?.length ?? 0;
             try {
               const range = document.createRange();
@@ -69,7 +85,7 @@ export class HumanInteraction {
             } catch {}
             return metadata;
           }
-          return metadata;
+          return { success: false, length: 0, selected: false };
         })();
       `,
       awaitPromise: false,
@@ -79,12 +95,12 @@ export class HumanInteraction {
       | { success: boolean; length: number; selected?: boolean }
       | undefined;
 
-    if (!payload?.success) {
+    if (payload && !payload.success) {
       return false;
     }
 
-    if (payload.selected && payload.length > 0) {
-      // Se selecionou tudo, um único Backspace limpa o campo instantaneamente
+    if (payload?.selected && payload.length > 0) {
+      // Se selecionou tudo via DOM, um único Backspace limpa o campo instantaneamente
       await this.client.Input.dispatchKeyEvent({
         type: 'keyDown',
         key: 'Backspace',
@@ -99,8 +115,27 @@ export class HumanInteraction {
         windowsVirtualKeyCode: 8,
         nativeVirtualKeyCode: 8,
       });
-    } else if (payload.length > 0) {
+    } else if (payload && payload.length > 0) {
       await this.deleteCharacters(payload.length);
+    } else {
+      // Fallback universal via teclado: Select All (Cmd+A no Mac / Ctrl+A no Linux/Windows) + Backspace
+      const isMac = process.platform === 'darwin';
+      const modifier = isMac ? 8 : 2;
+      await this.pressKey('a', modifier).catch(() => {});
+      await this.client.Input.dispatchKeyEvent({
+        type: 'keyDown',
+        key: 'Backspace',
+        code: 'Backspace',
+        windowsVirtualKeyCode: 8,
+        nativeVirtualKeyCode: 8,
+      }).catch(() => {});
+      await this.client.Input.dispatchKeyEvent({
+        type: 'keyUp',
+        key: 'Backspace',
+        code: 'Backspace',
+        windowsVirtualKeyCode: 8,
+        nativeVirtualKeyCode: 8,
+      }).catch(() => {});
     }
 
     await this.typeText(text);
@@ -140,6 +175,7 @@ export class HumanInteraction {
       y: y ?? 0,
       clickCount: 1,
     });
+    await new Promise((resolve) => setTimeout(resolve, 60));
     await this.client.Input.dispatchMouseEvent({
       type: 'mouseReleased',
       button,
@@ -154,6 +190,10 @@ export class HumanInteraction {
    * consider batching with insertText and random delays.
    */
   public async typeText(text: string): Promise<void> {
+    if (text.length > 1) {
+      await this.client.Input.insertText({ text });
+      return;
+    }
     for (const char of text) {
       await this.client.Input.dispatchKeyEvent({
         type: 'keyDown',

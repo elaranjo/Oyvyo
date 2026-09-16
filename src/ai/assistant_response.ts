@@ -33,6 +33,8 @@ export const AGENT_RESPONSE_SCHEMA: Record<string, unknown> = {
   type: 'object',
   properties: {
     reply: { type: 'string', description: 'Resposta curta em pt-BR para o usuário' },
+    sceneDescription: { type: 'string', description: 'Descrição detalhada em pt-BR do que você enxerga visualmente na imagem da tela (página atual, janelas abertas, cabeçalho, conteúdo principal)' },
+    targetElement: { type: 'string', description: 'Descrição em pt-BR do elemento visual específico com o qual você decidiu interagir e sua localização visual' },
     plan: {
       type: 'array',
       items: {
@@ -92,6 +94,8 @@ export const AGENT_RESPONSE_SCHEMA: Record<string, unknown> = {
 
 export interface ParsedAgentResponse {
   reply: string;
+  sceneDescription?: string;
+  targetElement?: string;
   commands: ActionCommand[];
   plan: PlanStep[];
   currentStep: number;
@@ -251,15 +255,21 @@ function buildRetryPrompt(basePrompt: string, attempt: number, summary: string, 
   const marker = 'Assistant:';
   const previousAttempt = Math.max(1, attempt - 1);
   const refreshedContext = pageContext.trim()
-    ? `\nEstado atual da página após a falha (IDs re-marcados; não reutilize IDs sem confirmar o novo contexto):\n${pageContext.trim()}\n`
+    ? `\nEstado atual da página após a tentativa anterior:\n${pageContext.trim()}\n`
     : '';
-  const observation = `Observação após a tentativa ${previousAttempt}: ${summary}. A tentativa falhou; não repita a mesma combinação de comando e elemento sem corrigir a seleção. Reanalise o contexto observado, escolha o elemento/ação compatível com a intenção do usuário e confirme o resultado antes de finalizar.${refreshedContext}\n`;
+  const observation = `Observação após a tentativa ${previousAttempt}: ${summary}. A tentativa falhou; não repita a mesma combinação de comando ou coordenadas sem corrigir a seleção. Reanalise visualmente o estado da página, localize o controle correto e confirme o resultado antes de finalizar.${refreshedContext}\n`;
 
   if (basePrompt.endsWith(marker)) {
     return `${basePrompt.slice(0, -marker.length)}${observation}${marker}`;
   }
 
   return `${basePrompt}\n${observation}${marker}`;
+}
+
+function safeVisualObservation(text: string): string {
+  return text
+    .replace(/\b(?:marker|marcador)\s*#?\s*\[?\d+\]?/gi, 'controle visual identificado')
+    .replace(/\b(?:clickId|visual\s*id)\s*[:=]?\s*\d+/gi, 'referência visual');
 }
 
 
@@ -271,6 +281,8 @@ interface DomSnapshot {
   activeTag?: string;
   activeValue?: string | null;
   activeText?: string | null;
+  editorText?: string | null;
+  bodyText?: string | null;
   ariaExpanded?: string | null;
   checked?: boolean | null;
   selected?: string | null;
@@ -281,11 +293,15 @@ interface DomSnapshot {
 const DOM_SNAPSHOT_EXPRESSION = `(() => {
   const active = document.activeElement;
   const input = active;
+  const clean = (val) => String(val || '').replace(/\\s+/g, ' ').trim();
+  const editableEl = document.querySelector('dialog[open] [contenteditable], [aria-modal="true"] [contenteditable], [role="dialog"] [contenteditable], [contenteditable]:not([contenteditable="false"]), textarea, input:not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]), [role="textbox"]');
   return {
     nodeCount: document.querySelectorAll('*').length,
     activeTag: active?.tagName,
     activeValue: typeof input?.value === 'string' ? input.value : null,
-    activeText: active?.textContent?.slice(0, 500) ?? null,
+    activeText: active?.textContent ? clean(active.textContent).slice(0, 5000) : null,
+    editorText: editableEl ? clean(editableEl.textContent || editableEl.value).slice(0, 5000) : null,
+    bodyText: document.body?.innerText ? clean(document.body.innerText).slice(0, 10000) : null,
     ariaExpanded: active?.getAttribute('aria-expanded'),
     checked: typeof input?.checked === 'boolean' ? input.checked : null,
     selected: active instanceof HTMLSelectElement ? active.value : null,
@@ -322,7 +338,15 @@ async function verifyCommand(
     } else if (command.type === 'replaceText' || command.type === 'type') {
       const data = command.data as { text: string; submit?: boolean };
       const postSnapshot = await deps.browserManager.evaluate<DomSnapshot>(DOM_SNAPSHOT_EXPRESSION);
-      const textConfirmed = Boolean(postSnapshot?.activeValue?.includes(data.text) || postSnapshot?.activeText?.includes(data.text));
+      const cleanText = data.text.replace(/\\s+/g, ' ').trim();
+      const sample1 = cleanText.slice(0, 50);
+      const sample2 = cleanText.length > 80 ? cleanText.slice(-40) : sample1;
+      const textConfirmed = Boolean(
+        (postSnapshot?.activeValue && (postSnapshot.activeValue.includes(data.text) || postSnapshot.activeValue.includes(cleanText) || postSnapshot.activeValue.includes(sample1))) ||
+        (postSnapshot?.activeText && (postSnapshot.activeText.includes(data.text) || postSnapshot.activeText.includes(cleanText) || postSnapshot.activeText.includes(sample1) || postSnapshot.activeText.includes(sample2))) ||
+        (postSnapshot?.editorText && (postSnapshot.editorText.includes(data.text) || postSnapshot.editorText.includes(cleanText) || postSnapshot.editorText.includes(sample1) || postSnapshot.editorText.includes(sample2))) ||
+        (postSnapshot?.bodyText && (postSnapshot.bodyText.includes(cleanText) || postSnapshot.bodyText.includes(sample1)))
+      );
       if (textConfirmed && !data.submit) {
         verification = { outcome: 'passed', detail: 'Texto confirmado no estado do campo ativo.' };
       } else if (data.submit) {
@@ -481,9 +505,120 @@ export interface ExecutionPlan {
   mode: 'analyze' | 'execute_plan' | 'verify_result';
 }
 
+export function cleanAndParseJson(raw: string): any {
+  if (!raw || typeof raw !== 'string') return null;
+  let text = raw.trim();
+
+  // 1. Remove markdown code fences (e.g. ```json ... ``` or ``` ...)
+  if (text.startsWith('```')) {
+    text = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+  }
+
+  // 2. Extract substring between first '{' and last '}' if wrapped in conversational text
+  const firstBrace = text.indexOf('{');
+  const lastBrace = text.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    text = text.slice(firstBrace, lastBrace + 1);
+  }
+
+  // 3. First direct JSON.parse attempt
+  try {
+    return JSON.parse(text);
+  } catch {
+    // Continue to sanitization
+  }
+
+  // 4. Sanitize unescaped newlines/tabs/control characters inside strings and trailing commas
+  try {
+    let sanitized = '';
+    let inString = false;
+    let isEscaped = false;
+
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+
+      if (inString) {
+        if (isEscaped) {
+          sanitized += ch;
+          isEscaped = false;
+        } else if (ch === '\\') {
+          sanitized += ch;
+          isEscaped = true;
+        } else if (ch === '"') {
+          sanitized += ch;
+          inString = false;
+        } else if (ch === '\n') {
+          sanitized += '\\n';
+        } else if (ch === '\r') {
+          sanitized += '\\r';
+        } else if (ch === '\t') {
+          sanitized += '\\t';
+        } else if (ch.charCodeAt(0) < 0x20) {
+          sanitized += `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`;
+        } else {
+          sanitized += ch;
+        }
+      } else {
+        if (ch === '"') {
+          inString = true;
+          sanitized += ch;
+        } else {
+          sanitized += ch;
+        }
+      }
+    }
+
+    // Remove trailing commas before } or ]
+    sanitized = sanitized.replace(/,\s*([}\]])/g, '$1');
+
+    return JSON.parse(sanitized);
+  } catch {
+    // Continue to regex recovery
+  }
+
+  // 5. Fallback regex extraction for critical fields
+  try {
+    const replyMatch = text.match(/"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+    if (!replyMatch) return null;
+
+    const reply = replyMatch[1].replace(/\\n/g, '\n').replace(/\\"/g, '"');
+    const modeMatch = text.match(/"mode"\s*:\s*"([^"]+)"/);
+    const stepMatch = text.match(/"currentStep"\s*:\s*(\d+)/);
+    const sceneDescMatch = text.match(/"(?:sceneDescription|visualDescription)"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+    const targetElMatch = text.match(/"(?:targetElement|actionTarget)"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+    const sceneDescription = sceneDescMatch ? sceneDescMatch[1].replace(/\\n/g, '\n').replace(/\\"/g, '"') : undefined;
+    const targetElement = targetElMatch ? targetElMatch[1].replace(/\\n/g, '\n').replace(/\\"/g, '"') : undefined;
+
+    const commands: any[] = [];
+    const cmdRegex = /\{\s*"type"\s*:\s*"([^"]+)"\s*,\s*"data"\s*:\s*(\{[\s\S]*?\})\s*\}/g;
+    let match: RegExpExecArray | null;
+    while ((match = cmdRegex.exec(text)) !== null) {
+      try {
+        const type = match[1];
+        const data = JSON.parse(match[2].replace(/,\s*([}\]])/g, '$1'));
+        commands.push({ type, data });
+      } catch {
+        // Ignore malformed command chunk
+      }
+    }
+
+    return {
+      reply,
+      sceneDescription,
+      targetElement,
+      mode: modeMatch ? modeMatch[1] : 'analyze',
+      currentStep: stepMatch ? parseInt(stepMatch[1], 10) : 0,
+      commands,
+      plan: [],
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function parseAgentResponse(raw: string): ParsedAgentResponse | null {
   try {
-    const parsed = JSON.parse(raw) as any;
+    const parsed = cleanAndParseJson(raw);
     if (!parsed || typeof parsed.reply !== 'string') {
       return null;
     }
@@ -499,6 +634,30 @@ export function parseAgentResponse(raw: string): ParsedAgentResponse | null {
     const currentStep = typeof parsed.currentStep === 'number' ? parsed.currentStep : 0;
     const mode = typeof parsed.mode === 'string' ? parsed.mode : 'analyze';
 
+    const sceneDescription =
+      typeof parsed.sceneDescription === 'string' && parsed.sceneDescription.trim()
+        ? parsed.sceneDescription.trim()
+        : typeof parsed.visualDescription === 'string' && parsed.visualDescription.trim()
+          ? parsed.visualDescription.trim()
+          : undefined;
+
+    const targetElement =
+      typeof parsed.targetElement === 'string' && parsed.targetElement.trim()
+        ? parsed.targetElement.trim()
+        : typeof parsed.actionTarget === 'string' && parsed.actionTarget.trim()
+          ? parsed.actionTarget.trim()
+          : undefined;
+
+    // Log textual do que o modelo enxergou na imagem recebida
+    if (sceneDescription) {
+      console.log(`[AssistantResponse] 👁️ O que o modelo enxergou na tela: "${sceneDescription}"`);
+    }
+
+    // Log textual do elemento com o qual o modelo decidiu interagir
+    if (targetElement) {
+      console.log(`[AssistantResponse] 🎯 Elemento com o qual decidiu interagir: "${targetElement}"`);
+    }
+
     // Mostrar plano no console para debug
     if (plan.length > 0) {
       console.log('[AgentResponse] Plano de ação:', JSON.stringify(plan, null, 2));
@@ -506,6 +665,8 @@ export function parseAgentResponse(raw: string): ParsedAgentResponse | null {
 
     return {
       reply: parsed.reply,
+      sceneDescription,
+      targetElement,
       commands: commands,
       plan: plan,
       currentStep: currentStep,
@@ -523,6 +684,7 @@ export interface AssistantExecutionDeps {
   log: (entry: Record<string, unknown>) => void;
   browserManager?: Pick<BrowserManager, 'evaluate'> & {
     waitForStability?: () => Promise<void>;
+    captureScreenshot?: () => Promise<string | undefined>;
   };
   progress?: AssistantProgressCallback;
   navigationTimeoutMs?: number;
@@ -644,6 +806,10 @@ async function executeCommands(
       await deps.actionAgent.execute(command);
       deps.log({ event: 'command-executed', command });
 
+      if (isClick) {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+      }
+
       const isTextSubmit =
         (command.type === 'replaceText' || command.type === 'type') &&
         Boolean((command.data as { submit?: boolean }).submit);
@@ -722,8 +888,9 @@ export async function runAssistantInteraction(options: {
   // nunca carregar candidatos antigos como se ainda fossem executáveis.
   const continuationBasePrompt = basePrompt
     .replace(/\nBEGIN_DYNAMIC_VISUAL_OBSERVATION[\s\S]*?END_DYNAMIC_VISUAL_OBSERVATION\n?/g, '\n')
+    .replace(/\n\[PONTOS DE REFERÊNCIA AUXILIARES[\s\S]*?(?=\n\n|\n\(Aguardando|$)/g, '\n')
     .replace(/\nElementos interativos marcados[\s\S]*?(?=\n\n|\n\(Aguardando|$)/g, '\n');
-  const maxAttempts = 2; // retries dentro de um mesmo passo do plano
+  const maxAttempts = 4; // retries dentro de um mesmo passo do plano
   const maxRounds = 6; // limite de passos/re-consultas por interação
 
   // Usar modelos locais se disponíveis
@@ -754,47 +921,52 @@ export async function runAssistantInteraction(options: {
   const executedCommandSigs = new Set<string>();
   const stepFailureCounts = new Map<number, number>();
 
-  // Estado atual da página (Set-of-Marks re-marcado) para continuar o plano.
-  const buildPageContextBlock = async (): Promise<string> => {
+  // Estado atual da página para continuar o plano ou reforçar tentativas.
+  const buildPageContextBlock = async (includeFallbackReferences = false): Promise<string> => {
     let ctx = '';
-    if (deps.pageUnderstanding) {
+    let visualObservationDone = false;
+
+    // 1. Rota Primária: Visão Computacional / VLM
+    if (useLocalModels) {
+      try {
+        const analysis = await localModels.analyzePageContent();
+        if (analysis && (analysis.description || (Array.isArray(analysis.elements) && analysis.elements.length > 0))) {
+          ctx += `BEGIN_VISUAL_PAGE_OBSERVATION\n${safeVisualObservation(analysis.description)}\nEND_VISUAL_PAGE_OBSERVATION\n`;
+          ctx += 'IMPORTANTE: Navegação 100% visual via visão computacional, mouse e teclado virtuais. Interaja observando a imagem/tela e indicando as coordenadas (x, y) de cada controle.\n';
+
+          // Segundo nível de reforço / fallback: se as tentativas no modo visual falharam ou se o modelo é texto-só
+          const isTextOnly = analysis.observation?.source !== 'vision' || !analysis.description || analysis.description.length < 120;
+          if ((includeFallbackReferences || isTextOnly) && Array.isArray(analysis.elements) && analysis.elements.length > 0) {
+            ctx += '\n[PONTOS DE REFERÊNCIA AUXILIARES - REFORÇO APÓS FALHAS NO MODO VISUAL]\n';
+            analysis.elements.forEach((el: any) => {
+              const markerId = Number.isInteger(el.id) ? el.id : Number(el.text);
+              const rawLabel = (el.text && String(el.text) !== String(markerId) ? el.text : '') || el.ariaLabel || el.placeholder || el.name || '';
+              const label = rawLabel ? ` "${rawLabel.slice(0, 60)}"` : '';
+              const coords = el.location ? ` em (x: ${Math.round(el.location.x + el.location.width / 2)}, y: ${Math.round(el.location.y + el.location.height / 2)})` : (el.center ? ` em (x: ${Math.round(el.center.x)}, y: ${Math.round(el.center.y)})` : '');
+              const kind = el.editable ? 'campo editável' : (el.role === 'button' || el.type === 'button' || el.semanticHint === 'submit' ? 'botão' : (el.role === 'link' || el.type === 'a' ? 'link' : 'controle'));
+              const state = [el.editable ? 'editável' : '', el.disabled ? 'desabilitado' : ''].filter(Boolean).join(', ');
+              const stateStr = state ? ` [${state}]` : '';
+              ctx += `- [ID ${Number.isInteger(markerId) ? markerId : '?'}] ${kind}${label}${coords}${stateStr}\n`;
+            });
+          }
+          visualObservationDone = true;
+        }
+      } catch (error) {
+        console.warn('[AssistantResponse] Falha na percepção visual; acionando fallback de entendimento da página:', error);
+      }
+    }
+
+    // 2. Rota de Fallback: Apenas se a visão falhou ou se o modelo é puramente textual
+    if (!visualObservationDone && deps.pageUnderstanding) {
       try {
         const snapshot = await deps.pageUnderstanding.capture();
         if (snapshot) ctx += `${deps.pageUnderstanding.toContext(snapshot)}\n`;
       } catch (error) {
-        console.warn('[AssistantResponse] Falha ao capturar entendimento da página:', error);
+        console.warn('[AssistantResponse] Falha ao capturar entendimento da página (fallback):', error);
       }
     }
-    if (!useLocalModels) return ctx;
-    try {
-      const analysis = await localModels.analyzePageContent();
-      if (!analysis) return ctx;
-      // The free-form VLM description is not an executable source of truth.
-      // Page understanding already supplies the content; only the structured
-      // marker records below may contribute a clickId.
-      ctx += 'IMPORTANTE: esta é a observação mais recente; ignore quaisquer clickId de observações anteriores e escolha somente IDs listados abaixo.\n';
-      if (Array.isArray(analysis.elements) && analysis.elements.length > 0) {
-        ctx += 'ALVOS EXECUTÁVEIS DA OBSERVAÇÃO VISUAL ATUAL (use "clickId" somente com o número após "marker"):\n';
-        analysis.elements.forEach((el: any) => {
-          const semantic = [
-            el.inputType ? `type=${el.inputType}` : '',
-            el.role ? `role=${el.role}` : '',
-            el.name ? `name=${el.name}` : '',
-            el.ariaLabel ? `aria-label=${el.ariaLabel}` : '',
-            el.placeholder ? `placeholder=${el.placeholder}` : '',
-            el.editable === true ? 'editable' : el.editable === false ? 'not-editable' : '',
-            el.disabled ? 'disabled' : '',
-          ].filter(Boolean).join(' ');
-          const markerId = Number.isInteger(el.id) ? el.id : Number(el.text);
-          const label = el.text && String(el.text) !== String(markerId) ? ` "${el.text}"` : '';
-          ctx += `- marker ${Number.isInteger(markerId) ? markerId : '?'}${label}: <${el.type}${semantic ? ` ${semantic}` : ''}>\n`;
-        });
-      }
-      return ctx;
-    } catch (error) {
-      console.warn('[AssistantResponse] Falha ao reanalisar página para continuação:', error);
-      return '';
-    }
+
+    return ctx;
   };
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
@@ -816,6 +988,22 @@ export async function runAssistantInteraction(options: {
     let result: { response: string };
     try {
       console.log(`[AssistantResponse] Chamando provider "${providerName}" (modelo: ${model}, tentativa: ${attempt})`);
+
+      let screenshot: string | undefined;
+      if (typeof deps.browserManager?.captureScreenshot === 'function') {
+        try {
+          screenshot = await deps.browserManager.captureScreenshot();
+        } catch (screenshotError) {
+          console.warn('[AssistantResponse] Falha ao capturar screenshot para o modelo:', screenshotError);
+        }
+      }
+      const modelImages = screenshot ? [screenshot] : undefined;
+      if (screenshot) {
+        console.log(`[AssistantResponse] ✅ Screenshot capturado e anexado ao modelo (${Math.round(screenshot.length / 1024)} KB)`);
+      } else {
+        console.warn('[AssistantResponse] ⚠️ Screenshot não disponível; modelo operando sem visão.');
+      }
+
       if (ollamaClient.stream) {
         let streamed = '';
         for await (const event of ollamaClient.stream({
@@ -823,6 +1011,7 @@ export async function runAssistantInteraction(options: {
           model,
           format: 'json',
           schema: AGENT_RESPONSE_SCHEMA,
+          images: modelImages,
         })) {
           if (event.type === 'delta') {
             streamed += event.text;
@@ -838,6 +1027,7 @@ export async function runAssistantInteraction(options: {
           model,
           format: 'json',
           schema: AGENT_RESPONSE_SCHEMA,
+          images: modelImages,
         });
       } else {
         result = await ollamaClient.generate({
@@ -845,6 +1035,7 @@ export async function runAssistantInteraction(options: {
           model,
           format: 'json',
           schema: AGENT_RESPONSE_SCHEMA,
+          images: modelImages,
         });
       }
       console.log(t('assistant_response.received'));
@@ -907,14 +1098,13 @@ export async function runAssistantInteraction(options: {
       if (cmd.type === 'type' || cmd.type === 'replaceText') delete data.id;
       return `${cmd.type}:${JSON.stringify(data)}`;
     };
-    const modelRepeatsCompletedStep = isPlan && modelStep > 0 && modelStep <= completedSteps;
     // Uma falha de execução/verificação não torna a intenção concluída: ela
     // deve permanecer disponível para retry ou para uma estratégia diferente.
     // Apenas comandos confirmadamente bem-sucedidos bloqueiam repetição.
     const allCommandsRepeated =
       parsed.commands.length > 0 &&
       parsed.commands.every((cmd) => executedCommandSigs.has(commandSig(cmd)));
-    if (isPlan && (allCommandsRepeated || modelRepeatsCompletedStep)) {
+    if (isPlan && allCommandsRepeated) {
       repeatCount += 1;
       stepCorrections += 1;
       deps.progress?.({ type: 'retry', reason: `passo repetido; próximo passo esperado: ${completedSteps + 1}`, attempt });
@@ -982,11 +1172,16 @@ Não repita passos já concluídos.`;
       const actuallyExecuted = execution.length > 0;
       const executionSuccess =
         actuallyExecuted &&
-        execution.every(
-          (item) =>
-            item.result === 'success' &&
-            (!item.verification || (item.verification.outcome !== 'failed' && item.verification.outcome !== 'inconclusive')),
-        );
+        execution.every((item) => {
+          if (item.result !== 'success') return false;
+          if (!item.verification) return true;
+          if (item.verification.outcome === 'failed') return false;
+          const isSubmit =
+            (item.command.type === 'replaceText' || item.command.type === 'type') &&
+            Boolean((item.command.data as { submit?: boolean })?.submit);
+          if (isSubmit && item.verification.outcome === 'inconclusive') return false;
+          return true;
+        });
 
       deps.progress?.({ type: 'complete', execution, success: executionSuccess, attempt });
 
@@ -1089,7 +1284,9 @@ ${guidance}`;
 Detalhes específicos: ${failedVerifications}`
           : summary;
 
-        const refreshedPageContext = await buildPageContextBlock();
+        const isIdRelated = failedVerifications.includes('ID') || summary.includes('ID') || summary.includes('clickId') || summary.includes('Visual element');
+        const useFallbackReferences = isIdRelated || attempt + 1 >= 2;
+        const refreshedPageContext = await buildPageContextBlock(useFallbackReferences);
         promptForAttempt = buildRetryPrompt(continuationBasePrompt, attempt + 1, enhancedSummary, refreshedPageContext);
         continue;
       }
@@ -1102,7 +1299,7 @@ Detalhes específicos: ${failedVerifications}`
       if (isPlan && completedSteps < planSteps && round < maxRounds && stepFailures < 2) {
         round += 1;
         deps.progress?.({ type: 'retry', reason: `Passo ${completedSteps + 1} falhou: ${summary}`, attempt: 1 });
-        const pageCtx = await buildPageContextBlock();
+        const pageCtx = await buildPageContextBlock(true);
         promptForAttempt = `${continuationBasePrompt}
 
 [CONTINUAÇÃO DO PLANO — passo ${completedSteps + 1} de ${planSteps}]
@@ -1110,7 +1307,7 @@ Plano em execução: ${JSON.stringify(parsed.plan)}
 O passo ${completedSteps + 1} falhou mesmo após ${maxAttempts} tentativas. Motivo: ${summary}
 Decida se deve tentar novamente esse passo de outra forma ou seguir adiante.
 
-Estado atual da página (elementos re-marcados; IDs antigos não valem mais):
+Estado atual da página (elementos re-marcados para auxílio):
 ${pageCtx}
 Responda com os comandos do próximo passo (currentStep=${completedSteps + 1}).`;
         attempt = 0;
@@ -1258,30 +1455,32 @@ Se o passo ${completedSteps + 1} não requer comandos (ex.: um resumo), confirme
 }
 
 export function buildSystemPrompt(): string {
-  return `You are the Ybytu automation assistant. Output strictly minified JSON (no code fences, no additional prose) and nothing else. Keep the reply natural and conversational in Brazilian Portuguese. The JSON must follow this schema:
-{"reply":"<resposta curta em pt-br>","plan":[{"id":"1","description":"<descrição>","action":"<ação>","status":"pending","successCriteria":"<critério>"}],"commands":[{"type":"navigate","data":{"url":"https://example.com"}},{"type":"clickId","data":{"id":42}},{"type":"replaceText","data":{"text":"hello","submit":true}},{"type":"type","data":{"text":"hello","submit":true}},{"type":"scroll","data":{"amount":400}},{"type":"move","data":{"dx":50,"dy":0,"relative":true}},{"type":"toggleMode","data":{"mode":"AI"}},{"type":"goBack"},{"type":"goForward"},{"type":"reload"},{"type":"checkCDP"}]}
+  return `You are the Ybytu automation assistant, a 100% visual browser agent operating via computer vision, virtual mouse, and virtual keyboard. Output strictly minified JSON (no code fences, no additional prose) and nothing else. Keep the reply natural and conversational in Brazilian Portuguese. The JSON must follow this schema:
+{"reply":"<resposta curta em pt-br>","sceneDescription":"<descrição detalhada em pt-br do que você enxerga visualmente na tela>","targetElement":"<descrição em pt-br do elemento com o qual decidiu interagir e por quê>","plan":[{"id":"1","description":"<descrição>","action":"<ação>","status":"pending","successCriteria":"<critério>"}],"commands":[{"type":"navigate","data":{"url":"https://example.com"}},{"type":"click","data":{"x":450,"y":300}},{"type":"clickId","data":{"id":42}},{"type":"replaceText","data":{"text":"hello","x":450,"y":300,"submit":false}},{"type":"type","data":{"text":"hello","x":450,"y":300,"submit":false}},{"type":"scroll","data":{"amount":400}},{"type":"move","data":{"x":450,"y":300}},{"type":"keyPress","data":{"key":"Enter"}},{"type":"toggleMode","data":{"mode":"AI"}},{"type":"goBack"},{"type":"goForward"},{"type":"reload"},{"type":"checkCDP"}]}
 
 CRITICAL VISUAL AGENT RULES:
-1. You are an observation-grounded browser agent. Interact only with elements you can SEE marked with red IDs [N], using the semantic metadata as context rather than replacing your own analysis.
-2. The observation includes semantic details such as tag, input type, role, label, name, editability and disabled state. Understand those details and choose the element that matches the user's intent.
-3. ALL clickable elements are tagged with a visual ID. To click, use ONLY {"type":"clickId","data":{"id":N}}.
-4. FORBIDDEN COMMANDS: "clickResult" and "click" with "selector" DO NOT EXIST. Do not invent selectors or coordinates.
-5. For text entry, target the marked element that is actually editable. Use "replaceText" only when the existing value should be replaced. Use "submit":true only when the user's requested action requires submitting; otherwise omit it. If submission is needed, choose the appropriate observed interaction (keyboard submit or an explicitly marked submit control) based on the current page context.
-6. If an element is not visible, use {"type":"scroll","data":{"amount":400}} to find it.
+1. VISUAL INSPECTION (MANDATORY): Always populate "sceneDescription" with what you actually see in the provided screenshot (current page/URL context, headers, visible modals, content areas).
+2. TARGET ELEMENT JUSTIFICATION (MANDATORY): Always populate "targetElement" describing the exact visual element you chose to interact with (e.g., "Botão 'Início' no cabeçalho superior esquerdo", "Área de texto 'No que você está pensando?' no modal de post", etc.) and where it is located.
+3. You are a visual browser agent navigating the page using screen coordinates (x, y) or visual control references with a virtual mouse and keyboard.
+4. For clicks, use {"type":"click","data":{"x":X,"y":Y}} or {"type":"clickId","data":{"id":N}} to interact with controls observed on screen.
+5. For typing or replacing text, use {"type":"replaceText","data":{"text":"...","x":X,"y":Y}} or {"type":"type","data":{"text":"...","x":X,"y":Y}} (or with {"id":N} or without coordinates if already focused).
+6. Use "submit":true only when the user's requested action requires submitting; otherwise keep "submit":false or omit it. If submission is needed, you may also click the visual submit/action button or press Enter with {"type":"keyPress","data":{"key":"Enter"}}.
+7. If the target area is not visible in the viewport, use {"type":"scroll","data":{"amount":400}} to scroll down.
+8. FORBIDDEN COMMANDS: Do not invent CSS selectors ("selector" does not exist). Always interact via coordinates (x, y) or visual IDs.
 
 Only include commands that are strictly required, in the exact order they must be executed. Omit unknown fields. Use an empty array for commands when no action is needed. The "plan" field is mandatory and should contain the high-level steps.
 
-MULTI-STEP PLANS: also output "mode" and "currentStep". For plans with more than one step, set "mode":"execute_plan", put in "commands" ONLY the commands for the current step, and set "currentStep" to that step's number (1-based). After each step executes you will be called again with the fresh page state (new visual IDs) to provide the next step's commands. When the final step is done, set "currentStep" to the total number of steps.
+MULTI-STEP PLANS: also output "mode" and "currentStep". For plans with more than one step, set "mode":"execute_plan", put in "commands" ONLY the commands for the current step, and set "currentStep" to that step's number (1-based). After each step executes you will be called again with the fresh page state to provide the next step's commands. When the final step is done, set "currentStep" to the total number of steps.
 
 Example 1
 User: abrir github.com
-Assistant: {"reply":"Abrindo o GitHub pra você","plan":[{"id":"1","description":"Navegar para GitHub","action":"navigate","status":"pending","successCriteria":"URL contém github.com"}],"commands":[{"type":"navigate","data":{"url":"https://github.com"}}]}
+Assistant: {"reply":"Abrindo o GitHub pra você","sceneDescription":"Navegador aberto na tela inicial ou página vazia","targetElement":"Barra de navegação para digitar URL","plan":[{"id":"1","description":"Navegar para GitHub","action":"navigate","status":"pending","successCriteria":"URL contém github.com"}],"commands":[{"type":"navigate","data":{"url":"https://github.com"}}]}
 
 Example 2
 User: clique no segundo resultado da busca
-Assistant: {"reply":"Clicando no segundo resultado (ID 15)","plan":[{"id":"1","description":"Clicar no resultado visual ID 15","action":"clickId","status":"pending","successCriteria":"Página do resultado aberta"}],"commands":[{"type":"clickId","data":{"id":15}}]}
+Assistant: {"reply":"Clicando no segundo resultado","sceneDescription":"Página de resultados do Google com lista de links visíveis","targetElement":"Título em azul do segundo link da lista de resultados","plan":[{"id":"1","description":"Clicar no segundo resultado","action":"click","status":"pending","successCriteria":"Página do resultado aberta"}],"commands":[{"type":"click","data":{"x":420,"y":280}}]}
 
 Example 3
 User: diga olá e aguarde instruções
-Assistant: {"reply":"Olá! Fico de prontidão por aqui.","plan":[],"commands":[]}`;
+Assistant: {"reply":"Olá! Fico de prontidão por aqui.","sceneDescription":"Página carregada e estável aguardando comandos","targetElement":"Nenhum elemento (nenhuma ação requerida)","plan":[],"commands":[]}`;
 }

@@ -20,12 +20,19 @@ export interface LocalModelOptions {
 
 export interface VisionAnalysisResult {
   description: string;
+  observation: {
+    source: 'vision' | 'text-fallback';
+    screenshotCaptured: boolean;
+    confidence: number;
+    visibleText?: string;
+  };
   elements: {
     id: number;
     type: string;
     inputType?: string;
     role?: string;
     ariaLabel?: string;
+    semanticHint?: string;
     name?: string;
     placeholder?: string;
     editable?: boolean;
@@ -38,6 +45,12 @@ export interface VisionAnalysisResult {
   mainContent?: string;
 }
 
+function sanitizeVisualDescription(description: string): string {
+  return description
+    .replace(/\b(?:marker|marcador)\s*#?\s*\[?\d+\]?/gi, 'controle visual identificado')
+    .replace(/\b(?:clickId|visual\s*id)\s*[:=]?\s*\d+/gi, 'referência visual');
+}
+
 /**
  * Gerencia modelos locais para visão e planejamento
  */
@@ -45,8 +58,10 @@ export class LocalModels {
   private ollamaClient: ModelClient;
   private browserManager?: BrowserManager;
   private visualPerception?: VisualPerceptionLayer;
-  private visionModel = 'gemma3:270m';
-  private planningModel = 'qwen3:0.6b';
+  // Os modelos efetivos vêm da configuração; vazio significa usar o default
+  // do client somente em testes/compatibilidade, nunca um modelo inventado.
+  private visionModel = '';
+  private planningModel = '';
   private isInitialized = false;
 
   constructor(options: LocalModelOptions) {
@@ -143,18 +158,24 @@ export class LocalModels {
         viewportHeight: window.innerHeight
       }))()`);
 
-      // 1. Mark interactive elements using SoM (visual grounding)
-      let markedElements: any[] = [];
-      let visualContext = '';
-
-      if (this.visualPerception) {
-        markedElements = await this.visualPerception.markInteractiveElements();
-        visualContext = this.visualPerception.getContextPrompt(markedElements);
+      // A primeira evidência precisa ser limpa. Marcadores são uma camada de
+      // grounding para execução, não devem contaminar a leitura da página.
+      if (this.visualPerception && typeof this.visualPerception.unmarkElements === 'function') {
+        await this.visualPerception.unmarkElements();
       }
-
-      // Screenshot DEPOIS das marcas visuais, pra elas aparecerem na imagem
-      // que vai pro modelo de visão.
       const screenshot = await this.captureScreenshot();
+      console.log(`[LocalModels] Screenshot capturado: ${screenshot ? `${Math.round(screenshot.length / 1024)} KB base64` : 'nenhum (fallback texto)'}`);
+
+      // Só depois da captura limpa criamos referências executáveis efêmeras.
+      // Quando há visão nativa, os IDs ficam internos e não poluem a imagem; os
+      // marcadores vermelhos visíveis são fallback para providers sem visão.
+      let markedElements: any[] = [];
+      const hasNativeVision = Boolean(screenshot && typeof this.ollamaClient?.analyzeImage === 'function');
+      if (this.visualPerception) {
+        markedElements = await this.visualPerception.markInteractiveElements({
+          renderMarkers: !hasNativeVision,
+        });
+      }
 
       // Construir prompt para o modelo de visão com contexto visual
       const prompt = `
@@ -163,9 +184,6 @@ export class LocalModels {
         Título: ${title}
         URL: ${url}
         
-        CONTEXTO VISUAL (Set-of-Marks):
-        ${visualContext}
-
         ESTADO DE NAVEGAÇÃO:
         - Scroll Atual: ${scrollInfo?.scrollTop ?? 0}px
         - Altura Total: ${scrollInfo?.scrollHeight ?? 0}px
@@ -177,38 +195,30 @@ export class LocalModels {
         Descreva o conteúdo principal da página e LISTE os elementos interativos relevantes.
         
         IMPORTANTE (REGRAS DO AGENTE VISUAL):
-        1. Você é um agente orientado pela observação: use a imagem e os metadados semânticos fornecidos. Não invente seletores nem tente consultar o DOM diretamente.
-        2. TODOS os elementos clicáveis estão marcados em vermelho com um ID [N].
-        3. PARA CLICAR, use APENAS o comando "clickId" com o número da etiqueta. Exemplo: {"type": "clickId", "data": {"id": 42}}
-        4. PROIBIDO: NUNCA use o comando "click" com "selector". Seletores CSS (ex: input[name='btnK']) NÃO FUNCIONAM.
-        5. Descreva os elementos pelo que está visível e pelos atributos semânticos observados: tipo, papel, rótulo, nome, estado e se aceitam texto. Não atribua uma intenção específica a um elemento só por causa do site ou do texto.
-        6. Se a informação desejada NÃO estiver visível, use o comando "scroll".
-        
-        Se você tentar usar um seletor CSS, a ação falhará. Use APENAS o que você VÊ.
+        1. Analise primeiro a imagem limpa e o texto visível; descreva o que realmente está na tela.
+        2. Não invente seletores, estados ou intenções. Use atributos apenas como evidência corroboradora.
+        3. A lista de elementos será usada separadamente pelo controlador para grounding executável.
+        4. Se a informação desejada NÃO estiver visível, use o comando "scroll".
       `;
 
       let description = '';
 
       if (this.ollamaClient) {
         try {
-          // Provider com visão nativa (Claude/Gemini) recebe a imagem com as
-          // marcas Set-of-Marks; senão, cai no fluxo texto-só.
+          // Provider com visão nativa (Claude/Gemini/Ollama multimodal) recebe a imagem;
+          // senão, cai no fluxo texto-só.
           if (screenshot && typeof this.ollamaClient.analyzeImage === 'function') {
             const result = await this.ollamaClient.analyzeImage(
               screenshot,
               prompt,
-              this.visionModel,
+              this.visionModel || undefined,
             );
             description = result.response;
           } else {
-            const result = await this.ollamaClient.generate({
-              prompt,
-              model: this.visionModel,
-              options: {
-                temperature: 0.2,
-              },
-            });
-            description = result.response;
+            // Um provider texto-só não pode receber um prompt de visão: isso
+            // causa inferência longa/bloqueante e não produz evidência visual.
+            // O PageUnderstanding já extrai o texto de forma determinística.
+            description = `Página "${title}" analisada pelo conteúdo renderizado; provider sem suporte a visão. Use o texto e a estrutura da página como fallback.`;
           }
         } catch (modelError) {
             console.warn(t('localmodels.ollama_error_fallback'), modelError);
@@ -220,13 +230,20 @@ export class LocalModels {
 
       // Processar e estruturar a resposta
       return {
-        description,
+        description: sanitizeVisualDescription(description),
+        observation: {
+          source: screenshot && typeof this.ollamaClient?.analyzeImage === 'function' ? 'vision' : 'text-fallback',
+          screenshotCaptured: Boolean(screenshot),
+          confidence: screenshot && typeof this.ollamaClient?.analyzeImage === 'function' ? 0.8 : 0.25,
+          visibleText,
+        },
         elements: markedElements.map((el: any) => ({
           id: Number(el.id),
           type: el.tagName || 'unknown',
           inputType: el.inputType,
           role: el.role,
           ariaLabel: el.ariaLabel,
+          semanticHint: el.semanticHint,
           name: el.name,
           placeholder: el.placeholder,
           editable: el.editable,

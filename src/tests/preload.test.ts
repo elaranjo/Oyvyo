@@ -82,6 +82,14 @@ describe('preload', () => {
     expect(invokeMock).toHaveBeenCalledWith('provider-list-models', 'ollama');
   });
 
+  it('settings methods invoke the correct channels', async () => {
+    await exposed.getSettings();
+    expect(invokeMock).toHaveBeenCalledWith('settings-get');
+
+    await exposed.updateSettings({ provider: 'ollama' });
+    expect(invokeMock).toHaveBeenCalledWith('settings-update', { provider: 'ollama' });
+  });
+
   it('event subscription methods wire ipcRenderer.on and return an unsubscribe fn', () => {
     invokeMock.mockClear();
 

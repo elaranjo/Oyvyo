@@ -97,4 +97,45 @@ describe('VisualPerceptionLayer', () => {
     expect(context).toContain('[1]');
     expect(context).toContain('[61]');
   });
+
+  it('passes composer intent through the marker context', () => {
+    const layer = new VisualPerceptionLayer(makeBrowserManagerMock() as never);
+    const context = layer.getContextPrompt([{
+      id: 1,
+      tagName: 'button',
+      text: 'Start a post',
+      semanticHint: 'compose-content',
+      xpath: 'button[1]',
+      rect: { x: 0, y: 0, width: 180, height: 48 },
+      center: { x: 90, y: 24 },
+    }]);
+    expect(context).toContain('[1] <button intent=compose-content> "Start a post"');
+  });
+
+  it('scopes marker collection to the active modal surface', async () => {
+    const browser = makeBrowserManagerMock();
+    browser.evaluate.mockResolvedValue([]);
+    const layer = new VisualPerceptionLayer(browser as never);
+
+    await layer.markInteractiveElements();
+
+    const expression = browser.evaluate.mock.calls[1][0] as string;
+    expect(expression).toContain('role="alertdialog"');
+    expect(expression).toContain('const rawItems = collectInteractive(modal || document, 0, 0)');
+    expect(expression).toContain('[contenteditable]:not([contenteditable="false"])');
+    expect(expression).toContain("host.style.position = 'fixed'");
+  });
+
+  it('can collect executable candidates without rendering visible markers', async () => {
+    const browser = makeBrowserManagerMock();
+    browser.evaluate.mockResolvedValue(markedStructure);
+    const layer = new VisualPerceptionLayer(browser as never);
+
+    await layer.markInteractiveElements({ renderMarkers: false });
+
+    const expression = browser.evaluate.mock.calls[1][0] as string;
+    expect(expression).toContain('const RENDER_MARKERS = false');
+    expect(expression).toContain('RENDER_MARKERS ? (() =>');
+    expect(layer.getElementById(1)).toEqual(markedStructure[0]);
+  });
 });
