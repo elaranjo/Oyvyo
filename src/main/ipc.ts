@@ -3,7 +3,7 @@ import type { BrowserWindow } from 'electron';
 import { t } from '../i18n/i18n';
 import type { ModelProvider } from '../ai/model_client';
 import { detectBrowsers, importBrowserData, BrowserProfile } from '../browserImporter';
-import { settingsCache, getClientForProvider } from './settings';
+import { settingsCache, getClientForProvider, getSettingsCache, applyAgentSettings, coerceSettings } from './settings';
 import { handleChatInput } from './chat';
 import {
   createTab,
@@ -130,6 +130,20 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     } catch (error) {
       return { success: false, provider: target, error: String(error) };
     }
+  });
+
+  // Configurações do agente sincronizadas entre UI e Main Process
+  ipcMain.handle('settings-get', async () => {
+    return { success: true, settings: getSettingsCache() };
+  });
+
+  ipcMain.handle('settings-update', async (_event, nextSettings: any) => {
+    const coerced = coerceSettings(nextSettings);
+    if (!coerced) {
+      return { success: false, error: 'Invalid settings payload' };
+    }
+    applyAgentSettings(coerced);
+    return { success: true, settings: getSettingsCache() };
   });
 
   // IPC handlers for browser control (active tab)

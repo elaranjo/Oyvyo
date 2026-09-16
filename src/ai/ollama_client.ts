@@ -212,7 +212,7 @@ export class OllamaClient implements ModelClient {
       return response.models.map((m) => m.name);
     } catch (error) {
       console.error('[OllamaClient] Failed to list models:', error);
-      return [];
+      throw error;
     }
   }
 
@@ -221,9 +221,15 @@ export class OllamaClient implements ModelClient {
   }
 
   private createClient(): Ollama {
-    const headers = this.apiKey
+    const authHeader = this.apiKey
+      ? this.apiKey.startsWith('Bearer ')
+        ? this.apiKey
+        : `Bearer ${this.apiKey}`
+      : undefined;
+
+    const headers = authHeader
       ? {
-        Authorization: `Bearer ${this.apiKey}`,
+        Authorization: authHeader,
       }
       : undefined;
 
@@ -235,8 +241,8 @@ export class OllamaClient implements ModelClient {
 
   private normaliseHost(input: string): string {
     const trimmed = input.trim();
-    if (!trimmed) {
-      return 'https://ollama.com';
+    if (!trimmed || trimmed === 'https://ollama.com') {
+      return 'http://localhost:11434';
     }
 
     let host = trimmed.replace(/\/+$/, '');
@@ -244,7 +250,7 @@ export class OllamaClient implements ModelClient {
     if (host.endsWith(generateSuffix)) {
       host = host.slice(0, -generateSuffix.length);
     }
-    return host || 'https://ollama.com';
+    return host || 'http://localhost:11434';
   }
 }
 

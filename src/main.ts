@@ -24,6 +24,7 @@ import {
   broadcastSettings,
   configureModelsOnStartup,
   registerSettingsRuntime,
+  getActiveModelClient,
 } from './main/settings';
 import {
   createTab,
@@ -288,7 +289,7 @@ async function initialiseAgents(): Promise<void> {
   // Inicializar seletor de resultados
 
   const localModels = new LocalModels({
-    ollamaClient,
+    ollamaClient: getActiveModelClient() ?? ollamaClient,
     browserManager,
 
     visualPerception,
