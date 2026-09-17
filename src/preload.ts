@@ -20,6 +20,11 @@ contextBridge.exposeInMainWorld('electronBrowser', {
   createTab: (url?: string) => ipcRenderer.invoke('tab-create', url),
   closeTab: (tabId: string) => ipcRenderer.invoke('tab-close', tabId),
   switchTab: (tabId: string) => ipcRenderer.invoke('tab-switch', tabId),
+  reorderTabs: (tabIds: string[]) => ipcRenderer.invoke('tab-reorder', tabIds),
+  reopenClosedTab: () => ipcRenderer.invoke('tab-reopen-closed'),
+  switchNextTab: () => ipcRenderer.invoke('tab-switch-next'),
+  switchPreviousTab: () => ipcRenderer.invoke('tab-switch-prev'),
+  switchTabByIndex: (index: number) => ipcRenderer.invoke('tab-switch-index', index),
   getTabList: () => ipcRenderer.invoke('tab-get-list'),
 
   // Browser import

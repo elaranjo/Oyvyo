@@ -37,6 +37,7 @@ import {
   registerTabsRuntime,
   getToolbarHeight,
   TOOLBAR_HEIGHT,
+  handleTabKeyboardShortcut,
 } from './main/tabs';
 import { handleChatInput, registerChatRuntime } from './main/chat';
 import { registerIpcHandlers } from './main/ipc';
@@ -175,6 +176,13 @@ async function createMainWindow(): Promise<void> {
 
   // Increase max listeners to prevent warnings
   mainWindow.setMaxListeners(20);
+
+  // Capture tab navigation shortcuts globally in main window
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (handleTabKeyboardShortcut(input)) {
+      event.preventDefault();
+    }
+  });
 
   // DevTools só abre quando explicitamente solicitado; abrir por padrão
   // adiciona um alvo CDP concorrente e facilita marcar o documento errado.

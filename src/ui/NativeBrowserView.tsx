@@ -203,6 +203,110 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
     }
   };
 
+  const handleReorderTabs = async (orderedTabIds: string[]) => {
+    // Optimistically update local tabs state
+    const tabMap = new Map(tabs.map((t) => [t.id, t]));
+    const reorderedTabs = orderedTabIds
+      .map((id) => tabMap.get(id))
+      .filter((t): t is Tab => t !== undefined);
+    setTabs(reorderedTabs);
+    tabsRef.current = reorderedTabs;
+
+    if (window.electronBrowser?.reorderTabs) {
+      await window.electronBrowser.reorderTabs(orderedTabIds);
+    }
+  };
+
+  // Keyboard shortcuts when focus is anywhere in the renderer UI
+  useEffect(() => {
+    const handleGlobalKeyDown = async (e: KeyboardEvent) => {
+      if (!window.electronBrowser) return;
+      const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
+      const primaryModifier = isMac ? e.metaKey : e.ctrlKey;
+      const key = e.key.toLowerCase();
+
+      // 1. Cmd+T / Ctrl+T -> New Tab
+      if (primaryModifier && !e.shiftKey && !e.altKey && key === 't') {
+        e.preventDefault();
+        await window.electronBrowser.createTab();
+        return;
+      }
+
+      // 2. Cmd+Shift+T / Ctrl+Shift+T -> Reopen closed tab
+      if (primaryModifier && e.shiftKey && !e.altKey && key === 't') {
+        e.preventDefault();
+        if (window.electronBrowser.reopenClosedTab) {
+          await window.electronBrowser.reopenClosedTab();
+        }
+        return;
+      }
+
+      // 3. Cmd+W / Ctrl+W -> Close active tab
+      if (primaryModifier && !e.shiftKey && !e.altKey && key === 'w') {
+        e.preventDefault();
+        const currentActive = activeTabIdRef.current;
+        if (currentActive) {
+          await window.electronBrowser.closeTab(currentActive);
+        }
+        return;
+      }
+
+      // 4. Ctrl+Tab / Cmd+Option+Right / Cmd+Shift+] -> Next Tab
+      if (
+        (!e.shiftKey && e.ctrlKey && (key === 'tab' || e.code === 'Tab')) ||
+        (isMac && e.metaKey && e.altKey && (key === 'arrowright' || e.code === 'ArrowRight')) ||
+        (isMac && e.metaKey && e.shiftKey && (key === ']' || key === '}')) ||
+        (e.ctrlKey && (key === 'pagedown' || e.code === 'PageDown'))
+      ) {
+        e.preventDefault();
+        if (window.electronBrowser.switchNextTab) {
+          await window.electronBrowser.switchNextTab();
+        }
+        return;
+      }
+
+      // 5. Ctrl+Shift+Tab / Cmd+Option+Left / Cmd+Shift+[ -> Prev Tab
+      if (
+        (e.shiftKey && e.ctrlKey && (key === 'tab' || e.code === 'Tab')) ||
+        (isMac && e.metaKey && e.altKey && (key === 'arrowleft' || e.code === 'ArrowLeft')) ||
+        (isMac && e.metaKey && e.shiftKey && (key === '[' || key === '{')) ||
+        (e.ctrlKey && (key === 'pageup' || e.code === 'PageUp'))
+      ) {
+        e.preventDefault();
+        if (window.electronBrowser.switchPreviousTab) {
+          await window.electronBrowser.switchPreviousTab();
+        }
+        return;
+      }
+
+      // 6. Cmd+1..9 / Ctrl+1..9 -> Switch to tab by index
+      if (primaryModifier && !e.shiftKey && !e.altKey) {
+        const digitMatch = key.match(/^[1-9]$/);
+        if (digitMatch) {
+          e.preventDefault();
+          const num = parseInt(digitMatch[0], 10);
+          const targetIndex = num === 9 ? 8 : num - 1;
+          if (window.electronBrowser.switchTabByIndex) {
+            await window.electronBrowser.switchTabByIndex(targetIndex);
+          } else {
+            const currentTabs = tabsRef.current;
+            const actualIndex = targetIndex === 8 || targetIndex >= currentTabs.length
+              ? currentTabs.length - 1
+              : targetIndex;
+            if (currentTabs[actualIndex]) {
+              await window.electronBrowser.switchTab(currentTabs[actualIndex].id);
+            }
+          }
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleGlobalKeyDown);
+    };
+  }, []);
+
   const activeTab = tabs.find((t) => t.id === activeTabId);
   const isActiveTabLoading = Boolean(activeTab?.isLoading);
 
@@ -214,6 +318,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
         onTabClick={handleTabClick}
         onTabClose={handleTabClose}
         onNewTab={handleNewTab}
+        onReorderTabs={handleReorderTabs}
       />
       <div className={`browser-view__toolbar ${isLocked ? 'browser-view__toolbar--locked' : ''}`}>
         <div className="browser-view__navigation">

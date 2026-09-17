@@ -306,6 +306,22 @@ body {
   box-shadow: 0 6px 14px rgba(5, 176, 214, 0.2);
 }
 
+.tab-bar__tab--dragging {
+  opacity: 0.45;
+  cursor: grabbing !important;
+  transform: scale(0.96);
+}
+
+.tab-bar__tab--drop-left {
+  box-shadow: inset 3px 0 0 var(--aqua-500), 0 4px 12px rgba(5, 176, 214, 0.18);
+  border-left-color: var(--aqua-500);
+}
+
+.tab-bar__tab--drop-right {
+  box-shadow: inset -3px 0 0 var(--aqua-500), 0 4px 12px rgba(5, 176, 214, 0.18);
+  border-right-color: var(--aqua-500);
+}
+
 .tab-bar__tab-spinner {
   width: 12px;
   height: 12px;

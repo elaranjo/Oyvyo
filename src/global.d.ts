@@ -14,6 +14,11 @@ declare global {
             createTab: (url?: string) => Promise<{ success: boolean; tabId: string }>;
             closeTab: (tabId: string) => Promise<{ success: boolean }>;
             switchTab: (tabId: string) => Promise<{ success: boolean }>;
+            reorderTabs?: (tabIds: string[]) => Promise<{ success: boolean }>;
+            reopenClosedTab?: () => Promise<{ success: boolean; tabId?: string }>;
+            switchNextTab?: () => Promise<{ success: boolean }>;
+            switchPreviousTab?: () => Promise<{ success: boolean }>;
+            switchTabByIndex?: (index: number) => Promise<{ success: boolean }>;
             getTabList: () => Promise<{ tabs: Tab[]; activeTabId: string | null }>;
             detectBrowsers: () => Promise<{ success: boolean; browsers?: any[] }>;
             importBrowserData: (profile: any) => Promise<{ success: boolean; data?: any; error?: string }>;

@@ -73,6 +73,264 @@ const browserTabs: Map<string, BrowserTab> = new Map();
 let activeTabId: string | null = null;
 let currentPanelWidth = 0;
 
+export interface ClosedTabInfo {
+  url: string;
+  title: string;
+}
+
+const closedTabsHistory: ClosedTabInfo[] = [];
+
+export function getClosedTabsHistory(): ClosedTabInfo[] {
+  return closedTabsHistory;
+}
+
+export function reorderTabs(orderedIds: string[]): boolean {
+  // Validate that all IDs in orderedIds exist in browserTabs
+  const validIds = orderedIds.filter(id => browserTabs.has(id));
+  if (validIds.length === 0 && browserTabs.size > 0) return false;
+
+  // Add any remaining tabs not in orderedIds to the end
+  for (const id of browserTabs.keys()) {
+    if (!validIds.includes(id)) {
+      validIds.push(id);
+    }
+  }
+
+  // Re-populate Map in the new order
+  const newMap = new Map<string, BrowserTab>();
+  for (const id of validIds) {
+    const tab = browserTabs.get(id);
+    if (tab) {
+      newMap.set(id, tab);
+    }
+  }
+
+  browserTabs.clear();
+  for (const [id, tab] of newMap.entries()) {
+    browserTabs.set(id, tab);
+  }
+
+  // Notify renderer of updated tabs list
+  const mainWindow = getMainWindow();
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    const tabs = Array.from(browserTabs.values()).map(t => ({
+      id: t.id,
+      url: t.url,
+      title: t.title,
+      favicon: t.favicon,
+      isLoading: t.isLoading,
+    }));
+    mainWindow.webContents.send('tabs-list', { tabs, activeTabId });
+  }
+
+  return true;
+}
+
+export function reopenClosedTab(): string | null {
+  if (closedTabsHistory.length === 0) {
+    return null;
+  }
+  const lastClosed = closedTabsHistory.pop();
+  if (!lastClosed || !lastClosed.url) {
+    return null;
+  }
+  const newTabId = createTab(lastClosed.url);
+  if (newTabId) {
+    switchToTab(newTabId);
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) {
+      const tabs = Array.from(browserTabs.values()).map(t => ({
+        id: t.id,
+        url: t.url,
+        title: t.title,
+        favicon: t.favicon,
+        isLoading: t.isLoading,
+      }));
+      win.webContents.send('tabs-list', { tabs, activeTabId: newTabId });
+    }
+  }
+  return newTabId;
+}
+
+export function switchNextTab(): boolean {
+  if (browserTabs.size <= 1 || !activeTabId) return false;
+  const tabIds = Array.from(browserTabs.keys());
+  const currentIndex = tabIds.indexOf(activeTabId);
+  if (currentIndex === -1) return false;
+  const nextIndex = (currentIndex + 1) % tabIds.length;
+  const nextTabId = tabIds[nextIndex];
+  if (switchToTab(nextTabId)) {
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) {
+      const tabs = Array.from(browserTabs.values()).map(t => ({
+        id: t.id,
+        url: t.url,
+        title: t.title,
+        favicon: t.favicon,
+        isLoading: t.isLoading,
+      }));
+      win.webContents.send('tabs-list', { tabs, activeTabId: nextTabId });
+    }
+    return true;
+  }
+  return false;
+}
+
+export function switchPreviousTab(): boolean {
+  if (browserTabs.size <= 1 || !activeTabId) return false;
+  const tabIds = Array.from(browserTabs.keys());
+  const currentIndex = tabIds.indexOf(activeTabId);
+  if (currentIndex === -1) return false;
+  const prevIndex = (currentIndex - 1 + tabIds.length) % tabIds.length;
+  const prevTabId = tabIds[prevIndex];
+  if (switchToTab(prevTabId)) {
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) {
+      const tabs = Array.from(browserTabs.values()).map(t => ({
+        id: t.id,
+        url: t.url,
+        title: t.title,
+        favicon: t.favicon,
+        isLoading: t.isLoading,
+      }));
+      win.webContents.send('tabs-list', { tabs, activeTabId: prevTabId });
+    }
+    return true;
+  }
+  return false;
+}
+
+export function switchToTabIndex(index: number): boolean {
+  const tabIds = Array.from(browserTabs.keys());
+  if (tabIds.length === 0) return false;
+
+  // If index is 8 (representing 9th tab in 1-based or last tab) and tabIds.length <= 8, or index >= tabIds.length
+  let targetTabId: string | undefined;
+  if (index === 8 || index >= tabIds.length) {
+    // Cmd+9 / index 8 refers to last tab in browser conventions if less than 9 tabs
+    targetTabId = tabIds[Math.min(index, tabIds.length - 1)];
+  } else if (index >= 0 && index < tabIds.length) {
+    targetTabId = tabIds[index];
+  }
+
+  if (targetTabId && targetTabId !== activeTabId) {
+    if (switchToTab(targetTabId)) {
+      const win = getMainWindow();
+      if (win && !win.isDestroyed()) {
+        const tabs = Array.from(browserTabs.values()).map(t => ({
+          id: t.id,
+          url: t.url,
+          title: t.title,
+          favicon: t.favicon,
+          isLoading: t.isLoading,
+        }));
+        win.webContents.send('tabs-list', { tabs, activeTabId: targetTabId });
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+export function handleTabKeyboardShortcut(input: {
+  type: string;
+  key: string;
+  code?: string;
+  control?: boolean;
+  meta?: boolean;
+  shift?: boolean;
+  alt?: boolean;
+}): boolean {
+  if (input.type !== 'keyDown' && input.type !== 'rawKeyDown') {
+    return false;
+  }
+
+  const isMac = process.platform === 'darwin';
+  const primaryModifier = isMac ? input.meta : input.control;
+  const key = input.key.toLowerCase();
+
+  // 1. Cmd+T / Ctrl+T -> New Tab
+  if (primaryModifier && !input.shift && !input.alt && key === 't') {
+    const newTabId = createTab();
+    if (newTabId) {
+      switchToTab(newTabId);
+      const win = getMainWindow();
+      if (win && !win.isDestroyed()) {
+        const tabs = Array.from(browserTabs.values()).map(t => ({
+          id: t.id,
+          url: t.url,
+          title: t.title,
+          favicon: t.favicon,
+          isLoading: t.isLoading,
+        }));
+        win.webContents.send('tabs-list', { tabs, activeTabId: newTabId });
+      }
+    }
+    return true;
+  }
+
+  // 2. Cmd+Shift+T / Ctrl+Shift+T -> Reopen closed tab
+  if (primaryModifier && input.shift && !input.alt && key === 't') {
+    return !!reopenClosedTab();
+  }
+
+  // 3. Cmd+W / Ctrl+W -> Close active tab
+  if (primaryModifier && !input.shift && !input.alt && key === 'w') {
+    if (activeTabId) {
+      const toClose = activeTabId;
+      closeTab(toClose);
+      const win = getMainWindow();
+      if (win && !win.isDestroyed() && browserTabs.size > 0) {
+        const tabs = Array.from(browserTabs.values()).map(t => ({
+          id: t.id,
+          url: t.url,
+          title: t.title,
+          favicon: t.favicon,
+          isLoading: t.isLoading,
+        }));
+        win.webContents.send('tabs-list', { tabs, activeTabId });
+      }
+      return true;
+    }
+  }
+
+  // 4. Ctrl+Tab or Cmd+Option+Right / Cmd+Shift+] -> Next Tab
+  if (
+    (!input.shift && input.control && (key === 'tab' || input.code === 'Tab')) ||
+    (isMac && input.meta && input.alt && (key === 'arrowright' || input.code === 'ArrowRight')) ||
+    (isMac && input.meta && input.shift && (key === ']' || key === '}')) ||
+    (input.control && (key === 'pagedown' || input.code === 'PageDown'))
+  ) {
+    return switchNextTab();
+  }
+
+  // 5. Ctrl+Shift+Tab or Cmd+Option+Left / Cmd+Shift+[ -> Previous Tab
+  if (
+    (input.shift && input.control && (key === 'tab' || input.code === 'Tab')) ||
+    (isMac && input.meta && input.alt && (key === 'arrowleft' || input.code === 'ArrowLeft')) ||
+    (isMac && input.meta && input.shift && (key === '[' || key === '{')) ||
+    (input.control && (key === 'pageup' || input.code === 'PageUp'))
+  ) {
+    return switchPreviousTab();
+  }
+
+  // 6. Cmd+1..9 / Ctrl+1..9 -> Switch to Tab index (1 to 9)
+  if (primaryModifier && !input.shift && !input.alt) {
+    const digitMatch = key.match(/^[1-9]$/);
+    if (digitMatch) {
+      const num = parseInt(digitMatch[0], 10);
+      if (num === 9) {
+        // Tab 9 is last tab
+        return switchToTabIndex(8);
+      } else {
+        return switchToTabIndex(num - 1);
+      }
+    }
+  }
+
+  return false;
+}
+
 export function getBrowserTabs(): Map<string, BrowserTab> {
   return browserTabs;
 }
@@ -302,6 +560,13 @@ export function createTab(url: string = 'https://www.google.com'): string {
     }
   });
 
+  // Intercept keyboard shortcuts even when focus is inside the web content
+  view.webContents.on('before-input-event', (event, input) => {
+    if (handleTabKeyboardShortcut(input)) {
+      event.preventDefault();
+    }
+  });
+
   // Impedir terminantemente que scripts da página web redimensionem a janela do navegador
   view.webContents.on('dom-ready', () => {
     view.webContents.executeJavaScript(`
@@ -487,6 +752,14 @@ export function closeTab(tabId: string): boolean {
     }
   } catch (error) {
     // View might already be destroyed, ignore error
+  }
+
+  // Save closed tab to history for reopen
+  if (tab.url && !tab.url.startsWith('chrome://') && !tab.url.startsWith('data:')) {
+    closedTabsHistory.push({ url: tab.url, title: tab.title });
+    if (closedTabsHistory.length > 50) {
+      closedTabsHistory.shift();
+    }
   }
 
   browserTabs.delete(tabId);

@@ -73,6 +73,21 @@ describe('preload', () => {
     await exposed.switchTab('tab-2');
     expect(invokeMock).toHaveBeenCalledWith('tab-switch', 'tab-2');
 
+    await exposed.reorderTabs(['tab-2', 'tab-1']);
+    expect(invokeMock).toHaveBeenCalledWith('tab-reorder', ['tab-2', 'tab-1']);
+
+    await exposed.reopenClosedTab();
+    expect(invokeMock).toHaveBeenCalledWith('tab-reopen-closed');
+
+    await exposed.switchNextTab();
+    expect(invokeMock).toHaveBeenCalledWith('tab-switch-next');
+
+    await exposed.switchPreviousTab();
+    expect(invokeMock).toHaveBeenCalledWith('tab-switch-prev');
+
+    await exposed.switchTabByIndex(2);
+    expect(invokeMock).toHaveBeenCalledWith('tab-switch-index', 2);
+
     await exposed.getTabList();
     expect(invokeMock).toHaveBeenCalledWith('tab-get-list');
   });

@@ -12,6 +12,11 @@ import {
   getActiveTab,
   getActiveTabId,
   getBrowserTabs,
+  reorderTabs,
+  reopenClosedTab,
+  switchNextTab,
+  switchPreviousTab,
+  switchToTabIndex,
   setPanelWidth,
   getPanelWidth,
   updateAllTabsBounds,
@@ -97,6 +102,35 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     }
 
     return { success: true };
+  });
+
+  ipcMain.handle('tab-reorder', async (_event, tabIds: string[]) => {
+    if (!Array.isArray(tabIds)) {
+      return { success: false };
+    }
+    const success = reorderTabs(tabIds);
+    return { success };
+  });
+
+  ipcMain.handle('tab-reopen-closed', async () => {
+    const tabId = reopenClosedTab();
+    return { success: !!tabId, tabId: tabId ?? '' };
+  });
+
+  ipcMain.handle('tab-switch-next', async () => {
+    const success = switchNextTab();
+    return { success };
+  });
+
+  ipcMain.handle('tab-switch-prev', async () => {
+    const success = switchPreviousTab();
+    return { success };
+  });
+
+  ipcMain.handle('tab-switch-index', async (_event, index: number) => {
+    if (typeof index !== 'number') return { success: false };
+    const success = switchToTabIndex(index);
+    return { success };
   });
 
   ipcMain.handle('tab-get-list', async () => {
