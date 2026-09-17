@@ -20,6 +20,21 @@ export interface ToolResult {
   evidence?: ToolEvidence[];
 }
 
+export interface SpecStep {
+  id: string;
+  description: string;
+  action: string;
+  status: 'pending' | 'in_progress' | 'completed' | 'failed';
+  successCriteria: string;
+  result?: string;
+}
+
+export interface AgentExecutionSpec {
+  goal?: string;
+  steps: SpecStep[];
+  currentStepIndex: number;
+}
+
 export interface AgentLoopLimits {
   maxRounds: number;
   maxRetriesPerCommand: number;
@@ -29,10 +44,10 @@ export interface AgentLoopLimits {
 }
 
 export const DEFAULT_AGENT_LOOP_LIMITS: AgentLoopLimits = {
-  maxRounds: 6,
+  maxRounds: 15,
   maxRetriesPerCommand: 2,
   maxCommandsPerRound: 10,
-  maxTotalMs: 120_000,
+  maxTotalMs: 180_000,
   // Operational approximation: 4 characters per token. Providers still
   // enforce their own exact tokenizer/window limits.
   maxContextChars: 480_000,
@@ -48,6 +63,7 @@ export interface AgentLoopState {
   terminalReason?: string;
   startedAt: number;
   limits: AgentLoopLimits;
+  spec?: AgentExecutionSpec;
 }
 
 export interface StepProgressState {
@@ -64,7 +80,11 @@ export function reconcileStepProgress(input: {
   planSteps: number;
   execution: ToolResult[];
 }): StepProgressState {
-  const confirmed = input.execution.length > 0 && input.execution.every((result) => result.status === 'success');
+  const hasResults = input.execution.length > 0;
+  const noFailures = input.execution.every(
+    (result) => result.status === 'success' || result.status === 'inconclusive'
+  );
+  const confirmed = hasResults && noFailures;
   const completedSteps = confirmed
     ? Math.min(input.planSteps, input.state.completedSteps + 1)
     : input.state.completedSteps;

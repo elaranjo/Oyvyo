@@ -651,4 +651,151 @@ describe('assistant_response helpers', () => {
     expect(capturedRequest.images).toEqual(['fake-base64-screenshot-png-data']);
     expect(result.reply).toBe('Visualmente identificado');
   });
+
+  it('advances multi-step plan even when model omits mode: execute_plan and plan array in subsequent turns', async () => {
+    const responses = [
+      // Passo 1: modelo retorna plano inicial com 2 passos
+      {
+        reply: 'Navegando para a página de busca',
+        mode: 'execute_plan',
+        currentStep: 1,
+        plan: [
+          { id: '1', description: 'Navegar para busca', action: 'navigate', status: 'pending', successCriteria: 'Busca aberta' },
+          { id: '2', description: 'Clicar no botão pesquisar', action: 'click', status: 'pending', successCriteria: 'Resultados exibidos' },
+        ],
+        commands: [{ type: 'navigate', data: { url: 'https://example.com/search' } }],
+      },
+      // Passo 2: modelo OMITIU mode e OMITIU plan (comportamento típico de LLMs)
+      {
+        reply: 'Clicando no botão pesquisar',
+        commands: [{ type: 'click', data: { x: 300, y: 150 } }],
+      },
+    ];
+
+    const mockClient = {
+      chat: vi.fn(async () => ({ response: JSON.stringify(responses.shift()) })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+
+    const { deps, execute } = createDeps();
+    const result = await runAssistantInteraction({
+      ollamaClient: mockClient,
+      prompt: 'pesquise algo',
+      model: 'test-model',
+      deps,
+    });
+
+    expect(result.success).toBe(true);
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(execute.mock.calls[0][0].type).toBe('navigate');
+    expect(execute.mock.calls[1][0].type).toBe('click');
+    expect(result.parsed?.plan).toHaveLength(2);
+    expect(result.parsed?.currentStep).toBe(2);
+  });
+
+  it('does not revert completedSteps on inconclusive click verification and advances to next step', async () => {
+    const responses = [
+      // Passo 1: clique que terá verificação inconclusiva (sem mutação no DOM)
+      {
+        reply: 'Abrindo menu',
+        mode: 'execute_plan',
+        currentStep: 1,
+        plan: [
+          { id: '1', description: 'Abrir menu', action: 'click', status: 'pending', successCriteria: 'Menu aberto' },
+          { id: '2', description: 'Clicar na opção perfil', action: 'click', status: 'pending', successCriteria: 'Perfil aberto' },
+        ],
+        commands: [{ type: 'click', data: { x: 100, y: 50 } }],
+      },
+      // Passo 2
+      {
+        reply: 'Clicando no perfil',
+        mode: 'execute_plan',
+        currentStep: 2,
+        commands: [{ type: 'click', data: { x: 100, y: 120 } }],
+      },
+    ];
+
+    const mockClient = {
+      chat: vi.fn(async () => ({ response: JSON.stringify(responses.shift()) })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+
+    const { deps, execute } = createDeps();
+    // Simular browserManager onde nodeCount não muda (mutação = 0 -> resultado inconclusivo)
+    deps.browserManager = {
+      evaluate: vi.fn(async (expr: string) => {
+        if (expr.includes('document.readyState')) return 'complete';
+        if (expr.includes('window.location.href')) return 'https://example.com';
+        if (expr.includes('nodeCount')) {
+          return {
+            nodeCount: 50,
+            activeTag: 'BODY',
+            bodyTextLength: 100,
+          };
+        }
+        return undefined;
+      }) as any,
+    };
+
+    const result = await runAssistantInteraction({
+      ollamaClient: mockClient,
+      prompt: 'abra o perfil',
+      model: 'test-model',
+      deps,
+    });
+
+    expect(result.success).toBe(true);
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(result.parsed?.currentStep).toBe(2);
+  });
+
+  it('completes a 4-step workflow through the SDD harness', async () => {
+    const responses = [
+      {
+        reply: 'Iniciando: Passo 1',
+        mode: 'execute_plan',
+        plan: [
+          { id: '1', description: 'Navegar', action: 'navigate', status: 'pending', successCriteria: 'página carregada' },
+          { id: '2', description: 'Digitar busca', action: 'type', status: 'pending', successCriteria: 'texto inserido' },
+          { id: '3', description: 'Clicar buscar', action: 'click', status: 'pending', successCriteria: 'busca enviada' },
+          { id: '4', description: 'Resumo final', action: 'summarize', status: 'pending', successCriteria: 'resumo pronto' },
+        ],
+        commands: [{ type: 'navigate', data: { url: 'https://site.com' } }],
+      },
+      {
+        reply: 'Passo 2: digitando',
+        commands: [{ type: 'type', data: { text: 'aether' } }],
+      },
+      {
+        reply: 'Passo 3: clicando',
+        commands: [{ type: 'click', data: { x: 250, y: 100 } }],
+      },
+      {
+        reply: 'Passo 4: Resumo dos resultados obtidos com sucesso.',
+        commands: [],
+      },
+    ];
+
+    const mockClient = {
+      chat: vi.fn(async () => ({ response: JSON.stringify(responses.shift()) })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+
+    const { deps, execute } = createDeps();
+    const result = await runAssistantInteraction({
+      ollamaClient: mockClient,
+      prompt: 'fluxo completo de busca e resumo',
+      model: 'test-model',
+      deps,
+    });
+
+    expect(result.success).toBe(true);
+    expect(execute).toHaveBeenCalledTimes(3);
+    expect(result.reply).toContain('Resumo dos resultados');
+    expect(result.parsed?.plan).toHaveLength(4);
+    expect(result.parsed?.currentStep).toBe(4);
+  });
 });

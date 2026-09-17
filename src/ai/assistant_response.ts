@@ -895,15 +895,14 @@ async function executeCommands(
       const isTextSubmit =
         (command.type === 'replaceText' || command.type === 'type') &&
         Boolean((command.data as { submit?: boolean }).submit);
-      if (command.type === 'navigate' || isTextSubmit) {
-        // Submit pode alterar o estado e só depois trocar a URL. A espera é
-        // curta e serve para estabilizar a transição; a confirmação continua
-        // sendo feita pelo snapshot do componente/evidência resultante.
-        const defaultTimeout = command.type === 'navigate' ? 3000 : 1000;
+      if (command.type === 'navigate' || isTextSubmit || isClick) {
+        // Submit ou navegação pode alterar o estado e só depois trocar a URL.
+        const defaultTimeout = command.type === 'navigate' ? 3000 : (isClick ? 1500 : 1000);
         const waitTimeout = deps.navigationTimeoutMs ?? defaultTimeout;
         const navigatedUrl = await waitForLocationChange(deps, lastKnownUrl, waitTimeout);
         if (navigatedUrl) {
           lastKnownUrl = navigatedUrl;
+          await deps.browserManager?.resetPageStateDivergence?.().catch(() => {});
         }
       }
 
@@ -921,6 +920,9 @@ async function executeCommands(
         });
       }
       if (verification?.currentUrl) {
+        if (lastKnownUrl && verification.currentUrl !== lastKnownUrl) {
+          await deps.browserManager?.resetPageStateDivergence?.().catch(() => {});
+        }
         lastKnownUrl = verification.currentUrl;
       }
     } catch (error) {
@@ -980,8 +982,11 @@ export async function runAssistantInteraction(options: {
     .replace(/\nBEGIN_DYNAMIC_VISUAL_OBSERVATION[\s\S]*?END_DYNAMIC_VISUAL_OBSERVATION\n?/g, '\n')
     .replace(/\n\[PONTOS DE REFERÊNCIA AUXILIARES[\s\S]*?(?=\n\n|\n\(Aguardando|$)/g, '\n')
     .replace(/\nElementos interativos marcados[\s\S]*?(?=\n\n|\n\(Aguardando|$)/g, '\n');
+  const cleanedContinuationBase = continuationBasePrompt
+    .replace(/\n+Assistant:\s*$/i, '')
+    .trim();
   const maxAttempts = 4; // retries dentro de um mesmo passo do plano
-  const maxRounds = 6; // limite de passos/re-consultas por interação
+  const maxRounds = 15; // limite de passos/re-consultas por interação
 
   // Usar modelos locais se disponíveis
   const useLocalModels = localModels && deps.browserManager;
@@ -997,6 +1002,12 @@ export async function runAssistantInteraction(options: {
     deps.progress?.({ type: 'phase', phase, round: loopState.round });
   };
 
+  // SDD: Especificação do plano gerenciada e preservada pelo Harness
+  let activeSpec: {
+    steps: PlanStep[];
+    goal?: string;
+  } | null = null;
+
   // Progresso do plano rastreado LOCALMENTE. `completedSteps` avança apenas
   // quando um passo é REALMENTE executado e verificado — nunca confiamos no
   // `currentStep` do modelo (ele omite/não incrementa, causando loops ou
@@ -1007,7 +1018,7 @@ export async function runAssistantInteraction(options: {
   let stepCorrections = 0;
   let emptyCommandCount = 0;
   const REPEAT_LIMIT = 2;
-  const EMPTY_COMMAND_LIMIT = 2;
+  const EMPTY_COMMAND_LIMIT = 3;
   const executedCommandSigs = new Set<string>();
   const stepFailureCounts = new Map<number, number>();
 
@@ -1162,13 +1173,29 @@ export async function runAssistantInteraction(options: {
     }
     emitPhase('validation');
 
-    // Estado do plano. `planSteps` é estabilizado na primeira resposta com
-    // plano (para o modelo não inflar/shrinkar o plano e burlar a conclusão).
-    const isPlan =
+    // Harness Spec State (SDD):
+    // Se o modelo ou o plano inicial definir passos, o Harness armazena e preserva esse Spec.
+    if (!activeSpec && Array.isArray(parsed.plan) && parsed.plan.length > 0) {
+      activeSpec = {
+        steps: parsed.plan,
+      };
+      planSteps = parsed.plan.length;
+    } else if (activeSpec && Array.isArray(parsed.plan) && parsed.plan.length >= planSteps) {
+      activeSpec.steps = parsed.plan;
+    }
+
+    // Se o modelo omitir o plano em rodadas subsequentes, recuperar do activeSpec
+    if (activeSpec && (!parsed.plan || parsed.plan.length === 0)) {
+      parsed.plan = activeSpec.steps;
+    }
+
+    const hasActivePlan = Boolean(activeSpec && planSteps > 0);
+    const isPlan = hasActivePlan || (
       parsed.mode === 'execute_plan' &&
       Array.isArray(parsed.plan) &&
-      parsed.plan.length > 0;
-    if (isPlan && planSteps === 0) {
+      parsed.plan.length > 0
+    );
+    if (isPlan && planSteps === 0 && Array.isArray(parsed.plan)) {
       planSteps = parsed.plan.length;
     }
     const pendingWork = isPlan && completedSteps < planSteps;
@@ -1216,16 +1243,19 @@ export async function runAssistantInteraction(options: {
       if (round < maxRounds) {
         round += 1;
         const pageCtx = await buildPageContextBlock();
-        promptForAttempt = `${continuationBasePrompt}
+        const nextStepDesc = activeSpec?.steps?.[completedSteps]?.description ? ` (${activeSpec.steps[completedSteps].description})` : '';
+        promptForAttempt = `${cleanedContinuationBase}
 
-[CONTINUAÇÃO DO PLANO — passo ${completedSteps + 1} de ${planSteps}]
-Plano em execução: ${JSON.stringify(parsed.plan)}
+[CONTINUAÇÃO DO PLANO — passo ${completedSteps + 1} de ${planSteps}${nextStepDesc}]
+Plano em execução: ${JSON.stringify(activeSpec?.steps ?? parsed.plan)}
 Passos 1..${completedSteps} já foram executados e CONFIRMADOS com sucesso. Não os repita.
 IMPORTANTE: Você retornou um passo já concluído. Responda SOMENTE com os comandos do passo ${completedSteps + 1} (currentStep=${completedSteps + 1}).
 
 Estado atual da página (elementos re-marcados; IDs antigos não valem mais):
 ${pageCtx}
-Não repita passos já concluídos.`;
+Não repita passos já concluídos.
+
+Assistant:`;
         attempt = 0;
         continue;
       }
@@ -1315,22 +1345,27 @@ Não repita passos já concluídos.`;
           deps.progress?.({ type: 'nextStepRequested', step: nextStepNum, total: planSteps });
           const isNextStepFinal = nextStepNum === planSteps;
 
+          const nextStep = activeSpec?.steps?.[nextStepNum - 1];
+          const nextStepDesc = nextStep?.description ? ` (${nextStep.description})` : '';
+          const nextStepCriteria = nextStep?.successCriteria ? `\nCritério de sucesso esperado: ${nextStep.successCriteria}` : '';
+
           const guidance = isNextStepFinal
             ? `Se o passo ${nextStepNum} for a conclusão/resumo/resposta final (sem novas ações no navegador), forneça o TEXTO COMPLETO E DETALHADO do resumo/resposta no campo "reply" e envie "commands": []. NÃO responda com promessas como "Vou analisar" ou "Aguarde"; forneça o resumo completo agora com base no conteúdo da página!`
             : `Responda com os comandos APENAS do passo ${nextStepNum} (currentStep=${nextStepNum}). Não repita passos já concluídos.`;
 
-          promptForAttempt = `${continuationBasePrompt}
+          promptForAttempt = `${cleanedContinuationBase}
 
-[CONTINUAÇÃO DO PLANO — passo ${nextStepNum} de ${planSteps}]
-Plano em execução: ${JSON.stringify(parsed.plan)}
+[CONTINUAÇÃO DO PLANO — passo ${nextStepNum} de ${planSteps}${nextStepDesc}]
+Plano em execução: ${JSON.stringify(activeSpec?.steps ?? parsed.plan)}
 Passos 1..${completedSteps} já foram executados e CONFIRMADOS com sucesso. Não os repita.
-Resultado do último passo: ${summarizeExecution(execution)}
-Resultados estruturados dos comandos: ${JSON.stringify(execution)}
+Resultado do último passo: ${summarizeExecution(execution)}${nextStepCriteria}
 
 Estado atual da página (elementos re-marcados; IDs antigos não valem mais):
 ${pageCtx}
 
-${guidance}`;
+${guidance}
+
+Assistant:`;
           attempt = 0; // reinicia as tentativas para o novo passo
           continue;
         }
@@ -1351,7 +1386,11 @@ ${guidance}`;
         return {
           raw: result.response,
           reply: enhancedReply,
-          parsed,
+          parsed: {
+            ...parsed,
+            currentStep: completedSteps,
+            plan: activeSpec?.steps ?? parsed.plan,
+          },
           mode: 'parsed',
           execution: allExecution,
           success: true,
@@ -1383,7 +1422,7 @@ ${guidance}`;
         const isIdRelated = failedVerifications.includes('ID') || summary.includes('ID') || summary.includes('clickId') || summary.includes('Visual element') || Boolean(stateInterrupted);
         const useFallbackReferences = isIdRelated || attempt + 1 >= 2;
         const refreshedPageContext = await buildPageContextBlock(useFallbackReferences);
-        promptForAttempt = buildRetryPrompt(continuationBasePrompt, attempt + 1, enhancedSummary, refreshedPageContext);
+        promptForAttempt = buildRetryPrompt(cleanedContinuationBase, attempt + 1, enhancedSummary, refreshedPageContext);
         continue;
       }
 
@@ -1396,16 +1435,19 @@ ${guidance}`;
         round += 1;
         deps.progress?.({ type: 'retry', reason: `Passo ${completedSteps + 1} falhou: ${summary}`, attempt: 1 });
         const pageCtx = await buildPageContextBlock(true);
-        promptForAttempt = `${continuationBasePrompt}
+        const nextStepDesc = activeSpec?.steps?.[completedSteps]?.description ? ` (${activeSpec.steps[completedSteps].description})` : '';
+        promptForAttempt = `${cleanedContinuationBase}
 
-[CONTINUAÇÃO DO PLANO — passo ${completedSteps + 1} de ${planSteps}]
-Plano em execução: ${JSON.stringify(parsed.plan)}
+[CONTINUAÇÃO DO PLANO — passo ${completedSteps + 1} de ${planSteps}${nextStepDesc}]
+Plano em execução: ${JSON.stringify(activeSpec?.steps ?? parsed.plan)}
 O passo ${completedSteps + 1} falhou mesmo após ${maxAttempts} tentativas. Motivo: ${summary}
 Decida se deve tentar novamente esse passo de outra forma ou seguir adiante.
 
 Estado atual da página (elementos re-marcados para auxílio):
 ${pageCtx}
-Responda com os comandos do próximo passo (currentStep=${completedSteps + 1}).`;
+Responda com os comandos do próximo passo (currentStep=${completedSteps + 1}).
+
+Assistant:`;
         attempt = 0;
         continue;
       }
@@ -1413,7 +1455,11 @@ Responda com os comandos do próximo passo (currentStep=${completedSteps + 1}).`
       return {
         raw: result.response,
         reply: `${parsed.reply} (A ação falhou mesmo após ${maxAttempts} tentativas. Motivo: ${summary})`,
-        parsed,
+        parsed: {
+          ...parsed,
+          currentStep: completedSteps,
+          plan: activeSpec?.steps ?? parsed.plan,
+        },
         mode: 'parsed',
         execution: allExecution,
         success: false,
@@ -1439,17 +1485,19 @@ Responda com os comandos do próximo passo (currentStep=${completedSteps + 1}).`
         if (isPlaceholder && round < maxRounds) {
           round += 1;
           const pageCtx = await buildPageContextBlock();
-          promptForAttempt = `${continuationBasePrompt}
+          promptForAttempt = `${cleanedContinuationBase}
 
 [CONTINUAÇÃO DO PLANO — passo final: entrega da resposta/resumo]
-Plano em execução: ${JSON.stringify(parsed.plan)}
+Plano em execução: ${JSON.stringify(activeSpec?.steps ?? parsed.plan)}
 Você respondeu com uma mensagem de espera: "${parsed.reply}".
 Agora que os passos anteriores foram concluídos, forneça o RESUMO/RESPOSTA COMPLETO E DETALHADO no campo "reply".
 
 Estado atual da página:
 ${pageCtx}
 
-Responda com JSON contendo o texto final no campo "reply" e "commands": [].`;
+Responda com JSON contendo o texto final no campo "reply" e "commands": [].
+
+Assistant:`;
           attempt = 0;
           continue;
         }
@@ -1462,15 +1510,18 @@ Responda com JSON contendo o texto final no campo "reply" e "commands": [].`;
         if (completedSteps < planSteps && round < maxRounds) {
           round += 1;
           const pageCtx = await buildPageContextBlock();
-          promptForAttempt = `${continuationBasePrompt}
+          const nextStepDesc = activeSpec?.steps?.[completedSteps]?.description ? ` (${activeSpec.steps[completedSteps].description})` : '';
+          promptForAttempt = `${cleanedContinuationBase}
 
-[CONTINUAÇÃO DO PLANO — passo ${completedSteps + 1} de ${planSteps}]
-Plano em execução: ${JSON.stringify(parsed.plan)}
+[CONTINUAÇÃO DO PLANO — passo ${completedSteps + 1} de ${planSteps}${nextStepDesc}]
+Plano em execução: ${JSON.stringify(activeSpec?.steps ?? parsed.plan)}
 Passos 1..${completedSteps} já foram processados. Não os repita.
 
 Estado atual da página (elementos re-marcados; IDs antigos não valem mais):
 ${pageCtx}
-Responda com os comandos APENAS do passo ${completedSteps + 1} (currentStep=${completedSteps + 1}).`;
+Responda com os comandos APENAS do passo ${completedSteps + 1} (currentStep=${completedSteps + 1}).
+
+Assistant:`;
           attempt = 0;
           continue;
         }
@@ -1478,7 +1529,11 @@ Responda com os comandos APENAS do passo ${completedSteps + 1} (currentStep=${co
         return {
           raw: result.response,
           reply: parsed.reply,
-          parsed,
+          parsed: {
+            ...parsed,
+            currentStep: completedSteps,
+            plan: activeSpec?.steps ?? parsed.plan,
+          },
           mode: 'parsed',
           execution: allExecution,
           success: true,
@@ -1494,7 +1549,11 @@ Responda com os comandos APENAS do passo ${completedSteps + 1} (currentStep=${co
         return {
           raw: result.response,
           reply: `${parsed.reply} (O modelo não retornou comandos para o passo ${completedSteps + 1}/${planSteps} após ${EMPTY_COMMAND_LIMIT} tentativas. Interrompi para não reportar uma ação que não executei.)`,
-          parsed,
+          parsed: {
+            ...parsed,
+            currentStep: completedSteps,
+            plan: activeSpec?.steps ?? parsed.plan,
+          },
           mode: 'parsed',
           execution: allExecution,
           success: false,
@@ -1505,7 +1564,11 @@ Responda com os comandos APENAS do passo ${completedSteps + 1} (currentStep=${co
         return {
           raw: result.response,
           reply: `${parsed.reply} (Orçamento de tentativas esgotado sem comandos para o passo ${completedSteps + 1}. Interrompi.)`,
-          parsed,
+          parsed: {
+            ...parsed,
+            currentStep: completedSteps,
+            plan: activeSpec?.steps ?? parsed.plan,
+          },
           mode: 'parsed',
           execution: allExecution,
           success: false,
@@ -1513,16 +1576,19 @@ Responda com os comandos APENAS do passo ${completedSteps + 1} (currentStep=${co
       }
       round += 1;
       const pageCtx = await buildPageContextBlock();
-      promptForAttempt = `${continuationBasePrompt}
+      const nextStepDesc = activeSpec?.steps?.[completedSteps]?.description ? ` (${activeSpec.steps[completedSteps].description})` : '';
+      promptForAttempt = `${cleanedContinuationBase}
 
-[CONTINUAÇÃO DO PLANO — passo ${completedSteps + 1} de ${planSteps}]
-Plano em execução: ${JSON.stringify(parsed.plan)}
+[CONTINUAÇÃO DO PLANO — passo ${completedSteps + 1} de ${planSteps}${nextStepDesc}]
+Plano em execução: ${JSON.stringify(activeSpec?.steps ?? parsed.plan)}
 Você afirmou que vai agir, mas retornou uma lista de comandos vazia.
 Retorne SOMENTE os comandos do passo ${completedSteps + 1} (currentStep=${completedSteps + 1}).
 
 Estado atual da página (elementos re-marcados; IDs antigos não valem mais):
 ${pageCtx}
-Se o passo ${completedSteps + 1} não requer comandos (ex.: um resumo), confirme definindo currentStep=${completedSteps + 1} e coloque o texto no reply.`;
+Se o passo ${completedSteps + 1} não requer comandos (ex.: um resumo), confirme definindo currentStep=${completedSteps + 1} e coloque o texto no reply.
+
+Assistant:`;
       attempt = 0;
       continue;
     }
