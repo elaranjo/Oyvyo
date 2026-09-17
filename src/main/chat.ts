@@ -370,10 +370,9 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
         lastAction: 'idle',
         busy: false,
       });
-      // Marcadores de Set-of-Marks devem sumir sempre — sucesso, erro ou
-      // interrupção — senão ficam presos na página até a próxima interação.
       try {
         await extensions.actionAgent?.visualPerception?.unmarkElements();
+        await extensions.actionAgent?.scheduleCursorDismissal(5000);
       } catch (error) {
         console.error('[Chat] Failed to clear visual marks:', error);
       }

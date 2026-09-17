@@ -240,6 +240,26 @@ export class ActionAgent {
     }
   }
 
+  public async setCursorLoading(loading: boolean): Promise<void> {
+    if (typeof (this.visualPerception as any)?.setCursorLoading === 'function') {
+      try {
+        await (this.visualPerception as any).setCursorLoading(loading, this.pointerPosition.x, this.pointerPosition.y);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  public async scheduleCursorDismissal(delayMs = 5000): Promise<void> {
+    if (typeof (this.visualPerception as any)?.scheduleCursorDismissal === 'function') {
+      try {
+        await (this.visualPerception as any).scheduleCursorDismissal(delayMs);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
   private async performCommand(command: ActionCommand): Promise<void> {
     let lastAction: string = command.type;
 

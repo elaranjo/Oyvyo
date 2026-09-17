@@ -730,7 +730,11 @@ export function parseAgentResponse(raw: string): ParsedAgentResponse | null {
 }
 
 export interface AssistantExecutionDeps {
-  actionAgent: Pick<ActionAgent, 'execute' | 'interpret'> & { executeParallel?: (commands: ActionCommand[]) => Promise<void> } | null;
+  actionAgent: Pick<ActionAgent, 'execute' | 'interpret'> & {
+    executeParallel?: (commands: ActionCommand[]) => Promise<void>;
+    setCursorLoading?: (loading: boolean) => Promise<void>;
+    scheduleCursorDismissal?: (delayMs?: number) => Promise<void>;
+  } | null;
   log: (entry: Record<string, unknown>) => void;
   browserManager?: Pick<BrowserManager, 'evaluate'> & {
     waitForStability?: () => Promise<void>;
@@ -1016,6 +1020,11 @@ export async function runAssistantInteraction(options: {
   const emitPhase = (phase: 'context' | 'decision' | 'validation' | 'authorization' | 'execution' | 'observation' | 'compaction' | 'complete') => {
     loopState.phase = phase;
     deps.progress?.({ type: 'phase', phase, round: loopState.round });
+    if (phase === 'context' || phase === 'decision' || phase === 'validation' || phase === 'observation') {
+      void deps.actionAgent?.setCursorLoading?.(true);
+    } else if (phase === 'execution' || phase === 'authorization' || phase === 'complete') {
+      void deps.actionAgent?.setCursorLoading?.(false);
+    }
   };
 
   // SDD: Especificação do plano gerenciada e preservada pelo Harness
@@ -1421,6 +1430,8 @@ Assistant:`;
           enhancedReply = `${parsed.reply}\n\nRelatório: ${resultInfo}`;
         }
 
+        void deps.actionAgent?.setCursorLoading?.(false);
+        void deps.actionAgent?.scheduleCursorDismissal?.(5000);
         return {
           raw: result.response,
           reply: enhancedReply,
@@ -1594,6 +1605,8 @@ Assistant:`;
           continue;
         }
         deps.progress?.({ type: 'complete', execution: [], success: true, attempt });
+        void deps.actionAgent?.setCursorLoading?.(false);
+        void deps.actionAgent?.scheduleCursorDismissal?.(5000);
         return {
           raw: result.response,
           reply: parsed.reply,
@@ -1614,6 +1627,8 @@ Assistant:`;
           `[AssistantResponse] Modelo não emitiu comandos para o passo ${completedSteps + 1}/${planSteps} após ${EMPTY_COMMAND_LIMIT} tentativas; abortando plano.`,
         );
         deps.progress?.({ type: 'aborted', reason: 'no-commands', raw: result.response });
+        void deps.actionAgent?.setCursorLoading?.(false);
+        void deps.actionAgent?.scheduleCursorDismissal?.(5000);
         return {
           raw: result.response,
           reply: `${parsed.reply} (O modelo não retornou comandos para o passo ${completedSteps + 1}/${planSteps} após ${EMPTY_COMMAND_LIMIT} tentativas. Interrompi para não reportar uma ação que não executei.)`,
@@ -1627,43 +1642,33 @@ Assistant:`;
           success: false,
         };
       }
-      if (round >= maxRounds) {
-        deps.progress?.({ type: 'aborted', reason: 'no-commands', raw: result.response });
-        return {
-          raw: result.response,
-          reply: `${parsed.reply} (Orçamento de tentativas esgotado sem comandos para o passo ${completedSteps + 1}. Interrompi.)`,
-          parsed: {
-            ...parsed,
-            currentStep: completedSteps,
-            plan: activeSpec?.steps ?? parsed.plan,
-          },
-          mode: 'parsed',
-          execution: allExecution,
-          success: false,
-        };
-      }
-      round += 1;
-      const pageCtx = await buildPageContextBlock();
-      const nextStepDesc = activeSpec?.steps?.[completedSteps]?.description ? ` (${activeSpec.steps[completedSteps].description})` : '';
-      promptForAttempt = `${cleanedContinuationBase}
+
+      if (round < maxRounds) {
+        round += 1;
+        deps.progress?.({ type: 'retry', reason: 'comandos vazios; aguardando comandos do passo', attempt: 1 });
+        const pageCtx = await buildPageContextBlock();
+        const nextStepDesc = activeSpec?.steps?.[completedSteps]?.description ? ` (${activeSpec.steps[completedSteps].description})` : '';
+        promptForAttempt = `${cleanedContinuationBase}
 
 [CONTINUAÇÃO DO PLANO — passo ${completedSteps + 1} de ${planSteps}${nextStepDesc}]
 Plano em execução: ${JSON.stringify(activeSpec?.steps ?? parsed.plan)}
-Você afirmou que vai agir, mas retornou uma lista de comandos vazia.
-Retorne SOMENTE os comandos do passo ${completedSteps + 1} (currentStep=${completedSteps + 1}).
+Passos 1..${completedSteps} já foram executados e CONFIRMADOS com sucesso. Não os repita.
 
 Estado atual da página (elementos re-marcados; IDs antigos não valem mais):
 ${pageCtx}
 Se o passo ${completedSteps + 1} não requer comandos (ex.: um resumo), confirme definindo currentStep=${completedSteps + 1} e coloque o texto no reply.
 
 Assistant:`;
-      attempt = 0;
-      continue;
+        attempt = 0;
+        continue;
+      }
     }
 
     // NOOP: sem comandos e sem plano pendente → resposta informativa legítima.
     deps.progress?.({ type: 'planReady', plan: parsed.commands, attempt });
     deps.progress?.({ type: 'complete', execution: [], success: true, attempt });
+    void deps.actionAgent?.setCursorLoading?.(false);
+    void deps.actionAgent?.scheduleCursorDismissal?.(5000);
     return {
       raw: result.response,
       reply: parsed.reply,
@@ -1674,6 +1679,8 @@ Assistant:`;
     };
   }
 
+  void deps.actionAgent?.setCursorLoading?.(false);
+  void deps.actionAgent?.scheduleCursorDismissal?.(5000);
   return {
     raw: lastRaw,
     reply: lastParsed?.reply ?? 'Não consegui concluir a ação solicitada.',

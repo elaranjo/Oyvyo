@@ -446,13 +446,20 @@ ${elements.map((e) => {
   }
 
   /**
-   * Updates or creates the stylized virtual cursor on the page at the specified coordinates.
+   * Updates or creates the virtual cursor indicator on the page.
    */
-  public async updateVirtualCursor(x: number, y: number, action: 'move' | 'click' | 'type' = 'move'): Promise<void> {
+  public async updateVirtualCursor(x: number, y: number, action: 'move' | 'click' | 'type' | 'loading' = 'move'): Promise<void> {
     try {
       await this.browserManager.evaluate(`(() => {
         const CURSOR_ID = 'ybytu-virtual-cursor';
         let cursor = document.getElementById(CURSOR_ID);
+
+        // Cancel any pending dismissal timer
+        if (window.__ybytuCursorRemoveTimer) {
+          clearTimeout(window.__ybytuCursorRemoveTimer);
+          window.__ybytuCursorRemoveTimer = null;
+        }
+
         if (!cursor) {
           cursor = document.createElement('div');
           cursor.id = CURSOR_ID;
@@ -510,6 +517,14 @@ ${elements.map((e) => {
           cursor.style.transform = 'translate3d(' + ${x} + 'px, ' + ${y} + 'px, 0)';
         }
 
+        cursor.style.opacity = '1';
+
+        // Remove spinner on normal physical interaction
+        if ('${action}' !== 'loading') {
+          const spinner = document.getElementById('ybytu-cursor-spinner');
+          if (spinner) spinner.remove();
+        }
+
         if ('${action}' === 'click') {
           const ripple = document.createElement('div');
           ripple.style.position = 'fixed';
@@ -536,6 +551,164 @@ ${elements.map((e) => {
       })()`);
     } catch (error) {
       console.warn('[VisualPerception] Failed to update virtual cursor:', error);
+    }
+  }
+
+  /**
+   * Sets the loading/thinking state on the virtual cursor (spinner around the pointer tip).
+   */
+  public async setCursorLoading(loading: boolean, x?: number, y?: number): Promise<void> {
+    try {
+      await this.browserManager.evaluate(`(() => {
+        const CURSOR_ID = 'ybytu-virtual-cursor';
+        let cursor = document.getElementById(CURSOR_ID);
+
+        // Cancel any pending dismissal
+        if (window.__ybytuCursorRemoveTimer) {
+          clearTimeout(window.__ybytuCursorRemoveTimer);
+          window.__ybytuCursorRemoveTimer = null;
+        }
+
+        if (!cursor) {
+          const posX = typeof ${x} === 'number' && !isNaN(${x}) ? ${x} : Math.round(window.innerWidth / 2);
+          const posY = typeof ${y} === 'number' && !isNaN(${y}) ? ${y} : Math.round(window.innerHeight / 3);
+          cursor = document.createElement('div');
+          cursor.id = CURSOR_ID;
+          cursor.style.position = 'fixed';
+          cursor.style.left = '0';
+          cursor.style.top = '0';
+          cursor.style.pointerEvents = 'none';
+          cursor.style.userSelect = 'none';
+          cursor.style.zIndex = '2147483647';
+          cursor.style.transition = 'transform 0.1s cubic-bezier(0.2, 0, 0.2, 1)';
+          cursor.style.willChange = 'transform';
+          cursor.style.transform = 'translate3d(' + posX + 'px, ' + posY + 'px, 0)';
+
+          const pointer = document.createElement('div');
+          pointer.style.position = 'relative';
+          pointer.style.width = '24px';
+          pointer.style.height = '24px';
+          pointer.style.pointerEvents = 'none';
+          pointer.style.userSelect = 'none';
+
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('width', '24');
+          svg.setAttribute('height', '24');
+          svg.setAttribute('viewBox', '0 0 24 24');
+          svg.style.filter = 'drop-shadow(0 2px 5px rgba(0,0,0,0.5)) drop-shadow(0 0 4px rgba(59,130,246,0.6))';
+          svg.style.pointerEvents = 'none';
+          svg.style.userSelect = 'none';
+
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          path.setAttribute('d', 'M2 2L9.5 21L13.5 13.5L21 9.5L2 2Z');
+          path.setAttribute('fill', '#2563EB');
+          path.setAttribute('stroke', '#FFFFFF');
+          path.setAttribute('stroke-width', '1.5');
+          path.setAttribute('stroke-linejoin', 'round');
+          svg.appendChild(path);
+
+          const dot = document.createElement('div');
+          dot.style.position = 'absolute';
+          dot.style.left = '-3px';
+          dot.style.top = '-3px';
+          dot.style.width = '7px';
+          dot.style.height = '7px';
+          dot.style.borderRadius = '50%';
+          dot.style.backgroundColor = '#38BDF8';
+          dot.style.border = '1.5px solid #FFFFFF';
+          dot.style.boxShadow = '0 0 8px #38BDF8';
+          dot.style.pointerEvents = 'none';
+          dot.style.userSelect = 'none';
+
+          pointer.appendChild(svg);
+          pointer.appendChild(dot);
+          cursor.appendChild(pointer);
+          (document.documentElement || document.body).appendChild(cursor);
+        }
+
+        cursor.style.opacity = '1';
+
+        // Inject keyframes if not present
+        const STYLE_ID = 'ybytu-cursor-styles';
+        if (!document.getElementById(STYLE_ID)) {
+          const style = document.createElement('style');
+          style.id = STYLE_ID;
+          style.textContent = \`
+            @keyframes ybytu-spin {
+              0% { transform: rotate(0deg); }
+              100% { transform: rotate(360deg); }
+            }
+            .ybytu-cursor-spinner {
+              position: absolute;
+              top: -8px;
+              left: -8px;
+              width: 22px;
+              height: 22px;
+              border: 2.5px solid rgba(56, 189, 248, 0.25);
+              border-top-color: #38BDF8;
+              border-right-color: #60A5FA;
+              border-radius: 50%;
+              animation: ybytu-spin 0.75s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+              box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+              pointer-events: none;
+              user-select: none;
+              z-index: 2147483647;
+            }
+          \`;
+          (document.head || document.documentElement).appendChild(style);
+        }
+
+        let spinner = document.getElementById('ybytu-cursor-spinner');
+        if (${loading}) {
+          if (!spinner) {
+            spinner = document.createElement('div');
+            spinner.id = 'ybytu-cursor-spinner';
+            spinner.className = 'ybytu-cursor-spinner';
+            const pointer = cursor.querySelector('div') || cursor;
+            pointer.appendChild(spinner);
+          }
+        } else {
+          if (spinner) {
+            spinner.remove();
+          }
+        }
+      })()`);
+    } catch (error) {
+      console.warn('[VisualPerception] Failed to update cursor loading state:', error);
+    }
+  }
+
+  /**
+   * Schedules virtual cursor dismissal after the specified delay (default: 5000ms).
+   */
+  public async scheduleCursorDismissal(delayMs = 5000): Promise<void> {
+    try {
+      await this.browserManager.evaluate(`(() => {
+        const CURSOR_ID = 'ybytu-virtual-cursor';
+        const cursor = document.getElementById(CURSOR_ID);
+        if (!cursor) return;
+
+        // Remove active spinner when scheduled for dismissal
+        const spinner = document.getElementById('ybytu-cursor-spinner');
+        if (spinner) spinner.remove();
+
+        if (window.__ybytuCursorRemoveTimer) {
+          clearTimeout(window.__ybytuCursorRemoveTimer);
+        }
+
+        window.__ybytuCursorRemoveTimer = setTimeout(() => {
+          cursor.style.transition = 'opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1), transform 0.6s cubic-bezier(0.4, 0, 0.2, 1)';
+          cursor.style.opacity = '0';
+          cursor.style.transform += ' scale(0.6)';
+          setTimeout(() => {
+            if (cursor && cursor.parentNode) {
+              cursor.remove();
+            }
+          }, 650);
+        }, ${delayMs});
+      })()`);
+    } catch (error) {
+      console.warn('[VisualPerception] Failed to schedule cursor dismissal:', error);
     }
   }
 
