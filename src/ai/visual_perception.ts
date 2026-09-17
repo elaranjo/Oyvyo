@@ -175,7 +175,11 @@ export class VisualPerceptionLayer {
           '[tabindex]:not([tabindex="-1"])',
           '[onclick]', '[contenteditable]:not([contenteditable="false"])', '.btn', '.button',
           '[data-placeholder]', '[data-action]', '[data-testid*="btn" i]', '[data-testid*="button" i]',
-          '[data-testid*="card" i]', '[class*="card" i]', '[class*="clickable" i]', '[class*="btn" i]'
+          '[data-testid*="card" i]', '[class*="card" i]', '[class*="clickable" i]', '[class*="btn" i]',
+          '[aria-label*="mês" i]', '[aria-label*="mes" i]', '[aria-label*="next" i]', '[aria-label*="prev" i]',
+          '[aria-label*="seguinte" i]', '[aria-label*="anterior" i]', '[aria-label*="avançar" i]', '[aria-label*="retroceder" i]',
+          '[class*="arrow" i]', '[class*="chevron" i]', '[class*="next" i]', '[class*="prev" i]', '[class*="calendar" i]',
+          'svg[class*="icon" i]', 'svg[class*="arrow" i]', '[data-testid*="next" i]', '[data-testid*="prev" i]'
         ];
 
         function clean(value) {
@@ -188,7 +192,7 @@ export class VisualPerceptionLayer {
         }
 
         function accessibleTextOf(el) {
-          return clean(
+          const direct = clean(
             (el.getAttribute && el.getAttribute('aria-label')) ||
             labelledByText(el) ||
             (el.getAttribute && el.getAttribute('title')) ||
@@ -198,6 +202,11 @@ export class VisualPerceptionLayer {
             el.textContent ||
             ''
           );
+          if (direct) return direct;
+          const cls = String((el.getAttribute && el.getAttribute('class')) || '').toLowerCase();
+          if (/(next|seguinte|avançar|right|proximo|próximo|forward)/.test(cls)) return 'Avançar / Próximo';
+          if (/(prev|previous|anterior|retroceder|left|back)/.test(cls)) return 'Voltar / Anterior';
+          return '';
         }
 
         function semanticHintOf(el) {

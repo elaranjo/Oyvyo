@@ -113,6 +113,27 @@ describe('ActionAgent', () => {
     expect(human.click).toHaveBeenCalledWith(680, 190, 'left');
   });
 
+  it('normalizes Retina 2x coordinates when targetX exceeds CSS viewport width', async () => {
+    const ai = makeMockAIControl('USER');
+    const human = makeHumanInteractionMock();
+    const browserManager = {
+      ensureConnection: vi.fn(async () => undefined),
+      evaluate: vi.fn(async () => ({ width: 1200, height: 800, dpr: 2 })),
+    };
+
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+      browserManager: browserManager as never,
+    });
+
+    // Model sent (1376, 258) which is 2x Retina coordinates -> should normalize to (688, 129)
+    await agent.execute({ type: 'click', data: { x: 1376, y: 258 } });
+
+    expect(human.moveMouse).toHaveBeenCalledWith(688, 129);
+    expect(human.click).toHaveBeenCalledWith(688, 129, 'left');
+  });
+
   it('executes clickId by resolving the marked element coordinates', async () => {
     const ai = makeMockAIControl('USER');
     const human = makeHumanInteractionMock();

@@ -375,6 +375,23 @@ export class ActionAgent {
           throw new Error(t('actionagent.click_missing_coords'));
         }
 
+        // Normalização Retina 2x se a coordenada ultrapassar o viewport CSS
+        if (typeof id !== 'number' && this.browserManager && typeof this.browserManager.evaluate === 'function') {
+          const dims = await this.browserManager.evaluate<{ width: number; height: number; dpr: number }>(`(() => ({
+            width: window.innerWidth,
+            height: window.innerHeight,
+            dpr: window.devicePixelRatio || 1
+          }))()`).catch(() => null);
+
+          if (dims && dims.width > 0 && dims.height > 0) {
+            if (targetX > dims.width && dims.dpr > 1 && (targetX / dims.dpr) <= dims.width) {
+              console.log(`[ActionAgent] 🔍 Normalizando coordenada Retina 2x: (${targetX}, ${targetY}) -> (${Math.round(targetX / dims.dpr)}, ${Math.round(targetY / dims.dpr)})`);
+              targetX = Math.round(targetX / dims.dpr);
+              targetY = Math.round(targetY / dims.dpr);
+            }
+          }
+        }
+
         // Snap magnético: alinha coordenadas manuais para o centro do elemento interativo mais próximo
         if (typeof id !== 'number' && this.visualPerception?.findElementNear) {
           const nearEl = this.visualPerception.findElementNear(targetX, targetY, 48);
@@ -597,8 +614,34 @@ export class ActionAgent {
 
   private async ensureEditableFocus(id?: number, coords?: { x?: number; y?: number }): Promise<boolean> {
     if (typeof coords?.x === 'number' && typeof coords?.y === 'number') {
-      const targetX = coords.x;
-      const targetY = coords.y;
+      let targetX = coords.x;
+      let targetY = coords.y;
+
+      // Normalização Retina 2x se a coordenada ultrapassar o viewport CSS
+      if (this.browserManager && typeof this.browserManager.evaluate === 'function') {
+        const dims = await this.browserManager.evaluate<{ width: number; height: number; dpr: number }>(`(() => ({
+          width: window.innerWidth,
+          height: window.innerHeight,
+          dpr: window.devicePixelRatio || 1
+        }))()`).catch(() => null);
+
+        if (dims && dims.width > 0 && dims.height > 0) {
+          if (targetX > dims.width && dims.dpr > 1 && (targetX / dims.dpr) <= dims.width) {
+            console.log(`[ActionAgent] 🔍 Normalizando coordenada Retina 2x para foco: (${targetX}, ${targetY}) -> (${Math.round(targetX / dims.dpr)}, ${Math.round(targetY / dims.dpr)})`);
+            targetX = Math.round(targetX / dims.dpr);
+            targetY = Math.round(targetY / dims.dpr);
+          }
+        }
+      }
+
+      // Snap magnético para o elemento editável/interativo mais próximo
+      if (this.visualPerception?.findElementNear) {
+        const nearEl = this.visualPerception.findElementNear(targetX, targetY, 48);
+        if (nearEl?.center && typeof nearEl.center.x === 'number' && typeof nearEl.center.y === 'number') {
+          targetX = nearEl.center.x;
+          targetY = nearEl.center.y;
+        }
+      }
 
       this.pointerPosition = { x: targetX, y: targetY };
       await this.updateCursor(targetX, targetY, 'click');
@@ -615,6 +658,7 @@ export class ActionAgent {
             const target = hit && (
               hit.closest?.('[contenteditable]:not([contenteditable="false"]), [role="textbox"], textarea, input, .ql-editor, .editor-content, [data-placeholder]') ||
               hit.querySelector?.('input:not([type="hidden"]), textarea, [contenteditable]:not([contenteditable="false"]), [role="textbox"]') ||
+              hit.closest?.('div, form, [class*="container" i], [class*="field" i], [class*="input" i], [class*="box" i]')?.querySelector?.('input:not([type="hidden"]), textarea, [role="textbox"]') ||
               hit.parentElement?.querySelector?.('input:not([type="hidden"]), textarea, [role="textbox"]') ||
               hit
             );

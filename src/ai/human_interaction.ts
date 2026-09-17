@@ -139,6 +139,24 @@ export class HumanInteraction {
 
     // Sempre executa a digitação do texto no elemento focado
     await this.typeText(text);
+
+    // Disparar eventos sintéticos 'input' e 'change' para que frameworks reativos (React, Vue, etc.)
+    // atualizem seu estado interno e exibam sugestões de autocomplete
+    await this.client.Runtime.evaluate({
+      expression: `
+        (() => {
+          const active = document.activeElement;
+          if (active) {
+            try {
+              active.dispatchEvent(new Event('input', { bubbles: true, cancelable: true }));
+              active.dispatchEvent(new Event('change', { bubbles: true, cancelable: true }));
+            } catch {}
+          }
+        })();
+      `,
+      awaitPromise: false,
+    }).catch(() => {});
+
     return true;
   }
 

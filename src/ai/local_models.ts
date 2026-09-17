@@ -157,28 +157,15 @@ export class LocalModels {
     const screenshot = await this.captureScreenshot();
     if (!screenshot) return null;
 
-    // 1. Tenta modelo embarcado local (se já estiver carregado)
-    if (this.embeddedModels && typeof this.embeddedModels.verifyActionOutcome === 'function') {
-      const isInit = typeof (this.embeddedModels as any).getIsInitialized === 'function'
-        ? (this.embeddedModels as any).getIsInitialized()
-        : (this.embeddedModels as any).isInitialized;
-      if (isInit) {
-        return this.embeddedModels.verifyActionOutcome({
-          screenshotBase64: screenshot,
-          expectedOutcome: options.expectedOutcome,
-          previousAction: options.previousAction,
-        });
-      }
-    }
-
-    // 2. Fallback para provedor remoto/cloud se suportar análise de imagem
+    // 1. Tenta provedor multimodal com visão real (ex.: Ollama / Cloud) se disponível
     if (this.ollamaClient && typeof this.ollamaClient.analyzeImage === 'function') {
       try {
         const prompt = `Você é o verificador visual de automação web.
 Ação executada: "${options.previousAction ?? 'Ação de interação'}"
 Critério / Resultado esperado: "${options.expectedOutcome}"
 
-Analise o screenshot e retorne APENAS um JSON:
+Analise objetivamente o screenshot e responda se o critério foi atendido.
+Retorne APENAS um JSON no formato:
 {"success": true|false, "observation": "<descrição concisa>", "pageChanged": true|false}`;
 
         const res = await this.ollamaClient.analyzeImage(screenshot, prompt);
@@ -194,7 +181,21 @@ Analise o screenshot e retorne APENAS um JSON:
           }
         }
       } catch (err) {
-        console.warn('[LocalModels] Fallback de verificação visual remota falhou:', err);
+        console.warn('[LocalModels] Verificação visual com visão falhou:', err);
+      }
+    }
+
+    // 2. Modelo embarcado local (se já estiver carregado)
+    if (this.embeddedModels && typeof this.embeddedModels.verifyActionOutcome === 'function') {
+      const isInit = typeof (this.embeddedModels as any).getIsInitialized === 'function'
+        ? (this.embeddedModels as any).getIsInitialized()
+        : (this.embeddedModels as any).isInitialized;
+      if (isInit) {
+        return this.embeddedModels.verifyActionOutcome({
+          screenshotBase64: screenshot,
+          expectedOutcome: options.expectedOutcome,
+          previousAction: options.previousAction,
+        });
       }
     }
 

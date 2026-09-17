@@ -538,19 +538,18 @@ Analise objetivamente o screenshot atual do navegador e retorne APENAS um objeto
       const lower = res.toLowerCase();
       const isSuccess =
         lower.includes('"success": true') ||
-        lower.includes('"success":true') ||
-        (!lower.includes('falh') && !lower.includes('erro') && !lower.includes('não') && !lower.includes('false'));
+        lower.includes('"success":true');
 
       console.log(`[EmbeddedModels] 🔍 Visual Critic concluído (fallback) em ${elapsed}ms: success=${isSuccess}`);
       return {
         success: isSuccess,
         observation: res.replace(/```json|```/g, '').trim(),
-        pageChanged: true,
+        pageChanged: isSuccess,
       };
     } catch (error) {
       console.warn('[EmbeddedModels] Falha no Visual Critic:', error);
       return {
-        success: true,
+        success: false,
         observation: `Falha na verificação visual: ${error instanceof Error ? error.message : String(error)}`,
         pageChanged: false,
       };

@@ -381,8 +381,58 @@ export class BrowserManager {
     }
   }
 
+  private focusCropProvider?: (center: { x: number; y: number }, size?: number) => Promise<string | undefined>;
+
   public setScreenshotProvider(provider: () => Promise<string | undefined>): void {
     this.screenshotProvider = provider;
+  }
+
+  public setFocusCropProvider(provider: (center: { x: number; y: number }, size?: number) => Promise<string | undefined>): void {
+    this.focusCropProvider = provider;
+  }
+
+  /**
+   * Captures a high-resolution zoomed/cropped region around the specified coordinates (Lupa Visual).
+   * Useful for pinpointing cursor offsets and micro-adjustments on small UI controls.
+   */
+  public async captureFocusCrop(center: { x: number; y: number }, size = 320): Promise<string | undefined> {
+    if (this.focusCropProvider) {
+      try {
+        const data = await this.focusCropProvider(center, size);
+        if (data && data.length > 0) {
+          return data;
+        }
+      } catch (err) {
+        console.warn('[BrowserManager] focusCropProvider falhou; tentando fallback CDP:', err);
+      }
+    }
+
+    const client = await this.ensureConnection();
+    if (!client) {
+      return undefined;
+    }
+    try {
+      if (typeof client.Page?.enable === 'function') {
+        await client.Page.enable().catch(() => {});
+      }
+      const half = Math.round(size / 2);
+      const clipX = Math.max(0, Math.round(center.x - half));
+      const clipY = Math.max(0, Math.round(center.y - half));
+      const { data } = await client.Page.captureScreenshot({
+        format: 'png',
+        clip: {
+          x: clipX,
+          y: clipY,
+          width: size,
+          height: size,
+          scale: 1,
+        },
+      });
+      return data;
+    } catch (error) {
+      console.error('[BrowserManager] captureFocusCrop failed:', error);
+      return undefined;
+    }
   }
 
   public async captureScreenshot(): Promise<string | undefined> {

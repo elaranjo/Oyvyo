@@ -308,7 +308,14 @@ export function formatScrollStateBlock(metrics: ScrollMetrics | null): string {
 `;
 }
 
-function buildRetryPrompt(basePrompt: string, attempt: number, summary: string, pageContext = ''): string {
+function buildRetryPrompt(
+  basePrompt: string,
+  attempt: number,
+  summary: string,
+  pageContext = '',
+  hasFocusCrop = false,
+  cropCoords?: { x: number; y: number } | null,
+): string {
   if (!summary.trim()) {
     return basePrompt;
   }
@@ -318,7 +325,22 @@ function buildRetryPrompt(basePrompt: string, attempt: number, summary: string, 
   const refreshedContext = pageContext.trim()
     ? `\nEstado atual da página após a tentativa anterior:\n${pageContext.trim()}\n`
     : '';
-  const observation = `Observação após a tentativa ${previousAttempt}: ${summary}. A tentativa falhou; não repita a mesma combinação de comando ou coordenadas sem corrigir a seleção. Reanalise visualmente o estado da página, localize o controle correto e confirme o resultado antes de finalizar.${refreshedContext}\n`;
+
+  const zoomGuidance = hasFocusCrop && cropCoords
+    ? `\n[🔍 LUPA VISUAL DE ALTA PRECISÃO — ZOOM NO ALVO (320x320px)]:
+A 2ª imagem anexada é um zoom ampliado em alta resolução centrado exatamente em (${cropCoords.x}, ${cropCoords.y}) onde o cursor pousou na tentativa anterior.
+Observe a posição do cursor em relação ao elemento desejado na imagem de zoom para fazer um micro-ajuste de coordenadas (ex: mover pixels na direção correta) ou prefira utilizar o comando {"type":"clickId","data":{"id":N}} com o ID do controle indicado na lista!\n`
+    : '';
+
+  const textFailureGuidance = summary.includes('vazio') || summary.includes('não foi confirmado no campo')
+    ? `\n[⚠️ ATENÇÃO COM CAMPOS DE AUTOCOMPLETE / BUSCA]:
+O texto digitado não persistiu no campo (campo permaneceu vazio). Se este campo requer selecionar uma cidade/origem/destino em um dropdown de sugestões (ex: Confins/CNF):
+1. Clique no campo correto (preferencialmente via clickId ou coordenadas precisas).
+2. Digite o texto com replaceText ou type.
+3. SELECIONE A OPÇÃO desejada no dropdown de sugestões que se abre, ou envie {"submit": true} ou {"type":"keyPress","data":{"key":"Enter"}} para confirmar!\n`
+    : '';
+
+  const observation = `Observação após a tentativa ${previousAttempt}: ${summary}. A tentativa falhou; não repita a mesma combinação de comando ou coordenadas sem corrigir a seleção.${zoomGuidance}${textFailureGuidance}Reanalise visualmente o estado da página, localize o controle correto e confirme o resultado antes de finalizar.${refreshedContext}\n`;
 
   if (basePrompt.endsWith(marker)) {
     return `${basePrompt.slice(0, -marker.length)}${observation}${marker}`;
@@ -399,17 +421,36 @@ async function verifyCommand(
           };
       }
     } else if (command.type === 'replaceText' || command.type === 'type') {
-      const data = command.data as { text: string; submit?: boolean };
+      const data = command.data as { text: string; submit?: boolean; x?: number; y?: number; id?: number };
       const postSnapshot = await deps.browserManager.evaluate<DomSnapshot>(DOM_SNAPSHOT_EXPRESSION);
       const cleanText = data.text.replace(/\\s+/g, ' ').trim();
       const sample1 = cleanText.slice(0, 50);
       const sample2 = cleanText.length > 80 ? cleanText.slice(-40) : sample1;
-      const textConfirmed = Boolean(
+
+      // Inspecionar o valor diretamente no elemento focado ou ativo
+      let textConfirmed = Boolean(
         (postSnapshot?.activeValue && (postSnapshot.activeValue.includes(data.text) || postSnapshot.activeValue.includes(cleanText) || postSnapshot.activeValue.includes(sample1))) ||
         (postSnapshot?.activeText && (postSnapshot.activeText.includes(data.text) || postSnapshot.activeText.includes(cleanText) || postSnapshot.activeText.includes(sample1) || postSnapshot.activeText.includes(sample2))) ||
-        (postSnapshot?.editorText && (postSnapshot.editorText.includes(data.text) || postSnapshot.editorText.includes(cleanText) || postSnapshot.editorText.includes(sample1) || postSnapshot.editorText.includes(sample2))) ||
-        (postSnapshot?.bodyText && (postSnapshot.bodyText.includes(cleanText) || postSnapshot.bodyText.includes(sample1)))
+        (postSnapshot?.editorText && (postSnapshot.editorText.includes(data.text) || postSnapshot.editorText.includes(cleanText) || postSnapshot.editorText.includes(sample1) || postSnapshot.editorText.includes(sample2)))
       );
+
+      // Se o elemento ativo perdeu o foco mas o comando especificou coordenadas ou ID, verificar o elemento específico
+      if (!textConfirmed && typeof data.x === 'number' && typeof data.y === 'number') {
+        const targetVal = await deps.browserManager.evaluate<string | null>(`(() => {
+          const hit = document.elementFromPoint(${data.x}, ${data.y});
+          const el = hit && (
+            hit.closest('input, textarea, [contenteditable], [role="textbox"]') ||
+            hit.querySelector('input, textarea, [contenteditable], [role="textbox"]') ||
+            hit.closest('div, form, [class*="container" i], [class*="field" i], [class*="input" i], [class*="box" i]')?.querySelector('input, textarea, [role="textbox"]')
+          );
+          return el ? (el.value || el.textContent || '') : null;
+        })()`).catch(() => null);
+
+        if (targetVal && (targetVal.includes(data.text) || targetVal.includes(cleanText) || targetVal.includes(sample1))) {
+          textConfirmed = true;
+        }
+      }
+
       if (textConfirmed && !data.submit) {
         verification = { outcome: 'passed', detail: 'Texto confirmado no estado do campo ativo.' };
       } else if (data.submit) {
@@ -460,8 +501,8 @@ async function verifyCommand(
         }
       } else {
         verification = {
-          outcome: 'inconclusive',
-          detail: 'Texto enviado, mas o estado do campo não pôde ser confirmado.',
+          outcome: 'failed',
+          detail: `Texto "${cleanText}" não foi confirmado no campo de entrada (campo permaneceu vazio). Se o campo possui autocomplete/sugestões, selecione uma das opções exibidas para fixar o valor.`,
         };
       }
     } else if (command.type === 'click' || command.type === 'clickId') {
@@ -792,6 +833,7 @@ export interface AssistantExecutionDeps {
   browserManager?: Pick<BrowserManager, 'evaluate'> & {
     waitForStability?: () => Promise<void>;
     captureScreenshot?: () => Promise<string | undefined>;
+    captureFocusCrop?: (center: { x: number; y: number }, size?: number) => Promise<string | undefined>;
     startPageStateWatcher?: () => Promise<boolean>;
     checkPageStateDivergence?: () => Promise<PageStateDivergence>;
     resetPageStateDivergence?: () => Promise<void>;
@@ -1160,6 +1202,8 @@ export async function runAssistantInteraction(options: {
     return ctx;
   };
 
+  let lastAttemptCoordinates: { x: number; y: number } | null = null;
+
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     if (deps.isCancelled?.()) {
       deps.progress?.({ type: 'aborted', reason: 'fallback', raw: lastRaw });
@@ -1181,6 +1225,8 @@ export async function runAssistantInteraction(options: {
       console.log(`[AssistantResponse] Chamando provider "${providerName}" (modelo: ${model}, tentativa: ${attempt})`);
 
       let screenshot: string | undefined;
+      let focusCrop: string | undefined;
+
       if (typeof deps.browserManager?.captureScreenshot === 'function') {
         try {
           screenshot = await deps.browserManager.captureScreenshot();
@@ -1188,7 +1234,25 @@ export async function runAssistantInteraction(options: {
           console.warn('[AssistantResponse] Falha ao capturar screenshot para o modelo:', screenshotError);
         }
       }
-      const modelImages = screenshot ? [screenshot] : undefined;
+
+      // Lupa Visual: se for retry (attempt > 1) e temos as coordenadas da ação anterior que falhou,
+      // capturamos um recorte 320x320px de alta resolução centrado exatamente onde o cursor/alvo estava!
+      if (attempt > 1 && lastAttemptCoordinates && typeof deps.browserManager?.captureFocusCrop === 'function') {
+        try {
+          focusCrop = await deps.browserManager.captureFocusCrop(lastAttemptCoordinates, 320);
+          if (focusCrop) {
+            console.log(`[AssistantResponse] 🔍 Lupa Visual anexada ao modelo: recorte de alta precisão 320x320px ao redor de (${lastAttemptCoordinates.x}, ${lastAttemptCoordinates.y})`);
+          }
+        } catch (cropErr) {
+          console.warn('[AssistantResponse] Falha ao capturar foco ampliado (Lupa Visual):', cropErr);
+        }
+      }
+
+      const modelImages: string[] = [];
+      if (screenshot) modelImages.push(screenshot);
+      if (focusCrop) modelImages.push(focusCrop);
+      const imagesToPass = modelImages.length > 0 ? modelImages : undefined;
+
       if (screenshot) {
         console.log(`[AssistantResponse] ✅ Screenshot capturado e anexado ao modelo (${Math.round(screenshot.length / 1024)} KB)`);
       } else {
@@ -1202,7 +1266,7 @@ export async function runAssistantInteraction(options: {
           model,
           format: 'json',
           schema: AGENT_RESPONSE_SCHEMA,
-          images: modelImages,
+          images: imagesToPass,
         })) {
           if (event.type === 'delta') {
             streamed += event.text;
@@ -1218,7 +1282,7 @@ export async function runAssistantInteraction(options: {
           model,
           format: 'json',
           schema: AGENT_RESPONSE_SCHEMA,
-          images: modelImages,
+          images: imagesToPass,
         });
       } else {
         result = await ollamaClient.generate({
@@ -1226,7 +1290,7 @@ export async function runAssistantInteraction(options: {
           model,
           format: 'json',
           schema: AGENT_RESPONSE_SCHEMA,
-          images: modelImages,
+          images: imagesToPass,
         });
       }
       console.log(t('assistant_response.received'));
@@ -1450,6 +1514,7 @@ Assistant:`;
         parsed.commands.forEach((cmd) => executedCommandSigs.add(commandSig(cmd)));
         emptyCommandCount = 0;
         repeatCount = 0;
+        lastAttemptCoordinates = null;
 
         if (isPlan && completedSteps < planSteps && round < maxRounds) {
           round += 1;
@@ -1535,10 +1600,34 @@ Assistant:`;
           enhancedSummary = `${stateInterrupted.error}\nA execução dos comandos restantes desta etapa foi abortada preventivamente para que você reavalie a nova interface com os elementos atualizados e reprograme o plano.`;
         }
 
+        // Localizar coordenadas da ação que falhou para ativar a Lupa Visual no retry
+        lastAttemptCoordinates = null;
+        for (const item of execution) {
+          const cmd = item.command;
+          if (cmd?.data && typeof (cmd.data as any).x === 'number' && typeof (cmd.data as any).y === 'number') {
+            lastAttemptCoordinates = { x: (cmd.data as any).x, y: (cmd.data as any).y };
+            break;
+          } else if (cmd?.type === 'clickId' || (cmd?.data && typeof (cmd.data as any).id === 'number')) {
+            const id = (cmd.data as any).id;
+            const el = (deps.actionAgent as any)?.visualPerception?.getElementById?.(id);
+            if (el?.center) {
+              lastAttemptCoordinates = { x: el.center.x, y: el.center.y };
+              break;
+            }
+          }
+        }
+
         const isIdRelated = failedVerifications.includes('ID') || summary.includes('ID') || summary.includes('clickId') || summary.includes('Visual element') || Boolean(stateInterrupted);
         const useFallbackReferences = isIdRelated || attempt + 1 >= 2;
         const refreshedPageContext = await buildPageContextBlock(useFallbackReferences);
-        promptForAttempt = buildRetryPrompt(cleanedContinuationBase, attempt + 1, enhancedSummary, refreshedPageContext);
+        promptForAttempt = buildRetryPrompt(
+          cleanedContinuationBase,
+          attempt + 1,
+          enhancedSummary,
+          refreshedPageContext,
+          Boolean(lastAttemptCoordinates),
+          lastAttemptCoordinates,
+        );
         continue;
       }
 

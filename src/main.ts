@@ -107,12 +107,47 @@ browserManager.setScreenshotProvider(async () => {
   if (tab?.view?.webContents && !tab.view.webContents.isDestroyed()) {
     try {
       const image = await tab.view.webContents.capturePage();
-      const png = image.toPNG();
+      const bounds = tab.view.getBounds();
+      const targetWidth = Math.round(bounds.width);
+      const targetHeight = Math.round(bounds.height);
+      const resized = (targetWidth > 0 && targetHeight > 0)
+        ? image.resize({ width: targetWidth, height: targetHeight, quality: 'best' })
+        : image;
+      const png = resized.toPNG();
       if (png && png.length > 0) {
         return png.toString('base64');
       }
     } catch (err) {
       console.warn('[BrowserManager] Native capturePage failed:', err);
+    }
+  }
+  return undefined;
+});
+
+browserManager.setFocusCropProvider(async (center: { x: number; y: number }, size = 320) => {
+  const tab = getActiveTab();
+  if (tab?.view?.webContents && !tab.view.webContents.isDestroyed()) {
+    try {
+      const bounds = tab.view.getBounds();
+      const half = Math.round(size / 2);
+      const clipX = Math.max(0, Math.min(Math.round(center.x - half), Math.max(0, bounds.width - size)));
+      const clipY = Math.max(0, Math.min(Math.round(center.y - half), Math.max(0, bounds.height - size)));
+      const cropWidth = Math.min(size, bounds.width);
+      const cropHeight = Math.min(size, bounds.height);
+
+      const image = await tab.view.webContents.capturePage({
+        x: clipX,
+        y: clipY,
+        width: cropWidth,
+        height: cropHeight,
+      });
+      const resized = image.resize({ width: cropWidth, height: cropHeight, quality: 'best' });
+      const png = resized.toPNG();
+      if (png && png.length > 0) {
+        return png.toString('base64');
+      }
+    } catch (err) {
+      console.warn('[BrowserManager] Native focusCrop failed:', err);
     }
   }
   return undefined;

@@ -654,6 +654,130 @@ describe('assistant_response helpers', () => {
     expect(result.reply).toBe('Visualmente identificado');
   });
 
+  it('rejects text input verification as failed when input field is empty even if text appears in page body', async () => {
+    const mockClient = {
+      chat: vi.fn(async () => ({
+        response: JSON.stringify({
+          reply: 'Digitando cidade',
+          commands: [{ type: 'replaceText', data: { text: 'Belo Horizonte', x: 417, y: 204 } }],
+          plan: [{ id: '1', description: 'Definir origem', action: 'replaceText', status: 'pending', successCriteria: 'Preenchido' }],
+        }),
+      })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+
+    const { deps } = createDeps();
+    deps.navigationTimeoutMs = 1;
+    deps.browserManager = {
+      evaluate: vi.fn(async (expr: string) => {
+        if (expr.includes('document.readyState')) return 'complete';
+        if (expr.includes('window.location.href')) return 'https://example.com';
+        // Simular o caso da Decolar: o input focado está vazio (activeValue=''),
+        // mas a palavra 'Belo Horizonte' existe no rodapé da página (bodyText)!
+        if (expr.includes('nodeCount')) {
+          return {
+            nodeCount: 100,
+            activeTag: 'INPUT',
+            activeValue: '', // campo vazio!
+            activeText: '',
+            editorText: '',
+            bodyText: 'Voos baratos saindo de Belo Horizonte para todo o Brasil. Rodapé.',
+          };
+        }
+        return null;
+      }) as any,
+    };
+
+    const result = await runAssistantInteraction({
+      ollamaClient: mockClient,
+      prompt: 'pesquise voo',
+      model: 'test-model',
+      deps,
+    });
+
+    // A verificação DEVE falhar pois o campo de texto está vazio, sem falso positivo
+    expect(result.execution[0].verification?.outcome).toBe('failed');
+    expect(result.execution[0].verification?.detail).toContain('não foi confirmado no campo de entrada');
+    expect(result.success).toBe(false);
+  });
+
+  it('captures focus crop (Lupa Visual) on retry when a click command fails verification', async () => {
+    const chatRequests: any[] = [];
+    const responses = [
+      // Tentativa 1: clica fora do alvo
+      {
+        reply: 'Clicando no calendário',
+        commands: [{ type: 'click', data: { x: 688, y: 129 } }],
+        plan: [{ id: '1', description: 'Avançar mês', action: 'click', status: 'pending', successCriteria: 'Mês alterado' }],
+      },
+      // Tentativa 2: recebe a lupa visual e corrige o clique
+      {
+        reply: 'Corrigindo clique com a lupa visual',
+        commands: [{ type: 'clickId', data: { id: 32 } }],
+        plan: [{ id: '1', description: 'Avançar mês', action: 'clickId', status: 'pending', successCriteria: 'Mês alterado' }],
+      },
+    ];
+    let respIdx = 0;
+
+    const mockClient = {
+      chat: vi.fn(async (req: any) => {
+        chatRequests.push(req);
+        return {
+          response: JSON.stringify(responses[Math.min(respIdx++, responses.length - 1)]),
+        };
+      }),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+
+    const { deps } = createDeps();
+    deps.navigationTimeoutMs = 1;
+    let evalCount = 0;
+    deps.browserManager = {
+      evaluate: vi.fn(async (expr: string) => {
+        if (expr.includes('document.readyState')) return 'complete';
+        if (expr.includes('window.location.href')) return 'https://example.com';
+        if (expr.includes('nodeCount')) {
+          evalCount++;
+          // Tentativa 1 não altera nada (inconclusivo/falha), tentativa 2 altera o DOM
+          return { nodeCount: evalCount > 2 ? 150 : 100 };
+        }
+        return null;
+      }) as any,
+      captureScreenshot: vi.fn(async () => 'full-page-screenshot'),
+      captureFocusCrop: vi.fn(async (center: { x: number; y: number }, size?: number) => `cropped-focus-${center.x}-${center.y}`),
+    };
+
+    let visualCheckCount = 0;
+    deps.localModels = {
+      verifyVisualOutcome: vi.fn(async () => {
+        visualCheckCount++;
+        // Tentativa 1: Visual Critic constata que o clique falhou
+        if (visualCheckCount === 1) {
+          return { success: false, observation: 'O calendário permaneceu inalterado' };
+        }
+        return { success: true, observation: 'Mês alterado com sucesso' };
+      }),
+    } as any;
+
+    const result = await runAssistantInteraction({
+      ollamaClient: mockClient,
+      prompt: 'mude o mês',
+      model: 'test-model',
+      deps,
+    });
+
+    // captureFocusCrop deve ter sido acionado após a falha da tentativa 1 nas coordenadas (688, 129)
+    expect(deps.browserManager.captureFocusCrop).toHaveBeenCalledWith({ x: 688, y: 129 }, 320);
+    // O segundo request ao chat deve conter a imagem de visão geral E a imagem de zoom
+    expect(chatRequests.length).toBeGreaterThan(1);
+    const secondReq = chatRequests[1];
+    expect(secondReq.images).toContain('full-page-screenshot');
+    expect(secondReq.images).toContain('cropped-focus-688-129');
+    expect(secondReq.messages[0].content).toContain('LUPA VISUAL DE ALTA PRECISÃO');
+  });
+
   it('advances multi-step plan even when model omits mode: execute_plan and plan array in subsequent turns', async () => {
     const responses = [
       // Passo 1: modelo retorna plano inicial com 2 passos

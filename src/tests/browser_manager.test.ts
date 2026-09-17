@@ -182,4 +182,42 @@ describe('BrowserManager', () => {
       expect.objectContaining({ awaitPromise: true, returnByValue: true }),
     );
   });
+
+  it('captureFocusCrop delegates to focusCropProvider when configured', async () => {
+    const manager = new BrowserManager();
+    const provider = vi.fn(async () => 'base64cropdata');
+    manager.setFocusCropProvider(provider);
+
+    const result = await manager.captureFocusCrop({ x: 500, y: 300 }, 320);
+    expect(provider).toHaveBeenCalledWith({ x: 500, y: 300 }, 320);
+    expect(result).toBe('base64cropdata');
+  });
+
+  it('captureFocusCrop falls back to CDP clip screenshot when provider is absent', async () => {
+    const client = makeClient({
+      Page: {
+        enable: vi.fn(async () => undefined) as any,
+        captureScreenshot: vi.fn(async () => ({ data: 'cdp-cropped-png' })) as any,
+      },
+    });
+    listMock.mockResolvedValue([pageTarget]);
+    connectMock.mockResolvedValue(client);
+
+    const manager = new BrowserManager({ maxConnectAttempts: 1 });
+    await manager.connect();
+
+    const result = await manager.captureFocusCrop({ x: 400, y: 200 }, 300);
+    expect(client.Page.captureScreenshot).toHaveBeenCalledWith({
+      format: 'png',
+      clip: {
+        x: 250, // 400 - 150
+        y: 50,  // 200 - 150
+        width: 300,
+        height: 300,
+        scale: 1,
+      },
+    });
+    expect(result).toBe('cdp-cropped-png');
+  });
 });
+
