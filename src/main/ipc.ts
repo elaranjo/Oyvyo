@@ -14,6 +14,7 @@ import {
   getBrowserTabs,
   setPanelWidth,
   getPanelWidth,
+  updateAllTabsBounds,
   getToolbarHeight,
   setToolbarHeight,
   TOOLBAR_HEIGHT,
@@ -239,42 +240,16 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       setToolbarHeight(toolbarHeight);
     }
 
-    const tab = getActiveTab();
-    const mainWindow = getMainWindow();
-    if (tab && mainWindow) {
-      const windowBounds = mainWindow.getContentBounds();
-      const th = getToolbarHeight();
-
-      const newBounds = {
-        x: 0,
-        y: th,
-        width: windowBounds.width - panelWidth,
-        height: windowBounds.height - th,
-      };
-
-      tab.view.setBounds(newBounds);
-      return { success: true };
-    }
-    return { success: false };
+    updateAllTabsBounds();
+    return { success: true };
   });
 
   // Handler to update BrowserView bounds when toolbar height changes dynamically
   ipcMain.handle('browser-set-toolbar-height', async (_event, height: number) => {
     if (typeof height === 'number' && height > 0) {
       setToolbarHeight(height);
-      const tab = getActiveTab();
-      const mainWindow = getMainWindow();
-      if (tab && mainWindow) {
-        const windowBounds = mainWindow.getContentBounds();
-        const newBounds = {
-          x: 0,
-          y: height,
-          width: windowBounds.width - getPanelWidth(),
-          height: windowBounds.height - height,
-        };
-        tab.view.setBounds(newBounds);
-        return { success: true };
-      }
+      updateAllTabsBounds();
+      return { success: true };
     }
     return { success: false };
   });

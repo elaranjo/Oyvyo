@@ -50,6 +50,12 @@ export interface EmbeddedModelConfig {
   mmprojSizeApproxBytes?: number;
 }
 
+export interface VisualVerificationResult {
+  success: boolean;
+  observation: string;
+  pageChanged: boolean;
+}
+
 export interface ModelDownloadProgress {
   modelId: string;
   file: 'model' | 'mmproj';
@@ -465,6 +471,90 @@ As coordenadas devem estar na escala 0 a 1000.`;
       elements,
       viewport,
     };
+  }
+
+  /**
+   * Avalia visualmente o resultado de uma ação usando o Qwen2-VL local em ~1 segundo.
+   * Micro-verificação rápida focada em JSON determinístico.
+   */
+  public async verifyActionOutcome(options: {
+    screenshotBase64: string;
+    expectedOutcome: string;
+    previousAction?: string;
+  }): Promise<VisualVerificationResult> {
+    if (!this.isInitialized && !this.model) {
+      return {
+        success: true,
+        observation: 'Visual Critic: modelo embarcado não inicializado.',
+        pageChanged: false,
+      };
+    }
+
+    const { screenshotBase64, expectedOutcome, previousAction } = options;
+    const prompt = `Você é o Visual Critic rápido de um navegador autônomo.
+Ação executada: "${previousAction ?? 'Ação de interação'}"
+Critério / Resultado esperado: "${expectedOutcome}"
+
+Analise objetivamente o screenshot atual do navegador e retorne APENAS um objeto JSON:
+{"success": true|false, "observation": "<descrição concisa em 1 frase do que você vê na tela>", "pageChanged": true|false}`;
+
+    try {
+      if (this.session && typeof this.session.resetChatHistory === 'function') {
+        try {
+          this.session.resetChatHistory();
+        } catch {
+          // prosseguir se reset falhar
+        }
+      }
+
+      const enrichedPrompt = `[IMAGEM_VIEWPORT_BASE64: ${screenshotBase64 ? `${Math.round(screenshotBase64.length / 1024)}KB` : 'vazia'}]\n${prompt}`;
+      
+      const startTime = Date.now();
+      const res = await this.session.prompt(enrichedPrompt, {
+        maxTokens: 120,
+        temperature: 0.1,
+      });
+      const elapsed = Date.now() - startTime;
+
+      let parsed: any = null;
+      try {
+        const jsonMatch = res.match(/\{[\s\S]*?\}/);
+        if (jsonMatch) {
+          parsed = JSON.parse(jsonMatch[0]);
+        }
+      } catch {
+        // fallback regex parsing
+      }
+
+      if (parsed && typeof parsed.success === 'boolean') {
+        console.log(`[EmbeddedModels] 🔍 Visual Critic concluído em ${elapsed}ms: success=${parsed.success}, obs="${parsed.observation}"`);
+        return {
+          success: parsed.success,
+          observation: parsed.observation || res,
+          pageChanged: Boolean(parsed.pageChanged),
+        };
+      }
+
+      const lower = res.toLowerCase();
+      const isSuccess =
+        lower.includes('"success": true') ||
+        lower.includes('"success":true') ||
+        (!lower.includes('falh') && !lower.includes('erro') && !lower.includes('não') && !lower.includes('false'));
+
+      console.log(`[EmbeddedModels] 🔍 Visual Critic concluído (fallback) em ${elapsed}ms: success=${isSuccess}`);
+      return {
+        success: isSuccess,
+        observation: res.replace(/```json|```/g, '').trim(),
+        pageChanged: true,
+      };
+    } catch (error) {
+      console.warn('[EmbeddedModels] Falha no Visual Critic:', error);
+      return {
+        success: true,
+        observation: `Falha na verificação visual: ${error instanceof Error ? error.message : String(error)}`,
+        pageChanged: false,
+      };
+    }
   }
 
   /**

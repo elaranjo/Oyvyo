@@ -33,6 +33,7 @@ import {
   getActiveTab,
   getBrowserTabs,
   getPanelWidth,
+  updateAllTabsBounds,
   registerTabsRuntime,
   getToolbarHeight,
   TOOLBAR_HEIGHT,
@@ -213,18 +214,7 @@ async function createMainWindow(): Promise<void> {
 
   // Update BrowserView bounds when window is resized
   mainWindow.on('resize', () => {
-    const tab = getActiveTab();
-    if (tab && mainWindow) {
-      const windowBounds = mainWindow.getContentBounds();
-      const th = getToolbarHeight();
-
-      tab.view.setBounds({
-        x: 0,
-        y: th,
-        width: windowBounds.width - getPanelWidth(),
-        height: windowBounds.height - th,
-      });
-    }
+    updateAllTabsBounds();
   });
 
   mainWindow.on('closed', () => {

@@ -255,6 +255,11 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
             evaluate: (expression: string) => manager.evaluate(expression),
             waitForStability: () => manager.waitForStability(),
             captureScreenshot: () => manager.captureScreenshot(),
+            startPageStateWatcher: () => manager.startPageStateWatcher(),
+            checkPageStateDivergence: () => manager.checkPageStateDivergence(),
+            resetPageStateDivergence: () => manager.resetPageStateDivergence(),
+            stopPageStateWatcher: () => manager.stopPageStateWatcher(),
+            setExpectedNavigation: (url?: string) => manager.setExpectedNavigation(url),
           }
           : undefined,
       },

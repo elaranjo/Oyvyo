@@ -85,8 +85,41 @@ export function getPanelWidth(): number {
   return currentPanelWidth;
 }
 
+export function updateAllTabsBounds(): void {
+  const mainWindow = getMainWindow();
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+
+  const windowBounds = mainWindow.getContentBounds();
+  const th = getToolbarHeight();
+  const newBounds = {
+    x: 0,
+    y: th,
+    width: Math.max(0, windowBounds.width - currentPanelWidth),
+    height: Math.max(0, windowBounds.height - th),
+  };
+
+  for (const tab of browserTabs.values()) {
+    try {
+      if (tab.view && !tab.view.webContents.isDestroyed()) {
+        tab.view.setBounds(newBounds);
+      }
+    } catch (err) {
+      console.warn('[Tabs] Failed to set bounds on tab:', tab.id, err);
+    }
+  }
+
+  if (overlayView && !overlayView.webContents.isDestroyed()) {
+    try {
+      overlayView.setBounds(newBounds);
+    } catch (err) {
+      console.warn('[Tabs] Failed to set bounds on overlay view:', err);
+    }
+  }
+}
+
 export function setPanelWidth(width: number): void {
   currentPanelWidth = width;
+  updateAllTabsBounds();
 }
 
 export function getActiveTab(): BrowserTab | null {
@@ -250,6 +283,16 @@ export function createTab(url: string = 'https://www.google.com'): string {
   browserTabs.set(tabId, tab);
   mainWindow.addBrowserView(view);
 
+  // Ensure newly created tab immediately respects the current panel width and toolbar height
+  const windowBounds = mainWindow.getContentBounds();
+  const th = getToolbarHeight();
+  view.setBounds({
+    x: 0,
+    y: th,
+    width: Math.max(0, windowBounds.width - currentPanelWidth),
+    height: Math.max(0, windowBounds.height - th),
+  });
+
   // Listen for loading events
   view.webContents.on('did-start-loading', () => {
     tab.isLoading = true;
@@ -259,12 +302,12 @@ export function createTab(url: string = 'https://www.google.com'): string {
     }
   });
 
-  // Impedir que scripts da página web redimensionem a janela do navegador
+  // Impedir terminantemente que scripts da página web redimensionem a janela do navegador
   view.webContents.on('dom-ready', () => {
     view.webContents.executeJavaScript(`
       try {
-        window.resizeTo = () => {};
-        window.resizeBy = () => {};
+        Object.defineProperty(window, 'resizeTo', { value: () => {}, writable: false, configurable: false });
+        Object.defineProperty(window, 'resizeBy', { value: () => {}, writable: false, configurable: false });
       } catch {}
     `).catch(() => {});
   });
@@ -394,27 +437,22 @@ export function switchToTab(tabId: string): boolean {
       });
   }
 
-  // Position the BrowserView correctly, accounting for panel width and dynamic toolbar height
-  const bounds = mainWindow.getContentBounds();
-  const th = getToolbarHeight();
-  tab.view.setBounds({
-    x: 0,
-    y: th,
-    width: bounds.width - currentPanelWidth,
-    height: bounds.height - th,
-  });
+  // Position all BrowserViews correctly, accounting for panel width and dynamic toolbar height
+  updateAllTabsBounds();
 
   // Re-apply overlay if busy, as setBrowserView clears others
   if (tabsRuntime.isBusy()) {
     updateOverlayState(true);
   }
 
+  const bounds = mainWindow.getContentBounds();
+  const th = getToolbarHeight();
   // eslint-disable-next-line no-console
   console.log('[Tab] Switched to:', tabId, 'bounds:', {
     x: 0,
     y: th,
-    width: bounds.width - currentPanelWidth,
-    height: bounds.height - th,
+    width: Math.max(0, bounds.width - currentPanelWidth),
+    height: Math.max(0, bounds.height - th),
   }, 'panelWidth:', currentPanelWidth);
   return true;
 }

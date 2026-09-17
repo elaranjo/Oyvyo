@@ -7,7 +7,7 @@ import type { ModelClient } from './model_client';
 import { t } from '../i18n/i18n';
 import type { BrowserManager } from '../core/browser_manager';
 import { VisualPerceptionLayer } from './visual_perception';
-import type { EmbeddedModels } from './embedded_models';
+import type { EmbeddedModels, VisualVerificationResult } from './embedded_models';
 
 export interface LocalModelOptions {
   ollamaClient: ModelClient;
@@ -128,6 +128,67 @@ export class LocalModels {
       console.log(`[LocalModels] 👁️ Inspecionando tela via Qwen2-VL para query: "${query}"`);
       return this.embeddedModels.inspectScreen(screenshot, query, viewport);
     }
+    return null;
+  }
+
+  /**
+   * Avalia visualmente o resultado de uma ação usando o scout visual.
+   * Se houver modelo embarcado com GPU (Metal/CUDA), usa Qwen2-VL local.
+   * Se for uma máquina sem GPU (ex: notebook de trabalho), usa o provedor
+   * remoto/cloud configurado (Ollama, Gemini, Claude) ou cai graciosamente
+   * para a verificação por DOM sem sobrecarregar a CPU.
+   */
+  public async verifyVisualOutcome(options: {
+    expectedOutcome: string;
+    previousAction?: string;
+  }): Promise<VisualVerificationResult | null> {
+    if (!this.browserManager) return null;
+    const screenshot = await this.captureScreenshot();
+    if (!screenshot) return null;
+
+    // 1. Tenta modelo embarcado local (se já estiver carregado)
+    if (this.embeddedModels && typeof this.embeddedModels.verifyActionOutcome === 'function') {
+      const isInit = typeof (this.embeddedModels as any).getIsInitialized === 'function'
+        ? (this.embeddedModels as any).getIsInitialized()
+        : (this.embeddedModels as any).isInitialized;
+      if (isInit) {
+        return this.embeddedModels.verifyActionOutcome({
+          screenshotBase64: screenshot,
+          expectedOutcome: options.expectedOutcome,
+          previousAction: options.previousAction,
+        });
+      }
+    }
+
+    // 2. Fallback para provedor remoto/cloud se suportar análise de imagem
+    if (this.ollamaClient && typeof this.ollamaClient.analyzeImage === 'function') {
+      try {
+        const prompt = `Você é o verificador visual de automação web.
+Ação executada: "${options.previousAction ?? 'Ação de interação'}"
+Critério / Resultado esperado: "${options.expectedOutcome}"
+
+Analise o screenshot e retorne APENAS um JSON:
+{"success": true|false, "observation": "<descrição concisa>", "pageChanged": true|false}`;
+
+        const res = await this.ollamaClient.analyzeImage(screenshot, prompt);
+        const match = res.response.match(/\{[\s\S]*?\}/);
+        if (match) {
+          const parsed = JSON.parse(match[0]);
+          if (typeof parsed.success === 'boolean') {
+            return {
+              success: parsed.success,
+              observation: parsed.observation || res.response,
+              pageChanged: Boolean(parsed.pageChanged),
+            };
+          }
+        }
+      } catch (err) {
+        console.warn('[LocalModels] Fallback de verificação visual remota falhou:', err);
+      }
+    }
+
+    // 3. Em máquinas sem GPU e sem visão remota, retorna null para que a
+    // verificação determinística por DOM (0ms, 0% GPU) valide o resultado.
     return null;
   }
 

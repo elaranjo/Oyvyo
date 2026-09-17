@@ -1,5 +1,5 @@
 import type { ActionAgent, ActionCommand } from '../agents/action_agent';
-import type { BrowserManager } from '../core/browser_manager';
+import type { BrowserManager, PageStateDivergence } from '../core/browser_manager';
 import type { ModelClient } from './model_client';
 import type { LocalModels } from './local_models';
 import type { PageUnderstandingService } from './page_understanding_service';
@@ -483,6 +483,33 @@ async function verifyCommand(
       };
     }
 
+    // Visual Critic com Qwen2-VL: Se o resultado de DOM for inconclusivo ou indefinido,
+    // consultamos o modelo de visão embarcado para validação rápida (~800ms).
+    if ((!verification || verification.outcome === 'inconclusive') && deps.localModels) {
+      try {
+        const visualCheck = await deps.localModels.verifyVisualOutcome({
+          previousAction: `${command.type}: ${JSON.stringify(command.data)}`,
+          expectedOutcome: `Confirmar se o comando ${command.type} alterou a interface, abriu modal/menu ou preencheu o campo de forma visível`,
+        });
+        if (visualCheck) {
+          console.log(`[VisualCritic] 🔍 Verificação rápida via Qwen2-VL:`, visualCheck);
+          if (visualCheck.success) {
+            verification = {
+              outcome: 'passed',
+              detail: `[Visual Critic Qwen2-VL] Confirmado: ${visualCheck.observation}`,
+            };
+          } else {
+            verification = {
+              outcome: 'failed',
+              detail: `[Visual Critic Qwen2-VL] Não confirmado: ${visualCheck.observation}`,
+            };
+          }
+        }
+      } catch (vcErr) {
+        console.warn('[VisualCritic] Erro ao consultar Visual Critic:', vcErr);
+      }
+    }
+
     return {
       result: verification,
       currentUrl: typeof currentUrl === 'string' ? currentUrl : previousUrl ?? undefined,
@@ -692,12 +719,18 @@ export interface AssistantExecutionDeps {
   browserManager?: Pick<BrowserManager, 'evaluate'> & {
     waitForStability?: () => Promise<void>;
     captureScreenshot?: () => Promise<string | undefined>;
+    startPageStateWatcher?: () => Promise<boolean>;
+    checkPageStateDivergence?: () => Promise<PageStateDivergence>;
+    resetPageStateDivergence?: () => Promise<void>;
+    stopPageStateWatcher?: () => Promise<void>;
+    setExpectedNavigation?: (url?: string) => void;
   };
   progress?: AssistantProgressCallback;
   navigationTimeoutMs?: number;
   authorizeCommand?: (command: ActionCommand) => Promise<{ allowed: boolean; reason?: string }>;
   isCancelled?: () => boolean;
   pageUnderstanding?: PageUnderstandingService;
+  localModels?: LocalModels;
 }
 
 export interface AssistantInteractionResult {
@@ -763,18 +796,60 @@ async function executeCommands(
     }
   }
 
-  for (let index = 0; index < commands.length; index += 1) {
-    const command = commands[index];
-    const previousUrlForVerification = lastKnownUrl;
-    const summary: CommandExecutionSummary = {
-      command,
-      result: 'success',
-      attempt,
-      startedAt: Date.now(),
-    };
-    await waitForDomReady(deps);
-    progress?.({ type: 'commandStart', index, total, command, attempt });
-    const isClick = command.type === 'click' || command.type === 'clickId';
+  if (deps.browserManager?.startPageStateWatcher) {
+    await deps.browserManager.startPageStateWatcher().catch(() => false);
+    await deps.browserManager.resetPageStateDivergence?.().catch(() => {});
+  }
+
+  try {
+    for (let index = 0; index < commands.length; index += 1) {
+      const command = commands[index];
+      const previousUrlForVerification = lastKnownUrl;
+      const summary: CommandExecutionSummary = {
+        command,
+        result: 'success',
+        attempt,
+        startedAt: Date.now(),
+      };
+
+      // Se houver um comando anterior no mesmo lote, verificar se o estado da página divergiu
+      if (index > 0 && deps.browserManager?.checkPageStateDivergence) {
+        const divergence: PageStateDivergence = await deps.browserManager.checkPageStateDivergence().catch(() => ({ diverged: false }));
+        if (divergence.diverged) {
+          deps.log({
+            event: 'page-state-diverged',
+            reason: divergence.reason,
+            command,
+            index,
+          });
+          console.warn(`[AgentResponse] ⚠️ Estado da página divergiu antes do comando ${index + 1}/${total}: ${divergence.reason}. Interrompendo para correção de rota!`);
+          summary.result = 'error';
+          summary.error = `[CORREÇÃO DE ROTA]: Estado da página mudou durante a execução (${divergence.reason ?? 'Mudança inesperada de modal ou navegação'}).`;
+          summary.finishedAt = Date.now();
+          summary.toolResult = {
+            id: `tool-${attempt}-${index + 1}-${summary.startedAt}`,
+            command,
+            status: 'failed',
+            attempt,
+            startedAt: summary.startedAt ?? Date.now(),
+            finishedAt: summary.finishedAt,
+            error: summary.error,
+            evidence: [{ kind: 'dom', detail: divergence.reason ?? 'Mudança inesperada no estado da página.' }],
+          };
+          summaries.push(summary);
+          progress?.({ type: 'commandEnd', index, total, summary, attempt });
+          await deps.browserManager.resetPageStateDivergence?.().catch(() => {});
+          break;
+        }
+      }
+
+      if (command.type === 'navigate' && deps.browserManager?.setExpectedNavigation) {
+        deps.browserManager.setExpectedNavigation((command.data as any)?.url);
+      }
+
+      await waitForDomReady(deps);
+      progress?.({ type: 'commandStart', index, total, command, attempt });
+      const isClick = command.type === 'click' || command.type === 'clickId';
     const isTextSubmit =
       (command.type === 'replaceText' || command.type === 'type') &&
       Boolean((command.data as { submit?: boolean }).submit);
@@ -873,6 +948,11 @@ async function executeCommands(
     };
     progress?.({ type: 'commandEnd', index, total, summary, attempt });
   }
+  } finally {
+    if (deps.browserManager?.stopPageStateWatcher) {
+      await deps.browserManager.stopPageStateWatcher().catch(() => {});
+    }
+  }
 
   return summaries;
 }
@@ -888,6 +968,9 @@ export async function runAssistantInteraction(options: {
   localModels?: LocalModels;
 }): Promise<AssistantInteractionResult> {
   const { ollamaClient, prompt, model, deps, localModels } = options;
+  if (localModels && !deps.localModels) {
+    deps.localModels = localModels;
+  }
   const providerName = options.providerName ?? 'ollama';
   const basePrompt = prompt;
   // O primeiro contexto contém IDs visuais válidos apenas para a primeira
@@ -1275,8 +1358,13 @@ ${guidance}`;
         };
       }
 
-      // Falha na execução/verificação.
+      // Falha na execução/verificação ou interrupção por mudança de estado da página.
       const summary = summarizeExecution(execution);
+      const stateInterrupted = execution.find((item) => item.error?.includes('[CORREÇÃO DE ROTA]'));
+      if (stateInterrupted) {
+        console.log(`[AssistantResponse] 🔄 Ativando Correção de Rota dinâmica devido a: ${stateInterrupted.error}`);
+      }
+
       if (attempt < maxAttempts) {
         deps.progress?.({ type: 'retry', reason: summary, attempt: attempt + 1 });
         const failedVerifications = execution
@@ -1284,12 +1372,15 @@ ${guidance}`;
           .map(item => `${item.command.type}: ${item.verification?.detail}`)
           .join(' | ');
 
-        const enhancedSummary = failedVerifications
-          ? `${summary}
-Detalhes específicos: ${failedVerifications}`
+        let enhancedSummary = failedVerifications
+          ? `${summary}\nDetalhes específicos: ${failedVerifications}`
           : summary;
 
-        const isIdRelated = failedVerifications.includes('ID') || summary.includes('ID') || summary.includes('clickId') || summary.includes('Visual element');
+        if (stateInterrupted) {
+          enhancedSummary = `${stateInterrupted.error}\nA execução dos comandos restantes desta etapa foi abortada preventivamente para que você reavalie a nova interface com os elementos atualizados e reprograme o plano.`;
+        }
+
+        const isIdRelated = failedVerifications.includes('ID') || summary.includes('ID') || summary.includes('clickId') || summary.includes('Visual element') || Boolean(stateInterrupted);
         const useFallbackReferences = isIdRelated || attempt + 1 >= 2;
         const refreshedPageContext = await buildPageContextBlock(useFallbackReferences);
         promptForAttempt = buildRetryPrompt(continuationBasePrompt, attempt + 1, enhancedSummary, refreshedPageContext);

@@ -243,6 +243,10 @@ export class ActionAgent {
   private async performCommand(command: ActionCommand): Promise<void> {
     let lastAction: string = command.type;
 
+    if ((command as any).type === 'resize' || (command as any).type === 'windowResize') {
+      throw new Error('[ActionAgent] Window resizing is strictly forbidden.');
+    }
+
     // Ensure CDP connection is alive before attempting actions
     if (this.browserManager) {
       await this.browserManager.ensureConnection();

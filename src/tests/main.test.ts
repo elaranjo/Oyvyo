@@ -85,7 +85,7 @@ vi.mock('electron', () => ({
 
 // --- Module state resets --------------------------------------------------
 import { coerceSettings, applyAgentSettings, registerSettingsRuntime, getSettingsCache } from '../main/settings';
-import { createTab, switchToTab, closeTab, getBrowserTabs, getActiveTabId, registerTabsRuntime } from '../main/tabs';
+import { createTab, switchToTab, closeTab, getBrowserTabs, getActiveTabId, registerTabsRuntime, setPanelWidth } from '../main/tabs';
 
 function resetMocks() {
   vi.clearAllMocks();
@@ -251,5 +251,39 @@ describe('tabs module', () => {
 
     expect(getActiveTabId()).toBe(secondId);
     expect(mockMainWindow.setTopBrowserView).toHaveBeenLastCalledWith(mockBrowserViewCtor.mock.results[1].value);
+  });
+
+  it('updates bounds for all tabs (both active and inactive) when panel width changes', () => {
+    const firstId = createTab('https://one.example');
+    const secondId = createTab('https://two.example');
+    switchToTab(secondId);
+
+    const firstView = getBrowserTabs().get(firstId)!.view;
+    const secondView = getBrowserTabs().get(secondId)!.view;
+
+    // Initially window width is 1200, toolbar 124, panel 0
+    expect(secondView.setBounds).toHaveBeenCalledWith({
+      x: 0,
+      y: 124,
+      width: 1200,
+      height: 676,
+    });
+
+    // Open agent panel with width 400
+    setPanelWidth(400);
+
+    // Both views (active and inactive) must have bounds adjusted to width = 1200 - 400 = 800
+    expect(firstView.setBounds).toHaveBeenLastCalledWith({
+      x: 0,
+      y: 124,
+      width: 800,
+      height: 676,
+    });
+    expect(secondView.setBounds).toHaveBeenLastCalledWith({
+      x: 0,
+      y: 124,
+      width: 800,
+      height: 676,
+    });
   });
 });

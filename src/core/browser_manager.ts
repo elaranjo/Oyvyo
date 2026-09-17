@@ -18,6 +18,13 @@ export interface TargetHint {
   targetId?: string;
 }
 
+export interface PageStateDivergence {
+  diverged: boolean;
+  reason?: string;
+  type?: 'modal_appeared' | 'navigation_unexpected' | 'alert_appeared' | 'dom_disruption';
+  timestamp?: number;
+}
+
 /**
  * BrowserManager wraps chrome-remote-interface to provide dynamic access
  * to the DevTools Protocol target that agents operate on, supporting active tab
@@ -32,6 +39,8 @@ export class BrowserManager {
   private readonly port: number;
   private readonly maxConnectAttempts: number;
   private readonly connectRetryDelayMs: number;
+  private lastWatchedUrl?: string;
+  private expectedNavigationUrl?: string;
 
   constructor(options: BrowserManagerOptions = {}) {
     this.host = options.host ?? 'localhost';
@@ -568,6 +577,177 @@ export class BrowserManager {
       this.waitForDomMutations({ silenceMs: options.mutationSilenceMs ?? 200 }),
     ]);
     await this.waitForLayoutStability(800);
+  }
+
+  public setExpectedNavigation(url?: string): void {
+    this.expectedNavigationUrl = url;
+  }
+
+  /**
+   * Inicia o monitoramento ativo de mutações estruturais e modais na página web.
+   */
+  public async startPageStateWatcher(): Promise<boolean> {
+    const client = await this.ensureConnection();
+    if (!client) return false;
+
+    try {
+      this.lastWatchedUrl = await this.evaluate<string>('window.location.href');
+      await this.evaluate(`
+        (() => {
+          try {
+            if (window.__aetherStateWatcher) {
+              window.__aetherStateWatcher.disconnect();
+            }
+
+            window.__aetherPageState = {
+              diverged: false,
+              reason: null,
+              type: null,
+              timestamp: Date.now()
+            };
+
+            const isModalOrAlert = (el) => {
+              if (!el || el.nodeType !== 1) return null;
+              const role = el.getAttribute ? el.getAttribute('role') : null;
+              if (role === 'dialog' || role === 'alertdialog' || role === 'alert') {
+                const text = (el.innerText || el.textContent || '').trim().slice(0, 80);
+                return 'Novo elemento com role="' + role + '" detectado' + (text ? ': "' + text + '"' : '');
+              }
+              const ariaModal = el.getAttribute ? el.getAttribute('aria-modal') : null;
+              if (ariaModal === 'true') {
+                const text = (el.innerText || el.textContent || '').trim().slice(0, 80);
+                return 'Modal acessível (aria-modal="true") detectado' + (text ? ': "' + text + '"' : '');
+              }
+              const classList = el.className && typeof el.className === 'string' ? el.className.toLowerCase() : '';
+              if (classList.includes('modal') || classList.includes('popup') || classList.includes('toast-error') || classList.includes('swal2') || classList.includes('reactmodal')) {
+                if (el.offsetWidth > 40 && el.offsetHeight > 40) {
+                  const text = (el.innerText || el.textContent || '').trim().slice(0, 80);
+                  return 'Possível modal/overlay/popup detectado' + (text ? ': "' + text + '"' : '');
+                }
+              }
+              return null;
+            };
+
+            const observer = new MutationObserver((mutations) => {
+              for (const m of mutations) {
+                for (const node of m.addedNodes) {
+                  if (node.nodeType === 1) {
+                    const reason = isModalOrAlert(node);
+                    if (reason) {
+                      window.__aetherPageState = {
+                        diverged: true,
+                        reason: reason,
+                        type: reason.includes('alert') ? 'alert_appeared' : 'modal_appeared',
+                        timestamp: Date.now()
+                      };
+                      return;
+                    }
+                    const modalChild = node.querySelector && node.querySelector('[role="dialog"], [role="alert"], [aria-modal="true"], .modal, .popup');
+                    if (modalChild) {
+                      const childReason = isModalOrAlert(modalChild);
+                      if (childReason) {
+                        window.__aetherPageState = {
+                          diverged: true,
+                          reason: childReason,
+                          type: childReason.includes('alert') ? 'alert_appeared' : 'modal_appeared',
+                          timestamp: Date.now()
+                        };
+                        return;
+                      }
+                    }
+                  }
+                }
+              }
+            });
+
+            const root = document.documentElement || document.body;
+            if (root) {
+              observer.observe(root, {
+                childList: true,
+                subtree: true,
+              });
+            }
+
+            window.__aetherStateWatcher = observer;
+            return true;
+          } catch {
+            return false;
+          }
+        })()
+      `);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Consulta se o estado da página divergiu (novo modal, redirecionamento ou popup).
+   */
+  public async checkPageStateDivergence(): Promise<PageStateDivergence> {
+    const client = await this.ensureConnection();
+    if (!client) return { diverged: false };
+
+    try {
+      // 1. Checa mudança de URL inesperada
+      const currentUrl = await this.evaluate<string>('window.location.href');
+      if (currentUrl && this.lastWatchedUrl && currentUrl !== this.lastWatchedUrl) {
+        if (!this.expectedNavigationUrl || !currentUrl.includes(this.expectedNavigationUrl)) {
+          return {
+            diverged: true,
+            type: 'navigation_unexpected',
+            reason: `Navegação de página não esperada detectada de "${this.lastWatchedUrl}" para "${currentUrl}".`,
+            timestamp: Date.now(),
+          };
+        }
+      }
+
+      // 2. Checa mutações críticas no DOM (modais, alertas, popups)
+      const pageState = await this.evaluate<PageStateDivergence>('window.__aetherPageState || { diverged: false }');
+      if (pageState && pageState.diverged) {
+        return pageState;
+      }
+
+      return { diverged: false };
+    } catch {
+      return { diverged: false };
+    }
+  }
+
+  /**
+   * Reseta os alertas de divergência para continuar ou recomeçar a execução.
+   */
+  public async resetPageStateDivergence(): Promise<void> {
+    try {
+      this.lastWatchedUrl = await this.evaluate<string>('window.location.href');
+      this.expectedNavigationUrl = undefined;
+      await this.evaluate(`
+        if (window.__aetherPageState) {
+          window.__aetherPageState = { diverged: false, reason: null, type: null, timestamp: Date.now() };
+        }
+      `);
+    } catch {
+      // ignore
+    }
+  }
+
+  /**
+   * Desconecta o observador de mutações de estado da página.
+   */
+  public async stopPageStateWatcher(): Promise<void> {
+    try {
+      this.lastWatchedUrl = undefined;
+      this.expectedNavigationUrl = undefined;
+      await this.evaluate(`
+        if (window.__aetherStateWatcher) {
+          window.__aetherStateWatcher.disconnect();
+          delete window.__aetherStateWatcher;
+        }
+        delete window.__aetherPageState;
+      `);
+    } catch {
+      // ignore
+    }
   }
 
   public async disconnect(): Promise<void> {
