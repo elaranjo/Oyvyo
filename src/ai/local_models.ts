@@ -1,17 +1,19 @@
 /**
  * Gerenciador de modelos locais para o navegador Ybytu
- * Fornece interfaces para carregar e usar modelos Gemma3 e Qwen3 localmente
+ * Fornece interfaces para carregar e usar modelos de visão e planejamento
  */
 
 import type { ModelClient } from './model_client';
 import { t } from '../i18n/i18n';
 import type { BrowserManager } from '../core/browser_manager';
 import { VisualPerceptionLayer } from './visual_perception';
+import type { EmbeddedModels } from './embedded_models';
 
 export interface LocalModelOptions {
   ollamaClient: ModelClient;
   browserManager?: BrowserManager;
   visualPerception?: VisualPerceptionLayer; // Shared instance from main.ts
+  embeddedModels?: EmbeddedModels;
   models?: {
     perception?: string;
     planning?: string;
@@ -58,8 +60,7 @@ export class LocalModels {
   private ollamaClient: ModelClient;
   private browserManager?: BrowserManager;
   private visualPerception?: VisualPerceptionLayer;
-  // Os modelos efetivos vêm da configuração; vazio significa usar o default
-  // do client somente em testes/compatibilidade, nunca um modelo inventado.
+  private embeddedModels?: EmbeddedModels;
   private visionModel = '';
   private planningModel = '';
   private isInitialized = false;
@@ -67,9 +68,9 @@ export class LocalModels {
   constructor(options: LocalModelOptions) {
     this.ollamaClient = options.ollamaClient;
     this.browserManager = options.browserManager;
+    this.embeddedModels = options.embeddedModels;
 
     // CRITICAL: Use shared instance passed from main.ts, DO NOT create new instance!
-    // Creating multiple instances breaks getElementById because marks are stored per-instance
     if (options.visualPerception) {
       this.visualPerception = options.visualPerception;
       console.log(t('localmodels.using_shared_vp'));
@@ -101,13 +102,42 @@ export class LocalModels {
   }
 
   /**
+   * Registra ou atualiza a referência aos modelos embarcados.
+   */
+  public setEmbeddedModels(embeddedModels: EmbeddedModels): void {
+    this.embeddedModels = embeddedModels;
+  }
+
+  /**
+   * Inspeciona uma região ou elemento específico na tela usando o scout visual (Qwen2-VL).
+   */
+  public async inspectScreen(query: string): Promise<any> {
+    if (!this.browserManager) return null;
+    const screenshot = await this.captureScreenshot();
+    if (!screenshot) return null;
+
+    const viewport = await this.browserManager.evaluate<{ width: number; height: number }>(`(() => ({
+      width: window.innerWidth,
+      height: window.innerHeight
+    }))()`) || { width: 1280, height: 800 };
+
+    if (this.embeddedModels && typeof this.embeddedModels.inspectScreen === 'function') {
+      if (typeof (this.embeddedModels as any).getIsInitialized === 'function' && !(this.embeddedModels as any).getIsInitialized()) {
+        await this.embeddedModels.initialize().catch(() => false);
+      }
+      console.log(`[LocalModels] 👁️ Inspecionando tela via Qwen2-VL para query: "${query}"`);
+      return this.embeddedModels.inspectScreen(screenshot, query, viewport);
+    }
+    return null;
+  }
+
+  /**
    * Verifica se os modelos necessários estão disponíveis localmente
    */
   public async initialize(): Promise<boolean> {
     try {
-      // Verificar se o Ollama está disponível e tem os modelos necessários
       if (!this.ollamaClient) {
-          console.warn(t('localmodels.ollama_not_available_simulated'));
+        console.warn(t('localmodels.ollama_not_available_simulated'));
         this.isInitialized = true;
         return true;
       }
@@ -115,8 +145,7 @@ export class LocalModels {
       this.isInitialized = true;
       return true;
     } catch (error) {
-        console.error(t('localmodels.initializing_error'), error);
-      // Mesmo com erro, marcamos como inicializado para usar modo simulado
+      console.error(t('localmodels.initializing_error'), error);
       this.isInitialized = true;
       return true;
     }
@@ -131,7 +160,6 @@ export class LocalModels {
     }
 
     try {
-      // Garantir estabilização da página antes da captura e marcação
       if (typeof this.browserManager.waitForStability === 'function') {
         try {
           await this.browserManager.waitForStability();
@@ -140,14 +168,10 @@ export class LocalModels {
         }
       }
 
-      // Extrair texto visível da página
       const visibleText = await this.extractVisibleText();
-
-      // Obter título e URL da página
       const title = await this.browserManager.evaluate<string>('document.title');
       const url = await this.browserManager.evaluate<string>('window.location.href');
 
-      // Obter dimensões de scroll
       const scrollInfo = await this.browserManager.evaluate<{
         scrollTop: number;
         scrollHeight: number;
@@ -158,26 +182,53 @@ export class LocalModels {
         viewportHeight: window.innerHeight
       }))()`);
 
-      // A primeira evidência precisa ser limpa. Marcadores são uma camada de
-      // grounding para execução, não devem contaminar a leitura da página.
       if (this.visualPerception && typeof this.visualPerception.unmarkElements === 'function') {
         await this.visualPerception.unmarkElements();
       }
       const screenshot = await this.captureScreenshot();
       console.log(`[LocalModels] Screenshot capturado: ${screenshot ? `${Math.round(screenshot.length / 1024)} KB base64` : 'nenhum (fallback texto)'}`);
 
-      // Só depois da captura limpa criamos referências executáveis efêmeras.
-      // Quando há visão nativa, os IDs ficam internos e não poluem a imagem; os
-      // marcadores vermelhos visíveis são fallback para providers sem visão.
+      // Se tivermos modelo embarcado (Qwen2-VL), garantir inicialização sob demanda se necessário
+      if (screenshot && this.embeddedModels) {
+        const isInit = typeof (this.embeddedModels as any).getIsInitialized === 'function'
+          ? (this.embeddedModels as any).getIsInitialized()
+          : (this.embeddedModels as any).isInitialized;
+        if (!isInit && typeof this.embeddedModels.initialize === 'function') {
+          await this.embeddedModels.initialize().catch((err) => {
+            console.warn('[LocalModels] Falha ao inicializar modelo embarcado sob demanda:', err);
+            return false;
+          });
+        }
+      }
+
+      const isEmbeddedReady = Boolean(
+        screenshot &&
+        this.embeddedModels &&
+        (typeof (this.embeddedModels as any).getIsInitialized === 'function'
+          ? (this.embeddedModels as any).getIsInitialized()
+          : (this.embeddedModels as any).isInitialized) &&
+        typeof this.embeddedModels.analyzeImage === 'function'
+      );
+
+      // Prioridade: O scout visual embarcado (Qwen2-VL) é o motor primário de visão computacional!
+      let visionClient: ModelClient | null = null;
+      if (isEmbeddedReady) {
+        visionClient = this.embeddedModels!;
+        console.log('[LocalModels] 👁️ Usando scout visual embarcado (Qwen2-VL) como provedor primário de visão');
+      } else if (screenshot && typeof this.ollamaClient?.analyzeImage === 'function') {
+        visionClient = this.ollamaClient;
+        console.log('[LocalModels] Usando cliente secundário de visão para análise da página');
+      }
+
+      const hasNativeVision = Boolean(visionClient);
+
       let markedElements: any[] = [];
-      const hasNativeVision = Boolean(screenshot && typeof this.ollamaClient?.analyzeImage === 'function');
       if (this.visualPerception) {
         markedElements = await this.visualPerception.markInteractiveElements({
           renderMarkers: !hasNativeVision,
         });
       }
 
-      // Construir prompt para o modelo de visão com contexto visual
       const prompt = `
         Analise esta página web:
         
@@ -203,38 +254,50 @@ export class LocalModels {
 
       let description = '';
 
-      if (this.ollamaClient) {
+      if (visionClient) {
         try {
-          // Provider com visão nativa (Claude/Gemini/Ollama multimodal) recebe a imagem;
-          // senão, cai no fluxo texto-só.
-          if (screenshot && typeof this.ollamaClient.analyzeImage === 'function') {
-            const result = await this.ollamaClient.analyzeImage(
-              screenshot,
-              prompt,
-              this.visionModel || undefined,
-            );
-            description = result.response;
-          } else {
-            // Um provider texto-só não pode receber um prompt de visão: isso
-            // causa inferência longa/bloqueante e não produz evidência visual.
-            // O PageUnderstanding já extrai o texto de forma determinística.
-            description = `Página "${title}" analisada pelo conteúdo renderizado; provider sem suporte a visão. Use o texto e a estrutura da página como fallback.`;
-          }
+          const result = await visionClient.analyzeImage!(
+            screenshot!,
+            prompt,
+            this.visionModel || undefined,
+          );
+          description = result.response;
+          console.log(`[LocalModels] ✅ Percepção visual gerada (${description.length} caracteres)`);
         } catch (modelError) {
+          console.warn('[LocalModels] Falha na análise de visão com o cliente primário:', modelError);
+          // Se o modelo embarcado falhou e existe outro cliente com visão, tentar fallback
+          if (
+            visionClient === this.embeddedModels &&
+            this.ollamaClient &&
+            typeof this.ollamaClient.analyzeImage === 'function'
+          ) {
+            try {
+              console.log('[LocalModels] Tentando fallback para cliente de visão alternativo...');
+              const fallbackResult = await this.ollamaClient.analyzeImage(
+                screenshot!,
+                prompt,
+                this.visionModel || undefined,
+              );
+              description = fallbackResult.response;
+            } catch (fallbackError) {
+              console.warn(t('localmodels.ollama_error_fallback'), fallbackError);
+              description = `Página "${title}" com conteúdo visível extraído.`;
+            }
+          } else {
             console.warn(t('localmodels.ollama_error_fallback'), modelError);
-          description = `Página "${title}" com conteúdo visível extraído.`;
+            description = `Página "${title}" com conteúdo visível extraído.`;
+          }
         }
       } else {
-        description = `Página "${title}" com conteúdo visível extraído.`;
+        description = `Página "${title}" analisada pelo conteúdo renderizado; provider sem suporte a visão. Use o texto e a estrutura da página como fallback.`;
       }
 
-      // Processar e estruturar a resposta
       return {
         description: sanitizeVisualDescription(description),
         observation: {
-          source: screenshot && typeof this.ollamaClient?.analyzeImage === 'function' ? 'vision' : 'text-fallback',
+          source: hasNativeVision ? 'vision' : 'text-fallback',
           screenshotCaptured: Boolean(screenshot),
-          confidence: screenshot && typeof this.ollamaClient?.analyzeImage === 'function' ? 0.8 : 0.25,
+          confidence: hasNativeVision ? 0.8 : 0.25,
           visibleText,
         },
         elements: markedElements.map((el: any) => ({
@@ -256,27 +319,21 @@ export class LocalModels {
             height: el.rect.height
           } : undefined
         })),
-        searchResults: [], // Legacy field kept empty to satisfy interface for now, or remove if interface allows
+        searchResults: [],
         mainContent: visibleText.substring(0, 500)
       };
     } catch (error) {
-        console.error(t('localmodels.analyzing_error'), error);
+      console.error(t('localmodels.analyzing_error'), error);
       return null;
     }
   }
 
-  /**
-   * Captura screenshot da página atual (PNG base64, sem prefixo data:).
-   */
   private async captureScreenshot(): Promise<string | null> {
     if (!this.browserManager) return null;
     const data = await this.browserManager.captureScreenshot();
     return data ?? null;
   }
 
-  /**
-   * Extrai texto visível da página atual
-   */
   private async extractVisibleText(): Promise<string> {
     if (!this.browserManager) return '';
 
@@ -291,7 +348,6 @@ export class LocalModels {
       return '';
     }
   }
-
 }
 
 export default LocalModels;

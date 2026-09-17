@@ -28,6 +28,15 @@ contextBridge.exposeInMainWorld('electronBrowser', {
   // Model providers
   listProviderModels: (provider?: string) =>
     ipcRenderer.invoke('provider-list-models', provider),
+  getEmbeddedModelStatus: (modelId?: string) =>
+    ipcRenderer.invoke('embedded-model-status', modelId),
+  downloadEmbeddedModel: (modelId?: string) =>
+    ipcRenderer.invoke('embedded-model-download', modelId),
+  onEmbeddedModelProgress: (callback: (data: any) => void) => {
+    const handler = (_event: any, data: any) => callback(data);
+    ipcRenderer.on('embedded-model-progress', handler);
+    return () => ipcRenderer.removeListener('embedded-model-progress', handler);
+  },
 
   // Settings
   getSettings: () => ipcRenderer.invoke('settings-get'),

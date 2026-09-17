@@ -27,6 +27,7 @@ export function classifyCommand(command: ActionCommand): CommandRisk {
   const explicitlySensitive = 'data' in command && Boolean((command.data as { sensitive?: boolean } | undefined)?.sensitive);
   switch (command.type) {
     case 'checkCDP':
+    case 'inspectScreen':
     case 'hover':
     case 'move':
     case 'scroll':

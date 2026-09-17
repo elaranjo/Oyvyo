@@ -85,7 +85,7 @@ export const TabBar: React.FC<TabBarProps> = ({
                 }}
                 title={t('tabs.closeTitle')}
               >
-                <Icon name="close" size={14} />
+                <Icon name="close" size={12} />
               </button>
             </div>
           );
@@ -93,7 +93,7 @@ export const TabBar: React.FC<TabBarProps> = ({
       </div>
       <div className="tab-bar__drag-spacer" />
       <button className="tab-bar__new-tab" onClick={onNewTab} title={t('tabs.newTitle')}>
-        <Icon name="plus" size={18} />
+        <Icon name="plus" size={14} />
       </button>
     </div>
   );

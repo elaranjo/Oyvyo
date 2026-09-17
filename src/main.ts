@@ -287,31 +287,22 @@ async function initialiseAgents(): Promise<void> {
   const visualPerception = new VisualPerceptionLayer(browserManager);
   const pageUnderstanding = new PageUnderstandingService(browserManager);
 
-  // Inicializar modelos locais
-  // Inicializar seletor de resultados
+  // Inicializar modelos embarcados
+  const embeddedModels = new EmbeddedModels({});
 
   const localModels = new LocalModels({
     ollamaClient: getActiveModelClient() ?? ollamaClient,
     browserManager,
-
     visualPerception,
+    embeddedModels,
     models: {
       perception: settingsCache.models.perception,
       planning: settingsCache.models.planning,
     },
   });
 
-  // Re-inicializar ActionAgent com o resultSelector se necessário (ou via setter/opção)
-  // Como as opções são passadas na criação e o resultSelector precisa do actionAgent,
-  // e o actionAgent opcionalmente precisa do resultSelector, o padrão de inicialização
-  // precisa de atenção. O ActionAgent já recebe resultSelector nas opções.
-
-  // Vamos atualizar o bootstrapping para garantir que o actionAgent tenha o resultSelector
   // Re-inicializar ActionAgent com dependências
   actionAgent.visualPerception = visualPerception;
-
-  // Inicializar modelos embarcados
-  const embeddedModels = new EmbeddedModels({});
 
   // Inicializar modelos
   try {

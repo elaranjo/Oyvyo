@@ -259,6 +259,16 @@ export function createTab(url: string = 'https://www.google.com'): string {
     }
   });
 
+  // Impedir que scripts da página web redimensionem a janela do navegador
+  view.webContents.on('dom-ready', () => {
+    view.webContents.executeJavaScript(`
+      try {
+        window.resizeTo = () => {};
+        window.resizeBy = () => {};
+      } catch {}
+    `).catch(() => {});
+  });
+
   view.webContents.on('did-stop-loading', () => {
     tab.isLoading = false;
     const win = getMainWindow();

@@ -150,11 +150,11 @@ function generateAliases(iconName: string): string[] {
 // Função para criar um SVG simples para um ícone de aba
 function createTabIcon(isClose: boolean): string {
   if (isClose) {
-    return `<svg viewBox="0 0 24 24" fill="none" stroke="#00BCD4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M18 6L6 18M6 6l12 12" />
     </svg>`;
   } else {
-    return `<svg viewBox="0 0 24 24" fill="none" stroke="#00BCD4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M12 5v14M5 12h14" />
     </svg>`;
   }
@@ -192,6 +192,7 @@ async function readSvgFile(filePath: string): Promise<string> {
     .replace(/inkscape:[^=]*="[^"]*"/g, '') // Remove todos os atributos inkscape
     .replace(/sodipodi:[^=]*="[^"]*"/g, '') // Remove todos os atributos sodipodi
     .replace(/style="[^"]*"/g, '') // Remove atributos de estilo
+    .replace(/stroke="#[0-9a-fA-F]{3,6}"/gi, 'stroke="currentColor"') // Assegura uso de currentColor
     .replace(/stroke-width/g, 'strokeWidth')
     .replace(/stroke-linecap/g, 'strokeLinecap')
     .replace(/stroke-linejoin/g, 'strokeLinejoin')

@@ -39,8 +39,10 @@ export class HumanInteraction {
           const isEditable = (el) => Boolean(el && (
             ('value' in el && !['hidden', 'button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'image', 'range', 'color'].includes((el.type || '').toLowerCase())) ||
             el.isContentEditable ||
-            el.getAttribute('role') === 'textbox' ||
-            (el.hasAttribute('contenteditable') && el.getAttribute('contenteditable') !== 'false')
+            el.getAttribute?.('role') === 'textbox' ||
+            (el.hasAttribute?.('contenteditable') && el.getAttribute?.('contenteditable') !== 'false') ||
+            el.classList?.contains('ql-editor') ||
+            el.closest?.('[contenteditable="true"], [role="textbox"], .ql-editor, .editor-content')
           ));
 
           if (!isEditable(active)) {
@@ -71,11 +73,12 @@ export class HumanInteraction {
             }
             return metadata;
           }
-          if (active.isContentEditable || active.getAttribute('role') === 'textbox' || (active.hasAttribute('contenteditable') && active.getAttribute('contenteditable') !== 'false')) {
-            metadata.length = active.textContent?.length ?? 0;
+          const editableTarget = active.closest?.('[contenteditable="true"], [role="textbox"], .ql-editor, .editor-content') || active;
+          if (editableTarget.isContentEditable || editableTarget.getAttribute?.('role') === 'textbox' || (editableTarget.hasAttribute?.('contenteditable') && editableTarget.getAttribute?.('contenteditable') !== 'false')) {
+            metadata.length = editableTarget.textContent?.length ?? 0;
             try {
               const range = document.createRange();
-              range.selectNodeContents(active);
+              range.selectNodeContents(editableTarget);
               const sel = window.getSelection();
               if (sel) {
                 sel.removeAllRanges();
@@ -94,10 +97,6 @@ export class HumanInteraction {
     const payload = evaluation.result?.value as
       | { success: boolean; length: number; selected?: boolean }
       | undefined;
-
-    if (payload && !payload.success) {
-      return false;
-    }
 
     if (payload?.selected && payload.length > 0) {
       // Se selecionou tudo via DOM, um único Backspace limpa o campo instantaneamente
@@ -138,6 +137,7 @@ export class HumanInteraction {
       }).catch(() => {});
     }
 
+    // Sempre executa a digitação do texto no elemento focado
     await this.typeText(text);
     return true;
   }

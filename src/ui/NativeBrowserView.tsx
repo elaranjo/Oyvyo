@@ -223,7 +223,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
             title={t('browser.back')}
             disabled={isLocked}
           >
-            <Icon name="back" size={20} />
+            <Icon name="back" size={16} />
           </button>
           <button
             className="browser-view__nav-button"
@@ -231,7 +231,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
             title={t('browser.forward')}
             disabled={isLocked}
           >
-            <Icon name="forward" size={20} />
+            <Icon name="forward" size={16} />
           </button>
           <button
             className={`browser-view__nav-button ${isActiveTabLoading ? 'browser-view__nav-button--loading' : ''}`}
@@ -239,14 +239,14 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
             title={isActiveTabLoading ? 'Carregando...' : t('browser.refresh')}
             disabled={isLocked}
           >
-            <Icon name="refresh" size={20} className={isActiveTabLoading ? 'icon--spin' : ''} />
+            <Icon name="refresh" size={16} className={isActiveTabLoading ? 'icon--spin' : ''} />
           </button>
           <button
             className="browser-view__nav-button browser-view__devtools-button"
             onClick={handleToggleDevTools}
             title={t('browser.devtools')}
           >
-            <Icon name="devtools" size={20} />
+            <Icon name="devtools" size={16} />
           </button>
           {onNavigate && (
             <>
@@ -258,7 +258,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
                 }}
                 title={t('browser.aiAssistant')}
               >
-                <Icon name="sparkles" size={20} />
+                <Icon name="sparkles" size={16} />
               </button>
             </>
           )}

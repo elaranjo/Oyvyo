@@ -53,9 +53,56 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [modelsError, setModelsError] = useState<string>('');
   const [showBookmarksBar, setShowBookmarksBar] = useState<boolean>(() => BookmarkManager.isBarVisible());
+  const [visionStatus, setVisionStatus] = useState<'installed' | 'missing' | 'partial'>('missing');
+  const [visionProgress, setVisionProgress] = useState<number>(0);
+  const [isDownloadingVision, setIsDownloadingVision] = useState(false);
 
-  // Modelos vêm sempre do provider ativo (nunca hard-coded); refaz ao trocar
-  // provider ou chave.
+  // Monitorar status do modelo de visão embarcado
+  useEffect(() => {
+    const api = (window as any).electronBrowser;
+    if (!api?.getEmbeddedModelStatus) return;
+
+    api.getEmbeddedModelStatus('qwen2-vl-2b').then((res: any) => {
+      if (res?.available && res?.status) {
+        setVisionStatus(res.status);
+      }
+    });
+
+    if (api?.onEmbeddedModelProgress) {
+      const unsub = api.onEmbeddedModelProgress((progress: any) => {
+        if (progress?.percentage !== undefined) {
+          setVisionProgress(progress.percentage);
+          if (progress.status === 'downloading') {
+            setIsDownloadingVision(true);
+          } else if (progress.status === 'completed') {
+            setIsDownloadingVision(false);
+            setVisionStatus('installed');
+          } else if (progress.status === 'error') {
+            setIsDownloadingVision(false);
+          }
+        }
+      });
+      return () => unsub();
+    }
+  }, []);
+
+  const handleDownloadVisionModel = async () => {
+    const api = (window as any).electronBrowser;
+    if (!api?.downloadEmbeddedModel || isDownloadingVision) return;
+    setIsDownloadingVision(true);
+    setVisionProgress(0);
+    try {
+      const res = await api.downloadEmbeddedModel('qwen2-vl-2b');
+      if (res?.success) {
+        setVisionStatus('installed');
+      }
+    } catch {
+      // erro tratado via listener de progresso
+    } finally {
+      setIsDownloadingVision(false);
+    }
+  };
+
   useEffect(() => {
     const api = (window as any).electronBrowser;
     if (!api?.listProviderModels) return;
@@ -264,7 +311,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       {/* Bookmarks Section */}
       <fieldset>
         <legend>{t('settings.bookmarks.title')}</legend>
-        <label style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: '8px', cursor: 'pointer', marginBottom: '1rem' }}>
+        <label className="settings-panel__checkbox-label">
           <input
             type="checkbox"
             checked={showBookmarksBar}
@@ -273,13 +320,13 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               setShowBookmarksBar(visible);
               BookmarkManager.setBarVisible(visible);
             }}
-            style={{ width: '18px', height: '18px', cursor: 'pointer' }}
           />
-          <span style={{ userSelect: 'none' }}>{t('settings.bookmarks.showBar')}</span>
+          <span>{t('settings.bookmarks.showBar')}</span>
         </label>
         <button
+          type="button"
           onClick={handleAddTestBookmarks}
-          style={{ marginBottom: '1rem' }}
+          style={{ marginBottom: '6px' }}
         >
           {t('settings.import.addTests')}
         </button>
@@ -312,16 +359,21 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               />
             </label>
             <button
+              type="button"
               onClick={handleImport}
               disabled={!selectedBrowser || importing}
-              style={{ marginTop: '0.5rem' }}
+              style={{ marginTop: '4px' }}
             >
               {importing ? t('settings.import.importing') : t('settings.import.button')}
             </button>
-            {importStatus && <p style={{ marginTop: '0.5rem', color: importStatus.includes('Error') || importStatus.includes('Erro') ? '#ff3b30' : '#34c759' }}>{importStatus}</p>}
+            {importStatus && (
+              <p style={{ marginTop: '4px', fontSize: '0.78rem', color: importStatus.includes('Error') || importStatus.includes('Erro') ? '#e53e3e' : '#2e7d32' }}>
+                {importStatus}
+              </p>
+            )}
           </>
         ) : (
-          <p>{t('settings.import.noBrowser')}</p>
+          <p className="settings-panel__section-desc">{t('settings.import.noBrowser')}</p>
         )}
       </fieldset>
 
@@ -395,12 +447,51 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         )}
 
         {modelsError && (
-          <p style={{ color: '#ff3b30', fontSize: '0.85em' }}>{modelsError}</p>
+          <p style={{ color: '#ff3b30', fontSize: '0.78rem', marginTop: '2px' }}>{modelsError}</p>
         )}
       </fieldset>
+
+      <fieldset>
+        <legend>{t('settings.vision.title')}</legend>
+        <p className="settings-panel__section-desc">
+          {t('settings.vision.description')}
+        </p>
+        <div className="settings-vision-card">
+          <div>
+            <span className="settings-vision-status-label">Status: </span>
+            <span className={`settings-vision-badge settings-vision-badge--${isDownloadingVision ? 'downloading' : visionStatus}`}>
+              {isDownloadingVision
+                ? t('settings.vision.status.downloading')
+                : visionStatus === 'installed'
+                ? t('settings.vision.status.installed')
+                : visionStatus === 'partial'
+                ? t('settings.vision.status.partial')
+                : t('settings.vision.status.missing')}
+            </span>
+          </div>
+          {visionStatus !== 'installed' && (
+            <button
+              type="button"
+              className="settings-vision-btn"
+              onClick={handleDownloadVisionModel}
+              disabled={isDownloadingVision}
+            >
+              {isDownloadingVision
+                ? t('settings.vision.downloading', { percentage: visionProgress })
+                : t('settings.vision.download')}
+            </button>
+          )}
+        </div>
+        {isDownloadingVision && (
+          <div className="settings-vision-progress">
+            <div className="settings-vision-progress-bar" style={{ width: `${visionProgress}%` }} />
+          </div>
+        )}
+      </fieldset>
+
       <fieldset>
         <legend>{t('settings.models.title')}</legend>
-        <p style={{ fontSize: '0.9em', color: '#666', marginBottom: '1rem' }}>
+        <p className="settings-panel__section-desc">
           {t('settings.models.description')}
         </p>
 
@@ -437,7 +528,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         ))}
 
         {availableModels.length === 0 && (
-          <div style={{ padding: '10px', background: '#f8f9fa', borderRadius: '4px', fontSize: '0.85em', marginTop: '10px' }}>
+          <div className="settings-panel__note">
             {t('settings.models.note')}
           </div>
         )}

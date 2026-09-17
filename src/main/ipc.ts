@@ -142,6 +142,36 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     }
   });
 
+  // Status e download do modelo de visão embarcado (Qwen2-VL)
+  ipcMain.handle('embedded-model-status', async (_event, modelId: string = 'qwen2-vl-2b') => {
+    const ext = getExtensions();
+    const embedded = ext?.embeddedModels;
+    if (!embedded) {
+      return { status: 'missing', available: false };
+    }
+    const status = embedded.getModelStatus(modelId);
+    return { status, available: true };
+  });
+
+  ipcMain.handle('embedded-model-download', async (_event, modelId: string = 'qwen2-vl-2b') => {
+    const ext = getExtensions();
+    const embedded = ext?.embeddedModels;
+    if (!embedded) {
+      return { success: false, error: 'Embedded models not initialized' };
+    }
+    const { DEFAULT_EMBEDDED_MODELS } = await import('../ai/embedded_models');
+    const config = DEFAULT_EMBEDDED_MODELS[modelId];
+    if (!config) {
+      return { success: false, error: `Model ${modelId} not found in catalog` };
+    }
+    const win = getMainWindow();
+    (embedded as any).onDownloadProgress = (progress: any) => {
+      win?.webContents.send('embedded-model-progress', progress);
+    };
+    const success = await embedded.downloadModel(config);
+    return { success };
+  });
+
   // Configurações do agente sincronizadas entre UI e Main Process
   ipcMain.handle('settings-get', async () => {
     return { success: true, settings: getSettingsCache() };

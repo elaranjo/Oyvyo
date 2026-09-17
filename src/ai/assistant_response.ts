@@ -22,6 +22,7 @@ const ALLOWED_COMMAND_TYPES: ActionCommand['type'][] = [
   'goForward',
   'reload',
   'checkCDP',
+  'inspectScreen',
 ];
 
 /**
@@ -79,6 +80,7 @@ export const AGENT_RESPONSE_SCHEMA: Record<string, unknown> = {
               relative: { type: 'boolean' },
               button: { type: 'string', enum: ['left', 'right', 'middle'] },
               mode: { type: 'string', enum: ['AI', 'USER'] },
+              query: { type: 'string' },
             },
             additionalProperties: false,
           },
@@ -466,6 +468,11 @@ async function verifyCommand(
       verification = {
         outcome: 'passed',
         detail: `Tecla pressionada: ${(command.data as any).key}`,
+      };
+    } else if (command.type === 'inspectScreen') {
+      verification = {
+        outcome: 'passed',
+        detail: `Inspeção visual executada para: ${(command.data as any).query}`,
       };
     }
 
@@ -934,10 +941,8 @@ export async function runAssistantInteraction(options: {
           ctx += `BEGIN_VISUAL_PAGE_OBSERVATION\n${safeVisualObservation(analysis.description)}\nEND_VISUAL_PAGE_OBSERVATION\n`;
           ctx += 'IMPORTANTE: Navegação 100% visual via visão computacional, mouse e teclado virtuais. Interaja observando a imagem/tela e indicando as coordenadas (x, y) de cada controle.\n';
 
-          // Segundo nível de reforço / fallback: se as tentativas no modo visual falharam ou se o modelo é texto-só
-          const isTextOnly = analysis.observation?.source !== 'vision' || !analysis.description || analysis.description.length < 120;
-          if ((includeFallbackReferences || isTextOnly) && Array.isArray(analysis.elements) && analysis.elements.length > 0) {
-            ctx += '\n[PONTOS DE REFERÊNCIA AUXILIARES - REFORÇO APÓS FALHAS NO MODO VISUAL]\n';
+          if (Array.isArray(analysis.elements) && analysis.elements.length > 0) {
+            ctx += '\n[CONTROLES VISUAIS IDENTIFICADOS NA TELA - Use as coordenadas (x, y) ou ID correspondentes]:\n';
             analysis.elements.forEach((el: any) => {
               const markerId = Number.isInteger(el.id) ? el.id : Number(el.text);
               const rawLabel = (el.text && String(el.text) !== String(markerId) ? el.text : '') || el.ariaLabel || el.placeholder || el.name || '';
@@ -1456,7 +1461,7 @@ Se o passo ${completedSteps + 1} não requer comandos (ex.: um resumo), confirme
 
 export function buildSystemPrompt(): string {
   return `You are the Ybytu automation assistant, a 100% visual browser agent operating via computer vision, virtual mouse, and virtual keyboard. Output strictly minified JSON (no code fences, no additional prose) and nothing else. Keep the reply natural and conversational in Brazilian Portuguese. The JSON must follow this schema:
-{"reply":"<resposta curta em pt-br>","sceneDescription":"<descrição detalhada em pt-br do que você enxerga visualmente na tela>","targetElement":"<descrição em pt-br do elemento com o qual decidiu interagir e por quê>","plan":[{"id":"1","description":"<descrição>","action":"<ação>","status":"pending","successCriteria":"<critério>"}],"commands":[{"type":"navigate","data":{"url":"https://example.com"}},{"type":"click","data":{"x":450,"y":300}},{"type":"clickId","data":{"id":42}},{"type":"replaceText","data":{"text":"hello","x":450,"y":300,"submit":false}},{"type":"type","data":{"text":"hello","x":450,"y":300,"submit":false}},{"type":"scroll","data":{"amount":400}},{"type":"move","data":{"x":450,"y":300}},{"type":"keyPress","data":{"key":"Enter"}},{"type":"toggleMode","data":{"mode":"AI"}},{"type":"goBack"},{"type":"goForward"},{"type":"reload"},{"type":"checkCDP"}]}
+{"reply":"<resposta curta em pt-br>","sceneDescription":"<descrição detalhada em pt-br do que você enxerga visualmente na tela>","targetElement":"<descrição em pt-br do elemento com o qual decidiu interagir e por quê>","plan":[{"id":"1","description":"<descrição>","action":"<ação>","status":"pending","successCriteria":"<critério>"}],"commands":[{"type":"navigate","data":{"url":"https://example.com"}},{"type":"click","data":{"x":450,"y":300}},{"type":"clickId","data":{"id":42}},{"type":"replaceText","data":{"text":"hello","x":450,"y":300,"submit":false}},{"type":"type","data":{"text":"hello","x":450,"y":300,"submit":false}},{"type":"scroll","data":{"amount":400}},{"type":"move","data":{"x":450,"y":300}},{"type":"keyPress","data":{"key":"Enter"}},{"type":"toggleMode","data":{"mode":"AI"}},{"type":"inspectScreen","data":{"query":"search button"}},{"type":"goBack"},{"type":"goForward"},{"type":"reload"},{"type":"checkCDP"}]}
 
 CRITICAL VISUAL AGENT RULES:
 1. VISUAL INSPECTION (MANDATORY): Always populate "sceneDescription" with what you actually see in the provided screenshot (current page/URL context, headers, visible modals, content areas).
@@ -1465,8 +1470,9 @@ CRITICAL VISUAL AGENT RULES:
 4. For clicks, use {"type":"click","data":{"x":X,"y":Y}} or {"type":"clickId","data":{"id":N}} to interact with controls observed on screen.
 5. For typing or replacing text, use {"type":"replaceText","data":{"text":"...","x":X,"y":Y}} or {"type":"type","data":{"text":"...","x":X,"y":Y}} (or with {"id":N} or without coordinates if already focused).
 6. Use "submit":true only when the user's requested action requires submitting; otherwise keep "submit":false or omit it. If submission is needed, you may also click the visual submit/action button or press Enter with {"type":"keyPress","data":{"key":"Enter"}}.
-7. If the target area is not visible in the viewport, use {"type":"scroll","data":{"amount":400}} to scroll down.
-8. FORBIDDEN COMMANDS: Do not invent CSS selectors ("selector" does not exist). Always interact via coordinates (x, y) or visual IDs.
+7. If you need fine visual grounding or coordinate discovery on an ambiguous screen region, use {"type":"inspectScreen","data":{"query":"<elemento procurado>"}}.
+8. If the target area is not visible in the viewport, use {"type":"scroll","data":{"amount":400}} to scroll down.
+9. FORBIDDEN COMMANDS: Do not invent CSS selectors ("selector" does not exist). Always interact via coordinates (x, y) or visual IDs.
 
 Only include commands that are strictly required, in the exact order they must be executed. Omit unknown fields. Use an empty array for commands when no action is needed. The "plan" field is mandatory and should contain the high-level steps.
 

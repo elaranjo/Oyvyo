@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { EmbeddedModels, type EmbeddedModelOptions } from '../ai/embedded_models';
+import {
+  EmbeddedModels,
+  type EmbeddedModelOptions,
+  DEFAULT_EMBEDDED_MODELS,
+  parseQwenBoundingBoxes,
+} from '../ai/embedded_models';
 import type { ModelClient, ModelGenerateRequest } from '../ai/model_client';
 
 function makeInstance(modelsDir: string): EmbeddedModels {
@@ -17,13 +22,37 @@ describe('EmbeddedModels', () => {
     expect(typeof client.generate).toBe('function');
     expect(typeof client.chat).toBe('function');
     expect(typeof client.listModels).toBe('function');
-    // analyzeImage é opcional na interface; @node-llama-cpp v3 não tem multimodal.
-    expect(client.analyzeImage).toBeUndefined();
+    expect(typeof client.analyzeImage).toBe('function');
+  });
+
+  it('contains qwen2-vl-2b in DEFAULT_EMBEDDED_MODELS catalog with multimodal config', () => {
+    const qwen = DEFAULT_EMBEDDED_MODELS['qwen2-vl-2b'];
+    expect(qwen).toBeDefined();
+    expect(qwen.isMultimodal).toBe(true);
+    expect(qwen.modelFilename).toBe('qwen2-vl-2b-instruct-q4_k_m.gguf');
+    expect(qwen.mmprojFilename).toBe('mmproj-qwen2-vl-2b-instruct-f16.gguf');
+  });
+
+  it('detects model installation status correctly', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'embedded-status-'));
+    try {
+      const instance = makeInstance(dir);
+      expect(instance.getModelStatus('qwen2-vl-2b')).toBe('missing');
+
+      // Create base model only -> partial
+      fs.writeFileSync(path.join(dir, 'qwen2-vl-2b-instruct-q4_k_m.gguf'), '');
+      expect(instance.getModelStatus('qwen2-vl-2b')).toBe('partial');
+
+      // Create mmproj too -> installed
+      fs.writeFileSync(path.join(dir, 'mmproj-qwen2-vl-2b-instruct-f16.gguf'), '');
+      expect(instance.getModelStatus('qwen2-vl-2b')).toBe('installed');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('returns [] from listModels() when the models directory does not exist', async () => {
     const missingDir = path.join(os.tmpdir(), `embedded-models-${Date.now()}-missing`);
-    // Guard: the temp dir must really not exist.
     expect(fs.existsSync(missingDir)).toBe(false);
 
     const instance = makeInstance(missingDir);
@@ -62,10 +91,30 @@ describe('EmbeddedModels', () => {
     );
   });
 
-  it('does not attempt real initialization when only listModels/generate are exercised', async () => {
-    const instance = makeInstance(os.tmpdir());
+  it('parses JSON format Qwen2-VL bounding boxes into real pixel coordinates', () => {
+    const sampleOutput = `Here are the interactive elements:
+{"label": "Submit button", "box_2d": [100, 200, 150, 400]}
+{"label": "Search input", "box_2d": [50, 100, 80, 500]}`;
 
-    await instance.listModels();
-    await expect(instance.generate({ prompt: 'x' })).rejects.toThrow();
+    const viewport = { width: 1000, height: 800 };
+    const elements = parseQwenBoundingBoxes(sampleOutput, viewport);
+
+    expect(elements).toHaveLength(2);
+    expect(elements[0].label).toBe('Submit button');
+    // ymin=100 (10% of 800) = 80px, xmin=200 (20% of 1000) = 200px
+    expect(elements[0].pixelRect.y).toBe(80);
+    expect(elements[0].pixelRect.x).toBe(200);
+    expect(elements[0].center.x).toBe(300);
+    expect(elements[0].center.y).toBe(100);
+  });
+
+  it('parses token format <|box_start|>(ymin,xmin,ymax,xmax)<|box_end|> bounding boxes as fallback', () => {
+    const sampleOutput = `Target at <|box_start|>(500, 250, 600, 750)<|box_end|>`;
+    const viewport = { width: 1920, height: 1080 };
+    const elements = parseQwenBoundingBoxes(sampleOutput, viewport);
+
+    expect(elements).toHaveLength(1);
+    expect(elements[0].pixelRect.y).toBe(Math.round((500 / 1000) * 1080));
+    expect(elements[0].pixelRect.x).toBe(Math.round((250 / 1000) * 1920));
   });
 });

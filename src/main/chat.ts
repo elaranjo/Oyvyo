@@ -165,8 +165,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
       pageContext += `\nBEGIN_VISUAL_PAGE_OBSERVATION\n${visualDescription}\nEND_VISUAL_PAGE_OBSERVATION\n`;
       pageContext += 'IMPORTANTE: Navegação 100% visual via visão computacional, mouse e teclado virtuais. Interaja observando a tela e indicando as coordenadas (x, y) de cada controle.\n';
 
-      const isTextOnlyModel = pageAnalysis.observation?.source !== 'vision' || !pageAnalysis.description || pageAnalysis.description.length < 120;
-      if (isTextOnlyModel && pageAnalysis.elements && pageAnalysis.elements.length > 0) {
+      if (pageAnalysis.elements && pageAnalysis.elements.length > 0) {
         pageContext += `\nCONTROLES VISUAIS IDENTIFICADOS NA TELA (use as coordenadas x,y reais para direcionar o mouse com precisão):\n`;
         pageAnalysis.elements.forEach((el) => {
           const markerId = Number.isInteger(el.id) ? el.id : Number(el.text);

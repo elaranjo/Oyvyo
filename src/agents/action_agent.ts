@@ -114,6 +114,12 @@ export type ActionCommand =
       id: number;
       sensitive?: boolean;
     };
+  }
+  | {
+    type: 'inspectScreen';
+    data: {
+      query: string;
+    };
   };
 
 export interface ActionAgentOptions {
@@ -346,6 +352,7 @@ export class ActionAgent {
         }
 
         this.pointerPosition = { x: targetX, y: targetY };
+        await this.updateCursor(targetX, targetY, 'click');
         await this.humanInteraction.moveMouse(targetX, targetY);
         await this.humanInteraction.click(targetX, targetY, button);
         await new Promise((resolve) => setTimeout(resolve, 350));
@@ -373,6 +380,7 @@ export class ActionAgent {
         await this.visualPerception.visualizeClick(targetX, targetY);
 
         this.pointerPosition = { x: targetX, y: targetY };
+        await this.updateCursor(targetX, targetY, 'click');
         await this.humanInteraction.moveMouse(targetX, targetY);
         await this.humanInteraction.click(targetX, targetY, 'left');
         await new Promise((resolve) => setTimeout(resolve, 350));
@@ -495,6 +503,11 @@ export class ActionAgent {
         break;
       }
 
+      case 'inspectScreen': {
+        lastAction = `inspectScreen:${command.data.query}`;
+        break;
+      }
+
       default:
         console.warn('[ActionAgent] Unknown command received', command);
     }
@@ -520,11 +533,16 @@ export class ActionAgent {
         try {
           await this.browserManager.evaluate(`(() => {
             const hit = document.elementFromPoint(${targetX}, ${targetY});
-            const target = hit && (hit.closest?.('[contenteditable]:not([contenteditable="false"]), [role="textbox"], textarea, input') || hit);
-            if (target && typeof target.focus === 'function') {
-              try {
+            const target = hit && (hit.closest?.('[contenteditable]:not([contenteditable="false"]), [role="textbox"], textarea, input, .ql-editor, .editor-content, [data-placeholder]') || hit);
+            if (target) {
+              if (typeof target.focus === 'function') {
                 target.focus();
-                if (target.isContentEditable) {
+              }
+              if (typeof target.click === 'function') {
+                target.click();
+              }
+              if (target.isContentEditable) {
+                try {
                   const range = document.createRange();
                   range.selectNodeContents(target);
                   range.collapse(false);
@@ -533,8 +551,8 @@ export class ActionAgent {
                     sel.removeAllRanges();
                     sel.addRange(range);
                   }
-                }
-              } catch {}
+                } catch {}
+              }
             }
           })()`);
         } catch (err) {

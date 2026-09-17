@@ -596,6 +596,10 @@ export const App: React.FC = () => {
                   setPermissionRequest(null);
                 }
               }}
+              currentModel={{
+                provider: settings.provider,
+                model: settings.models.controller,
+              }}
             />
           )}
           {panelView === 'settings' && (

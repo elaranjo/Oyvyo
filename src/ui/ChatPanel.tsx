@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react';
 import Icon from './Icon';
-import TextInput from './TextInput';
 import { useTranslation } from './i18n';
 
 export interface ChatMessage {
@@ -34,6 +33,7 @@ export interface ChatPanelProps {
   onToggleThinking: () => void;
   permissionRequest?: { id: string; description: string; risk: string } | null;
   onPermissionDecision?: (approved: boolean) => void;
+  currentModel?: { provider: string; model: string };
 }
 
 export const ChatPanel: React.FC<ChatPanelProps> = ({
@@ -48,6 +48,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   onToggleThinking,
   permissionRequest,
   onPermissionDecision,
+  currentModel,
 }) => {
   const { t } = useTranslation();
   const [message, setMessage] = useState('');
@@ -57,7 +58,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     const el = textareaRef.current;
     if (el) {
       el.style.height = 'auto';
-      const newHeight = Math.min(Math.max(el.scrollHeight, 40), 160);
+      const newHeight = Math.min(Math.max(el.scrollHeight, 30), 140);
       el.style.height = `${newHeight}px`;
     }
   };
@@ -99,17 +100,16 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       : t('chat.mode.user');
   const connectionLabel = t(
     (`chat.connection.${connectionStatus}`) as
-      | 'chat.connection.connecting'
-      | 'chat.connection.open'
-      | 'chat.connection.closed'
-      | 'chat.connection.error',
+    | 'chat.connection.connecting'
+    | 'chat.connection.open'
+    | 'chat.connection.closed'
+    | 'chat.connection.error',
   );
 
   return (
     <section className="chat-panel">
       <header className="chat-panel__header">
         <div>
-          <h2>{t('chat.title')}</h2>
           <p className="chat-panel__status">
             <span className={`chat-panel__status-indicator chat-panel__status-indicator--${agentBusy ? 'busy' : 'idle'}`} />
             <span className="chat-panel__status-text">{statusLabel}</span>
@@ -123,6 +123,11 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           </p>
           <p className="chat-panel__meta">
             {t('chat.status.line', { status: connectionLabel, mode: modeLabel })}
+            {currentModel?.model && (
+              <span style={{ marginLeft: '8px', opacity: 0.85, fontSize: '0.9em' }}>
+                • <strong>{currentModel.provider}</strong>: {currentModel.model}
+              </span>
+            )}
           </p>
           {lastThinking && (
             <div className="chat-panel__thinking">
@@ -149,12 +154,34 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         ))}
       </div>
       {permissionRequest && (
-        <div className="chat-panel__permission" role="alertdialog">
-          <strong>Confirmação necessária</strong>
-          <span>{permissionRequest.description} (risco: {permissionRequest.risk})</span>
-          <div>
-            <button type="button" onClick={() => onPermissionDecision?.(false)}>Rejeitar</button>
-            <button type="button" onClick={() => onPermissionDecision?.(true)}>Aprovar</button>
+        <div className="chat-panel__permission" role="alertdialog" aria-labelledby="permission-heading">
+          <div className="chat-panel__permission-header">
+            <div className="chat-panel__permission-badge">
+              <span className="chat-panel__permission-icon" aria-hidden="true">🛡️</span>
+              <strong id="permission-heading" className="chat-panel__permission-title">
+                {t('chat.permission.title')}
+              </strong>
+            </div>
+            <span className={`chat-panel__permission-risk chat-panel__permission-risk--${(permissionRequest.risk || 'mutating').toLowerCase()}`}>
+              {t('chat.permission.risk', { risk: permissionRequest.risk })}
+            </span>
+          </div>
+          <p className="chat-panel__permission-desc">{permissionRequest.description}</p>
+          <div className="chat-panel__permission-actions">
+            <button
+              type="button"
+              className="chat-panel__permission-btn chat-panel__permission-btn--reject"
+              onClick={() => onPermissionDecision?.(false)}
+            >
+              {t('chat.permission.reject')}
+            </button>
+            <button
+              type="button"
+              className="chat-panel__permission-btn chat-panel__permission-btn--approve"
+              onClick={() => onPermissionDecision?.(true)}
+            >
+              {t('chat.permission.approve')}
+            </button>
           </div>
         </div>
       )}
@@ -178,7 +205,6 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               aria-label={t('chat.abort.button')}
             >
               <span className="chat-panel__abort-icon" />
-              <span>{t('chat.abort.button')}</span>
             </button>
           ) : (
             <button
@@ -242,10 +268,10 @@ const ChatMessageItem: React.FC<{ msg: ChatMessage }> = ({ msg }) => {
                   <span className="step-status">
                     {t(
                       `chat.plan.status.${step.status}` as
-                        | 'chat.plan.status.pending'
-                        | 'chat.plan.status.in_progress'
-                        | 'chat.plan.status.completed'
-                        | 'chat.plan.status.failed',
+                      | 'chat.plan.status.pending'
+                      | 'chat.plan.status.in_progress'
+                      | 'chat.plan.status.completed'
+                      | 'chat.plan.status.failed',
                     )}
                   </span>
                   <span className="step-criteria">
