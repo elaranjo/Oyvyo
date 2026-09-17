@@ -209,10 +209,14 @@ body {
   border: none;
   padding: 3px var(--space-sm) 0 var(--space-sm);
   gap: 4px;
-  padding-left: 78px;
+  padding-left: 78px; /* Reserved for macOS traffic light buttons */
   min-height: 38px;
   z-index: var(--z-navigation);
   width: 100%;
+}
+
+.app--non-mac .tab-bar {
+  padding-left: var(--space-sm); /* No empty space on Windows / Linux */
 }
 
 .tab-bar__drag-area {
@@ -224,6 +228,10 @@ body {
   -webkit-app-region: drag;
   pointer-events: none;
   z-index: 0;
+}
+
+.app--non-mac .tab-bar__drag-area {
+  left: 0; /* Cover full width on Windows / Linux */
 }
 
 .tab-bar__tabs {

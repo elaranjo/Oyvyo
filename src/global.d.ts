@@ -37,6 +37,8 @@ declare global {
             onCdpStatus: (callback: (data: { connected: boolean }) => void) => () => void;
             onPermissionRequest: (callback: (data: any) => void) => () => void;
             resolvePermission: (requestId: string, approved: boolean) => Promise<{ success: boolean }>;
+            platform?: string;
+            isMac?: boolean;
         };
     }
 }

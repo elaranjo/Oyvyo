@@ -515,9 +515,11 @@ export const App: React.FC = () => {
   const t = (key: Parameters<typeof translateForLocale>[1], params?: Record<string, string | number>) =>
     translateForLocale(settings.language, key, params);
 
+  const isMac = window.electronBrowser?.isMac ?? (typeof navigator !== 'undefined' && navigator.platform.toUpperCase().indexOf('MAC') >= 0);
+
   return (
     <I18nProvider locale={settings.language} onLocaleChange={handleLocaleChange}>
-      <div className="app">
+      <div className={`app ${isMac ? 'app--mac' : 'app--non-mac'}`}>
       {/* Browser View */}
       <div
         className="app__browser"

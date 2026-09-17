@@ -159,12 +159,17 @@ function recordConsent(status: 'granted' | 'revoked'): void {
 
 
 async function createMainWindow(): Promise<void> {
+  const isMac = process.platform === 'darwin';
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
     title: 'Ybytu — AI-Powered Web Browser',
-    titleBarStyle: 'hiddenInset', // Hide native title bar on macOS
-    trafficLightPosition: { x: 10, y: 10 }, // Position macOS window controls
+    ...(isMac
+      ? {
+          titleBarStyle: 'hiddenInset', // Hide native title bar on macOS
+          trafficLightPosition: { x: 10, y: 10 }, // Position macOS window controls
+        }
+      : {}),
     webPreferences: {
       sandbox: false,
       contextIsolation: true,

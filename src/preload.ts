@@ -91,4 +91,6 @@ contextBridge.exposeInMainWorld('electronBrowser', {
   },
   resolvePermission: (requestId: string, approved: boolean) =>
     ipcRenderer.invoke('agent-permission-resolve', { requestId, approved }),
+  platform: process.platform,
+  isMac: process.platform === 'darwin',
 });
