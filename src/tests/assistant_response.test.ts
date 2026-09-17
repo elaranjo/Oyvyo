@@ -798,4 +798,115 @@ describe('assistant_response helpers', () => {
     expect(result.parsed?.plan).toHaveLength(4);
     expect(result.parsed?.currentStep).toBe(4);
   });
+
+  it('handles atomic plan with intermediate verify/observe steps without commands', async () => {
+    const responses = [
+      {
+        reply: 'Iniciando: posicionando cursor no campo de busca',
+        mode: 'execute_plan',
+        plan: [
+          { id: '1', description: 'Mover cursor até o campo de busca', action: 'move', type: 'action', status: 'pending', successCriteria: 'cursor posicionado' },
+          { id: '2', description: 'Digitar termo no campo', action: 'type', type: 'action', status: 'pending', successCriteria: 'termo digitado' },
+          { id: '3', description: 'Pressionar Enter', action: 'keyPress', type: 'action', status: 'pending', successCriteria: 'enter pressionado' },
+          { id: '4', description: 'Avaliar resultados e localizar projeto hermes', action: 'verify', type: 'verify', status: 'pending', successCriteria: 'projeto hermes localizado' },
+          { id: '5', description: 'Clicar no link do projeto hermes', action: 'click', type: 'action', status: 'pending', successCriteria: 'página do projeto aberta' },
+          { id: '6', description: 'Avaliar tela e localizar aba variáveis', action: 'verify', type: 'verify', status: 'pending', successCriteria: 'aba variáveis visível' },
+          { id: '7', description: 'Clicar na aba variáveis', action: 'click', type: 'action', status: 'pending', successCriteria: 'aba variáveis aberta' },
+        ],
+        commands: [{ type: 'move', data: { x: 600, y: 400 } }],
+      },
+      {
+        reply: 'Passo 2: digitando hermes',
+        commands: [{ type: 'type', data: { text: 'hermes' } }],
+      },
+      {
+        reply: 'Passo 3: pressionando enter',
+        commands: [{ type: 'keyPress', data: { key: 'Enter' } }],
+      },
+      {
+        reply: 'Passo 4: Avaliei os resultados na tela. O projeto Hermes está visível na tabela em (x: 500, y: 300).',
+        sceneDescription: 'Resultados carregados com projeto Hermes em destaque',
+        commands: [],
+      },
+      {
+        reply: 'Passo 5: clicando no projeto hermes',
+        commands: [{ type: 'click', data: { x: 500, y: 300 } }],
+      },
+      {
+        reply: 'Passo 6: Avaliei a tela interna do projeto. A aba Variáveis está visível no menu secundário em (x: 300, y: 150).',
+        sceneDescription: 'Página do projeto Hermes carregada com menu de abas',
+        commands: [],
+      },
+      {
+        reply: 'Passo 7: clicando na aba variáveis',
+        commands: [{ type: 'click', data: { x: 300, y: 150 } }],
+      },
+    ];
+
+    const mockClient = {
+      chat: vi.fn(async () => ({ response: JSON.stringify(responses.shift()) })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+
+    const { deps, execute } = createDeps();
+    const result = await runAssistantInteraction({
+      ollamaClient: mockClient,
+      prompt: 'busque por hermes, avalie resultados, acesse o projeto e abra a aba de variáveis',
+      model: 'test-model',
+      deps,
+    });
+
+    expect(result.success).toBe(true);
+    expect(execute).toHaveBeenCalledTimes(5); // 5 comandos físicos (move, type, keyPress, click, click)
+    expect(result.parsed?.plan).toHaveLength(7);
+    expect(result.parsed?.currentStep).toBe(7);
+  });
+
+  it('dynamically replans remaining steps when model detects a new interface state', async () => {
+    const responses = [
+      {
+        reply: 'Iniciando passo 1: digitação',
+        mode: 'execute_plan',
+        plan: [
+          { id: '1', description: 'Digitar busca', action: 'type', status: 'pending', successCriteria: 'texto digitado' },
+          { id: '2', description: 'Avaliar resultados', action: 'verify', status: 'pending', successCriteria: 'resultado visível' },
+          { id: '3', description: 'Clicar no item', action: 'click', status: 'pending', successCriteria: 'item aberto' },
+        ],
+        commands: [{ type: 'type', data: { text: 'hermes' } }],
+      },
+      {
+        reply: 'Passo 2: avaliando resultados. O item está abaixo da dobra, preciso rolar a tela antes de clicar.',
+        replan: true,
+        plan: [
+          { id: '1', description: 'Rolar página para encontrar item', action: 'scroll', status: 'pending', successCriteria: 'página rolada' },
+          { id: '2', description: 'Clicar no item hermes', action: 'click', status: 'pending', successCriteria: 'item aberto' },
+        ],
+        commands: [{ type: 'scroll', data: { amount: 300 } }],
+      },
+      {
+        reply: 'Passo 3 (replanejado): clicando no item hermes visível agora',
+        commands: [{ type: 'click', data: { x: 500, y: 400 } }],
+      },
+    ];
+
+    const mockClient = {
+      chat: vi.fn(async () => ({ response: JSON.stringify(responses.shift()) })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+
+    const { deps, execute } = createDeps();
+    const result = await runAssistantInteraction({
+      ollamaClient: mockClient,
+      prompt: 'buscar e abrir item',
+      model: 'test-model',
+      deps,
+    });
+
+    expect(result.success).toBe(true);
+    expect(execute).toHaveBeenCalledTimes(3); // type, scroll, click
+    expect(result.parsed?.plan).toHaveLength(3); // 1 concluído + 2 novos replanejados
+    expect(result.parsed?.currentStep).toBe(3);
+  });
 });

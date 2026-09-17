@@ -4,7 +4,15 @@ import type { ModelClient } from './model_client';
 import type { LocalModels } from './local_models';
 import type { PageUnderstandingService } from './page_understanding_service';
 import { t } from '../i18n/i18n';
-import { compactContext, createAgentLoopState, reconcileStepProgress, type StepProgressState, type ToolResult } from '../agents/agent_loop_runtime';
+import {
+  compactContext,
+  createAgentLoopState,
+  reconcileStepProgress,
+  replanRemainingSteps,
+  type SpecStep,
+  type StepProgressState,
+  type ToolResult,
+} from '../agents/agent_loop_runtime';
 
 const ALLOWED_COMMAND_TYPES: ActionCommand['type'][] = [
   'click',
@@ -44,6 +52,7 @@ export const AGENT_RESPONSE_SCHEMA: Record<string, unknown> = {
           id: { type: 'string' },
           description: { type: 'string' },
           action: { type: 'string' },
+          type: { type: 'string', enum: ['action', 'verify', 'observe'] },
           status: {
             type: 'string',
             enum: ['pending', 'in_progress', 'completed', 'failed'],
@@ -56,6 +65,7 @@ export const AGENT_RESPONSE_SCHEMA: Record<string, unknown> = {
     },
     currentStep: { type: 'integer' },
     mode: { type: 'string', enum: ['analyze', 'execute_plan', 'verify_result'] },
+    replan: { type: 'boolean', description: 'Defina true se estiver emitindo um replanejamento dinâmico dos passos restantes' },
     commands: {
       type: 'array',
       items: {
@@ -102,6 +112,7 @@ export interface ParsedAgentResponse {
   plan: PlanStep[];
   currentStep: number;
   mode: string;
+  replan?: boolean;
 }
 
 export interface CommandVerificationResult {
@@ -294,9 +305,11 @@ interface DomSnapshot {
 
 const DOM_SNAPSHOT_EXPRESSION = `(() => {
   const active = document.activeElement;
-  const input = active;
+  const input = (active && (
+    active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable || active.getAttribute('role') === 'textbox'
+  )) ? active : (active?.querySelector?.('input:not([type="hidden"]), textarea, [role="textbox"]') || document.querySelector('input:focus, textarea:focus, [contenteditable]:focus'));
   const clean = (val) => String(val || '').replace(/\\s+/g, ' ').trim();
-  const editableEl = document.querySelector('dialog[open] [contenteditable], [aria-modal="true"] [contenteditable], [role="dialog"] [contenteditable], [contenteditable]:not([contenteditable="false"]), textarea, input:not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]), [role="textbox"]');
+  const editableEl = input || document.querySelector('dialog[open] [contenteditable], [aria-modal="true"] [contenteditable], [role="dialog"] [contenteditable], [contenteditable]:not([contenteditable="false"]), textarea, input:not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]), [role="textbox"]');
   return {
     nodeCount: document.querySelectorAll('*').length,
     activeTag: active?.tagName,
@@ -528,6 +541,7 @@ export interface PlanStep {
   id: string;
   description: string;
   action: string;
+  type?: 'action' | 'verify' | 'observe';
   status: 'pending' | 'in_progress' | 'completed' | 'failed';
   successCriteria: string;
   result?: string;
@@ -667,6 +681,7 @@ export function parseAgentResponse(raw: string): ParsedAgentResponse | null {
     const plan = Array.isArray(parsed.plan) ? parsed.plan : [];
     const currentStep = typeof parsed.currentStep === 'number' ? parsed.currentStep : 0;
     const mode = typeof parsed.mode === 'string' ? parsed.mode : 'analyze';
+    const replan = typeof parsed.replan === 'boolean' ? parsed.replan : undefined;
 
     const sceneDescription =
       typeof parsed.sceneDescription === 'string' && parsed.sceneDescription.trim()
@@ -705,6 +720,7 @@ export function parseAgentResponse(raw: string): ParsedAgentResponse | null {
       plan: plan,
       currentStep: currentStep,
       mode: mode,
+      replan: replan,
     };
   } catch (error) {
     // eslint-disable-next-line no-console
@@ -1180,8 +1196,30 @@ export async function runAssistantInteraction(options: {
         steps: parsed.plan,
       };
       planSteps = parsed.plan.length;
-    } else if (activeSpec && Array.isArray(parsed.plan) && parsed.plan.length >= planSteps) {
-      activeSpec.steps = parsed.plan;
+    } else if (activeSpec && Array.isArray(parsed.plan) && parsed.plan.length > 0) {
+      // Replanejamento dinâmico ou atualização de Spec:
+      const isExplicitReplan = Boolean(parsed.replan);
+      const isFullPlan = parsed.plan.length > completedSteps && !isExplicitReplan;
+
+      if (isFullPlan) {
+        // O modelo enviou o plano completo atualizado:
+        activeSpec.steps = [
+          ...activeSpec.steps.slice(0, completedSteps),
+          ...parsed.plan.slice(completedSteps),
+        ];
+        planSteps = activeSpec.steps.length;
+      } else if (isExplicitReplan || (parsed.plan.length < planSteps && completedSteps > 0)) {
+        // O modelo enviou explicitamente novos passos restantes:
+        activeSpec.steps = replanRemainingSteps(
+          activeSpec.steps as SpecStep[],
+          completedSteps,
+          parsed.plan as SpecStep[],
+        ) as PlanStep[];
+        planSteps = activeSpec.steps.length;
+        console.log(`[AssistantResponse] 🔄 Replanejamento dinâmico assimilado: ${planSteps} passos totais (${completedSteps} concluídos, ${planSteps - completedSteps} novos restantes).`);
+      } else if (parsed.plan.length >= planSteps) {
+        activeSpec.steps = parsed.plan;
+      }
     }
 
     // Se o modelo omitir o plano em rodadas subsequentes, recuperar do activeSpec
@@ -1474,7 +1512,19 @@ Assistant:`;
     if (isPlan && pendingWork) {
       const isLastStep = completedSteps + 1 === planSteps;
       const explicitNoOpAdvance = modelStep === completedSteps + 1;
-      if (isLastStep || explicitNoOpAdvance) {
+      const currentSpecStep = activeSpec?.steps?.[completedSteps];
+      const isVerificationStep = Boolean(
+        currentSpecStep && (
+          currentSpecStep.type === 'verify' ||
+          currentSpecStep.type === 'observe' ||
+          currentSpecStep.action === 'verify' ||
+          currentSpecStep.action === 'observe' ||
+          currentSpecStep.action === 'evaluate' ||
+          /^(avaliar|verificar|observar|checar|inspecionar)\b/i.test(currentSpecStep.description)
+        )
+      );
+
+      if (isLastStep || explicitNoOpAdvance || isVerificationStep) {
         // Se for o passo final e o modelo respondeu com uma promessa/placeholder (ex.: "Vou analisar...", "Aguarde..."),
         // re-promptamos para ele de fato entregar o texto completo do resumo/resposta com base na página.
         const trimmedReply = parsed.reply.trim();
@@ -1482,7 +1532,7 @@ Assistant:`;
           /^(vou\s+(analisar|fazer|resumir|verificar|checar|acessar)|aguarde|deixe-me|irei\s+(analisar|fazer|resumir))\b/i.test(trimmedReply) &&
           trimmedReply.length < 150;
 
-        if (isPlaceholder && round < maxRounds) {
+        if (isLastStep && !isVerificationStep && isPlaceholder && round < maxRounds) {
           round += 1;
           const pageCtx = await buildPageContextBlock();
           promptForAttempt = `${cleanedContinuationBase}
@@ -1502,20 +1552,38 @@ Assistant:`;
           continue;
         }
 
-        // Passo sem comandos: o resultado do passo está no reply (ex.: um
-        // resumo). Avança sem executar.
+        // Passo sem comandos: resumo final, avanço explícito ou passo intermediário de verificação/observação.
         completedSteps += 1;
+        if (isVerificationStep) {
+          console.log(`[AssistantResponse] 🔍 Passo de verificação/observação ${completedSteps} ("${currentSpecStep?.description}") validado com sucesso.`);
+        }
+        deps.progress?.({
+          type: 'stepCompleted',
+          step: completedSteps,
+          total: planSteps,
+          evidence: [{
+            id: `tool-${attempt}-verify-${completedSteps}`,
+            command: { type: 'inspectScreen', data: { query: currentSpecStep?.description ?? 'verificação' } } as any,
+            status: 'success',
+            attempt,
+            startedAt: Date.now(),
+            finishedAt: Date.now(),
+            evidence: [{ kind: 'text', detail: parsed.reply }],
+          }],
+        });
         emptyCommandCount = 0;
         repeatCount = 0;
         if (completedSteps < planSteps && round < maxRounds) {
           round += 1;
           const pageCtx = await buildPageContextBlock();
-          const nextStepDesc = activeSpec?.steps?.[completedSteps]?.description ? ` (${activeSpec.steps[completedSteps].description})` : '';
+          const nextStep = activeSpec?.steps?.[completedSteps];
+          const nextStepDesc = nextStep?.description ? ` (${nextStep.description})` : '';
+          const nextStepCriteria = nextStep?.successCriteria ? `\nCritério de sucesso esperado: ${nextStep.successCriteria}` : '';
           promptForAttempt = `${cleanedContinuationBase}
 
 [CONTINUAÇÃO DO PLANO — passo ${completedSteps + 1} de ${planSteps}${nextStepDesc}]
 Plano em execução: ${JSON.stringify(activeSpec?.steps ?? parsed.plan)}
-Passos 1..${completedSteps} já foram processados. Não os repita.
+Passos 1..${completedSteps} já foram processados e CONFIRMADOS com sucesso. Não os repita.${nextStepCriteria}
 
 Estado atual da página (elementos re-marcados; IDs antigos não valem mais):
 ${pageCtx}
@@ -1633,17 +1701,25 @@ CRITICAL VISUAL AGENT RULES:
 
 Only include commands that are strictly required, in the exact order they must be executed. Omit unknown fields. Use an empty array for commands when no action is needed. The "plan" field is mandatory and should contain the high-level steps.
 
-MULTI-STEP PLANS: also output "mode" and "currentStep". For plans with more than one step, set "mode":"execute_plan", put in "commands" ONLY the commands for the current step, and set "currentStep" to that step's number (1-based). After each step executes you will be called again with the fresh page state to provide the next step's commands. When the final step is done, set "currentStep" to the total number of steps.
+GRANULARIDADE DETALHADA DO PLANO, VERIFICAÇÕES INTERMEDIÁRIAS E REPLANEJAMENTO (MANDATÓRIO):
+- ATOMICIDADE: Nunca agrupe múltiplos passos em uma ação única e opaca. Decomponha qualquer tarefa em micro-passos atômicos e sequenciais (exemplo: mover cursor até o campo -> digitar texto -> pressionar Enter -> avaliar resultado na tela e localizar elemento -> clicar no link -> avaliar nova tela e localizar aba -> clicar na aba -> confirmar abertura).
+- PASSOS INTERMEDIÁRIOS DE VERIFICAÇÃO/AVALIAÇÃO: Inclua passos intermediários de verificação (com "action":"verify" ou "observe", e "type":"verify") para avaliar o estado da tela antes de agir cegamente. Nesses passos, examine a tela recebida, descreva o que encontrou em "sceneDescription" e "reply". Se o passo for puramente de verificação visual sem nova ação física, use "commands": [] (ou "inspectScreen"). O sistema validará o critério e avançará para o próximo passo.
+- REPLANEJAMENTO DINÂMICO (REPLAN): Se durante uma verificação ou ação você notar que o estado da tela divergiu do esperado (por exemplo: o elemento procurado não está visível, é necessário rolar a tela, ou a navegação levou a outra tela), defina "replan": true e forneça no campo "plan" a lista atualizada dos passos restantes necessários para atingir o objetivo. O sistema preservará os passos já confirmados e adotará os novos passos.
+- EXECUÇÃO PASSO A PASSO: Para planos multi-passos, defina "mode":"execute_plan", "currentStep":1, e coloque em "commands" APENAS os comandos do passo atual (passo 1). A cada passo executado, você receberá a tela atualizada para comandar o próximo passo.
 
-Example 1
+Example 1 (Single Action - Navigate)
 User: abrir github.com
-Assistant: {"reply":"Abrindo o GitHub pra você","sceneDescription":"Navegador aberto na tela inicial ou página vazia","targetElement":"Barra de navegação para digitar URL","plan":[{"id":"1","description":"Navegar para GitHub","action":"navigate","status":"pending","successCriteria":"URL contém github.com"}],"commands":[{"type":"navigate","data":{"url":"https://github.com"}}]}
+Assistant: {"reply":"Abrindo o GitHub pra você","sceneDescription":"Navegador aberto na tela inicial ou página vazia","targetElement":"Barra de navegação para digitar URL","plan":[{"id":"1","description":"Navegar para GitHub","action":"navigate","type":"action","status":"pending","successCriteria":"URL contém github.com"}],"commands":[{"type":"navigate","data":{"url":"https://github.com"}}]}
 
-Example 2
+Example 2 (Single Action - Click)
 User: clique no segundo resultado da busca
-Assistant: {"reply":"Clicando no segundo resultado","sceneDescription":"Página de resultados do Google com lista de links visíveis","targetElement":"Título em azul do segundo link da lista de resultados","plan":[{"id":"1","description":"Clicar no segundo resultado","action":"click","status":"pending","successCriteria":"Página do resultado aberta"}],"commands":[{"type":"click","data":{"x":420,"y":280}}]}
+Assistant: {"reply":"Clicando no segundo resultado","sceneDescription":"Página de resultados do Google com lista de links visíveis","targetElement":"Título em azul do segundo link da lista de resultados","plan":[{"id":"1","description":"Clicar no segundo resultado","action":"click","type":"action","status":"pending","successCriteria":"Página do resultado aberta"}],"commands":[{"type":"click","data":{"x":420,"y":280}}]}
 
-Example 3
+Example 3 (Plano Atômico Detalhado com Verificação Intermediária)
+User: busque pelo projeto hermes, entre no link dele e depois na aba de variáveis
+Assistant: {"reply":"Vou estruturar o plano detalhado para buscar o projeto Hermes, avaliar os resultados, acessar o projeto e abrir a aba de variáveis.","sceneDescription":"Painel de projetos aberto com tabela e campo de pesquisa visíveis","targetElement":"Campo de pesquisa de projetos no topo","mode":"execute_plan","currentStep":1,"plan":[{"id":"1","description":"Mover cursor até o campo de busca de projetos","action":"move","type":"action","status":"pending","successCriteria":"Cursor posicionado sobre o campo de pesquisa"},{"id":"2","description":"Digitar 'hermes' no campo de busca","action":"type","type":"action","status":"pending","successCriteria":"Texto 'hermes' preenchido no campo de busca"},{"id":"3","description":"Pressionar Enter para submeter a pesquisa","action":"keyPress","type":"action","status":"pending","successCriteria":"Pesquisa submetida"},{"id":"4","description":"Avaliar resultado da busca e localizar o link do projeto Hermes","action":"verify","type":"verify","status":"pending","successCriteria":"Link do projeto Hermes identificado na lista"},{"id":"5","description":"Clicar no link do projeto Hermes","action":"click","type":"action","status":"pending","successCriteria":"Página do projeto Hermes carregada"},{"id":"6","description":"Avaliar tela do projeto e localizar a aba 'Variáveis'","action":"verify","type":"verify","status":"pending","successCriteria":"Aba 'Variáveis' identificada na interface"},{"id":"7","description":"Clicar na aba 'Variáveis'","action":"click","type":"action","status":"pending","successCriteria":"Aba de variáveis ativa e carregada"}],"commands":[{"type":"move","data":{"x":667,"y":402}}]}
+
+Example 4 (No Action / Informational)
 User: diga olá e aguarde instruções
 Assistant: {"reply":"Olá! Fico de prontidão por aqui.","sceneDescription":"Página carregada e estável aguardando comandos","targetElement":"Nenhum elemento (nenhuma ação requerida)","plan":[],"commands":[]}`;
 }

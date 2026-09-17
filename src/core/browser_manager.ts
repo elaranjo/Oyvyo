@@ -190,6 +190,19 @@ export class BrowserManager {
         }
         if (!matchedTarget && targetHint.url) {
           matchedTarget = targets.find((t) => this.isAgentPageTarget(t) && t.url === targetHint.url);
+          if (!matchedTarget) {
+            const normalize = (u?: string) => {
+              if (!u) return '';
+              try {
+                const parsed = new URL(u);
+                return `${parsed.origin}${parsed.pathname.replace(/\/$/, '')}${parsed.search}`;
+              } catch {
+                return u.trim().replace(/\/$/, '');
+              }
+            };
+            const normHint = normalize(targetHint.url);
+            matchedTarget = targets.find((t) => this.isAgentPageTarget(t) && normalize(t.url) === normHint);
+          }
         }
         if (!matchedTarget && targetHint.title) {
           matchedTarget = targets.find((t) => this.isAgentPageTarget(t) && t.title === targetHint.title);

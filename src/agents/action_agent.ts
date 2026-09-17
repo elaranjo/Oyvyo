@@ -401,14 +401,18 @@ export class ActionAgent {
 
       case 'replaceText': {
         const { text, submit, id, x, y } = command.data;
+        console.log(`[ActionAgent] Replacing text with "${text}" (submit: ${submit}${id !== undefined ? `, id: ${id}` : ''}${x !== undefined && y !== undefined ? `, at: (${x}, ${y})` : ''}) via CDP`);
         const focused = await this.ensureEditableFocus(id, { x, y });
         if (!focused) {
           throw new Error('[ActionAgent] No editable element available for text input');
         }
+        await new Promise((resolve) => setTimeout(resolve, 200));
         await this.humanInteraction.replaceText(text);
+        await new Promise((resolve) => setTimeout(resolve, 250));
         if (submit) {
           await this.humanInteraction.pressEnter();
           lastAction = `${lastAction}:submit`;
+          await new Promise((resolve) => setTimeout(resolve, 400));
         }
         break;
       }
@@ -420,15 +424,18 @@ export class ActionAgent {
         if (!focused) {
           throw new Error('[ActionAgent] No editable element available for text input');
         }
+        await new Promise((resolve) => setTimeout(resolve, 200));
         const hasExisting = await this.hasExistingText();
         if (submit && hasExisting) {
           await this.humanInteraction.replaceText(text);
         } else {
           await this.humanInteraction.typeText(text);
         }
+        await new Promise((resolve) => setTimeout(resolve, 250));
         if (submit) {
           await this.humanInteraction.pressEnter();
           lastAction = `${lastAction}:submit`;
+          await new Promise((resolve) => setTimeout(resolve, 400));
         }
         break;
       }
@@ -537,7 +544,12 @@ export class ActionAgent {
         try {
           await this.browserManager.evaluate(`(() => {
             const hit = document.elementFromPoint(${targetX}, ${targetY});
-            const target = hit && (hit.closest?.('[contenteditable]:not([contenteditable="false"]), [role="textbox"], textarea, input, .ql-editor, .editor-content, [data-placeholder]') || hit);
+            const target = hit && (
+              hit.closest?.('[contenteditable]:not([contenteditable="false"]), [role="textbox"], textarea, input, .ql-editor, .editor-content, [data-placeholder]') ||
+              hit.querySelector?.('input:not([type="hidden"]), textarea, [contenteditable]:not([contenteditable="false"]), [role="textbox"]') ||
+              hit.parentElement?.querySelector?.('input:not([type="hidden"]), textarea, [role="textbox"]') ||
+              hit
+            );
             if (target) {
               if (typeof target.focus === 'function') {
                 target.focus();
@@ -545,6 +557,10 @@ export class ActionAgent {
               if (typeof target.click === 'function') {
                 target.click();
               }
+              try {
+                target.dispatchEvent(new Event('focus', { bubbles: true }));
+                target.dispatchEvent(new Event('focusin', { bubbles: true }));
+              } catch {}
               if (target.isContentEditable) {
                 try {
                   const range = document.createRange();
@@ -644,6 +660,13 @@ export class ActionAgent {
         const active = document.activeElement;
         if (isEditable(active) && !isDisabled(active) && isVisible(active)) {
           return { focused: true };
+        }
+        if (active && !isEditable(active)) {
+          const inner = active.querySelector?.('input:not([type="hidden"]), textarea, [contenteditable]:not([contenteditable="false"]), [role="textbox"]');
+          if (inner && isEditable(inner) && !isDisabled(inner) && isVisible(inner)) {
+            if (typeof inner.focus === 'function') inner.focus();
+            return { focused: true };
+          }
         }
 
         return { focused: false };

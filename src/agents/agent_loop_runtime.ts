@@ -24,9 +24,24 @@ export interface SpecStep {
   id: string;
   description: string;
   action: string;
+  type?: 'action' | 'verify' | 'observe';
   status: 'pending' | 'in_progress' | 'completed' | 'failed';
   successCriteria: string;
   result?: string;
+}
+
+export function replanRemainingSteps(
+  currentSteps: SpecStep[],
+  completedCount: number,
+  newRemainingSteps: SpecStep[]
+): SpecStep[] {
+  const completed = currentSteps.slice(0, completedCount);
+  const reindexed = newRemainingSteps.map((step, idx) => ({
+    ...step,
+    id: String(completedCount + idx + 1),
+    status: (step.status || 'pending') as 'pending' | 'in_progress' | 'completed' | 'failed',
+  }));
+  return [...completed, ...reindexed];
 }
 
 export interface AgentExecutionSpec {
