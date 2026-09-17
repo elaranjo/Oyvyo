@@ -3,6 +3,8 @@ import {
   parseAgentResponse,
   runAssistantInteraction,
   buildSystemPrompt,
+  fetchScrollMetrics,
+  formatScrollStateBlock,
   type AssistantExecutionDeps,
 } from '../ai/assistant_response';
 import type { ActionAgent, ActionCommand } from '../agents/action_agent';
@@ -909,4 +911,95 @@ describe('assistant_response helpers', () => {
     expect(result.parsed?.plan).toHaveLength(3); // 1 concluído + 2 novos replanejados
     expect(result.parsed?.currentStep).toBe(3);
   });
+
+  it('correctly calculates and formats scroll metrics', async () => {
+    const mockBrowserManager = {
+      evaluate: vi.fn(async () => ({
+        scrollTop: 200,
+        scrollHeight: 2000,
+        viewportHeight: 600,
+        canScrollDown: true,
+        canScrollUp: true,
+        remainingBelowPx: 1200,
+        percentScrolled: 40,
+      })),
+    };
+
+    const metrics = await fetchScrollMetrics(mockBrowserManager as any);
+    expect(metrics).not.toBeNull();
+    expect(metrics?.canScrollDown).toBe(true);
+    expect(metrics?.remainingBelowPx).toBe(1200);
+
+    const block = formatScrollStateBlock(metrics);
+    expect(block).toContain('[ESTADO DE NAVEGAÇÃO E ROLAGEM DA PÁGINA]');
+    expect(block).toContain('Mais conteúdo disponível abaixo da dobra: SIM');
+    expect(block).toContain('REGRA DE EXPLORAÇÃO ESPACIAL');
+  });
+
+  it('includes spatial scroll hint in prompt when model cannot find element and canScrollDown is true', async () => {
+    const responses = [
+      {
+        reply: 'Passo 1: não encontrei o botão de configurações no topo da tela',
+        mode: 'execute_plan',
+        plan: [
+          { id: '1', description: 'Encontrar o botão configurações', action: 'scroll', status: 'pending', successCriteria: 'botão encontrado' },
+          { id: '2', description: 'Confirmar configurações visíveis', action: 'verify', type: 'verify', status: 'pending', successCriteria: 'configurações visíveis' },
+        ],
+        commands: [], // modelo não achou o elemento no topo e mandou vazio
+      },
+      {
+        reply: 'Rolar página para baixo para localizar o botão',
+        currentStep: 1,
+        commands: [{ type: 'scroll', data: { amount: 500, direction: 'down' } }],
+      },
+      {
+        reply: 'Botão configurações visível após rolagem',
+        commands: [],
+      },
+    ];
+
+    let capturedPromptOnSecondCall = '';
+    const mockClient = {
+      chat: vi.fn(async (args: any) => {
+        if (mockClient.chat.mock.calls.length === 2) {
+          capturedPromptOnSecondCall = args.messages[0].content;
+        }
+        return { response: JSON.stringify(responses.shift()) };
+      }),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+
+    const { deps, execute } = createDeps();
+    deps.browserManager = {
+      evaluate: vi.fn(async (expr: string): Promise<any> => {
+        if (expr.includes('readyState')) return 'complete';
+        if (expr.includes('scrollTop') || expr.includes('scrollHeight')) {
+          return {
+            scrollTop: 0,
+            scrollHeight: 2400,
+            viewportHeight: 700,
+            canScrollDown: true,
+            canScrollUp: false,
+            remainingBelowPx: 1700,
+            percentScrolled: 29,
+          };
+        }
+        if (expr.includes('location.href')) return 'https://example.com';
+        return undefined;
+      }),
+    };
+
+    const result = await runAssistantInteraction({
+      ollamaClient: mockClient,
+      prompt: 'clique em configurações no rodapé',
+      model: 'test-model',
+      deps,
+    });
+
+    expect(result.success).toBe(true);
+    expect(capturedPromptOnSecondCall).toContain('[ORIENTAÇÃO DE EXPLORAÇÃO ESPACIAL / ROLAGEM]');
+    expect(capturedPromptOnSecondCall).toContain('1700px');
+    expect(execute).toHaveBeenCalledWith(expect.objectContaining({ type: 'scroll' }));
+  }, 10_000);
 });

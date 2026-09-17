@@ -20,8 +20,19 @@ export interface LocalModelOptions {
   };
 }
 
+export interface ScrollMetrics {
+  scrollTop: number;
+  scrollHeight: number;
+  viewportHeight: number;
+  canScrollDown: boolean;
+  canScrollUp: boolean;
+  remainingBelowPx: number;
+  percentScrolled: number;
+}
+
 export interface VisionAnalysisResult {
   description: string;
+  scrollInfo?: ScrollMetrics;
   observation: {
     source: 'vision' | 'text-fallback';
     screenshotCaptured: boolean;
@@ -233,15 +244,24 @@ Analise o screenshot e retorne APENAS um JSON:
       const title = await this.browserManager.evaluate<string>('document.title');
       const url = await this.browserManager.evaluate<string>('window.location.href');
 
-      const scrollInfo = await this.browserManager.evaluate<{
-        scrollTop: number;
-        scrollHeight: number;
-        viewportHeight: number;
-      }>(`(() => ({
-        scrollTop: window.scrollY,
-        scrollHeight: document.documentElement.scrollHeight,
-        viewportHeight: window.innerHeight
-      }))()`);
+      const scrollInfo = await this.browserManager.evaluate<ScrollMetrics>(`(() => {
+        const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+        const scrollHeight = document.documentElement.scrollHeight || document.body.scrollHeight || 0;
+        const viewportHeight = window.innerHeight || 0;
+        const remainingBelowPx = Math.max(0, scrollHeight - (scrollTop + viewportHeight));
+        const canScrollDown = remainingBelowPx > 15;
+        const canScrollUp = scrollTop > 15;
+        const percentScrolled = scrollHeight > 0 ? Math.min(100, Math.round(((scrollTop + viewportHeight) / scrollHeight) * 100)) : 100;
+        return {
+          scrollTop,
+          scrollHeight,
+          viewportHeight,
+          canScrollDown,
+          canScrollUp,
+          remainingBelowPx,
+          percentScrolled
+        };
+      })()`);
 
       if (this.visualPerception && typeof this.visualPerception.unmarkElements === 'function') {
         await this.visualPerception.unmarkElements();
@@ -381,7 +401,8 @@ Analise o screenshot e retorne APENAS um JSON:
           } : undefined
         })),
         searchResults: [],
-        mainContent: visibleText.substring(0, 500)
+        mainContent: visibleText.substring(0, 500),
+        scrollInfo: scrollInfo ?? undefined,
       };
     } catch (error) {
       console.error(t('localmodels.analyzing_error'), error);

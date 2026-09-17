@@ -1,7 +1,7 @@
 import type { ActionAgent, ActionCommand } from '../agents/action_agent';
 import type { BrowserManager, PageStateDivergence } from '../core/browser_manager';
 import type { ModelClient } from './model_client';
-import type { LocalModels } from './local_models';
+import type { LocalModels, ScrollMetrics } from './local_models';
 import type { PageUnderstandingService } from './page_understanding_service';
 import { t } from '../i18n/i18n';
 import {
@@ -83,6 +83,7 @@ export const AGENT_RESPONSE_SCHEMA: Record<string, unknown> = {
               modifiers: { type: 'integer' },
               submit: { type: 'boolean' },
               amount: { type: 'number' },
+              direction: { type: 'string', enum: ['up', 'down'] },
               x: { type: 'number' },
               y: { type: 'number' },
               dx: { type: 'number' },
@@ -258,6 +259,53 @@ function summarizeExecution(execution: CommandExecutionSummary[]): string {
       return parts.join(' | ');
     })
     .join(' || ');
+}
+
+export async function fetchScrollMetrics(
+  browserManager?: Pick<BrowserManager, 'evaluate'> | null,
+): Promise<ScrollMetrics | null> {
+  if (!browserManager || typeof browserManager.evaluate !== 'function') return null;
+  try {
+    const result = await browserManager.evaluate<ScrollMetrics>(`(() => {
+      const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+      const scrollHeight = document.documentElement.scrollHeight || document.body.scrollHeight || 0;
+      const viewportHeight = window.innerHeight || 0;
+      const remainingBelowPx = Math.max(0, scrollHeight - (scrollTop + viewportHeight));
+      const canScrollDown = remainingBelowPx > 15;
+      const canScrollUp = scrollTop > 15;
+      const percentScrolled = scrollHeight > 0 ? Math.min(100, Math.round(((scrollTop + viewportHeight) / scrollHeight) * 100)) : 100;
+      return {
+        scrollTop: Math.round(scrollTop),
+        scrollHeight: Math.round(scrollHeight),
+        viewportHeight: Math.round(viewportHeight),
+        canScrollDown,
+        canScrollUp,
+        remainingBelowPx: Math.round(remainingBelowPx),
+        percentScrolled,
+      };
+    })()`);
+    return result ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function formatScrollStateBlock(metrics: ScrollMetrics | null): string {
+  if (!metrics) return '';
+  const downStatus = metrics.canScrollDown
+    ? `SIM (${metrics.remainingBelowPx}px / aprox. ${100 - metrics.percentScrolled}% da página ainda NÃO visíveis abaixo do viewport)`
+    : 'NÃO (você já visualizou todo o conteúdo até o rodapé)';
+  const upStatus = metrics.canScrollUp
+    ? 'SIM (há conteúdo acima do viewport)'
+    : 'NÃO (você está no topo)';
+
+  return `[ESTADO DE NAVEGAÇÃO E ROLAGEM DA PÁGINA]:
+- Posição Vertical Atual: ${metrics.scrollTop}px de um total de ${metrics.scrollHeight}px (Altura da janela: ${metrics.viewportHeight}px)
+- Porcentagem da página visualizada: ${metrics.percentScrolled}%
+- Mais conteúdo disponível abaixo da dobra: ${downStatus}
+- Mais conteúdo disponível acima: ${upStatus}
+- REGRA DE EXPLORAÇÃO ESPACIAL: Se o elemento, aba, campo ou informação procurada NÃO estiver visível no print atual, mas houver conteúdo disponível abaixo (${metrics.canScrollDown ? 'SIM' : 'NÃO'}), NÃO aborte nem diga que não existe. Emita o comando {"type":"scroll","data":{"amount":500}} para descer a tela e inspecionar a parte inferior!
+`;
 }
 
 function buildRetryPrompt(basePrompt: string, attempt: number, summary: string, pageContext = ''): string {
@@ -486,6 +534,11 @@ async function verifyCommand(
       verification = {
         outcome: 'passed',
         detail: `Inspeção visual executada para: ${(command.data as any).query}`,
+      };
+    } else if (command.type === 'scroll') {
+      verification = {
+        outcome: 'passed',
+        detail: 'Rolagem da página executada com sucesso.',
       };
     }
 
@@ -1042,6 +1095,7 @@ export async function runAssistantInteraction(options: {
   let repeatCount = 0;
   let stepCorrections = 0;
   let emptyCommandCount = 0;
+  let lastScrollMetrics: ScrollMetrics | null = null;
   const REPEAT_LIMIT = 2;
   const EMPTY_COMMAND_LIMIT = 3;
   const executedCommandSigs = new Set<string>();
@@ -1051,12 +1105,20 @@ export async function runAssistantInteraction(options: {
   const buildPageContextBlock = async (includeFallbackReferences = false): Promise<string> => {
     let ctx = '';
     let visualObservationDone = false;
+    let scrollMetrics: ScrollMetrics | null = null;
+
+    if (deps.browserManager) {
+      scrollMetrics = await fetchScrollMetrics(deps.browserManager as any);
+    }
 
     // 1. Rota Primária: Visão Computacional / VLM
     if (useLocalModels) {
       try {
         const analysis = await localModels.analyzePageContent();
         if (analysis && (analysis.description || (Array.isArray(analysis.elements) && analysis.elements.length > 0))) {
+          if (!scrollMetrics && analysis.scrollInfo) {
+            scrollMetrics = analysis.scrollInfo;
+          }
           ctx += `BEGIN_VISUAL_PAGE_OBSERVATION\n${safeVisualObservation(analysis.description)}\nEND_VISUAL_PAGE_OBSERVATION\n`;
           ctx += 'IMPORTANTE: Navegação 100% visual via visão computacional, mouse e teclado virtuais. Interaja observando a imagem/tela e indicando as coordenadas (x, y) de cada controle.\n';
 
@@ -1088,6 +1150,11 @@ export async function runAssistantInteraction(options: {
       } catch (error) {
         console.warn('[AssistantResponse] Falha ao capturar entendimento da página (fallback):', error);
       }
+    }
+
+    if (scrollMetrics) {
+      lastScrollMetrics = scrollMetrics;
+      ctx += `\n${formatScrollStateBlock(scrollMetrics)}\n`;
     }
 
     return ctx;
@@ -1648,11 +1715,24 @@ Assistant:`;
         deps.progress?.({ type: 'retry', reason: 'comandos vazios; aguardando comandos do passo', attempt: 1 });
         const pageCtx = await buildPageContextBlock();
         const nextStepDesc = activeSpec?.steps?.[completedSteps]?.description ? ` (${activeSpec.steps[completedSteps].description})` : '';
+        const currentMetrics = lastScrollMetrics as ScrollMetrics | null;
+        const canScrollDown = currentMetrics?.canScrollDown;
+        const remainingPx = currentMetrics?.remainingBelowPx ?? 0;
+        const isSuspectedOffscreenElement = Boolean(canScrollDown && (
+          /não\s+(encontrei|achei|vejo|localizei|está\s+visível)/i.test(parsed.reply) ||
+          /procur|busc|aba|botão|link|campo|elemento/i.test(parsed.reply) ||
+          emptyCommandCount >= 1
+        ));
+
+        const scrollHint = isSuspectedOffscreenElement
+          ? `\n[ORIENTAÇÃO DE EXPLORAÇÃO ESPACIAL / ROLAGEM]:\nA página possui mais conteúdo abaixo do viewport visível (restam aprox. ${remainingPx}px para rolar). Se você não localizou o elemento necessário para o passo ${completedSteps + 1}, NÃO tente parar ou concluir sem antes inspecionar o restante. Emita uma ação de rolagem {"type":"scroll","data":{"amount":500}} para descer a página e encontrar o elemento!\n`
+          : '';
+
         promptForAttempt = `${cleanedContinuationBase}
 
 [CONTINUAÇÃO DO PLANO — passo ${completedSteps + 1} de ${planSteps}${nextStepDesc}]
 Plano em execução: ${JSON.stringify(activeSpec?.steps ?? parsed.plan)}
-Passos 1..${completedSteps} já foram executados e CONFIRMADOS com sucesso. Não os repita.
+Passos 1..${completedSteps} já foram executados e CONFIRMADOS com sucesso. Não os repita.${scrollHint}
 
 Estado atual da página (elementos re-marcados; IDs antigos não valem mais):
 ${pageCtx}
@@ -1703,7 +1783,7 @@ CRITICAL VISUAL AGENT RULES:
 5. For typing or replacing text, use {"type":"replaceText","data":{"text":"...","x":X,"y":Y}} or {"type":"type","data":{"text":"...","x":X,"y":Y}} (or with {"id":N} or without coordinates if already focused).
 6. Use "submit":true only when the user's requested action requires submitting; otherwise keep "submit":false or omit it. If submission is needed, you may also click the visual submit/action button or press Enter with {"type":"keyPress","data":{"key":"Enter"}}.
 7. If you need fine visual grounding or coordinate discovery on an ambiguous screen region, use {"type":"inspectScreen","data":{"query":"<elemento procurado>"}}.
-8. If the target area is not visible in the viewport, use {"type":"scroll","data":{"amount":400}} to scroll down.
+8. CONSCIÊNCIA DE ROLAGEM E BUSCA VISUAL (MANDATÓRIO): A tela visível (viewport) pode conter apenas parte da página. Consulte sempre o bloco [ESTADO DE NAVEGAÇÃO E ROLAGEM DA PÁGINA]. Se você precisa interagir com um elemento (ou ler uma informação) e ele NÃO está visível no print atual, mas o estado indica que há conteúdo abaixo ("Mais conteúdo disponível abaixo da dobra: SIM"), NUNCA aborte e NUNCA declare que o elemento não existe! Emita o comando de rolagem: {"type":"scroll","data":{"amount":500}} (ou {"type":"scroll","data":{"direction":"down","amount":500}}). Você receberá a tela atualizada com o novo viewport para prosseguir.
 9. FORBIDDEN COMMANDS: Do not invent CSS selectors ("selector" does not exist). Always interact via coordinates (x, y) or visual IDs.
 
 Only include commands that are strictly required, in the exact order they must be executed. Omit unknown fields. Use an empty array for commands when no action is needed. The "plan" field is mandatory and should contain the high-level steps.
@@ -1728,5 +1808,9 @@ Assistant: {"reply":"Vou estruturar o plano detalhado para buscar o projeto Herm
 
 Example 4 (No Action / Informational)
 User: diga olá e aguarde instruções
-Assistant: {"reply":"Olá! Fico de prontidão por aqui.","sceneDescription":"Página carregada e estável aguardando comandos","targetElement":"Nenhum elemento (nenhuma ação requerida)","plan":[],"commands":[]}`;
+Assistant: {"reply":"Olá! Fico de prontidão por aqui.","sceneDescription":"Página carregada e estável aguardando comandos","targetElement":"Nenhum elemento (nenhuma ação requerida)","plan":[],"commands":[]}
+
+Example 5 (Rolagem para localizar elemento fora do viewport inicial)
+User: clique no botão de configurações no rodapé da página
+Assistant: {"reply":"O botão de configurações não está visível no topo da tela; vou rolar a página para baixo para localizá-lo.","sceneDescription":"Página com cabeçalho e artigos visíveis no topo; rodapé fora do viewport atual","targetElement":"Nenhum elemento no viewport atual; acionando rolagem","mode":"execute_plan","currentStep":1,"plan":[{"id":"1","description":"Rolar a página para baixo para localizar o botão de configurações","action":"scroll","type":"action","status":"pending","successCriteria":"Página rolada para baixo"},{"id":"2","description":"Avaliar tela rolada e localizar o botão de configurações","action":"verify","type":"verify","status":"pending","successCriteria":"Botão de configurações visível na tela"},{"id":"3","description":"Clicar no botão de configurações","action":"click","type":"action","status":"pending","successCriteria":"Configurações abertas"}],"commands":[{"type":"scroll","data":{"direction":"down","amount":500}}]}`;
 }

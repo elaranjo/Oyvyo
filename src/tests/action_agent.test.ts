@@ -411,4 +411,30 @@ describe('ActionAgent', () => {
     await expect(agent.executeParallel([{ type: 'checkCDP', data: {} }, { type: 'checkCDP', data: {} }])).resolves.toBeUndefined();
     await expect(agent.executeParallel([{ type: 'navigate', data: { url: 'https://example.com' } }])).rejects.toThrow('read-only');
   });
+
+  it('handles scroll command with direction and amount correctly', async () => {
+    const human = makeHumanInteractionMock();
+    const visualPerception = {
+      markInteractiveElements: vi.fn(async () => []),
+    };
+    const agent = new ActionAgent({
+      aiControl: makeMockAIControl() as never,
+      humanInteraction: human as never,
+      visualPerception: visualPerception as never,
+    });
+
+    // scroll para baixo com amount explícito
+    await agent.execute({ type: 'scroll', data: { amount: 500, direction: 'down' } });
+    expect(human.scrollSmooth).toHaveBeenCalledWith(500);
+
+    // scroll para cima com amount positivo invertido para negativo
+    await agent.execute({ type: 'scroll', data: { amount: 300, direction: 'up' } });
+    expect(human.scrollSmooth).toHaveBeenCalledWith(-300);
+
+    // scroll padrão sem amount (usa fallback de 400px)
+    await agent.execute({ type: 'scroll', data: {} });
+    expect(human.scrollSmooth).toHaveBeenCalledWith(400);
+
+    expect(visualPerception.markInteractiveElements).toHaveBeenCalledTimes(3);
+  });
 });

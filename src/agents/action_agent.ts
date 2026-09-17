@@ -57,7 +57,8 @@ export type ActionCommand =
   | {
     type: 'scroll';
     data: {
-      amount: number;
+      amount?: number;
+      direction?: 'up' | 'down';
     };
   }
   | {
@@ -413,8 +414,15 @@ export class ActionAgent {
       }
 
       case 'scroll': {
-        const { amount } = command.data;
-        await this.humanInteraction.scrollSmooth(amount);
+        const rawAmount = typeof command.data?.amount === 'number' ? command.data.amount : 400;
+        const direction = command.data?.direction;
+        let finalAmount = rawAmount;
+        if (direction === 'up') {
+          finalAmount = -Math.abs(rawAmount);
+        } else if (direction === 'down') {
+          finalAmount = Math.abs(rawAmount);
+        }
+        await this.humanInteraction.scrollSmooth(finalAmount);
         await this.visualPerception?.markInteractiveElements();
         break;
       }
