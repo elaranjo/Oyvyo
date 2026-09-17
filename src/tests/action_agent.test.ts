@@ -78,6 +78,41 @@ describe('ActionAgent', () => {
     await expect(agent.execute({ type: 'click', data: { selector: '#submit', x: 1, y: 1 } })).rejects.toThrow('Selector-based clicking is forbidden');
   });
 
+  it('magnetically snaps manual coordinate click to nearest marked element', async () => {
+    const ai = makeMockAIControl('USER');
+    const human = makeHumanInteractionMock();
+    const marked: MarkedElement = {
+      id: 5,
+      tagName: 'div',
+      text: 'Reservar',
+      xpath: 'div[5]',
+      rect: { x: 650, y: 170, width: 60, height: 40 },
+      center: { x: 680, y: 190 },
+    };
+    const visualPerception = {
+      getElementById: vi.fn(),
+      findElementNear: vi.fn((x: number, y: number, maxDist: number) => {
+        if (Math.hypot(680 - x, 190 - y) <= maxDist) return marked;
+        return undefined;
+      }),
+      visualizeClick: vi.fn(async () => undefined),
+    };
+
+    const agent = new ActionAgent({
+      aiControl: ai as never,
+      humanInteraction: human as never,
+      visualPerception: visualPerception as never,
+    });
+
+    // Click slightly off at (675, 185) - should snap to (680, 190)
+    await agent.execute({ type: 'click', data: { x: 675, y: 185 } });
+
+    expect(visualPerception.findElementNear).toHaveBeenCalledWith(675, 185, 48);
+    expect(visualPerception.visualizeClick).toHaveBeenCalledWith(680, 190);
+    expect(human.moveMouse).toHaveBeenCalledWith(680, 190);
+    expect(human.click).toHaveBeenCalledWith(680, 190, 'left');
+  });
+
   it('executes clickId by resolving the marked element coordinates', async () => {
     const ai = makeMockAIControl('USER');
     const human = makeHumanInteractionMock();

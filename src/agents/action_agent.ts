@@ -357,19 +357,32 @@ export class ActionAgent {
           throw new Error(`Selector-based clicking is forbidden in Visual Mode: ${selector}`);
         }
 
-        let targetX = x;
-        let targetY = y;
+        let targetX: number;
+        let targetY: number;
 
-        if ((targetX === undefined || targetY === undefined) && typeof id === 'number' && this.visualPerception) {
+        if (typeof x === 'number' && typeof y === 'number') {
+          targetX = x;
+          targetY = y;
+        } else if (typeof id === 'number' && this.visualPerception) {
           const element = this.visualPerception.getElementById(id);
           if (element) {
             targetX = element.center.x;
             targetY = element.center.y;
+          } else {
+            throw new Error(t('actionagent.click_missing_coords'));
           }
+        } else {
+          throw new Error(t('actionagent.click_missing_coords'));
         }
 
-        if (typeof targetX !== 'number' || typeof targetY !== 'number') {
-          throw new Error(t('actionagent.click_missing_coords'));
+        // Snap magnético: alinha coordenadas manuais para o centro do elemento interativo mais próximo
+        if (typeof id !== 'number' && this.visualPerception?.findElementNear) {
+          const nearEl = this.visualPerception.findElementNear(targetX, targetY, 48);
+          if (nearEl?.center && typeof nearEl.center.x === 'number' && typeof nearEl.center.y === 'number') {
+            console.log(`[ActionAgent] 🧲 Snap magnético de clique: (${targetX}, ${targetY}) -> (${nearEl.center.x}, ${nearEl.center.y}) [${nearEl.tagName} "${nearEl.text || ''}"]`);
+            targetX = nearEl.center.x;
+            targetY = nearEl.center.y;
+          }
         }
 
         if (this.visualPerception) {
@@ -380,6 +393,20 @@ export class ActionAgent {
         await this.updateCursor(targetX, targetY, 'click');
         await this.humanInteraction.moveMouse(targetX, targetY);
         await this.humanInteraction.click(targetX, targetY, button);
+
+        // Trigger sintético no DOM para SPAs com handlers complexos (React / Material-UI / Vue)
+        if (this.browserManager && typeof this.browserManager.evaluate === 'function') {
+          await this.browserManager.evaluate(`(() => {
+            const el = document.elementFromPoint(${targetX}, ${targetY});
+            if (el) {
+              const clickable = el.closest('button, a, [role="button"], [role="tab"], [role="option"], [tabindex], [onclick], input, [class*="card" i]') || el;
+              if (typeof clickable.click === 'function') {
+                clickable.click();
+              }
+            }
+          })()`).catch(() => {});
+        }
+
         await new Promise((resolve) => setTimeout(resolve, 350));
         break;
       }
@@ -408,8 +435,21 @@ export class ActionAgent {
         await this.updateCursor(targetX, targetY, 'click');
         await this.humanInteraction.moveMouse(targetX, targetY);
         await this.humanInteraction.click(targetX, targetY, 'left');
-        await new Promise((resolve) => setTimeout(resolve, 350));
 
+        // Trigger sintético no DOM para o elemento específico
+        if (this.browserManager && typeof this.browserManager.evaluate === 'function') {
+          await this.browserManager.evaluate(`(() => {
+            const el = document.elementFromPoint(${targetX}, ${targetY});
+            if (el) {
+              const clickable = el.closest('button, a, [role="button"], [role="tab"], [role="option"], [tabindex], [onclick], input, [class*="card" i]') || el;
+              if (typeof clickable.click === 'function') {
+                clickable.click();
+              }
+            }
+          })()`).catch(() => {});
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 350));
         break;
       }
 

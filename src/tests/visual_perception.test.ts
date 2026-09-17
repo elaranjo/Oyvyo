@@ -138,4 +138,35 @@ describe('VisualPerceptionLayer', () => {
     expect(expression).toContain('RENDER_MARKERS ? (() =>');
     expect(layer.getElementById(1)).toEqual(markedStructure[0]);
   });
+
+  it('getAllElements returns all marked elements', async () => {
+    const bm = makeBrowserManagerMock();
+    bm.evaluate.mockResolvedValue(markedStructure);
+    const layer = new VisualPerceptionLayer(bm as never);
+    await layer.markInteractiveElements();
+
+    const all = layer.getAllElements();
+    expect(all).toHaveLength(2);
+    expect(all).toEqual(markedStructure);
+  });
+
+  it('findElementNear returns element within bounding box or closest by distance', async () => {
+    const bm = makeBrowserManagerMock();
+    bm.evaluate.mockResolvedValue(markedStructure);
+    const layer = new VisualPerceptionLayer(bm as never);
+    await layer.markInteractiveElements();
+
+    // Inside markedStructure[0] rect: { x: 90, y: 190, width: 20, height: 20 }
+    const inside = layer.findElementNear(95, 195);
+    expect(inside?.id).toBe(1);
+
+    // Near markedStructure[0] center { x: 100, y: 200 } by 15px
+    const near = layer.findElementNear(105, 210, 48);
+    expect(near?.id).toBe(1);
+
+    // Too far from anything (> 48px)
+    const far = layer.findElementNear(500, 500, 48);
+    expect(far).toBeUndefined();
+  });
 });
+

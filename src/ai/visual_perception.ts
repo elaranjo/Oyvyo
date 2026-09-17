@@ -109,17 +109,23 @@ export class VisualPerceptionLayer {
           if (!isVisible(el)) return false;
           if (!el || el === document.body || el === document.documentElement || el.tagName === 'BODY' || el.tagName === 'HTML') return false;
           const tag = (el.tagName || '').toLowerCase();
+          if (tag === 'header' || tag === 'nav' || tag === 'footer') return false;
           const role = (el.getAttribute('role') || '').toLowerCase();
-          const ariaModal = el.getAttribute('aria-modal');
+          if (role === 'navigation' || role === 'banner' || role === 'contentinfo' || role === 'toolbar') return false;
 
-          if (tag === 'dialog' || role === 'dialog' || role === 'alertdialog' || ariaModal === 'true') {
-            return Boolean(el.querySelector && el.querySelector('button, input, textarea, [contenteditable], [role="button"], [role="textbox"], a[href]'));
+          const ariaModal = el.getAttribute('aria-modal');
+          if (tag === 'dialog' && el.hasAttribute('open')) return true;
+          if (ariaModal === 'true') return true;
+
+          // Apenas role="dialog" ou role="alertdialog" explícitos com área e posicionamento de modal real
+          if (role === 'dialog' || role === 'alertdialog') {
+            const style = window.getComputedStyle(el);
+            const isPositioned = style.position === 'fixed' || style.position === 'absolute';
+            const hasInteractive = Boolean(el.querySelector && el.querySelector('button, input, textarea, [role="button"], a[href]'));
+            return isPositioned && hasInteractive && (areaOf(el) > (window.innerWidth * window.innerHeight * 0.12));
           }
 
-          const style = window.getComputedStyle(el);
-          const isPositioned = style.position === 'fixed' || style.position === 'absolute' || zIndexOf(el) > 0;
-          const hasInteractive = Boolean(el.querySelector && el.querySelector('button, input, textarea, [contenteditable], [role="button"], [role="textbox"], a[href]'));
-          return isPositioned && hasInteractive && (areaOf(el) > 1000 || zIndexOf(el) >= 5);
+          return false;
         }
 
         function findActiveModal() {
@@ -129,23 +135,6 @@ export class VisualPerceptionLayer {
           if (explicitCandidates.length > 0) {
             const sorted = explicitCandidates.sort((a, b) => (zIndexOf(b) - zIndexOf(a)) || (areaOf(a) - areaOf(b)));
             return sorted[0];
-          }
-
-          if (typeof document.elementFromPoint === 'function') {
-            const centerEl = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
-            if (centerEl && centerEl !== document.body && centerEl !== document.documentElement) {
-              const modalAncestor = centerEl.closest('dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]');
-              if (modalAncestor && isModalDialog(modalAncestor)) {
-                return modalAncestor;
-              }
-            }
-          }
-
-          const genericCandidates = Array.from(document.querySelectorAll('[class*="modal" i]:not([class*="overlay" i]):not([class*="backdrop" i]):not([class*="header" i]),[class*="dialog" i]:not([class*="header" i])'))
-            .filter(isModalDialog);
-
-          if (genericCandidates.length > 0) {
-            return genericCandidates.sort((a, b) => (zIndexOf(b) - zIndexOf(a)) || (areaOf(a) - areaOf(b)))[0];
           }
 
           return null;
@@ -181,10 +170,12 @@ export class VisualPerceptionLayer {
         const selectors = [
           'a[href]', 'button', 'input', 'textarea', 'select', 
           '[role="button"]', '[role="link"]', '[role="checkbox"]', '[role="menuitem"]',
+          '[role="tab"]', '[role="switch"]', '[role="option"]', '[role="treeitem"]',
           '[role="textbox"]', '[role="searchbox"]', '[role="combobox"]',
           '[tabindex]:not([tabindex="-1"])',
           '[onclick]', '[contenteditable]:not([contenteditable="false"])', '.btn', '.button',
-          '[data-placeholder]'
+          '[data-placeholder]', '[data-action]', '[data-testid*="btn" i]', '[data-testid*="button" i]',
+          '[data-testid*="card" i]', '[class*="card" i]', '[class*="clickable" i]', '[class*="btn" i]'
         ];
 
         function clean(value) {
@@ -243,9 +234,11 @@ export class VisualPerceptionLayer {
           if (!root) return items;
 
           try {
+            const seenElements = new Set();
             const found = root.querySelectorAll ? root.querySelectorAll(selectors.join(',')) : [];
             found.forEach((el) => {
               if (isVisible(el, offsetX, offsetY) && isTopmost(el, offsetX, offsetY)) {
+                seenElements.add(el);
                 const r = el.getBoundingClientRect();
                 items.push({
                   el,
@@ -256,6 +249,35 @@ export class VisualPerceptionLayer {
                     height: r.height,
                   },
                 });
+              }
+            });
+
+            // Suporte essencial a SPAs (React / Material-UI / Styled-Components):
+            // Cards e botões estilizados que não usam tags button/a nativas mas possuem cursor: pointer
+            const candidates = root.querySelectorAll ? root.querySelectorAll('div, span, li, tr, td, article, section') : [];
+            candidates.forEach((el) => {
+              if (!seenElements.has(el) && el.children.length <= 6) {
+                try {
+                  const s = window.getComputedStyle(el);
+                  if (s.cursor === 'pointer' && isVisible(el, offsetX, offsetY) && isTopmost(el, offsetX, offsetY)) {
+                    const r = el.getBoundingClientRect();
+                    // Evitar containers de tela cheia ou micro-elementos insignificantes
+                    if (r.width >= 16 && r.height >= 16 && r.width < window.innerWidth * 0.95 && r.height < window.innerHeight * 0.95) {
+                      seenElements.add(el);
+                      items.push({
+                        el,
+                        rect: {
+                          x: r.left + offsetX,
+                          y: r.top + offsetY,
+                          width: r.width,
+                          height: r.height,
+                        },
+                      });
+                    }
+                  }
+                } catch {
+                  // Ignore style computation errors
+                }
               }
             });
 
@@ -285,7 +307,10 @@ export class VisualPerceptionLayer {
         }
 
         const rawItems = collectInteractive(modal || document, 0, 0);
-        const effectiveItems = (modal && rawItems.length === 0) ? collectInteractive(document, 0, 0) : rawItems;
+        const documentItems = modal ? collectInteractive(document, 0, 0) : [];
+        const effectiveItems = (modal && rawItems.length >= 4 && documentItems.length <= rawItems.length * 2)
+          ? rawItems
+          : (documentItems.length > 0 ? documentItems : rawItems);
         const marked = [];
         const placedBoxes = [];
         let counter = 1;
@@ -416,6 +441,38 @@ export class VisualPerceptionLayer {
    */
   public getElementById(id: number): MarkedElement | undefined {
     return this.currentMarks.get(id);
+  }
+
+  /**
+   * Retrieves all currently marked interactive elements.
+   */
+  public getAllElements(): MarkedElement[] {
+    return Array.from(this.currentMarks.values());
+  }
+
+  /**
+   * Finds an interactive element containing or nearest to the specified coordinates.
+   */
+  public findElementNear(x: number, y: number, maxDistance = 48): MarkedElement | undefined {
+    // 1. Prioridade: ponto exatamente dentro da caixa delimitadora do elemento
+    for (const el of this.currentMarks.values()) {
+      if (el.rect && x >= el.rect.x && x <= el.rect.x + el.rect.width && y >= el.rect.y && y <= el.rect.y + el.rect.height) {
+        return el;
+      }
+    }
+    // 2. Proximidade euclidiana do centro
+    let bestEl: MarkedElement | undefined;
+    let minDistance = maxDistance;
+    for (const el of this.currentMarks.values()) {
+      if (el.center) {
+        const dist = Math.hypot(el.center.x - x, el.center.y - y);
+        if (dist < minDistance) {
+          minDistance = dist;
+          bestEl = el;
+        }
+      }
+    }
+    return bestEl;
   }
 
   /**

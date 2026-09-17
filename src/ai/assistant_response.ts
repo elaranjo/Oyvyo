@@ -1123,7 +1123,7 @@ export async function runAssistantInteraction(options: {
           ctx += 'IMPORTANTE: Navegação 100% visual via visão computacional, mouse e teclado virtuais. Interaja observando a imagem/tela e indicando as coordenadas (x, y) de cada controle.\n';
 
           if (Array.isArray(analysis.elements) && analysis.elements.length > 0) {
-            ctx += '\n[CONTROLES VISUAIS IDENTIFICADOS NA TELA - Use as coordenadas (x, y) ou ID correspondentes]:\n';
+            ctx += '\n[CONTROLES VISUAIS IDENTIFICADOS NA TELA]:\nREGRA DE OURO PARA CLIQUES: Se o controle desejado (botão, card, aba, link) constar nesta lista, use SEMPRE {"type":"clickId","data":{"id":N}} ou as coordenadas exatas informadas abaixo. Isso evita erros de clique fora da área do botão.\n';
             analysis.elements.forEach((el: any) => {
               const markerId = Number.isInteger(el.id) ? el.id : Number(el.text);
               const rawLabel = (el.text && String(el.text) !== String(markerId) ? el.text : '') || el.ariaLabel || el.placeholder || el.name || '';
@@ -1779,7 +1779,7 @@ CRITICAL VISUAL AGENT RULES:
 1. VISUAL INSPECTION (MANDATORY): Always populate "sceneDescription" with what you actually see in the provided screenshot (current page/URL context, headers, visible modals, content areas).
 2. TARGET ELEMENT JUSTIFICATION (MANDATORY): Always populate "targetElement" describing the exact visual element you chose to interact with (e.g., "Botão 'Início' no cabeçalho superior esquerdo", "Área de texto 'No que você está pensando?' no modal de post", etc.) and where it is located.
 3. You are a visual browser agent navigating the page using screen coordinates (x, y) or visual control references with a virtual mouse and keyboard.
-4. For clicks, use {"type":"click","data":{"x":X,"y":Y}} or {"type":"clickId","data":{"id":N}} to interact with controls observed on screen.
+4. For clicks, prefer {"type":"clickId","data":{"id":N}} whenever the target element is listed in [CONTROLES VISUAIS IDENTIFICADOS NA TELA]. Alternatively, use {"type":"click","data":{"x":X,"y":Y}} using the exact coordinates from that list.
 5. For typing or replacing text, use {"type":"replaceText","data":{"text":"...","x":X,"y":Y}} or {"type":"type","data":{"text":"...","x":X,"y":Y}} (or with {"id":N} or without coordinates if already focused).
 6. Use "submit":true only when the user's requested action requires submitting; otherwise keep "submit":false or omit it. If submission is needed, you may also click the visual submit/action button or press Enter with {"type":"keyPress","data":{"key":"Enter"}}.
 7. If you need fine visual grounding or coordinate discovery on an ambiguous screen region, use {"type":"inspectScreen","data":{"query":"<elemento procurado>"}}.
