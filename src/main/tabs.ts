@@ -27,6 +27,7 @@ export interface BrowserTab {
   favicon?: string;
   isLoading?: boolean;
   messages: ChatMessage[];
+  popups?: Set<BrowserWindow>;
 }
 
 export const DEFAULT_TOOLBAR_HEIGHT = 124;
@@ -501,6 +502,137 @@ export function updateOverlayState(isBusy: boolean): void {
   }
 }
 
+export function parseWindowFeatures(featuresStr?: string): { width?: number; height?: number } {
+  if (!featuresStr) return {};
+  const result: { width?: number; height?: number } = {};
+  const pairs = featuresStr.split(/[,;\s]+/);
+  for (const pair of pairs) {
+    const [rawKey, rawVal] = pair.split('=');
+    const key = rawKey?.trim().toLowerCase();
+    const val = rawVal?.trim().toLowerCase();
+    if ((key === 'width' || key === 'innerwidth') && val) {
+      const num = parseInt(val, 10);
+      if (!isNaN(num) && num > 0) result.width = num;
+    } else if ((key === 'height' || key === 'innerheight') && val) {
+      const num = parseInt(val, 10);
+      if (!isNaN(num) && num > 0) result.height = num;
+    }
+  }
+  return result;
+}
+
+export function isAuthUrl(urlStr: string): boolean {
+  if (!urlStr) return false;
+  try {
+    const parsed = new URL(urlStr);
+    const host = parsed.hostname.toLowerCase();
+    const pathname = parsed.pathname.toLowerCase();
+    const search = parsed.search.toLowerCase();
+
+    // Provedores conhecidos de autenticação / OAuth / SSO
+    const authHosts = [
+      'accounts.google.com',
+      'appleid.apple.com',
+      'login.microsoftonline.com',
+      'login.live.com',
+      'github.com',
+      'gitlab.com',
+      'twitter.com',
+      'x.com',
+      'facebook.com',
+      'auth0.com',
+      'okta.com',
+      'clerk.com',
+      'supabase.co',
+      'cognito',
+      'auth.atlassian.com',
+      'slack.com',
+      'discord.com',
+    ];
+
+    if (authHosts.some(h => host === h || host.endsWith(`.${h}`))) {
+      if (host.includes('github.com') || host.includes('gitlab.com')) {
+        return pathname.includes('/login') || pathname.includes('/oauth');
+      }
+      if (host.includes('twitter.com') || host.includes('x.com')) {
+        return pathname.includes('/oauth');
+      }
+      if (host.includes('facebook.com')) {
+        return pathname.includes('/oauth') || pathname.includes('/dialog');
+      }
+      if (host.includes('slack.com')) {
+        return pathname.includes('/oauth') || pathname.includes('/signin');
+      }
+      if (host.includes('discord.com')) {
+        return pathname.includes('/oauth2');
+      }
+      return true;
+    }
+
+    // Padrões comuns em caminhos de autenticação OAuth / SSO
+    const authPaths = [
+      '/oauth',
+      '/oauth2',
+      '/authorize',
+      '/auth/login',
+      '/auth/callback',
+      '/auth/popup',
+      '/saml',
+      '/sso',
+      '/signin',
+      '/login/oauth',
+    ];
+    if (authPaths.some(p => pathname.includes(p))) {
+      return true;
+    }
+
+    // Parâmetros de consulta típicos de OAuth
+    if (
+      (search.includes('response_type=code') || search.includes('response_type=token')) &&
+      search.includes('client_id=')
+    ) {
+      return true;
+    }
+  } catch {
+    // URL inválida, ignorar
+  }
+  return false;
+}
+
+export function isPopupRequest(details: {
+  url: string;
+  frameName?: string;
+  features?: string;
+  disposition?: string;
+}): boolean {
+  // 1. Explicit window features (ex: width=500, height=600, popup=1, menubar=no, etc.)
+  // Definido exclusivamente por window.open(url, name, features)
+  if (details.features && details.features.trim().length > 0) {
+    return true;
+  }
+
+  // 2. Nome de janela/frame personalizado (não alvos padrão como _blank, _self, _top, _parent)
+  // Ex: window.open(url, 'google_oauth') ou window.open(url, 'auth_popup')
+  if (
+    details.frameName &&
+    !['_blank', '_self', '_top', '_parent', ''].includes(details.frameName.toLowerCase())
+  ) {
+    return true;
+  }
+
+  // 3. URLs conhecidas de autenticação / OAuth
+  if (isAuthUrl(details.url)) {
+    return true;
+  }
+
+  // 4. Se disposition é 'new-window' e não é um link _blank simples sem features
+  if (details.disposition === 'new-window' && details.frameName !== '_blank') {
+    return true;
+  }
+
+  return false;
+}
+
 export function createTab(url: string = 'https://www.google.com'): string {
   const mainWindow = getMainWindow();
   if (!mainWindow) {
@@ -518,16 +650,7 @@ export function createTab(url: string = 'https://www.google.com'): string {
     },
   });
 
-  // Intercept window.open and links with target="_blank"
-  view.webContents.setWindowOpenHandler((details) => {
-    // eslint-disable-next-line no-console
-    console.log('[Tab] Intercepted new window request:', details.url);
-    const newTabId = createTab(details.url);
-    if (newTabId) {
-      switchToTab(newTabId);
-    }
-    return { action: 'deny' };
-  });
+  const popups = new Set<BrowserWindow>();
 
   const tab: BrowserTab = {
     id: tabId,
@@ -536,10 +659,79 @@ export function createTab(url: string = 'https://www.google.com'): string {
     title: t('tab.new', undefined, settingsCache.language as any),
     isLoading: false,
     messages: [],
+    popups,
   };
 
   browserTabs.set(tabId, tab);
   mainWindow.addBrowserView(view);
+
+  // Helper para registrar e gerenciar popups filhos
+  const registerChildPopup = (childWindow: BrowserWindow) => {
+    popups.add(childWindow);
+    childWindow.once('closed', () => {
+      popups.delete(childWindow);
+    });
+
+    childWindow.webContents.setWindowOpenHandler((childDetails) => {
+      if (isPopupRequest(childDetails)) {
+        const parsed = parseWindowFeatures(childDetails.features);
+        return {
+          action: 'allow',
+          overrideBrowserWindowOptions: {
+            width: parsed.width || 600,
+            height: parsed.height || 700,
+            autoHideMenuBar: true,
+            webPreferences: {
+              nodeIntegration: false,
+              contextIsolation: true,
+              sandbox: true,
+            },
+          },
+        };
+      }
+      const newTabId = createTab(childDetails.url);
+      if (newTabId) {
+        switchToTab(newTabId);
+      }
+      return { action: 'deny' };
+    });
+  };
+
+  // Intercept window.open and links with target="_blank"
+  view.webContents.setWindowOpenHandler((details) => {
+    if (isPopupRequest(details)) {
+      // eslint-disable-next-line no-console
+      console.log('[Tab] Allowing popup window for:', details.url);
+      const parsed = parseWindowFeatures(details.features);
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: parsed.width || 600,
+          height: parsed.height || 700,
+          autoHideMenuBar: true,
+          webPreferences: {
+            nodeIntegration: false,
+            contextIsolation: true,
+            sandbox: true,
+          },
+        },
+      };
+    }
+
+    // eslint-disable-next-line no-console
+    console.log('[Tab] Intercepted new window request (opening as tab):', details.url);
+    const newTabId = createTab(details.url);
+    if (newTabId) {
+      switchToTab(newTabId);
+    }
+    return { action: 'deny' };
+  });
+
+  view.webContents.on('did-create-window', (childWindow, createDetails) => {
+    // eslint-disable-next-line no-console
+    console.log('[Tab] Child popup window created for URL:', (createDetails as any)?.url);
+    registerChildPopup(childWindow);
+  });
 
   // Ensure newly created tab immediately respects the current panel width and toolbar height
   const windowBounds = mainWindow.getContentBounds();
@@ -742,6 +934,20 @@ export function closeTab(tabId: string): boolean {
     } catch (error) {
       // View might already be detached, ignore error
     }
+  }
+
+  // Close any popups opened by this tab
+  if (tab.popups) {
+    for (const popup of tab.popups) {
+      if (!popup.isDestroyed()) {
+        try {
+          popup.close();
+        } catch {
+          // Ignore if popup already destroyed
+        }
+      }
+    }
+    tab.popups.clear();
   }
 
   // Destroy the view

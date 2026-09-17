@@ -83,9 +83,19 @@ vi.mock('electron', () => ({
   BrowserView: mockBrowserViewCtor,
 }));
 
-// --- Module state resets --------------------------------------------------
 import { coerceSettings, applyAgentSettings, registerSettingsRuntime, getSettingsCache } from '../main/settings';
-import { createTab, switchToTab, closeTab, getBrowserTabs, getActiveTabId, registerTabsRuntime, setPanelWidth } from '../main/tabs';
+import {
+  createTab,
+  switchToTab,
+  closeTab,
+  getBrowserTabs,
+  getActiveTabId,
+  registerTabsRuntime,
+  setPanelWidth,
+  isAuthUrl,
+  parseWindowFeatures,
+  isPopupRequest,
+} from '../main/tabs';
 
 function resetMocks() {
   vi.clearAllMocks();
@@ -284,6 +294,93 @@ describe('tabs module', () => {
       y: 124,
       width: 800,
       height: 676,
+    });
+  });
+
+  describe('popup and external authentication window handling', () => {
+    it('isAuthUrl identifies major authentication and OAuth providers', () => {
+      expect(isAuthUrl('https://accounts.google.com/o/oauth2/v2/auth?client_id=123')).toBe(true);
+      expect(isAuthUrl('https://login.microsoftonline.com/common/oauth2/v2.0/authorize')).toBe(true);
+      expect(isAuthUrl('https://github.com/login/oauth/authorize?client_id=abc')).toBe(true);
+      expect(isAuthUrl('https://example.com/oauth/authorize?client_id=xyz&response_type=code')).toBe(true);
+      expect(isAuthUrl('https://subdomain.auth0.com/authorize')).toBe(true);
+
+      expect(isAuthUrl('https://example.com')).toBe(false);
+      expect(isAuthUrl('https://github.com/facebook/react')).toBe(false);
+      expect(isAuthUrl('https://news.ycombinator.com')).toBe(false);
+    });
+
+    it('parseWindowFeatures extracts requested width and height', () => {
+      expect(parseWindowFeatures('width=500,height=600')).toEqual({ width: 500, height: 600 });
+      expect(parseWindowFeatures('innerWidth=450, innerHeight=650, scrollbars=yes')).toEqual({ width: 450, height: 650 });
+      expect(parseWindowFeatures('toolbar=no,menubar=no')).toEqual({});
+      expect(parseWindowFeatures('')).toEqual({});
+      expect(parseWindowFeatures(undefined)).toEqual({});
+    });
+
+    it('isPopupRequest detects popups by features, custom frame name, or auth URLs', () => {
+      // Features specified -> popup
+      expect(isPopupRequest({ url: 'https://example.com', features: 'width=500,height=600' })).toBe(true);
+      // Named window -> popup
+      expect(isPopupRequest({ url: 'https://example.com', frameName: 'google_login' })).toBe(true);
+      // Auth URL -> popup
+      expect(isPopupRequest({ url: 'https://accounts.google.com/o/oauth2/auth' })).toBe(true);
+      // Standard target="_blank" without features -> not a popup (opens as tab)
+      expect(isPopupRequest({ url: 'https://destination.example', frameName: '_blank' })).toBe(false);
+      expect(isPopupRequest({ url: 'https://destination.example' })).toBe(false);
+    });
+
+    it('allows popup windows with custom options and does not create extra tabs', () => {
+      const sourceId = createTab('https://source.example');
+      const sourceView = mockBrowserViewCtor.mock.results[0].value;
+      const handler = sourceView.webContents.setWindowOpenHandler.mock.calls[0][0];
+
+      const popupResult = handler({
+        url: 'https://accounts.google.com/o/oauth2/v2/auth?client_id=123',
+        features: 'width=500,height=600',
+        frameName: 'google_oauth',
+        disposition: 'new-window',
+      });
+
+      expect(popupResult.action).toBe('allow');
+      expect(popupResult.overrideBrowserWindowOptions).toMatchObject({
+        width: 500,
+        height: 600,
+        autoHideMenuBar: true,
+        webPreferences: {
+          nodeIntegration: false,
+          contextIsolation: true,
+          sandbox: true,
+        },
+      });
+      // Should not have created a second tab
+      expect(getBrowserTabs().size).toBe(1);
+    });
+
+    it('cleans up tracked popup windows when the tab is closed', () => {
+      const sourceId = createTab('https://source.example');
+      const sourceView = mockBrowserViewCtor.mock.results[0].value;
+      const tab = getBrowserTabs().get(sourceId)!;
+
+      // Simulate did-create-window
+      const mockChildWindow = {
+        close: vi.fn(),
+        isDestroyed: vi.fn(() => false),
+        once: vi.fn(),
+        webContents: { setWindowOpenHandler: vi.fn() },
+      };
+
+      const didCreateWindowHandler = sourceView.webContents.on.mock.calls.find(
+        (call: any[]) => call[0] === 'did-create-window'
+      )?.[1];
+
+      expect(didCreateWindowHandler).toBeDefined();
+      didCreateWindowHandler(mockChildWindow, { url: 'https://accounts.google.com' });
+
+      expect(tab.popups?.has(mockChildWindow as any)).toBe(true);
+
+      closeTab(sourceId);
+      expect(mockChildWindow.close).toHaveBeenCalled();
     });
   });
 });

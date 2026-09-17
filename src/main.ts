@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { app, BrowserWindow, safeStorage } from 'electron';
+import { app, BrowserWindow, safeStorage, session } from 'electron';
 import type { Client } from 'chrome-remote-interface';
 import { BrowserManager } from './core/browser_manager';
 import { AIControl } from './ai/ai_control_mode';
@@ -345,6 +345,24 @@ async function initialiseAgents(): Promise<void> {
 
 async function bootstrap(): Promise<void> {
   await app.whenReady();
+
+  // Sanitizar User-Agent removendo tokens do Electron/app que provocam bloqueio
+  // de autenticação OAuth (ex: erro "403 disallowed_useragent" do Google).
+  const rawUa = app.userAgentFallback || '';
+  const cleanUa = rawUa
+    .replace(/\s*Electron\/[^\s]+/g, '')
+    .replace(/\s*ybytu\/[^\s]+/g, '')
+    .replace(/\s*Aether-Browser\/[^\s]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (cleanUa) {
+    app.userAgentFallback = cleanUa;
+    try {
+      session.defaultSession.setUserAgent(cleanUa);
+    } catch {
+      // Ignorar se session ainda não estiver pronta
+    }
+  }
 
   // Register settings runtime deps (extensions/bridge accessors) so the
   // settings module can reach main.ts-owned state without a circular import.
