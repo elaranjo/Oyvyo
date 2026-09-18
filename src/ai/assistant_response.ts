@@ -825,6 +825,7 @@ export function parseAgentResponse(raw: string): ParsedAgentResponse | null {
 
 export interface AssistantExecutionDeps {
   actionAgent: Pick<ActionAgent, 'execute' | 'interpret'> & {
+    visualPerception?: import('../ai/visual_perception').VisualPerceptionLayer;
     executeParallel?: (commands: ActionCommand[]) => Promise<void>;
     setCursorLoading?: (loading: boolean) => Promise<void>;
     scheduleCursorDismissal?: (delayMs?: number) => Promise<void>;
@@ -842,7 +843,7 @@ export interface AssistantExecutionDeps {
   };
   progress?: AssistantProgressCallback;
   navigationTimeoutMs?: number;
-  authorizeCommand?: (command: ActionCommand) => Promise<{ allowed: boolean; reason?: string }>;
+  authorizeCommand?: (command: ActionCommand, context?: import('../agents/agent_permissions').PermissionContext) => Promise<{ allowed: boolean; reason?: string }>;
   isCancelled?: () => boolean;
   pageUnderstanding?: PageUnderstandingService;
   localModels?: LocalModels;
@@ -979,7 +980,30 @@ async function executeCommands(
     }
     try {
       if (deps.authorizeCommand) {
-        const authorization = await deps.authorizeCommand(command);
+        let targetElement: import('../agents/agent_permissions').ElementContextInfo | undefined;
+        const targetId = command.data && 'id' in command.data ? (command.data as { id?: number }).id : undefined;
+        if (typeof targetId === 'number' && deps.actionAgent?.visualPerception) {
+          const marked = deps.actionAgent.visualPerception.getElementById(targetId);
+          if (marked) {
+            targetElement = {
+              tagName: marked.tagName,
+              inputType: marked.inputType,
+              role: marked.role,
+              name: marked.name,
+              placeholder: marked.placeholder,
+              ariaLabel: marked.ariaLabel,
+              text: marked.text,
+              semanticHint: marked.semanticHint,
+            };
+          }
+        }
+
+        const permContext: import('../agents/agent_permissions').PermissionContext = {
+          targetElement,
+          currentUrl: lastKnownUrl ?? undefined,
+        };
+
+        const authorization = await deps.authorizeCommand(command, permContext);
         if (!authorization.allowed) {
           summary.result = 'denied';
           summary.error = authorization.reason ?? 'Comando não autorizado.';
@@ -1878,9 +1902,19 @@ CRITICAL VISUAL AGENT RULES:
 Only include commands that are strictly required, in the exact order they must be executed. Omit unknown fields. Use an empty array for commands when no action is needed. The "plan" field is mandatory and should contain the high-level steps.
 
 GRANULARIDADE DETALHADA DO PLANO, VERIFICAÇÕES INTERMEDIÁRIAS E REPLANEJAMENTO (MANDATÓRIO):
-- ATOMICIDADE: Nunca agrupe múltiplos passos em uma ação única e opaca. Decomponha qualquer tarefa em micro-passos atômicos e sequenciais (exemplo: mover cursor até o campo -> digitar texto -> pressionar Enter -> avaliar resultado na tela e localizar elemento -> clicar no link -> avaliar nova tela e localizar aba -> clicar na aba -> confirmar abertura).
+- ATOMICIDADE: Nunca agrupe múltiplos passos em uma ação única e opaca. Decomponha qualquer tarefa em micro-passos atômicos e sequenciais (exemplo: clicar no campo -> digitar texto -> selecionar opção de autocomplete -> avançar para o próximo campo).
+- SEQUÊNCIA CRONOLÓGICA E CAUSAL EM FORMULÁRIOS (REGRA DE OURO):
+  Em portais web (especialmente de viagens, compras, cadastros e filtros), NUNCA digite em um campo sem antes focá-lo via clique, e NUNCA passe para o campo seguinte sem antes selecionar o item da lista de sugestões (autocomplete).
+  Para CADA campo de formulário com busca/autocomplete (como Origem ou Destino), a ordem OBRIGATÓRIA é:
+  1. 'click': Clicar no campo para abri-lo e obter o foco.
+  2. 'replaceText' ou 'type': Digitar o termo de busca desejado.
+  3. 'click': Clicar na opção correspondente do dropdown de sugestões/autocomplete para fixar o valor no formulário.
+  APENAS após fixar a seleção do primeiro campo é que se deve repetir o mesmo ciclo para o campo seguinte!
+  Nunca digite em dois campos diferentes de forma contígua sem antes focar e confirmar as seleções de cada um individualmente.
 - PASSOS INTERMEDIÁRIOS DE VERIFICAÇÃO/AVALIAÇÃO: Inclua passos intermediários de verificação (com "action":"verify" ou "observe", e "type":"verify") para avaliar o estado da tela antes de agir cegamente. Nesses passos, examine a tela recebida, descreva o que encontrou em "sceneDescription" e "reply". Se o passo for puramente de verificação visual sem nova ação física, use "commands": [] (ou "inspectScreen"). O sistema validará o critério e avançará para o próximo passo.
-- REPLANEJAMENTO DINÂMICO (REPLAN): Se durante uma verificação ou ação você notar que o estado da tela divergiu do esperado (por exemplo: o elemento procurado não está visível, é necessário rolar a tela, ou a navegação levou a outra tela), defina "replan": true e forneça no campo "plan" a lista atualizada dos passos restantes necessários para atingir o objetivo. O sistema preservará os passos já confirmados e adotará os novos passos.
+- AVALIAÇÃO DE ESTADO PRÉ-EXISTENTE (NUNCA REFAÇA O QUE JÁ ESTÁ PRONTO):
+  Antes de formular o plano ou emitir comandos, verifique na tela se existe algo que já satisfaça algum dos passos do objetivo. NÃO refaça coisas que já estão prontas!
+  Exemplo: se campos de um formulário ou filtros já estão preenchidos com os valores corretos (ex.: Origem e Destino já preenchidos e fixados), NUNCA crie passos para clicar ou digitar neles novamente. Inicie o plano diretamente a partir do passo pendente que realmente falta (ex.: preencher/corrigir datas ou clicar em Buscar). O mesmo vale para itens já selecionados, abas já abertas ou etapas já cumpridas.
 - EXECUÇÃO PASSO A PASSO: Para planos multi-passos, defina "mode":"execute_plan", "currentStep":1, e coloque em "commands" APENAS os comandos do passo atual (passo 1). A cada passo executado, você receberá a tela atualizada para comandar o próximo passo.
 
 Example 1 (Single Action - Navigate)
@@ -1901,5 +1935,13 @@ Assistant: {"reply":"Olá! Fico de prontidão por aqui.","sceneDescription":"Pá
 
 Example 5 (Rolagem para localizar elemento fora do viewport inicial)
 User: clique no botão de configurações no rodapé da página
-Assistant: {"reply":"O botão de configurações não está visível no topo da tela; vou rolar a página para baixo para localizá-lo.","sceneDescription":"Página com cabeçalho e artigos visíveis no topo; rodapé fora do viewport atual","targetElement":"Nenhum elemento no viewport atual; acionando rolagem","mode":"execute_plan","currentStep":1,"plan":[{"id":"1","description":"Rolar a página para baixo para localizar o botão de configurações","action":"scroll","type":"action","status":"pending","successCriteria":"Página rolada para baixo"},{"id":"2","description":"Avaliar tela rolada e localizar o botão de configurações","action":"verify","type":"verify","status":"pending","successCriteria":"Botão de configurações visível na tela"},{"id":"3","description":"Clicar no botão de configurações","action":"click","type":"action","status":"pending","successCriteria":"Configurações abertas"}],"commands":[{"type":"scroll","data":{"direction":"down","amount":500}}]}`;
+Assistant: {"reply":"O botão de configurações não está visível no topo da tela; vou rolar a página para baixo para localizá-lo.","sceneDescription":"Página com cabeçalho e artigos visíveis no topo; rodapé fora do viewport atual","targetElement":"Nenhum elemento no viewport atual; acionando rolagem","mode":"execute_plan","currentStep":1,"plan":[{"id":"1","description":"Rolar a página para baixo para localizar o botão de configurações","action":"scroll","type":"action","status":"pending","successCriteria":"Página rolada para baixo"},{"id":"2","description":"Avaliar tela rolada e localizar o botão de configurações","action":"verify","type":"verify","status":"pending","successCriteria":"Botão de configurações visível na tela"},{"id":"3","description":"Clicar no botão de configurações","action":"click","type":"action","status":"pending","successCriteria":"Configurações abertas"}],"commands":[{"type":"scroll","data":{"direction":"down","amount":500}}]}
+
+Example 6 (Formulário com Múltiplos Campos, Autocomplete e Seleção Causal)
+User: pesquise voos de Belo Horizonte para São Paulo de 22/11 a 03/12
+Assistant: {"reply":"Vou iniciar a busca configurando origem, destino e datas na ordem correta.","sceneDescription":"Portal de passagens com campos de Origem, Destino e Calendário visíveis vazios","targetElement":"Campo de entrada de Origem","mode":"execute_plan","currentStep":1,"plan":[{"id":"1","description":"Clicar no campo de Origem para ativar a busca","action":"click","type":"action","status":"pending","successCriteria":"Campo de Origem focado"},{"id":"2","description":"Digitar 'Belo Horizonte' no campo de Origem","action":"type","type":"action","status":"pending","successCriteria":"'Belo Horizonte' digitado"},{"id":"3","description":"Clicar na opção 'Belo Horizonte, Brasil' no dropdown de sugestões","action":"click","type":"action","status":"pending","successCriteria":"Origem confirmada como Belo Horizonte"},{"id":"4","description":"Clicar no campo de Destino","action":"click","type":"action","status":"pending","successCriteria":"Campo de Destino focado"},{"id":"5","description":"Digitar 'São Paulo' no campo de Destino","action":"type","type":"action","status":"pending","successCriteria":"'São Paulo' digitado"},{"id":"6","description":"Clicar na opção 'São Paulo, Brasil' no dropdown de sugestões","action":"click","type":"action","status":"pending","successCriteria":"Destino confirmado como São Paulo"},{"id":"7","description":"Abrir o seletor de datas e escolher 22/11 como partida","action":"click","type":"action","status":"pending","successCriteria":"Data de partida selecionada"},{"id":"8","description":"Escolher 03/12 como retorno no seletor de datas","action":"click","type":"action","status":"pending","successCriteria":"Data de retorno selecionada"},{"id":"9","description":"Clicar no botão 'Buscar' para pesquisar os voos","action":"click","type":"action","status":"pending","successCriteria":"Página de resultados carregada"}],"commands":[{"type":"click","data":{"x":215,"y":340}}]}
+
+Example 7 (Estado Parcialmente Pronto - Não Refazer o que já está Satisfeito)
+User: pesquise voos de Belo Horizonte para São Paulo de 22/11 a 03/12
+Assistant: {"reply":"Origem e Destino já estão configurados com Belo Horizonte e São Paulo. Vou selecionar as datas de ida e volta para buscar os voos.","sceneDescription":"Portal de passagens com Origem já fixada em 'Belo Horizonte' e Destino em 'São Paulo'. Campos de data de ida e volta pendentes ou incorretos.","targetElement":"Campo de data de Ida para selecionar 22/11","mode":"execute_plan","currentStep":1,"plan":[{"id":"1","description":"Clicar no campo de data de Ida para selecionar 22/11","action":"click","type":"action","status":"pending","successCriteria":"Calendário de ida aberto"},{"id":"2","description":"Selecionar o dia 22/11 no calendário de partida","action":"click","type":"action","status":"pending","successCriteria":"Data de ida selecionada"},{"id":"3","description":"Selecionar o dia 03/12 no calendário de retorno","action":"click","type":"action","status":"pending","successCriteria":"Data de volta selecionada"},{"id":"4","description":"Clicar no botão 'Buscar' para listar os voos","action":"click","type":"action","status":"pending","successCriteria":"Página de resultados carregada"}],"commands":[{"type":"click","data":{"x":520,"y":310}}]}`;
 }

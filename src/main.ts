@@ -45,6 +45,7 @@ import { registerIpcHandlers } from './main/ipc';
 // 1. Switches MUST be before anything else
 app.commandLine.appendSwitch('remote-debugging-port', '9336');
 app.commandLine.appendSwitch('disable-web-security');
+app.commandLine.appendSwitch('ignore-certificate-errors');
 // Linux: o backend gnome_libsecret do safeStorage devolve uma chave diferente
 // a cada sessão neste ambiente (decryptString falha em toda reinicialização),
 // o que inviabiliza persistir as API keys. "basic" usa uma chave fixa do
@@ -439,6 +440,11 @@ async function bootstrap(): Promise<void> {
       // Ignorar se session ainda não estiver pronta
     }
   }
+
+  // Prevenir erros de certificado SSL/TLS de sites locais ou com cadeias incompletas
+  session.defaultSession.setCertificateVerifyProc((_request, callback) => {
+    callback(0); // 0 = sucesso / ignorar erros de certificado
+  });
 
   // Register settings runtime deps (extensions/bridge accessors) so the
   // settings module can reach main.ts-owned state without a circular import.

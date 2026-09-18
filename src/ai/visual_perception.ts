@@ -16,6 +16,7 @@ export interface MarkedElement {
   semanticHint?: string;
   name?: string;
   placeholder?: string;
+  value?: string;
   disabled?: boolean;
   editable?: boolean;
   text: string;
@@ -388,6 +389,7 @@ export class VisualPerceptionLayer {
             semanticHint: semanticHintOf(el),
             name: el.getAttribute ? el.getAttribute('name') || undefined : undefined,
             placeholder: el.getAttribute ? el.getAttribute('placeholder') || undefined : undefined,
+            value: typeof el.value === 'string' && el.value.trim() ? el.value.trim().slice(0, 80) : undefined,
             disabled: Boolean(el.disabled),
             editable: Boolean(
               (el.tagName === 'TEXTAREA') ||
@@ -503,6 +505,7 @@ ${elements.map((e) => {
         e.ariaLabel ? `aria-label=${e.ariaLabel}` : '',
         e.semanticHint ? `intent=${e.semanticHint}` : '',
         e.placeholder ? `placeholder=${e.placeholder}` : '',
+        e.value ? `value="${e.value}"` : '',
         e.editable === true ? 'editable' : e.editable === false ? 'not-editable' : '',
         e.disabled ? 'disabled' : '',
       ].filter(Boolean).join(' ');

@@ -3,6 +3,22 @@ import type { ActionCommand } from './action_agent';
 export type CommandRisk = 'read' | 'reversible' | 'mutating' | 'sensitive';
 export type PermissionDecision = 'deny' | 'allow' | 'ask';
 
+export interface ElementContextInfo {
+  tagName?: string;
+  inputType?: string;
+  role?: string;
+  name?: string;
+  placeholder?: string;
+  ariaLabel?: string;
+  text?: string;
+  semanticHint?: string;
+}
+
+export interface PermissionContext {
+  targetElement?: ElementContextInfo;
+  currentUrl?: string;
+}
+
 export interface PermissionRule {
   commandType?: ActionCommand['type'];
   host?: string;
@@ -23,8 +39,69 @@ export interface PermissionManagerOptions {
   onRequest?: (request: PermissionRequest) => void;
 }
 
-export function classifyCommand(command: ActionCommand): CommandRisk {
+const SENSITIVE_KEYWORDS = [
+  'senha', 'password', 'pass', 'pwd',
+  'cartao', 'cartão', 'creditcard', 'credit_card', 'cardnumber', 'card_number', 'cc', 'cvv', 'cvc',
+  'cpf', 'ssn', 'segredo', 'secret', 'token',
+  'excluir', 'deletar', 'delete', 'remover', 'remove', 'cancelar conta', 'cancel account',
+  'pagar', 'pay', 'comprar', 'buy', 'checkout', 'finalizar compra', 'finalizar pedido',
+  'transferir', 'transfer', 'pix'
+];
+
+const SEARCH_KEYWORDS = [
+  'search', 'busca', 'buscar', 'pesquisa', 'pesquisar', 'query', 'q', 'find', 'procurar', 'filter', 'filtro'
+];
+
+function containsAnyKeyword(text: string, keywords: string[]): boolean {
+  const normalized = text.toLowerCase();
+  return keywords.some((kw) => normalized.includes(kw));
+}
+
+export function isExplicitlySensitiveElement(element?: ElementContextInfo): boolean {
+  if (!element) return false;
+  if (element.inputType === 'password') return true;
+
+  const combined = [
+    element.name ?? '',
+    element.placeholder ?? '',
+    element.ariaLabel ?? '',
+    element.semanticHint ?? '',
+    element.text ?? ''
+  ].join(' ').toLowerCase();
+
+  return containsAnyKeyword(combined, SENSITIVE_KEYWORDS);
+}
+
+export function isSearchOrNavigationElement(element?: ElementContextInfo): boolean {
+  if (!element) return false;
+  if (element.inputType === 'search') return true;
+
+  const tag = (element.tagName ?? '').toLowerCase();
+  const role = (element.role ?? '').toLowerCase();
+
+  if (tag === 'a' || role === 'link' || role === 'tab' || role === 'menuitem') {
+    return true;
+  }
+
+  const combined = [
+    element.name ?? '',
+    element.placeholder ?? '',
+    element.ariaLabel ?? '',
+    element.semanticHint ?? '',
+    element.text ?? ''
+  ].join(' ').toLowerCase();
+
+  return containsAnyKeyword(combined, SEARCH_KEYWORDS);
+}
+
+export function classifyCommand(command: ActionCommand, context?: PermissionContext): CommandRisk {
   const explicitlySensitive = 'data' in command && Boolean((command.data as { sensitive?: boolean } | undefined)?.sensitive);
+  if (explicitlySensitive) return 'sensitive';
+
+  if (context?.targetElement && isExplicitlySensitiveElement(context.targetElement)) {
+    return 'sensitive';
+  }
+
   switch (command.type) {
     case 'checkCDP':
     case 'inspectScreen':
@@ -37,18 +114,46 @@ export function classifyCommand(command: ActionCommand): CommandRisk {
       return 'reversible';
     case 'navigate':
     case 'reload':
-    case 'toggleMode':
       return 'mutating';
+    case 'toggleMode':
+      return 'sensitive';
     case 'click':
-    case 'clickId':
-      return explicitlySensitive ? 'sensitive' : 'reversible';
-    case 'keyPress':
+    case 'clickId': {
+      if (context?.targetElement && isExplicitlySensitiveElement(context.targetElement)) {
+        return 'sensitive';
+      }
+      return 'reversible';
+    }
+    case 'keyPress': {
+      const key = (command.data as { key?: string })?.key;
+      // Teclas comuns de navegação/confirmação inofensivas
+      if (key && ['Enter', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape'].includes(key)) {
+        return 'reversible';
+      }
+      return 'mutating';
+    }
+    case 'selectOption': {
+      if (context?.targetElement && !isExplicitlySensitiveElement(context.targetElement)) {
+        return 'reversible';
+      }
+      return 'mutating';
+    }
     case 'replaceText':
-    case 'type':
-    case 'selectOption':
-      return command.type === 'keyPress' || command.type === 'type' || command.type === 'replaceText' || command.type === 'selectOption'
-        ? 'mutating'
-        : 'sensitive';
+    case 'type': {
+      if (context?.targetElement) {
+        if (isExplicitlySensitiveElement(context.targetElement)) {
+          return 'sensitive';
+        }
+        if (isSearchOrNavigationElement(context.targetElement)) {
+          return 'reversible';
+        }
+        // Elementos de entrada comuns e editáveis que não são sensíveis
+        if (context.targetElement.inputType === 'text' || context.targetElement.tagName?.toLowerCase() === 'textarea') {
+          return 'reversible';
+        }
+      }
+      return 'mutating';
+    }
   }
 }
 
@@ -56,16 +161,29 @@ function commandHost(command: ActionCommand): string | undefined {
   return command.type === 'navigate' ? new URL(command.data.url).host : undefined;
 }
 
-export function evaluatePermission(command: ActionCommand, rules: PermissionRule[] = []): { decision: PermissionDecision; risk: CommandRisk; reason: string } {
-  const risk = classifyCommand(command);
+export function evaluatePermission(
+  command: ActionCommand,
+  rules: PermissionRule[] = [],
+  context?: PermissionContext
+): { decision: PermissionDecision; risk: CommandRisk; reason: string } {
+  const risk = classifyCommand(command, context);
   const host = commandHost(command);
   const matches = rules.filter((rule) => (!rule.commandType || rule.commandType === command.type) && (!rule.host || rule.host === host));
   const deny = matches.find((rule) => rule.decision === 'deny');
   if (deny) return { decision: 'deny', risk, reason: deny.reason };
   const allow = matches.find((rule) => rule.decision === 'allow');
   if (allow) return { decision: 'allow', risk, reason: allow.reason };
-  if (risk === 'read' || risk === 'reversible') return { decision: 'allow', risk, reason: 'Ação sem efeito externo sensível.' };
-  return { decision: 'ask', risk, reason: 'Confirmação explícita necessária para ação mutável.' };
+
+  if (risk === 'read' || risk === 'reversible') {
+    return { decision: 'allow', risk, reason: 'Ação benigna ou sem efeito externo sensível.' };
+  }
+
+  // Se o contexto indica busca ou elemento de navegação, permita
+  if (context?.targetElement && isSearchOrNavigationElement(context.targetElement) && !isExplicitlySensitiveElement(context.targetElement)) {
+    return { decision: 'allow', risk, reason: 'Ação contextual inofensiva em elemento de busca ou navegação.' };
+  }
+
+  return { decision: 'ask', risk, reason: 'Confirmação explícita necessária para ação mutável ou sensível.' };
 }
 
 export class PermissionManager {
@@ -82,9 +200,16 @@ export class PermissionManager {
     this.onRequest = handler;
   }
 
-  public request(command: ActionCommand): Promise<boolean> {
+  public request(command: ActionCommand, context?: PermissionContext): Promise<boolean> {
     const id = `permission-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    const request: PermissionRequest = { id, command, risk: classifyCommand(command), description: `${command.type} requer confirmação explícita`, createdAt: Date.now() };
+    const risk = classifyCommand(command, context);
+    const request: PermissionRequest = {
+      id,
+      command,
+      risk,
+      description: `${command.type} requer confirmação explícita`,
+      createdAt: Date.now()
+    };
     return new Promise((resolve) => {
       const timer = setTimeout(() => { this.pending.delete(id); resolve(false); }, this.timeoutMs);
       this.pending.set(id, { resolve, timer });

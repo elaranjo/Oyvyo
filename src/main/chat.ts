@@ -248,11 +248,11 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
             mainWindow.webContents.send('agent-status', { progress: event, busy: true });
           }
         },
-        authorizeCommand: legacyRuntime ? undefined : async (command) => {
-          const policy = evaluatePermission(command);
+        authorizeCommand: legacyRuntime ? undefined : async (command, context) => {
+          const policy = evaluatePermission(command, [], context);
           if (policy.decision === 'deny') return { allowed: false, reason: policy.reason };
           if (policy.decision === 'allow') return { allowed: true, reason: policy.reason };
-          const approved = await sharedPermissionManager.request(command);
+          const approved = await sharedPermissionManager.request(command, context);
           return { allowed: approved, reason: approved ? undefined : 'Ação rejeitada ou confirmação expirada.' };
         },
         browserManager: manager
