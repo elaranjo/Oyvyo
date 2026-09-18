@@ -633,6 +633,65 @@ export function isPopupRequest(details: {
   return false;
 }
 
+export const IMMUNIZE_WINDOW_SCRIPT = `
+  try {
+    const noop = () => {};
+    window.resizeTo = noop;
+    window.resizeBy = noop;
+    window.moveTo = noop;
+    window.moveBy = noop;
+    Object.defineProperties(window, {
+      resizeTo: { value: noop, writable: false, configurable: false },
+      resizeBy: { value: noop, writable: false, configurable: false },
+      moveTo: { value: noop, writable: false, configurable: false },
+      moveBy: { value: noop, writable: false, configurable: false },
+    });
+    if (typeof Element !== 'undefined' && Element.prototype) {
+      Element.prototype.requestFullscreen = () => Promise.reject(new Error('Fullscreen disabled'));
+      Element.prototype.webkitRequestFullscreen = noop;
+      Element.prototype.mozRequestFullScreen = noop;
+      Element.prototype.msRequestFullscreen = noop;
+    }
+    if (typeof document !== 'undefined') {
+      document.exitFullscreen = () => Promise.resolve();
+      document.webkitExitFullscreen = noop;
+    }
+  } catch {}
+`;
+
+export function immunizeWebContents(webContents: any): void {
+  if (!webContents || typeof webContents.on !== 'function') return;
+
+  try {
+    webContents.on('enter-html-full-screen', (event: any) => {
+      if (event && typeof event.preventDefault === 'function') {
+        event.preventDefault();
+      }
+      try {
+        const win = getMainWindow();
+        if (win && !win.isDestroyed()) {
+          win.setFullScreen(false);
+        }
+      } catch {}
+    });
+  } catch {}
+
+  const inject = () => {
+    try {
+      if (!webContents.isDestroyed?.() && typeof webContents.executeJavaScript === 'function') {
+        webContents.executeJavaScript(IMMUNIZE_WINDOW_SCRIPT).catch(() => {});
+      }
+    } catch {}
+  };
+
+  try {
+    webContents.on('did-start-navigation', inject);
+    webContents.on('dom-ready', inject);
+  } catch {}
+
+  inject();
+}
+
 export function createTab(url: string = 'https://www.google.com'): string {
   const mainWindow = getMainWindow();
   if (!mainWindow) {
@@ -668,6 +727,7 @@ export function createTab(url: string = 'https://www.google.com'): string {
   // Helper para registrar e gerenciar popups filhos
   const registerChildPopup = (childWindow: BrowserWindow) => {
     popups.add(childWindow);
+    immunizeWebContents(childWindow.webContents);
     childWindow.once('closed', () => {
       popups.delete(childWindow);
     });
@@ -759,15 +819,8 @@ export function createTab(url: string = 'https://www.google.com'): string {
     }
   });
 
-  // Impedir terminantemente que scripts da página web redimensionem a janela do navegador
-  view.webContents.on('dom-ready', () => {
-    view.webContents.executeJavaScript(`
-      try {
-        Object.defineProperty(window, 'resizeTo', { value: () => {}, writable: false, configurable: false });
-        Object.defineProperty(window, 'resizeBy', { value: () => {}, writable: false, configurable: false });
-      } catch {}
-    `).catch(() => {});
-  });
+  // Impedir terminantemente que scripts da página web redimensionem ou maximizem a janela do navegador
+  immunizeWebContents(view.webContents);
 
   view.webContents.on('did-stop-loading', () => {
     tab.isLoading = false;

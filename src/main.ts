@@ -193,11 +193,34 @@ function recordConsent(status: 'granted' | 'revoked'): void {
 }
 
 
+let agentWindowBounds: Electron.Rectangle | null = null;
+
+export function lockWindowForAgent(): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    agentWindowBounds = mainWindow.getBounds();
+    try {
+      mainWindow.setMaximizable(false);
+      mainWindow.setFullScreenable(false);
+    } catch {}
+  }
+}
+
+export function unlockWindowForAgent(): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    agentWindowBounds = null;
+    try {
+      mainWindow.setMaximizable(true);
+      mainWindow.setFullScreenable(true);
+    } catch {}
+  }
+}
+
 async function createMainWindow(): Promise<void> {
   const isMac = process.platform === 'darwin';
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 800,
+    fullscreenable: false,
     title: 'Ybytu — AI-Powered Web Browser',
     ...(isMac
       ? {
@@ -212,6 +235,13 @@ async function createMainWindow(): Promise<void> {
       preload: path.join(__dirname, 'preload.js'),
       webSecurity: false,
     },
+  });
+
+  // Impedir que scripts ou elementos coloquem a janela em fullscreen ou maximizem
+  mainWindow.on('enter-html-full-screen', () => {
+    try {
+      mainWindow?.setFullScreen(false);
+    } catch {}
   });
 
   // Increase max listeners to prevent warnings
@@ -262,6 +292,17 @@ async function createMainWindow(): Promise<void> {
 
   // Update BrowserView bounds when window is resized
   mainWindow.on('resize', () => {
+    if (extensions?.isBusy && agentWindowBounds && mainWindow && !mainWindow.isDestroyed()) {
+      const current = mainWindow.getBounds();
+      if (
+        Math.abs(current.width - agentWindowBounds.width) > 50 ||
+        Math.abs(current.height - agentWindowBounds.height) > 50
+      ) {
+        console.warn('[Main] ⚠️ Redimensionamento não autorizado durante ação do agente. Restaurando dimensões...');
+        mainWindow.setBounds(agentWindowBounds);
+        return;
+      }
+    }
     updateAllTabsBounds();
   });
 
@@ -414,6 +455,8 @@ async function bootstrap(): Promise<void> {
     getExtensions: () => extensions,
     getBridge: () => bridge,
     appendSessionLog,
+    lockWindow: lockWindowForAgent,
+    unlockWindow: unlockWindowForAgent,
   });
 
   // Com password-store=basic (Linux), o Electron exige opt-in explícito para

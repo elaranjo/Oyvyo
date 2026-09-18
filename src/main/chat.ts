@@ -17,12 +17,16 @@ export interface ChatRuntime {
   getExtensions: () => AgentExtensions | null;
   getBridge: () => WebSocketBridge | null;
   appendSessionLog: (entry: Record<string, unknown>) => void;
+  lockWindow?: () => void;
+  unlockWindow?: () => void;
 }
 
 let chatRuntime: ChatRuntime = {
   getExtensions: () => null,
   getBridge: () => null,
   appendSessionLog: () => {},
+  lockWindow: () => {},
+  unlockWindow: () => {},
 };
 
 export function registerChatRuntime(runtime: ChatRuntime): void {
@@ -61,6 +65,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
   }
 
   extensions.isBusy = true;
+  chatRuntime.lockWindow?.();
   updateOverlayState(true);
   const cancellationToken = { isCancelled: false };
   activeCancellation = cancellationToken;
@@ -381,6 +386,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('agent-status', { busy: false, lastAction: 'idle' });
     }
+    chatRuntime.unlockWindow?.();
   }
 
   return { success: interactionSuccess };

@@ -264,7 +264,8 @@ export class ActionAgent {
   private async performCommand(command: ActionCommand): Promise<void> {
     let lastAction: string = command.type;
 
-    if ((command as any).type === 'resize' || (command as any).type === 'windowResize') {
+    const forbiddenTypes = ['resize', 'windowResize', 'maximize', 'unmaximize', 'minimize', 'fullscreen'];
+    if (forbiddenTypes.includes((command as any).type)) {
       throw new Error('[ActionAgent] Window resizing is strictly forbidden.');
     }
 

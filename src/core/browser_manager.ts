@@ -277,6 +277,53 @@ export class BrowserManager {
     } catch {
       // Ignore if Target domain is restricted on sub-targets
     }
+
+    await this.immunizePageAgainstResizing();
+  }
+
+  private async immunizePageAgainstResizing(): Promise<void> {
+    if (!this.client?.Page) return;
+
+    try {
+      if (typeof this.client.Page.enable === 'function') {
+        await this.client.Page.enable();
+      }
+      if (typeof this.client.Page.addScriptToEvaluateOnNewDocument === 'function') {
+        await this.client.Page.addScriptToEvaluateOnNewDocument({
+          source: `
+            (() => {
+              const noop = () => {};
+              try {
+                window.resizeTo = noop;
+                window.resizeBy = noop;
+                window.moveTo = noop;
+                window.moveBy = noop;
+                Object.defineProperties(window, {
+                  resizeTo: { value: noop, writable: false, configurable: false },
+                  resizeBy: { value: noop, writable: false, configurable: false },
+                  moveTo: { value: noop, writable: false, configurable: false },
+                  moveBy: { value: noop, writable: false, configurable: false },
+                });
+              } catch {}
+              try {
+                if (typeof Element !== 'undefined' && Element.prototype) {
+                  Element.prototype.requestFullscreen = () => Promise.reject(new Error('Fullscreen disabled'));
+                  Element.prototype.webkitRequestFullscreen = noop;
+                  (Element.prototype as any).mozRequestFullScreen = noop;
+                  (Element.prototype as any).msRequestFullscreen = noop;
+                }
+                if (typeof document !== 'undefined') {
+                  document.exitFullscreen = () => Promise.resolve();
+                  (document as any).webkitExitFullscreen = noop;
+                }
+              } catch {}
+            })();
+          `,
+        });
+      }
+    } catch {
+      // Ignore if Page domain is not supported in mocks or restricted
+    }
   }
 
   public async ensureConnection(): Promise<Client | undefined> {
