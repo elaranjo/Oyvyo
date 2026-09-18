@@ -26,6 +26,7 @@ import {
 } from './tabs';
 import type { AgentExtensions } from '../main';
 import { sharedPermissionManager } from '../agents/agent_permissions';
+import { validateChatPayload, validateIpcSender, streamLifecycleManager } from '../security/ipc_contracts';
 
 export interface IpcDeps {
   getMainWindow: () => BrowserWindow | null;
@@ -60,6 +61,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   });
 
   ipcMain.handle('tab-close', async (_event, tabId: string) => {
+    streamLifecycleManager.cleanupForTab(tabId);
     if (!closeTab(tabId)) {
       return { success: false };
     }
@@ -323,8 +325,30 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   });
 
   // Agent Chat and Status via IPC
-  ipcMain.handle('agent-send-chat', async (_event, text: string) => {
-    return handleChatInput(text);
+  ipcMain.handle('agent-send-chat', async (event, payload: unknown) => {
+    const mainWindow = getMainWindow();
+    if (mainWindow && !validateIpcSender(event.sender, mainWindow.webContents.id)) {
+      return { success: false, error: 'UNAUTHORIZED_SENDER' };
+    }
+
+    const validation = validateChatPayload(payload);
+    if (!validation.valid || !validation.text) {
+      return { success: false, error: validation.error || 'INVALID_PAYLOAD' };
+    }
+
+    const activeTab = getActiveTab();
+    const tabId = activeTab ? activeTab.id : 'unknown';
+    const requestId = validation.requestId!;
+
+    streamLifecycleManager.startStream(requestId, tabId, event.sender.id);
+    try {
+      const result = await handleChatInput(validation.text);
+      streamLifecycleManager.terminateStream(requestId, result.success ? 'completed' : 'error');
+      return { ...result, requestId };
+    } catch (error) {
+      streamLifecycleManager.terminateStream(requestId, 'error');
+      return { success: false, error: String(error), requestId };
+    }
   });
 
   ipcMain.handle('agent-abort', async () => {

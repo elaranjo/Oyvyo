@@ -172,6 +172,11 @@ export const App: React.FC = () => {
       };
     }
 
+    // In Electron environment, WebSocket connection is not used
+    if (window.electronBrowser) {
+      return;
+    }
+
     let reconnectDelay = 1000;
     let reconnectTimer: number | undefined;
     let shouldReconnect = true;
@@ -358,40 +363,60 @@ export const App: React.FC = () => {
   };
 
   const handleToggleAiControl = (enabled: boolean) => {
-    sendPayload({
-      type: 'action',
-      command: {
-        type: 'toggleMode',
-        data: { mode: enabled ? 'AI' : 'USER' },
-      },
-    });
-    sendPayload({ type: 'settings', data: { ...settings, aiControlEnabled: enabled } });
+    const next = { ...settings, aiControlEnabled: enabled };
+    setSettings(next);
+    if (window.electronBrowser?.updateSettings) {
+      window.electronBrowser.updateSettings(next).catch(() => {});
+    } else {
+      sendPayload({
+        type: 'action',
+        command: {
+          type: 'toggleMode',
+          data: { mode: enabled ? 'AI' : 'USER' },
+        },
+      });
+      sendPayload({ type: 'settings', data: next });
+    }
   };
 
   const handleToggleSimulateHuman = (enabled: boolean) => {
-    sendPayload({
-      type: 'settings',
-      data: { ...settings, simulateHuman: enabled },
-    });
+    const next = { ...settings, simulateHuman: enabled };
+    setSettings(next);
+    if (window.electronBrowser?.updateSettings) {
+      window.electronBrowser.updateSettings(next).catch(() => {});
+    } else {
+      sendPayload({
+        type: 'settings',
+        data: next,
+      });
+    }
   };
 
   const handleToggleEmbeddedModels = (enabled: boolean) => {
     const next = { ...settings, useEmbeddedModels: enabled };
     setSettings(next);
-    sendPayload({
-      type: 'settings',
-      data: next,
-    });
+    if (window.electronBrowser?.updateSettings) {
+      window.electronBrowser.updateSettings(next).catch(() => {});
+    } else {
+      sendPayload({
+        type: 'settings',
+        data: next,
+      });
+    }
   };
 
   const handleNavigate = (url: string) => {
-    sendPayload({
-      type: 'action',
-      command: {
-        type: 'navigate',
-        data: { url },
-      },
-    });
+    if (window.electronBrowser?.navigate) {
+      window.electronBrowser.navigate(url).catch(() => {});
+    } else {
+      sendPayload({
+        type: 'action',
+        command: {
+          type: 'navigate',
+          data: { url },
+        },
+      });
+    }
   };
 
   const handleAbortAgent = useCallback(async () => {

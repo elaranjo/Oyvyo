@@ -1,5 +1,6 @@
 import CDP, { type Client } from 'chrome-remote-interface';
 import { t } from '../i18n/i18n';
+import { WebContentsDebuggerAdapter } from './debugger_adapter';
 
 export type TargetDescriptor = Awaited<ReturnType<typeof CDP.List>> extends (infer U)[]
   ? U
@@ -16,7 +17,10 @@ export interface TargetHint {
   url?: string;
   title?: string;
   targetId?: string;
+  webContents?: any;
 }
+
+export type TabInfoProvider = (tabId?: string) => { webContents: any; tabId: string } | undefined;
 
 export interface PageStateDivergence {
   diverged: boolean;
@@ -26,15 +30,17 @@ export interface PageStateDivergence {
 }
 
 /**
- * BrowserManager wraps chrome-remote-interface to provide dynamic access
- * to the DevTools Protocol target that agents operate on, supporting active tab
- * retargeting, network/DOM stabilization, and lifecycle monitoring.
+ * BrowserManager wraps chrome-remote-interface and Electron WebContentsDebuggerAdapter
+ * to provide dynamic access to the DevTools Protocol target that agents operate on,
+ * supporting active tab retargeting, network/DOM stabilization, and lifecycle monitoring.
  */
 export class BrowserManager {
   private client?: Client;
+  private debuggerAdapter: WebContentsDebuggerAdapter = new WebContentsDebuggerAdapter();
   private currentTabId?: string;
   private currentTargetId?: string;
   private screenshotProvider?: () => Promise<string | undefined>;
+  private activeTabProvider?: TabInfoProvider;
   private readonly host: string;
   private readonly port: number;
   private readonly maxConnectAttempts: number;
@@ -47,6 +53,10 @@ export class BrowserManager {
     this.port = options.port ?? 9222;
     this.maxConnectAttempts = options.maxConnectAttempts ?? 20;
     this.connectRetryDelayMs = options.connectRetryDelayMs ?? 250;
+  }
+
+  public setActiveTabProvider(provider: TabInfoProvider): void {
+    this.activeTabProvider = provider;
   }
 
   public getCurrentTabId(): string | undefined {
@@ -107,6 +117,26 @@ export class BrowserManager {
       }
     }
 
+    // Prioritize in-process active tab debugger
+    if (this.activeTabProvider) {
+      try {
+        const activeTab = this.activeTabProvider(this.currentTabId);
+        if (activeTab?.webContents && !activeTab.webContents.isDestroyed?.()) {
+          const client = await this.attachToWebContents(activeTab.webContents, activeTab.tabId);
+          if (client) {
+            return client;
+          }
+        }
+      } catch (error) {
+        console.warn('[BrowserManager] Failed to attach in-process debugger via activeTabProvider:', error);
+      }
+    }
+
+    // When operating in in-process mode (activeTabProvider present), do not poll non-existent external ports
+    if (this.activeTabProvider) {
+      return undefined;
+    }
+
     let lastError: unknown;
     for (let attempt = 1; attempt <= this.maxConnectAttempts; attempt += 1) {
       try {
@@ -152,12 +182,38 @@ export class BrowserManager {
   }
 
   /**
+   * Attaches debugger directly to a WebContents for in-process CDP automation.
+   */
+  public async attachToWebContents(webContents: any, tabId: string): Promise<Client | undefined> {
+    this.currentTabId = tabId;
+    const ok = await this.debuggerAdapter.attach(webContents, tabId);
+    if (ok) {
+      this.client = this.debuggerAdapter as any;
+      await this.immunizePageAgainstResizing();
+      return this.client;
+    }
+    this.client = undefined;
+    return undefined;
+  }
+
+  /**
    * Dynamically retargets CDP to a specific tab.
    */
   public async attachToTab(
     tabId: string,
     hint?: TargetHint | TargetDescriptor,
   ): Promise<Client | undefined> {
+    if (hint && (hint as TargetHint).webContents) {
+      return this.attachToWebContents((hint as TargetHint).webContents, tabId);
+    }
+
+    if (this.activeTabProvider) {
+      const tab = this.activeTabProvider(tabId);
+      if (tab?.webContents && !tab.webContents.isDestroyed?.()) {
+        return this.attachToWebContents(tab.webContents, tabId);
+      }
+    }
+
     if (this.currentTabId === tabId && this.client) {
       try {
         await this.client.Runtime.evaluate({
@@ -171,6 +227,11 @@ export class BrowserManager {
     }
 
     this.currentTabId = tabId;
+
+    if (this.activeTabProvider) {
+      console.warn(`[BrowserManager] No matching tab found for tab ${tabId}`);
+      return undefined;
+    }
 
     let matchedTarget: TargetDescriptor | undefined;
     const hintedTarget = hint && typeof (hint as any).webSocketDebuggerUrl === 'string'
@@ -861,12 +922,15 @@ export class BrowserManager {
   }
 
   public async disconnect(): Promise<void> {
-    if (this.client) {
-      await this.client.close();
-      this.client = undefined;
-      this.currentTabId = undefined;
-      this.currentTargetId = undefined;
+    await this.debuggerAdapter.detach();
+    if (this.client && typeof (this.client as any).close === 'function') {
+      try {
+        await (this.client as any).close();
+      } catch {}
     }
+    this.client = undefined;
+    this.currentTabId = undefined;
+    this.currentTargetId = undefined;
   }
 }
 

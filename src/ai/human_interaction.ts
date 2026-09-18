@@ -98,6 +98,10 @@ export class HumanInteraction {
       | { success: boolean; length: number; selected?: boolean }
       | undefined;
 
+    if (payload?.success === false) {
+      return false;
+    }
+
     if (payload?.selected && payload.length > 0) {
       // Se selecionou tudo via DOM, um único Backspace limpa o campo instantaneamente
       await this.client.Input.dispatchKeyEvent({

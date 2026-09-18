@@ -1,0 +1,105 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { internalPageRegistry, INTERNAL_SCHEME } from '../security/internal_page_registry';
+import { registerBuiltInPages } from '../security/tls_handler';
+
+describe('Internal Page Registry & Security Policies', () => {
+  beforeEach(() => {
+    internalPageRegistry.reset();
+  });
+
+  describe('Route Registration & Path Traversal Rejection', () => {
+    it('serves known registered routes with declared CSP and HTML', () => {
+      internalPageRegistry.registerPage({
+        id: 'test-page',
+        route: 'test',
+        csp: "default-src 'none'; script-src 'self';",
+        renderHtml: (params) => `<h1>Test ${params.name || 'Default'}</h1>`,
+      });
+
+      const response = internalPageRegistry.handleRequest(`${INTERNAL_SCHEME}://test?name=Aether`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('Content-Type')).toContain('text/html');
+      expect(response.headers.get('Content-Security-Policy')).toBe("default-src 'none'; script-src 'self';");
+      expect(response.headers.get('X-Frame-Options')).toBe('DENY');
+    });
+
+    it('returns 404 for unregistered / unknown routes', () => {
+      const response = internalPageRegistry.handleRequest(`${INTERNAL_SCHEME}://unknown-route`);
+      expect(response.status).toBe(404);
+    });
+
+    it('rejects path traversal attempts (.. and percent-encoded)', () => {
+      internalPageRegistry.registerPage({
+        id: 'dummy',
+        route: 'dummy',
+        csp: "default-src 'none';",
+        renderHtml: () => '<div>dummy</div>',
+      });
+
+      const traversalUrls = [
+        `${INTERNAL_SCHEME}://dummy/../../../etc/passwd`,
+        `${INTERNAL_SCHEME}://dummy/..%2f..%2fetc%2fpasswd`,
+        `${INTERNAL_SCHEME}://dummy/%2e%2e/%2e%2e/file`,
+        `${INTERNAL_SCHEME}://dummy/..\\..\\windows\\win.ini`,
+        `${INTERNAL_SCHEME}://dummy/\0/nullbyte`,
+      ];
+
+      for (const url of traversalUrls) {
+        const response = internalPageRegistry.handleRequest(url);
+        expect(response.status).toBe(400);
+      }
+    });
+
+    it('rejects duplicate route registration', () => {
+      internalPageRegistry.registerPage({
+        id: 'page-1',
+        route: 'custom',
+        csp: "default-src 'none';",
+        renderHtml: () => '<p>1</p>',
+      });
+
+      expect(() => {
+        internalPageRegistry.registerPage({
+          id: 'page-2',
+          route: 'custom',
+          csp: "default-src 'none';",
+          renderHtml: () => '<p>2</p>',
+        });
+      }).toThrow(/already registered/);
+    });
+
+    it('rejects late registration after protocol handler is initialized', () => {
+      internalPageRegistry.initializeProtocolHandler();
+      expect(() => {
+        internalPageRegistry.registerPage({
+          id: 'late-page',
+          route: 'late',
+          csp: "default-src 'none';",
+          renderHtml: () => '<p>Late</p>',
+        });
+      }).toThrow(/Cannot register page/);
+    });
+  });
+
+  describe('Built-in Conformance Pages (New Tab & Reader Mode)', () => {
+    it('provides conformance fixtures for newtab and reader mode without parallel schemes', () => {
+      registerBuiltInPages();
+
+      const newtab = internalPageRegistry.getPageById('newtab');
+      expect(newtab).toBeDefined();
+      expect(newtab?.route).toBe('newtab');
+
+      const reader = internalPageRegistry.getPageById('reader');
+      expect(reader).toBeDefined();
+      expect(reader?.route).toBe('reader');
+
+      // Test newtab request
+      const newtabResp = internalPageRegistry.handleRequest(`${INTERNAL_SCHEME}://newtab`);
+      expect(newtabResp.status).toBe(200);
+
+      // Test reader mode request
+      const readerResp = internalPageRegistry.handleRequest(`${INTERNAL_SCHEME}://reader?title=Artigo&content=Texto`);
+      expect(readerResp.status).toBe(200);
+    });
+  });
+});

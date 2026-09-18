@@ -2,6 +2,10 @@ import { BrowserView } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { t } from '../i18n/i18n';
 import { settingsCache } from './settings';
+import {
+  createSecureBrowserViewOptions,
+  createSecureBrowserWindowOptions,
+} from '../security/web_content_config';
 import type {
   CommandExecutionSummary,
   PlanStep,
@@ -466,12 +470,9 @@ function ensureOverlayView(): BrowserView {
     return overlayView;
   }
 
-  overlayView = new BrowserView({
-    webPreferences: {
-      nodeIntegration: false,
-      contextIsolation: true,
-    },
-  });
+  overlayView = new BrowserView(
+    createSecureBrowserViewOptions('overlay')
+  );
 
   overlayView.webContents.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(overlayHtml(t('overlay.busy', undefined, settingsCache.language as any)))}`);
   return overlayView;
@@ -702,12 +703,9 @@ export function createTab(url: string = 'https://www.google.com'): string {
 
   const tabId = `tab-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
-  const view = new BrowserView({
-    webPreferences: {
-      nodeIntegration: false,
-      contextIsolation: true,
-    },
-  });
+  const view = new BrowserView(
+    createSecureBrowserViewOptions('browser_tab')
+  );
 
   const popups = new Set<BrowserWindow>();
 
@@ -737,16 +735,11 @@ export function createTab(url: string = 'https://www.google.com'): string {
         const parsed = parseWindowFeatures(childDetails.features);
         return {
           action: 'allow',
-          overrideBrowserWindowOptions: {
+          overrideBrowserWindowOptions: createSecureBrowserWindowOptions('browser_popup', {
             width: parsed.width || 600,
             height: parsed.height || 700,
             autoHideMenuBar: true,
-            webPreferences: {
-              nodeIntegration: false,
-              contextIsolation: true,
-              sandbox: true,
-            },
-          },
+          }),
         };
       }
       const newTabId = createTab(childDetails.url);
@@ -765,16 +758,11 @@ export function createTab(url: string = 'https://www.google.com'): string {
       const parsed = parseWindowFeatures(details.features);
       return {
         action: 'allow',
-        overrideBrowserWindowOptions: {
+        overrideBrowserWindowOptions: createSecureBrowserWindowOptions('browser_popup', {
           width: parsed.width || 600,
           height: parsed.height || 700,
           autoHideMenuBar: true,
-          webPreferences: {
-            nodeIntegration: false,
-            contextIsolation: true,
-            sandbox: true,
-          },
-        },
+        }),
       };
     }
 
@@ -842,7 +830,7 @@ export function createTab(url: string = 'https://www.google.com'): string {
   view.webContents.on('did-navigate', (_event, url) => {
     tab.url = url;
     const bm = tabsRuntime.getBrowserManager?.();
-    if (bm && activeTabId === tabId) void bm.attachToTab(tabId, { url, title: tab.title });
+    if (bm && activeTabId === tabId) void bm.attachToTab(tabId, { url, title: tab.title, webContents: view.webContents });
     const win = getMainWindow();
     if (win && activeTabId === tabId) {
       win.webContents.send('tab-updated', { id: tabId, url, title: tab.title });
@@ -852,7 +840,7 @@ export function createTab(url: string = 'https://www.google.com'): string {
   view.webContents.on('did-navigate-in-page', (_event, url) => {
     tab.url = url;
     const bm = tabsRuntime.getBrowserManager?.();
-    if (bm && activeTabId === tabId) void bm.attachToTab(tabId, { url, title: tab.title });
+    if (bm && activeTabId === tabId) void bm.attachToTab(tabId, { url, title: tab.title, webContents: view.webContents });
     const win = getMainWindow();
     if (win && activeTabId === tabId) {
       win.webContents.send('tab-updated', { id: tabId, url, title: tab.title });
@@ -933,7 +921,7 @@ export function switchToTab(tabId: string): boolean {
   // Notificar o BrowserManager para chavear a sessão CDP para a aba ativa
   const bm = tabsRuntime.getBrowserManager?.();
   if (bm && typeof bm.attachToTab === 'function') {
-    bm.attachToTab(tabId, { url: tab.url, title: tab.title })
+    bm.attachToTab(tabId, { url: tab.url, title: tab.title, webContents: tab.view.webContents })
       .then((attachedClient: unknown) => {
         if (mainWindow && !mainWindow.isDestroyed()) {
           mainWindow.webContents.send('cdp-status', { connected: Boolean(attachedClient) });

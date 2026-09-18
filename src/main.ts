@@ -42,10 +42,18 @@ import {
 import { handleChatInput, registerChatRuntime } from './main/chat';
 import { registerIpcHandlers } from './main/ipc';
 
-// 1. Switches MUST be before anything else
-app.commandLine.appendSwitch('remote-debugging-port', '9336');
-app.commandLine.appendSwitch('disable-web-security');
-app.commandLine.appendSwitch('ignore-certificate-errors');
+import { internalPageRegistry } from './security/internal_page_registry';
+import { isExplicitInsecureDevModeAllowed, createSecureBrowserWindowOptions } from './security/web_content_config';
+import { sanitizeTlsDiagnostics, registerBuiltInPages } from './security/tls_handler';
+
+// Register privileged custom schemes before app ready
+internalPageRegistry.registerPrivilegedSchemes();
+
+// Chromium switches: Only safe switches in production
+if (isExplicitInsecureDevModeAllowed()) {
+  app.commandLine.appendSwitch('disable-web-security');
+  app.commandLine.appendSwitch('ignore-certificate-errors');
+}
 // Linux: o backend gnome_libsecret do safeStorage devolve uma chave diferente
 // a cada sessão neste ambiente (decryptString falha em toda reinicialização),
 // o que inviabiliza persistir as API keys. "basic" usa uma chave fixa do
@@ -102,6 +110,13 @@ let bridge: WebSocketBridge | null = null;
 const browserManager = new BrowserManager({
   host: '127.0.0.1',
   port: REMOTE_DEBUG_PORT,
+});
+browserManager.setActiveTabProvider((tabId?: string) => {
+  const tab = tabId ? getBrowserTabs().get(tabId) : getActiveTab();
+  if (tab?.view?.webContents && !tab.view.webContents.isDestroyed()) {
+    return { webContents: tab.view.webContents, tabId: tab.id };
+  }
+  return undefined;
 });
 browserManager.setScreenshotProvider(async () => {
   const tab = getActiveTab();
@@ -218,25 +233,23 @@ export function unlockWindowForAgent(): void {
 
 async function createMainWindow(): Promise<void> {
   const isMac = process.platform === 'darwin';
-  mainWindow = new BrowserWindow({
-    width: 1200,
-    height: 800,
-    fullscreenable: false,
-    title: 'Ybytu — AI-Powered Web Browser',
-    ...(isMac
-      ? {
-          titleBarStyle: 'hiddenInset', // Hide native title bar on macOS
-          trafficLightPosition: { x: 10, y: 10 }, // Position macOS window controls
-        }
-      : {}),
-    webPreferences: {
-      sandbox: false,
-      contextIsolation: true,
-      nodeIntegration: false,
-      preload: path.join(__dirname, 'preload.js'),
-      webSecurity: false,
-    },
-  });
+  mainWindow = new BrowserWindow(
+    createSecureBrowserWindowOptions('main_window', {
+      width: 1200,
+      height: 800,
+      fullscreenable: false,
+      title: 'Ybytu — AI-Powered Web Browser',
+      ...(isMac
+        ? {
+            titleBarStyle: 'hiddenInset', // Hide native title bar on macOS
+            trafficLightPosition: { x: 10, y: 10 }, // Position macOS window controls
+          }
+        : {}),
+      webPreferences: {
+        preload: path.join(__dirname, 'preload.js'),
+      },
+    })
+  );
 
   // Impedir que scripts ou elementos coloquem a janela em fullscreen ou maximizem
   mainWindow.on('enter-html-full-screen', () => {
@@ -441,9 +454,22 @@ async function bootstrap(): Promise<void> {
     }
   }
 
-  // Prevenir erros de certificado SSL/TLS de sites locais ou com cadeias incompletas
-  session.defaultSession.setCertificateVerifyProc((_request, callback) => {
-    callback(0); // 0 = sucesso / ignorar erros de certificado
+  // Inicializar páginas internas e rotas seguras
+  registerBuiltInPages();
+  internalPageRegistry.initializeProtocolHandler();
+
+  // Tratamento seguro de falhas TLS/SSL: rejeitar certificados inválidos e redirecionar para a página interna
+  app.on('certificate-error', (event, webContents, url, error, _certificate, callback) => {
+    event.preventDefault();
+    callback(false); // Rejeitar certificado inseguro
+
+    const sanitized = sanitizeTlsDiagnostics(url, error);
+    console.warn(`[TLS Security] Certificado rejeitado para ${sanitized.host} (${sanitized.errorCategory})`);
+
+    const errorUrl = `aether://cert-error?host=${encodeURIComponent(sanitized.host)}&error=${encodeURIComponent(sanitized.errorCategory)}`;
+    if (webContents && !webContents.isDestroyed()) {
+      webContents.loadURL(errorUrl).catch(() => {});
+    }
   });
 
   // Register settings runtime deps (extensions/bridge accessors) so the
@@ -506,40 +532,38 @@ async function bootstrap(): Promise<void> {
     throw new Error(t('error.failed_bootstrap_agents', undefined, settingsCache.language as any));
   }
 
-  bridge = new WebSocketBridge({ agent: extensions.actionAgent });
   if (process.env.YBYTU_ENABLE_LOCAL_WS === 'true') {
+    bridge = new WebSocketBridge({ agent: extensions.actionAgent });
     bridge.startServer({ port: WS_PORT, host: '127.0.0.1' });
+    bridge.onStatus((message) => {
+      if (
+        message.lastAction === 'consent:ai-control:on' ||
+        message.lastAction === 'consent:ai-control:off'
+      ) {
+        recordConsent(
+          message.lastAction === 'consent:ai-control:on' ? 'granted' : 'revoked',
+        );
+        appendSessionLog({ event: 'consent', state: message.lastAction });
+      }
+    });
+    if (REMOTE_MODEL_URL) {
+      await bridge.connectRemote(REMOTE_MODEL_URL);
+    }
+    bridge.onChat(async (text) => {
+      const result = await handleChatInput(text);
+      if (!result.success && result.error) {
+        bridge?.broadcast({ type: 'chat', text: result.error, success: false });
+      }
+    });
+    bridge.onSettings(async (payload) => {
+      const next = coerceSettings(payload);
+      if (!next) {
+        return;
+      }
+      applyAgentSettings(next);
+      broadcastSettings();
+    });
   }
-  bridge.onStatus((message) => {
-    if (
-      message.lastAction === 'consent:ai-control:on' ||
-      message.lastAction === 'consent:ai-control:off'
-    ) {
-      recordConsent(
-        message.lastAction === 'consent:ai-control:on' ? 'granted' : 'revoked',
-      );
-      appendSessionLog({ event: 'consent', state: message.lastAction });
-    }
-  });
-  if (REMOTE_MODEL_URL) {
-    await bridge.connectRemote(REMOTE_MODEL_URL);
-  }
-  bridge.onChat(async (text) => {
-    const result = await handleChatInput(text);
-    // Erros que acontecem antes do placeholder de chat existir (agente
-    // ocupado, sem tab ativa) ainda precisam chegar ao painel.
-    if (!result.success && result.error) {
-      bridge?.broadcast({ type: 'chat', text: result.error, success: false });
-    }
-  });
-  bridge.onSettings(async (payload) => {
-    const next = coerceSettings(payload);
-    if (!next) {
-      return;
-    }
-    applyAgentSettings(next);
-    broadcastSettings();
-  });
 
   // Share initial configuration with connected clients
   broadcastSettings();
