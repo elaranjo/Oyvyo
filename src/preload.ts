@@ -108,6 +108,38 @@ contextBridge.exposeInMainWorld('electronBrowser', {
   },
   resolvePermission: (requestId: string, approved: boolean) =>
     ipcRenderer.invoke('agent-permission-resolve', { requestId, approved }),
+
+  // Site Permissions
+  getSitePermissions: (origin: string, partition?: string) =>
+    ipcRenderer.invoke('site-permission-get-for-origin', { origin, partition }),
+  setSitePermission: (origin: string, capability: string, decision: string, partition?: string) =>
+    ipcRenderer.invoke('site-permission-set-for-origin', { origin, capability, decision, partition }),
+  revokeSitePermission: (origin: string, capability: string, partition?: string) =>
+    ipcRenderer.invoke('site-permission-revoke', { origin, capability, partition }),
+  listAllSitePermissions: (partition?: string) =>
+    ipcRenderer.invoke('site-permission-list-all', { partition }),
+  resolveSitePermissionPrompt: (requestId: string, decision: 'allow-once' | 'allow-always' | 'deny') =>
+    ipcRenderer.invoke('site-permission-prompt-resolve', { requestId, decision }),
+  onSitePermissionPrompt: (callback: (data: any) => void) => {
+    const handler = (_event: any, data: any) => callback(data);
+    ipcRenderer.on('site-permission-prompt-requested', handler);
+    return () => ipcRenderer.removeListener('site-permission-prompt-requested', handler);
+  },
+
+  // Privacy Controls & Site Data
+  getPrivacyDataInventory: (partition?: string) =>
+    ipcRenderer.invoke('privacy-data-inventory', { partition }),
+  clearPrivacyData: (payload: { origin?: string; categories: string[]; timeframe?: string; partition?: string; preservePreferences?: boolean }) =>
+    ipcRenderer.invoke('privacy-data-clear', payload),
+  getCookiePolicy: (partition?: string) =>
+    ipcRenderer.invoke('privacy-cookie-policy-get', { partition }),
+  setCookiePolicy: (payload: { blockThirdPartyCookies: boolean; partition?: string }) =>
+    ipcRenderer.invoke('privacy-cookie-policy-set', payload),
+
+  // Private Window
+  openPrivateWindow: () => ipcRenderer.invoke('private-window-open'),
+
   platform: process.platform,
   isMac: process.platform === 'darwin',
 });
+

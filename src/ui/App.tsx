@@ -5,6 +5,8 @@ import NativeBrowserView from './NativeBrowserView';
 import Icon from './Icon';
 import './styles.css';
 import { getDefaultLocale, I18nProvider, translateForLocale, type Locale } from './i18n';
+import { SitePermissionsPrompt, type SitePermissionPromptData } from './SitePermissionsPrompt';
+import { PrivacyManagerPanel } from './PrivacyManagerPanel';
 
 const SETTINGS_KEY = 'abytu-browser-settings';
 const DEFAULT_WS_URL = 'ws://127.0.0.1:9424';
@@ -86,8 +88,23 @@ export const App: React.FC = () => {
   const [panelWidth, setPanelWidth] = useState(400); // Default 400px
   const [isResizing, setIsResizing] = useState(false);
   const [permissionRequest, setPermissionRequest] = useState<{ id: string; description: string; risk: string } | null>(null);
+  const [sitePermissionPrompt, setSitePermissionPrompt] = useState<SitePermissionPromptData | null>(null);
+  const [isPrivacyManagerOpen, setIsPrivacyManagerOpen] = useState(false);
   const isSettingsLoadedRef = useRef(false);
   const prevProviderRef = useRef<string>(settings.provider);
+
+  const handleResolveSitePermission = async (requestId: string, decision: 'allow-once' | 'allow-always' | 'deny') => {
+    if (window.electronBrowser?.resolveSitePermissionPrompt) {
+      await window.electronBrowser.resolveSitePermissionPrompt(requestId, decision);
+    }
+    setSitePermissionPrompt(null);
+  };
+
+  useEffect(() => {
+    const handleOpenPrivacy = () => setIsPrivacyManagerOpen(true);
+    window.addEventListener('openPrivacyManager', handleOpenPrivacy);
+    return () => window.removeEventListener('openPrivacyManager', handleOpenPrivacy);
+  }, []);
 
   useEffect(() => {
     if (window.electronBrowser?.getSettings) {
@@ -163,12 +180,18 @@ export const App: React.FC = () => {
       const cleanupPermission = window.electronBrowser.onPermissionRequest?.((request) => {
         if (request?.id && request?.description && request?.risk) setPermissionRequest(request);
       });
+      const cleanupSitePrompt = window.electronBrowser.onSitePermissionPrompt?.((prompt) => {
+        if (prompt?.requestId && prompt?.origin && prompt?.capability) {
+          setSitePermissionPrompt(prompt);
+        }
+      });
       return () => {
         clearTimeout(t1);
         clearTimeout(t2);
         cleanupStatus?.();
         cleanupCdpStatus?.();
         cleanupPermission?.();
+        cleanupSitePrompt?.();
       };
     }
 
@@ -640,9 +663,23 @@ export const App: React.FC = () => {
           )}
         </div>
       </div>
+
+      {sitePermissionPrompt && (
+        <SitePermissionsPrompt
+          prompt={sitePermissionPrompt}
+          onResolve={handleResolveSitePermission}
+        />
+      )}
+
+      {isPrivacyManagerOpen && (
+        <PrivacyManagerPanel
+          onClose={() => setIsPrivacyManagerOpen(false)}
+        />
+      )}
       </div>
     </I18nProvider>
   );
 };
+
 
 export default App;

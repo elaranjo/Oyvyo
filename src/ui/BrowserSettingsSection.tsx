@@ -562,8 +562,29 @@ export const BrowserSettingsSection: React.FC<BrowserSettingsSectionProps> = ({ 
           )}
         </div>
       </fieldset>
+
+      {/* 7. Privacy & Site Permissions */}
+      <fieldset className="settings-panel__fieldset">
+        <legend>Privacy & Site Data</legend>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <p style={{ fontSize: 13, color: '#64748b', margin: 0 }}>
+            Gerencie cookies de terceiros, histórico de armazenamento e permissões concedidas a sites.
+          </p>
+          <button
+            type="button"
+            className="settings-btn-action"
+            style={{ alignSelf: 'flex-start' }}
+            onClick={() => {
+              window.dispatchEvent(new CustomEvent('openPrivacyManager'));
+            }}
+          >
+            Abrir Gerenciador de Privacidade
+          </button>
+        </div>
+      </fieldset>
     </div>
   );
 };
+
 
 export default BrowserSettingsSection;

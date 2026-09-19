@@ -1,6 +1,6 @@
 import { app, type BrowserWindowConstructorOptions, type BrowserViewConstructorOptions, type WebPreferences } from 'electron';
 
-export type WebContentSurface = 'main_window' | 'browser_tab' | 'browser_popup' | 'internal_page' | 'overlay';
+export type WebContentSurface = 'main_window' | 'private_window' | 'browser_tab' | 'browser_popup' | 'internal_page' | 'overlay';
 
 export interface SecurityConfigOptions {
   isPackaged?: boolean;
@@ -109,7 +109,7 @@ export function createSecureWebPreferences(
  * Creates BrowserWindow constructor options with secure WebPreferences enforced.
  */
 export function createSecureBrowserWindowOptions(
-  surface: 'main_window' | 'browser_popup',
+  surface: 'main_window' | 'private_window' | 'browser_popup',
   customOptions: BrowserWindowConstructorOptions = {},
   options: SecurityConfigOptions = {}
 ): BrowserWindowConstructorOptions {

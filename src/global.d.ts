@@ -57,10 +57,26 @@ declare global {
             onCdpStatus: (callback: (data: { connected: boolean }) => void) => () => void;
             onPermissionRequest: (callback: (data: any) => void) => () => void;
             resolvePermission: (requestId: string, approved: boolean) => Promise<{ success: boolean }>;
+
+            // Site Permissions & Privacy Controls
+            getSitePermissions?: (origin: string, partition?: string) => Promise<{ success: boolean; permissions?: any[]; error?: string }>;
+            setSitePermission?: (origin: string, capability: string, decision: string, partition?: string) => Promise<{ success: boolean; error?: string }>;
+            revokeSitePermission?: (origin: string, capability: string, partition?: string) => Promise<{ success: boolean; revoked?: boolean; error?: string }>;
+            listAllSitePermissions?: (partition?: string) => Promise<{ success: boolean; permissions?: any[]; error?: string }>;
+            resolveSitePermissionPrompt?: (requestId: string, decision: 'allow-once' | 'allow-always' | 'deny') => Promise<{ success: boolean; error?: string }>;
+            onSitePermissionPrompt?: (callback: (data: { requestId: string; tabId?: string; origin: string; capability: string; description: string }) => void) => () => void;
+
+            getPrivacyDataInventory?: (partition?: string) => Promise<{ success: boolean; inventory?: any; error?: string }>;
+            clearPrivacyData?: (payload: { origin?: string; categories: string[]; timeframe?: string; partition?: string; preservePreferences?: boolean }) => Promise<{ success: boolean; result?: any; error?: string }>;
+            getCookiePolicy?: (partition?: string) => Promise<{ success: boolean; blockThirdPartyCookies: boolean; error?: string }>;
+            setCookiePolicy?: (payload: { blockThirdPartyCookies: boolean; partition?: string }) => Promise<{ success: boolean; blockThirdPartyCookies: boolean; error?: string }>;
+            openPrivateWindow?: () => Promise<{ success: boolean; error?: string }>;
+
             platform?: string;
             isMac?: boolean;
         };
     }
 }
+
 
 export { };

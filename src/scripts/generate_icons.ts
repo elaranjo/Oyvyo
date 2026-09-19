@@ -73,8 +73,10 @@ const Icon: React.FC<IconProps> = ({
   );
 };
 
+export { Icon };
 export default Icon;
 `;
+
 
 // Função para converter nome de arquivo para nome de ícone
 function fileNameToIconName(fileName: string): string {

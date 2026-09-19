@@ -7,6 +7,7 @@ import TextInput from './TextInput';
 import ProfileSelector from './ProfileSelector';
 import { useTranslation } from './i18n';
 import { getActiveTabUrl, shouldSyncActiveTabUrl } from './urlSync';
+import { SitePermissionsPanel } from './SitePermissionsPanel';
 
 interface NativeBrowserViewProps {
   onNavigate?: (url: string) => void;
@@ -311,6 +312,19 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
   const activeTab = tabs.find((t) => t.id === activeTabId);
   const isActiveTabLoading = Boolean(activeTab?.isLoading);
 
+  const [isSitePermissionsOpen, setIsSitePermissionsOpen] = useState(false);
+  const currentOrigin = React.useMemo(() => {
+    try {
+      const u = new URL(url);
+      if (['http:', 'https:', 'aether:'].includes(u.protocol)) {
+        return `${u.protocol}//${u.host}`;
+      }
+      return '';
+    } catch {
+      return '';
+    }
+  }, [url]);
+
   return (
     <div className="browser-view">
       <TabBar
@@ -393,15 +407,49 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
                 : t('browser.cdpUnknown')
           }
         />
-        <TextInput
-          className="browser-view__url-bar"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder={isLocked ? t('browser.urlPlaceholderLocked') : t('browser.urlPlaceholder')}
-          disabled={isLocked}
-        />
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: 1 }}>
+          {currentOrigin && (
+            <button
+              className="browser-view__site-permissions-btn"
+              onClick={() => setIsSitePermissionsOpen((prev) => !prev)}
+              title="Permissões e informações do site"
+              style={{
+                position: 'absolute',
+                left: 8,
+                zIndex: 2,
+                background: 'transparent',
+                border: 'none',
+                cursor: 'pointer',
+                color: url.startsWith('https://') ? '#16a34a' : '#64748b',
+                display: 'flex',
+                alignItems: 'center',
+                padding: 4,
+              }}
+            >
+              <Icon name={url.startsWith('https://') ? 'lock' : ('globe' as any)} size={14} />
+            </button>
+          )}
+          <TextInput
+            className="browser-view__url-bar"
+            style={{ paddingLeft: currentOrigin ? 30 : 12 }}
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder={isLocked ? t('browser.urlPlaceholderLocked') : t('browser.urlPlaceholder')}
+            disabled={isLocked}
+          />
+          {isSitePermissionsOpen && currentOrigin && (
+            <SitePermissionsPanel
+              origin={currentOrigin}
+              onClose={() => setIsSitePermissionsOpen(false)}
+              onOpenPrivacyManager={() => {
+                window.dispatchEvent(new CustomEvent('openPrivacyManager'));
+              }}
+            />
+          )}
+        </div>
       </div>
+
 
       {showBookmarksBar && <BookmarkBar onNavigate={handleNavigate} />}
       <div

@@ -57,6 +57,13 @@ import {
   type ProfileContext,
   type ProfileSettingsService,
 } from './profiles';
+import { SitePermissionStore } from './permissions/permission_store';
+import { SitePermissionBroker } from './permissions/permission_broker';
+import { registerSitePermissionIpc } from './permissions/permission_ipc';
+import { cookiePolicyService } from './privacy/cookie_policy';
+import { registerPrivacyIpc } from './privacy/privacy_ipc';
+import { privateWindowCoordinator } from './security/private_window/private_window_coordinator';
+
 
 // Register privileged custom schemes before app ready
 internalPageRegistry.registerPrivilegedSchemes();
@@ -468,6 +475,8 @@ let profileRegistry: ProfileRegistry;
 let defaultProfileContext: ProfileContext;
 let storageFactory: ProfileStorageFactory;
 let profileSettingsService: ProfileSettingsService;
+let sitePermissionStore: SitePermissionStore;
+let sitePermissionBroker: SitePermissionBroker;
 
 async function bootstrap(): Promise<void> {
   await app.whenReady();
@@ -495,6 +504,35 @@ async function bootstrap(): Promise<void> {
   // Initialize canonical browser default settings and profile administration IPC
   profileSettingsService = initializeBrowserProfilesDefaultSettings(profileRegistry, storageFactory);
   storeManifestRegistry.lock();
+
+  // Initialize site permission store & central broker
+  sitePermissionStore = new SitePermissionStore({
+    storageFactory,
+    profileContext: defaultProfileContext,
+  });
+  await sitePermissionStore.initialize();
+
+  sitePermissionBroker = new SitePermissionBroker({
+    permissionStore: sitePermissionStore,
+    getTabIdForWebContents: (wc) => {
+      for (const tab of getBrowserTabs().values()) {
+        if (tab.view?.webContents?.id === wc.id) return tab.id;
+      }
+      return undefined;
+    },
+  });
+
+  sitePermissionBroker.setPromptRequestedListener((event) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('site-permission-prompt-requested', event);
+    }
+  });
+
+  privateWindowCoordinator.setPermissionStore(sitePermissionStore);
+
+  // Register session handlers and cookie policy on default session
+  sitePermissionBroker.registerSessionHandlers(session.defaultSession, 'default');
+  cookiePolicyService.attachToSession(session.defaultSession);
 
   // Register new tab provider with StartupCoordinator
   startupCoordinator.registerNewTabProvider({
@@ -591,6 +629,21 @@ async function bootstrap(): Promise<void> {
     getExtensions: () => extensions,
     getBrowserManager: () => browserManager,
   });
+
+  registerSitePermissionIpc({
+    broker: sitePermissionBroker,
+    getMainWindowWebContentsId: () => mainWindow?.webContents.id,
+  });
+
+  registerPrivacyIpc({
+    getSessionForPartition: (partition) => {
+      if (partition === 'default') return session.defaultSession;
+      if (partition.startsWith('private')) return privateWindowCoordinator.getPrivateSession() ?? undefined;
+      return session.fromPartition(partition);
+    },
+    getMainWindowWebContentsId: () => mainWindow?.webContents.id,
+  });
+
 
   if (settingsCache.aiControlEnabled) {
     try {
