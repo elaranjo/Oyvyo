@@ -72,6 +72,9 @@ import { registerSessionIpc } from './session/session_ipc';
 import { DownloadCoordinator } from './downloads/download_coordinator';
 import { registerDownloadsStoreManifest } from './downloads/download_store';
 import { registerDownloadIpc } from './downloads/download_ipc';
+import { OmniboxSuggestionService } from './navigation/suggestions';
+import { NavigationIpcManager } from './navigation/navigation_ipc';
+import { registerNavigationErrorPage } from './navigation/error_page';
 
 
 // Register privileged custom schemes before app ready
@@ -578,6 +581,38 @@ async function bootstrap(): Promise<void> {
   // Register session handlers and cookie policy on default session
   sitePermissionBroker.registerSessionHandlers(session.defaultSession, 'default');
   cookiePolicyService.attachToSession(session.defaultSession);
+
+  // Initialize omnibox suggestion service and navigation IPC
+  registerNavigationErrorPage();
+  const suggestionService = new OmniboxSuggestionService({
+    getOpenTabs: async (_ctx) => {
+      return Array.from(getBrowserTabs().values()).map((t) => ({
+        id: t.id,
+        title: t.title || t.url,
+        url: t.url,
+        favicon: t.favicon,
+      }));
+    },
+    getHistory: async (ctx, query, limit) => {
+      if (historyService) {
+        const res = await historyService.queryHistory(ctx, { query, limit });
+        return (res.items || []).map((e: any) => ({
+          title: e.title || e.url,
+          url: e.url,
+          favicon: e.favicon,
+          visitCount: e.visitCount,
+          lastVisited: e.lastVisitTime,
+        }));
+      }
+      return [];
+    },
+  });
+
+  const navigationIpc = new NavigationIpcManager({
+    suggestionService,
+    profileSettingsService,
+  });
+  navigationIpc.registerHandlers();
 
   // Register new tab provider with StartupCoordinator
   startupCoordinator.registerNewTabProvider({

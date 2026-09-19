@@ -13,6 +13,15 @@ import type {
   PlanStep,
 } from '../ai/assistant_response';
 
+import type {
+  NavigationSnapshot,
+  DocumentStatus,
+  ErrorCategory,
+  CertErrorDetails,
+} from '../navigation/types';
+import { classifyOriginSecurity } from '../navigation/origin_security';
+import { storeNavigationError } from '../navigation/error_page';
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -47,6 +56,80 @@ export interface BrowserTab {
   isLoading?: boolean;
   messages: ChatMessage[];
   popups?: Set<BrowserWindow>;
+  revision?: number;
+  snapshot?: NavigationSnapshot;
+  certError?: CertErrorDetails;
+  attemptedUrl?: string;
+  pendingUrl?: string;
+  errorCategory?: ErrorCategory;
+  previewDataUrl?: string;
+}
+
+export function categorizeErrorCode(errorCode: number, errorDescription?: string): ErrorCategory {
+  const desc = (errorDescription || '').toUpperCase();
+  if (errorCode === -105 || desc.includes('NAME_NOT_RESOLVED') || desc.includes('DNS')) return 'dns';
+  if (errorCode === -106 || desc.includes('INTERNET_DISCONNECTED')) return 'offline';
+  if (errorCode === -118 || errorCode === -7 || desc.includes('TIMED_OUT')) return 'timeout';
+  if ((errorCode >= -299 && errorCode <= -200) || desc.includes('CERT') || desc.includes('SSL') || desc.includes('TLS')) return 'tls';
+  if (errorCode === -3 || desc.includes('ABORTED')) return 'aborted';
+  if (errorCode === -10 || desc.includes('BLOCKED') || desc.includes('ACCESS_DENIED')) return 'blocked';
+  if (errorCode < 0) return 'network';
+  return 'unknown';
+}
+
+export function updateTabSnapshot(tab: BrowserTab): NavigationSnapshot {
+  const nextRev = (tab.revision || 0) + 1;
+  tab.revision = nextRev;
+
+  const wc = tab.view?.webContents;
+  const isDestroyed = !wc || (typeof wc.isDestroyed === 'function' && wc.isDestroyed());
+
+  const navHistory = !isDestroyed ? (wc as any).navigationHistory : null;
+  const canGoBack = !isDestroyed
+    ? (navHistory && typeof navHistory.canGoBack === 'function'
+        ? navHistory.canGoBack()
+        : (typeof wc.canGoBack === 'function' ? wc.canGoBack() : false))
+    : false;
+  const canGoForward = !isDestroyed
+    ? (navHistory && typeof navHistory.canGoForward === 'function'
+        ? navHistory.canGoForward()
+        : (typeof wc.canGoForward === 'function' ? wc.canGoForward() : false))
+    : false;
+
+  const currentUrl = tab.url || 'about:blank';
+  const originSecurity = classifyOriginSecurity(currentUrl, tab.certError);
+
+  let documentStatus: DocumentStatus = 'committed';
+  if (tab.isLoading) {
+    documentStatus = 'loading';
+  } else if (tab.errorCategory && tab.errorCategory !== 'aborted') {
+    documentStatus = 'error';
+  } else if (!tab.url || tab.url === 'about:blank') {
+    documentStatus = 'idle';
+  }
+
+  const snapshot: NavigationSnapshot = {
+    id: `nav-${tab.id}-${nextRev}`,
+    tabId: tab.id,
+    revision: nextRev,
+    committedUrl: currentUrl,
+    displayUrl: originSecurity.displayUrl,
+    pendingUrl: tab.pendingUrl,
+    title: tab.title || '',
+    favicon: tab.favicon,
+    canGoBack,
+    canGoForward,
+    isLoading: Boolean(tab.isLoading),
+    documentStatus,
+    errorCategory: tab.errorCategory,
+    attemptedUrl: tab.attemptedUrl,
+    originKind: originSecurity.originKind,
+    securityState: originSecurity.securityState,
+    certErrorDetails: tab.certError,
+  };
+
+  tab.snapshot = snapshot;
+  return snapshot;
 }
 
 export const DEFAULT_TOOLBAR_HEIGHT = 124;
@@ -160,10 +243,17 @@ export function notifyNavigationState(): void {
   if (win && !win.isDestroyed()) {
     const state = getTabNavigationState();
     win.webContents.send('navigation-state-changed', state);
+    if (activeTabId) {
+      const activeTab = browserTabs.get(activeTabId);
+      if (activeTab) {
+        const snap = activeTab.snapshot || updateTabSnapshot(activeTab);
+        win.webContents.send('navigation:snapshot-changed', snap);
+      }
+    }
   }
 }
 
-function getMainWindow(): BrowserWindow | null {
+export function getMainWindow(): BrowserWindow | null {
   return tabsRuntime.getMainWindow();
 }
 
@@ -251,13 +341,17 @@ export function reorderTabs(orderedIds: string[]): boolean {
 export function notifyTabsList(): void {
   const mainWindow = getMainWindow();
   if (mainWindow && !mainWindow.isDestroyed()) {
-    const tabs = Array.from(browserTabs.values()).map(t => ({
-      id: t.id,
-      url: t.url,
-      title: t.title,
-      favicon: t.favicon,
-      isLoading: t.isLoading,
-    }));
+    const tabs = Array.from(browserTabs.values()).map(t => {
+      const snap = t.snapshot || updateTabSnapshot(t);
+      return {
+        id: t.id,
+        url: t.url,
+        title: t.title,
+        favicon: t.favicon,
+        isLoading: t.isLoading,
+        snapshot: snap,
+      };
+    });
     mainWindow.webContents.send('tabs-list', { tabs, activeTabId });
   }
 }
@@ -430,6 +524,76 @@ export function handleTabKeyboardShortcut(input: {
     return true;
   }
 
+  // 9. Cmd+L / Ctrl+L -> Focus Omnibox
+  if (primaryModifier && !input.shift && !input.alt && key === 'l') {
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('navigation:focus-location');
+    }
+    return true;
+  }
+
+  // 10. Cmd+R / Ctrl+R / F5 -> Reload
+  if ((primaryModifier && !input.shift && !input.alt && key === 'r') || key === 'f5') {
+    if (activeTabId) {
+      const tab = browserTabs.get(activeTabId);
+      if (tab?.view?.webContents && !tab.view.webContents.isDestroyed()) {
+        tab.view.webContents.reload();
+        return true;
+      }
+    }
+  }
+
+  // 11. Cmd+Shift+R / Ctrl+Shift+R -> Reload ignoring cache
+  if (primaryModifier && input.shift && !input.alt && key === 'r') {
+    if (activeTabId) {
+      const tab = browserTabs.get(activeTabId);
+      if (tab?.view?.webContents && !tab.view.webContents.isDestroyed()) {
+        tab.view.webContents.reloadIgnoringCache();
+        return true;
+      }
+    }
+  }
+
+  // 12. Alt+Left / Cmd+[ / Cmd+Left -> Back
+  if (
+    (!input.shift && input.alt && (key === 'arrowleft' || input.code === 'ArrowLeft')) ||
+    (isMac && input.meta && !input.shift && (key === 'arrowleft' || key === '['))
+  ) {
+    if (activeTabId) {
+      const tab = browserTabs.get(activeTabId);
+      if (tab?.view?.webContents && !tab.view.webContents.isDestroyed() && tab.view.webContents.canGoBack()) {
+        tab.view.webContents.goBack();
+        return true;
+      }
+    }
+  }
+
+  // 13. Alt+Right / Cmd+] / Cmd+Right -> Forward
+  if (
+    (!input.shift && input.alt && (key === 'arrowright' || input.code === 'ArrowRight')) ||
+    (isMac && input.meta && !input.shift && (key === 'arrowright' || key === ']'))
+  ) {
+    if (activeTabId) {
+      const tab = browserTabs.get(activeTabId);
+      if (tab?.view?.webContents && !tab.view.webContents.isDestroyed() && tab.view.webContents.canGoForward()) {
+        tab.view.webContents.goForward();
+        return true;
+      }
+    }
+  }
+
+  // 14. Escape -> Stop loading if active tab is loading
+  if (key === 'escape') {
+    if (activeTabId) {
+      const tab = browserTabs.get(activeTabId);
+      if (tab?.isLoading && tab.view?.webContents && !tab.view.webContents.isDestroyed()) {
+        tab.view.webContents.stop();
+        return true;
+      }
+    }
+  }
+
   return false;
 }
 
@@ -448,11 +612,55 @@ export function getPanelWidth(): number {
 const activeOverlays = new Set<string>();
 
 export function setOverlayState(id: string, active: boolean): void {
+  const wasActive = activeOverlays.size > 0;
   if (active) {
     activeOverlays.add(id);
   } else {
     activeOverlays.delete(id);
   }
+  const isNowActive = activeOverlays.size > 0;
+  const mainWindow = getMainWindow();
+
+  if (!wasActive && isNowActive) {
+    const activeTab = getActiveTab();
+    if (activeTab && activeTab.view && !activeTab.view.webContents.isDestroyed()) {
+      // 1. Immediately send cached preview if available
+      if (activeTab.previewDataUrl && mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('tab-preview-updated', {
+          tabId: activeTab.id,
+          dataUrl: activeTab.previewDataUrl,
+        });
+      }
+
+      // 2. Capture fresh page snapshot
+      if (typeof activeTab.view.webContents.capturePage === 'function') {
+        activeTab.view.webContents
+          .capturePage()
+          .then((image) => {
+            if (image && typeof image.isEmpty === 'function' && !image.isEmpty()) {
+              activeTab.previewDataUrl = image.toDataURL();
+              if (mainWindow && !mainWindow.isDestroyed()) {
+                mainWindow.webContents.send('tab-preview-updated', {
+                  tabId: activeTab.id,
+                  dataUrl: activeTab.previewDataUrl,
+                });
+              }
+            }
+          })
+          .catch((err) => {
+            console.warn('[Tabs] Failed to capture page for overlay:', err);
+          });
+      }
+    }
+  } else if (wasActive && !isNowActive) {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('tab-preview-updated', {
+        tabId: activeTabId,
+        dataUrl: null,
+      });
+    }
+  }
+
   updateAllTabsBounds();
 }
 
@@ -843,6 +1051,7 @@ export function createTab(url: string = 'https://www.google.com', profileContext
     popups,
   };
 
+  updateTabSnapshot(tab);
   browserTabs.set(tabId, tab);
   mainWindow.addBrowserView(view);
 
@@ -923,9 +1132,22 @@ export function createTab(url: string = 'https://www.google.com', profileContext
   // Listen for loading events
   view.webContents.on('did-start-loading', () => {
     tab.isLoading = true;
+    updateTabSnapshot(tab);
     const win = getMainWindow();
     if (win && !win.isDestroyed()) {
       win.webContents.send('tab-loading', { tabId, isLoading: true });
+    }
+  });
+
+  // Listen for navigation start
+  view.webContents.on('did-start-navigation', (_event, navUrl, _isInPlace, isMainFrame) => {
+    if (isMainFrame !== false) {
+      tab.pendingUrl = navUrl;
+      tab.isLoading = true;
+      updateTabSnapshot(tab);
+      if (activeTabId === tabId) {
+        notifyNavigationState();
+      }
     }
   });
 
@@ -941,6 +1163,39 @@ export function createTab(url: string = 'https://www.google.com', profileContext
 
   view.webContents.on('did-stop-loading', () => {
     tab.isLoading = false;
+    updateTabSnapshot(tab);
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('tab-loading', { tabId, isLoading: false });
+    }
+    if (activeTabId === tabId) {
+      notifyNavigationState();
+    }
+    if (typeof view.webContents.capturePage === 'function' && !view.webContents.isDestroyed()) {
+      view.webContents
+        .capturePage()
+        .then((image) => {
+          if (image && typeof image.isEmpty === 'function' && !image.isEmpty()) {
+            tab.previewDataUrl = image.toDataURL();
+            if (isOverlayActive() && activeTabId === tabId && win && !win.isDestroyed()) {
+              win.webContents.send('tab-preview-updated', {
+                tabId,
+                dataUrl: tab.previewDataUrl,
+              });
+            }
+          }
+        })
+        .catch(() => {});
+    }
+  });
+
+  view.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    tab.isLoading = false;
+    if (isMainFrame !== false) {
+      tab.errorCategory = categorizeErrorCode(errorCode, errorDescription);
+      tab.attemptedUrl = validatedURL || tab.url;
+      updateTabSnapshot(tab);
+    }
     const win = getMainWindow();
     if (win && !win.isDestroyed()) {
       win.webContents.send('tab-loading', { tabId, isLoading: false });
@@ -950,25 +1205,38 @@ export function createTab(url: string = 'https://www.google.com', profileContext
     }
   });
 
-  view.webContents.on('did-fail-load', () => {
-    tab.isLoading = false;
-    const win = getMainWindow();
-    if (win && !win.isDestroyed()) {
-      win.webContents.send('tab-loading', { tabId, isLoading: false });
-    }
-    if (activeTabId === tabId) {
-      notifyNavigationState();
+  view.webContents.on('certificate-error', (_event, certUrl, error) => {
+    try {
+      const parsed = new URL(certUrl);
+      tab.certError = {
+        errorCode: -200,
+        errorDescription: error,
+        url: certUrl,
+        host: parsed.host,
+      };
+      updateTabSnapshot(tab);
+      if (activeTabId === tabId) {
+        notifyNavigationState();
+      }
+    } catch {
+      // ignore
     }
   });
 
   // Listen for navigation events
   view.webContents.on('did-navigate', (_event, url) => {
     tab.url = url;
+    tab.pendingUrl = undefined;
+    tab.attemptedUrl = undefined;
+    tab.errorCategory = undefined;
+    tab.certError = undefined;
+    updateTabSnapshot(tab);
+
     const bm = tabsRuntime.getBrowserManager?.();
     if (bm && activeTabId === tabId) void bm.attachToTab(tabId, { url, title: tab.title, webContents: view.webContents });
     const win = getMainWindow();
     if (win && activeTabId === tabId) {
-      win.webContents.send('tab-updated', { id: tabId, url, title: tab.title });
+      win.webContents.send('tab-updated', { id: tabId, url, title: tab.title, favicon: tab.favicon, snapshot: tab.snapshot });
       notifyNavigationState();
     }
 
@@ -989,11 +1257,14 @@ export function createTab(url: string = 'https://www.google.com', profileContext
 
   view.webContents.on('did-navigate-in-page', (_event, url) => {
     tab.url = url;
+    tab.pendingUrl = undefined;
+    updateTabSnapshot(tab);
+
     const bm = tabsRuntime.getBrowserManager?.();
     if (bm && activeTabId === tabId) void bm.attachToTab(tabId, { url, title: tab.title, webContents: view.webContents });
     const win = getMainWindow();
     if (win && activeTabId === tabId) {
-      win.webContents.send('tab-updated', { id: tabId, url, title: tab.title });
+      win.webContents.send('tab-updated', { id: tabId, url, title: tab.title, favicon: tab.favicon, snapshot: tab.snapshot });
       notifyNavigationState();
     }
 
@@ -1015,9 +1286,10 @@ export function createTab(url: string = 'https://www.google.com', profileContext
   // Listen for title updates
   view.webContents.on('page-title-updated', (_event, title) => {
     tab.title = title;
+    updateTabSnapshot(tab);
     const win = getMainWindow();
     if (win) {
-      win.webContents.send('tab-updated', { id: tabId, url: tab.url, title, favicon: tab.favicon });
+      win.webContents.send('tab-updated', { id: tabId, url: tab.url, title, favicon: tab.favicon, snapshot: tab.snapshot });
 
       // Also update the tabs list
       const tabs = Array.from(browserTabs.values()).map(t => ({
@@ -1026,6 +1298,7 @@ export function createTab(url: string = 'https://www.google.com', profileContext
         title: t.title,
         favicon: t.favicon,
         isLoading: t.isLoading,
+        snapshot: t.snapshot,
       }));
       win.webContents.send('tabs-list', { tabs, activeTabId });
     }
@@ -1048,6 +1321,7 @@ export function createTab(url: string = 'https://www.google.com', profileContext
   view.webContents.on('page-favicon-updated', (_event, favicons) => {
     if (favicons && favicons.length > 0) {
       tab.favicon = favicons[0];
+      updateTabSnapshot(tab);
       const win = getMainWindow();
       if (win && !win.isDestroyed()) {
         win.webContents.send('tab-updated', {
@@ -1055,6 +1329,7 @@ export function createTab(url: string = 'https://www.google.com', profileContext
           url: tab.url,
           title: tab.title,
           favicon: tab.favicon,
+          snapshot: tab.snapshot,
         });
 
         const tabs = Array.from(browserTabs.values()).map(t => ({
@@ -1063,6 +1338,7 @@ export function createTab(url: string = 'https://www.google.com', profileContext
           title: t.title,
           favicon: t.favicon,
           isLoading: t.isLoading,
+          snapshot: t.snapshot,
         }));
         win.webContents.send('tabs-list', { tabs, activeTabId });
       }
@@ -1097,6 +1373,7 @@ export function switchToTab(tabId: string): boolean {
   // Show the selected view above the other registered views.
   mainWindow.setTopBrowserView(tab.view);
   activeTabId = tabId;
+  updateTabSnapshot(tab);
 
   // Notificar o BrowserManager para chavear a sessão CDP para a aba ativa
   const bm = tabsRuntime.getBrowserManager?.();
@@ -1132,7 +1409,14 @@ export function switchToTab(tabId: string): boolean {
     width: Math.max(0, bounds.width - currentPanelWidth),
     height: Math.max(0, bounds.height - th),
   }, 'panelWidth:', currentPanelWidth);
+  if (isOverlayActive() && mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('tab-preview-updated', {
+      tabId: tab.id,
+      dataUrl: tab.previewDataUrl || null,
+    });
+  }
   notifySessionChanged();
+  notifyTabsList();
   notifyNavigationState();
   return true;
 }

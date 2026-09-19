@@ -3,12 +3,14 @@ import TabBar, { Tab } from './TabBar';
 import BookmarkBar from './BookmarkBar';
 import { BookmarkManager } from './BookmarkManager';
 import Icon from './Icon';
-import TextInput from './TextInput';
 import ProfileSelector from './ProfileSelector';
 import { useTranslation } from './i18n';
 import { getActiveTabUrl, shouldSyncActiveTabUrl } from './urlSync';
 import { SitePermissionsPanel } from './SitePermissionsPanel';
 import { CrashRecoveryPrompt } from './CrashRecoveryPrompt';
+import { Omnibox } from './Omnibox';
+import type { NavigationSnapshot } from '../navigation/types';
+
 
 interface NativeBrowserViewProps {
   onNavigate?: (url: string) => void;
@@ -111,17 +113,49 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
 
     const unsubscribeTab = window.electronBrowser.onTabUpdated((data) => {
       tabsRef.current = tabsRef.current.map((tab) =>
-        tab.id === data.id ? { ...tab, url: data.url, title: data.title, favicon: data.favicon ?? tab.favicon } : tab
+        tab.id === data.id
+          ? {
+              ...tab,
+              url: data.url,
+              title: data.title,
+              favicon: data.favicon ?? tab.favicon,
+              snapshot: data.snapshot ?? tab.snapshot,
+            }
+          : tab
       );
       setTabs((prevTabs) =>
         prevTabs.map((tab) =>
-          tab.id === data.id ? { ...tab, url: data.url, title: data.title, favicon: data.favicon ?? tab.favicon } : tab
+          tab.id === data.id
+            ? {
+                ...tab,
+                url: data.url,
+                title: data.title,
+                favicon: data.favicon ?? tab.favicon,
+                snapshot: data.snapshot ?? tab.snapshot,
+              }
+            : tab
         )
       );
       if (shouldSyncActiveTabUrl(data.id, activeTabIdRef.current)) {
         setUrl(data.url);
       }
       loadNavState();
+    });
+
+    const unsubscribeSnapshot = window.electronBrowser.onNavigationSnapshotChanged?.((snapshot) => {
+      if (snapshot?.tabId) {
+        tabsRef.current = tabsRef.current.map((tab) =>
+          tab.id === snapshot.tabId ? { ...tab, url: snapshot.committedUrl || tab.url, snapshot } : tab
+        );
+        setTabs((prevTabs) =>
+          prevTabs.map((tab) =>
+            tab.id === snapshot.tabId ? { ...tab, url: snapshot.committedUrl || tab.url, snapshot } : tab
+          )
+        );
+        if (shouldSyncActiveTabUrl(snapshot.tabId, activeTabIdRef.current)) {
+          setUrl(snapshot.committedUrl);
+        }
+      }
     });
 
     const unsubscribeLoading = window.electronBrowser.onTabLoading?.((data) => {
@@ -142,6 +176,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
     return () => {
       unsubscribeTabs();
       unsubscribeTab();
+      unsubscribeSnapshot?.();
       unsubscribeLoading?.();
       unsubscribeNavState?.();
     };
@@ -290,32 +325,21 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
     }
   };
 
-  const handleNavigate = async () => {
-    if (isLocked || !url || !window.electronBrowser) return;
-
-    // Normalize URL
-    let targetUrl = url.trim();
-    if (!targetUrl.match(/^[a-zA-Z]+:\/\//)) {
-      if (targetUrl.includes('.') && !targetUrl.includes(' ')) {
-        targetUrl = `https://${targetUrl}`;
-      } else {
-        targetUrl = `https://www.google.com/search?q=${encodeURIComponent(targetUrl)}`;
-      }
-    }
+  const handleNavigate = async (targetUrl?: string) => {
+    const dest = targetUrl || url;
+    if (isLocked || !dest || !window.electronBrowser) return;
 
     try {
-      await window.electronBrowser.navigate(targetUrl);
+      if (window.electronBrowser.executeNavigationCommand) {
+        await window.electronBrowser.executeNavigationCommand({ command: 'navigate', url: dest });
+      } else {
+        await window.electronBrowser.navigate(dest);
+      }
       if (onNavigate) {
-        onNavigate(targetUrl);
+        onNavigate(dest);
       }
     } catch (error) {
       console.error('Navigation failed:', error);
-    }
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (!isLocked && e.key === 'Enter') {
-      handleNavigate();
     }
   };
 
@@ -325,7 +349,11 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
       return;
     }
     if (isLocked || !navState.canGoBack || !window.electronBrowser) return;
-    await window.electronBrowser.goBack();
+    if (window.electronBrowser.executeNavigationCommand) {
+      await window.electronBrowser.executeNavigationCommand({ command: 'back' });
+    } else {
+      await window.electronBrowser.goBack();
+    }
     const result = await window.electronBrowser.getURL();
     setUrl(result.url);
   };
@@ -336,15 +364,37 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
       return;
     }
     if (isLocked || !navState.canGoForward || !window.electronBrowser) return;
-    await window.electronBrowser.goForward();
+    if (window.electronBrowser.executeNavigationCommand) {
+      await window.electronBrowser.executeNavigationCommand({ command: 'forward' });
+    } else {
+      await window.electronBrowser.goForward();
+    }
     const result = await window.electronBrowser.getURL();
     setUrl(result.url);
   };
 
   const handleRefresh = async () => {
     if (isLocked || !window.electronBrowser) return;
-    if (window.electronBrowser) {
+    if (window.electronBrowser.executeNavigationCommand) {
+      await window.electronBrowser.executeNavigationCommand({ command: 'reload' });
+    } else {
       await window.electronBrowser.reload();
+    }
+  };
+
+  const handleStopClick = async () => {
+    if (isLocked || !window.electronBrowser) return;
+    if (window.electronBrowser.executeNavigationCommand) {
+      await window.electronBrowser.executeNavigationCommand({ command: 'stop' });
+    }
+  };
+
+  const handleHomeClick = async () => {
+    if (isLocked || !window.electronBrowser) return;
+    if (window.electronBrowser.executeNavigationCommand) {
+      await window.electronBrowser.executeNavigationCommand({ command: 'home' });
+    } else {
+      await window.electronBrowser.navigate('https://www.google.com');
     }
   };
 
@@ -395,6 +445,19 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
   const isActiveTabLoading = Boolean(activeTab?.isLoading);
 
   const [isSitePermissionsOpen, setIsSitePermissionsOpen] = useState(false);
+  const [tabPreviewUrl, setTabPreviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!window.electronBrowser?.onTabPreviewUpdated) return;
+    const unsub = window.electronBrowser.onTabPreviewUpdated((data) => {
+      if (data.tabId === activeTabId || !data.tabId) {
+        setTabPreviewUrl(data.dataUrl);
+      }
+    });
+    return () => {
+      unsub();
+    };
+  }, [activeTabId]);
 
   useEffect(() => {
     if (window.electronBrowser?.setOverlayState) {
@@ -457,11 +520,19 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
           </button>
           <button
             className={`browser-view__nav-button ${isActiveTabLoading ? 'browser-view__nav-button--loading' : ''}`}
-            onClick={handleRefresh}
-            title={isActiveTabLoading ? 'Carregando...' : t('browser.refresh')}
+            onClick={isActiveTabLoading ? handleStopClick : handleRefresh}
+            title={isActiveTabLoading ? 'Parar' : t('browser.refresh')}
             disabled={isLocked}
           >
-            <Icon name="refresh" size={16} className={isActiveTabLoading ? 'icon--spin' : ''} />
+            <Icon name={isActiveTabLoading ? 'close' : 'refresh'} size={16} className={isActiveTabLoading ? 'icon--spin' : ''} />
+          </button>
+          <button
+            className="browser-view__nav-button"
+            onClick={handleHomeClick}
+            title="Página Inicial"
+            disabled={isLocked}
+          >
+            <Icon name="home" size={16} />
           </button>
           <button
             className="browser-view__nav-button"
@@ -525,35 +596,13 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
           }
         />
         <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: 1 }}>
-          {currentOrigin && (
-            <button
-              className="browser-view__site-permissions-btn"
-              onClick={() => setIsSitePermissionsOpen((prev) => !prev)}
-              title="Permissões e informações do site"
-              style={{
-                position: 'absolute',
-                left: 8,
-                zIndex: 2,
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                color: url.startsWith('https://') ? '#16a34a' : '#64748b',
-                display: 'flex',
-                alignItems: 'center',
-                padding: 4,
-              }}
-            >
-              <Icon name={url.startsWith('https://') ? 'lock' : ('globe' as any)} size={14} />
-            </button>
-          )}
-          <TextInput
-            className="browser-view__url-bar"
-            style={{ paddingLeft: currentOrigin ? 30 : 12 }}
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={isLocked ? t('browser.urlPlaceholderLocked') : t('browser.urlPlaceholder')}
-            disabled={isLocked}
+          <Omnibox
+            snapshot={activeTab?.snapshot}
+            url={url}
+            isLocked={isLocked}
+            onNavigate={handleNavigate}
+            onSwitchTab={handleTabClick}
+            onOpenSiteInfo={currentOrigin ? () => setIsSitePermissionsOpen((prev) => !prev) : undefined}
           />
           {isSitePermissionsOpen && currentOrigin && (
             <SitePermissionsPanel
@@ -583,8 +632,26 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
           flex: 1,
           background: '#fff',
           position: 'relative',
+          overflow: 'hidden',
         }}
       >
+        {tabPreviewUrl && (
+          <img
+            src={tabPreviewUrl}
+            alt=""
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              objectPosition: 'top left',
+              pointerEvents: 'none',
+              userSelect: 'none',
+            }}
+          />
+        )}
         <div className="browser-view__overlay-message">
           {t('browser.overlayMessage')}
         </div>

@@ -1,6 +1,7 @@
 import React from 'react';
 import Icon from './Icon';
 import { useTranslation } from './i18n';
+import type { NavigationSnapshot } from '../navigation/types';
 
 export interface Tab {
   id: string;
@@ -8,6 +9,7 @@ export interface Tab {
   title: string;
   favicon?: string;
   isLoading?: boolean;
+  snapshot?: NavigationSnapshot;
 }
 
 interface TabBarProps {

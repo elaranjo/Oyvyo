@@ -48,6 +48,7 @@ declare global {
             switchPreviousTab?: () => Promise<{ success: boolean }>;
             switchTabByIndex?: (index: number) => Promise<{ success: boolean }>;
             getTabList: () => Promise<{ tabs: Tab[]; activeTabId: string | null }>;
+            onTabPreviewUpdated?: (callback: (data: { tabId: string; dataUrl: string | null }) => void) => () => void;
             detectBrowsers: () => Promise<{ success: boolean; browsers?: any[] }>;
             importBrowserData: (profile: any) => Promise<{ success: boolean; data?: any; error?: string }>;
             listProviderModels: (provider?: string) => Promise<{ success: boolean; provider?: string; models?: any[]; error?: string }>;
@@ -70,7 +71,7 @@ declare global {
             requestSetDefaultBrowser?: () => Promise<DefaultBrowserRequestResult>;
 
             onTabsUpdated: (callback: (data: { tabs: Tab[]; activeTabId: string | null }) => void) => () => void;
-            onTabUpdated: (callback: (data: { id: string; url: string; title: string; favicon?: string }) => void) => () => void;
+            onTabUpdated: (callback: (data: { id: string; url: string; title: string; favicon?: string; snapshot?: any }) => void) => () => void;
             onTabMessagesUpdated: (callback: (data: { tabId: string; messages: any[] }) => void) => () => void;
             onTabLoading: (callback: (data: { tabId: string; isLoading: boolean }) => void) => () => void;
             onNavigationStateChanged?: (callback: (state: NavigationState) => void) => () => void;
@@ -113,6 +114,13 @@ declare global {
             queryDownloads?: (options?: DownloadQueryOptions) => Promise<{ success: boolean; result?: DownloadQueryResult; error?: string }>;
             executeDownloadCommand?: (id: string, command: DownloadCommand) => Promise<{ success: boolean; error?: string }>;
             onDownloadUpdated?: (callback: (event: { item: DownloadItemRecord }) => void) => () => void;
+
+            // Omnibox Navigation & Commands
+            getNavigationSnapshot?: (tabId?: string) => Promise<{ snapshot: any | null }>;
+            getOmniboxSuggestions?: (request: { query: string; sequenceId: number; limit?: number }) => Promise<{ query: string; sequenceId: number; suggestions: any[] }>;
+            executeNavigationCommand?: (payload: { command: string; tabId?: string; url?: string }) => Promise<{ success: boolean; command: string; tabId?: string; error?: string }>;
+            onNavigationSnapshotChanged?: (callback: (snapshot: any) => void) => () => void;
+            onFocusLocation?: (callback: () => void) => () => void;
 
             platform?: string;
             isMac?: boolean;

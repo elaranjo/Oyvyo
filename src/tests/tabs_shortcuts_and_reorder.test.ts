@@ -333,5 +333,28 @@ describe('tabs reordering and shortcuts', () => {
       expect(isOverlayActive()).toBe(false);
       expect(tab!.view.setBounds).toHaveBeenCalledWith({ x: 0, y: 124, width: 1200, height: 676 });
     });
+
+    it('emits tab-preview-updated to renderer when opening and closing overlay', () => {
+      const tab1 = createTab('https://tab1.com');
+      switchToTab(tab1);
+      const tab = getBrowserTabs().get(tab1)!;
+      tab.previewDataUrl = 'data:image/png;base64,mockPreview';
+
+      mockMainWindow.webContents.send.mockClear();
+      setOverlayState('test-modal', true);
+
+      expect(mockMainWindow.webContents.send).toHaveBeenCalledWith('tab-preview-updated', {
+        tabId: tab1,
+        dataUrl: 'data:image/png;base64,mockPreview',
+      });
+
+      mockMainWindow.webContents.send.mockClear();
+      setOverlayState('test-modal', false);
+
+      expect(mockMainWindow.webContents.send).toHaveBeenCalledWith('tab-preview-updated', {
+        tabId: tab1,
+        dataUrl: null,
+      });
+    });
   });
 });

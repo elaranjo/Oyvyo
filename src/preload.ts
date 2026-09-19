@@ -30,6 +30,13 @@ contextBridge.exposeInMainWorld('electronBrowser', {
   switchPreviousTab: () => ipcRenderer.invoke('tab-switch-prev'),
   switchTabByIndex: (index: number) => ipcRenderer.invoke('tab-switch-index', index),
   getTabList: () => ipcRenderer.invoke('tab-get-list'),
+  onTabPreviewUpdated: (callback: (data: { tabId: string; dataUrl: string | null }) => void) => {
+    const handler = (_event: any, data: { tabId: string; dataUrl: string | null }) => callback(data);
+    ipcRenderer.on('tab-preview-updated', handler);
+    return () => {
+      ipcRenderer.removeListener('tab-preview-updated', handler);
+    };
+  },
 
   // Browser import
   detectBrowsers: () => ipcRenderer.invoke('browser-import-detect'),
@@ -171,6 +178,21 @@ contextBridge.exposeInMainWorld('electronBrowser', {
     return () => ipcRenderer.removeListener('download-updated', handler);
   },
 
+  // Omnibox Navigation & Commands
+  getNavigationSnapshot: (tabId?: string) => ipcRenderer.invoke('navigation:get-snapshot', tabId),
+  getOmniboxSuggestions: (request: any) => ipcRenderer.invoke('navigation:get-suggestions', request),
+  executeNavigationCommand: (payload: any) => ipcRenderer.invoke('navigation:execute-command', payload),
+  onNavigationSnapshotChanged: (callback: (snapshot: any) => void) => {
+    const handler = (_event: any, data: any) => callback(data);
+    ipcRenderer.on('navigation:snapshot-changed', handler);
+    return () => ipcRenderer.removeListener('navigation:snapshot-changed', handler);
+  },
+  onFocusLocation: (callback: () => void) => {
+    const handler = () => callback();
+    ipcRenderer.on('navigation:focus-location', handler);
+    return () => ipcRenderer.removeListener('navigation:focus-location', handler);
+  },
+
   platform: process.platform,
   isMac: process.platform === 'darwin',
 });
@@ -183,5 +205,10 @@ ipcRenderer.on('open-history-modal', () => {
 ipcRenderer.on('open-downloads-modal', () => {
   window.dispatchEvent(new CustomEvent('openDownloads'));
 });
+
+ipcRenderer.on('navigation:focus-location', () => {
+  window.dispatchEvent(new CustomEvent('navigation:focus-location'));
+});
+
 
 
