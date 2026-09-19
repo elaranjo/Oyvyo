@@ -52,7 +52,10 @@ import {
   DefaultMigrationCoordinator,
   windowContextRegistry,
   storeManifestRegistry,
+  initializeBrowserProfilesDefaultSettings,
+  startupCoordinator,
   type ProfileContext,
+  type ProfileSettingsService,
 } from './profiles';
 
 // Register privileged custom schemes before app ready
@@ -299,9 +302,23 @@ async function createMainWindow(): Promise<void> {
     windowContextRegistry.bindWindow(mainWindow, defaultProfileContext);
   }
 
-  // Create initial tab immediately
-  const initialTabId = createTab('https://www.google.com', defaultProfileContext);
-  switchToTab(initialTabId);
+  // Dispatch startup using StartupCoordinator and canonical profile settings
+  let initialTabId: string | null = null;
+  if (profileSettingsService && defaultProfileContext) {
+    try {
+      const browserSettings = await profileSettingsService.getSettings(defaultProfileContext);
+      await startupCoordinator.dispatchStartup(defaultProfileContext, browserSettings);
+      const active = getActiveTab();
+      initialTabId = active?.id || null;
+    } catch (startupErr) {
+      console.warn('[Main] StartupCoordinator dispatch error, falling back to default new tab:', startupErr);
+      initialTabId = createTab('https://www.google.com', defaultProfileContext);
+      switchToTab(initialTabId);
+    }
+  } else {
+    initialTabId = createTab('https://www.google.com', defaultProfileContext);
+    switchToTab(initialTabId);
+  }
 
   // Send initial tab list after UI loads
   mainWindow.webContents.once('did-finish-load', () => {
@@ -450,6 +467,7 @@ async function initialiseAgents(): Promise<void> {
 let profileRegistry: ProfileRegistry;
 let defaultProfileContext: ProfileContext;
 let storageFactory: ProfileStorageFactory;
+let profileSettingsService: ProfileSettingsService;
 
 async function bootstrap(): Promise<void> {
   await app.whenReady();
@@ -466,7 +484,6 @@ async function bootstrap(): Promise<void> {
     storeManifestRegistry.registerStore({ kind: 'downloads', version: 1, description: 'Downloads registry' });
     storeManifestRegistry.registerStore({ kind: 'credentials', version: 1, description: 'Password manager' });
     storeManifestRegistry.registerStore({ kind: 'session', version: 1, description: 'Session recovery' });
-    storeManifestRegistry.lock();
   }
 
   profileRegistry = new ProfileRegistry();
@@ -474,6 +491,20 @@ async function bootstrap(): Promise<void> {
   defaultProfileContext = profileRegistry.getDefaultProfileContext();
 
   storageFactory = new ProfileStorageFactory();
+
+  // Initialize canonical browser default settings and profile administration IPC
+  profileSettingsService = initializeBrowserProfilesDefaultSettings(profileRegistry, storageFactory);
+  storeManifestRegistry.lock();
+
+  // Register new tab provider with StartupCoordinator
+  startupCoordinator.registerNewTabProvider({
+    openNewTab: async (context, url) => {
+      const targetUrl = url || 'https://www.google.com';
+      const tabId = createTab(targetUrl, context);
+      switchToTab(tabId);
+    },
+  });
+
   const migrationCoordinator = new DefaultMigrationCoordinator({ storageFactory });
   migrationCoordinator.registerLegacyAdapter({
     domain: 'settings',

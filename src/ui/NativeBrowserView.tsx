@@ -4,6 +4,7 @@ import BookmarkBar from './BookmarkBar';
 import { BookmarkManager } from './BookmarkManager';
 import Icon from './Icon';
 import TextInput from './TextInput';
+import ProfileSelector from './ProfileSelector';
 import { useTranslation } from './i18n';
 import { getActiveTabUrl, shouldSyncActiveTabUrl } from './urlSync';
 
@@ -367,6 +368,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({ onNavigate
               </button>
             </>
           )}
+          <ProfileSelector className="browser-view__profile-selector" />
         </div>
         <div
           className={`browser-view__cdp-indicator ${

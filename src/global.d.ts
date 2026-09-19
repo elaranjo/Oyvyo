@@ -1,4 +1,8 @@
 import { Tab } from './ui/TabBar';
+import type { ProfileContext, ProfileMetadata } from './profiles/schemas';
+import type { BrowserDefaultSettings } from './profiles/settings_schemas';
+import type { DefaultBrowserCheckResult, DefaultBrowserRequestResult } from './profiles/default_browser_adapter';
+import type { ProfileDeletionResult } from './profiles/profile_deletion_coordinator';
 
 declare global {
     interface Window {
@@ -23,8 +27,24 @@ declare global {
             detectBrowsers: () => Promise<{ success: boolean; browsers?: any[] }>;
             importBrowserData: (profile: any) => Promise<{ success: boolean; data?: any; error?: string }>;
             listProviderModels: (provider?: string) => Promise<{ success: boolean; provider?: string; models?: any[]; error?: string }>;
+            getEmbeddedModelStatus?: (modelId?: string) => Promise<{ available: boolean; status: 'installed' | 'missing' | 'partial' }>;
+            downloadEmbeddedModel?: (modelId?: string) => Promise<{ success: boolean }>;
+            onEmbeddedModelProgress?: (callback: (data: { percentage: number; status: string }) => void) => () => void;
             getSettings: () => Promise<{ success: boolean; settings?: any; error?: string }>;
             updateSettings: (settings: any) => Promise<{ success: boolean; settings?: any; error?: string }>;
+
+            // Browser Default Settings & Profiles
+            getBrowserSettings?: () => Promise<{ success: boolean; settings?: BrowserDefaultSettings; error?: string }>;
+            updateBrowserSettings?: (settings: Partial<BrowserDefaultSettings>) => Promise<{ success: boolean; settings?: BrowserDefaultSettings; error?: string }>;
+            getCurrentProfile?: () => Promise<{ success: boolean; profile?: ProfileContext; error?: string }>;
+            listProfiles?: () => Promise<{ success: boolean; profiles?: ProfileMetadata[]; error?: string }>;
+            createProfile?: (data: { name: string; color?: string; avatar?: string }) => Promise<{ success: boolean; profile?: ProfileContext; error?: string }>;
+            renameProfile?: (data: { id: string; name: string }) => Promise<{ success: boolean; profile?: ProfileContext; error?: string }>;
+            deleteProfile?: (profileId: string) => Promise<ProfileDeletionResult>;
+            switchProfile?: (profileId: string) => Promise<{ success: boolean; message?: string }>;
+            checkDefaultBrowser?: () => Promise<DefaultBrowserCheckResult>;
+            requestSetDefaultBrowser?: () => Promise<DefaultBrowserRequestResult>;
+
             onTabsUpdated: (callback: (data: { tabs: Tab[]; activeTabId: string | null }) => void) => () => void;
             onTabUpdated: (callback: (data: { id: string; url: string; title: string; favicon?: string }) => void) => () => void;
             onTabMessagesUpdated: (callback: (data: { tabId: string; messages: any[] }) => void) => () => void;

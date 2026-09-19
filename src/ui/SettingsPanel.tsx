@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { BookmarkManager } from './BookmarkManager';
 import TextInput from './TextInput';
 import SelectInput from './SelectInput';
+import BrowserSettingsSection from './BrowserSettingsSection';
 import type { Locale } from './i18n';
 import { useTranslation } from './i18n';
 
@@ -46,6 +47,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   onToggleEmbeddedModels,
 }) => {
   const { t } = useTranslation();
+  const [activeSubTab, setActiveSubTab] = useState<'browser' | 'agent'>('browser');
   const [browsers, setBrowsers] = useState<any[]>([]);
   const [selectedBrowser, setSelectedBrowser] = useState<any>(null);
   const [importing, setImporting] = useState(false);
@@ -294,19 +296,40 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
   return (
     <section className="settings-panel">
-      <h2>{t('settings.title')}</h2>
+      <div className="settings-panel__subtabs">
+        <button
+          type="button"
+          className={`settings-panel__subtab ${activeSubTab === 'browser' ? 'settings-panel__subtab--active' : ''}`}
+          onClick={() => setActiveSubTab('browser')}
+        >
+          Browser & Profiles
+        </button>
+        <button
+          type="button"
+          className={`settings-panel__subtab ${activeSubTab === 'agent' ? 'settings-panel__subtab--active' : ''}`}
+          onClick={() => setActiveSubTab('agent')}
+        >
+          AI Agent & Models
+        </button>
+      </div>
 
-      <fieldset>
-        <legend>{t('settings.language.label')}</legend>
-        <SelectInput
-          options={[
-            { value: 'en', label: t('settings.language.en') },
-            { value: 'pt-BR', label: t('settings.language.pt') },
-          ]}
-          value={settings.language}
-          onChange={(value) => handleLanguageChange(value as Locale)}
-        />
-      </fieldset>
+      {activeSubTab === 'browser' ? (
+        <BrowserSettingsSection />
+      ) : (
+        <>
+          <h2>{t('settings.title')}</h2>
+
+          <fieldset>
+            <legend>{t('settings.language.label')}</legend>
+            <SelectInput
+              options={[
+                { value: 'en', label: t('settings.language.en') },
+                { value: 'pt-BR', label: t('settings.language.pt') },
+              ]}
+              value={settings.language}
+              onChange={(value) => handleLanguageChange(value as Locale)}
+            />
+          </fieldset>
 
       {/* Bookmarks Section */}
       <fieldset>
@@ -572,6 +595,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         <p className="settings-panel__consent">
           {t('settings.toggle.aiControlConsentRequired')}
         </p>
+      )}
+        </>
       )}
     </section>
   );

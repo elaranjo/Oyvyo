@@ -17,9 +17,10 @@ export class StoreManifestRegistry {
   private manifests = new Map<string, RegisteredStoreDefinition>();
   private locked = false;
 
-  /**
-   * Registers a store definition during the pre-bootstrap phase.
-   */
+  public register(definition: RegisteredStoreDefinition): void {
+    this.registerStore(definition);
+  }
+
   public registerStore(definition: RegisteredStoreDefinition): void {
     if (this.locked) {
       throw new Error(

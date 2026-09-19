@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('electronBrowser', {
   // Browser import
   detectBrowsers: () => ipcRenderer.invoke('browser-import-detect'),
   importBrowserData: (profile: any) => ipcRenderer.invoke('browser-import-data', profile),
+
   // Model providers
   listProviderModels: (provider?: string) =>
     ipcRenderer.invoke('provider-list-models', provider),
@@ -43,9 +44,25 @@ contextBridge.exposeInMainWorld('electronBrowser', {
     return () => ipcRenderer.removeListener('embedded-model-progress', handler);
   },
 
-  // Settings
+  // Agent Settings (LLM configuration)
   getSettings: () => ipcRenderer.invoke('settings-get'),
   updateSettings: (settings: any) => ipcRenderer.invoke('settings-update', settings),
+
+  // Browser Default Settings & Profiles
+  getBrowserSettings: () => ipcRenderer.invoke('browser-settings-get'),
+  updateBrowserSettings: (settings: any) => ipcRenderer.invoke('browser-settings-update', settings),
+  getCurrentProfile: () => ipcRenderer.invoke('profile-current'),
+  listProfiles: () => ipcRenderer.invoke('profile-list'),
+  createProfile: (data: { name: string; color?: string; avatar?: string }) =>
+    ipcRenderer.invoke('profile-create', data),
+  renameProfile: (data: { id: string; name: string }) =>
+    ipcRenderer.invoke('profile-rename', data),
+  deleteProfile: (profileId: string) =>
+    ipcRenderer.invoke('profile-delete-confirmed', { profileId }),
+  switchProfile: (profileId: string) =>
+    ipcRenderer.invoke('profile-switch', { profileId }),
+  checkDefaultBrowser: () => ipcRenderer.invoke('default-browser-check'),
+  requestSetDefaultBrowser: () => ipcRenderer.invoke('default-browser-request'),
 
   // Tab events
   onTabsUpdated: (callback: (data: any) => void) => {

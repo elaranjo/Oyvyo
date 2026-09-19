@@ -65,6 +65,52 @@ export class WindowContextRegistry {
   }
 
   /**
+   * Returns all active WebContents associated with the specified profile ID.
+   */
+  public getWebContentsForProfile(profileId: string): WebContents[] {
+    const list: WebContents[] = [];
+    for (const entry of this.webContentsContextMap.values()) {
+      if (entry.context.id === profileId) {
+        if (!entry.webContents.isDestroyed || !entry.webContents.isDestroyed()) {
+          list.push(entry.webContents);
+        }
+      }
+    }
+    return list;
+  }
+
+  /**
+   * Returns all active windows/contexts for a profile.
+   */
+  public getWindowsForProfile(profileId: string): WebContents[] {
+    return this.getWebContentsForProfile(profileId);
+  }
+
+  /**
+   * Returns whether any active WebContents are bound to the specified profile ID.
+   */
+  public hasActiveContextForProfile(profileId: string): boolean {
+    for (const entry of this.webContentsContextMap.values()) {
+      if (entry.context.id === profileId) {
+        if (!entry.webContents.isDestroyed || !entry.webContents.isDestroyed()) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Unbinds a BrowserWindow explicitly.
+   */
+  public unbindWindow(window: BrowserWindow): void {
+    if (!window) return;
+    if (window.webContents) {
+      this.unbindWebContents(window.webContents);
+    }
+  }
+
+  /**
    * Unbinds a WebContents explicitly.
    */
   public unbindWebContents(webContents: WebContents): void {
