@@ -45,6 +45,15 @@ import { registerIpcHandlers } from './main/ipc';
 import { internalPageRegistry } from './security/internal_page_registry';
 import { isExplicitInsecureDevModeAllowed, createSecureBrowserWindowOptions } from './security/web_content_config';
 import { sanitizeTlsDiagnostics, registerBuiltInPages } from './security/tls_handler';
+import {
+  assertSecurityPrerequisites,
+  ProfileRegistry,
+  ProfileStorageFactory,
+  DefaultMigrationCoordinator,
+  windowContextRegistry,
+  storeManifestRegistry,
+  type ProfileContext,
+} from './profiles';
 
 // Register privileged custom schemes before app ready
 internalPageRegistry.registerPrivilegedSchemes();
@@ -285,8 +294,13 @@ async function createMainWindow(): Promise<void> {
     mainWindow.loadURL(`data:text/html,${encodeURIComponent(`<h1>${titleMissing}</h1><p>${hint}</p>`)}`);
   }
 
+  // Bind main window to default profile context
+  if (defaultProfileContext) {
+    windowContextRegistry.bindWindow(mainWindow, defaultProfileContext);
+  }
+
   // Create initial tab immediately
-  const initialTabId = createTab('https://www.google.com');
+  const initialTabId = createTab('https://www.google.com', defaultProfileContext);
   switchToTab(initialTabId);
 
   // Send initial tab list after UI loads
@@ -433,8 +447,45 @@ async function initialiseAgents(): Promise<void> {
   }, 1000);
 }
 
+let profileRegistry: ProfileRegistry;
+let defaultProfileContext: ProfileContext;
+let storageFactory: ProfileStorageFactory;
+
 async function bootstrap(): Promise<void> {
   await app.whenReady();
+
+  // 1. Verify security prerequisites from restore-browser-security-boundaries
+  assertSecurityPrerequisites();
+
+  // 2. Register store manifests and initialize Profile Foundation
+  if (!storeManifestRegistry.hasStore('settings')) {
+    storeManifestRegistry.registerStore({ kind: 'settings', version: 1, description: 'Application settings' });
+    storeManifestRegistry.registerStore({ kind: 'history', version: 1, description: 'Navigation history' });
+    storeManifestRegistry.registerStore({ kind: 'bookmarks', version: 1, description: 'Bookmarks store' });
+    storeManifestRegistry.registerStore({ kind: 'permissions', version: 1, description: 'Site permissions' });
+    storeManifestRegistry.registerStore({ kind: 'downloads', version: 1, description: 'Downloads registry' });
+    storeManifestRegistry.registerStore({ kind: 'credentials', version: 1, description: 'Password manager' });
+    storeManifestRegistry.registerStore({ kind: 'session', version: 1, description: 'Session recovery' });
+    storeManifestRegistry.lock();
+  }
+
+  profileRegistry = new ProfileRegistry();
+  await profileRegistry.initialize('Default');
+  defaultProfileContext = profileRegistry.getDefaultProfileContext();
+
+  storageFactory = new ProfileStorageFactory();
+  const migrationCoordinator = new DefaultMigrationCoordinator({ storageFactory });
+  migrationCoordinator.registerLegacyAdapter({
+    domain: 'settings',
+    sourceFilePath: path.join(process.cwd(), 'settings.json'),
+    targetStoreKind: 'settings',
+  });
+
+  try {
+    await migrationCoordinator.migrateDefaultProfile(defaultProfileContext);
+  } catch (migErr) {
+    console.warn('[Main] Legacy migration check for Default profile:', migErr);
+  }
 
   // Sanitizar User-Agent removendo tokens do Electron/app que provocam bloqueio
   // de autenticação OAuth (ex: erro "403 disallowed_useragent" do Google).

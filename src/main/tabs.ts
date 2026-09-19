@@ -6,6 +6,8 @@ import {
   createSecureBrowserViewOptions,
   createSecureBrowserWindowOptions,
 } from '../security/web_content_config';
+import type { ProfileContext } from '../profiles/schemas';
+import { windowContextRegistry } from '../profiles/window_context_registry';
 import type {
   CommandExecutionSummary,
   PlanStep,
@@ -693,7 +695,7 @@ export function immunizeWebContents(webContents: any): void {
   inject();
 }
 
-export function createTab(url: string = 'https://www.google.com'): string {
+export function createTab(url: string = 'https://www.google.com', profileContext?: ProfileContext): string {
   const mainWindow = getMainWindow();
   if (!mainWindow) {
     // eslint-disable-next-line no-console
@@ -701,11 +703,20 @@ export function createTab(url: string = 'https://www.google.com'): string {
     return '';
   }
 
+  const context = profileContext ?? windowContextRegistry.getContextForWindow(mainWindow);
+  const partition = context?.partition;
+
   const tabId = `tab-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
   const view = new BrowserView(
-    createSecureBrowserViewOptions('browser_tab')
+    createSecureBrowserViewOptions('browser_tab', {
+      webPreferences: partition ? { partition } : {},
+    })
   );
+
+  if (context) {
+    windowContextRegistry.bindWebContents(view.webContents, context);
+  }
 
   const popups = new Set<BrowserWindow>();
 
@@ -725,6 +736,9 @@ export function createTab(url: string = 'https://www.google.com'): string {
   // Helper para registrar e gerenciar popups filhos
   const registerChildPopup = (childWindow: BrowserWindow) => {
     popups.add(childWindow);
+    if (context) {
+      windowContextRegistry.bindWebContents(childWindow.webContents, context);
+    }
     immunizeWebContents(childWindow.webContents);
     childWindow.once('closed', () => {
       popups.delete(childWindow);
@@ -739,10 +753,11 @@ export function createTab(url: string = 'https://www.google.com'): string {
             width: parsed.width || 600,
             height: parsed.height || 700,
             autoHideMenuBar: true,
+            webPreferences: partition ? { partition } : {},
           }),
         };
       }
-      const newTabId = createTab(childDetails.url);
+      const newTabId = createTab(childDetails.url, context);
       if (newTabId) {
         switchToTab(newTabId);
       }
@@ -762,13 +777,14 @@ export function createTab(url: string = 'https://www.google.com'): string {
           width: parsed.width || 600,
           height: parsed.height || 700,
           autoHideMenuBar: true,
+          webPreferences: partition ? { partition } : {},
         }),
       };
     }
 
     // eslint-disable-next-line no-console
     console.log('[Tab] Intercepted new window request (opening as tab):', details.url);
-    const newTabId = createTab(details.url);
+    const newTabId = createTab(details.url, context);
     if (newTabId) {
       switchToTab(newTabId);
     }

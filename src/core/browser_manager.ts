@@ -1,6 +1,8 @@
 import CDP, { type Client } from 'chrome-remote-interface';
 import { t } from '../i18n/i18n';
 import { WebContentsDebuggerAdapter } from './debugger_adapter';
+import type { ProfileContext } from '../profiles/schemas';
+import { windowContextRegistry } from '../profiles/window_context_registry';
 
 export type TargetDescriptor = Awaited<ReturnType<typeof CDP.List>> extends (infer U)[]
   ? U
@@ -39,6 +41,7 @@ export class BrowserManager {
   private debuggerAdapter: WebContentsDebuggerAdapter = new WebContentsDebuggerAdapter();
   private currentTabId?: string;
   private currentTargetId?: string;
+  private currentProfileContext?: ProfileContext;
   private screenshotProvider?: () => Promise<string | undefined>;
   private activeTabProvider?: TabInfoProvider;
   private readonly host: string;
@@ -181,11 +184,25 @@ export class BrowserManager {
     return undefined;
   }
 
+  public getProfileContext(): ProfileContext | undefined {
+    return this.currentProfileContext;
+  }
+
+  public setProfileContext(context?: ProfileContext): void {
+    this.currentProfileContext = context;
+  }
+
   /**
    * Attaches debugger directly to a WebContents for in-process CDP automation.
    */
   public async attachToWebContents(webContents: any, tabId: string): Promise<Client | undefined> {
     this.currentTabId = tabId;
+    if (webContents) {
+      const resolvedContext = windowContextRegistry.getContextForSender(webContents);
+      if (resolvedContext) {
+        this.currentProfileContext = resolvedContext;
+      }
+    }
     const ok = await this.debuggerAdapter.attach(webContents, tabId);
     if (ok) {
       this.client = this.debuggerAdapter as any;
