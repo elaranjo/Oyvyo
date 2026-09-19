@@ -25,6 +25,19 @@ export interface ChatMessage {
   success?: boolean;
 }
 
+export interface NavigationEntry {
+  index: number;
+  url: string;
+  title: string;
+}
+
+export interface NavigationState {
+  canGoBack: boolean;
+  canGoForward: boolean;
+  activeIndex: number;
+  entries: NavigationEntry[];
+}
+
 export interface BrowserTab {
   id: string;
   view: BrowserView;
@@ -56,16 +69,98 @@ export interface TabsRuntime {
   getMainWindow: () => BrowserWindow | null;
   isBusy: () => boolean;
   getBrowserManager?: () => any;
+  getHistoryService?: () => any;
+  getSessionCoordinator?: () => any;
 }
 
 let tabsRuntime: TabsRuntime = {
   getMainWindow: () => null,
   isBusy: () => false,
   getBrowserManager: () => null,
+  getHistoryService: () => null,
+  getSessionCoordinator: () => null,
 };
 
 export function registerTabsRuntime(runtime: TabsRuntime): void {
   tabsRuntime = runtime;
+}
+
+export function getTabNavigationState(tabId?: string): NavigationState {
+  const targetId = tabId || activeTabId;
+  if (!targetId) {
+    return { canGoBack: false, canGoForward: false, activeIndex: -1, entries: [] };
+  }
+  const tab = browserTabs.get(targetId);
+  if (!tab || !tab.view || !tab.view.webContents || tab.view.webContents.isDestroyed?.()) {
+    return { canGoBack: false, canGoForward: false, activeIndex: -1, entries: [] };
+  }
+
+  const wc = tab.view.webContents as any;
+  const navHistory = wc.navigationHistory;
+
+  let canGoBack = false;
+  let canGoForward = false;
+  let activeIndex = 0;
+  const entries: NavigationEntry[] = [];
+
+  if (navHistory) {
+    canGoBack = typeof navHistory.canGoBack === 'function' ? navHistory.canGoBack() : false;
+    canGoForward = typeof navHistory.canGoForward === 'function' ? navHistory.canGoForward() : false;
+    activeIndex = typeof navHistory.getActiveIndex === 'function' ? navHistory.getActiveIndex() : 0;
+    const len = typeof navHistory.length === 'number' ? navHistory.length : 0;
+    for (let i = 0; i < len; i++) {
+      try {
+        const entry = navHistory.getEntryAtIndex(i);
+        if (entry) {
+          entries.push({
+            index: i,
+            url: entry.url || '',
+            title: entry.title || entry.url || '',
+          });
+        }
+      } catch (err) {
+        // ignore entry extraction error
+      }
+    }
+  } else {
+    canGoBack = typeof wc.canGoBack === 'function' ? wc.canGoBack() : false;
+    canGoForward = typeof wc.canGoForward === 'function' ? wc.canGoForward() : false;
+    activeIndex = typeof wc.getActiveIndex === 'function' ? wc.getActiveIndex() : 0;
+  }
+
+  return { canGoBack, canGoForward, activeIndex, entries };
+}
+
+export function goToTabHistoryIndex(index: number, tabId?: string): boolean {
+  const targetId = tabId || activeTabId;
+  if (!targetId) return false;
+  const tab = browserTabs.get(targetId);
+  if (!tab || !tab.view || !tab.view.webContents || tab.view.webContents.isDestroyed?.()) return false;
+
+  const wc = tab.view.webContents as any;
+  if (wc.navigationHistory && typeof wc.navigationHistory.goToIndex === 'function') {
+    wc.navigationHistory.goToIndex(index);
+    notifyNavigationState();
+    return true;
+  } else if (typeof wc.goToIndex === 'function') {
+    wc.goToIndex(index);
+    notifyNavigationState();
+    return true;
+  } else if (typeof wc.goToOffset === 'function') {
+    const currentIdx = typeof wc.getActiveIndex === 'function' ? wc.getActiveIndex() : 0;
+    wc.goToOffset(index - currentIdx);
+    notifyNavigationState();
+    return true;
+  }
+  return false;
+}
+
+export function notifyNavigationState(): void {
+  const win = getMainWindow();
+  if (win && !win.isDestroyed()) {
+    const state = getTabNavigationState();
+    win.webContents.send('navigation-state-changed', state);
+  }
 }
 
 function getMainWindow(): BrowserWindow | null {
@@ -80,10 +175,40 @@ const browserTabs: Map<string, BrowserTab> = new Map();
 let activeTabId: string | null = null;
 let currentPanelWidth = 0;
 
+export function notifySessionChanged(): void {
+  const sc = tabsRuntime.getSessionCoordinator?.();
+  const mainWindow = getMainWindow();
+  if (!sc || !mainWindow || mainWindow.isDestroyed()) return;
+
+  const context = windowContextRegistry.getContextForWindow(mainWindow);
+  if (!context) return;
+
+  const tabList = Array.from(browserTabs.values());
+  const activeIndex = activeTabId ? tabList.findIndex((t) => t.id === activeTabId) : 0;
+  const bounds = mainWindow.getBounds();
+
+  sc.notifyTabsChanged(context, [
+    {
+      id: `win-${mainWindow.id}`,
+      tabs: tabList.map((t) => ({
+        id: t.id,
+        url: t.url,
+        title: t.title,
+        favicon: t.favicon,
+      })),
+      activeTabIndex: activeIndex >= 0 ? activeIndex : 0,
+      bounds,
+      isMaximized: mainWindow.isMaximized(),
+      partition: context.partition,
+    },
+  ]);
+}
+
 export interface ClosedTabInfo {
   url: string;
   title: string;
 }
+
 
 const closedTabsHistory: ClosedTabInfo[] = [];
 
@@ -118,6 +243,12 @@ export function reorderTabs(orderedIds: string[]): boolean {
   }
 
   // Notify renderer of updated tabs list
+  notifyTabsList();
+  notifySessionChanged();
+  return true;
+}
+
+export function notifyTabsList(): void {
   const mainWindow = getMainWindow();
   if (mainWindow && !mainWindow.isDestroyed()) {
     const tabs = Array.from(browserTabs.values()).map(t => ({
@@ -129,8 +260,6 @@ export function reorderTabs(orderedIds: string[]): boolean {
     }));
     mainWindow.webContents.send('tabs-list', { tabs, activeTabId });
   }
-
-  return true;
 }
 
 export function reopenClosedTab(): string | null {
@@ -144,17 +273,7 @@ export function reopenClosedTab(): string | null {
   const newTabId = createTab(lastClosed.url);
   if (newTabId) {
     switchToTab(newTabId);
-    const win = getMainWindow();
-    if (win && !win.isDestroyed()) {
-      const tabs = Array.from(browserTabs.values()).map(t => ({
-        id: t.id,
-        url: t.url,
-        title: t.title,
-        favicon: t.favicon,
-        isLoading: t.isLoading,
-      }));
-      win.webContents.send('tabs-list', { tabs, activeTabId: newTabId });
-    }
+    notifyTabsList();
   }
   return newTabId;
 }
@@ -167,17 +286,7 @@ export function switchNextTab(): boolean {
   const nextIndex = (currentIndex + 1) % tabIds.length;
   const nextTabId = tabIds[nextIndex];
   if (switchToTab(nextTabId)) {
-    const win = getMainWindow();
-    if (win && !win.isDestroyed()) {
-      const tabs = Array.from(browserTabs.values()).map(t => ({
-        id: t.id,
-        url: t.url,
-        title: t.title,
-        favicon: t.favicon,
-        isLoading: t.isLoading,
-      }));
-      win.webContents.send('tabs-list', { tabs, activeTabId: nextTabId });
-    }
+    notifyTabsList();
     return true;
   }
   return false;
@@ -191,17 +300,7 @@ export function switchPreviousTab(): boolean {
   const prevIndex = (currentIndex - 1 + tabIds.length) % tabIds.length;
   const prevTabId = tabIds[prevIndex];
   if (switchToTab(prevTabId)) {
-    const win = getMainWindow();
-    if (win && !win.isDestroyed()) {
-      const tabs = Array.from(browserTabs.values()).map(t => ({
-        id: t.id,
-        url: t.url,
-        title: t.title,
-        favicon: t.favicon,
-        isLoading: t.isLoading,
-      }));
-      win.webContents.send('tabs-list', { tabs, activeTabId: prevTabId });
-    }
+    notifyTabsList();
     return true;
   }
   return false;
@@ -222,17 +321,7 @@ export function switchToTabIndex(index: number): boolean {
 
   if (targetTabId && targetTabId !== activeTabId) {
     if (switchToTab(targetTabId)) {
-      const win = getMainWindow();
-      if (win && !win.isDestroyed()) {
-        const tabs = Array.from(browserTabs.values()).map(t => ({
-          id: t.id,
-          url: t.url,
-          title: t.title,
-          favicon: t.favicon,
-          isLoading: t.isLoading,
-        }));
-        win.webContents.send('tabs-list', { tabs, activeTabId: targetTabId });
-      }
+      notifyTabsList();
       return true;
     }
   }
@@ -284,19 +373,7 @@ export function handleTabKeyboardShortcut(input: {
   // 3. Cmd+W / Ctrl+W -> Close active tab
   if (primaryModifier && !input.shift && !input.alt && key === 'w') {
     if (activeTabId) {
-      const toClose = activeTabId;
-      closeTab(toClose);
-      const win = getMainWindow();
-      if (win && !win.isDestroyed() && browserTabs.size > 0) {
-        const tabs = Array.from(browserTabs.values()).map(t => ({
-          id: t.id,
-          url: t.url,
-          title: t.title,
-          favicon: t.favicon,
-          isLoading: t.isLoading,
-        }));
-        win.webContents.send('tabs-list', { tabs, activeTabId });
-      }
+      closeTab(activeTabId);
       return true;
     }
   }
@@ -335,6 +412,24 @@ export function handleTabKeyboardShortcut(input: {
     }
   }
 
+  // 7. Cmd+H / Ctrl+H or Cmd+Y -> History
+  if (primaryModifier && !input.shift && !input.alt && (key === 'h' || key === 'y')) {
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('open-history-modal');
+    }
+    return true;
+  }
+
+  // 8. Cmd+J / Ctrl+J -> Downloads
+  if (primaryModifier && !input.shift && !input.alt && key === 'j') {
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('open-downloads-modal');
+    }
+    return true;
+  }
+
   return false;
 }
 
@@ -350,18 +445,36 @@ export function getPanelWidth(): number {
   return currentPanelWidth;
 }
 
+const activeOverlays = new Set<string>();
+
+export function setOverlayState(id: string, active: boolean): void {
+  if (active) {
+    activeOverlays.add(id);
+  } else {
+    activeOverlays.delete(id);
+  }
+  updateAllTabsBounds();
+}
+
+export function isOverlayActive(): boolean {
+  return activeOverlays.size > 0;
+}
+
 export function updateAllTabsBounds(): void {
   const mainWindow = getMainWindow();
   if (!mainWindow || mainWindow.isDestroyed()) return;
 
   const windowBounds = mainWindow.getContentBounds();
   const th = getToolbarHeight();
-  const newBounds = {
-    x: 0,
-    y: th,
-    width: Math.max(0, windowBounds.width - currentPanelWidth),
-    height: Math.max(0, windowBounds.height - th),
-  };
+  const isHidden = activeOverlays.size > 0;
+  const newBounds = isHidden
+    ? { x: 0, y: th, width: 0, height: 0 }
+    : {
+        x: 0,
+        y: th,
+        width: Math.max(0, windowBounds.width - currentPanelWidth),
+        height: Math.max(0, windowBounds.height - th),
+      };
 
   for (const tab of browserTabs.values()) {
     try {
@@ -832,6 +945,9 @@ export function createTab(url: string = 'https://www.google.com', profileContext
     if (win && !win.isDestroyed()) {
       win.webContents.send('tab-loading', { tabId, isLoading: false });
     }
+    if (activeTabId === tabId) {
+      notifyNavigationState();
+    }
   });
 
   view.webContents.on('did-fail-load', () => {
@@ -839,6 +955,9 @@ export function createTab(url: string = 'https://www.google.com', profileContext
     const win = getMainWindow();
     if (win && !win.isDestroyed()) {
       win.webContents.send('tab-loading', { tabId, isLoading: false });
+    }
+    if (activeTabId === tabId) {
+      notifyNavigationState();
     }
   });
 
@@ -850,7 +969,22 @@ export function createTab(url: string = 'https://www.google.com', profileContext
     const win = getMainWindow();
     if (win && activeTabId === tabId) {
       win.webContents.send('tab-updated', { id: tabId, url, title: tab.title });
+      notifyNavigationState();
     }
+
+    const hs = tabsRuntime.getHistoryService?.();
+    if (hs) {
+      hs.handleNavigation({
+        webContents: view.webContents,
+        url,
+        isMainFrame: true,
+        title: tab.title,
+        favicon: tab.favicon,
+      }).catch((err: unknown) => {
+        console.warn('[Tabs] Failed to record history navigation:', err);
+      });
+    }
+    notifySessionChanged();
   });
 
   view.webContents.on('did-navigate-in-page', (_event, url) => {
@@ -860,7 +994,22 @@ export function createTab(url: string = 'https://www.google.com', profileContext
     const win = getMainWindow();
     if (win && activeTabId === tabId) {
       win.webContents.send('tab-updated', { id: tabId, url, title: tab.title });
+      notifyNavigationState();
     }
+
+    const hs = tabsRuntime.getHistoryService?.();
+    if (hs) {
+      hs.handleNavigation({
+        webContents: view.webContents,
+        url,
+        isMainFrame: true,
+        title: tab.title,
+        favicon: tab.favicon,
+      }).catch((err: unknown) => {
+        console.warn('[Tabs] Failed to record history in-page navigation:', err);
+      });
+    }
+    notifySessionChanged();
   });
 
   // Listen for title updates
@@ -880,6 +1029,19 @@ export function createTab(url: string = 'https://www.google.com', profileContext
       }));
       win.webContents.send('tabs-list', { tabs, activeTabId });
     }
+
+    const hs = tabsRuntime.getHistoryService?.();
+    if (hs) {
+      hs.handleTitleUpdate({
+        webContents: view.webContents,
+        url: tab.url,
+        title,
+        favicon: tab.favicon,
+      }).catch((err: unknown) => {
+        console.warn('[Tabs] Failed to update history title:', err);
+      });
+    }
+    notifySessionChanged();
   });
 
   // Listen for favicon updates
@@ -916,7 +1078,9 @@ export function createTab(url: string = 'https://www.google.com', profileContext
   // eslint-disable-next-line no-console
   console.log('[Tab] Created:', tabId);
 
+  notifySessionChanged();
   return tabId;
+
 }
 
 export function switchToTab(tabId: string): boolean {
@@ -968,6 +1132,8 @@ export function switchToTab(tabId: string): boolean {
     width: Math.max(0, bounds.width - currentPanelWidth),
     height: Math.max(0, bounds.height - th),
   }, 'panelWidth:', currentPanelWidth);
+  notifySessionChanged();
+  notifyNavigationState();
   return true;
 }
 
@@ -975,14 +1141,12 @@ export function closeTab(tabId: string): boolean {
   const tab = browserTabs.get(tabId);
   if (!tab) return false;
   const mainWindow = getMainWindow();
+  const wasActive = activeTabId === tabId;
+  const tabIds = Array.from(browserTabs.keys());
+  const closingIndex = tabIds.indexOf(tabId);
 
-  // If this is the active tab, hide it
-  if (activeTabId === tabId && mainWindow && !mainWindow.isDestroyed()) {
-    try {
-      activeTabId = null;
-    } catch (error) {
-      // Window might be closing, ignore error
-    }
+  if (wasActive) {
+    activeTabId = null;
   }
 
   if (mainWindow && !mainWindow.isDestroyed()) {
@@ -1017,36 +1181,38 @@ export function closeTab(tabId: string): boolean {
     // View might already be destroyed, ignore error
   }
 
-  // Save closed tab to history for reopen
+  // Save closed tab to memory and session coordinator
   if (tab.url && !tab.url.startsWith('chrome://') && !tab.url.startsWith('data:')) {
     closedTabsHistory.push({ url: tab.url, title: tab.title });
     if (closedTabsHistory.length > 50) {
       closedTabsHistory.shift();
     }
+
+    const sc = tabsRuntime.getSessionCoordinator?.();
+    if (sc && mainWindow && !mainWindow.isDestroyed()) {
+      const context = windowContextRegistry.getContextForWindow(mainWindow);
+      if (context) {
+        sc.recordClosedTab(context, { url: tab.url, title: tab.title, favicon: tab.favicon }).catch(() => {});
+      }
+    }
   }
 
   browserTabs.delete(tabId);
 
-  if (activeTabId === null && browserTabs.size > 0) {
-    const nextTabId = Array.from(browserTabs.keys())[0];
-    switchToTab(nextTabId);
-  }
-
-  // eslint-disable-next-line no-console
-  console.log('[Tab] Closed:', tabId);
-
   if (browserTabs.size === 0) {
     activeTabId = null;
-
-    // Ensure renderer is aware of the empty state
-    const win = getMainWindow();
-    if (win && !win.isDestroyed()) {
-      try {
-        win.webContents.send('tabs-list', { tabs: [], activeTabId: null });
-      } catch (error) {
-        // Ignore errors when window is shutting down
-      }
+  } else if (wasActive) {
+    // Switch to adjacent tab (prefer same index, otherwise previous)
+    const remainingIds = Array.from(browserTabs.keys());
+    const nextIndex = Math.min(closingIndex, remainingIds.length - 1);
+    const nextTabId = remainingIds[Math.max(0, nextIndex)];
+    if (nextTabId) {
+      switchToTab(nextTabId);
     }
   }
+
+  notifyTabsList();
+  notifySessionChanged();
   return true;
 }
+

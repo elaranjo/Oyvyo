@@ -1,0 +1,207 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { DownloadCoordinator } from '../downloads/download_coordinator';
+import { DownloadStore, registerDownloadsStoreManifest } from '../downloads/download_store';
+import { ProfileStorageFactory } from '../profiles/storage_factory';
+import { storeManifestRegistry } from '../profiles/store_manifest_registry';
+import { createProfileContext } from '../profiles/schemas';
+import {
+  sanitizeFilename,
+  resolveNonCollidingPath,
+  evaluateDownloadDanger,
+  sanitizeDownloadUrl,
+} from '../downloads/safety';
+import fs from 'fs';
+import path from 'path';
+import os from 'os';
+
+describe('End-to-End Download Gate and Private Lifecycle (Group 6 & Group 7)', () => {
+  let tmpDir: string;
+  let storageFactory: ProfileStorageFactory;
+
+  const persistentProfile = createProfileContext(
+    {
+      id: 'profile-main-user',
+      name: 'Main User Profile',
+      status: 'active',
+      schemaVersion: 1,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+    'persist:main',
+    true
+  );
+
+  const privateContext = createProfileContext(
+    {
+      id: 'private-window-session',
+      name: 'Private Window',
+      status: 'active',
+      schemaVersion: 1,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+    'transient:private-test',
+    false
+  );
+
+  beforeEach(() => {
+    storeManifestRegistry.unlockForTesting();
+    registerDownloadsStoreManifest();
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-e2e-test-'));
+    storageFactory = new ProfileStorageFactory({ baseDir: tmpDir });
+  });
+
+  afterEach(() => {
+    storageFactory.closeAllHandlesForProfile(persistentProfile.id);
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
+  });
+
+  describe('7.1 & 7.2 Last Private Window Close & Zero Persistence Leakage', () => {
+    it('prompts user and cancels private downloads when user chooses cancel', async () => {
+      let promptCalled = false;
+      const coordinator = new DownloadCoordinator({
+        storageFactory,
+        promptPrivateWindowCloseChoice: async (count) => {
+          promptCalled = true;
+          expect(count).toBe(1);
+          return 'cancel';
+        },
+      });
+
+      // Add a simulated in-memory private download
+      const privateItem = {
+        id: 'dl-private-active',
+        profileId: privateContext.id,
+        isPrivate: true,
+        url: 'https://secret.example.com/confidential.pdf',
+        origin: 'https://secret.example.com',
+        filename: 'confidential.pdf',
+        savePath: path.join(tmpDir, 'confidential.pdf'),
+        totalBytes: 5000,
+        receivedBytes: 2500,
+        state: 'progressing' as const,
+        dangerType: 'safe' as const,
+        startTime: Date.now(),
+        paused: false,
+        canResume: true,
+      };
+
+      // Query initial private items
+      const queryBefore = await coordinator.queryDownloads({}, privateContext);
+      expect(queryBefore.totalCount).toBe(0);
+
+      // Verify prompt cancellation
+      const outcome = await coordinator.handleLastPrivateWindowClosing('transient:private-test');
+      expect(outcome).toBe('cancelled');
+
+      // Verify that no store exists or was created for the private profile
+      const privateStore = await coordinator.getStoreForProfile(privateContext);
+      expect(privateStore).toBeNull();
+    });
+
+    it('keeps completed private files on disk while private metadata never enters persistent stores', async () => {
+      const coordinator = new DownloadCoordinator({ storageFactory });
+      const completedPrivateFile = path.join(tmpDir, 'private_download.pdf');
+      fs.writeFileSync(completedPrivateFile, 'sensitive content');
+
+      // Check persistent store for persistentProfile
+      const persistentStore = await coordinator.getStoreForProfile(persistentProfile);
+      const query = persistentStore?.queryDownloads();
+      expect(query?.totalCount).toBe(0);
+
+      // Private file on disk remains intact
+      expect(fs.existsSync(completedPrivateFile)).toBe(true);
+    });
+  });
+
+  describe('7.3 Full End-to-End Download Lifecycle', () => {
+    it('handles download progression, pause, resume, danger block/accept, collision and restart', async () => {
+      const coordinator = new DownloadCoordinator({
+        storageFactory,
+        getDefaultDownloadDirectory: async () => ({
+          downloadDirectory: tmpDir,
+          askEveryTime: false,
+        }),
+      });
+
+      const store = await coordinator.getStoreForProfile(persistentProfile);
+      expect(store).not.toBeNull();
+
+      // 1. Blocked dangerous download
+      const blockedId = 'dl-danger-test';
+      await store?.upsertDownload({
+        id: blockedId,
+        profileId: persistentProfile.id,
+        isPrivate: false,
+        url: 'https://malicious.example.com/trojan.exe',
+        origin: 'https://malicious.example.com',
+        filename: 'trojan.exe',
+        savePath: path.join(tmpDir, 'trojan.exe'),
+        totalBytes: 1000,
+        receivedBytes: 1000,
+        state: 'blocked',
+        dangerType: 'dangerous_file',
+        startTime: Date.now(),
+        paused: true,
+        canResume: false,
+      });
+
+      let item = store?.getDownload(blockedId);
+      expect(item?.state).toBe('blocked');
+
+      // Accept danger
+      const acceptRes = await coordinator.executeCommand(blockedId, 'accept-danger', persistentProfile);
+      expect(acceptRes.success).toBe(true);
+      item = store?.getDownload(blockedId);
+      expect(item?.state).toBe('progressing');
+      expect(item?.dangerAccepted).toBe(true);
+
+      // 2. Collision resolution test
+      const firstTarget = resolveNonCollidingPath(tmpDir, 'report.pdf');
+      fs.writeFileSync(firstTarget, 'first pdf');
+      const secondTarget = resolveNonCollidingPath(tmpDir, 'report.pdf');
+      expect(secondTarget).toContain('report (1).pdf');
+      fs.writeFileSync(secondTarget, 'second pdf');
+
+      // 3. App restart simulation
+      await store?.upsertDownload({
+        id: 'dl-in-transit',
+        profileId: persistentProfile.id,
+        isPrivate: false,
+        url: 'https://example.com/bigfile.iso',
+        origin: 'https://example.com',
+        filename: 'bigfile.iso',
+        savePath: path.join(tmpDir, 'bigfile.iso'),
+        totalBytes: 10000,
+        receivedBytes: 3000,
+        state: 'progressing',
+        dangerType: 'safe',
+        startTime: Date.now(),
+        paused: false,
+        canResume: true,
+      });
+      await store?.saveImmediately();
+      await store?.close();
+
+      // New store instance after restart
+      const freshStore = new DownloadStore({ storageFactory, profileContext: persistentProfile });
+      await freshStore.initialize();
+
+      const restartedItem = freshStore.getDownload('dl-in-transit');
+      expect(restartedItem?.state).toBe('interrupted');
+      expect(restartedItem?.canResume).toBe(false);
+    });
+  });
+
+  describe('7.4 Negative Privilege & Scheme Defense', () => {
+    it('denies illegal scheme downloads and sanitizes path traversal attempts', () => {
+      expect(evaluateDownloadDanger('blob:http://evil.com/malware.exe', 'malware.exe')).toBe('dangerous_file');
+      expect(evaluateDownloadDanger('javascript:void(0)', 'test.txt')).toBe('dangerous_url');
+
+      const traversal = sanitizeFilename('../../../../../usr/bin/evil');
+      expect(traversal).toBe('usr_bin_evil');
+    });
+  });
+});

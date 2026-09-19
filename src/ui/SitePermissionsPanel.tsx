@@ -58,6 +58,26 @@ export const SitePermissionsPanel: React.FC<SitePermissionsPanelProps> = ({
     }
   }, [origin, partition]);
 
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (!target.closest('[role="dialog"]') && !target.closest('.browser-view__site-permissions-btn')) {
+        onClose();
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [onClose]);
+
   const handleDecisionChange = async (capability: string, newDecision: string) => {
     try {
       if (newDecision === 'default') {

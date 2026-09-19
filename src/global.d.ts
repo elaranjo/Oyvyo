@@ -3,6 +3,26 @@ import type { ProfileContext, ProfileMetadata } from './profiles/schemas';
 import type { BrowserDefaultSettings } from './profiles/settings_schemas';
 import type { DefaultBrowserCheckResult, DefaultBrowserRequestResult } from './profiles/default_browser_adapter';
 import type { ProfileDeletionResult } from './profiles/profile_deletion_coordinator';
+import type {
+    DownloadItemRecord,
+    DownloadState,
+    DownloadCommand,
+    DownloadQueryOptions,
+    DownloadQueryResult,
+} from './downloads/types';
+
+export interface NavigationEntry {
+    index: number;
+    url: string;
+    title: string;
+}
+
+export interface NavigationState {
+    canGoBack: boolean;
+    canGoForward: boolean;
+    activeIndex: number;
+    entries: NavigationEntry[];
+}
 
 declare global {
     interface Window {
@@ -10,10 +30,14 @@ declare global {
             navigate: (url: string) => Promise<{ success: boolean }>;
             goBack: () => Promise<{ success: boolean }>;
             goForward: () => Promise<{ success: boolean }>;
+            getNavigationState?: () => Promise<{ success: boolean; state: NavigationState }>;
+            goToHistoryIndex?: (index: number) => Promise<{ success: boolean }>;
             reload: () => Promise<{ success: boolean }>;
             getURL: () => Promise<{ url: string }>;
             updateLayout: (panelWidth: number, toolbarHeight?: number) => Promise<{ success: boolean }>;
             setToolbarHeight?: (height: number) => Promise<{ success: boolean }>;
+            setOverlayState?: (id: string, active: boolean) => Promise<{ success: boolean }>;
+            setModalOpen?: (open: boolean) => Promise<{ success: boolean }>;
             toggleDevTools: () => Promise<{ success: boolean; isOpen?: boolean }>;
             createTab: (url?: string) => Promise<{ success: boolean; tabId: string }>;
             closeTab: (tabId: string) => Promise<{ success: boolean }>;
@@ -49,6 +73,7 @@ declare global {
             onTabUpdated: (callback: (data: { id: string; url: string; title: string; favicon?: string }) => void) => () => void;
             onTabMessagesUpdated: (callback: (data: { tabId: string; messages: any[] }) => void) => () => void;
             onTabLoading: (callback: (data: { tabId: string; isLoading: boolean }) => void) => () => void;
+            onNavigationStateChanged?: (callback: (state: NavigationState) => void) => () => void;
             sendChat: (text: string) => Promise<{ success: boolean; error?: string }>;
             abortAgent: () => Promise<{ success: boolean }>;
             checkCDP: () => Promise<{ connected: boolean }>;
@@ -72,8 +97,26 @@ declare global {
             setCookiePolicy?: (payload: { blockThirdPartyCookies: boolean; partition?: string }) => Promise<{ success: boolean; blockThirdPartyCookies: boolean; error?: string }>;
             openPrivateWindow?: () => Promise<{ success: boolean; error?: string }>;
 
+            // Browser History & Session Recovery
+            queryHistory?: (options?: { search?: string; startTime?: number; endTime?: number; limit?: number; cursor?: string }) => Promise<{ success: boolean; result?: { items: any[]; nextCursor?: string; totalCount: number }; error?: string }>;
+            deleteHistoryItem?: (urlOrId: string) => Promise<{ success: boolean; error?: string }>;
+            deleteHistoryRange?: (startTime: number, endTime: number) => Promise<{ success: boolean; deletedCount: number; error?: string }>;
+            clearAllHistory?: (clearRelatedData?: boolean) => Promise<{ success: boolean; clearedCount: number; error?: string }>;
+
+            getRecoverableSession?: () => Promise<{ success: boolean; hasCrash: boolean; snapshot: any }>;
+            restoreCrashSession?: () => Promise<{ success: boolean; restoredCount: number; error?: string }>;
+            discardCrashSession?: () => Promise<{ success: boolean }>;
+            getRecentlyClosedTabs?: () => Promise<{ success: boolean; tabs: any[] }>;
+            reopenRecentlyClosedTab?: () => Promise<{ success: boolean; tab: any }>;
+
+            // Web Download Management
+            queryDownloads?: (options?: DownloadQueryOptions) => Promise<{ success: boolean; result?: DownloadQueryResult; error?: string }>;
+            executeDownloadCommand?: (id: string, command: DownloadCommand) => Promise<{ success: boolean; error?: string }>;
+            onDownloadUpdated?: (callback: (event: { item: DownloadItemRecord }) => void) => () => void;
+
             platform?: string;
             isMac?: boolean;
+
         };
     }
 }

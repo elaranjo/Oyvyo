@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('electronBrowser', {
   navigate: (url: string) => ipcRenderer.invoke('browser-navigate', url),
   goBack: () => ipcRenderer.invoke('browser-go-back'),
   goForward: () => ipcRenderer.invoke('browser-go-forward'),
+  getNavigationState: () => ipcRenderer.invoke('browser-get-navigation-state'),
+  goToHistoryIndex: (index: number) => ipcRenderer.invoke('browser-go-to-history-index', index),
   reload: () => ipcRenderer.invoke('browser-reload'),
   getURL: () => ipcRenderer.invoke('browser-get-url'),
   updateLayout: (panelWidth: number, toolbarHeight?: number) =>
@@ -14,6 +16,8 @@ contextBridge.exposeInMainWorld('electronBrowser', {
       ? ipcRenderer.invoke('browser-update-layout', panelWidth, toolbarHeight)
       : ipcRenderer.invoke('browser-update-layout', panelWidth),
   setToolbarHeight: (height: number) => ipcRenderer.invoke('browser-set-toolbar-height', height),
+  setOverlayState: (id: string, active: boolean) => ipcRenderer.invoke('browser-set-overlay-state', id, active),
+  setModalOpen: (open: boolean) => ipcRenderer.invoke('browser-set-modal-open', open),
   toggleDevTools: () => ipcRenderer.invoke('browser-toggle-devtools'),
 
   // Tab management
@@ -85,6 +89,11 @@ contextBridge.exposeInMainWorld('electronBrowser', {
     ipcRenderer.on('tab-loading', handler);
     return () => ipcRenderer.removeListener('tab-loading', handler);
   },
+  onNavigationStateChanged: (callback: (data: any) => void) => {
+    const handler = (_event: any, data: any) => callback(data);
+    ipcRenderer.on('navigation-state-changed', handler);
+    return () => ipcRenderer.removeListener('navigation-state-changed', handler);
+  },
 
   // Agent Chat & Status over IPC
   sendChat: (text: string) => ipcRenderer.invoke('agent-send-chat', text),
@@ -139,7 +148,40 @@ contextBridge.exposeInMainWorld('electronBrowser', {
   // Private Window
   openPrivateWindow: () => ipcRenderer.invoke('private-window-open'),
 
+  // Browser History
+  queryHistory: (options?: any) => ipcRenderer.invoke('history-query', options),
+  deleteHistoryItem: (urlOrId: string) => ipcRenderer.invoke('history-delete-item', { urlOrId }),
+  deleteHistoryRange: (startTime: number, endTime: number) => ipcRenderer.invoke('history-delete-range', { startTime, endTime }),
+  clearAllHistory: (clearRelatedData?: boolean) => ipcRenderer.invoke('history-clear-all', { clearRelatedData }),
+
+  // Session Recovery & Recently Closed
+  getRecoverableSession: () => ipcRenderer.invoke('session-get-recoverable'),
+  restoreCrashSession: () => ipcRenderer.invoke('session-restore-crash'),
+  discardCrashSession: () => ipcRenderer.invoke('session-discard-crash'),
+  getRecentlyClosedTabs: () => ipcRenderer.invoke('session-get-recently-closed'),
+  reopenRecentlyClosedTab: () => ipcRenderer.invoke('session-reopen-closed-tab'),
+
+  // Web Download Management
+  queryDownloads: (options?: any) => ipcRenderer.invoke('download-query', options),
+  executeDownloadCommand: (id: string, command: string) =>
+    ipcRenderer.invoke('download-command', { id, command }),
+  onDownloadUpdated: (callback: (event: any) => void) => {
+    const handler = (_event: any, data: any) => callback(data);
+    ipcRenderer.on('download-updated', handler);
+    return () => ipcRenderer.removeListener('download-updated', handler);
+  },
+
   platform: process.platform,
   isMac: process.platform === 'darwin',
 });
+
+// Forward global modal shortcuts dispatched from main process
+ipcRenderer.on('open-history-modal', () => {
+  window.dispatchEvent(new CustomEvent('openHistory'));
+});
+
+ipcRenderer.on('open-downloads-modal', () => {
+  window.dispatchEvent(new CustomEvent('openDownloads'));
+});
+
 

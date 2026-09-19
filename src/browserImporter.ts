@@ -39,6 +39,9 @@ export interface HistoryItem {
   lastVisitTime: number;
 }
 
+export type ImportedHistoryEntry = HistoryItem;
+export type ImportedBookmark = Bookmark;
+
 // Get browser data paths based on OS
 function getBrowserPaths(): { [key: string]: string[] } {
   const homeDir = os.homedir();
@@ -346,6 +349,11 @@ function importChromiumHistory(profilePath: string): HistoryItem[] {
   }
 }
 
+import type { HistoryStore } from './history/history_store';
+import type { HistoryImportSummary } from './history/types';
+
+export type { HistoryImportSummary };
+
 // Main import function
 export async function importBrowserData(profile: BrowserProfile): Promise<ImportedData> {
   let bookmarks: Bookmark[] = [];
@@ -367,3 +375,31 @@ export async function importBrowserData(profile: BrowserProfile): Promise<Import
     history,
   };
 }
+
+export async function importAndPersistBrowserData(
+  profile: BrowserProfile,
+  historyStore?: HistoryStore
+): Promise<ImportedData & { historySummary?: HistoryImportSummary }> {
+  const data = await importBrowserData(profile);
+  let historySummary: HistoryImportSummary | undefined;
+
+  if (historyStore && data.history.length > 0) {
+    try {
+      historySummary = await historyStore.importBatch(data.history);
+    } catch (err) {
+      console.warn('[BrowserImporter] Failed to persist imported history to store:', err);
+      historySummary = {
+        added: 0,
+        merged: 0,
+        ignored: 0,
+        failed: data.history.length,
+      };
+    }
+  }
+
+  return {
+    ...data,
+    historySummary,
+  };
+}
+

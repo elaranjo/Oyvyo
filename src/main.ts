@@ -63,6 +63,15 @@ import { registerSitePermissionIpc } from './permissions/permission_ipc';
 import { cookiePolicyService } from './privacy/cookie_policy';
 import { registerPrivacyIpc } from './privacy/privacy_ipc';
 import { privateWindowCoordinator } from './security/private_window/private_window_coordinator';
+import { HistoryService } from './history/history_service';
+import { registerHistoryStoreManifest } from './history/history_store';
+import { registerHistoryIpc } from './history/history_ipc';
+import { SessionCoordinator } from './session/session_coordinator';
+import { registerSessionStoreManifests } from './session/session_store';
+import { registerSessionIpc } from './session/session_ipc';
+import { DownloadCoordinator } from './downloads/download_coordinator';
+import { registerDownloadsStoreManifest } from './downloads/download_store';
+import { registerDownloadIpc } from './downloads/download_ipc';
 
 
 // Register privileged custom schemes before app ready
@@ -477,6 +486,9 @@ let storageFactory: ProfileStorageFactory;
 let profileSettingsService: ProfileSettingsService;
 let sitePermissionStore: SitePermissionStore;
 let sitePermissionBroker: SitePermissionBroker;
+let historyService: HistoryService | null = null;
+let sessionCoordinator: SessionCoordinator | null = null;
+let downloadCoordinator: DownloadCoordinator | null = null;
 
 async function bootstrap(): Promise<void> {
   await app.whenReady();
@@ -485,14 +497,15 @@ async function bootstrap(): Promise<void> {
   assertSecurityPrerequisites();
 
   // 2. Register store manifests and initialize Profile Foundation
+  registerHistoryStoreManifest();
+  registerSessionStoreManifests();
+  registerDownloadsStoreManifest();
+
   if (!storeManifestRegistry.hasStore('settings')) {
     storeManifestRegistry.registerStore({ kind: 'settings', version: 1, description: 'Application settings' });
-    storeManifestRegistry.registerStore({ kind: 'history', version: 1, description: 'Navigation history' });
     storeManifestRegistry.registerStore({ kind: 'bookmarks', version: 1, description: 'Bookmarks store' });
     storeManifestRegistry.registerStore({ kind: 'permissions', version: 1, description: 'Site permissions' });
-    storeManifestRegistry.registerStore({ kind: 'downloads', version: 1, description: 'Downloads registry' });
     storeManifestRegistry.registerStore({ kind: 'credentials', version: 1, description: 'Password manager' });
-    storeManifestRegistry.registerStore({ kind: 'session', version: 1, description: 'Session recovery' });
   }
 
   profileRegistry = new ProfileRegistry();
@@ -505,12 +518,44 @@ async function bootstrap(): Promise<void> {
   profileSettingsService = initializeBrowserProfilesDefaultSettings(profileRegistry, storageFactory);
   storeManifestRegistry.lock();
 
+  // Initialize history service and session coordinator
+  historyService = new HistoryService({ storageFactory });
+  sessionCoordinator = new SessionCoordinator({
+    storageFactory,
+    tabRestoreHandler: {
+      openTab: (url, ctx, activate) => {
+        const tabId = createTab(url, ctx);
+        if (activate) switchToTab(tabId);
+        return tabId;
+      },
+    },
+  });
+
+  downloadCoordinator = new DownloadCoordinator({
+    storageFactory,
+    getDefaultDownloadDirectory: async (profileId) => {
+      if (profileSettingsService) {
+        const settings = await profileSettingsService.getSettings({ id: profileId } as any);
+        return {
+          downloadDirectory: settings.downloads?.downloadDirectory,
+          askEveryTime: Boolean(settings.downloads?.askEveryTime),
+        };
+      }
+      return { askEveryTime: false };
+    },
+  });
+  downloadCoordinator.attachToSession(session.defaultSession);
+
+  // Register session restore provider with StartupCoordinator
+  startupCoordinator.registerSessionRestoreProvider(sessionCoordinator);
+
   // Initialize site permission store & central broker
   sitePermissionStore = new SitePermissionStore({
     storageFactory,
     profileContext: defaultProfileContext,
   });
   await sitePermissionStore.initialize();
+
 
   sitePermissionBroker = new SitePermissionBroker({
     permissionStore: sitePermissionStore,
@@ -602,6 +647,8 @@ async function bootstrap(): Promise<void> {
     getMainWindow: () => mainWindow,
     isBusy: () => extensions?.isBusy ?? false,
     getBrowserManager: () => browserManager,
+    getHistoryService: () => historyService,
+    getSessionCoordinator: () => sessionCoordinator,
   });
   registerChatRuntime({
     getExtensions: () => extensions,
@@ -628,7 +675,9 @@ async function bootstrap(): Promise<void> {
     getMainWindow: () => mainWindow,
     getExtensions: () => extensions,
     getBrowserManager: () => browserManager,
+    getHistoryService: () => historyService,
   });
+
 
   registerSitePermissionIpc({
     broker: sitePermissionBroker,
@@ -643,6 +692,30 @@ async function bootstrap(): Promise<void> {
     },
     getMainWindowWebContentsId: () => mainWindow?.webContents.id,
   });
+
+  if (historyService) {
+    registerHistoryIpc({
+      historyService,
+      getSessionStoreForProfile: async (pId) => {
+        const pCtx = profileRegistry.getProfileContext(pId) || defaultProfileContext;
+        return sessionCoordinator ? await sessionCoordinator.getStoreForProfile(pCtx) : null;
+      },
+    });
+  }
+
+  if (sessionCoordinator) {
+    registerSessionIpc({
+      sessionCoordinator,
+    });
+  }
+
+  if (downloadCoordinator) {
+    registerDownloadIpc({
+      coordinator: downloadCoordinator,
+      getMainWindow: () => mainWindow,
+    });
+  }
+
 
 
   if (settingsCache.aiControlEnabled) {
@@ -717,11 +790,41 @@ async function bootstrap(): Promise<void> {
 
 export async function shutdown(): Promise<void> {
   appendSessionLog({ event: 'session-end' });
+
+  if (sessionCoordinator && mainWindow && !mainWindow.isDestroyed()) {
+    const context = windowContextRegistry.getContextForWindow(mainWindow) || defaultProfileContext;
+    const tabList = Array.from(getBrowserTabs().values());
+    const activeTab = getActiveTab();
+    const activeIndex = activeTab ? tabList.findIndex((t) => t.id === activeTab.id) : 0;
+    try {
+      await sessionCoordinator.handleCleanShutdown(context, [
+        {
+          id: `win-${mainWindow.id}`,
+          tabs: tabList.map((t) => ({ id: t.id, url: t.url, title: t.title, favicon: t.favicon })),
+          activeTabIndex: Math.max(0, activeIndex),
+          bounds: mainWindow.getBounds(),
+          isMaximized: mainWindow.isMaximized(),
+          partition: context.partition,
+        },
+      ]);
+    } catch (err) {
+      console.warn('[Main] Error handling clean session shutdown:', err);
+    }
+  }
+
+  if (historyService) {
+    historyService.closeAll();
+  }
+  if (sessionCoordinator) {
+    sessionCoordinator.closeAll();
+  }
+
   await aiControl.shutdown();
   await browserManager.disconnect();
   bridge?.stop();
   bridge = null;
 }
+
 
 export function getAgentExtensions(): AgentExtensions {
   if (!extensions) {

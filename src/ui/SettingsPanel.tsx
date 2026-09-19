@@ -200,23 +200,31 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     try {
       const result = await window.electronBrowser.importBrowserData(selectedBrowser);
       if (result.success) {
-        const { bookmarks } = result.data;
+        const { bookmarks, historySummary } = result.data;
 
         // Save bookmarks using BookmarkManager
         const importedCount = BookmarkManager.import(bookmarks);
+        let statusText = '';
 
         if (importedCount > 0) {
-          setImportStatus(
-            t('settings.import.success', {
-              count: importedCount,
-              skipped: bookmarks.length - importedCount,
-            }),
-          );
+          statusText = t('settings.import.success', {
+            count: importedCount,
+            skipped: bookmarks.length - importedCount,
+          });
         } else {
-          setImportStatus(
-            t('settings.import.none', { total: bookmarks.length }),
-          );
+          statusText = t('settings.import.none', { total: bookmarks.length });
         }
+
+        if (historySummary) {
+          statusText += ' ' + t('settings.import.historySummary', {
+            added: historySummary.added,
+            merged: historySummary.merged,
+            ignored: historySummary.ignored,
+            failed: historySummary.failed,
+          });
+        }
+
+        setImportStatus(statusText);
       } else {
         setImportStatus(
           t('settings.import.error', { error: String(result.error ?? '') }),

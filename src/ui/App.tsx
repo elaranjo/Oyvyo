@@ -7,6 +7,9 @@ import './styles.css';
 import { getDefaultLocale, I18nProvider, translateForLocale, type Locale } from './i18n';
 import { SitePermissionsPrompt, type SitePermissionPromptData } from './SitePermissionsPrompt';
 import { PrivacyManagerPanel } from './PrivacyManagerPanel';
+import { HistoryPanel } from './HistoryPanel';
+import { DownloadsPanel } from './DownloadsPanel';
+
 
 const SETTINGS_KEY = 'abytu-browser-settings';
 const DEFAULT_WS_URL = 'ws://127.0.0.1:9424';
@@ -90,6 +93,9 @@ export const App: React.FC = () => {
   const [permissionRequest, setPermissionRequest] = useState<{ id: string; description: string; risk: string } | null>(null);
   const [sitePermissionPrompt, setSitePermissionPrompt] = useState<SitePermissionPromptData | null>(null);
   const [isPrivacyManagerOpen, setIsPrivacyManagerOpen] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isDownloadsOpen, setIsDownloadsOpen] = useState(false);
+  const [recoverableCrash, setRecoverableCrash] = useState<{ hasCrash: boolean; tabCount?: number } | null>(null);
   const isSettingsLoadedRef = useRef(false);
   const prevProviderRef = useRef<string>(settings.provider);
 
@@ -100,11 +106,80 @@ export const App: React.FC = () => {
     setSitePermissionPrompt(null);
   };
 
+  const handleRestoreCrash = async () => {
+    if (window.electronBrowser?.restoreCrashSession) {
+      await window.electronBrowser.restoreCrashSession();
+    }
+    setRecoverableCrash(null);
+  };
+
+  const handleDiscardCrash = async () => {
+    if (window.electronBrowser?.discardCrashSession) {
+      await window.electronBrowser.discardCrashSession();
+    }
+    setRecoverableCrash(null);
+  };
+
   useEffect(() => {
     const handleOpenPrivacy = () => setIsPrivacyManagerOpen(true);
+    const handleOpenHistory = () => setIsHistoryOpen(true);
+    const handleOpenDownloads = () => setIsDownloadsOpen(true);
     window.addEventListener('openPrivacyManager', handleOpenPrivacy);
-    return () => window.removeEventListener('openPrivacyManager', handleOpenPrivacy);
+    window.addEventListener('openHistory', handleOpenHistory);
+    window.addEventListener('openDownloads', handleOpenDownloads);
+
+    // Check for crash recovery on boot
+    if (window.electronBrowser?.getRecoverableSession) {
+      window.electronBrowser.getRecoverableSession().then((res) => {
+        if (res?.success && res.hasCrash) {
+          let count = 0;
+          if (res.snapshot?.windows) {
+            for (const win of res.snapshot.windows) {
+              count += (win.tabs?.length || 0);
+            }
+          }
+          setRecoverableCrash({ hasCrash: true, tabCount: count });
+        }
+      }).catch(() => undefined);
+    }
+
+    return () => {
+      window.removeEventListener('openPrivacyManager', handleOpenPrivacy);
+      window.removeEventListener('openHistory', handleOpenHistory);
+      window.removeEventListener('openDownloads', handleOpenDownloads);
+    };
   }, []);
+
+  useEffect(() => {
+    if (window.electronBrowser?.setOverlayState) {
+      window.electronBrowser.setOverlayState('privacy-manager', isPrivacyManagerOpen);
+    }
+  }, [isPrivacyManagerOpen]);
+
+  useEffect(() => {
+    if (window.electronBrowser?.setOverlayState) {
+      window.electronBrowser.setOverlayState('history-modal', isHistoryOpen);
+    }
+  }, [isHistoryOpen]);
+
+  useEffect(() => {
+    if (window.electronBrowser?.setOverlayState) {
+      window.electronBrowser.setOverlayState('downloads-modal', isDownloadsOpen);
+    }
+  }, [isDownloadsOpen]);
+
+  useEffect(() => {
+    if (window.electronBrowser?.setOverlayState) {
+      window.electronBrowser.setOverlayState('site-permission-prompt', Boolean(sitePermissionPrompt));
+    }
+  }, [sitePermissionPrompt]);
+
+  useEffect(() => {
+    if (window.electronBrowser?.setOverlayState) {
+      window.electronBrowser.setOverlayState('permission-request', Boolean(permissionRequest));
+    }
+  }, [permissionRequest]);
+
 
   useEffect(() => {
     if (window.electronBrowser?.getSettings) {
@@ -580,6 +655,9 @@ export const App: React.FC = () => {
           onNavigate={handleNavigate}
           isLocked={agentBusy}
           cdpConnected={cdpConnected}
+          recoverableCrash={recoverableCrash}
+          onRestoreCrash={handleRestoreCrash}
+          onDiscardCrash={handleDiscardCrash}
         />
       </div>
 
@@ -676,9 +754,25 @@ export const App: React.FC = () => {
           onClose={() => setIsPrivacyManagerOpen(false)}
         />
       )}
+
+      {isHistoryOpen && (
+        <HistoryPanel
+          isOpen={isHistoryOpen}
+          onClose={() => setIsHistoryOpen(false)}
+          onNavigate={handleNavigate}
+        />
+      )}
+
+      {isDownloadsOpen && (
+        <DownloadsPanel
+          isOpen={isDownloadsOpen}
+          onClose={() => setIsDownloadsOpen(false)}
+        />
+      )}
       </div>
     </I18nProvider>
   );
+
 };
 
 

@@ -19,8 +19,20 @@ O importador SHALL ler bookmarks do Safari (Bookmarks.plist) em vez de sempre re
 - **THEN** os bookmarks são retornados e persistidos
 
 ### Requirement: Histórico Chromium populado
-O campo `history` do resultado de importação SHALL ser populado para browsers Chromium, em vez de sempre `[]`.
+O campo `history` do resultado de importação SHALL ser populado para navegadores Chromium e suas entradas válidas SHALL ser persistidas por operação idempotente no store do `ProfileContext` que iniciou a importação. A interface SHALL informar quantidades adicionadas, mescladas e ignoradas sem descartar bookmarks importados quando parte do histórico falhar.
 
 #### Scenario: Histórico importado
-- **WHEN** o usuário importa dados de um browser Chromium
-- **THEN** o histórico de navegação é retornado junto com os bookmarks
+- **WHEN** o usuário importa dados de um navegador Chromium compatível
+- **THEN** o histórico de navegação é retornado, persistido junto com os bookmarks e refletido nas consultas locais
+
+#### Scenario: Reimportação do mesmo perfil
+- **WHEN** o usuário importa novamente o mesmo perfil sem novas visitas
+- **THEN** nenhuma visita duplicada é criada e o resultado informa as entradas mescladas ou ignoradas
+
+#### Scenario: Falha parcial do histórico
+- **WHEN** algumas entradas de histórico são inválidas, inacessíveis ou incompatíveis
+- **THEN** as entradas válidas e os bookmarks continuam sendo processados e o resultado informa a falha parcial
+
+#### Scenario: Importação iniciada por um perfil
+- **WHEN** uma janela de perfil importa histórico Chromium
+- **THEN** as entradas são mescladas somente no store derivado do `ProfileContext` confiável dessa janela

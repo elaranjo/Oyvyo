@@ -2,7 +2,8 @@ import { ipcMain } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { t } from '../i18n/i18n';
 import type { ModelProvider } from '../ai/model_client';
-import { detectBrowsers, importBrowserData, BrowserProfile } from '../browserImporter';
+import { detectBrowsers, importBrowserData, importAndPersistBrowserData, BrowserProfile } from '../browserImporter';
+import { windowContextRegistry } from '../profiles/window_context_registry';
 import { settingsCache, getClientForProvider, getSettingsCache, applyAgentSettings, coerceSettings } from './settings';
 import { handleChatInput, abortCurrentChat } from './chat';
 import {
@@ -23,6 +24,10 @@ import {
   getToolbarHeight,
   setToolbarHeight,
   TOOLBAR_HEIGHT,
+  getTabNavigationState,
+  goToTabHistoryIndex,
+  notifyNavigationState,
+  setOverlayState,
 } from './tabs';
 import type { AgentExtensions } from '../main';
 import { sharedPermissionManager } from '../agents/agent_permissions';
@@ -32,7 +37,9 @@ export interface IpcDeps {
   getMainWindow: () => BrowserWindow | null;
   getExtensions: () => AgentExtensions | null;
   getBrowserManager?: () => any;
+  getHistoryService?: () => any;
 }
+
 
 export function registerIpcHandlers(deps: IpcDeps): void {
   const { getMainWindow, getExtensions, getBrowserManager } = deps;
@@ -235,20 +242,48 @@ export function registerIpcHandlers(deps: IpcDeps): void {
 
   ipcMain.handle('browser-go-back', async () => {
     const tab = getActiveTab();
-    if (tab && tab.view.webContents.canGoBack()) {
-      tab.view.webContents.goBack();
-      return { success: true };
+    if (tab) {
+      const wc = tab.view.webContents as any;
+      const canBack = wc.navigationHistory?.canGoBack ? wc.navigationHistory.canGoBack() : (wc.canGoBack ? wc.canGoBack() : false);
+      if (canBack) {
+        if (wc.navigationHistory?.goBack) {
+          wc.navigationHistory.goBack();
+        } else if (wc.goBack) {
+          wc.goBack();
+        }
+        notifyNavigationState();
+        return { success: true };
+      }
     }
     return { success: false };
   });
 
   ipcMain.handle('browser-go-forward', async () => {
     const tab = getActiveTab();
-    if (tab && tab.view.webContents.canGoForward()) {
-      tab.view.webContents.goForward();
-      return { success: true };
+    if (tab) {
+      const wc = tab.view.webContents as any;
+      const canForward = wc.navigationHistory?.canGoForward ? wc.navigationHistory.canGoForward() : (wc.canGoForward ? wc.canGoForward() : false);
+      if (canForward) {
+        if (wc.navigationHistory?.goForward) {
+          wc.navigationHistory.goForward();
+        } else if (wc.goForward) {
+          wc.goForward();
+        }
+        notifyNavigationState();
+        return { success: true };
+      }
     }
     return { success: false };
+  });
+
+  ipcMain.handle('browser-get-navigation-state', async () => {
+    return { success: true, state: getTabNavigationState() };
+  });
+
+  ipcMain.handle('browser-go-to-history-index', async (_event, index: number) => {
+    if (typeof index !== 'number') return { success: false };
+    const success = goToTabHistoryIndex(index);
+    return { success };
   });
 
   ipcMain.handle('browser-reload', async () => {
@@ -290,6 +325,19 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     return { success: false };
   });
 
+  // Handler to show/hide BrowserViews when modals or dropdown overlays are opened
+  ipcMain.handle('browser-set-overlay-state', async (_event, id: string, active: boolean) => {
+    if (typeof id === 'string' && id.trim()) {
+      setOverlayState(id, Boolean(active));
+    }
+    return { success: true };
+  });
+
+  ipcMain.handle('browser-set-modal-open', async (_event, open: boolean) => {
+    setOverlayState('generic-modal', Boolean(open));
+    return { success: true };
+  });
+
   ipcMain.handle('browser-toggle-devtools', async () => {
     const tab = getActiveTab();
     if (tab) {
@@ -314,15 +362,22 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     }
   });
 
-  ipcMain.handle('browser-import-data', async (_event, profile: BrowserProfile) => {
+  ipcMain.handle('browser-import-data', async (event, profile: BrowserProfile) => {
     try {
-      const data = await importBrowserData(profile);
+      let historyStore;
+      const hs = deps.getHistoryService?.();
+      const context = windowContextRegistry.getContextForSender(event.sender);
+      if (hs && context) {
+        historyStore = await hs.getStoreForProfile(context);
+      }
+      const data = await importAndPersistBrowserData(profile, historyStore);
       return { success: true, data };
     } catch (error) {
       console.error('[BrowserImport] Error importing data:', error);
       return { success: false, error: String(error) };
     }
   });
+
 
   // Agent Chat and Status via IPC
   ipcMain.handle('agent-send-chat', async (event, payload: unknown) => {

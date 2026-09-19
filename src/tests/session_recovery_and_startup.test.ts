@@ -1,0 +1,162 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import fs from 'fs';
+import path from 'path';
+import os from 'os';
+import { ProfileStorageFactory } from '../profiles/storage_factory';
+import { storeManifestRegistry } from '../profiles/store_manifest_registry';
+import { createProfileContext } from '../profiles/schemas';
+import { SessionStore, registerSessionStoreManifests } from '../session/session_store';
+import { SessionCoordinator } from '../session/session_coordinator';
+import { StartupCoordinator } from '../profiles/startup_coordinator';
+
+describe('Startup and Crash Recovery (Group 5)', () => {
+  let tmpDir: string;
+  let storageFactory: ProfileStorageFactory;
+
+  const profileContext1 = createProfileContext(
+    {
+      id: 'profile-startup-1',
+      name: 'Startup User',
+      status: 'active',
+      schemaVersion: 1,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+    'persist:startup1',
+    true
+  );
+
+  beforeEach(() => {
+    storeManifestRegistry.unlockForTesting();
+    registerSessionStoreManifests();
+
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sess-startup-test-'));
+    storageFactory = new ProfileStorageFactory({ baseDir: tmpDir });
+  });
+
+  afterEach(() => {
+    storageFactory.closeAllHandlesForProfile(profileContext1.id);
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch {}
+  });
+
+  it('5.1: Startup coordinator restores session through registered provider for restore mode', async () => {
+    const openedTabs: string[] = [];
+    const sessionCoordinator = new SessionCoordinator({
+      storageFactory,
+      tabRestoreHandler: {
+        openTab: async (url, ctx) => {
+          openedTabs.push(url);
+          return 'tab-' + Date.now();
+        },
+      },
+    });
+    await sessionCoordinator.initializeForProfile(profileContext1);
+
+    const store = await sessionCoordinator.getStoreForProfile(profileContext1.id);
+    await store.saveSnapshot([
+      {
+        id: 'win-restored',
+        tabs: [
+          { id: 't1', url: 'https://saved-page-1.com', title: 'Page 1' },
+          { id: 't2', url: 'https://saved-page-2.com', title: 'Page 2' },
+        ],
+        activeTabIndex: 1,
+      },
+    ]);
+
+    const startupCoordinator = new StartupCoordinator();
+    startupCoordinator.registerSessionRestoreProvider(sessionCoordinator);
+    startupCoordinator.registerNewTabProvider({
+      openNewTab: async (ctx, url) => {
+        openedTabs.push(url || 'https://www.google.com');
+      },
+    });
+
+    // 1. Restore mode
+    const res1 = await startupCoordinator.dispatchStartup(profileContext1, {
+      startup: { mode: 'restore', homePages: [] },
+      search: { defaultEngineId: 'google' },
+      privacy: { clearHistoryOnExit: false },
+    } as any);
+
+    expect(res1.mode).toBe('restore');
+    expect(res1.resolvedAction).toBe('restore');
+    expect(res1.restoredCount).toBe(2);
+    expect(openedTabs).toEqual(['https://saved-page-1.com/', 'https://saved-page-2.com/']);
+
+    // 2. Home-pages mode
+    openedTabs.length = 0;
+    const res2 = await startupCoordinator.dispatchStartup(profileContext1, {
+      startup: { mode: 'home-pages', homePages: ['https://homepage.com'] },
+      search: { defaultEngineId: 'google' },
+      privacy: { clearHistoryOnExit: false },
+    } as any);
+    expect(res2.mode).toBe('home-pages');
+    expect(openedTabs).toEqual(['https://homepage.com']);
+
+    // 3. New-tab mode
+    openedTabs.length = 0;
+    const res3 = await startupCoordinator.dispatchStartup(profileContext1, {
+      startup: { mode: 'new-tab', homePages: [] },
+      search: { defaultEngineId: 'google' },
+      privacy: { clearHistoryOnExit: false },
+    } as any);
+    expect(res3.mode).toBe('new-tab');
+    expect(openedTabs).toEqual(['https://www.google.com']);
+
+    sessionCoordinator.close();
+  });
+
+  it('5.2: Isolates invalid tab URLs during snapshot restoration without failing valid tabs', async () => {
+    const sessionStore = new SessionStore({ storageFactory, profileContext: profileContext1 });
+    await sessionStore.initialize();
+
+    await sessionStore.saveSnapshot([
+      {
+        id: 'win-mixed',
+        tabs: [
+          { id: 't1', url: 'https://valid-one.com', title: 'Valid 1' },
+          { id: 't2', url: 'javascript:alert(1)', title: 'Malicious' },
+          { id: 't3', url: 'https://valid-two.com', title: 'Valid 2' },
+        ],
+        activeTabIndex: 2,
+      },
+    ]);
+
+    const snap = await sessionStore.getLatestSnapshot();
+    expect(snap).not.toBeNull();
+    // During serialization or load, javascript: should have been stripped or filtered
+    expect(snap?.windows[0].tabs.some((t) => t.url.startsWith('javascript:'))).toBe(false);
+    expect(snap?.windows[0].tabs.length).toBe(2);
+
+    sessionStore.close();
+  });
+
+  it('5.3: Detects crash recovery and allows user to restore or discard cleanly', async () => {
+    const sessionCoordinator = new SessionCoordinator({ storageFactory });
+    await sessionCoordinator.initializeForProfile(profileContext1);
+
+    const store = await sessionCoordinator.getStoreForProfile(profileContext1.id);
+    await store.saveSnapshot([
+      {
+        id: 'win-crash',
+        tabs: [{ id: 't1', url: 'https://unclosed-work.com', title: 'Work' }],
+        activeTabIndex: 0,
+      },
+    ]);
+
+    // Check recoverable snapshot
+    const recoverable = await sessionCoordinator.getRecoverableCrashSession(profileContext1.id);
+    expect(recoverable).not.toBeNull();
+    expect(recoverable?.windows[0].tabs[0].url).toBe('https://unclosed-work.com/');
+
+    // Discard crash session
+    await sessionCoordinator.discardCrashSession(profileContext1.id);
+    const recoverableAfterDiscard = await sessionCoordinator.getRecoverableCrashSession(profileContext1.id);
+    expect(recoverableAfterDiscard).toBeNull();
+
+    sessionCoordinator.close();
+  });
+});

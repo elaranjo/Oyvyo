@@ -84,6 +84,8 @@ import {
   getActiveTabId,
   getClosedTabsHistory,
   registerTabsRuntime,
+  setOverlayState,
+  isOverlayActive,
 } from '../main/tabs';
 
 describe('tabs reordering and shortcuts', () => {
@@ -305,6 +307,31 @@ describe('tabs reordering and shortcuts', () => {
       });
       expect(handled9).toBe(true);
       expect(getActiveTabId()).toBe(tab3);
+    });
+  });
+
+  describe('setOverlayState and modal visibility', () => {
+    it('sets BrowserView bounds to zero when overlays are active and restores on close', () => {
+      const tab1 = createTab('https://tab1.com');
+      const tab = getBrowserTabs().get(tab1);
+      expect(tab).toBeDefined();
+
+      setOverlayState('privacy-manager', true);
+      expect(isOverlayActive()).toBe(true);
+      expect(tab!.view.setBounds).toHaveBeenCalledWith({ x: 0, y: 124, width: 0, height: 0 });
+
+      // Add another overlay
+      setOverlayState('site-permissions-dropdown', true);
+      expect(isOverlayActive()).toBe(true);
+
+      // Remove one overlay - still active
+      setOverlayState('privacy-manager', false);
+      expect(isOverlayActive()).toBe(true);
+
+      // Remove all overlays - restores normal bounds
+      setOverlayState('site-permissions-dropdown', false);
+      expect(isOverlayActive()).toBe(false);
+      expect(tab!.view.setBounds).toHaveBeenCalledWith({ x: 0, y: 124, width: 1200, height: 676 });
     });
   });
 });
