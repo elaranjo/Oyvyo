@@ -193,6 +193,30 @@ contextBridge.exposeInMainWorld('electronBrowser', {
     return () => ipcRenderer.removeListener('navigation:focus-location', handler);
   },
 
+  // Bookmarks Management
+  getBookmarksSnapshot: () => ipcRenderer.invoke('bookmarks:get-snapshot'),
+  findBookmarkByUrl: (url: string) => ipcRenderer.invoke('bookmarks:find-by-url', url),
+  queryBookmarks: (queryStr: string) => ipcRenderer.invoke('bookmarks:query', queryStr),
+  addBookmark: (input: any, baseRevision?: number) => ipcRenderer.invoke('bookmarks:add', input, baseRevision),
+  updateBookmark: (id: string, updates: any, baseRevision?: number) =>
+    ipcRenderer.invoke('bookmarks:update', id, updates, baseRevision),
+  removeBookmark: (id: string, baseRevision?: number) =>
+    ipcRenderer.invoke('bookmarks:remove', id, baseRevision),
+  moveBookmark: (input: any, baseRevision?: number) =>
+    ipcRenderer.invoke('bookmarks:move', input, baseRevision),
+  reorderBookmarks: (input: any, baseRevision?: number) =>
+    ipcRenderer.invoke('bookmarks:reorder', input, baseRevision),
+  setBookmarkBarPreferences: (prefs: any, baseRevision?: number) =>
+    ipcRenderer.invoke('bookmarks:set-bar-preferences', prefs, baseRevision),
+  migrateLegacyBookmarks: (payload: any) => ipcRenderer.invoke('bookmarks:migrate-legacy', payload),
+  importBookmarksHtml: (htmlContent: string) => ipcRenderer.invoke('bookmarks:import-html', htmlContent),
+  exportBookmarksHtml: () => ipcRenderer.invoke('bookmarks:export-html'),
+  onBookmarksChanged: (callback: (data: { profileId: string; revision: number }) => void) => {
+    const handler = (_event: any, data: any) => callback(data);
+    ipcRenderer.on('bookmarks:changed', handler);
+    return () => ipcRenderer.removeListener('bookmarks:changed', handler);
+  },
+
   platform: process.platform,
   isMac: process.platform === 'darwin',
 });

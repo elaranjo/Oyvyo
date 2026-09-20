@@ -9,7 +9,8 @@ import { getActiveTabUrl, shouldSyncActiveTabUrl } from './urlSync';
 import { SitePermissionsPanel } from './SitePermissionsPanel';
 import { CrashRecoveryPrompt } from './CrashRecoveryPrompt';
 import { Omnibox } from './Omnibox';
-import type { NavigationSnapshot } from '../navigation/types';
+import { BookmarksManagerPanel } from './BookmarksManagerPanel';
+
 
 
 interface NativeBrowserViewProps {
@@ -39,7 +40,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
   const [url, setUrl] = useState('https://www.google.com');
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
-  const [showBookmarksBar, setShowBookmarksBar] = useState<boolean>(() => BookmarkManager.isBarVisible());
+  const [showBookmarksBar, setShowBookmarksBar] = useState<boolean>(() => BookmarkManager.isBarVisibleSync());
   const activeTabIdRef = useRef<string | null>(null);
   const tabsRef = useRef<Tab[]>([]);
   const { t } = useTranslation();
@@ -63,6 +64,14 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
     y: number;
     entries: NavHistoryEntry[];
   } | null>(null);
+
+  const [isBookmarksManagerOpen, setIsBookmarksManagerOpen] = useState(false);
+
+  useEffect(() => {
+    const handleOpenBookmarks = () => setIsBookmarksManagerOpen(true);
+    window.addEventListener('openBookmarksManager', handleOpenBookmarks);
+    return () => window.removeEventListener('openBookmarksManager', handleOpenBookmarks);
+  }, []);
 
   const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
   const isLongPressActiveRef = useRef<boolean>(false);
@@ -617,7 +626,21 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
       </div>
 
 
-      {showBookmarksBar && <BookmarkBar onNavigate={handleNavigate} />}
+      {showBookmarksBar && (
+        <BookmarkBar
+          onNavigate={handleNavigate}
+          onOpenBookmarksManager={() => setIsBookmarksManagerOpen(true)}
+        />
+      )}
+      {isBookmarksManagerOpen && (
+        <BookmarksManagerPanel
+          onClose={() => setIsBookmarksManagerOpen(false)}
+          onNavigate={(targetUrl) => {
+            setIsBookmarksManagerOpen(false);
+            handleNavigate(targetUrl);
+          }}
+        />
+      )}
       {recoverableCrash && (
         <CrashRecoveryPrompt
           tabCount={recoverableCrash.tabCount}

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Icon from './Icon';
 import { useTranslation } from './i18n';
-import type { DownloadItemRecord, DownloadCommand, DownloadState } from '../downloads/types';
+import type { DownloadItemRecord, DownloadCommand } from '../downloads/types';
 
 export interface DownloadsPanelProps {
   isOpen: boolean;

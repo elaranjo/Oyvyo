@@ -54,7 +54,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const [importStatus, setImportStatus] = useState<string>('');
   const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [modelsError, setModelsError] = useState<string>('');
-  const [showBookmarksBar, setShowBookmarksBar] = useState<boolean>(() => BookmarkManager.isBarVisible());
+  const [showBookmarksBar, setShowBookmarksBar] = useState<boolean>(() => BookmarkManager.isBarVisibleSync());
   const [visionStatus, setVisionStatus] = useState<'installed' | 'missing' | 'partial'>('missing');
   const [visionProgress, setVisionProgress] = useState<number>(0);
   const [isDownloadingVision, setIsDownloadingVision] = useState(false);
@@ -178,7 +178,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     }
   }, []);
 
-  const handleAddTestBookmarks = () => {
+  const handleAddTestBookmarks = async () => {
     const testBookmarks = [
       { title: 'Google', url: 'https://www.google.com' },
       { title: 'GitHub', url: 'https://github.com' },
@@ -187,7 +187,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       { title: 'YouTube', url: 'https://www.youtube.com' },
     ];
 
-    const count = BookmarkManager.import(testBookmarks);
+    const count = await BookmarkManager.import(testBookmarks);
     setImportStatus(t('settings.import.testsAdded', { count }));
   };
 
@@ -203,7 +203,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         const { bookmarks, historySummary } = result.data;
 
         // Save bookmarks using BookmarkManager
-        const importedCount = BookmarkManager.import(bookmarks);
+        const importedCount = await BookmarkManager.import(bookmarks);
         let statusText = '';
 
         if (importedCount > 0) {

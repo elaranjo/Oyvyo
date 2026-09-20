@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import type { NavigationSnapshot, OmniboxSuggestion } from '../navigation/types';
 import { Icon } from './Icon';
+import { BookmarkManager, type Bookmark } from './BookmarkManager';
 
 interface OmniboxProps {
   snapshot?: NavigationSnapshot | null;
@@ -28,6 +29,13 @@ export const Omnibox: React.FC<OmniboxProps> = ({
   const [selectedIndex, setSelectedIndex] = useState<number>(-1);
   const [isOpen, setIsOpen] = useState<boolean>(false);
 
+  // Bookmark star state
+  const [currentBookmark, setCurrentBookmark] = useState<Bookmark | null>(null);
+  const [isStarPopoverOpen, setIsStarPopoverOpen] = useState<boolean>(false);
+  const [starTitle, setStarTitle] = useState<string>('');
+  const [starFolderId, setStarFolderId] = useState<string>('toolbar');
+  const [availableFolders, setAvailableFolders] = useState<Array<{ id: string; title: string }>>([]);
+
   const inputRef = useRef<HTMLInputElement>(null);
   const sequenceIdRef = useRef<number>(0);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -40,15 +48,55 @@ export const Omnibox: React.FC<OmniboxProps> = ({
     ? (omniboxState === 'editing' ? draftText : currentCommitted)
     : currentDisplay;
 
+  // Check bookmark status for current committed URL
+  const checkBookmarkStatus = useCallback(async () => {
+    if (!currentCommitted || !currentCommitted.startsWith('http')) {
+      setCurrentBookmark(null);
+      return;
+    }
+    const bm = await BookmarkManager.findByUrl(currentCommitted);
+    setCurrentBookmark(bm);
+    if (bm) {
+      setStarTitle(bm.title);
+      setStarFolderId(bm.parentId || 'toolbar');
+    } else {
+      setStarTitle(snapshot?.title || currentDisplay);
+      setStarFolderId('toolbar');
+    }
+  }, [currentCommitted, snapshot?.title, currentDisplay]);
+
+  useEffect(() => {
+    let active = true;
+    if (active) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      void checkBookmarkStatus();
+    }
+    const handleBookmarkUpdate = () => {
+      if (active) {
+        void checkBookmarkStatus();
+      }
+    };
+    window.addEventListener('bookmarks-updated', handleBookmarkUpdate);
+    return () => {
+      active = false;
+      window.removeEventListener('bookmarks-updated', handleBookmarkUpdate);
+    };
+  }, [checkBookmarkStatus]);
+
   // Synchronize with external navigation commits or tab changes
   useEffect(() => {
-    if (omniboxState === 'submitting') {
-      setOmniboxState('idle');
-      setIsOpen(false);
-    } else if (omniboxState === 'idle') {
-      setDraftText(currentCommitted);
-    }
-  }, [snapshot?.committedUrl, snapshot?.revision, snapshot?.tabId, url]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setOmniboxState((prev) => {
+      if (prev === 'submitting') {
+        setIsOpen(false);
+        return 'idle';
+      }
+      if (prev === 'idle') {
+        setDraftText(currentCommitted);
+      }
+      return prev;
+    });
+  }, [snapshot?.committedUrl, snapshot?.revision, snapshot?.tabId, url, currentCommitted]);
 
   // Synchronize overlay state so BrowserView does not occlude the dropdown
   useEffect(() => {
@@ -267,6 +315,53 @@ export const Omnibox: React.FC<OmniboxProps> = ({
     }
   };
 
+  const handleToggleStar = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!currentCommitted || !currentCommitted.startsWith('http')) return;
+
+    const snap = await BookmarkManager.getSnapshot();
+    if (snap && snap.nodes) {
+      const folders = Object.values(snap.nodes)
+        .filter((n: any) => n.type === 'folder')
+        .map((f: any) => ({ id: f.id, title: f.title }));
+      setAvailableFolders(folders);
+    }
+    setIsStarPopoverOpen(!isStarPopoverOpen);
+  };
+
+  const handleSaveStarBookmark = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentCommitted || !starTitle.trim()) return;
+
+    if (currentBookmark) {
+      await BookmarkManager.update(currentBookmark.id, {
+        title: starTitle.trim(),
+      });
+      if (currentBookmark.parentId !== starFolderId) {
+        await BookmarkManager.move(currentBookmark.id, starFolderId);
+      }
+    } else {
+      await BookmarkManager.add({
+        title: starTitle.trim(),
+        url: currentCommitted,
+        parentId: starFolderId,
+      });
+    }
+
+    setIsStarPopoverOpen(false);
+    await checkBookmarkStatus();
+  };
+
+  const handleRemoveStarBookmark = async () => {
+    if (currentBookmark) {
+      await BookmarkManager.remove(currentBookmark.id);
+      setIsStarPopoverOpen(false);
+      await checkBookmarkStatus();
+    }
+  };
+
+  const isEligibleForBookmark = currentCommitted.startsWith('http') || currentCommitted.startsWith('aether://');
+
   return (
     <div className="omnibox-wrapper" role="combobox" aria-expanded={isOpen} aria-haspopup="listbox">
       <div className="omnibox-input-container">
@@ -290,7 +385,83 @@ export const Omnibox: React.FC<OmniboxProps> = ({
           }
           placeholder="Pesquise ou digite uma URL..."
         />
+        {isEligibleForBookmark && (
+          <button
+            type="button"
+            className={`omnibox-star-btn ${currentBookmark ? 'omnibox-star-btn--active' : ''}`}
+            title={currentBookmark ? 'Editar favorito desta aba' : 'Adicionar esta aba aos favoritos'}
+            aria-label={currentBookmark ? 'Editar favorito' : 'Adicionar aos favoritos'}
+            onClick={handleToggleStar}
+          >
+            <Icon name="star" size={16} />
+          </button>
+        )}
       </div>
+
+      {isStarPopoverOpen && (
+        <div className="omnibox-star-popover" role="dialog" aria-label="Favorito">
+          <form onSubmit={handleSaveStarBookmark}>
+            <div className="star-popover-header">
+              <h4>{currentBookmark ? 'Editar Favorito' : 'Adicionar aos Favoritos'}</h4>
+              <button
+                type="button"
+                className="btn-close-popover"
+                onClick={() => setIsStarPopoverOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
+            <div className="star-popover-body">
+              <div className="form-group">
+                <label>Nome</label>
+                <input
+                  type="text"
+                  value={starTitle}
+                  onChange={(e) => setStarTitle(e.target.value)}
+                  autoFocus
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label>Pasta</label>
+                <select
+                  value={starFolderId}
+                  onChange={(e) => setStarFolderId(e.target.value)}
+                >
+                  {availableFolders.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="star-popover-footer">
+              {currentBookmark && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm btn-danger-text"
+                  onClick={handleRemoveStarBookmark}
+                >
+                  Remover
+                </button>
+              )}
+              <div className="star-popover-primary-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setIsStarPopoverOpen(false)}
+                >
+                  Concluído
+                </button>
+                <button type="submit" className="btn btn-primary btn-sm">
+                  Salvar
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
 
       {isOpen && suggestions.length > 0 && (
         <div id="omnibox-suggestions-list" className="omnibox-suggestions-dropdown" role="listbox">

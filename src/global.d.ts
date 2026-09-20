@@ -122,6 +122,21 @@ declare global {
             onNavigationSnapshotChanged?: (callback: (snapshot: any) => void) => () => void;
             onFocusLocation?: (callback: () => void) => () => void;
 
+            // Bookmarks Management
+            getBookmarksSnapshot?: () => Promise<{ success: boolean; snapshot?: any; error?: string }>;
+            findBookmarkByUrl?: (url: string) => Promise<{ success: boolean; bookmark?: any; isBookmarked: boolean; error?: string }>;
+            queryBookmarks?: (queryStr: string) => Promise<{ success: boolean; results: any[]; error?: string }>;
+            addBookmark?: (input: any, baseRevision?: number) => Promise<{ success: boolean; revision: number; node?: any; error?: string }>;
+            updateBookmark?: (id: string, updates: any, baseRevision?: number) => Promise<{ success: boolean; revision: number; node?: any; error?: string }>;
+            removeBookmark?: (id: string, baseRevision?: number) => Promise<{ success: boolean; revision: number; error?: string }>;
+            moveBookmark?: (input: any, baseRevision?: number) => Promise<{ success: boolean; revision: number; error?: string }>;
+            reorderBookmarks?: (input: any, baseRevision?: number) => Promise<{ success: boolean; revision: number; error?: string }>;
+            setBookmarkBarPreferences?: (prefs: any, baseRevision?: number) => Promise<{ success: boolean; revision: number; error?: string }>;
+            migrateLegacyBookmarks?: (payload: any) => Promise<{ success: boolean; summary?: any; error?: string }>;
+            importBookmarksHtml?: (htmlContent: string) => Promise<{ success: boolean; summary?: any; error?: string }>;
+            exportBookmarksHtml?: () => Promise<{ success: boolean; html?: string; error?: string }>;
+            onBookmarksChanged?: (callback: (data: { profileId: string; revision: number }) => void) => () => void;
+
             platform?: string;
             isMac?: boolean;
 

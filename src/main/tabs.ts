@@ -1016,7 +1016,7 @@ export function immunizeWebContents(webContents: any): void {
   inject();
 }
 
-export function createTab(url: string = 'https://www.google.com', profileContext?: ProfileContext): string {
+export function createTab(url: string = 'aether://newtab', profileContext?: ProfileContext): string {
   const mainWindow = getMainWindow();
   if (!mainWindow) {
     // eslint-disable-next-line no-console

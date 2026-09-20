@@ -75,6 +75,13 @@ import { registerDownloadIpc } from './downloads/download_ipc';
 import { OmniboxSuggestionService } from './navigation/suggestions';
 import { NavigationIpcManager } from './navigation/navigation_ipc';
 import { registerNavigationErrorPage } from './navigation/error_page';
+import { resolveOmniboxInput } from './navigation/input_resolver';
+import { BookmarksService } from './bookmarks/bookmarks_service';
+import { registerBookmarksStoreManifest } from './bookmarks/bookmarks_store';
+import { registerBookmarksIpcHandlers } from './bookmarks/bookmarks_ipc';
+import { NewTabService } from './newtab/newtab_service';
+import { registerNewTabStoreManifest } from './newtab/newtab_store';
+import { registerNewTabIpcHandlers } from './newtab/newtab_ipc';
 
 
 // Register privileged custom schemes before app ready
@@ -331,11 +338,11 @@ async function createMainWindow(): Promise<void> {
       initialTabId = active?.id || null;
     } catch (startupErr) {
       console.warn('[Main] StartupCoordinator dispatch error, falling back to default new tab:', startupErr);
-      initialTabId = createTab('https://www.google.com', defaultProfileContext);
+      initialTabId = createTab('aether://newtab', defaultProfileContext);
       switchToTab(initialTabId);
     }
   } else {
-    initialTabId = createTab('https://www.google.com', defaultProfileContext);
+    initialTabId = createTab('aether://newtab', defaultProfileContext);
     switchToTab(initialTabId);
   }
 
@@ -492,6 +499,8 @@ let sitePermissionBroker: SitePermissionBroker;
 let historyService: HistoryService | null = null;
 let sessionCoordinator: SessionCoordinator | null = null;
 let downloadCoordinator: DownloadCoordinator | null = null;
+let bookmarksService: BookmarksService | null = null;
+let newTabService: NewTabService | null = null;
 
 async function bootstrap(): Promise<void> {
   await app.whenReady();
@@ -503,10 +512,11 @@ async function bootstrap(): Promise<void> {
   registerHistoryStoreManifest();
   registerSessionStoreManifests();
   registerDownloadsStoreManifest();
+  registerBookmarksStoreManifest();
+  registerNewTabStoreManifest();
 
   if (!storeManifestRegistry.hasStore('settings')) {
     storeManifestRegistry.registerStore({ kind: 'settings', version: 1, description: 'Application settings' });
-    storeManifestRegistry.registerStore({ kind: 'bookmarks', version: 1, description: 'Bookmarks store' });
     storeManifestRegistry.registerStore({ kind: 'permissions', version: 1, description: 'Site permissions' });
     storeManifestRegistry.registerStore({ kind: 'credentials', version: 1, description: 'Password manager' });
   }
@@ -524,7 +534,6 @@ async function bootstrap(): Promise<void> {
   // Initialize history service and session coordinator
   historyService = new HistoryService({ storageFactory });
   sessionCoordinator = new SessionCoordinator({
-    storageFactory,
     tabRestoreHandler: {
       openTab: (url, ctx, activate) => {
         const tabId = createTab(url, ctx);
@@ -532,20 +541,55 @@ async function bootstrap(): Promise<void> {
         return tabId;
       },
     },
+    storageFactory,
+  });
+
+  // Initialize bookmarks service and new tab service
+  bookmarksService = new BookmarksService({ storageFactory });
+  registerBookmarksIpcHandlers(bookmarksService);
+
+  newTabService = new NewTabService({
+    storageFactory,
+    historyService: historyService || undefined,
+  });
+  registerNewTabIpcHandlers({
+    newTabService,
+    onSearch: async (query, sender) => {
+      const tabs = getBrowserTabs();
+      const targetTab = Array.from(tabs.values()).find((t) => t.view?.webContents?.id === sender.id) || (getActiveTab() ?? undefined);
+      if (!targetTab) return;
+
+      const context = windowContextRegistry.getContextForSender(sender) || defaultProfileContext;
+      let effectiveSearch;
+      try {
+        const settings = await profileSettingsService.getSettings(context);
+        effectiveSearch = settings.search?.providers?.find((p) => p.id === settings.search?.defaultProviderId) || settings.search?.providers?.[0];
+      } catch {}
+
+      const resolution = resolveOmniboxInput(query, effectiveSearch);
+      const targetUrl = resolution.resolvedUrl || query;
+      targetTab.url = targetUrl;
+      targetTab.view.webContents.loadURL(targetUrl).catch(() => {});
+    },
+    onFocusOmnibox: () => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('navigation:focus-location');
+      }
+    },
   });
 
   downloadCoordinator = new DownloadCoordinator({
-    storageFactory,
     getDefaultDownloadDirectory: async (profileId) => {
       if (profileSettingsService) {
         const settings = await profileSettingsService.getSettings({ id: profileId } as any);
         return {
-          downloadDirectory: settings.downloads?.downloadDirectory,
           askEveryTime: Boolean(settings.downloads?.askEveryTime),
+          downloadDirectory: settings.downloads?.downloadDirectory,
         };
       }
       return { askEveryTime: false };
     },
+    storageFactory,
   });
   downloadCoordinator.attachToSession(session.defaultSession);
 
@@ -554,20 +598,20 @@ async function bootstrap(): Promise<void> {
 
   // Initialize site permission store & central broker
   sitePermissionStore = new SitePermissionStore({
-    storageFactory,
     profileContext: defaultProfileContext,
+    storageFactory,
   });
   await sitePermissionStore.initialize();
 
 
   sitePermissionBroker = new SitePermissionBroker({
-    permissionStore: sitePermissionStore,
     getTabIdForWebContents: (wc) => {
       for (const tab of getBrowserTabs().values()) {
         if (tab.view?.webContents?.id === wc.id) return tab.id;
       }
       return undefined;
     },
+    permissionStore: sitePermissionStore,
   });
 
   sitePermissionBroker.setPromptRequestedListener((event) => {
@@ -585,39 +629,56 @@ async function bootstrap(): Promise<void> {
   // Initialize omnibox suggestion service and navigation IPC
   registerNavigationErrorPage();
   const suggestionService = new OmniboxSuggestionService({
-    getOpenTabs: async (_ctx) => {
-      return Array.from(getBrowserTabs().values()).map((t) => ({
-        id: t.id,
-        title: t.title || t.url,
-        url: t.url,
-        favicon: t.favicon,
-      }));
+    getBookmarks: async (ctx) => {
+      if (bookmarksService) {
+        try {
+          const items = await bookmarksService.query(ctx, '');
+          return items
+            .filter((b): b is typeof b & { url: string } => typeof b.url === 'string' && Boolean(b.url))
+            .map((b) => ({
+              favicon: b.favicon,
+              title: b.title,
+              url: b.url,
+            }));
+        } catch {
+          return [];
+        }
+      }
+      return [];
     },
     getHistory: async (ctx, query, limit) => {
       if (historyService) {
-        const res = await historyService.queryHistory(ctx, { query, limit });
+        const res = await historyService.queryHistory(ctx, { limit, query });
         return (res.items || []).map((e: any) => ({
+          favicon: e.favicon,
+          lastVisited: e.lastVisitTime,
           title: e.title || e.url,
           url: e.url,
-          favicon: e.favicon,
           visitCount: e.visitCount,
-          lastVisited: e.lastVisitTime,
         }));
       }
       return [];
     },
+    getOpenTabs: async (_ctx) => {
+      return Array.from(getBrowserTabs().values()).map((t) => ({
+        favicon: t.favicon,
+        id: t.id,
+        title: t.title || t.url,
+        url: t.url,
+      }));
+    },
   });
 
   const navigationIpc = new NavigationIpcManager({
-    suggestionService,
     profileSettingsService,
+    suggestionService,
   });
   navigationIpc.registerHandlers();
 
   // Register new tab provider with StartupCoordinator
   startupCoordinator.registerNewTabProvider({
     openNewTab: async (context, url) => {
-      const targetUrl = url || 'https://www.google.com';
+      const targetUrl = url || 'aether://newtab';
       const tabId = createTab(targetUrl, context);
       switchToTab(tabId);
     },
@@ -852,6 +913,12 @@ export async function shutdown(): Promise<void> {
   }
   if (sessionCoordinator) {
     sessionCoordinator.closeAll();
+  }
+  if (bookmarksService) {
+    bookmarksService.closeAll();
+  }
+  if (newTabService) {
+    newTabService.closeAll();
   }
 
   await aiControl.shutdown();

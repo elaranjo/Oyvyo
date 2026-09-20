@@ -1,4 +1,5 @@
 import { internalPageRegistry } from './internal_page_registry';
+import { NEWTAB_PAGE_DEFINITION } from '../newtab/newtab_page';
 
 export interface SanitizedTlsDiagnostic {
   host: string;
@@ -185,26 +186,7 @@ export function registerCertificateErrorPage(): void {
  */
 export function registerBuiltInPages(): void {
   registerCertificateErrorPage();
-
-  // Register new-tab fixture/contract
-  internalPageRegistry.registerPage({
-    id: 'newtab',
-    route: 'newtab',
-    csp: "default-src 'none'; style-src 'unsafe-inline'; font-src 'self';",
-    renderHtml: () => `<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="utf-8">
-  <title>Nova Guia</title>
-  <style>
-    body { background: #0f172a; color: #f8fafc; font-family: sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
-  </style>
-</head>
-<body>
-  <h2>Aether Browser</h2>
-</body>
-</html>`,
-  });
+  internalPageRegistry.registerPage(NEWTAB_PAGE_DEFINITION);
 
   // Register reader-mode fixture/contract
   internalPageRegistry.registerPage({
