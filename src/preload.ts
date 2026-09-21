@@ -217,9 +217,48 @@ contextBridge.exposeInMainWorld('electronBrowser', {
     return () => ipcRenderer.removeListener('bookmarks:changed', handler);
   },
 
+  // Page Tools (Find, Zoom, Print, Save, Copy, Share)
+  findInPage: (options: { text: string; matchCase?: boolean; forward?: boolean; findNext?: boolean }) =>
+    ipcRenderer.invoke('page-tools:find-in-page', options),
+  findNext: (forward?: boolean) => ipcRenderer.invoke('page-tools:find-next', forward),
+  findPrevious: () => ipcRenderer.invoke('page-tools:find-previous'),
+  stopFind: (action?: 'clearSelection' | 'keepSelection' | 'activateSelection') =>
+    ipcRenderer.invoke('page-tools:stop-find', action),
+  getZoom: () => ipcRenderer.invoke('page-tools:get-zoom'),
+  zoomIn: () => ipcRenderer.invoke('page-tools:zoom-in'),
+  zoomOut: () => ipcRenderer.invoke('page-tools:zoom-out'),
+  resetZoom: () => ipcRenderer.invoke('page-tools:zoom-reset'),
+  setZoom: (zoomLevel: number) => ipcRenderer.invoke('page-tools:set-zoom', { zoomLevel }),
+  print: (options?: any) => ipcRenderer.invoke('page-tools:print', options),
+  printToPdf: (options?: any) => ipcRenderer.invoke('page-tools:print-to-pdf', options),
+  savePage: (options?: any) => ipcRenderer.invoke('page-tools:save-page', options),
+  copyUrl: () => ipcRenderer.invoke('page-tools:copy-url'),
+  sharePage: (payload?: any) => ipcRenderer.invoke('page-tools:share-page', payload),
+  onFindResult: (callback: (result: any) => void) => {
+    const handler = (_event: any, data: any) => callback(data);
+    ipcRenderer.on('page-tools:find-result', handler);
+    return () => ipcRenderer.removeListener('page-tools:find-result', handler);
+  },
+  onOpenFind: (callback: () => void) => {
+    const handler = () => callback();
+    ipcRenderer.on('page-tools:open-find', handler);
+    return () => ipcRenderer.removeListener('page-tools:open-find', handler);
+  },
+  onCloseFind: (callback: () => void) => {
+    const handler = () => callback();
+    ipcRenderer.on('page-tools:close-find', handler);
+    return () => ipcRenderer.removeListener('page-tools:close-find', handler);
+  },
+  onZoomChanged: (callback: (state: any) => void) => {
+    const handler = (_event: any, data: any) => callback(data);
+    ipcRenderer.on('page-tools:zoom-changed', handler);
+    return () => ipcRenderer.removeListener('page-tools:zoom-changed', handler);
+  },
+
   platform: process.platform,
   isMac: process.platform === 'darwin',
 });
+
 
 // Forward global modal shortcuts dispatched from main process
 ipcRenderer.on('open-history-modal', () => {

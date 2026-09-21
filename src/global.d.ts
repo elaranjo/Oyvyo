@@ -137,12 +137,52 @@ declare global {
             exportBookmarksHtml?: () => Promise<{ success: boolean; html?: string; error?: string }>;
             onBookmarksChanged?: (callback: (data: { profileId: string; revision: number }) => void) => () => void;
 
-            platform?: string;
-            isMac?: boolean;
+            // Page Tools (Find, Zoom, Print, Save, Copy, Share)
+            findInPage?: (options: { text: string; matchCase?: boolean; forward?: boolean; findNext?: boolean }) => Promise<any>;
+            findNext?: (forward?: boolean) => Promise<any>;
+            findPrevious?: () => Promise<any>;
+            stopFind?: (action?: 'clearSelection' | 'keepSelection' | 'activateSelection') => Promise<any>;
+            getZoom?: () => Promise<any>;
+            zoomIn?: () => Promise<any>;
+            zoomOut?: () => Promise<any>;
+            resetZoom?: () => Promise<any>;
+            setZoom?: (zoomLevel: number) => Promise<any>;
+            print?: (options?: any) => Promise<any>;
+            printToPdf?: (options?: any) => Promise<any>;
+            savePage?: (options?: any) => Promise<any>;
+            copyUrl?: () => Promise<any>;
+            sharePage?: (payload?: any) => Promise<any>;
+            onFindResult?: (callback: (result: any) => void) => () => void;
+            onOpenFind?: (callback: () => void) => () => void;
+            onCloseFind?: (callback: () => void) => () => void;
+            onZoomChanged?: (callback: (state: any) => void) => () => void;
 
+            platform: string;
+            isMac: boolean;
+        };
+        electronPageTools?: {
+            findInPage: (options: { text: string; matchCase?: boolean; forward?: boolean; findNext?: boolean }) => Promise<any>;
+            findNext: (forward?: boolean) => Promise<any>;
+            findPrevious: () => Promise<any>;
+            stopFind: (action?: 'clearSelection' | 'keepSelection' | 'activateSelection') => Promise<any>;
+            getZoom: () => Promise<any>;
+            zoomIn: () => Promise<any>;
+            zoomOut: () => Promise<any>;
+            resetZoom: () => Promise<any>;
+            setZoom: (zoomLevel: number) => Promise<any>;
+            print: (options?: any) => Promise<any>;
+            printToPdf: (options?: any) => Promise<any>;
+            savePage: (options?: any) => Promise<any>;
+            copyUrl: () => Promise<any>;
+            sharePage: (payload?: any) => Promise<any>;
+            onFindResult: (callback: (result: any) => void) => () => void;
+            onOpenFind: (callback: () => void) => () => void;
+            onCloseFind: (callback: () => void) => () => void;
+            onZoomChanged: (callback: (state: any) => void) => () => void;
         };
     }
 }
+
 
 
 export { };

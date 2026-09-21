@@ -82,6 +82,7 @@ import { registerBookmarksIpcHandlers } from './bookmarks/bookmarks_ipc';
 import { NewTabService } from './newtab/newtab_service';
 import { registerNewTabStoreManifest } from './newtab/newtab_store';
 import { registerNewTabIpcHandlers } from './newtab/newtab_ipc';
+import { registerPageToolsIpc } from './tools/page_tools_ipc';
 
 
 // Register privileged custom schemes before app ready
@@ -811,6 +812,8 @@ async function bootstrap(): Promise<void> {
       getMainWindow: () => mainWindow,
     });
   }
+
+  registerPageToolsIpc();
 
 
 

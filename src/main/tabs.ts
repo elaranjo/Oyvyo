@@ -21,6 +21,8 @@ import type {
 } from '../navigation/types';
 import { classifyOriginSecurity } from '../navigation/origin_security';
 import { storeNavigationError } from '../navigation/error_page';
+import { pageToolsDispatcher } from '../tools/page_tools_dispatcher';
+import { findSessionManager } from '../tools/find_session';
 
 export interface ChatMessage {
   id: string;
@@ -1016,7 +1018,11 @@ export function immunizeWebContents(webContents: any): void {
   inject();
 }
 
-export function createTab(url: string = 'aether://newtab', profileContext?: ProfileContext): string {
+export function createTab(
+  url: string = 'aether://newtab',
+  profileContext?: ProfileContext,
+  options?: { background?: boolean }
+): string {
   const mainWindow = getMainWindow();
   if (!mainWindow) {
     // eslint-disable-next-line no-console
@@ -1054,6 +1060,7 @@ export function createTab(url: string = 'aether://newtab', profileContext?: Prof
   updateTabSnapshot(tab);
   browserTabs.set(tabId, tab);
   mainWindow.addBrowserView(view);
+  pageToolsDispatcher.attachTabEventListeners(tab, context?.id || 'default');
 
   // Helper para registrar e gerenciar popups filhos
   const registerChildPopup = (childWindow: BrowserWindow) => {
@@ -1375,6 +1382,9 @@ export function switchToTab(tabId: string): boolean {
   activeTabId = tabId;
   updateTabSnapshot(tab);
 
+  const ctx = windowContextRegistry.getContextForSender(tab.view.webContents) ?? windowContextRegistry.getContextForWindow(mainWindow);
+  pageToolsDispatcher.applyEffectiveZoom(tab, ctx?.id || 'default');
+
   // Notificar o BrowserManager para chavear a sessão CDP para a aba ativa
   const bm = tabsRuntime.getBrowserManager?.();
   if (bm && typeof bm.attachToTab === 'function') {
@@ -1440,6 +1450,8 @@ export function closeTab(tabId: string): boolean {
       // View might already be detached, ignore error
     }
   }
+
+  findSessionManager.stopFind(tabId, tab.view?.webContents, 'clearSelection');
 
   // Close any popups opened by this tab
   if (tab.popups) {

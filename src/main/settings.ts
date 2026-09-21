@@ -167,6 +167,7 @@ const API_KEY_FIELDS = ['apiKey', 'anthropicApiKey', 'geminiApiKey'] as const;
 type ApiKeyField = (typeof API_KEY_FIELDS)[number];
 
 function apiKeysFilePath(): string {
+  if (typeof app?.getPath !== 'function') return path.join(process.cwd(), 'user_data', 'api-keys.json');
   return path.join(app.getPath('userData'), 'api-keys.json');
 }
 
@@ -176,7 +177,7 @@ function apiKeysFilePath(): string {
 let unreadableApiKeys: Partial<Record<ApiKeyField, string>> = {};
 
 export function saveApiKeys(): void {
-  if (!app.isReady()) return;
+  if (!app || typeof app.isReady !== 'function' || !app.isReady()) return;
   if (!safeStorage.isEncryptionAvailable()) {
     console.warn('[Main] safeStorage indisponível; chaves de API não serão persistidas em disco.');
     return;
@@ -227,11 +228,12 @@ export function loadApiKeys(): void {
 // provider default (ollama) até o renderer conectar e mandar os settings
 // via WebSocket — janela em que autoconfig/chat usam o provider errado.
 function settingsFilePath(): string {
+  if (typeof app?.getPath !== 'function') return path.join(process.cwd(), 'user_data', 'settings.json');
   return path.join(app.getPath('userData'), 'settings.json');
 }
 
 export function saveMainSettings(): void {
-  if (!app.isReady()) return;
+  if (!app || typeof app.isReady !== 'function' || !app.isReady()) return;
   try {
     const { apiKey, anthropicApiKey, geminiApiKey, ...persistable } = settingsCache;
     void apiKey;

@@ -10,6 +10,8 @@ import { SitePermissionsPanel } from './SitePermissionsPanel';
 import { CrashRecoveryPrompt } from './CrashRecoveryPrompt';
 import { Omnibox } from './Omnibox';
 import { BookmarksManagerPanel } from './BookmarksManagerPanel';
+import { FindInPageBar } from './FindInPageBar';
+import { ZoomControls } from './ZoomControls';
 
 
 
@@ -604,7 +606,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
                 : t('browser.cdpUnknown')
           }
         />
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: 1 }}>
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: 1, gap: '6px' }}>
           <Omnibox
             snapshot={activeTab?.snapshot}
             url={url}
@@ -613,6 +615,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
             onSwitchTab={handleTabClick}
             onOpenSiteInfo={currentOrigin ? () => setIsSitePermissionsOpen((prev) => !prev) : undefined}
           />
+          <ZoomControls />
           {isSitePermissionsOpen && currentOrigin && (
             <SitePermissionsPanel
               origin={currentOrigin}
@@ -624,6 +627,8 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
           )}
         </div>
       </div>
+
+      <FindInPageBar />
 
 
       {showBookmarksBar && (
