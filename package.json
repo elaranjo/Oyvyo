@@ -20,8 +20,51 @@
     "dev:ui": "esbuild src/ui/index.tsx --bundle --outfile=dist/ui/bundle.js --format=esm --loader:.ts=ts --loader:.tsx=tsx --loader:.css=css --sourcemap --watch",
     "dev": "concurrently \"npm:dev:backend\" \"npm:dev:ui\" \"npm:watch:icons\"",
     "start": "electron .",
+    "dist:mac": "npm run build && electron-builder --mac --arm64",
+    "dist:win": "npm run build && electron-builder --win --x64",
+    "dist:linux": "npm run build && electron-builder --linux --x64",
     "lint": "eslint \"src/**/*.{ts,tsx}\"",
     "test": "vitest run"
+  },
+  "build": {
+    "appId": "com.ybytu.browser",
+    "productName": "Ybytu",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "**/*.node"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "linux": {
+      "category": "Utility",
+      "target": [
+        "AppImage",
+        "deb"
+      ]
+    }
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.110.0",
@@ -41,6 +84,7 @@
   },
   "devDependencies": {
     "@electron/rebuild": "^4.2.0",
+    "electron-builder": "^26.15.3",
     "@types/better-sqlite3": "^9.6.0",
     "@types/chrome": "^0.0.248",
     "@types/chrome-remote-interface": "^0.31.14",
