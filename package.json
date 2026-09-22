@@ -6,7 +6,7 @@
   "main": "dist/main.js",
   "type": "commonjs",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   },
   "scripts": {
     "clean": "rimraf dist",
@@ -20,9 +20,9 @@
     "dev:ui": "esbuild src/ui/index.tsx --bundle --outfile=dist/ui/bundle.js --format=esm --loader:.ts=ts --loader:.tsx=tsx --loader:.css=css --sourcemap --watch",
     "dev": "concurrently \"npm:dev:backend\" \"npm:dev:ui\" \"npm:watch:icons\"",
     "start": "electron .",
-    "dist:mac": "npm run build && electron-builder --mac --arm64",
-    "dist:win": "npm run build && electron-builder --win --x64",
-    "dist:linux": "npm run build && electron-builder --linux --x64",
+    "dist:mac": "npm run build && electron-builder --mac --arm64 --publish never",
+    "dist:win": "npm run build && electron-builder --win --x64 --publish never",
+    "dist:linux": "npm run build && electron-builder --linux --x64 --publish never",
     "lint": "eslint \"src/**/*.{ts,tsx}\"",
     "test": "vitest run"
   },
