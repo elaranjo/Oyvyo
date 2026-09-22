@@ -444,7 +444,8 @@ export function registerIpcHandlers(deps: IpcDeps): void {
 
   ipcMain.handle('agent-check-cdp', async () => {
     const bm = getBrowserManager?.() ?? getExtensions()?.browserManager;
-    const connected = bm ? !!(await bm.ensureConnection()) : false;
+    // Status checks must remain passive; polling the UI must not instrument a page.
+    const connected = bm ? !!bm.getCDP?.() : false;
     return { connected };
   });
 

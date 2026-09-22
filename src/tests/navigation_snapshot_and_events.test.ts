@@ -130,16 +130,13 @@ describe('Navigation Snapshot and Tab Events (Tasks 2.1, 2.2, 2.3, 2.4, 2.5)', (
     expect(categorizeErrorCode(-101)).toBe('network');
   });
 
-  it('synchronizes BrowserManager before notifying renderer on tab switch (Task 2.5)', () => {
+  it('does not attach BrowserManager merely because the user switched tabs', () => {
     const tab1 = createTab('https://tab1.com');
     const tab2 = createTab('https://tab2.com');
 
     switchToTab(tab2);
 
-    expect(mockBrowserManager.attachToTab).toHaveBeenCalledWith(
-      tab2,
-      expect.objectContaining({ url: 'https://tab2.com' })
-    );
+    expect(mockBrowserManager.attachToTab).not.toHaveBeenCalled();
     expect(mockMainWindow.webContents.send).toHaveBeenCalledWith('tabs-list', expect.any(Object));
     expect(getActiveTabId()).toBe(tab2);
   });

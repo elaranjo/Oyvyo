@@ -868,7 +868,7 @@ async function executeCommands(
   deps: AssistantExecutionDeps,
   attempt: number,
 ): Promise<CommandExecutionSummary[]> {
-  if (!deps.actionAgent) {
+  if (!deps.actionAgent || deps.isCancelled?.()) {
     return [];
   }
 
@@ -878,12 +878,15 @@ async function executeCommands(
   const total = commands.length;
 
   if (total > 1 && commands.every((command) => command.type === 'checkCDP') && deps.actionAgent.executeParallel) {
+    if (deps.isCancelled?.()) return [];
     const startedAt = Date.now();
     for (let index = 0; index < commands.length; index += 1) {
       progress?.({ type: 'commandStart', index, total, command: commands[index], attempt });
     }
     try {
+      if (deps.isCancelled?.()) return [];
       await deps.actionAgent.executeParallel(commands);
+      if (deps.isCancelled?.()) return [];
       const finishedAt = Date.now();
       return commands.map((command, index) => {
         const summary: CommandExecutionSummary = { command, result: 'success', attempt, startedAt, finishedAt };
@@ -900,6 +903,7 @@ async function executeCommands(
     }
   }
 
+  if (deps.isCancelled?.()) return [];
   if (deps.browserManager) {
     try {
       const url = await deps.browserManager.evaluate<string>('window.location.href');
@@ -915,6 +919,7 @@ async function executeCommands(
     }
   }
 
+  if (deps.isCancelled?.()) return [];
   if (deps.browserManager?.startPageStateWatcher) {
     await deps.browserManager.startPageStateWatcher().catch(() => false);
     await deps.browserManager.resetPageStateDivergence?.().catch(() => {});
@@ -922,6 +927,7 @@ async function executeCommands(
 
   try {
     for (let index = 0; index < commands.length; index += 1) {
+      if (deps.isCancelled?.()) break;
       const command = commands[index];
       const previousUrlForVerification = lastKnownUrl;
       const summary: CommandExecutionSummary = {
@@ -933,7 +939,9 @@ async function executeCommands(
 
       // Se houver um comando anterior no mesmo lote, verificar se o estado da página divergiu
       if (index > 0 && deps.browserManager?.checkPageStateDivergence) {
+        if (deps.isCancelled?.()) break;
         const divergence: PageStateDivergence = await deps.browserManager.checkPageStateDivergence().catch(() => ({ diverged: false }));
+        if (deps.isCancelled?.()) break;
         if (divergence.diverged) {
           deps.log({
             event: 'page-state-diverged',
@@ -962,11 +970,13 @@ async function executeCommands(
         }
       }
 
+      if (deps.isCancelled?.()) break;
       if (command.type === 'navigate' && deps.browserManager?.setExpectedNavigation) {
         deps.browserManager.setExpectedNavigation((command.data as any)?.url);
       }
 
       await waitForDomReady(deps);
+      if (deps.isCancelled?.()) break;
       progress?.({ type: 'commandStart', index, total, command, attempt });
       const isClick = command.type === 'click' || command.type === 'clickId';
     const isTextSubmit =
@@ -975,12 +985,14 @@ async function executeCommands(
 
     let preSnapshot: DomSnapshot | null = null;
     if (deps.browserManager && (isClick || isTextSubmit)) {
+      if (deps.isCancelled?.()) break;
       try {
         preSnapshot = await deps.browserManager.evaluate<DomSnapshot>(DOM_SNAPSHOT_EXPRESSION) ?? null;
       } catch {
         // Ignora falha na captura de snapshot pré-ação
       }
     }
+    if (deps.isCancelled?.()) break;
     try {
       if (deps.authorizeCommand) {
         let targetElement: import('../agents/agent_permissions').ElementContextInfo | undefined;
@@ -1007,6 +1019,7 @@ async function executeCommands(
         };
 
         const authorization = await deps.authorizeCommand(command, permContext);
+        if (deps.isCancelled?.()) break;
         if (!authorization.allowed) {
           summary.result = 'denied';
           summary.error = authorization.reason ?? 'Comando não autorizado.';
@@ -1027,11 +1040,14 @@ async function executeCommands(
           continue;
         }
       }
+      if (deps.isCancelled?.()) break;
       await deps.actionAgent.execute(command);
+      if (deps.isCancelled?.()) break;
       deps.log({ event: 'command-executed', command });
 
       if (isClick) {
         await new Promise((resolve) => setTimeout(resolve, 350));
+        if (deps.isCancelled?.()) break;
       }
 
       const isTextSubmit =
@@ -1042,6 +1058,7 @@ async function executeCommands(
         const defaultTimeout = command.type === 'navigate' ? 3000 : (isClick ? 1500 : 1000);
         const waitTimeout = deps.navigationTimeoutMs ?? defaultTimeout;
         const navigatedUrl = await waitForLocationChange(deps, lastKnownUrl, waitTimeout);
+        if (deps.isCancelled?.()) break;
         if (navigatedUrl) {
           lastKnownUrl = navigatedUrl;
           await deps.browserManager?.resetPageStateDivergence?.().catch(() => {});
@@ -1049,10 +1066,12 @@ async function executeCommands(
       }
 
       await waitForDomReady(deps);
+      if (deps.isCancelled?.()) break;
       // A URL anterior precisa ser preservada: waitForLocationChange atualiza
       // lastKnownUrl quando a navegação ocorre. Comparar contra o valor já
       // atualizado fazia submits válidos parecerem sem efeito.
       const verification = await verifyCommand(command, deps, previousUrlForVerification, preSnapshot);
+      if (deps.isCancelled?.()) break;
       if (verification?.result) {
         summary.verification = verification.result;
         deps.log({
@@ -1093,7 +1112,9 @@ async function executeCommands(
     progress?.({ type: 'commandEnd', index, total, summary, attempt });
   }
   } finally {
-    if (deps.browserManager?.stopPageStateWatcher) {
+    // Cleanup through CDP would reconnect after abort if the cancellation path
+    // already detached the debugger. The chat owner performs the final detach.
+    if (!deps.isCancelled?.() && deps.browserManager?.stopPageStateWatcher) {
       await deps.browserManager.stopPageStateWatcher().catch(() => {});
     }
   }
@@ -1518,6 +1539,17 @@ Assistant:`;
       deps.progress?.({ type: 'planReady', plan: parsed.commands, attempt });
       emitPhase('authorization');
       const execution = await executeCommands(parsed.commands, deps, attempt);
+      if (deps.isCancelled?.()) {
+        deps.progress?.({ type: 'aborted', reason: 'fallback', raw: result.response });
+        return {
+          raw: result.response,
+          reply: 'Interação cancelada pelo usuário.',
+          parsed,
+          mode: 'aborted',
+          execution: allExecution,
+          success: false,
+        };
+      }
       emitPhase('observation');
       allExecution.push(...execution);
       lastParsed = parsed;

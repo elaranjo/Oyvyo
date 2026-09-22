@@ -116,6 +116,37 @@ describe('WebContents Debugger Adapter & Ownership', () => {
   });
 
   describe('BrowserManager Integration with Adapter', () => {
+    it('refuses to attach the debugger to a protected authentication document', async () => {
+      mockWebContents.getURL = vi.fn(() => 'https://accounts.google.com/v3/signin/identifier');
+      const bm = new BrowserManager();
+
+      const client = await bm.attachToTab('tab-auth', {
+        url: mockWebContents.getURL(),
+        webContents: mockWebContents,
+      });
+
+      expect(client).toBeUndefined();
+      expect(mockDebugger.attach).not.toHaveBeenCalled();
+      expect(bm.getCurrentTabId()).toBeUndefined();
+    });
+
+    it('disconnects an existing client when its document navigates to protected authentication', async () => {
+      let currentUrl = 'https://example.com';
+      mockWebContents.getURL = vi.fn(() => currentUrl);
+      const bm = new BrowserManager();
+      await bm.attachToWebContents(mockWebContents, 'tab-1');
+      expect(mockDebugger.attach).toHaveBeenCalledTimes(1);
+
+      mockDebugger.sendCommand.mockClear();
+      mockDebugger.detach.mockClear();
+      currentUrl = 'https://accounts.google.com/v3/signin/identifier';
+
+      await expect(bm.connect()).resolves.toBeUndefined();
+      expect(mockDebugger.detach).toHaveBeenCalledTimes(1);
+      expect(mockDebugger.sendCommand).not.toHaveBeenCalled();
+      expect(bm.getCurrentTabId()).toBeUndefined();
+    });
+
     it('evaluates expressions via attached webContents in BrowserManager', async () => {
       const bm = new BrowserManager();
       const client = await bm.attachToWebContents(mockWebContents, 'tab-bm');

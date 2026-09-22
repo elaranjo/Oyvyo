@@ -3,6 +3,7 @@ import { t } from '../i18n/i18n';
 import { WebContentsDebuggerAdapter } from './debugger_adapter';
 import type { ProfileContext } from '../profiles/schemas';
 import { windowContextRegistry } from '../profiles/window_context_registry';
+import { isProtectedAuthUrl } from '../security/protected_auth';
 
 export type TargetDescriptor = Awaited<ReturnType<typeof CDP.List>> extends (infer U)[]
   ? U
@@ -98,7 +99,7 @@ export class BrowserManager {
   private isAgentPageTarget(target: TargetDescriptor): boolean {
     if (target.type !== 'page' || !target.webSocketDebuggerUrl) return false;
     const url = target.url ?? '';
-    return !url.startsWith('devtools://') && !url.startsWith('chrome-devtools://') &&
+    return !isProtectedAuthUrl(url) && !url.startsWith('devtools://') && !url.startsWith('chrome-devtools://') &&
       !url.startsWith('file://') && !url.startsWith('data:') && url !== 'about:blank';
   }
 
@@ -108,6 +109,14 @@ export class BrowserManager {
   public async connect(): Promise<Client | undefined> {
     // If client exists and is alive, return it
     if (this.client) {
+      const attachedWebContents = this.debuggerAdapter.getAttachedWebContents();
+      const attachedUrl = typeof attachedWebContents?.getURL === 'function'
+        ? attachedWebContents.getURL()
+        : undefined;
+      if (isProtectedAuthUrl(attachedUrl)) {
+        await this.disconnect();
+        return undefined;
+      }
       try {
         await this.client.Runtime.evaluate({
           expression: "'ping'",
@@ -195,7 +204,12 @@ export class BrowserManager {
   /**
    * Attaches debugger directly to a WebContents for in-process CDP automation.
    */
-  public async attachToWebContents(webContents: any, tabId: string): Promise<Client | undefined> {
+  public async attachToWebContents(webContents: any, tabId: string, hintedUrl?: string): Promise<Client | undefined> {
+    const currentUrl = typeof webContents?.getURL === 'function' ? webContents.getURL() : undefined;
+    if (isProtectedAuthUrl(hintedUrl) || isProtectedAuthUrl(currentUrl)) {
+      await this.disconnect();
+      return undefined;
+    }
     this.currentTabId = tabId;
     if (webContents) {
       const resolvedContext = windowContextRegistry.getContextForSender(webContents);
@@ -220,14 +234,21 @@ export class BrowserManager {
     tabId: string,
     hint?: TargetHint | TargetDescriptor,
   ): Promise<Client | undefined> {
+    const hintedUrl = hint && typeof (hint as any).webSocketDebuggerUrl !== 'string'
+      ? (hint as TargetHint).url
+      : (hint as TargetDescriptor | undefined)?.url;
+    if (isProtectedAuthUrl(hintedUrl)) {
+      await this.disconnect();
+      return undefined;
+    }
     if (hint && (hint as TargetHint).webContents) {
-      return this.attachToWebContents((hint as TargetHint).webContents, tabId);
+      return this.attachToWebContents((hint as TargetHint).webContents, tabId, hintedUrl);
     }
 
     if (this.activeTabProvider) {
       const tab = this.activeTabProvider(tabId);
       if (tab?.webContents && !tab.webContents.isDestroyed?.()) {
-        return this.attachToWebContents(tab.webContents, tabId);
+        return this.attachToWebContents(tab.webContents, tabId, hintedUrl);
       }
     }
 
@@ -948,6 +969,12 @@ export class BrowserManager {
     this.client = undefined;
     this.currentTabId = undefined;
     this.currentTargetId = undefined;
+  }
+
+  public async detachFromTab(tabId: string): Promise<void> {
+    if (this.currentTabId === tabId || this.debuggerAdapter.getAttachedTabId() === tabId) {
+      await this.disconnect();
+    }
   }
 }
 

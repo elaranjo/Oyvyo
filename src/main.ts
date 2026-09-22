@@ -391,14 +391,9 @@ async function createMainWindow(): Promise<void> {
 }
 
 async function initialiseAgents(): Promise<void> {
-  const client = await browserManager.connect();
   if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('cdp-status', { connected: !!client });
-  }
-  if (!client) {
-    console.error(
-      '[Main] CDP não conectado — agentes de browser desabilitados (sem no-op silencioso)',
-    );
+    // CDP is intentionally lazy and is attached only for an explicit agent run.
+    mainWindow.webContents.send('cdp-status', { connected: false });
   }
 
   const humanInteraction = new HumanInteraction({

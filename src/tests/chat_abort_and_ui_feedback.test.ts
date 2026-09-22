@@ -67,7 +67,8 @@ vi.mock('electron', () => ({
 }));
 
 import { abortCurrentChat, handleChatInput, registerChatRuntime } from '../main/chat';
-import { registerTabsRuntime, createTab, getBrowserTabs } from '../main/tabs';
+import { registerTabsRuntime, createTab, getBrowserTabs, switchToTab } from '../main/tabs';
+import { settingsCache } from '../main/settings';
 
 describe('UI Feedback and Agent Controls', () => {
   let mockExtensions: any;
@@ -136,6 +137,49 @@ describe('UI Feedback and Agent Controls', () => {
       busy: false,
       lastAction: 'idle',
     });
+  });
+
+  it('attaches automation only for the chat run and disconnects it on exit', async () => {
+    const tabId = createTab('https://example.com');
+    switchToTab(tabId);
+    const browserManager = {
+      attachToTab: vi.fn(async () => ({})),
+      disconnect: vi.fn(async () => undefined),
+    };
+    mockExtensions.browserManager = browserManager;
+    mockExtensions.localModels = {
+      analyzePageContent: vi.fn(async () => ({ description: 'Example page', elements: [] })),
+    };
+
+    const previousController = settingsCache.models.controller;
+    settingsCache.models.controller = '';
+    try {
+      await handleChatInput('Describe this page');
+    } finally {
+      settingsCache.models.controller = previousController;
+    }
+
+    expect(browserManager.attachToTab).toHaveBeenCalledTimes(1);
+    expect(browserManager.disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not attach, capture, or analyze a protected authentication page', async () => {
+    const tabId = createTab('https://accounts.google.com/v3/signin/identifier');
+    switchToTab(tabId);
+    const browserManager = {
+      attachToTab: vi.fn(async () => ({})),
+      disconnect: vi.fn(async () => undefined),
+    };
+    const analyzePageContent = vi.fn(async () => ({ description: 'sensitive content' }));
+    mockExtensions.browserManager = browserManager;
+    mockExtensions.localModels = { analyzePageContent };
+
+    const result = await handleChatInput('Read this page');
+
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/login, OAuth e SSO/);
+    expect(browserManager.attachToTab).not.toHaveBeenCalled();
+    expect(analyzePageContent).not.toHaveBeenCalled();
   });
 
   it('tab loading events broadcast tab-loading with isLoading state', () => {

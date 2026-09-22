@@ -8,6 +8,7 @@ import {
 } from '../security/web_content_config';
 import type { ProfileContext } from '../profiles/schemas';
 import { windowContextRegistry } from '../profiles/window_context_registry';
+import { isProtectedAuthUrl } from '../security/protected_auth';
 import type {
   CommandExecutionSummary,
   PlanStep,
@@ -848,81 +849,7 @@ export function parseWindowFeatures(featuresStr?: string): { width?: number; hei
 }
 
 export function isAuthUrl(urlStr: string): boolean {
-  if (!urlStr) return false;
-  try {
-    const parsed = new URL(urlStr);
-    const host = parsed.hostname.toLowerCase();
-    const pathname = parsed.pathname.toLowerCase();
-    const search = parsed.search.toLowerCase();
-
-    // Provedores conhecidos de autenticação / OAuth / SSO
-    const authHosts = [
-      'accounts.google.com',
-      'appleid.apple.com',
-      'login.microsoftonline.com',
-      'login.live.com',
-      'github.com',
-      'gitlab.com',
-      'twitter.com',
-      'x.com',
-      'facebook.com',
-      'auth0.com',
-      'okta.com',
-      'clerk.com',
-      'supabase.co',
-      'cognito',
-      'auth.atlassian.com',
-      'slack.com',
-      'discord.com',
-    ];
-
-    if (authHosts.some(h => host === h || host.endsWith(`.${h}`))) {
-      if (host.includes('github.com') || host.includes('gitlab.com')) {
-        return pathname.includes('/login') || pathname.includes('/oauth');
-      }
-      if (host.includes('twitter.com') || host.includes('x.com')) {
-        return pathname.includes('/oauth');
-      }
-      if (host.includes('facebook.com')) {
-        return pathname.includes('/oauth') || pathname.includes('/dialog');
-      }
-      if (host.includes('slack.com')) {
-        return pathname.includes('/oauth') || pathname.includes('/signin');
-      }
-      if (host.includes('discord.com')) {
-        return pathname.includes('/oauth2');
-      }
-      return true;
-    }
-
-    // Padrões comuns em caminhos de autenticação OAuth / SSO
-    const authPaths = [
-      '/oauth',
-      '/oauth2',
-      '/authorize',
-      '/auth/login',
-      '/auth/callback',
-      '/auth/popup',
-      '/saml',
-      '/sso',
-      '/signin',
-      '/login/oauth',
-    ];
-    if (authPaths.some(p => pathname.includes(p))) {
-      return true;
-    }
-
-    // Parâmetros de consulta típicos de OAuth
-    if (
-      (search.includes('response_type=code') || search.includes('response_type=token')) &&
-      search.includes('client_id=')
-    ) {
-      return true;
-    }
-  } catch {
-    // URL inválida, ignorar
-  }
-  return false;
+  return isProtectedAuthUrl(urlStr);
 }
 
 export function isPopupRequest(details: {
@@ -985,8 +912,10 @@ export const IMMUNIZE_WINDOW_SCRIPT = `
   } catch {}
 `;
 
-export function immunizeWebContents(webContents: any): void {
+export function immunizeWebContents(webContents: any, initialUrl?: string): void {
   if (!webContents || typeof webContents.on !== 'function') return;
+
+  let protectedNavigation = isProtectedAuthUrl(initialUrl);
 
   try {
     webContents.on('enter-html-full-screen', (event: any) => {
@@ -1004,6 +933,8 @@ export function immunizeWebContents(webContents: any): void {
 
   const inject = () => {
     try {
+      const currentUrl = typeof webContents.getURL === 'function' ? webContents.getURL() : undefined;
+      if (protectedNavigation || isProtectedAuthUrl(currentUrl)) return;
       if (!webContents.isDestroyed?.() && typeof webContents.executeJavaScript === 'function') {
         webContents.executeJavaScript(IMMUNIZE_WINDOW_SCRIPT).catch(() => {});
       }
@@ -1011,7 +942,9 @@ export function immunizeWebContents(webContents: any): void {
   };
 
   try {
-    webContents.on('did-start-navigation', inject);
+    webContents.on('did-start-navigation', (_event: unknown, url: string, _isInPlace: boolean, isMainFrame: boolean) => {
+      if (isMainFrame !== false) protectedNavigation = isProtectedAuthUrl(url);
+    });
     webContents.on('dom-ready', inject);
   } catch {}
 
@@ -1063,12 +996,12 @@ export function createTab(
   pageToolsDispatcher.attachTabEventListeners(tab, context?.id || 'default');
 
   // Helper para registrar e gerenciar popups filhos
-  const registerChildPopup = (childWindow: BrowserWindow) => {
+  const registerChildPopup = (childWindow: BrowserWindow, initialUrl?: string) => {
     popups.add(childWindow);
     if (context) {
       windowContextRegistry.bindWebContents(childWindow.webContents, context);
     }
-    immunizeWebContents(childWindow.webContents);
+    immunizeWebContents(childWindow.webContents, initialUrl);
     childWindow.once('closed', () => {
       popups.delete(childWindow);
     });
@@ -1123,7 +1056,7 @@ export function createTab(
   view.webContents.on('did-create-window', (childWindow, createDetails) => {
     // eslint-disable-next-line no-console
     console.log('[Tab] Child popup window created for URL:', (createDetails as any)?.url);
-    registerChildPopup(childWindow);
+    registerChildPopup(childWindow, (createDetails as any)?.url);
   });
 
   // Ensure newly created tab immediately respects the current panel width and toolbar height
@@ -1155,6 +1088,10 @@ export function createTab(
       if (activeTabId === tabId) {
         notifyNavigationState();
       }
+      if (isProtectedAuthUrl(navUrl)) {
+        const bm = tabsRuntime.getBrowserManager?.();
+        void bm?.detachFromTab?.(tabId);
+      }
     }
   });
 
@@ -1166,7 +1103,7 @@ export function createTab(
   });
 
   // Impedir terminantemente que scripts da página web redimensionem ou maximizem a janela do navegador
-  immunizeWebContents(view.webContents);
+  immunizeWebContents(view.webContents, url);
 
   view.webContents.on('did-stop-loading', () => {
     tab.isLoading = false;
@@ -1239,8 +1176,10 @@ export function createTab(
     tab.certError = undefined;
     updateTabSnapshot(tab);
 
-    const bm = tabsRuntime.getBrowserManager?.();
-    if (bm && activeTabId === tabId) void bm.attachToTab(tabId, { url, title: tab.title, webContents: view.webContents });
+    if (isProtectedAuthUrl(url)) {
+      const bm = tabsRuntime.getBrowserManager?.();
+      void bm?.detachFromTab?.(tabId);
+    }
     const win = getMainWindow();
     if (win && activeTabId === tabId) {
       win.webContents.send('tab-updated', { id: tabId, url, title: tab.title, favicon: tab.favicon, snapshot: tab.snapshot });
@@ -1267,8 +1206,10 @@ export function createTab(
     tab.pendingUrl = undefined;
     updateTabSnapshot(tab);
 
-    const bm = tabsRuntime.getBrowserManager?.();
-    if (bm && activeTabId === tabId) void bm.attachToTab(tabId, { url, title: tab.title, webContents: view.webContents });
+    if (isProtectedAuthUrl(url)) {
+      const bm = tabsRuntime.getBrowserManager?.();
+      void bm?.detachFromTab?.(tabId);
+    }
     const win = getMainWindow();
     if (win && activeTabId === tabId) {
       win.webContents.send('tab-updated', { id: tabId, url, title: tab.title, favicon: tab.favicon, snapshot: tab.snapshot });
@@ -1385,23 +1326,6 @@ export function switchToTab(tabId: string): boolean {
   const ctx = windowContextRegistry.getContextForSender(tab.view.webContents) ?? windowContextRegistry.getContextForWindow(mainWindow);
   pageToolsDispatcher.applyEffectiveZoom(tab, ctx?.id || 'default');
 
-  // Notificar o BrowserManager para chavear a sessão CDP para a aba ativa
-  const bm = tabsRuntime.getBrowserManager?.();
-  if (bm && typeof bm.attachToTab === 'function') {
-    bm.attachToTab(tabId, { url: tab.url, title: tab.title, webContents: tab.view.webContents })
-      .then((attachedClient: unknown) => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('cdp-status', { connected: Boolean(attachedClient) });
-        }
-      })
-      .catch((err: unknown) => {
-        console.warn(`[Tab] Falha ao chavear CDP para a aba ${tabId}:`, err);
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('cdp-status', { connected: false });
-        }
-      });
-  }
-
   // Position all BrowserViews correctly, accounting for panel width and dynamic toolbar height
   updateAllTabsBounds();
 
@@ -1511,4 +1435,3 @@ export function closeTab(tabId: string): boolean {
   notifySessionChanged();
   return true;
 }
-

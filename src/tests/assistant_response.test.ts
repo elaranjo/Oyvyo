@@ -119,6 +119,45 @@ describe('assistant_response helpers', () => {
     expect(result.success).toBe(false);
   });
 
+  it('does not execute or reconnect after cancellation between commands', async () => {
+    const mockClient = {
+      chat: vi.fn(async () => ({
+        response: JSON.stringify({
+          reply: 'executando',
+          commands: [
+            { type: 'keyPress', data: { key: 'Tab' } },
+            { type: 'keyPress', data: { key: 'Enter' } },
+          ],
+        }),
+      })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+    const { deps, execute } = createDeps();
+    let cancelled = false;
+    const evaluate = vi.fn(async (expression: string) => expression === 'document.readyState' ? 'complete' : 'https://example.com');
+    const stopPageStateWatcher = vi.fn(async () => undefined);
+    let evaluateCallsAtAbort = 0;
+    execute.mockImplementationOnce(async () => {
+      evaluateCallsAtAbort = evaluate.mock.calls.length;
+      cancelled = true;
+    });
+    deps.isCancelled = () => cancelled;
+    deps.browserManager = { evaluate: evaluate as any, stopPageStateWatcher };
+
+    const result = await runAssistantInteraction({
+      ollamaClient: mockClient,
+      prompt: 'test',
+      model: 'test-model',
+      deps,
+    });
+
+    expect(result.mode).toBe('aborted');
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(evaluate).toHaveBeenCalledTimes(evaluateCallsAtAbort);
+    expect(stopPageStateWatcher).not.toHaveBeenCalled();
+  });
+
   it('handles valid JSON without commands', async () => {
     const payload = {
       reply: 'Tudo certo, aguardando.',

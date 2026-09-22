@@ -12,6 +12,7 @@ import type { AgentExtensions } from '../main';
 import type { WebSocketBridge } from '../ai/websocket_bridge';
 import { evaluatePermission, sharedPermissionManager } from '../agents/agent_permissions';
 import { buildAgentContext } from '../agents/context_builder';
+import { isProtectedAuthUrl } from '../security/protected_auth';
 
 export interface ChatRuntime {
   getExtensions: () => AgentExtensions | null;
@@ -40,10 +41,14 @@ function getBridge(): WebSocketBridge | null {
 let messageCounter = 0;
 
 let activeCancellation: { isCancelled: boolean } | null = null;
+let activeAutomationManager: AgentExtensions['browserManager'] | null = null;
 
 export function abortCurrentChat(): boolean {
   if (activeCancellation) {
     activeCancellation.isCancelled = true;
+    void activeAutomationManager?.disconnect().catch((error: unknown) => {
+      console.warn('[Chat] Failed to detach automation after cancellation:', error);
+    });
     return true;
   }
   return false;
@@ -70,10 +75,16 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
   const cancellationToken = { isCancelled: false };
   activeCancellation = cancellationToken;
   let interactionSuccess = false;
+  let automationManager: AgentExtensions['browserManager'] | null = null;
   try {
     const tab = getActiveTab();
     if (!tab) {
       return { success: false, error: t('error.no_active_tab', undefined, settingsCache.language as any) };
+    }
+    if (isProtectedAuthUrl(tab.url)) {
+      const error = 'A automação fica desativada em páginas de login, OAuth e SSO para proteger suas credenciais.';
+      chatRuntime.appendSessionLog({ event: 'chat-blocked-protected-auth', tabId: tab.id });
+      return { success: false, error };
     }
 
     const url = tab.url;
@@ -125,10 +136,15 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
 
     // Garantir que o browserManager está conectado à aba ativa
     const manager = extensions?.browserManager ?? null;
+    automationManager = manager;
+    activeAutomationManager = manager;
     if (manager && typeof manager.attachToTab === 'function') {
       await manager.attachToTab(tab.id, { url: tab.url, title: tab.title }).catch((err) => {
         console.warn('[Chat] Failed to attach to active tab:', err);
       });
+    }
+    if (cancellationToken.isCancelled) {
+      return failChat('Interação cancelada pelo usuário.');
     }
 
     // Analisar a página atual usando modelos locais (percepção visual primária)
@@ -136,6 +152,9 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
 
     try {
       pageAnalysis = await extensions.localModels.analyzePageContent();
+      if (cancellationToken.isCancelled) {
+        return failChat('Interação cancelada pelo usuário.');
+      }
 
       // Update text to show progress
       if (mainWindow) {
@@ -186,6 +205,9 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
     } else {
       // Fallback para modelos sem capacidade de visão ou falha na captura visual
       try {
+        if (cancellationToken.isCancelled) {
+          return failChat('Interação cancelada pelo usuário.');
+        }
         const pageUnderstanding = await extensions.pageUnderstanding.capture();
         if (pageUnderstanding) {
           pageContext += `\n${extensions.pageUnderstanding.toContext(pageUnderstanding)}\n`;
@@ -377,12 +399,20 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
         busy: false,
       });
       try {
-        await extensions.actionAgent?.visualPerception?.unmarkElements();
+        if (automationManager && !cancellationToken.isCancelled) {
+          await extensions.actionAgent?.visualPerception?.unmarkElements();
+        }
         await extensions.actionAgent?.scheduleCursorDismissal(5000);
       } catch (error) {
         console.error('[Chat] Failed to clear visual marks:', error);
       }
     }
+    if (automationManager) {
+      await automationManager.disconnect().catch((error: unknown) => {
+        console.warn('[Chat] Failed to detach automation after interaction:', error);
+      });
+    }
+    activeAutomationManager = null;
     const mainWindow = getMainWindowRef();
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('agent-status', { busy: false, lastAction: 'idle' });
