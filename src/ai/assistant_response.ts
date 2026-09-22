@@ -13,6 +13,8 @@ import {
   type StepProgressState,
   type ToolResult,
 } from '../agents/agent_loop_runtime';
+import type { DecisionGate } from './decision_gate';
+import { sanitizeDecisionState } from './decision_gate';
 
 const ALLOWED_COMMAND_TYPES: ActionCommand['type'][] = [
   'click',
@@ -847,6 +849,7 @@ export interface AssistantExecutionDeps {
   isCancelled?: () => boolean;
   pageUnderstanding?: PageUnderstandingService;
   localModels?: LocalModels;
+  decisionGate?: DecisionGate;
 }
 
 export interface AssistantInteractionResult {
@@ -1465,6 +1468,39 @@ Assistant:`;
 
     // EXECUTE / CONTINUE / DONE: há comandos reais para executar.
     if (parsed.commands.length > 0) {
+      if (deps.decisionGate) {
+        const gateDecision = await deps.decisionGate.evaluate({
+          gate: 'pre-execution',
+          state: sanitizeDecisionState({
+            goal: prompt.slice(0, 800),
+            currentStep: completedSteps + 1,
+            proposedCommands: parsed.commands.map((command) => {
+              const data = command.data as Record<string, unknown> | undefined;
+              return { type: command.type, data: data ? { ...data, text: data.text ? '[REDACTED]' : undefined } : undefined };
+            }),
+            plan: parsed.plan.slice(0, 5).map((step) => ({ description: step.description, action: step.action, successCriteria: step.successCriteria })),
+            retries: repeatCount,
+          }),
+          questions: {
+            control: {
+              type: 'choice',
+              instructions: 'Choose the next control-flow branch for the proposed browser action.',
+              options: {
+                proceed_to_validation: 'Continue with normal validation and authorization.',
+                observe_more: 'Capture a fresh observation before executing.',
+                request_replan: 'Ask the controller to re-evaluate the current step.',
+                defer: 'Use the legacy decision path.',
+              },
+            },
+          },
+          fallback: 'proceed_to_validation',
+          allowedBranches: ['proceed_to_validation', 'observe_more', 'request_replan', 'defer'],
+        });
+        if (gateDecision.applied && gateDecision.effectiveBranch !== 'proceed_to_validation') {
+          promptForAttempt = `${continuationBasePrompt}\n\nThe decision gate requested ${gateDecision.effectiveBranch}. Re-observe the current page and return only the next structured step.`;
+          continue;
+        }
+      }
       if (parsed.commands.length > 10) {
         const reason = 'A rodada excedeu o limite de 10 comandos.';
         deps.log({ event: 'command-limit', count: parsed.commands.length, limit: 10 });
@@ -1490,7 +1526,7 @@ Assistant:`;
       // Só conta como sucesso se REALMENTE executou algo (evita verdade vácua
       // de `[].every()`). `executeCommands` pode retornar [] se não há agente.
       const actuallyExecuted = execution.length > 0;
-      const executionSuccess =
+      let executionSuccess =
         actuallyExecuted &&
         execution.every((item) => {
           if (item.result !== 'success') return false;
@@ -1502,6 +1538,37 @@ Assistant:`;
           if (isSubmit && item.verification.outcome === 'inconclusive') return false;
           return true;
         });
+
+      if (deps.decisionGate) {
+        const observationDecision = await deps.decisionGate.evaluate({
+          gate: 'post-observation',
+          state: sanitizeDecisionState({
+            currentStep: completedSteps + 1,
+            execution: execution.map((item) => ({
+              type: item.command.type,
+              result: item.result,
+              verification: item.verification?.outcome,
+              detail: item.verification?.detail,
+            })),
+            evidenceConfirmed: executionSuccess,
+          }),
+          questions: {
+            control: {
+              type: 'choice',
+              instructions: 'Choose the next control-flow branch after observing tool evidence.',
+              options: {
+                complete: 'Complete only when the success criteria are confirmed by evidence.',
+                retry: 'Retry the current step using the bounded legacy retry path.',
+                observe_more: 'Capture another observation before selecting a branch.',
+                defer: 'Use the legacy reconciliation path.',
+              },
+            },
+          },
+          fallback: executionSuccess ? 'complete' : 'retry',
+          allowedBranches: ['complete', 'retry', 'observe_more', 'defer'],
+        });
+        if (observationDecision.applied && observationDecision.effectiveBranch !== 'complete') executionSuccess = false;
+      }
 
       deps.progress?.({ type: 'complete', execution, success: executionSuccess, attempt });
 
@@ -1610,6 +1677,35 @@ Assistant:`;
       }
 
       if (attempt < maxAttempts) {
+        if (deps.decisionGate) {
+          const recoveryDecision = await deps.decisionGate.evaluate({
+            gate: 'loop-recovery',
+            state: sanitizeDecisionState({ currentStep: completedSteps + 1, attempt, maxAttempts, summary: summarizeExecution(execution) }),
+            questions: {
+              control: {
+                type: 'choice',
+                instructions: 'Choose a bounded recovery branch for the failed browser step.',
+                options: {
+                  retry: 'Retry the failed step once within the existing limits.',
+                  observe_more: 'Observe the page before retrying.',
+                  request_replan: 'Request a fresh plan for the current step.',
+                  abort: 'Abort this interaction safely.',
+                  defer: 'Use the legacy retry path.',
+                },
+              },
+            },
+            fallback: 'retry',
+            allowedBranches: ['retry', 'observe_more', 'request_replan', 'abort', 'defer'],
+          });
+          if (recoveryDecision.applied && recoveryDecision.effectiveBranch === 'abort') {
+            return { raw: result.response, reply: 'The decision model requested a safe abort after bounded recovery.', parsed, mode: 'parsed', execution: allExecution, success: false };
+          }
+          if (recoveryDecision.applied && recoveryDecision.effectiveBranch === 'request_replan') {
+            promptForAttempt = `${cleanedContinuationBase}\n\nReplan the current step from fresh page evidence. Do not repeat an unconfirmed mutation.\n\nAssistant:`;
+            attempt = 0;
+            continue;
+          }
+        }
         deps.progress?.({ type: 'retry', reason: summary, attempt: attempt + 1 });
         const failedVerifications = execution
           .filter(item => item.verification?.outcome === 'failed')

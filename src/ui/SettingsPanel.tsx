@@ -13,12 +13,25 @@ export interface AgentModelConfig {
   planning: string;
 }
 
+export type LayaMode = 'off' | 'shadow' | 'active';
+
+export interface LayaSettings {
+  mode: LayaMode;
+  checkpoint: string;
+  thresholds: {
+    preExecution: number;
+    postObservation: number;
+    loopRecovery: number;
+  };
+}
+
 export type ModelProvider = 'ollama' | 'anthropic' | 'gemini' | 'embedded';
 
 export interface SettingsState {
   provider: ModelProvider;
   ollamaUrl: string;
   models: AgentModelConfig;
+  laya?: LayaSettings;
   simulateHuman: boolean;
   aiControlEnabled: boolean;
   apiKey?: string;
@@ -58,6 +71,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const [visionStatus, setVisionStatus] = useState<'installed' | 'missing' | 'partial'>('missing');
   const [visionProgress, setVisionProgress] = useState<number>(0);
   const [isDownloadingVision, setIsDownloadingVision] = useState(false);
+  const [layaStatus, setLayaStatus] = useState<string>('unavailable');
+  const [layaProgress, setLayaProgress] = useState<{ file?: string; received?: number; total?: number }>({});
 
   // Monitorar status do modelo de visão embarcado
   useEffect(() => {
@@ -87,6 +102,58 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       return () => unsub();
     }
   }, []);
+
+  useEffect(() => {
+    const api = (window as any).electronBrowser;
+    if (!api?.getLayaStatus) return;
+    let disposed = false;
+    const refresh = () => api.getLayaStatus().then((result: any) => {
+      if (!disposed) setLayaStatus(result?.state ?? 'unavailable');
+    }).catch(() => { if (!disposed) setLayaStatus('error'); });
+    void refresh();
+    const timer = window.setInterval(refresh, 1000);
+    return () => { disposed = true; window.clearInterval(timer); };
+  }, [settings.laya?.mode]);
+
+  useEffect(() => {
+    const api = (window as any).electronBrowser;
+    if (!api?.onLayaProgress) return;
+    return api.onLayaProgress((event: any) => {
+      setLayaStatus(event.state ?? 'unavailable');
+      if (event.received !== undefined) setLayaProgress({ file: event.file, received: event.received, total: event.total });
+    });
+  }, []);
+
+  const updateLaya = (patch: Partial<NonNullable<SettingsState['laya']>>) => {
+    const current = settings.laya ?? {
+      mode: 'off' as const,
+      checkpoint: 'laya-english',
+      thresholds: { preExecution: 0.8, postObservation: 0.85, loopRecovery: 0.9 },
+    };
+    onSettingsChange({ ...settings, laya: { ...current, ...patch, thresholds: { ...current.thresholds, ...(patch.thresholds ?? {}) } } });
+  };
+
+  const prepareLaya = async () => {
+    const api = (window as any).electronBrowser;
+    if (!api?.prepareLaya) return;
+    setLayaStatus('downloading');
+    try {
+      const result = await api.prepareLaya();
+      setLayaStatus(result?.state ?? (result?.success ? 'ready' : 'error'));
+    } catch {
+      setLayaStatus('error');
+    }
+  };
+
+  const cancelLayaPreparation = async () => {
+    await (window as any).electronBrowser?.cancelLayaPreparation?.();
+    setLayaStatus('unavailable');
+  };
+
+  const unloadLaya = async () => {
+    const result = await (window as any).electronBrowser?.unloadLaya?.();
+    setLayaStatus(result?.state ?? 'unavailable');
+  };
 
   const handleDownloadVisionModel = async () => {
     const api = (window as any).electronBrowser;
@@ -563,6 +630,38 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             {t('settings.models.note')}
           </div>
         )}
+      </fieldset>
+      <fieldset>
+        <legend>Laya — decisões rápidas</legend>
+        <p className="settings-panel__section-desc">
+          Modelo local opcional para decisões tipadas. As instruções operacionais são sempre enviadas em inglês.
+        </p>
+        <label>
+          Modo
+          <SelectInput
+            options={[
+              { value: 'off', label: 'Desativado' },
+              { value: 'shadow', label: 'Shadow (somente avaliação)' },
+              { value: 'active', label: 'Ativo (opt-in)' },
+            ]}
+            value={settings.laya?.mode ?? 'off'}
+            onChange={(mode) => updateLaya({ mode: mode as 'off' | 'shadow' | 'active' })}
+          />
+        </label>
+        <div className="settings-panel__note">Checkpoint: {settings.laya?.checkpoint ?? 'laya-english'} · Status: {layaStatus}</div>
+        {layaStatus === 'downloading' && layaProgress.total ? (
+          <div className="settings-panel__note">
+            Baixando {layaProgress.file ?? 'artefato'}: {Math.round((layaProgress.received ?? 0) / layaProgress.total * 100)}% ({Math.round((layaProgress.received ?? 0) / 1024 / 1024)} / {Math.round(layaProgress.total / 1024 / 1024)} MB)
+          </div>
+        ) : null}
+        {settings.laya?.mode && settings.laya.mode !== 'off' && layaStatus !== 'ready' && (
+          <button type="button" className="settings-vision-btn" onClick={prepareLaya} disabled={layaStatus === 'downloading' || layaStatus === 'loading'}>
+            {layaStatus === 'downloading' ? 'Baixando…' : 'Preparar modelo local'}
+          </button>
+        )}
+        {(layaStatus === 'downloading' || layaStatus === 'loading') && <button type="button" className="settings-vision-btn" onClick={cancelLayaPreparation}>Cancelar preparação</button>}
+        {layaStatus === 'ready' && <button type="button" className="settings-vision-btn" onClick={unloadLaya}>Descarregar modelo</button>}
+        <div className="settings-panel__note">Limiares: pré-execução {settings.laya?.thresholds.preExecution ?? 0.8} · pós-observação {settings.laya?.thresholds.postObservation ?? 0.85} · recuperação {settings.laya?.thresholds.loopRecovery ?? 0.9}</div>
       </fieldset>
       <div className="settings-panel__toggles">
         <label>

@@ -5,7 +5,7 @@ import { OllamaClient } from '../ai/ollama_client';
 import type { AnthropicClient } from '../ai/anthropic_client';
 import type { GeminiClient } from '../ai/gemini_client';
 import type { ModelClient, ModelProvider } from '../ai/model_client';
-import type { SettingsState } from '../ui/SettingsPanel';
+import type { LayaSettings, SettingsState } from '../ui/SettingsPanel';
 import { t } from '../i18n/i18n';
 // Type-only import: resolves the circular reference main.ts <-> settings.ts at
 // compile time only; no runtime `require('../main')` is emitted.
@@ -20,6 +20,11 @@ export const DEFAULT_AGENT_SETTINGS: SettingsState = {
     perception: 'llama3.2',
     action: 'llama3.2',
     planning: 'llama3.2',
+  },
+  laya: {
+    mode: 'off',
+    checkpoint: 'laya-english',
+    thresholds: { preExecution: 0.8, postObservation: 0.85, loopRecovery: 0.9 },
   },
   simulateHuman: true,
   aiControlEnabled: false,
@@ -292,6 +297,7 @@ export function coerceSettings(payload: unknown): SettingsState | null {
   }
   const candidate = payload as Partial<SettingsState> & {
     models?: Partial<SettingsState['models']>;
+    laya?: Partial<LayaSettings> & { thresholds?: Partial<LayaSettings['thresholds']> };
   };
   if (typeof candidate.ollamaUrl !== 'string') {
     return null;
@@ -362,6 +368,21 @@ export function coerceSettings(payload: unknown): SettingsState | null {
     return null;
   }
 
+  const layaInput = candidate.laya;
+  const layaMode = layaInput?.mode ?? DEFAULT_AGENT_SETTINGS.laya!.mode;
+  if (layaMode !== 'off' && layaMode !== 'shadow' && layaMode !== 'active') return null;
+  const layaThresholds: Partial<LayaSettings['thresholds']> = layaInput?.thresholds ?? {};
+  const laya = {
+    mode: layaMode,
+    checkpoint: typeof layaInput?.checkpoint === 'string' && layaInput.checkpoint.trim() ? layaInput.checkpoint.trim() : DEFAULT_AGENT_SETTINGS.laya!.checkpoint,
+    thresholds: {
+      preExecution: layaThresholds.preExecution ?? DEFAULT_AGENT_SETTINGS.laya!.thresholds.preExecution,
+      postObservation: layaThresholds.postObservation ?? DEFAULT_AGENT_SETTINGS.laya!.thresholds.postObservation,
+      loopRecovery: layaThresholds.loopRecovery ?? DEFAULT_AGENT_SETTINGS.laya!.thresholds.loopRecovery,
+    },
+  } satisfies LayaSettings;
+  if (Object.values(laya.thresholds).some((value) => typeof value !== 'number' || value < 0 || value > 1)) return null;
+
   // Compat: settings antigos sem provider usam o toggle useEmbeddedModels.
   const resolvedProvider: ModelProvider =
     provider ?? (candidate.useEmbeddedModels ? 'embedded' : 'ollama');
@@ -386,6 +407,7 @@ export function coerceSettings(payload: unknown): SettingsState | null {
       action: models.action!,
       planning: models.planning!,
     },
+    laya,
     simulateHuman: candidate.simulateHuman,
     aiControlEnabled: candidate.aiControlEnabled,
     apiKey: resolveKey(candidate.apiKey, settingsCache.apiKey),

@@ -13,6 +13,8 @@ import type { OllamaClient } from './ai/ollama_client';
 import { VisualPerceptionLayer } from './ai/visual_perception';
 import { PageUnderstandingService } from './ai/page_understanding_service';
 import { EmbeddedModels } from './ai/embedded_models';
+import { DecisionGate } from './ai/decision_gate';
+import { LayaDecisionClient } from './ai/laya_client';
 import { t } from './i18n/i18n';
 import {
   settingsCache,
@@ -124,6 +126,8 @@ export interface AgentExtensions {
   pageUnderstanding: PageUnderstandingService;
 
   embeddedModels: EmbeddedModels;
+  layaDecisionClient?: LayaDecisionClient;
+  decisionGate: DecisionGate;
   isBusy: boolean;
 }
 
@@ -440,6 +444,27 @@ async function initialiseAgents(): Promise<void> {
 
   // Inicializar modelos embarcados
   const embeddedModels = new EmbeddedModels({});
+  // The client itself is lightweight and lazy; constructing it in every mode
+  // lets the settings UI enable Laya after startup without rebuilding the
+  // extension graph. The ONNX runtime/model are still not loaded until an
+  // explicit prepare or decision request.
+  const layaDecisionClient = new LayaDecisionClient({
+    cacheDir: path.join(app.getPath('userData'), 'models', 'laya'),
+    onProgress: (event) => {
+      appendSessionLog({ event: 'laya-lifecycle', ...event });
+      console.info('[Laya]', event.state, event.file ?? '', event.received !== undefined ? `${event.received}/${event.total ?? '?'} bytes` : '');
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('laya-progress', event);
+    },
+  });
+  const decisionGate = new DecisionGate(layaDecisionClient, {
+    mode: settingsCache.laya?.mode ?? 'off',
+    thresholds: settingsCache.laya ? {
+      'pre-execution': settingsCache.laya.thresholds.preExecution,
+      'post-observation': settingsCache.laya.thresholds.postObservation,
+      'loop-recovery': settingsCache.laya.thresholds.loopRecovery,
+    } : undefined,
+    onEvent: (event) => appendSessionLog({ event: 'laya-decision', ...event }),
+  });
 
   const localModels = new LocalModels({
     ollamaClient: getActiveModelClient() ?? ollamaClient,
@@ -478,6 +503,8 @@ async function initialiseAgents(): Promise<void> {
     pageUnderstanding,
 
     embeddedModels,
+    layaDecisionClient,
+    decisionGate,
     isBusy: false,
   };
 
@@ -922,6 +949,12 @@ export async function shutdown(): Promise<void> {
   }
   if (newTabService) {
     newTabService.closeAll();
+  }
+
+  if (extensions?.layaDecisionClient) {
+    await extensions.layaDecisionClient.unload().catch((error) => {
+      console.warn('[Main] Error unloading Laya decision model:', error);
+    });
   }
 
   await aiControl.shutdown();

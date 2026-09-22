@@ -153,6 +153,19 @@ describe('settings.coerceSettings', () => {
     expect(result!.provider).toBe('ollama');
     expect(result!.language).toBe('pt-BR');
     expect(result!.models.controller).toBe('m1');
+    expect(result!.laya).toMatchObject({ mode: 'off', checkpoint: 'laya-english' });
+  });
+
+  it('accepts Laya shadow settings and rejects invalid thresholds', () => {
+    const base = {
+      ollamaUrl: 'http://localhost:11434',
+      models: { controller: 'a', perception: 'b', action: 'c', planning: 'd' },
+      simulateHuman: true,
+      aiControlEnabled: false,
+      provider: 'ollama',
+    };
+    expect(coerceSettings({ ...base, laya: { mode: 'shadow', checkpoint: 'laya-english', thresholds: { preExecution: 0.7 } } })!.laya?.mode).toBe('shadow');
+    expect(coerceSettings({ ...base, laya: { mode: 'active', thresholds: { postObservation: 2 } } })).toBeNull();
   });
 
   it('defaults provider to embedded when useEmbeddedModels is set', () => {

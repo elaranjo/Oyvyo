@@ -216,6 +216,37 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     return { success };
   });
 
+  ipcMain.handle('laya-status', async (event) => {
+    const mainWindow = getMainWindow();
+    if (!mainWindow || !validateIpcSender(event.sender, mainWindow.webContents.id)) return { success: false, error: 'UNAUTHORIZED_SENDER' };
+    const laya = getExtensions()?.layaDecisionClient;
+    return laya ? { success: true, state: laya.lifecycle, model: laya.model, version: laya.version } : { success: true, state: 'unavailable' };
+  });
+
+  ipcMain.handle('laya-prepare', async (event) => {
+    const mainWindow = getMainWindow();
+    if (!mainWindow || !validateIpcSender(event.sender, mainWindow.webContents.id)) return { success: false, state: 'unavailable', error: 'UNAUTHORIZED_SENDER' };
+    const laya = getExtensions()?.layaDecisionClient;
+    if (!laya) return { success: false, state: 'unavailable', error: 'Laya is disabled' };
+    return laya.prepare();
+  });
+
+  ipcMain.handle('laya-cancel', async (event) => {
+    const mainWindow = getMainWindow();
+    if (!mainWindow || !validateIpcSender(event.sender, mainWindow.webContents.id)) return { success: false, error: 'UNAUTHORIZED_SENDER' };
+    getExtensions()?.layaDecisionClient?.cancelPrepare();
+    return { success: true };
+  });
+
+  ipcMain.handle('laya-unload', async (event) => {
+    const mainWindow = getMainWindow();
+    if (!mainWindow || !validateIpcSender(event.sender, mainWindow.webContents.id)) return { success: false, state: 'unavailable', error: 'UNAUTHORIZED_SENDER' };
+    const laya = getExtensions()?.layaDecisionClient;
+    if (!laya) return { success: true, state: 'unavailable' };
+    await laya.unload();
+    return { success: true, state: laya.lifecycle };
+  });
+
   // Configurações do agente sincronizadas entre UI e Main Process
   ipcMain.handle('settings-get', async () => {
     return { success: true, settings: getSettingsCache() };

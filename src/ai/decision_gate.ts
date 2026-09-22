@@ -1,0 +1,168 @@
+import type {
+  DecisionAnswer,
+  DecisionClient,
+  DecisionMode,
+  DecisionQuestions,
+  DecisionRequest,
+  DecisionResponse,
+} from './decision_client';
+import { DecisionValidationError, validateDecisionResponse } from './decision_client';
+
+export type DecisionGateName = 'pre-execution' | 'post-observation' | 'loop-recovery';
+export type DecisionBranch = string;
+
+/** Conservative minimum confidence required before enabling active mode. */
+export const ACTIVE_PROMOTION_THRESHOLDS = Object.freeze({
+  minConfidence: 0.9,
+  maxFallbackRate: 0.05,
+  maxDisagreementRate: 0.1,
+});
+
+export interface DecisionGateOptions {
+  mode?: DecisionMode;
+  thresholds?: Partial<Record<DecisionGateName, number>>;
+  timeoutMs?: number;
+  failureLimit?: number;
+  onEvent?: (event: DecisionGateEvent) => void;
+}
+
+export interface DecisionGateRequest {
+  gate: DecisionGateName;
+  state: string | Record<string, unknown>;
+  questions: DecisionQuestions;
+  fallback: DecisionBranch;
+  allowedBranches: readonly DecisionBranch[];
+}
+
+export interface DecisionGateEvent {
+  gate: DecisionGateName;
+  proposedBranch?: DecisionBranch;
+  effectiveBranch: DecisionBranch;
+  confidence?: number;
+  threshold: number;
+  latencyMs: number;
+  model?: string;
+  version?: string;
+  applied: boolean;
+  reason: 'off' | 'shadow' | 'applied' | 'defer' | 'invalid' | 'timeout' | 'error' | 'circuit-open';
+}
+
+export interface DecisionGateResult {
+  effectiveBranch: DecisionBranch;
+  proposedBranch?: DecisionBranch;
+  response?: DecisionResponse;
+  applied: boolean;
+  reason: DecisionGateEvent['reason'];
+}
+
+function firstAnswer(response: DecisionResponse): DecisionAnswer | undefined {
+  return Object.values(response.answers)[0];
+}
+
+function answerBranch(answer: DecisionAnswer | undefined): { branch?: string; confidence?: number } {
+  if (!answer) return {};
+  if (answer.type === 'choice') return { branch: answer.choice, confidence: answer.confidence };
+  return { confidence: answer.confidence };
+}
+
+function abortAfter(timeoutMs: number, parent?: AbortSignal): { signal: AbortSignal; dispose: () => void } {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  const abort = () => controller.abort();
+  parent?.addEventListener('abort', abort, { once: true });
+  return {
+    signal: controller.signal,
+    dispose: () => {
+      clearTimeout(timeout);
+      parent?.removeEventListener('abort', abort);
+    },
+  };
+}
+
+export class DecisionGate {
+  private readonly mode: DecisionMode;
+  private readonly thresholds: Record<DecisionGateName, number>;
+  private readonly timeoutMs: number;
+  private readonly failureLimit: number;
+  private failures = 0;
+  private readonly onEvent?: (event: DecisionGateEvent) => void;
+
+  constructor(private readonly client: DecisionClient | undefined, options: DecisionGateOptions = {}) {
+    this.mode = options.mode ?? 'off';
+    this.thresholds = {
+      'pre-execution': options.thresholds?.['pre-execution'] ?? 0.8,
+      'post-observation': options.thresholds?.['post-observation'] ?? 0.85,
+      'loop-recovery': options.thresholds?.['loop-recovery'] ?? 0.9,
+    };
+    this.timeoutMs = options.timeoutMs ?? 250;
+    this.failureLimit = Math.max(1, options.failureLimit ?? 3);
+    this.onEvent = options.onEvent;
+  }
+
+  public async evaluate(request: DecisionGateRequest, signal?: AbortSignal): Promise<DecisionGateResult> {
+    const threshold = this.thresholds[request.gate];
+    if (this.mode === 'off' || !this.client) return this.finish(request, threshold, request.fallback, false, 'off');
+    if (this.failures >= this.failureLimit) return this.finish(request, threshold, request.fallback, false, 'circuit-open');
+
+    const timer = abortAfter(this.timeoutMs, signal);
+    const started = Date.now();
+    const decisionRequest: DecisionRequest = {
+      gate: request.gate,
+      state: request.state,
+      questions: request.questions,
+      instructionLanguage: 'en',
+      signal: timer.signal,
+    };
+    try {
+      const response = validateDecisionResponse(decisionRequest, await this.client.decide(decisionRequest));
+      const extracted = answerBranch(firstAnswer(response));
+      const valid = Boolean(extracted.branch && request.allowedBranches.includes(extracted.branch) && (extracted.confidence ?? 0) >= threshold);
+      this.failures = 0;
+      if (!valid) return this.finish(request, threshold, request.fallback, false, 'defer', response, extracted.branch, extracted.confidence, Date.now() - started);
+      if (this.mode === 'shadow') return this.finish(request, threshold, request.fallback, false, 'shadow', response, extracted.branch, extracted.confidence, Date.now() - started);
+      return this.finish(request, threshold, extracted.branch!, true, 'applied', response, extracted.branch, extracted.confidence, Date.now() - started);
+    } catch (error) {
+      this.failures += 1;
+      const reason = timer.signal.aborted ? 'timeout' : error instanceof DecisionValidationError ? 'invalid' : 'error';
+      return this.finish(request, threshold, request.fallback, false, reason, undefined, undefined, undefined, Date.now() - started);
+    } finally {
+      timer.dispose();
+    }
+  }
+
+  private finish(
+    request: DecisionGateRequest,
+    threshold: number,
+    effectiveBranch: DecisionBranch,
+    applied: boolean,
+    reason: DecisionGateEvent['reason'],
+    response?: DecisionResponse,
+    proposedBranch?: DecisionBranch,
+    confidence?: number,
+    latencyMs = 0,
+  ): DecisionGateResult {
+    this.onEvent?.({ gate: request.gate, proposedBranch, effectiveBranch, confidence, threshold, latencyMs, model: response?.model, version: response?.version, applied, reason });
+    return { effectiveBranch, proposedBranch, response, applied, reason };
+  }
+
+  public async unload(): Promise<void> {
+    await this.client?.unload?.();
+  }
+}
+
+export function sanitizeDecisionState(input: Record<string, unknown>, maxChars = 12_000): Record<string, unknown> {
+  const sensitive = /password|passphrase|token|secret|credential|cookie|authorization|api[-_]?key/i;
+  const scrub = (value: unknown, key = ''): unknown => {
+    if (sensitive.test(key)) return '[REDACTED]';
+    if (typeof value === 'string') return value.length > 2_000 ? `${value.slice(0, 2_000)}…` : value;
+    if (Array.isArray(value)) return value.slice(0, 20).map((item) => scrub(item));
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(Object.entries(value as Record<string, unknown>).slice(0, 40).map(([childKey, childValue]) => [childKey, scrub(childValue, childKey)]));
+    }
+    return value;
+  };
+  const sanitized = scrub(input) as Record<string, unknown>;
+  const serialized = JSON.stringify(sanitized);
+  if (serialized.length <= maxChars) return sanitized;
+  return { truncated: true, state: serialized.slice(0, Math.max(0, maxChars - 32)) };
+}

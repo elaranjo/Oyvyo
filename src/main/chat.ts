@@ -241,6 +241,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
         isCancelled: () => cancellationToken.isCancelled,
         actionAgent: extensions?.actionAgent ?? null,
         pageUnderstanding: extensions.pageUnderstanding,
+        decisionGate: extensions.decisionGate,
         log: (entry) => chatRuntime.appendSessionLog(entry),
         progress: (event) => {
           getBridge()?.broadcast({ type: 'status', progress: event });

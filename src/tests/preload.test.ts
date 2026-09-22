@@ -101,6 +101,15 @@ describe('preload', () => {
 
     await exposed.downloadEmbeddedModel('qwen2-vl-2b');
     expect(invokeMock).toHaveBeenCalledWith('embedded-model-download', 'qwen2-vl-2b');
+
+    await exposed.getLayaStatus();
+    expect(invokeMock).toHaveBeenCalledWith('laya-status');
+    await exposed.prepareLaya();
+    expect(invokeMock).toHaveBeenCalledWith('laya-prepare');
+    await exposed.cancelLayaPreparation();
+    expect(invokeMock).toHaveBeenCalledWith('laya-cancel');
+    await exposed.unloadLaya();
+    expect(invokeMock).toHaveBeenCalledWith('laya-unload');
   });
 
   it('settings methods invoke the correct channels', async () => {

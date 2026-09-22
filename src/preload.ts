@@ -54,6 +54,15 @@ contextBridge.exposeInMainWorld('electronBrowser', {
     ipcRenderer.on('embedded-model-progress', handler);
     return () => ipcRenderer.removeListener('embedded-model-progress', handler);
   },
+  getLayaStatus: () => ipcRenderer.invoke('laya-status'),
+  onLayaProgress: (callback: (data: any) => void) => {
+    const handler = (_event: any, data: any) => callback(data);
+    ipcRenderer.on('laya-progress', handler);
+    return () => ipcRenderer.removeListener('laya-progress', handler);
+  },
+    prepareLaya: () => ipcRenderer.invoke('laya-prepare'),
+    cancelLayaPreparation: () => ipcRenderer.invoke('laya-cancel'),
+    unloadLaya: () => ipcRenderer.invoke('laya-unload'),
 
   // Agent Settings (LLM configuration)
   getSettings: () => ipcRenderer.invoke('settings-get'),
@@ -272,6 +281,3 @@ ipcRenderer.on('open-downloads-modal', () => {
 ipcRenderer.on('navigation:focus-location', () => {
   window.dispatchEvent(new CustomEvent('navigation:focus-location'));
 });
-
-
-
