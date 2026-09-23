@@ -240,6 +240,18 @@ export class EmbeddedModels implements ModelClient {
     return this.isInitialized;
   }
 
+  /**
+   * Garante que o modelo esteja carregado na memória.
+   * Se já estiver inicializado, retorna imediatamente true.
+   */
+  public async ensureReady(): Promise<boolean> {
+    if (this.isInitialized && this.model) {
+      this.touchActivity();
+      return true;
+    }
+    return this.initialize();
+  }
+
   public getIsInitialized(): boolean {
     return this.isInitialized;
   }

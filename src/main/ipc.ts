@@ -247,6 +247,70 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     return { success: true, state: laya.lifecycle };
   });
 
+  // Ciclo de vida dos modelos vinculado à abertura/fechamento do chat
+  let chatCooldownTimer: NodeJS.Timeout | null = null;
+  const CHAT_COOLDOWN_MS = 60_000;
+
+  ipcMain.handle('agent-chat-open-state', async (event, isOpen: boolean) => {
+    const mainWindow = getMainWindow();
+    if (!mainWindow || !validateIpcSender(event.sender, mainWindow.webContents.id)) {
+      return { success: false, error: 'UNAUTHORIZED_SENDER' };
+    }
+
+    const extensions = getExtensions();
+    if (!extensions) return { success: true };
+
+    if (isOpen) {
+      if (chatCooldownTimer) {
+        clearTimeout(chatCooldownTimer);
+        chatCooldownTimer = null;
+        console.log('[Main/IPC] 💬 Chat do agente reaberto. Cooldown de descarregamento cancelado.');
+      }
+
+      console.log('[Main/IPC] 🚀 Chat aberto: aquecendo modelos em background (Qwen3-VL & Laya)...');
+
+      if (extensions.embeddedModels) {
+        extensions.embeddedModels.ensureReady().catch((err) => {
+          console.warn('[Main/IPC] Aviso ao pré-aquecer Qwen3-VL:', err);
+        });
+      }
+
+      if (extensions.layaDecisionClient) {
+        extensions.layaDecisionClient.prepare().catch((err) => {
+          console.warn('[Main/IPC] Aviso ao pré-aquecer Laya:', err);
+        });
+      }
+
+      return { success: true, state: 'warming' };
+    } else {
+      if (chatCooldownTimer) {
+        clearTimeout(chatCooldownTimer);
+      }
+      console.log('[Main/IPC] 💬 Chat fechado: iniciando cooldown de 60s para descarregar modelos.');
+      chatCooldownTimer = setTimeout(async () => {
+        chatCooldownTimer = null;
+        console.log('[Main/IPC] ⏱️ 60s de chat fechado atingidos. Descarregando modelos da memória...');
+        try {
+          if (extensions.embeddedModels) {
+            await extensions.embeddedModels.unload();
+          }
+        } catch (err) {
+          console.warn('[Main/IPC] Erro ao descarregar modelos embarcados após cooldown:', err);
+        }
+
+        try {
+          if (extensions.layaDecisionClient) {
+            await extensions.layaDecisionClient.unload();
+          }
+        } catch (err) {
+          console.warn('[Main/IPC] Erro ao descarregar Laya após cooldown:', err);
+        }
+      }, CHAT_COOLDOWN_MS);
+
+      return { success: true, state: 'cooldown_scheduled' };
+    }
+  });
+
   // Configurações do agente sincronizadas entre UI e Main Process
   ipcMain.handle('settings-get', async () => {
     return { success: true, settings: getSettingsCache() };

@@ -57,6 +57,7 @@ declare global {
             onEmbeddedModelProgress?: (callback: (data: { percentage: number; status: string }) => void) => () => void;
             getSettings: () => Promise<{ success: boolean; settings?: any; error?: string }>;
             updateSettings: (settings: any) => Promise<{ success: boolean; settings?: any; error?: string }>;
+            setChatOpen?: (isOpen: boolean) => Promise<{ success: boolean }>;
 
             // Browser Default Settings & Profiles
             getBrowserSettings?: () => Promise<{ success: boolean; settings?: BrowserDefaultSettings; error?: string }>;

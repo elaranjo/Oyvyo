@@ -593,7 +593,15 @@ export const App: React.FC = () => {
     };
   }, [openChat, openSettings]);
 
-  // ... (Load messages effect) ...
+  // Sincronizar estado de abertura do chat com o backend para aquecimento/cooldown dos modelos
+  useEffect(() => {
+    const isChatOpen = isPanelOpen && panelView === 'chat';
+    if (window.electronBrowser?.setChatOpen) {
+      window.electronBrowser.setChatOpen(isChatOpen).catch((err) => {
+        console.warn('[UI] Falha ao sincronizar estado de abertura do chat:', err);
+      });
+    }
+  }, [isPanelOpen, panelView]);
 
   // Handle panel resizing
   useEffect(() => {

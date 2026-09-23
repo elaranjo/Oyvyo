@@ -948,6 +948,12 @@ export async function shutdown(): Promise<void> {
     newTabService.closeAll();
   }
 
+  if (extensions?.embeddedModels) {
+    await extensions.embeddedModels.unload().catch((error) => {
+      console.warn('[Main] Error unloading embedded models:', error);
+    });
+  }
+
   if (extensions?.layaDecisionClient) {
     await extensions.layaDecisionClient.unload().catch((error) => {
       console.warn('[Main] Error unloading Laya decision model:', error);

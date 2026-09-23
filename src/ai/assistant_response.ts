@@ -1231,8 +1231,11 @@ export async function runAssistantInteraction(options: {
   const executedCommandSigs = new Set<string>();
   const stepFailureCounts = new Map<number, number>();
 
+  const promptWantsVision = /\b(imagem|foto|gráfico|grafico|figura|canvas|desenho|print|printscreen|screenshot|leia a imagem)\b/i.test(prompt);
+  let forceVisualObservation = promptWantsVision;
+
   // Estado atual da página para continuar o plano ou reforçar tentativas.
-  const buildPageContextBlock = async (includeFallbackReferences = false): Promise<string> => {
+  const buildPageContextBlock = async (includeFallbackReferences = false, forceVisual = false): Promise<string> => {
     let ctx = '';
     let visualObservationDone = false;
     let scrollMetrics: ScrollMetrics | null = null;
@@ -1241,9 +1244,59 @@ export async function runAssistantInteraction(options: {
       scrollMetrics = await fetchScrollMetrics(deps.browserManager as any);
     }
 
-    // 1. Rota Primária: Visão Computacional / VLM
-    if (useLocalModels) {
+    const shouldRunVision = Boolean(forceVisual || forceVisualObservation);
+    if (forceVisualObservation) {
+      forceVisualObservation = false;
+    }
+
+    // 1. Rota Primária: DOM Scraping e Entendimento Semântico Ultra-rápido (~15ms)
+    let pageSnapshot = null;
+    let markedElements: any[] = [];
+    if (!shouldRunVision && deps.pageUnderstanding) {
       try {
+        pageSnapshot = await deps.pageUnderstanding.capture();
+        if (pageSnapshot) {
+          ctx += `${deps.pageUnderstanding.toContext(pageSnapshot)}\n`;
+        }
+      } catch (error) {
+        console.warn('[AssistantResponse] Falha no entendimento semântico da página:', error);
+      }
+    }
+
+    const vp = (deps.actionAgent as any)?.visualPerception ?? (deps.localModels as any)?.visualPerception;
+    if (!shouldRunVision && vp && typeof vp.markInteractiveElements === 'function') {
+      try {
+        markedElements = await vp.markInteractiveElements({ renderMarkers: false });
+        if (Array.isArray(markedElements) && markedElements.length > 0) {
+          ctx += '\n[CONTROLES INTERATIVOS IDENTIFICADOS NA PÁGINA (GROUNDING DIRETO)]:\nREGRA DE OURO PARA CLIQUES: Use SEMPRE {"type":"clickId","data":{"id":N}} com o ID abaixo para clicar no elemento com precisão:\n';
+          markedElements.forEach((el: any) => {
+            const markerId = Number.isInteger(el.id) ? el.id : Number(el.text);
+            const rawLabel = (el.text && String(el.text) !== String(markerId) ? el.text : '') || el.ariaLabel || el.placeholder || el.name || '';
+            const label = rawLabel ? ` "${rawLabel.slice(0, 60)}"` : '';
+            const coords = el.location ? ` em (x: ${Math.round(el.location.x + el.location.width / 2)}, y: ${Math.round(el.location.y + el.location.height / 2)})` : (el.center ? ` em (x: ${Math.round(el.center.x)}, y: ${Math.round(el.center.y)})` : '');
+            const kind = el.editable ? 'campo editável' : (el.role === 'button' || el.type === 'button' || el.semanticHint === 'submit' ? 'botão' : (el.role === 'link' || el.type === 'a' ? 'link' : 'controle'));
+            const state = [el.editable ? 'editável' : '', el.disabled ? 'desabilitado' : ''].filter(Boolean).join(', ');
+            const stateStr = state ? ` [${state}]` : '';
+            ctx += `- [ID ${Number.isInteger(markerId) ? markerId : '?'}] ${kind}${label}${coords}${stateStr}\n`;
+          });
+        }
+      } catch (error) {
+        console.warn('[AssistantResponse] Falha ao marcar elementos interativos:', error);
+      }
+    }
+
+    const hasRichDom = Boolean(
+      pageSnapshot && (
+        (pageSnapshot.fullText && pageSnapshot.fullText.trim().length > 20) ||
+        (Array.isArray(markedElements) && markedElements.length > 0)
+      )
+    );
+
+    // 2. Rota Secundária: Visão Multimodal / VLM (Qwen3-VL) sob demanda
+    // Acionada apenas quando a visão é forçada (escalação/Lupa/retry) ou se o DOM estiver vazio/canvas
+    if ((shouldRunVision || !hasRichDom) && useLocalModels) {
+      try {
+        console.log('[AssistantResponse] 👁️ Ativando percepção visual sob demanda (Qwen3-VL)...');
         const analysis = await localModels.analyzePageContent();
         if (analysis && (analysis.description || (Array.isArray(analysis.elements) && analysis.elements.length > 0))) {
           if (!scrollMetrics && analysis.scrollInfo) {
@@ -1253,7 +1306,7 @@ export async function runAssistantInteraction(options: {
           ctx += 'IMPORTANTE: Navegação 100% visual via visão computacional, mouse e teclado virtuais. Interaja observando a imagem/tela e indicando as coordenadas (x, y) de cada controle.\n';
 
           if (Array.isArray(analysis.elements) && analysis.elements.length > 0) {
-            ctx += '\n[CONTROLES VISUAIS IDENTIFICADOS NA TELA]:\nREGRA DE OURO PARA CLIQUES: Se o controle desejado (botão, card, aba, link) constar nesta lista, use SEMPRE {"type":"clickId","data":{"id":N}} ou as coordenadas exatas informadas abaixo. Isso evita erros de clique fora da área do botão.\n';
+            ctx += '\n[CONTROLES VISUAIS IDENTIFICADOS NA TELA]:\nREGRA DE OURO PARA CLIQUES: Se o controle desejado constar nesta lista, use SEMPRE {"type":"clickId","data":{"id":N}} ou as coordenadas exatas informadas abaixo:\n';
             analysis.elements.forEach((el: any) => {
               const markerId = Number.isInteger(el.id) ? el.id : Number(el.text);
               const rawLabel = (el.text && String(el.text) !== String(markerId) ? el.text : '') || el.ariaLabel || el.placeholder || el.name || '';
@@ -1269,12 +1322,11 @@ export async function runAssistantInteraction(options: {
           hasLocalVisualGrounding = true;
         }
       } catch (error) {
-        console.warn('[AssistantResponse] Falha na percepção visual; acionando fallback de entendimento da página:', error);
+        console.warn('[AssistantResponse] Falha na percepção visual sob demanda:', error);
       }
     }
 
-    // 2. Rota de Fallback: Apenas se a visão falhou ou se o modelo é puramente textual
-    if (!visualObservationDone && deps.pageUnderstanding) {
+    if (!visualObservationDone && !pageSnapshot && deps.pageUnderstanding) {
       try {
         const snapshot = await deps.pageUnderstanding.capture();
         if (snapshot) ctx += `${deps.pageUnderstanding.toContext(snapshot)}\n`;
@@ -1798,6 +1850,7 @@ Assistant:`;
           }
           if (recoveryDecision.applied && recoveryDecision.effectiveBranch === 'escalate_to_visual') {
             console.log('[AssistantResponse] 👁️ Gate Laya determinou escalação para percepção visual (Qwen3-VL)');
+            forceVisualObservation = true;
             promptForAttempt = `${cleanedContinuationBase}\n\nO gate de decisão escalou para inspeção visual. Inspecione visualmente o screenshot da página e retorne um comando de clique com coordenadas físicas exatas [x, y] para destravar a interação.\n\nAssistant:`;
             attempt = 0;
             continue;
@@ -1841,7 +1894,8 @@ Assistant:`;
 
         const isIdRelated = failedVerifications.includes('ID') || summary.includes('ID') || summary.includes('clickId') || summary.includes('Visual element') || Boolean(stateInterrupted);
         const useFallbackReferences = isIdRelated || attempt + 1 >= 2;
-        const refreshedPageContext = await buildPageContextBlock(useFallbackReferences);
+        const useVisualInspection = Boolean(lastAttemptCoordinates) || attempt + 1 >= 3;
+        const refreshedPageContext = await buildPageContextBlock(useFallbackReferences, useVisualInspection);
         promptForAttempt = buildRetryPrompt(
           cleanedContinuationBase,
           attempt + 1,

@@ -150,25 +150,90 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
       return failChat('Interação cancelada pelo usuário.');
     }
 
-    // Analisar a página atual usando modelos locais (percepção visual primária)
-    let pageAnalysis = null;
+    // Verificar se o usuário solicitou explicitamente análise visual/gráfico/imagem
+    const userWantsVision = /\b(imagem|foto|gráfico|grafico|figura|canvas|desenho|print|printscreen|screenshot|leia a imagem)\b/i.test(text);
 
-    try {
-      pageAnalysis = await extensions.localModels.analyzePageContent();
-      if (cancellationToken.isCancelled) {
-        return failChat('Interação cancelada pelo usuário.');
+    let pageContext = `URL atual: ${url}\n`;
+
+    // Rota Primária: DOM Scraping e Entendimento Semântico Ultra-rápido (~15ms)
+    let pageUnderstanding = null;
+    let markedElements: any[] = [];
+    const vp = (extensions?.actionAgent as any)?.visualPerception ?? (extensions?.localModels as any)?.visualPerception;
+    if (!userWantsVision && extensions.pageUnderstanding) {
+      try {
+        pageUnderstanding = await extensions.pageUnderstanding.capture();
+        if (vp && typeof vp.markInteractiveElements === 'function') {
+          markedElements = await vp.markInteractiveElements({ renderMarkers: false });
+        }
+      } catch (err) {
+        console.warn('[Chat] Falha na extração de DOM semântico; caindo para percepção visual:', err);
       }
+    }
 
-      // Update text to show progress
-      if (mainWindow) {
-        assistantMessage.text = t('analyzing.visual', undefined, settingsCache.language as any);
-        mainWindow.webContents.send('tab-messages-updated', {
-          tabId: tab.id,
-          messages: tab.messages,
+    const hasRichDom = Boolean(
+      pageUnderstanding && (
+        (pageUnderstanding.fullText && pageUnderstanding.fullText.trim().length > 30) ||
+        (Array.isArray(markedElements) && markedElements.length > 0)
+      )
+    );
+
+    // Se temos DOM rico e o usuário não pediu visão, usamos a rota leve e veloz
+    if (hasRichDom && pageUnderstanding) {
+      pageContext += `\n${extensions.pageUnderstanding.toContext(pageUnderstanding)}\n`;
+      if (Array.isArray(markedElements) && markedElements.length > 0) {
+        pageContext += `\nCONTROLES INTERATIVOS IDENTIFICADOS NA PÁGINA (GROUNDING DIRETO):\nREGRA DE OURO PARA CLIQUES: Use SEMPRE {"type":"clickId","data":{"id":N}} com o ID abaixo para clicar no elemento com precisão:\n`;
+        markedElements.forEach((el: any) => {
+          const markerId = Number.isInteger(el.id) ? el.id : Number(el.text);
+          const rawLabel = (el.text && String(el.text) !== String(markerId) ? el.text : '') || el.ariaLabel || el.placeholder || el.name || '';
+          const label = rawLabel ? ` "${rawLabel.slice(0, 60)}"` : '';
+          const coords = el.location ? ` em (x: ${Math.round(el.location.x + el.location.width / 2)}, y: ${Math.round(el.location.y + el.location.height / 2)})` : (el.center ? ` em (x: ${Math.round(el.center.x)}, y: ${Math.round(el.center.y)})` : '');
+          const kind = el.editable ? 'campo editável' : (el.role === 'button' || el.type === 'button' || el.semanticHint === 'submit' ? 'botão' : (el.role === 'link' || el.type === 'a' ? 'link' : 'controle'));
+          const state = [el.editable ? 'editável' : '', el.disabled ? 'desabilitado' : ''].filter(Boolean).join(', ');
+          const stateStr = state ? ` [${state}]` : '';
+          pageContext += `- [ID ${markerId}] ${kind}${label}${coords}${stateStr}\n`;
         });
       }
-    } catch (error) {
-      console.error('[Chat] Error analyzing visual page content:', error);
+    } else {
+      // Rota Secundária: Visão Multimodal Pesada (Qwen3-VL) sob demanda
+      // Acionada apenas quando o usuário pediu visão ou quando o DOM está vazio/canvas
+      let pageAnalysis = null;
+      try {
+        if (mainWindow) {
+          assistantMessage.text = t('analyzing.visual', undefined, settingsCache.language as any);
+          mainWindow.webContents.send('tab-messages-updated', {
+            tabId: tab.id,
+            messages: tab.messages,
+          });
+        }
+        pageAnalysis = await extensions.localModels.analyzePageContent();
+        if (cancellationToken.isCancelled) {
+          return failChat('Interação cancelada pelo usuário.');
+        }
+      } catch (error) {
+        console.error('[Chat] Error analyzing visual page content:', error);
+      }
+
+      if (pageAnalysis && (pageAnalysis.description || (pageAnalysis.elements && pageAnalysis.elements.length > 0))) {
+        const visualDescription = pageAnalysis.description
+          .replace(/\b(?:marker|marcador)\s*#?\s*\[?\d+\]?/gi, 'controle visual identificado')
+          .replace(/\b(?:clickId|visual\s*id)\s*[:=]?\s*\d+/gi, 'referência visual');
+        pageContext += `\nBEGIN_VISUAL_PAGE_OBSERVATION\n${visualDescription}\nEND_VISUAL_PAGE_OBSERVATION\n`;
+        pageContext += 'IMPORTANTE: Navegação visual via coordenadas (x, y) de cada controle.\n';
+
+        if (pageAnalysis.elements && pageAnalysis.elements.length > 0) {
+          pageContext += `\nCONTROLES VISUAIS IDENTIFICADOS NA TELA:\n`;
+          pageAnalysis.elements.forEach((el: any) => {
+            const markerId = Number.isInteger(el.id) ? el.id : Number(el.text);
+            const rawLabel = (el.text && String(el.text) !== String(markerId) ? el.text : '') || el.ariaLabel || el.placeholder || el.name || '';
+            const label = rawLabel ? ` "${rawLabel.slice(0, 60)}"` : '';
+            const coords = el.location ? ` em (x: ${Math.round(el.location.x + el.location.width / 2)}, y: ${Math.round(el.location.y + el.location.height / 2)})` : '';
+            const kind = el.editable ? 'campo editável' : (el.role === 'button' || el.type === 'button' || el.semanticHint === 'submit' ? 'botão' : (el.role === 'link' || el.type === 'a' ? 'link' : 'controle'));
+            const state = [el.editable ? 'editável' : '', el.disabled ? 'desabilitado' : ''].filter(Boolean).join(', ');
+            const stateStr = state ? ` [${state}]` : '';
+            pageContext += `- [ID ${markerId}] ${kind}${label}${coords}${stateStr}\n`;
+          });
+        }
+      }
     }
 
     // Build chat history for context
@@ -180,46 +245,6 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
         role: msg.role,
         content: msg.text,
       }));
-
-    // Adicionar contexto da página ao prompt (Prioridade: Visão Computacional. Fallback: DOM Parsing)
-    let pageContext = `URL atual: ${url}\n`;
-    const hasVisualEvidence = Boolean(pageAnalysis && (pageAnalysis.description || (pageAnalysis.elements && pageAnalysis.elements.length > 0)));
-
-    if (hasVisualEvidence && pageAnalysis) {
-      const visualDescription = pageAnalysis.description
-        .replace(/\b(?:marker|marcador)\s*#?\s*\[?\d+\]?/gi, 'controle visual identificado')
-        .replace(/\b(?:clickId|visual\s*id)\s*[:=]?\s*\d+/gi, 'referência visual');
-      pageContext += `\nBEGIN_VISUAL_PAGE_OBSERVATION\n${visualDescription}\nEND_VISUAL_PAGE_OBSERVATION\n`;
-      pageContext += 'IMPORTANTE: Navegação 100% visual via visão computacional, mouse e teclado virtuais. Interaja observando a tela e indicando as coordenadas (x, y) de cada controle.\n';
-
-      if (pageAnalysis.elements && pageAnalysis.elements.length > 0) {
-        pageContext += `\nCONTROLES VISUAIS IDENTIFICADOS NA TELA (use as coordenadas x,y reais para direcionar o mouse com precisão):\n`;
-        pageAnalysis.elements.forEach((el) => {
-          const markerId = Number.isInteger(el.id) ? el.id : Number(el.text);
-          const rawLabel = (el.text && String(el.text) !== String(markerId) ? el.text : '') || el.ariaLabel || el.placeholder || el.name || '';
-          const label = rawLabel ? ` "${rawLabel.slice(0, 60)}"` : '';
-          const coords = el.location ? ` em (x: ${Math.round(el.location.x + el.location.width / 2)}, y: ${Math.round(el.location.y + el.location.height / 2)})` : '';
-          const kind = el.editable ? 'campo editável' : (el.role === 'button' || el.type === 'button' || el.semanticHint === 'submit' ? 'botão' : (el.role === 'link' || el.type === 'a' ? 'link' : 'controle'));
-          const state = [el.editable ? 'editável' : '', el.disabled ? 'desabilitado' : ''].filter(Boolean).join(', ');
-          const stateStr = state ? ` [${state}]` : '';
-          pageContext += `- [ID ${markerId}] ${kind}${label}${coords}${stateStr}\n`;
-        });
-      }
-    } else {
-      // Fallback para modelos sem capacidade de visão ou falha na captura visual
-      try {
-        if (cancellationToken.isCancelled) {
-          return failChat('Interação cancelada pelo usuário.');
-        }
-        const pageUnderstanding = await extensions.pageUnderstanding.capture();
-        if (pageUnderstanding) {
-          pageContext += `\n${extensions.pageUnderstanding.toContext(pageUnderstanding)}\n`;
-        }
-      } catch (error) {
-        console.warn('[Chat] Falha no fallback de entendimento da página:', error);
-      }
-    }
-
 
     // Prepare prompt with system instructions and chat history
     const systemPrompt = buildSystemPrompt();

@@ -124,4 +124,14 @@ describe('EmbeddedModels', () => {
     expect(elements[0].pixelRect.y).toBe(Math.round((500 / 1000) * 1080));
     expect(elements[0].pixelRect.x).toBe(Math.round((250 / 1000) * 1920));
   });
+
+  it('supports ensureReady() idempotently and respects task pinning', async () => {
+    const instance = makeInstance(os.tmpdir());
+    await expect(instance.ensureReady()).resolves.toBe(false);
+
+    instance.pinActiveTask();
+    instance.touchActivity();
+    instance.unpinActiveTask();
+    expect(instance.isReady).toBe(false);
+  });
 });

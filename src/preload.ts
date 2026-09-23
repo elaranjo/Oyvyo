@@ -67,6 +67,7 @@ contextBridge.exposeInMainWorld('electronBrowser', {
   // Agent Settings (LLM configuration)
   getSettings: () => ipcRenderer.invoke('settings-get'),
   updateSettings: (settings: any) => ipcRenderer.invoke('settings-update', settings),
+  setChatOpen: (isOpen: boolean) => ipcRenderer.invoke('agent-chat-open-state', isOpen),
 
   // Browser Default Settings & Profiles
   getBrowserSettings: () => ipcRenderer.invoke('browser-settings-get'),
