@@ -29,8 +29,8 @@ describe('EmbeddedModels', () => {
     const qwen = DEFAULT_EMBEDDED_MODELS['qwen3-vl-2b'];
     expect(qwen).toBeDefined();
     expect(qwen.isMultimodal).toBe(true);
-    expect(qwen.modelFilename).toBe('qwen3-vl-2b-instruct-ud-iq4_xs.gguf');
-    expect(qwen.mmprojFilename).toBe('mmproj-qwen3-vl-2b-instruct-f16.gguf');
+    expect(qwen.modelFilename).toBe('qwen3-vl-2b-instruct-iq4_xs.gguf');
+    expect(qwen.mmprojFilename).toBe('mmproj-f16.gguf');
   });
 
   it('supports unload() cleanly and resets lifecycle state', async () => {
@@ -47,11 +47,11 @@ describe('EmbeddedModels', () => {
       expect(instance.getModelStatus('qwen3-vl-2b')).toBe('missing');
 
       // Create base model only -> partial
-      fs.writeFileSync(path.join(dir, 'qwen3-vl-2b-instruct-ud-iq4_xs.gguf'), '');
+      fs.writeFileSync(path.join(dir, 'qwen3-vl-2b-instruct-iq4_xs.gguf'), '');
       expect(instance.getModelStatus('qwen3-vl-2b')).toBe('partial');
 
       // Create mmproj too -> installed
-      fs.writeFileSync(path.join(dir, 'mmproj-qwen3-vl-2b-instruct-f16.gguf'), '');
+      fs.writeFileSync(path.join(dir, 'mmproj-f16.gguf'), '');
       expect(instance.getModelStatus('qwen3-vl-2b')).toBe('installed');
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });

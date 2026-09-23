@@ -97,12 +97,12 @@ export const DEFAULT_EMBEDDED_MODELS: Record<string, EmbeddedModelConfig> = {
     name: 'Qwen3-VL 2B Instruct (IQ4_XS)',
     description: 'Agente visual e espacial de alta acurácia com detecção nativa de coordenadas e OCR fino',
     isMultimodal: true,
-    modelUrl: 'https://huggingface.co/unsloth/Qwen3-VL-2B-Instruct-GGUF/resolve/main/Qwen3-VL-2B-Instruct-UD-IQ4_XS.gguf',
-    modelFilename: 'qwen3-vl-2b-instruct-ud-iq4_xs.gguf',
-    modelSizeApproxBytes: 1_250_000_000,
-    mmprojUrl: 'https://huggingface.co/unsloth/Qwen3-VL-2B-Instruct-GGUF/resolve/main/mmproj-Qwen3-VL-2B-Instruct-f16.gguf',
-    mmprojFilename: 'mmproj-qwen3-vl-2b-instruct-f16.gguf',
-    mmprojSizeApproxBytes: 450_000_000,
+    modelUrl: 'https://huggingface.co/unsloth/Qwen3-VL-2B-Instruct-GGUF/resolve/main/Qwen3-VL-2B-Instruct-IQ4_XS.gguf',
+    modelFilename: 'qwen3-vl-2b-instruct-iq4_xs.gguf',
+    modelSizeApproxBytes: 1_010_000_000,
+    mmprojUrl: 'https://huggingface.co/unsloth/Qwen3-VL-2B-Instruct-GGUF/resolve/main/mmproj-F16.gguf',
+    mmprojFilename: 'mmproj-f16.gguf',
+    mmprojSizeApproxBytes: 819_000_000,
   },
 };
 
