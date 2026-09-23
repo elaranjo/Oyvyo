@@ -100,6 +100,7 @@ describe('Page State Watcher and Dynamic Course Correction', () => {
         browserManager: mockBrowserManager as any,
         log: vi.fn(),
         navigationTimeoutMs: 1,
+        limits: { maxCommandsPerRound: 5 },
       },
     });
 

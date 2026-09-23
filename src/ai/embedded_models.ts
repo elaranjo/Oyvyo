@@ -127,19 +127,45 @@ export class EmbeddedModels implements ModelClient {
   private inactivityTimer: NodeJS.Timeout | null = null;
   private readonly INACTIVITY_UNLOAD_MS = 60_000;
 
+  private isTaskActive = false;
+
   constructor(options: EmbeddedModelOptions) {
     this.modelsDir = options.modelsDir ?? this.defaultModelsDir();
     this.onDownloadProgress = options.onDownloadProgress;
   }
 
   /**
+   * Marca o início de uma tarefa do agente, impedindo que o modelo seja descarregado
+   * por inatividade enquanto o plano/passos estiverem em andamento.
+   */
+  public pinActiveTask(): void {
+    this.isTaskActive = true;
+    if (this.inactivityTimer) {
+      clearTimeout(this.inactivityTimer);
+      this.inactivityTimer = null;
+    }
+  }
+
+  /**
+   * Marca o fim de uma tarefa do agente, liberando o timer de inatividade (cooldown de 60s).
+   */
+  public unpinActiveTask(): void {
+    this.isTaskActive = false;
+    this.touchActivity();
+  }
+
+  /**
    * Reseta e reinicia o timer de inatividade (60s).
-   * Descarrega o modelo automaticamente caso fique ocioso.
+   * Descarrega o modelo automaticamente caso fique ocioso fora de uma tarefa ativa.
    */
   public touchActivity(): void {
     if (this.inactivityTimer) {
       clearTimeout(this.inactivityTimer);
       this.inactivityTimer = null;
+    }
+    if (this.isTaskActive) {
+      // Tarefa em andamento; não agendamos descarregamento no meio da execução.
+      return;
     }
     this.inactivityTimer = setTimeout(() => {
       console.log('[EmbeddedModels] ⏱️ 60s de inatividade atingidos. Descarregando modelo da RAM.');

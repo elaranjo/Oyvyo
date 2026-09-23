@@ -1156,6 +1156,10 @@ export async function runAssistantInteraction(options: {
 
   // Usar modelos locais se disponíveis
   const useLocalModels = localModels && deps.browserManager;
+  if (useLocalModels) {
+    localModels.pinActiveTask?.();
+  }
+
   let promptForAttempt = basePrompt;
   let lastParsed: ParsedAgentResponse | null = null;
   let lastExecution: CommandExecutionSummary[] = [];
@@ -1182,19 +1186,29 @@ export async function runAssistantInteraction(options: {
   const checklistSessionId = `tab-${deps.tabId ?? 'default'}`;
   const restoredSpec = defaultChecklistStore.load(checklistSessionId);
 
+  // Só reaproveitamos o checklist restaurado se o objetivo (goal) bater com a tarefa atual
+  const currentGoalPrefix = prompt.trim().slice(0, 100);
+  const isMatchingGoal = Boolean(
+    restoredSpec &&
+    restoredSpec.goal &&
+    (restoredSpec.goal.startsWith(currentGoalPrefix) || currentGoalPrefix.startsWith(restoredSpec.goal.slice(0, 100)))
+  );
+
   // Progresso do plano rastreado LOCALMENTE. `completedSteps` avança apenas
   // quando um passo é REALMENTE executado e verificado — nunca confiamos no
   // `currentStep` do modelo (ele omite/não incrementa, causando loops ou
   // falso sucesso). `planSteps` é estabilizado na primeira resposta com plano.
-  let completedSteps = restoredSpec?.currentStepIndex ?? 0;
+  let completedSteps = isMatchingGoal ? (restoredSpec?.currentStepIndex ?? 0) : 0;
   let planSteps = 0;
-  if (restoredSpec && restoredSpec.steps && restoredSpec.steps.length > 0) {
+  if (isMatchingGoal && restoredSpec && restoredSpec.steps && restoredSpec.steps.length > 0) {
     activeSpec = {
       steps: restoredSpec.steps as PlanStep[],
       goal: restoredSpec.goal,
     };
     planSteps = activeSpec.steps.length;
     console.log(`[AssistantResponse] 📋 Checklist recuperado do storage (${planSteps} passos, passo atual: ${completedSteps + 1})`);
+  } else if (restoredSpec && !isMatchingGoal) {
+    defaultChecklistStore.clear(checklistSessionId);
   }
 
   const persistChecklist = () => {
@@ -1211,6 +1225,7 @@ export async function runAssistantInteraction(options: {
   let stepCorrections = 0;
   let emptyCommandCount = 0;
   let lastScrollMetrics: ScrollMetrics | null = null;
+  let hasLocalVisualGrounding = false;
   const REPEAT_LIMIT = 2;
   const EMPTY_COMMAND_LIMIT = 3;
   const executedCommandSigs = new Set<string>();
@@ -1251,6 +1266,7 @@ export async function runAssistantInteraction(options: {
             });
           }
           visualObservationDone = true;
+          hasLocalVisualGrounding = true;
         }
       } catch (error) {
         console.warn('[AssistantResponse] Falha na percepção visual; acionando fallback de entendimento da página:', error);
@@ -1279,6 +1295,8 @@ export async function runAssistantInteraction(options: {
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     if (deps.isCancelled?.()) {
+      defaultChecklistStore.clear(checklistSessionId);
+      localModels?.unpinActiveTask?.();
       deps.progress?.({ type: 'aborted', reason: 'fallback', raw: lastRaw });
       return { raw: lastRaw, reply: 'Interação cancelada pelo usuário.', parsed: lastParsed, mode: 'aborted', execution: allExecution, success: false };
     }
@@ -1300,7 +1318,15 @@ export async function runAssistantInteraction(options: {
       let screenshot: string | undefined;
       let focusCrop: string | undefined;
 
-      if (typeof deps.browserManager?.captureScreenshot === 'function') {
+      // Otimização: se o usuário possui scout visual local (Qwen3-VL) ativo e o grounding visual
+      // já foi injetado com coordenadas exatas, NÃO transmitimos screenshots pesados para o modelo remoto/nuvem.
+      const shouldOmitRemoteScreenshot = Boolean(
+        useLocalModels &&
+        hasLocalVisualGrounding &&
+        (typeof localModels?.getEmbeddedModels === 'function' && localModels.getEmbeddedModels()?.isReady)
+      );
+
+      if (!shouldOmitRemoteScreenshot && typeof deps.browserManager?.captureScreenshot === 'function') {
         try {
           screenshot = await deps.browserManager.captureScreenshot();
         } catch (screenshotError) {
@@ -1328,6 +1354,8 @@ export async function runAssistantInteraction(options: {
 
       if (screenshot) {
         console.log(`[AssistantResponse] ✅ Screenshot capturado e anexado ao modelo (${Math.round(screenshot.length / 1024)} KB)`);
+      } else if (shouldOmitRemoteScreenshot) {
+        console.log('[AssistantResponse] ⚡ Otimização ativa: screenshot dispensado para nuvem (grounding visual já extraído pelo Qwen3-VL local).');
       } else {
         console.warn('[AssistantResponse] ⚠️ Screenshot não disponível; modelo operando sem visão.');
       }
@@ -1377,6 +1405,8 @@ export async function runAssistantInteraction(options: {
         providerName === 'ollama'
           ? ' Verifique se o Ollama está rodando em http://localhost:11434'
           : '';
+      defaultChecklistStore.clear(checklistSessionId);
+      localModels?.unpinActiveTask?.();
       return {
         reply: `Erro ao chamar o modelo "${model}" (provider ${providerName}): ${errorMessage}.${hint}`,
         success: false,
@@ -1391,6 +1421,8 @@ export async function runAssistantInteraction(options: {
 
     if (!parsed) {
       deps.progress?.({ type: 'aborted', reason: 'no-commands', raw: result.response });
+      defaultChecklistStore.clear(checklistSessionId);
+      localModels?.unpinActiveTask?.();
       return {
         raw: result.response,
         reply: result.response,
@@ -1414,8 +1446,10 @@ export async function runAssistantInteraction(options: {
       const isExplicitReplan = Boolean(parsed.replan);
       const isFullPlan = parsed.plan.length > completedSteps && !isExplicitReplan;
 
-      if (isFullPlan) {
-        // O modelo enviou o plano completo atualizado:
+      if (parsed.plan.length === planSteps) {
+        activeSpec.steps = parsed.plan;
+      } else if (isFullPlan) {
+        // O modelo enviou o plano completo atualizado com tamanho diferente:
         activeSpec.steps = [
           ...activeSpec.steps.slice(0, completedSteps),
           ...parsed.plan.slice(completedSteps),
@@ -1432,6 +1466,7 @@ export async function runAssistantInteraction(options: {
         console.log(`[AssistantResponse] 🔄 Replanejamento dinâmico assimilado: ${planSteps} passos totais (${completedSteps} concluídos, ${planSteps - completedSteps} novos restantes).`);
       } else if (parsed.plan.length >= planSteps) {
         activeSpec.steps = parsed.plan;
+        planSteps = activeSpec.steps.length;
       }
       persistChecklist();
     }
@@ -1480,6 +1515,8 @@ export async function runAssistantInteraction(options: {
           `[AssistantResponse] Modelo não avançou após ${REPEAT_LIMIT} repetições; abortando plano.`,
         );
         deps.progress?.({ type: 'aborted', reason: 'no-commands', raw: result.response });
+        defaultChecklistStore.clear(checklistSessionId);
+        localModels?.unpinActiveTask?.();
         return {
           raw: result.response,
           reply: `${parsed.reply} (O modelo não conseguiu avançar para o próximo passo do plano após ${REPEAT_LIMIT} tentativas. Interrompi para não repetir ações.)`,
@@ -1560,6 +1597,8 @@ Assistant:`;
       const execution = await executeCommands(parsed.commands, deps, attempt);
       if (deps.isCancelled?.()) {
         deps.progress?.({ type: 'aborted', reason: 'fallback', raw: result.response });
+        defaultChecklistStore.clear(checklistSessionId);
+        localModels?.unpinActiveTask?.();
         return {
           raw: result.response,
           reply: 'Interação cancelada pelo usuário.',
@@ -1708,6 +1747,7 @@ Assistant:`;
         void deps.actionAgent?.setCursorLoading?.(false);
         void deps.actionAgent?.scheduleCursorDismissal?.(5000);
         defaultChecklistStore.clear(checklistSessionId);
+        localModels?.unpinActiveTask?.();
         return {
           raw: result.response,
           reply: enhancedReply,
@@ -1752,6 +1792,8 @@ Assistant:`;
             allowedBranches: ['retry', 'observe_more', 'escalate_to_visual', 'request_replan', 'abort', 'defer'],
           });
           if (recoveryDecision.applied && recoveryDecision.effectiveBranch === 'abort') {
+            defaultChecklistStore.clear(checklistSessionId);
+            localModels?.unpinActiveTask?.();
             return { raw: result.response, reply: 'The decision model requested a safe abort after bounded recovery.', parsed, mode: 'parsed', execution: allExecution, success: false };
           }
           if (recoveryDecision.applied && recoveryDecision.effectiveBranch === 'escalate_to_visual') {
@@ -1837,6 +1879,8 @@ Assistant:`;
         continue;
       }
 
+      defaultChecklistStore.clear(checklistSessionId);
+      localModels?.unpinActiveTask?.();
       return {
         raw: result.response,
         reply: `${parsed.reply} (A ação falhou mesmo após ${maxAttempts} tentativas. Motivo: ${summary})`,
@@ -1945,6 +1989,7 @@ Assistant:`;
         void deps.actionAgent?.setCursorLoading?.(false);
         void deps.actionAgent?.scheduleCursorDismissal?.(5000);
         defaultChecklistStore.clear(checklistSessionId);
+        localModels?.unpinActiveTask?.();
         return {
           raw: result.response,
           reply: parsed.reply,
@@ -1967,6 +2012,8 @@ Assistant:`;
         deps.progress?.({ type: 'aborted', reason: 'no-commands', raw: result.response });
         void deps.actionAgent?.setCursorLoading?.(false);
         void deps.actionAgent?.scheduleCursorDismissal?.(5000);
+        defaultChecklistStore.clear(checklistSessionId);
+        localModels?.unpinActiveTask?.();
         return {
           raw: result.response,
           reply: `${parsed.reply} (O modelo não retornou comandos para o passo ${completedSteps + 1}/${planSteps} após ${EMPTY_COMMAND_LIMIT} tentativas. Interrompi para não reportar uma ação que não executei.)`,
@@ -2020,6 +2067,8 @@ Assistant:`;
     deps.progress?.({ type: 'complete', execution: [], success: true, attempt });
     void deps.actionAgent?.setCursorLoading?.(false);
     void deps.actionAgent?.scheduleCursorDismissal?.(5000);
+    defaultChecklistStore.clear(checklistSessionId);
+    localModels?.unpinActiveTask?.();
     return {
       raw: result.response,
       reply: parsed.reply,
@@ -2032,6 +2081,8 @@ Assistant:`;
 
   void deps.actionAgent?.setCursorLoading?.(false);
   void deps.actionAgent?.scheduleCursorDismissal?.(5000);
+  defaultChecklistStore.clear(checklistSessionId);
+  localModels?.unpinActiveTask?.();
   return {
     raw: lastRaw,
     reply: lastParsed?.reply ?? 'Não consegui concluir a ação solicitada.',

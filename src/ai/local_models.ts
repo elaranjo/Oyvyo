@@ -120,6 +120,27 @@ export class LocalModels {
   }
 
   /**
+   * Retorna a instância de modelos embarcados (se presente).
+   */
+  public getEmbeddedModels(): EmbeddedModels | undefined {
+    return this.embeddedModels;
+  }
+
+  /**
+   * Mantém o modelo visual aquecido na memória durante uma tarefa ativa do agente.
+   */
+  public pinActiveTask(): void {
+    this.embeddedModels?.pinActiveTask();
+  }
+
+  /**
+   * Libera o modelo visual para o cooldown de inatividade após o término da tarefa.
+   */
+  public unpinActiveTask(): void {
+    this.embeddedModels?.unpinActiveTask();
+  }
+
+  /**
    * Inspeciona uma região ou elemento específico na tela usando o scout visual (Qwen3-VL).
    */
   public async inspectScreen(query: string): Promise<any> {
