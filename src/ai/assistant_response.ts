@@ -570,10 +570,54 @@ async function verifyCommand(
         detail: `Opção selecionada: ${(command.data as any).value}`,
       };
     } else if (command.type === 'keyPress') {
-      verification = {
-        outcome: 'passed',
-        detail: `Tecla pressionada: ${(command.data as any).key}`,
-      };
+      const keyName = String((command.data as any)?.key || '');
+      const isEnter = keyName.toLowerCase() === 'enter' || keyName === 'Return';
+      if (isEnter) {
+        const normalizedPrevious = previousUrl ? normalizeUrlForCompare(previousUrl) : null;
+        const normalizedCurrent = currentUrl ? normalizeUrlForCompare(currentUrl) : null;
+        const urlChanged = Boolean(normalizedPrevious && normalizedCurrent && normalizedPrevious !== normalizedCurrent);
+
+        if (urlChanged) {
+          verification = {
+            outcome: 'passed',
+            detail: `Enter pressionado e navegação para nova página confirmada (${currentUrl}).`,
+          };
+        } else if (preSnapshot) {
+          try {
+            const postSnapshot = await deps.browserManager.evaluate<DomSnapshot>(DOM_SNAPSHOT_EXPRESSION);
+            const nodeDiff = postSnapshot ? Math.abs(postSnapshot.nodeCount - preSnapshot.nodeCount) : 0;
+            const bodyTextChanged = Boolean(postSnapshot && postSnapshot.bodyTextLength !== preSnapshot.bodyTextLength);
+            const activeChanged = Boolean(postSnapshot && postSnapshot.activeTag !== preSnapshot.activeTag);
+
+            if (nodeDiff >= 8 || bodyTextChanged) {
+              verification = {
+                outcome: 'passed',
+                detail: `Enter pressionado: conteúdo da página atualizado (${nodeDiff} nós alterados).`,
+              };
+            } else {
+              verification = {
+                outcome: 'inconclusive',
+                detail: `Enter foi pressionado, mas a página permaneceu na mesma tela (sem navegação). Se houver um botão de pesquisa ou confirmação visível na tela, use clickId ou clique nele para prosseguir.`,
+              };
+            }
+          } catch {
+            verification = {
+              outcome: 'inconclusive',
+              detail: 'Enter enviado, mas não foi possível confirmar navegação.',
+            };
+          }
+        } else {
+          verification = {
+            outcome: 'inconclusive',
+            detail: 'Enter enviado; aguardando confirmação de navegação.',
+          };
+        }
+      } else {
+        verification = {
+          outcome: 'passed',
+          detail: `Tecla pressionada: ${keyName}`,
+        };
+      }
     } else if (command.type === 'inspectScreen') {
       verification = {
         outcome: 'passed',
@@ -1562,7 +1606,54 @@ export async function runAssistantInteraction(options: {
       repeatCount += 1;
       stepCorrections += 1;
       deps.progress?.({ type: 'retry', reason: `passo repetido; próximo passo esperado: ${completedSteps + 1}`, attempt });
-      if (repeatCount > REPEAT_LIMIT) {
+
+      // Se temos o árbitro/árvore de decisão do Laya, consultamos o Laya para decidir o rumo
+      if (deps.decisionGate) {
+        const loopDecision = await deps.decisionGate.evaluate({
+          gate: 'loop-recovery',
+          state: sanitizeDecisionState({
+            goal: prompt.slice(0, 800),
+            currentStep: completedSteps + 1,
+            repeatCount,
+            stagnationReason: 'O modelo propôs comandos idênticos a uma etapa anterior que não alterou o estado da página.',
+            plan: parsed.plan.slice(0, 5).map((step) => ({ description: step.description, action: step.action })),
+          }),
+          questions: {
+            control: {
+              type: 'choice',
+              instructions: 'The model repeated actions that did not mutate page state. Choose the next control-flow branch.',
+              options: {
+                request_replan: 'Re-observe the page and generate an alternative step (e.g. clicking a visible submit/search button or option).',
+                escalate_to_visual: 'Switch to visual perception to ground target coordinates.',
+                abort: 'Safely abort if there is no path forward.',
+                defer: 'Retry with targeted prompt guidance.',
+              },
+            },
+          },
+          fallback: 'request_replan',
+          allowedBranches: ['request_replan', 'escalate_to_visual', 'abort', 'defer'],
+        });
+
+        if (loopDecision.applied) {
+          if (loopDecision.effectiveBranch === 'abort') {
+            console.log('[AssistantResponse] 🛑 Laya determinou aborto seguro após estagnação.');
+            deps.progress?.({ type: 'aborted', reason: 'no-commands', raw: result.response });
+            defaultChecklistStore.clear(checklistSessionId);
+            localModels?.unpinActiveTask?.();
+            return {
+              raw: result.response,
+              reply: `${parsed.reply} (O árbitro de decisão Laya determinou encerramento seguro após estagnação.)`,
+              parsed,
+              mode: 'parsed',
+              execution: allExecution,
+              success: false,
+            };
+          } else if (loopDecision.effectiveBranch === 'escalate_to_visual') {
+            console.log('[AssistantResponse] 👁️ Laya determinou escalação para percepção visual (Qwen3-VL) diante de comandos repetidos.');
+            forceVisualObservation = true;
+          }
+        }
+      } else if (repeatCount > REPEAT_LIMIT) {
         console.log(
           `[AssistantResponse] Modelo não avançou após ${REPEAT_LIMIT} repetições; abortando plano.`,
         );
@@ -1578,23 +1669,25 @@ export async function runAssistantInteraction(options: {
           success: false,
         };
       }
+
       console.log(
-        `[AssistantResponse] Modelo repetiu comandos já executados (${repeatCount}/${REPEAT_LIMIT}). Re-prompt do passo ${completedSteps + 1}.`,
+        `[AssistantResponse] Modelo repetiu comandos já executados (${repeatCount}/${REPEAT_LIMIT}). Solicitando nova observação e estratégia para o passo ${completedSteps + 1}.`,
       );
       if (round < maxRounds) {
         round += 1;
-        const pageCtx = await buildPageContextBlock();
+        const pageCtx = await buildPageContextBlock(true);
         const nextStepDesc = activeSpec?.steps?.[completedSteps]?.description ? ` (${activeSpec.steps[completedSteps].description})` : '';
         promptForAttempt = `${cleanedContinuationBase}
 
 [CONTINUAÇÃO DO PLANO — passo ${completedSteps + 1} de ${planSteps}${nextStepDesc}]
 Plano em execução: ${JSON.stringify(activeSpec?.steps ?? parsed.plan)}
-Passos 1..${completedSteps} já foram executados e CONFIRMADOS com sucesso. Não os repita.
-IMPORTANTE: Você retornou um passo já concluído. Responda SOMENTE com os comandos do passo ${completedSteps + 1} (currentStep=${completedSteps + 1}).
+Passos 1..${completedSteps} já foram executados.
+ATENÇÃO: A ação anterior não alterou a página ou foi repetida. NÃO repita a mesma ação. Se você estava tentando submeter uma busca ou formulário, clique DIRETAMENTE no botão visível de pesquisa/confirmação usando clickId ou selecione uma das opções/links disponíveis na tela.
 
 Estado atual da página (elementos re-marcados; IDs antigos não valem mais):
 ${pageCtx}
-Não repita passos já concluídos.
+
+Responda SOMENTE com os comandos do passo ${completedSteps + 1} (currentStep=${completedSteps + 1}) usando os controles visíveis acima.
 
 Assistant:`;
         attempt = 0;
@@ -1677,7 +1770,10 @@ Assistant:`;
           const isSubmit =
             (item.command.type === 'replaceText' || item.command.type === 'type') &&
             Boolean((item.command.data as { submit?: boolean })?.submit);
-          if (isSubmit && item.verification.outcome === 'inconclusive') return false;
+          const isEnterKey =
+            item.command.type === 'keyPress' &&
+            String((item.command.data as any)?.key || '').toLowerCase().includes('enter');
+          if ((isSubmit || isEnterKey) && item.verification.outcome === 'inconclusive') return false;
           return true;
         });
 

@@ -141,6 +141,13 @@ export class LocalModels {
   }
 
   /**
+   * Notifica se o chat do agente está aberto, mantendo os modelos aquecidos.
+   */
+  public setChatOpen(open: boolean): void {
+    this.embeddedModels?.setChatOpen(open);
+  }
+
+  /**
    * Inspeciona uma região ou elemento específico na tela usando o scout visual (Qwen3-VL).
    */
   public async inspectScreen(query: string): Promise<any> {

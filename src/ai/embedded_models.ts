@@ -128,10 +128,27 @@ export class EmbeddedModels implements ModelClient {
   private readonly INACTIVITY_UNLOAD_MS = 60_000;
 
   private isTaskActive = false;
+  private isChatOpen = false;
 
   constructor(options: EmbeddedModelOptions) {
     this.modelsDir = options.modelsDir ?? this.defaultModelsDir();
     this.onDownloadProgress = options.onDownloadProgress;
+  }
+
+  /**
+   * Notifica se a interface de chat do agente está aberta.
+   * Enquanto o chat estiver aberto, os modelos permanecem na memória.
+   */
+  public setChatOpen(open: boolean): void {
+    this.isChatOpen = open;
+    if (open) {
+      if (this.inactivityTimer) {
+        clearTimeout(this.inactivityTimer);
+        this.inactivityTimer = null;
+      }
+    } else {
+      this.touchActivity();
+    }
   }
 
   /**
@@ -156,15 +173,15 @@ export class EmbeddedModels implements ModelClient {
 
   /**
    * Reseta e reinicia o timer de inatividade (60s).
-   * Descarrega o modelo automaticamente caso fique ocioso fora de uma tarefa ativa.
+   * Descarrega o modelo automaticamente caso fique ocioso fora de uma tarefa ativa e com chat fechado.
    */
   public touchActivity(): void {
     if (this.inactivityTimer) {
       clearTimeout(this.inactivityTimer);
       this.inactivityTimer = null;
     }
-    if (this.isTaskActive) {
-      // Tarefa em andamento; não agendamos descarregamento no meio da execução.
+    if (this.isTaskActive || this.isChatOpen) {
+      // Tarefa em andamento ou painel de chat aberto: mantém modelo na memória
       return;
     }
     this.inactivityTimer = setTimeout(() => {

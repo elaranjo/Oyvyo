@@ -297,15 +297,34 @@ export class HumanInteraction {
   }
 
   public async pressKey(key: string, modifiers: number = 0): Promise<void> {
-    await this.client.Input.dispatchKeyEvent({
-      type: 'keyDown',
+    if (key.toLowerCase() === 'enter' || key === 'Return') {
+      await this.pressEnter();
+      return;
+    }
+
+    const isEscape = key.toLowerCase() === 'escape' || key.toLowerCase() === 'esc';
+    const isTab = key.toLowerCase() === 'tab';
+
+    const eventData: any = {
+      type: 'rawKeyDown',
       key,
       modifiers,
-    });
+    };
+
+    if (isEscape) {
+      eventData.code = 'Escape';
+      eventData.windowsVirtualKeyCode = 27;
+      eventData.nativeVirtualKeyCode = 27;
+    } else if (isTab) {
+      eventData.code = 'Tab';
+      eventData.windowsVirtualKeyCode = 9;
+      eventData.nativeVirtualKeyCode = 9;
+    }
+
+    await this.client.Input.dispatchKeyEvent(eventData);
     await this.client.Input.dispatchKeyEvent({
+      ...eventData,
       type: 'keyUp',
-      key,
-      modifiers,
     });
   }
 

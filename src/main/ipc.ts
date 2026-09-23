@@ -260,6 +260,9 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     const extensions = getExtensions();
     if (!extensions) return { success: true };
 
+    extensions.embeddedModels?.setChatOpen(isOpen);
+    extensions.localModels?.setChatOpen?.(isOpen);
+
     if (isOpen) {
       if (chatCooldownTimer) {
         clearTimeout(chatCooldownTimer);
