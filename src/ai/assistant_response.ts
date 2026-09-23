@@ -7,6 +7,7 @@ import { t } from '../i18n/i18n';
 import {
   compactContext,
   createAgentLoopState,
+  defaultChecklistStore,
   reconcileStepProgress,
   replanRemainingSteps,
   type SpecStep,
@@ -592,7 +593,7 @@ async function verifyCommand(
       };
     }
 
-    // Visual Critic com Qwen2-VL: Se o resultado de DOM for inconclusivo ou indefinido,
+    // Visual Critic com Qwen3-VL: Se o resultado de DOM for inconclusivo ou indefinido,
     // consultamos o modelo de visão embarcado para validação rápida (~800ms).
     if ((!verification || verification.outcome === 'inconclusive') && deps.localModels) {
       try {
@@ -601,16 +602,16 @@ async function verifyCommand(
           expectedOutcome: `Confirmar se o comando ${command.type} alterou a interface, abriu modal/menu ou preencheu o campo de forma visível`,
         });
         if (visualCheck) {
-          console.log(`[VisualCritic] 🔍 Verificação rápida via Qwen2-VL:`, visualCheck);
+          console.log(`[VisualCritic] 🔍 Verificação rápida via Qwen3-VL:`, visualCheck);
           if (visualCheck.success) {
             verification = {
               outcome: 'passed',
-              detail: `[Visual Critic Qwen2-VL] Confirmado: ${visualCheck.observation}`,
+              detail: `[Visual Critic Qwen3-VL] Confirmado: ${visualCheck.observation}`,
             };
           } else {
             verification = {
               outcome: 'failed',
-              detail: `[Visual Critic Qwen2-VL] Não confirmado: ${visualCheck.observation}`,
+              detail: `[Visual Critic Qwen3-VL] Não confirmado: ${visualCheck.observation}`,
             };
           }
         }
@@ -850,6 +851,8 @@ export interface AssistantExecutionDeps {
   pageUnderstanding?: PageUnderstandingService;
   localModels?: LocalModels;
   decisionGate?: DecisionGate;
+  tabId?: string;
+  limits?: Partial<import('../agents/agent_loop_runtime').AgentLoopLimits>;
 }
 
 export interface AssistantInteractionResult {
@@ -1176,12 +1179,34 @@ export async function runAssistantInteraction(options: {
     goal?: string;
   } | null = null;
 
+  const checklistSessionId = `tab-${deps.tabId ?? 'default'}`;
+  const restoredSpec = defaultChecklistStore.load(checklistSessionId);
+
   // Progresso do plano rastreado LOCALMENTE. `completedSteps` avança apenas
   // quando um passo é REALMENTE executado e verificado — nunca confiamos no
   // `currentStep` do modelo (ele omite/não incrementa, causando loops ou
   // falso sucesso). `planSteps` é estabilizado na primeira resposta com plano.
-  let completedSteps = 0;
+  let completedSteps = restoredSpec?.currentStepIndex ?? 0;
   let planSteps = 0;
+  if (restoredSpec && restoredSpec.steps && restoredSpec.steps.length > 0) {
+    activeSpec = {
+      steps: restoredSpec.steps as PlanStep[],
+      goal: restoredSpec.goal,
+    };
+    planSteps = activeSpec.steps.length;
+    console.log(`[AssistantResponse] 📋 Checklist recuperado do storage (${planSteps} passos, passo atual: ${completedSteps + 1})`);
+  }
+
+  const persistChecklist = () => {
+    if (activeSpec && activeSpec.steps) {
+      defaultChecklistStore.save(checklistSessionId, {
+        goal: activeSpec.goal ?? prompt.slice(0, 500),
+        steps: activeSpec.steps as SpecStep[],
+        currentStepIndex: completedSteps,
+      });
+    }
+  };
+
   let repeatCount = 0;
   let stepCorrections = 0;
   let emptyCommandCount = 0;
@@ -1408,6 +1433,7 @@ export async function runAssistantInteraction(options: {
       } else if (parsed.plan.length >= planSteps) {
         activeSpec.steps = parsed.plan;
       }
+      persistChecklist();
     }
 
     // Se o modelo omitir o plano em rodadas subsequentes, recuperar do activeSpec
@@ -1522,17 +1548,10 @@ Assistant:`;
           continue;
         }
       }
-      if (parsed.commands.length > 10) {
-        const reason = 'A rodada excedeu o limite de 10 comandos.';
-        deps.log({ event: 'command-limit', count: parsed.commands.length, limit: 10 });
-        return {
-          raw: result.response,
-          reply: `${parsed.reply} (${reason})`,
-          parsed,
-          mode: 'parsed',
-          execution: allExecution,
-          success: false,
-        };
+      const maxCommands = deps.limits?.maxCommandsPerRound ?? 1;
+      if (parsed.commands.length > maxCommands) {
+        console.log(`[AssistantResponse] ⚡ ReAct Atômico: limitando lote de ${parsed.commands.length} comandos para o primeiro comando (${maxCommands} ação por turno).`);
+        parsed.commands = parsed.commands.slice(0, maxCommands);
       }
       console.log('[AssistantResponse] Comandos recebidos para execução:', JSON.stringify(parsed.commands, null, 2));
       console.log('[AssistantResponse] Plano de ação:', JSON.stringify(parsed.plan, null, 2));
@@ -1625,6 +1644,7 @@ Assistant:`;
           });
           completedSteps = reconciled.completedSteps;
           stepCorrections = reconciled.corrections;
+          persistChecklist();
           deps.progress?.({ type: 'stepCompleted', step: completedSteps, total: planSteps, evidence: execution.map((item): ToolResult => item.toolResult ?? {
             id: `tool-${attempt}-step-${completedSteps}`,
             command: item.command,
@@ -1687,6 +1707,7 @@ Assistant:`;
 
         void deps.actionAgent?.setCursorLoading?.(false);
         void deps.actionAgent?.scheduleCursorDismissal?.(5000);
+        defaultChecklistStore.clear(checklistSessionId);
         return {
           raw: result.response,
           reply: enhancedReply,
@@ -1720,6 +1741,7 @@ Assistant:`;
                 options: {
                   retry: 'Retry the failed step once within the existing limits.',
                   observe_more: 'Observe the page before retrying.',
+                  escalate_to_visual: 'Switch from DOM to visual inspection and coordinate grounding because DOM actions are failing or ambiguous.',
                   request_replan: 'Request a fresh plan for the current step.',
                   abort: 'Abort this interaction safely.',
                   defer: 'Use the legacy retry path.',
@@ -1727,10 +1749,16 @@ Assistant:`;
               },
             },
             fallback: 'retry',
-            allowedBranches: ['retry', 'observe_more', 'request_replan', 'abort', 'defer'],
+            allowedBranches: ['retry', 'observe_more', 'escalate_to_visual', 'request_replan', 'abort', 'defer'],
           });
           if (recoveryDecision.applied && recoveryDecision.effectiveBranch === 'abort') {
             return { raw: result.response, reply: 'The decision model requested a safe abort after bounded recovery.', parsed, mode: 'parsed', execution: allExecution, success: false };
+          }
+          if (recoveryDecision.applied && recoveryDecision.effectiveBranch === 'escalate_to_visual') {
+            console.log('[AssistantResponse] 👁️ Gate Laya determinou escalação para percepção visual (Qwen3-VL)');
+            promptForAttempt = `${cleanedContinuationBase}\n\nO gate de decisão escalou para inspeção visual. Inspecione visualmente o screenshot da página e retorne um comando de clique com coordenadas físicas exatas [x, y] para destravar a interação.\n\nAssistant:`;
+            attempt = 0;
+            continue;
           }
           if (recoveryDecision.applied && recoveryDecision.effectiveBranch === 'request_replan') {
             promptForAttempt = `${cleanedContinuationBase}\n\nReplan the current step from fresh page evidence. Do not repeat an unconfirmed mutation.\n\nAssistant:`;
@@ -1890,6 +1918,7 @@ Assistant:`;
             evidence: [{ kind: 'text', detail: parsed.reply }],
           }],
         });
+        persistChecklist();
         emptyCommandCount = 0;
         repeatCount = 0;
         if (completedSteps < planSteps && round < maxRounds) {
@@ -1915,6 +1944,7 @@ Assistant:`;
         deps.progress?.({ type: 'complete', execution: [], success: true, attempt });
         void deps.actionAgent?.setCursorLoading?.(false);
         void deps.actionAgent?.scheduleCursorDismissal?.(5000);
+        defaultChecklistStore.clear(checklistSessionId);
         return {
           raw: result.response,
           reply: parsed.reply,

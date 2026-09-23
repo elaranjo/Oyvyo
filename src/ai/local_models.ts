@@ -120,7 +120,7 @@ export class LocalModels {
   }
 
   /**
-   * Inspeciona uma região ou elemento específico na tela usando o scout visual (Qwen2-VL).
+   * Inspeciona uma região ou elemento específico na tela usando o scout visual (Qwen3-VL).
    */
   public async inspectScreen(query: string): Promise<any> {
     if (!this.browserManager) return null;
@@ -136,7 +136,7 @@ export class LocalModels {
       if (typeof (this.embeddedModels as any).getIsInitialized === 'function' && !(this.embeddedModels as any).getIsInitialized()) {
         await this.embeddedModels.initialize().catch(() => false);
       }
-      console.log(`[LocalModels] 👁️ Inspecionando tela via Qwen2-VL para query: "${query}"`);
+      console.log(`[LocalModels] 👁️ Inspecionando tela via Qwen3-VL para query: "${query}"`);
       return this.embeddedModels.inspectScreen(screenshot, query, viewport);
     }
     return null;
@@ -270,7 +270,7 @@ Retorne APENAS um JSON no formato:
       const screenshot = await this.captureScreenshot();
       console.log(`[LocalModels] Screenshot capturado: ${screenshot ? `${Math.round(screenshot.length / 1024)} KB base64` : 'nenhum (fallback texto)'}`);
 
-      // Se tivermos modelo embarcado (Qwen2-VL), garantir inicialização sob demanda se necessário
+      // Se tivermos modelo embarcado (Qwen3-VL), garantir inicialização sob demanda se necessário
       if (screenshot && this.embeddedModels) {
         const isInit = typeof (this.embeddedModels as any).getIsInitialized === 'function'
           ? (this.embeddedModels as any).getIsInitialized()
@@ -292,11 +292,11 @@ Retorne APENAS um JSON no formato:
         typeof this.embeddedModels.analyzeImage === 'function'
       );
 
-      // Prioridade: O scout visual embarcado (Qwen2-VL) é o motor primário de visão computacional!
+      // Prioridade: O scout visual embarcado (Qwen3-VL) é o motor primário de visão computacional!
       let visionClient: ModelClient | null = null;
       if (isEmbeddedReady) {
         visionClient = this.embeddedModels!;
-        console.log('[LocalModels] 👁️ Usando scout visual embarcado (Qwen2-VL) como provedor primário de visão');
+        console.log('[LocalModels] 👁️ Usando scout visual embarcado (Qwen3-VL) como provedor primário de visão');
       } else if (screenshot && typeof this.ollamaClient?.analyzeImage === 'function') {
         visionClient = this.ollamaClient;
         console.log('[LocalModels] Usando cliente secundário de visão para análise da página');

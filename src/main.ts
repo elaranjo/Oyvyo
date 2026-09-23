@@ -40,7 +40,9 @@ import {
   getToolbarHeight,
   TOOLBAR_HEIGHT,
   handleTabKeyboardShortcut,
+  suspendInactiveTabs,
 } from './main/tabs';
+export { suspendInactiveTabs };
 import { handleChatInput, registerChatRuntime } from './main/chat';
 import { registerIpcHandlers } from './main/ipc';
 

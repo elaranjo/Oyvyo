@@ -25,27 +25,34 @@ describe('EmbeddedModels', () => {
     expect(typeof client.analyzeImage).toBe('function');
   });
 
-  it('contains qwen2-vl-2b in DEFAULT_EMBEDDED_MODELS catalog with multimodal config', () => {
-    const qwen = DEFAULT_EMBEDDED_MODELS['qwen2-vl-2b'];
+  it('contains qwen3-vl-2b in DEFAULT_EMBEDDED_MODELS catalog with multimodal config', () => {
+    const qwen = DEFAULT_EMBEDDED_MODELS['qwen3-vl-2b'];
     expect(qwen).toBeDefined();
     expect(qwen.isMultimodal).toBe(true);
-    expect(qwen.modelFilename).toBe('qwen2-vl-2b-instruct-q4_k_m.gguf');
-    expect(qwen.mmprojFilename).toBe('mmproj-qwen2-vl-2b-instruct-f16.gguf');
+    expect(qwen.modelFilename).toBe('qwen3-vl-2b-instruct-ud-iq4_xs.gguf');
+    expect(qwen.mmprojFilename).toBe('mmproj-qwen3-vl-2b-instruct-f16.gguf');
+  });
+
+  it('supports unload() cleanly and resets lifecycle state', async () => {
+    const instance = makeInstance(os.tmpdir());
+    expect(instance.isReady).toBe(false);
+    await expect(instance.unload()).resolves.toBeUndefined();
+    expect(instance.isReady).toBe(false);
   });
 
   it('detects model installation status correctly', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'embedded-status-'));
     try {
       const instance = makeInstance(dir);
-      expect(instance.getModelStatus('qwen2-vl-2b')).toBe('missing');
+      expect(instance.getModelStatus('qwen3-vl-2b')).toBe('missing');
 
       // Create base model only -> partial
-      fs.writeFileSync(path.join(dir, 'qwen2-vl-2b-instruct-q4_k_m.gguf'), '');
-      expect(instance.getModelStatus('qwen2-vl-2b')).toBe('partial');
+      fs.writeFileSync(path.join(dir, 'qwen3-vl-2b-instruct-ud-iq4_xs.gguf'), '');
+      expect(instance.getModelStatus('qwen3-vl-2b')).toBe('partial');
 
       // Create mmproj too -> installed
-      fs.writeFileSync(path.join(dir, 'mmproj-qwen2-vl-2b-instruct-f16.gguf'), '');
-      expect(instance.getModelStatus('qwen2-vl-2b')).toBe('installed');
+      fs.writeFileSync(path.join(dir, 'mmproj-qwen3-vl-2b-instruct-f16.gguf'), '');
+      expect(instance.getModelStatus('qwen3-vl-2b')).toBe('installed');
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

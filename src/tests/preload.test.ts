@@ -96,11 +96,11 @@ describe('preload', () => {
     await exposed.listProviderModels('ollama');
     expect(invokeMock).toHaveBeenCalledWith('provider-list-models', 'ollama');
 
-    await exposed.getEmbeddedModelStatus('qwen2-vl-2b');
-    expect(invokeMock).toHaveBeenCalledWith('embedded-model-status', 'qwen2-vl-2b');
+    await exposed.getEmbeddedModelStatus('qwen3-vl-2b');
+    expect(invokeMock).toHaveBeenCalledWith('embedded-model-status', 'qwen3-vl-2b');
 
-    await exposed.downloadEmbeddedModel('qwen2-vl-2b');
-    expect(invokeMock).toHaveBeenCalledWith('embedded-model-download', 'qwen2-vl-2b');
+    await exposed.downloadEmbeddedModel('qwen3-vl-2b');
+    expect(invokeMock).toHaveBeenCalledWith('embedded-model-download', 'qwen3-vl-2b');
 
     await exposed.getLayaStatus();
     expect(invokeMock).toHaveBeenCalledWith('laya-status');

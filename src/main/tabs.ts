@@ -604,6 +604,34 @@ export function getBrowserTabs(): Map<string, BrowserTab> {
   return browserTabs;
 }
 
+/**
+ * Tab Sleeper: suspende abas inativas de segundo plano chamando
+ * `webContents.discard()` para liberar de 500 MB a 1 GB de RAM
+ * durante tarefas de automação ativas em máquinas com recursos restritos (ex: 8 GB RAM).
+ */
+export function suspendInactiveTabs(activeId?: string): number {
+  const currentActive = activeId ?? activeTabId;
+  let discardedCount = 0;
+
+  for (const [id, tab] of browserTabs.entries()) {
+    if (id === currentActive) continue;
+    const wc = tab.view?.webContents;
+    if (wc && !wc.isDestroyed?.()) {
+      try {
+        if (typeof (wc as any).discard === 'function') {
+          (wc as any).discard();
+          discardedCount++;
+          console.log(`[TabSleeper] 💤 Aba inativa suspensa (${id}: ${tab.url})`);
+        }
+      } catch (err) {
+        console.warn(`[TabSleeper] Erro ao suspender aba ${id}:`, err);
+      }
+    }
+  }
+
+  return discardedCount;
+}
+
 export function getActiveTabId(): string | null {
   return activeTabId;
 }

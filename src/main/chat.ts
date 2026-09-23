@@ -5,6 +5,7 @@ import {
   getActiveTab,
   getMainWindowRef,
   pushTabMessage,
+  suspendInactiveTabs,
   updateOverlayState,
   type ChatMessage,
 } from './tabs';
@@ -81,6 +82,8 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
     if (!tab) {
       return { success: false, error: t('error.no_active_tab', undefined, settingsCache.language as any) };
     }
+    // Tab Sleeper: suspende abas inativas de segundo plano para economizar memória (8 GB RAM)
+    suspendInactiveTabs(tab.id);
     if (isProtectedAuthUrl(tab.url)) {
       const error = 'A automação fica desativada em páginas de login, OAuth e SSO para proteger suas credenciais.';
       chatRuntime.appendSessionLog({ event: 'chat-blocked-protected-auth', tabId: tab.id });

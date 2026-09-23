@@ -493,4 +493,28 @@ describe('ActionAgent', () => {
 
     expect(visualPerception.markInteractiveElements).toHaveBeenCalledTimes(3);
   });
+
+  it('records immediate CDP evidence and invalidates obsolete marks upon clicking', async () => {
+    const human = makeHumanInteractionMock();
+    const visualPerception = {
+      unmarkElements: vi.fn(async () => undefined),
+      visualizeClick: vi.fn(async () => undefined),
+    };
+    const agent = new ActionAgent({
+      aiControl: makeMockAIControl() as never,
+      humanInteraction: human as never,
+      visualPerception: visualPerception as never,
+    });
+
+    await agent.execute({ type: 'click', data: { x: 120, y: 340 } });
+
+    expect(human.click).toHaveBeenCalledWith(120, 340, 'left');
+    expect(visualPerception.unmarkElements).toHaveBeenCalled();
+
+    const evidence = agent.getLastEvidence();
+    expect(evidence).toBeDefined();
+    expect(evidence?.kind).toBe('cdp');
+    expect(evidence?.targetCoords).toEqual({ x: 120, y: 340 });
+    expect(evidence?.detail).toContain('Physical CDP click dispatched at (120, 340)');
+  });
 });

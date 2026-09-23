@@ -138,6 +138,53 @@ describe('typed decision contract', () => {
     expect(calls).toBe(2);
   });
 
+  it('routes intent via routeIntent helper between chat and automation', async () => {
+    const chatClient = {
+      model: 'test',
+      version: '1',
+      decide: async () => ({
+        answers: { route: { type: 'choice' as const, choice: 'chat', probabilities: { chat: 0.95, automation: 0.05 }, confidence: 0.95 } },
+        model: 'test',
+        version: '1',
+        latencyMs: 10,
+      }),
+    };
+    const gate = new DecisionGate(chatClient, { mode: 'active' });
+    const result = await gate.routeIntent({ message: 'Olá, você pode me explicar o que é o Aether?' });
+    expect(result.route).toBe('chat');
+    expect(result.applied).toBe(true);
+    expect(result.confidence).toBe(0.95);
+  });
+
+  it('supports escalate_to_visual in loop-recovery gate', async () => {
+    const recoveryClient = {
+      model: 'test',
+      version: '1',
+      decide: async () => ({
+        answers: { control: { type: 'choice' as const, choice: 'escalate_to_visual', probabilities: { escalate_to_visual: 0.92, abort: 0.08, retry: 0.0 }, confidence: 0.92 } },
+        model: 'test',
+        version: '1',
+        latencyMs: 12,
+      }),
+    };
+    const gate = new DecisionGate(recoveryClient, { mode: 'active' });
+    const result = await gate.evaluate({
+      gate: 'loop-recovery',
+      state: { attempts: 2, lastError: 'element covered by modal' },
+      questions: {
+        control: {
+          type: 'choice',
+          instructions: 'Choose recovery branch',
+          options: { retry: 'Retry', escalate_to_visual: 'Switch to visual', abort: 'Abort' },
+        },
+      },
+      fallback: 'retry',
+      allowedBranches: ['retry', 'escalate_to_visual', 'abort'],
+    });
+    expect(result.effectiveBranch).toBe('escalate_to_visual');
+    expect(result.applied).toBe(true);
+  });
+
   it('downloads, verifies and reuses a complete test bundle without network bytes', async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'laya-test-'));
     const manifest = {

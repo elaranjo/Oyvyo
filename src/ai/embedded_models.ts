@@ -2,7 +2,7 @@
  * Módulo para gerenciar modelos de IA embarcados no navegador.
  *
  * Implementa inferência REAL via `@node-llama-cpp` (v3.20.0).
- * Suporta modelos de texto e catálogo multimodal (ex.: Qwen2-VL-2B com mmproj).
+ * Suporta modelos de texto e catálogo multimodal (ex.: Qwen3-VL-2B com mmproj).
  *
  * ## ESM-only num projeto CommonJS
  * `@node-llama-cpp` é um pacote ESM-only e NÃO pode ser `require()`-ed a partir
@@ -92,17 +92,17 @@ export interface ScreenInspectionResult {
 }
 
 export const DEFAULT_EMBEDDED_MODELS: Record<string, EmbeddedModelConfig> = {
-  'qwen2-vl-2b': {
-    id: 'qwen2-vl-2b',
-    name: 'Qwen2-VL 2B Instruct',
-    description: 'Scout visual leve de alta acurácia com detecção nativa de coordenadas (NaViT)',
+  'qwen3-vl-2b': {
+    id: 'qwen3-vl-2b',
+    name: 'Qwen3-VL 2B Instruct (IQ4_XS)',
+    description: 'Agente visual e espacial de alta acurácia com detecção nativa de coordenadas e OCR fino',
     isMultimodal: true,
-    modelUrl: 'https://huggingface.co/bartowski/Qwen2-VL-2B-Instruct-GGUF/resolve/main/Qwen2-VL-2B-Instruct-Q4_K_M.gguf',
-    modelFilename: 'qwen2-vl-2b-instruct-q4_k_m.gguf',
-    modelSizeApproxBytes: 1_450_000_000,
-    mmprojUrl: 'https://huggingface.co/bartowski/Qwen2-VL-2B-Instruct-GGUF/resolve/main/mmproj-Qwen2-VL-2B-Instruct-f16.gguf',
-    mmprojFilename: 'mmproj-qwen2-vl-2b-instruct-f16.gguf',
-    mmprojSizeApproxBytes: 550_000_000,
+    modelUrl: 'https://huggingface.co/unsloth/Qwen3-VL-2B-Instruct-GGUF/resolve/main/Qwen3-VL-2B-Instruct-UD-IQ4_XS.gguf',
+    modelFilename: 'qwen3-vl-2b-instruct-ud-iq4_xs.gguf',
+    modelSizeApproxBytes: 1_250_000_000,
+    mmprojUrl: 'https://huggingface.co/unsloth/Qwen3-VL-2B-Instruct-GGUF/resolve/main/mmproj-Qwen3-VL-2B-Instruct-f16.gguf',
+    mmprojFilename: 'mmproj-qwen3-vl-2b-instruct-f16.gguf',
+    mmprojSizeApproxBytes: 450_000_000,
   },
 };
 
@@ -124,10 +124,63 @@ export class EmbeddedModels implements ModelClient {
   private session: any = null;
   private activeModelConfig: EmbeddedModelConfig | null = null;
   private onDownloadProgress?: (progress: ModelDownloadProgress) => void;
+  private inactivityTimer: NodeJS.Timeout | null = null;
+  private readonly INACTIVITY_UNLOAD_MS = 60_000;
 
   constructor(options: EmbeddedModelOptions) {
     this.modelsDir = options.modelsDir ?? this.defaultModelsDir();
     this.onDownloadProgress = options.onDownloadProgress;
+  }
+
+  /**
+   * Reseta e reinicia o timer de inatividade (60s).
+   * Descarrega o modelo automaticamente caso fique ocioso.
+   */
+  public touchActivity(): void {
+    if (this.inactivityTimer) {
+      clearTimeout(this.inactivityTimer);
+      this.inactivityTimer = null;
+    }
+    this.inactivityTimer = setTimeout(() => {
+      console.log('[EmbeddedModels] ⏱️ 60s de inatividade atingidos. Descarregando modelo da RAM.');
+      this.unload().catch((err) => console.warn('[EmbeddedModels] Erro ao descarregar por inatividade:', err));
+    }, this.INACTIVITY_UNLOAD_MS);
+  }
+
+  /**
+   * Descarrega o modelo, contexto e sessão da memória RAM/VRAM.
+   */
+  public async unload(): Promise<void> {
+    if (this.inactivityTimer) {
+      clearTimeout(this.inactivityTimer);
+      this.inactivityTimer = null;
+    }
+    if (this.session && typeof this.session.resetChatHistory === 'function') {
+      try {
+        this.session.resetChatHistory();
+      } catch {
+        // prosseguir
+      }
+    }
+    if (this.context && typeof this.context.dispose === 'function') {
+      try {
+        await this.context.dispose();
+      } catch {
+        // prosseguir
+      }
+    }
+    if (this.model && typeof this.model.dispose === 'function') {
+      try {
+        await this.model.dispose();
+      } catch {
+        // prosseguir
+      }
+    }
+    this.session = null;
+    this.context = null;
+    this.model = null;
+    this.isInitialized = false;
+    console.log('[EmbeddedModels] 🧹 Modelo embarcado descarregado com sucesso da memória.');
   }
 
   /**
@@ -210,12 +263,17 @@ export class EmbeddedModels implements ModelClient {
       }
 
       this.model = await this.llama.loadModel({ modelPath });
-      this.context = await this.model.createContext();
+      this.context = await this.model.createContext({
+        contextSize: 2048,
+      });
+      console.log('[EmbeddedModels] Contexto alocado com limite estrito de 2048 tokens (contenção de KV-Cache)');
+
       this.session = new nlc.LlamaChatSession({
         contextSequence: this.context.getSequence(),
       });
 
       this.isInitialized = true;
+      this.touchActivity();
       console.log(`[EmbeddedModels] Modelo carregado: ${path.basename(modelPath)}`);
       return true;
     } catch (error) {
@@ -233,12 +291,12 @@ export class EmbeddedModels implements ModelClient {
     try {
       const files = fs.readdirSync(this.modelsDir);
       const ggufs = files.filter((f) => f.toLowerCase().endsWith('.gguf'));
-      // Priorizar explicitamente qwen2-vl caso disponível (scout visual prioritário)
-      const qwenModel = ggufs.find(
-        (f) => f.toLowerCase().includes('qwen2-vl') && !f.toLowerCase().includes('mmproj'),
+      // Priorizar explicitamente qwen3-vl caso disponível (agente visual prioritário)
+      const qwen3Model = ggufs.find(
+        (f) => f.toLowerCase().includes('qwen3-vl') && !f.toLowerCase().includes('mmproj'),
       );
-      if (qwenModel) {
-        return path.join(this.modelsDir, qwenModel);
+      if (qwen3Model) {
+        return path.join(this.modelsDir, qwen3Model);
       }
       // Priorizar qualquer outro modelo base ao invés do mmproj
       const baseModel = ggufs.find((f) => !f.toLowerCase().includes('mmproj'));
@@ -389,6 +447,7 @@ export class EmbeddedModels implements ModelClient {
       throw new Error(t('embedded.models_not_initialized'));
     }
 
+    this.touchActivity();
     try {
       const response = await this.session.prompt(request.prompt, {
         maxTokens: 350,
@@ -422,8 +481,9 @@ export class EmbeddedModels implements ModelClient {
       throw new Error(t('embedded.models_not_initialized'));
     }
 
+    this.touchActivity();
     console.log(
-      `[EmbeddedModels] 👁️ Executando inferência visual com Qwen2-VL (${base64Png ? `${Math.round(base64Png.length / 1024)} KB base64` : 'sem imagem'})...`,
+      `[EmbeddedModels] 👁️ Executando inferência visual com Qwen-VL (${base64Png ? `${Math.round(base64Png.length / 1024)} KB base64` : 'sem imagem'})...`,
     );
 
     const startTime = Date.now();
@@ -437,27 +497,37 @@ export class EmbeddedModels implements ModelClient {
       }
     }
 
-    // Se tivermos a sessão ativa, enviamos o prompt enriquecido
-    const enrichedPrompt = `[IMAGEM_VIEWPORT_BASE64: ${base64Png ? `${Math.round(base64Png.length / 1024)}KB` : 'vazia'}]\n${prompt}`;
-    const result = await this.generate({
-      prompt: enrichedPrompt,
-      model,
-    });
+    try {
+      // Se tivermos a sessão ativa, enviamos o prompt enriquecido
+      const enrichedPrompt = `[IMAGEM_VIEWPORT_BASE64: ${base64Png ? `${Math.round(base64Png.length / 1024)}KB` : 'vazia'}]\n${prompt}`;
+      const result = await this.generate({
+        prompt: enrichedPrompt,
+        model,
+      });
 
-    console.log(`[EmbeddedModels] ✅ Inferência visual concluída em ${Date.now() - startTime}ms`);
-    return result;
+      console.log(`[EmbeddedModels] ✅ Inferência visual concluída em ${Date.now() - startTime}ms`);
+      return result;
+    } finally {
+      if (this.session && typeof this.session.resetChatHistory === 'function') {
+        try {
+          this.session.resetChatHistory();
+        } catch {
+          // prosseguir
+        }
+      }
+    }
   }
 
   /**
    * Inspeciona uma screenshot do viewport e localiza coordenadas de elementos UI
-   * no padrão nativo do Qwen2-VL: [ymin, xmin, ymax, xmax] normalizados de 0 a 1000.
+   * no padrão nativo do Qwen3-VL: [ymin, xmin, ymax, xmax] normalizados de 0 a 1000.
    */
   public async inspectScreen(
     base64Png: string,
     query: string,
     viewport: { width: number; height: number },
   ): Promise<ScreenInspectionResult> {
-    console.log(`[EmbeddedModels] 👁️ Inspecionando tela com Qwen2-VL para query: "${query}"...`);
+    console.log(`[EmbeddedModels] 👁️ Inspecionando tela com Qwen3-VL para query: "${query}"...`);
     const systemPrompt = `Você é o visual scout do navegador. Analise a tela e localize os elementos correspondentes à consulta: "${query}".
 Para cada elemento interativo correspondente, retorne no formato:
 {"label": "<nome ou texto do elemento>", "box_2d": [ymin, xmin, ymax, xmax]}
@@ -474,7 +544,7 @@ As coordenadas devem estar na escala 0 a 1000.`;
   }
 
   /**
-   * Avalia visualmente o resultado de uma ação usando o Qwen2-VL local em ~1 segundo.
+   * Avalia visualmente o resultado de uma ação usando o Qwen3-VL local em ~1 segundo.
    * Micro-verificação rápida focada em JSON determinístico.
    */
   public async verifyActionOutcome(options: {
@@ -498,6 +568,7 @@ Critério / Resultado esperado: "${expectedOutcome}"
 Analise objetivamente o screenshot atual do navegador e retorne APENAS um objeto JSON:
 {"success": true|false, "observation": "<descrição concisa em 1 frase do que você vê na tela>", "pageChanged": true|false}`;
 
+    this.touchActivity();
     try {
       if (this.session && typeof this.session.resetChatHistory === 'function') {
         try {
@@ -553,6 +624,14 @@ Analise objetivamente o screenshot atual do navegador e retorne APENAS um objeto
         observation: `Falha na verificação visual: ${error instanceof Error ? error.message : String(error)}`,
         pageChanged: false,
       };
+    } finally {
+      if (this.session && typeof this.session.resetChatHistory === 'function') {
+        try {
+          this.session.resetChatHistory();
+        } catch {
+          // prosseguir
+        }
+      }
     }
   }
 

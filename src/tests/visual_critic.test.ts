@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { EmbeddedModels } from '../ai/embedded_models';
 import { LocalModels } from '../ai/local_models';
 
-describe('Visual Critic (Qwen2-VL Fast Verifier)', () => {
+describe('Visual Critic (Qwen3-VL Fast Verifier)', () => {
   it('parses structured JSON result successfully', async () => {
     const embedded = new EmbeddedModels({});
     (embedded as any).isInitialized = true;

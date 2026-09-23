@@ -25,6 +25,7 @@ const {
       openDevTools: vi.fn(),
       closeDevTools: vi.fn(),
       isDevToolsOpened: vi.fn(() => false),
+      discard: vi.fn(),
     };
   }
 
@@ -86,6 +87,7 @@ import {
   registerTabsRuntime,
   setOverlayState,
   isOverlayActive,
+  suspendInactiveTabs,
 } from '../main/tabs';
 
 describe('tabs reordering and shortcuts', () => {
@@ -355,6 +357,27 @@ describe('tabs reordering and shortcuts', () => {
         tabId: tab1,
         dataUrl: null,
       });
+    });
+  });
+
+  describe('Tab Sleeper (suspendInactiveTabs)', () => {
+    it('discards inactive background tabs while preserving the active tab', () => {
+      const tab1 = createTab('https://tab1.com');
+      const tab2 = createTab('https://tab2.com');
+      const tab3 = createTab('https://tab3.com');
+
+      switchToTab(tab2); // tab2 is active
+
+      const t1 = getBrowserTabs().get(tab1)!;
+      const t2 = getBrowserTabs().get(tab2)!;
+      const t3 = getBrowserTabs().get(tab3)!;
+
+      const suspendedCount = suspendInactiveTabs();
+      expect(suspendedCount).toBe(2);
+
+      expect((t1.view.webContents as any).discard).toHaveBeenCalledTimes(1);
+      expect((t2.view.webContents as any).discard).not.toHaveBeenCalled();
+      expect((t3.view.webContents as any).discard).toHaveBeenCalledTimes(1);
     });
   });
 });

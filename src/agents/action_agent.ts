@@ -156,6 +156,17 @@ export class ActionAgent {
   private readonly actionQueue: ActionQueue;
   private lastAction?: string;
   private lastQueueSnapshot?: ActionQueueSnapshot;
+  private lastEvidence?: { kind: 'cdp' | 'dom'; detail: string; targetCoords?: { x: number; y: number } };
+
+  public getLastEvidence(): { kind: 'cdp' | 'dom'; detail: string; targetCoords?: { x: number; y: number } } | undefined {
+    return this.lastEvidence;
+  }
+
+  public async invalidateCoordinates(): Promise<void> {
+    if (typeof this.visualPerception?.unmarkElements === 'function') {
+      await this.visualPerception.unmarkElements();
+    }
+  }
 
   constructor(options: ActionAgentOptions) {
     this.aiControl = options.aiControl;
@@ -410,20 +421,16 @@ export class ActionAgent {
         this.pointerPosition = { x: targetX, y: targetY };
         await this.updateCursor(targetX, targetY, 'click');
         await this.humanInteraction.moveMouse(targetX, targetY);
+        // Prioritize hardware mouse event via CDP Input.dispatchMouseEvent
         await this.humanInteraction.click(targetX, targetY, button);
 
-        // Trigger sintético no DOM para SPAs com handlers complexos (React / Material-UI / Vue)
-        if (this.browserManager && typeof this.browserManager.evaluate === 'function') {
-          await this.browserManager.evaluate(`(() => {
-            const el = document.elementFromPoint(${targetX}, ${targetY});
-            if (el) {
-              const clickable = el.closest('button, a, [role="button"], [role="tab"], [role="option"], [tabindex], [onclick], input, [class*="card" i]') || el;
-              if (typeof clickable.click === 'function') {
-                clickable.click();
-              }
-            }
-          })()`).catch(() => {});
-        }
+        // Immediate post-click evidence and coordinate invalidation
+        this.lastEvidence = {
+          kind: 'cdp',
+          detail: `Physical CDP click dispatched at (${targetX}, ${targetY}) button=${button}`,
+          targetCoords: { x: targetX, y: targetY },
+        };
+        await this.invalidateCoordinates();
 
         await new Promise((resolve) => setTimeout(resolve, 350));
         break;
@@ -452,20 +459,16 @@ export class ActionAgent {
         this.pointerPosition = { x: targetX, y: targetY };
         await this.updateCursor(targetX, targetY, 'click');
         await this.humanInteraction.moveMouse(targetX, targetY);
+        // Prioritize hardware mouse event via CDP Input.dispatchMouseEvent
         await this.humanInteraction.click(targetX, targetY, 'left');
 
-        // Trigger sintético no DOM para o elemento específico
-        if (this.browserManager && typeof this.browserManager.evaluate === 'function') {
-          await this.browserManager.evaluate(`(() => {
-            const el = document.elementFromPoint(${targetX}, ${targetY});
-            if (el) {
-              const clickable = el.closest('button, a, [role="button"], [role="tab"], [role="option"], [tabindex], [onclick], input, [class*="card" i]') || el;
-              if (typeof clickable.click === 'function') {
-                clickable.click();
-              }
-            }
-          })()`).catch(() => {});
-        }
+        // Immediate post-click evidence and coordinate invalidation
+        this.lastEvidence = {
+          kind: 'cdp',
+          detail: `Physical CDP click dispatched at (${targetX}, ${targetY}) for element ID ${id}`,
+          targetCoords: { x: targetX, y: targetY },
+        };
+        await this.invalidateCoordinates();
 
         await new Promise((resolve) => setTimeout(resolve, 350));
         break;
@@ -481,6 +484,7 @@ export class ActionAgent {
           finalAmount = Math.abs(rawAmount);
         }
         await this.humanInteraction.scrollSmooth(finalAmount);
+        await this.invalidateCoordinates();
         await this.visualPerception?.markInteractiveElements();
         break;
       }

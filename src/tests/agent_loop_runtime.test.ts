@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compactContext, createAgentLoopState, finishLoop, canContinue, reconcileStepProgress } from '../agents/agent_loop_runtime';
+import { compactContext, createAgentLoopState, finishLoop, canContinue, reconcileStepProgress, SqliteChecklistStore } from '../agents/agent_loop_runtime';
 import { evaluatePermission } from '../agents/agent_permissions';
 import { PermissionManager } from '../agents/agent_permissions';
 import { buildAgentContext } from '../agents/context_builder';
@@ -77,5 +77,31 @@ describe('agent loop runtime contracts', () => {
     });
     expect(peak).toBeLessThanOrEqual(10);
     expect(values).toEqual(Array.from({ length: 25 }, (_, index) => index * 2));
+  });
+
+  it('persists and restores macro-goal checklist in SqliteChecklistStore', () => {
+    const store = new SqliteChecklistStore(':memory:');
+    const session = 'test-session-1';
+    
+    expect(store.load(session)).toBeNull();
+
+    store.save(session, {
+      goal: 'Order product',
+      currentStepIndex: 1,
+      steps: [
+        { id: '1', description: 'Search', action: 'type', status: 'completed', successCriteria: 'Done' },
+        { id: '2', description: 'Click buy', action: 'click', status: 'in_progress', successCriteria: 'Cart opened' }
+      ]
+    });
+
+    const loaded = store.load(session);
+    expect(loaded).not.toBeNull();
+    expect(loaded?.goal).toBe('Order product');
+    expect(loaded?.currentStepIndex).toBe(1);
+    expect(loaded?.steps).toHaveLength(2);
+    expect(loaded?.steps[0].status).toBe('completed');
+
+    store.clear(session);
+    expect(store.load(session)).toBeNull();
   });
 });

@@ -186,8 +186,8 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     }
   });
 
-  // Status e download do modelo de visão embarcado (Qwen2-VL)
-  ipcMain.handle('embedded-model-status', async (_event, modelId: string = 'qwen2-vl-2b') => {
+  // Status e download do modelo de visão embarcado (Qwen3-VL)
+  ipcMain.handle('embedded-model-status', async (_event, modelId: string = 'qwen3-vl-2b') => {
     const ext = getExtensions();
     const embedded = ext?.embeddedModels;
     if (!embedded) {
@@ -197,7 +197,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     return { status, available: true };
   });
 
-  ipcMain.handle('embedded-model-download', async (_event, modelId: string = 'qwen2-vl-2b') => {
+  ipcMain.handle('embedded-model-download', async (_event, modelId: string = 'qwen3-vl-2b') => {
     const ext = getExtensions();
     const embedded = ext?.embeddedModels;
     if (!embedded) {

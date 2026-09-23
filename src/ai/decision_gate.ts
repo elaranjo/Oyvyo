@@ -8,7 +8,7 @@ import type {
 } from './decision_client';
 import { DecisionValidationError, validateDecisionResponse } from './decision_client';
 
-export type DecisionGateName = 'pre-execution' | 'post-observation' | 'loop-recovery';
+export type DecisionGateName = 'pre-execution' | 'post-observation' | 'loop-recovery' | 'intent-route';
 export type DecisionBranch = string;
 
 /** Conservative minimum confidence required before enabling active mode. */
@@ -93,10 +93,49 @@ export class DecisionGate {
       'pre-execution': options.thresholds?.['pre-execution'] ?? 0.8,
       'post-observation': options.thresholds?.['post-observation'] ?? 0.85,
       'loop-recovery': options.thresholds?.['loop-recovery'] ?? 0.9,
+      'intent-route': options.thresholds?.['intent-route'] ?? 0.8,
     };
     this.timeoutMs = options.timeoutMs ?? 250;
     this.failureLimit = Math.max(1, options.failureLimit ?? 3);
     this.onEvent = options.onEvent;
+  }
+
+  /**
+   * Triagem rápida de intenção (System-1 via Laya): classifica se a mensagem do usuário
+   * é conversação livre / Q&A ou um comando que demanda automação do navegador.
+   */
+  public async routeIntent(
+    input: { message: string; hasActiveAgent?: boolean },
+    signal?: AbortSignal,
+  ): Promise<{ route: 'chat' | 'automation'; confidence?: number; applied: boolean }> {
+    const res = await this.evaluate(
+      {
+        gate: 'intent-route',
+        state: sanitizeDecisionState({
+          message: input.message.slice(0, 500),
+          hasActiveAgent: Boolean(input.hasActiveAgent),
+        }),
+        questions: {
+          route: {
+            type: 'choice',
+            instructions: 'Classify whether the user message is general chat or a browser automation command.',
+            options: {
+              chat: 'General conversation, greeting, question answering or summarization without UI actions.',
+              automation: 'Direct request to navigate, search, fill forms, click elements or interact with web pages.',
+            },
+          },
+        },
+        fallback: 'automation',
+        allowedBranches: ['chat', 'automation'],
+      },
+      signal,
+    );
+
+    return {
+      route: (res.effectiveBranch === 'chat' ? 'chat' : 'automation') as 'chat' | 'automation',
+      confidence: res.response ? Object.values(res.response.answers)[0]?.confidence : undefined,
+      applied: res.applied,
+    };
   }
 
   public async evaluate(request: DecisionGateRequest, signal?: AbortSignal): Promise<DecisionGateResult> {

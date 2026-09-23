@@ -79,7 +79,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     const api = (window as any).electronBrowser;
     if (!api?.getEmbeddedModelStatus) return;
 
-    api.getEmbeddedModelStatus('qwen2-vl-2b').then((res: any) => {
+    api.getEmbeddedModelStatus('qwen3-vl-2b').then((res: any) => {
       if (res?.available && res?.status) {
         setVisionStatus(res.status);
       }
@@ -161,7 +161,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     setIsDownloadingVision(true);
     setVisionProgress(0);
     try {
-      const res = await api.downloadEmbeddedModel('qwen2-vl-2b');
+      const res = await api.downloadEmbeddedModel('qwen3-vl-2b');
       if (res?.success) {
         setVisionStatus('installed');
       }
