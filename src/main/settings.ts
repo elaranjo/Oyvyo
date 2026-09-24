@@ -458,8 +458,13 @@ export async function configureModelsOnStartup(client: OllamaClient): Promise<vo
     const currentModels = settingsCache.models;
     const configuredModel = currentModels.controller;
 
+    // Resolve matching model (exact match or tag match, e.g. "llama3.2" matching "llama3.2:latest")
+    const matchingModel = availableModels.find(
+      (m) => m === configuredModel || m.startsWith(configuredModel + ':') || m.split(':')[0] === configuredModel
+    );
+
     // Check if configured model exists
-    if (configuredModel && !availableModels.includes(configuredModel)) {
+    if (configuredModel && !matchingModel) {
       console.warn('[Main] ' + t('main.model_not_found', { model: configuredModel, available: availableModels.join(', ') }, settingsCache.language as any));
 
       // Auto-select first available model
@@ -478,6 +483,19 @@ export async function configureModelsOnStartup(client: OllamaClient): Promise<vo
         models: newModels,
       });
 
+      broadcastSettings();
+    } else if (matchingModel && matchingModel !== configuredModel) {
+      console.log(`[Main] Modelo configurado (${configuredModel}) mapeado para o modelo Ollama disponível (${matchingModel}).`);
+      const newModels = {
+        controller: matchingModel,
+        perception: matchingModel,
+        action: matchingModel,
+        planning: matchingModel,
+      };
+      applyAgentSettings({
+        ...settingsCache,
+        models: newModels,
+      });
       broadcastSettings();
     } else if (!configuredModel) {
       // No model configured, use first available

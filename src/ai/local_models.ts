@@ -185,7 +185,21 @@ export class LocalModels {
     const screenshot = await this.captureScreenshot();
     if (!screenshot) return null;
 
-    // 1. Tenta provedor multimodal com visão real (ex.: Ollama / Cloud) se disponível
+    // 1. Modelo embarcado local (Qwen3-VL) tem prioridade máxima se estiver pronto
+    if (this.embeddedModels && typeof this.embeddedModels.verifyActionOutcome === 'function') {
+      const isInit = typeof (this.embeddedModels as any).getIsInitialized === 'function'
+        ? (this.embeddedModels as any).getIsInitialized()
+        : (this.embeddedModels as any).isInitialized;
+      if (isInit) {
+        return this.embeddedModels.verifyActionOutcome({
+          screenshotBase64: screenshot,
+          expectedOutcome: options.expectedOutcome,
+          previousAction: options.previousAction,
+        });
+      }
+    }
+
+    // 2. Tenta provedor multimodal com visão remota (ex.: Ollama / Cloud) se disponível
     if (this.ollamaClient && typeof this.ollamaClient.analyzeImage === 'function') {
       try {
         const prompt = `Você é o verificador visual de automação web.
@@ -210,20 +224,6 @@ Retorne APENAS um JSON no formato:
         }
       } catch (err) {
         console.warn('[LocalModels] Verificação visual com visão falhou:', err);
-      }
-    }
-
-    // 2. Modelo embarcado local (se já estiver carregado)
-    if (this.embeddedModels && typeof this.embeddedModels.verifyActionOutcome === 'function') {
-      const isInit = typeof (this.embeddedModels as any).getIsInitialized === 'function'
-        ? (this.embeddedModels as any).getIsInitialized()
-        : (this.embeddedModels as any).isInitialized;
-      if (isInit) {
-        return this.embeddedModels.verifyActionOutcome({
-          screenshotBase64: screenshot,
-          expectedOutcome: options.expectedOutcome,
-          previousAction: options.previousAction,
-        });
       }
     }
 
