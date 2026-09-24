@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import os from 'os';
 import path from 'path';
 import fs from 'fs/promises';
-import { DecisionValidationError, validateDecisionResponse, type DecisionRequest } from '../ai/decision_client';
+import { DecisionValidationError, validateDecisionResponse, type DecisionRequest, type DecisionResponse } from '../ai/decision_client';
 import { ACTIVE_PROMOTION_THRESHOLDS, DecisionGate, sanitizeDecisionState } from '../ai/decision_gate';
 import { LAYA_ENGLISH_MANIFEST, validateLayaManifest } from '../ai/laya_manifest';
 import { normalizeLayaResult } from '../ai/laya_client';
@@ -225,7 +225,7 @@ describe('typed decision contract', () => {
     const mockClient = {
       model: 'laya-fast',
       version: '1.0',
-      decide: async (req: DecisionRequest) => {
+      decide: async (req: DecisionRequest): Promise<DecisionResponse> => {
         if (req.gate === 'pre-execution') {
           return {
             answers: { status: { type: 'choice' as const, choice: 'ready', probabilities: { ready: 0.95, blocked: 0.05 }, confidence: 0.95 } },

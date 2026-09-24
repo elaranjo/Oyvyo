@@ -72,6 +72,8 @@ export type ActionCommand =
     data: {
       id?: number;
       axNodeId?: string;
+      role?: string;
+      name?: string;
       text: string;
       submit?: boolean;
       x?: number;
@@ -83,6 +85,8 @@ export type ActionCommand =
     data: {
       id?: number;
       axNodeId?: string;
+      role?: string;
+      name?: string;
       text: string;
       submit?: boolean;
       x?: number;

@@ -154,6 +154,15 @@ export function classifyCommand(command: ActionCommand, context?: PermissionCont
       }
       return 'mutating';
     }
+    case 'macroAction': {
+      const risks = command.data.actions.map((act) => classifyCommand(act, context));
+      if (risks.includes('sensitive')) return 'sensitive';
+      if (risks.includes('mutating')) return 'mutating';
+      if (risks.includes('reversible')) return 'reversible';
+      return 'read';
+    }
+    default:
+      return 'mutating';
   }
 }
 
