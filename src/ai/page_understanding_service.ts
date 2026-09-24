@@ -21,6 +21,7 @@ interface RawUnderstanding {
   interactiveElements: Omit<InteractiveElementSnapshot, 'ref' | 'regionId'>[];
   focusedElementIndex?: number;
   viewport: PageUnderstandingSnapshot['viewport'];
+  validationErrors?: string[];
 }
 
 const DEFAULT_LIMITS: Required<PageUnderstandingLimits> = {
@@ -142,7 +143,18 @@ const EXTRACTION_EXPRESSION = (limits: Required<PageUnderstandingLimits>): strin
   });
   const fullText = clean(document.body?.innerText || document.documentElement?.innerText || '');
   const scrollContainers = all.filter((el) => { const s = getComputedStyle(el); return (s.overflowY === 'auto' || s.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 20; }).length;
-  return { url: location.href, title: document.title, fullText: fullText.slice(0, ${limits.maxTextChars}), contentPartial: fullText.length > ${limits.maxTextChars} || scrollContainers > 0, partialReason: fullText.length > ${limits.maxTextChars} ? 'text-limit' : scrollContainers > 0 ? 'scroll-container-or-virtualization' : undefined, regions, contentBlocks: blocks, interactiveElements: elements, focusedElementIndex, viewport: { width: innerWidth, height: innerHeight, scrollX: scrollX, scrollY: scrollY, scrollHeight: document.documentElement.scrollHeight } };
+  const validationErrors = [];
+  const errorElements = Array.from(document.querySelectorAll('[aria-invalid="true"], [role="alert"], .invalid-feedback, .error-message, .form-error, [class*="error" i], [class*="invalid" i]')).filter(visible);
+  for (const el of errorElements) {
+    const errText = clean(textOf(el));
+    if (errText && errText.length > 2 && errText.length < 200 && !validationErrors.includes(errText)) {
+      if (/obrigat[oó]rio|required|inv[aá]lido|inv[aá]lida|invalid|erro|error|preencha/i.test(errText)) {
+        validationErrors.push(errText);
+        if (validationErrors.length >= 10) break;
+      }
+    }
+  }
+  return { url: location.href, title: document.title, fullText: fullText.slice(0, ${limits.maxTextChars}), contentPartial: fullText.length > ${limits.maxTextChars} || scrollContainers > 0, partialReason: fullText.length > ${limits.maxTextChars} ? 'text-limit' : scrollContainers > 0 ? 'scroll-container-or-virtualization' : undefined, regions, contentBlocks: blocks, interactiveElements: elements, focusedElementIndex, viewport: { width: innerWidth, height: innerHeight, scrollX: scrollX, scrollY: scrollY, scrollHeight: document.documentElement.scrollHeight }, validationErrors: validationErrors.length > 0 ? validationErrors : undefined };
 })()`;
 
 export class PageUnderstandingService {
@@ -187,6 +199,7 @@ export class PageUnderstandingService {
       observationId, generation: ++this.generation, capturedAt: Date.now(), url: raw.url || '', title: raw.title || '',
       fullText: raw.fullText || '', textChunks: this.chunk(raw.fullText || ''), contentPartial: Boolean(raw.contentPartial), partialReason: raw.partialReason,
       regions, contentBlocks, interactiveElements, focusedElementId: typeof raw.focusedElementIndex === 'number' ? raw.focusedElementIndex + 1 : undefined, viewport: raw.viewport, accessibilityTree,
+      validationErrors: raw.validationErrors,
     };
     this.current = snapshot;
     console.info('[PageUnderstanding] snapshot captured', {
@@ -209,7 +222,10 @@ export class PageUnderstandingService {
     const regions = snapshot.regions.map((region) => `- ${region.role} (${Math.round(region.confidence * 100)}%): ${region.text.slice(0, 400)}`).join('\n');
     const blocks = snapshot.contentBlocks.map((block) => `- ${block.type}${block.headingLevel ? ` h${block.headingLevel}` : ''}: ${block.text}`).join('\n');
     const elements = snapshot.interactiveElements.map((element) => `- [elemento da página; referência não acionável] [${element.tag}${element.inputType ? ` type=${element.inputType}` : ''}${element.role ? ` role=${element.role}` : ''}${element.semanticHint ? ` intent=${element.semanticHint}` : ''}] ${element.editable ? 'editable' : 'not-editable'}${element.disabled ? ' disabled' : ''}: ${element.label || element.text}`).join('\n');
-    return `PAGE UNDERSTANDING (observation=${snapshot.observationId}, generation=${snapshot.generation})\nURL: ${snapshot.url}\nTítulo: ${snapshot.title}\nConteúdo${snapshot.contentPartial ? ' (parcial)' : ''}:\n${snapshot.fullText}\nRegiões:\n${regions || '- unknown'}\nBlocos:\n${blocks || '- nenhum'}\nElementos interativos observados (somente evidência semântica; não são alvos executáveis):\n${elements || '- nenhum'}`;
+    const validationAlerts = snapshot.validationErrors && snapshot.validationErrors.length > 0
+      ? `\n[ALERTAS E ERROS DE VALIDAÇÃO VISÍVEIS NA PÁGINA]:\n${snapshot.validationErrors.map((err) => `- ${err}`).join('\n')}`
+      : '';
+    return `PAGE UNDERSTANDING (observation=${snapshot.observationId}, generation=${snapshot.generation})\nURL: ${snapshot.url}\nTítulo: ${snapshot.title}\nConteúdo${snapshot.contentPartial ? ' (parcial)' : ''}:\n${snapshot.fullText}\nRegiões:\n${regions || '- unknown'}\nBlocos:\n${blocks || '- nenhum'}\nElementos interativos observados (somente evidência semântica; não são alvos executáveis):\n${elements || '- nenhum'}${validationAlerts}`;
   }
 
   private chunk(text: string): string[] { const chunks: string[] = []; for (let index = 0; index < text.length; index += this.limits.maxChunkChars) chunks.push(text.slice(index, index + this.limits.maxChunkChars)); return chunks; }
