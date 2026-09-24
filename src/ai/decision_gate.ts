@@ -8,7 +8,12 @@ import type {
 } from './decision_client';
 import { DecisionValidationError, validateDecisionResponse } from './decision_client';
 
-export type DecisionGateName = 'pre-execution' | 'post-observation' | 'loop-recovery' | 'intent-route';
+export type DecisionGateName =
+  | 'pre-execution'
+  | 'post-observation'
+  | 'loop-recovery'
+  | 'intent-route'
+  | 'obstacle-check';
 export type DecisionBranch = string;
 
 /** Conservative minimum confidence required before enabling active mode. */
@@ -94,10 +99,23 @@ export class DecisionGate {
       'post-observation': options.thresholds?.['post-observation'] ?? 0.85,
       'loop-recovery': options.thresholds?.['loop-recovery'] ?? 0.9,
       'intent-route': options.thresholds?.['intent-route'] ?? 0.8,
+      'obstacle-check': options.thresholds?.['obstacle-check'] ?? 0.85,
     };
-    this.timeoutMs = options.timeoutMs ?? 250;
+    this.timeoutMs = options.timeoutMs ?? 100;
     this.failureLimit = Math.max(1, options.failureLimit ?? 3);
     this.onEvent = options.onEvent;
+  }
+
+  public isCircuitOpen(): boolean {
+    return this.failures >= this.failureLimit;
+  }
+
+  public resetCircuit(): void {
+    this.failures = 0;
+  }
+
+  public getFailures(): number {
+    return this.failures;
   }
 
   /**
@@ -133,6 +151,97 @@ export class DecisionGate {
 
     return {
       route: (res.effectiveBranch === 'chat' ? 'chat' : 'automation') as 'chat' | 'automation',
+      confidence: res.response ? Object.values(res.response.answers)[0]?.confidence : undefined,
+      applied: res.applied,
+    };
+  }
+
+  /**
+   * Avaliação instantânea (<25ms) de pré-condição antes de executar uma ação no DOM.
+   */
+  public async evaluatePrecondition(
+    input: {
+      actionType: string;
+      targetName?: string;
+      targetRole?: string;
+      targetDisabled?: boolean;
+      stateSnippet?: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<{ proceed: boolean; confidence?: number; applied: boolean; reason: DecisionGateEvent['reason'] }> {
+    if (input.targetDisabled) {
+      return { proceed: false, confidence: 1.0, applied: true, reason: 'applied' };
+    }
+
+    const res = await this.evaluate(
+      {
+        gate: 'pre-execution',
+        state: sanitizeDecisionState({
+          actionType: input.actionType,
+          targetName: input.targetName,
+          targetRole: input.targetRole,
+          snippet: input.stateSnippet?.slice(0, 500),
+        }),
+        questions: {
+          status: {
+            type: 'choice',
+            instructions: 'Is the target element ready and unblocked for immediate interaction?',
+            options: {
+              ready: 'Target element exists, is visible, and ready for action.',
+              blocked: 'Target element is obscured, disabled, loading, or not ready.',
+            },
+          },
+        },
+        fallback: 'ready',
+        allowedBranches: ['ready', 'blocked'],
+      },
+      signal,
+    );
+
+    return {
+      proceed: res.effectiveBranch === 'ready',
+      confidence: res.response ? Object.values(res.response.answers)[0]?.confidence : undefined,
+      applied: res.applied,
+      reason: res.reason,
+    };
+  }
+
+  /**
+   * Detecção rápida (<25ms) de modais ou obstáculos bloqueantes na página (Cookie banners, popups).
+   */
+  public async evaluateObstacle(
+    input: { pageTitle?: string; visibleText?: string },
+    signal?: AbortSignal,
+  ): Promise<{ hasObstacle: boolean; obstacleType: 'cookie' | 'login' | 'captcha' | 'none'; confidence?: number; applied: boolean }> {
+    const res = await this.evaluate(
+      {
+        gate: 'obstacle-check',
+        state: sanitizeDecisionState({
+          title: input.pageTitle,
+          text: input.visibleText?.slice(0, 800),
+        }),
+        questions: {
+          obstacle: {
+            type: 'choice',
+            instructions: 'Determine if there is a blocking overlay, cookie consent modal, or CAPTCHA.',
+            options: {
+              cookie: 'Cookie consent, GDPR banner, or privacy terms popup blocking the page.',
+              login: 'Login or authentication modal blocking full view.',
+              captcha: 'CAPTCHA or bot verification prompt detected.',
+              none: 'No blocking overlays; page is clear for normal interaction.',
+            },
+          },
+        },
+        fallback: 'none',
+        allowedBranches: ['cookie', 'login', 'captcha', 'none'],
+      },
+      signal,
+    );
+
+    const branch = res.effectiveBranch as 'cookie' | 'login' | 'captcha' | 'none';
+    return {
+      hasObstacle: branch !== 'none',
+      obstacleType: branch,
       confidence: res.response ? Object.values(res.response.answers)[0]?.confidence : undefined,
       applied: res.applied,
     };

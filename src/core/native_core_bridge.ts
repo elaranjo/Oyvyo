@@ -5,9 +5,30 @@
  * Inclui fallback automático em TypeScript puro para ambientes onde o binário nativo ainda não foi compilado.
  */
 
+export interface NativeAXNodePayload {
+  nodeId: string;
+  role: string;
+  name?: string;
+  description?: string;
+  value?: string;
+  isActionable: boolean;
+}
+
+export interface ScoredAXNodeResult {
+  nodeId: string;
+  score: number;
+  matchReason: string;
+}
+
 export interface INativeCore {
   normalizeAxNode(role: string, name?: string): boolean;
   calculateSemanticRelevance(text: string, query: string): number;
+  rankAxNodesByRelevance(
+    nodes: NativeAXNodePayload[],
+    query: string,
+    limit?: number,
+    minScore?: number
+  ): ScoredAXNodeResult[];
 }
 
 class TypeScriptFallbackCore implements INativeCore {
@@ -34,15 +55,74 @@ class TypeScriptFallbackCore implements INativeCore {
   }
 
   public calculateSemanticRelevance(text: string, query: string): number {
-    const textLower = text.toLowerCase();
-    const queryLower = query.toLowerCase();
-    if (textLower === queryLower) {
-      return 1.0;
+    const textLower = text.trim().toLowerCase();
+    const queryLower = query.trim().toLowerCase();
+    if (!textLower || !queryLower) return 0.0;
+    if (textLower === queryLower) return 1.0;
+    if (textLower.includes(queryLower)) return 0.8;
+    if (queryLower.includes(textLower)) return 0.8;
+
+    const tWords = textLower.split(/[^a-zA-Z0-9]+/).filter(w => w.length >= 2);
+    const qWords = queryLower.split(/[^a-zA-Z0-9]+/).filter(w => w.length >= 2);
+    if (!tWords.length || !qWords.length) return 0.0;
+
+    const matches = qWords.filter(q => tWords.includes(q)).length;
+    return matches / qWords.length;
+  }
+
+  public rankAxNodesByRelevance(
+    nodes: NativeAXNodePayload[],
+    query: string,
+    limit = 10,
+    minScore = 0.25
+  ): ScoredAXNodeResult[] {
+    const results: ScoredAXNodeResult[] = [];
+    for (const node of nodes) {
+      let highestScore = 0;
+      let reason = 'none';
+
+      if (node.name) {
+        const score = this.calculateSemanticRelevance(node.name, query);
+        if (score > highestScore) {
+          highestScore = score;
+          reason = `name_match: ${node.name}`;
+        }
+      }
+      if (node.description) {
+        const score = this.calculateSemanticRelevance(node.description, query) * 0.95;
+        if (score > highestScore) {
+          highestScore = score;
+          reason = `description_match: ${node.description}`;
+        }
+      }
+      if (node.value) {
+        const score = this.calculateSemanticRelevance(node.value, query) * 0.85;
+        if (score > highestScore) {
+          highestScore = score;
+          reason = `value_match: ${node.value}`;
+        }
+      }
+      const roleScore = this.calculateSemanticRelevance(node.role, query) * 0.7;
+      if (roleScore > highestScore) {
+        highestScore = roleScore;
+        reason = `role_match: ${node.role}`;
+      }
+
+      if (node.isActionable && highestScore > 0.3) {
+        highestScore = Math.min(1.0, highestScore + 0.05);
+      }
+
+      if (highestScore >= minScore) {
+        results.push({
+          nodeId: node.nodeId,
+          score: Math.round(highestScore * 1000) / 1000,
+          matchReason: reason,
+        });
+      }
     }
-    if (textLower.includes(queryLower)) {
-      return 0.8;
-    }
-    return 0.0;
+
+    results.sort((a, b) => b.score - a.score);
+    return results.slice(0, limit);
   }
 }
 

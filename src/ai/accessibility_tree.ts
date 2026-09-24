@@ -5,6 +5,8 @@
  * resolvendo bounding boxes de nós acionáveis via DOM.getBoxModel para permitir targeting semântico instantâneo.
  */
 
+import { NativeCoreBridge } from '../core/native_core_bridge';
+
 export interface AXNodeBounds {
   x: number;
   y: number;
@@ -240,5 +242,46 @@ export class AccessibilityTreeExtractor {
       }
       return namePattern.test(node.name);
     });
+  }
+
+  /**
+   * Ranqueia nós acionáveis por relevância semântica usando o motor nativo / fallback.
+   */
+  public rankNodesByQuery(
+    nodes: AXNodeSnapshot[],
+    query: string,
+    limit = 5,
+    minScore = 0.25
+  ): Array<{ node: AXNodeSnapshot; score: number; matchReason: string }> {
+    const actionable = this.flattenActionableNodes(nodes);
+    if (!actionable.length || !query.trim()) return [];
+
+    const nativePayload = actionable.map((n) => ({
+      nodeId: n.nodeId,
+      role: n.role,
+      name: n.name,
+      description: n.description,
+      value: n.value,
+      isActionable: n.isActionable,
+    }));
+
+    const core = NativeCoreBridge.getCore();
+    const ranked = core.rankAxNodesByRelevance(nativePayload, query, limit, minScore);
+
+    const nodeMap = new Map(actionable.map((n) => [n.nodeId, n]));
+    const results: Array<{ node: AXNodeSnapshot; score: number; matchReason: string }> = [];
+
+    for (const r of ranked) {
+      const node = nodeMap.get(r.nodeId);
+      if (node) {
+        results.push({
+          node,
+          score: r.score,
+          matchReason: r.matchReason,
+        });
+      }
+    }
+
+    return results;
   }
 }

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { compactContext, createAgentLoopState, finishLoop, canContinue, reconcileStepProgress, SqliteChecklistStore } from '../agents/agent_loop_runtime';
+import {
+  compactContext,
+  createAgentLoopState,
+  finishLoop,
+  canContinue,
+  reconcileStepProgress,
+  SqliteChecklistStore,
+  executeMacroActionChunk,
+  detectStateDrift,
+} from '../agents/agent_loop_runtime';
 import { evaluatePermission } from '../agents/agent_permissions';
 import { PermissionManager } from '../agents/agent_permissions';
 import { buildAgentContext } from '../agents/context_builder';
@@ -103,5 +112,73 @@ describe('agent loop runtime contracts', () => {
 
     store.clear(session);
     expect(store.load(session)).toBeNull();
+  });
+
+  it('executes macro-action chunks sequentially with fast error bounding', async () => {
+    const executed: string[] = [];
+    const mockExecutor = async (cmd: any) => {
+      if (cmd.type === 'click' && cmd.data.name === 'Fail') {
+        throw new Error('Element disconnected');
+      }
+      executed.push(`${cmd.type}:${cmd.data.name || cmd.data.text || ''}`);
+    };
+
+    const step = {
+      id: 'step_form_fill',
+      description: 'Fill checkout form',
+      action: 'macroAction',
+      type: 'macro' as const,
+      status: 'pending' as const,
+      successCriteria: 'Form filled',
+      subActions: [
+        { type: 'replaceText' as const, data: { text: 'John', name: 'firstName' } },
+        { type: 'replaceText' as const, data: { text: 'Doe', name: 'lastName' } },
+        { type: 'click' as const, data: { name: 'submitBtn' } },
+      ],
+    };
+
+    const res = await executeMacroActionChunk(step, mockExecutor);
+    expect(res.success).toBe(true);
+    expect(res.executedCount).toBe(3);
+    expect(executed).toEqual(['replaceText:firstName', 'replaceText:lastName', 'click:submitBtn']);
+
+    // Test with failing sub-action
+    const failingStep = {
+      ...step,
+      subActions: [
+        { type: 'replaceText' as const, data: { text: 'John', name: 'firstName' } },
+        { type: 'click' as const, data: { name: 'Fail' } },
+        { type: 'click' as const, data: { name: 'neverReached' } },
+      ],
+    };
+
+    const failRes = await executeMacroActionChunk(failingStep, mockExecutor);
+    expect(failRes.success).toBe(false);
+    expect(failRes.executedCount).toBe(1);
+    expect(failRes.error).toContain('Element disconnected');
+  });
+
+  it('detects state drift when URL or expected DOM nodes mutate', () => {
+    const noDrift = detectStateDrift({
+      expectedUrl: 'https://example.com/checkout',
+      currentUrl: 'https://example.com/checkout',
+      expectedNodeNames: ['Submit', 'Cancel'],
+      currentNodeNames: ['Submit', 'Cancel', 'Help'],
+    });
+    expect(noDrift.drifted).toBe(false);
+
+    const urlDrift = detectStateDrift({
+      expectedUrl: 'https://example.com/checkout',
+      currentUrl: 'https://example.com/error',
+    });
+    expect(urlDrift.drifted).toBe(true);
+    expect(urlDrift.reason).toContain('URL changed unexpectedly');
+
+    const domDrift = detectStateDrift({
+      expectedNodeNames: ['Submit Order'],
+      currentNodeNames: ['Loading spinner...'],
+    });
+    expect(domDrift.drifted).toBe(true);
+    expect(domDrift.reason).toContain('Missing expected elements');
   });
 });

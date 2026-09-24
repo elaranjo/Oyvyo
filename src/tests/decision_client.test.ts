@@ -220,4 +220,79 @@ describe('typed decision contract', () => {
     expect(client.isChatActive()).toBe(false);
     await expect(client.unload()).resolves.toBeUndefined();
   });
+
+  it('evaluates preconditions and obstacles with local fast gate in active mode', async () => {
+    const mockClient = {
+      model: 'laya-fast',
+      version: '1.0',
+      decide: async (req: DecisionRequest) => {
+        if (req.gate === 'pre-execution') {
+          return {
+            answers: { status: { type: 'choice' as const, choice: 'ready', probabilities: { ready: 0.95, blocked: 0.05 }, confidence: 0.95 } },
+            model: 'laya-fast',
+            version: '1.0',
+            latencyMs: 8,
+          };
+        }
+        if (req.gate === 'obstacle-check') {
+          return {
+            answers: { obstacle: { type: 'choice' as const, choice: 'cookie', probabilities: { cookie: 0.93, login: 0.02, captcha: 0.01, none: 0.04 }, confidence: 0.93 } },
+            model: 'laya-fast',
+            version: '1.0',
+            latencyMs: 12,
+          };
+        }
+        return {
+          answers: {},
+          model: 'laya-fast',
+          version: '1.0',
+          latencyMs: 5,
+        };
+      },
+    };
+
+    const gate = new DecisionGate(mockClient, { mode: 'active' });
+
+    const pre = await gate.evaluatePrecondition({ actionType: 'click', targetName: 'Submit' });
+    expect(pre.proceed).toBe(true);
+    expect(pre.confidence).toBe(0.95);
+    expect(pre.applied).toBe(true);
+
+    const obstacle = await gate.evaluateObstacle({ pageTitle: 'Store', visibleText: 'Accept cookies to proceed' });
+    expect(obstacle.hasObstacle).toBe(true);
+    expect(obstacle.obstacleType).toBe('cookie');
+    expect(obstacle.confidence).toBe(0.93);
+  });
+
+  it('trips circuit breaker after consecutive failures and bounds latency', async () => {
+    let failCount = 0;
+    const failingClient = {
+      model: 'unstable',
+      version: '1.0',
+      decide: async () => {
+        failCount += 1;
+        throw new Error('Inference failure');
+      },
+    };
+
+    const gate = new DecisionGate(failingClient, { mode: 'active', failureLimit: 2, timeoutMs: 50 });
+    expect(gate.isCircuitOpen()).toBe(false);
+
+    // Fail 1
+    const res1 = await gate.evaluatePrecondition({ actionType: 'click' });
+    expect(res1.reason).toBe('error');
+
+    // Fail 2
+    const res2 = await gate.evaluatePrecondition({ actionType: 'click' });
+    expect(res2.reason).toBe('error');
+
+    // Circuit should be open
+    expect(gate.isCircuitOpen()).toBe(true);
+    const res3 = await gate.evaluatePrecondition({ actionType: 'click' });
+    expect(res3.reason).toBe('circuit-open');
+    expect(failCount).toBe(2); // no 3rd call made to failing client
+
+    gate.resetCircuit();
+    expect(gate.isCircuitOpen()).toBe(false);
+  });
 });

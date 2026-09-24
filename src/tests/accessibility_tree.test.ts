@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { AccessibilityTreeExtractor, ACTIONABLE_ROLES } from '../ai/accessibility_tree';
+import { NativeCoreBridge } from '../core/native_core_bridge';
 
 describe('AccessibilityTreeExtractor', () => {
   it('identifies actionable roles correctly', () => {
@@ -104,5 +105,42 @@ describe('AccessibilityTreeExtractor', () => {
     const foundLink = extractor.findNodeByRoleAndName(tree, 'link', /ajuda/i);
     expect(foundLink?.nodeId).toBe('5');
     expect(foundLink?.center).toEqual({ x: 70, y: 60 });
+  });
+
+  it('ranks nodes semantically via NativeCoreBridge / fast ranking in <10ms', () => {
+    const extractor = new AccessibilityTreeExtractor();
+    const mockNodes = [
+      {
+        nodeId: 'input-email',
+        role: 'textbox',
+        name: 'Email Address',
+        description: 'Enter your work email',
+        isActionable: true,
+      },
+      {
+        nodeId: 'btn-submit',
+        role: 'button',
+        name: 'Submit Application',
+        isActionable: true,
+      },
+      {
+        nodeId: 'link-terms',
+        role: 'link',
+        name: 'Terms and Conditions',
+        isActionable: true,
+      },
+    ];
+
+    // Warm-up
+    extractor.rankNodesByQuery(mockNodes, 'test', 1);
+
+    const start = performance.now();
+    const ranked = extractor.rankNodesByQuery(mockNodes, 'submit button', 3, 0.2);
+    const duration = performance.now() - start;
+
+    expect(duration).toBeLessThan(15); // sub-15ms steady state
+    expect(ranked.length).toBeGreaterThan(0);
+    expect(ranked[0].node.nodeId).toBe('btn-submit');
+    expect(ranked[0].score).toBeGreaterThan(0.6);
   });
 });

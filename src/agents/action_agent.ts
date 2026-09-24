@@ -6,6 +6,7 @@ import type { VisualPerceptionLayer } from '../ai/visual_perception';
 import { ActionQueue, type ActionQueueSnapshot } from './action_queue';
 import { AccessibilityTreeExtractor, type AXNodeSnapshot } from '../ai/accessibility_tree';
 import { CdpInputDispatcher } from '../ai/cdp_input';
+import { DecisionGate } from '../ai/decision_gate';
 import { t } from '../i18n/i18n';
 
 export type ActionCommand =
@@ -128,6 +129,14 @@ export type ActionCommand =
     data: {
       query: string;
     };
+  }
+  | {
+    type: 'macroAction';
+    data: {
+      name: string;
+      actions: ActionCommand[];
+      stopOnError?: boolean;
+    };
   };
 
 export interface ActionAgentOptions {
@@ -135,6 +144,7 @@ export interface ActionAgentOptions {
   humanInteraction: HumanInteraction;
   browserManager?: BrowserManager;
   visualPerception?: VisualPerceptionLayer;
+  decisionGate?: DecisionGate;
   statusPublisher?: (payload: ActionAgentStatusPayload) => void;
 }
 
@@ -157,6 +167,7 @@ export class ActionAgent {
   private readonly humanInteraction: HumanInteraction;
   private readonly browserManager?: BrowserManager;
   public visualPerception?: VisualPerceptionLayer;
+  public decisionGate?: DecisionGate;
   private readonly sockets = new Set<WebSocket>();
   private readonly publishStatus?: (payload: ActionAgentStatusPayload) => void;
   private pointerPosition = { x: 0, y: 0 };
@@ -182,6 +193,7 @@ export class ActionAgent {
     this.humanInteraction = options.humanInteraction;
     this.browserManager = options.browserManager;
     this.visualPerception = options.visualPerception;
+    this.decisionGate = options.decisionGate;
     this.publishStatus = options.statusPublisher;
 
     this.actionQueue = new ActionQueue(async (command) => this.performCommand(command), {
@@ -292,6 +304,24 @@ export class ActionAgent {
     // Ensure CDP connection is alive before attempting actions
     if (this.browserManager) {
       await this.browserManager.ensureConnection();
+    }
+
+    if (this.decisionGate && !this.decisionGate.isCircuitOpen()) {
+      try {
+        const cmdData = (command as any).data || {};
+        const preCheck = await this.decisionGate.evaluatePrecondition({
+          actionType: command.type,
+          targetName: cmdData.name,
+          targetRole: cmdData.role,
+        });
+        if (!preCheck.proceed) {
+          throw new Error(`[ActionAgent] Action blocked by DecisionGate precondition: ${command.type}`);
+        }
+      } catch (err: any) {
+        if (err?.message?.includes('Action blocked by DecisionGate')) {
+          throw err;
+        }
+      }
     }
 
     switch (command.type) {
@@ -664,6 +694,21 @@ export class ActionAgent {
 
       case 'inspectScreen': {
         lastAction = `inspectScreen:${command.data.query}`;
+        break;
+      }
+
+      case 'macroAction': {
+        const { actions, stopOnError } = command.data;
+        for (const subCmd of actions) {
+          try {
+            await this.performCommand(subCmd);
+          } catch (err) {
+            if (stopOnError !== false) {
+              throw err;
+            }
+          }
+        }
+        lastAction = `macroAction:${command.data.name}`;
         break;
       }
 
