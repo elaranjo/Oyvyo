@@ -1,7 +1,7 @@
 /**
  * AgenticCore
  *
- * Módulo puro de domínio que centraliza a orquestração do agente no Ybytu:
+ * Módulo puro de domínio que centraliza a orquestração do agente no Oyvyo:
  * - Árvore de acessibilidade e despacho de eventos CDP
  * - Hierarquia de memória em 4 camadas (PageContext, L1, L2, L3)
  * - LLM Gateway unificado com triagem System-1 (Laya)

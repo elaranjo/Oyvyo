@@ -84,7 +84,7 @@ describe('agent_permissions', () => {
 
   describe('evaluatePermission with Context', () => {
     it('auto-allows search typing without prompt', () => {
-      const command: ActionCommand = { type: 'type', data: { text: 'Aether browser' } };
+      const command: ActionCommand = { type: 'type', data: { text: 'Oyvyo browser' } };
       const context = {
         targetElement: { placeholder: 'Pesquisar...', inputType: 'text' }
       };

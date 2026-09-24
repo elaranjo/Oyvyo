@@ -129,7 +129,7 @@ describe('Page Tools Prerequisites and Contracts (Task 1)', () => {
   it('1.4 & 1.5: canonical origin and zoom step math contracts', () => {
     expect(extractCanonicalOrigin('https://Sub.Domain.COM:8080/path?q=1#frag')).toBe('https://sub.domain.com:8080');
     expect(extractCanonicalOrigin('http://localhost:3000')).toBe('http://localhost:3000');
-    expect(extractCanonicalOrigin('aether://newtab')).toBeNull();
+    expect(extractCanonicalOrigin('oyvyo://newtab')).toBeNull();
     expect(extractCanonicalOrigin('about:blank')).toBeNull();
     expect(extractCanonicalOrigin('javascript:alert(1)')).toBeNull();
 

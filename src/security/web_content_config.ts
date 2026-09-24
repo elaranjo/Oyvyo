@@ -11,7 +11,7 @@ export interface SecurityConfigOptions {
  * Checks if explicit insecure development mode is requested via environment.
  */
 export function isInsecureDevModeRequested(env: NodeJS.ProcessEnv = process.env): boolean {
-  const flag = env.AETHER_INSECURE_DEV_MODE ?? env.YBYTU_INSECURE_DEV_MODE ?? env.ALLOW_INSECURE_DEVELOPMENT;
+  const flag = env.OYVYO_INSECURE_DEV_MODE ?? env.OYVYO_INSECURE_DEV_MODE ?? env.ALLOW_INSECURE_DEVELOPMENT;
   return flag === '1' || flag === 'true';
 }
 

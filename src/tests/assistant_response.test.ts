@@ -931,7 +931,7 @@ describe('assistant_response helpers', () => {
       },
       {
         reply: 'Passo 2: digitando',
-        commands: [{ type: 'type', data: { text: 'aether' } }],
+        commands: [{ type: 'type', data: { text: 'oyvyo' } }],
       },
       {
         reply: 'Passo 3: clicando',

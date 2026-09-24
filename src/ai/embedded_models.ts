@@ -273,10 +273,10 @@ export class EmbeddedModels implements ModelClient {
 
     const home = process.env.HOME || process.env.USERPROFILE || '';
     if (process.platform === 'darwin' && home) {
-      const macPath = path.join(home, 'Library', 'Application Support', 'ybytu', 'models');
+      const macPath = path.join(home, 'Library', 'Application Support', 'oyvyo', 'models');
       if (fs.existsSync(macPath)) return macPath;
     } else if (process.platform === 'linux' && home) {
-      const linuxPath = path.join(home, '.config', 'ybytu', 'models');
+      const linuxPath = path.join(home, '.config', 'oyvyo', 'models');
       if (fs.existsSync(linuxPath)) return linuxPath;
     }
 

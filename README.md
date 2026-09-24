@@ -1,6 +1,6 @@
-# Ybytu Scaffold
+# Oyvyo Scaffold
 
-Ybytu is an experimental scaffold that wraps Chromium (via CEF or an Electron fallback) to let AI agents observe and act on web content. The current codebase focuses on providing the infrastructure required to plug local/remote language models (e.g. Ollama Cloud) into an environment with:
+Oyvyo is an experimental scaffold that wraps Chromium (via CEF or an Electron fallback) to let AI agents observe and act on web content. The current codebase focuses on providing the infrastructure required to plug local/remote language models (e.g. Ollama Cloud) into an environment with:
 
 - A sidebar UI with chat and settings panels powered by React.
 - An agent layer (controller/action/perception/planning) ready to consume instructions from models or human operators.
@@ -34,7 +34,7 @@ npm run dev
 
 ## Using the Browser with CDP
 
-Ybytu uses Chrome DevTools Protocol (CDP) for full browser control. To use the browser feature:
+Oyvyo uses Chrome DevTools Protocol (CDP) for full browser control. To use the browser feature:
 
 ### 1. Launch Chrome with Remote Debugging
 
@@ -56,7 +56,7 @@ chromium --remote-debugging-port=9222 --user-data-dir=/tmp/chrome-debug
 "C:\Program Files\Google\Chrome\Application\chrome.exe" --remote-debugging-port=9222 --user-data-dir=C:\temp\chrome-debug
 ```
 
-### 2. Start Ybytu
+### 2. Start Oyvyo
 
 ```bash
 npm run dev
@@ -121,7 +121,7 @@ Quando o agente exibe “não conseguiu avançar para o próximo passo”, verif
 
 The agent loop uses visual Set-of-Marks targeting, structured command results, bounded retries/rounds, optional model streaming, and explicit confirmation for mutating actions. Read-only CDP probes may run concurrently up to the configured limit; browser mutations remain serialized. If confirmation expires or the context cannot be compacted, the interaction fails explicitly and does not continue with an unverified action.
 
-The compatibility path can be controlled with `YBYTU_AGENT_RUNTIME_LEGACY=true` during rollout. The default path is the guarded runtime; rollback consists of restarting with the compatibility flag and preserving the existing session log.
+The compatibility path can be controlled with `OYVYO_AGENT_RUNTIME_LEGACY=true` during rollout. The default path is the guarded runtime; rollback consists of restarting with the compatibility flag and preserving the existing session log.
 - **Settings Panel** – configure Ollama endpoint and model names per agent, toggle DOM-level “human interaction”, and (with explicit confirmation) enable the AI control mode (real system input via `robotjs`).
 
 When the “Enable AI Control” switch is turned on, the UI:
@@ -138,7 +138,7 @@ The scaffold does not yet ship with an Ollama client, but the controller agent i
 {
   "model": "llama3.1",
   "messages": [
-    { "role": "system", "content": "You are the Ybytu controller..." },
+    { "role": "system", "content": "You are the Oyvyo controller..." },
     { "role": "user", "content": "Scroll down to the login form" }
   ]
 }

@@ -70,9 +70,9 @@ describe('Site Permissions Capability Matrix & Origin Resolver (Group 1)', () =>
       expect(canonicalizeOrigin('http://localhost:3000/api')).toBe('http://localhost:3000');
     });
 
-    it('handles custom internal aether scheme', () => {
-      expect(canonicalizeOrigin('aether://settings')).toBe('aether://settings');
-      expect(canonicalizeOrigin('aether://cert-error?host=abc')).toBe('aether://cert-error');
+    it('handles custom internal oyvyo scheme', () => {
+      expect(canonicalizeOrigin('oyvyo://settings')).toBe('oyvyo://settings');
+      expect(canonicalizeOrigin('oyvyo://cert-error?host=abc')).toBe('oyvyo://cert-error');
     });
 
     it('strictly rejects opaque and insecure schemes', () => {
@@ -87,12 +87,12 @@ describe('Site Permissions Capability Matrix & Origin Resolver (Group 1)', () =>
   });
 
   describe('Secure Context Validation', () => {
-    it('identifies HTTPS, WSS, localhost, and aether schemes as secure contexts', () => {
+    it('identifies HTTPS, WSS, localhost, and oyvyo schemes as secure contexts', () => {
       expect(isSecureContext('https://example.com')).toBe(true);
       expect(isSecureContext('https://sub.bank.com:8443')).toBe(true);
       expect(isSecureContext('http://localhost:3000')).toBe(true);
       expect(isSecureContext('http://127.0.0.1:8080')).toBe(true);
-      expect(isSecureContext('aether://settings')).toBe(true);
+      expect(isSecureContext('oyvyo://settings')).toBe(true);
     });
 
     it('rejects remote HTTP and invalid schemes as insecure contexts', () => {

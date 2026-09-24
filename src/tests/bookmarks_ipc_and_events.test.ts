@@ -66,7 +66,7 @@ describe('Bookmarks IPC and Event Isolation (Task 1.6)', () => {
   let senderUnregistered: any;
 
   beforeEach(() => {
-    tempBaseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aether-bookmarks-ipc-'));
+    tempBaseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-bookmarks-ipc-'));
     storeManifestRegistry.unlockForTesting();
     storeManifestRegistry.clear();
     windowContextRegistry.clear();

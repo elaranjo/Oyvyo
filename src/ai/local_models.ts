@@ -1,5 +1,5 @@
 /**
- * Gerenciador de modelos locais para o navegador Ybytu
+ * Gerenciador de modelos locais para o navegador Oyvyo
  * Fornece interfaces para carregar e usar modelos de visão e planejamento
  */
 

@@ -24,7 +24,7 @@ describe('Bookmarks Shared Surfaces and UI Integration (Phase 3)', () => {
 
   beforeEach(async () => {
     BookmarkManager.resetForTesting();
-    tempBaseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aether-bookmarks-surfaces-'));
+    tempBaseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-bookmarks-surfaces-'));
     storeManifestRegistry.unlockForTesting();
     storeManifestRegistry.clear();
 
@@ -68,12 +68,12 @@ describe('Bookmarks Shared Surfaces and UI Integration (Phase 3)', () => {
     await BookmarkManager.initialize();
 
     const added = await BookmarkManager.add({
-      title: 'Aether Engine',
-      url: 'https://aether.browser.dev',
+      title: 'Oyvyo Engine',
+      url: 'https://oyvyo.browser.dev',
       parentId: TOOLBAR_FOLDER_ID,
     });
     expect(added).toBeDefined();
-    expect(added?.url).toBe('https://aether.browser.dev/');
+    expect(added?.url).toBe('https://oyvyo.browser.dev/');
 
     // Confirm nothing was written to localStorage
     expect(window.localStorage.setItem).not.toHaveBeenCalled();
@@ -81,7 +81,7 @@ describe('Bookmarks Shared Surfaces and UI Integration (Phase 3)', () => {
     // Query back
     const all = await BookmarkManager.getAll();
     expect(all.length).toBe(1);
-    expect(all[0].title).toBe('Aether Engine');
+    expect(all[0].title).toBe('Oyvyo Engine');
   });
 
   it('3.2: star lookup accurately reflects bookmark existence and avoids duplicate creation', async () => {

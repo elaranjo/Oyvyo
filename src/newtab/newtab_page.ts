@@ -1,7 +1,7 @@
 import type { InternalPageDefinition } from '../security/internal_page_registry';
 
 /**
- * Renders the HTML document for the internal New Tab page (aether://newtab).
+ * Renders the HTML document for the internal New Tab page (oyvyo://newtab).
  */
 export function renderNewTabHtml(): string {
   return `<!DOCTYPE html>
@@ -273,7 +273,7 @@ export function renderNewTabHtml(): string {
 <body>
   <div class="container">
     <div class="header">
-      <h1 class="logo-title">Aether</h1>
+      <h1 class="logo-title">Oyvyo</h1>
     </div>
 
     <div class="search-container" id="search-section">
@@ -335,9 +335,9 @@ export function renderNewTabHtml(): string {
       let pageData = { shortcuts: [], preferences: { showShortcuts: true, showRecent: true, showSearch: true }, recentVisits: [] };
 
       async function loadData() {
-        if (window.aetherNewTabAPI?.getData) {
+        if (window.oyvyoNewTabAPI?.getData) {
           try {
-            pageData = await window.aetherNewTabAPI.getData();
+            pageData = await window.oyvyoNewTabAPI.getData();
             render();
           } catch (e) {
             console.error('Failed to load newtab data:', e);
@@ -366,8 +366,8 @@ export function renderNewTabHtml(): string {
 
           card.addEventListener('click', function(e) {
             e.preventDefault();
-            if (window.aetherNewTabAPI?.navigate) {
-              window.aetherNewTabAPI.navigate(s.url);
+            if (window.oyvyoNewTabAPI?.navigate) {
+              window.oyvyoNewTabAPI.navigate(s.url);
             } else {
               window.location.href = s.url;
             }
@@ -388,8 +388,8 @@ export function renderNewTabHtml(): string {
           btnRemove.addEventListener('click', async function(e) {
             e.preventDefault();
             e.stopPropagation();
-            if (window.aetherNewTabAPI?.removeShortcut) {
-              await window.aetherNewTabAPI.removeShortcut(s.id);
+            if (window.oyvyoNewTabAPI?.removeShortcut) {
+              await window.oyvyoNewTabAPI.removeShortcut(s.id);
               await loadData();
             }
           });
@@ -425,8 +425,8 @@ export function renderNewTabHtml(): string {
             item.tabIndex = 0;
             item.addEventListener('click', function(e) {
               e.preventDefault();
-              if (window.aetherNewTabAPI?.navigate) {
-                window.aetherNewTabAPI.navigate(r.url);
+              if (window.oyvyoNewTabAPI?.navigate) {
+                window.oyvyoNewTabAPI.navigate(r.url);
               } else {
                 window.location.href = r.url;
               }
@@ -448,8 +448,8 @@ export function renderNewTabHtml(): string {
         e.preventDefault();
         const input = document.getElementById('search-input');
         const query = input.value.trim();
-        if (query && window.aetherNewTabAPI?.search) {
-          window.aetherNewTabAPI.search(query);
+        if (query && window.oyvyoNewTabAPI?.search) {
+          window.oyvyoNewTabAPI.search(query);
         }
       });
 
@@ -457,7 +457,7 @@ export function renderNewTabHtml(): string {
       window.addEventListener('keydown', function(e) {
         if ((e.ctrlKey || e.metaKey) && (e.key === 'l' || e.key === 'L')) {
           e.preventDefault();
-          window.aetherNewTabAPI?.focusOmnibox();
+          window.oyvyoNewTabAPI?.focusOmnibox();
         }
       });
 
@@ -470,8 +470,8 @@ export function renderNewTabHtml(): string {
         e.preventDefault();
         const nameInput = document.getElementById('shortcut-name');
         const urlInput = document.getElementById('shortcut-url');
-        if (window.aetherNewTabAPI?.addShortcut) {
-          await window.aetherNewTabAPI.addShortcut({ title: nameInput.value.trim(), url: urlInput.value.trim() });
+        if (window.oyvyoNewTabAPI?.addShortcut) {
+          await window.oyvyoNewTabAPI.addShortcut({ title: nameInput.value.trim(), url: urlInput.value.trim() });
           document.getElementById('add-shortcut-modal').classList.remove('open');
           nameInput.value = '';
           urlInput.value = '';

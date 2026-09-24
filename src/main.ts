@@ -107,8 +107,8 @@ if (process.platform === 'linux') {
   app.commandLine.appendSwitch('password-store', 'basic');
 }
 
-const WS_PORT = Number(process.env.YBYTU_WS_PORT ?? 9424);
-const REMOTE_MODEL_URL = process.env.YBYTU_REMOTE_WS;
+const WS_PORT = Number(process.env.OYVYO_WS_PORT ?? 9424);
+const REMOTE_MODEL_URL = process.env.OYVYO_REMOTE_WS;
 const REMOTE_DEBUG_PORT = 9336;
 
 // 2. Delay side-effects like Date API or FS calls
@@ -283,7 +283,7 @@ async function createMainWindow(): Promise<void> {
       width: 1200,
       height: 800,
       fullscreenable: false,
-      title: 'Aether — AI-Powered Web Browser',
+      title: 'Oyvyo — AI-Powered Web Browser',
       ...(isMac
         ? {
             titleBarStyle: 'hiddenInset', // Hide native title bar on macOS
@@ -363,11 +363,11 @@ async function createMainWindow(): Promise<void> {
       initialTabId = active?.id || null;
     } catch (startupErr) {
       console.warn('[Main] StartupCoordinator dispatch error, falling back to default new tab:', startupErr);
-      initialTabId = createTab('aether://newtab', defaultProfileContext);
+      initialTabId = createTab('oyvyo://newtab', defaultProfileContext);
       switchToTab(initialTabId);
     }
   } else {
-    initialTabId = createTab('aether://newtab', defaultProfileContext);
+    initialTabId = createTab('oyvyo://newtab', defaultProfileContext);
     switchToTab(initialTabId);
   }
 
@@ -721,7 +721,7 @@ async function bootstrap(): Promise<void> {
   // Register new tab provider with StartupCoordinator
   startupCoordinator.registerNewTabProvider({
     openNewTab: async (context, url) => {
-      const targetUrl = url || 'aether://newtab';
+      const targetUrl = url || 'oyvyo://newtab';
       const tabId = createTab(targetUrl, context);
       switchToTab(tabId);
     },
@@ -745,8 +745,8 @@ async function bootstrap(): Promise<void> {
   const rawUa = app.userAgentFallback || '';
   const cleanUa = rawUa
     .replace(/\s*Electron\/[^\s]+/g, '')
-    .replace(/\s*ybytu\/[^\s]+/g, '')
-    .replace(/\s*Aether-Browser\/[^\s]+/g, '')
+    .replace(/\s*oyvyo\/[^\s]+/g, '')
+    .replace(/\s*Oyvyo-Browser\/[^\s]+/g, '')
     .replace(/\s+/g, ' ')
     .trim();
   if (cleanUa) {
@@ -770,7 +770,7 @@ async function bootstrap(): Promise<void> {
     const sanitized = sanitizeTlsDiagnostics(url, error);
     console.warn(`[TLS Security] Certificado rejeitado para ${sanitized.host} (${sanitized.errorCategory})`);
 
-    const errorUrl = `aether://cert-error?host=${encodeURIComponent(sanitized.host)}&error=${encodeURIComponent(sanitized.errorCategory)}`;
+    const errorUrl = `oyvyo://cert-error?host=${encodeURIComponent(sanitized.host)}&error=${encodeURIComponent(sanitized.errorCategory)}`;
     if (webContents && !webContents.isDestroyed()) {
       webContents.loadURL(errorUrl).catch(() => {});
     }
@@ -881,7 +881,7 @@ async function bootstrap(): Promise<void> {
 
   await createMainWindow();
 
-  if (process.env.YBYTU_ENABLE_LOCAL_WS === 'true') {
+  if (process.env.OYVYO_ENABLE_LOCAL_WS === 'true') {
     bridge = new WebSocketBridge({ agent: extensions.actionAgent });
     bridge.startServer({ port: WS_PORT, host: '127.0.0.1' });
     bridge.onStatus((message) => {

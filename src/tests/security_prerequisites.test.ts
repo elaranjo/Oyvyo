@@ -12,7 +12,7 @@ describe('Profile Foundation - Security Prerequisites (Task 1.1)', () => {
   it('rejects multi-profile initialization in packaged build if insecure mode is requested', () => {
     const res = verifySecurityPrerequisites({
       isPackaged: true,
-      env: { AETHER_INSECURE_DEV_MODE: '1' },
+      env: { OYVYO_INSECURE_DEV_MODE: '1' },
     });
     // In packaged build, isExplicitInsecureDevModeAllowed returns false and prints warning, so webSecurity stays enabled.
     expect(res.passed).toBe(true);
@@ -21,7 +21,7 @@ describe('Profile Foundation - Security Prerequisites (Task 1.1)', () => {
   it('passes in non-packaged dev environment with explicit dev flag when allowed', () => {
     const res = verifySecurityPrerequisites({
       isPackaged: false,
-      env: { AETHER_INSECURE_DEV_MODE: '1' },
+      env: { OYVYO_INSECURE_DEV_MODE: '1' },
     });
     expect(res.passed).toBe(true);
   });

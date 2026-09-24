@@ -1,7 +1,7 @@
 import { protocol } from 'electron';
 import path from 'path';
 
-export const INTERNAL_SCHEME = 'aether';
+export const INTERNAL_SCHEME = 'oyvyo';
 
 export interface InternalPageDefinition {
   id: string;
@@ -158,8 +158,8 @@ class InternalPageRegistry {
       }
 
       // Combine host and pathname to find route
-      // e.g. aether://cert-error -> host: 'cert-error', pathname: ''
-      // or aether://pages/newtab -> host: 'pages', pathname: '/newtab' -> 'pages/newtab'
+      // e.g. oyvyo://cert-error -> host: 'cert-error', pathname: ''
+      // or oyvyo://pages/newtab -> host: 'pages', pathname: '/newtab' -> 'pages/newtab'
       let routePath = parsedUrl.host + parsedUrl.pathname;
       routePath = this.normalizeRoute(routePath);
 

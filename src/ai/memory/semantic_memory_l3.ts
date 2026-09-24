@@ -28,7 +28,7 @@ export class SemanticMemoryL3 {
 
   constructor(options: SemanticMemoryOptions = {}) {
     this.qdrantUrl = options.qdrantUrl ?? 'http://localhost:6333';
-    this.collectionName = options.collectionName ?? 'ybytu_agent_memory';
+    this.collectionName = options.collectionName ?? 'oyvyo_agent_memory';
   }
 
   /**

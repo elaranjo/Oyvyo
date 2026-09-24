@@ -16,7 +16,7 @@ describe('Internal Page Registry & Security Policies', () => {
         renderHtml: (params) => `<h1>Test ${params.name || 'Default'}</h1>`,
       });
 
-      const response = internalPageRegistry.handleRequest(`${INTERNAL_SCHEME}://test?name=Aether`);
+      const response = internalPageRegistry.handleRequest(`${INTERNAL_SCHEME}://test?name=Oyvyo`);
       expect(response.status).toBe(200);
       expect(response.headers.get('Content-Type')).toContain('text/html');
       expect(response.headers.get('Content-Security-Policy')).toBe("default-src 'none'; script-src 'self';");

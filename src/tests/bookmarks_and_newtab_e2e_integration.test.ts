@@ -29,7 +29,7 @@ describe('Bookmarks & New Tab End-to-End Integration (Phases 6 & 7)', () => {
   };
 
   beforeEach(() => {
-    tempBaseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aether-e2e-int-'));
+    tempBaseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-e2e-int-'));
     storeManifestRegistry.unlockForTesting();
     storeManifestRegistry.clear();
     internalPageRegistry.reset();
@@ -41,13 +41,13 @@ describe('Bookmarks & New Tab End-to-End Integration (Phases 6 & 7)', () => {
 
   // --- Phase 6 Tests ---
   describe('Phase 6: Integration with tabs, import, and omnibox', () => {
-    it('6.1: default new tab creation URL is aether://newtab and preserves explicit URLs', () => {
-      const defaultUrl = 'aether://newtab';
-      expect(defaultUrl).toBe('aether://newtab');
+    it('6.1: default new tab creation URL is oyvyo://newtab and preserves explicit URLs', () => {
+      const defaultUrl = 'oyvyo://newtab';
+      expect(defaultUrl).toBe('oyvyo://newtab');
 
-      // Internal page registry handles aether://newtab offline
+      // Internal page registry handles oyvyo://newtab offline
       internalPageRegistry.registerPage(NEWTAB_PAGE_DEFINITION);
-      const res = internalPageRegistry.handleRequest('aether://newtab');
+      const res = internalPageRegistry.handleRequest('oyvyo://newtab');
       expect(res.status).toBe(200);
 
       // Reopening or restoring explicit external URLs preserves them
@@ -55,11 +55,11 @@ describe('Bookmarks & New Tab End-to-End Integration (Phases 6 & 7)', () => {
       expect(externalUrl).not.toBe(defaultUrl);
     });
 
-    it('6.2: classifies aether://newtab as originKind internal and internal security state', () => {
-      const classification = classifyOriginSecurity('aether://newtab');
+    it('6.2: classifies oyvyo://newtab as originKind internal and internal security state', () => {
+      const classification = classifyOriginSecurity('oyvyo://newtab');
       expect(classification.originKind).toBe('internal');
       expect(classification.securityState).toBe('internal');
-      expect(classification.displayUrl).toBe('aether://newtab');
+      expect(classification.displayUrl).toBe('oyvyo://newtab');
 
       const aboutBlank = classifyOriginSecurity('about:blank');
       expect(aboutBlank.originKind).toBe('internal');
@@ -225,7 +225,7 @@ describe('Bookmarks & New Tab End-to-End Integration (Phases 6 & 7)', () => {
 
     it('7.4: new tab executes offline with strict CSP and least-privilege isolated channels', () => {
       internalPageRegistry.registerPage(NEWTAB_PAGE_DEFINITION);
-      const page = internalPageRegistry.getPage('aether://newtab');
+      const page = internalPageRegistry.getPage('oyvyo://newtab');
       expect(page).toBeDefined();
 
       // CSP contains default-src 'none' and no network access
@@ -238,7 +238,7 @@ describe('Bookmarks & New Tab End-to-End Integration (Phases 6 & 7)', () => {
       const html = NEWTAB_PAGE_DEFINITION.renderHtml({});
       expect(html).toContain('<!DOCTYPE html>');
       expect(html).toContain('Nova Aba');
-      expect(html).toContain('window.aetherNewTabAPI');
+      expect(html).toContain('window.oyvyoNewTabAPI');
     });
   });
 });

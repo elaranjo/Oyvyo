@@ -31,7 +31,7 @@ describe('New Tab Foundation & Experience (Phases 4 & 5)', () => {
   };
 
   beforeEach(() => {
-    tempBaseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aether-newtab-test-'));
+    tempBaseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-newtab-test-'));
     storeManifestRegistry.unlockForTesting();
     storeManifestRegistry.clear();
     internalPageRegistry.reset();
@@ -40,14 +40,14 @@ describe('New Tab Foundation & Experience (Phases 4 & 5)', () => {
     storageFactory = new ProfileStorageFactory({ baseDir: tempBaseDir });
   });
 
-  it('4.1: registers internal page descriptor for aether://newtab and renders valid offline HTML', () => {
+  it('4.1: registers internal page descriptor for oyvyo://newtab and renders valid offline HTML', () => {
     internalPageRegistry.registerPage(NEWTAB_PAGE_DEFINITION);
 
-    const page = internalPageRegistry.getPage('aether://newtab');
+    const page = internalPageRegistry.getPage('oyvyo://newtab');
     expect(page).toBeDefined();
     expect(page?.id).toBe('newtab');
 
-    const res = internalPageRegistry.handleRequest('aether://newtab');
+    const res = internalPageRegistry.handleRequest('oyvyo://newtab');
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toContain('text/html');
     expect(res.headers.get('Content-Security-Policy')).toContain("default-src 'none'");

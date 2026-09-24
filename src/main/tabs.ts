@@ -999,7 +999,7 @@ export function immunizeWebContents(webContents: any, initialUrl?: string): void
 }
 
 export function createTab(
-  url: string = 'aether://newtab',
+  url: string = 'oyvyo://newtab',
   profileContext?: ProfileContext,
   options?: { background?: boolean }
 ): string {

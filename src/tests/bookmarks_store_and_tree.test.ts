@@ -15,7 +15,7 @@ describe('BookmarksStore and Tree Operations (Tasks 1.3 & 1.4)', () => {
   const profileB: ProfileContext = { id: 'profile_work_user_02', name: 'Work', partition: 'persist:work', isDefault: false, status: 'active' };
 
   beforeEach(() => {
-    tempBaseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aether-bookmarks-store-'));
+    tempBaseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-bookmarks-store-'));
     storeManifestRegistry.unlockForTesting();
     storeManifestRegistry.clear();
     storageFactory = new ProfileStorageFactory({ baseDir: tempBaseDir });

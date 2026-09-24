@@ -63,7 +63,7 @@ describe('Profile Foundation - DefaultMigrationCoordinator (Tasks 4.1, 4.2, 4.3,
     const legacyHistoryFile = path.join(tempDir, 'history.json');
 
     fs.writeFileSync(legacySettingsFile, JSON.stringify({ theme: 'dark', language: 'pt-BR' }), 'utf-8');
-    fs.writeFileSync(legacyHistoryFile, JSON.stringify(['https://aether.browser']), 'utf-8');
+    fs.writeFileSync(legacyHistoryFile, JSON.stringify(['https://oyvyo.browser']), 'utf-8');
 
     coordinator.registerLegacyAdapter({
       domain: 'settings',

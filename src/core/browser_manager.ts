@@ -815,11 +815,11 @@ export class BrowserManager {
       await this.evaluate(`
         (() => {
           try {
-            if (window.__aetherStateWatcher) {
-              window.__aetherStateWatcher.disconnect();
+            if (window.__oyvyoStateWatcher) {
+              window.__oyvyoStateWatcher.disconnect();
             }
 
-            window.__aetherPageState = {
+            window.__oyvyoPageState = {
               diverged: false,
               reason: null,
               type: null,
@@ -854,7 +854,7 @@ export class BrowserManager {
                   if (node.nodeType === 1) {
                     const reason = isModalOrAlert(node);
                     if (reason) {
-                      window.__aetherPageState = {
+                      window.__oyvyoPageState = {
                         diverged: true,
                         reason: reason,
                         type: reason.includes('alert') ? 'alert_appeared' : 'modal_appeared',
@@ -866,7 +866,7 @@ export class BrowserManager {
                     if (modalChild) {
                       const childReason = isModalOrAlert(modalChild);
                       if (childReason) {
-                        window.__aetherPageState = {
+                        window.__oyvyoPageState = {
                           diverged: true,
                           reason: childReason,
                           type: childReason.includes('alert') ? 'alert_appeared' : 'modal_appeared',
@@ -888,7 +888,7 @@ export class BrowserManager {
               });
             }
 
-            window.__aetherStateWatcher = observer;
+            window.__oyvyoStateWatcher = observer;
             return true;
           } catch {
             return false;
@@ -923,7 +923,7 @@ export class BrowserManager {
       }
 
       // 2. Checa mutações críticas no DOM (modais, alertas, popups)
-      const pageState = await this.evaluate<PageStateDivergence>('window.__aetherPageState || { diverged: false }');
+      const pageState = await this.evaluate<PageStateDivergence>('window.__oyvyoPageState || { diverged: false }');
       if (pageState && pageState.diverged) {
         return pageState;
       }
@@ -942,8 +942,8 @@ export class BrowserManager {
       this.lastWatchedUrl = await this.evaluate<string>('window.location.href');
       this.expectedNavigationUrl = undefined;
       await this.evaluate(`
-        if (window.__aetherPageState) {
-          window.__aetherPageState = { diverged: false, reason: null, type: null, timestamp: Date.now() };
+        if (window.__oyvyoPageState) {
+          window.__oyvyoPageState = { diverged: false, reason: null, type: null, timestamp: Date.now() };
         }
       `);
     } catch {
@@ -959,11 +959,11 @@ export class BrowserManager {
       this.lastWatchedUrl = undefined;
       this.expectedNavigationUrl = undefined;
       await this.evaluate(`
-        if (window.__aetherStateWatcher) {
-          window.__aetherStateWatcher.disconnect();
-          delete window.__aetherStateWatcher;
+        if (window.__oyvyoStateWatcher) {
+          window.__oyvyoStateWatcher.disconnect();
+          delete window.__oyvyoStateWatcher;
         }
-        delete window.__aetherPageState;
+        delete window.__oyvyoPageState;
       `);
     } catch {
       // ignore

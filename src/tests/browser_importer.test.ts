@@ -13,7 +13,7 @@ describe('detectBrowsers', () => {
 
 describe('importBrowserData', () => {
   it('imports Chromium bookmarks and history from a fake profile fixture', async () => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ybytu-importer-'));
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-importer-'));
     const profilePath = path.join(tmpDir, 'Default');
     fs.mkdirSync(profilePath, { recursive: true });
 

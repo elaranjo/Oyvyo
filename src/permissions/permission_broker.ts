@@ -368,7 +368,7 @@ export class SitePermissionBroker {
     const currentOrigin = canonicalizeOrigin(currentUrl);
 
     // If webContents has navigated to a page, verify that requestingUrl matches the origin
-    if (currentOrigin && currentOrigin !== 'aether://app') {
+    if (currentOrigin && currentOrigin !== 'oyvyo://app') {
       if (declaredOrigin !== currentOrigin) {
         // Cross-origin iframe or spoofed origin: check if security details specify frame
         if (details?.isMainFrame === false) {

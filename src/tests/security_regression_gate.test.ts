@@ -31,7 +31,7 @@ describe('Security Regression Gate (Negative Attack & Boundary Verification)', (
     it('denies activation of insecure development mode in packaged builds', () => {
       const allowed = isExplicitInsecureDevModeAllowed({
         isPackaged: true,
-        env: { AETHER_INSECURE_DEV_MODE: '1' },
+        env: { OYVYO_INSECURE_DEV_MODE: '1' },
       });
       expect(allowed).toBe(false);
     });

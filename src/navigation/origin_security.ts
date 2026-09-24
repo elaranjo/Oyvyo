@@ -87,7 +87,7 @@ export function classifyOriginSecurity(url: string, certError?: CertErrorDetails
     };
   }
 
-  if (protocol === 'aether:' || protocol === 'about:') {
+  if (protocol === 'oyvyo:' || protocol === 'about:') {
     return {
       originKind: 'internal',
       securityState: 'internal',

@@ -1,4 +1,4 @@
-# 🌊 Aether Browser Design System — Hierarquia e Arquitetura de Componentes
+# 🌊 Oyvyo Browser Design System — Hierarquia e Arquitetura de Componentes
 
 ## 📐 Estrutura Hierárquica em 3 Colunas (Arc Shell)
 

@@ -12,7 +12,7 @@ describe('Bookmarks & NewTab Prerequisites and Contracts (Task 1.1)', () => {
   let profileRegistry: ProfileRegistry;
 
   beforeEach(async () => {
-    tempBaseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aether-bookmarks-prereq-'));
+    tempBaseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-bookmarks-prereq-'));
     storeManifestRegistry.unlockForTesting();
     storeManifestRegistry.clear();
 
@@ -49,16 +49,16 @@ describe('Bookmarks & NewTab Prerequisites and Contracts (Task 1.1)', () => {
       renderHtml: () => '<!DOCTYPE html><html><head><title>New Tab</title></head><body><h1>New Tab</h1></body></html>',
     });
 
-    const page = internalPageRegistry.getPage('aether://newtab');
+    const page = internalPageRegistry.getPage('oyvyo://newtab');
     expect(page).toBeDefined();
     expect(page?.id).toBe('newtab');
 
     // Request handling
-    const response = internalPageRegistry.handleRequest('aether://newtab');
+    const response = internalPageRegistry.handleRequest('oyvyo://newtab');
     expect(response.status).toBe(200);
 
     // Unknown route returns 404
-    const unknownRes = internalPageRegistry.handleRequest('aether://unknown');
+    const unknownRes = internalPageRegistry.handleRequest('oyvyo://unknown');
     expect(unknownRes.status).toBe(404);
   });
 });

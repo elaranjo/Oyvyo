@@ -413,7 +413,7 @@ export class PageToolsDispatcher {
 
       case 'share-page': {
         const currentUrl = tab.snapshot?.committedUrl || tab.snapshot?.displayUrl || tab.url;
-        const currentTitle = tab.title || 'Aether Browser';
+        const currentTitle = tab.title || 'Oyvyo Browser';
         const shareData: SharePayload = payload || { title: currentTitle, url: currentUrl };
         void shareData;
 

@@ -69,7 +69,7 @@ export class PrivateWindowCoordinator {
       createSecureBrowserWindowOptions('private_window', {
         width: 1200,
         height: 800,
-        title: 'Ybytu (Navegação Privada)',
+        title: 'Oyvyo (Navegação Privada)',
         webPreferences: {
           partition,
           preload: preloadPath,

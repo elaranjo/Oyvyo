@@ -35,15 +35,15 @@ export function canonicalizeOrigin(rawUrlOrOrigin: string): string | null {
       return null;
     }
 
-    // Only allow http, https, ws, wss, and custom aether scheme
-    if (!['http:', 'https:', 'ws:', 'wss:', 'aether:'].includes(protocol)) {
+    // Only allow http, https, ws, wss, and custom oyvyo scheme
+    if (!['http:', 'https:', 'ws:', 'wss:', 'oyvyo:'].includes(protocol)) {
       return null;
     }
 
-    if (protocol === 'aether:') {
+    if (protocol === 'oyvyo:') {
       const host = parsed.hostname.toLowerCase();
-      if (!host) return 'aether://app';
-      return `aether://${host}`;
+      if (!host) return 'oyvyo://app';
+      return `oyvyo://${host}`;
     }
 
     const hostname = parsed.hostname.toLowerCase();
@@ -67,7 +67,7 @@ export function canonicalizeOrigin(rawUrlOrOrigin: string): string | null {
 
 /**
  * Checks whether an origin qualifies as a Secure Context according to W3C / Chromium specs.
- * Secure contexts include HTTPS, WSS, localhost (IPv4/IPv6), and internal aether schemes.
+ * Secure contexts include HTTPS, WSS, localhost (IPv4/IPv6), and internal oyvyo schemes.
  */
 export function isSecureContext(origin: string): boolean {
   const canonical = canonicalizeOrigin(origin);
@@ -75,7 +75,7 @@ export function isSecureContext(origin: string): boolean {
 
   try {
     const parsed = new URL(canonical);
-    if (parsed.protocol === 'https:' || parsed.protocol === 'wss:' || parsed.protocol === 'aether:') {
+    if (parsed.protocol === 'https:' || parsed.protocol === 'wss:' || parsed.protocol === 'oyvyo:') {
       return true;
     }
 

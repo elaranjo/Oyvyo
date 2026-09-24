@@ -150,7 +150,7 @@ describe('typed decision contract', () => {
       }),
     };
     const gate = new DecisionGate(chatClient, { mode: 'active' });
-    const result = await gate.routeIntent({ message: 'Olá, você pode me explicar o que é o Aether?' });
+    const result = await gate.routeIntent({ message: 'Olá, você pode me explicar o que é o Oyvyo?' });
     expect(result.route).toBe('chat');
     expect(result.applied).toBe(true);
     expect(result.confidence).toBe(0.95);

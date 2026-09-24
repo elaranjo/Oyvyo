@@ -118,7 +118,7 @@ export interface ContextMenuTargetParams {
 
 /**
  * Normalizes and extracts canonical web origin from a URL.
- * Internal URLs (aether://, about:, data:, chrome:) or invalid URLs return null.
+ * Internal URLs (oyvyo://, about:, data:, chrome:) or invalid URLs return null.
  */
 export function extractCanonicalOrigin(rawUrl: string | undefined | null): string | null {
   if (!rawUrl) return null;

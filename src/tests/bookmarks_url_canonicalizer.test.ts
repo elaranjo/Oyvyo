@@ -35,7 +35,7 @@ describe('Bookmark URL Canonicalizer and Equivalency (Task 1.5)', () => {
   });
 
   it('handles internal schemes safely', () => {
-    expect(canonicalizeBookmarkUrl('aether://newtab')).toBe('aether://newtab');
+    expect(canonicalizeBookmarkUrl('oyvyo://newtab')).toBe('oyvyo://newtab');
     expect(canonicalizeBookmarkUrl('about:blank')).toBe('about:blank');
   });
 

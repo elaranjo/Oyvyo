@@ -408,7 +408,7 @@ export const App: React.FC = () => {
                 title="Janela"
               />
             ) : (
-              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>Aether</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>Oyvyo</div>
             )}
             <button
               type="button"
@@ -647,7 +647,7 @@ export const App: React.FC = () => {
             <div className="settings-window-header">
               <div className="settings-window-title">
                 <Icon name="settings" size={16} />
-                <span>Configurações — Aether Browser</span>
+                <span>Configurações — Oyvyo Browser</span>
               </div>
               <button
                 type="button"

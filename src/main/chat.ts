@@ -272,7 +272,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
       );
     }
     console.log(`[Chat] Usando provider "${settingsCache.provider}" para processamento`);
-    const legacyRuntime = process.env.YBYTU_AGENT_RUNTIME_LEGACY === 'true';
+    const legacyRuntime = process.env.OYVYO_AGENT_RUNTIME_LEGACY === 'true';
     if (legacyRuntime) console.warn('[Chat] Agent loop compatibility mode enabled');
 
     // Update status to "Planning"

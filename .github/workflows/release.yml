@@ -20,15 +20,15 @@ jobs:
           - name: macOS (Apple Silicon)
             os: macos-14
             command: npm run dist:mac
-            artifact: Ybytu-macOS-arm64
+            artifact: Oyvyo-macOS-arm64
           - name: Windows (x64)
             os: windows-latest
             command: npm run dist:win
-            artifact: Ybytu-Windows-x64
+            artifact: Oyvyo-Windows-x64
           - name: Linux (x64)
             os: ubuntu-latest
             command: npm run dist:linux
-            artifact: Ybytu-Linux-x64
+            artifact: Oyvyo-Linux-x64
 
     steps:
       - uses: actions/checkout@v4

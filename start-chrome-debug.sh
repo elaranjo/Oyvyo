@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Script to start Chrome with remote debugging for Ybytu
+# Script to start Chrome with remote debugging for Oyvyo
 
 echo "🚀 Starting Chrome with remote debugging on port 9222..."
 echo ""

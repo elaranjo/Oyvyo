@@ -1,6 +1,6 @@
 ## Context
 
-O Ybytu possui atualmente um ecossistema robusto em Electron e TypeScript, com suporte a modelos locais GGUF via `@node-llama-cpp`, portão reflexivo System-1 via `@receptron/laya` e automação de interface via `robotjs` e capturas visuais. A motivação deste design (conforme detalhado em `proposal.md`) é eliminar a latência e o custo excessivo de tokens causados pela dependência de screenshots a cada passo, desacoplar a computação pesada do agente e introduzir uma hierarquia de memória eficiente.
+O Oyvyo possui atualmente um ecossistema robusto em Electron e TypeScript, com suporte a modelos locais GGUF via `@node-llama-cpp`, portão reflexivo System-1 via `@receptron/laya` e automação de interface via `robotjs` e capturas visuais. A motivação deste design (conforme detalhado em `proposal.md`) é eliminar a latência e o custo excessivo de tokens causados pela dependência de screenshots a cada passo, desacoplar a computação pesada do agente e introduzir uma hierarquia de memória eficiente.
 
 ## Goals / Non-Goals
 

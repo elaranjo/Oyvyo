@@ -50,7 +50,7 @@ export class NewTabService {
         const queryRes = await this.historyService.queryHistory(context, { limit: 12 });
         const seen = new Set<string>();
         for (const item of queryRes.items) {
-          if (!seen.has(item.url) && !item.url.startsWith('aether://')) {
+          if (!seen.has(item.url) && !item.url.startsWith('oyvyo://')) {
             seen.add(item.url);
             recentVisits.push({
               title: item.title || item.url,

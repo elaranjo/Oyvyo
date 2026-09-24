@@ -24,6 +24,6 @@
 ## 4. Núcleo Modular e Preparação para Rust Core (NAPI-rs)
 
 - [x] 4.1 Desacoplar a orquestração do agente e a fila de ações em módulos puros de domínio, garantindo que a UI React atue exclusivamente como cliente de exibição e eventos.
-- [x] 4.2 Criar o scaffold de pacote nativo Rust (`crates/ybytu-core`) com NAPI-rs para exportação de rotinas de alta performance (normalização da AX Tree e cálculo de relevância semântica).
+- [x] 4.2 Criar o scaffold de pacote nativo Rust (`crates/oyvyo-core`) com NAPI-rs para exportação de rotinas de alta performance (normalização da AX Tree e cálculo de relevância semântica).
 - [x] 4.3 Configurar script de build e fallback limpo em TypeScript caso o módulo binário nativo não esteja presente no ambiente de compilação.
 - [x] 4.4 Executar testes de integração end-to-end do pipeline completo (triagem Laya → extração AX Tree → execução CDP Input → persistência SQLite).

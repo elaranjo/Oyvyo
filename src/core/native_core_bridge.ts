@@ -1,7 +1,7 @@
 /**
  * NativeCoreBridge
  *
- * Ponte de integração de alta performance entre o Node/Electron e o módulo nativo em Rust (`crates/ybytu-core`).
+ * Ponte de integração de alta performance entre o Node/Electron e o módulo nativo em Rust (`crates/oyvyo-core`).
  * Inclui fallback automático em TypeScript puro para ambientes onde o binário nativo ainda não foi compilado.
  */
 
@@ -56,7 +56,7 @@ export class NativeCoreBridge {
         // Tenta carregar o binário compilado pelo NAPI-rs
         // eslint-disable-next-line @typescript-eslint/no-var-requires
         const path = require('path');
-        const nativePath = path.resolve(__dirname, '../../crates/ybytu-core/ybytu-core.node');
+        const nativePath = path.resolve(__dirname, '../../crates/oyvyo-core/oyvyo-core.node');
         // eslint-disable-next-line @typescript-eslint/no-var-requires
         const nativeModule = require(nativePath);
         this.instance = nativeModule;

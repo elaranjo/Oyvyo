@@ -27,17 +27,17 @@ describe('Navigation Input Resolver (Tasks 1.3, 1.4)', () => {
     expect(httpRes.type).toBe('url');
     expect(httpRes.resolvedUrl).toBe('http://example.com/test');
 
-    const httpsRes = resolveOmniboxInput('https://github.com/aether/browser');
+    const httpsRes = resolveOmniboxInput('https://github.com/oyvyo/browser');
     expect(httpsRes.type).toBe('url');
-    expect(httpsRes.resolvedUrl).toBe('https://github.com/aether/browser');
+    expect(httpsRes.resolvedUrl).toBe('https://github.com/oyvyo/browser');
 
     const fileRes = resolveOmniboxInput('file:///tmp/doc.html');
     expect(fileRes.type).toBe('url');
     expect(fileRes.resolvedUrl).toBe('file:///tmp/doc.html');
 
-    const internalRes = resolveOmniboxInput('aether://settings');
+    const internalRes = resolveOmniboxInput('oyvyo://settings');
     expect(internalRes.type).toBe('url');
-    expect(internalRes.resolvedUrl).toBe('aether://settings');
+    expect(internalRes.resolvedUrl).toBe('oyvyo://settings');
   });
 
   it('blocks dangerous and forbidden schemes', () => {

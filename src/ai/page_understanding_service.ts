@@ -152,7 +152,7 @@ export class PageUnderstandingService {
   private current?: PageUnderstandingSnapshot;
   private readonly enabled: boolean;
 
-  constructor(browserManager: BrowserManager, limits: PageUnderstandingLimits = {}, enabled = process.env.YBYTU_PAGE_UNDERSTANDING !== 'false') {
+  constructor(browserManager: BrowserManager, limits: PageUnderstandingLimits = {}, enabled = process.env.OYVYO_PAGE_UNDERSTANDING !== 'false') {
     this.browserManager = browserManager;
     this.limits = { ...DEFAULT_LIMITS, ...limits };
     this.enabled = enabled;

@@ -1,4 +1,4 @@
-# 🎯 Ícones do Ybytu Browser
+# 🎯 Ícones do Oyvyo Browser
 
 ## 📁 Estrutura de Diretórios
 

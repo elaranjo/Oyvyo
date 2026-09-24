@@ -48,8 +48,8 @@ describe('Security Configuration Factory', () => {
 
   describe('Development Opt-in and Packaged Hard-Stop', () => {
     it('detects insecure dev mode flag from environment', () => {
-      expect(isInsecureDevModeRequested({ AETHER_INSECURE_DEV_MODE: '1' })).toBe(true);
-      expect(isInsecureDevModeRequested({ YBYTU_INSECURE_DEV_MODE: 'true' })).toBe(true);
+      expect(isInsecureDevModeRequested({ OYVYO_INSECURE_DEV_MODE: '1' })).toBe(true);
+      expect(isInsecureDevModeRequested({ OYVYO_INSECURE_DEV_MODE: 'true' })).toBe(true);
       expect(isInsecureDevModeRequested({ ALLOW_INSECURE_DEVELOPMENT: '1' })).toBe(true);
       expect(isInsecureDevModeRequested({})).toBe(false);
     });
@@ -58,14 +58,14 @@ describe('Security Configuration Factory', () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const allowed = isExplicitInsecureDevModeAllowed({
         isPackaged: false,
-        env: { AETHER_INSECURE_DEV_MODE: '1' },
+        env: { OYVYO_INSECURE_DEV_MODE: '1' },
       });
       expect(allowed).toBe(true);
       expect(warnSpy).toHaveBeenCalled();
 
       const prefs = createSecureWebPreferences('browser_tab', {}, {
         isPackaged: false,
-        env: { AETHER_INSECURE_DEV_MODE: '1' },
+        env: { OYVYO_INSECURE_DEV_MODE: '1' },
       });
       expect(prefs.webSecurity).toBe(false);
     });
@@ -74,14 +74,14 @@ describe('Security Configuration Factory', () => {
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const allowed = isExplicitInsecureDevModeAllowed({
         isPackaged: true,
-        env: { AETHER_INSECURE_DEV_MODE: '1' },
+        env: { OYVYO_INSECURE_DEV_MODE: '1' },
       });
       expect(allowed).toBe(false);
       expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Refusing to enable insecure development mode'));
 
       const prefs = createSecureWebPreferences('browser_tab', {}, {
         isPackaged: true,
-        env: { AETHER_INSECURE_DEV_MODE: '1' },
+        env: { OYVYO_INSECURE_DEV_MODE: '1' },
       });
       expect(prefs.webSecurity).toBe(true);
     });

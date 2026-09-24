@@ -501,7 +501,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
   const currentOrigin = React.useMemo(() => {
     try {
       const u = new URL(url);
-      if (['http:', 'https:', 'aether:'].includes(u.protocol)) {
+      if (['http:', 'https:', 'oyvyo:'].includes(u.protocol)) {
         return `${u.protocol}//${u.host}`;
       }
       return '';

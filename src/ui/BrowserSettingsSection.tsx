@@ -545,10 +545,10 @@ export const BrowserSettingsSection: React.FC<BrowserSettingsSectionProps> = ({ 
             <span>Status: </span>
             <strong>
               {defaultBrowserStatus?.isDefault
-                ? 'Aether is your default browser.'
+                ? 'Oyvyo is your default browser.'
                 : defaultBrowserStatus?.status === 'requires-external-confirmation'
                 ? 'Action needed in System Settings'
-                : 'Aether is not currently your default browser.'}
+                : 'Oyvyo is not currently your default browser.'}
             </strong>
           </div>
           {!defaultBrowserStatus?.isDefault && (

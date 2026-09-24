@@ -103,7 +103,7 @@ describe('History and Session Persistence Foundation (Group 1)', () => {
     expect(canonicalizeUrl('javascript:alert(1)')).toBeNull();
     expect(canonicalizeUrl('data:text/html,<h1>hi</h1>')).toBeNull();
     expect(canonicalizeUrl('chrome://settings')).toBeNull();
-    expect(canonicalizeUrl('aether://cert-error')).toBeNull();
+    expect(canonicalizeUrl('oyvyo://cert-error')).toBeNull();
 
     // 5. Eligibility
     expect(isEligibleForHistory('https://valid.com', 'persist:default')).toBe(true);

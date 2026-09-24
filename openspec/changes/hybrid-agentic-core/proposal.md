@@ -1,6 +1,6 @@
 ## Why
 
-A arquitetura atual do agente no Ybytu depende excessivamente de capturas de tela contínuas, visão computacional pesada e eventos de mouse no sistema operacional (via `robotjs`), gerando alta latência (2-5s por ação), consumo elevado de tokens e risco de falhas de interação. Além disso, as tarefas de orquestração do agente, triagem de modelos e memória competem por recursos no processo principal, quando deveriam operar em uma arquitetura desacoplada e escalável que preserve os investimentos já feitos em modelos locais (GGUF/Qwen3-VL), triagem System-1 (Laya) e a estabilidade da casca Chromium do Electron.
+A arquitetura atual do agente no Oyvyo depende excessivamente de capturas de tela contínuas, visão computacional pesada e eventos de mouse no sistema operacional (via `robotjs`), gerando alta latência (2-5s por ação), consumo elevado de tokens e risco de falhas de interação. Além disso, as tarefas de orquestração do agente, triagem de modelos e memória competem por recursos no processo principal, quando deveriam operar em uma arquitetura desacoplada e escalável que preserve os investimentos já feitos em modelos locais (GGUF/Qwen3-VL), triagem System-1 (Laya) e a estabilidade da casca Chromium do Electron.
 
 ## What Changes
 

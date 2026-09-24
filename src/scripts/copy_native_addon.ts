@@ -1,15 +1,15 @@
 import fs from 'fs';
 import path from 'path';
 
-const crateDir = path.resolve(__dirname, '../../crates/ybytu-core');
+const crateDir = path.resolve(__dirname, '../../crates/oyvyo-core');
 const targetDir = path.join(crateDir, 'target/release');
-const destFile = path.join(crateDir, 'ybytu-core.node');
+const destFile = path.join(crateDir, 'oyvyo-core.node');
 
 // Possíveis extensões dependendo do SO (macOS: .dylib, Linux: .so, Windows: .dll)
 const candidates = [
-  path.join(targetDir, 'libybytu_core.dylib'),
-  path.join(targetDir, 'libybytu_core.so'),
-  path.join(targetDir, 'ybytu_core.dll'),
+  path.join(targetDir, 'liboyvyo_core.dylib'),
+  path.join(targetDir, 'liboyvyo_core.so'),
+  path.join(targetDir, 'oyvyo_core.dll'),
 ];
 
 let found = false;

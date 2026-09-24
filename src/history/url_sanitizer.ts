@@ -22,7 +22,7 @@ const SENSITIVE_QUERY_PARAMS = new Set([
 ]);
 
 const EXCLUDED_SCHEMES = new Set([
-  'aether:',
+  'oyvyo:',
   'chrome:',
   'devtools:',
   'about:',
@@ -117,7 +117,7 @@ export function isEligibleForHistory(url: unknown, partition?: string): boolean 
     trimmed === 'about:blank' ||
     trimmed === 'about:srcdoc' ||
     trimmed.startsWith('about:') ||
-    trimmed.startsWith('aether:') ||
+    trimmed.startsWith('oyvyo:') ||
     trimmed.startsWith('chrome:') ||
     trimmed.startsWith('devtools:') ||
     trimmed.startsWith('file:') ||

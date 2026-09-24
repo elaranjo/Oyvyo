@@ -70,8 +70,8 @@ describe('Task 2.2: Search Provider Catalog & URL Builder', () => {
     });
 
     it('builds suggest query URLs when template is present', () => {
-      const suggestUrl = buildSuggestQueryUrl(google, 'aether browser');
-      expect(suggestUrl).toBe('https://www.google.com/complete/search?client=chrome&q=aether%20browser');
+      const suggestUrl = buildSuggestQueryUrl(google, 'oyvyo browser');
+      expect(suggestUrl).toBe('https://www.google.com/complete/search?client=chrome&q=oyvyo%20browser');
     });
 
     it('throws SearchCatalogError on invalid provider or template', () => {

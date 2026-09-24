@@ -1,7 +1,7 @@
 import type { SearchProvider } from '../profiles/settings_schemas';
 import type { InputResolution } from './types';
 
-const ALLOWED_SCHEMES = new Set(['http:', 'https:', 'file:', 'aether:', 'about:', 'data:']);
+const ALLOWED_SCHEMES = new Set(['http:', 'https:', 'file:', 'oyvyo:', 'about:', 'data:']);
 const BLOCKED_SCHEMES = new Set(['javascript:', 'vbscript:', 'blob:', 'chrome:', 'ftp:', 'view-source:']);
 
 /**

@@ -1,6 +1,6 @@
 # Arquitetura de Segurança e Limites de Confiança
 
-Este documento descreve as diretrizes de segurança, limites de isolamento, tratamento de TLS, páginas internas e canais de IPC do Aether Browser.
+Este documento descreve as diretrizes de segurança, limites de isolamento, tratamento de TLS, páginas internas e canais de IPC do Oyvyo Browser.
 
 ---
 
@@ -21,7 +21,7 @@ Todas as janelas (`BrowserWindow`), abas (`BrowserView`), popups e páginas inte
 
 Uma exceção para testes locais pode ser ativada configurando a variável de ambiente:
 ```bash
-AETHER_INSECURE_DEV_MODE=1
+OYVYO_INSECURE_DEV_MODE=1
 ```
 
 ### Regras de Proteção e Hard-Stop:
@@ -34,19 +34,19 @@ AETHER_INSECURE_DEV_MODE=1
 ## 3. Validação TLS e Tratamento de Falhas de Certificado
 
 - **Remoção de Bypasses Globais**: Não há flags `--ignore-certificate-errors` nem callbacks permissivos como `setCertificateVerifyProc(() => callback(0))` em produção.
-- **Página de Erro Interna**: Erros de certificado TLS são interceptados e direcionados para a rota interna segura `aether://cert-error?host=...&error=...`.
+- **Página de Erro Interna**: Erros de certificado TLS são interceptados e direcionados para a rota interna segura `oyvyo://cert-error?host=...&error=...`.
 - **Sanitização de Diagnósticos**: As URLs de erro passam por `sanitizeTlsDiagnostics`, que remove tokens de autenticação, credenciais de usuário, parâmetros de busca, fragmentos e caminhos antes da exibição ou registro em logs.
 
 ---
 
 ## 4. Registro de Páginas Internas (`internal-page-registry`)
 
-Todas as páginas privilegiadas do navegador usam o scheme `aether://` gerenciado por `internalPageRegistry` (`src/security/internal_page_registry.ts`):
+Todas as páginas privilegiadas do navegador usam o scheme `oyvyo://` gerenciado por `internalPageRegistry` (`src/security/internal_page_registry.ts`):
 - **Scheme Privilegiado**: Registrado antes de `app.whenReady()`.
 - **Roteamento Fechado**: Apenas rotas explicitamente declaradas na allowlist são servidas; rotas desconhecidas retornam `404`.
 - **Bloqueio de Path Traversal**: Tentativas de navegação usando `..`, `%2e%2e`, barras invertidas ou caracteres nulos retornam `400 Bad Request`.
 - **CSP Declarativa Estrita**: Cada página aplica sua própria CSP (padrão: `default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; script-src 'self'`).
-- **Consumidores Compartilhados**: Erro TLS, nova aba (`aether://newtab`) e modo leitura (`aether://reader`) compartilham a mesma fundação sem schemes ou portas TCP paralelas.
+- **Consumidores Compartilhados**: Erro TLS, nova aba (`oyvyo://newtab`) e modo leitura (`oyvyo://reader`) compartilham a mesma fundação sem schemes ou portas TCP paralelas.
 
 ---
 

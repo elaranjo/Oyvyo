@@ -32,7 +32,7 @@ describe('Bookmarks Legacy Migration & Import/Export (Phase 2)', () => {
   };
 
   beforeEach(() => {
-    tempBaseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aether-bookmarks-migration-'));
+    tempBaseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-bookmarks-migration-'));
     storeManifestRegistry.unlockForTesting();
     storeManifestRegistry.clear();
     storageFactory = new ProfileStorageFactory({ baseDir: tempBaseDir });
@@ -120,7 +120,7 @@ describe('Bookmarks Legacy Migration & Import/Export (Phase 2)', () => {
     const store = new BookmarksStore({ storageFactory, profileContext: defaultProfile });
     await store.initialize();
 
-    await store.add({ title: 'Aether Project', url: 'https://aether.browser' });
+    await store.add({ title: 'Oyvyo Project', url: 'https://oyvyo.browser' });
     const folderRes = await store.add({ type: 'folder', title: 'Work', parentId: TOOLBAR_FOLDER_ID });
     await store.add({ title: 'Task Board', url: 'https://tasks.work.internal', parentId: folderRes.node!.id });
 
@@ -128,8 +128,8 @@ describe('Bookmarks Legacy Migration & Import/Export (Phase 2)', () => {
     const html = exportBookmarksToHtml(snapshot);
 
     expect(html).toContain('<!DOCTYPE NETSCAPE-Bookmark-file-1>');
-    expect(html).toContain('Aether Project');
-    expect(html).toContain('https://aether.browser');
+    expect(html).toContain('Oyvyo Project');
+    expect(html).toContain('https://oyvyo.browser');
     expect(html).toContain('>Work</H3>');
     expect(html).toContain('https://tasks.work.internal');
 

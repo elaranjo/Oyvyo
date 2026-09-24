@@ -124,7 +124,7 @@ describe('Browser History Capture and Retention (Group 2)', () => {
     // 1. Excluded schemes
     await service.onNavigationCommitted(profileContext1, 'about:blank', 'Blank');
     await service.onNavigationCommitted(profileContext1, 'chrome://settings', 'Settings');
-    await service.onNavigationCommitted(profileContext1, 'aether://certificate-error', 'Cert Error');
+    await service.onNavigationCommitted(profileContext1, 'oyvyo://certificate-error', 'Cert Error');
     await service.onNavigationCommitted(profileContext1, 'javascript:void(0)', 'JS');
 
     // 2. HTTP error codes

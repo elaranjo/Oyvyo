@@ -22,7 +22,7 @@ describe('Page Tools End-to-End Integration and Security (Task 7)', () => {
       'blob:https://evil.com/uuid',
       'about:blank',
       'chrome://settings',
-      'aether://newtab',
+      'oyvyo://newtab',
     ];
 
     for (const input of maliciousInputs) {

@@ -1,13 +1,13 @@
-# 🌊 Aether Browser — Guia de Estilos & Design System (DESIGN.md)
+# 🌊 Oyvyo Browser — Guia de Estilos & Design System (DESIGN.md)
 
 > **Documento Normativo Central de Interface e Estilo para Desenvolvedores e Agentes de IA.**
-> Qualquer implementação, tela ou alteração de componentes no **Aether Browser** DEVE seguir estritamente as regras deste arquivo.
+> Qualquer implementação, tela ou alteração de componentes no **Oyvyo Browser** DEVE seguir estritamente as regras deste arquivo.
 
 ---
 
 ## 🧭 1. Filosofia de Design & Identidade
 
-O **Aether Browser** adota uma linguagem visual moderna e fluida combinando o estilo **Arc Browser** com **Glassmorphism de alta fidelidade**:
+O **Oyvyo Browser** adota uma linguagem visual moderna e fluida combinando o estilo **Arc Browser** com **Glassmorphism de alta fidelidade**:
 - **Superfícies de Vidro Fosco**: Painéis translúcidos elevados com desfoque profundo (`backdrop-filter: blur(28px)`).
 - **Bordas Arejadas**: Delimitações sutis semi-transparentes (`border: 1px solid rgba(255, 255, 255, 0.64)`).
 - **Acento Luminoso Ciano-Azul**: Elementos interativos vibrantes (`#4f8cff`), transmitindo precisão e tecnologia.
@@ -103,7 +103,7 @@ Os estilos em `src/ui/styles.css` fornecem os seguintes tokens obrigatórios:
 - **Barra de Navegação Superior (`.browser-navbar`)**:
   - Botão de expansão da barra lateral (quando recolhida).
   - Histórico de navegação (Voltar, Avançar, Recarregar).
-  - **Omnibox (`.omnibox`)**: Badge `.omnibox-badge` ("Seguro"), input de URL e tag "Aether Sandbox".
+  - **Omnibox (`.omnibox`)**: Badge `.omnibox-badge` ("Seguro"), input de URL e tag "Oyvyo Sandbox".
   - **Botão do Agente Oyvyo (`.agent-toggle-btn`)**: Gradiente suave com ícone de faísca animado por `pulse-glow`.
 - Área para o container nativo do Electron BrowserView.
 

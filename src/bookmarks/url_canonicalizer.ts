@@ -12,7 +12,7 @@ export function canonicalizeBookmarkUrl(rawUrl: string): string | null {
 
     // Normalize protocol
     const protocol = parsed.protocol.toLowerCase();
-    if (!['http:', 'https:', 'aether:', 'file:', 'chrome:', 'about:'].includes(protocol)) {
+    if (!['http:', 'https:', 'oyvyo:', 'file:', 'chrome:', 'about:'].includes(protocol)) {
       // Disallow dangerous or unsupported schemes like javascript: or data: in bookmarks
       return null;
     }
@@ -39,8 +39,8 @@ export function canonicalizeBookmarkUrl(rawUrl: string): string | null {
     const searchPart = parsed.search; // preserves queries
     const hashPart = parsed.hash; // preserves fragments
 
-    if (protocol === 'aether:') {
-      return `aether://${parsed.host || parsed.pathname.replace(/^\/+/, '')}`;
+    if (protocol === 'oyvyo:') {
+      return `oyvyo://${parsed.host || parsed.pathname.replace(/^\/+/, '')}`;
     }
 
     if (protocol === 'about:') {

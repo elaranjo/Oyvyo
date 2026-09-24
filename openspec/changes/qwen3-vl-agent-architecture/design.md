@@ -1,6 +1,6 @@
 ## Context
 
-O Aether Browser possui um stack de IA embarcada composto por `@node-llama-cpp` (v3.20.0) e `@receptron/laya` (v0.1.2). Atualmente, o pipeline de automação gera batches de até 10 comandos por rodada em `assistant_response.ts`, o que gera desvios em páginas dinâmicas. Além disso, cliques sintéticos via `element.click()` falham frequentemente em SPAs com `isTrusted` e Shadow DOM, enquanto o modelo visual legado (`Qwen2-VL-2B`) carece de resolução fina para telas densas. Veja `proposal.md` para a motivação completa.
+O Oyvyo Browser possui um stack de IA embarcada composto por `@node-llama-cpp` (v3.20.0) e `@receptron/laya` (v0.1.2). Atualmente, o pipeline de automação gera batches de até 10 comandos por rodada em `assistant_response.ts`, o que gera desvios em páginas dinâmicas. Além disso, cliques sintéticos via `element.click()` falham frequentemente em SPAs com `isTrusted` e Shadow DOM, enquanto o modelo visual legado (`Qwen2-VL-2B`) carece de resolução fina para telas densas. Veja `proposal.md` para a motivação completa.
 
 ## Goals / Non-Goals
 

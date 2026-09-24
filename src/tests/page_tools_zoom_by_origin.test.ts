@@ -85,9 +85,9 @@ describe('Zoom by Origin and Profile (Task 3)', () => {
     expect(zoomStore.getOriginZoom(profileIdX, 'https://mysite.org')).toBeUndefined();
   });
 
-  it('3.4: does not persist zoom overrides for non-web origins (aether://, about:blank)', () => {
-    zoomStore.setOriginZoom(profileId1, 'aether://newtab', 1.5);
-    expect(zoomStore.getOriginZoom(profileId1, 'aether://newtab')).toBeUndefined();
+  it('3.4: does not persist zoom overrides for non-web origins (oyvyo://, about:blank)', () => {
+    zoomStore.setOriginZoom(profileId1, 'oyvyo://newtab', 1.5);
+    expect(zoomStore.getOriginZoom(profileId1, 'oyvyo://newtab')).toBeUndefined();
 
     zoomStore.setOriginZoom(profileId1, 'about:blank', 1.5);
     expect(zoomStore.getOriginZoom(profileId1, 'about:blank')).toBeUndefined();

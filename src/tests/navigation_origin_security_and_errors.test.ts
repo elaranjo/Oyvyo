@@ -15,7 +15,7 @@ describe('Navigation Origin Security and Error Pages (Tasks 6.1, 6.2, 6.3, 6.4, 
     expect(formatDisplayUrl('http://localhost:3000/app').displayUrl).toBe('localhost:3000/app');
   });
 
-  it('classifies HTTPS as secure-web, HTTP as insecure-web, aether as internal', () => {
+  it('classifies HTTPS as secure-web, HTTP as insecure-web, oyvyo as internal', () => {
     const secure = classifyOriginSecurity('https://google.com');
     expect(secure.originKind).toBe('secure-web');
     expect(secure.securityState).toBe('secure');
@@ -24,7 +24,7 @@ describe('Navigation Origin Security and Error Pages (Tasks 6.1, 6.2, 6.3, 6.4, 
     expect(insecure.originKind).toBe('insecure-web');
     expect(insecure.securityState).toBe('insecure');
 
-    const internal = classifyOriginSecurity('aether://settings');
+    const internal = classifyOriginSecurity('oyvyo://settings');
     expect(internal.originKind).toBe('internal');
     expect(internal.securityState).toBe('internal');
 

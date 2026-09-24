@@ -360,7 +360,7 @@ export const Omnibox: React.FC<OmniboxProps> = ({
     }
   };
 
-  const isEligibleForBookmark = currentCommitted.startsWith('http') || currentCommitted.startsWith('aether://');
+  const isEligibleForBookmark = currentCommitted.startsWith('http') || currentCommitted.startsWith('oyvyo://');
 
   return (
     <div className="omnibox-wrapper" role="combobox" aria-expanded={isOpen} aria-haspopup="listbox">

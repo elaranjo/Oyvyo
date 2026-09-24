@@ -1,10 +1,10 @@
-# Sistema de Ícones do Ybytu Browser
+# Sistema de Ícones do Oyvyo Browser
 
-Este documento explica como o sistema de ícones do Ybytu Browser funciona e como adicionar novos ícones ao projeto.
+Este documento explica como o sistema de ícones do Oyvyo Browser funciona e como adicionar novos ícones ao projeto.
 
 ## Visão Geral
 
-O Ybytu Browser usa SVGs inline para renderizar ícones, o que oferece várias vantagens:
+O Oyvyo Browser usa SVGs inline para renderizar ícones, o que oferece várias vantagens:
 
 - **Performance**: Não há requisições HTTP adicionais para carregar ícones
 - **Estilização**: Os ícones podem ser estilizados via CSS (cor, tamanho, etc.)
@@ -35,7 +35,7 @@ Os ícones são organizados em categorias:
 ```text
 src/ui/assets/icons/svg/
 ├── actions/      # Ícones de ações (copiar, colar, etc.)
-├── aqua/         # Ícones específicos do Ybytu
+├── aqua/         # Ícones específicos do Oyvyo
 ├── bookmarks/    # Ícones de favoritos
 ├── menu/         # Ícones de menu
 ├── navigation/   # Ícones de navegação (voltar, avançar, etc.)

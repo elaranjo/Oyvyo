@@ -44,7 +44,7 @@ describe('Navigation and Omnibox Integration Suite (Tasks 4.1-4.5, 7.1-7.4)', ()
     const inputs = [
       { input: 'https://example.com', expectedType: 'url' },
       { input: 'http://localhost:8080', expectedType: 'url' },
-      { input: 'aether://history', expectedType: 'url' },
+      { input: 'oyvyo://history', expectedType: 'url' },
       { input: 'wikipedia.org/wiki/Earth', expectedType: 'url' },
       { input: 'como funciona o motor elétrico', expectedType: 'search' },
       { input: 'javascript:void(0)', expectedType: 'blocked' },
