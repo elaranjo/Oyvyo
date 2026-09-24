@@ -1165,4 +1165,47 @@ describe('assistant_response helpers', () => {
     expect(capturedPromptOnSecondCall).toContain('1700px');
     expect(execute).toHaveBeenCalledWith(expect.objectContaining({ type: 'scroll' }));
   }, 10_000);
+
+  it('emits atomic replaceText for combobox fields and datepicker interactions', async () => {
+    const responses = [
+      {
+        reply: 'Preenchendo o campo de origem com Rio de Janeiro',
+        mode: 'execute_plan',
+        currentStep: 1,
+        plan: [
+          { id: '1', description: 'Preencher origem com Rio de Janeiro', action: 'replaceText', status: 'pending', successCriteria: 'texto digitado' },
+          { id: '2', description: 'Selecionar opção no autocomplete', action: 'click', status: 'pending', successCriteria: 'origem selecionada' },
+        ],
+        commands: [{ type: 'replaceText', data: { text: 'Rio de Janeiro', id: 30 } }],
+      },
+      {
+        reply: 'Selecionando opção Rio de Janeiro no autocomplete',
+        commands: [{ type: 'clickId', data: { id: 31 } }],
+      },
+    ];
+
+    const mockClient = {
+      chat: vi.fn(async () => ({ response: JSON.stringify(responses.shift()) })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+
+    const { deps, execute } = createDeps();
+    const result = await runAssistantInteraction({
+      ollamaClient: mockClient,
+      prompt: 'buscar voos de Rio de Janeiro',
+      model: 'test-model',
+      deps,
+    });
+
+    expect(result.success).toBe(true);
+    expect(execute).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      type: 'replaceText',
+      data: expect.objectContaining({ text: 'Rio de Janeiro', id: 30 }),
+    }));
+    expect(execute).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      type: 'clickId',
+      data: expect.objectContaining({ id: 31 }),
+    }));
+  });
 });

@@ -32,12 +32,22 @@ export interface DecisionRecord {
   createdAt: number;
 }
 
+export interface DomainTrajectoryRecord {
+  id: string;
+  domain: string;
+  goal: string;
+  stepsJson: string;
+  commandsJson: string;
+  createdAt: number;
+}
+
 export class SessionMemoryL2 {
   private db: any = null;
   private memoryFallback = {
     checkpoints: new Map<string, CheckpointRecord>(),
     pageSummaries: new Map<string, PageSummaryRecord>(),
     decisions: new Map<string, DecisionRecord>(),
+    trajectories: new Map<string, DomainTrajectoryRecord>(),
   };
 
   constructor(dbPath = ':memory:') {
@@ -86,6 +96,17 @@ export class SessionMemoryL2 {
       );
 
       CREATE INDEX IF NOT EXISTS idx_decisions_task ON agent_decisions(task_id);
+
+      CREATE TABLE IF NOT EXISTS domain_trajectories (
+        id TEXT PRIMARY KEY,
+        domain TEXT NOT NULL,
+        goal TEXT NOT NULL,
+        steps_json TEXT NOT NULL,
+        commands_json TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_trajectories_domain ON domain_trajectories(domain);
     `);
   }
 
@@ -233,6 +254,57 @@ export class SessionMemoryL2 {
     return Array.from(this.memoryFallback.decisions.values())
       .filter((d) => d.taskId === taskId)
       .sort((a, b) => a.createdAt - b.createdAt);
+  }
+
+  public saveDomainTrajectory(
+    domain: string,
+    goal: string,
+    steps: unknown[],
+    commands: unknown[],
+  ): DomainTrajectoryRecord {
+    const cleanDomain = domain.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+    const record: DomainTrajectoryRecord = {
+      id: `traj_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      domain: cleanDomain,
+      goal,
+      stepsJson: JSON.stringify(steps),
+      commandsJson: JSON.stringify(commands),
+      createdAt: Date.now(),
+    };
+
+    if (this.db) {
+      const stmt = this.db.prepare(`
+        INSERT INTO domain_trajectories (id, domain, goal, steps_json, commands_json, created_at)
+        VALUES (@id, @domain, @goal, @stepsJson, @commandsJson, @createdAt)
+      `);
+      stmt.run(record);
+    } else {
+      this.memoryFallback.trajectories.set(record.id, record);
+    }
+
+    return record;
+  }
+
+  public findDomainTrajectory(domain: string, goalQuery?: string): DomainTrajectoryRecord | undefined {
+    const cleanDomain = domain.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+    if (this.db) {
+      const stmt = this.db.prepare(`
+        SELECT id, domain, goal, steps_json as stepsJson, commands_json as commandsJson, created_at as createdAt
+        FROM domain_trajectories
+        WHERE domain = ?
+        ORDER BY created_at DESC
+        LIMIT 1
+      `);
+      return stmt.get(cleanDomain) as DomainTrajectoryRecord | undefined;
+    }
+
+    const matches = Array.from(this.memoryFallback.trajectories.values())
+      .filter((t) => t.domain === cleanDomain)
+      .sort((a, b) => b.createdAt - a.createdAt);
+
+    if (!goalQuery || matches.length === 0) return matches[0];
+    const queryLower = goalQuery.toLowerCase();
+    return matches.find((t) => t.goal.toLowerCase().includes(queryLower)) ?? matches[0];
   }
 
   public close(): void {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DecisionGate, type DecisionGateName } from '../ai/decision_gate';
+import { SessionMemoryL2 } from '../ai/memory';
 
 const replayFixtures = [
   ['successful-navigation', 'pre-execution', 'proceed', true],
@@ -59,5 +60,21 @@ describe('Laya deterministic replay fixtures', () => {
     }
     expect(metrics.size).toBe(3);
     for (const metric of metrics.values()) expect(metric.total).toBeGreaterThan(0);
+  });
+
+  it('supports episodic replay demonstration for known domain workflows', () => {
+    const memory = new SessionMemoryL2(':memory:');
+    memory.saveDomainTrajectory(
+      'https://app.onfly.com/v2/#/reserve/flight',
+      'Buscar voos BH SP',
+      [{ description: 'Preencher origem', action: 'replaceText' }, { description: 'Selecionar BH', action: 'click' }],
+      [{ type: 'replaceText', data: { text: 'BH' } }],
+    );
+
+    const match = memory.findDomainTrajectory('app.onfly.com', 'voos');
+    expect(match).toBeDefined();
+    expect(match?.domain).toBe('app.onfly.com');
+    expect(match?.stepsJson).toContain('Preencher origem');
+    memory.close();
   });
 });

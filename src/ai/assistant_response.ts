@@ -895,6 +895,7 @@ export interface AssistantExecutionDeps {
   pageUnderstanding?: PageUnderstandingService;
   localModels?: LocalModels;
   decisionGate?: DecisionGate;
+  sessionMemory?: import('./memory/session_memory_l2').SessionMemoryL2;
   tabId?: string;
   limits?: Partial<import('../agents/agent_loop_runtime').AgentLoopLimits>;
 }
@@ -1383,6 +1384,28 @@ export async function runAssistantInteraction(options: {
     if (scrollMetrics) {
       lastScrollMetrics = scrollMetrics;
       ctx += `\n${formatScrollStateBlock(scrollMetrics)}\n`;
+    }
+
+    let currentUrl = pageSnapshot?.url;
+    if (!currentUrl && deps.browserManager) {
+      try {
+        currentUrl = await deps.browserManager.evaluate<string>('window.location.href');
+      } catch {}
+    }
+
+    if (deps.sessionMemory && typeof currentUrl === 'string' && currentUrl.startsWith('http')) {
+      try {
+        const trajectory = deps.sessionMemory.findDomainTrajectory(currentUrl, prompt);
+        if (trajectory) {
+          const parsedSteps = JSON.parse(trajectory.stepsJson);
+          if (Array.isArray(parsedSteps) && parsedSteps.length > 0) {
+            const stepsStr = parsedSteps.map((s: any, idx: number) => `  ${idx + 1}. ${s.description}`).join('\n');
+            ctx += `\n[DEMONSTRAÇÃO DE FLUXO BEM-SUCEDIDO NESTE SITE (Replay Episódico)]\nObjetivo semelhante anterior: "${trajectory.goal}"\nPassos validados no domínio ${trajectory.domain}:\n${stepsStr}\nUse esta demonstração como referência in-context para manter alta precisão no plano e comandos.\n`;
+          }
+        }
+      } catch (err) {
+        console.warn('[AssistantResponse] Falha na busca de trajetórias episódicas:', err);
+      }
     }
 
     return ctx;
@@ -1925,6 +1948,22 @@ Assistant:`;
         defaultChecklistStore.clear(checklistSessionId);
         localModels?.unpinActiveTask?.();
         const allStepsCompleted = !isPlan || completedSteps >= planSteps;
+        if (allStepsCompleted && deps.sessionMemory) {
+          try {
+            let finalUrl: string | undefined;
+            if (deps.browserManager) {
+              finalUrl = await deps.browserManager.evaluate<string>('window.location.href').catch(() => undefined);
+            }
+            if (typeof finalUrl === 'string' && finalUrl.startsWith('http')) {
+              deps.sessionMemory.saveDomainTrajectory(
+                finalUrl,
+                prompt,
+                activeSpec?.steps ?? parsed.plan,
+                allExecution.map((item) => item.command),
+              );
+            }
+          } catch {}
+        }
         return {
           raw: result.response,
           reply: enhancedReply,

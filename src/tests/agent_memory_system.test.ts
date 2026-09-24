@@ -195,6 +195,25 @@ describe('AgentMemorySystem (4-Tier Memory)', () => {
       expect(decisions[0].confidence).toBe(0.95);
       expect(decisions[0].applied).toBe(true);
     });
+
+    it('saves and retrieves domain trajectories for in-context demonstration', () => {
+      const steps = [
+        { id: '1', description: 'Preencher origem com Rio de Janeiro', action: 'replaceText' },
+        { id: '2', description: 'Selecionar opção no autocomplete', action: 'click' },
+      ];
+      const commands = [
+        { type: 'replaceText', data: { text: 'Rio de Janeiro', id: 30 } },
+        { type: 'clickId', data: { id: 31 } },
+      ];
+
+      l2.saveDomainTrajectory('https://app.onfly.com/v2/#/reserve/flight', 'Reservar voo para Recife', steps, commands);
+
+      const found = l2.findDomainTrajectory('app.onfly.com', 'voo');
+      expect(found).toBeDefined();
+      expect(found?.domain).toBe('app.onfly.com');
+      expect(found?.goal).toContain('Reservar voo');
+      expect(found?.stepsJson).toContain('Rio de Janeiro');
+    });
   });
 
   describe('SemanticMemoryL3', () => {

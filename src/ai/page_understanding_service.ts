@@ -43,7 +43,14 @@ const EXTRACTION_EXPRESSION = (limits: Required<PageUnderstandingLimits>): strin
   const accessibleTextOf = (el) => clean(attr(el, 'aria-label') || labelledByText(el) || attr(el, 'title') || attr(el, 'placeholder') || el.value || el.innerText || el.textContent || '');
   const textOf = (el) => accessibleTextOf(el);
   const semanticHintOf = (el) => {
-    const text = clean([accessibleTextOf(el), attr(el, 'name'), attr(el, 'data-control-name'), attr(el, 'class')].filter(Boolean).join(' ')).toLowerCase();
+    const role = (attr(el, 'role') || '').toLowerCase();
+    const ariaHasPopup = (attr(el, 'aria-haspopup') || '').toLowerCase();
+    const ariaAutocomplete = attr(el, 'aria-autocomplete');
+    const className = clean((el.className && typeof el.className === 'string' ? el.className : '')).toLowerCase();
+    const text = clean([accessibleTextOf(el), attr(el, 'name'), attr(el, 'data-control-name'), className].filter(Boolean).join(' ')).toLowerCase();
+    if (role === 'combobox' || ariaAutocomplete || ariaHasPopup === 'listbox' || /combobox|autocomplete|select-dropdown/.test(className)) return 'combobox-input';
+    if (role === 'option' || /option|select-item|pac-item/.test(className)) return 'combobox-option';
+    if (role === 'gridcell' || attr(el, 'aria-roledescription') === 'datepicker' || /calendar|datepicker|day-cell|picker-cell/.test(className)) return 'datepicker-cell';
     if (/\\b(start|write|create|compose|new|add|escrever|criar|novo|nova)\\b/.test(text) && /\\b(post|article|artigo|publica[cç][aã]o|publicar)\\b/.test(text)) return 'compose-content';
     if (/\\b(search|buscar|pesquisar)\\b/.test(text)) return 'search';
     if (/\\b(send|submit|publish|postar|publicar|enviar)\\b/.test(text)) return 'submit';
@@ -128,7 +135,7 @@ const EXTRACTION_EXPRESSION = (limits: Required<PageUnderstandingLimits>): strin
     while (parent && regionIndex === undefined) { regionIndex = regionByElement.get(parent); parent = parent.parentElement; }
     if (text || type === 'image' || type === 'table') blocks.push({ type, text: text.slice(0, 8000), headingLevel: level, rect: rectOf(el), regionIndex: regionByElement.get(el.parentElement) });
   });
-  const interactiveSelector = 'a[href],button,input,textarea,select,summary,[role="button"],[role="link"],[role="checkbox"],[role="menuitem"],[role="option"],[role="tab"],[role="textbox"],[tabindex]:not([tabindex="-1"]),[onclick],[contenteditable]:not([contenteditable="false"])';
+  const interactiveSelector = 'a[href],button,input,textarea,select,summary,[role="button"],[role="link"],[role="checkbox"],[role="menuitem"],[role="option"],[role="tab"],[role="textbox"],[role="combobox"],[role="gridcell"],[tabindex]:not([tabindex="-1"]),[onclick],[contenteditable]:not([contenteditable="false"])';
   const nonEditable = new Set(['hidden','button','submit','reset','checkbox','radio','file','image','range','color']);
   Array.from((modal || document).querySelectorAll(interactiveSelector)).filter(visible).slice(0, ${limits.maxElements}).forEach((el, index) => {
     const tag = el.tagName.toLowerCase(); const inputType = attr(el, 'type')?.toLowerCase(); const role = attr(el, 'role');
