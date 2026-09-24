@@ -81,3 +81,14 @@ Session logs (`appendSessionLog`) and AI-control consent records (`recordConsent
 - `tsconfig.json` targets `CommonJS`/ES2022, strict mode on, path aliases `@core/*`, `@agents/*`, `@ai/*`, `@ui/*` (baseUrl `.`).
 - `tsconfig.electron.json` extends it with `ESNext` modules for `ts-node` dev usage (`electron.js` registers `ts-node` at runtime for the unbundled dev path — note this differs from the `dev` npm script, which uses `tsc --watch` + compiled output instead).
 - Two dev launch mechanisms coexist: `electron.js` (ts-node, on-the-fly) and `electron-start.js` (spawns Electron against pre-built `dist/main.js`). Check which one an npm script actually points to before assuming behavior.
+
+## Design System & UI Guidelines
+
+- **Style & Language**: Arc-inspired Glassmorphism with deep backdrop blur (`backdrop-filter: blur(28px)`), translucent surfaces (`--surface: rgba(255, 255, 255, 0.74)`), airy glass borders (`--border: rgba(255, 255, 255, 0.64)`), and luminous cyan-blue accents (`--accent: #4f8cff`).
+- **Official Agent**: The in-app autonomous agent is named **Oyvyo** (or **Agente Oyvyo**). Do NOT name or refer to it as "Laya".
+- **3-Column Resizable Layout**:
+  - Left Arc Sidebar (`.sidebar`, `200-450px`, resizable via mouse drag on `.resize-handle`, collapsible with `Cmd+S`).
+  - Center Floating Browser Canvas (`.browser-canvas`, elevated glass frame, `.browser-navbar` with Omnibox).
+  - Right Oyvyo Copilot Panel (`.agent-sidebar`, `280-600px`, resizable via mouse drag on `.resize-handle`, Decision Gate cards, Task Queue, Thought Stream).
+- **Guidelines Reference**: Refer to `DESIGN.md` and `DESIGN_SYSTEM_HIERARCHY.md` before making any frontend modifications.
+

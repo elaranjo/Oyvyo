@@ -2,27 +2,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ChatPanel, { ChatMessage } from './ChatPanel';
 import SettingsPanel, { SettingsState } from './SettingsPanel';
 import NativeBrowserView from './NativeBrowserView';
+import TabBar, { Tab } from './TabBar';
 import Icon from './Icon';
 import './styles.css';
-import { getDefaultLocale, I18nProvider, translateForLocale, type Locale } from './i18n';
-import { SitePermissionsPrompt, type SitePermissionPromptData } from './SitePermissionsPrompt';
-import { PrivacyManagerPanel } from './PrivacyManagerPanel';
-import { HistoryPanel } from './HistoryPanel';
-import { DownloadsPanel } from './DownloadsPanel';
-
+import { getDefaultLocale, I18nProvider, type Locale } from './i18n';
+import type { ProfileContext, ProfileMetadata } from '../profiles/schemas';
 
 const SETTINGS_KEY = 'abytu-browser-settings';
-const DEFAULT_WS_URL = 'ws://127.0.0.1:9424';
-
-function formatAgentProgress(progress: { type?: string; phase?: string; command?: { type?: string }; result?: string }): string {
-  if (progress.type === 'phase') return progress.phase ?? 'phase';
-  if (progress.type === 'commandStart') return `command:${progress.command?.type ?? 'unknown'}`;
-  if (progress.type === 'commandEnd') return `result:${progress.result ?? 'unknown'}`;
-  if (progress.type === 'retry') return 'retry';
-  if (progress.type === 'compacted') return 'context-compacted';
-  if (progress.type === 'complete') return 'complete';
-  return progress.type ?? 'agent-progress';
-}
 
 const DEFAULT_SETTINGS: SettingsState = {
   provider: 'ollama',
@@ -45,9 +31,7 @@ const DEFAULT_SETTINGS: SettingsState = {
 const loadSettings = (): SettingsState => {
   try {
     const raw = window.localStorage.getItem(SETTINGS_KEY);
-    if (!raw) {
-      return DEFAULT_SETTINGS;
-    }
+    if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as SettingsState;
     return { ...DEFAULT_SETTINGS, ...parsed, language: parsed.language ?? DEFAULT_SETTINGS.language };
   } catch {
@@ -55,367 +39,325 @@ const loadSettings = (): SettingsState => {
   }
 };
 
-const normalizeChatMessage = (message: any): ChatMessage => {
-  const baseId = typeof message?.id === 'string' ? message.id : `msg-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  const role = message?.role === 'assistant' ? 'assistant' : 'user';
-  const content = typeof message?.content === 'string' ? message.content : typeof message?.text === 'string' ? message.text : '';
-  const plan = Array.isArray(message?.plan) ? message.plan : [];
-  const currentStep = typeof message?.currentStep === 'number' ? message.currentStep : undefined;
-  const mode = typeof message?.mode === 'string' ? message.mode : undefined;
-  return {
-    id: baseId,
-    role,
-    content,
-    thinking: typeof message?.thinking === 'string' ? message.thinking : undefined,
-    plan,
-    currentStep,
-    mode,
-  };
-};
-
 export const App: React.FC = () => {
   const [settings, setSettings] = useState<SettingsState>(() => loadSettings());
-  const socketRef = useRef<WebSocket | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [tabs, setTabs] = useState<Tab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
-  const [connectionStatus, setConnectionStatus] = useState<
-    'connecting' | 'open' | 'closed' | 'error'
-  >('connecting');
+  const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'open' | 'closed' | 'error'>('connecting');
   const [agentBusy, setAgentBusy] = useState(false);
   const [lastAgentAction, setLastAgentAction] = useState<string | null>(null);
   const [cdpConnected, setCdpConnected] = useState<boolean | null>(null);
   const [lastThinking, setLastThinking] = useState<string | null>(null);
   const [isThinkingOpen, setIsThinkingOpen] = useState(false);
-  const [isPanelOpen, setIsPanelOpen] = useState(false);
-  const [panelView, setPanelView] = useState<'chat' | 'settings'>('chat');
-  const [panelWidth, setPanelWidth] = useState(400); // Default 400px
-  const [isResizing, setIsResizing] = useState(false);
-  const [permissionRequest, setPermissionRequest] = useState<{ id: string; description: string; risk: string } | null>(null);
-  const [sitePermissionPrompt, setSitePermissionPrompt] = useState<SitePermissionPromptData | null>(null);
-  const [isPrivacyManagerOpen, setIsPrivacyManagerOpen] = useState(false);
-  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
-  const [isDownloadsOpen, setIsDownloadsOpen] = useState(false);
-  const [recoverableCrash, setRecoverableCrash] = useState<{ hasCrash: boolean; tabCount?: number } | null>(null);
-  const isSettingsLoadedRef = useRef(false);
-  const prevProviderRef = useRef<string>(settings.provider);
 
-  const handleResolveSitePermission = async (requestId: string, decision: 'allow-once' | 'allow-always' | 'deny') => {
-    if (window.electronBrowser?.resolveSitePermissionPrompt) {
-      await window.electronBrowser.resolveSitePermissionPrompt(requestId, decision);
-    }
-    setSitePermissionPrompt(null);
-  };
+  // Profiles (Spaces) State
+  const [profiles, setProfiles] = useState<ProfileMetadata[]>([]);
+  const [currentProfile, setCurrentProfile] = useState<ProfileContext | null>(null);
 
-  const handleRestoreCrash = async () => {
-    if (window.electronBrowser?.restoreCrashSession) {
-      await window.electronBrowser.restoreCrashSession();
-    }
-    setRecoverableCrash(null);
-  };
+  // Left Arc Sidebar State
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(260); // min 200, max 450
+  const [isDraggingLeftSidebar, setIsDraggingLeftSidebar] = useState(false);
 
-  const handleDiscardCrash = async () => {
-    if (window.electronBrowser?.discardCrashSession) {
-      await window.electronBrowser.discardCrashSession();
-    }
-    setRecoverableCrash(null);
-  };
+  // Right Oyvyo Agent Panel State
+  const [isAgentPanelOpen, setIsAgentPanelOpen] = useState(false);
+  const [agentPanelWidth, setAgentPanelWidth] = useState(340); // min 280, max 600
+  const [isDraggingAgentPanel, setIsDraggingAgentPanel] = useState(false);
 
-  useEffect(() => {
-    const handleOpenPrivacy = () => setIsPrivacyManagerOpen(true);
-    const handleOpenHistory = () => setIsHistoryOpen(true);
-    const handleOpenDownloads = () => setIsDownloadsOpen(true);
-    window.addEventListener('openPrivacyManager', handleOpenPrivacy);
-    window.addEventListener('openHistory', handleOpenHistory);
-    window.addEventListener('openDownloads', handleOpenDownloads);
+  // Modals & Overlays
+  const [isCommandBarOpen, setIsCommandBarOpen] = useState(false);
+  const [commandSearchQuery, setCommandSearchQuery] = useState('');
+  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
+  const [settingsActiveTab, setSettingsActiveTab] = useState('tab-ai-models');
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-    // Check for crash recovery on boot
-    if (window.electronBrowser?.getRecoverableSession) {
-      window.electronBrowser.getRecoverableSession().then((res) => {
-        if (res?.success && res.hasCrash) {
-          let count = 0;
-          if (res.snapshot?.windows) {
-            for (const win of res.snapshot.windows) {
-              count += (win.tabs?.length || 0);
-            }
-          }
-          setRecoverableCrash({ hasCrash: true, tabCount: count });
-        }
-      }).catch(() => undefined);
-    }
+  const isMac = window.electronBrowser?.isMac ?? (typeof navigator !== 'undefined' && navigator.platform.toUpperCase().indexOf('MAC') >= 0);
 
-    return () => {
-      window.removeEventListener('openPrivacyManager', handleOpenPrivacy);
-      window.removeEventListener('openHistory', handleOpenHistory);
-      window.removeEventListener('openDownloads', handleOpenDownloads);
-    };
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((current) => (current === msg ? null : current));
+    }, 3200);
   }, []);
 
-  useEffect(() => {
-    if (window.electronBrowser?.setOverlayState) {
-      window.electronBrowser.setOverlayState('privacy-manager', isPrivacyManagerOpen);
-    }
-  }, [isPrivacyManagerOpen]);
-
-  useEffect(() => {
-    if (window.electronBrowser?.setOverlayState) {
-      window.electronBrowser.setOverlayState('history-modal', isHistoryOpen);
-    }
-  }, [isHistoryOpen]);
-
-  useEffect(() => {
-    if (window.electronBrowser?.setOverlayState) {
-      window.electronBrowser.setOverlayState('downloads-modal', isDownloadsOpen);
-    }
-  }, [isDownloadsOpen]);
-
-  useEffect(() => {
-    if (window.electronBrowser?.setOverlayState) {
-      window.electronBrowser.setOverlayState('site-permission-prompt', Boolean(sitePermissionPrompt));
-    }
-  }, [sitePermissionPrompt]);
-
-  useEffect(() => {
-    if (window.electronBrowser?.setOverlayState) {
-      window.electronBrowser.setOverlayState('permission-request', Boolean(permissionRequest));
-    }
-  }, [permissionRequest]);
-
-
-  useEffect(() => {
-    if (window.electronBrowser?.getSettings) {
-      window.electronBrowser
-        .getSettings()
-        .then((res: any) => {
-          if (res?.success && res?.settings) {
-            setSettings((prev) => ({
-              ...prev,
-              ...res.settings,
-            }));
-            prevProviderRef.current = res.settings.provider;
-          }
-          isSettingsLoadedRef.current = true;
-        })
-        .catch((err: any) => {
-          console.warn('[UI] Falha ao carregar configurações do backend:', err);
-          isSettingsLoadedRef.current = true;
-        });
-    } else {
-      isSettingsLoadedRef.current = true;
+  const syncLayout = useCallback((agentOpen: boolean, width: number) => {
+    if (window.electronBrowser?.updateLayout) {
+      window.electronBrowser.updateLayout(agentOpen ? width : 0);
     }
   }, []);
 
-  useEffect(() => {
-    // Chaves de API nunca vão pro localStorage (texto plano); o main process
-    // persiste criptografadas via safeStorage.
-    const { apiKey, anthropicApiKey, geminiApiKey, ...persistable } = settings;
-    void apiKey;
-    void anthropicApiKey;
-    void geminiApiKey;
-    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(persistable));
-  }, [settings]);
+  // Left Sidebar Resize Drag Handling
+  const handleLeftSidebarResizeStart = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setIsDraggingLeftSidebar(true);
+    window.electronBrowser?.setOverlayState?.('dragging-resizer', true);
 
-  useEffect(() => {
-    // Se estiver no Electron com IPC disponível, priorizar IPC nativo
-    if (window.electronBrowser) {
-      setConnectionStatus('open');
-      const queryCdp = () => {
-        if (window.electronBrowser?.checkCDP) {
-          window.electronBrowser.checkCDP().then((res) => {
-            if (typeof res?.connected === 'boolean') {
-              setCdpConnected(res.connected);
-            }
-          }).catch(() => undefined);
-        }
-      };
-
-      queryCdp();
-      // Retry a couple of times during startup bootstrapping
-      const t1 = setTimeout(queryCdp, 500);
-      const t2 = setTimeout(queryCdp, 1500);
-
-      if (window.electronBrowser.getAgentStatus) {
-        window.electronBrowser.getAgentStatus().then((st) => {
-          if (typeof st?.busy === 'boolean') setAgentBusy(st.busy);
-        }).catch(() => undefined);
-      }
-      const cleanupStatus = window.electronBrowser.onAgentStatus?.((payload) => {
-        if (typeof payload.busy === 'boolean') {
-          setAgentBusy(payload.busy);
-        }
-        if (typeof payload.lastAction === 'string') {
-          setLastAgentAction(payload.lastAction);
-        }
-        if (payload.progress) setLastAgentAction(formatAgentProgress(payload.progress));
-      });
-      const cleanupCdpStatus = window.electronBrowser.onCdpStatus?.((payload) => {
-        if (typeof payload.connected === 'boolean') {
-          setCdpConnected(payload.connected);
-        }
-      });
-      const cleanupPermission = window.electronBrowser.onPermissionRequest?.((request) => {
-        if (request?.id && request?.description && request?.risk) setPermissionRequest(request);
-      });
-      const cleanupSitePrompt = window.electronBrowser.onSitePermissionPrompt?.((prompt) => {
-        if (prompt?.requestId && prompt?.origin && prompt?.capability) {
-          setSitePermissionPrompt(prompt);
-        }
-      });
-      return () => {
-        clearTimeout(t1);
-        clearTimeout(t2);
-        cleanupStatus?.();
-        cleanupCdpStatus?.();
-        cleanupPermission?.();
-        cleanupSitePrompt?.();
-      };
-    }
-
-    // In Electron environment, WebSocket connection is not used
-    if (window.electronBrowser) {
-      return;
-    }
-
-    let reconnectDelay = 1000;
-    let reconnectTimer: number | undefined;
-    let shouldReconnect = true;
-
-    const connect = () => {
-      setConnectionStatus('connecting');
-      const ws = new WebSocket(DEFAULT_WS_URL);
-      socketRef.current = ws;
-
-      ws.onopen = () => {
-        reconnectDelay = 1000;
-        setConnectionStatus('open');
-        ws.send(JSON.stringify({ type: 'action', command: { type: 'checkCDP' } }));
-      };
-      ws.onclose = () => {
-        setConnectionStatus('closed');
-        if (!shouldReconnect) {
-          return;
-        }
-        reconnectTimer = window.setTimeout(() => {
-          reconnectDelay = Math.min(reconnectDelay * 1.5, 10_000);
-          connect();
-        }, reconnectDelay);
-      };
-      ws.onerror = () => {
-        setConnectionStatus('error');
-        ws.close();
-      };
-      ws.onmessage = (event) => {
-        try {
-          const payload = JSON.parse(event.data?.toString() ?? '{}');
-          if (payload.type === 'status') {
-            if (typeof payload.lastAction === 'string') {
-              setLastAgentAction(payload.lastAction);
-            }
-            if (typeof payload.busy === 'boolean') {
-              setAgentBusy(payload.busy);
-            }
-            if (payload.progress) setLastAgentAction(formatAgentProgress(payload.progress));
-          } else if (payload.type === 'cdpStatus' && typeof payload.connected === 'boolean') {
-            setCdpConnected(payload.connected);
-          } else if (payload.type === 'chat' && typeof payload.text === 'string') {
-            const normalized = normalizeChatMessage({
-              id: typeof payload.id === 'string' ? payload.id : `assistant-${Date.now()}`,
-              role: 'assistant',
-              content: payload.text,
-              plan: payload.plan,
-              currentStep: payload.currentStep,
-              mode: payload.mode,
-              thinking: payload.thinking,
-            });
-            if (typeof payload.thinking === 'string') {
-              setLastThinking(payload.thinking);
-              setIsThinkingOpen(false);
-            }
-
-            setMessages((prev) => {
-              const existingIndex = prev.findIndex((m) => m.id === normalized.id);
-              if (existingIndex !== -1) {
-                // Update existing message
-                const newMessages = [...prev];
-                newMessages[existingIndex] = { ...newMessages[existingIndex], ...normalized };
-                return newMessages;
-              }
-              // Append new message
-              return [...prev, normalized];
-            });
-          }
-        } catch (error) {
-          // eslint-disable-next-line no-console
-          console.warn('[UI] Failed to parse socket payload', error);
-        }
-      };
+    const onMouseMove = (moveEvent: MouseEvent) => {
+      const newWidth = Math.min(Math.max(moveEvent.clientX, 180), 480);
+      setSidebarWidth(newWidth);
     };
 
-    connect();
-
-    return () => {
-      shouldReconnect = false;
-      if (reconnectTimer) {
-        window.clearTimeout(reconnectTimer);
-      }
-      if (socketRef.current) {
-        socketRef.current.close();
-      }
+    const onMouseUp = () => {
+      setIsDraggingLeftSidebar(false);
+      window.electronBrowser?.setOverlayState?.('dragging-resizer', false);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
     };
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  };
+
+  // Right Agent Panel Resize Drag Handling
+  const handleAgentPanelResizeStart = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setIsDraggingAgentPanel(true);
+    window.electronBrowser?.setOverlayState?.('dragging-resizer', true);
+
+    const onMouseMove = (moveEvent: MouseEvent) => {
+      const newWidth = Math.min(Math.max(window.innerWidth - moveEvent.clientX, 260), 650);
+      setAgentPanelWidth(newWidth);
+      syncLayout(true, newWidth);
+    };
+
+    const onMouseUp = () => {
+      setIsDraggingAgentPanel(false);
+      window.electronBrowser?.setOverlayState?.('dragging-resizer', false);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  };
+
+  const toggleSidebar = useCallback(() => {
+    setIsSidebarCollapsed((prev) => !prev);
   }, []);
 
-  // Listen for tab updates to track active tab
+  const toggleAgentPanel = useCallback(() => {
+    if (agentBusy) return;
+    const next = !isAgentPanelOpen;
+    setIsAgentPanelOpen(next);
+    syncLayout(next, agentPanelWidth);
+    if (next && window.electronBrowser?.setChatOpen) {
+      window.electronBrowser.setChatOpen(true).catch(() => {});
+    }
+  }, [agentBusy, isAgentPanelOpen, agentPanelWidth, syncLayout]);
+
+  const openSettings = useCallback((tab = 'tab-ai-models') => {
+    setSettingsActiveTab(tab);
+    setIsSettingsModalOpen(true);
+  }, []);
+
+  // Global Keyboard Shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 't') {
+        e.preventDefault();
+        setIsCommandBarOpen((prev) => !prev);
+      } else if ((e.metaKey || e.ctrlKey) && e.key === ',') {
+        e.preventDefault();
+        openSettings('tab-ai-models');
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        toggleSidebar();
+      } else if (e.key === 'Escape') {
+        setIsCommandBarOpen(false);
+        setIsSettingsModalOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [openSettings, toggleSidebar]);
+
+  // Load and Listen to Profiles
+  const loadProfiles = useCallback(async () => {
+    if (!window.electronBrowser) return;
+    try {
+      if (window.electronBrowser.listProfiles) {
+        const res = await window.electronBrowser.listProfiles();
+        if (res?.success && res.profiles) {
+          setProfiles(res.profiles);
+        }
+      }
+      if (window.electronBrowser.getCurrentProfile) {
+        const pRes = await window.electronBrowser.getCurrentProfile();
+        if (pRes?.success && pRes.profile) {
+          setCurrentProfile(pRes.profile);
+        }
+      }
+    } catch (err) {
+      console.warn('[Profiles] Erro ao carregar perfis:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadProfiles();
+  }, [loadProfiles]);
+
+  const handleSwitchProfile = async (profileId: string) => {
+    if (profileId === currentProfile?.id) return;
+    if (window.electronBrowser?.switchProfile) {
+      await window.electronBrowser.switchProfile(profileId);
+      await loadProfiles();
+      showToast('Perfil alternado com sucesso');
+    }
+  };
+
+  // Load Tab List & listeners
   useEffect(() => {
     if (!window.electronBrowser) return;
 
-    // Get initial tab state
-    window.electronBrowser.getTabList().then(({ activeTabId: initialActiveTabId }) => {
-      if (initialActiveTabId) {
-        setActiveTabId(initialActiveTabId);
+    window.electronBrowser.getTabList().then((res) => {
+      setTabs(res.tabs);
+      setActiveTabId(res.activeTabId);
+    }).catch(() => {});
+
+    const unsubTabs = window.electronBrowser.onTabsUpdated((data) => {
+      setTabs(data.tabs);
+      setActiveTabId(data.activeTabId);
+    });
+
+    const unsubTab = window.electronBrowser.onTabUpdated?.((data) => {
+      setTabs((prev) => prev.map((t) => (t.id === data.id ? { ...t, ...data } : t)));
+    });
+
+    const unsubSnap = window.electronBrowser.onNavigationSnapshotChanged?.((snapshot) => {
+      if (snapshot?.tabId) {
+        setTabs((prev) =>
+          prev.map((t) => (t.id === snapshot.tabId ? { ...t, url: snapshot.committedUrl || t.url, snapshot } : t))
+        );
       }
     });
 
-    const cleanupTabsUpdated = window.electronBrowser.onTabsUpdated(({ activeTabId: newActiveTabId }) => {
-      setActiveTabId(newActiveTabId);
+    const unsubLoad = window.electronBrowser.onTabLoading?.((data) => {
+      setTabs((prev) => prev.map((t) => (t.id === data.tabId ? { ...t, isLoading: data.isLoading } : t)));
     });
 
-    // Listen for tab message updates
-    const cleanupMessagesUpdated = window.electronBrowser.onTabMessagesUpdated(({ tabId, messages: updatedMessages }) => {
-      if (tabId === activeTabId) {
-        const normalized = Array.isArray(updatedMessages) ? updatedMessages.map(normalizeChatMessage) : [];
-        setMessages(normalized);
+    return () => {
+      unsubTabs?.();
+      unsubTab?.();
+      unsubSnap?.();
+      unsubLoad?.();
+    };
+  }, []);
+
+  // Listen to Agent Status, CDP status, and Messages from backend
+  useEffect(() => {
+    const api = window.electronBrowser;
+    if (!api) return;
+
+    if (api.checkCDP) {
+      api.checkCDP().then((res: any) => {
+        if (res?.connected !== undefined) {
+          setCdpConnected(res.connected);
+        }
+        setConnectionStatus('open');
+      }).catch(() => {
+        setConnectionStatus('open');
+      });
+    } else {
+      setConnectionStatus('open');
+    }
+
+    const unsubAgent = api.onAgentStatus?.((data: any) => {
+      if (typeof data.busy === 'boolean') {
+        setAgentBusy(data.busy);
+      }
+      if (data.lastAction) {
+        setLastAgentAction(data.lastAction);
+      }
+      if (data.progress) {
+        if (data.progress.thinking) {
+          setLastThinking(data.progress.thinking);
+        }
+        if (data.progress.action) {
+          setLastAgentAction(data.progress.action);
+        }
+      }
+      setConnectionStatus('open');
+    });
+
+    const unsubCdp = api.onCdpStatus?.((data: any) => {
+      if (data?.connected !== undefined) {
+        setCdpConnected(data.connected);
+      }
+      setConnectionStatus('open');
+    });
+
+    const unsubMsgs = api.onTabMessagesUpdated?.((data: any) => {
+      if (data?.tabId === activeTabId || !data?.tabId) {
+        if (Array.isArray(data.messages)) {
+          setMessages(data.messages);
+        }
       }
     });
 
     return () => {
-      cleanupTabsUpdated();
-      cleanupMessagesUpdated();
+      unsubAgent?.();
+      unsubCdp?.();
+      unsubMsgs?.();
     };
   }, [activeTabId]);
 
-  const sendPayload = useCallback((payload: unknown) => {
-    if (!socketRef.current || socketRef.current.readyState !== WebSocket.OPEN) {
-      return;
+  // Sync Overlay States with Main process
+  useEffect(() => {
+    if (window.electronBrowser?.setOverlayState) {
+      window.electronBrowser.setOverlayState('settings-modal', isSettingsModalOpen);
     }
-    socketRef.current.send(JSON.stringify(payload));
-  }, []);
+  }, [isSettingsModalOpen]);
+
+  useEffect(() => {
+    if (window.electronBrowser?.setOverlayState) {
+      window.electronBrowser.setOverlayState('command-bar', isCommandBarOpen);
+    }
+  }, [isCommandBarOpen]);
+
+  // Handle Tab clicks
+  const handleTabClick = (tabId: string) => {
+    setActiveTabId(tabId);
+    if (window.electronBrowser?.switchTab) {
+      window.electronBrowser.switchTab(tabId).catch(console.error);
+    }
+  };
+
+  const handleTabClose = (tabId: string) => {
+    if (window.electronBrowser?.closeTab) {
+      window.electronBrowser.closeTab(tabId).catch(console.error);
+    }
+  };
+
+  const handleNewTab = () => {
+    if (window.electronBrowser?.createTab) {
+      window.electronBrowser.createTab().catch(console.error);
+    }
+  };
+
+  const handleReorderTabs = (orderedTabIds: string[]) => {
+    if (window.electronBrowser?.reorderTabs) {
+      window.electronBrowser.reorderTabs(orderedTabIds).catch(console.error);
+    }
+  };
+
+  const handleNavigate = (url: string) => {
+    if (window.electronBrowser?.navigate) {
+      window.electronBrowser.navigate(url).catch(console.error);
+    }
+  };
 
   const handleSendMessage = async (text: string) => {
-    if (!activeTabId) {
-      return;
-    }
+    if (!activeTabId) return;
 
-    // Adicionar mensagem do usuário imediatamente
     setMessages((prev) => [
       ...prev,
-      {
-        id: `user-${Date.now()}`,
-        role: 'user',
-        content: text,
-      },
+      { id: `user-${Date.now()}`, role: 'user', content: text, text },
     ]);
 
-    // Optimistically set busy state to lock UI immediately
     setAgentBusy(true);
+    setConnectionStatus('open');
     window.electronBrowser?.setChatOpen?.(true).catch(() => {});
 
     if (window.electronBrowser?.sendChat) {
@@ -424,299 +366,190 @@ export const App: React.FC = () => {
         if (res && !res.success && res.error) {
           setMessages((prev) => [
             ...prev,
-            {
-              id: `system-${Date.now()}`,
-              role: 'assistant',
-              content: res.error ?? 'Erro ao processar mensagem.',
-            },
+            { id: `system-${Date.now()}`, role: 'assistant', content: res.error ?? 'Erro ao processar mensagem.', text: res.error ?? 'Erro ao processar mensagem.' },
           ]);
-          setAgentBusy(false);
         }
       } catch (err) {
         setMessages((prev) => [
           ...prev,
-          {
-            id: `system-${Date.now()}`,
-            role: 'assistant',
-            content: `Erro ao enviar mensagem via IPC: ${String(err)}`,
-          },
+          { id: `system-${Date.now()}`, role: 'assistant', content: `Erro ao enviar: ${String(err)}`, text: `Erro ao enviar: ${String(err)}` },
         ]);
+      } finally {
         setAgentBusy(false);
       }
-      return;
-    }
-
-    if (!socketRef.current || socketRef.current.readyState !== WebSocket.OPEN) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `system-${Date.now()}`,
-          role: 'assistant',
-          content: translateForLocale(settings.language, 'chat.websocketUnavailable'),
-        },
-      ]);
-      setAgentBusy(false); // Revert if failed
-      return;
-    }
-    sendPayload({ type: 'chat', text });
-  };
-
-  const handleToggleAiControl = (enabled: boolean) => {
-    const next = { ...settings, aiControlEnabled: enabled };
-    setSettings(next);
-    if (window.electronBrowser?.updateSettings) {
-      window.electronBrowser.updateSettings(next).catch(() => {});
     } else {
-      sendPayload({
-        type: 'action',
-        command: {
-          type: 'toggleMode',
-          data: { mode: enabled ? 'AI' : 'USER' },
-        },
-      });
-      sendPayload({ type: 'settings', data: next });
+      setAgentBusy(false);
     }
   };
 
-  const handleToggleSimulateHuman = (enabled: boolean) => {
-    const next = { ...settings, simulateHuman: enabled };
-    setSettings(next);
-    if (window.electronBrowser?.updateSettings) {
-      window.electronBrowser.updateSettings(next).catch(() => {});
-    } else {
-      sendPayload({
-        type: 'settings',
-        data: next,
-      });
-    }
-  };
-
-  const handleToggleEmbeddedModels = (enabled: boolean) => {
-    const next = { ...settings, useEmbeddedModels: enabled };
-    setSettings(next);
-    if (window.electronBrowser?.updateSettings) {
-      window.electronBrowser.updateSettings(next).catch(() => {});
-    } else {
-      sendPayload({
-        type: 'settings',
-        data: next,
-      });
-    }
-  };
-
-  const handleNavigate = (url: string) => {
-    if (window.electronBrowser?.navigate) {
-      window.electronBrowser.navigate(url).catch(() => {});
-    } else {
-      sendPayload({
-        type: 'action',
-        command: {
-          type: 'navigate',
-          data: { url },
-        },
-      });
-    }
-  };
-
-  const handleAbortAgent = useCallback(async () => {
+  const handleAbortAgent = async () => {
     if (window.electronBrowser?.abortAgent) {
       await window.electronBrowser.abortAgent();
     }
-  }, []);
-
-  useEffect(() => {
-    if (!isSettingsLoadedRef.current) {
-      return;
-    }
-
-    const syncSettings = () => {
-      if (window.electronBrowser?.updateSettings) {
-        window.electronBrowser.updateSettings(settings).catch((err: any) => {
-          console.error('[UI] Falha ao sincronizar configurações via IPC:', err);
-        });
-      } else if (connectionStatus === 'open') {
-        sendPayload({ type: 'settings', data: settings });
-      }
-    };
-
-    // Se o provider mudou, sincronizar imediatamente; caso contrário debounce para digitação
-    if (settings.provider !== prevProviderRef.current) {
-      prevProviderRef.current = settings.provider;
-      syncSettings();
-      return;
-    }
-
-    const timer = setTimeout(syncSettings, 250);
-    return () => clearTimeout(timer);
-  }, [connectionStatus, sendPayload, settings]);
-
-  const syncLayout = useCallback(
-    (open: boolean) => {
-      if (window.electronBrowser) {
-        window.electronBrowser.updateLayout(open ? panelWidth : 0);
-      }
-    },
-    [panelWidth],
-  );
-
-  const togglePanel = useCallback(() => {
-    if (agentBusy) return; // Locked when busy
-    const newOpen = !isPanelOpen;
-    setIsPanelOpen(newOpen);
-    syncLayout(newOpen);
-  }, [isPanelOpen, syncLayout, agentBusy]);
-
-  const openChat = useCallback(() => {
-    setIsPanelOpen(true);
-    setPanelView('chat');
-    syncLayout(true);
-    window.electronBrowser?.setChatOpen?.(true).catch(() => {});
-  }, [syncLayout]);
-
-  const openSettings = useCallback(() => {
-    setIsPanelOpen(true);
-    setPanelView('settings');
-    syncLayout(true);
-  }, [syncLayout]);
-
-  // Listen for panel open events from browser toolbar
-  useEffect(() => {
-    const handleOpenPanel = (event: CustomEvent) => {
-      if (event.detail === 'chat') {
-        openChat();
-      } else if (event.detail === 'settings') {
-        openSettings();
-      }
-    };
-
-    window.addEventListener('openAIPanel', handleOpenPanel as EventListener);
-    return () => {
-      window.removeEventListener('openAIPanel', handleOpenPanel as EventListener);
-    };
-  }, [openChat, openSettings]);
-
-  // Sincronizar estado de abertura do chat com o backend para aquecimento/cooldown dos modelos
-  useEffect(() => {
-    const isChatOpen = isPanelOpen && panelView === 'chat';
-    if (window.electronBrowser?.setChatOpen) {
-      window.electronBrowser.setChatOpen(isChatOpen).catch((err) => {
-        console.warn('[UI] Falha ao sincronizar estado de abertura do chat:', err);
-      });
-    }
-  }, [isPanelOpen, panelView]);
-
-  // Handle panel resizing
-  useEffect(() => {
-    if (!isResizing) return;
-
-    const handleMouseMove = (e: MouseEvent) => {
-      const newWidth = window.innerWidth - e.clientX;
-      const minWidth = 300;
-      const maxWidth = window.innerWidth * 0.5; // 50% max
-      const clampedWidth = Math.max(minWidth, Math.min(newWidth, maxWidth));
-      setPanelWidth(clampedWidth);
-
-      // Update BrowserView layout in real-time
-      if (window.electronBrowser && isPanelOpen) {
-        window.electronBrowser.updateLayout(clampedWidth);
-      }
-    };
-
-    const handleMouseUp = () => {
-      setIsResizing(false);
-    };
-
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
-
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, [isResizing, isPanelOpen]);
-
-  const handleResizeStart = () => {
-    if (!agentBusy) {
-      setIsResizing(true);
-    }
+    setAgentBusy(false);
   };
 
-  const handleLocaleChange = useCallback((locale: Locale) => {
-    setSettings((prev) => ({ ...prev, language: locale }));
-  }, []);
-
-  const t = (key: Parameters<typeof translateForLocale>[1], params?: Record<string, string | number>) =>
-    translateForLocale(settings.language, key, params);
-
-  const isMac = window.electronBrowser?.isMac ?? (typeof navigator !== 'undefined' && navigator.platform.toUpperCase().indexOf('MAC') >= 0);
-
   return (
-    <I18nProvider locale={settings.language} onLocaleChange={handleLocaleChange}>
-      <div className={`app ${isMac ? 'app--mac' : 'app--non-mac'}`}>
-      {/* Browser View */}
-      <div
-        className="app__browser"
-        style={{
-          width: isPanelOpen ? `calc(100% - ${panelWidth}px)` : '100%',
-          transition: isResizing ? 'none' : 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-        }}
-      >
-        <NativeBrowserView
-          onNavigate={handleNavigate}
-          isLocked={agentBusy}
-          cdpConnected={cdpConnected}
-          recoverableCrash={recoverableCrash}
-          onRestoreCrash={handleRestoreCrash}
-          onDiscardCrash={handleDiscardCrash}
-        />
-      </div>
-
-      {/* Panel */}
-      <div
-        className={`app__panel ${isPanelOpen ? 'app__panel--open' : ''}`}
-        style={{
-          width: isPanelOpen ? `${panelWidth}px` : '0px',
-          transition: isResizing
-            ? 'none'
-            : 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), width 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-          overflow: 'hidden'
-        }}
-      >
-        {/* Resize Handle */}
-        <div
-          className={`app__panel-resize-handle ${agentBusy ? 'app__panel-resize-handle--locked' : ''}`}
-          onMouseDown={handleResizeStart}
-          style={{ cursor: agentBusy ? 'not-allowed' : 'col-resize' }}
-        />
-        <div className="app__panel-header">
-          <div className="app__panel-tabs">
-            <button
-            className={`app__panel-tab ${panelView === 'chat' ? 'app__panel-tab--active' : ''}`}
-            onClick={() => setPanelView('chat')}
-          >
-            <Icon name="sparkles" size={18} />
-            <span>{t('app.tabs.chat')}</span>
-          </button>
-          <button
-            className={`app__panel-tab ${panelView === 'settings' ? 'app__panel-tab--active' : ''}`}
-            onClick={() => setPanelView('settings')}
-          >
-            <Icon name="settings" size={18} />
-            <span>{t('app.tabs.settings')}</span>
-          </button>
-        </div>
-        <button
-          className="app__panel-close"
-          onClick={togglePanel}
-          aria-label={t('app.closePanel')}
-          disabled={agentBusy}
-          style={{ opacity: agentBusy ? 0.5 : 1, cursor: agentBusy ? 'not-allowed' : 'pointer' }}
+    <I18nProvider locale={settings.language} onLocaleChange={(l) => setSettings((s) => ({ ...s, language: l }))}>
+      <div className="browser-frame">
+        {/* ========================================================= */}
+        {/* 1. LEFT ARC-STYLE VERTICAL SIDEBAR                        */}
+        {/* ========================================================= */}
+        <aside
+          className={`sidebar ${isSidebarCollapsed ? 'collapsed' : ''}`}
+          style={{ width: isSidebarCollapsed ? 0 : sidebarWidth }}
         >
-          <Icon name="close" size={16} />
-        </button>
-        </div>
-        <div className="app__panel-content">
-          {panelView === 'chat' && (
+          {/* Real macOS Window Controls Alignment & Collapse Button */}
+          <div className="sidebar-header">
+            {isMac ? (
+              <div
+                className="traffic-lights-spacer"
+                style={{ width: 72, height: '100%', WebkitAppRegion: 'drag' } as any}
+                title="Janela"
+              />
+            ) : (
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)' }}>Aether</div>
+            )}
+            <button
+              type="button"
+              className="btn btn-secondary btn-icon"
+              onClick={toggleSidebar}
+              title="Recolher barra lateral (Cmd+S)"
+              style={{ width: 28, height: 28 }}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect width="18" height="18" x="3" y="3" rx="2" />
+                <path d="M9 3v18" />
+                <path d="m14 9-3 3 3 3" />
+              </svg>
+            </button>
+          </div>
+
+          {/* Command Bar Pill (⌘T) */}
+          <div className="command-pill" onClick={() => setIsCommandBarOpen(true)}>
+            <Icon name="sparkles" size={13} />
+            <span>Buscar ou comando...</span>
+            <kbd>⌘T</kbd>
+          </div>
+
+          {/* Pinned Web Apps Grid (Only shown if there are pinned tabs) */}
+          {tabs.filter((t) => t.isPinned).length > 0 && (
+            <div className="pinned-apps">
+              {tabs
+                .filter((t) => t.isPinned)
+                .map((tab) => (
+                  <div
+                    key={tab.id}
+                    className={`app-icon-tile ${activeTabId === tab.id ? 'active' : ''}`}
+                    title={tab.title || tab.url}
+                    onClick={() => handleTabClick(tab.id)}
+                  >
+                    {tab.favicon ? (
+                      <img src={tab.favicon} alt="" style={{ width: 18, height: 18, borderRadius: 4 }} />
+                    ) : (
+                      <span style={{ fontSize: 12, fontWeight: 600 }}>{(tab.title || tab.url || 'A').charAt(0).toUpperCase()}</span>
+                    )}
+                  </div>
+                ))}
+            </div>
+          )}
+
+          {/* Scrollable Tabs List */}
+          <TabBar
+            tabs={tabs}
+            activeTabId={activeTabId}
+            onTabClick={handleTabClick}
+            onTabClose={handleTabClose}
+            onNewTab={handleNewTab}
+            onReorderTabs={handleReorderTabs}
+          />
+
+          {/* Spaces Bar Switcher (Real Profile Switcher) */}
+          <div className="spaces-bar">
+            {profiles.length > 0 ? (
+              profiles.slice(0, 3).map((p) => (
+                <div
+                  key={p.id}
+                  className={`space-pill ${currentProfile?.id === p.id ? 'active' : ''}`}
+                  onClick={() => handleSwitchProfile(p.id)}
+                  title={`Espaço: ${p.name}`}
+                >
+                  {p.name}
+                </div>
+              ))
+            ) : (
+              <>
+                <div className="space-pill active">Pesquisa IA</div>
+                <div className="space-pill">Engenharia</div>
+                <div className="space-pill">Pessoal</div>
+              </>
+            )}
+          </div>
+
+          {/* Sidebar Footer */}
+          <div className="sidebar-footer">
+            <div className="user-profile-badge" onClick={() => openSettings('tab-profiles-spaces')} title="Gerenciar Perfis & Espaços">
+              <div className="avatar-circle">
+                {currentProfile?.name ? currentProfile.name.charAt(0).toUpperCase() : 'O'}
+              </div>
+              <span style={{ fontSize: 11, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {currentProfile?.name || 'Workspace Oyvyo'}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-icon"
+              onClick={() => openSettings('tab-profiles-spaces')}
+              title="Perfis & Configurações (⌘,)"
+              style={{ width: 28, height: 28 }}
+            >
+              <Icon name="settings" size={14} />
+            </button>
+          </div>
+        </aside>
+
+        {/* Left Sidebar Resize Handle (Drag & Drop) */}
+        {!isSidebarCollapsed && (
+          <div
+            className={`resize-handle ${isDraggingLeftSidebar ? 'active' : ''}`}
+            onMouseDown={handleLeftSidebarResizeStart}
+            title="Arraste para redimensionar a barra lateral"
+          />
+        )}
+
+        {/* ========================================================= */}
+        {/* 2. CENTER FLOATING BROWSER CANVAS                         */}
+        {/* ========================================================= */}
+        <main className="browser-canvas">
+          <NativeBrowserView
+            onNavigate={handleNavigate}
+            isLocked={agentBusy}
+            cdpConnected={cdpConnected}
+            isSidebarCollapsed={isSidebarCollapsed}
+            onToggleSidebar={toggleSidebar}
+            isAgentOpen={isAgentPanelOpen}
+            onToggleAgentPanel={toggleAgentPanel}
+            onOpenSettings={() => openSettings('tab-ai-models')}
+          />
+        </main>
+
+        {/* Right Agent Panel Resize Handle (Drag & Drop) */}
+        {isAgentPanelOpen && (
+          <div
+            className={`resize-handle ${isDraggingAgentPanel ? 'active' : ''}`}
+            onMouseDown={handleAgentPanelResizeStart}
+            title="Arraste para redimensionar o painel do agente Oyvyo"
+          />
+        )}
+
+        {/* ========================================================= */}
+        {/* 3. RIGHT OYVYO AGENT COPILOT PANEL                        */}
+        {/* ========================================================= */}
+        <aside
+          className={`agent-sidebar ${isAgentPanelOpen ? '' : 'hidden'}`}
+          style={{ width: isAgentPanelOpen ? agentPanelWidth : 0 }}
+        >
+          {isAgentPanelOpen && (
             <ChatPanel
               messages={messages}
               onSendMessage={handleSendMessage}
@@ -727,63 +560,190 @@ export const App: React.FC = () => {
               lastThinking={lastThinking}
               thinkingOpen={isThinkingOpen}
               onToggleThinking={() => setIsThinkingOpen((prev) => !prev)}
-              permissionRequest={permissionRequest}
-              onPermissionDecision={(approved) => {
-                if (permissionRequest && window.electronBrowser?.resolvePermission) {
-                  void window.electronBrowser.resolvePermission(permissionRequest.id, approved);
-                  setPermissionRequest(null);
-                }
-              }}
               currentModel={{
                 provider: settings.provider,
                 model: settings.models.controller,
               }}
             />
           )}
-          {panelView === 'settings' && (
-            <SettingsPanel
-              settings={settings}
-              onSettingsChange={setSettings}
-              onToggleAiControl={handleToggleAiControl}
-              onToggleSimulateHuman={handleToggleSimulateHuman}
-              onToggleEmbeddedModels={handleToggleEmbeddedModels}
-            />
-          )}
+        </aside>
+
+        {/* ========================================================= */}
+        {/* 4. MODALS & DIALOGS                                       */}
+        {/* ========================================================= */}
+
+        {/* Arc Command Bar (⌘T) */}
+        <div
+          className={`command-modal-overlay ${isCommandBarOpen ? 'active' : ''}`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsCommandBarOpen(false);
+          }}
+        >
+          <div className="command-dialog">
+            <div className="command-search-head">
+              <Icon name="sparkles" size={18} />
+              <input
+                type="text"
+                value={commandSearchQuery}
+                placeholder="Navegar para URL ou comandar o Agente Oyvyo..."
+                onChange={(e) => setCommandSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && commandSearchQuery.trim()) {
+                    handleNavigate(commandSearchQuery.trim());
+                    setIsCommandBarOpen(false);
+                    setCommandSearchQuery('');
+                  }
+                }}
+                autoFocus
+              />
+              <kbd>ESC para fechar</kbd>
+            </div>
+            <div className="command-results-list">
+              <div
+                className="command-row selected"
+                onClick={() => {
+                  toggleAgentPanel();
+                  setIsCommandBarOpen(false);
+                }}
+              >
+                <Icon name="sparkles" size={14} />
+                <span>Alternar Painel do <strong>Agente Oyvyo</strong></span>
+                <kbd>Painel</kbd>
+              </div>
+              <div
+                className="command-row"
+                onClick={() => {
+                  openSettings('tab-ai-models');
+                  setIsCommandBarOpen(false);
+                }}
+              >
+                <Icon name="settings" size={14} />
+                <span>Abrir <strong>Configurações de IA & Modelos</strong></span>
+                <kbd>⌘,</kbd>
+              </div>
+              <div
+                className="command-row"
+                onClick={() => {
+                  handleNewTab();
+                  setIsCommandBarOpen(false);
+                }}
+              >
+                <Icon name="plus" size={14} />
+                <span>Criar <strong>Nova Aba</strong></span>
+                <kbd>⌘N</kbd>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
 
-      {sitePermissionPrompt && (
-        <SitePermissionsPrompt
-          prompt={sitePermissionPrompt}
-          onResolve={handleResolveSitePermission}
-        />
-      )}
+        {/* Complete Settings Modal Window (⌘,) */}
+        <div
+          className={`settings-modal-overlay ${isSettingsModalOpen ? 'active' : ''}`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsSettingsModalOpen(false);
+          }}
+        >
+          <div className="settings-window">
+            <div className="settings-window-header">
+              <div className="settings-window-title">
+                <Icon name="settings" size={16} />
+                <span>Configurações — Aether Browser</span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-icon"
+                onClick={() => setIsSettingsModalOpen(false)}
+                style={{ width: 28, height: 28 }}
+                title="Fechar (ESC)"
+              >
+                <Icon name="close" size={12} />
+              </button>
+            </div>
 
-      {isPrivacyManagerOpen && (
-        <PrivacyManagerPanel
-          onClose={() => setIsPrivacyManagerOpen(false)}
-        />
-      )}
+            <div className="settings-body-layout">
+              <nav className="settings-nav">
+                <div
+                  className={`settings-nav-item ${settingsActiveTab === 'tab-ai-models' ? 'active' : ''}`}
+                  onClick={() => setSettingsActiveTab('tab-ai-models')}
+                >
+                  <Icon name="sparkles" size={16} />
+                  <span>Agente Oyvyo & IA</span>
+                </div>
+                <div
+                  className={`settings-nav-item ${settingsActiveTab === 'tab-browser-general' ? 'active' : ''}`}
+                  onClick={() => setSettingsActiveTab('tab-browser-general')}
+                >
+                  <Icon name="globe" size={16} />
+                  <span>Navegador & Geral</span>
+                </div>
+                <div
+                  className={`settings-nav-item ${settingsActiveTab === 'tab-search-engines' ? 'active' : ''}`}
+                  onClick={() => setSettingsActiveTab('tab-search-engines')}
+                >
+                  <Icon name="search" size={16} />
+                  <span>Mecanismos de Busca</span>
+                </div>
+                <div
+                  className={`settings-nav-item ${settingsActiveTab === 'tab-downloads' ? 'active' : ''}`}
+                  onClick={() => setSettingsActiveTab('tab-downloads')}
+                >
+                  <Icon name="download" size={16} />
+                  <span>Downloads</span>
+                </div>
+                <div
+                  className={`settings-nav-item ${settingsActiveTab === 'tab-profiles-spaces' ? 'active' : ''}`}
+                  onClick={() => setSettingsActiveTab('tab-profiles-spaces')}
+                >
+                  <Icon name="profile" size={16} />
+                  <span>Perfis & Espaços</span>
+                </div>
+                <div
+                  className={`settings-nav-item ${settingsActiveTab === 'tab-security-privacy' ? 'active' : ''}`}
+                  onClick={() => setSettingsActiveTab('tab-security-privacy')}
+                >
+                  <Icon name="shield" size={16} />
+                  <span>Segurança & Decision Gate</span>
+                </div>
+              </nav>
 
-      {isHistoryOpen && (
-        <HistoryPanel
-          isOpen={isHistoryOpen}
-          onClose={() => setIsHistoryOpen(false)}
-          onNavigate={handleNavigate}
-        />
-      )}
+              <div className="settings-content-pane">
+                <SettingsPanel
+                  settings={settings}
+                  onSettingsChange={setSettings}
+                  onToggleAiControl={(en) => setSettings((s) => ({ ...s, aiControlEnabled: en }))}
+                  onToggleSimulateHuman={(en) => setSettings((s) => ({ ...s, simulateHuman: en }))}
+                  onToggleEmbeddedModels={(en) => setSettings((s) => ({ ...s, useEmbeddedModels: en }))}
+                  activeTab={settingsActiveTab}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
 
-      {isDownloadsOpen && (
-        <DownloadsPanel
-          isOpen={isDownloadsOpen}
-          onClose={() => setIsDownloadsOpen(false)}
-        />
-      )}
+        {/* Global Resizing Overlay to catch mousemove outside windows */}
+        {(isDraggingLeftSidebar || isDraggingAgentPanel) && (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 99999,
+              cursor: 'col-resize',
+              userSelect: 'none',
+              background: 'transparent',
+            }}
+          />
+        )}
+
+        {/* Floating Toast Notification */}
+        {toastMessage && (
+          <div className="success-toast show">
+            <span style={{ color: 'var(--success)', fontWeight: 700 }}>✓</span>
+            <span>{toastMessage}</span>
+          </div>
+        )}
       </div>
     </I18nProvider>
   );
-
 };
-
 
 export default App;

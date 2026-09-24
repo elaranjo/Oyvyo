@@ -699,6 +699,13 @@ export function isOverlayActive(): boolean {
   return activeOverlays.size > 0;
 }
 
+let currentCanvasBounds: { x: number; y: number; width: number; height: number } | null = null;
+
+export function setCanvasBounds(bounds: { x: number; y: number; width: number; height: number }): void {
+  currentCanvasBounds = bounds;
+  updateAllTabsBounds();
+}
+
 export function updateAllTabsBounds(): void {
   const mainWindow = getMainWindow();
   if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -706,14 +713,26 @@ export function updateAllTabsBounds(): void {
   const windowBounds = mainWindow.getContentBounds();
   const th = getToolbarHeight();
   const isHidden = activeOverlays.size > 0;
-  const newBounds = isHidden
-    ? { x: 0, y: th, width: 0, height: 0 }
-    : {
-        x: 0,
-        y: th,
-        width: Math.max(0, windowBounds.width - currentPanelWidth),
-        height: Math.max(0, windowBounds.height - th),
-      };
+  
+  let newBounds: { x: number; y: number; width: number; height: number };
+
+  if (isHidden) {
+    newBounds = { x: 0, y: th, width: 0, height: 0 };
+  } else if (currentCanvasBounds && currentCanvasBounds.width > 0 && currentCanvasBounds.height > 0) {
+    newBounds = {
+      x: Math.max(0, Math.round(currentCanvasBounds.x)),
+      y: Math.max(0, Math.round(currentCanvasBounds.y)),
+      width: Math.max(0, Math.round(currentCanvasBounds.width)),
+      height: Math.max(0, Math.round(currentCanvasBounds.height)),
+    };
+  } else {
+    newBounds = {
+      x: 0,
+      y: th,
+      width: Math.max(0, windowBounds.width - currentPanelWidth),
+      height: Math.max(0, windowBounds.height - th),
+    };
+  }
 
   for (const tab of browserTabs.values()) {
     try {
@@ -1087,15 +1106,23 @@ export function createTab(
     registerChildPopup(childWindow, (createDetails as any)?.url);
   });
 
-  // Ensure newly created tab immediately respects the current panel width and toolbar height
+  // Ensure newly created tab immediately respects the current canvas bounds or fallback
   const windowBounds = mainWindow.getContentBounds();
   const th = getToolbarHeight();
-  view.setBounds({
-    x: 0,
-    y: th,
-    width: Math.max(0, windowBounds.width - currentPanelWidth),
-    height: Math.max(0, windowBounds.height - th),
-  });
+  const initialBounds = currentCanvasBounds && currentCanvasBounds.width > 0 && currentCanvasBounds.height > 0
+    ? {
+        x: Math.max(0, Math.round(currentCanvasBounds.x)),
+        y: Math.max(0, Math.round(currentCanvasBounds.y)),
+        width: Math.max(0, Math.round(currentCanvasBounds.width)),
+        height: Math.max(0, Math.round(currentCanvasBounds.height)),
+      }
+    : {
+        x: 0,
+        y: th,
+        width: Math.max(0, windowBounds.width - currentPanelWidth),
+        height: Math.max(0, windowBounds.height - th),
+      };
+  view.setBounds(initialBounds);
 
   // Listen for loading events
   view.webContents.on('did-start-loading', () => {
@@ -1380,6 +1407,12 @@ export function switchToTab(tabId: string): boolean {
   notifySessionChanged();
   notifyTabsList();
   notifyNavigationState();
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('tab-messages-updated', {
+      tabId: tab.id,
+      messages: tab.messages || [],
+    });
+  }
   return true;
 }
 

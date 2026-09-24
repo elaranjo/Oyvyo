@@ -24,6 +24,7 @@ import {
   getToolbarHeight,
   setToolbarHeight,
   TOOLBAR_HEIGHT,
+  setCanvasBounds,
   getTabNavigationState,
   goToTabHistoryIndex,
   notifyNavigationState,
@@ -216,7 +217,8 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       return { status: 'missing', available: false };
     }
     const status = embedded.getModelStatus(modelId);
-    return { status, available: true };
+    const lastProgress = embedded.getLastProgress?.(modelId);
+    return { status, available: true, progress: lastProgress };
   });
 
   ipcMain.handle('embedded-model-download', async (_event, modelId: string = 'qwen3-vl-2b') => {
@@ -231,9 +233,14 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       return { success: false, error: `Model ${modelId} not found in catalog` };
     }
     const win = getMainWindow();
-    (embedded as any).onDownloadProgress = (progress: any) => {
-      win?.webContents.send('embedded-model-progress', progress);
-    };
+    embedded.setOnDownloadProgress?.((progress: any) => {
+      if (win && !win.isDestroyed()) {
+        win.webContents.send('embedded-model-progress', {
+          ...progress,
+          percent: progress.percentage ?? progress.percent,
+        });
+      }
+    });
     const success = await embedded.downloadModel(config);
     return { success };
   });
@@ -425,6 +432,15 @@ export function registerIpcHandlers(deps: IpcDeps): void {
 
     updateAllTabsBounds();
     return { success: true };
+  });
+
+  // Handler to update explicit canvas container bounds (Arc 3-column layout)
+  ipcMain.handle('browser-update-canvas-bounds', async (_event, bounds: { x: number; y: number; width: number; height: number }) => {
+    if (bounds && typeof bounds.width === 'number' && typeof bounds.height === 'number') {
+      setCanvasBounds(bounds);
+      return { success: true };
+    }
+    return { success: false };
   });
 
   // Handler to update BrowserView bounds when toolbar height changes dynamically

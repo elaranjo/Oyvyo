@@ -636,9 +636,26 @@ export class BrowserManager {
       let idleTimer: NodeJS.Timeout | null = null;
       let settled = false;
 
+      const onRequest = () => {
+        if (settled) return;
+        pendingRequests += 1;
+        checkIdle();
+      };
+
+      const onFinished = () => {
+        if (settled) return;
+        pendingRequests = Math.max(0, pendingRequests - 1);
+        checkIdle();
+      };
+
       const cleanup = () => {
         if (idleTimer) clearTimeout(idleTimer);
         settled = true;
+        if (this.debuggerAdapter && typeof (this.debuggerAdapter as any).off === 'function') {
+          (this.debuggerAdapter as any).off('Network.requestWillBeSent', onRequest);
+          (this.debuggerAdapter as any).off('Network.loadingFinished', onFinished);
+          (this.debuggerAdapter as any).off('Network.loadingFailed', onFinished);
+        }
       };
 
       const overallTimeout = setTimeout(() => {
@@ -663,28 +680,18 @@ export class BrowserManager {
         }
       };
 
-      if (client.Network?.requestWillBeSent) {
-        client.Network.requestWillBeSent(() => {
-          if (settled) return;
-          pendingRequests += 1;
-          checkIdle();
-        });
-      }
-
-      if (client.Network?.loadingFinished) {
-        client.Network.loadingFinished(() => {
-          if (settled) return;
-          pendingRequests = Math.max(0, pendingRequests - 1);
-          checkIdle();
-        });
-      }
-
-      if (client.Network?.loadingFailed) {
-        client.Network.loadingFailed(() => {
-          if (settled) return;
-          pendingRequests = Math.max(0, pendingRequests - 1);
-          checkIdle();
-        });
+      if (this.debuggerAdapter && typeof (this.debuggerAdapter as any).on === 'function') {
+        (this.debuggerAdapter as any).on('Network.requestWillBeSent', onRequest);
+        (this.debuggerAdapter as any).on('Network.loadingFinished', onFinished);
+        (this.debuggerAdapter as any).on('Network.loadingFailed', onFinished);
+      } else if (client.Network?.requestWillBeSent && typeof client.Network.requestWillBeSent === 'function') {
+        try {
+          client.Network.requestWillBeSent(onRequest);
+          client.Network.loadingFinished?.(onFinished);
+          client.Network.loadingFailed?.(onFinished);
+        } catch {
+          // ignore proxy sendCommand errors
+        }
       }
 
       checkIdle();

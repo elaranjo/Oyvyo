@@ -35,6 +35,7 @@ declare global {
             reload: () => Promise<{ success: boolean }>;
             getURL: () => Promise<{ url: string }>;
             updateLayout: (panelWidth: number, toolbarHeight?: number) => Promise<{ success: boolean }>;
+            updateCanvasBounds?: (bounds: { x: number; y: number; width: number; height: number }) => Promise<{ success: boolean }>;
             setToolbarHeight?: (height: number) => Promise<{ success: boolean }>;
             setOverlayState?: (id: string, active: boolean) => Promise<{ success: boolean }>;
             setModalOpen?: (open: boolean) => Promise<{ success: boolean }>;

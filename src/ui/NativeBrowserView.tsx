@@ -22,6 +22,11 @@ interface NativeBrowserViewProps {
   recoverableCrash?: { hasCrash?: boolean; tabCount?: number; windowCount?: number } | null;
   onRestoreCrash?: () => void;
   onDiscardCrash?: () => void;
+  isSidebarCollapsed?: boolean;
+  onToggleSidebar?: () => void;
+  isAgentOpen?: boolean;
+  onToggleAgentPanel?: () => void;
+  onOpenSettings?: () => void;
 }
 
 interface NavHistoryEntry {
@@ -37,6 +42,11 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
   recoverableCrash,
   onRestoreCrash,
   onDiscardCrash,
+  isSidebarCollapsed,
+  onToggleSidebar,
+  isAgentOpen,
+  onToggleAgentPanel,
+  onOpenSettings,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState('https://www.google.com');
@@ -207,30 +217,36 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
   useEffect(() => {
     if (!containerRef.current || !window.electronBrowser) return;
 
-    const syncToolbarHeight = () => {
+    const syncBounds = () => {
       if (!containerRef.current || !window.electronBrowser) return;
       const rect = containerRef.current.getBoundingClientRect();
       const top = Math.round(rect.top);
-      if (top > 0 && window.electronBrowser.setToolbarHeight) {
+      const left = Math.round(rect.left);
+      const width = Math.round(rect.width);
+      const height = Math.round(rect.height);
+
+      if (width > 0 && height > 0 && window.electronBrowser.updateCanvasBounds) {
+        window.electronBrowser.updateCanvasBounds({ x: left, y: top, width, height });
+      } else if (top > 0 && window.electronBrowser.setToolbarHeight) {
         window.electronBrowser.setToolbarHeight(top);
       }
     };
 
-    syncToolbarHeight();
-    const rafId = requestAnimationFrame(syncToolbarHeight);
+    syncBounds();
+    const rafId = requestAnimationFrame(syncBounds);
 
     const resizeObserver = new ResizeObserver(() => {
-      syncToolbarHeight();
+      syncBounds();
     });
     resizeObserver.observe(containerRef.current);
-    window.addEventListener('resize', syncToolbarHeight);
+    window.addEventListener('resize', syncBounds);
 
     return () => {
       cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
-      window.removeEventListener('resize', syncToolbarHeight);
+      window.removeEventListener('resize', syncBounds);
     };
-  }, [showBookmarksBar, recoverableCrash]);
+  }, [showBookmarksBar, recoverableCrash, isSidebarCollapsed, isAgentOpen]);
 
   // Close history menu when clicking outside or pressing Escape
   useEffect(() => {
@@ -493,20 +509,39 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
     }
   }, [url]);
 
+  const isMac = window.electronBrowser?.isMac ?? (typeof navigator !== 'undefined' && navigator.platform.toUpperCase().indexOf('MAC') >= 0);
+
   return (
-    <div className="browser-view">
-      <TabBar
-        tabs={tabs}
-        activeTabId={activeTabId}
-        onTabClick={handleTabClick}
-        onTabClose={handleTabClose}
-        onNewTab={handleNewTab}
-        onReorderTabs={handleReorderTabs}
-      />
-      <div className={`browser-view__toolbar ${isLocked ? 'browser-view__toolbar--locked' : ''}`}>
-        <div className="browser-view__navigation">
+    <div className="browser-view" style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', overflow: 'hidden' }}>
+      {/* Top Browser Navigation Bar */}
+      <header className="browser-navbar">
+        {isSidebarCollapsed && isMac && (
+          <div
+            className="traffic-lights-spacer"
+            style={{ width: 72, height: '100%', WebkitAppRegion: 'drag', flexShrink: 0 } as any}
+            title="Janela"
+          />
+        )}
+        {isSidebarCollapsed && (
           <button
-            className="browser-view__nav-button"
+            type="button"
+            className="btn btn-secondary btn-icon"
+            onClick={onToggleSidebar}
+            title="Expandir barra lateral (Cmd+S)"
+            style={{ width: 28, height: 28, flexShrink: 0, marginLeft: isMac ? 2 : 0 }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect width="18" height="18" x="3" y="3" rx="2" />
+              <path d="M9 3v18" />
+              <path d="m14 9 3 3-3 3" />
+            </svg>
+          </button>
+        )}
+
+        <div className="nav-history">
+          <button
+            type="button"
+            className="btn btn-secondary btn-icon"
             onClick={handleGoBackClick}
             onMouseDown={(e) => handleMouseDown(e, 'back')}
             onMouseUp={handleMouseUp}
@@ -515,10 +550,11 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
             title={t('browser.back')}
             disabled={isLocked || !navState.canGoBack}
           >
-            <Icon name="back" size={16} />
+            <Icon name="back" size={14} />
           </button>
           <button
-            className="browser-view__nav-button"
+            type="button"
+            className="btn btn-secondary btn-icon"
             onClick={handleGoForwardClick}
             onMouseDown={(e) => handleMouseDown(e, 'forward')}
             onMouseUp={handleMouseUp}
@@ -527,86 +563,21 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
             title={t('browser.forward')}
             disabled={isLocked || !navState.canGoForward}
           >
-            <Icon name="forward" size={16} />
+            <Icon name="forward" size={14} />
           </button>
           <button
-            className={`browser-view__nav-button ${isActiveTabLoading ? 'browser-view__nav-button--loading' : ''}`}
+            type="button"
+            className="btn btn-secondary btn-icon"
             onClick={isActiveTabLoading ? handleStopClick : handleRefresh}
             title={isActiveTabLoading ? 'Parar' : t('browser.refresh')}
             disabled={isLocked}
           >
-            <Icon name={isActiveTabLoading ? 'close' : 'refresh'} size={16} className={isActiveTabLoading ? 'icon--spin' : ''} />
+            <Icon name={isActiveTabLoading ? 'close' : 'refresh'} size={14} className={isActiveTabLoading ? 'icon--spin' : ''} />
           </button>
-          <button
-            className="browser-view__nav-button"
-            onClick={handleHomeClick}
-            title="Página Inicial"
-            disabled={isLocked}
-          >
-            <Icon name="home" size={16} />
-          </button>
-          <button
-            className="browser-view__nav-button"
-            onClick={() => window.dispatchEvent(new CustomEvent('openHistory'))}
-            title="Histórico (Ctrl+H)"
-          >
-            <Icon name="water_drop" size={16} />
-          </button>
-          <button
-            className="browser-view__nav-button"
-            onClick={() => window.dispatchEvent(new CustomEvent('openDownloads'))}
-            title={t('downloads.title') || "Downloads (Ctrl+J)"}
-          >
-            <Icon name="download" size={16} />
-          </button>
-          <button
-            className="browser-view__nav-button browser-view__devtools-button"
-            onClick={handleToggleDevTools}
-            title={t('browser.devtools')}
-          >
-            <Icon name="devtools" size={16} />
-          </button>
-          {onNavigate && (
-            <>
-              <button
-                className="browser-view__nav-button browser-view__ai-button"
-                onClick={() => {
-                  const event = new CustomEvent('openAIPanel', { detail: 'chat' });
-                  window.dispatchEvent(event);
-                }}
-                title={t('browser.aiAssistant')}
-              >
-
-                <Icon name="sparkles" size={16} />
-              </button>
-            </>
-          )}
-          <ProfileSelector className="browser-view__profile-selector" />
         </div>
-        <div
-          className={`browser-view__cdp-indicator ${
-            cdpConnected === true
-              ? 'browser-view__cdp-indicator--connected'
-              : cdpConnected === false
-                ? 'browser-view__cdp-indicator--disconnected'
-                : ''
-          }`}
-          title={
-            cdpConnected === true
-              ? t('browser.cdpConnected')
-              : cdpConnected === false
-                ? t('browser.cdpDisconnected')
-                : t('browser.cdpUnknown')
-          }
-          aria-label={
-            cdpConnected === true
-              ? t('browser.cdpConnected')
-              : cdpConnected === false
-                ? t('browser.cdpDisconnected')
-                : t('browser.cdpUnknown')
-          }
-        />
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: 1, gap: '6px' }}>
+
+        {/* Integrated Omnibox */}
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', flex: 1, margin: '0 8px' }}>
           <Omnibox
             snapshot={activeTab?.snapshot}
             url={url}
@@ -626,10 +597,33 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
             />
           )}
         </div>
-      </div>
+
+        {/* Canvas Actions */}
+        <div className="canvas-actions">
+          <button
+            type="button"
+            className="btn btn-secondary btn-icon"
+            onClick={onOpenSettings}
+            title="Configurações (⌘,)"
+          >
+            <Icon name="settings" size={14} />
+          </button>
+
+          <button
+            type="button"
+            className={`agent-toggle-btn ${isAgentOpen ? 'active' : ''}`}
+            onClick={onToggleAgentPanel}
+            title="Alternar Painel do Agente Oyvyo"
+          >
+            <svg className="spark-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
+            </svg>
+            <span>Agente Oyvyo</span>
+          </button>
+        </div>
+      </header>
 
       <FindInPageBar />
-
 
       {showBookmarksBar && (
         <BookmarkBar

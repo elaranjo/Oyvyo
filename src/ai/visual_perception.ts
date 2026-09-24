@@ -375,6 +375,7 @@ export class VisualPerceptionLayer {
             tag.style.fontFamily = 'monospace';
             tag.style.boxShadow = '0 2px 4px rgba(0,0,0,0.5)';
             tag.style.zIndex = (Z_INDEX + 1).toString();
+            tag.style.pointerEvents = 'none';
 
             const inModal = Boolean(modal && (el === modal || (modal.contains && modal.contains(el))));
             (inModal && modalContainer ? modalContainer : container).appendChild(tag);

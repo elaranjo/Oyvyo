@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld('electronBrowser', {
     toolbarHeight !== undefined
       ? ipcRenderer.invoke('browser-update-layout', panelWidth, toolbarHeight)
       : ipcRenderer.invoke('browser-update-layout', panelWidth),
+  updateCanvasBounds: (bounds: { x: number; y: number; width: number; height: number }) =>
+    ipcRenderer.invoke('browser-update-canvas-bounds', bounds),
   setToolbarHeight: (height: number) => ipcRenderer.invoke('browser-set-toolbar-height', height),
   setOverlayState: (id: string, active: boolean) => ipcRenderer.invoke('browser-set-overlay-state', id, active),
   setModalOpen: (open: boolean) => ipcRenderer.invoke('browser-set-modal-open', open),

@@ -1,10 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { BookmarkManager } from './BookmarkManager';
-import TextInput from './TextInput';
-import SelectInput from './SelectInput';
-import BrowserSettingsSection from './BrowserSettingsSection';
 import type { Locale } from './i18n';
 import { useTranslation } from './i18n';
+import type { ProfileMetadata } from '../profiles/schemas';
 
 export interface AgentModelConfig {
   controller: string;
@@ -38,7 +36,6 @@ export interface SettingsState {
   anthropicApiKey?: string;
   geminiApiKey?: string;
   aiControlConsentAt?: string;
-  /** @deprecated use provider === 'embedded' */
   useEmbeddedModels?: boolean;
   language: Locale;
 }
@@ -49,8 +46,8 @@ export interface SettingsPanelProps {
   onToggleAiControl: (enabled: boolean) => void;
   onToggleSimulateHuman: (enabled: boolean) => void;
   onToggleEmbeddedModels?: (enabled: boolean) => void;
+  activeTab?: string;
 }
-
 
 export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   settings,
@@ -58,654 +55,888 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   onToggleAiControl,
   onToggleSimulateHuman,
   onToggleEmbeddedModels,
+  activeTab = 'tab-ai-models',
 }) => {
   const { t } = useTranslation();
-  const [activeSubTab, setActiveSubTab] = useState<'browser' | 'agent'>('browser');
   const [browsers, setBrowsers] = useState<any[]>([]);
   const [selectedBrowser, setSelectedBrowser] = useState<any>(null);
   const [importing, setImporting] = useState(false);
   const [importStatus, setImportStatus] = useState<string>('');
-  const [availableModels, setAvailableModels] = useState<string[]>([]);
-  const [modelsError, setModelsError] = useState<string>('');
   const [showBookmarksBar, setShowBookmarksBar] = useState<boolean>(() => BookmarkManager.isBarVisibleSync());
-  const [visionStatus, setVisionStatus] = useState<'installed' | 'missing' | 'partial'>('missing');
-  const [visionProgress, setVisionProgress] = useState<number>(0);
-  const [isDownloadingVision, setIsDownloadingVision] = useState(false);
-  const [layaStatus, setLayaStatus] = useState<string>('unavailable');
-  const [layaProgress, setLayaProgress] = useState<{ file?: string; received?: number; total?: number }>({});
+  const [profiles, setProfiles] = useState<ProfileMetadata[]>([]);
+  const [zoomLevel, setZoomLevel] = useState<number>(100);
 
-  // Monitorar status do modelo de visão embarcado
+  // Load imported browsers
+  useEffect(() => {
+    const api = (window as any).electronBrowser;
+    if (!api?.detectInstalledBrowsers) return;
+    api.detectInstalledBrowsers().then((res: any) => {
+      if (res?.success && res.browsers) {
+        setBrowsers(res.browsers);
+        if (res.browsers.length > 0) {
+          setSelectedBrowser(res.browsers[0]);
+        }
+      }
+    }).catch(() => { });
+  }, []);
+
+  // Load profiles list
+  useEffect(() => {
+    const api = (window as any).electronBrowser;
+    if (!api?.listProfiles) return;
+    api.listProfiles().then((res: any) => {
+      if (res?.success && res.profiles) {
+        setProfiles(res.profiles);
+      }
+    }).catch(() => { });
+  }, []);
+
+  const handleProviderChange = (newProvider: ModelProvider) => {
+    onSettingsChange({
+      ...settings,
+      provider: newProvider,
+      useEmbeddedModels: newProvider === 'embedded',
+    });
+  };
+
+  const handleOllamaUrlChange = (newUrl: string) => {
+    onSettingsChange({
+      ...settings,
+      ollamaUrl: newUrl,
+    });
+  };
+
+  const handleModelRoleChange = (role: keyof AgentModelConfig, modelName: string) => {
+    onSettingsChange({
+      ...settings,
+      models: {
+        ...settings.models,
+        [role]: modelName,
+      },
+    });
+  };
+
+  const [layaLifecycleStatus, setLayaLifecycleStatus] = useState<string>('idle');
+
+  // Load Laya lifecycle status if available
+  useEffect(() => {
+    const api = (window as any).electronBrowser;
+    if (!api?.getLayaStatus) return;
+    api.getLayaStatus().then((res: any) => {
+      if (res?.status) setLayaLifecycleStatus(res.status);
+    }).catch(() => { });
+  }, []);
+
+  const handlePrepareLaya = async () => {
+    const api = (window as any).electronBrowser;
+    if (!api?.prepareLaya) return;
+    setLayaLifecycleStatus('preparing');
+    try {
+      await api.prepareLaya(settings.laya?.checkpoint || 'laya-english');
+      setLayaLifecycleStatus('ready');
+    } catch {
+      setLayaLifecycleStatus('error');
+    }
+  };
+
+  const handleCancelLaya = async () => {
+    const api = (window as any).electronBrowser;
+    if (!api?.cancelLayaPreparation) return;
+    await api.cancelLayaPreparation();
+    setLayaLifecycleStatus('cancelled');
+  };
+
+  const handleUnloadLaya = async () => {
+    const api = (window as any).electronBrowser;
+    if (!api?.unloadLaya) return;
+    await api.unloadLaya();
+    setLayaLifecycleStatus('unloaded');
+  };
+
+  const [visualModelStatus, setVisualModelStatus] = useState<'ready' | 'missing' | 'downloading' | 'error' | 'loading'>('loading');
+  const [visualDownloadProgress, setVisualDownloadProgress] = useState<number | null>(null);
+  const [isDownloadingVisual, setIsDownloadingVisual] = useState<boolean>(false);
+
+  // Load visual model status and progress listener
   useEffect(() => {
     const api = (window as any).electronBrowser;
     if (!api?.getEmbeddedModelStatus) return;
 
     api.getEmbeddedModelStatus('qwen3-vl-2b').then((res: any) => {
-      if (res?.available && res?.status) {
-        setVisionStatus(res.status);
+      if (res?.status) {
+        setVisualModelStatus(res.status === 'installed' ? 'ready' : res.status);
       }
-    });
-
-    if (api?.onEmbeddedModelProgress) {
-      const unsub = api.onEmbeddedModelProgress((progress: any) => {
-        if (progress?.percentage !== undefined) {
-          setVisionProgress(progress.percentage);
-          if (progress.status === 'downloading') {
-            setIsDownloadingVision(true);
-          } else if (progress.status === 'completed') {
-            setIsDownloadingVision(false);
-            setVisionStatus('installed');
-          } else if (progress.status === 'error') {
-            setIsDownloadingVision(false);
+      if (res?.progress) {
+        const pct = res.progress.percentage ?? res.progress.percent;
+        if (pct !== undefined) {
+          setVisualDownloadProgress(Math.round(pct));
+          if (res.progress.status === 'downloading') {
+            setVisualModelStatus('downloading');
+            setIsDownloadingVisual(true);
           }
         }
-      });
-      return () => unsub();
-    }
-  }, []);
-
-  useEffect(() => {
-    const api = (window as any).electronBrowser;
-    if (!api?.getLayaStatus) return;
-    let disposed = false;
-    const refresh = () => api.getLayaStatus().then((result: any) => {
-      if (!disposed) setLayaStatus(result?.state ?? 'unavailable');
-    }).catch(() => { if (!disposed) setLayaStatus('error'); });
-    void refresh();
-    const timer = window.setInterval(refresh, 1000);
-    return () => { disposed = true; window.clearInterval(timer); };
-  }, [settings.laya?.mode]);
-
-  useEffect(() => {
-    const api = (window as any).electronBrowser;
-    if (!api?.onLayaProgress) return;
-    return api.onLayaProgress((event: any) => {
-      setLayaStatus(event.state ?? 'unavailable');
-      if (event.received !== undefined) setLayaProgress({ file: event.file, received: event.received, total: event.total });
+      }
+    }).catch(() => {
+      setVisualModelStatus('missing');
     });
+
+    const unsub = api.onEmbeddedModelProgress?.((data: any) => {
+      const pct = data?.percentage ?? data?.percent;
+      if (pct !== undefined) {
+        setVisualDownloadProgress(Math.round(pct));
+        if (data.status === 'downloading' || pct < 100) {
+          setVisualModelStatus('downloading');
+          setIsDownloadingVisual(true);
+        }
+        if (data.status === 'completed' || pct >= 100) {
+          setVisualModelStatus('ready');
+          setIsDownloadingVisual(false);
+        } else if (data.status === 'error') {
+          setVisualModelStatus('error');
+          setIsDownloadingVisual(false);
+        }
+      }
+    });
+    return () => {
+      unsub?.();
+    };
   }, []);
 
-  const updateLaya = (patch: Partial<NonNullable<SettingsState['laya']>>) => {
-    const current = settings.laya ?? {
-      mode: 'off' as const,
-      checkpoint: 'laya-english',
-      thresholds: { preExecution: 0.8, postObservation: 0.85, loopRecovery: 0.9 },
-    };
-    onSettingsChange({ ...settings, laya: { ...current, ...patch, thresholds: { ...current.thresholds, ...(patch.thresholds ?? {}) } } });
-  };
-
-  const prepareLaya = async () => {
+  const handleDownloadVisualModel = async () => {
     const api = (window as any).electronBrowser;
-    if (!api?.prepareLaya) return;
-    setLayaStatus('downloading');
-    try {
-      const result = await api.prepareLaya();
-      setLayaStatus(result?.state ?? (result?.success ? 'ready' : 'error'));
-    } catch {
-      setLayaStatus('error');
-    }
-  };
-
-  const cancelLayaPreparation = async () => {
-    await (window as any).electronBrowser?.cancelLayaPreparation?.();
-    setLayaStatus('unavailable');
-  };
-
-  const unloadLaya = async () => {
-    const result = await (window as any).electronBrowser?.unloadLaya?.();
-    setLayaStatus(result?.state ?? 'unavailable');
-  };
-
-  const handleDownloadVisionModel = async () => {
-    const api = (window as any).electronBrowser;
-    if (!api?.downloadEmbeddedModel || isDownloadingVision) return;
-    setIsDownloadingVision(true);
-    setVisionProgress(0);
+    if (!api?.downloadEmbeddedModel || isDownloadingVisual) return;
+    setIsDownloadingVisual(true);
+    setVisualModelStatus('downloading');
+    setVisualDownloadProgress(0);
     try {
       const res = await api.downloadEmbeddedModel('qwen3-vl-2b');
       if (res?.success) {
-        setVisionStatus('installed');
+        setVisualModelStatus('ready');
+      } else {
+        setVisualModelStatus('error');
       }
     } catch {
-      // erro tratado via listener de progresso
+      setVisualModelStatus('error');
     } finally {
-      setIsDownloadingVision(false);
+      setIsDownloadingVisual(false);
     }
   };
 
-  useEffect(() => {
+  const handleCheckVisualStatus = async () => {
     const api = (window as any).electronBrowser;
-    if (!api?.listProviderModels) return;
-
-    let cancelled = false;
-    let retryTimer: number | undefined;
-    setAvailableModels([]);
-    setModelsError('');
-    const fetchModels = (attempt: number) => {
-      api.listProviderModels(settings.provider).then((result: any) => {
-        if (cancelled) return;
-        if (result?.success && Array.isArray(result.models)) {
-          setAvailableModels(result.models);
-        } else if (attempt < 2) {
-          // Settings (chave/provider) viajam ao main via WebSocket; este IPC
-          // pode chegar antes. Retenta antes de mostrar erro.
-          retryTimer = window.setTimeout(() => fetchModels(attempt + 1), 700);
-        } else if (result?.error) {
-          setModelsError(String(result.error));
-        }
-      });
-    };
-    const debounceTimer = window.setTimeout(() => fetchModels(0), 400);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(debounceTimer);
-      if (retryTimer) window.clearTimeout(retryTimer);
-    };
-  }, [settings.provider, settings.apiKey, settings.anthropicApiKey, settings.geminiApiKey, settings.ollamaUrl]);
-
-  // Cada provider tem seu próprio conjunto de modelos; ao trocar de provider,
-  // salva a seleção atual e restaura a última seleção usada naquele provider
-  // (evita ex.: modelos do Ollama vazando para o Gemini).
-  const MODELS_BY_PROVIDER_KEY = 'ybytu-models-by-provider';
-  const handleProviderChange = (value: string) => {
-    const provider = value as SettingsState['provider'];
-    let stored: Record<string, AgentModelConfig> = {};
+    if (!api?.getEmbeddedModelStatus) return;
     try {
-      stored = JSON.parse(localStorage.getItem(MODELS_BY_PROVIDER_KEY) ?? '{}');
+      const res = await api.getEmbeddedModelStatus('qwen3-vl-2b');
+      if (res?.status) setVisualModelStatus(res.status);
     } catch {
-      stored = {};
+      setVisualModelStatus('missing');
     }
-    stored[settings.provider] = settings.models;
-    try {
-      localStorage.setItem(MODELS_BY_PROVIDER_KEY, JSON.stringify(stored));
-    } catch {
-      // localStorage indisponível; segue sem memória por provider
-    }
-    const restored = stored[provider] ?? {
-      controller: '',
-      perception: '',
-      action: '',
-      planning: '',
-    };
+  };
+
+  const handleResetDecisionGateDefaults = () => {
     onSettingsChange({
       ...settings,
-      provider,
-      useEmbeddedModels: provider === 'embedded',
-      models: restored,
+      laya: {
+        mode: 'active',
+        checkpoint: 'laya-english',
+        thresholds: {
+          preExecution: 0.80,
+          postObservation: 0.85,
+          loopRecovery: 0.90,
+        },
+      },
     });
   };
 
-  // Detect browsers on mount
-  useEffect(() => {
-    if (window.electronBrowser?.detectBrowsers) {
-      window.electronBrowser.detectBrowsers().then((result: any) => {
-        if (result.success) {
-          setBrowsers(result.browsers);
-        }
-      });
-    }
-  }, []);
+  const handleLayaModeChange = (mode: LayaMode) => {
+    const current = settings.laya ?? {
+      mode: 'active' as const,
+      checkpoint: 'laya-english',
+      thresholds: { preExecution: 0.8, postObservation: 0.85, loopRecovery: 0.9 },
+    };
+    onSettingsChange({
+      ...settings,
+      laya: {
+        ...current,
+        mode,
+      },
+    });
+  };
 
-  const handleAddTestBookmarks = async () => {
-    const testBookmarks = [
-      { title: 'Google', url: 'https://www.google.com' },
-      { title: 'GitHub', url: 'https://github.com' },
-      { title: 'Stack Overflow', url: 'https://stackoverflow.com' },
-      { title: 'MDN Web Docs', url: 'https://developer.mozilla.org' },
-      { title: 'YouTube', url: 'https://www.youtube.com' },
-    ];
-
-    const count = await BookmarkManager.import(testBookmarks);
-    setImportStatus(t('settings.import.testsAdded', { count }));
+  const updateThreshold = (field: 'preExecution' | 'postObservation' | 'loopRecovery', val: number) => {
+    const current = settings.laya ?? {
+      mode: 'active' as const,
+      checkpoint: 'laya-english',
+      thresholds: { preExecution: 0.8, postObservation: 0.85, loopRecovery: 0.9 },
+    };
+    onSettingsChange({
+      ...settings,
+      laya: {
+        ...current,
+        thresholds: {
+          ...current.thresholds,
+          [field]: val,
+        },
+      },
+    });
   };
 
   const handleImport = async () => {
-    if (!selectedBrowser || !window.electronBrowser?.importBrowserData) return;
+    if (!selectedBrowser || importing) return;
+    const api = (window as any).electronBrowser;
+    if (!api?.importFromBrowser) return;
 
     setImporting(true);
-    setImportStatus(t('settings.import.importing'));
-
+    setImportStatus('Importando dados...');
     try {
-      const result = await window.electronBrowser.importBrowserData(selectedBrowser);
-      if (result.success) {
-        const { bookmarks, historySummary } = result.data;
-
-        // Save bookmarks using BookmarkManager
-        const importedCount = await BookmarkManager.import(bookmarks);
-        let statusText = '';
-
-        if (importedCount > 0) {
-          statusText = t('settings.import.success', {
-            count: importedCount,
-            skipped: bookmarks.length - importedCount,
-          });
-        } else {
-          statusText = t('settings.import.none', { total: bookmarks.length });
-        }
-
-        if (historySummary) {
-          statusText += ' ' + t('settings.import.historySummary', {
-            added: historySummary.added,
-            merged: historySummary.merged,
-            ignored: historySummary.ignored,
-            failed: historySummary.failed,
-          });
-        }
-
-        setImportStatus(statusText);
+      const res = await api.importFromBrowser(selectedBrowser.browser, selectedBrowser.userDataDir, {
+        bookmarks: true,
+        history: true,
+      });
+      if (res?.success) {
+        setImportStatus(`✓ ${res.bookmarksImported || 0} favoritos importados com sucesso!`);
       } else {
-        setImportStatus(
-          t('settings.import.error', { error: String(result.error ?? '') }),
-        );
+        setImportStatus(`Erro: ${res?.error || 'Falha ao importar'}`);
       }
-    } catch (error) {
-      setImportStatus(
-        t('settings.import.error', { error: String(error) }),
-      );
+    } catch (e: any) {
+      setImportStatus(`Erro: ${e.message}`);
     } finally {
       setImporting(false);
     }
   };
 
-  const handleModelChange = (field: keyof AgentModelConfig, value: string) => {
-    onSettingsChange({
-      ...settings,
-      models: {
-        ...settings.models,
-        [field]: value,
-      },
-    });
-  };
-
-  const handleOllamaUrlChange = (value: string) => {
-    onSettingsChange({
-      ...settings,
-      ollamaUrl: value,
-    });
-  };
-
-  const handleSimulateHumanToggle = (checked: boolean) => {
-    onSettingsChange({
-      ...settings,
-      simulateHuman: checked,
-    });
-    onToggleSimulateHuman(checked);
-  };
-
-  const handleEmbeddedModelsToggle = (checked: boolean) => {
-    onSettingsChange({
-      ...settings,
-      useEmbeddedModels: checked,
-    });
-    if (onToggleEmbeddedModels) {
-      onToggleEmbeddedModels(checked);
-    }
-  };
-
-  const handleAiControlToggle = (checked: boolean) => {
-    if (checked) {
-      const confirmed = window.confirm(t('settings.toggle.aiControlConfirm'));
-      if (!confirmed) {
-        return;
-      }
-      const consentAt = new Date().toISOString();
-      onSettingsChange({
-        ...settings,
-        aiControlEnabled: true,
-        aiControlConsentAt: consentAt,
-      });
-    } else {
-      onSettingsChange({
-        ...settings,
-        aiControlEnabled: false,
-      });
-    }
-    onToggleAiControl(checked);
-  };
-
-  const handleLanguageChange = (nextLocale: Locale) => {
-    onSettingsChange({
-      ...settings,
-      language: nextLocale,
-    });
-  };
+  const currentPre = settings.laya?.thresholds?.preExecution ?? 0.8;
+  const currentPost = settings.laya?.thresholds?.postObservation ?? 0.85;
+  const currentLoop = settings.laya?.thresholds?.loopRecovery ?? 0.9;
 
   return (
-    <section className="settings-panel">
-      <div className="settings-panel__subtabs">
-        <button
-          type="button"
-          className={`settings-panel__subtab ${activeSubTab === 'browser' ? 'settings-panel__subtab--active' : ''}`}
-          onClick={() => setActiveSubTab('browser')}
-        >
-          Browser & Profiles
-        </button>
-        <button
-          type="button"
-          className={`settings-panel__subtab ${activeSubTab === 'agent' ? 'settings-panel__subtab--active' : ''}`}
-          onClick={() => setActiveSubTab('agent')}
-        >
-          AI Agent & Models
-        </button>
-      </div>
-
-      {activeSubTab === 'browser' ? (
-        <BrowserSettingsSection />
-      ) : (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%' }}>
+      {/* ========================================================= */}
+      {/* PANE 1: Agente Oyvyo & Modelos IA                         */}
+      {/* ========================================================= */}
+      {activeTab === 'tab-ai-models' && (
         <>
-          <h2>{t('settings.title')}</h2>
+          <div className="settings-section-head">
+            <h2>Agente Oyvyo & Modelos de IA</h2>
+            <p>Configure provedores neurais, orquestração por papéis e limites do Decision Gate.</p>
+          </div>
 
-          <fieldset>
-            <legend>{t('settings.language.label')}</legend>
-            <SelectInput
-              options={[
-                { value: 'en', label: t('settings.language.en') },
-                { value: 'pt-BR', label: t('settings.language.pt') },
-              ]}
-              value={settings.language}
-              onChange={(value) => handleLanguageChange(value as Locale)}
-            />
-          </fieldset>
+          {/* Provedor Primário */}
+          <div className="settings-card">
+            <div className="settings-card-title">
+              <span>Provedor de Inteligência Artificial</span>
+              <span className={`status-badge ${settings.provider === 'ollama' ? 'online' : 'info'}`}>
+                {settings.provider === 'ollama' ? 'Ollama Conectado' : settings.provider.toUpperCase()}
+              </span>
+            </div>
+            <p className="settings-card-desc">Selecione o motor neural padrão para raciocínio multimodal e ações agênticas no navegador.</p>
 
-      {/* Bookmarks Section */}
-      <fieldset>
-        <legend>{t('settings.bookmarks.title')}</legend>
-        <label className="settings-panel__checkbox-label">
-          <input
-            type="checkbox"
-            checked={showBookmarksBar}
-            onChange={(e) => {
-              const visible = e.target.checked;
-              setShowBookmarksBar(visible);
-              BookmarkManager.setBarVisible(visible);
-            }}
-          />
-          <span>{t('settings.bookmarks.showBar')}</span>
-        </label>
-        <button
-          type="button"
-          onClick={handleAddTestBookmarks}
-          style={{ marginBottom: '6px' }}
-        >
-          {t('settings.import.addTests')}
-        </button>
-        {browsers.length > 0 ? (
-          <>
-            <label>
-              {t('settings.import.selectLabel')}
-              <SelectInput
-                options={[
-                  { value: '', label: t('settings.import.placeholder') },
-                  ...browsers.map((browser, index) => ({
-                    value: `${index}`,
-                    label: `${browser.browser} - ${browser.profileName}`,
-                  })),
-                ]}
-                value={
-                  selectedBrowser
-                    ? `${browsers.findIndex((browser) => browser === selectedBrowser)}`
-                    : ''
-                }
-                onChange={(optionValue) => {
-                  if (optionValue === '') {
-                    setSelectedBrowser(null);
-                  } else {
-                    const browser = browsers[parseInt(optionValue, 10)];
-                    setSelectedBrowser(browser ?? null);
-                  }
-                }}
-                placeholder={t('settings.import.placeholder')}
-              />
-            </label>
-            <button
-              type="button"
-              onClick={handleImport}
-              disabled={!selectedBrowser || importing}
-              style={{ marginTop: '4px' }}
-            >
-              {importing ? t('settings.import.importing') : t('settings.import.button')}
-            </button>
-            {importStatus && (
-              <p style={{ marginTop: '4px', fontSize: '0.78rem', color: importStatus.includes('Error') || importStatus.includes('Erro') ? '#e53e3e' : '#2e7d32' }}>
-                {importStatus}
-              </p>
+            <div className="segmented-control">
+              <button
+                type="button"
+                className={`segmented-btn ${settings.provider === 'ollama' ? 'active' : ''}`}
+                onClick={() => handleProviderChange('ollama')}
+              >
+                Ollama (Local)
+              </button>
+              <button
+                type="button"
+                className={`segmented-btn ${settings.provider === 'anthropic' ? 'active' : ''}`}
+                onClick={() => handleProviderChange('anthropic')}
+              >
+                Anthropic (Claude)
+              </button>
+              <button
+                type="button"
+                className={`segmented-btn ${settings.provider === 'gemini' ? 'active' : ''}`}
+                onClick={() => handleProviderChange('gemini')}
+              >
+                Google Gemini
+              </button>
+              <button
+                type="button"
+                className={`segmented-btn ${settings.provider === 'embedded' ? 'active' : ''}`}
+                onClick={() => handleProviderChange('embedded')}
+              >
+                Embarcado (ONNX)
+              </button>
+            </div>
+
+            {settings.provider === 'ollama' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div className="form-group">
+                  <label className="form-label">
+                    <span>URL do Endpoint Ollama</span>
+                    <span style={{ fontWeight: 400, color: 'var(--muted)' }}>Porta padrão 11434</span>
+                  </label>
+                  <input
+                    type="url"
+                    className="form-input"
+                    value={settings.ollamaUrl}
+                    onChange={(e) => handleOllamaUrlChange(e.target.value)}
+                    placeholder="http://localhost:11434"
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Chave de Autenticação / Bearer (Opcional)</label>
+                  <input
+                    type="password"
+                    className="form-input"
+                    value={settings.apiKey ?? ''}
+                    onChange={(e) => onSettingsChange({ ...settings, apiKey: e.target.value.trim() || undefined })}
+                    placeholder="sk-local-... (deixe em branco se padrão)"
+                  />
+                </div>
+              </div>
             )}
-          </>
-        ) : (
-          <p className="settings-panel__section-desc">{t('settings.import.noBrowser')}</p>
-        )}
-      </fieldset>
 
-      <fieldset>
-        <legend>{t('settings.provider.title')}</legend>
-        <SelectInput
-          options={[
-            { value: 'ollama', label: t('settings.provider.ollama') },
-            { value: 'anthropic', label: t('settings.provider.anthropic') },
-            { value: 'gemini', label: t('settings.provider.gemini') },
-            { value: 'embedded', label: t('settings.provider.embedded') },
-          ]}
-          value={settings.provider}
-          onChange={handleProviderChange}
-        />
-
-        {settings.provider === 'ollama' && (
-          <>
-            <label>
-              {t('settings.ollama.url')}
-              <TextInput
-                type="url"
-                value={settings.ollamaUrl}
-                onChange={(event) => handleOllamaUrlChange(event.target.value)}
-                placeholder="http://localhost:11434"
-              />
-            </label>
-            <label>
-              {t('settings.ollama.key')}
-              <TextInput
-                type="password"
-                value={settings.apiKey ?? ''}
-                onChange={(event) => onSettingsChange({
-                  ...settings,
-                  apiKey: event.target.value.trim() || undefined,
-                })}
-                placeholder="sk-..."
-              />
-            </label>
-          </>
-        )}
-
-        {settings.provider === 'anthropic' && (
-          <label>
-            {t('settings.provider.anthropicKey')}
-            <TextInput
-              type="password"
-              value={settings.anthropicApiKey ?? ''}
-              onChange={(event) => onSettingsChange({
-                ...settings,
-                anthropicApiKey: event.target.value.trim() || undefined,
-              })}
-              placeholder="sk-ant-..."
-            />
-          </label>
-        )}
-
-        {settings.provider === 'gemini' && (
-          <label>
-            {t('settings.provider.geminiKey')}
-            <TextInput
-              type="password"
-              value={settings.geminiApiKey ?? ''}
-              onChange={(event) => onSettingsChange({
-                ...settings,
-                geminiApiKey: event.target.value.trim() || undefined,
-              })}
-              placeholder="AIza..."
-            />
-          </label>
-        )}
-
-        {modelsError && (
-          <p style={{ color: '#ff3b30', fontSize: '0.78rem', marginTop: '2px' }}>{modelsError}</p>
-        )}
-      </fieldset>
-
-      <fieldset>
-        <legend>{t('settings.vision.title')}</legend>
-        <p className="settings-panel__section-desc">
-          {t('settings.vision.description')}
-        </p>
-        <div className="settings-vision-card">
-          <div>
-            <span className="settings-vision-status-label">Status: </span>
-            <span className={`settings-vision-badge settings-vision-badge--${isDownloadingVision ? 'downloading' : visionStatus}`}>
-              {isDownloadingVision
-                ? t('settings.vision.status.downloading')
-                : visionStatus === 'installed'
-                ? t('settings.vision.status.installed')
-                : visionStatus === 'partial'
-                ? t('settings.vision.status.partial')
-                : t('settings.vision.status.missing')}
-            </span>
-          </div>
-          {visionStatus !== 'installed' && (
-            <button
-              type="button"
-              className="settings-vision-btn"
-              onClick={handleDownloadVisionModel}
-              disabled={isDownloadingVision}
-            >
-              {isDownloadingVision
-                ? t('settings.vision.downloading', { percentage: visionProgress })
-                : t('settings.vision.download')}
-            </button>
-          )}
-        </div>
-        {isDownloadingVision && (
-          <div className="settings-vision-progress">
-            <div className="settings-vision-progress-bar" style={{ width: `${visionProgress}%` }} />
-          </div>
-        )}
-      </fieldset>
-
-      <fieldset>
-        <legend>{t('settings.models.title')}</legend>
-        <p className="settings-panel__section-desc">
-          {t('settings.models.description')}
-        </p>
-
-        {['controller', 'perception', 'action', 'planning'].map((role) => (
-          <label key={role}>
-            {t(
-              (`settings.models.role.${role}`) as
-                | 'settings.models.role.controller'
-                | 'settings.models.role.perception'
-                | 'settings.models.role.action'
-                | 'settings.models.role.planning',
+            {settings.provider === 'anthropic' && (
+              <div className="form-group">
+                <label className="form-label">Chave de API Anthropic</label>
+                <input
+                  type="password"
+                  className="form-input"
+                  value={settings.anthropicApiKey ?? ''}
+                  onChange={(e) => onSettingsChange({ ...settings, anthropicApiKey: e.target.value.trim() || undefined })}
+                  placeholder="sk-ant-..."
+                />
+              </div>
             )}
-            {availableModels.length > 0 ? (
-              <SelectInput
-                options={[
-                  { value: '', label: t('settings.models.placeholder') },
-                  ...availableModels.map(m => ({ value: m, label: m }))
-                ]}
-                value={settings.models[role as keyof AgentModelConfig] ?? ''}
-                onChange={(model) => {
-                  if (model) handleModelChange(role as keyof AgentModelConfig, model);
-                }}
-                placeholder={settings.models[role as keyof AgentModelConfig] || t('settings.models.placeholder')}
-              />
-            ) : (
-              <TextInput
-                type="text"
-                value={settings.models[role as keyof AgentModelConfig]}
-                onChange={(event) => handleModelChange(role as keyof AgentModelConfig, event.target.value)}
-                placeholder={t('settings.models.manualPlaceholder')}
-              />
-            )}
-          </label>
-        ))}
 
-        {availableModels.length === 0 && (
-          <div className="settings-panel__note">
-            {t('settings.models.note')}
+            {settings.provider === 'gemini' && (
+              <div className="form-group">
+                <label className="form-label">Chave de API Google Gemini</label>
+                <input
+                  type="password"
+                  className="form-input"
+                  value={settings.geminiApiKey ?? ''}
+                  onChange={(e) => onSettingsChange({ ...settings, geminiApiKey: e.target.value.trim() || undefined })}
+                  placeholder="AIza..."
+                />
+              </div>
+            )}
           </div>
-        )}
-      </fieldset>
-      <fieldset>
-        <legend>Laya — decisões rápidas</legend>
-        <p className="settings-panel__section-desc">
-          Modelo local opcional para decisões tipadas. As instruções operacionais são sempre enviadas em inglês.
-        </p>
-        <label>
-          Modo
-          <SelectInput
-            options={[
-              { value: 'off', label: 'Desativado' },
-              { value: 'shadow', label: 'Shadow (somente avaliação)' },
-              { value: 'active', label: 'Ativo (opt-in)' },
-            ]}
-            value={settings.laya?.mode ?? 'off'}
-            onChange={(mode) => updateLaya({ mode: mode as 'off' | 'shadow' | 'active' })}
-          />
-        </label>
-        <div className="settings-panel__note">Checkpoint: {settings.laya?.checkpoint ?? 'laya-english'} · Status: {layaStatus}</div>
-        {layaStatus === 'downloading' && layaProgress.total ? (
-          <div className="settings-panel__note">
-            Baixando {layaProgress.file ?? 'artefato'}: {Math.round((layaProgress.received ?? 0) / layaProgress.total * 100)}% ({Math.round((layaProgress.received ?? 0) / 1024 / 1024)} / {Math.round(layaProgress.total / 1024 / 1024)} MB)
+
+          {/* Roteamento de Modelos por Papel */}
+          <div className="settings-card">
+            <div className="settings-card-title">
+              <span>Roteamento de Modelos por Papel</span>
+              <span style={{ fontSize: 11, color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}>Oyvyo Architecture</span>
+            </div>
+            <p className="settings-card-desc">Especialize qual modelo executa cada responsabilidade crítica no ciclo agêntico.</p>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              <div className="form-group">
+                <label className="form-label">1. Controller (Orquestrador)</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  value={settings.models.controller}
+                  onChange={(e) => handleModelRoleChange('controller', e.target.value)}
+                  placeholder="llama3.2"
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">2. Perception (Visão & DOM)</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  value={settings.models.perception}
+                  onChange={(e) => handleModelRoleChange('perception', e.target.value)}
+                  placeholder="llama3.2"
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">3. Action (Execução de Interações)</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  value={settings.models.action}
+                  onChange={(e) => handleModelRoleChange('action', e.target.value)}
+                  placeholder="llama3.2"
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">4. Planning (Decomposição)</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  value={settings.models.planning}
+                  onChange={(e) => handleModelRoleChange('planning', e.target.value)}
+                  placeholder="llama3.2"
+                />
+              </div>
+            </div>
           </div>
-        ) : null}
-        {settings.laya?.mode && settings.laya.mode !== 'off' && layaStatus !== 'ready' && (
-          <button type="button" className="settings-vision-btn" onClick={prepareLaya} disabled={layaStatus === 'downloading' || layaStatus === 'loading'}>
-            {layaStatus === 'downloading' ? 'Baixando…' : 'Preparar modelo local'}
-          </button>
-        )}
-        {(layaStatus === 'downloading' || layaStatus === 'loading') && <button type="button" className="settings-vision-btn" onClick={cancelLayaPreparation}>Cancelar preparação</button>}
-        {layaStatus === 'ready' && <button type="button" className="settings-vision-btn" onClick={unloadLaya}>Descarregar modelo</button>}
-        <div className="settings-panel__note">Limiares: pré-execução {settings.laya?.thresholds.preExecution ?? 0.8} · pós-observação {settings.laya?.thresholds.postObservation ?? 0.85} · recuperação {settings.laya?.thresholds.loopRecovery ?? 0.9}</div>
-      </fieldset>
-      <div className="settings-panel__toggles">
-        <label>
-          <input
-            type="checkbox"
-            checked={settings.simulateHuman}
-            onChange={(event) => handleSimulateHumanToggle(event.target.checked)}
-          />
-          {t('settings.toggle.simulateHuman')}
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={settings.useEmbeddedModels ?? true}
-            onChange={(event) => handleEmbeddedModelsToggle(event.target.checked)}
-          />
-          {t('settings.toggle.embedded')}
-        </label>
-        <label className="settings-panel__toggle-warning">
-          <input
-            type="checkbox"
-            checked={settings.aiControlEnabled}
-            onChange={(event) => handleAiControlToggle(event.target.checked)}
-          />
-          {t('settings.toggle.aiControl')}
-        </label>
-        <small>
-          {t('settings.toggle.aiControlNote')}
-        </small>
-      </div>
-      {settings.aiControlConsentAt ? (
-        <p className="settings-panel__consent">
-          {t('settings.toggle.aiControlConsentRecorded', {
-            timestamp: new Date(settings.aiControlConsentAt).toLocaleString(),
-          })}
-        </p>
-      ) : (
-        <p className="settings-panel__consent">
-          {t('settings.toggle.aiControlConsentRequired')}
-        </p>
-      )}
+
+          {/* Gestão do Modelo Visual & Percepção Multimodal */}
+          <div className="settings-card">
+            <div className="settings-card-title">
+              <span>Percepção Visual & OCR (Scout Multimodal)</span>
+              <span className={`status-badge ${visualModelStatus === 'ready' ? 'online' : visualModelStatus === 'downloading' ? 'info' : 'warning'}`}>
+                {visualModelStatus === 'ready'
+                  ? 'Qwen3-VL 2B Pronto'
+                  : visualModelStatus === 'downloading'
+                    ? `Baixando (${visualDownloadProgress || 0}%)`
+                    : visualModelStatus === 'loading'
+                      ? 'Verificando...'
+                      : 'Não Instalado'}
+              </span>
+            </div>
+            <p className="settings-card-desc">
+              Motor multimodal dedicado para análise de screenshots em alta fidelidade, localização espacial de elementos e validação visual de cliques.
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: 'rgba(255, 255, 255, 0.7)', borderRadius: 10, border: '1px solid var(--border)' }}>
+                <div>
+                  <strong style={{ fontSize: 13, color: 'var(--fg)' }}>Modelo de percepção visual & OCR</strong>
+                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>Tamanho: ~1.83 GB • Inferência visual local</div>
+                </div>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleDownloadVisualModel}
+                    disabled={isDownloadingVisual}
+                  >
+                    {visualModelStatus === 'ready' ? 'Reinstalar Modelo' : isDownloadingVisual ? 'Baixando...' : 'Baixar Modelo Visual'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={handleCheckVisualStatus}
+                    title="Verificar arquivos no disco"
+                  >
+                    Verificar
+                  </button>
+                </div>
+              </div>
+
+              {visualModelStatus === 'downloading' && visualDownloadProgress !== null && (
+                <div style={{ width: '100%', background: 'rgba(0,0,0,0.06)', borderRadius: 8, overflow: 'hidden', height: 8 }}>
+                  <div
+                    style={{
+                      width: `${visualDownloadProgress}%`,
+                      height: '100%',
+                      background: 'var(--accent)',
+                      transition: 'width 0.3s ease',
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Motor de Decisões Oyvyo */}
+          <div className="settings-card">
+            <div className="settings-card-title">
+              <span>Motor de Decisões em Tempo Real</span>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={handleResetDecisionGateDefaults}
+                  style={{ fontSize: 11, padding: '2px 8px', height: 24 }}
+                  title="Restaurar limiares padrão recomendados (0.80 / 0.85 / 0.90)"
+                >
+                  Restaurar Padrões
+                </button>
+                <span className="status-badge info">Decision Gate</span>
+              </div>
+            </div>
+            <p className="settings-card-desc">Ajuste os limiares de confiança para validação e interceptação antes de cada ação na página.</p>
+
+            <div style={{ marginBottom: '14px' }}>
+              <label className="form-label" style={{ marginBottom: '8px' }}>Modo de Operação do Decision Gate</label>
+              <div className="segmented-control">
+                <button
+                  type="button"
+                  className={`segmented-btn ${(settings.laya?.mode ?? 'active') === 'off' ? 'active' : ''}`}
+                  onClick={() => handleLayaModeChange('off')}
+                >
+                  Desativado
+                </button>
+                <button
+                  type="button"
+                  className={`segmented-btn ${(settings.laya?.mode ?? 'active') === 'shadow' ? 'active' : ''}`}
+                  onClick={() => handleLayaModeChange('shadow')}
+                >
+                  Shadow (Observação)
+                </button>
+                <button
+                  type="button"
+                  className={`segmented-btn ${(settings.laya?.mode ?? 'active') === 'active' ? 'active' : ''}`}
+                  onClick={() => handleLayaModeChange('active')}
+                >
+                  Active (Intervenção)
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '14px' }}>
+              <button type="button" className="btn btn-secondary" onClick={handlePrepareLaya}>
+                Carregar Modelo
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={handleCancelLaya}>
+                Cancelar
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={handleUnloadLaya}>
+                Descarregar
+              </button>
+              <span style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 'auto' }}>
+                Status: {layaLifecycleStatus}
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div className="form-group">
+                <div className="form-label">
+                  <span>Limiar de Pré-Execução</span>
+                  <span className="range-badge">{currentPre.toFixed(2)}</span>
+                </div>
+                <div className="range-control">
+                  <input
+                    type="range"
+                    min="0.5"
+                    max="0.99"
+                    step="0.01"
+                    value={currentPre}
+                    onChange={(e) => updateThreshold('preExecution', parseFloat(e.target.value))}
+                  />
+                </div>
+              </div>
+              <div className="form-group">
+                <div className="form-label">
+                  <span>Limiar de Pós-Observação</span>
+                  <span className="range-badge">{currentPost.toFixed(2)}</span>
+                </div>
+                <div className="range-control">
+                  <input
+                    type="range"
+                    min="0.5"
+                    max="0.99"
+                    step="0.01"
+                    value={currentPost}
+                    onChange={(e) => updateThreshold('postObservation', parseFloat(e.target.value))}
+                  />
+                </div>
+              </div>
+              <div className="form-group">
+                <div className="form-label">
+                  <span>Recuperação de Loop</span>
+                  <span className="range-badge">{currentLoop.toFixed(2)}</span>
+                </div>
+                <div className="range-control">
+                  <input
+                    type="range"
+                    min="0.5"
+                    max="0.99"
+                    step="0.01"
+                    value={currentLoop}
+                    onChange={(e) => updateThreshold('loopRecovery', parseFloat(e.target.value))}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Toggles de Simulação e Controle */}
+          <div className="settings-card">
+            <div className="settings-card-title">Parâmetros de Automação & Segurança</div>
+
+            <div className="toggle-row">
+              <div className="toggle-info">
+                <div className="toggle-title">Simular Comportamento Humano</div>
+                <div className="toggle-desc">Aplica curvas Bézier de aceleração de cursor e intervalos naturais de digitação.</div>
+              </div>
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={settings.simulateHuman}
+                  onChange={(e) => onToggleSimulateHuman(e.target.checked)}
+                />
+                <span className="slider" />
+              </label>
+            </div>
+
+            <div className="toggle-row" style={{ borderTop: '1px solid var(--border-soft)', paddingTop: '12px' }}>
+              <div className="toggle-info">
+                <div className="toggle-title">Controle do Sistema por IA (AI Control Mode)</div>
+                <div className="toggle-desc">Permite que o agente controle o cursor e teclado do sistema operacional via robotjs.</div>
+              </div>
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={settings.aiControlEnabled}
+                  onChange={(e) => onToggleAiControl(e.target.checked)}
+                />
+                <span className="slider" />
+              </label>
+            </div>
+          </div>
         </>
       )}
-    </section>
+
+      {/* ========================================================= */}
+      {/* PANE 2: Navegador & Geral                                 */}
+      {/* ========================================================= */}
+      {activeTab === 'tab-browser-general' && (
+        <>
+          <div className="settings-section-head">
+            <h2>Navegador & Geral</h2>
+            <p>Aparência da interface, idioma, favoritos e importação de outros navegadores.</p>
+          </div>
+
+          <div className="settings-card">
+            <div className="settings-card-title">Aparência & Idioma</div>
+
+            <div className="toggle-row">
+              <div className="toggle-info">
+                <div className="toggle-title">Exibir Barra de Favoritos</div>
+                <div className="toggle-desc">Mantém a barra rápida de favoritos visível abaixo da Omnibox.</div>
+              </div>
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={showBookmarksBar}
+                  onChange={(e) => {
+                    const next = e.target.checked;
+                    setShowBookmarksBar(next);
+                    BookmarkManager.setBarVisible(next);
+                  }}
+                />
+                <span className="slider" />
+              </label>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginTop: '12px' }}>
+              <div className="form-group">
+                <label className="form-label">Idioma da Interface</label>
+                <select
+                  className="form-select"
+                  value={settings.language}
+                  onChange={(e) => onSettingsChange({ ...settings, language: e.target.value as Locale })}
+                >
+                  <option value="pt-BR">Português (Brasil)</option>
+                  <option value="en">English (US)</option>
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Zoom Padrão</label>
+                <select
+                  className="form-select"
+                  value={zoomLevel}
+                  onChange={(e) => setZoomLevel(parseInt(e.target.value, 10))}
+                >
+                  <option value={80}>80%</option>
+                  <option value={90}>90%</option>
+                  <option value={100}>100% (Padrão)</option>
+                  <option value={110}>110%</option>
+                  <option value={125}>125%</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Importar dados */}
+          <div className="settings-card">
+            <div className="settings-card-title">
+              <span>Importar Favoritos e Histórico</span>
+              <span className="status-badge info">Migração Automática</span>
+            </div>
+            <p className="settings-card-desc">Importe dados de navegação de navegadores instalados no macOS.</p>
+
+            {browsers.length > 0 ? (
+              <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                <select
+                  className="form-select"
+                  style={{ flex: 1 }}
+                  value={selectedBrowser ? browsers.findIndex((b) => b === selectedBrowser) : 0}
+                  onChange={(e) => setSelectedBrowser(browsers[parseInt(e.target.value, 10)])}
+                >
+                  {browsers.map((b, i) => (
+                    <option key={i} value={i}>
+                      {b.browser} ({b.profileName})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleImport}
+                  disabled={importing}
+                >
+                  {importing ? 'Importando...' : 'Importar'}
+                </button>
+              </div>
+            ) : (
+              <div style={{ fontSize: 12, color: 'var(--muted)' }}>Nenhum navegador externo detectado automaticamente.</div>
+            )}
+            {importStatus && (
+              <div style={{ fontSize: 12, color: importStatus.includes('Erro') ? 'var(--danger)' : 'var(--success)' }}>
+                {importStatus}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* ========================================================= */}
+      {/* PANE 3: Mecanismos de Busca                               */}
+      {/* ========================================================= */}
+      {activeTab === 'tab-search-engines' && (
+        <>
+          <div className="settings-section-head">
+            <h2>Mecanismos de Busca</h2>
+            <p>Defina o motor padrão para a Omnibox e atalhos rápidos com expansão de parâmetros.</p>
+          </div>
+
+          <div className="settings-card">
+            <div className="settings-card-title">Mecanismo de Busca Padrão</div>
+            <select className="form-select" defaultValue="google">
+              <option value="google">Google (https://www.google.com/search?q=&#123;searchTerms&#125;)</option>
+              <option value="duckduckgo">DuckDuckGo — Privacidade Máxima</option>
+              <option value="kagi">Kagi — Busca Paga</option>
+              <option value="bing">Microsoft Bing</option>
+            </select>
+          </div>
+
+          <div className="settings-card">
+            <div className="settings-card-title">Atalhos de Busca Agênticos</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: 'rgba(255, 255, 255, 0.7)', borderRadius: 10 }}>
+                <div><strong>@arxiv</strong> — Repositório de Pesquisas Científicas</div>
+                <kbd style={{ fontFamily: 'var(--font-mono)', fontSize: 11, background: 'rgba(0,0,0,0.06)', padding: '2px 6px', borderRadius: 4 }}>arxiv.org</kbd>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: 'rgba(255, 255, 255, 0.7)', borderRadius: 10 }}>
+                <div><strong>@gh</strong> — Repositórios & Código no GitHub</div>
+                <kbd style={{ fontFamily: 'var(--font-mono)', fontSize: 11, background: 'rgba(0,0,0,0.06)', padding: '2px 6px', borderRadius: 4 }}>github.com</kbd>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: 'rgba(255, 255, 255, 0.7)', borderRadius: 10 }}>
+                <div><strong>@hf</strong> — Modelos & Datasets no Hugging Face</div>
+                <kbd style={{ fontFamily: 'var(--font-mono)', fontSize: 11, background: 'rgba(0,0,0,0.06)', padding: '2px 6px', borderRadius: 4 }}>huggingface.co</kbd>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* ========================================================= */}
+      {/* PANE 4: Downloads                                         */}
+      {/* ========================================================= */}
+      {activeTab === 'tab-downloads' && (
+        <>
+          <div className="settings-section-head">
+            <h2>Downloads & Arquivos</h2>
+            <p>Gerencie a pasta de armazenamento e verificações de segurança.</p>
+          </div>
+
+          <div className="settings-card">
+            <div className="settings-card-title">Diretório de Downloads</div>
+            <input type="text" className="form-input" readOnly value="~/Downloads" />
+
+            <div className="toggle-row" style={{ marginTop: '12px' }}>
+              <div className="toggle-info">
+                <div className="toggle-title">Sempre perguntar onde salvar arquivos</div>
+                <div className="toggle-desc">Abre a caixa de diálogo do sistema operacional antes de cada download.</div>
+              </div>
+              <label className="switch">
+                <input type="checkbox" defaultChecked />
+                <span className="slider" />
+              </label>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* ========================================================= */}
+      {/* PANE 5: Perfis & Espaços                                  */}
+      {/* ========================================================= */}
+      {activeTab === 'tab-profiles-spaces' && (
+        <>
+          <div className="settings-section-head">
+            <h2>Perfis & Espaços de Trabalho</h2>
+            <p>Múltiplos contextos de navegação com partições isoladas de cookies e sessões.</p>
+          </div>
+
+          <div className="settings-card">
+            <div className="settings-card-title">Perfis Ativos</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {profiles.length > 0 ? (
+                profiles.map((p) => (
+                  <div
+                    key={p.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '10px 14px',
+                      background: 'rgba(255, 255, 255, 0.8)',
+                      borderRadius: 10,
+                      border: '1px solid var(--border)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <div className="avatar-circle">{p.name.charAt(0).toUpperCase()}</div>
+                      <div>
+                        <strong>{p.name}</strong>
+                        <div style={{ fontSize: 11, color: 'var(--muted)' }}>ID: {p.id}</div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => (window as any).electronBrowser?.switchProfile?.(p.id)}
+                    >
+                      Alternar
+                    </button>
+                  </div>
+                ))
+              ) : (
+                <div style={{ fontSize: 12, color: 'var(--muted)' }}>Carregando perfis...</div>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* ========================================================= */}
+      {/* PANE 6: Segurança & Decision Gate                         */}
+      {/* ========================================================= */}
+      {activeTab === 'tab-security-privacy' && (
+        <>
+          <div className="settings-section-head">
+            <h2>Segurança & Decision Gate</h2>
+            <p>Controle estrito de permissões, interceptação humana obrigatória e proteção de privacidade.</p>
+          </div>
+
+          <div className="settings-card">
+            <div className="settings-card-title">Políticas Obrigatórias do Decision Gate</div>
+            <p className="settings-card-desc">Operações que JAMAIS podem ser executadas autonomamente sem aprovação explícita do usuário.</p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' }}>
+                <input type="checkbox" checked disabled />
+                <span>Envio de formulários com dados de pagamento ou cartão de crédito</span>
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' }}>
+                <input type="checkbox" checked disabled />
+                <span>Submissão de credenciais (usuário e senhas salvas)</span>
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' }}>
+                <input type="checkbox" checked disabled />
+                <span>Download de arquivos binários (.exe, .dmg, .pkg, .sh)</span>
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' }}>
+                <input type="checkbox" checked disabled />
+                <span>Navegação fora do domínio original da sessão</span>
+              </label>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
   );
 };
 

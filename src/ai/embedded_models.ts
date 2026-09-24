@@ -124,6 +124,7 @@ export class EmbeddedModels implements ModelClient {
   private session: any = null;
   private activeModelConfig: EmbeddedModelConfig | null = null;
   private onDownloadProgress?: (progress: ModelDownloadProgress) => void;
+  private lastProgress: Map<string, ModelDownloadProgress> = new Map();
   private inactivityTimer: NodeJS.Timeout | null = null;
   private readonly INACTIVITY_UNLOAD_MS = 60_000;
 
@@ -133,6 +134,19 @@ export class EmbeddedModels implements ModelClient {
   constructor(options: EmbeddedModelOptions) {
     this.modelsDir = options.modelsDir ?? this.defaultModelsDir();
     this.onDownloadProgress = options.onDownloadProgress;
+  }
+
+  public setOnDownloadProgress(callback?: (progress: ModelDownloadProgress) => void): void {
+    this.onDownloadProgress = callback;
+  }
+
+  public getLastProgress(modelId: string): ModelDownloadProgress | undefined {
+    return this.lastProgress.get(modelId);
+  }
+
+  private notifyProgress(payload: ModelDownloadProgress): void {
+    this.lastProgress.set(payload.modelId, payload);
+    this.onDownloadProgress?.(payload);
   }
 
   /**
@@ -427,7 +441,7 @@ export class EmbeddedModels implements ModelClient {
     const downloadSingleFile = async (url: string, filename: string, type: 'model' | 'mmproj', totalApprox: number) => {
       const destPath = path.join(this.modelsDir, filename);
       if (fs.existsSync(destPath)) {
-        this.onDownloadProgress?.({
+        this.notifyProgress({
           modelId: config.id,
           file: type,
           downloadedBytes: totalApprox,
@@ -438,7 +452,7 @@ export class EmbeddedModels implements ModelClient {
         return true;
       }
 
-      this.onDownloadProgress?.({
+      this.notifyProgress({
         modelId: config.id,
         file: type,
         downloadedBytes: 0,
@@ -464,7 +478,7 @@ export class EmbeddedModels implements ModelClient {
           downloadedBytes += value.length;
           fileStream.write(Buffer.from(value));
           const percentage = Math.round((downloadedBytes / totalBytes) * 100);
-          this.onDownloadProgress?.({
+          this.notifyProgress({
             modelId: config.id,
             file: type,
             downloadedBytes,
@@ -478,7 +492,7 @@ export class EmbeddedModels implements ModelClient {
       await new Promise((resolve) => fileStream.end(resolve));
       fs.renameSync(destPath + '.tmp', destPath);
 
-      this.onDownloadProgress?.({
+      this.notifyProgress({
         modelId: config.id,
         file: type,
         downloadedBytes: totalBytes,
@@ -497,7 +511,7 @@ export class EmbeddedModels implements ModelClient {
       return true;
     } catch (error) {
       console.error(`[EmbeddedModels] Erro ao baixar modelo ${config.id}:`, error);
-      this.onDownloadProgress?.({
+      this.notifyProgress({
         modelId: config.id,
         file: 'model',
         downloadedBytes: 0,

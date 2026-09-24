@@ -287,7 +287,7 @@ async function createMainWindow(): Promise<void> {
       ...(isMac
         ? {
             titleBarStyle: 'hiddenInset', // Hide native title bar on macOS
-            trafficLightPosition: { x: 10, y: 10 }, // Position macOS window controls
+            trafficLightPosition: { x: 20, y: 18 }, // Position macOS window controls cleanly inside sidebar header
           }
         : {}),
       webPreferences: {

@@ -4,8 +4,9 @@ import { useTranslation } from './i18n';
 
 export interface ChatMessage {
   id: string;
-  role: 'user' | 'assistant';
-  content: string;
+  role: 'user' | 'assistant' | 'system';
+  content?: string;
+  text?: string;
   thinking?: string;
   plan?: PlanStep[];
   currentStep?: number;
@@ -58,7 +59,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     const el = textareaRef.current;
     if (el) {
       el.style.height = 'auto';
-      const newHeight = Math.min(Math.max(el.scrollHeight, 30), 140);
+      const newHeight = Math.min(Math.max(el.scrollHeight, 28), 120);
       el.style.height = `${newHeight}px`;
     }
   };
@@ -92,203 +93,222 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     }
   };
 
-  const statusLabel = agentBusy ? t('chat.status.busy') : t('chat.status.available');
-  const statusDetail = lastAction ? ` • ${lastAction}` : '';
-  const modeLabel =
-    messages.length > 0 && messages[0].mode === 'AI'
-      ? t('chat.mode.ai')
-      : t('chat.mode.user');
-  const connectionLabel = t(
-    (`chat.connection.${connectionStatus}`) as
-    | 'chat.connection.connecting'
-    | 'chat.connection.open'
-    | 'chat.connection.closed'
-    | 'chat.connection.error',
-  );
+  // Find most recent active plan from messages
+  const activePlanMessage = [...messages].reverse().find((m) => m.plan && m.plan.length > 0);
 
   return (
-    <section className="chat-panel">
-      <header className="chat-panel__header">
-        <div>
-          <p className="chat-panel__status">
-            <span className={`chat-panel__status-indicator chat-panel__status-indicator--${agentBusy ? 'busy' : 'idle'}`} />
-            <span className="chat-panel__status-text">{statusLabel}</span>
-            {agentBusy && (
-              <span className="chat-panel__status-badge">
-                <span className="chat-panel__status-pulse" />
-                {lastAction || t('chat.status.busy')}
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', overflow: 'hidden' }}>
+      {/* Oyvyo Agent Brand Header */}
+      <div className="agent-header">
+        <div className="agent-brand">
+          <div className="agent-logo-orb">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
+            </svg>
+          </div>
+          <div>
+            <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--fg)' }}>Agente Oyvyo</div>
+            <div style={{ fontSize: '10px', color: 'var(--muted)' }}>
+              {agentBusy ? (lastAction ? `Executando: ${lastAction}` : 'Processando...') : 'Copiloto Autônomo'}
+            </div>
+          </div>
+        </div>
+        <div className="agent-status-tag">
+          <span
+            style={{
+              width: 6,
+              height: 6,
+              borderRadius: '50%',
+              background: connectionStatus === 'open' ? 'var(--success)' : 'var(--warn)',
+              boxShadow: connectionStatus === 'open' ? '0 0 6px var(--success)' : 'none',
+            }}
+          />
+          <span>{connectionStatus === 'open' ? 'Online' : connectionStatus}</span>
+        </div>
+      </div>
+
+      {/* Main Agent Scroll Area */}
+      <div className="agent-scroll">
+        {/* Decision Gate Card (Permission Interception) */}
+        {permissionRequest && (
+          <div className="decision-gate-card">
+            <div className="gate-header">
+              <span className="gate-badge">Decision Gate</span>
+              <span style={{ fontSize: 11, color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}>
+                #{permissionRequest.id ? permissionRequest.id.slice(-6).toUpperCase() : 'AUTH'}
               </span>
-            )}
-            {!agentBusy && statusDetail}
-          </p>
-          <p className="chat-panel__meta">
-            {t('chat.status.line', { status: connectionLabel, mode: modeLabel })}
-            {currentModel?.model && (
-              <span style={{ marginLeft: '8px', opacity: 0.85, fontSize: '0.9em' }}>
-                • <strong>{currentModel.provider}</strong>: {currentModel.model}
-              </span>
-            )}
-          </p>
-          {lastThinking && (
-            <div className="chat-panel__thinking">
+            </div>
+            <h4>{t('chat.permission.title')}</h4>
+            <p>{permissionRequest.description}</p>
+            <div className="decision-actions">
               <button
                 type="button"
-                className="chat-panel__thinking-toggle"
-                onClick={onToggleThinking}
-                aria-expanded={thinkingOpen}
+                className="btn btn-primary"
+                onClick={() => onPermissionDecision?.(true)}
               >
-                {thinkingOpen ? t('chat.thinking.toggle.hide') : t('chat.thinking.toggle.show')}
+                {t('chat.permission.approve')}
               </button>
-              {thinkingOpen && (
-                <div className="chat-panel__thinking-content" role="region">
-                  <pre>{lastThinking}</pre>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => onPermissionDecision?.(false)}
+              >
+                {t('chat.permission.reject')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Task Queue Card (Active plan steps) */}
+        {activePlanMessage?.plan && activePlanMessage.plan.length > 0 && (
+          <div className="task-queue-card">
+            <div className="task-queue-header">
+              <span>Fila de Ações do Agente</span>
+              <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 600 }}>
+                {activePlanMessage.plan.filter((s) => s.status === 'completed').length} de {activePlanMessage.plan.length}
+              </span>
+            </div>
+            <div className="task-steps">
+              {activePlanMessage.plan.map((step, idx) => (
+                <div key={step.id || idx} className="task-step">
+                  <div
+                    className={`step-icon ${
+                      step.status === 'completed'
+                        ? 'done'
+                        : step.status === 'in_progress'
+                        ? 'running'
+                        : 'pending'
+                    }`}
+                  >
+                    {step.status === 'completed' ? '✓' : step.status === 'in_progress' ? '⟳' : idx + 1}
+                  </div>
+                  <div>
+                    <strong style={{ color: step.status === 'in_progress' ? 'var(--accent)' : 'var(--fg)' }}>
+                      {step.description}
+                    </strong>
+                    {step.result && (
+                      <div style={{ color: 'var(--muted)', fontSize: 11 }}>{step.result}</div>
+                    )}
+                  </div>
                 </div>
-              )}
+              ))}
             </div>
-          )}
+          </div>
+        )}
+
+        {/* Thought Stream (Reasoning log) */}
+        {lastThinking && (
+          <div className="thought-stream">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
+              <span style={{ fontWeight: 600, fontSize: 10, textTransform: 'uppercase', color: 'var(--muted)' }}>
+                Raciocínio Oyvyo
+              </span>
+              <button
+                type="button"
+                onClick={onToggleThinking}
+                style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', fontSize: 10 }}
+              >
+                {thinkingOpen ? 'Ocultar' : 'Expandir'}
+              </button>
+            </div>
+            {thinkingOpen && (
+              <div style={{ whiteSpace: 'pre-wrap', maxHeight: 160, overflowY: 'auto' }}>
+                {lastThinking}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Chat Message List */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 4 }}>
+          {messages.map((msg) => {
+            const body = msg.text || msg.content || '';
+            if (!body && !msg.plan?.length && !msg.thinking) return null;
+            const isUser = msg.role === 'user';
+            const isSystem = msg.role === 'system';
+
+            return (
+              <div
+                key={msg.id}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignSelf: isUser ? 'flex-end' : 'flex-start',
+                  maxWidth: '88%',
+                  background: isUser
+                    ? 'var(--accent)'
+                    : isSystem
+                    ? 'rgba(239, 68, 68, 0.08)'
+                    : 'rgba(255, 255, 255, 0.95)',
+                  color: isUser
+                    ? '#ffffff'
+                    : isSystem
+                    ? 'var(--danger, #ef4444)'
+                    : 'var(--fg)',
+                  padding: '8px 12px',
+                  borderRadius: isUser ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
+                  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)',
+                  border: isUser
+                    ? 'none'
+                    : isSystem
+                    ? '1px solid rgba(239, 68, 68, 0.2)'
+                    : '1px solid var(--border)',
+                  fontSize: 13,
+                  lineHeight: 1.45,
+                  wordBreak: 'break-word',
+                }}
+              >
+                <div style={{ whiteSpace: 'pre-wrap' }}>{body}</div>
+              </div>
+            );
+          })}
         </div>
-      </header>
-      <div className="chat-panel__messages">
-        {messages.map((msg) => (
-          <ChatMessageItem key={msg.id} msg={msg} />
-        ))}
       </div>
-      {permissionRequest && (
-        <div className="chat-panel__permission" role="alertdialog" aria-labelledby="permission-heading">
-          <div className="chat-panel__permission-header">
-            <div className="chat-panel__permission-badge">
-              <span className="chat-panel__permission-icon" aria-hidden="true">🛡️</span>
-              <strong id="permission-heading" className="chat-panel__permission-title">
-                {t('chat.permission.title')}
-              </strong>
-            </div>
-            <span className={`chat-panel__permission-risk chat-panel__permission-risk--${(permissionRequest.risk || 'mutating').toLowerCase()}`}>
-              {t('chat.permission.risk', { risk: permissionRequest.risk })}
-            </span>
-          </div>
-          <p className="chat-panel__permission-desc">{permissionRequest.description}</p>
-          <div className="chat-panel__permission-actions">
-            <button
-              type="button"
-              className="chat-panel__permission-btn chat-panel__permission-btn--reject"
-              onClick={() => onPermissionDecision?.(false)}
-            >
-              {t('chat.permission.reject')}
-            </button>
-            <button
-              type="button"
-              className="chat-panel__permission-btn chat-panel__permission-btn--approve"
-              onClick={() => onPermissionDecision?.(true)}
-            >
-              {t('chat.permission.approve')}
-            </button>
-          </div>
-        </div>
-      )}
-      <form className="chat-panel__form" onSubmit={handleSubmit}>
-        <div className="chat-panel__input-container">
+
+      {/* Docked Agent Input Box */}
+      <div className="agent-input-dock">
+        <form onSubmit={handleSubmit} className="agent-input-box">
           <textarea
             ref={textareaRef}
             value={message}
-            placeholder={t('chat.input.placeholder')}
+            placeholder="Instrua o agente Oyvyo sobre esta aba..."
             onChange={handleChange}
             onKeyDown={handleKeyDown}
-            className="chat-panel__textarea"
             rows={1}
+            disabled={agentBusy}
           />
           {agentBusy ? (
             <button
               type="button"
-              className="chat-panel__abort-button"
+              className="btn btn-abort btn-icon"
               onClick={onAbortAgent}
               title={t('chat.abort.button')}
-              aria-label={t('chat.abort.button')}
             >
-              <span className="chat-panel__abort-icon" />
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="4" y="4" width="16" height="16" rx="2" />
+              </svg>
             </button>
           ) : (
             <button
               type="submit"
-              className="chat-panel__send-button"
+              className="btn btn-primary btn-icon"
               disabled={!message.trim()}
               title={t('chat.send')}
-              aria-label={t('chat.send')}
             >
-              <Icon name="send" size={18} />
+              <Icon name="send" size={12} />
             </button>
           )}
+        </form>
+        <div className="agent-input-meta">
+          <div className="model-selector" title="Modelo de IA ativo">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z" />
+            </svg>
+            <span>{currentModel?.provider ? `${currentModel.provider}: ${currentModel.model}` : 'Oyvyo Core'}</span>
+          </div>
+          <span>Shift+Enter para nova linha</span>
         </div>
-      </form>
-    </section>
-  );
-};
-
-const ChatMessageItem: React.FC<{ msg: ChatMessage }> = ({ msg }) => {
-  const { t } = useTranslation();
-  const [showThinking, setShowThinking] = useState(false);
-  const [showPlan, setShowPlan] = useState(false);
-
-  const togglePlan = () => {
-    setShowPlan(!showPlan);
-  };
-
-  return (
-    <div className={`chat-panel__message chat-panel__message--${msg.role}`}>
-      <div className="chat-panel__message-header">
-        {msg.role === 'assistant' ? t('chat.message.assistant') : t('chat.message.user')}
-        {msg.role === 'assistant' && msg.thinking && (
-          <button
-            className="chat-panel__thinking-toggle"
-            onClick={() => setShowThinking(!showThinking)}
-          >
-            {showThinking ? t('chat.message.thinking.hide') : t('chat.message.thinking.show')}
-          </button>
-        )}
-        {msg.role === 'assistant' && msg.plan && msg.plan.length > 0 && (
-          <button
-            className="chat-panel__plan-toggle"
-            onClick={togglePlan}
-          >
-            {showPlan ? t('chat.message.plan.hide') : t('chat.message.plan.show')}
-          </button>
-        )}
       </div>
-      <div className="chat-panel__message-content">{msg.content}</div>
-      {msg.role === 'assistant' && msg.plan && msg.plan.length > 0 && showPlan && (
-        <div className="chat-panel__plan">
-          <h4>{t('chat.plan.title')}</h4>
-          <ol>
-            {msg.plan.map((step, index) => (
-              <li
-                key={step.id}
-                className={`plan-step ${msg.currentStep === index + 1 ? 'current-step' : ''} ${step.status}`}
-              >
-                <strong>{step.description}</strong>
-                <div className="step-details">
-                  <span className="step-status">
-                    {t(
-                      `chat.plan.status.${step.status}` as
-                      | 'chat.plan.status.pending'
-                      | 'chat.plan.status.in_progress'
-                      | 'chat.plan.status.completed'
-                      | 'chat.plan.status.failed',
-                    )}
-                  </span>
-                  <span className="step-criteria">
-                    {t('chat.plan.successCriteria')}: {step.successCriteria}
-                  </span>
-                  {step.result && (
-                    <span className="step-result">{t('chat.plan.result')}: {step.result}</span>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
-      {msg.role === 'assistant' && msg.thinking && showThinking && (
-        <pre className="chat-panel__thinking">{msg.thinking}</pre>
-      )}
     </div>
   );
 };
