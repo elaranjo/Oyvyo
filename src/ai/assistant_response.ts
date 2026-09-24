@@ -1544,8 +1544,33 @@ export async function runAssistantInteraction(options: {
       const isExplicitReplan = Boolean(parsed.replan);
       const isFullPlan = parsed.plan.length > completedSteps && !isExplicitReplan;
 
-      if (parsed.plan.length === planSteps) {
+      if (isExplicitReplan && completedSteps > 0) {
+        // Replanejamento de passos restantes / sub-tarefas da etapa atual:
+        activeSpec.steps = replanRemainingSteps(
+          activeSpec.steps as SpecStep[],
+          completedSteps,
+          parsed.plan as SpecStep[],
+        ) as PlanStep[];
+        planSteps = activeSpec.steps.length;
+        console.log(`[AssistantResponse] 🔄 Replanejamento dinâmico de passos restantes assimilado: ${planSteps} passos totais (${completedSteps} concluídos, ${planSteps - completedSteps} restantes).`);
+        maxRounds = Math.max(35, planSteps * 3);
+        repeatCount = 0;
+        lastExecutedCommandSigs = null;
+      } else if (isExplicitReplan) {
+        // Replanejamento total solicitado explicitamente desde o início:
         activeSpec.steps = parsed.plan;
+        planSteps = activeSpec.steps.length;
+        completedSteps = 0;
+        maxRounds = Math.max(35, planSteps * 3);
+        repeatCount = 0;
+        lastExecutedCommandSigs = null;
+        console.log(`[AssistantResponse] 🔄 Replanejamento global explícito iniciado (${planSteps} passos).`);
+      } else if (parsed.plan.length === planSteps && completedSteps > 0) {
+        // Preserva os passos já concluídos intactos e atualiza apenas os passos restantes
+        activeSpec.steps = [
+          ...activeSpec.steps.slice(0, completedSteps),
+          ...parsed.plan.slice(completedSteps),
+        ];
       } else if (isFullPlan) {
         // O modelo enviou o plano completo atualizado com tamanho diferente:
         activeSpec.steps = [
@@ -1556,15 +1581,15 @@ export async function runAssistantInteraction(options: {
         maxRounds = Math.max(35, planSteps * 3);
         repeatCount = 0;
         lastExecutedCommandSigs = null;
-      } else if (isExplicitReplan || (parsed.plan.length < planSteps && completedSteps > 0)) {
-        // O modelo enviou explicitamente novos passos restantes:
+      } else if (parsed.plan.length < planSteps && completedSteps > 0) {
+        // O modelo enviou novos sub-passos restantes para a etapa atual:
         activeSpec.steps = replanRemainingSteps(
           activeSpec.steps as SpecStep[],
           completedSteps,
           parsed.plan as SpecStep[],
         ) as PlanStep[];
         planSteps = activeSpec.steps.length;
-        console.log(`[AssistantResponse] 🔄 Replanejamento dinâmico assimilado: ${planSteps} passos totais (${completedSteps} concluídos, ${planSteps - completedSteps} novos restantes).`);
+        console.log(`[AssistantResponse] 🔄 Replanejamento dinâmico de passos restantes assimilado: ${planSteps} passos totais (${completedSteps} concluídos, ${planSteps - completedSteps} restantes).`);
         maxRounds = Math.max(35, planSteps * 3);
         repeatCount = 0;
         lastExecutedCommandSigs = null;
@@ -2268,15 +2293,13 @@ CRITICAL VISUAL AGENT RULES:
 Only include commands that are strictly required, in the exact order they must be executed. Omit unknown fields. Use an empty array for commands when no action is needed. The "plan" field is mandatory and should contain the high-level steps.
 
 GRANULARIDADE DETALHADA DO PLANO, VERIFICAÇÕES INTERMEDIÁRIAS E REPLANEJAMENTO (MANDATÓRIO):
-- ATOMICIDADE: Nunca agrupe múltiplos passos em uma ação única e opaca. Decomponha qualquer tarefa em micro-passos atômicos e sequenciais (exemplo: clicar no campo -> digitar texto -> selecionar opção de autocomplete -> avançar para o próximo campo).
-- SEQUÊNCIA CRONOLÓGICA E CAUSAL EM FORMULÁRIOS (REGRA DE OURO):
-  Em portais web (especialmente de viagens, compras, cadastros e filtros), NUNCA digite em um campo sem antes focá-lo via clique, e NUNCA passe para o campo seguinte sem antes selecionar o item da lista de sugestões (autocomplete).
-  Para CADA campo de formulário com busca/autocomplete (como Origem ou Destino), a ordem OBRIGATÓRIA é:
-  1. 'click': Clicar no campo para abri-lo e obter o foco.
-  2. 'replaceText' ou 'type': Digitar o termo de busca desejado.
-  3. 'click': Clicar na opção correspondente do dropdown de sugestões/autocomplete para fixar o valor no formulário.
-  APENAS após fixar a seleção do primeiro campo é que se deve repetir o mesmo ciclo para o campo seguinte!
-  Nunca digite em dois campos diferentes de forma contígua sem antes focar e confirmar as seleções de cada um individualmente.
+- ATOMICIDADE NO PREENCHIMENTO DE FORMULÁRIOS (REGRA DE OURO):
+  Para preencher campos de texto (busca, cidades, aeroportos, datas, nomes, emails):
+  1. O comando de preenchimento DEVE ser atômico contendo o texto a ser digitado: use {"type":"replaceText","data":{"text":"...","id":N}} (ou {"type":"replaceText","data":{"text":"...","x":X,"y":Y}}). O comando replaceText/type ativa o foco, limpa o campo e digita o texto diretamente.
+  2. NUNCA crie passos isolados de 'clicar para focar' sem emitir o texto na mesma rodada. Um clique isolado em um campo de texto não preenche o valor e causa falhas de validação.
+  3. Para campos com autocomplete/dropdown de sugestões:
+     - Passo 1: 'replaceText' — Digita o termo no campo para disparar as sugestões.
+     - Passo 2: 'click' — Clica na opção correspondente do dropdown de autocomplete para fixar a seleção.
 - PASSOS INTERMEDIÁRIOS DE VERIFICAÇÃO/AVALIAÇÃO: Inclua passos intermediários de verificação (com "action":"verify" ou "observe", e "type":"verify") para avaliar o estado da tela antes de agir cegamente. Nesses passos, examine a tela recebida, descreva o que encontrou em "sceneDescription" e "reply". Se o passo for puramente de verificação visual sem nova ação física, use "commands": [] (ou "inspectScreen"). O sistema validará o critério e avançará para o próximo passo.
 - LEITURA ESTRITA DE LABELS E CONTROLES (ZERO ALUCINAÇÃO):
   Examine com rigor os controles em [CONTROLES INTERATIVOS IDENTIFICADOS NA PÁGINA].
@@ -2285,7 +2308,7 @@ GRANULARIDADE DETALHADA DO PLANO, VERIFICAÇÕES INTERMEDIÁRIAS E REPLANEJAMENT
 - PROGRESSÃO SEQUENCIAL OBRIGATÓRIA (NUNCA PULAR ETAPAS DE FORMULÁRIO):
   Se o seu plano possui etapas para preencher campos obrigatórios (ex: Origem, Destino, Busca, Nome, CEP), você NUNCA pode pular essas etapas para clicar prematuramente em botões de 'Buscar', 'Enviar' ou 'Finalizar'. Execute cada campo na ordem estrita do plano.
 - TRATAMENTO DE ERROS DE VALIDAÇÃO:
-  Se a tela exibir campos com borda vermelha ou mensagens como 'O campo é obrigatório', reconheça imediatamente que a submissão anterior falhou por campos vazios e emita comandos para focar e preencher o primeiro campo com erro.
+  Se a tela exibir campos com borda vermelha ou mensagens como 'O campo é obrigatório', reconheça imediatamente que a submissão anterior falhou por campos vazios e emita comandos replaceText para focar e preencher o primeiro campo com erro.
 - AVALIAÇÃO DE ESTADO PRÉ-EXISTENTE (NUNCA REFAÇA O QUE JÁ ESTÁ PRONTO):
   Antes de formular o plano ou emitir comandos, verifique na tela se existe algo que já satisfaça algum dos passos do objetivo. NÃO refaça coisas que já estão prontas!
   Exemplo: se a página já estiver na URL e tela final da busca/reserva, NUNCA crie passos para clicar em botões de navegação inicial. Inicie o plano diretamente a partir do primeiro campo de formulário pendente.
@@ -2301,7 +2324,7 @@ Assistant: {"reply":"Clicando no segundo resultado","sceneDescription":"Página 
 
 Example 3 (Plano Atômico Detalhado com Verificação Intermediária)
 User: busque pelo projeto hermes, entre no link dele e depois na aba de variáveis
-Assistant: {"reply":"Vou estruturar o plano detalhado para buscar o projeto Hermes, avaliar os resultados, acessar o projeto e abrir a aba de variáveis.","sceneDescription":"Painel de projetos aberto com tabela e campo de pesquisa visíveis","targetElement":"Campo de pesquisa de projetos no topo","mode":"execute_plan","currentStep":1,"plan":[{"id":"1","description":"Mover cursor até o campo de busca de projetos","action":"move","type":"action","status":"pending","successCriteria":"Cursor posicionado sobre o campo de pesquisa"},{"id":"2","description":"Digitar 'hermes' no campo de busca","action":"type","type":"action","status":"pending","successCriteria":"Texto 'hermes' preenchido no campo de busca"},{"id":"3","description":"Pressionar Enter para submeter a pesquisa","action":"keyPress","type":"action","status":"pending","successCriteria":"Pesquisa submetida"},{"id":"4","description":"Avaliar resultado da busca e localizar o link do projeto Hermes","action":"verify","type":"verify","status":"pending","successCriteria":"Link do projeto Hermes identificado na lista"},{"id":"5","description":"Clicar no link do projeto Hermes","action":"click","type":"action","status":"pending","successCriteria":"Página do projeto Hermes carregada"},{"id":"6","description":"Avaliar tela do projeto e localizar a aba 'Variáveis'","action":"verify","type":"verify","status":"pending","successCriteria":"Aba 'Variáveis' identificada na interface"},{"id":"7","description":"Clicar na aba 'Variáveis'","action":"click","type":"action","status":"pending","successCriteria":"Aba de variáveis ativa e carregada"}],"commands":[{"type":"move","data":{"x":667,"y":402}}]}
+Assistant: {"reply":"Vou estruturar o plano detalhado para buscar o projeto Hermes, avaliar os resultados, acessar o projeto e abrir a aba de variáveis.","sceneDescription":"Painel de projetos aberto com tabela e campo de pesquisa visíveis","targetElement":"Campo de pesquisa de projetos no topo","mode":"execute_plan","currentStep":1,"plan":[{"id":"1","description":"Preencher campo de busca com 'hermes' e submeter","action":"replaceText","type":"action","status":"pending","successCriteria":"Texto 'hermes' preenchido e pesquisa disparada"},{"id":"2","description":"Avaliar resultado da busca e localizar o link do projeto Hermes","action":"verify","type":"verify","status":"pending","successCriteria":"Link do projeto Hermes identificado na lista"},{"id":"3","description":"Clicar no link do projeto Hermes","action":"click","type":"action","status":"pending","successCriteria":"Página do projeto Hermes carregada"},{"id":"4","description":"Avaliar tela do projeto e localizar a aba 'Variáveis'","action":"verify","type":"verify","status":"pending","successCriteria":"Aba 'Variáveis' identificada na interface"},{"id":"5","description":"Clicar na aba 'Variáveis'","action":"click","type":"action","status":"pending","successCriteria":"Aba de variáveis ativa e carregada"}],"commands":[{"type":"replaceText","data":{"text":"hermes","x":667,"y":402,"submit":true}}]}
 
 Example 4 (No Action / Informational)
 User: diga olá e aguarde instruções
@@ -2313,9 +2336,9 @@ Assistant: {"reply":"O botão de configurações não está visível no topo da 
 
 Example 6 (Formulário com Múltiplos Campos, Autocomplete e Seleção Causal)
 User: preencha o formulário de entrega com Cidade Rio de Janeiro e Bairro Copacabana
-Assistant: {"reply":"Vou preencher os campos de Cidade e Bairro sequencialmente confirmando as opções.","sceneDescription":"Formulário de entrega com campos de Cidade e Bairro visíveis e vazios","targetElement":"Campo de entrada de Cidade","mode":"execute_plan","currentStep":1,"plan":[{"id":"1","description":"Clicar no campo de Cidade para ativar o foco","action":"click","type":"action","status":"pending","successCriteria":"Campo de Cidade focado"},{"id":"2","description":"Digitar 'Rio de Janeiro' no campo de Cidade","action":"type","type":"action","status":"pending","successCriteria":"'Rio de Janeiro' digitado"},{"id":"3","description":"Clicar na opção 'Rio de Janeiro, RJ' no autocomplete","action":"click","type":"action","status":"pending","successCriteria":"Cidade confirmada"},{"id":"4","description":"Clicar no campo de Bairro","action":"click","type":"action","status":"pending","successCriteria":"Campo de Bairro focado"},{"id":"5","description":"Digitar 'Copacabana' no campo de Bairro","action":"type","type":"action","status":"pending","successCriteria":"'Copacabana' digitado"},{"id":"6","description":"Clicar no botão 'Confirmar Entrega'","action":"click","type":"action","status":"pending","successCriteria":"Formulário submetido"}],"commands":[{"type":"click","data":{"x":215,"y":340}}]}
+Assistant: {"reply":"Vou preencher os campos de Cidade e Bairro sequencialmente confirmando as opções.","sceneDescription":"Formulário de entrega com campos de Cidade e Bairro visíveis e vazios","targetElement":"Campo de entrada de Cidade","mode":"execute_plan","currentStep":1,"plan":[{"id":"1","description":"Preencher campo de Cidade com 'Rio de Janeiro'","action":"replaceText","type":"action","status":"pending","successCriteria":"'Rio de Janeiro' preenchido no campo de Cidade"},{"id":"2","description":"Clicar na opção 'Rio de Janeiro, RJ' no autocomplete","action":"click","type":"action","status":"pending","successCriteria":"Cidade confirmada"},{"id":"3","description":"Preencher campo de Bairro com 'Copacabana'","action":"replaceText","type":"action","status":"pending","successCriteria":"'Copacabana' preenchido no campo de Bairro"},{"id":"4","description":"Clicar no botão 'Confirmar Entrega'","action":"click","type":"action","status":"pending","successCriteria":"Formulário submetido"}],"commands":[{"type":"replaceText","data":{"text":"Rio de Janeiro","x":215,"y":340}}]}
 
 Example 7 (Estado Parcialmente Pronto - Não Refazer o que já está Satisfeito)
 User: pesquise por fones bluetooth na categoria eletrônicos
-Assistant: {"reply":"A categoria 'Eletrônicos' já está selecionada na página. Vou focar diretamente no campo de busca e digitar 'fones bluetooth'.","sceneDescription":"Loja com categoria Eletrônicos já ativa. Campo de pesquisa vazio no topo.","targetElement":"Campo de busca no topo da página","mode":"execute_plan","currentStep":1,"plan":[{"id":"1","description":"Clicar no campo de busca no topo","action":"click","type":"action","status":"pending","successCriteria":"Campo de busca focado"},{"id":"2","description":"Digitar 'fones bluetooth' e submeter","action":"replaceText","type":"action","status":"pending","successCriteria":"Resultados de fones carregados"}],"commands":[{"type":"click","data":{"x":520,"y":110}}]}`;
+Assistant: {"reply":"A categoria 'Eletrônicos' já está selecionada na página. Vou preencher diretamente o campo de busca com 'fones bluetooth'.","sceneDescription":"Loja com categoria Eletrônicos já ativa. Campo de pesquisa vazio no topo.","targetElement":"Campo de busca no topo da página","mode":"execute_plan","currentStep":1,"plan":[{"id":"1","description":"Preencher campo de busca com 'fones bluetooth' e submeter","action":"replaceText","type":"action","status":"pending","successCriteria":"Resultados de fones carregados"}],"commands":[{"type":"replaceText","data":{"text":"fones bluetooth","x":520,"y":110,"submit":true}}]}`;
 }
