@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { app, BrowserWindow, safeStorage, session } from 'electron';
+import { app, BrowserWindow, Menu, safeStorage, session } from 'electron';
 import type { Client } from 'chrome-remote-interface';
 import { BrowserManager } from './core/browser_manager';
 import { AIControl } from './ai/ai_control_mode';
@@ -283,18 +283,36 @@ async function createMainWindow(): Promise<void> {
       width: 1200,
       height: 800,
       fullscreenable: false,
-      title: 'Ybytu — AI-Powered Web Browser',
+      title: 'Aether — AI-Powered Web Browser',
       ...(isMac
         ? {
             titleBarStyle: 'hiddenInset', // Hide native title bar on macOS
             trafficLightPosition: { x: 20, y: 18 }, // Position macOS window controls cleanly inside sidebar header
           }
-        : {}),
+        : {
+            frame: false, // Frameless window on Linux/Windows
+            titleBarStyle: 'hidden',
+            autoHideMenuBar: true,
+          }),
       webPreferences: {
         preload: path.join(__dirname, 'preload.js'),
       },
     })
   );
+
+  // Remove Electron application menu bar on all platforms
+  try {
+    mainWindow.setMenu(null);
+    Menu.setApplicationMenu(null);
+  } catch {}
+
+  // Emit window maximize / unmaximize state to renderer
+  mainWindow.on('maximize', () => {
+    mainWindow?.webContents.send('window-maximized-changed', true);
+  });
+  mainWindow.on('unmaximize', () => {
+    mainWindow?.webContents.send('window-maximized-changed', false);
+  });
 
   // Impedir que scripts ou elementos coloquem a janela em fullscreen ou maximizem
   mainWindow.on('enter-html-full-screen', () => {

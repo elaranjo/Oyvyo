@@ -159,6 +159,12 @@ declare global {
             onCloseFind?: (callback: () => void) => () => void;
             onZoomChanged?: (callback: (state: any) => void) => () => void;
 
+            minimizeWindow?: () => Promise<{ success: boolean }>;
+            maximizeWindow?: () => Promise<{ success: boolean; isMaximized?: boolean }>;
+            closeWindow?: () => Promise<{ success: boolean }>;
+            isWindowMaximized?: () => Promise<{ isMaximized: boolean }>;
+            onWindowMaximizedChanged?: (callback: (isMaximized: boolean) => void) => () => void;
+
             platform: string;
             isMac: boolean;
         };

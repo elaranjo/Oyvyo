@@ -12,6 +12,7 @@ import { Omnibox } from './Omnibox';
 import { BookmarksManagerPanel } from './BookmarksManagerPanel';
 import { FindInPageBar } from './FindInPageBar';
 import { ZoomControls } from './ZoomControls';
+import WindowControls from './WindowControls';
 
 
 
@@ -620,6 +621,8 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
             </svg>
             <span>Agente Oyvyo</span>
           </button>
+
+          {!isMac && !isAgentOpen && <WindowControls />}
         </div>
       </header>
 

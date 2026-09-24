@@ -837,6 +837,49 @@ body {
   50% { opacity: 0.7; transform: scale(1.15); }
 }
 
+/* Windows & Linux Embedded Window Controls */
+.window-controls-container {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  margin-left: var(--space-1);
+  -webkit-app-region: no-drag;
+}
+
+.window-control-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  border-radius: 6px;
+  transition: all var(--motion-fast) var(--ease-standard);
+  -webkit-app-region: no-drag;
+}
+
+.window-control-btn:hover {
+  background: rgba(0, 0, 0, 0.07);
+  color: var(--fg);
+}
+
+.window-control-btn:active {
+  background: rgba(0, 0, 0, 0.14);
+}
+
+.window-control-btn--close:hover {
+  background: #e81123 !important;
+  color: #ffffff !important;
+}
+
+.window-control-btn--close:active {
+  background: #c50f1f !important;
+  color: #ffffff !important;
+}
+
 /* Viewport & Web Panes */
 .viewport-container {
   flex: 1;

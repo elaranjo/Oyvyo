@@ -558,4 +558,41 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     if (!payload?.requestId || typeof payload.approved !== 'boolean') return { success: false };
     return { success: sharedPermissionManager.resolve(payload.requestId, payload.approved) };
   });
+
+  // Window Control Handlers (Windows & Linux embedded titlebar buttons)
+  ipcMain.handle('window-minimize', async () => {
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) {
+      win.minimize();
+      return { success: true };
+    }
+    return { success: false };
+  });
+
+  ipcMain.handle('window-maximize', async () => {
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) {
+      if (win.isMaximized()) {
+        win.unmaximize();
+      } else {
+        win.maximize();
+      }
+      return { success: true, isMaximized: win.isMaximized() };
+    }
+    return { success: false };
+  });
+
+  ipcMain.handle('window-close', async () => {
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) {
+      win.close();
+      return { success: true };
+    }
+    return { success: false };
+  });
+
+  ipcMain.handle('window-is-maximized', async () => {
+    const win = getMainWindow();
+    return { isMaximized: win && !win.isDestroyed() ? win.isMaximized() : false };
+  });
 }

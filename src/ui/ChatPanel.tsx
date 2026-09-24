@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import Icon from './Icon';
+import WindowControls from './WindowControls';
 import { useTranslation } from './i18n';
 
 export interface ChatMessage {
@@ -113,17 +114,22 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
             </div>
           </div>
         </div>
-        <div className="agent-status-tag">
-          <span
-            style={{
-              width: 6,
-              height: 6,
-              borderRadius: '50%',
-              background: connectionStatus === 'open' ? 'var(--success)' : 'var(--warn)',
-              boxShadow: connectionStatus === 'open' ? '0 0 6px var(--success)' : 'none',
-            }}
-          />
-          <span>{connectionStatus === 'open' ? 'Online' : connectionStatus}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, WebkitAppRegion: 'no-drag' } as any}>
+          <div className="agent-status-tag">
+            <span
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: '50%',
+                background: connectionStatus === 'open' ? 'var(--success)' : 'var(--warn)',
+                boxShadow: connectionStatus === 'open' ? '0 0 6px var(--success)' : 'none',
+              }}
+            />
+            <span>{connectionStatus === 'open' ? 'Online' : connectionStatus}</span>
+          </div>
+          {(!window.electronBrowser?.isMac && (typeof navigator === 'undefined' || navigator.platform.toUpperCase().indexOf('MAC') < 0)) && (
+            <WindowControls />
+          )}
         </div>
       </div>
 
