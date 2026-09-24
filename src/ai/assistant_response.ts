@@ -1145,6 +1145,8 @@ async function executeCommands(
 
     summaries.push(summary);
     summary.finishedAt = Date.now();
+    const actionDuration = summary.finishedAt - (summary.startedAt ?? summary.finishedAt);
+    console.log(`[Timing] ⏱️ Action Execution (${command.type}): ${actionDuration}ms | Result: ${summary.result}`);
     summary.toolResult = {
       id: `tool-${attempt}-${index + 1}-${summary.startedAt}`,
       command,
@@ -1272,7 +1274,6 @@ export async function runAssistantInteraction(options: {
   let emptyCommandCount = 0;
   let lastScrollMetrics: ScrollMetrics | null = null;
   let hasLocalVisualGrounding = false;
-  const REPEAT_LIMIT = 2;
   const EMPTY_COMMAND_LIMIT = 3;
   let lastExecutedCommandSigs: Set<string> | null = null;
   const stepFailureCounts = new Map<number, number>();
@@ -1300,7 +1301,10 @@ export async function runAssistantInteraction(options: {
     let markedElements: any[] = [];
     if (!shouldRunVision && deps.pageUnderstanding) {
       try {
+        const domStart = Date.now();
         pageSnapshot = await deps.pageUnderstanding.capture();
+        const domDuration = Date.now() - domStart;
+        console.log(`[Timing] ⏱️ DOM Semantic Extraction: ${domDuration}ms`);
         if (pageSnapshot) {
           ctx += `${deps.pageUnderstanding.toContext(pageSnapshot)}\n`;
         }
@@ -1312,7 +1316,10 @@ export async function runAssistantInteraction(options: {
     const vp = (deps.actionAgent as any)?.visualPerception ?? (deps.localModels as any)?.visualPerception;
     if (!shouldRunVision && vp && typeof vp.markInteractiveElements === 'function') {
       try {
+        const vpStart = Date.now();
         markedElements = await vp.markInteractiveElements({ renderMarkers: false });
+        const vpDuration = Date.now() - vpStart;
+        console.log(`[Timing] ⏱️ Interactive Element Grounding: ${vpDuration}ms (${markedElements.length} elementos)`);
         if (Array.isArray(markedElements) && markedElements.length > 0) {
           ctx += '\n[CONTROLES INTERATIVOS IDENTIFICADOS NA PÁGINA (GROUNDING DIRETO)]:\nREGRA DE OURO PARA CLIQUES: Use SEMPRE {"type":"clickId","data":{"id":N}} com o ID abaixo para clicar no elemento com precisão:\n';
           markedElements.forEach((el: any) => {
@@ -1352,7 +1359,10 @@ REGRA OBRIGATÓRIA: Para fixar o valor digitado, você DEVE clicar na opção co
     if ((shouldRunVision || !hasRichDom) && useLocalModels) {
       try {
         console.log('[AssistantResponse] 👁️ Ativando percepção visual sob demanda (Qwen3-VL)...');
+        const visionStart = Date.now();
         const analysis = await localModels.analyzePageContent();
+        const visionDuration = Date.now() - visionStart;
+        console.log(`[Timing] ⏱️ Visual Perception (Qwen3-VL): ${visionDuration}ms`);
         if (analysis && (analysis.description || (Array.isArray(analysis.elements) && analysis.elements.length > 0))) {
           if (!scrollMetrics && analysis.scrollInfo) {
             scrollMetrics = analysis.scrollInfo;
@@ -1489,6 +1499,7 @@ REGRA OBRIGATÓRIA: Para fixar o valor digitado, você DEVE clicar na opção co
         console.warn('[AssistantResponse] ⚠️ Screenshot não disponível; modelo operando sem visão.');
       }
 
+      const llmStart = Date.now();
       if (ollamaClient.stream) {
         let streamed = '';
         for await (const event of ollamaClient.stream({
@@ -1523,6 +1534,8 @@ REGRA OBRIGATÓRIA: Para fixar o valor digitado, você DEVE clicar na opção co
           images: imagesToPass,
         });
       }
+      const llmDuration = Date.now() - llmStart;
+      console.log(`[Timing] ⏱️ LLM Provider (${providerName}/${model}): ${llmDuration}ms`);
       console.log(t('assistant_response.received'));
     } catch (ollamaError) {
       const errorMessage = ollamaError instanceof Error ? ollamaError.message : String(ollamaError);
@@ -1685,16 +1698,33 @@ REGRA OBRIGATÓRIA: Para fixar o valor digitado, você DEVE clicar na opção co
         }
       }
 
-      if (repeatCount >= REPEAT_LIMIT) {
+      // Apenas aborta por contagem se o Laya NÃO estiver presente (fallback legado de 3 tentativas)
+      // ou se atingir o limite máximo absoluto de segurança (6 repetições consecutivas sem progresso).
+      if (!deps.decisionGate && repeatCount >= 3) {
         console.log(
-          `[AssistantResponse] Modelo não avançou após ${REPEAT_LIMIT} repetições; abortando plano.`,
+          `[AssistantResponse] Modelo não avançou após 3 repetições (sem Laya ativo); abortando plano.`,
         );
         deps.progress?.({ type: 'aborted', reason: 'no-commands', raw: result.response });
         defaultChecklistStore.clear(checklistSessionId);
         localModels?.unpinActiveTask?.();
         return {
           raw: result.response,
-          reply: `${parsed.reply} (O modelo não conseguiu avançar para o próximo passo do plano após ${REPEAT_LIMIT} tentativas. Interrompi para não repetir ações.)`,
+          reply: `${parsed.reply} (O modelo não conseguiu avançar para o próximo passo do plano após 3 tentativas.)`,
+          parsed,
+          mode: 'parsed',
+          execution: allExecution,
+          success: false,
+        };
+      } else if (repeatCount >= 6) {
+        console.log(
+          `[AssistantResponse] Limite de segurança atingido (${repeatCount} repetições); abortando plano para evitar loop infinito.`,
+        );
+        deps.progress?.({ type: 'aborted', reason: 'no-commands', raw: result.response });
+        defaultChecklistStore.clear(checklistSessionId);
+        localModels?.unpinActiveTask?.();
+        return {
+          raw: result.response,
+          reply: `${parsed.reply} (O plano atingiu o limite de segurança de repetições consecutivas.)`,
           parsed,
           mode: 'parsed',
           execution: allExecution,
@@ -1703,18 +1733,24 @@ REGRA OBRIGATÓRIA: Para fixar o valor digitado, você DEVE clicar na opção co
       }
 
       console.log(
-        `[AssistantResponse] Modelo repetiu comandos já executados (${repeatCount}/${REPEAT_LIMIT}). Solicitando nova observação e estratégia para o passo ${completedSteps + 1}.`,
+        `[AssistantResponse] Modelo repetiu comandos já executados (${repeatCount}). Solicitando nova observação e estratégia para o passo ${completedSteps + 1}.`,
       );
       if (round < maxRounds) {
         round += 1;
         const pageCtx = await buildPageContextBlock(true);
         const nextStepDesc = activeSpec?.steps?.[completedSteps]?.description ? ` (${activeSpec.steps[completedSteps].description})` : '';
+
+        let repeatGuidance = 'ATENÇÃO: A ação anterior não alterou a página ou foi repetida. NÃO repita a mesma ação. Se você estava tentando submeter uma busca ou formulário, clique DIRETAMENTE no botão visível de pesquisa/confirmação usando clickId ou selecione uma das opções/links disponíveis na tela.';
+        if (pageCtx.includes('DROPDOWN DE AUTOCOMPLETE') || pageCtx.includes('opção de autocomplete')) {
+          repeatGuidance = '🚨 ATENÇÃO CRÍTICA (AUTOCOMPLETE/COMBOBOX): O dropdown com a lista de sugestões já está ABERTO na tela para o texto digitado! NÃO digite novamente no campo de texto. Você DEVE clicar em uma das opções sugeridas (ex: [ID N] opção de autocomplete) usando {"type":"clickId","data":{"id":N}} para confirmar a seleção antes de avançar para outros campos!';
+        }
+
         promptForAttempt = `${cleanedContinuationBase}
 
 [CONTINUAÇÃO DO PLANO — passo ${completedSteps + 1} de ${planSteps}${nextStepDesc}]
 Plano em execução: ${JSON.stringify(activeSpec?.steps ?? parsed.plan)}
 Passos 1..${completedSteps} já foram executados.
-ATENÇÃO: A ação anterior não alterou a página ou foi repetida. NÃO repita a mesma ação. Se você estava tentando submeter uma busca ou formulário, clique DIRETAMENTE no botão visível de pesquisa/confirmação usando clickId ou selecione uma das opções/links disponíveis na tela.
+${repeatGuidance}
 
 Estado atual da página (elementos re-marcados; IDs antigos não valem mais):
 ${pageCtx}

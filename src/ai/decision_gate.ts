@@ -289,6 +289,9 @@ export class DecisionGate {
     confidence?: number,
     latencyMs = 0,
   ): DecisionGateResult {
+    console.log(
+      `[Laya Decision] 🏛️ Gate: ${request.gate} | Branch: ${effectiveBranch}${proposedBranch ? ` (prop: ${proposedBranch})` : ''} | Applied: ${applied} | Reason: ${reason} | Conf: ${confidence !== undefined ? confidence.toFixed(2) : 'N/A'} (thresh: ${threshold}) | Latency: ${latencyMs}ms`,
+    );
     this.onEvent?.({ gate: request.gate, proposedBranch, effectiveBranch, confidence, threshold, latencyMs, model: response?.model, version: response?.version, applied, reason });
     return { effectiveBranch, proposedBranch, response, applied, reason };
   }

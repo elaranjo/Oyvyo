@@ -472,7 +472,7 @@ async function initialiseAgents(): Promise<void> {
     },
   });
   const decisionGate = new DecisionGate(layaDecisionClient, {
-    mode: settingsCache.laya?.mode ?? 'off',
+    mode: settingsCache.laya?.mode ?? 'active',
     thresholds: settingsCache.laya ? {
       'pre-execution': settingsCache.laya.thresholds.preExecution,
       'post-observation': settingsCache.laya.thresholds.postObservation,
