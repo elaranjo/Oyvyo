@@ -140,9 +140,7 @@ export const App: React.FC = () => {
     const next = !isAgentPanelOpen;
     setIsAgentPanelOpen(next);
     syncLayout(next, agentPanelWidth);
-    if (next && window.electronBrowser?.setChatOpen) {
-      window.electronBrowser.setChatOpen(true).catch(() => {});
-    }
+    window.electronBrowser?.setChatOpen?.(next).catch(() => {});
   }, [isAgentPanelOpen, agentPanelWidth, syncLayout]);
 
   const openSettings = useCallback((tab = 'tab-ai-models') => {

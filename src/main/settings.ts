@@ -22,7 +22,7 @@ export const DEFAULT_AGENT_SETTINGS: SettingsState = {
     planning: 'llama3.2',
   },
   laya: {
-    mode: 'off',
+    mode: 'active',
     checkpoint: 'laya-english',
     thresholds: { preExecution: 0.8, postObservation: 0.85, loopRecovery: 0.9 },
   },

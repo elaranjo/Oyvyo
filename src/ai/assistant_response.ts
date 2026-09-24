@@ -2071,12 +2071,74 @@ Assistant:`;
         continue;
       }
 
-      // Retries esgotados. Se ainda há passos pendentes, segue pro próximo
-      // avisando o modelo do que falhou; senão, falha a interação.
+      // Retries esgotados. Se houver DecisionGate, consulta Laya para escolher a melhor rota
+      if (deps.decisionGate) {
+        const stepRecoveryDecision = await deps.decisionGate.evaluate({
+          gate: 'loop-recovery',
+          state: sanitizeDecisionState({
+            currentStep: completedSteps + 1,
+            attempt,
+            maxAttempts,
+            summary,
+            planSteps,
+          }),
+          questions: {
+            control: {
+              type: 'choice',
+              instructions: 'The step exhausted direct retries. Choose the control-flow branch for recovery.',
+              options: {
+                request_replan: 'Replan the current step and remaining actions from fresh page evidence.',
+                escalate_to_visual: 'Switch to visual perception and coordinate grounding.',
+                retry: 'Retry with targeted prompt adjustments.',
+                observe_more: 'Capture another observation.',
+                abort: 'Safely abort if the task cannot proceed.',
+                defer: 'Continue with adaptive reconciliation.',
+              },
+            },
+          },
+          fallback: 'request_replan',
+          allowedBranches: ['request_replan', 'escalate_to_visual', 'retry', 'observe_more', 'abort', 'defer'],
+        });
+
+        if (stepRecoveryDecision.applied && stepRecoveryDecision.effectiveBranch === 'abort') {
+          defaultChecklistStore.clear(checklistSessionId);
+          localModels?.unpinActiveTask?.();
+          return {
+            raw: result.response,
+            reply: `${parsed.reply} (O árbitro de decisão Laya determinou o encerramento seguro após tentativas esgotadas. Motivo: ${summary})`,
+            parsed: {
+              ...parsed,
+              currentStep: completedSteps,
+              plan: activeSpec?.steps ?? parsed.plan,
+            },
+            mode: 'parsed',
+            execution: allExecution,
+            success: false,
+          };
+        }
+
+        if (stepRecoveryDecision.applied && stepRecoveryDecision.effectiveBranch === 'escalate_to_visual') {
+          console.log('[AssistantResponse] 👁️ Gate Laya determinou escalação para percepção visual (Qwen3-VL)');
+          forceVisualObservation = true;
+          attempt = 0;
+          const pageCtx = await buildPageContextBlock(true, true);
+          promptForAttempt = `${cleanedContinuationBase}\n\n[ESCALAÇÃO VISUAL LAYA — PASSO ${completedSteps + 1}]\nInspecione visualmente o screenshot da página e retorne um comando com coordenadas físicas exatas [x, y] para destravar a interação.\n\nEstado da página:\n${pageCtx}\n\nAssistant:`;
+          continue;
+        }
+
+        if (stepRecoveryDecision.applied && stepRecoveryDecision.effectiveBranch === 'request_replan' && round < maxRounds) {
+          round += 1;
+          attempt = 0;
+          const pageCtx = await buildPageContextBlock(true);
+          promptForAttempt = `${cleanedContinuationBase}\n\n[REPLANEJAMENTO FOCADO — Árbitro Laya solicitou reavaliação do passo ${completedSteps + 1}]\nA ação anterior encontrou um obstáculo (${summary}). Reavalie a página atual abaixo e emita uma ação ou decomponha a etapa em subtarefas para contornar o bloqueio:\n\n${pageCtx}\n\nAssistant:`;
+          continue;
+        }
+      }
+
       const stepFailures = (stepFailureCounts.get(completedSteps + 1) ?? 0) + 1;
       stepFailureCounts.set(completedSteps + 1, stepFailures);
 
-      if (isPlan && completedSteps < planSteps && round < maxRounds && stepFailures < 2) {
+      if (isPlan && completedSteps < planSteps && round < maxRounds && stepFailures < 3) {
         round += 1;
         deps.progress?.({ type: 'retry', reason: `Passo ${completedSteps + 1} falhou: ${summary}`, attempt: 1 });
         const pageCtx = await buildPageContextBlock(true);
@@ -2085,8 +2147,8 @@ Assistant:`;
 
 [CONTINUAÇÃO DO PLANO — passo ${completedSteps + 1} de ${planSteps}${nextStepDesc}]
 Plano em execução: ${JSON.stringify(activeSpec?.steps ?? parsed.plan)}
-O passo ${completedSteps + 1} falhou mesmo após ${maxAttempts} tentativas. Motivo: ${summary}
-Decida se deve tentar novamente esse passo de outra forma ou seguir adiante.
+O passo ${completedSteps + 1} encontrou um obstáculo: ${summary}
+Reavalie a interface e decida uma ação alternativa para contornar o obstáculo ou seguir adiante.
 
 Estado atual da página (elementos re-marcados para auxílio):
 ${pageCtx}
@@ -2225,6 +2287,57 @@ Assistant:`;
       }
 
       emptyCommandCount += 1;
+
+      if (emptyCommandCount >= 2 && deps.decisionGate) {
+        const emptyDecision = await deps.decisionGate.evaluate({
+          gate: 'loop-recovery',
+          state: sanitizeDecisionState({
+            currentStep: completedSteps + 1,
+            emptyCommandCount,
+            planSteps,
+            reply: parsed.reply?.slice(0, 300),
+            reason: 'O modelo retornou resposta conversacional sem emitir comandos executáveis no array commands.',
+          }),
+          questions: {
+            control: {
+              type: 'choice',
+              instructions: 'The model returned conversation without actions for a pending step. Choose the next control-flow branch.',
+              options: {
+                request_replan: 'Re-prompt with explicit instruction to return executable commands for the pending step.',
+                retry: 'Retry requesting commands for the step.',
+                observe_more: 'Capture a fresh observation.',
+                escalate_to_visual: 'Switch to visual perception.',
+                abort: 'Safely abort if the model cannot proceed.',
+                defer: 'Continue prompting with explicit instructions.',
+              },
+            },
+          },
+          fallback: 'request_replan',
+          allowedBranches: ['request_replan', 'retry', 'observe_more', 'escalate_to_visual', 'abort', 'defer'],
+        });
+
+        if (emptyDecision.applied && emptyDecision.effectiveBranch === 'abort') {
+          console.log('[AssistantResponse] 🛑 Laya determinou encerramento seguro após comandos vazios repetidos.');
+          deps.progress?.({ type: 'aborted', reason: 'no-commands', raw: result.response });
+          void deps.actionAgent?.setCursorLoading?.(false);
+          void deps.actionAgent?.scheduleCursorDismissal?.(5000);
+          defaultChecklistStore.clear(checklistSessionId);
+          localModels?.unpinActiveTask?.();
+          return {
+            raw: result.response,
+            reply: `${parsed.reply} (O árbitro de decisão Laya determinou o encerramento seguro pois nenhum comando de ação foi emitido.)`,
+            parsed: {
+              ...parsed,
+              currentStep: completedSteps,
+              plan: activeSpec?.steps ?? parsed.plan,
+            },
+            mode: 'parsed',
+            execution: allExecution,
+            success: false,
+          };
+        }
+      }
+
       if (emptyCommandCount > EMPTY_COMMAND_LIMIT) {
         console.log(
           `[AssistantResponse] Modelo não emitiu comandos para o passo ${completedSteps + 1}/${planSteps} após ${EMPTY_COMMAND_LIMIT} tentativas; abortando plano.`,
@@ -2272,9 +2385,11 @@ Assistant:`;
 Plano em execução: ${JSON.stringify(activeSpec?.steps ?? parsed.plan)}
 Passos 1..${completedSteps} já foram executados e CONFIRMADOS com sucesso. Não os repita.${scrollHint}
 
+ATENÇÃO: Você não incluiu ações no array "commands": []. Para executar este passo na página, retorne o JSON com os comandos executáveis (ex: {"type":"clickId","data":{"id":N}} ou {"type":"replaceText","data":{"id":N,"text":"..."}}).
+
 Estado atual da página (elementos re-marcados; IDs antigos não valem mais):
 ${pageCtx}
-Se o passo ${completedSteps + 1} não requer comandos (ex.: um resumo), confirme definindo currentStep=${completedSteps + 1} e coloque o texto no reply.
+Se o passo ${completedSteps + 1} não requer comandos (ex.: um resumo final), confirme definindo currentStep=${completedSteps + 1} e coloque o texto completo no reply. Caso contrário, forneça os comandos no array "commands".
 
 Assistant:`;
         attempt = 0;
