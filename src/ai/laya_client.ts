@@ -65,7 +65,7 @@ export class LayaDecisionClient implements DecisionClient {
   private readonly fetchImpl: typeof fetch;
   private readonly onProgress?: LayaClientOptions['onProgress'];
 
-  constructor(private readonly options: LayaClientOptions) {
+  constructor(private readonly options: LayaClientOptions = { cacheDir: '' }) {
     this.manifest = options.manifest ?? LAYA_ENGLISH_MANIFEST;
     validateLayaManifest(this.manifest);
     this.model = this.manifest.id;
@@ -105,7 +105,21 @@ export class LayaDecisionClient implements DecisionClient {
     return normalizeLayaResult(result as SystemOneResult<Record<string, Question>>, this.model, this.version, Date.now() - started);
   }
 
-  public async unload(): Promise<void> {
+  private isChatOpen = false;
+
+  public setChatOpen(open: boolean): void {
+    this.isChatOpen = open;
+  }
+
+  public isChatActive(): boolean {
+    return this.isChatOpen;
+  }
+
+  public async unload(force = false): Promise<void> {
+    if (this.isChatOpen && !force) {
+      console.log('[Laya] 🛑 Descarregamento ignorado: chat do agente está aberto.');
+      return;
+    }
     if (!this.engine) return;
     this.transition('unloading');
     await this.engine.close();

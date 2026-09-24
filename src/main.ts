@@ -856,12 +856,12 @@ async function bootstrap(): Promise<void> {
     );
   }
 
-  await createMainWindow();
-
   await initialiseAgents();
   if (!extensions) {
     throw new Error(t('error.failed_bootstrap_agents', undefined, settingsCache.language as any));
   }
+
+  await createMainWindow();
 
   if (process.env.YBYTU_ENABLE_LOCAL_WS === 'true') {
     bridge = new WebSocketBridge({ agent: extensions.actionAgent });
@@ -949,13 +949,13 @@ export async function shutdown(): Promise<void> {
   }
 
   if (extensions?.embeddedModels) {
-    await extensions.embeddedModels.unload().catch((error) => {
+    await extensions.embeddedModels.unload(true).catch((error) => {
       console.warn('[Main] Error unloading embedded models:', error);
     });
   }
 
   if (extensions?.layaDecisionClient) {
-    await extensions.layaDecisionClient.unload().catch((error) => {
+    await extensions.layaDecisionClient.unload(true).catch((error) => {
       console.warn('[Main] Error unloading Laya decision model:', error);
     });
   }

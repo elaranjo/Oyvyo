@@ -207,4 +207,17 @@ describe('typed decision contract', () => {
     expect(calls).toBe(2);
     await fs.rm(root, { recursive: true, force: true });
   });
+
+  it('preserves Laya in memory when chat is open and rejects normal unload', async () => {
+    const client = new LayaDecisionClient();
+    client.setChatOpen(true);
+    expect(client.isChatActive()).toBe(true);
+
+    await client.unload();
+    expect(client.isChatActive()).toBe(true);
+
+    client.setChatOpen(false);
+    expect(client.isChatActive()).toBe(false);
+    await expect(client.unload()).resolves.toBeUndefined();
+  });
 });

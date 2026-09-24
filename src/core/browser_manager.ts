@@ -433,6 +433,10 @@ export class BrowserManager {
     return this.client;
   }
 
+  public getClient(): Client | undefined {
+    return this.client;
+  }
+
   public async evaluate<T = unknown>(expression: string): Promise<T | undefined> {
     const client = await this.ensureConnection();
     if (!client) {

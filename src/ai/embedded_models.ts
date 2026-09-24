@@ -185,15 +185,31 @@ export class EmbeddedModels implements ModelClient {
       return;
     }
     this.inactivityTimer = setTimeout(() => {
+      if (this.isTaskActive || this.isChatOpen) {
+        console.log('[EmbeddedModels] 🛑 Inatividade atingida, mas chat/tarefa ativa. Mantendo modelo na RAM.');
+        return;
+      }
       console.log('[EmbeddedModels] ⏱️ 60s de inatividade atingidos. Descarregando modelo da RAM.');
       this.unload().catch((err) => console.warn('[EmbeddedModels] Erro ao descarregar por inatividade:', err));
     }, this.INACTIVITY_UNLOAD_MS);
   }
 
   /**
-   * Descarrega o modelo, contexto e sessão da memória RAM/VRAM.
+   * Retorna se a interface de chat está atualmente marcada como aberta.
    */
-  public async unload(): Promise<void> {
+  public isChatActive(): boolean {
+    return this.isChatOpen;
+  }
+
+  /**
+   * Descarrega o modelo, contexto e sessão da memória RAM/VRAM.
+   * Se o chat estiver aberto e force for false, o descarregamento é ignorado.
+   */
+  public async unload(force = false): Promise<void> {
+    if (this.isChatOpen && !force) {
+      console.log('[EmbeddedModels] 🛑 Descarregamento ignorado: chat do agente está aberto.');
+      return;
+    }
     if (this.inactivityTimer) {
       clearTimeout(this.inactivityTimer);
       this.inactivityTimer = null;

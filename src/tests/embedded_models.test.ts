@@ -134,4 +134,27 @@ describe('EmbeddedModels', () => {
     instance.unpinActiveTask();
     expect(instance.isReady).toBe(false);
   });
+
+  it('keeps model loaded when isChatOpen is true and rejects normal unload()', async () => {
+    const instance = makeInstance(os.tmpdir());
+    instance.setChatOpen(true);
+    expect(instance.isChatActive()).toBe(true);
+
+    // Unload normal deve ser ignorado enquanto chat aberto
+    await instance.unload();
+    expect(instance.isChatActive()).toBe(true);
+
+    // Unload forçado (como shutdown) deve prosseguir
+    await instance.unload(true);
+    expect(instance.isReady).toBe(false);
+  });
+
+  it('allows unloading when chat is closed', async () => {
+    const instance = makeInstance(os.tmpdir());
+    instance.setChatOpen(true);
+    instance.setChatOpen(false);
+    expect(instance.isChatActive()).toBe(false);
+
+    await expect(instance.unload()).resolves.toBeUndefined();
+  });
 });

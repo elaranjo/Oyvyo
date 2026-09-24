@@ -416,6 +416,7 @@ export const App: React.FC = () => {
 
     // Optimistically set busy state to lock UI immediately
     setAgentBusy(true);
+    window.electronBrowser?.setChatOpen?.(true).catch(() => {});
 
     if (window.electronBrowser?.sendChat) {
       try {
@@ -569,6 +570,7 @@ export const App: React.FC = () => {
     setIsPanelOpen(true);
     setPanelView('chat');
     syncLayout(true);
+    window.electronBrowser?.setChatOpen?.(true).catch(() => {});
   }, [syncLayout]);
 
   const openSettings = useCallback(() => {

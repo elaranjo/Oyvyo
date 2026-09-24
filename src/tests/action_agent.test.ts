@@ -517,4 +517,66 @@ describe('ActionAgent', () => {
     expect(evidence?.targetCoords).toEqual({ x: 120, y: 340 });
     expect(evidence?.detail).toContain('Physical CDP click dispatched at (120, 340)');
   });
+
+  it('prioritizes semantic AX Tree targeting over coordinates when axNodeId or role/name is provided', async () => {
+    const human = makeHumanInteractionMock();
+    const mockCdpClient = {
+      Accessibility: {
+        enable: vi.fn().mockResolvedValue({}),
+        getFullAXTree: vi.fn().mockResolvedValue({
+          nodes: [
+            {
+              nodeId: 'ax-submit',
+              role: { value: 'button' },
+              name: { value: 'Confirmar Pedido' },
+              backendDOMNodeId: 42,
+            },
+          ],
+        }),
+      },
+      DOM: {
+        enable: vi.fn().mockResolvedValue({}),
+        getBoxModel: vi.fn().mockResolvedValue({
+          model: {
+            content: [200, 300, 320, 300, 320, 340, 200, 340], // center: (260, 320)
+          },
+        }),
+      },
+      Input: {
+        dispatchMouseEvent: vi.fn().mockResolvedValue({}),
+      },
+    };
+
+    const browserManager = {
+      ensureConnection: vi.fn().mockResolvedValue(true),
+      getClient: vi.fn(() => mockCdpClient),
+      evaluate: vi.fn().mockResolvedValue(null),
+    };
+
+    const agent = new ActionAgent({
+      aiControl: makeMockAIControl() as never,
+      humanInteraction: human as never,
+      browserManager: browserManager as never,
+    });
+
+    await agent.execute({
+      type: 'click',
+      data: {
+        role: 'button',
+        name: 'Confirmar Pedido',
+      },
+    });
+
+    const evidence = agent.getLastEvidence();
+    expect(evidence?.kind).toBe('cdp');
+    expect(evidence?.detail).toContain('Semantic AX Tree click dispatched');
+    expect(evidence?.targetCoords).toEqual({ x: 260, y: 320 });
+    // CDP Input dispatch was used directly without humanInteraction.click physical mouse move
+    expect(mockCdpClient.Input.dispatchMouseEvent).toHaveBeenCalledWith({
+      type: 'mouseMoved',
+      x: 260,
+      y: 320,
+    });
+  });
 });
+

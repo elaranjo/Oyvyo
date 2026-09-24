@@ -41,8 +41,30 @@ export interface IpcDeps {
 }
 
 
+// Ciclo de vida dos modelos vinculado à abertura/fechamento do chat
+let activeChatCooldownTimer: NodeJS.Timeout | null = null;
+let isCurrentChatOpen = false;
+let currentGetExtensions: (() => AgentExtensions | null) | null = null;
+const CHAT_COOLDOWN_MS = 60_000;
+
+export function syncAgentChatOpenState(isOpen: boolean, extensions?: AgentExtensions | null): void {
+  isCurrentChatOpen = isOpen;
+  const ext = extensions ?? currentGetExtensions?.() ?? null;
+  if (ext) {
+    ext.embeddedModels?.setChatOpen(isOpen);
+    ext.localModels?.setChatOpen?.(isOpen);
+    ext.layaDecisionClient?.setChatOpen?.(isOpen);
+  }
+  if (isOpen && activeChatCooldownTimer) {
+    clearTimeout(activeChatCooldownTimer);
+    activeChatCooldownTimer = null;
+    console.log('[Main/IPC] 💬 Chat do agente reaberto. Cooldown de descarregamento cancelado.');
+  }
+}
+
 export function registerIpcHandlers(deps: IpcDeps): void {
   const { getMainWindow, getExtensions, getBrowserManager } = deps;
+  currentGetExtensions = getExtensions;
   sharedPermissionManager.setRequestHandler((request) => getMainWindow()?.webContents.send('agent-permission-request', request));
 
   // IPC handlers for tab management
@@ -247,38 +269,26 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     return { success: true, state: laya.lifecycle };
   });
 
-  // Ciclo de vida dos modelos vinculado à abertura/fechamento do chat
-  let chatCooldownTimer: NodeJS.Timeout | null = null;
-  const CHAT_COOLDOWN_MS = 60_000;
-
   ipcMain.handle('agent-chat-open-state', async (event, isOpen: boolean) => {
     const mainWindow = getMainWindow();
-    if (!mainWindow || !validateIpcSender(event.sender, mainWindow.webContents.id)) {
+    if (mainWindow && !validateIpcSender(event.sender, mainWindow.webContents.id)) {
+      console.warn('[Main/IPC] Sender não autorizado para agent-chat-open-state:', event.sender?.id);
       return { success: false, error: 'UNAUTHORIZED_SENDER' };
     }
 
     const extensions = getExtensions();
-    if (!extensions) return { success: true };
-
-    extensions.embeddedModels?.setChatOpen(isOpen);
-    extensions.localModels?.setChatOpen?.(isOpen);
+    syncAgentChatOpenState(isOpen, extensions);
 
     if (isOpen) {
-      if (chatCooldownTimer) {
-        clearTimeout(chatCooldownTimer);
-        chatCooldownTimer = null;
-        console.log('[Main/IPC] 💬 Chat do agente reaberto. Cooldown de descarregamento cancelado.');
-      }
-
       console.log('[Main/IPC] 🚀 Chat aberto: aquecendo modelos em background (Qwen3-VL & Laya)...');
 
-      if (extensions.embeddedModels) {
+      if (extensions?.embeddedModels) {
         extensions.embeddedModels.ensureReady().catch((err) => {
           console.warn('[Main/IPC] Aviso ao pré-aquecer Qwen3-VL:', err);
         });
       }
 
-      if (extensions.layaDecisionClient) {
+      if (extensions?.layaDecisionClient) {
         extensions.layaDecisionClient.prepare().catch((err) => {
           console.warn('[Main/IPC] Aviso ao pré-aquecer Laya:', err);
         });
@@ -286,15 +296,19 @@ export function registerIpcHandlers(deps: IpcDeps): void {
 
       return { success: true, state: 'warming' };
     } else {
-      if (chatCooldownTimer) {
-        clearTimeout(chatCooldownTimer);
+      if (activeChatCooldownTimer) {
+        clearTimeout(activeChatCooldownTimer);
       }
       console.log('[Main/IPC] 💬 Chat fechado: iniciando cooldown de 60s para descarregar modelos.');
-      chatCooldownTimer = setTimeout(async () => {
-        chatCooldownTimer = null;
+      activeChatCooldownTimer = setTimeout(async () => {
+        activeChatCooldownTimer = null;
+        if (isCurrentChatOpen) {
+          console.log('[Main/IPC] 🛑 Descarregamento abortado: chat reaberto durante o cooldown.');
+          return;
+        }
         console.log('[Main/IPC] ⏱️ 60s de chat fechado atingidos. Descarregando modelos da memória...');
         try {
-          if (extensions.embeddedModels) {
+          if (extensions?.embeddedModels) {
             await extensions.embeddedModels.unload();
           }
         } catch (err) {
@@ -302,7 +316,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         }
 
         try {
-          if (extensions.layaDecisionClient) {
+          if (extensions?.layaDecisionClient) {
             await extensions.layaDecisionClient.unload();
           }
         } catch (err) {

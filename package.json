@@ -19,6 +19,7 @@
     "generate:icons": "ts-node src/scripts/generate_icons.ts",
     "watch:icons": "ts-node src/scripts/watch_icons.ts",
     "build:ui": "npm run copy:ui && esbuild src/ui/index.tsx --bundle --outfile=dist/ui/bundle.js --format=esm --loader:.ts=ts --loader:.tsx=tsx --loader:.css=css --sourcemap",
+    "build:native": "cargo build --manifest-path crates/ybytu-core/Cargo.toml --release && ts-node src/scripts/copy_native_addon.ts",
     "typecheck": "tsc --noEmit",
     "build": "npm run clean && npm run build:ui && tsc -p tsconfig.json && npm run generate:icons",
     "dev:backend": "tsc --watch --preserveWatchOutput & electron .",

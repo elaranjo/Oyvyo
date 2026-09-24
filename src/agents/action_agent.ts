@@ -4,6 +4,8 @@ import { HumanInteraction } from '../ai/human_interaction';
 import type { BrowserManager } from '../core/browser_manager';
 import type { VisualPerceptionLayer } from '../ai/visual_perception';
 import { ActionQueue, type ActionQueueSnapshot } from './action_queue';
+import { AccessibilityTreeExtractor, type AXNodeSnapshot } from '../ai/accessibility_tree';
+import { CdpInputDispatcher } from '../ai/cdp_input';
 import { t } from '../i18n/i18n';
 
 export type ActionCommand =
@@ -13,6 +15,9 @@ export type ActionCommand =
       x?: number;
       y?: number;
       id?: number;
+      axNodeId?: string;
+      role?: string;
+      name?: string;
       button?: 'left' | 'right' | 'middle';
       selector?: string;
       sensitive?: boolean;
@@ -65,6 +70,7 @@ export type ActionCommand =
     type: 'replaceText';
     data: {
       id?: number;
+      axNodeId?: string;
       text: string;
       submit?: boolean;
       x?: number;
@@ -75,6 +81,7 @@ export type ActionCommand =
     type: 'type';
     data: {
       id?: number;
+      axNodeId?: string;
       text: string;
       submit?: boolean;
       x?: number;
@@ -154,6 +161,8 @@ export class ActionAgent {
   private readonly publishStatus?: (payload: ActionAgentStatusPayload) => void;
   private pointerPosition = { x: 0, y: 0 };
   private readonly actionQueue: ActionQueue;
+  public readonly accessibilityExtractor: AccessibilityTreeExtractor = new AccessibilityTreeExtractor();
+  public readonly cdpInputDispatcher: CdpInputDispatcher = new CdpInputDispatcher();
   private lastAction?: string;
   private lastQueueSnapshot?: ActionQueueSnapshot;
   private lastEvidence?: { kind: 'cdp' | 'dom'; detail: string; targetCoords?: { x: number; y: number } };
@@ -363,10 +372,42 @@ export class ActionAgent {
       }
 
       case 'click': {
-        const { x, y, button = 'left', selector, id } = command.data;
+        const { x, y, button = 'left', selector, id, axNodeId, role, name } = command.data;
 
         if (selector) {
           throw new Error(`Selector-based clicking is forbidden in Visual Mode: ${selector}`);
+        }
+
+        // 1. Resolução Semântica Primária via Árvore de Acessibilidade (AX Tree)
+        const cdpClient = typeof this.browserManager?.getClient === 'function'
+          ? this.browserManager.getClient()
+          : undefined;
+        if (cdpClient && (axNodeId || (role && name))) {
+          try {
+            const tree = await this.accessibilityExtractor.extractTree(cdpClient);
+            let targetNode: AXNodeSnapshot | undefined;
+            if (axNodeId) {
+              const actionable = this.accessibilityExtractor.flattenActionableNodes(tree);
+              targetNode = actionable.find((n) => n.nodeId === axNodeId);
+            } else if (role && name) {
+              targetNode = this.accessibilityExtractor.findNodeByRoleAndName(tree, role, name);
+            }
+
+            if (targetNode && (targetNode.center || targetNode.bounds)) {
+              const result = await this.cdpInputDispatcher.clickNode(cdpClient, targetNode, { button });
+              this.pointerPosition = { x: result.x, y: result.y };
+              this.lastEvidence = {
+                kind: 'cdp',
+                detail: `Semantic AX Tree click dispatched on [${targetNode.role} "${targetNode.name || ''}"] at (${result.x}, ${result.y})`,
+                targetCoords: { x: result.x, y: result.y },
+              };
+              await this.invalidateCoordinates();
+              await new Promise((resolve) => setTimeout(resolve, 200));
+              break;
+            }
+          } catch (err) {
+            console.warn('[ActionAgent] Semantic AX Tree click fallback to visual:', err);
+          }
         }
 
         let targetX: number;
@@ -490,9 +531,9 @@ export class ActionAgent {
       }
 
       case 'replaceText': {
-        const { text, submit, id, x, y } = command.data;
-        console.log(`[ActionAgent] Replacing text with "${text}" (submit: ${submit}${id !== undefined ? `, id: ${id}` : ''}${x !== undefined && y !== undefined ? `, at: (${x}, ${y})` : ''}) via CDP`);
-        const focused = await this.ensureEditableFocus(id, { x, y });
+        const { text, submit, id, x, y, axNodeId } = command.data;
+        console.log(`[ActionAgent] Replacing text with "${text}" (submit: ${submit}${id !== undefined ? `, id: ${id}` : ''}${axNodeId ? `, axNodeId: ${axNodeId}` : ''}${x !== undefined && y !== undefined ? `, at: (${x}, ${y})` : ''}) via CDP`);
+        const focused = await this.ensureEditableFocus(id, { x, y }, axNodeId);
         if (!focused) {
           throw new Error('[ActionAgent] No editable element available for text input');
         }
@@ -508,9 +549,9 @@ export class ActionAgent {
       }
 
       case 'type': {
-        const { text, submit, id, x, y } = command.data;
-        console.log(`[ActionAgent] Typing "${text}" (submit: ${submit}${id !== undefined ? `, id: ${id}` : ''}${x !== undefined && y !== undefined ? `, at: (${x}, ${y})` : ''}) via CDP`);
-        const focused = await this.ensureEditableFocus(id, { x, y });
+        const { text, submit, id, x, y, axNodeId } = command.data;
+        console.log(`[ActionAgent] Typing "${text}" (submit: ${submit}${id !== undefined ? `, id: ${id}` : ''}${axNodeId ? `, axNodeId: ${axNodeId}` : ''}${x !== undefined && y !== undefined ? `, at: (${x}, ${y})` : ''}) via CDP`);
+        const focused = await this.ensureEditableFocus(id, { x, y }, axNodeId);
         if (!focused) {
           throw new Error('[ActionAgent] No editable element available for text input');
         }
@@ -617,7 +658,27 @@ export class ActionAgent {
     this.emitStatus();
   }
 
-  private async ensureEditableFocus(id?: number, coords?: { x?: number; y?: number }): Promise<boolean> {
+  private async ensureEditableFocus(id?: number, coords?: { x?: number; y?: number }, axNodeId?: string): Promise<boolean> {
+    if (axNodeId && this.browserManager) {
+      const cdpClient = typeof this.browserManager.getClient === 'function'
+        ? this.browserManager.getClient()
+        : undefined;
+      if (cdpClient) {
+        try {
+          const tree = await this.accessibilityExtractor.extractTree(cdpClient);
+          const actionable = this.accessibilityExtractor.flattenActionableNodes(tree);
+          const targetNode = actionable.find((n) => n.nodeId === axNodeId);
+          if (targetNode && (targetNode.center || targetNode.bounds)) {
+            const res = await this.cdpInputDispatcher.clickNode(cdpClient, targetNode);
+            this.pointerPosition = { x: res.x, y: res.y };
+            return true;
+          }
+        } catch (err) {
+          console.warn('[ActionAgent] Semantic AX Tree focus fallback to coordinates:', err);
+        }
+      }
+    }
+
     if (typeof coords?.x === 'number' && typeof coords?.y === 'number') {
       let targetX = coords.x;
       let targetY = coords.y;

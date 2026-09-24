@@ -14,6 +14,7 @@ import type { WebSocketBridge } from '../ai/websocket_bridge';
 import { evaluatePermission, sharedPermissionManager } from '../agents/agent_permissions';
 import { buildAgentContext } from '../agents/context_builder';
 import { isProtectedAuthUrl } from '../security/protected_auth';
+import { syncAgentChatOpenState } from './ipc';
 
 export interface ChatRuntime {
   getExtensions: () => AgentExtensions | null;
@@ -69,6 +70,9 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
   if (extensions.isBusy) {
     return { success: false, error: t('error.agent_busy', undefined, settingsCache.language as any) };
   }
+
+  // Notifica o backend imediatamente de que o chat está ativo, cancelando cooldown e mantendo os modelos carregados
+  syncAgentChatOpenState(true, extensions);
 
   extensions.isBusy = true;
   chatRuntime.lockWindow?.();
