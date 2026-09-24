@@ -137,14 +137,13 @@ export const App: React.FC = () => {
   }, []);
 
   const toggleAgentPanel = useCallback(() => {
-    if (agentBusy) return;
     const next = !isAgentPanelOpen;
     setIsAgentPanelOpen(next);
     syncLayout(next, agentPanelWidth);
     if (next && window.electronBrowser?.setChatOpen) {
       window.electronBrowser.setChatOpen(true).catch(() => {});
     }
-  }, [agentBusy, isAgentPanelOpen, agentPanelWidth, syncLayout]);
+  }, [isAgentPanelOpen, agentPanelWidth, syncLayout]);
 
   const openSettings = useCallback((tab = 'tab-ai-models') => {
     setSettingsActiveTab(tab);
@@ -523,7 +522,7 @@ export const App: React.FC = () => {
         <main className="browser-canvas">
           <NativeBrowserView
             onNavigate={handleNavigate}
-            isLocked={agentBusy}
+            isLocked={false}
             cdpConnected={cdpConnected}
             isSidebarCollapsed={isSidebarCollapsed}
             onToggleSidebar={toggleSidebar}
