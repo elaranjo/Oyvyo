@@ -1320,11 +1320,20 @@ export async function runAssistantInteraction(options: {
             const rawLabel = (el.text && String(el.text) !== String(markerId) ? el.text : '') || el.ariaLabel || el.placeholder || el.name || '';
             const label = rawLabel ? ` "${rawLabel.slice(0, 60)}"` : '';
             const coords = el.location ? ` em (x: ${Math.round(el.location.x + el.location.width / 2)}, y: ${Math.round(el.location.y + el.location.height / 2)})` : (el.center ? ` em (x: ${Math.round(el.center.x)}, y: ${Math.round(el.center.y)})` : '');
-            const kind = el.editable ? 'campo editável' : (el.role === 'button' || el.type === 'button' || el.semanticHint === 'submit' ? 'botão' : (el.role === 'link' || el.type === 'a' ? 'link' : 'controle'));
+            const kind = el.editable ? 'campo editável' : (el.role === 'button' || el.type === 'button' || el.semanticHint === 'submit' ? 'botão' : (el.role === 'link' || el.type === 'a' ? 'link' : (el.semanticHint === 'combobox-option' || el.role === 'option' ? 'opção de autocomplete' : 'controle')));
             const state = [el.editable ? 'editável' : '', el.disabled ? 'desabilitado' : ''].filter(Boolean).join(', ');
             const stateStr = state ? ` [${state}]` : '';
             ctx += `- [ID ${Number.isInteger(markerId) ? markerId : '?'}] ${kind}${label}${coords}${stateStr}\n`;
           });
+
+          const hasOpenOptions = markedElements.some(
+            (el: any) => el.semanticHint === 'combobox-option' || el.role === 'option' || (el.role === 'listbox' && el.text)
+          );
+          if (hasOpenOptions) {
+            ctx += `\n[⚠️ DROPDOWN DE AUTOCOMPLETE / SUGESTÕES ABERTO NA TELA]:
+Existem opções de seleção abertas na lista acima (ex: aeroportos ou cidades).
+REGRA OBRIGATÓRIA: Para fixar o valor digitado, você DEVE clicar na opção correspondente usando {"type":"clickId","data":{"id":N}} antes de avançar para outros campos!\n`;
+          }
         }
       } catch (error) {
         console.warn('[AssistantResponse] Falha ao marcar elementos interativos:', error);
@@ -1563,9 +1572,9 @@ export async function runAssistantInteraction(options: {
       planSteps = parsed.plan.length;
       maxRounds = Math.max(35, planSteps * 3);
     } else if (activeSpec && Array.isArray(parsed.plan) && parsed.plan.length > 0) {
-      // Replanejamento dinâmico ou atualização de Spec:
+      // Replanejamento dinâmico ocorre APENAS quando explicitamente solicitado (replan: true)
+      // evitando que o modelo descarte ou trunque o plano mestre a cada turno normal.
       const isExplicitReplan = Boolean(parsed.replan);
-      const isFullPlan = parsed.plan.length > completedSteps && !isExplicitReplan;
 
       if (isExplicitReplan && completedSteps > 0) {
         // Replanejamento de passos restantes / sub-tarefas da etapa atual:
@@ -1588,34 +1597,6 @@ export async function runAssistantInteraction(options: {
         repeatCount = 0;
         lastExecutedCommandSigs = null;
         console.log(`[AssistantResponse] 🔄 Replanejamento global explícito iniciado (${planSteps} passos).`);
-      } else if (parsed.plan.length === planSteps && completedSteps > 0) {
-        // Preserva os passos já concluídos intactos e atualiza apenas os passos restantes
-        activeSpec.steps = [
-          ...activeSpec.steps.slice(0, completedSteps),
-          ...parsed.plan.slice(completedSteps),
-        ];
-      } else if (isFullPlan) {
-        // O modelo enviou o plano completo atualizado com tamanho diferente:
-        activeSpec.steps = [
-          ...activeSpec.steps.slice(0, completedSteps),
-          ...parsed.plan.slice(completedSteps),
-        ];
-        planSteps = activeSpec.steps.length;
-        maxRounds = Math.max(35, planSteps * 3);
-        repeatCount = 0;
-        lastExecutedCommandSigs = null;
-      } else if (parsed.plan.length < planSteps && completedSteps > 0) {
-        // O modelo enviou novos sub-passos restantes para a etapa atual:
-        activeSpec.steps = replanRemainingSteps(
-          activeSpec.steps as SpecStep[],
-          completedSteps,
-          parsed.plan as SpecStep[],
-        ) as PlanStep[];
-        planSteps = activeSpec.steps.length;
-        console.log(`[AssistantResponse] 🔄 Replanejamento dinâmico de passos restantes assimilado: ${planSteps} passos totais (${completedSteps} concluídos, ${planSteps - completedSteps} restantes).`);
-        maxRounds = Math.max(35, planSteps * 3);
-        repeatCount = 0;
-        lastExecutedCommandSigs = null;
       }
       persistChecklist();
     }
