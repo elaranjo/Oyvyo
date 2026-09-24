@@ -654,8 +654,8 @@ async function verifyCommand(
             };
           } else {
             verification = {
-              outcome: 'inconclusive',
-              detail: `[Visual Critic Qwen3-VL] Não confirmado visualmente: ${visualCheck.observation}`,
+              outcome: 'failed',
+              detail: `[Visual Critic Qwen3-VL] Não confirmado: ${visualCheck.observation}`,
             };
           }
         }

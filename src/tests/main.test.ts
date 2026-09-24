@@ -153,7 +153,7 @@ describe('settings.coerceSettings', () => {
     expect(result!.provider).toBe('ollama');
     expect(result!.language).toBe('pt-BR');
     expect(result!.models.controller).toBe('m1');
-    expect(result!.laya).toMatchObject({ mode: 'off', checkpoint: 'laya-english' });
+    expect(result!.laya).toMatchObject({ mode: 'active', checkpoint: 'laya-english' });
   });
 
   it('accepts Laya shadow settings and rejects invalid thresholds', () => {
