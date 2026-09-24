@@ -165,42 +165,105 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           </div>
         )}
 
-        {/* Task Queue Card (Active plan steps) */}
-        {activePlanMessage?.plan && activePlanMessage.plan.length > 0 && (
-          <div className="task-queue-card">
-            <div className="task-queue-header">
-              <span>Fila de Ações do Agente</span>
-              <span style={{ fontSize: 11, color: 'var(--accent)', fontWeight: 600 }}>
-                {activePlanMessage.plan.filter((s) => s.status === 'completed').length} de {activePlanMessage.plan.length}
-              </span>
-            </div>
-            <div className="task-steps">
-              {activePlanMessage.plan.map((step, idx) => (
-                <div key={step.id || idx} className="task-step">
-                  <div
-                    className={`step-icon ${
-                      step.status === 'completed'
-                        ? 'done'
-                        : step.status === 'in_progress'
-                        ? 'running'
-                        : 'pending'
-                    }`}
-                  >
-                    {step.status === 'completed' ? '✓' : step.status === 'in_progress' ? '⟳' : idx + 1}
-                  </div>
-                  <div>
-                    <strong style={{ color: step.status === 'in_progress' ? 'var(--accent)' : 'var(--fg)' }}>
-                      {step.description}
-                    </strong>
-                    {step.result && (
-                      <div style={{ color: 'var(--muted)', fontSize: 11 }}>{step.result}</div>
-                    )}
-                  </div>
+        {/* Goals Summary Card (Active plan goals) */}
+        {activePlanMessage?.plan && activePlanMessage.plan.length > 0 && (() => {
+          const totalGoals = activePlanMessage.plan.length;
+          const completedGoals = activePlanMessage.plan.filter((s) => s.status === 'completed').length;
+          const isAllCompleted = completedGoals === totalGoals && totalGoals > 0;
+          const progressPercent = Math.round((completedGoals / totalGoals) * 100);
+
+          return (
+            <div className="task-queue-card goals-summary-card">
+              <div className="task-queue-header">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ color: 'var(--accent)' }}>
+                    <circle cx="12" cy="12" r="10" />
+                    <circle cx="12" cy="12" r="6" />
+                    <circle cx="12" cy="12" r="2" />
+                  </svg>
+                  <span style={{ fontWeight: 600 }}>{t('chat.goals.title')}</span>
                 </div>
-              ))}
+                <span
+                  style={{
+                    fontSize: 11,
+                    color: isAllCompleted ? 'var(--success)' : 'var(--accent)',
+                    fontWeight: 600,
+                    background: isAllCompleted ? 'var(--success-soft)' : 'var(--accent-soft)',
+                    padding: '2px 8px',
+                    borderRadius: '12px',
+                  }}
+                >
+                  {isAllCompleted
+                    ? t('chat.goals.allCompleted')
+                    : t('chat.goals.progress', { completed: completedGoals, total: totalGoals })}
+                </span>
+              </div>
+
+              {/* Progress bar line */}
+              <div style={{ width: '100%', height: 3, background: 'rgba(0,0,0,0.06)', borderRadius: 2, overflow: 'hidden' }}>
+                <div
+                  style={{
+                    width: `${progressPercent}%`,
+                    height: '100%',
+                    background: isAllCompleted ? 'var(--success)' : 'var(--accent)',
+                    transition: 'width 0.3s ease',
+                  }}
+                />
+              </div>
+
+              <div className="task-steps">
+                {activePlanMessage.plan.map((step, idx) => (
+                  <div key={step.id || idx} className="task-step">
+                    <div
+                      className={`step-icon ${
+                        step.status === 'completed'
+                          ? 'done'
+                          : step.status === 'in_progress'
+                          ? 'running'
+                          : step.status === 'failed'
+                          ? 'failed'
+                          : 'pending'
+                      }`}
+                    >
+                      {step.status === 'completed' ? (
+                        '✓'
+                      ) : step.status === 'in_progress' ? (
+                        '⟳'
+                      ) : step.status === 'failed' ? (
+                        '✕'
+                      ) : (
+                        idx + 1
+                      )}
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div
+                        style={{
+                          fontSize: '12px',
+                          fontWeight: step.status === 'in_progress' ? 600 : 500,
+                          color:
+                            step.status === 'in_progress'
+                              ? 'var(--accent)'
+                              : step.status === 'completed'
+                              ? 'var(--fg-2)'
+                              : 'var(--fg)',
+                          textDecoration: step.status === 'completed' ? 'line-through' : 'none',
+                          opacity: step.status === 'completed' ? 0.8 : 1,
+                        }}
+                      >
+                        {step.description}
+                      </div>
+                      {step.result && step.status === 'completed' && (
+                        <div style={{ color: 'var(--success)', fontSize: 11, marginTop: 2, fontWeight: 500 }}>
+                          {step.result}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Thought Stream (Reasoning log) */}
         {lastThinking && (

@@ -1196,7 +1196,7 @@ export async function runAssistantInteraction(options: {
     .replace(/\n+Assistant:\s*$/i, '')
     .trim();
   const maxAttempts = 4; // retries dentro de um mesmo passo do plano
-  const maxRounds = 15; // limite de passos/re-consultas por interação
+  let maxRounds = 35; // limite generoso e adaptativo de passos/re-consultas por interação
 
   // Usar modelos locais se disponíveis
   const useLocalModels = localModels && deps.browserManager;
@@ -1250,6 +1250,7 @@ export async function runAssistantInteraction(options: {
       goal: restoredSpec.goal,
     };
     planSteps = activeSpec.steps.length;
+    maxRounds = Math.max(35, planSteps * 3);
     console.log(`[AssistantResponse] 📋 Checklist recuperado do storage (${planSteps} passos, passo atual: ${completedSteps + 1})`);
   } else if (restoredSpec && !isMatchingGoal) {
     defaultChecklistStore.clear(checklistSessionId);
@@ -1272,7 +1273,7 @@ export async function runAssistantInteraction(options: {
   let hasLocalVisualGrounding = false;
   const REPEAT_LIMIT = 2;
   const EMPTY_COMMAND_LIMIT = 3;
-  const executedCommandSigs = new Set<string>();
+  let lastExecutedCommandSigs: Set<string> | null = null;
   const stepFailureCounts = new Map<number, number>();
 
   const promptWantsVision = /\b(imagem|foto|gráfico|grafico|figura|canvas|desenho|print|printscreen|screenshot|leia a imagem)\b/i.test(prompt);
@@ -1537,6 +1538,7 @@ export async function runAssistantInteraction(options: {
         steps: parsed.plan,
       };
       planSteps = parsed.plan.length;
+      maxRounds = Math.max(35, planSteps * 3);
     } else if (activeSpec && Array.isArray(parsed.plan) && parsed.plan.length > 0) {
       // Replanejamento dinâmico ou atualização de Spec:
       const isExplicitReplan = Boolean(parsed.replan);
@@ -1551,6 +1553,9 @@ export async function runAssistantInteraction(options: {
           ...parsed.plan.slice(completedSteps),
         ];
         planSteps = activeSpec.steps.length;
+        maxRounds = Math.max(35, planSteps * 3);
+        repeatCount = 0;
+        lastExecutedCommandSigs = null;
       } else if (isExplicitReplan || (parsed.plan.length < planSteps && completedSteps > 0)) {
         // O modelo enviou explicitamente novos passos restantes:
         activeSpec.steps = replanRemainingSteps(
@@ -1560,9 +1565,9 @@ export async function runAssistantInteraction(options: {
         ) as PlanStep[];
         planSteps = activeSpec.steps.length;
         console.log(`[AssistantResponse] 🔄 Replanejamento dinâmico assimilado: ${planSteps} passos totais (${completedSteps} concluídos, ${planSteps - completedSteps} novos restantes).`);
-      } else if (parsed.plan.length >= planSteps) {
-        activeSpec.steps = parsed.plan;
-        planSteps = activeSpec.steps.length;
+        maxRounds = Math.max(35, planSteps * 3);
+        repeatCount = 0;
+        lastExecutedCommandSigs = null;
       }
       persistChecklist();
     }
@@ -1580,28 +1585,24 @@ export async function runAssistantInteraction(options: {
     );
     if (isPlan && planSteps === 0 && Array.isArray(parsed.plan)) {
       planSteps = parsed.plan.length;
+      maxRounds = Math.max(35, planSteps * 3);
     }
     const pendingWork = isPlan && completedSteps < planSteps;
     // `currentStep` do modelo é 1-based; -1 quando omitido (não confiável).
     const modelStep = parsed.currentStep > 0 ? parsed.currentStep : -1;
 
-    // GUARD_REPEAT: detecta repetição por CONTEÚDO (comandos idênticos já
-    // executados com sucesso), não por `currentStep` — o modelo (ex.: gemma)
-    // não incrementa `currentStep` de forma confiável, causando falso positivo.
-    // NÃO re-executamos comandos repetidos.
+    // GUARD_REPEAT: detecta repetição estagnada CONSECUTIVA (comandos idênticos aos
+    // da tentativa imediatamente anterior que não surtiram efeito na página).
+    // Não bloqueia ações legítimas necessárias em replanejamentos ou correções de formulário.
     const commandSig = (cmd: ActionCommand): string => {
       const data = { ...(cmd.data ?? {}) } as Record<string, unknown>;
-      // IDs são artefatos da geração de marks; não devem mascarar repetição
-      // da mesma intenção após uma nova observação.
-      if (cmd.type === 'type' || cmd.type === 'replaceText') delete data.id;
       return `${cmd.type}:${JSON.stringify(data)}`;
     };
-    // Uma falha de execução/verificação não torna a intenção concluída: ela
-    // deve permanecer disponível para retry ou para uma estratégia diferente.
-    // Apenas comandos confirmadamente bem-sucedidos bloqueiam repetição.
+
     const allCommandsRepeated =
+      lastExecutedCommandSigs !== null &&
       parsed.commands.length > 0 &&
-      parsed.commands.every((cmd) => executedCommandSigs.has(commandSig(cmd)));
+      parsed.commands.every((cmd) => lastExecutedCommandSigs!.has(commandSig(cmd)));
     if (isPlan && allCommandsRepeated) {
       repeatCount += 1;
       stepCorrections += 1;
@@ -1653,7 +1654,9 @@ export async function runAssistantInteraction(options: {
             forceVisualObservation = true;
           }
         }
-      } else if (repeatCount > REPEAT_LIMIT) {
+      }
+
+      if (repeatCount >= REPEAT_LIMIT) {
         console.log(
           `[AssistantResponse] Modelo não avançou após ${REPEAT_LIMIT} repetições; abortando plano.`,
         );
@@ -1841,7 +1844,7 @@ Assistant:`;
             finishedAt: item.finishedAt ?? Date.now(),
           }) });
         }
-        parsed.commands.forEach((cmd) => executedCommandSigs.add(commandSig(cmd)));
+        lastExecutedCommandSigs = new Set(parsed.commands.map(commandSig));
         emptyCommandCount = 0;
         repeatCount = 0;
         lastAttemptCoordinates = null;
@@ -1896,6 +1899,7 @@ Assistant:`;
         void deps.actionAgent?.scheduleCursorDismissal?.(5000);
         defaultChecklistStore.clear(checklistSessionId);
         localModels?.unpinActiveTask?.();
+        const allStepsCompleted = !isPlan || completedSteps >= planSteps;
         return {
           raw: result.response,
           reply: enhancedReply,
@@ -1906,7 +1910,7 @@ Assistant:`;
           },
           mode: 'parsed',
           execution: allExecution,
-          success: true,
+          success: allStepsCompleted,
         };
       }
 
@@ -2115,6 +2119,7 @@ Assistant:`;
         persistChecklist();
         emptyCommandCount = 0;
         repeatCount = 0;
+        lastExecutedCommandSigs = null;
         if (completedSteps < planSteps && round < maxRounds) {
           round += 1;
           const pageCtx = await buildPageContextBlock();
@@ -2135,7 +2140,8 @@ Assistant:`;
           attempt = 0;
           continue;
         }
-        deps.progress?.({ type: 'complete', execution: [], success: true, attempt });
+        const allStepsCompleted = !isPlan || completedSteps >= planSteps;
+        deps.progress?.({ type: 'complete', execution: [], success: allStepsCompleted, attempt });
         void deps.actionAgent?.setCursorLoading?.(false);
         void deps.actionAgent?.scheduleCursorDismissal?.(5000);
         defaultChecklistStore.clear(checklistSessionId);
@@ -2150,7 +2156,7 @@ Assistant:`;
           },
           mode: 'parsed',
           execution: allExecution,
-          success: true,
+          success: allStepsCompleted,
         };
       }
 
@@ -2213,8 +2219,9 @@ Assistant:`;
     }
 
     // NOOP: sem comandos e sem plano pendente → resposta informativa legítima.
+    const allStepsCompleted = !isPlan || completedSteps >= planSteps;
     deps.progress?.({ type: 'planReady', plan: parsed.commands, attempt });
-    deps.progress?.({ type: 'complete', execution: [], success: true, attempt });
+    deps.progress?.({ type: 'complete', execution: [], success: allStepsCompleted, attempt });
     void deps.actionAgent?.setCursorLoading?.(false);
     void deps.actionAgent?.scheduleCursorDismissal?.(5000);
     defaultChecklistStore.clear(checklistSessionId);
@@ -2225,7 +2232,7 @@ Assistant:`;
       parsed,
       mode: 'parsed',
       execution: [],
-      success: true,
+      success: allStepsCompleted,
     };
   }
 
