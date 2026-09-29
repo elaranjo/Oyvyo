@@ -7,7 +7,7 @@ import { runWithConcurrency } from '../../agents/concurrency';
 describe('agent loop runtime integration invariants', () => {
   it('keeps authorization, bounded context and independent work compatible', async () => {
     const command = { type: 'navigate', data: { url: 'https://example.com' } } as const;
-    expect(evaluatePermission(command).decision).toBe('ask');
+    expect(evaluatePermission(command).decision).toBe('allow');
     expect(evaluatePermission(command, [{ commandType: 'navigate', decision: 'deny', reason: 'blocked' }]).decision).toBe('deny');
 
     const context = buildAgentContext({ system: 'system', history: [{ role: 'user', content: 'goal' }], page: 'page', results: [{ ok: true }], maxChars: 40 });

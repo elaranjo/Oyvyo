@@ -534,25 +534,8 @@ export class ActionAgent {
         this.pointerPosition = { x: targetX, y: targetY };
         await this.updateCursor(targetX, targetY, 'click');
         await this.humanInteraction.moveMouse(targetX, targetY);
-        // Prioritize hardware mouse event via CDP Input.dispatchMouseEvent
+        // Prioritize clean hardware mouse event via CDP Input.dispatchMouseEvent
         await this.humanInteraction.click(targetX, targetY, 'left');
-
-        // Dispatch direct DOM click on target xpath if present to reliably trigger SPA event listeners
-        if (element.xpath && this.browserManager) {
-          await this.browserManager.evaluate(`
-            (() => {
-              try {
-                const xpath = ${JSON.stringify(element.xpath)};
-                const result = document.evaluate(xpath, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null);
-                const node = result.singleNodeValue;
-                if (node) {
-                  if (typeof node.click === 'function') node.click();
-                  node.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
-                }
-              } catch {}
-            })()
-          `).catch(() => {});
-        }
 
         // Immediate post-click evidence and coordinate invalidation
         this.lastEvidence = {

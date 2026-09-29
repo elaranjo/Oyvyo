@@ -146,3 +146,26 @@ describe('agent_permissions', () => {
     });
   });
 });
+
+describe('navigation permission regressions', () => {
+  it.each(['Passagens', 'Passaporte', 'Accommodation', 'Accessibility', 'Compass', 'Payload'])('does not block %s by substring', text => {
+    expect(evaluatePermission({ type: 'clickId', data: { id: 10 } }, [], { targetElement: { tagName: 'A', text } }).decision).toBe('allow');
+  });
+  it.each(['current_password', 'creditCard', 'cc_number', 'CVV', 'Pagar com PIX', 'Excluir conta'])('still protects %s', name => {
+    expect(isExplicitlySensitiveElement({ name })).toBe(true);
+  });
+  it('permits ordinary URL navigation without a confirmation deadlock', () => {
+    expect(evaluatePermission({ type: 'navigate', data: { url: 'https://example.com' } }).decision).toBe('allow');
+  });
+  it('fails immediately without a consumer', async () => {
+    await expect(new PermissionManager().request({ type: 'toggleMode', data: { mode: 'AI' } })).resolves.toBe(false);
+  });
+  it('settles and closes a pending prompt on cancellation', async () => {
+    const manager = new PermissionManager({ onRequest: vi.fn() });
+    const settled = vi.fn(); manager.setSettledHandler(settled);
+    const pending = manager.request({ type: 'clickId', data: { id: 1 } });
+    manager.cancelAll();
+    await expect(pending).resolves.toBe(false);
+    expect(settled).toHaveBeenCalledTimes(1);
+  });
+});

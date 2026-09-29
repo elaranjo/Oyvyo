@@ -153,6 +153,21 @@ export class LayaDecisionClient implements DecisionClient {
     }
   }
 
+  public async isDownloaded(): Promise<boolean> {
+    try {
+      const modelDir = path.join(this.options.cacheDir, this.manifest.id, this.manifest.revision);
+      const allPresent = await Promise.all(this.manifest.artifacts.map(async (artifact) => {
+        try {
+          const stat = await fs.stat(path.join(modelDir, artifact.path));
+          return stat.size === artifact.sizeBytes;
+        } catch { return false; }
+      }));
+      return allPresent.every(Boolean);
+    } catch {
+      return false;
+    }
+  }
+
   private async ensureBundle(signal?: AbortSignal): Promise<string> {
     const modelDir = path.join(this.options.cacheDir, this.manifest.id, this.manifest.revision);
     await fs.mkdir(path.join(modelDir, 'tokenizer'), { recursive: true });
@@ -177,21 +192,38 @@ export class LayaDecisionClient implements DecisionClient {
     const target = path.join(modelDir, artifact.path);
     const temporary = `${target}.partial`;
     await fs.rm(temporary, { force: true });
-    const response = await this.fetchImpl(artifactUrl(this.manifest, artifact), { signal });
+    const response = await this.fetchImpl(artifactUrl(this.manifest, artifact), {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 OyvyoBrowser/1.0',
+        'Accept': '*/*',
+      },
+      signal,
+    });
     if (!response.ok || !response.body) throw new Error(`Unable to download Laya artifact: ${artifact.path} (${response.status})`);
     const reader = response.body.getReader();
     const chunks: Buffer[] = [];
     let received = 0;
+    let lastProgressTime = 0;
+    let lastPercent = -1;
+
     while (true) {
       const next = await reader.read();
       if (next.done) break;
       const chunk = Buffer.from(next.value);
       chunks.push(chunk);
       received += chunk.length;
-      this.onProgress?.({ state: 'downloading', file: artifact.path, received, total: artifact.sizeBytes });
+
+      const percent = Math.round((received / artifact.sizeBytes) * 100);
+      const now = Date.now();
+      if (now - lastProgressTime > 300 || percent !== lastPercent) {
+        lastProgressTime = now;
+        lastPercent = percent;
+        this.onProgress?.({ state: 'downloading', file: artifact.path, received, total: artifact.sizeBytes });
+      }
     }
     await fs.writeFile(temporary, Buffer.concat(chunks));
     await fs.rename(temporary, target);
+    this.onProgress?.({ state: 'downloading', file: artifact.path, received: artifact.sizeBytes, total: artifact.sizeBytes });
   }
 
   private async hashFile(filePath: string): Promise<string> {

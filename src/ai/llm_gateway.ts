@@ -107,6 +107,43 @@ export class LlmGateway {
     };
   }
 
+  /**
+   * Macro-planejamento em nuvem (ou Ollama Cloud/remoto) com degradação graciosa para heurísticas locais.
+   */
+  public async decomposeComplexGoal(
+    instruction: string,
+    preferredCloudProvider?: string
+  ): Promise<{ subgoals: string[]; providerUsed: string; fallbackApplied: boolean }> {
+    const providerName = preferredCloudProvider ?? this.activeProviderName;
+    const provider = this.getProvider(providerName) ?? this.getActiveProvider();
+
+    if (provider) {
+      try {
+        const prompt = `Decompose the following complex user goal into 2 to 5 clear, sequential atomic steps. Return JSON array of strings ONLY: ["step 1", "step 2"]. Goal: "${instruction}"`;
+        const res = await provider.chat({
+          messages: [{ role: 'user', content: prompt }],
+          format: 'json',
+        });
+        const match = res.response.match(/\[[\s\S]*\]/);
+        if (match) {
+          const parsed = JSON.parse(match[0]) as string[];
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return { subgoals: parsed, providerUsed: providerName, fallbackApplied: false };
+          }
+        }
+      } catch (err) {
+        console.warn(`[LlmGateway] Falha no macro-planejador em nuvem (${providerName}); degradando para heurísticas locais:`, err);
+      }
+    }
+
+    // Degradação graciosa para heurística local em Rust / fallback
+    return {
+      subgoals: [instruction],
+      providerUsed: 'local-heuristics-rust',
+      fallbackApplied: true,
+    };
+  }
+
   public async chat(
     request: ModelChatRequest,
     providerOverride?: string,

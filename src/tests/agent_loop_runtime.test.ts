@@ -49,7 +49,7 @@ describe('agent loop runtime contracts', () => {
       { commandType: 'navigate', decision: 'allow', reason: 'allow' },
       { commandType: 'navigate', decision: 'deny', reason: 'deny' },
     ]).decision).toBe('deny');
-    expect(evaluatePermission(command).decision).toBe('ask');
+    expect(evaluatePermission(command).decision).toBe('allow');
     expect(evaluatePermission({ type: 'checkCDP', data: {} }).decision).toBe('allow');
   });
 

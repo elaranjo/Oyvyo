@@ -1,3 +1,7 @@
+import { app } from 'electron';
+import path from 'path';
+import { runBrowserTask } from '../core/browser_task_runtime';
+import type { AssistantExecutionDeps } from '../ai/assistant_response';
 import { t } from '../i18n/i18n';
 import { buildSystemPrompt, runAssistantInteraction } from '../ai/assistant_response';
 import { settingsCache, getActiveModelClient } from './settings';
@@ -48,6 +52,7 @@ let activeAutomationManager: AgentExtensions['browserManager'] | null = null;
 export function abortCurrentChat(): boolean {
   if (activeCancellation) {
     activeCancellation.isCancelled = true;
+    sharedPermissionManager.cancelAll();
     void activeAutomationManager?.disconnect().catch((error: unknown) => {
       console.warn('[Chat] Failed to detach automation after cancellation:', error);
     });
@@ -154,6 +159,9 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
       return failChat('Interação cancelada pelo usuário.');
     }
 
+    const legacyRuntime = process.env.OYVYO_AGENT_RUNTIME_LEGACY === 'true';
+    let prompt = text;
+    if (legacyRuntime) {
     // Verificar se o usuário solicitou explicitamente análise visual/gráfico/imagem
     const userWantsVision = /\b(imagem|foto|gráfico|grafico|figura|canvas|desenho|print|printscreen|screenshot|leia a imagem)\b/i.test(text);
 
@@ -181,9 +189,11 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
       )
     );
 
-    // Se temos DOM rico e o usuário não pediu visão, usamos a rota leve e veloz
-    if (hasRichDom && pageUnderstanding) {
-      pageContext += `\n${extensions.pageUnderstanding.toContext(pageUnderstanding)}\n`;
+    // Rota primária leve e veloz: DOM e controles interativos mapeados por coordenadas
+    if (pageUnderstanding || (Array.isArray(markedElements) && markedElements.length > 0)) {
+      if (pageUnderstanding && extensions.pageUnderstanding) {
+        pageContext += `\n${extensions.pageUnderstanding.toContext(pageUnderstanding)}\n`;
+      }
       if (Array.isArray(markedElements) && markedElements.length > 0) {
         pageContext += `\nCONTROLES INTERATIVOS IDENTIFICADOS NA PÁGINA (GROUNDING DIRETO):\nREGRA DE OURO PARA CLIQUES: Use SEMPRE {"type":"clickId","data":{"id":N}} com o ID abaixo para clicar no elemento com precisão:\n`;
         markedElements.forEach((el: any) => {
@@ -197,9 +207,8 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
           pageContext += `- [ID ${markerId}] ${kind}${label}${coords}${stateStr}\n`;
         });
       }
-    } else {
-      // Rota Secundária: Visão Multimodal Pesada (Qwen3-VL) sob demanda
-      // Acionada apenas quando o usuário pediu visão ou quando o DOM está vazio/canvas
+    } else if (userWantsVision && extensions.localModels) {
+      // Rota Secundária: Visão Multimodal sob demanda (apenas se o usuário solicitou explicitamente análise de imagem)
       let pageAnalysis = null;
       try {
         if (mainWindow) {
@@ -252,27 +261,28 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
 
     // Prepare prompt with system instructions and chat history
     const systemPrompt = buildSystemPrompt();
-    const prompt = buildAgentContext({
+    prompt = buildAgentContext({
       system: systemPrompt,
       history,
       page: pageContext,
       maxChars: 480_000,
     }).text;
 
+    }
+
     // Client do provider selecionado nas settings (ollama/anthropic/gemini/embedded)
     const modelClient = getActiveModelClient();
-    if (!modelClient) {
+    if (legacyRuntime && !modelClient) {
       return failChat(
         t('error.provider_not_configured', { provider: settingsCache.provider }, settingsCache.language as any),
       );
     }
-    if (!settingsCache.models.controller) {
+    if (legacyRuntime && !settingsCache.models.controller) {
       return failChat(
         t('error.model_not_selected', { provider: settingsCache.provider }, settingsCache.language as any),
       );
     }
     console.log(`[Chat] Usando provider "${settingsCache.provider}" para processamento`);
-    const legacyRuntime = process.env.OYVYO_AGENT_RUNTIME_LEGACY === 'true';
     if (legacyRuntime) console.warn('[Chat] Agent loop compatibility mode enabled');
 
     // Update status to "Planning"
@@ -284,14 +294,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
       });
     }
 
-    // Executar interação com o assistente
-    const interaction = await runAssistantInteraction({
-      ollamaClient: modelClient,
-      providerName: settingsCache.provider,
-      prompt,
-      model: settingsCache.models.controller,
-      localModels: extensions.localModels,
-      deps: {
+    const executionDeps: AssistantExecutionDeps = {
         isCancelled: () => cancellationToken.isCancelled,
         actionAgent: extensions?.actionAgent ?? null,
         pageUnderstanding: extensions.pageUnderstanding,
@@ -303,7 +306,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
             mainWindow.webContents.send('agent-status', { progress: event, busy: true });
           }
         },
-        authorizeCommand: legacyRuntime ? undefined : async (command, context) => {
+        authorizeCommand: async (command, context) => {
           const policy = evaluatePermission(command, [], context);
           if (policy.decision === 'deny') return { allowed: false, reason: policy.reason };
           if (policy.decision === 'allow') return { allowed: true, reason: policy.reason };
@@ -322,8 +325,23 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
             setExpectedNavigation: (url?: string) => manager.setExpectedNavigation(url),
           }
           : undefined,
-      },
-    });
+      };
+    let interaction;
+    if (legacyRuntime) {
+      interaction = await runAssistantInteraction({ ollamaClient: modelClient!, providerName: settingsCache.provider,
+        prompt, model: settingsCache.models.controller, localModels: extensions.localModels, deps: executionDeps });
+    } else {
+      const embedded = extensions.embeddedModels;
+      embedded.pinActiveTask();
+      try {
+        if (!await embedded.ensureReady()) return failChat('O modelo local Qwen2.5 0.5B não está pronto. Verifique o download no painel de modelos.');
+        interaction = await runBrowserTask({ instruction: text, reasoning: embedded, vision: embedded,
+          planner: settingsCache.provider === 'embedded' ? undefined : modelClient ?? undefined,
+          plannerModel: settingsCache.models.controller, deps: executionDeps,
+          memoryPath: path.join(app.getPath('userData'), 'agent-sessions.sqlite'),
+        });
+      } finally { embedded.unpinActiveTask(); }
+    }
     interactionSuccess = interaction.success;
 
     // Exibir plano de ação no console para debug

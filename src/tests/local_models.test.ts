@@ -71,6 +71,7 @@ describe('LocalModels', () => {
       ollamaClient,
       browserManager: browserManager as unknown as BrowserManager,
       visualPerception,
+      embeddedModels: { analyzeImage: ollamaClient.analyzeImage } as any,
     });
     await lm.initialize();
 

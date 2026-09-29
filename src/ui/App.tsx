@@ -41,6 +41,36 @@ const loadSettings = (): SettingsState => {
 
 export const App: React.FC = () => {
   const [settings, setSettings] = useState<SettingsState>(() => loadSettings());
+
+  const handleSettingsChange = useCallback((nextSettings: SettingsState) => {
+    setSettings(nextSettings);
+    try {
+      window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(nextSettings));
+    } catch {}
+    if (window.electronBrowser?.updateSettings) {
+      window.electronBrowser.updateSettings(nextSettings).catch((err: any) => {
+        console.warn('[App] Erro ao sincronizar configurações com o backend:', err);
+      });
+    }
+  }, []);
+
+  // Sincronizar configurações com o backend ao inicializar
+  useEffect(() => {
+    const api = window.electronBrowser;
+    if (!api?.getSettings) return;
+    api.getSettings().then((res: any) => {
+      if (res?.success && res.settings) {
+        setSettings((prev) => {
+          const merged = { ...prev, ...res.settings };
+          try {
+            window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged));
+          } catch {}
+          return merged;
+        });
+      }
+    }).catch(() => {});
+  }, []);
+
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
@@ -706,10 +736,10 @@ export const App: React.FC = () => {
               <div className="settings-content-pane">
                 <SettingsPanel
                   settings={settings}
-                  onSettingsChange={setSettings}
-                  onToggleAiControl={(en) => setSettings((s) => ({ ...s, aiControlEnabled: en }))}
-                  onToggleSimulateHuman={(en) => setSettings((s) => ({ ...s, simulateHuman: en }))}
-                  onToggleEmbeddedModels={(en) => setSettings((s) => ({ ...s, useEmbeddedModels: en }))}
+                  onSettingsChange={handleSettingsChange}
+                  onToggleAiControl={(en) => handleSettingsChange({ ...settings, aiControlEnabled: en })}
+                  onToggleSimulateHuman={(en) => handleSettingsChange({ ...settings, simulateHuman: en })}
+                  onToggleEmbeddedModels={(en) => handleSettingsChange({ ...settings, useEmbeddedModels: en, provider: en ? 'embedded' : settings.provider })}
                   activeTab={settingsActiveTab}
                 />
               </div>

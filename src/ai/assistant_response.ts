@@ -637,7 +637,7 @@ async function verifyCommand(
       };
     }
 
-    // Visual Critic com Qwen3-VL: Se o resultado de DOM for inconclusivo ou indefinido,
+    // Visual Critic com ShowUI: Se o resultado de DOM for inconclusivo ou indefinido,
     // consultamos o modelo de visão embarcado para validação rápida (~800ms).
     if ((!verification || verification.outcome === 'inconclusive') && deps.localModels) {
       try {
@@ -646,16 +646,16 @@ async function verifyCommand(
           expectedOutcome: `Confirmar se o comando ${command.type} alterou a interface, abriu modal/menu ou preencheu o campo de forma visível`,
         });
         if (visualCheck) {
-          console.log(`[VisualCritic] 🔍 Verificação rápida via Qwen3-VL:`, visualCheck);
+          console.log(`[VisualCritic] 🔍 Verificação rápida via ShowUI:`, visualCheck);
           if (visualCheck.success) {
             verification = {
               outcome: 'passed',
-              detail: `[Visual Critic Qwen3-VL] Confirmado: ${visualCheck.observation}`,
+              detail: `[Visual Critic ShowUI] Confirmado: ${visualCheck.observation}`,
             };
           } else {
             verification = {
               outcome: 'failed',
-              detail: `[Visual Critic Qwen3-VL] Não confirmado: ${visualCheck.observation}`,
+              detail: `[Visual Critic ShowUI] Não confirmado: ${visualCheck.observation}`,
             };
           }
         }
@@ -911,7 +911,7 @@ export interface AssistantInteractionResult {
   currentStep?: number;
 }
 
-async function executeCommands(
+export async function executeCommands(
   commands: ActionCommand[],
   deps: AssistantExecutionDeps,
   attempt: number,
@@ -1061,6 +1061,20 @@ async function executeCommands(
           }
         }
 
+        if (!targetElement && deps.browserManager && command.data && ['click', 'type', 'replaceText', 'keyPress', 'selectOption'].includes(command.type)) {
+          const data = command.data as { x?: number; y?: number };
+          const lookup = Number.isFinite(data.x) && Number.isFinite(data.y)
+            ? `document.elementFromPoint(${JSON.stringify(data.x)}, ${JSON.stringify(data.y)})`
+            : 'document.activeElement';
+          targetElement = await deps.browserManager.evaluate<import('../agents/agent_permissions').ElementContextInfo>(`(() => {
+            const hit = ${lookup};
+            const el = hit?.closest?.('button,a,input,textarea,select,[role="button"],[role="link"]') || hit;
+            if (!el || el === document.body) return undefined;
+            return {tagName:el.tagName,inputType:el.type,role:el.getAttribute('role'),name:el.name,
+              placeholder:el.getAttribute('placeholder'),ariaLabel:el.getAttribute('aria-label'),text:(el.innerText||'').slice(0,300)};
+          })()`).catch(() => undefined);
+        }
+
         const permContext: import('../agents/agent_permissions').PermissionContext = {
           targetElement,
           currentUrl: lastKnownUrl ?? undefined,
@@ -1084,11 +1098,18 @@ async function executeCommands(
           };
           summaries.push(summary);
           deps.log({ event: 'command-denied', command, reason: summary.error });
+          console.warn('[AgentResponse] Comando não executado: autorização recusada ou expirada.', command.type, summary.error);
           progress?.({ type: 'commandEnd', index, total, summary, attempt });
-          continue;
+          break;
         }
       }
       if (deps.isCancelled?.()) break;
+      const executionTargetId = command.data && 'id' in command.data ? command.data.id : undefined;
+      if (typeof executionTargetId === 'number' && deps.actionAgent.visualPerception?.isElementCurrent) {
+        if (!await deps.actionAgent.visualPerception.isElementCurrent(executionTargetId)) {
+          throw new Error('O alvo mudou durante o planejamento ou autorização. É necessária uma nova observação.');
+        }
+      }
       await deps.actionAgent.execute(command);
       if (deps.isCancelled?.()) break;
       deps.log({ event: 'command-executed', command });
@@ -1273,7 +1294,15 @@ export async function runAssistantInteraction(options: {
   let stepCorrections = 0;
   let emptyCommandCount = 0;
   let lastScrollMetrics: ScrollMetrics | null = null;
-  let hasLocalVisualGrounding = false;
+  let hasLocalVisualGrounding = Boolean(
+    prompt.includes('BEGIN_VISUAL_PAGE_OBSERVATION') ||
+    prompt.includes('CONTROLES VISUAIS IDENTIFICADOS')
+  );
+  let hasRichSemanticDom = Boolean(
+    prompt.includes('CONTROLES INTERATIVOS IDENTIFICADOS') ||
+    prompt.includes('BEGIN_PAGE_UNDERSTANDING') ||
+    prompt.includes('DROPDOWN DE AUTOCOMPLETE')
+  );
   const EMPTY_COMMAND_LIMIT = 3;
   let lastExecutedCommandSigs: Set<string> | null = null;
   const stepFailureCounts = new Map<number, number>();
@@ -1348,21 +1377,19 @@ REGRA OBRIGATÓRIA: Para fixar o valor digitado, você DEVE clicar na opção co
     }
 
     const hasRichDom = Boolean(
-      pageSnapshot && (
-        (pageSnapshot.fullText && pageSnapshot.fullText.trim().length > 20) ||
-        (Array.isArray(markedElements) && markedElements.length > 0)
-      )
+      (pageSnapshot && pageSnapshot.fullText && pageSnapshot.fullText.trim().length > 20) ||
+      (Array.isArray(markedElements) && markedElements.length > 0)
     );
+    hasRichSemanticDom = hasRichDom;
 
-    // 2. Rota Secundária: Visão Multimodal / VLM (Qwen3-VL) sob demanda
-    // Acionada apenas quando a visão é forçada (escalação/Lupa/retry) ou se o DOM estiver vazio/canvas
-    if ((shouldRunVision || !hasRichDom) && useLocalModels) {
+    // 2. Rota Secundária: Visão Multimodal sob demanda
+    // Acionada quando solicitada explicitamente no prompt ou quando a página não possui DOM/árvore de elementos
+    if ((promptWantsVision || forceVisual || (!hasRichDom && !vp)) && useLocalModels) {
       try {
-        console.log('[AssistantResponse] 👁️ Ativando percepção visual sob demanda (Qwen3-VL)...');
         const visionStart = Date.now();
         const analysis = await localModels.analyzePageContent();
         const visionDuration = Date.now() - visionStart;
-        console.log(`[Timing] ⏱️ Visual Perception (Qwen3-VL): ${visionDuration}ms`);
+        console.log(`[Timing] ⏱️ Visual Perception: ${visionDuration}ms`);
         if (analysis && (analysis.description || (Array.isArray(analysis.elements) && analysis.elements.length > 0))) {
           if (!scrollMetrics && analysis.scrollInfo) {
             scrollMetrics = analysis.scrollInfo;
@@ -1457,12 +1484,12 @@ REGRA OBRIGATÓRIA: Para fixar o valor digitado, você DEVE clicar na opção co
       let screenshot: string | undefined;
       let focusCrop: string | undefined;
 
-      // Otimização: se o usuário possui scout visual local (Qwen3-VL) ativo e o grounding visual
-      // já foi injetado com coordenadas exatas, NÃO transmitimos screenshots pesados para o modelo remoto/nuvem.
+      // Otimização: se temos DOM rico (ex: Google Search ou sites com texto/botões semânticos) ou
+      // se a percepção visual/grounding já foi extraída localmente pelo modelo embarcado,
+      // e o usuário não pediu análise visual explícita no prompt, NÃO capturamos ou transmitimos screenshot pesado para a LLM na nuvem.
       const shouldOmitRemoteScreenshot = Boolean(
-        useLocalModels &&
-        hasLocalVisualGrounding &&
-        (typeof localModels?.getEmbeddedModels === 'function' && localModels.getEmbeddedModels()?.isReady)
+        (!promptWantsVision && !forceVisualObservation && (hasRichSemanticDom || hasLocalVisualGrounding || useLocalModels) && attempt === 1) ||
+        (hasLocalVisualGrounding && (typeof localModels?.getEmbeddedModels === 'function' && localModels.getEmbeddedModels()?.isReady))
       );
 
       if (!shouldOmitRemoteScreenshot && typeof deps.browserManager?.captureScreenshot === 'function') {
@@ -1493,10 +1520,12 @@ REGRA OBRIGATÓRIA: Para fixar o valor digitado, você DEVE clicar na opção co
 
       if (screenshot) {
         console.log(`[AssistantResponse] ✅ Screenshot capturado e anexado ao modelo (${Math.round(screenshot.length / 1024)} KB)`);
+      } else if (hasRichSemanticDom && !promptWantsVision) {
+        console.log('[AssistantResponse] ⚡ DOM Rico & Semântico ativo: inferência puramente textual via árvore de acessibilidade (sem visão pesada).');
       } else if (shouldOmitRemoteScreenshot) {
         console.log('[AssistantResponse] ⚡ Otimização ativa: screenshot dispensado para nuvem (grounding visual já extraído pelo Qwen3-VL local).');
       } else {
-        console.warn('[AssistantResponse] ⚠️ Screenshot não disponível; modelo operando sem visão.');
+        console.log('[AssistantResponse] ℹ️ Modelo operando sem visão.');
       }
 
       const llmStart = Date.now();
@@ -1558,16 +1587,16 @@ REGRA OBRIGATÓRIA: Para fixar o valor digitado, você DEVE clicar na opção co
         raw: '',
       };
     }
-    lastRaw = result.response;
-    const parsed = parseAgentResponse(result.response);
+    lastRaw = result?.response ?? '';
+    const parsed = parseAgentResponse(lastRaw);
 
     if (!parsed) {
-      deps.progress?.({ type: 'aborted', reason: 'no-commands', raw: result.response });
+      deps.progress?.({ type: 'aborted', reason: 'no-commands', raw: lastRaw });
       defaultChecklistStore.clear(checklistSessionId);
       localModels?.unpinActiveTask?.();
       return {
-        raw: result.response,
-        reply: result.response,
+        raw: lastRaw,
+        reply: lastRaw,
         parsed: null,
         mode: 'aborted',
         execution: [],
@@ -1585,33 +1614,31 @@ REGRA OBRIGATÓRIA: Para fixar o valor digitado, você DEVE clicar na opção co
       planSteps = parsed.plan.length;
       maxRounds = Math.max(35, planSteps * 3);
     } else if (activeSpec && Array.isArray(parsed.plan) && parsed.plan.length > 0) {
-      // Replanejamento dinâmico ocorre APENAS quando explicitamente solicitado (replan: true)
-      // evitando que o modelo descarte ou trunque o plano mestre a cada turno normal.
-      const isExplicitReplan = Boolean(parsed.replan);
-
-      if (isExplicitReplan && completedSteps > 0) {
-        // Replanejamento de passos restantes / sub-tarefas da etapa atual:
-        activeSpec.steps = replanRemainingSteps(
-          activeSpec.steps as SpecStep[],
-          completedSteps,
-          parsed.plan as SpecStep[],
-        ) as PlanStep[];
-        planSteps = activeSpec.steps.length;
-        console.log(`[AssistantResponse] 🔄 Replanejamento dinâmico de passos restantes assimilado: ${planSteps} passos totais (${completedSteps} concluídos, ${planSteps - completedSteps} restantes).`);
-        maxRounds = Math.max(35, planSteps * 3);
-        repeatCount = 0;
-        lastExecutedCommandSigs = null;
-      } else if (isExplicitReplan) {
-        // Replanejamento total solicitado explicitamente desde o início:
-        activeSpec.steps = parsed.plan;
-        planSteps = activeSpec.steps.length;
-        completedSteps = 0;
-        maxRounds = Math.max(35, planSteps * 3);
-        repeatCount = 0;
-        lastExecutedCommandSigs = null;
-        console.log(`[AssistantResponse] 🔄 Replanejamento global explícito iniciado (${planSteps} passos).`);
+      // Replanejamento dinâmico: ocorre quando explicitamente solicitado (replan: true)
+      if (parsed.replan) {
+        if (completedSteps === 0) {
+          activeSpec.steps = parsed.plan;
+          planSteps = parsed.plan.length;
+          completedSteps = 0;
+          maxRounds = Math.max(35, planSteps * 3);
+          repeatCount = 0;
+          lastExecutedCommandSigs = null;
+          console.log(`[AssistantResponse] 🔄 Novo plano global assimilado (${planSteps} passos).`);
+        } else {
+          // Replanejamento de passos restantes / sub-tarefas da etapa atual:
+          activeSpec.steps = replanRemainingSteps(
+            activeSpec.steps as SpecStep[],
+            completedSteps,
+            parsed.plan as SpecStep[],
+          ) as PlanStep[];
+          planSteps = activeSpec.steps.length;
+          console.log(`[AssistantResponse] 🔄 Replanejamento dinâmico de passos restantes assimilado: ${planSteps} passos totais (${completedSteps} concluídos, ${planSteps - completedSteps} restantes).`);
+          maxRounds = Math.max(35, planSteps * 3);
+          repeatCount = 0;
+          lastExecutedCommandSigs = null;
+        }
+        persistChecklist();
       }
-      persistChecklist();
     }
 
     // Se o modelo omitir o plano em rodadas subsequentes, recuperar do activeSpec
@@ -1692,7 +1719,7 @@ REGRA OBRIGATÓRIA: Para fixar o valor digitado, você DEVE clicar na opção co
               success: false,
             };
           } else if (loopDecision.effectiveBranch === 'escalate_to_visual') {
-            console.log('[AssistantResponse] 👁️ Laya determinou escalação para percepção visual (Qwen3-VL) diante de comandos repetidos.');
+            console.log('[AssistantResponse] 👁️ Laya determinou escalação para percepção visual (ShowUI) diante de comandos repetidos.');
             forceVisualObservation = true;
           }
         }
@@ -1825,6 +1852,12 @@ Assistant:`;
       allExecution.push(...execution);
       lastParsed = parsed;
       lastExecution = execution;
+      const denied = execution.find(item => item.result === 'denied');
+      if (denied) {
+        defaultChecklistStore.clear(checklistSessionId);
+        localModels?.unpinActiveTask?.();
+        return { raw: result.response, reply: denied.error ?? 'Autorização recusada. Nenhuma nova tentativa será executada.', parsed, mode: 'aborted', execution: allExecution, success: false };
+      }
 
       // Só conta como sucesso se REALMENTE executou algo (evita verdade vácua
       // de `[].every()`). `executeCommands` pode retornar [] se não há agente.
@@ -2030,7 +2063,7 @@ Assistant:`;
             return { raw: result.response, reply: 'The decision model requested a safe abort after bounded recovery.', parsed, mode: 'parsed', execution: allExecution, success: false };
           }
           if (recoveryDecision.applied && recoveryDecision.effectiveBranch === 'escalate_to_visual') {
-            console.log('[AssistantResponse] 👁️ Gate Laya determinou escalação para percepção visual (Qwen3-VL)');
+            console.log('[AssistantResponse] 👁️ Gate Laya determinou escalação para percepção visual (ShowUI)');
             forceVisualObservation = true;
             promptForAttempt = `${cleanedContinuationBase}\n\nO gate de decisão escalou para inspeção visual. Inspecione visualmente o screenshot da página e retorne um comando de clique com coordenadas físicas exatas [x, y] para destravar a interação.\n\nAssistant:`;
             attempt = 0;
@@ -2135,7 +2168,7 @@ Assistant:`;
         }
 
         if (stepRecoveryDecision.applied && stepRecoveryDecision.effectiveBranch === 'escalate_to_visual') {
-          console.log('[AssistantResponse] 👁️ Gate Laya determinou escalação para percepção visual (Qwen3-VL)');
+          console.log('[AssistantResponse] 👁️ Gate Laya determinou escalação para percepção visual (ShowUI)');
           forceVisualObservation = true;
           attempt = 0;
           const pageCtx = await buildPageContextBlock(true, true);
@@ -2468,9 +2501,14 @@ GRANULARIDADE DETALHADA DO PLANO, VERIFICAÇÕES INTERMEDIÁRIAS E REPLANEJAMENT
   Para preencher campos de texto (busca, cidades, aeroportos, datas, nomes, emails):
   1. O comando de preenchimento DEVE ser atômico contendo o texto a ser digitado: use {"type":"replaceText","data":{"text":"...","id":N}} (ou {"type":"replaceText","data":{"text":"...","x":X,"y":Y}}). O comando replaceText/type ativa o foco, limpa o campo e digita o texto diretamente.
   2. NUNCA crie passos isolados de 'clicar para focar' sem emitir o texto na mesma rodada. Um clique isolado em um campo de texto não preenche o valor e causa falhas de validação.
-  3. Para campos com autocomplete/dropdown de sugestões:
+  3. Para campos com autocomplete/dropdown de sugestões (Origem, Destino, Aeroportos, Cidades):
      - Passo 1: 'replaceText' — Digita o termo no campo para disparar as sugestões.
-     - Passo 2: 'click' — Clica na opção correspondente do dropdown de autocomplete para fixar a seleção.
+     - Passo 2: 'click' — Clica na opção correspondente do dropdown de autocomplete para fixar a seleção (MANDATÓRIO: se não clicar na opção da lista, o site descartará a cidade e acusará erro de origem/destino vazio!).
+  4. Para campos de Data e Calendário (Ida, Volta, Check-in, Check-out em sites como Decolar, Booking, Gol, Latam, Google Flights):
+     - Os campos de data NÃO aceitam digitação direta de texto; eles são botões seletores que abrem um calendário na tela.
+     - Passo 1: 'click' no campo de 'Ida' ou 'Data' para abrir o calendário na tela.
+     - Passo 2: 'click' no número do dia desejado dentro do calendário (ex: dia 23, dia 25) ou no botão 'Aplicar'/'Confirmar'.
+     - NUNCA envie replaceText para botões de data de calendário.
 - PASSOS INTERMEDIÁRIOS DE VERIFICAÇÃO/AVALIAÇÃO: Inclua passos intermediários de verificação (com "action":"verify" ou "observe", e "type":"verify") para avaliar o estado da tela antes de agir cegamente. Nesses passos, examine a tela recebida, descreva o que encontrou em "sceneDescription" e "reply". Se o passo for puramente de verificação visual sem nova ação física, use "commands": [] (ou "inspectScreen"). O sistema validará o critério e avançará para o próximo passo.
 - LEITURA ESTRITA DE LABELS E CONTROLES (ZERO ALUCINAÇÃO):
   Examine com rigor os controles em [CONTROLES INTERATIVOS IDENTIFICADOS NA PÁGINA].
@@ -2479,7 +2517,7 @@ GRANULARIDADE DETALHADA DO PLANO, VERIFICAÇÕES INTERMEDIÁRIAS E REPLANEJAMENT
 - PROGRESSÃO SEQUENCIAL OBRIGATÓRIA (NUNCA PULAR ETAPAS DE FORMULÁRIO):
   Se o seu plano possui etapas para preencher campos obrigatórios (ex: Origem, Destino, Busca, Nome, CEP), você NUNCA pode pular essas etapas para clicar prematuramente em botões de 'Buscar', 'Enviar' ou 'Finalizar'. Execute cada campo na ordem estrita do plano.
 - TRATAMENTO DE ERROS DE VALIDAÇÃO:
-  Se a tela exibir campos com borda vermelha ou mensagens como 'O campo é obrigatório', reconheça imediatamente que a submissão anterior falhou por campos vazios e emita comandos replaceText para focar e preencher o primeiro campo com erro.
+  Se a tela exibir campos com borda vermelha ou mensagens como 'Por favor, insira uma origem' ou 'O campo é obrigatório', reconheça imediatamente que a submissão anterior falhou por campos não confirmados no autocomplete e emita comandos para clicar e fixar a opção correta.
 - AVALIAÇÃO DE ESTADO PRÉ-EXISTENTE (NUNCA REFAÇA O QUE JÁ ESTÁ PRONTO):
   Antes de formular o plano ou emitir comandos, verifique na tela se existe algo que já satisfaça algum dos passos do objetivo. NÃO refaça coisas que já estão prontas!
   Exemplo: se a página já estiver na URL e tela final da busca/reserva, NUNCA crie passos para clicar em botões de navegação inicial. Inicie o plano diretamente a partir do primeiro campo de formulário pendente.

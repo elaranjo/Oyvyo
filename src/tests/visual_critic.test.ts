@@ -2,14 +2,12 @@ import { describe, it, expect, vi } from 'vitest';
 import { EmbeddedModels } from '../ai/embedded_models';
 import { LocalModels } from '../ai/local_models';
 
-describe('Visual Critic (Qwen3-VL Fast Verifier)', () => {
+describe('Visual Critic (local multimodal evidence)', () => {
   it('parses structured JSON result successfully', async () => {
     const embedded = new EmbeddedModels({});
-    (embedded as any).isInitialized = true;
-    (embedded as any).model = {};
-    (embedded as any).session = {
-      resetChatHistory: vi.fn(),
-      prompt: vi.fn().mockResolvedValue('{"success": true, "observation": "O modal Criar Publicação está aberto no centro da tela", "pageChanged": true}'),
+    embedded.pinActiveTask();
+    (embedded as any).vision = {
+      analyze: vi.fn().mockResolvedValue('{"success": true, "observation": "O modal Criar Publicação está aberto no centro da tela", "pageChanged": true}'),
     };
 
     const result = await embedded.verifyActionOutcome({
@@ -21,16 +19,14 @@ describe('Visual Critic (Qwen3-VL Fast Verifier)', () => {
     expect(result.success).toBe(true);
     expect(result.observation).toContain('Criar Publicação');
     expect(result.pageChanged).toBe(true);
-    expect((embedded as any).session.resetChatHistory).toHaveBeenCalled();
+    expect((embedded as any).vision.analyze).toHaveBeenCalledWith('fakeBase64Screenshot', expect.stringContaining('Modal de publicação aberto'));
   });
 
   it('detects negative confirmation in visual critic', async () => {
     const embedded = new EmbeddedModels({});
-    (embedded as any).isInitialized = true;
-    (embedded as any).model = {};
-    (embedded as any).session = {
-      resetChatHistory: vi.fn(),
-      prompt: vi.fn().mockResolvedValue('{"success": false, "observation": "A página continuou inalterada, nenhum modal visível", "pageChanged": false}'),
+    embedded.pinActiveTask();
+    (embedded as any).vision = {
+      analyze: vi.fn().mockResolvedValue('{"success": false, "observation": "A página continuou inalterada, nenhum modal visível", "pageChanged": false}'),
     };
 
     const result = await embedded.verifyActionOutcome({

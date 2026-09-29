@@ -89,6 +89,44 @@ export class AccessibilityTreeExtractor {
       depth: options.maxDepth ?? -1,
     });
 
+    // Tenta extração via JS nativo em < 5ms se o Runtime estiver disponível
+    if (client.Runtime?.evaluate) {
+      try {
+        const { EXTRACT_DOM_SNAPSHOT_JS } = await import('../scripts/extract_dom_snapshot');
+        const evalResult = await client.Runtime.evaluate({
+          expression: EXTRACT_DOM_SNAPSHOT_JS,
+          returnByValue: true,
+        });
+
+        if (evalResult?.result?.value?.nodes) {
+          const fastResult = evalResult.result.value.nodes.map((n: any) => ({
+            nodeId: n.node_id,
+            role: n.role,
+            name: n.name,
+            description: n.description,
+            value: n.value,
+            isActionable: true,
+            bounds: n.bounding_box ? {
+              x: n.bounding_box.x,
+              y: n.bounding_box.y,
+              width: n.bounding_box.width,
+              height: n.bounding_box.height,
+            } : undefined,
+            center: n.bounding_box ? {
+              x: n.bounding_box.center_x,
+              y: n.bounding_box.center_y,
+            } : undefined,
+          }));
+
+          if (fastResult.length > 0) {
+            return fastResult;
+          }
+        }
+      } catch (err) {
+        console.warn('[AccessibilityTreeExtractor] Fast DOM eval fallback for CDP:', err);
+      }
+    }
+
     const rawNodes = (axData && axData.nodes) || [];
     if (!Array.isArray(rawNodes) || rawNodes.length === 0) {
       return [];

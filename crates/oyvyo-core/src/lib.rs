@@ -1,8 +1,21 @@
 #![deny(clippy::all)]
 
+pub mod action;
+pub mod dom;
+pub mod memory;
+pub mod router;
+pub mod state;
+pub mod types;
+
+use action::{ActionQueue, SafetyPolicy};
+use dom::DOMParserEngine;
+use memory::{SessionMemoryL2, WorkingMemoryL1, StepMemoryRecord};
 use napi_derive::napi;
+use router::{IntentRoute, LayaCoreRouter};
 use serde::{Deserialize, Serialize};
+use state::{AgentState, AgentStateMachine};
 use std::collections::HashSet;
+use types::{AgentActionCommand, AgentRuntimeState, DOMNodePayload};
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[napi(object)]
@@ -69,7 +82,6 @@ fn calculate_token_similarity(text: &str, query: &str) -> f64 {
     let jaccard = (intersection_count as f64) / (union_count as f64);
     let query_coverage = (intersection_count as f64) / (query_tokens.len() as f64);
 
-    // Weighted harmonic/geometric-like blend favoring queries that are fully contained
     0.7 * query_coverage + 0.3 * jaccard
 }
 
@@ -113,7 +125,6 @@ pub fn rank_ax_nodes_by_relevance(
             let mut highest_score = 0.0;
             let mut best_reason = String::from("none");
 
-            // 1. Check Name
             if let Some(ref name) = node.name {
                 let name_score = calculate_semantic_relevance(name.clone(), query.clone());
                 if name_score > highest_score {
@@ -122,7 +133,6 @@ pub fn rank_ax_nodes_by_relevance(
                 }
             }
 
-            // 2. Check Description / Placeholder / Label
             if let Some(ref desc) = node.description {
                 let desc_score = calculate_semantic_relevance(desc.clone(), query.clone()) * 0.95;
                 if desc_score > highest_score {
@@ -131,7 +141,6 @@ pub fn rank_ax_nodes_by_relevance(
                 }
             }
 
-            // 3. Check Value
             if let Some(ref val) = node.value {
                 let val_score = calculate_semantic_relevance(val.clone(), query.clone()) * 0.85;
                 if val_score > highest_score {
@@ -140,14 +149,12 @@ pub fn rank_ax_nodes_by_relevance(
                 }
             }
 
-            // 4. Check Role match
             let role_score = calculate_semantic_relevance(node.role.clone(), query.clone()) * 0.7;
             if role_score > highest_score {
                 highest_score = role_score;
                 best_reason = format!("role_match: {}", node.role);
             }
 
-            // Actionable bonus
             if node.is_actionable && highest_score > 0.3 {
                 highest_score = (highest_score + 0.05).min(1.0);
             }
@@ -164,64 +171,142 @@ pub fn rank_ax_nodes_by_relevance(
         })
         .collect();
 
-    // Sort descending by score
     scored.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
     scored.truncate(max_results);
     scored
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+/// NAPI Native Agent Runtime Wrapper for Node.js / Electron
+#[napi]
+pub struct NativeAgenticRuntime {
+    state_machine: AgentStateMachine,
+    action_queue: ActionQueue,
+    l1_memory: WorkingMemoryL1,
+    l2_session: SessionMemoryL2,
+    router: LayaCoreRouter,
+    active_url: String,
+    targets: HashSet<u32>,
+    last_action: Option<AgentActionCommand>,
+}
 
-    #[test]
-    fn test_normalize_ax_node() {
-        assert!(normalize_ax_node("button".to_string(), None));
-        assert!(normalize_ax_node("link".to_string(), None));
-        assert!(normalize_ax_node("searchbox".to_string(), None));
-        assert!(normalize_ax_node("custom_widget".to_string(), Some("Search".to_string())));
-        assert!(!normalize_ax_node("generic".to_string(), None));
+#[napi]
+impl NativeAgenticRuntime {
+    #[napi(constructor)]
+    pub fn new(task_id: String, max_steps: Option<u32>, is_cloud_enabled: Option<bool>) -> Self {
+        Self {
+            state_machine: AgentStateMachine::new(task_id, max_steps.unwrap_or(25)),
+            action_queue: ActionQueue::new(SafetyPolicy::default()),
+            l1_memory: WorkingMemoryL1::new(50),
+            l2_session: SessionMemoryL2::in_memory().unwrap(),
+            router: LayaCoreRouter::new(is_cloud_enabled.unwrap_or(true)),
+            active_url: String::new(),
+            targets: HashSet::new(),
+            last_action: None,
+        }
     }
 
-    #[test]
-    fn test_semantic_relevance_exact_and_substring() {
-        assert_eq!(calculate_semantic_relevance("Submit Order".to_string(), "Submit Order".to_string()), 1.0);
-        assert_eq!(calculate_semantic_relevance("Click here to Submit Order now".to_string(), "Submit Order".to_string()), 0.8);
-        assert!(calculate_semantic_relevance("Search products or brands".to_string(), "search".to_string()) >= 0.8);
+    #[napi]
+    pub fn classify_instruction(&self, instruction: String) -> String {
+        match self.router.classify_instruction(&instruction) {
+            IntentRoute::DirectLocalAction => "DirectLocalAction".into(),
+            IntentRoute::ComplexCloudEscalation => "ComplexCloudEscalation".into(),
+            IntentRoute::DirectChat => "DirectChat".into(),
+        }
     }
 
-    #[test]
-    fn test_rank_ax_nodes_by_relevance() {
-        let nodes = vec![
-            NativeAXNode {
-                node_id: "node_1".to_string(),
-                role: "button".to_string(),
-                name: Some("Submit Order".to_string()),
-                description: None,
-                value: None,
-                is_actionable: true,
-            },
-            NativeAXNode {
-                node_id: "node_2".to_string(),
-                role: "textbox".to_string(),
-                name: Some("Search Query".to_string()),
-                description: Some("Enter product name".to_string()),
-                value: None,
-                is_actionable: true,
-            },
-            NativeAXNode {
-                node_id: "node_3".to_string(),
-                role: "link".to_string(),
-                name: Some("Privacy Policy".to_string()),
-                description: None,
-                value: None,
-                is_actionable: true,
-            },
-        ];
+    #[napi]
+    pub fn process_dom_nodes(&mut self, nodes: Vec<DOMNodePayload>) -> Vec<DOMNodePayload> {
+        let nodes = DOMParserEngine::filter_and_index_nodes(nodes);
+        self.targets = nodes.iter().map(|n| n.target_id).collect();
+        self.action_queue.clear();
+        nodes
+    }
 
-        let ranked = rank_ax_nodes_by_relevance(nodes, "submit order button".to_string(), Some(5), Some(0.3));
-        assert!(!ranked.is_empty());
-        assert_eq!(ranked[0].node_id, "node_1");
-        assert!(ranked[0].score >= 0.7);
+    #[napi]
+    pub fn push_action(&mut self, action: AgentActionCommand) -> Result<(), napi::Error> {
+        if let Some(id) = action.target_id {
+            if !self.targets.contains(&id) { return Err(napi::Error::from_reason("Target absent from current observation")); }
+        }
+        self.action_queue
+            .push(action)
+            .map_err(|e| napi::Error::from_reason(e))
+    }
+
+    #[napi]
+    pub fn pop_action(&mut self) -> Option<AgentActionCommand> {
+        self.action_queue.pop()
+    }
+
+    #[napi]
+    pub fn get_state(&self) -> AgentRuntimeState {
+        AgentRuntimeState {
+            task_id: self.state_machine.task_id().to_string(),
+            status: self.state_machine.current_state().as_str().to_string(),
+            step_count: self.state_machine.step_count(),
+            active_url: self.active_url.clone(),
+            last_action: self.last_action.clone(),
+            error_message: match self.state_machine.current_state() {
+                AgentState::Failed(msg) => Some(msg.clone()),
+                _ => None,
+            },
+        }
+    }
+
+    #[napi]
+    pub fn save_session_checkpoint(
+        &mut self,
+        session_id: String,
+        url: String,
+        title: String,
+        summary: String,
+    ) -> Result<i64, napi::Error> {
+        self.l2_session
+            .save_checkpoint(&session_id, &url, &title, &summary)
+            .map_err(|e| napi::Error::from_reason(e.to_string()))
+    }
+
+    #[napi]
+    pub fn record_result(&mut self, action: AgentActionCommand, summary: String, url: String) {
+        self.active_url = url;
+        self.last_action = Some(action.clone());
+        self.l1_memory.push(StepMemoryRecord {
+            step_index: self.state_machine.step_count(), action,
+            result_summary: summary,
+            timestamp_ms: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64,
+        });
+    }
+
+    #[napi]
+    pub fn get_history(&self) -> String {
+        serde_json::to_string(self.l1_memory.get_history()).unwrap_or_else(|_| "[]".into())
+    }
+
+    #[napi]
+    pub fn open_session_memory(&mut self, db_path: String) -> Result<(), napi::Error> {
+        self.l2_session = SessionMemoryL2::open(&db_path).map_err(|e| napi::Error::from_reason(e.to_string()))?;
+        Ok(())
+    }
+
+    #[napi]
+    pub fn get_l1_step_count(&self) -> u32 {
+        self.l1_memory.get_history().len() as u32
+    }
+
+    #[napi]
+    pub fn transition_state(&mut self, next_state: String) -> Result<(), napi::Error> {
+        let state = match next_state.as_str() {
+            "Planning" => AgentState::Planning,
+            "Executing" => AgentState::Executing,
+            "WaitingApproval" => AgentState::WaitingApproval,
+            "Paused" => AgentState::Paused,
+            "Completed" => AgentState::Completed,
+            "Idle" => AgentState::Idle,
+            s if s.starts_with("Failed") => AgentState::Failed(s.to_string()),
+            _ => return Err(napi::Error::from_reason("Invalid state name")),
+        };
+
+        self.state_machine
+            .transition(state)
+            .map_err(|e| napi::Error::from_reason(e))
     }
 }

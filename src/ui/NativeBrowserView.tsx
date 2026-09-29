@@ -489,6 +489,12 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
 
   useEffect(() => {
     if (window.electronBrowser?.setOverlayState) {
+      window.electronBrowser.setOverlayState('bookmarks-manager', isBookmarksManagerOpen);
+    }
+  }, [isBookmarksManagerOpen]);
+
+  useEffect(() => {
+    if (window.electronBrowser?.setOverlayState) {
       window.electronBrowser.setOverlayState('site-permissions-dropdown', isSitePermissionsOpen);
     }
   }, [isSitePermissionsOpen]);

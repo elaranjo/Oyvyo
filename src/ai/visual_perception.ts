@@ -354,7 +354,10 @@ export class VisualPerceptionLayer {
           return { x, y };
         }
 
+        window.__oyvyoTargets = new Map();
         effectiveItems.forEach(({ el, rect }) => {
+          const localRect = el.getBoundingClientRect();
+          window.__oyvyoTargets.set(counter, { el, rect: { x: localRect.x, y: localRect.y, width: localRect.width, height: localRect.height }, text: el.innerText, value: el.value });
           const centerX = rect.x + rect.width / 2;
           const centerY = rect.y + rect.height / 2;
 
@@ -451,6 +454,17 @@ export class VisualPerceptionLayer {
   /**
    * Retrieves a marked element by its ID.
    */
+  /** Validate DOM identity and geometry after inference/permission latency. */
+  public async isElementCurrent(id: number): Promise<boolean> {
+    return Boolean(await this.browserManager.evaluate<boolean>(`(() => {
+      const target = window.__oyvyoTargets?.get(${JSON.stringify(id)});
+      if (!target || !target.el.isConnected || target.el.disabled) return false;
+      const rect = target.el.getBoundingClientRect();
+      return ['x','y','width','height'].every(k => Math.abs(rect[k] - target.rect[k]) < 2)
+        && target.el.innerText === target.text && target.el.value === target.value;
+    })()`));
+  }
+
   public getElementById(id: number): MarkedElement | undefined {
     return this.currentMarks.get(id);
   }

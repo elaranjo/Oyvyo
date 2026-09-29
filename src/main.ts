@@ -466,9 +466,14 @@ async function initialiseAgents(): Promise<void> {
   const layaDecisionClient = new LayaDecisionClient({
     cacheDir: path.join(app.getPath('userData'), 'models', 'laya'),
     onProgress: (event) => {
-      appendSessionLog({ event: 'laya-lifecycle', ...event });
-      console.info('[Laya]', event.state, event.file ?? '', event.received !== undefined ? `${event.received}/${event.total ?? '?'} bytes` : '');
-      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('laya-progress', event);
+      // Registrar log de sessão apenas em transições de estado, não em cada chunk de byte
+      if (event.received === undefined) {
+        appendSessionLog({ event: 'laya-lifecycle', ...event });
+        console.log(`[Laya] Ciclo de vida: ${event.state}`);
+      }
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('laya-progress', event);
+      }
     },
   });
   const decisionGate = new DecisionGate(layaDecisionClient, {
@@ -502,11 +507,7 @@ async function initialiseAgents(): Promise<void> {
     console.error('[Main] Erro ao inicializar modelos locais:', error);
   }
 
-  try {
-    await embeddedModels.initialize();
-  } catch (error) {
-    console.error('[Main] Erro ao inicializar modelos embarcados:', error);
-  }
+  // Reasoning loads on task demand; visual worker loads only with the agent panel.
 
   extensions = {
     actionAgent,
@@ -531,6 +532,21 @@ async function initialiseAgents(): Promise<void> {
       configureModelsOnStartup(ollamaClient);
     }
   }, 1000);
+
+  // Verificação e download em segundo plano do Laya no início do navegador
+  setTimeout(async () => {
+    try {
+      const isDownloaded = await layaDecisionClient.isDownloaded();
+      console.log(`[LayaStartup] Status de download do Laya: ${isDownloaded ? 'Completo' : 'Iniciando download em background'}`);
+      if (layaDecisionClient.lifecycle !== 'ready') {
+        layaDecisionClient.prepare().catch((err) => {
+          console.warn('[LayaStartup] Preparação em segundo plano do Laya:', err?.message || err);
+        });
+      }
+    } catch (err) {
+      console.warn('[LayaStartup] Falha na verificação de startup do Laya:', err);
+    }
+  }, 1200);
 }
 
 let profileRegistry: ProfileRegistry;
@@ -930,6 +946,7 @@ async function bootstrap(): Promise<void> {
 }
 
 export async function shutdown(): Promise<void> {
+  await extensions?.embeddedModels?.unload(true);
   appendSessionLog({ event: 'session-end' });
 
   if (sessionCoordinator && mainWindow && !mainWindow.isDestroyed()) {

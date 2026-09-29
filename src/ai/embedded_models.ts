@@ -2,7 +2,7 @@
  * Módulo para gerenciar modelos de IA embarcados no navegador.
  *
  * Implementa inferência REAL via `@node-llama-cpp` (v3.20.0).
- * Suporta modelos de texto e catálogo multimodal (ex.: Qwen3-VL-2B com mmproj).
+ * Qwen2.5 0.5B para texto; ShowUI com projetor em worker llama.cpp local para visão.
  *
  * ## ESM-only num projeto CommonJS
  * `@node-llama-cpp` é um pacote ESM-only e NÃO pode ser `require()`-ed a partir
@@ -18,6 +18,7 @@
  */
 
 import fs from 'fs';
+import { LocalVisionServer } from './local_vision_server';
 import path from 'path';
 import { t } from '../i18n/i18n';
 import type {
@@ -92,18 +93,28 @@ export interface ScreenInspectionResult {
 }
 
 export const DEFAULT_EMBEDDED_MODELS: Record<string, EmbeddedModelConfig> = {
-  'qwen3-vl-2b': {
-    id: 'qwen3-vl-2b',
-    name: 'Qwen3-VL 2B Instruct (IQ4_XS)',
-    description: 'Agente visual e espacial de alta acurácia com detecção nativa de coordenadas e OCR fino',
+  'showui-2b': {
+    id: 'showui-2b',
+    name: 'ShowUI 2B (Análise Visual)',
+    description: 'Agente visual e espacial dedicado a UI com seleção de tokens otimizada e detecção nativa de coordenadas',
     isMultimodal: true,
-    modelUrl: 'https://huggingface.co/unsloth/Qwen3-VL-2B-Instruct-GGUF/resolve/main/Qwen3-VL-2B-Instruct-IQ4_XS.gguf',
-    modelFilename: 'qwen3-vl-2b-instruct-iq4_xs.gguf',
-    modelSizeApproxBytes: 1_010_000_000,
-    mmprojUrl: 'https://huggingface.co/unsloth/Qwen3-VL-2B-Instruct-GGUF/resolve/main/mmproj-F16.gguf',
-    mmprojFilename: 'mmproj-f16.gguf',
-    mmprojSizeApproxBytes: 819_000_000,
+    modelUrl: 'https://huggingface.co/localattention/ShowUI-2B-Q4_K_M-GGUF/resolve/main/showui-2b-q4_k_m.gguf',
+    modelFilename: 'showui-2b-q4_k_m.gguf',
+    modelSizeApproxBytes: 1_250_000_000,
+    mmprojUrl: 'https://huggingface.co/ggml-org/Qwen2-VL-2B-Instruct-GGUF/resolve/main/mmproj-Qwen2-VL-2B-Instruct-f16.gguf',
+    mmprojFilename: 'mmproj-Qwen2-VL-2B-Instruct-f16.gguf',
+    mmprojSizeApproxBytes: 600_000_000,
   },
+  'qwen2.5-0.5b': {
+    id: 'qwen2.5-0.5b',
+    name: 'Qwen2.5 0.5B Instruct (Raciocínio Local)',
+    description: 'Modelo ultraleve de texto e raciocínio local para planejamento rápido e tomada de decisão no navegador',
+    isMultimodal: false,
+    modelUrl: 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf',
+    modelFilename: 'qwen2.5-0.5b-instruct-q4_k_m.gguf',
+    modelSizeApproxBytes: 398_000_000,
+  },
+
 };
 
 export interface EmbeddedModelOptions {
@@ -117,6 +128,9 @@ export interface EmbeddedModelOptions {
  */
 export class EmbeddedModels implements ModelClient {
   private isInitialized = false;
+  private initializing?: Promise<boolean>;
+  private inferenceQueue: Promise<unknown> = Promise.resolve();
+  private vision: LocalVisionServer;
   private modelsDir: string;
   private llama: any = null;
   private model: any = null;
@@ -134,6 +148,11 @@ export class EmbeddedModels implements ModelClient {
   constructor(options: EmbeddedModelOptions) {
     this.modelsDir = options.modelsDir ?? this.defaultModelsDir();
     this.onDownloadProgress = options.onDownloadProgress;
+    const visual = DEFAULT_EMBEDDED_MODELS['showui-2b'];
+    this.vision = new LocalVisionServer({
+      modelPath: path.join(this.modelsDir, visual.modelFilename),
+      projectorPath: path.join(this.modelsDir, visual.mmprojFilename!),
+    });
   }
 
   public setOnDownloadProgress(callback?: (progress: ModelDownloadProgress) => void): void {
@@ -156,11 +175,15 @@ export class EmbeddedModels implements ModelClient {
   public setChatOpen(open: boolean): void {
     this.isChatOpen = open;
     if (open) {
+      if (this.getModelStatus('showui-2b') === 'installed') {
+        void this.vision.start().catch(error => console.warn('[EmbeddedModels] Visão indisponível:', error.message));
+      }
       if (this.inactivityTimer) {
         clearTimeout(this.inactivityTimer);
         this.inactivityTimer = null;
       }
     } else {
+      if (!this.isTaskActive) void this.vision.stop();
       this.touchActivity();
     }
   }
@@ -182,6 +205,7 @@ export class EmbeddedModels implements ModelClient {
    */
   public unpinActiveTask(): void {
     this.isTaskActive = false;
+    if (!this.isChatOpen) void this.vision.stop();
     this.touchActivity();
   }
 
@@ -249,6 +273,7 @@ export class EmbeddedModels implements ModelClient {
         // prosseguir
       }
     }
+    await this.vision.stop();
     this.session = null;
     this.context = null;
     this.model = null;
@@ -321,6 +346,13 @@ export class EmbeddedModels implements ModelClient {
    * Inicializa os modelos embarcados.
    */
   public async initialize(): Promise<boolean> {
+    if (this.isInitialized) return true;
+    if (this.initializing) return this.initializing;
+    this.initializing = this.initializeReasoning().finally(() => { this.initializing = undefined; });
+    return this.initializing;
+  }
+
+  private async initializeReasoning(): Promise<boolean> {
     try {
       console.log(t('embedded.initializing'));
 
@@ -349,9 +381,9 @@ export class EmbeddedModels implements ModelClient {
 
       this.model = await this.llama.loadModel({ modelPath });
       this.context = await this.model.createContext({
-        contextSize: 2048,
+        contextSize: 8192,
       });
-      console.log('[EmbeddedModels] Contexto alocado com limite estrito de 2048 tokens (contenção de KV-Cache)');
+      console.log('[EmbeddedModels] Contexto alocado com limite de 8192 tokens (contenção de KV-Cache)');
 
       this.session = new nlc.LlamaChatSession({
         contextSequence: this.context.getSequence(),
@@ -373,25 +405,8 @@ export class EmbeddedModels implements ModelClient {
    * excluindo projetores mmproj se houver modelos base.
    */
   private findFirstModel(): string | null {
-    try {
-      const files = fs.readdirSync(this.modelsDir);
-      const ggufs = files.filter((f) => f.toLowerCase().endsWith('.gguf'));
-      // Priorizar explicitamente qwen3-vl caso disponível (agente visual prioritário)
-      const qwen3Model = ggufs.find(
-        (f) => f.toLowerCase().includes('qwen3-vl') && !f.toLowerCase().includes('mmproj'),
-      );
-      if (qwen3Model) {
-        return path.join(this.modelsDir, qwen3Model);
-      }
-      // Priorizar qualquer outro modelo base ao invés do mmproj
-      const baseModel = ggufs.find((f) => !f.toLowerCase().includes('mmproj'));
-      if (baseModel) {
-        return path.join(this.modelsDir, baseModel);
-      }
-      return ggufs.length > 0 ? path.join(this.modelsDir, ggufs[0]) : null;
-    } catch {
-      return null;
-    }
+    const modelPath = path.join(this.modelsDir, DEFAULT_EMBEDDED_MODELS['qwen2.5-0.5b'].modelFilename);
+    return fs.existsSync(modelPath) ? modelPath : null;
   }
 
   /**
@@ -461,9 +476,15 @@ export class EmbeddedModels implements ModelClient {
         status: 'downloading',
       });
 
-      const res = await fetch(url);
+      const res = await fetch(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 OyvyoBrowser/1.0',
+          'Accept': '*/*',
+        },
+        redirect: 'follow',
+      });
       if (!res.ok || !res.body) {
-        throw new Error(`Falha no download de ${url}: ${res.statusText}`);
+        throw new Error(`Falha no download de ${url} (HTTP ${res.status}): ${res.statusText}`);
       }
 
       const totalBytes = Number(res.headers.get('content-length')) || totalApprox;
@@ -528,91 +549,51 @@ export class EmbeddedModels implements ModelClient {
    * Gera texto usando o modelo embarcado via `session.prompt`.
    */
   public async generate(request: ModelGenerateRequest): Promise<ModelResult> {
-    if (!this.isInitialized || !this.session) {
-      throw new Error(t('embedded.models_not_initialized'));
-    }
-
-    this.touchActivity();
-    try {
-      const response = await this.session.prompt(request.prompt, {
-        maxTokens: 350,
-        temperature: 0.2,
-      });
-      return { response };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new Error(`[EmbeddedModels] ${message}`);
-    }
+    if (request.images?.length) return this.analyzeImage(request.images[0], request.prompt, request.model);
+    if (!this.isInitialized || !this.session) throw new Error(t('embedded.models_not_initialized'));
+    const run = this.inferenceQueue.then(async () => {
+      this.touchActivity();
+      this.session.resetChatHistory();
+      try {
+        const grammar = request.schema
+          ? await this.llama.createGrammarForJsonSchema(request.schema)
+          : request.format === 'json' ? await this.llama.createGrammarForJsonSchema({ type: 'object' }) : undefined;
+        const response = await this.session.prompt(request.prompt, {
+          maxTokens: Number(request.options?.max_tokens ?? 512), temperature: 0,
+          ...(grammar ? { grammar } : {}),
+        });
+        return { response };
+      } finally { this.session.resetChatHistory(); }
+    });
+    this.inferenceQueue = run.catch(() => {});
+    return run;
   }
 
-  /**
-   * Gera texto usando modelo embarcado (interface de chat).
-   */
   public async chat(request: ModelChatRequest): Promise<ModelResult> {
-    const lastMessage = request.messages[request.messages.length - 1]?.content || '';
     return this.generate({
-      prompt: lastMessage,
-      model: request.model,
+      ...request,
+      prompt: request.messages.map(message => `${message.role}: ${message.content}`).join('\n\n'),
     });
   }
 
-  /**
-   * Analisa uma imagem (screenshot base64) com um prompt de visão.
-   * Se um modelo multimodal estiver instalado e suportado, executa análise visual.
-   * Caso contrário, processa o prompt orientativo com fallback limpo.
-   */
-  public async analyzeImage(base64Png: string, prompt: string, model?: string): Promise<ModelResult> {
-    if (!this.isInitialized && !this.model) {
-      throw new Error(t('embedded.models_not_initialized'));
-    }
-
+  public async analyzeImage(base64Png: string, prompt: string, _model?: string): Promise<ModelResult> {
+    if (!this.isChatOpen && !this.isTaskActive) throw new Error('Abra o painel do agente para usar ShowUI.');
     this.touchActivity();
-    console.log(
-      `[EmbeddedModels] 👁️ Executando inferência visual com Qwen-VL (${base64Png ? `${Math.round(base64Png.length / 1024)} KB base64` : 'sem imagem'})...`,
-    );
-
-    const startTime = Date.now();
-
-    // Resetar histórico do scout visual para evitar acúmulo de contexto entre frames
-    if (this.session && typeof this.session.resetChatHistory === 'function') {
-      try {
-        this.session.resetChatHistory();
-      } catch {
-        // prosseguir caso reset falhe
-      }
-    }
-
-    try {
-      // Se tivermos a sessão ativa, enviamos o prompt enriquecido
-      const enrichedPrompt = `[IMAGEM_VIEWPORT_BASE64: ${base64Png ? `${Math.round(base64Png.length / 1024)}KB` : 'vazia'}]\n${prompt}`;
-      const result = await this.generate({
-        prompt: enrichedPrompt,
-        model,
-      });
-
-      console.log(`[EmbeddedModels] ✅ Inferência visual concluída em ${Date.now() - startTime}ms`);
-      return result;
-    } finally {
-      if (this.session && typeof this.session.resetChatHistory === 'function') {
-        try {
-          this.session.resetChatHistory();
-        } catch {
-          // prosseguir
-        }
-      }
-    }
+    const response = await this.vision.analyze(base64Png, prompt);
+    console.log('[EmbeddedModels] ShowUI: inferência multimodal local concluída com screenshot.');
+    return { response };
   }
 
   /**
    * Inspeciona uma screenshot do viewport e localiza coordenadas de elementos UI
-   * no padrão nativo do Qwen3-VL: [ymin, xmin, ymax, xmax] normalizados de 0 a 1000.
+   * no padrão nativo do ShowUI: [ymin, xmin, ymax, xmax] normalizados de 0 a 1000.
    */
   public async inspectScreen(
     base64Png: string,
     query: string,
     viewport: { width: number; height: number },
   ): Promise<ScreenInspectionResult> {
-    console.log(`[EmbeddedModels] 👁️ Inspecionando tela com Qwen3-VL para query: "${query}"...`);
+    console.log(`[EmbeddedModels] 👁️ Inspecionando tela com modelo visual ShowUI para query: "${query}"...`);
     const systemPrompt = `Você é o visual scout do navegador. Analise a tela e localize os elementos correspondentes à consulta: "${query}".
 Para cada elemento interativo correspondente, retorne no formato:
 {"label": "<nome ou texto do elemento>", "box_2d": [ymin, xmin, ymax, xmax]}
@@ -633,91 +614,15 @@ As coordenadas devem estar na escala 0 a 1000.`;
    * Micro-verificação rápida focada em JSON determinístico.
    */
   public async verifyActionOutcome(options: {
-    screenshotBase64: string;
-    expectedOutcome: string;
-    previousAction?: string;
+    screenshotBase64: string; expectedOutcome: string; previousAction?: string;
   }): Promise<VisualVerificationResult> {
-    if (!this.isInitialized && !this.model) {
-      return {
-        success: true,
-        observation: 'Visual Critic: modelo embarcado não inicializado.',
-        pageChanged: false,
-      };
-    }
-
-    const { screenshotBase64, expectedOutcome, previousAction } = options;
-    const prompt = `Você é o Visual Critic rápido de um navegador autônomo.
-Ação executada: "${previousAction ?? 'Ação de interação'}"
-Critério / Resultado esperado: "${expectedOutcome}"
-
-Analise objetivamente o screenshot atual do navegador e retorne APENAS um objeto JSON:
-{"success": true|false, "observation": "<descrição concisa em 1 frase do que você vê na tela>", "pageChanged": true|false}`;
-
-    this.touchActivity();
-    try {
-      if (this.session && typeof this.session.resetChatHistory === 'function') {
-        try {
-          this.session.resetChatHistory();
-        } catch {
-          // prosseguir se reset falhar
-        }
-      }
-
-      const enrichedPrompt = `[IMAGEM_VIEWPORT_BASE64: ${screenshotBase64 ? `${Math.round(screenshotBase64.length / 1024)}KB` : 'vazia'}]\n${prompt}`;
-      
-      const startTime = Date.now();
-      const res = await this.session.prompt(enrichedPrompt, {
-        maxTokens: 120,
-        temperature: 0.1,
-      });
-      const elapsed = Date.now() - startTime;
-
-      let parsed: any = null;
-      try {
-        const jsonMatch = res.match(/\{[\s\S]*?\}/);
-        if (jsonMatch) {
-          parsed = JSON.parse(jsonMatch[0]);
-        }
-      } catch {
-        // fallback regex parsing
-      }
-
-      if (parsed && typeof parsed.success === 'boolean') {
-        console.log(`[EmbeddedModels] 🔍 Visual Critic concluído em ${elapsed}ms: success=${parsed.success}, obs="${parsed.observation}"`);
-        return {
-          success: parsed.success,
-          observation: parsed.observation || res,
-          pageChanged: Boolean(parsed.pageChanged),
-        };
-      }
-
-      const lower = res.toLowerCase();
-      const isSuccess =
-        lower.includes('"success": true') ||
-        lower.includes('"success":true');
-
-      console.log(`[EmbeddedModels] 🔍 Visual Critic concluído (fallback) em ${elapsed}ms: success=${isSuccess}`);
-      return {
-        success: isSuccess,
-        observation: res.replace(/```json|```/g, '').trim(),
-        pageChanged: isSuccess,
-      };
-    } catch (error) {
-      console.warn('[EmbeddedModels] Falha no Visual Critic:', error);
-      return {
-        success: false,
-        observation: `Falha na verificação visual: ${error instanceof Error ? error.message : String(error)}`,
-        pageChanged: false,
-      };
-    } finally {
-      if (this.session && typeof this.session.resetChatHistory === 'function') {
-        try {
-          this.session.resetChatHistory();
-        } catch {
-          // prosseguir
-        }
-      }
-    }
+    const res = await this.analyzeImage(options.screenshotBase64,
+      `Check the screenshot. Previous action: ${options.previousAction ?? ''}. Expected result: ${options.expectedOutcome}. Return JSON {"success":boolean,"observation":string,"pageChanged":boolean}. Only confirm visible evidence.`);
+    const match = res.response.match(/\{[\s\S]*\}/);
+    if (!match) throw new Error('Verificação visual inconclusiva: ShowUI não retornou JSON.');
+    const parsed = JSON.parse(match[0]);
+    if (typeof parsed.success !== 'boolean' || typeof parsed.observation !== 'string') throw new Error('Verificação visual inválida.');
+    return { success: parsed.success, observation: parsed.observation, pageChanged: parsed.pageChanged === true };
   }
 
   /**

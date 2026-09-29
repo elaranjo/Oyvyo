@@ -161,10 +161,7 @@ export class LocalModels {
     }))()`) || { width: 1280, height: 800 };
 
     if (this.embeddedModels && typeof this.embeddedModels.inspectScreen === 'function') {
-      if (typeof (this.embeddedModels as any).getIsInitialized === 'function' && !(this.embeddedModels as any).getIsInitialized()) {
-        await this.embeddedModels.initialize().catch(() => false);
-      }
-      console.log(`[LocalModels] 👁️ Inspecionando tela via Qwen3-VL para query: "${query}"`);
+      console.log(`[LocalModels] 👁️ Inspecionando tela via modelo visual ShowUI para query: "${query}"`);
       return this.embeddedModels.inspectScreen(screenshot, query, viewport);
     }
     return null;
@@ -185,51 +182,13 @@ export class LocalModels {
     const screenshot = await this.captureScreenshot();
     if (!screenshot) return null;
 
-    // 1. Modelo embarcado local (Qwen3-VL) tem prioridade máxima se estiver pronto
-    if (this.embeddedModels && typeof this.embeddedModels.verifyActionOutcome === 'function') {
-      const isInit = typeof (this.embeddedModels as any).getIsInitialized === 'function'
-        ? (this.embeddedModels as any).getIsInitialized()
-        : (this.embeddedModels as any).isInitialized;
-      if (isInit) {
-        return this.embeddedModels.verifyActionOutcome({
-          screenshotBase64: screenshot,
-          expectedOutcome: options.expectedOutcome,
-          previousAction: options.previousAction,
-        });
-      }
+    if (!this.embeddedModels) return null;
+    try {
+      return await this.embeddedModels.verifyActionOutcome({ screenshotBase64: screenshot, ...options });
+    } catch (error) {
+      console.warn('[LocalModels] Evidência visual indisponível:', error);
+      return null;
     }
-
-    // 2. Tenta provedor multimodal com visão remota (ex.: Ollama / Cloud) se disponível
-    if (this.ollamaClient && typeof this.ollamaClient.analyzeImage === 'function') {
-      try {
-        const prompt = `Você é o verificador visual de automação web.
-Ação executada: "${options.previousAction ?? 'Ação de interação'}"
-Critério / Resultado esperado: "${options.expectedOutcome}"
-
-Analise objetivamente o screenshot e responda se o critério foi atendido.
-Retorne APENAS um JSON no formato:
-{"success": true|false, "observation": "<descrição concisa>", "pageChanged": true|false}`;
-
-        const res = await this.ollamaClient.analyzeImage(screenshot, prompt);
-        const match = res.response.match(/\{[\s\S]*?\}/);
-        if (match) {
-          const parsed = JSON.parse(match[0]);
-          if (typeof parsed.success === 'boolean') {
-            return {
-              success: parsed.success,
-              observation: parsed.observation || res.response,
-              pageChanged: Boolean(parsed.pageChanged),
-            };
-          }
-        }
-      } catch (err) {
-        console.warn('[LocalModels] Verificação visual com visão falhou:', err);
-      }
-    }
-
-    // 3. Em máquinas sem GPU e sem visão remota, retorna null para que a
-    // verificação determinística por DOM (0ms, 0% GPU) valide o resultado.
-    return null;
   }
 
   /**
@@ -299,37 +258,7 @@ Retorne APENAS um JSON no formato:
       console.log(`[LocalModels] Screenshot capturado: ${screenshot ? `${Math.round(screenshot.length / 1024)} KB base64` : 'nenhum (fallback texto)'}`);
 
       // Se tivermos modelo embarcado (Qwen3-VL), garantir inicialização sob demanda se necessário
-      if (screenshot && this.embeddedModels) {
-        const isInit = typeof (this.embeddedModels as any).getIsInitialized === 'function'
-          ? (this.embeddedModels as any).getIsInitialized()
-          : (this.embeddedModels as any).isInitialized;
-        if (!isInit && typeof this.embeddedModels.initialize === 'function') {
-          await this.embeddedModels.initialize().catch((err) => {
-            console.warn('[LocalModels] Falha ao inicializar modelo embarcado sob demanda:', err);
-            return false;
-          });
-        }
-      }
-
-      const isEmbeddedReady = Boolean(
-        screenshot &&
-        this.embeddedModels &&
-        (typeof (this.embeddedModels as any).getIsInitialized === 'function'
-          ? (this.embeddedModels as any).getIsInitialized()
-          : (this.embeddedModels as any).isInitialized) &&
-        typeof this.embeddedModels.analyzeImage === 'function'
-      );
-
-      // Prioridade: O scout visual embarcado (Qwen3-VL) é o motor primário de visão computacional!
-      let visionClient: ModelClient | null = null;
-      if (isEmbeddedReady) {
-        visionClient = this.embeddedModels!;
-        console.log('[LocalModels] 👁️ Usando scout visual embarcado (Qwen3-VL) como provedor primário de visão');
-      } else if (screenshot && typeof this.ollamaClient?.analyzeImage === 'function') {
-        visionClient = this.ollamaClient;
-        console.log('[LocalModels] Usando cliente secundário de visão para análise da página');
-      }
-
+      const visionClient: ModelClient | null = screenshot && this.embeddedModels ? this.embeddedModels : null;
       const hasNativeVision = Boolean(visionClient);
 
       let markedElements: any[] = [];

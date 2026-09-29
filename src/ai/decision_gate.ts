@@ -85,7 +85,7 @@ function abortAfter(timeoutMs: number, parent?: AbortSignal): { signal: AbortSig
 }
 
 export class DecisionGate {
-  private readonly mode: DecisionMode;
+  private mode: DecisionMode;
   private readonly thresholds: Record<DecisionGateName, number>;
   private readonly timeoutMs: number;
   private readonly failureLimit: number;
@@ -93,7 +93,7 @@ export class DecisionGate {
   private readonly onEvent?: (event: DecisionGateEvent) => void;
 
   constructor(private readonly client: DecisionClient | undefined, options: DecisionGateOptions = {}) {
-    this.mode = options.mode ?? 'off';
+    this.mode = options.mode ?? 'active';
     this.thresholds = {
       'pre-execution': options.thresholds?.['pre-execution'] ?? 0.8,
       'post-observation': options.thresholds?.['post-observation'] ?? 0.85,
@@ -104,6 +104,23 @@ export class DecisionGate {
     this.timeoutMs = options.timeoutMs ?? 100;
     this.failureLimit = Math.max(1, options.failureLimit ?? 3);
     this.onEvent = options.onEvent;
+  }
+
+  public getMode(): DecisionMode {
+    return this.mode;
+  }
+
+  public setMode(mode: DecisionMode): void {
+    this.mode = mode;
+  }
+
+  public updateOptions(options: Partial<DecisionGateOptions>): void {
+    if (options.mode !== undefined) {
+      this.mode = options.mode;
+    }
+    if (options.thresholds) {
+      Object.assign(this.thresholds, options.thresholds);
+    }
   }
 
   public isCircuitOpen(): boolean {

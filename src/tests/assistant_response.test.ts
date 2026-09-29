@@ -103,6 +103,7 @@ describe('assistant_response helpers', () => {
     expect(execute).not.toHaveBeenCalled();
     expect(result.success).toBe(false);
     expect(logs.some((entry) => entry.event === 'command-denied')).toBe(true);
+    expect(mockClient.chat).toHaveBeenCalledTimes(1);
   });
 
   it('stops before the provider when the interaction is cancelled', async () => {

@@ -32,6 +32,7 @@ export interface PermissionRequest {
   risk: CommandRisk;
   description: string;
   createdAt: number;
+  expiresAt: number;
 }
 
 export interface PermissionManagerOptions {
@@ -41,7 +42,7 @@ export interface PermissionManagerOptions {
 
 const SENSITIVE_KEYWORDS = [
   'senha', 'password', 'pass', 'pwd',
-  'cartao', 'cartão', 'creditcard', 'credit_card', 'cardnumber', 'card_number', 'cc', 'cvv', 'cvc',
+  'cartao', 'cartão', 'credit card', 'creditcard', 'credit_card', 'cardnumber', 'card_number', 'cc', 'cvv', 'cvc',
   'cpf', 'ssn', 'segredo', 'secret', 'token',
   'excluir', 'deletar', 'delete', 'remover', 'remove', 'cancelar conta', 'cancel account',
   'pagar', 'pay', 'comprar', 'buy', 'checkout', 'finalizar compra', 'finalizar pedido',
@@ -53,8 +54,14 @@ const SEARCH_KEYWORDS = [
 ];
 
 function containsAnyKeyword(text: string, keywords: string[]): boolean {
-  const normalized = text.toLowerCase();
-  return keywords.some((kw) => normalized.includes(kw));
+  // Split identifiers too (creditCard, current_password). Never match short
+  // secrets such as 'pass' or 'cc' inside ordinary navigation labels.
+  const normalize = (value: string) => value
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const normalized = ` ${normalize(text)} `;
+  return keywords.some((kw) => normalized.includes(` ${normalize(kw)} `));
 }
 
 export function isExplicitlySensitiveElement(element?: ElementContextInfo): boolean {
@@ -67,7 +74,7 @@ export function isExplicitlySensitiveElement(element?: ElementContextInfo): bool
     element.ariaLabel ?? '',
     element.semanticHint ?? '',
     element.text ?? ''
-  ].join(' ').toLowerCase();
+  ].join(' ');
 
   return containsAnyKeyword(combined, SENSITIVE_KEYWORDS);
 }
@@ -89,7 +96,7 @@ export function isSearchOrNavigationElement(element?: ElementContextInfo): boole
     element.ariaLabel ?? '',
     element.semanticHint ?? '',
     element.text ?? ''
-  ].join(' ').toLowerCase();
+  ].join(' ');
 
   return containsAnyKeyword(combined, SEARCH_KEYWORDS);
 }
@@ -114,7 +121,7 @@ export function classifyCommand(command: ActionCommand, context?: PermissionCont
       return 'reversible';
     case 'navigate':
     case 'reload':
-      return 'mutating';
+      return 'reversible';
     case 'toggleMode':
       return 'sensitive';
     case 'click':
@@ -199,6 +206,7 @@ export class PermissionManager {
   private readonly pending = new Map<string, { resolve: (approved: boolean) => void; timer: ReturnType<typeof setTimeout> }>();
   private readonly timeoutMs: number;
   private onRequest?: (request: PermissionRequest) => void;
+  private onSettled?: (id: string) => void;
 
   public constructor(options: PermissionManagerOptions = {}) {
     this.timeoutMs = options.timeoutMs ?? 60_000;
@@ -209,6 +217,10 @@ export class PermissionManager {
     this.onRequest = handler;
   }
 
+  public setSettledHandler(handler: (id: string) => void): void {
+    this.onSettled = handler;
+  }
+
   public request(command: ActionCommand, context?: PermissionContext): Promise<boolean> {
     const id = `permission-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     const risk = classifyCommand(command, context);
@@ -216,11 +228,13 @@ export class PermissionManager {
       id,
       command,
       risk,
-      description: `${command.type} requer confirmação explícita`,
-      createdAt: Date.now()
+      description: `${command.type}: ${context?.targetElement?.text || context?.targetElement?.ariaLabel || context?.targetElement?.name || 'ação que requer confirmação'}`,
+      createdAt: Date.now(),
+      expiresAt: Date.now() + this.timeoutMs
     };
+    if (!this.onRequest) return Promise.resolve(false);
     return new Promise((resolve) => {
-      const timer = setTimeout(() => { this.pending.delete(id); resolve(false); }, this.timeoutMs);
+      const timer = setTimeout(() => this.resolve(id, false), this.timeoutMs);
       this.pending.set(id, { resolve, timer });
       this.onRequest?.(request);
     });
@@ -232,6 +246,7 @@ export class PermissionManager {
     clearTimeout(pending.timer);
     this.pending.delete(id);
     pending.resolve(approved);
+    this.onSettled?.(id);
     return true;
   }
 
@@ -240,6 +255,7 @@ export class PermissionManager {
       clearTimeout(pending.timer);
       this.pending.delete(id);
       pending.resolve(false);
+      this.onSettled?.(id);
     }
   }
 }

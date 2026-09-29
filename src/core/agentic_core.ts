@@ -151,7 +151,7 @@ export class AgenticCore {
       activeProvider: this.gateway.getActiveProviderName(),
       openTabsCount: this.pageContext.size,
       memoryL3Size: this.semanticMemory.size,
-      nativeBridgeActive: NativeCoreBridge.isNativeActive(),
+      nativeBridgeActive: NativeCoreBridge.isNativeAvailable(),
     };
   }
 

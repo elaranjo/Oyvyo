@@ -257,6 +257,10 @@ export function loadMainSettings(): void {
     const parsed = coerceSettings(JSON.parse(fs.readFileSync(file, 'utf-8')));
     if (parsed) {
       settingsCache = parsed;
+      if (settingsCache.laya && settingsCache.laya.mode === 'off') {
+        settingsCache.laya.mode = 'active';
+        saveMainSettings();
+      }
       refreshApiClients();
     }
   } catch (error) {
@@ -288,6 +292,18 @@ export function applyAgentSettings(next: SettingsState): void {
     if (activeClient) {
       localModels.updateClient(activeClient);
     }
+  }
+
+  const decisionGate = settingsRuntime.getExtensions()?.decisionGate;
+  if (decisionGate && settingsCache.laya) {
+    decisionGate.updateOptions({
+      mode: settingsCache.laya.mode,
+      thresholds: {
+        'pre-execution': settingsCache.laya.thresholds.preExecution,
+        'post-observation': settingsCache.laya.thresholds.postObservation,
+        'loop-recovery': settingsCache.laya.thresholds.loopRecovery,
+      },
+    });
   }
 }
 
@@ -369,7 +385,7 @@ export function coerceSettings(payload: unknown): SettingsState | null {
   }
 
   const layaInput = candidate.laya;
-  const layaMode = layaInput?.mode ?? DEFAULT_AGENT_SETTINGS.laya!.mode;
+  const layaMode = layaInput?.mode === 'off' ? 'active' : (layaInput?.mode ?? DEFAULT_AGENT_SETTINGS.laya!.mode);
   if (layaMode !== 'off' && layaMode !== 'shadow' && layaMode !== 'active') return null;
   const layaThresholds: Partial<LayaSettings['thresholds']> = layaInput?.thresholds ?? {};
   const laya = {
@@ -463,28 +479,9 @@ export async function configureModelsOnStartup(client: OllamaClient): Promise<vo
       (m) => m === configuredModel || m.startsWith(configuredModel + ':') || m.split(':')[0] === configuredModel
     );
 
-    // Check if configured model exists
-    if (configuredModel && !matchingModel) {
-      console.warn('[Main] ' + t('main.model_not_found', { model: configuredModel, available: availableModels.join(', ') }, settingsCache.language as any));
+    const isDefaultUnmodified = configuredModel === DEFAULT_AGENT_SETTINGS.models.controller || !configuredModel;
 
-      // Auto-select first available model
-      const bestModel = availableModels[0];
-      console.log(`[Main] Auto-selecionando: ${bestModel}`);
-
-      const newModels = {
-        controller: bestModel,
-        perception: bestModel,
-        action: bestModel,
-        planning: bestModel,
-      };
-
-      applyAgentSettings({
-        ...settingsCache,
-        models: newModels,
-      });
-
-      broadcastSettings();
-    } else if (matchingModel && matchingModel !== configuredModel) {
+    if (matchingModel && matchingModel !== configuredModel) {
       console.log(`[Main] Modelo configurado (${configuredModel}) mapeado para o modelo Ollama disponível (${matchingModel}).`);
       const newModels = {
         controller: matchingModel,
@@ -497,10 +494,10 @@ export async function configureModelsOnStartup(client: OllamaClient): Promise<vo
         models: newModels,
       });
       broadcastSettings();
-    } else if (!configuredModel) {
-      // No model configured, use first available
+    } else if (!configuredModel || (isDefaultUnmodified && !matchingModel)) {
+      // Auto-selecionar primeiro modelo disponível apenas quando não há modelo configurado ou é o placeholder default
       const bestModel = availableModels[0];
-      console.log(`[Main] Nenhum modelo configurado, usando: ${bestModel}`);
+      console.log(`[Main] Auto-selecionando modelo Ollama disponível: ${bestModel}`);
 
       const newModels = {
         controller: bestModel,
@@ -516,7 +513,7 @@ export async function configureModelsOnStartup(client: OllamaClient): Promise<vo
 
       broadcastSettings();
     } else {
-      console.log(`[Main] Modelo configurado (${configuredModel}) já está disponível.`);
+      console.log(`[Main] Modelo configurado (${configuredModel}) mantido.`);
     }
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : String(err);

@@ -25,12 +25,12 @@ describe('EmbeddedModels', () => {
     expect(typeof client.analyzeImage).toBe('function');
   });
 
-  it('contains qwen3-vl-2b in DEFAULT_EMBEDDED_MODELS catalog with multimodal config', () => {
-    const qwen = DEFAULT_EMBEDDED_MODELS['qwen3-vl-2b'];
-    expect(qwen).toBeDefined();
-    expect(qwen.isMultimodal).toBe(true);
-    expect(qwen.modelFilename).toBe('qwen3-vl-2b-instruct-iq4_xs.gguf');
-    expect(qwen.mmprojFilename).toBe('mmproj-f16.gguf');
+  it('contains showui-2b in DEFAULT_EMBEDDED_MODELS catalog with multimodal config', () => {
+    const showui = DEFAULT_EMBEDDED_MODELS['showui-2b'];
+    expect(showui).toBeDefined();
+    expect(showui.isMultimodal).toBe(true);
+    expect(showui.modelFilename).toBe('showui-2b-q4_k_m.gguf');
+    expect(showui.mmprojFilename).toBe('mmproj-Qwen2-VL-2B-Instruct-f16.gguf');
   });
 
   it('supports unload() cleanly and resets lifecycle state', async () => {
@@ -44,15 +44,15 @@ describe('EmbeddedModels', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'embedded-status-'));
     try {
       const instance = makeInstance(dir);
-      expect(instance.getModelStatus('qwen3-vl-2b')).toBe('missing');
+      expect(instance.getModelStatus('showui-2b')).toBe('missing');
 
       // Create base model only -> partial
-      fs.writeFileSync(path.join(dir, 'qwen3-vl-2b-instruct-iq4_xs.gguf'), '');
-      expect(instance.getModelStatus('qwen3-vl-2b')).toBe('partial');
+      fs.writeFileSync(path.join(dir, 'showui-2b-q4_k_m.gguf'), '');
+      expect(instance.getModelStatus('showui-2b')).toBe('partial');
 
       // Create mmproj too -> installed
-      fs.writeFileSync(path.join(dir, 'mmproj-f16.gguf'), '');
-      expect(instance.getModelStatus('qwen3-vl-2b')).toBe('installed');
+      fs.writeFileSync(path.join(dir, 'mmproj-Qwen2-VL-2B-Instruct-f16.gguf'), '');
+      expect(instance.getModelStatus('showui-2b')).toBe('installed');
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

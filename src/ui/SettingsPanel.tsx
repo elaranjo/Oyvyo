@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { BookmarkManager } from './BookmarkManager';
 import type { Locale } from './i18n';
 import { useTranslation } from './i18n';
@@ -116,6 +116,34 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     });
   };
 
+  const [detectedModels, setDetectedModels] = useState<string[]>([]);
+  const [isLoadingModels, setIsLoadingModels] = useState<boolean>(false);
+  const [modelFetchError, setModelFetchError] = useState<string | null>(null);
+  const [customModelMode, setCustomModelMode] = useState<Record<string, boolean>>({});
+
+  const fetchAvailableModels = useCallback(async () => {
+    const api = (window as any).electronBrowser;
+    if (!api?.listProviderModels) return;
+    setIsLoadingModels(true);
+    setModelFetchError(null);
+    try {
+      const res = await api.listProviderModels(settings.provider);
+      if (res?.success && Array.isArray(res.models)) {
+        setDetectedModels(res.models);
+      } else if (res?.error) {
+        setModelFetchError(res.error);
+      }
+    } catch (err: any) {
+      setModelFetchError(err?.message || 'Falha ao buscar modelos');
+    } finally {
+      setIsLoadingModels(false);
+    }
+  }, [settings.provider, settings.ollamaUrl]);
+
+  useEffect(() => {
+    fetchAvailableModels();
+  }, [fetchAvailableModels]);
+
   const [layaLifecycleStatus, setLayaLifecycleStatus] = useState<string>('idle');
 
   // Load Laya lifecycle status if available
@@ -153,16 +181,20 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     setLayaLifecycleStatus('unloaded');
   };
 
-  const [visualModelStatus, setVisualModelStatus] = useState<'ready' | 'missing' | 'downloading' | 'error' | 'loading'>('loading');
+  const [visualModelStatus, setVisualModelStatus] = useState<'ready' | 'missing' | 'partial' | 'downloading' | 'error' | 'loading'>('loading');
   const [visualDownloadProgress, setVisualDownloadProgress] = useState<number | null>(null);
   const [isDownloadingVisual, setIsDownloadingVisual] = useState<boolean>(false);
 
-  // Load visual model status and progress listener
+  const [reasoningModelStatus, setReasoningModelStatus] = useState<'ready' | 'missing' | 'partial' | 'downloading' | 'error' | 'loading'>('loading');
+  const [reasoningDownloadProgress, setReasoningDownloadProgress] = useState<number | null>(null);
+  const [isDownloadingReasoning, setIsDownloadingReasoning] = useState<boolean>(false);
+
+  // Load visual & reasoning model status and progress listener
   useEffect(() => {
     const api = (window as any).electronBrowser;
     if (!api?.getEmbeddedModelStatus) return;
 
-    api.getEmbeddedModelStatus('qwen3-vl-2b').then((res: any) => {
+    api.getEmbeddedModelStatus('showui-2b').then((res: any) => {
       if (res?.status) {
         setVisualModelStatus(res.status === 'installed' ? 'ready' : res.status);
       }
@@ -180,20 +212,56 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       setVisualModelStatus('missing');
     });
 
+    api.getEmbeddedModelStatus('qwen2.5-0.5b').then((res: any) => {
+      if (res?.status) {
+        setReasoningModelStatus(res.status === 'installed' ? 'ready' : res.status);
+      }
+      if (res?.progress) {
+        const pct = res.progress.percentage ?? res.progress.percent;
+        if (pct !== undefined) {
+          setReasoningDownloadProgress(Math.round(pct));
+          if (res.progress.status === 'downloading') {
+            setReasoningModelStatus('downloading');
+            setIsDownloadingReasoning(true);
+          }
+        }
+      }
+    }).catch(() => {
+      setReasoningModelStatus('missing');
+    });
+
     const unsub = api.onEmbeddedModelProgress?.((data: any) => {
       const pct = data?.percentage ?? data?.percent;
-      if (pct !== undefined) {
-        setVisualDownloadProgress(Math.round(pct));
-        if (data.status === 'downloading' || pct < 100) {
-          setVisualModelStatus('downloading');
-          setIsDownloadingVisual(true);
+      const modelId = data?.modelId || 'showui-2b';
+      if (modelId === 'qwen2.5-0.5b') {
+        if (pct !== undefined) {
+          setReasoningDownloadProgress(Math.round(pct));
+          if (data.status === 'downloading' || pct < 100) {
+            setReasoningModelStatus('downloading');
+            setIsDownloadingReasoning(true);
+          }
+          if (data.status === 'completed' || pct >= 100) {
+            setReasoningModelStatus('ready');
+            setIsDownloadingReasoning(false);
+          } else if (data.status === 'error') {
+            setReasoningModelStatus('error');
+            setIsDownloadingReasoning(false);
+          }
         }
-        if (data.status === 'completed' || pct >= 100) {
-          setVisualModelStatus('ready');
-          setIsDownloadingVisual(false);
-        } else if (data.status === 'error') {
-          setVisualModelStatus('error');
-          setIsDownloadingVisual(false);
+      } else {
+        if (pct !== undefined) {
+          setVisualDownloadProgress(Math.round(pct));
+          if (data.status === 'downloading' || pct < 100) {
+            setVisualModelStatus('downloading');
+            setIsDownloadingVisual(true);
+          }
+          if (data.status === 'completed' || pct >= 100) {
+            setVisualModelStatus('ready');
+            setIsDownloadingVisual(false);
+          } else if (data.status === 'error') {
+            setVisualModelStatus('error');
+            setIsDownloadingVisual(false);
+          }
         }
       }
     });
@@ -209,7 +277,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     setVisualModelStatus('downloading');
     setVisualDownloadProgress(0);
     try {
-      const res = await api.downloadEmbeddedModel('qwen3-vl-2b');
+      const res = await api.downloadEmbeddedModel('showui-2b');
       if (res?.success) {
         setVisualModelStatus('ready');
       } else {
@@ -222,14 +290,49 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     }
   };
 
+  const handleDownloadReasoningModel = async () => {
+    const api = (window as any).electronBrowser;
+    if (!api?.downloadEmbeddedModel || isDownloadingReasoning) return;
+    setIsDownloadingReasoning(true);
+    setReasoningModelStatus('downloading');
+    setReasoningDownloadProgress(0);
+    try {
+      const res = await api.downloadEmbeddedModel('qwen2.5-0.5b');
+      if (res?.success) {
+        setReasoningModelStatus('ready');
+      } else {
+        setReasoningModelStatus('error');
+      }
+    } catch {
+      setReasoningModelStatus('error');
+    } finally {
+      setIsDownloadingReasoning(false);
+    }
+  };
+
   const handleCheckVisualStatus = async () => {
     const api = (window as any).electronBrowser;
     if (!api?.getEmbeddedModelStatus) return;
     try {
-      const res = await api.getEmbeddedModelStatus('qwen3-vl-2b');
-      if (res?.status) setVisualModelStatus(res.status);
+      const res = await api.getEmbeddedModelStatus('showui-2b');
+      if (res?.status) {
+        setVisualModelStatus(res.status === 'installed' ? 'ready' : res.status);
+      }
     } catch {
       setVisualModelStatus('missing');
+    }
+  };
+
+  const handleCheckReasoningStatus = async () => {
+    const api = (window as any).electronBrowser;
+    if (!api?.getEmbeddedModelStatus) return;
+    try {
+      const res = await api.getEmbeddedModelStatus('qwen2.5-0.5b');
+      if (res?.status) {
+        setReasoningModelStatus(res.status === 'installed' ? 'ready' : res.status);
+      }
+    } catch {
+      setReasoningModelStatus('missing');
     }
   };
 
@@ -420,52 +523,96 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           {/* Roteamento de Modelos por Papel */}
           <div className="settings-card">
             <div className="settings-card-title">
-              <span>Roteamento de Modelos por Papel</span>
-              <span style={{ fontSize: 11, color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}>Oyvyo Architecture</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span>Roteamento de Modelos por Papel</span>
+                <span className={`status-badge ${detectedModels.length > 0 ? 'online' : isLoadingModels ? 'info' : 'warning'}`}>
+                  {isLoadingModels
+                    ? 'Detectando modelos...'
+                    : detectedModels.length > 0
+                      ? `${detectedModels.length} modelos detectados`
+                      : 'Nenhum modelo detectado'}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={fetchAvailableModels}
+                disabled={isLoadingModels}
+                title="Detectar modelos disponíveis no Ollama / Provedor"
+              >
+                {isLoadingModels ? 'Detectando...' : 'Atualizar Modelos'}
+              </button>
             </div>
             <p className="settings-card-desc">Especialize qual modelo executa cada responsabilidade crítica no ciclo agêntico.</p>
 
+            {modelFetchError && (
+              <div style={{ fontSize: 12, color: 'var(--danger)', padding: '6px 10px', background: 'rgba(239, 68, 68, 0.08)', borderRadius: 6, marginBottom: 8 }}>
+                {modelFetchError}
+              </div>
+            )}
+
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-              <div className="form-group">
-                <label className="form-label">1. Controller (Orquestrador)</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  value={settings.models.controller}
-                  onChange={(e) => handleModelRoleChange('controller', e.target.value)}
-                  placeholder="llama3.2"
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">2. Perception (Visão & DOM)</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  value={settings.models.perception}
-                  onChange={(e) => handleModelRoleChange('perception', e.target.value)}
-                  placeholder="llama3.2"
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">3. Action (Execução de Interações)</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  value={settings.models.action}
-                  onChange={(e) => handleModelRoleChange('action', e.target.value)}
-                  placeholder="llama3.2"
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">4. Planning (Decomposição)</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  value={settings.models.planning}
-                  onChange={(e) => handleModelRoleChange('planning', e.target.value)}
-                  placeholder="llama3.2"
-                />
-              </div>
+              {(
+                [
+                  { key: 'controller', label: '1. Controller (Orquestrador / Chat)' },
+                  { key: 'perception', label: '2. Perception (Visão & DOM)' },
+                  { key: 'action', label: '3. Action (Execução de Interações)' },
+                  { key: 'planning', label: '4. Planning (Decomposição)' },
+                ] as const
+              ).map(({ key, label }) => {
+                const currentValue = settings.models[key] || '';
+                const isCustom = customModelMode[key];
+                const hasOptions = detectedModels.length > 0;
+
+                return (
+                  <div className="form-group" key={key}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                      <label className="form-label" style={{ margin: 0 }}>{label}</label>
+                      {hasOptions && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          style={{ fontSize: 10, padding: '1px 6px', height: '20px' }}
+                          onClick={() => setCustomModelMode((prev) => ({ ...prev, [key]: !prev[key] }))}
+                        >
+                          {isCustom ? 'Selecionar na lista' : 'Digitar nome'}
+                        </button>
+                      )}
+                    </div>
+                    {hasOptions && !isCustom ? (
+                      <select
+                        className="form-input"
+                        value={currentValue}
+                        onChange={(e) => {
+                          if (e.target.value === '__custom__') {
+                            setCustomModelMode((prev) => ({ ...prev, [key]: true }));
+                          } else {
+                            handleModelRoleChange(key, e.target.value);
+                          }
+                        }}
+                      >
+                        {currentValue && !detectedModels.includes(currentValue) && (
+                          <option value={currentValue}>{currentValue} (Atual)</option>
+                        )}
+                        {detectedModels.map((m) => (
+                          <option key={m} value={m}>
+                            {m}
+                          </option>
+                        ))}
+                        <option value="__custom__">+ Outro modelo personalizado...</option>
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        className="form-input"
+                        value={currentValue}
+                        onChange={(e) => handleModelRoleChange(key, e.target.value)}
+                        placeholder="ex: gemma, llama3.2, deepseek-r1"
+                      />
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -473,26 +620,24 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           <div className="settings-card">
             <div className="settings-card-title">
               <span>Percepção Visual & OCR (Scout Multimodal)</span>
-              <span className={`status-badge ${visualModelStatus === 'ready' ? 'online' : visualModelStatus === 'downloading' ? 'info' : 'warning'}`}>
+              <span className={`status-badge ${visualModelStatus === 'ready' ? 'online' : visualModelStatus === 'downloading' ? 'info' : visualModelStatus === 'partial' ? 'warning' : 'warning'}`}>
                 {visualModelStatus === 'ready'
-                  ? 'Qwen3-VL 2B Pronto'
+                  ? 'Pronto'
                   : visualModelStatus === 'downloading'
                     ? `Baixando (${visualDownloadProgress || 0}%)`
-                    : visualModelStatus === 'loading'
-                      ? 'Verificando...'
-                      : 'Não Instalado'}
+                    : visualModelStatus === 'partial'
+                      ? 'Download Incompleto'
+                      : visualModelStatus === 'loading'
+                        ? 'Verificando...'
+                        : 'Não Instalado'}
               </span>
             </div>
             <p className="settings-card-desc">
-              Motor multimodal dedicado para análise de screenshots em alta fidelidade, localização espacial de elementos e validação visual de cliques.
+              Melhora a percepção visual de sites complexos, imagens e elementos não textuais.
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: 'rgba(255, 255, 255, 0.7)', borderRadius: 10, border: '1px solid var(--border)' }}>
-                <div>
-                  <strong style={{ fontSize: 13, color: 'var(--fg)' }}>Modelo de percepção visual & OCR</strong>
-                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>Tamanho: ~1.83 GB • Inferência visual local</div>
-                </div>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <button
                     type="button"
@@ -500,7 +645,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     onClick={handleDownloadVisualModel}
                     disabled={isDownloadingVisual}
                   >
-                    {visualModelStatus === 'ready' ? 'Reinstalar Modelo' : isDownloadingVisual ? 'Baixando...' : 'Baixar Modelo Visual'}
+                    {visualModelStatus === 'ready' ? 'Reinstalar Modelo' : visualModelStatus === 'partial' ? 'Completar Download' : isDownloadingVisual ? 'Baixando...' : 'Baixar Modelo Visual'}
                   </button>
                   <button
                     type="button"
@@ -528,116 +673,63 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             </div>
           </div>
 
-          {/* Motor de Decisões Oyvyo */}
+          {/* Gestão do Modelo de Raciocínio Local (Qwen2.5 0.5B) */}
           <div className="settings-card">
             <div className="settings-card-title">
-              <span>Motor de Decisões em Tempo Real</span>
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={handleResetDecisionGateDefaults}
-                  style={{ fontSize: 11, padding: '2px 8px', height: 24 }}
-                  title="Restaurar limiares padrão recomendados (0.80 / 0.85 / 0.90)"
-                >
-                  Restaurar Padrões
-                </button>
-                <span className="status-badge info">Decision Gate</span>
-              </div>
-            </div>
-            <p className="settings-card-desc">Ajuste os limiares de confiança para validação e interceptação antes de cada ação na página.</p>
-
-            <div style={{ marginBottom: '14px' }}>
-              <label className="form-label" style={{ marginBottom: '8px' }}>Modo de Operação do Decision Gate</label>
-              <div className="segmented-control">
-                <button
-                  type="button"
-                  className={`segmented-btn ${(settings.laya?.mode ?? 'active') === 'off' ? 'active' : ''}`}
-                  onClick={() => handleLayaModeChange('off')}
-                >
-                  Desativado
-                </button>
-                <button
-                  type="button"
-                  className={`segmented-btn ${(settings.laya?.mode ?? 'active') === 'shadow' ? 'active' : ''}`}
-                  onClick={() => handleLayaModeChange('shadow')}
-                >
-                  Shadow (Observação)
-                </button>
-                <button
-                  type="button"
-                  className={`segmented-btn ${(settings.laya?.mode ?? 'active') === 'active' ? 'active' : ''}`}
-                  onClick={() => handleLayaModeChange('active')}
-                >
-                  Active (Intervenção)
-                </button>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '14px' }}>
-              <button type="button" className="btn btn-secondary" onClick={handlePrepareLaya}>
-                Carregar Modelo
-              </button>
-              <button type="button" className="btn btn-secondary" onClick={handleCancelLaya}>
-                Cancelar
-              </button>
-              <button type="button" className="btn btn-secondary" onClick={handleUnloadLaya}>
-                Descarregar
-              </button>
-              <span style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 'auto' }}>
-                Status: {layaLifecycleStatus}
+              <span>Raciocínio Local & Decisão Rápida (Fast Decision)</span>
+              <span className={`status-badge ${reasoningModelStatus === 'ready' ? 'online' : reasoningModelStatus === 'downloading' ? 'info' : reasoningModelStatus === 'partial' ? 'warning' : 'warning'}`}>
+                {reasoningModelStatus === 'ready'
+                  ? 'Pronto'
+                  : reasoningModelStatus === 'downloading'
+                    ? `Baixando (${reasoningDownloadProgress || 0}%)`
+                    : reasoningModelStatus === 'partial'
+                      ? 'Download Incompleto'
+                      : reasoningModelStatus === 'loading'
+                        ? 'Verificando...'
+                        : 'Não Instalado'}
               </span>
             </div>
+            <p className="settings-card-desc">
+              Modelo ultraleve e veloz para decomposição ágil de passos, validação de inputs e raciocínio de reflexão local sem latência de nuvem.
+            </p>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div className="form-group">
-                <div className="form-label">
-                  <span>Limiar de Pré-Execução</span>
-                  <span className="range-badge">{currentPre.toFixed(2)}</span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: 'rgba(255, 255, 255, 0.7)', borderRadius: 10, border: '1px solid var(--border)' }}>
+                <div>
+                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>Tamanho: ~398 MB • Raciocínio local embarcado de alta velocidade</div>
                 </div>
-                <div className="range-control">
-                  <input
-                    type="range"
-                    min="0.5"
-                    max="0.99"
-                    step="0.01"
-                    value={currentPre}
-                    onChange={(e) => updateThreshold('preExecution', parseFloat(e.target.value))}
-                  />
-                </div>
-              </div>
-              <div className="form-group">
-                <div className="form-label">
-                  <span>Limiar de Pós-Observação</span>
-                  <span className="range-badge">{currentPost.toFixed(2)}</span>
-                </div>
-                <div className="range-control">
-                  <input
-                    type="range"
-                    min="0.5"
-                    max="0.99"
-                    step="0.01"
-                    value={currentPost}
-                    onChange={(e) => updateThreshold('postObservation', parseFloat(e.target.value))}
-                  />
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleDownloadReasoningModel}
+                    disabled={isDownloadingReasoning}
+                  >
+                    {reasoningModelStatus === 'ready' ? 'Reinstalar Modelo' : reasoningModelStatus === 'partial' ? 'Completar Download' : isDownloadingReasoning ? 'Baixando...' : 'Baixar Modelo de Raciocínio'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={handleCheckReasoningStatus}
+                    title="Verificar arquivos no disco"
+                  >
+                    Verificar
+                  </button>
                 </div>
               </div>
-              <div className="form-group">
-                <div className="form-label">
-                  <span>Recuperação de Loop</span>
-                  <span className="range-badge">{currentLoop.toFixed(2)}</span>
-                </div>
-                <div className="range-control">
-                  <input
-                    type="range"
-                    min="0.5"
-                    max="0.99"
-                    step="0.01"
-                    value={currentLoop}
-                    onChange={(e) => updateThreshold('loopRecovery', parseFloat(e.target.value))}
+
+              {reasoningModelStatus === 'downloading' && reasoningDownloadProgress !== null && (
+                <div style={{ width: '100%', background: 'rgba(0,0,0,0.06)', borderRadius: 8, overflow: 'hidden', height: 8 }}>
+                  <div
+                    style={{
+                      width: `${reasoningDownloadProgress}%`,
+                      height: '100%',
+                      background: 'var(--accent)',
+                      transition: 'width 0.3s ease',
+                    }}
                   />
                 </div>
-              </div>
+              )}
             </div>
           </div>
 

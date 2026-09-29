@@ -1,4 +1,4 @@
-import { ipcMain } from 'electron';
+import { ipcMain, dialog } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { t } from '../i18n/i18n';
 import type { ModelProvider } from '../ai/model_client';
@@ -66,7 +66,28 @@ export function syncAgentChatOpenState(isOpen: boolean, extensions?: AgentExtens
 export function registerIpcHandlers(deps: IpcDeps): void {
   const { getMainWindow, getExtensions, getBrowserManager } = deps;
   currentGetExtensions = getExtensions;
-  sharedPermissionManager.setRequestHandler((request) => getMainWindow()?.webContents.send('agent-permission-request', request));
+  const permissionDialogs = new Map<string, AbortController>();
+  sharedPermissionManager.setSettledHandler(id => {
+    permissionDialogs.get(id)?.abort();
+    permissionDialogs.delete(id);
+  });
+  sharedPermissionManager.setRequestHandler(request => {
+    const win = getMainWindow();
+    if (!win || win.isDestroyed()) {
+      sharedPermissionManager.resolve(request.id, false);
+      return;
+    }
+    const controller = new AbortController();
+    permissionDialogs.set(request.id, controller);
+    void dialog.showMessageBox(win, {
+      type: 'question', title: 'Autorizar ação do agente',
+      message: 'O agente precisa da sua confirmação para continuar.',
+      detail: request.description,
+      buttons: ['Recusar', 'Permitir esta ação'], defaultId: 0, cancelId: 0,
+      noLink: true, signal: controller.signal,
+    }).then(result => sharedPermissionManager.resolve(request.id, result.response === 1))
+      .catch(() => sharedPermissionManager.resolve(request.id, false));
+  });
 
   // IPC handlers for tab management
   ipcMain.handle('tab-create', async (_event, url?: string) => {
@@ -209,8 +230,8 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     }
   });
 
-  // Status e download do modelo de visão embarcado (Qwen3-VL)
-  ipcMain.handle('embedded-model-status', async (_event, modelId: string = 'qwen3-vl-2b') => {
+  // Status e download do modelo de visão embarcado (ShowUI-2B / Qwen3-VL)
+  ipcMain.handle('embedded-model-status', async (_event, modelId: string = 'showui-2b') => {
     const ext = getExtensions();
     const embedded = ext?.embeddedModels;
     if (!embedded) {
@@ -221,7 +242,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     return { status, available: true, progress: lastProgress };
   });
 
-  ipcMain.handle('embedded-model-download', async (_event, modelId: string = 'qwen3-vl-2b') => {
+  ipcMain.handle('embedded-model-download', async (_event, modelId: string = 'showui-2b') => {
     const ext = getExtensions();
     const embedded = ext?.embeddedModels;
     if (!embedded) {
@@ -236,6 +257,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     embedded.setOnDownloadProgress?.((progress: any) => {
       if (win && !win.isDestroyed()) {
         win.webContents.send('embedded-model-progress', {
+          modelId: config.id,
           ...progress,
           percent: progress.percentage ?? progress.percent,
         });
@@ -287,17 +309,9 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     syncAgentChatOpenState(isOpen, extensions);
 
     if (isOpen) {
-      console.log('[Main/IPC] 🚀 Chat aberto: aquecendo modelos em background (Qwen3-VL & Laya)...');
-
-      if (extensions?.embeddedModels) {
-        extensions.embeddedModels.ensureReady().catch((err) => {
-          console.warn('[Main/IPC] Aviso ao pré-aquecer Qwen3-VL:', err);
-        });
-      }
-
-      if (extensions?.layaDecisionClient) {
+      if (extensions?.layaDecisionClient && extensions.layaDecisionClient.lifecycle !== 'ready') {
         extensions.layaDecisionClient.prepare().catch((err) => {
-          console.warn('[Main/IPC] Aviso ao pré-aquecer Laya:', err);
+          console.warn('[Main/IPC] Aviso ao preparar Laya:', err?.message || err);
         });
       }
 
@@ -554,7 +568,9 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     };
   });
 
-  ipcMain.handle('agent-permission-resolve', async (_event, payload: { requestId?: string; approved?: boolean }) => {
+  ipcMain.handle('agent-permission-resolve', async (event, payload: { requestId?: string; approved?: boolean }) => {
+    const win = getMainWindow();
+    if (!win || !validateIpcSender(event.sender, win.webContents.id)) return { success: false };
     if (!payload?.requestId || typeof payload.approved !== 'boolean') return { success: false };
     return { success: sharedPermissionManager.resolve(payload.requestId, payload.approved) };
   });

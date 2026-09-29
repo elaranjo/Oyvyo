@@ -2,8 +2,10 @@
  * NativeCoreBridge
  *
  * Ponte de integração de alta performance entre o Node/Electron e o módulo nativo em Rust (`crates/oyvyo-core`).
- * Inclui fallback automático em TypeScript puro para ambientes onde o binário nativo ainda não foi compilado.
+ * Inclui o binding para `NativeAgenticRuntime` e fallback automático em TypeScript para ambientes sem o addon compilado.
  */
+
+import path from 'path';
 
 export interface NativeAXNodePayload {
   nodeId: string;
@@ -20,6 +22,33 @@ export interface ScoredAXNodeResult {
   matchReason: string;
 }
 
+export interface NativeAction {
+  actionId: string;
+  actionType: string;
+  targetId?: number;
+  x?: number;
+  y?: number;
+  value?: string;
+  thought?: string;
+}
+export interface NativeDOMNode extends NativeAXNodePayload {
+  targetId: number;
+  boundingBox?: { x: number; y: number; width: number; height: number; centerX: number; centerY: number };
+}
+export interface NativeRuntime {
+  classifyInstruction(instruction: string): 'DirectLocalAction' | 'ComplexCloudEscalation' | 'DirectChat';
+  processDomNodes(nodes: NativeDOMNode[]): NativeDOMNode[];
+  pushAction(action: NativeAction): void;
+  popAction(): NativeAction | null;
+  transitionState(state: string): void;
+  getState(): { taskId: string; status: string; stepCount: number; activeUrl: string; errorMessage?: string };
+  recordResult(action: NativeAction, summary: string, url: string): void;
+  getHistory(): string;
+  getL1StepCount(): number;
+  saveSessionCheckpoint(sessionId: string, url: string, title: string, summary: string): number;
+  openSessionMemory(dbPath: string): void;
+}
+
 export interface INativeCore {
   normalizeAxNode(role: string, name?: string): boolean;
   calculateSemanticRelevance(text: string, query: string): number;
@@ -29,6 +58,7 @@ export interface INativeCore {
     limit?: number,
     minScore?: number
   ): ScoredAXNodeResult[];
+  NativeAgenticRuntime?: new (taskId: string, maxSteps: number, cloud: boolean) => NativeRuntime;
 }
 
 class TypeScriptFallbackCore implements INativeCore {
@@ -133,16 +163,12 @@ export class NativeCoreBridge {
   public static getCore(): INativeCore {
     if (!this.instance) {
       try {
-        // Tenta carregar o binário compilado pelo NAPI-rs
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
-        const path = require('path');
         const nativePath = path.resolve(__dirname, '../../crates/oyvyo-core/oyvyo-core.node');
         // eslint-disable-next-line @typescript-eslint/no-var-requires
         const nativeModule = require(nativePath);
         this.instance = nativeModule;
         this.isNative = true;
       } catch {
-        // Fallback em TypeScript puro
         this.instance = new TypeScriptFallbackCore();
         this.isNative = false;
       }
@@ -150,8 +176,18 @@ export class NativeCoreBridge {
     return this.instance ?? new TypeScriptFallbackCore();
   }
 
-  public static isNativeActive(): boolean {
+  public static isNativeAvailable(): boolean {
     this.getCore();
     return this.isNative;
+  }
+
+  public static createNativeRuntime(taskId: string, maxSteps = 25, isCloudEnabled = true): NativeRuntime | null {
+    const core = this.getCore();
+    if (core.NativeAgenticRuntime) {
+      const runtime = new core.NativeAgenticRuntime(taskId, maxSteps, isCloudEnabled);
+      if (typeof runtime.recordResult !== 'function') throw new Error('Core Rust desatualizado. Execute npm run build:native e reinicie o navegador.');
+      return runtime;
+    }
+    return null;
   }
 }

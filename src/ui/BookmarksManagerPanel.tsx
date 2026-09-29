@@ -31,6 +31,10 @@ export const BookmarksManagerPanel: React.FC<BookmarksManagerPanelProps> = ({
 
   useEffect(() => {
     let active = true;
+    if (window.electronBrowser?.setOverlayState) {
+      window.electronBrowser.setOverlayState('bookmarks-manager', true);
+    }
+
     BookmarkManager.refresh().then((snap) => {
       if (active && snap) {
         setSnapshot(snap);
@@ -43,12 +47,33 @@ export const BookmarksManagerPanel: React.FC<BookmarksManagerPanelProps> = ({
         }
       });
     };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (editingBookmark) {
+          setEditingBookmark(null);
+        } else if (isAddingBookmark) {
+          setIsAddingBookmark(false);
+        } else if (isAddingFolder) {
+          setIsAddingFolder(false);
+        } else {
+          onClose?.();
+        }
+      }
+    };
+
     window.addEventListener('bookmarks-updated', handleUpdate);
+    window.addEventListener('keydown', handleKeyDown);
+
     return () => {
       active = false;
       window.removeEventListener('bookmarks-updated', handleUpdate);
+      window.removeEventListener('keydown', handleKeyDown);
+      if (window.electronBrowser?.setOverlayState) {
+        window.electronBrowser.setOverlayState('bookmarks-manager', false);
+      }
     };
-  }, []);
+  }, [editingBookmark, isAddingBookmark, isAddingFolder, onClose]);
 
   const nodes = snapshot?.nodes || {};
 
@@ -62,6 +87,14 @@ export const BookmarksManagerPanel: React.FC<BookmarksManagerPanelProps> = ({
     }
     return n.parentId === selectedFolderId;
   });
+
+  const getFolderDisplayTitle = (folder: any) => {
+    if (!folder) return '';
+    if (folder.id === 'toolbar' || folder.title === 'Bookmarks Bar' || folder.title === 'Barra de Favoritos') return 'Barra de Favoritos';
+    if (folder.id === 'other' || folder.title === 'Other Bookmarks' || folder.title === 'Outros Favoritos') return 'Outros Favoritos';
+    if (folder.id === 'root' || folder.title === 'Root') return 'Todos os Favoritos';
+    return folder.title;
+  };
 
   const handleCreateBookmark = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,7 +131,7 @@ export const BookmarksManagerPanel: React.FC<BookmarksManagerPanelProps> = ({
     if (isFolder) {
       const hasChildren = node?.children && node.children.length > 0;
       if (hasChildren) {
-        if (!window.confirm(`A pasta "${node.title}" contém itens. Deseja excluir a pasta e todos os seus itens?`)) {
+        if (!window.confirm(`A pasta "${getFolderDisplayTitle(node)}" contém itens. Deseja excluir a pasta e todos os seus itens?`)) {
           return;
         }
       }
@@ -184,7 +217,7 @@ export const BookmarksManagerPanel: React.FC<BookmarksManagerPanelProps> = ({
               <Icon name="upload" size={14} /> Importar HTML
               <input type="file" accept=".html,.htm" style={{ display: 'none' }} onChange={handleImportFile} />
             </label>
-            <button className="btn-close" onClick={onClose} aria-label="Fechar">
+            <button className="btn-close" onClick={onClose} aria-label="Fechar" title="Fechar (ESC)">
               ✕
             </button>
           </div>
@@ -235,7 +268,7 @@ export const BookmarksManagerPanel: React.FC<BookmarksManagerPanelProps> = ({
                     }}
                   >
                     <Icon name="folder" size={16} />
-                    <span className="folder-title">{folder.title}</span>
+                    <span className="folder-title">{getFolderDisplayTitle(folder)}</span>
                     {folder.id !== 'toolbar' && folder.id !== 'other' && folder.id !== 'root' && (
                       <button
                         className="btn-delete-folder"
