@@ -26,9 +26,9 @@
     "dev:ui": "esbuild src/ui/index.tsx --bundle --outfile=dist/ui/bundle.js --format=esm --loader:.ts=ts --loader:.tsx=tsx --loader:.css=css --sourcemap --watch",
     "dev": "concurrently \"npm:dev:backend\" \"npm:dev:ui\" \"npm:watch:icons\"",
     "start": "electron .",
-    "dist:mac": "npm run build && electron-builder --mac --arm64 --publish never",
-    "dist:win": "npm run build && electron-builder --win --x64 --publish never",
-    "dist:linux": "npm run build && electron-builder --linux --x64 --publish never",
+    "dist:mac": "npm run build && node src/scripts/stage_vision_runtime.cjs darwin arm64 && electron-builder --mac --arm64 --publish never",
+    "dist:win": "npm run build && node src/scripts/stage_vision_runtime.cjs win32 x64 && electron-builder --win --x64 --publish never",
+    "dist:linux": "npm run build && node src/scripts/stage_vision_runtime.cjs linux x64 && electron-builder --linux --x64 --publish never",
     "lint": "eslint \"src/**/*.{ts,tsx}\"",
     "test": "vitest run",
     "predev": "npm run build:native && npm run build:ui"
@@ -43,6 +43,13 @@
       "dist/**/*",
       "package.json",
       "crates/oyvyo-core/oyvyo-core.node"
+    ],
+    "extraResources": [
+      {
+        "from": "build-resources/llama-runtime",
+        "to": "bin",
+        "filter": ["**/*"]
+      }
     ],
     "asar": true,
     "asarUnpack": [

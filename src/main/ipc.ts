@@ -320,7 +320,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       if (activeChatCooldownTimer) {
         clearTimeout(activeChatCooldownTimer);
       }
-      console.log('[Main/IPC] 💬 Chat fechado: iniciando cooldown de 60s para descarregar modelos.');
+      console.log('[Main/IPC] 💬 Chat fechado: iniciando cooldown de 60s para descarregar modelos do painel. O Laya permanece ativo como serviço do navegador.');
       activeChatCooldownTimer = setTimeout(async () => {
         activeChatCooldownTimer = null;
         if (isCurrentChatOpen) {
@@ -336,13 +336,6 @@ export function registerIpcHandlers(deps: IpcDeps): void {
           console.warn('[Main/IPC] Erro ao descarregar modelos embarcados após cooldown:', err);
         }
 
-        try {
-          if (extensions?.layaDecisionClient) {
-            await extensions.layaDecisionClient.unload();
-          }
-        } catch (err) {
-          console.warn('[Main/IPC] Erro ao descarregar Laya após cooldown:', err);
-        }
       }, CHAT_COOLDOWN_MS);
 
       return { success: true, state: 'cooldown_scheduled' };

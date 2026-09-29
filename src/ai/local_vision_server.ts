@@ -13,15 +13,23 @@ export class LocalVisionServer {
   private generation = 0;
   private lastError = '';
 
-  constructor(private readonly options: { modelPath: string; projectorPath: string; executable?: string }) {}
+  constructor(private readonly options: { modelPath: string; projectorPath: string; executable?: string; requireBundledRuntime?: boolean }) {}
 
   public get ready(): boolean { return Boolean(this.child && this.endpoint); }
 
   private executable(): string {
     const filename = process.platform === 'win32' ? 'llama-server.exe' : 'llama-server';
+    // Packaged builds must use the runtime shipped inside the application.
+    // Looking at PATH or Homebrew here made end users install llama.cpp by hand.
+    if (process.resourcesPath) {
+      const bundled = path.join(process.resourcesPath, 'bin', filename);
+      if (fs.existsSync(bundled)) return bundled;
+      if (this.options.requireBundledRuntime) {
+        throw new Error('Runtime visual não foi incluído neste pacote do Oyvyo. Recrie o instalador com o runtime llama.cpp empacotado.');
+      }
+    }
     const candidates = [
       this.options.executable, process.env.OYVYO_LLAMA_SERVER,
-      process.resourcesPath && path.join(process.resourcesPath, 'bin', filename),
       path.resolve(__dirname, '../../bin', filename),
       ...((process.env.PATH ?? '').split(path.delimiter).map(dir => path.join(dir, filename))),
       '/opt/homebrew/bin/llama-server', '/usr/local/bin/llama-server',

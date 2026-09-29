@@ -2,6 +2,8 @@ import crypto from 'crypto';
 import fsSync from 'fs';
 import fs from 'fs/promises';
 import path from 'path';
+import { Readable, Transform } from 'stream';
+import { pipeline } from 'stream/promises';
 import type { Laya, ChoiceQuestion as LayaChoiceQuestion, ScoreQuestion as LayaScoreQuestion, NoulQuestion as LayaNoulQuestion } from '@receptron/laya';
 import {
   type ChoiceQuestion,
@@ -145,7 +147,13 @@ export class LayaDecisionClient implements DecisionClient {
       const modelDir = await this.ensureBundle(signal);
       this.transition('loading');
       const module = await dynamicImport();
-      this.engine = await module.Laya.load({ modelDir, executionProviders: ['cpu'] });
+      // ONNX runs off the Electron event loop. Keep its CPU pool bounded so
+      // background warmup/inference cannot monopolize the machine's cores.
+      this.engine = await module.Laya.load({
+        modelDir,
+        executionProviders: ['cpu'],
+        sessionOptions: { intraOpNumThreads: 2, interOpNumThreads: 1 },
+      });
       this.transition('ready');
     } catch (error) {
       this.transition('error');
@@ -200,28 +208,35 @@ export class LayaDecisionClient implements DecisionClient {
       signal,
     });
     if (!response.ok || !response.body) throw new Error(`Unable to download Laya artifact: ${artifact.path} (${response.status})`);
-    const reader = response.body.getReader();
-    const chunks: Buffer[] = [];
     let received = 0;
     let lastProgressTime = 0;
     let lastPercent = -1;
-
-    while (true) {
-      const next = await reader.read();
-      if (next.done) break;
-      const chunk = Buffer.from(next.value);
-      chunks.push(chunk);
-      received += chunk.length;
-
-      const percent = Math.round((received / artifact.sizeBytes) * 100);
-      const now = Date.now();
-      if (now - lastProgressTime > 300 || percent !== lastPercent) {
-        lastProgressTime = now;
-        lastPercent = percent;
-        this.onProgress?.({ state: 'downloading', file: artifact.path, received, total: artifact.sizeBytes });
+    const progress = new Transform({
+      transform: (chunk: Buffer, _encoding, callback) => {
+        received += chunk.length;
+        const percent = Math.round((received / artifact.sizeBytes) * 100);
+        const now = Date.now();
+        if (now - lastProgressTime > 300 || percent !== lastPercent) {
+          lastProgressTime = now;
+          lastPercent = percent;
+          this.onProgress?.({ state: 'downloading', file: artifact.path, received, total: artifact.sizeBytes });
+        }
+        callback(null, chunk);
+      },
+    });
+    try {
+      await pipeline(
+        Readable.fromWeb(response.body as import('stream/web').ReadableStream),
+        progress,
+        fsSync.createWriteStream(temporary, { flags: 'wx' }),
+      );
+      if (received !== artifact.sizeBytes) {
+        throw new Error(`Laya artifact size mismatch: ${artifact.path} (${received}/${artifact.sizeBytes})`);
       }
+    } catch (error) {
+      await fs.rm(temporary, { force: true });
+      throw error;
     }
-    await fs.writeFile(temporary, Buffer.concat(chunks));
     await fs.rename(temporary, target);
     this.onProgress?.({ state: 'downloading', file: artifact.path, received: artifact.sizeBytes, total: artifact.sizeBytes });
   }

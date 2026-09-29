@@ -458,11 +458,10 @@ async function initialiseAgents(): Promise<void> {
   const pageUnderstanding = new PageUnderstandingService(browserManager);
 
   // Inicializar modelos embarcados
-  const embeddedModels = new EmbeddedModels({});
-  // The client itself is lightweight and lazy; constructing it in every mode
-  // lets the settings UI enable Laya after startup without rebuilding the
-  // extension graph. The ONNX runtime/model are still not loaded until an
-  // explicit prepare or decision request.
+  const embeddedModels = new EmbeddedModels({ requireBundledVisionRuntime: app.isPackaged });
+  // Laya is part of the browser core, not an optional agent-panel model.
+  // Construct it with the application services and warm it as soon as the
+  // extension graph is available below.
   const layaDecisionClient = new LayaDecisionClient({
     cacheDir: path.join(app.getPath('userData'), 'models', 'laya'),
     onProgress: (event) => {
@@ -533,20 +532,13 @@ async function initialiseAgents(): Promise<void> {
     }
   }, 1000);
 
-  // Verificação e download em segundo plano do Laya no início do navegador
-  setTimeout(async () => {
-    try {
-      const isDownloaded = await layaDecisionClient.isDownloaded();
-      console.log(`[LayaStartup] Status de download do Laya: ${isDownloaded ? 'Completo' : 'Iniciando download em background'}`);
-      if (layaDecisionClient.lifecycle !== 'ready') {
-        layaDecisionClient.prepare().catch((err) => {
-          console.warn('[LayaStartup] Preparação em segundo plano do Laya:', err?.message || err);
-        });
-      }
-    } catch (err) {
-      console.warn('[LayaStartup] Falha na verificação de startup do Laya:', err);
+  // Start downloading/loading the permanent browser decision service during
+  // startup. Do not tie this to opening the agent panel or to a delayed timer.
+  void layaDecisionClient.prepare().then((result) => {
+    if (!result.success) {
+      console.warn('[LayaStartup] Não foi possível preparar o Laya:', result.error);
     }
-  }, 1200);
+  });
 }
 
 let profileRegistry: ProfileRegistry;

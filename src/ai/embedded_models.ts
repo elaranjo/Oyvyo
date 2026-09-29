@@ -120,6 +120,8 @@ export const DEFAULT_EMBEDDED_MODELS: Record<string, EmbeddedModelConfig> = {
 export interface EmbeddedModelOptions {
   /** Diretório onde os modelos `.gguf` são procurados. Default: userData/models. */
   modelsDir?: string;
+  /** Builds empacotados só podem executar o llama.cpp incluído no app. */
+  requireBundledVisionRuntime?: boolean;
   onDownloadProgress?: (progress: ModelDownloadProgress) => void;
 }
 
@@ -152,6 +154,7 @@ export class EmbeddedModels implements ModelClient {
     this.vision = new LocalVisionServer({
       modelPath: path.join(this.modelsDir, visual.modelFilename),
       projectorPath: path.join(this.modelsDir, visual.mmprojFilename!),
+      requireBundledRuntime: options.requireBundledVisionRuntime,
     });
   }
 
