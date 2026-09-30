@@ -690,9 +690,24 @@ mod tests {
         use std::sync::Arc;
 
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
         let address = listener.local_addr().unwrap();
+        let (accepted_tx, accepted_rx) = std::sync::mpsc::channel();
         let worker = thread::spawn(move || {
-            let (mut stream, _) = listener.accept().unwrap();
+            let deadline = std::time::Instant::now() + Duration::from_secs(2);
+            let (mut stream, _) = loop {
+                match listener.accept() {
+                    Ok(connection) => break connection,
+                    Err(error)
+                        if error.kind() == std::io::ErrorKind::WouldBlock
+                            && std::time::Instant::now() < deadline =>
+                    {
+                        thread::sleep(Duration::from_millis(10));
+                    }
+                    Err(error) => panic!("test client did not connect: {error}"),
+                }
+            };
+            accepted_tx.send(()).unwrap();
             let mut request = String::new();
             BufReader::new(stream.try_clone().unwrap())
                 .read_line(&mut request)
@@ -705,6 +720,9 @@ mod tests {
         let cancelled = Arc::new(AtomicBool::new(false));
         let signal = Arc::clone(&cancelled);
         let canceller = thread::spawn(move || {
+            accepted_rx
+                .recv_timeout(Duration::from_secs(2))
+                .expect("test server did not accept the client before cancellation");
             thread::sleep(Duration::from_millis(40));
             signal.store(true, Ordering::Relaxed);
         });
