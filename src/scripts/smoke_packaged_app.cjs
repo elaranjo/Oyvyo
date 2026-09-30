@@ -5,6 +5,7 @@ const { spawn } = require("node:child_process");
 const http = require("node:http");
 const path = require("node:path");
 const os = require("node:os");
+const fs = require("node:fs/promises");
 const assert = require("node:assert/strict");
 const CDP = require("chrome-remote-interface");
 
@@ -23,6 +24,15 @@ const port = Number(process.env.OYVYO_SMOKE_CDP_PORT || 19336);
 const marker = `oyvyo packaged navigation ${process.pid}`;
 const fixture = `<!doctype html><title>${marker}</title><h1>${marker}</h1>`;
 const logs = [];
+const report = {
+  schemaVersion: 1,
+  platform: process.platform,
+  arch: process.arch,
+  appExecutable: path.basename(executable),
+  status: "running",
+  pathRestricted: true,
+  startedAt: new Date().toISOString()
+};
 let appProcess;
 let cdpClient;
 let fixtureServer;
@@ -116,6 +126,7 @@ async function main() {
     45000
   );
   browserUiAt = Date.now();
+  report.browserUiMs = browserUiAt - appStartedAt;
 
   const fixturePort = fixtureServer.address().port;
   const fixtureUrl = `http://${host}:${fixturePort}/`;
@@ -164,9 +175,51 @@ async function main() {
 
   browserNavigationAt = Date.now();
   const browserNavigationMs = browserNavigationAt - appStartedAt;
+  report.browserNavigationMs = browserNavigationMs;
   console.log(
     `PACKAGED_APP_NAVIGATION_OK ${JSON.stringify({ browserUiMs: browserUiAt - appStartedAt, browserNavigationMs, fixtureUrl })}`
   );
+
+  await cdpClient.Runtime.evaluate({
+    expression: `document.querySelector('button[title^="Configurações"]')?.click()`
+  });
+  const modelStates = await waitUntil(
+    "Qwen and ShowUI installed states in Settings",
+    async () => {
+      const { result } = await cdpClient.Runtime.evaluate({
+        expression: `Promise.all(['qwen2.5-0.5b', 'showui-2b'].map(async (id) => {
+          const response = await window.electronBrowser.getEmbeddedModelStatus(id);
+          return { id, status: response?.status };
+        })).then((models) => ({
+          models,
+          settingsOpen: Boolean(document.querySelector('.settings-modal-overlay.active')),
+          cards: [...document.querySelectorAll('.settings-modal-overlay.active .settings-card')].map((card) => ({
+            text: card.innerText,
+            status: card.querySelector('.status-badge')?.innerText?.trim()
+          }))
+        }))`,
+        returnByValue: true,
+        awaitPromise: true
+      });
+      const state = result.value;
+      if (!state?.settingsOpen || state.models?.length !== 2) return undefined;
+      const qwenReady = state.models.some(
+        (model) => model.id === "qwen2.5-0.5b" && model.status === "installed"
+      );
+      const showuiReady = state.models.some(
+        (model) => model.id === "showui-2b" && model.status === "installed"
+      );
+      const reasoningCardReady = state.cards.some(
+        (card) => card.text.includes("Raciocínio Local") && card.status === "Pronto"
+      );
+      const visualCardReady = state.cards.some(
+        (card) => card.text.includes("Percepção Visual") && card.status === "Pronto"
+      );
+      return qwenReady && showuiReady && reasoningCardReady && visualCardReady ? state : undefined;
+    },
+    30000
+  );
+  report.modelStatus = modelStates.models;
 
   const layaTimeoutMs = Number(process.env.OYVYO_LAYA_READY_TIMEOUT_MS || 300000);
   await waitUntil(
@@ -182,6 +235,9 @@ async function main() {
     browserNavigationAt < layaReadyAt,
     "Browser navigation must work before Laya becomes ready"
   );
+  report.layaReadyMs = layaReadyAt - appStartedAt;
+  report.navigationBeforeLayaReady = true;
+  report.status = "passed";
   console.log(
     `PACKAGED_APP_LAYA_READY ${JSON.stringify({ elapsedMs: layaReadyAt - appStartedAt, browserUiAndNavigationAvailableBeforeLaya: true })}`
   );
@@ -189,6 +245,8 @@ async function main() {
 
 main()
   .catch((error) => {
+    report.status = "failed";
+    report.error = error instanceof Error ? error.message : String(error);
     console.error(error.stack || error);
     console.error("--- packaged app output (tail) ---");
     console.error(logs.join("").slice(-12000));
@@ -199,4 +257,10 @@ main()
     await cdpClient?.close().catch(() => {});
     if (fixtureServer?.listening) await new Promise((resolve) => fixtureServer.close(resolve));
     await stopApp();
+    if (process.env.OYVYO_SMOKE_REPORT_PATH) {
+      const reportPath = path.resolve(process.env.OYVYO_SMOKE_REPORT_PATH);
+      await fs.mkdir(path.dirname(reportPath), { recursive: true });
+      await fs.writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+      console.log(`PACKAGED_APP_REPORT ${reportPath}`);
+    }
   });
