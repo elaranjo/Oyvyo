@@ -111,8 +111,6 @@ async function main() {
     stream.on("data", (chunk) => {
       logs.push(chunk);
       if (logs.join("").length > 50000) logs.splice(0, logs.length - 1);
-      if (!layaReadyAt && logs.join("").includes("[Laya] Ciclo de vida: ready"))
-        layaReadyAt = Date.now();
     });
   }
 
@@ -222,11 +220,18 @@ async function main() {
   report.modelStatus = modelStates.models;
 
   const layaTimeoutMs = Number(process.env.OYVYO_LAYA_READY_TIMEOUT_MS || 300000);
-  await waitUntil(
+  const readyLayaStatus = await waitUntil(
     "Laya readiness in the running packaged app",
     async () => {
       if (appProcess.exitCode !== null) throw new Error(`app exited with ${appProcess.exitCode}`);
-      return logs.join("").includes("[Laya] Ciclo de vida: ready");
+      const { result } = await cdpClient.Runtime.evaluate({
+        expression: "window.electronBrowser.getLayaStatus()",
+        returnByValue: true,
+        awaitPromise: true
+      });
+      if (result.value?.state !== "ready") return undefined;
+      layaReadyAt = Date.now();
+      return result.value;
     },
     layaTimeoutMs
   );
@@ -236,6 +241,7 @@ async function main() {
     "Browser navigation must work before Laya becomes ready"
   );
   report.layaReadyMs = layaReadyAt - appStartedAt;
+  report.layaStatus = readyLayaStatus.state;
   report.navigationBeforeLayaReady = true;
   report.status = "passed";
   console.log(
