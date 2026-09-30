@@ -1,4 +1,4 @@
-import { BrowserView } from 'electron';
+import { BrowserView, session } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { t } from '../i18n/i18n';
 import { settingsCache } from './settings';
@@ -23,6 +23,7 @@ import type {
 import { classifyOriginSecurity } from '../navigation/origin_security';
 import { pageToolsDispatcher } from '../tools/page_tools_dispatcher';
 import { findSessionManager } from '../tools/find_session';
+import { internalPageRegistry } from '../security/internal_page_registry';
 
 export interface ChatMessage {
   id: string;
@@ -911,6 +912,8 @@ export function createTab(
 
   const context = profileContext ?? windowContextRegistry.getContextForWindow(mainWindow);
   const partition = context?.partition;
+  const browserSession = partition ? session.fromPartition(partition) : session.defaultSession;
+  internalPageRegistry.initializeProtocolHandler(browserSession);
 
   const tabId = `tab-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 

@@ -61,6 +61,10 @@ vi.mock('electron', () => {
   return {
     BrowserView: MockBrowserView,
     BrowserWindow: vi.fn(),
+    session: {
+      defaultSession: { protocol: { handle: vi.fn() } },
+      fromPartition: vi.fn(() => ({ protocol: { handle: vi.fn() } })),
+    },
     app: {
       getPath: vi.fn(() => '/tmp/fake-user-data'),
       isReady: vi.fn(() => true),

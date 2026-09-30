@@ -560,7 +560,7 @@ async function bootstrap(): Promise<void> {
   // to model readiness or sidecar availability.
   const sidecarPath = process.env.OYVYO_AGENT_BIN || (app.isPackaged
     ? path.join(process.resourcesPath, 'bin', process.platform === 'win32' ? 'oyvyo-agent.exe' : 'oyvyo-agent')
-    : path.resolve(process.cwd(), 'target/debug', process.platform === 'win32' ? 'oyvyo-agent.exe' : 'oyvyo-agent'));
+    : path.resolve(process.cwd(), 'target/release', process.platform === 'win32' ? 'oyvyo-agent.exe' : 'oyvyo-agent'));
   const bundledLlamaServer = app.isPackaged
     ? path.join(process.resourcesPath, 'bin', 'llama', process.platform === 'win32' ? 'llama-server.exe' : 'llama-server')
     : path.resolve(process.cwd(), 'build-resources/llama-runtime', process.platform === 'win32' ? 'llama-server.exe' : 'llama-server');

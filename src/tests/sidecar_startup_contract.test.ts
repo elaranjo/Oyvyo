@@ -13,7 +13,15 @@ describe('Rust sidecar startup contract', () => {
     const onnxStaging = fs.readFileSync(path.resolve(process.cwd(), 'src/scripts/stage_onnx_runtime.cjs'), 'utf8');
     expect(onnxStaging).toContain("output: 'libonnxruntime.1.30.0.dylib'");
     expect(onnxStaging).toContain("output: 'libonnxruntime.so.1'");
-    expect(source).toContain("path.resolve(process.cwd(), 'target/debug'");
+    expect(source).toContain("path.resolve(process.cwd(), 'target/release'");
+    const devBackend = fs.readFileSync(path.resolve(process.cwd(), 'src/scripts/dev_backend.cjs'), 'utf8');
+    expect(devBackend).toContain("'target/debug'");
+    expect(devBackend).toContain('OYVYO_AGENT_BIN: process.env.OYVYO_AGENT_BIN');
+    expect(fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')).toContain('"predev": "npm run build:sidecar');
+    const tabs = fs.readFileSync(path.resolve(process.cwd(), 'src/main/tabs.ts'), 'utf8');
+    expect(tabs).toContain("import { BrowserView, session } from 'electron'");
+    expect(tabs).toContain('internalPageRegistry.initializeProtocolHandler(browserSession)');
+    expect(tabs.indexOf('internalPageRegistry.initializeProtocolHandler(browserSession)')).toBeLessThan(tabs.indexOf('new BrowserView('));
     expect(source).toContain("ipcMain.handle('rust-sidecar-status'");
     expect(source).toContain('void rustSidecar.start()');
     expect(source).not.toContain('await rustSidecar.start()');

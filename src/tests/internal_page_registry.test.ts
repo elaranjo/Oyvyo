@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { internalPageRegistry, INTERNAL_SCHEME } from '../security/internal_page_registry';
 import { registerBuiltInPages } from '../security/tls_handler';
 
@@ -78,6 +78,30 @@ describe('Internal Page Registry & Security Policies', () => {
           renderHtml: () => '<p>Late</p>',
         });
       }).toThrow(/Cannot register page/);
+    });
+
+    it('registers the internal scheme independently on each supplied profile session', async () => {
+      internalPageRegistry.registerPage({
+        id: 'profile-newtab',
+        route: 'newtab',
+        csp: "default-src 'none';",
+        renderHtml: () => '<h1>Oyvyo</h1>',
+      });
+      const firstHandle = vi.fn();
+      const secondHandle = vi.fn();
+      const firstSession = { protocol: { handle: firstHandle } } as any;
+      const secondSession = { protocol: { handle: secondHandle } } as any;
+
+      internalPageRegistry.initializeProtocolHandler(firstSession);
+      internalPageRegistry.initializeProtocolHandler(firstSession);
+      internalPageRegistry.initializeProtocolHandler(secondSession);
+
+      expect(firstHandle).toHaveBeenCalledOnce();
+      expect(secondHandle).toHaveBeenCalledOnce();
+      const handler = firstHandle.mock.calls[0][1];
+      const response = await handler({ url: 'oyvyo://newtab/' });
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain('<h1>Oyvyo</h1>');
     });
   });
 

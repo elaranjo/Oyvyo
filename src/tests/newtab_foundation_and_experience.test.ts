@@ -51,6 +51,7 @@ describe('New Tab Foundation & Experience (Phases 4 & 5)', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toContain('text/html');
     expect(res.headers.get('Content-Security-Policy')).toContain("default-src 'none'");
+    expect(internalPageRegistry.handleRequest('oyvyo://newtab/').status).toBe(200);
   });
 
   it('4.3 & 5.3: isolates shortcuts and preferences between two ProfileContexts', async () => {

@@ -1,4 +1,4 @@
-import { protocol } from 'electron';
+import { protocol, type Session } from 'electron';
 
 export const INTERNAL_SCHEME = 'oyvyo';
 
@@ -20,6 +20,7 @@ class InternalPageRegistry {
   private pages = new Map<string, InternalPageDefinition>();
   private isSchemeRegistered = false;
   private isProtocolHandled = false;
+  private initializedSessions = new WeakSet<Session>();
   private allowLateRegistration = false;
 
   public static readonly DEFAULT_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; script-src 'self'; connect-src 'none'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none';";
@@ -107,7 +108,7 @@ class InternalPageRegistry {
     if (hashIndex !== -1) {
       clean = clean.slice(0, hashIndex);
     }
-    return clean;
+    return clean.replace(/\/+$/, '');
   }
 
   /**
@@ -202,14 +203,16 @@ class InternalPageRegistry {
   /**
    * Initializes protocol handlers with Electron.
    */
-  public initializeProtocolHandler(): void {
-    if (this.isProtocolHandled) return;
+  public initializeProtocolHandler(targetSession?: Session): void {
+    if (targetSession ? this.initializedSessions.has(targetSession) : this.isProtocolHandled) return;
     this.isProtocolHandled = true;
     try {
-      if (typeof protocol !== 'undefined' && typeof protocol.handle === 'function') {
-        protocol.handle(INTERNAL_SCHEME, async (request) => {
+      const protocolHandler = targetSession?.protocol ?? protocol;
+      if (typeof protocolHandler !== 'undefined' && typeof protocolHandler.handle === 'function') {
+        protocolHandler.handle(INTERNAL_SCHEME, async (request) => {
           return this.handleRequest(request.url);
         });
+        if (targetSession) this.initializedSessions.add(targetSession);
       }
     } catch (error) {
       console.error('[InternalPageRegistry] Failed to initialize protocol handler:', error);
@@ -219,6 +222,7 @@ class InternalPageRegistry {
   public reset(): void {
     this.pages.clear();
     this.isProtocolHandled = false;
+    this.initializedSessions = new WeakSet<Session>();
     this.allowLateRegistration = false;
   }
 }

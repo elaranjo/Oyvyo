@@ -1,6 +1,7 @@
 // Restart Electron only after a successful complete TypeScript compilation.
 const { spawn } = require('node:child_process');
 const electron = require('electron');
+const path = require('node:path');
 const compiler = spawn(process.execPath, [require.resolve('typescript/bin/tsc'), '--watch', '--preserveWatchOutput', '--pretty', 'false'], { stdio: ['inherit', 'pipe', 'inherit'] });
 let app;
 let restarting = Promise.resolve();
@@ -23,7 +24,17 @@ compiler.stdout.on('data', chunk => {
     if (line.includes('Found 0 errors. Watching for file changes.')) {
       restarting = restarting.then(async () => {
         await stopApp();
-        if (!stopping) app = spawn(electron, ['.'], { stdio: 'inherit' });
+        if (!stopping) app = spawn(electron, ['.'], {
+          stdio: 'inherit',
+          env: {
+            ...process.env,
+            OYVYO_AGENT_BIN: process.env.OYVYO_AGENT_BIN || path.resolve(
+              process.cwd(),
+              'target/debug',
+              process.platform === 'win32' ? 'oyvyo-agent.exe' : 'oyvyo-agent',
+            ),
+          },
+        });
       });
     }
   }

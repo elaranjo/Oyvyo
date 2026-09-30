@@ -84,6 +84,10 @@ vi.mock('electron', () => ({
   app: mockApp,
   safeStorage: mockSafeStorage,
   BrowserView: mockBrowserViewCtor,
+  session: {
+    defaultSession: { protocol: { handle: vi.fn() } },
+    fromPartition: vi.fn(() => ({ protocol: { handle: vi.fn() } })),
+  },
 }));
 
 import { coerceSettings, applyAgentSettings, registerSettingsRuntime, getSettingsCache, configureModelsOnStartup, canPersistApiKeys, isProtectedCredentialStorageBackend, saveApiKeys, saveMainSettings } from '../main/settings';
