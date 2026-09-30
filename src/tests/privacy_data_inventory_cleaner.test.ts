@@ -27,7 +27,7 @@ describe('Privacy Data Inventory & Cleaner (Group 5)', () => {
       },
       getCacheSize: vi.fn(async () => 1024 * 1024 * 15), // 15 MB
       clearCache: vi.fn(async () => {}),
-      clearStorageData: vi.fn(async (_options: any) => {}),
+      clearStorageData: vi.fn(async () => {}),
     };
   });
 

@@ -8,7 +8,6 @@ import {
 import {
   canonicalizeOrigin,
   isSecureContext,
-  validatePartition,
 } from './origin_resolver';
 import { SitePermissionStore } from './permission_store';
 import { permissionDiagnostics } from './permission_diagnostics';
@@ -137,8 +136,6 @@ export class SitePermissionBroker {
       });
       return false;
     }
-
-    const tabId = webContents ? this.getTabIdForWebContents?.(webContents) : undefined;
 
     // Note: getDecision is async in general for disk, but for check handlers we check in-memory cache or sync fallback
     // In Electron checkHandler is synchronous. If needed, we query transient / in-memory store
@@ -411,7 +408,9 @@ export class SitePermissionBroker {
       try {
         webContents.removeListener('did-start-navigation', onNavigation);
         webContents.removeListener('destroyed', onDestroyed);
-      } catch {}
+      } catch {
+        // Permission cleanup must not fail the browser event handler.
+      }
     });
   }
 }

@@ -32,6 +32,7 @@ export function sanitizeFilename(rawName: string, fallback: string = 'download')
   }
 
   // Normalize Unicode and replace control chars & path separators
+  // eslint-disable-next-line no-control-regex
   let name = rawName.normalize('NFC').replace(/[\x00-\x1f\x7f-\x9f]/g, '');
   // Strip relative parent/current directory segments and separators
   name = name.replace(/\.\.+[/\\]*/g, '').replace(/[/\\]+/g, '_');

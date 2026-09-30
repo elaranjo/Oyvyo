@@ -5,7 +5,6 @@ const {
   mockApp,
   mockSafeStorage,
   mockBrowserViewCtor,
-  webContentsCallbacks,
 } = vi.hoisted(() => {
   const callbacks: Record<string, ((...args: any[]) => void)[]> = {};
 
@@ -35,7 +34,6 @@ const {
   }
 
   return {
-    webContentsCallbacks: callbacks,
     mockMainWindow: {
       isDestroyed: vi.fn(() => false),
       webContents: {
@@ -53,6 +51,7 @@ const {
     },
     mockSafeStorage: {
       isEncryptionAvailable: vi.fn(() => false),
+      getSelectedStorageBackend: vi.fn(() => 'basic_text'),
       encryptString: vi.fn(() => ({ toString: () => 'cipher' })),
       decryptString: vi.fn(),
     },
@@ -84,6 +83,7 @@ describe('UI Feedback and Agent Controls', () => {
         visualPerception: {
           unmarkElements: vi.fn(async () => {}),
         },
+        scheduleCursorDismissal: vi.fn(),
       },
     };
 
@@ -106,10 +106,7 @@ describe('UI Feedback and Agent Controls', () => {
 
   it('abortCurrentChat can abort an active chat run', async () => {
     // Set up active tab and mock localModels
-    const tabId = createTab('https://example.com');
-    const tab = getBrowserTabs().get(tabId)!;
-    
-    let isCancelledCheck: (() => boolean) | null = null;
+    createTab('https://example.com');
     mockExtensions.localModels = {
       analyzePageContent: vi.fn(async () => {
         // While analyzing, trigger abort
@@ -118,7 +115,7 @@ describe('UI Feedback and Agent Controls', () => {
       }),
     };
 
-    const result = await handleChatInput('Aborted request');
+    await handleChatInput('Aborted request');
     // After execution finishes, activeCancellation is reset to null
     expect(abortCurrentChat()).toBe(false);
     expect(mockMainWindow.webContents.send).toHaveBeenCalledWith('agent-status', {
@@ -161,6 +158,82 @@ describe('UI Feedback and Agent Controls', () => {
 
     expect(browserManager.attachToTab).toHaveBeenCalledTimes(1);
     expect(browserManager.disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('routes a direct conversation through Rust before attaching to or reading the page', async () => {
+    const tabId = createTab('https://example.com');
+    switchToTab(tabId);
+    const attachToTab = vi.fn(async () => ({}));
+    const embeddedModels = {
+      setChatOpen: vi.fn(),
+      pinActiveTask: vi.fn(),
+      unpinActiveTask: vi.fn(),
+      ensureReady: vi.fn(async () => true),
+      chat: vi.fn(async () => ({ response: 'Olá! Como posso ajudar?' })),
+    };
+    mockExtensions.browserManager = { attachToTab };
+    mockExtensions.embeddedModels = embeddedModels;
+    mockExtensions.pageUnderstanding = { capture: vi.fn(async () => ({ fullText: 'page text' })) };
+    const classifyInstruction = vi.fn(async () => 'direct_chat');
+    registerChatRuntime({
+      getExtensions: () => mockExtensions,
+      getBridge: () => null,
+      appendSessionLog: vi.fn(),
+      getSidecar: () => ({
+        status: { state: 'ready', capabilities: ['agent.intent-routing'] },
+        classifyInstruction,
+      } as any),
+    });
+
+    const previousProvider = settingsCache.provider;
+    settingsCache.provider = 'embedded';
+    try {
+      const result = await handleChatInput('Oi');
+      expect(result.success).toBe(true);
+      expect(classifyInstruction).toHaveBeenCalledWith('Oi', false);
+      expect(attachToTab).not.toHaveBeenCalled();
+      expect(mockExtensions.pageUnderstanding.capture).not.toHaveBeenCalled();
+      expect(embeddedModels.chat).toHaveBeenCalled();
+      expect(embeddedModels.pinActiveTask).toHaveBeenCalledOnce();
+      expect(embeddedModels.unpinActiveTask).toHaveBeenCalledOnce();
+    } finally {
+      settingsCache.provider = previousProvider;
+    }
+  });
+
+  it('falls back to local Qwen when the selected cloud provider is unavailable', async () => {
+    const tabId = createTab('https://example.com');
+    switchToTab(tabId);
+    const embeddedModels = {
+      setChatOpen: vi.fn(),
+      pinActiveTask: vi.fn(),
+      unpinActiveTask: vi.fn(),
+      ensureReady: vi.fn(async () => true),
+      chat: vi.fn(async () => ({ response: 'Resposta local.' })),
+    };
+    mockExtensions.embeddedModels = embeddedModels;
+    const appendSessionLog = vi.fn();
+    registerChatRuntime({
+      getExtensions: () => mockExtensions,
+      getBridge: () => null,
+      appendSessionLog,
+      getSidecar: () => ({
+        status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] },
+        classifyInstruction: vi.fn(async () => 'direct_chat'),
+        planWithProvider: vi.fn(async () => { throw new Error('provider request failed'); }),
+      } as any),
+    });
+    const previousProvider = settingsCache.provider;
+    settingsCache.provider = 'anthropic';
+    try {
+      const result = await handleChatInput('Oi');
+      expect(result.success).toBe(true);
+      expect(embeddedModels.chat).toHaveBeenCalledWith(expect.objectContaining({ model: 'qwen2.5-0.5b' }));
+      expect(getBrowserTabs().get(tabId)?.messages.at(-1)?.text).toContain('provider anthropic está indisponível');
+      expect(appendSessionLog).toHaveBeenCalledWith(expect.objectContaining({ event: 'provider-fallback-local', provider: 'anthropic', model: 'qwen2.5-0.5b' }));
+    } finally {
+      settingsCache.provider = previousProvider;
+    }
   });
 
   it('does not attach, capture, or analyze a protected authentication page', async () => {

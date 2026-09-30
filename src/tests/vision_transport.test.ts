@@ -1,30 +1,59 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EmbeddedModels } from '../ai/embedded_models';
-import { LocalVisionServer } from '../ai/local_vision_server';
 import { VisualGroundingTool } from '../ai/visual_grounding_tool';
 
 afterEach(() => { vi.restoreAllMocks(); });
 describe('real image transport contract', () => {
-  it('sends complete image_url bytes to the private local multimodal worker', async () => {
-    const server = new LocalVisionServer({ modelPath: '/model.gguf', projectorPath: '/mmproj.gguf' });
-    (server as any).child = {}; (server as any).endpoint = 'http://127.0.0.1:54321';
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ choices: [{ message: { content: '[0.25,0.5]' } }] })));
+  it('sends complete image bytes to the Rust-owned visual worker', async () => {
+    const analyzeWithVision = vi.fn().mockResolvedValue('[0.25,0.5]');
+    const loadModel = vi.fn().mockResolvedValue(undefined);
+    const sidecar = {
+      status: { state: 'ready', capabilities: ['models.showui-vision'] },
+      getModelDownloadStatus: vi.fn().mockResolvedValue({ model_id: 'showui-2b', status: 'installed', received: 0, total: 0 }),
+      loadModel,
+      analyzeWithVision,
+    };
+    const embedded = new EmbeddedModels({ modelsDir: '/missing', getSidecar: () => sidecar as any });
+    embedded.pinActiveTask();
     const pixels = 'iVBORw0KGgo_COMPLETE_IMAGE_SENTINEL';
-    await expect(server.analyze(pixels, 'Find the blue button')).resolves.toBe('[0.25,0.5]');
-    const body = JSON.parse(fetchMock.mock.calls[0][1]!.body as string);
-    expect(body.messages[0].content[0]).toEqual({ type: 'image_url', image_url: { url: `data:image/png;base64,${pixels}` } });
-    expect(fetchMock.mock.calls[0][0]).toBe('http://127.0.0.1:54321/v1/chat/completions');
-    expect(body.messages).toHaveLength(1);
+    await expect(embedded.analyzeImage(pixels, 'Find the blue button')).resolves.toEqual({ response: '[0.25,0.5]' });
+    expect(loadModel).toHaveBeenCalledWith('showui-2b');
+    expect(analyzeWithVision).toHaveBeenCalledWith(pixels, 'Find the blue button', 'answer');
   });
   it('does not run text generation as a substitute for vision', async () => {
-    const embedded = new EmbeddedModels({ modelsDir: '/missing' });
+    const analyzeWithVision = vi.fn().mockResolvedValue('observed');
+    const embedded = new EmbeddedModels({
+      modelsDir: '/missing',
+      getSidecar: () => ({
+        status: { state: 'ready', capabilities: ['models.showui-vision'] },
+        getModelDownloadStatus: vi.fn().mockResolvedValue({ model_id: 'showui-2b', status: 'installed', received: 0, total: 0 }),
+        loadModel: vi.fn().mockResolvedValue(undefined),
+        analyzeWithVision,
+      } as any),
+    });
     embedded.pinActiveTask();
-    const analyze = vi.fn().mockResolvedValue('observed');
-    (embedded as any).vision = { analyze };
     const generate = vi.spyOn(embedded, 'generate');
     await embedded.analyzeImage('actual-image-bytes', 'read screen');
-    expect(analyze).toHaveBeenCalledWith('actual-image-bytes', 'read screen');
+    expect(analyzeWithVision).toHaveBeenCalledWith('actual-image-bytes', 'read screen', 'answer');
     expect(generate).not.toHaveBeenCalled();
+  });
+  it('marks coordinate localization as grounding while keeping screenshot review in answer mode', async () => {
+    const analyzeWithVision = vi.fn().mockResolvedValue('[0.5,0.5]');
+    const embedded = new EmbeddedModels({
+      getSidecar: () => ({
+        status: { state: 'ready', capabilities: ['models.showui-vision'] },
+        getModelDownloadStatus: vi.fn().mockResolvedValue({ model_id: 'showui-2b', status: 'installed', received: 0, total: 0 }),
+        loadModel: vi.fn().mockResolvedValue(undefined),
+        analyzeWithVision,
+      } as any),
+    });
+    embedded.pinActiveTask();
+
+    await embedded.analyzeImage('screenshot', 'Is the modal visible?');
+    await embedded.analyzeImage('screenshot', 'Find the Continue button.', 'showui-2b:grounding');
+
+    expect(analyzeWithVision).toHaveBeenNthCalledWith(1, 'screenshot', 'Is the modal visible?', 'answer');
+    expect(analyzeWithVision).toHaveBeenNthCalledWith(2, 'screenshot', 'Find the Continue button.', 'grounding');
   });
   it('rejects unavailable vision instead of claiming successful verification', async () => {
     const embedded = new EmbeddedModels({ modelsDir: '/missing' });

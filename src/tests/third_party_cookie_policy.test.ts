@@ -3,8 +3,8 @@ import { CookiePolicyService } from '../privacy/cookie_policy';
 
 describe('Third-Party Cookie Policy (Group 7)', () => {
   let policyService: CookiePolicyService;
-  let headersReceivedHandler: Function;
-  let beforeSendHeadersHandler: Function;
+  let headersReceivedHandler: (...args: unknown[]) => void;
+  let beforeSendHeadersHandler: (...args: unknown[]) => void;
   let mockSession: any;
 
   beforeEach(() => {
@@ -12,10 +12,10 @@ describe('Third-Party Cookie Policy (Group 7)', () => {
 
     mockSession = {
       webRequest: {
-        onHeadersReceived: vi.fn((handler: Function) => {
+        onHeadersReceived: vi.fn((handler: (...args: unknown[]) => void) => {
           headersReceivedHandler = handler;
         }),
-        onBeforeSendHeaders: vi.fn((handler: Function) => {
+        onBeforeSendHeaders: vi.fn((handler: (...args: unknown[]) => void) => {
           beforeSendHeadersHandler = handler;
         }),
       },

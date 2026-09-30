@@ -68,6 +68,7 @@ impl AgentStateMachine {
             (AgentState::Executing, AgentState::Completed) => true,
             (AgentState::Executing, AgentState::Failed(_)) => true,
             (AgentState::WaitingApproval, AgentState::Executing) => true,
+            (AgentState::WaitingApproval, AgentState::Planning) => true,
             (AgentState::WaitingApproval, AgentState::Failed(_)) => true,
             (AgentState::Paused, AgentState::Executing) => true,
             (AgentState::Paused, AgentState::Idle) => true,

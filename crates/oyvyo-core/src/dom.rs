@@ -19,7 +19,9 @@ impl DOMParserEngine {
             }
 
             // Atribui ID numérico sequencial simples para o modelo local
-            if node.target_id == 0 { node.target_id = target_counter; }
+            if node.target_id == 0 {
+                node.target_id = target_counter;
+            }
             target_counter += 1;
             processed.push(node);
         }
@@ -47,7 +49,8 @@ impl DOMParserEngine {
                         score = 0.85;
                         reason = format!("contains_name: {}", name);
                     } else {
-                        let word_matches = q_words.iter().filter(|&&w| name_lower.contains(w)).count();
+                        let word_matches =
+                            q_words.iter().filter(|&&w| name_lower.contains(w)).count();
                         if word_matches > 0 && !q_words.is_empty() {
                             let match_ratio = (word_matches as f64) / (q_words.len() as f64);
                             if match_ratio > score {

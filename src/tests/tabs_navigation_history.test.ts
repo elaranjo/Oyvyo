@@ -2,13 +2,6 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 const {
   mockMainWindow,
-  mockBrowserTabs,
-  mockRegisterTabsRuntime,
-  mockGetTabNavigationState,
-  mockGoToTabHistoryIndex,
-  mockNotifyNavigationState,
-  mockCreateTab,
-  mockSwitchToTab,
 } = vi.hoisted(() => {
   return {
     mockMainWindow: {
@@ -21,13 +14,6 @@ const {
       getContentBounds: vi.fn(() => ({ x: 0, y: 0, width: 1200, height: 800 })),
       isDestroyed: vi.fn(() => false),
     },
-    mockBrowserTabs: new Map(),
-    mockRegisterTabsRuntime: vi.fn(),
-    mockGetTabNavigationState: vi.fn(),
-    mockGoToTabHistoryIndex: vi.fn(),
-    mockNotifyNavigationState: vi.fn(),
-    mockCreateTab: vi.fn(),
-    mockSwitchToTab: vi.fn(),
   };
 });
 

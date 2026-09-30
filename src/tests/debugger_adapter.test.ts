@@ -16,7 +16,7 @@ describe('WebContents Debugger Adapter & Ownership', () => {
       detach: vi.fn(() => {
         mockDebugger.isAttached.mockReturnValue(false);
       }),
-      sendCommand: vi.fn(async (method: string, params?: any) => {
+      sendCommand: vi.fn(async (method: string) => {
         if (method === 'Runtime.evaluate') {
           return { result: { value: 'evaluated-result' } };
         }

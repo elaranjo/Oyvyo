@@ -5,16 +5,15 @@ import { ProfileStorageFactory } from '../profiles/storage_factory';
 import { storeManifestRegistry } from '../profiles/store_manifest_registry';
 import { registerDownloadsStoreManifest } from '../downloads/download_store';
 import { createProfileContext } from '../profiles/schemas';
-import { windowContextRegistry } from '../profiles/window_context_registry';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
 
-const handleMap = new Map<string, Function>();
+const handleMap = new Map<string, (...args: unknown[]) => unknown>();
 
 vi.mock('electron', () => ({
   ipcMain: {
-    handle: vi.fn((channel: string, listener: Function) => {
+    handle: vi.fn((channel: string, listener: (...args: unknown[]) => unknown) => {
       handleMap.set(channel, listener);
     }),
     removeHandler: vi.fn((channel: string) => {
@@ -26,7 +25,7 @@ vi.mock('electron', () => ({
       if (!fs.existsSync(targetPath)) return 'File not found';
       return '';
     }),
-    showItemInFolder: vi.fn((_targetPath: string) => {}),
+    showItemInFolder: vi.fn((targetPath: string) => { void targetPath; }),
   },
 }));
 
@@ -67,7 +66,7 @@ describe('Restricted IPC and System Actions (Group 5)', () => {
     storageFactory.closeAllHandlesForProfile(profileContext1.id);
     try {
       fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {}
+    } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
   });
 
   describe('5.1 IPC Queries and Clamping', () => {

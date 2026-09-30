@@ -141,7 +141,9 @@ export class OpenAIClient implements ModelClient {
               accumulated += delta;
               yield { type: 'delta', text: delta };
             }
-          } catch {}
+          } catch {
+            // Ignore malformed streaming chunks and continue reading the stream.
+          }
         }
       }
     } finally {

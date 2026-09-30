@@ -311,7 +311,9 @@ export class SessionMemoryL2 {
     if (this.db && typeof this.db.close === 'function') {
       try {
         this.db.close();
-      } catch {}
+      } catch {
+        // The SQLite connection is already being discarded.
+      }
       this.db = null;
     }
   }

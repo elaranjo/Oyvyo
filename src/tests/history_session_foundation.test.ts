@@ -2,19 +2,17 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { ProfileRegistry } from '../profiles/profile_registry';
 import { ProfileStorageFactory } from '../profiles/storage_factory';
 import { storeManifestRegistry } from '../profiles/store_manifest_registry';
 import { createProfileContext } from '../profiles/schemas';
 import { HistoryStore, registerHistoryStoreManifest } from '../history/history_store';
 import { SessionStore, registerSessionStoreManifests } from '../session/session_store';
-import { canonicalizeUrl, extractOrigin, isEligibleForHistory } from '../history/url_sanitizer';
+import { canonicalizeUrl, isEligibleForHistory } from '../history/url_sanitizer';
 import { historyDiagnostics } from '../history/history_diagnostics';
 
 describe('History and Session Persistence Foundation (Group 1)', () => {
   let tmpDir: string;
   let storageFactory: ProfileStorageFactory;
-  let registry: ProfileRegistry;
 
   const profileContext1 = createProfileContext(
     {
@@ -57,7 +55,7 @@ describe('History and Session Persistence Foundation (Group 1)', () => {
     storageFactory.closeAllHandlesForProfile(profileContext2.id);
     try {
       fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {}
+    } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
   });
 
   it('1.1 & 1.3: Isolates history and session stores across two profile contexts', async () => {
@@ -84,6 +82,43 @@ describe('History and Session Persistence Foundation (Group 1)', () => {
 
     histStore1.close();
     histStore2.close();
+  });
+
+  it('imports profile JSON history into Rust persistence once and reads the SQLite authority on reopen', async () => {
+    const legacy = new HistoryStore({ storageFactory, profileContext: profileContext1 });
+    await legacy.initialize();
+    await legacy.recordVisit({ url: 'https://legacy-history.example/one', title: 'Legacy visit', timestamp: 100 });
+    await legacy.flush();
+    legacy.close();
+
+    const records = new Map<string, { schemaVersion: number; data: unknown }>();
+    const persistence = {
+      read: async (profileId: string) => records.get(profileId) ?? null,
+      write: async (profileId: string, _kind: 'history', schemaVersion: number, data: unknown) => {
+        records.set(profileId, { schemaVersion, data });
+      },
+    };
+    const migrated = new HistoryStore({ storageFactory, profileContext: profileContext1, persistence });
+    await migrated.initialize();
+    expect(migrated.query().items.map((item) => item.url)).toContain('https://legacy-history.example/one');
+    expect(fs.readdirSync(storageFactory.getProfileDirectory(profileContext1.id))
+      .some((filename) => filename.startsWith('browser-history.json.pre-sqlite-') && filename.endsWith('.bak'))).toBe(true);
+
+    await migrated.recordVisit({ url: 'https://rust-history.example/two', title: 'SQLite visit', timestamp: 200 });
+    await migrated.recordVisit({ url: 'https://rust-history.example/three', title: 'Newest result', timestamp: 300 });
+    await migrated.flush();
+    migrated.close();
+    const reopened = new HistoryStore({ storageFactory, profileContext: profileContext1, persistence });
+    await reopened.initialize();
+    expect(reopened.query().items.map((item) => item.url)).toEqual([
+      'https://rust-history.example/three',
+      'https://rust-history.example/two',
+      'https://legacy-history.example/one',
+    ]);
+    expect(reopened.query({ search: 'SQLite' }).items.map((item) => item.url))
+      .toEqual(['https://rust-history.example/two']);
+    expect(records.has(profileContext2.id)).toBe(false);
+    reopened.close();
   });
 
   it('1.4: Canonicalizes URLs and strips sensitive query parameters, userinfo, and fragments', () => {

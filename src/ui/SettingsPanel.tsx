@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { BookmarkManager } from './BookmarkManager';
 import type { Locale } from './i18n';
-import { useTranslation } from './i18n';
 import type { ProfileMetadata } from '../profiles/schemas';
 
 export interface AgentModelConfig {
@@ -11,10 +10,8 @@ export interface AgentModelConfig {
   planning: string;
 }
 
-export type LayaMode = 'off' | 'shadow' | 'active';
-
 export interface LayaSettings {
-  mode: LayaMode;
+  mode: 'off' | 'shadow' | 'active';
   checkpoint: string;
   thresholds: {
     preExecution: number;
@@ -37,6 +34,7 @@ export interface SettingsState {
   geminiApiKey?: string;
   aiControlConsentAt?: string;
   useEmbeddedModels?: boolean;
+  allowRemoteScreenshotAnalysis?: boolean;
   language: Locale;
 }
 
@@ -45,7 +43,6 @@ export interface SettingsPanelProps {
   onSettingsChange: (settings: SettingsState) => void;
   onToggleAiControl: (enabled: boolean) => void;
   onToggleSimulateHuman: (enabled: boolean) => void;
-  onToggleEmbeddedModels?: (enabled: boolean) => void;
   activeTab?: string;
 }
 
@@ -54,10 +51,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   onSettingsChange,
   onToggleAiControl,
   onToggleSimulateHuman,
-  onToggleEmbeddedModels,
   activeTab = 'tab-ai-models',
 }) => {
-  const { t } = useTranslation();
   const [browsers, setBrowsers] = useState<any[]>([]);
   const [selectedBrowser, setSelectedBrowser] = useState<any>(null);
   const [importing, setImporting] = useState(false);
@@ -138,54 +133,17 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     } finally {
       setIsLoadingModels(false);
     }
-  }, [settings.provider, settings.ollamaUrl]);
+  }, [settings.provider]);
 
   useEffect(() => {
     fetchAvailableModels();
   }, [fetchAvailableModels]);
 
-  const [layaLifecycleStatus, setLayaLifecycleStatus] = useState<string>('idle');
-
-  // Load Laya lifecycle status if available
-  useEffect(() => {
-    const api = (window as any).electronBrowser;
-    if (!api?.getLayaStatus) return;
-    api.getLayaStatus().then((res: any) => {
-      if (res?.status) setLayaLifecycleStatus(res.status);
-    }).catch(() => { });
-  }, []);
-
-  const handlePrepareLaya = async () => {
-    const api = (window as any).electronBrowser;
-    if (!api?.prepareLaya) return;
-    setLayaLifecycleStatus('preparing');
-    try {
-      await api.prepareLaya(settings.laya?.checkpoint || 'laya-english');
-      setLayaLifecycleStatus('ready');
-    } catch {
-      setLayaLifecycleStatus('error');
-    }
-  };
-
-  const handleCancelLaya = async () => {
-    const api = (window as any).electronBrowser;
-    if (!api?.cancelLayaPreparation) return;
-    await api.cancelLayaPreparation();
-    setLayaLifecycleStatus('cancelled');
-  };
-
-  const handleUnloadLaya = async () => {
-    const api = (window as any).electronBrowser;
-    if (!api?.unloadLaya) return;
-    await api.unloadLaya();
-    setLayaLifecycleStatus('unloaded');
-  };
-
-  const [visualModelStatus, setVisualModelStatus] = useState<'ready' | 'missing' | 'partial' | 'downloading' | 'error' | 'loading'>('loading');
+  const [visualModelStatus, setVisualModelStatus] = useState<'ready' | 'missing' | 'partial' | 'downloading' | 'verifying' | 'error' | 'loading'>('loading');
   const [visualDownloadProgress, setVisualDownloadProgress] = useState<number | null>(null);
   const [isDownloadingVisual, setIsDownloadingVisual] = useState<boolean>(false);
 
-  const [reasoningModelStatus, setReasoningModelStatus] = useState<'ready' | 'missing' | 'partial' | 'downloading' | 'error' | 'loading'>('loading');
+  const [reasoningModelStatus, setReasoningModelStatus] = useState<'ready' | 'missing' | 'partial' | 'downloading' | 'verifying' | 'error' | 'loading'>('loading');
   const [reasoningDownloadProgress, setReasoningDownloadProgress] = useState<number | null>(null);
   const [isDownloadingReasoning, setIsDownloadingReasoning] = useState<boolean>(false);
 
@@ -240,10 +198,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             setReasoningModelStatus('downloading');
             setIsDownloadingReasoning(true);
           }
-          if (data.status === 'completed' || pct >= 100) {
-            setReasoningModelStatus('ready');
-            setIsDownloadingReasoning(false);
-          } else if (data.status === 'error') {
+          if (data.status === 'error') {
             setReasoningModelStatus('error');
             setIsDownloadingReasoning(false);
           }
@@ -255,10 +210,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             setVisualModelStatus('downloading');
             setIsDownloadingVisual(true);
           }
-          if (data.status === 'completed' || pct >= 100) {
-            setVisualModelStatus('ready');
-            setIsDownloadingVisual(false);
-          } else if (data.status === 'error') {
+          if (data.status === 'error') {
             setVisualModelStatus('error');
             setIsDownloadingVisual(false);
           }
@@ -279,9 +231,10 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     try {
       const res = await api.downloadEmbeddedModel('showui-2b');
       if (res?.success) {
-        setVisualModelStatus('ready');
+        const status = await api.getEmbeddedModelStatus('showui-2b');
+        setVisualModelStatus(status?.status === 'installed' ? 'ready' : status?.status ?? 'error');
       } else {
-        setVisualModelStatus('error');
+        setVisualModelStatus(res?.status === 'partial' ? 'partial' : 'error');
       }
     } catch {
       setVisualModelStatus('error');
@@ -299,14 +252,35 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     try {
       const res = await api.downloadEmbeddedModel('qwen2.5-0.5b');
       if (res?.success) {
-        setReasoningModelStatus('ready');
+        const status = await api.getEmbeddedModelStatus('qwen2.5-0.5b');
+        setReasoningModelStatus(status?.status === 'installed' ? 'ready' : status?.status ?? 'error');
       } else {
-        setReasoningModelStatus('error');
+        setReasoningModelStatus(res?.status === 'partial' ? 'partial' : 'error');
       }
     } catch {
       setReasoningModelStatus('error');
     } finally {
       setIsDownloadingReasoning(false);
+    }
+  };
+
+  const handleCancelModelDownload = async (modelId: 'showui-2b' | 'qwen2.5-0.5b') => {
+    const api = (window as any).electronBrowser;
+    if (!api?.cancelEmbeddedModelDownload) return;
+    try {
+      const res = await api.cancelEmbeddedModelDownload(modelId);
+      const status = res?.status === 'partial' ? 'partial'
+        : res?.status === 'installed' ? 'ready'
+          : res?.status === 'downloading' ? 'downloading' : 'missing';
+      if (modelId === 'showui-2b') {
+        setVisualModelStatus(status);
+        setIsDownloadingVisual(status === 'downloading');
+      } else {
+        setReasoningModelStatus(status);
+        setIsDownloadingReasoning(status === 'downloading');
+      }
+    } catch {
+      // The download request will surface any cancellation failure in its result.
     }
   };
 
@@ -336,54 +310,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     }
   };
 
-  const handleResetDecisionGateDefaults = () => {
-    onSettingsChange({
-      ...settings,
-      laya: {
-        mode: 'active',
-        checkpoint: 'laya-english',
-        thresholds: {
-          preExecution: 0.80,
-          postObservation: 0.85,
-          loopRecovery: 0.90,
-        },
-      },
-    });
-  };
-
-  const handleLayaModeChange = (mode: LayaMode) => {
-    const current = settings.laya ?? {
-      mode: 'active' as const,
-      checkpoint: 'laya-english',
-      thresholds: { preExecution: 0.8, postObservation: 0.85, loopRecovery: 0.9 },
-    };
-    onSettingsChange({
-      ...settings,
-      laya: {
-        ...current,
-        mode,
-      },
-    });
-  };
-
-  const updateThreshold = (field: 'preExecution' | 'postObservation' | 'loopRecovery', val: number) => {
-    const current = settings.laya ?? {
-      mode: 'active' as const,
-      checkpoint: 'laya-english',
-      thresholds: { preExecution: 0.8, postObservation: 0.85, loopRecovery: 0.9 },
-    };
-    onSettingsChange({
-      ...settings,
-      laya: {
-        ...current,
-        thresholds: {
-          ...current.thresholds,
-          [field]: val,
-        },
-      },
-    });
-  };
-
   const handleImport = async () => {
     if (!selectedBrowser || importing) return;
     const api = (window as any).electronBrowser;
@@ -407,10 +333,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       setImporting(false);
     }
   };
-
-  const currentPre = settings.laya?.thresholds?.preExecution ?? 0.8;
-  const currentPost = settings.laya?.thresholds?.postObservation ?? 0.85;
-  const currentLoop = settings.laya?.thresholds?.loopRecovery ?? 0.9;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '100%' }}>
@@ -518,6 +440,22 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 />
               </div>
             )}
+
+            {settings.provider !== 'embedded' && (
+              <label className="form-group" style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 14 }}>
+                <input
+                  type="checkbox"
+                  checked={settings.allowRemoteScreenshotAnalysis ?? false}
+                  onChange={(event) => onSettingsChange({ ...settings, allowRemoteScreenshotAnalysis: event.target.checked })}
+                />
+                <span>
+                  <strong>Permitir análise remota de screenshots</strong>
+                  <span style={{ display: 'block', color: 'var(--muted)', fontSize: 12 }}>
+                    Desligado por padrão. Quando ativado, imagens da página podem ser enviadas ao provider configurado para análise visual.
+                  </span>
+                </span>
+              </label>
+            )}
           </div>
 
           {/* Roteamento de Modelos por Papel */}
@@ -620,11 +558,13 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           <div className="settings-card">
             <div className="settings-card-title">
               <span>Percepção Visual & OCR (Scout Multimodal)</span>
-              <span className={`status-badge ${visualModelStatus === 'ready' ? 'online' : visualModelStatus === 'downloading' ? 'info' : visualModelStatus === 'partial' ? 'warning' : 'warning'}`}>
+              <span className={`status-badge ${visualModelStatus === 'ready' ? 'online' : visualModelStatus === 'downloading' || visualModelStatus === 'verifying' ? 'info' : visualModelStatus === 'partial' ? 'warning' : 'warning'}`}>
                 {visualModelStatus === 'ready'
                   ? 'Pronto'
                   : visualModelStatus === 'downloading'
                     ? `Baixando (${visualDownloadProgress || 0}%)`
+                    : visualModelStatus === 'verifying'
+                      ? 'Validando integridade...'
                     : visualModelStatus === 'partial'
                       ? 'Download Incompleto'
                       : visualModelStatus === 'loading'
@@ -633,7 +573,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               </span>
             </div>
             <p className="settings-card-desc">
-              Melhora a percepção visual de sites complexos, imagens e elementos não textuais.
+              Melhora a percepção visual de sites complexos, imagens e elementos não textuais. Requer cerca de 2,28 GiB para ShowUI-2B e seu projetor visual.
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -647,6 +587,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   >
                     {visualModelStatus === 'ready' ? 'Reinstalar Modelo' : visualModelStatus === 'partial' ? 'Completar Download' : isDownloadingVisual ? 'Baixando...' : 'Baixar Modelo Visual'}
                   </button>
+                  {isDownloadingVisual && <button type="button" className="btn btn-secondary" onClick={() => void handleCancelModelDownload('showui-2b')}>Cancelar</button>}
                   <button
                     type="button"
                     className="btn btn-secondary"
@@ -677,11 +618,13 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           <div className="settings-card">
             <div className="settings-card-title">
               <span>Raciocínio Local & Decisão Rápida (Fast Decision)</span>
-              <span className={`status-badge ${reasoningModelStatus === 'ready' ? 'online' : reasoningModelStatus === 'downloading' ? 'info' : reasoningModelStatus === 'partial' ? 'warning' : 'warning'}`}>
+              <span className={`status-badge ${reasoningModelStatus === 'ready' ? 'online' : reasoningModelStatus === 'downloading' || reasoningModelStatus === 'verifying' ? 'info' : reasoningModelStatus === 'partial' ? 'warning' : 'warning'}`}>
                 {reasoningModelStatus === 'ready'
                   ? 'Pronto'
                   : reasoningModelStatus === 'downloading'
                     ? `Baixando (${reasoningDownloadProgress || 0}%)`
+                    : reasoningModelStatus === 'verifying'
+                      ? 'Validando integridade...'
                     : reasoningModelStatus === 'partial'
                       ? 'Download Incompleto'
                       : reasoningModelStatus === 'loading'
@@ -696,7 +639,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: 'rgba(255, 255, 255, 0.7)', borderRadius: 10, border: '1px solid var(--border)' }}>
                 <div>
-                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>Tamanho: ~398 MB • Raciocínio local embarcado de alta velocidade</div>
+                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>Tamanho: ~469 MiB • Raciocínio local embarcado de alta velocidade</div>
                 </div>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <button
@@ -707,6 +650,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   >
                     {reasoningModelStatus === 'ready' ? 'Reinstalar Modelo' : reasoningModelStatus === 'partial' ? 'Completar Download' : isDownloadingReasoning ? 'Baixando...' : 'Baixar Modelo de Raciocínio'}
                   </button>
+                  {isDownloadingReasoning && <button type="button" className="btn btn-secondary" onClick={() => void handleCancelModelDownload('qwen2.5-0.5b')}>Cancelar</button>}
                   <button
                     type="button"
                     className="btn btn-secondary"

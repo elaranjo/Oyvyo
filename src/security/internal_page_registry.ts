@@ -1,5 +1,4 @@
 import { protocol } from 'electron';
-import path from 'path';
 
 export const INTERNAL_SCHEME = 'oyvyo';
 

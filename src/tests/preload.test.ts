@@ -96,20 +96,18 @@ describe('preload', () => {
     await exposed.listProviderModels('ollama');
     expect(invokeMock).toHaveBeenCalledWith('provider-list-models', 'ollama');
 
-    await exposed.getEmbeddedModelStatus('qwen3-vl-2b');
-    expect(invokeMock).toHaveBeenCalledWith('embedded-model-status', 'qwen3-vl-2b');
+    await exposed.getEmbeddedModelStatus('showui-2b');
+    expect(invokeMock).toHaveBeenCalledWith('embedded-model-status', 'showui-2b');
 
-    await exposed.downloadEmbeddedModel('qwen3-vl-2b');
-    expect(invokeMock).toHaveBeenCalledWith('embedded-model-download', 'qwen3-vl-2b');
+    await exposed.downloadEmbeddedModel('showui-2b');
+    expect(invokeMock).toHaveBeenCalledWith('embedded-model-download', 'showui-2b');
 
     await exposed.getLayaStatus();
     expect(invokeMock).toHaveBeenCalledWith('laya-status');
     await exposed.prepareLaya();
     expect(invokeMock).toHaveBeenCalledWith('laya-prepare');
-    await exposed.cancelLayaPreparation();
-    expect(invokeMock).toHaveBeenCalledWith('laya-cancel');
-    await exposed.unloadLaya();
-    expect(invokeMock).toHaveBeenCalledWith('laya-unload');
+    expect(exposed).not.toHaveProperty('cancelLayaPreparation');
+    expect(exposed).not.toHaveProperty('unloadLaya');
   });
 
   it('settings methods invoke the correct channels', async () => {
@@ -142,8 +140,20 @@ describe('preload', () => {
     unsubPermission();
   });
 
+  it('subscribes to agent permission settlement and removes the listener', () => {
+    const callback = vi.fn();
+    const unsubscribe = exposed.onPermissionSettled(callback) as () => void;
+    expect(onMock).toHaveBeenCalledWith('agent-permission-settled', expect.any(Function));
+    const [, handler] = onMock.mock.calls.at(-1)!;
+    const payload = { requestId: 'permission-1', approved: false, reason: 'The page changed.' };
+    handler({}, payload);
+    expect(callback).toHaveBeenCalledWith(payload);
+    unsubscribe();
+    expect(removeListenerMock).toHaveBeenCalledWith('agent-permission-settled', handler);
+  });
+
   it('resolves permission decisions through IPC', async () => {
-    await exposed.resolvePermission('permission-1', true);
-    expect(invokeMock).toHaveBeenCalledWith('agent-permission-resolve', { requestId: 'permission-1', approved: true });
+    await exposed.resolvePermission('permission-1', false, 'Declined by user.');
+    expect(invokeMock).toHaveBeenCalledWith('agent-permission-resolve', { requestId: 'permission-1', approved: false, reason: 'Declined by user.' });
   });
 });

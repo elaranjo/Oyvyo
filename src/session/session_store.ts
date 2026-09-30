@@ -9,12 +9,13 @@ import {
   SESSION_STORE_KIND,
   type ClosedTabRecord,
   type RecentlyClosedData,
-  type SerializableTab,
   type SerializableWindow,
   type SessionSnapshot,
   validateRecentlyClosedData,
   validateSessionSnapshot,
 } from './types';
+import fs from 'fs';
+import { createHash } from 'crypto';
 import { canonicalizeUrl, isEligibleForHistory } from '../history/url_sanitizer';
 
 export function registerSessionStoreManifests(): void {
@@ -65,12 +66,17 @@ export interface SessionStoreOptions {
   storageFactory: ProfileStorageFactory;
   profileContext: ProfileContext;
   maxClosedTabs?: number;
+  persistence?: {
+    read: (profileId: string, kind: 'session' | 'recently_closed') => Promise<{ schemaVersion: number; data: unknown } | null>;
+    write: (profileId: string, kind: 'session' | 'recently_closed', schemaVersion: number, data: unknown) => Promise<void>;
+  };
 }
 
 export class SessionStore {
   private storageFactory: ProfileStorageFactory;
   private profileContext: ProfileContext;
   private maxClosedTabs: number;
+  private persistence?: SessionStoreOptions['persistence'];
   private sessionHandle: ProfileStoreHandle<SessionSnapshot> | null = null;
   private recentlyClosedHandle: ProfileStoreHandle<RecentlyClosedData> | null = null;
   private inMemorySnapshot: SessionSnapshot | null = null;
@@ -83,6 +89,7 @@ export class SessionStore {
     this.storageFactory = options.storageFactory;
     this.profileContext = options.profileContext;
     this.maxClosedTabs = options.maxClosedTabs ?? DEFAULT_RECENTLY_CLOSED_LIMIT;
+    this.persistence = options.persistence;
     registerSessionStoreManifests();
   }
 
@@ -101,43 +108,73 @@ export class SessionStore {
       CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION
     );
 
-    // Read previous session snapshot to detect unclean exit
+    // Read previous session snapshot from Rust SQLite, importing the profile JSON
+    // store once when the database has no record yet.
+    let legacySnapshot: SessionSnapshot | null = null;
     try {
       const stored = await this.sessionHandle.read();
       if (stored) {
-        const validated = validateSessionSnapshot(stored);
-        this.recoverableSnapshot = validated;
-        if (validated.windows.length > 0 && validated.cleanExit !== true) {
-          this.isUncleanShutdownDetected = true;
-        }
+        legacySnapshot = validateSessionSnapshot(stored);
       }
-    } catch (err) {
-      // Corrupt snapshot
+    } catch {
       this.isUncleanShutdownDetected = true;
-      this.recoverableSnapshot = null;
+    }
+    let selectedSnapshot = legacySnapshot;
+    if (this.persistence) {
+      try {
+        const stored = await this.persistence.read(this.profileContext.id, 'session');
+        if (stored) {
+          selectedSnapshot = validateSessionSnapshot(stored.data);
+          if (selectedSnapshot.profileId !== this.profileContext.id) throw new Error('SQLite session belongs to a different profile');
+        }
+        else if (legacySnapshot) {
+          this.backupLegacyStore(SESSION_STORE_KIND);
+          await this.persistence.write(this.profileContext.id, 'session', CURRENT_SESSION_SCHEMA_VERSION, legacySnapshot);
+        }
+      } catch (error) {
+        console.warn('[SessionStore] Rust SQLite unavailable; using recoverable profile snapshot:', error instanceof Error ? error.message : 'unknown error');
+      }
+    }
+    this.recoverableSnapshot = selectedSnapshot;
+    this.inMemorySnapshot = selectedSnapshot;
+    if (selectedSnapshot?.windows.length && selectedSnapshot.cleanExit !== true) {
+      this.isUncleanShutdownDetected = true;
     }
 
-    // Read recently closed tabs
+    // Read recently closed tabs from Rust SQLite, importing the JSON store if needed.
+    let legacyRecentlyClosed: RecentlyClosedData | null = null;
     try {
       const storedClosed = await this.recentlyClosedHandle.read();
       if (storedClosed) {
-        this.inMemoryRecentlyClosed = validateRecentlyClosedData(storedClosed);
-      } else {
-        this.inMemoryRecentlyClosed = {
-          schemaVersion: CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION,
-          profileId: this.profileContext.id,
-          tabs: [],
-          maxEntries: this.maxClosedTabs,
-        };
+        legacyRecentlyClosed = validateRecentlyClosedData(storedClosed);
       }
     } catch {
-      this.inMemoryRecentlyClosed = {
-        schemaVersion: CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION,
-        profileId: this.profileContext.id,
-        tabs: [],
-        maxEntries: this.maxClosedTabs,
-      };
+      legacyRecentlyClosed = null;
     }
+    let selectedRecentlyClosed = legacyRecentlyClosed;
+    if (this.persistence) {
+      try {
+        const stored = await this.persistence.read(this.profileContext.id, 'recently_closed');
+        if (stored) {
+          selectedRecentlyClosed = validateRecentlyClosedData(stored.data);
+          if (selectedRecentlyClosed.profileId && selectedRecentlyClosed.profileId !== this.profileContext.id) {
+            throw new Error('SQLite recently-closed list belongs to a different profile');
+          }
+        }
+        else if (legacyRecentlyClosed) {
+          this.backupLegacyStore(RECENTLY_CLOSED_STORE_KIND);
+          await this.persistence.write(this.profileContext.id, 'recently_closed', CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION, legacyRecentlyClosed);
+        }
+      } catch (error) {
+        console.warn('[SessionStore] Rust SQLite recently-closed store unavailable; using profile JSON:', error instanceof Error ? error.message : 'unknown error');
+      }
+    }
+    this.inMemoryRecentlyClosed = selectedRecentlyClosed ?? {
+      schemaVersion: CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION,
+      profileId: this.profileContext.id,
+      tabs: [],
+      maxEntries: this.maxClosedTabs,
+    };
   }
 
   public wasUncleanShutdown(): boolean {
@@ -176,7 +213,7 @@ export class SessionStore {
     this.recoverableSnapshot = null;
     this.inMemorySnapshot = null;
     if (this.sessionHandle) {
-      await this.sessionHandle.write({
+      await this.writeStore('session', CURRENT_SESSION_SCHEMA_VERSION, {
         schemaVersion: CURRENT_SESSION_SCHEMA_VERSION,
         profileId: this.profileContext.id,
         timestamp: Date.now(),
@@ -212,7 +249,7 @@ export class SessionStore {
     };
 
     this.inMemorySnapshot = snapshot;
-    await this.sessionHandle.write(snapshot);
+    await this.writeStore('session', CURRENT_SESSION_SCHEMA_VERSION, snapshot);
   }
 
   public async getLatestSnapshot(): Promise<SessionSnapshot | null> {
@@ -261,9 +298,7 @@ export class SessionStore {
       this.inMemoryRecentlyClosed.tabs = this.inMemoryRecentlyClosed.tabs.slice(0, max);
     }
 
-    if (this.recentlyClosedHandle) {
-      await this.recentlyClosedHandle.write(this.inMemoryRecentlyClosed);
-    }
+    await this.writeStore('recently_closed', CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION, this.inMemoryRecentlyClosed);
 
     return record;
   }
@@ -277,9 +312,7 @@ export class SessionStore {
     }
 
     const popped = this.inMemoryRecentlyClosed.tabs.shift() || null;
-    if (this.recentlyClosedHandle) {
-      await this.recentlyClosedHandle.write(this.inMemoryRecentlyClosed);
-    }
+    await this.writeStore('recently_closed', CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION, this.inMemoryRecentlyClosed);
     return popped;
   }
 
@@ -297,9 +330,7 @@ export class SessionStore {
     if (index === -1) return null;
 
     const [removed] = this.inMemoryRecentlyClosed.tabs.splice(index, 1);
-    if (this.recentlyClosedHandle) {
-      await this.recentlyClosedHandle.write(this.inMemoryRecentlyClosed);
-    }
+    await this.writeStore('recently_closed', CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION, this.inMemoryRecentlyClosed);
     return removed || null;
   }
 
@@ -310,9 +341,7 @@ export class SessionStore {
     if (this.isClosed) return;
     if (this.inMemoryRecentlyClosed) {
       this.inMemoryRecentlyClosed.tabs = [];
-      if (this.recentlyClosedHandle) {
-        await this.recentlyClosedHandle.write(this.inMemoryRecentlyClosed);
-      }
+      await this.writeStore('recently_closed', CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION, this.inMemoryRecentlyClosed);
     }
   }
 
@@ -325,6 +354,41 @@ export class SessionStore {
     if (this.recentlyClosedHandle) {
       this.recentlyClosedHandle.close();
       this.recentlyClosedHandle = null;
+    }
+  }
+
+  private async writeStore(kind: 'session' | 'recently_closed', schemaVersion: number, data: unknown): Promise<void> {
+    if (this.persistence) {
+      try {
+        await this.persistence.write(this.profileContext.id, kind, schemaVersion, data);
+        return;
+      } catch (error) {
+        console.warn(`[SessionStore] Rust SQLite write failed for ${kind}; preserving profile JSON fallback:`, error instanceof Error ? error.message : 'unknown error');
+      }
+    }
+    const handle = kind === 'session' ? this.sessionHandle : this.recentlyClosedHandle;
+    if (handle) await handle.write(data as any);
+  }
+
+  private backupLegacyStore(storeKind: string): void {
+    const source = this.storageFactory.getStoreFilePath(this.profileContext.id, storeKind);
+    if (!fs.existsSync(source)) return;
+    const sourceBytes = fs.readFileSync(source);
+    const digest = createHash('sha256').update(sourceBytes).digest('hex');
+    const backup = `${source}.pre-sqlite-${digest}.bak`;
+    if (fs.existsSync(backup)) {
+      if (sourceBytes.equals(fs.readFileSync(backup))) return;
+      throw new Error('legacy profile backup does not match its source');
+    }
+    const temporary = `${backup}.${process.pid}.tmp`;
+    try {
+      fs.copyFileSync(source, temporary);
+      if (!sourceBytes.equals(fs.readFileSync(temporary))) {
+        throw new Error('legacy profile backup verification failed');
+      }
+      fs.renameSync(temporary, backup);
+    } finally {
+      if (fs.existsSync(temporary)) fs.rmSync(temporary, { force: true });
     }
   }
 }

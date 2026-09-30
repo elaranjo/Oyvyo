@@ -7,11 +7,9 @@ import {
   DEFAULT_BROWSER_SETTINGS,
   validateBrowserDefaultSettings,
   validateStartupSettings,
-  validateSearchSettings,
   validateDownloadSettings,
   validateAppearanceSettings,
   isSafeStartupUrl,
-  isValidSearchTemplate,
 } from '../profiles/settings_schemas';
 import {
   ProfileRegistry,

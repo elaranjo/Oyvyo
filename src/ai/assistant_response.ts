@@ -1,7 +1,6 @@
 import type { ActionAgent, ActionCommand } from '../agents/action_agent';
 import type { BrowserManager, PageStateDivergence } from '../core/browser_manager';
 import type { ModelClient } from './model_client';
-import type { LocalModels, ScrollMetrics } from './local_models';
 import type { PageUnderstandingService } from './page_understanding_service';
 import { t } from '../i18n/i18n';
 import {
@@ -16,6 +15,31 @@ import {
 } from '../agents/agent_loop_runtime';
 import type { DecisionGate } from './decision_gate';
 import { sanitizeDecisionState } from './decision_gate';
+
+// Structural types keep the retired TypeScript loop's compatibility helpers
+// from pulling its old Ollama/SQLite implementation into the app build.
+interface ScrollMetrics {
+  scrollTop: number;
+  scrollHeight: number;
+  viewportHeight: number;
+  canScrollDown: boolean;
+  canScrollUp: boolean;
+  remainingBelowPx: number;
+  percentScrolled: number;
+}
+
+interface LegacyLocalModels {
+  pinActiveTask?: () => void;
+  unpinActiveTask?: () => void;
+  analyzePageContent: () => Promise<any>;
+  verifyVisualOutcome: (input: any) => Promise<any>;
+  getEmbeddedModels: () => { isReady?: boolean } | null;
+}
+
+interface LegacySessionMemory {
+  findDomainTrajectory: (url: string, prompt: string) => any;
+  saveDomainTrajectory: (...args: any[]) => void;
+}
 
 const ALLOWED_COMMAND_TYPES: ActionCommand['type'][] = [
   'click',
@@ -587,8 +611,6 @@ async function verifyCommand(
             const postSnapshot = await deps.browserManager.evaluate<DomSnapshot>(DOM_SNAPSHOT_EXPRESSION);
             const nodeDiff = postSnapshot ? Math.abs(postSnapshot.nodeCount - preSnapshot.nodeCount) : 0;
             const bodyTextChanged = Boolean(postSnapshot && postSnapshot.bodyTextLength !== preSnapshot.bodyTextLength);
-            const activeChanged = Boolean(postSnapshot && postSnapshot.activeTag !== preSnapshot.activeTag);
-
             if (nodeDiff >= 8 || bodyTextChanged) {
               verification = {
                 outcome: 'passed',
@@ -879,6 +901,7 @@ export interface AssistantExecutionDeps {
   } | null;
   log: (entry: Record<string, unknown>) => void;
   browserManager?: Pick<BrowserManager, 'evaluate'> & {
+    getCurrentTabId?: () => string | undefined;
     waitForStability?: () => Promise<void>;
     captureScreenshot?: () => Promise<string | undefined>;
     captureFocusCrop?: (center: { x: number; y: number }, size?: number) => Promise<string | undefined>;
@@ -891,11 +914,12 @@ export interface AssistantExecutionDeps {
   progress?: AssistantProgressCallback;
   navigationTimeoutMs?: number;
   authorizeCommand?: (command: ActionCommand, context?: import('../agents/agent_permissions').PermissionContext) => Promise<{ allowed: boolean; reason?: string }>;
+  requestApproval?: (command: ActionCommand, context?: import('../agents/agent_permissions').PermissionContext, metadata?: import('../agents/agent_permissions').PermissionApprovalMetadata) => Promise<{ approved: boolean; reason?: string }>;
   isCancelled?: () => boolean;
   pageUnderstanding?: PageUnderstandingService;
-  localModels?: LocalModels;
+  localModels?: LegacyLocalModels;
   decisionGate?: DecisionGate;
-  sessionMemory?: import('./memory/session_memory_l2').SessionMemoryL2;
+  sessionMemory?: LegacySessionMemory;
   tabId?: string;
   limits?: Partial<import('../agents/agent_loop_runtime').AgentLoopLimits>;
 }
@@ -1198,16 +1222,18 @@ export async function executeCommands(
 export async function runAssistantInteraction(options: {
   ollamaClient: ModelClient;
   providerName?: string;
+  allowRemoteScreenshotAnalysis?: boolean;
   prompt: string;
   model: string;
   deps: AssistantExecutionDeps;
-  localModels?: LocalModels;
+  localModels?: LegacyLocalModels;
 }): Promise<AssistantInteractionResult> {
   const { ollamaClient, prompt, model, deps, localModels } = options;
   if (localModels && !deps.localModels) {
     deps.localModels = localModels;
   }
   const providerName = options.providerName ?? 'ollama';
+  const maySendImagesToProvider = providerName === 'embedded' || options.allowRemoteScreenshotAnalysis === true;
   const basePrompt = prompt;
   // O primeiro contexto contém IDs visuais válidos apenas para a primeira
   // decisão. As continuações devem preservar o objetivo e o histórico, mas
@@ -1312,6 +1338,7 @@ export async function runAssistantInteraction(options: {
 
   // Estado atual da página para continuar o plano ou reforçar tentativas.
   const buildPageContextBlock = async (includeFallbackReferences = false, forceVisual = false): Promise<string> => {
+    void includeFallbackReferences;
     let ctx = '';
     let visualObservationDone = false;
     let scrollMetrics: ScrollMetrics | null = null;
@@ -1436,7 +1463,7 @@ REGRA OBRIGATÓRIA: Para fixar o valor digitado, você DEVE clicar na opção co
     if (!currentUrl && deps.browserManager) {
       try {
         currentUrl = await deps.browserManager.evaluate<string>('window.location.href');
-      } catch {}
+      } catch { /* Current URL is optional context. */ }
     }
 
     if (deps.sessionMemory && typeof currentUrl === 'string' && currentUrl.startsWith('http')) {
@@ -1488,6 +1515,7 @@ REGRA OBRIGATÓRIA: Para fixar o valor digitado, você DEVE clicar na opção co
       // se a percepção visual/grounding já foi extraída localmente pelo modelo embarcado,
       // e o usuário não pediu análise visual explícita no prompt, NÃO capturamos ou transmitimos screenshot pesado para a LLM na nuvem.
       const shouldOmitRemoteScreenshot = Boolean(
+        !maySendImagesToProvider ||
         (!promptWantsVision && !forceVisualObservation && (hasRichSemanticDom || hasLocalVisualGrounding || useLocalModels) && attempt === 1) ||
         (hasLocalVisualGrounding && (typeof localModels?.getEmbeddedModels === 'function' && localModels.getEmbeddedModels()?.isReady))
       );
@@ -1502,7 +1530,7 @@ REGRA OBRIGATÓRIA: Para fixar o valor digitado, você DEVE clicar na opção co
 
       // Lupa Visual: se for retry (attempt > 1) e temos as coordenadas da ação anterior que falhou,
       // capturamos um recorte 320x320px de alta resolução centrado exatamente onde o cursor/alvo estava!
-      if (attempt > 1 && lastAttemptCoordinates && typeof deps.browserManager?.captureFocusCrop === 'function') {
+      if (maySendImagesToProvider && attempt > 1 && lastAttemptCoordinates && typeof deps.browserManager?.captureFocusCrop === 'function') {
         try {
           focusCrop = await deps.browserManager.captureFocusCrop(lastAttemptCoordinates, 320);
           if (focusCrop) {
@@ -1523,7 +1551,7 @@ REGRA OBRIGATÓRIA: Para fixar o valor digitado, você DEVE clicar na opção co
       } else if (hasRichSemanticDom && !promptWantsVision) {
         console.log('[AssistantResponse] ⚡ DOM Rico & Semântico ativo: inferência puramente textual via árvore de acessibilidade (sem visão pesada).');
       } else if (shouldOmitRemoteScreenshot) {
-        console.log('[AssistantResponse] ⚡ Otimização ativa: screenshot dispensado para nuvem (grounding visual já extraído pelo Qwen3-VL local).');
+        console.log('[AssistantResponse] ⚡ Otimização ativa: screenshot dispensado para nuvem (grounding visual local já extraído pelo ShowUI).');
       } else {
         console.log('[AssistantResponse] ℹ️ Modelo operando sem visão.');
       }
@@ -2012,7 +2040,7 @@ Assistant:`;
                 allExecution.map((item) => item.command),
               );
             }
-          } catch {}
+          } catch { /* Memory persistence is best-effort. */ }
         }
         return {
           raw: result.response,

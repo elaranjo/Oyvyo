@@ -779,15 +779,8 @@ export class ActionAgent {
             );
             if (target) {
               if (typeof target.focus === 'function') {
-                target.focus();
+                target.focus({ preventScroll: true });
               }
-              if (typeof target.click === 'function') {
-                target.click();
-              }
-              try {
-                target.dispatchEvent(new Event('focus', { bubbles: true }));
-                target.dispatchEvent(new Event('focusin', { bubbles: true }));
-              } catch {}
               if (target.isContentEditable) {
                 try {
                   const range = document.createRange();
@@ -798,7 +791,7 @@ export class ActionAgent {
                     sel.removeAllRanges();
                     sel.addRange(range);
                   }
-                } catch {}
+                } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
               }
             }
           })()`);
@@ -847,7 +840,7 @@ export class ActionAgent {
                 if (el && typeof el.focus === 'function') {
                   el.focus();
                 }
-              } catch {}
+              } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
             })()`);
           } catch {
             // ignore evaluate error

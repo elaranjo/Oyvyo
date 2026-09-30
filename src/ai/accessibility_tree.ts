@@ -5,7 +5,7 @@
  * resolvendo bounding boxes de nós acionáveis via DOM.getBoxModel para permitir targeting semântico instantâneo.
  */
 
-import { NativeCoreBridge } from '../core/native_core_bridge';
+import { AccessibilityRanking } from './accessibility_ranking';
 
 export interface AXNodeBounds {
   x: number;
@@ -69,6 +69,7 @@ export const LANDMARK_ROLES = new Set([
 ]);
 
 export class AccessibilityTreeExtractor {
+  private readonly ranking = new AccessibilityRanking();
   /**
    * Extrai e processa a árvore de acessibilidade usando o cliente CDP.
    */
@@ -303,8 +304,7 @@ export class AccessibilityTreeExtractor {
       isActionable: n.isActionable,
     }));
 
-    const core = NativeCoreBridge.getCore();
-    const ranked = core.rankAxNodesByRelevance(nativePayload, query, limit, minScore);
+    const ranked = this.ranking.rankAxNodesByRelevance(nativePayload, query, limit, minScore);
 
     const nodeMap = new Map(actionable.map((n) => [n.nodeId, n]));
     const results: Array<{ node: AXNodeSnapshot; score: number; matchReason: string }> = [];

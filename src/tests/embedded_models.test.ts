@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import fs from 'fs';
 import os from 'os';
-import path from 'path';
 import {
   EmbeddedModels,
   type EmbeddedModelOptions,
@@ -31,6 +29,13 @@ describe('EmbeddedModels', () => {
     expect(showui.isMultimodal).toBe(true);
     expect(showui.modelFilename).toBe('showui-2b-q4_k_m.gguf');
     expect(showui.mmprojFilename).toBe('mmproj-Qwen2-VL-2B-Instruct-f16.gguf');
+    expect(showui.modelRevision).toBe('cfd699cde040d7957268808340f60fbf46764085');
+    expect(showui.modelSha256).toBe('b0b54bed46b8ff5aa242d5006fd38aec06adf262ac762f51f067e5526096e34c');
+    expect(showui.modelSizeApproxBytes).toBe(1_117_319_680);
+    expect(showui.mmprojRevision).toBe('bb307c036e8a1ed7b663bbd0c35b41c4c9294cfd');
+    expect(showui.mmprojSha256).toBe('ecb20cabcdd8dbc277de06bd6eb980aeb2adfaaba9f199a434e328d205675d03');
+    expect(showui.mmprojSizeApproxBytes).toBe(1_331_656_160);
+    expect(DEFAULT_EMBEDDED_MODELS['qwen2.5-0.5b'].modelSizeApproxBytes).toBe(491_400_032);
   });
 
   it('supports unload() cleanly and resets lifecycle state', async () => {
@@ -40,54 +45,43 @@ describe('EmbeddedModels', () => {
     expect(instance.isReady).toBe(false);
   });
 
-  it('detects model installation status correctly', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'embedded-status-'));
-    try {
-      const instance = makeInstance(dir);
-      expect(instance.getModelStatus('showui-2b')).toBe('missing');
-
-      // Create base model only -> partial
-      fs.writeFileSync(path.join(dir, 'showui-2b-q4_k_m.gguf'), '');
-      expect(instance.getModelStatus('showui-2b')).toBe('partial');
-
-      // Create mmproj too -> installed
-      fs.writeFileSync(path.join(dir, 'mmproj-Qwen2-VL-2B-Instruct-f16.gguf'), '');
-      expect(instance.getModelStatus('showui-2b')).toBe('installed');
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
+  it('gets installation status from Rust instead of reading model files in Node', async () => {
+    const getModelDownloadStatus = vi.fn(async (modelId: string) => ({
+      model_id: modelId,
+      status: modelId === 'showui-2b' ? 'partial' : 'installed',
+      received: 0,
+      total: 0,
+    }));
+    const instance = new EmbeddedModels({
+      getSidecar: () => ({ status: { state: 'ready' }, getModelDownloadStatus } as any),
+    });
+    await expect(instance.getVerifiedModelStatus('showui-2b')).resolves.toBe('partial');
+    await expect(instance.getVerifiedModelStatus('qwen2.5-0.5b')).resolves.toBe('installed');
+    expect(getModelDownloadStatus).toHaveBeenCalledWith('showui-2b');
+    expect(getModelDownloadStatus).toHaveBeenCalledWith('qwen2.5-0.5b');
   });
 
-  it('returns [] from listModels() when the models directory does not exist', async () => {
-    const missingDir = path.join(os.tmpdir(), `embedded-models-${Date.now()}-missing`);
-    expect(fs.existsSync(missingDir)).toBe(false);
-
-    const instance = makeInstance(missingDir);
-    await expect(instance.listModels()).resolves.toEqual([]);
+  it('starts downloads in Rust and relays verified completion progress', async () => {
+    const startModelDownload = vi.fn(async () => ({ model_id: 'qwen2.5-0.5b', status: 'downloading', received: 0, total: 491_400_032 }));
+    const getModelDownloadStatus = vi.fn()
+      .mockResolvedValueOnce({ model_id: 'qwen2.5-0.5b', status: 'downloading', file: 'qwen2.5-0.5b-instruct-q4_k_m.gguf', received: 240_000_000, total: 491_400_032 })
+      .mockResolvedValueOnce({ model_id: 'qwen2.5-0.5b', status: 'installed', received: 491_400_032, total: 491_400_032 });
+    const onDownloadProgress = vi.fn();
+    const instance = new EmbeddedModels({
+      getSidecar: () => ({ status: { state: 'ready' }, startModelDownload, getModelDownloadStatus } as any),
+      onDownloadProgress,
+    });
+    await expect(instance.downloadModel(DEFAULT_EMBEDDED_MODELS['qwen2.5-0.5b'])).resolves.toBe(true);
+    expect(startModelDownload).toHaveBeenCalledWith('qwen2.5-0.5b');
+    expect(onDownloadProgress).toHaveBeenLastCalledWith(expect.objectContaining({
+      modelId: 'qwen2.5-0.5b', percentage: 100, status: 'completed',
+    }));
+    expect(instance.getModelStatus('qwen2.5-0.5b')).toBe('installed');
   });
 
-  it('returns [] from listModels() when the models directory is empty', async () => {
-    const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'embedded-models-empty-'));
-    try {
-      const instance = makeInstance(emptyDir);
-      await expect(instance.listModels()).resolves.toEqual([]);
-    } finally {
-      fs.rmSync(emptyDir, { recursive: true, force: true });
-    }
-  });
-
-  it('lists only *.gguf files, stripping the extension', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'embedded-models-list-'));
-    try {
-      fs.writeFileSync(path.join(dir, 'llama3.gguf'), '');
-      fs.writeFileSync(path.join(dir, 'qwen2.GGUF'), '');
-      fs.writeFileSync(path.join(dir, 'README.txt'), '');
-
-      const instance = makeInstance(dir);
-      await expect(instance.listModels()).resolves.toEqual(['llama3', 'qwen2']);
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
+  it('does not start a model download if the Rust sidecar is not ready', async () => {
+    const instance = new EmbeddedModels({ getSidecar: () => ({ status: { state: 'starting' } } as any) });
+    await expect(instance.downloadModel(DEFAULT_EMBEDDED_MODELS['showui-2b'])).resolves.toBe(false);
   });
 
   it('throws a clear error from generate() when models are not initialized', async () => {
@@ -135,6 +129,49 @@ describe('EmbeddedModels', () => {
     expect(instance.isReady).toBe(false);
   });
 
+  it('uses the Rust sidecar for reasoning load and structured chat inference', async () => {
+    const loadModel = vi.fn(async () => undefined);
+    const chatWithModel = vi.fn(async () => '{"reply":"ok"}');
+    const sidecar = {
+      status: { state: 'ready', capabilities: ['models.qwen-chat'] },
+      getModelDownloadStatus: vi.fn(async () => ({ model_id: 'qwen2.5-0.5b', status: 'installed', received: 0, total: 0 })),
+      loadModel,
+      chatWithModel,
+      unloadModel: vi.fn(async () => undefined),
+    };
+    const instance = new EmbeddedModels({ modelsDir: os.tmpdir(), getSidecar: () => sidecar as any });
+    await expect(instance.ensureReady()).resolves.toBe(true);
+    await expect(instance.chat({
+      messages: [{ role: 'user', content: 'Plan a safe action' }],
+      format: 'json',
+      schema: { type: 'object', properties: { reply: { type: 'string' } } },
+      options: { max_tokens: 128 },
+    })).resolves.toEqual({ response: '{"reply":"ok"}' });
+    expect(loadModel).toHaveBeenCalledWith('qwen2.5-0.5b');
+    expect(chatWithModel).toHaveBeenCalledWith(
+      [{ role: 'user', content: 'Plan a safe action' }],
+      expect.objectContaining({ format: 'json', max_tokens: 128, schema: expect.any(Object) }),
+    );
+    await instance.unload(true);
+    expect(sidecar.unloadModel).toHaveBeenCalledWith('qwen2.5-0.5b');
+  });
+
+  it('waits for Rust to finish validating an installed model before rejecting startup', async () => {
+    const getModelDownloadStatus = vi.fn()
+      .mockResolvedValueOnce({ model_id: 'qwen2.5-0.5b', status: 'verifying', received: 0, total: 0 })
+      .mockResolvedValueOnce({ model_id: 'qwen2.5-0.5b', status: 'installed', received: 0, total: 0 });
+    const loadModel = vi.fn(async () => undefined);
+    const instance = new EmbeddedModels({ getSidecar: () => ({
+      status: { state: 'ready', capabilities: ['models.qwen-chat'] },
+      getModelDownloadStatus,
+      loadModel,
+    } as any) });
+
+    await expect(instance.ensureReady()).resolves.toBe(true);
+    expect(getModelDownloadStatus).toHaveBeenCalledTimes(2);
+    expect(loadModel).toHaveBeenCalledWith('qwen2.5-0.5b');
+  });
+
   it('keeps model loaded when isChatOpen is true and rejects normal unload()', async () => {
     const instance = makeInstance(os.tmpdir());
     instance.setChatOpen(true);
@@ -147,6 +184,26 @@ describe('EmbeddedModels', () => {
     // Unload forçado (como shutdown) deve prosseguir
     await instance.unload(true);
     expect(instance.isReady).toBe(false);
+  });
+
+  it('loads ShowUI when the agent panel opens and unloads it after the panel closes', async () => {
+    const loadModel = vi.fn(async () => undefined);
+    const unloadModel = vi.fn(async () => undefined);
+    const sidecar = {
+      status: { state: 'ready', capabilities: ['models.showui-vision'] },
+      getModelDownloadStatus: vi.fn(async () => ({ model_id: 'showui-2b', status: 'installed', received: 0, total: 0 })),
+      loadModel,
+      unloadModel,
+    };
+    const instance = new EmbeddedModels({ getSidecar: () => sidecar as any });
+
+    await instance.getVerifiedModelStatus('showui-2b');
+    expect(loadModel).not.toHaveBeenCalled();
+    instance.setChatOpen(true);
+    await vi.waitFor(() => expect(loadModel).toHaveBeenCalledWith('showui-2b'));
+    instance.setChatOpen(false);
+    await vi.waitFor(() => expect(unloadModel).toHaveBeenCalledWith('showui-2b'));
+    await instance.unload(true);
   });
 
   it('allows unloading when chat is closed', async () => {

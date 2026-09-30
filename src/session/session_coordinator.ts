@@ -12,6 +12,10 @@ export interface TabRestoreHandler {
 
 export interface SessionCoordinatorOptions {
   storageFactory: ProfileStorageFactory;
+  persistence?: {
+    read: (profileId: string, kind: 'session' | 'recently_closed') => Promise<{ schemaVersion: number; data: unknown } | null>;
+    write: (profileId: string, kind: 'session' | 'recently_closed', schemaVersion: number, data: unknown) => Promise<void>;
+  };
   tabRestoreHandler?: TabRestoreHandler;
   debounceMs?: number;
 }
@@ -20,6 +24,7 @@ export type WindowProvider = (profileId: string) => Promise<WindowInput[]> | Win
 
 export class SessionCoordinator implements SessionRestoreProvider {
   private storageFactory: ProfileStorageFactory;
+  private persistence?: SessionCoordinatorOptions['persistence'];
   private tabRestoreHandler?: TabRestoreHandler;
   private debounceMs: number;
   private windowProvider?: WindowProvider;
@@ -29,6 +34,7 @@ export class SessionCoordinator implements SessionRestoreProvider {
 
   constructor(options: SessionCoordinatorOptions) {
     this.storageFactory = options.storageFactory;
+    this.persistence = options.persistence;
     this.tabRestoreHandler = options.tabRestoreHandler;
     this.debounceMs = options.debounceMs ?? 300;
   }
@@ -63,6 +69,7 @@ export class SessionCoordinator implements SessionRestoreProvider {
       store = new SessionStore({
         storageFactory: this.storageFactory,
         profileContext: context,
+        persistence: this.persistence,
       });
       await store.initialize();
       this.stores.set(profileId, store);

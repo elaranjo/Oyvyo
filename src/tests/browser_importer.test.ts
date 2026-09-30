@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -12,7 +12,7 @@ describe('detectBrowsers', () => {
 });
 
 describe('importBrowserData', () => {
-  it('imports Chromium bookmarks and history from a fake profile fixture', async () => {
+  it('imports Chromium bookmarks locally and history through the Rust sidecar', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-importer-'));
     const profilePath = path.join(tmpDir, 'Default');
     fs.mkdirSync(profilePath, { recursive: true });
@@ -32,24 +32,24 @@ describe('importBrowserData', () => {
       })
     );
 
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const Database = require('better-sqlite3');
-    const db = new Database(path.join(profilePath, 'History'));
-    db.exec(
-      'CREATE TABLE urls (id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT, title TEXT, visit_count INTEGER DEFAULT 0, last_visit_time INTEGER DEFAULT 0)'
-    );
-    // 2024-01-01T00:00:00Z in FILETIME microseconds (~1601 epoch).
-    const filetimeUs = 13348540800000000;
-    db.prepare(
-      'INSERT INTO urls (url, title, visit_count, last_visit_time) VALUES (?, ?, ?, ?)'
-    ).run('https://history.example.com', 'History Example', 5, filetimeUs);
-    db.close();
+    fs.writeFileSync(path.join(profilePath, 'History'), 'fixture');
+    const sidecar = {
+      readBrowserImport: vi.fn().mockResolvedValue({
+        bookmarks: [],
+        history: [{
+          title: 'History Example',
+          url: 'https://history.example.com',
+          visitCount: 5,
+          lastVisitTime: 1704067200000,
+        }],
+      }),
+    } as any;
 
     const data = await importBrowserData({
       browser: 'Chrome',
       profileName: 'Default',
       profilePath,
-    });
+    }, sidecar);
 
     expect(data.bookmarks.length).toBe(1);
     expect(data.bookmarks[0].url).toBe('https://example.com');
@@ -57,8 +57,21 @@ describe('importBrowserData', () => {
     expect(data.history.length).toBe(1);
     expect(data.history[0].url).toBe('https://history.example.com');
     expect(data.history[0].visitCount).toBe(5);
-    // Converted FILETIME -> Unix epoch ms (2024-01-01T00:00:00Z == 1704067200000 ms).
     expect(data.history[0].lastVisitTime).toBe(1704067200000);
+    expect(sidecar.readBrowserImport).toHaveBeenCalledWith('Chrome', profilePath);
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('imports Firefox bookmarks through the Rust sidecar', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-firefox-importer-'));
+    fs.writeFileSync(path.join(tmpDir, 'places.sqlite'), 'fixture');
+    const sidecar = {
+      readBrowserImport: vi.fn().mockResolvedValue({ bookmarks: [{ title: 'Firefox', url: 'https://firefox.example' }], history: [] }),
+    } as any;
+
+    const data = await importBrowserData({ browser: 'Firefox', profileName: 'default', profilePath: tmpDir }, sidecar);
+    expect(data.bookmarks).toEqual([{ title: 'Firefox', url: 'https://firefox.example' }]);
+    expect(sidecar.readBrowserImport).toHaveBeenCalledWith('Firefox', tmpDir);
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 

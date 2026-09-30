@@ -77,7 +77,7 @@ describe('assistant_response helpers', () => {
       generate: vi.fn(async () => ({ response: '' })),
       listModels: vi.fn(async () => []),
     };
-    const { deps, execute, interpret } = createDeps();
+    const { deps, execute } = createDeps();
 
     const result = await runAssistantInteraction({
       ollamaClient: mockClient,
@@ -682,6 +682,7 @@ describe('assistant_response helpers', () => {
 
     const result = await runAssistantInteraction({
       ollamaClient: mockClient,
+      allowRemoteScreenshotAnalysis: true,
       prompt: 'clique no botão',
       model: 'gemma4:31b',
       deps,
@@ -692,6 +693,75 @@ describe('assistant_response helpers', () => {
     expect(capturedRequest).toBeDefined();
     expect(capturedRequest.images).toEqual(['fake-base64-screenshot-png-data']);
     expect(result.reply).toBe('Visualmente identificado');
+  });
+
+  it('does not capture or send a screenshot to a remote provider without explicit consent', async () => {
+    const mockClient = {
+      chat: vi.fn(async (request: any) => {
+        void request;
+        return { response: JSON.stringify({ reply: 'Posso analisar o texto da página.', commands: [] }) };
+      }),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+    const { deps } = createDeps();
+    const captureScreenshot = vi.fn(async () => 'private-page-screenshot');
+    deps.browserManager = {
+      evaluate: vi.fn(async (expr: string) => {
+        if (expr.includes('document.readyState')) return 'complete';
+        if (expr.includes('window.location.href')) return 'https://example.com';
+        return undefined;
+      }) as any,
+      captureScreenshot,
+    };
+
+    await runAssistantInteraction({
+      ollamaClient: mockClient,
+      providerName: 'gemini',
+      prompt: 'analise esta screenshot',
+      model: 'gemini-test',
+      deps,
+    });
+
+    expect(captureScreenshot).not.toHaveBeenCalled();
+    expect(mockClient.chat).toHaveBeenCalledOnce();
+    expect(mockClient.chat.mock.calls[0][0].images).toBeUndefined();
+  });
+
+  it('uses rich DOM grounding without invoking ShowUI vision analysis', async () => {
+    const mockClient = {
+      chat: vi.fn(async (request: any) => {
+        void request;
+        return { response: JSON.stringify({ reply: 'Encontrei os controles no DOM.', commands: [] }) };
+      }),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+    const { deps } = createDeps();
+    const analyzePageContent = vi.fn(async () => ({ description: 'visual scan' }));
+    deps.localModels = { analyzePageContent } as any;
+    deps.pageUnderstanding = {
+      capture: vi.fn(async () => ({ fullText: 'Pesquisa e resultados estruturados presentes na página.' })),
+      toContext: vi.fn(() => 'BEGIN_PAGE_UNDERSTANDING\nCONTROLES INTERATIVOS IDENTIFICADOS\nEND_PAGE_UNDERSTANDING'),
+    } as any;
+    deps.browserManager = {
+      evaluate: vi.fn(async (expr: string) => {
+        if (expr.includes('document.readyState')) return 'complete';
+        if (expr.includes('window.location.href')) return 'https://example.com/search';
+        return undefined;
+      }) as any,
+    };
+
+    await runAssistantInteraction({
+      ollamaClient: mockClient,
+      providerName: 'gemini',
+      prompt: 'Pesquise por Oyvyo\nBEGIN_PAGE_UNDERSTANDING\nCONTROLES INTERATIVOS IDENTIFICADOS\nEND_PAGE_UNDERSTANDING',
+      model: 'gemini-test',
+      deps,
+    });
+
+    expect(analyzePageContent).not.toHaveBeenCalled();
+    expect(mockClient.chat.mock.calls[0][0].images).toBeUndefined();
   });
 
   it('rejects text input verification as failed when input field is empty even if text appears in page body', async () => {
@@ -786,7 +856,10 @@ describe('assistant_response helpers', () => {
         return null;
       }) as any,
       captureScreenshot: vi.fn(async () => 'full-page-screenshot'),
-      captureFocusCrop: vi.fn(async (center: { x: number; y: number }, size?: number) => `cropped-focus-${center.x}-${center.y}`),
+      captureFocusCrop: vi.fn(async (center: { x: number; y: number }, size?: number) => {
+        void size;
+        return `cropped-focus-${center.x}-${center.y}`;
+      }),
     };
 
     let visualCheckCount = 0;
@@ -801,8 +874,9 @@ describe('assistant_response helpers', () => {
       }),
     } as any;
 
-    const result = await runAssistantInteraction({
+    await runAssistantInteraction({
       ollamaClient: mockClient,
+      allowRemoteScreenshotAnalysis: true,
       prompt: 'mude o mês',
       model: 'test-model',
       deps,

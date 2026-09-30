@@ -51,7 +51,7 @@ describe('Browser History Capture and Retention (Group 2)', () => {
     storageFactory.closeAllHandlesForProfile(profileContext2.id);
     try {
       fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {}
+    } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
   });
 
   it('2.1: Records navigation and updates titles in the owning profile context', async () => {

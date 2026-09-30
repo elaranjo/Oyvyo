@@ -33,6 +33,20 @@ export interface PermissionRequest {
   description: string;
   createdAt: number;
   expiresAt: number;
+  taskId?: string;
+  pageGeneration?: number;
+  actionId?: string;
+  currentUrl?: string;
+  target?: ElementContextInfo;
+}
+
+export interface PermissionApprovalMetadata {
+  risk?: CommandRisk;
+  taskId?: string;
+  pageGeneration?: number;
+  actionId?: string;
+  /** Local cancellation signal; deliberately excluded from the renderer request payload. */
+  signal?: AbortSignal;
 }
 
 export interface PermissionManagerOptions {
@@ -203,10 +217,10 @@ export function evaluatePermission(
 }
 
 export class PermissionManager {
-  private readonly pending = new Map<string, { resolve: (approved: boolean) => void; timer: ReturnType<typeof setTimeout> }>();
+  private readonly pending = new Map<string, { resolve: (approved: boolean) => void; timer: ReturnType<typeof setTimeout>; signal?: AbortSignal; abort?: () => void }>();
   private readonly timeoutMs: number;
   private onRequest?: (request: PermissionRequest) => void;
-  private onSettled?: (id: string) => void;
+  private onSettled?: (id: string, approved: boolean, reason?: string) => void;
 
   public constructor(options: PermissionManagerOptions = {}) {
     this.timeoutMs = options.timeoutMs ?? 60_000;
@@ -217,45 +231,62 @@ export class PermissionManager {
     this.onRequest = handler;
   }
 
-  public setSettledHandler(handler: (id: string) => void): void {
+  public setSettledHandler(handler: (id: string, approved: boolean, reason?: string) => void): void {
     this.onSettled = handler;
   }
 
-  public request(command: ActionCommand, context?: PermissionContext): Promise<boolean> {
+  public request(command: ActionCommand, context?: PermissionContext, metadata: PermissionApprovalMetadata = {}): Promise<boolean> {
+    if (metadata.signal?.aborted) return Promise.resolve(false);
     const id = `permission-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    const risk = classifyCommand(command, context);
+    const risk = metadata.risk ?? classifyCommand(command, context);
     const request: PermissionRequest = {
       id,
       command,
       risk,
       description: `${command.type}: ${context?.targetElement?.text || context?.targetElement?.ariaLabel || context?.targetElement?.name || 'ação que requer confirmação'}`,
       createdAt: Date.now(),
-      expiresAt: Date.now() + this.timeoutMs
+      expiresAt: Date.now() + this.timeoutMs,
+      taskId: metadata.taskId,
+      pageGeneration: metadata.pageGeneration,
+      actionId: metadata.actionId,
+      currentUrl: context?.currentUrl,
+      target: context?.targetElement,
     };
     if (!this.onRequest) return Promise.resolve(false);
     return new Promise((resolve) => {
-      const timer = setTimeout(() => this.resolve(id, false), this.timeoutMs);
-      this.pending.set(id, { resolve, timer });
+      const timer = setTimeout(() => this.resolve(id, false, 'A autorização expirou.'), this.timeoutMs);
+      const pending: { resolve: (approved: boolean) => void; timer: ReturnType<typeof setTimeout>; signal?: AbortSignal; abort?: () => void } = {
+        resolve, timer, signal: metadata.signal,
+      };
+      if (metadata.signal) {
+        pending.abort = () => this.resolve(id, false,
+          typeof metadata.signal?.reason === 'string' ? metadata.signal.reason : 'A autorização foi cancelada.');
+        metadata.signal.addEventListener('abort', pending.abort, { once: true });
+      }
+      this.pending.set(id, pending);
       this.onRequest?.(request);
     });
   }
 
-  public resolve(id: string, approved: boolean): boolean {
+  public resolve(id: string, approved: boolean, reason?: string): boolean {
     const pending = this.pending.get(id);
     if (!pending) return false;
     clearTimeout(pending.timer);
+    if (pending.signal && pending.abort) pending.signal.removeEventListener('abort', pending.abort);
     this.pending.delete(id);
     pending.resolve(approved);
-    this.onSettled?.(id);
+    const safeReason = typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 256) : 'Ação recusada pelo usuário.';
+    this.onSettled?.(id, approved, approved ? undefined : safeReason);
     return true;
   }
 
   public cancelAll(): void {
     for (const [id, pending] of this.pending) {
       clearTimeout(pending.timer);
+      if (pending.signal && pending.abort) pending.signal.removeEventListener('abort', pending.abort);
       this.pending.delete(id);
       pending.resolve(false);
-      this.onSettled?.(id);
+      this.onSettled?.(id, false, 'A solicitação foi encerrada.');
     }
   }
 }

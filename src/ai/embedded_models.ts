@@ -1,42 +1,18 @@
 /**
  * Módulo para gerenciar modelos de IA embarcados no navegador.
  *
- * Implementa inferência REAL via `@node-llama-cpp` (v3.20.0).
- * Qwen2.5 0.5B para texto; ShowUI com projetor em worker llama.cpp local para visão.
- *
- * ## ESM-only num projeto CommonJS
- * `@node-llama-cpp` é um pacote ESM-only e NÃO pode ser `require()`-ed a partir
- * de um módulo CommonJS. Para contornar isso sem que o `tsc` transpile o
- * `import()` dinâmico para `require()`, usamos `Function('return import(...)')()`.
- * Isso mantém o `import()` literal no output, que o Node/Electron resolve em
- * runtime como um import ESM real.
- *
- * ## build: "never"
- * Em Electron não podemos compilar o llama.cpp a partir do source em runtime.
- * `getLlama({ build: "never" })` força o uso de binários pré-compilados
- * (baixados na instalação do pacote) e falha de forma clara se não houver um.
+ * Mantém catálogo/download/verificação dos pesos no adaptador da UI; toda
+ * inferência GGUF e ciclo de vida llama.cpp pertencem ao sidecar Rust.
  */
 
-import fs from 'fs';
-import { LocalVisionServer } from './local_vision_server';
-import path from 'path';
 import { t } from '../i18n/i18n';
+import type { RustSidecarClient } from '../core/rust_sidecar_client';
 import type {
   ModelChatRequest,
   ModelClient,
   ModelGenerateRequest,
   ModelResult,
 } from './model_client';
-
-// Tipos mínimos do @node-llama-cpp que usamos. Importamos apenas como `type`
-// para não gerar `require()` em runtime (o pacote é ESM-only).
-type LlamaModule = {
-  getLlama: (options?: { build?: 'auto' | 'never' | 'forceRebuild' | 'try' | 'autoAttempt' }) => Promise<unknown>;
-  LlamaChatSession: new (options: { contextSequence: unknown }) => {
-    prompt: (prompt: string, options?: { onTextChunk?: (chunk: string) => void }) => Promise<string>;
-  };
-  createModelDownloader?: (options: any) => Promise<any>;
-};
 
 export interface EmbeddedModelConfig {
   id: string;
@@ -45,9 +21,14 @@ export interface EmbeddedModelConfig {
   isMultimodal?: boolean;
   modelUrl: string;
   modelFilename: string;
+  modelRevision: string;
+  modelSha256: string;
   modelSizeApproxBytes: number;
+  license: string;
   mmprojUrl?: string;
   mmprojFilename?: string;
+  mmprojRevision?: string;
+  mmprojSha256?: string;
   mmprojSizeApproxBytes?: number;
 }
 
@@ -98,21 +79,29 @@ export const DEFAULT_EMBEDDED_MODELS: Record<string, EmbeddedModelConfig> = {
     name: 'ShowUI 2B (Análise Visual)',
     description: 'Agente visual e espacial dedicado a UI com seleção de tokens otimizada e detecção nativa de coordenadas',
     isMultimodal: true,
-    modelUrl: 'https://huggingface.co/localattention/ShowUI-2B-Q4_K_M-GGUF/resolve/main/showui-2b-q4_k_m.gguf',
+    modelUrl: 'https://huggingface.co/localattention/ShowUI-2B-Q4_K_M-GGUF/resolve/cfd699cde040d7957268808340f60fbf46764085/showui-2b-q4_k_m.gguf',
     modelFilename: 'showui-2b-q4_k_m.gguf',
-    modelSizeApproxBytes: 1_250_000_000,
-    mmprojUrl: 'https://huggingface.co/ggml-org/Qwen2-VL-2B-Instruct-GGUF/resolve/main/mmproj-Qwen2-VL-2B-Instruct-f16.gguf',
+    modelRevision: 'cfd699cde040d7957268808340f60fbf46764085',
+    modelSha256: 'b0b54bed46b8ff5aa242d5006fd38aec06adf262ac762f51f067e5526096e34c',
+    modelSizeApproxBytes: 1_117_319_680,
+    license: 'MIT',
+    mmprojUrl: 'https://huggingface.co/ggml-org/Qwen2-VL-2B-Instruct-GGUF/resolve/bb307c036e8a1ed7b663bbd0c35b41c4c9294cfd/mmproj-Qwen2-VL-2B-Instruct-f16.gguf',
     mmprojFilename: 'mmproj-Qwen2-VL-2B-Instruct-f16.gguf',
-    mmprojSizeApproxBytes: 600_000_000,
+    mmprojRevision: 'bb307c036e8a1ed7b663bbd0c35b41c4c9294cfd',
+    mmprojSha256: 'ecb20cabcdd8dbc277de06bd6eb980aeb2adfaaba9f199a434e328d205675d03',
+    mmprojSizeApproxBytes: 1_331_656_160,
   },
   'qwen2.5-0.5b': {
     id: 'qwen2.5-0.5b',
     name: 'Qwen2.5 0.5B Instruct (Raciocínio Local)',
     description: 'Modelo ultraleve de texto e raciocínio local para planejamento rápido e tomada de decisão no navegador',
     isMultimodal: false,
-    modelUrl: 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf',
+    modelUrl: 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/qwen2.5-0.5b-instruct-q4_k_m.gguf',
     modelFilename: 'qwen2.5-0.5b-instruct-q4_k_m.gguf',
-    modelSizeApproxBytes: 398_000_000,
+    modelRevision: '9217f5db79a29953eb74d5343926648285ec7e67',
+    modelSha256: '74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db',
+    modelSizeApproxBytes: 491_400_032,
+    license: 'Apache-2.0',
   },
 
 };
@@ -120,8 +109,7 @@ export const DEFAULT_EMBEDDED_MODELS: Record<string, EmbeddedModelConfig> = {
 export interface EmbeddedModelOptions {
   /** Diretório onde os modelos `.gguf` são procurados. Default: userData/models. */
   modelsDir?: string;
-  /** Builds empacotados só podem executar o llama.cpp incluído no app. */
-  requireBundledVisionRuntime?: boolean;
+  getSidecar?: () => RustSidecarClient | null;
   onDownloadProgress?: (progress: ModelDownloadProgress) => void;
 }
 
@@ -130,15 +118,12 @@ export interface EmbeddedModelOptions {
  */
 export class EmbeddedModels implements ModelClient {
   private isInitialized = false;
+  private reasoningLoaded = false;
   private initializing?: Promise<boolean>;
   private inferenceQueue: Promise<unknown> = Promise.resolve();
-  private vision: LocalVisionServer;
-  private modelsDir: string;
-  private llama: any = null;
-  private model: any = null;
-  private context: any = null;
-  private session: any = null;
+  private readonly getSidecar?: EmbeddedModelOptions['getSidecar'];
   private activeModelConfig: EmbeddedModelConfig | null = null;
+  private readonly modelStatuses = new Map<string, 'installed' | 'missing' | 'partial' | 'downloading' | 'verifying' | 'error'>();
   private onDownloadProgress?: (progress: ModelDownloadProgress) => void;
   private lastProgress: Map<string, ModelDownloadProgress> = new Map();
   private inactivityTimer: NodeJS.Timeout | null = null;
@@ -148,14 +133,10 @@ export class EmbeddedModels implements ModelClient {
   private isChatOpen = false;
 
   constructor(options: EmbeddedModelOptions) {
-    this.modelsDir = options.modelsDir ?? this.defaultModelsDir();
+    // Kept for test/caller compatibility. Rust resolves the app-managed model directory.
+    void options.modelsDir;
     this.onDownloadProgress = options.onDownloadProgress;
-    const visual = DEFAULT_EMBEDDED_MODELS['showui-2b'];
-    this.vision = new LocalVisionServer({
-      modelPath: path.join(this.modelsDir, visual.modelFilename),
-      projectorPath: path.join(this.modelsDir, visual.mmprojFilename!),
-      requireBundledRuntime: options.requireBundledVisionRuntime,
-    });
+    this.getSidecar = options.getSidecar;
   }
 
   public setOnDownloadProgress(callback?: (progress: ModelDownloadProgress) => void): void {
@@ -178,15 +159,17 @@ export class EmbeddedModels implements ModelClient {
   public setChatOpen(open: boolean): void {
     this.isChatOpen = open;
     if (open) {
-      if (this.getModelStatus('showui-2b') === 'installed') {
-        void this.vision.start().catch(error => console.warn('[EmbeddedModels] Visão indisponível:', error.message));
+      const visual = DEFAULT_EMBEDDED_MODELS['showui-2b'];
+      if (this.getModelStatus(visual.id) === 'installed') {
+        void this.ensureVisionReady()
+          .catch(error => console.warn('[EmbeddedModels] Visão indisponível:', error.message));
       }
       if (this.inactivityTimer) {
         clearTimeout(this.inactivityTimer);
         this.inactivityTimer = null;
       }
     } else {
-      if (!this.isTaskActive) void this.vision.stop();
+      if (!this.isTaskActive) void this.getSidecar?.()?.unloadModel('showui-2b').catch(() => undefined);
       this.touchActivity();
     }
   }
@@ -208,7 +191,7 @@ export class EmbeddedModels implements ModelClient {
    */
   public unpinActiveTask(): void {
     this.isTaskActive = false;
-    if (!this.isChatOpen) void this.vision.stop();
+    if (!this.isChatOpen) void this.getSidecar?.()?.unloadModel('showui-2b').catch(() => undefined);
     this.touchActivity();
   }
 
@@ -255,31 +238,12 @@ export class EmbeddedModels implements ModelClient {
       clearTimeout(this.inactivityTimer);
       this.inactivityTimer = null;
     }
-    if (this.session && typeof this.session.resetChatHistory === 'function') {
-      try {
-        this.session.resetChatHistory();
-      } catch {
-        // prosseguir
-      }
-    }
-    if (this.context && typeof this.context.dispose === 'function') {
-      try {
-        await this.context.dispose();
-      } catch {
-        // prosseguir
-      }
-    }
-    if (this.model && typeof this.model.dispose === 'function') {
-      try {
-        await this.model.dispose();
-      } catch {
-        // prosseguir
-      }
-    }
-    await this.vision.stop();
-    this.session = null;
-    this.context = null;
-    this.model = null;
+    const sidecar = this.getSidecar?.();
+    await Promise.allSettled([
+      sidecar?.unloadModel('qwen2.5-0.5b'),
+      sidecar?.unloadModel('showui-2b'),
+    ].filter((promise): promise is Promise<void> => Boolean(promise)));
+    this.reasoningLoaded = false;
     this.isInitialized = false;
     console.log('[EmbeddedModels] 🧹 Modelo embarcado descarregado com sucesso da memória.');
   }
@@ -288,29 +252,6 @@ export class EmbeddedModels implements ModelClient {
    * Diretório padrão de modelos. Usa o userData do Electron quando disponível;
    * caso contrário (ex.: testes fora do Electron) cai para os diretórios padrão do sistema.
    */
-  private defaultModelsDir(): string {
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
-      const { app } = require('electron') as typeof import('electron');
-      if (app && typeof app.getPath === 'function') {
-        return path.join(app.getPath('userData'), 'models');
-      }
-    } catch {
-      // continua para fallbacks de sistema se app não estiver pronto
-    }
-
-    const home = process.env.HOME || process.env.USERPROFILE || '';
-    if (process.platform === 'darwin' && home) {
-      const macPath = path.join(home, 'Library', 'Application Support', 'oyvyo', 'models');
-      if (fs.existsSync(macPath)) return macPath;
-    } else if (process.platform === 'linux' && home) {
-      const linuxPath = path.join(home, '.config', 'oyvyo', 'models');
-      if (fs.existsSync(linuxPath)) return linuxPath;
-    }
-
-    return path.join(process.cwd(), 'models');
-  }
-
   public get isReady(): boolean {
     return this.isInitialized;
   }
@@ -320,7 +261,7 @@ export class EmbeddedModels implements ModelClient {
    * Se já estiver inicializado, retorna imediatamente true.
    */
   public async ensureReady(): Promise<boolean> {
-    if (this.isInitialized && this.model) {
+    if (this.isInitialized && this.reasoningLoaded) {
       this.touchActivity();
       return true;
     }
@@ -329,20 +270,6 @@ export class EmbeddedModels implements ModelClient {
 
   public getIsInitialized(): boolean {
     return this.isInitialized;
-  }
-
-  /**
-   * Carrega o módulo ESM `@node-llama-cpp` sem que o tsc o transpile para
-   * `require()`. Retorna `null` se o pacote não estiver instalado.
-   */
-  private async loadLlamaModule(): Promise<LlamaModule | null> {
-    try {
-      const mod = await (Function('return import("node-llama-cpp")')() as Promise<LlamaModule>);
-      return mod;
-    } catch (error) {
-      console.error('[EmbeddedModels] Falha ao carregar @node-llama-cpp:', error);
-      return null;
-    }
   }
 
   /**
@@ -359,42 +286,28 @@ export class EmbeddedModels implements ModelClient {
     try {
       console.log(t('embedded.initializing'));
 
-      const nlc = await this.loadLlamaModule();
-      if (!nlc) {
-        console.warn('[EmbeddedModels] @node-llama-cpp não está instalado. Modelos embarcados indisponíveis.');
-        this.isInitialized = false;
-        return false;
-      }
-
-      this.llama = await nlc.getLlama({ build: 'never' });
-
-      if (!fs.existsSync(this.modelsDir)) {
-        fs.mkdirSync(this.modelsDir, { recursive: true });
-      }
-
-      const modelPath = this.findFirstModel();
-      if (!modelPath) {
+      const reasoning = DEFAULT_EMBEDDED_MODELS['qwen2.5-0.5b'];
+      if (await this.getVerifiedModelStatus(reasoning.id, true) !== 'installed') {
         console.warn(
-          `[EmbeddedModels] Nenhum modelo .gguf encontrado em "${this.modelsDir}". ` +
-            'Coloque um modelo GGUF nesse diretório para habilitar a inferência local.',
+          `[EmbeddedModels] Modelo Qwen2.5 ainda não está instalado. ` +
+            'Baixe Qwen2.5 pelo painel de modelos para habilitar a inferência local.',
         );
         this.isInitialized = false;
         return false;
       }
 
-      this.model = await this.llama.loadModel({ modelPath });
-      this.context = await this.model.createContext({
-        contextSize: 8192,
-      });
-      console.log('[EmbeddedModels] Contexto alocado com limite de 8192 tokens (contenção de KV-Cache)');
-
-      this.session = new nlc.LlamaChatSession({
-        contextSequence: this.context.getSequence(),
-      });
+      const sidecar = this.getSidecar?.();
+      if (!sidecar || sidecar.status.state !== 'ready') {
+        console.warn('[EmbeddedModels] Sidecar Rust indisponível; inferência local aguarda sua prontidão.');
+        this.isInitialized = false;
+        return false;
+      }
+      await sidecar.loadModel(reasoning.id as 'qwen2.5-0.5b');
+      this.reasoningLoaded = true;
 
       this.isInitialized = true;
       this.touchActivity();
-      console.log(`[EmbeddedModels] Modelo carregado: ${path.basename(modelPath)}`);
+      console.log(`[EmbeddedModels] Modelo carregado pelo sidecar Rust: ${reasoning.modelFilename}`);
       return true;
     } catch (error) {
       console.error('[EmbeddedModels] Falha ao inicializar modelos:', error);
@@ -403,148 +316,100 @@ export class EmbeddedModels implements ModelClient {
     }
   }
 
-  /**
-   * Retorna o caminho do primeiro arquivo `.gguf` no diretório de modelos,
-   * excluindo projetores mmproj se houver modelos base.
-   */
-  private findFirstModel(): string | null {
-    const modelPath = path.join(this.modelsDir, DEFAULT_EMBEDDED_MODELS['qwen2.5-0.5b'].modelFilename);
-    return fs.existsSync(modelPath) ? modelPath : null;
+  private async ensureVisionReady(): Promise<void> {
+    const visual = DEFAULT_EMBEDDED_MODELS['showui-2b'];
+    if (await this.getVerifiedModelStatus(visual.id, true) !== 'installed') throw new Error('Artefatos ShowUI ausentes ou não verificados.');
+    const sidecar = this.getSidecar?.();
+    if (!sidecar || sidecar.status.state !== 'ready') throw new Error('Sidecar Rust indisponível.');
+    await sidecar.loadModel('showui-2b');
   }
 
-  /**
-   * Verifica se um modelo do catálogo está baixado e completo.
-   */
+  /** Verifica se um modelo do catálogo está baixado e completo. */
   public isModelInstalled(config: EmbeddedModelConfig): boolean {
-    const modelPath = path.join(this.modelsDir, config.modelFilename);
-    if (!fs.existsSync(modelPath)) return false;
-
-    if (config.isMultimodal && config.mmprojFilename) {
-      const mmprojPath = path.join(this.modelsDir, config.mmprojFilename);
-      if (!fs.existsSync(mmprojPath)) return false;
-    }
-    return true;
+    return this.getModelStatus(config.id) === 'installed';
   }
 
-  /**
-   * Retorna o status de download/instalação de um modelo do catálogo.
-   */
-  public getModelStatus(modelId: string): 'installed' | 'missing' | 'partial' {
-    const config = DEFAULT_EMBEDDED_MODELS[modelId];
-    if (!config) return 'missing';
-
-    const modelPath = path.join(this.modelsDir, config.modelFilename);
-    const hasBase = fs.existsSync(modelPath);
-
-    if (!config.isMultimodal || !config.mmprojFilename) {
-      return hasBase ? 'installed' : 'missing';
-    }
-
-    const mmprojPath = path.join(this.modelsDir, config.mmprojFilename);
-    const hasMmproj = fs.existsSync(mmprojPath);
-
-    if (hasBase && hasMmproj) return 'installed';
-    if (hasBase || hasMmproj) return 'partial';
-    return 'missing';
+  public getModelStatus(modelId: string): 'installed' | 'missing' | 'partial' | 'downloading' | 'verifying' | 'error' {
+    if (!DEFAULT_EMBEDDED_MODELS[modelId]) return 'missing';
+    return this.modelStatuses.get(modelId) ?? 'missing';
   }
 
-  /**
-   * Baixa os arquivos necessários para um modelo do catálogo de forma coordenada.
-   */
-  public async downloadModel(config: EmbeddedModelConfig): Promise<boolean> {
-    if (!fs.existsSync(this.modelsDir)) {
-      fs.mkdirSync(this.modelsDir, { recursive: true });
+  public async getVerifiedModelStatus(modelId: string, waitForVerification = false): Promise<'installed' | 'missing' | 'partial' | 'downloading' | 'verifying' | 'error'> {
+    if (!DEFAULT_EMBEDDED_MODELS[modelId]) return 'missing';
+    const sidecar = this.getSidecar?.();
+    if (!sidecar || sidecar.status.state !== 'ready') return this.getModelStatus(modelId);
+    let result = await sidecar.getModelDownloadStatus(modelId as 'qwen2.5-0.5b' | 'showui-2b');
+    for (let attempt = 0; waitForVerification && result.status === 'verifying' && attempt < 120; attempt += 1) {
+      await new Promise(resolve => setTimeout(resolve, 250));
+      result = await sidecar.getModelDownloadStatus(modelId as 'qwen2.5-0.5b' | 'showui-2b');
     }
-
-    const downloadSingleFile = async (url: string, filename: string, type: 'model' | 'mmproj', totalApprox: number) => {
-      const destPath = path.join(this.modelsDir, filename);
-      if (fs.existsSync(destPath)) {
-        this.notifyProgress({
-          modelId: config.id,
-          file: type,
-          downloadedBytes: totalApprox,
-          totalBytes: totalApprox,
-          percentage: 100,
-          status: 'completed',
-        });
-        return true;
-      }
-
+    const status = result.status === 'unavailable' ? 'missing' : result.status;
+    this.modelStatuses.set(modelId, status);
+    if (status === 'downloading') {
       this.notifyProgress({
-        modelId: config.id,
-        file: type,
-        downloadedBytes: 0,
-        totalBytes: totalApprox,
-        percentage: 0,
+        modelId,
+        file: result.file?.includes('mmproj') ? 'mmproj' : 'model',
+        downloadedBytes: result.received,
+        totalBytes: result.total,
+        percentage: result.total > 0 ? Math.min(99, Math.floor(result.received / result.total * 100)) : 0,
         status: 'downloading',
       });
+    }
+    return status;
+  }
 
-      const res = await fetch(url, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 OyvyoBrowser/1.0',
-          'Accept': '*/*',
-        },
-        redirect: 'follow',
-      });
-      if (!res.ok || !res.body) {
-        throw new Error(`Falha no download de ${url} (HTTP ${res.status}): ${res.statusText}`);
-      }
-
-      const totalBytes = Number(res.headers.get('content-length')) || totalApprox;
-      let downloadedBytes = 0;
-      const fileStream = fs.createWriteStream(destPath + '.tmp');
-
-      const reader = res.body.getReader();
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value) {
-          downloadedBytes += value.length;
-          fileStream.write(Buffer.from(value));
-          const percentage = Math.round((downloadedBytes / totalBytes) * 100);
-          this.notifyProgress({
-            modelId: config.id,
-            file: type,
-            downloadedBytes,
-            totalBytes,
-            percentage,
-            status: 'downloading',
-          });
-        }
-      }
-
-      await new Promise((resolve) => fileStream.end(resolve));
-      fs.renameSync(destPath + '.tmp', destPath);
-
-      this.notifyProgress({
-        modelId: config.id,
-        file: type,
-        downloadedBytes: totalBytes,
-        totalBytes,
-        percentage: 100,
-        status: 'completed',
-      });
-      return true;
-    };
-
+  /** Downloads are streamed, verified and activated by the Rust sidecar. */
+  public async downloadModel(config: EmbeddedModelConfig): Promise<boolean> {
+    const sidecar = this.getSidecar?.();
+    if (!sidecar || sidecar.status.state !== 'ready') return false;
+    const modelId = config.id as 'qwen2.5-0.5b' | 'showui-2b';
     try {
-      await downloadSingleFile(config.modelUrl, config.modelFilename, 'model', config.modelSizeApproxBytes);
-      if (config.isMultimodal && config.mmprojUrl && config.mmprojFilename) {
-        await downloadSingleFile(config.mmprojUrl, config.mmprojFilename, 'mmproj', config.mmprojSizeApproxBytes ?? 500_000_000);
+      await sidecar.startModelDownload(modelId);
+      this.modelStatuses.set(config.id, 'downloading');
+      for (;;) {
+        const status = await sidecar.getModelDownloadStatus(modelId);
+        const file = status.file?.includes('mmproj') ? 'mmproj' : 'model';
+        const percentage = status.total > 0 ? Math.min(99, Math.floor(status.received / status.total * 100)) : 0;
+        this.notifyProgress({
+          modelId: config.id,
+          file,
+          downloadedBytes: status.received,
+          totalBytes: status.total,
+          percentage: status.status === 'installed' ? 100 : percentage,
+          status: status.status === 'error' ? 'error' : status.status === 'installed' ? 'completed' : 'downloading',
+          error: status.error,
+        });
+        if (status.status === 'installed') {
+          this.modelStatuses.set(config.id, 'installed');
+          return true;
+        }
+        if (status.status === 'error' || status.status === 'missing' || status.status === 'partial' || status.status === 'unavailable') {
+          this.modelStatuses.set(config.id, status.status === 'missing' || status.status === 'partial' ? status.status : 'error');
+          this.notifyProgress({ modelId: config.id, file, downloadedBytes: status.received, totalBytes: status.total,
+            percentage, status: status.status === 'partial' ? 'idle' : 'error', error: status.error });
+          return false;
+        }
+        await new Promise(resolve => setTimeout(resolve, 350));
       }
-      return true;
     } catch (error) {
-      console.error(`[EmbeddedModels] Erro ao baixar modelo ${config.id}:`, error);
-      this.notifyProgress({
-        modelId: config.id,
-        file: 'model',
-        downloadedBytes: 0,
-        totalBytes: 0,
-        percentage: 0,
-        status: 'error',
-        error: String(error),
-      });
+      console.error(`[EmbeddedModels] Erro no download gerenciado pelo sidecar ${config.id}:`, error);
+      this.modelStatuses.set(config.id, 'error');
+      this.notifyProgress({ modelId: config.id, file: 'model', downloadedBytes: 0, totalBytes: 0, percentage: 0, status: 'error', error: String(error) });
       return false;
+    }
+  }
+
+  public async cancelDownload(modelId: string): Promise<void> {
+    if (!DEFAULT_EMBEDDED_MODELS[modelId]) throw new Error(`Unknown model: ${modelId}`);
+    const sidecar = this.getSidecar?.();
+    if (!sidecar || sidecar.status.state !== 'ready') throw new Error('Rust sidecar is not ready');
+    const result = await sidecar.cancelModelDownload(modelId as 'qwen2.5-0.5b' | 'showui-2b');
+    this.modelStatuses.set(modelId, result.status === 'unavailable' ? 'missing' : result.status);
+    for (let attempt = 0; attempt < 40 && result.status === 'downloading'; attempt += 1) {
+      await new Promise(resolve => setTimeout(resolve, 250));
+      const settled = await sidecar.getModelDownloadStatus(modelId as 'qwen2.5-0.5b' | 'showui-2b');
+      this.modelStatuses.set(modelId, settled.status === 'unavailable' ? 'missing' : settled.status);
+      if (settled.status !== 'downloading') return;
     }
   }
 
@@ -553,36 +418,41 @@ export class EmbeddedModels implements ModelClient {
    */
   public async generate(request: ModelGenerateRequest): Promise<ModelResult> {
     if (request.images?.length) return this.analyzeImage(request.images[0], request.prompt, request.model);
-    if (!this.isInitialized || !this.session) throw new Error(t('embedded.models_not_initialized'));
+    return this.runReasoning([{ role: 'user', content: request.prompt }], request);
+  }
+
+  private async runReasoning(
+    messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
+    request: Pick<ModelGenerateRequest, 'format' | 'schema' | 'options'>,
+  ): Promise<ModelResult> {
+    if (!this.isInitialized || !this.reasoningLoaded) throw new Error(t('embedded.models_not_initialized'));
     const run = this.inferenceQueue.then(async () => {
       this.touchActivity();
-      this.session.resetChatHistory();
-      try {
-        const grammar = request.schema
-          ? await this.llama.createGrammarForJsonSchema(request.schema)
-          : request.format === 'json' ? await this.llama.createGrammarForJsonSchema({ type: 'object' }) : undefined;
-        const response = await this.session.prompt(request.prompt, {
-          maxTokens: Number(request.options?.max_tokens ?? 512), temperature: 0,
-          ...(grammar ? { grammar } : {}),
-        });
-        return { response };
-      } finally { this.session.resetChatHistory(); }
+      const sidecar = this.getSidecar?.();
+      if (!sidecar) throw new Error('Rust sidecar is unavailable');
+      return { response: await sidecar.chatWithModel(messages, {
+        ...(request.format ? { format: request.format } : {}),
+        ...(request.schema ? { schema: request.schema } : {}),
+        max_tokens: Number(request.options?.max_tokens ?? 512),
+        temperature: Number(request.options?.temperature ?? 0),
+      }) };
     });
     this.inferenceQueue = run.catch(() => {});
     return run;
   }
 
   public async chat(request: ModelChatRequest): Promise<ModelResult> {
-    return this.generate({
-      ...request,
-      prompt: request.messages.map(message => `${message.role}: ${message.content}`).join('\n\n'),
-    });
+    return this.runReasoning(request.messages, request);
   }
 
-  public async analyzeImage(base64Png: string, prompt: string, _model?: string): Promise<ModelResult> {
+  public async analyzeImage(base64Png: string, prompt: string, model?: string): Promise<ModelResult> {
     if (!this.isChatOpen && !this.isTaskActive) throw new Error('Abra o painel do agente para usar ShowUI.');
+    await this.ensureVisionReady();
     this.touchActivity();
-    const response = await this.vision.analyze(base64Png, prompt);
+    const sidecar = this.getSidecar?.();
+    if (!sidecar) throw new Error('Rust sidecar indisponível para inferência visual.');
+    const mode = model === 'showui-2b:grounding' ? 'grounding' : 'answer';
+    const response = await sidecar.analyzeWithVision(base64Png, prompt, mode);
     console.log('[EmbeddedModels] ShowUI: inferência multimodal local concluída com screenshot.');
     return { response };
   }
@@ -613,7 +483,7 @@ As coordenadas devem estar na escala 0 a 1000.`;
   }
 
   /**
-   * Avalia visualmente o resultado de uma ação usando o Qwen3-VL local em ~1 segundo.
+   * Avalia visualmente o resultado de uma ação usando o ShowUI local.
    * Micro-verificação rápida focada em JSON determinístico.
    */
   public async verifyActionOutcome(options: {
@@ -632,18 +502,9 @@ As coordenadas devem estar na escala 0 a 1000.`;
    * Lista os modelos disponíveis no provider embarcado.
    */
   public async listModels(): Promise<string[]> {
-    try {
-      if (!fs.existsSync(this.modelsDir)) {
-        return [];
-      }
-      const files = fs.readdirSync(this.modelsDir);
-      return files
-        .filter((f) => f.toLowerCase().endsWith('.gguf'))
-        .map((f) => path.basename(f, path.extname(f)));
-    } catch (error) {
-      console.error('[EmbeddedModels] Erro ao listar modelos:', error);
-      return [];
-    }
+    const installed = await Promise.all(Object.values(DEFAULT_EMBEDDED_MODELS).map(async model =>
+      await this.getVerifiedModelStatus(model.id) === 'installed' ? model.modelFilename.replace(/\.gguf$/i, '') : null));
+    return installed.filter((model): model is string => model !== null);
   }
 }
 

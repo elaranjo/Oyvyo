@@ -14,7 +14,7 @@ describe('Profile Foundation - Profile Registry (Task 1.3)', () => {
   afterEach(() => {
     try {
       fs.rmSync(tempDir, { recursive: true, force: true });
-    } catch {}
+    } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
   });
 
   it('initializes a fresh registry with Default profile and persists profiles.json', async () => {

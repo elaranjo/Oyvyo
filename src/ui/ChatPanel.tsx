@@ -56,23 +56,46 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const [message, setMessage] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const [layaState, setLayaState] = useState<string>('loading');
+  const [layaState, setLayaState] = useState<string>('unavailable');
   const [layaProgress, setLayaProgress] = useState<{ file?: string; received?: number; total?: number; percent?: number }>({});
 
   useEffect(() => {
     let active = true;
+    let sidecarFailed = false;
     const api = (window as any).electronBrowser;
+    const handleSidecarStatus = (status: any) => {
+      if (!active) return;
+      if (status?.state === 'error') {
+        sidecarFailed = true;
+        setLayaState('error');
+        return;
+      }
+      if (sidecarFailed && status?.state === 'ready') {
+        sidecarFailed = false;
+        void api?.prepareLaya?.().then((result: any) => {
+          if (active && result?.state) setLayaState(result.state);
+        }).catch(() => {
+          if (active) setLayaState('error');
+        });
+      }
+    };
     if (api?.getLayaStatus) {
       api.getLayaStatus().then((res: any) => {
         if (active && res?.state) {
           setLayaState(res.state);
+          if (res.progress) setLayaProgress(res.progress);
         }
       }).catch(() => {
-        if (active) setLayaState('ready');
+        if (active) setLayaState('error');
       });
-    } else {
-      setLayaState('ready');
     }
+
+    if (api?.getRustSidecarStatus) {
+      api.getRustSidecarStatus().then(handleSidecarStatus).catch(() => {
+        if (active) setLayaState('error');
+      });
+    }
+    const unsubscribeSidecar = api?.onRustSidecarStatus?.(handleSidecarStatus);
 
     const unsub = api?.onLayaProgress?.((event: any) => {
       if (!active) return;
@@ -93,6 +116,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     return () => {
       active = false;
       unsub?.();
+      unsubscribeSidecar?.();
     };
   }, []);
 
@@ -100,7 +124,12 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     const api = (window as any).electronBrowser;
     if (api?.prepareLaya) {
       setLayaState('loading');
-      await api.prepareLaya('laya-english');
+      try {
+        const result = await api.prepareLaya('laya-english');
+        setLayaState(result?.state ?? (result?.success ? 'ready' : 'error'));
+      } catch {
+        setLayaState('error');
+      }
     }
   };
 
@@ -204,19 +233,27 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                 <div className="laya-loading-title">
                   {layaState === 'downloading'
                     ? 'Baixando Motor Laya...'
+                    : layaState === 'warming'
+                    ? 'Iniciando serviço local...'
                     : layaState === 'verifying'
                     ? 'Verificando Integridade...'
                     : layaState === 'loading'
                     ? 'Carregando Motor Laya...'
                     : layaState === 'error'
                     ? 'Falha ao Preparar Laya'
+                    : layaState === 'unavailable'
+                    ? 'Laya Indisponível'
                     : 'Preparando Copiloto Laya...'}
                 </div>
                 <div className="laya-loading-subtitle">
                   {layaState === 'downloading' && layaProgress.total
                     ? `${layaProgress.file || 'Pesos ONNX'}: ${Math.round((layaProgress.received || 0) / 1024 / 1024)} MB / ${Math.round(layaProgress.total / 1024 / 1024)} MB (${layaProgress.percent || 0}%)`
+                    : layaState === 'warming'
+                    ? 'O navegador continua disponível enquanto o serviço Rust inicia.'
                     : layaState === 'error'
                     ? 'Não foi possível carregar os componentes locais de decisão em tempo real.'
+                    : layaState === 'unavailable'
+                    ? 'O serviço Laya ainda não está disponível. Tente prepará-lo novamente.'
                     : 'Download em segundo plano em andamento... O agente será desbloqueado quando estiver 100% pronto.'}
                 </div>
               </div>
@@ -231,7 +268,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               </div>
             )}
 
-            {layaState === 'error' && (
+            {(layaState === 'error' || layaState === 'unavailable') && (
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"

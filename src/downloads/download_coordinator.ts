@@ -10,7 +10,6 @@ import {
   DownloadProgressEvent,
   DownloadQueryOptions,
   DownloadQueryResult,
-  DownloadState,
   isCommandAllowedForState,
   isTerminalDownloadState,
   isValidDownloadTransition,

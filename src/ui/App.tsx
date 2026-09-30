@@ -1,11 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import ChatPanel, { ChatMessage } from './ChatPanel';
 import SettingsPanel, { SettingsState } from './SettingsPanel';
 import NativeBrowserView from './NativeBrowserView';
 import TabBar, { Tab } from './TabBar';
 import Icon from './Icon';
 import './styles.css';
-import { getDefaultLocale, I18nProvider, type Locale } from './i18n';
+import { getDefaultLocale, I18nProvider } from './i18n';
 import type { ProfileContext, ProfileMetadata } from '../profiles/schemas';
 
 const SETTINGS_KEY = 'abytu-browser-settings';
@@ -25,8 +25,23 @@ const DEFAULT_SETTINGS: SettingsState = {
   anthropicApiKey: undefined,
   geminiApiKey: undefined,
   aiControlConsentAt: undefined,
+  allowRemoteScreenshotAnalysis: false,
   language: getDefaultLocale(),
 };
+
+interface AgentPermissionPrompt {
+  id: string;
+  command: { type: string; data?: Record<string, unknown> };
+  risk: 'read' | 'reversible' | 'mutating' | 'sensitive';
+  description: string;
+  createdAt: number;
+  expiresAt: number;
+  taskId?: string;
+  actionId?: string;
+  pageGeneration?: number;
+  currentUrl?: string;
+  target?: { tagName?: string; role?: string; name?: string; ariaLabel?: string; text?: string };
+}
 
 const loadSettings = (): SettingsState => {
   try {
@@ -46,7 +61,9 @@ export const App: React.FC = () => {
     setSettings(nextSettings);
     try {
       window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(nextSettings));
-    } catch {}
+    } catch {
+      // Local settings will be synchronized with Electron on the next change.
+    }
     if (window.electronBrowser?.updateSettings) {
       window.electronBrowser.updateSettings(nextSettings).catch((err: any) => {
         console.warn('[App] Erro ao sincronizar configurações com o backend:', err);
@@ -64,7 +81,9 @@ export const App: React.FC = () => {
           const merged = { ...prev, ...res.settings };
           try {
             window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged));
-          } catch {}
+          } catch {
+            // Settings remain usable if the renderer storage quota is full.
+          }
           return merged;
         });
       }
@@ -77,7 +96,6 @@ export const App: React.FC = () => {
   const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'open' | 'closed' | 'error'>('connecting');
   const [agentBusy, setAgentBusy] = useState(false);
   const [lastAgentAction, setLastAgentAction] = useState<string | null>(null);
-  const [cdpConnected, setCdpConnected] = useState<boolean | null>(null);
   const [lastThinking, setLastThinking] = useState<string | null>(null);
   const [isThinkingOpen, setIsThinkingOpen] = useState(false);
 
@@ -101,6 +119,7 @@ export const App: React.FC = () => {
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [settingsActiveTab, setSettingsActiveTab] = useState('tab-ai-models');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [permissionPrompt, setPermissionPrompt] = useState<AgentPermissionPrompt | null>(null);
 
   const isMac = window.electronBrowser?.isMac ?? (typeof navigator !== 'undefined' && navigator.platform.toUpperCase().indexOf('MAC') >= 0);
 
@@ -110,6 +129,16 @@ export const App: React.FC = () => {
       setToastMessage((current) => (current === msg ? null : current));
     }, 3200);
   }, []);
+
+  const resolveAgentPermission = useCallback(async (approved: boolean, reason?: string) => {
+    const pending = permissionPrompt;
+    if (!pending || !window.electronBrowser?.resolvePermission) return;
+    const result = await window.electronBrowser.resolvePermission(pending.id, approved, reason);
+    if (!result?.success) {
+      setPermissionPrompt((current) => current?.id === pending.id ? null : current);
+      showToast('A solicitação de autorização expirou ou já foi encerrada.');
+    }
+  }, [permissionPrompt, showToast]);
 
   const syncLayout = useCallback((agentOpen: boolean, width: number) => {
     if (window.electronBrowser?.updateLayout) {
@@ -191,6 +220,10 @@ export const App: React.FC = () => {
         e.preventDefault();
         toggleSidebar();
       } else if (e.key === 'Escape') {
+        if (permissionPrompt) {
+          e.preventDefault();
+          void resolveAgentPermission(false, 'Consentimento fechado pelo usuário.');
+        }
         setIsCommandBarOpen(false);
         setIsSettingsModalOpen(false);
       }
@@ -198,7 +231,7 @@ export const App: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [openSettings, toggleSidebar]);
+  }, [openSettings, toggleSidebar, permissionPrompt, resolveAgentPermission]);
 
   // Load and Listen to Profiles
   const loadProfiles = useCallback(async () => {
@@ -278,10 +311,7 @@ export const App: React.FC = () => {
     if (!api) return;
 
     if (api.checkCDP) {
-      api.checkCDP().then((res: any) => {
-        if (res?.connected !== undefined) {
-          setCdpConnected(res.connected);
-        }
+      api.checkCDP().then(() => {
         setConnectionStatus('open');
       }).catch(() => {
         setConnectionStatus('open');
@@ -308,10 +338,7 @@ export const App: React.FC = () => {
       setConnectionStatus('open');
     });
 
-    const unsubCdp = api.onCdpStatus?.((data: any) => {
-      if (data?.connected !== undefined) {
-        setCdpConnected(data.connected);
-      }
+    const unsubCdp = api.onCdpStatus?.(() => {
       setConnectionStatus('open');
     });
 
@@ -322,13 +349,27 @@ export const App: React.FC = () => {
         }
       }
     });
+    const unsubPermissionRequest = api.onPermissionRequest?.((request: AgentPermissionPrompt) => {
+      if (request && typeof request.id === 'string' && typeof request.expiresAt === 'number') {
+        setPermissionPrompt(request);
+      }
+    });
+    const unsubPermissionSettled = api.onPermissionSettled?.((settled: { requestId: string; approved: boolean; reason?: string }) => {
+      if (!settled.approved) showToast(`${settled.reason || 'A ação foi recusada ou cancelada.'} O agente não a executou.`);
+      setPermissionPrompt((current) => {
+        if (current?.id !== settled.requestId) return current;
+        return null;
+      });
+    });
 
     return () => {
       unsubAgent?.();
       unsubCdp?.();
       unsubMsgs?.();
+      unsubPermissionRequest?.();
+      unsubPermissionSettled?.();
     };
-  }, [activeTabId]);
+  }, [activeTabId, showToast]);
 
   // Sync Overlay States with Main process
   useEffect(() => {
@@ -551,7 +592,6 @@ export const App: React.FC = () => {
           <NativeBrowserView
             onNavigate={handleNavigate}
             isLocked={false}
-            cdpConnected={cdpConnected}
             isSidebarCollapsed={isSidebarCollapsed}
             onToggleSidebar={toggleSidebar}
             isAgentOpen={isAgentPanelOpen}
@@ -739,7 +779,6 @@ export const App: React.FC = () => {
                   onSettingsChange={handleSettingsChange}
                   onToggleAiControl={(en) => handleSettingsChange({ ...settings, aiControlEnabled: en })}
                   onToggleSimulateHuman={(en) => handleSettingsChange({ ...settings, simulateHuman: en })}
-                  onToggleEmbeddedModels={(en) => handleSettingsChange({ ...settings, useEmbeddedModels: en, provider: en ? 'embedded' : settings.provider })}
                   activeTab={settingsActiveTab}
                 />
               </div>
@@ -759,6 +798,39 @@ export const App: React.FC = () => {
               background: 'transparent',
             }}
           />
+        )}
+
+        {permissionPrompt && (
+          <div
+            className="agent-permission-overlay"
+            role="presentation"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) void resolveAgentPermission(false, 'Consentimento fechado pelo usuário.');
+            }}
+          >
+            <section className="agent-permission-dialog" role="alertdialog" aria-modal="true" aria-labelledby="agent-permission-title" aria-describedby="agent-permission-description">
+              <div className="agent-permission-heading">
+                <span className="agent-permission-icon"><Icon name="shield" size={18} /></span>
+                <div>
+                  <h2 id="agent-permission-title">Autorizar ação do agente?</h2>
+                  <p>Revise a ação e o alvo antes de permitir a execução.</p>
+                </div>
+              </div>
+              <div className="agent-permission-details" id="agent-permission-description">
+                <div><span>Ação</span><strong>{permissionPrompt.command.type}</strong></div>
+                <div><span>Alvo</span><strong>{permissionPrompt.target?.ariaLabel || permissionPrompt.target?.text || permissionPrompt.target?.name || permissionPrompt.description}</strong></div>
+                {permissionPrompt.currentUrl && <div><span>Página</span><strong className="agent-permission-url">{permissionPrompt.currentUrl}</strong></div>}
+                <div><span>Risco</span><strong className={`agent-permission-risk risk-${permissionPrompt.risk}`}>{permissionPrompt.risk}</strong></div>
+                {permissionPrompt.taskId && <div><span>Tarefa</span><strong>{permissionPrompt.taskId}</strong></div>}
+                {permissionPrompt.actionId && <div><span>Referência</span><strong>{permissionPrompt.actionId} · geração {permissionPrompt.pageGeneration ?? '—'}</strong></div>}
+                <div><span>Expira</span><strong>{new Date(permissionPrompt.expiresAt).toLocaleTimeString()}</strong></div>
+              </div>
+              <div className="agent-permission-actions">
+                <button type="button" className="btn btn-secondary" onClick={() => void resolveAgentPermission(false, 'Ação recusada pelo usuário.')}>Recusar</button>
+                <button type="button" className="btn btn-primary" onClick={() => void resolveAgentPermission(true)} autoFocus>Permitir esta ação</button>
+              </div>
+            </section>
+          </div>
         )}
 
         {/* Floating Toast Notification */}

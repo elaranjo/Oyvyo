@@ -85,7 +85,7 @@ export class HumanInteraction {
                 sel.addRange(range);
                 metadata.selected = true;
               }
-            } catch {}
+            } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
             return metadata;
           }
           return { success: false, length: 0, selected: false };
@@ -154,7 +154,7 @@ export class HumanInteraction {
             try {
               active.dispatchEvent(new Event('input', { bubbles: true, cancelable: true }));
               active.dispatchEvent(new Event('change', { bubbles: true, cancelable: true }));
-            } catch {}
+            } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
           }
         })();
       `,

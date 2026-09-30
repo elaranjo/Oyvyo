@@ -91,7 +91,7 @@ describe('Page State Watcher and Dynamic Course Correction', () => {
         }),
     };
 
-    const result = await runAssistantInteraction({
+    await runAssistantInteraction({
       ollamaClient: mockClient as any,
       prompt: 'execute plano',
       model: 'test-model',

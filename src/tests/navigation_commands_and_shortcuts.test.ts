@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const {
-  mockIsDestroyedWin,
   mockMainWindow,
   mockApp,
   mockSafeStorage,
@@ -40,7 +39,6 @@ const {
   const isDestroyedWin = vi.fn(() => false);
 
   return {
-    mockIsDestroyedWin: isDestroyedWin,
     mockMainWindow: {
       webContents: { id: 1, send: vi.fn(), on: vi.fn(), isDestroyed: () => false },
       addBrowserView: vi.fn(),
@@ -80,31 +78,12 @@ import {
   registerTabsRuntime,
   handleTabKeyboardShortcut,
 } from '../main/tabs';
-import { NavigationIpcManager } from '../navigation/navigation_ipc';
-import { OmniboxSuggestionService } from '../navigation/suggestions';
-import { ProfileRegistry, ProfileStorageFactory, ProfileSettingsService } from '../profiles';
 
 describe('Navigation Commands and Shortcuts Dispatcher (Tasks 5.1, 5.2, 5.3, 5.4)', () => {
-  let registry: ProfileRegistry;
-  let storageFactory: ProfileStorageFactory;
-  let settingsService: ProfileSettingsService;
-  let ipcManager: NavigationIpcManager;
-
-  beforeEach(async () => {
+  beforeEach(() => {
     registerTabsRuntime({
       getMainWindow: () => mockMainWindow as any,
       isBusy: () => false,
-    });
-
-    registry = new ProfileRegistry();
-    await registry.initialize('Default');
-    storageFactory = new ProfileStorageFactory();
-    settingsService = new ProfileSettingsService(registry, storageFactory);
-
-    const suggestionService = new OmniboxSuggestionService({});
-    ipcManager = new NavigationIpcManager({
-      suggestionService,
-      profileSettingsService: settingsService,
     });
 
     getBrowserTabs().clear();

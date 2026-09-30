@@ -7,8 +7,6 @@ import { storeManifestRegistry } from '../profiles/store_manifest_registry';
 import { createProfileContext } from '../profiles/schemas';
 import { HistoryStore, registerHistoryStoreManifest } from '../history/history_store';
 import { SessionStore, registerSessionStoreManifests } from '../session/session_store';
-import { HistoryService } from '../history/history_service';
-import { SessionCoordinator } from '../session/session_coordinator';
 
 describe('End-to-End Reliability and Privacy Gate (Group 7)', () => {
   let tmpDir: string;
@@ -54,7 +52,7 @@ describe('End-to-End Reliability and Privacy Gate (Group 7)', () => {
     storageFactory.closeAllHandlesForProfile(profileContext2.id);
     try {
       fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {}
+    } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
   });
 
   it('7.1: Full history deletion preserves open tabs while optionally clearing recently closed tabs', async () => {

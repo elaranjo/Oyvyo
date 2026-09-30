@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveOmniboxInput, formatSearchUrl } from '../navigation/input_resolver';
+import { resolveOmniboxInput } from '../navigation/input_resolver';
 import type { SearchProvider } from '../profiles/settings_schemas';
 
 describe('Navigation Input Resolver (Tasks 1.3, 1.4)', () => {

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
@@ -38,7 +38,7 @@ describe('Session Serialization and Atomic Snapshots (Group 4)', () => {
     storageFactory.closeAllHandlesForProfile(profileContext1.id);
     try {
       fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {}
+    } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
   });
 
   it('4.1: Serializes windows and tabs while sanitizing credentials and excluding private partitions', () => {
@@ -82,7 +82,7 @@ describe('Session Serialization and Atomic Snapshots (Group 4)', () => {
     await coordinator.initializeForProfile(profileContext1);
 
     let providerCallCount = 0;
-    coordinator.registerWindowProvider(async (profileId) => {
+    coordinator.registerWindowProvider(async () => {
       providerCallCount++;
       return [
         {
@@ -139,6 +139,36 @@ describe('Session Serialization and Atomic Snapshots (Group 4)', () => {
     expect(afterDiscard?.windows.length).toBe(0);
 
     store.close();
+  });
+
+  it('prefers Rust SQLite snapshots, imports the legacy profile store once, and preserves profile scope', async () => {
+    const legacy = new SessionStore({ storageFactory, profileContext: profileContext1 });
+    await legacy.initialize();
+    await legacy.saveSnapshot([{ id: 'win-legacy', tabs: [{ id: 'tab-legacy', url: 'https://legacy.example', title: 'Legacy' }], activeTabIndex: 0 }]);
+    legacy.close();
+
+    const records = new Map<string, { schemaVersion: number; data: unknown }>();
+    const persistence = {
+      read: async (profileId: string, kind: 'session' | 'recently_closed') => records.get(`${profileId}:${kind}`) ?? null,
+      write: async (profileId: string, kind: 'session' | 'recently_closed', schemaVersion: number, data: unknown) => {
+        records.set(`${profileId}:${kind}`, { schemaVersion, data });
+      },
+    };
+    const migrated = new SessionStore({ storageFactory, profileContext: profileContext1, persistence });
+    await migrated.initialize();
+    expect(records.get(`${profileContext1.id}:session`)?.data).toMatchObject({ windows: [{ id: 'win-legacy' }] });
+    expect(fs.readdirSync(storageFactory.getProfileDirectory(profileContext1.id))
+      .some((filename) => filename.startsWith('browser-session.json.pre-sqlite-') && filename.endsWith('.bak'))).toBe(true);
+    expect((await migrated.getLatestSnapshot())?.windows[0].id).toBe('win-legacy');
+
+    await migrated.saveSnapshot([{ id: 'win-rust', tabs: [{ id: 'tab-rust', url: 'https://rust.example', title: 'Rust' }], activeTabIndex: 0 }]);
+    migrated.close();
+
+    const reopened = new SessionStore({ storageFactory, profileContext: profileContext1, persistence });
+    await reopened.initialize();
+    expect((await reopened.getLatestSnapshot())?.windows[0].id).toBe('win-rust');
+    expect(records.has('another-profile:session')).toBe(false);
+    reopened.close();
   });
 
   it('4.4: Manages recently-closed tabs with FIFO eviction at max capacity and exclusions', async () => {

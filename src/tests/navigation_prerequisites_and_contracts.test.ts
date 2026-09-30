@@ -8,7 +8,6 @@ import {
   BROWSER_SETTINGS_STORE_KIND,
   CURRENT_BROWSER_SETTINGS_SCHEMA_VERSION,
 } from '../profiles';
-import { internalPageRegistry } from '../security/internal_page_registry';
 import type { NavigationSnapshot, DocumentStatus, ErrorCategory, OriginKind, SecurityState } from '../navigation/types';
 
 describe('Navigation Prerequisites and Contracts (Tasks 1.1, 1.2)', () => {

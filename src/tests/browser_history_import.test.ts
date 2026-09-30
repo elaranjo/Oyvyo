@@ -6,7 +6,7 @@ import { ProfileStorageFactory } from '../profiles/storage_factory';
 import { storeManifestRegistry } from '../profiles/store_manifest_registry';
 import { createProfileContext } from '../profiles/schemas';
 import { HistoryStore, registerHistoryStoreManifest } from '../history/history_store';
-import { importAndPersistBrowserData, type ImportedHistoryEntry } from '../browserImporter';
+import type { ImportedHistoryEntry } from '../browserImporter';
 
 describe('Idempotent Browser Import (Group 6)', () => {
   let tmpDir: string;
@@ -37,7 +37,7 @@ describe('Idempotent Browser Import (Group 6)', () => {
     storageFactory.closeAllHandlesForProfile(profileContext1.id);
     try {
       fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {}
+    } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
   });
 
   it('6.1 & 6.2: Imports Chromium and Unix timestamp fixtures with deduplication and metrics', async () => {

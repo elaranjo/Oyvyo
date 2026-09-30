@@ -1,24 +1,180 @@
+const crypto = require('node:crypto');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+
+const RUNTIME_RELEASE = 'b10964';
+const RUNTIME_LICENSE_SHA256 = '94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d';
+const RUNTIMES = {
+  'darwin:arm64': {
+    asset: 'llama-b10964-bin-macos-arm64.tar.gz',
+    size: 11_149_739,
+    sha256: '033c845c1df9bf945ff37bb193238b40910b2244be3e1e637b2ceb5878f1a6f5',
+  },
+  'win32:x64': {
+    asset: 'llama-b10964-bin-win-cpu-x64.zip',
+    size: 18_427_629,
+    sha256: '917f39c076402c421224824607397af20f53625a60defc20e8dd22446bf4c5d7',
+  },
+  'linux:x64': {
+    asset: 'llama-b10964-bin-ubuntu-x64.tar.gz',
+    size: 16_825_086,
+    sha256: '9abf88aea48a55d0f80edb1ee20220b186848cca0b4e919d71518cfd7ca67443',
+  },
+};
+
+function materializeRuntimeSymlinks(runtimeRoot, stagedRuntime) {
+  const realRuntimeRoot = fs.realpathSync(runtimeRoot);
+  const visit = (directory) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const filePath = path.join(directory, entry.name);
+      if (entry.isDirectory()) {
+        visit(filePath);
+        continue;
+      }
+      if (!entry.isSymbolicLink()) continue;
+
+      const resolvedTarget = fs.realpathSync(filePath);
+      const relativeTarget = path.relative(realRuntimeRoot, resolvedTarget);
+      if (relativeTarget.startsWith('..') || path.isAbsolute(relativeTarget)) {
+        throw new Error(`Symlink llama.cpp aponta para fora do pacote: ${entry.name}`);
+      }
+      const stagedTarget = path.join(stagedRuntime, relativeTarget);
+      const replacement = `${filePath}.resolved`;
+      fs.copyFileSync(stagedTarget, replacement);
+      fs.unlinkSync(filePath);
+      fs.renameSync(replacement, filePath);
+    }
+  };
+  visit(stagedRuntime);
+}
+
+function pruneRuntimeBundle(stagedRuntime, platform, executable) {
+  const isRuntimeLibrary = (name) => {
+    if (platform === 'win32') return /\.dll$/i.test(name);
+    if (platform === 'linux') return /\.so(?:\.\d+)*$/i.test(name);
+    // The official server and its implementation load the ABI-major sonames
+    // shown by otool. Keep those plus the server implementation dylib; the
+    // release archive also contains every CLI utility and several duplicate
+    // dylib aliases which are not loaded by llama-server.
+    return name === 'libllama-server-impl.dylib' || /\.0\.dylib$/i.test(name);
+  };
+  const prune = (directory) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const filePath = path.join(directory, entry.name);
+      if (entry.isDirectory()) {
+        prune(filePath);
+        if (fs.readdirSync(filePath).length === 0) fs.rmdirSync(filePath);
+        continue;
+      }
+      const keep = entry.name === executable || entry.name === 'LICENSE' || isRuntimeLibrary(entry.name);
+      if (!keep) fs.rmSync(filePath, { force: true });
+    }
+  };
+  prune(stagedRuntime);
+}
 
 const [platform, arch] = process.argv.slice(2);
-const supported = new Set(['darwin:arm64', 'win32:x64', 'linux:x64']);
-if (!platform || !arch || !supported.has(`${platform}:${arch}`)) {
+const target = `${platform}:${arch}`;
+const runtime = RUNTIMES[target];
+if (!runtime) {
   console.error('Uso: node stage_vision_runtime.cjs <darwin|win32|linux> <arm64|x64>');
   process.exit(2);
 }
 
-const executable = platform === 'win32' ? 'llama-server.exe' : 'llama-server';
-const source = path.resolve(__dirname, '../../vendor/llama-runtime', `${platform}-${arch}`);
-const destination = path.resolve(__dirname, '../../build-resources/llama-runtime');
-if (!fs.existsSync(path.join(source, executable))) {
-  console.error(`Runtime visual para ${platform}-${arch} ausente: ${path.join(source, executable)}`);
-  console.error('Inclua o pacote oficial do llama.cpp nesta pasta antes de gerar o instalador.');
-  process.exit(1);
+async function main() {
+  const root = path.resolve(__dirname, '../..');
+  const destinationParent = path.join(root, 'build-resources');
+  const destination = path.join(destinationParent, 'llama-runtime');
+  const executable = platform === 'win32' ? 'llama-server.exe' : 'llama-server';
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-llama-runtime-'));
+  const archivePath = path.join(tempRoot, runtime.asset);
+  const extractRoot = path.join(tempRoot, 'extracted');
+  const stagedRuntime = path.join(destinationParent, `.llama-runtime-stage-${process.pid}`);
+  const backupRuntime = path.join(destinationParent, `.llama-runtime-backup-${process.pid}`);
+
+  try {
+    const url = `https://github.com/ggml-org/llama.cpp/releases/download/${RUNTIME_RELEASE}/${runtime.asset}`;
+    console.log(`Baixando runtime llama.cpp oficial (${RUNTIME_RELEASE}) para ${target}...`);
+    const response = await fetch(url, { redirect: 'follow' });
+    if (!response.ok) throw new Error(`Download do runtime falhou (HTTP ${response.status})`);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length !== runtime.size) {
+      throw new Error(`Tamanho inesperado do runtime: ${bytes.length}/${runtime.size} bytes`);
+    }
+    const digest = crypto.createHash('sha256').update(bytes).digest('hex');
+    if (digest !== runtime.sha256) throw new Error(`SHA-256 inesperado para ${runtime.asset}: ${digest}`);
+    fs.writeFileSync(archivePath, bytes, { flag: 'wx' });
+
+    fs.mkdirSync(extractRoot, { recursive: true });
+    const tarArgs = runtime.asset.endsWith('.tar.gz')
+      ? ['-xzf', archivePath, '-C', extractRoot]
+      : ['-xf', archivePath, '-C', extractRoot];
+    execFileSync('tar', tarArgs, { stdio: 'inherit' });
+
+    const entries = fs.readdirSync(extractRoot);
+    // Release archives have not used a consistent top-level layout: the
+    // Windows ZIP is flat while the Unix archives wrap files in one directory.
+    const wrappedRoot = entries.length === 1 ? path.join(extractRoot, entries[0]) : null;
+    const runtimeRoot = wrappedRoot && fs.existsSync(path.join(wrappedRoot, executable))
+      ? wrappedRoot
+      : extractRoot;
+    const runtimeExecutable = path.join(runtimeRoot, executable);
+    if (!fs.existsSync(runtimeExecutable)) {
+      throw new Error(`O pacote verificado não contém ${executable}`);
+    }
+    const licensePath = path.join(runtimeRoot, 'LICENSE');
+    if (!fs.existsSync(licensePath)) {
+      const licenseResponse = await fetch(
+        `https://raw.githubusercontent.com/ggml-org/llama.cpp/${RUNTIME_RELEASE}/LICENSE`,
+        { redirect: 'follow' },
+      );
+      if (!licenseResponse.ok) throw new Error(`Download da licença falhou (HTTP ${licenseResponse.status})`);
+      const license = Buffer.from(await licenseResponse.arrayBuffer());
+      const licenseDigest = crypto.createHash('sha256').update(license).digest('hex');
+      if (licenseDigest !== RUNTIME_LICENSE_SHA256) throw new Error('SHA-256 inesperado para a licença llama.cpp');
+      fs.writeFileSync(licensePath, license, { flag: 'wx' });
+    }
+
+    fs.mkdirSync(destinationParent, { recursive: true });
+    fs.rmSync(stagedRuntime, { recursive: true, force: true });
+    // The upstream macOS archive uses symlinks that point into its extraction
+    // directory. Dereference them while staging so packaged libraries remain
+    // beside llama-server after the temporary extraction directory is removed.
+    fs.cpSync(runtimeRoot, stagedRuntime, { recursive: true, errorOnExist: true, dereference: true });
+    materializeRuntimeSymlinks(runtimeRoot, stagedRuntime);
+    pruneRuntimeBundle(stagedRuntime, platform, executable);
+    if (platform !== 'win32') fs.chmodSync(path.join(stagedRuntime, executable), 0o755);
+    fs.writeFileSync(path.join(stagedRuntime, 'oyvyo-runtime-manifest.json'), JSON.stringify({
+      runtime: 'llama.cpp',
+      release: RUNTIME_RELEASE,
+      platform,
+      arch,
+      archive: runtime.asset,
+      archiveSizeBytes: runtime.size,
+      archiveSha256: runtime.sha256,
+      licenseSha256: RUNTIME_LICENSE_SHA256,
+      executable,
+    }, null, 2) + '\n');
+
+    fs.rmSync(backupRuntime, { recursive: true, force: true });
+    if (fs.existsSync(destination)) fs.renameSync(destination, backupRuntime);
+    try {
+      fs.renameSync(stagedRuntime, destination);
+    } catch (error) {
+      if (fs.existsSync(backupRuntime) && !fs.existsSync(destination)) fs.renameSync(backupRuntime, destination);
+      throw error;
+    }
+    fs.rmSync(backupRuntime, { recursive: true, force: true });
+    console.log(`Runtime visual ${target} (${runtime.asset}) verificado e preparado para o instalador.`);
+  } finally {
+    fs.rmSync(stagedRuntime, { recursive: true, force: true });
+    fs.rmSync(tempRoot, { recursive: true, force: true });
+  }
 }
 
-fs.rmSync(destination, { recursive: true, force: true });
-fs.mkdirSync(destination, { recursive: true });
-fs.cpSync(source, destination, { recursive: true });
-if (platform !== 'win32') fs.chmodSync(path.join(destination, executable), 0o755);
-console.log(`Runtime visual ${platform}-${arch} preparado para inclusão no instalador.`);
+main().catch((error) => {
+  console.error(`Não foi possível preparar o runtime visual: ${error.message}`);
+  process.exitCode = 1;
+});

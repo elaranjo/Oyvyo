@@ -72,7 +72,9 @@ export function registerHistoryIpc(options: RegisterHistoryIpcOptions): void {
           if (sessionStore) {
             await sessionStore.clearRecentlyClosed();
           }
-        } catch {}
+        } catch {
+          // History cleanup must still report the completed clear operation.
+        }
       }
 
       return { success: true, clearedCount: res.clearedCount };

@@ -1,4 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import fs from 'fs';
+import path from 'path';
 
 /**
  * Unit tests for the modularised main-process modules.
@@ -69,6 +71,7 @@ const {
     },
     mockSafeStorage: {
       isEncryptionAvailable: vi.fn(() => false),
+      getSelectedStorageBackend: vi.fn(() => 'basic_text'),
       encryptString: vi.fn(() => ({ toString: () => 'cipher' })),
       decryptString: vi.fn(),
       setUsePlainTextEncryption: vi.fn(),
@@ -83,7 +86,7 @@ vi.mock('electron', () => ({
   BrowserView: mockBrowserViewCtor,
 }));
 
-import { coerceSettings, applyAgentSettings, registerSettingsRuntime, getSettingsCache } from '../main/settings';
+import { coerceSettings, applyAgentSettings, registerSettingsRuntime, getSettingsCache, configureModelsOnStartup, canPersistApiKeys, isProtectedCredentialStorageBackend, saveApiKeys, saveMainSettings } from '../main/settings';
 import {
   createTab,
   switchToTab,
@@ -154,9 +157,26 @@ describe('settings.coerceSettings', () => {
     expect(result!.language).toBe('pt-BR');
     expect(result!.models.controller).toBe('m1');
     expect(result!.laya).toMatchObject({ mode: 'active', checkpoint: 'laya-english' });
+    expect(result!.allowRemoteScreenshotAnalysis).toBe(false);
+    expect(coerceSettings({
+      ollamaUrl: 'http://localhost:11434',
+      models: { controller: 'm1', perception: 'm2', action: 'm3', planning: 'm4' },
+      simulateHuman: true,
+      aiControlEnabled: false,
+      provider: 'gemini',
+      allowRemoteScreenshotAnalysis: true,
+    })?.allowRemoteScreenshotAnalysis).toBe(true);
+    expect(coerceSettings({
+      ollamaUrl: 'http://localhost:11434',
+      models: { controller: 'm1', perception: 'm2', action: 'm3', planning: 'm4' },
+      simulateHuman: true,
+      aiControlEnabled: false,
+      provider: 'gemini',
+      allowRemoteScreenshotAnalysis: 'yes',
+    })).toBeNull();
   });
 
-  it('accepts Laya shadow settings and rejects invalid thresholds', () => {
+  it('forces Laya active for legacy off/shadow settings and rejects invalid thresholds', () => {
     const base = {
       ollamaUrl: 'http://localhost:11434',
       models: { controller: 'a', perception: 'b', action: 'c', planning: 'd' },
@@ -164,7 +184,8 @@ describe('settings.coerceSettings', () => {
       aiControlEnabled: false,
       provider: 'ollama',
     };
-    expect(coerceSettings({ ...base, laya: { mode: 'shadow', checkpoint: 'laya-english', thresholds: { preExecution: 0.7 } } })!.laya?.mode).toBe('shadow');
+    expect(coerceSettings({ ...base, laya: { mode: 'shadow', checkpoint: 'laya-english', thresholds: { preExecution: 0.7 } } })!.laya?.mode).toBe('active');
+    expect(coerceSettings({ ...base, laya: { mode: 'off' } })!.laya?.mode).toBe('active');
     expect(coerceSettings({ ...base, laya: { mode: 'active', thresholds: { postObservation: 2 } } })).toBeNull();
   });
 
@@ -181,18 +202,73 @@ describe('settings.coerceSettings', () => {
   });
 });
 
+describe('provider credential storage', () => {
+  it('rejects plaintext Linux storage and accepts OS keyring backends', () => {
+    expect(isProtectedCredentialStorageBackend('linux', 'basic_text')).toBe(false);
+    expect(isProtectedCredentialStorageBackend('linux', 'unknown')).toBe(false);
+    expect(isProtectedCredentialStorageBackend('linux', 'gnome_libsecret')).toBe(true);
+    expect(isProtectedCredentialStorageBackend('linux', 'kwallet6')).toBe(true);
+    expect(isProtectedCredentialStorageBackend('darwin', 'basic_text')).toBe(true);
+    expect(isProtectedCredentialStorageBackend('win32', 'unknown')).toBe(true);
+    expect(canPersistApiKeys('linux', true, 'basic_text')).toBe(false);
+    expect(canPersistApiKeys('linux', false, 'gnome_libsecret')).toBe(false);
+    expect(canPersistApiKeys('linux', true, 'gnome_libsecret')).toBe(true);
+  });
+
+  it('writes only encrypted credentials atomically with restrictive permissions', () => {
+    const directory = fs.mkdtempSync(path.join('/tmp', 'oyvyo-credentials-'));
+    mockApp.getPath.mockReturnValue(directory);
+    const file = path.join(directory, 'api-keys.json');
+    const temp = `${file}.${process.pid}.tmp`;
+    fs.mkdirSync(directory, { recursive: true });
+    mockSafeStorage.isEncryptionAvailable.mockReturnValue(true);
+    mockSafeStorage.getSelectedStorageBackend.mockReturnValue('gnome_libsecret');
+    mockSafeStorage.encryptString.mockReturnValue({ toString: () => 'encrypted-sentinel' } as any);
+    const priorKey = getSettingsCache().apiKey;
+    getSettingsCache().apiKey = 'plaintext-sentinel';
+    try {
+      saveApiKeys();
+      const serialized = fs.readFileSync(file, 'utf8');
+      expect(serialized).toContain('encrypted-sentinel');
+      expect(serialized).not.toContain('plaintext-sentinel');
+      expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+      expect(fs.existsSync(temp)).toBe(false);
+    } finally {
+      getSettingsCache().apiKey = priorKey;
+      mockSafeStorage.isEncryptionAvailable.mockReturnValue(false);
+      mockSafeStorage.getSelectedStorageBackend.mockReturnValue('basic_text');
+      mockApp.getPath.mockReturnValue('/tmp/fake-user-data');
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('stores non-secret settings in a private user-data directory and file', () => {
+    const directory = fs.mkdtempSync(path.join('/tmp', 'oyvyo-settings-'));
+    fs.chmodSync(directory, 0o777);
+    mockApp.getPath.mockReturnValue(directory);
+    mockApp.isReady.mockReturnValue(true);
+    const file = path.join(directory, 'settings.json');
+    try {
+      saveMainSettings();
+      expect(fs.statSync(directory).mode & 0o777).toBe(0o700);
+      expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+      expect(fs.existsSync(`${file}.${process.pid}.tmp`)).toBe(false);
+    } finally {
+      mockApp.getPath.mockReturnValue('/tmp/fake-user-data');
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('settings.applyAgentSettings', () => {
   beforeEach(() => {
     resetMocks();
   });
 
-  it('replaces the cached settings and propagates to local models', () => {
-    const localModels = {
-      updateModels: vi.fn(),
-      updateClient: vi.fn(),
-    };
+  it('replaces provider settings without initializing or updating Node model clients', () => {
+    const decisionGate = { updateOptions: vi.fn() };
     registerSettingsRuntime({
-      getExtensions: () => ({ localModels }) as any,
+      getExtensions: () => ({ decisionGate }) as any,
       getBridge: () => null,
     });
 
@@ -203,11 +279,49 @@ describe('settings.applyAgentSettings', () => {
       simulateHuman: true,
       aiControlEnabled: false,
       language: 'en',
+      laya: {
+        mode: 'shadow',
+        checkpoint: 'laya-english',
+        thresholds: { preExecution: 0.8, postObservation: 0.85, loopRecovery: 0.9 },
+      },
     });
 
     const cached = getSettingsCache();
     expect(cached.ollamaUrl).toBe('http://localhost:1234');
-    expect(localModels.updateModels).toHaveBeenCalledWith({ perception: 'y', planning: 'w' });
+    expect(cached.laya?.mode).toBe('active');
+    expect(decisionGate.updateOptions).toHaveBeenCalledWith(expect.objectContaining({ mode: 'active' }));
+  });
+});
+
+describe('settings.configureModelsOnStartup', () => {
+  beforeEach(() => {
+    resetMocks();
+    registerSettingsRuntime({ getExtensions: () => null, getBridge: () => null });
+  });
+
+  it('resolves Ollama defaults per role and preserves custom or cloud selections', async () => {
+    applyAgentSettings({
+      provider: 'ollama',
+      ollamaUrl: 'http://localhost:11434',
+      models: {
+        controller: 'llama3.2',
+        perception: 'gemma4:31b-cloud',
+        action: 'mistral:7b-custom',
+        planning: 'deepseek-r1:remote',
+      },
+      simulateHuman: true,
+      aiControlEnabled: false,
+      language: 'en',
+    });
+
+    await configureModelsOnStartup(async () => ['llama3.2:latest', 'mistral:7b']);
+
+    expect(getSettingsCache().models).toEqual({
+      controller: 'llama3.2:latest',
+      perception: 'gemma4:31b-cloud',
+      action: 'mistral:7b-custom',
+      planning: 'deepseek-r1:remote',
+    });
   });
 });
 
@@ -344,7 +458,7 @@ describe('tabs module', () => {
     });
 
     it('allows popup windows with custom options and does not create extra tabs', () => {
-      const sourceId = createTab('https://source.example');
+      createTab('https://source.example');
       const sourceView = mockBrowserViewCtor.mock.results[0].value;
       const handler = sourceView.webContents.setWindowOpenHandler.mock.calls[0][0];
 

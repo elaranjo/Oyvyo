@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import os from 'os';
 import path from 'path';
 import fs from 'fs/promises';
 import { DecisionValidationError, validateDecisionResponse, type DecisionRequest, type DecisionResponse } from '../ai/decision_client';
-import { ACTIVE_PROMOTION_THRESHOLDS, DecisionGate, sanitizeDecisionState } from '../ai/decision_gate';
+import { ACTIVE_PROMOTION_THRESHOLDS, DEFAULT_DECISION_TIMEOUT_MS, DecisionGate, sanitizeDecisionState } from '../ai/decision_gate';
 import { LAYA_ENGLISH_MANIFEST, validateLayaManifest } from '../ai/laya_manifest';
 import { normalizeLayaResult } from '../ai/laya_client';
 import { buildDecisionContext, DECISION_CONTEXT_VERSION } from '../ai/decision_context';
@@ -22,6 +22,24 @@ const response = {
 };
 
 describe('typed decision contract', () => {
+  it('allows the measured warm Laya inference time under the production default budget', async () => {
+    vi.useFakeTimers();
+    try {
+      const gate = new DecisionGate({ model: 'laya-onnx', version: 'test', decide: async () => {
+        await new Promise(resolve => setTimeout(resolve, 900));
+        return response;
+      } });
+      const evaluation = gate.evaluate({ gate: 'post-observation', state: {}, questions: request.questions,
+        fallback: 'defer', allowedBranches: ['continue', 'defer'] });
+
+      expect(DEFAULT_DECISION_TIMEOUT_MS).toBeGreaterThan(900);
+      await vi.advanceTimersByTimeAsync(900);
+      await expect(evaluation).resolves.toMatchObject({ effectiveBranch: 'continue', applied: true, reason: 'applied' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('rejects illegal lifecycle transitions and accepts the documented path', () => {
     expect(() => assertLayaLifecycleTransition('unavailable', 'ready')).toThrow(/Illegal Laya lifecycle/);
     expect(() => assertLayaLifecycleTransition('unavailable', 'downloading')).not.toThrow();

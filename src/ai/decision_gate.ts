@@ -23,6 +23,9 @@ export const ACTIVE_PROMOTION_THRESHOLDS = Object.freeze({
   maxDisagreementRate: 0.1,
 });
 
+/** Warm inference for the pinned Laya ONNX bundle takes about 0.9 s on the reference Mac. */
+export const DEFAULT_DECISION_TIMEOUT_MS = 2_500;
+
 export interface DecisionGateOptions {
   mode?: DecisionMode;
   thresholds?: Partial<Record<DecisionGateName, number>>;
@@ -101,7 +104,7 @@ export class DecisionGate {
       'intent-route': options.thresholds?.['intent-route'] ?? 0.8,
       'obstacle-check': options.thresholds?.['obstacle-check'] ?? 0.85,
     };
-    this.timeoutMs = options.timeoutMs ?? 100;
+    this.timeoutMs = options.timeoutMs ?? DEFAULT_DECISION_TIMEOUT_MS;
     this.failureLimit = Math.max(1, options.failureLimit ?? 3);
     this.onEvent = options.onEvent;
   }
@@ -174,7 +177,7 @@ export class DecisionGate {
   }
 
   /**
-   * Avaliação instantânea (<25ms) de pré-condição antes de executar uma ação no DOM.
+   * Avalia a pré-condição antes de executar uma ação, bounded pelo timeout do gate.
    */
   public async evaluatePrecondition(
     input: {
@@ -224,7 +227,7 @@ export class DecisionGate {
   }
 
   /**
-   * Detecção rápida (<25ms) de modais ou obstáculos bloqueantes na página (Cookie banners, popups).
+   * Detecta modais ou obstáculos bloqueantes na página, bounded pelo timeout do gate.
    */
   public async evaluateObstacle(
     input: { pageTitle?: string; visibleText?: string },

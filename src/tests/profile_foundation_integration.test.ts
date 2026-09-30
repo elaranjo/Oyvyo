@@ -27,7 +27,7 @@ function makeMockWebContents(id: number) {
     attach: () => {},
     detach: () => {},
     on: () => {},
-    sendCommand: async (_method: string) => ({ result: { value: 'ok' } }),
+    sendCommand: async () => ({ result: { value: 'ok' } }),
   };
   return emitter;
 }
@@ -56,7 +56,7 @@ describe('Profile Foundation - Complete Integration & Boundary Gate (Tasks 6.1 &
   afterEach(() => {
     try {
       fs.rmSync(tempDir, { recursive: true, force: true });
-    } catch {}
+    } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
     windowContextRegistry.clear();
   });
 

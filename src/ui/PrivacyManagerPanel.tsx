@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import Icon from './Icon';
 
 
@@ -41,7 +41,7 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
   const [timeframe, setTimeframe] = useState<string>('all');
   const [clearStatus, setClearStatus] = useState<string | null>(null);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
       const policyRes = await (window as any).electronBrowser.getCookiePolicy(partition);
@@ -58,11 +58,11 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
     } finally {
       setLoading(false);
     }
-  };
+  }, [partition]);
 
   useEffect(() => {
     void loadData();
-  }, [partition]);
+  }, [loadData]);
 
   const handleToggleBlockThirdParty = async (checked: boolean) => {
     try {

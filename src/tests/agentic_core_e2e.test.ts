@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { AgenticCore } from '../core/agentic_core';
-import { NativeCoreBridge } from '../core/native_core_bridge';
+import { AccessibilityRanking } from '../ai/accessibility_ranking';
 
 describe('AgenticCore E2E Pipeline', () => {
   let core: AgenticCore;
@@ -29,7 +29,7 @@ describe('AgenticCore E2E Pipeline', () => {
     const mockModelClient = {
       chat: vi.fn().mockResolvedValue({ response: 'Hoje o dia está ensolarado.' }),
       generate: vi.fn().mockResolvedValue({ response: 'Texto de teste' }),
-      listModels: vi.fn().mockResolvedValue(['qwen3-vl-2b']),
+      listModels: vi.fn().mockResolvedValue(['qwen2.5:7b']),
     };
     core.gateway.registerProvider('embedded', mockModelClient);
     core.gateway.setActiveProvider('embedded');
@@ -128,13 +128,12 @@ describe('AgenticCore E2E Pipeline', () => {
     expect(snapshot.openTabsCount).toBe(1);
   });
 
-  it('validates NativeCoreBridge fallback and semantic scoring', () => {
-    const bridge = NativeCoreBridge.getCore();
-    expect(bridge.normalizeAxNode('button', 'Confirmar')).toBe(true);
-    expect(bridge.normalizeAxNode('generic', undefined)).toBe(false);
-
-    expect(bridge.calculateSemanticRelevance('Comprar Agora', 'Comprar')).toBe(0.8);
-    expect(bridge.calculateSemanticRelevance('Finalizar', 'Finalizar')).toBe(1.0);
-    expect(bridge.calculateSemanticRelevance('Ajuda', 'Contato')).toBe(0.0);
+  it('keeps accessibility ranking independent of a Node native addon', () => {
+    const ranking = new AccessibilityRanking();
+    expect(ranking.normalizeAxNode('button', 'Confirmar')).toBe(true);
+    expect(ranking.normalizeAxNode('generic', undefined)).toBe(false);
+    expect(ranking.calculateSemanticRelevance('Comprar Agora', 'Comprar')).toBe(0.8);
+    expect(ranking.calculateSemanticRelevance('Finalizar', 'Finalizar')).toBe(1.0);
+    expect(ranking.calculateSemanticRelevance('Ajuda', 'Contato')).toBe(0.0);
   });
 });

@@ -1,10 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { app, safeStorage } from 'electron';
-import { OllamaClient } from '../ai/ollama_client';
-import type { AnthropicClient } from '../ai/anthropic_client';
-import type { GeminiClient } from '../ai/gemini_client';
-import type { ModelClient, ModelProvider } from '../ai/model_client';
+import type { ModelProvider } from '../ai/model_client';
 import type { LayaSettings, SettingsState } from '../ui/SettingsPanel';
 import { t } from '../i18n/i18n';
 // Type-only import: resolves the circular reference main.ts <-> settings.ts at
@@ -33,6 +30,7 @@ export const DEFAULT_AGENT_SETTINGS: SettingsState = {
   geminiApiKey: undefined,
   aiControlConsentAt: undefined,
   useEmbeddedModels: false,
+  allowRemoteScreenshotAnalysis: false,
   language: 'en',
 };
 
@@ -42,6 +40,7 @@ export const DEFAULT_AGENT_SETTINGS: SettingsState = {
 export interface SettingsRuntime {
   getExtensions: () => AgentExtensions | null;
   getBridge: () => WebSocketBridge | null;
+  onProviderCredentialsChanged?: () => void;
 }
 
 let settingsRuntime: SettingsRuntime = {
@@ -64,127 +63,57 @@ export function getSettingsCache(): SettingsState {
   return settingsCache;
 }
 
-export const ollamaClient = new OllamaClient({
-  baseUrl: settingsCache.ollamaUrl,
-  defaultModel: settingsCache.models.controller,
-  apiKey: settingsCache.apiKey,
-});
-
-export function getOllamaClient(): OllamaClient {
-  return ollamaClient;
-}
-
-let anthropicClient: AnthropicClient | null = null;
-let geminiClient: GeminiClient | null = null;
-
-export function getAnthropicClient(): AnthropicClient | null {
-  return anthropicClient;
-}
-
-export function getGeminiClient(): GeminiClient | null {
-  return geminiClient;
-}
-
-export function refreshApiClients(): void {
-  ollamaClient.updateDefaults({
-    baseUrl: settingsCache.ollamaUrl,
-    defaultModel: settingsCache.models.controller,
-    apiKey: settingsCache.apiKey,
-  });
-
-  if (settingsCache.anthropicApiKey) {
-    if (anthropicClient) {
-      anthropicClient.updateDefaults({
-        apiKey: settingsCache.anthropicApiKey,
-        defaultModel: settingsCache.models.controller,
-      });
-    } else {
-      const { AnthropicClient: LazyAnthropicClient } =
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
-        require('../ai/anthropic_client') as typeof import('../ai/anthropic_client');
-      anthropicClient = new LazyAnthropicClient({
-        apiKey: settingsCache.anthropicApiKey,
-        defaultModel: settingsCache.models.controller,
-      });
-    }
-  } else {
-    anthropicClient = null;
-  }
-
-  if (settingsCache.geminiApiKey) {
-    if (geminiClient) {
-      geminiClient.updateDefaults({
-        apiKey: settingsCache.geminiApiKey,
-        defaultModel: settingsCache.models.controller,
-      });
-    } else {
-      const { GeminiClient: LazyGeminiClient } =
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
-        require('../ai/gemini_client') as typeof import('../ai/gemini_client');
-      geminiClient = new LazyGeminiClient({
-        apiKey: settingsCache.geminiApiKey,
-        defaultModel: settingsCache.models.controller,
-      });
-    }
-  } else {
-    geminiClient = null;
-  }
-}
-
-/**
- * Client ativo segundo settings.provider. Nunca devolve lista de modelos
- * hard-coded — modelos vêm sempre de listModels() do próprio provider.
- */
-export function getActiveModelClient(): ModelClient | null {
-  switch (settingsCache.provider) {
-    case 'anthropic':
-      return anthropicClient;
-    case 'gemini':
-      return geminiClient;
-    case 'embedded':
-      return settingsRuntime.getExtensions()?.embeddedModels ?? null;
-    case 'ollama':
-    default:
-      return ollamaClient;
-  }
-}
-
-/**
- * Retorna o client de um provider específico (para IPC provider-list-models).
- */
-export function getClientForProvider(provider: ModelProvider): ModelClient | null {
-  switch (provider) {
-    case 'anthropic':
-      return anthropicClient;
-    case 'gemini':
-      return geminiClient;
-    case 'embedded':
-      return settingsRuntime.getExtensions()?.embeddedModels ?? null;
-    case 'ollama':
-    default:
-      return ollamaClient;
-  }
-}
-
 // --- Persistência criptografada de chaves de API (Electron safeStorage) ---
 
 const API_KEY_FIELDS = ['apiKey', 'anthropicApiKey', 'geminiApiKey'] as const;
 type ApiKeyField = (typeof API_KEY_FIELDS)[number];
+
+export function isProtectedCredentialStorageBackend(platform: string, backend: string): boolean {
+  if (platform !== 'linux') return true;
+  return ['gnome_libsecret', 'kwallet', 'kwallet5', 'kwallet6'].includes(backend);
+}
+
+export function canPersistApiKeys(platform: string, encryptionAvailable: boolean, backend: string): boolean {
+  return encryptionAvailable && isProtectedCredentialStorageBackend(platform, backend);
+}
+
+function hasProtectedCredentialStorage(): boolean {
+  const platform = process.platform;
+  const encryptionAvailable = safeStorage.isEncryptionAvailable();
+  if (!encryptionAvailable) return false;
+  if (platform !== 'linux') return true;
+  return canPersistApiKeys(platform, true, safeStorage.getSelectedStorageBackend());
+}
 
 function apiKeysFilePath(): string {
   if (typeof app?.getPath !== 'function') return path.join(process.cwd(), 'user_data', 'api-keys.json');
   return path.join(app.getPath('userData'), 'api-keys.json');
 }
 
+function secureUserDataDirectory(file: string): void {
+  const directory = path.dirname(file);
+  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+  if (process.platform !== 'win32') fs.chmodSync(directory, 0o700);
+}
+
+function writePrivateUserDataFile(destination: string, contents: string): void {
+  secureUserDataDirectory(destination);
+  const temporary = `${destination}.${process.pid}.tmp`;
+  fs.writeFileSync(temporary, contents, { mode: 0o600 });
+  if (process.platform !== 'win32') fs.chmodSync(temporary, 0o600);
+  fs.renameSync(temporary, destination);
+  if (process.platform !== 'win32') fs.chmodSync(destination, 0o600);
+}
+
 // Ciphertexts que não conseguimos descriptografar nesta sessão (ex.: keyring
 // bloqueado). Preservados no arquivo para não destruir chaves recuperáveis
 // numa sessão futura.
-let unreadableApiKeys: Partial<Record<ApiKeyField, string>> = {};
+const unreadableApiKeys: Partial<Record<ApiKeyField, string>> = {};
 
 export function saveApiKeys(): void {
   if (!app || typeof app.isReady !== 'function' || !app.isReady()) return;
-  if (!safeStorage.isEncryptionAvailable()) {
-    console.warn('[Main] safeStorage indisponível; chaves de API não serão persistidas em disco.');
+  if (!hasProtectedCredentialStorage()) {
+    console.warn('[Main] Armazenamento protegido de credenciais indisponível; chaves de API permanecerão apenas em memória.');
     return;
   }
   try {
@@ -198,14 +127,14 @@ export function saveApiKeys(): void {
         payload[field] = unreadableApiKeys[field]!;
       }
     }
-    fs.writeFileSync(apiKeysFilePath(), JSON.stringify(payload), { mode: 0o600 });
+    writePrivateUserDataFile(apiKeysFilePath(), JSON.stringify(payload));
   } catch (error) {
     console.error('[Main] Falha ao salvar chaves de API:', error);
   }
 }
 
 export function loadApiKeys(): void {
-  if (!safeStorage.isEncryptionAvailable()) return;
+  if (!hasProtectedCredentialStorage()) return;
   try {
     const file = apiKeysFilePath();
     if (!fs.existsSync(file)) return;
@@ -222,8 +151,6 @@ export function loadApiKeys(): void {
         }
       }
     }
-    refreshApiClients();
-    ollamaClient.updateDefaults({ apiKey: settingsCache.apiKey });
   } catch (error) {
     console.error('[Main] Falha ao carregar chaves de API:', error);
   }
@@ -244,7 +171,7 @@ export function saveMainSettings(): void {
     void apiKey;
     void anthropicApiKey;
     void geminiApiKey;
-    fs.writeFileSync(settingsFilePath(), JSON.stringify(persistable));
+    writePrivateUserDataFile(settingsFilePath(), JSON.stringify(persistable));
   } catch (error) {
     console.error('[Main] Falha ao salvar settings:', error);
   }
@@ -253,15 +180,13 @@ export function saveMainSettings(): void {
 export function loadMainSettings(): void {
   try {
     const file = settingsFilePath();
+    secureUserDataDirectory(file);
     if (!fs.existsSync(file)) return;
-    const parsed = coerceSettings(JSON.parse(fs.readFileSync(file, 'utf-8')));
+    const stored = JSON.parse(fs.readFileSync(file, 'utf-8')) as { laya?: { mode?: string } };
+    const parsed = coerceSettings(stored);
     if (parsed) {
       settingsCache = parsed;
-      if (settingsCache.laya && settingsCache.laya.mode === 'off') {
-        settingsCache.laya.mode = 'active';
-        saveMainSettings();
-      }
-      refreshApiClients();
+      if (stored.laya?.mode !== 'active') saveMainSettings();
     }
   } catch (error) {
     console.error('[Main] Falha ao carregar settings:', error);
@@ -272,27 +197,14 @@ export function applyAgentSettings(next: SettingsState): void {
   settingsCache = {
     ...next,
     models: { ...next.models },
+    laya: {
+      ...(next.laya ?? DEFAULT_AGENT_SETTINGS.laya!),
+      mode: 'active',
+    },
   };
-  ollamaClient.updateDefaults({
-    baseUrl: settingsCache.ollamaUrl,
-    defaultModel: settingsCache.models.controller,
-    apiKey: settingsCache.apiKey,
-  });
-  refreshApiClients();
   saveApiKeys();
   saveMainSettings();
-
-  const localModels = settingsRuntime.getExtensions()?.localModels;
-  if (localModels) {
-    localModels.updateModels({
-      perception: settingsCache.models.perception,
-      planning: settingsCache.models.planning,
-    });
-    const activeClient = getActiveModelClient();
-    if (activeClient) {
-      localModels.updateClient(activeClient);
-    }
-  }
+  settingsRuntime.onProviderCredentialsChanged?.();
 
   const decisionGate = settingsRuntime.getExtensions()?.decisionGate;
   if (decisionGate && settingsCache.laya) {
@@ -379,14 +291,21 @@ export function coerceSettings(payload: unknown): SettingsState | null {
   ) {
     return null;
   }
+  if (
+    candidate.allowRemoteScreenshotAnalysis !== undefined &&
+    typeof candidate.allowRemoteScreenshotAnalysis !== 'boolean'
+  ) {
+    return null;
+  }
   const language = candidate.language;
   if (language !== undefined && language !== 'en' && language !== 'pt-BR') {
     return null;
   }
 
   const layaInput = candidate.laya;
-  const layaMode = layaInput?.mode === 'off' ? 'active' : (layaInput?.mode ?? DEFAULT_AGENT_SETTINGS.laya!.mode);
-  if (layaMode !== 'off' && layaMode !== 'shadow' && layaMode !== 'active') return null;
+  const requestedLayaMode = layaInput?.mode ?? DEFAULT_AGENT_SETTINGS.laya!.mode;
+  if (requestedLayaMode !== 'off' && requestedLayaMode !== 'shadow' && requestedLayaMode !== 'active') return null;
+  const layaMode = 'active' as const;
   const layaThresholds: Partial<LayaSettings['thresholds']> = layaInput?.thresholds ?? {};
   const laya = {
     mode: layaMode,
@@ -431,6 +350,7 @@ export function coerceSettings(payload: unknown): SettingsState | null {
     geminiApiKey: resolveKey(candidate.geminiApiKey, settingsCache.geminiApiKey),
     aiControlConsentAt: candidate.aiControlConsentAt,
     useEmbeddedModels: resolvedProvider === 'embedded',
+    allowRemoteScreenshotAnalysis: candidate.allowRemoteScreenshotAnalysis ?? false,
     language: language ?? 'en',
   };
 }
@@ -452,11 +372,11 @@ export function broadcastSettings(): void {
 }
 
 // Auto-configure models on startup if defaults are missing
-export async function configureModelsOnStartup(client: OllamaClient): Promise<void> {
+export async function configureModelsOnStartup(listModels: () => Promise<string[]>): Promise<void> {
   console.log(`[Main] Tentando conectar ao Ollama em ${settingsCache.ollamaUrl}...`);
 
   try {
-    const availableModels = await client.listModels();
+    const availableModels = await listModels();
 
     // Provider pode ter mudado enquanto a listagem estava em andamento;
     // nunca sobrescrever modelos de outro provider com a lista do Ollama.
@@ -472,48 +392,31 @@ export async function configureModelsOnStartup(client: OllamaClient): Promise<vo
     console.log(`[Main] ✅ Ollama conectado! Modelos disponíveis: ${availableModels.join(', ')}`);
 
     const currentModels = settingsCache.models;
-    const configuredModel = currentModels.controller;
+    const newModels = { ...currentModels };
+    let changed = false;
 
-    // Resolve matching model (exact match or tag match, e.g. "llama3.2" matching "llama3.2:latest")
-    const matchingModel = availableModels.find(
-      (m) => m === configuredModel || m.startsWith(configuredModel + ':') || m.split(':')[0] === configuredModel
-    );
+    for (const role of ['controller', 'perception', 'action', 'planning'] as const) {
+      const configuredModel = currentModels[role]?.trim();
+      const isDefaultUnmodified = !configuredModel || configuredModel === DEFAULT_AGENT_SETTINGS.models[role];
+      if (!isDefaultUnmodified) continue;
 
-    const isDefaultUnmodified = configuredModel === DEFAULT_AGENT_SETTINGS.models.controller || !configuredModel;
+      // Resolve exact/tag matches per role; never copy one role's choice over the others.
+      const matchingModel = configuredModel && availableModels.find(
+        (model) => model === configuredModel || model.startsWith(`${configuredModel}:`) || model.split(':')[0] === configuredModel,
+      );
+      const selectedModel = matchingModel ?? availableModels[0];
+      if (selectedModel && selectedModel !== currentModels[role]) {
+        newModels[role] = selectedModel;
+        changed = true;
+        console.log(`[Main] Modelo ${role} configurado como ${selectedModel}.`);
+      }
+    }
 
-    if (matchingModel && matchingModel !== configuredModel) {
-      console.log(`[Main] Modelo configurado (${configuredModel}) mapeado para o modelo Ollama disponível (${matchingModel}).`);
-      const newModels = {
-        controller: matchingModel,
-        perception: matchingModel,
-        action: matchingModel,
-        planning: matchingModel,
-      };
-      applyAgentSettings({
-        ...settingsCache,
-        models: newModels,
-      });
-      broadcastSettings();
-    } else if (!configuredModel || (isDefaultUnmodified && !matchingModel)) {
-      // Auto-selecionar primeiro modelo disponível apenas quando não há modelo configurado ou é o placeholder default
-      const bestModel = availableModels[0];
-      console.log(`[Main] Auto-selecionando modelo Ollama disponível: ${bestModel}`);
-
-      const newModels = {
-        controller: bestModel,
-        perception: bestModel,
-        action: bestModel,
-        planning: bestModel,
-      };
-
-      applyAgentSettings({
-        ...settingsCache,
-        models: newModels,
-      });
-
+    if (changed) {
+      applyAgentSettings({ ...settingsCache, models: newModels });
       broadcastSettings();
     } else {
-      console.log(`[Main] Modelo configurado (${configuredModel}) mantido.`);
+      console.log('[Main] Modelos Ollama configurados mantidos por papel.');
     }
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : String(err);

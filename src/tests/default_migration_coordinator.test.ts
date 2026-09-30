@@ -42,7 +42,7 @@ describe('Profile Foundation - DefaultMigrationCoordinator (Tasks 4.1, 4.2, 4.3,
   afterEach(() => {
     try {
       fs.rmSync(tempDir, { recursive: true, force: true });
-    } catch {}
+    } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
   });
 
   it('handles fresh install with no legacy files cleanly', async () => {

@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   DownloadStore,
   registerDownloadsStoreManifest,
-  CURRENT_DOWNLOADS_SCHEMA_VERSION,
 } from '../downloads/download_store';
 import { ProfileStorageFactory } from '../profiles/storage_factory';
 import { storeManifestRegistry } from '../profiles/store_manifest_registry';
@@ -53,7 +52,7 @@ describe('Persistent History and Profile Isolation (Group 4)', () => {
     storageFactory.closeAllHandlesForProfile(profileContext2.id);
     try {
       fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {}
+    } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
   });
 
   describe('4.1 Metadata Store and Profile Isolation', () => {

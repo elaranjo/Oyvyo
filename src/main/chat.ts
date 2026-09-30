@@ -1,10 +1,8 @@
-import { app } from 'electron';
-import path from 'path';
 import { runBrowserTask } from '../core/browser_task_runtime';
 import type { AssistantExecutionDeps } from '../ai/assistant_response';
 import { t } from '../i18n/i18n';
-import { buildSystemPrompt, runAssistantInteraction } from '../ai/assistant_response';
-import { settingsCache, getActiveModelClient } from './settings';
+import { settingsCache } from './settings';
+import type { RustSidecarClient } from '../core/rust_sidecar_client';
 import {
   getActiveTab,
   getMainWindowRef,
@@ -16,14 +14,15 @@ import {
 import type { AgentExtensions } from '../main';
 import type { WebSocketBridge } from '../ai/websocket_bridge';
 import { evaluatePermission, sharedPermissionManager } from '../agents/agent_permissions';
-import { buildAgentContext } from '../agents/context_builder';
 import { isProtectedAuthUrl } from '../security/protected_auth';
 import { syncAgentChatOpenState } from './ipc';
+import { windowContextRegistry } from '../profiles/window_context_registry';
 
 export interface ChatRuntime {
   getExtensions: () => AgentExtensions | null;
   getBridge: () => WebSocketBridge | null;
   appendSessionLog: (entry: Record<string, unknown>) => void;
+  getSidecar?: () => RustSidecarClient | null;
   lockWindow?: () => void;
   unlockWindow?: () => void;
 }
@@ -91,6 +90,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
     if (!tab) {
       return { success: false, error: t('error.no_active_tab', undefined, settingsCache.language as any) };
     }
+    const profileContext = windowContextRegistry.getContextForSender(tab.view.webContents);
     // Tab Sleeper: suspende abas inativas de segundo plano para economizar memória (8 GB RAM)
     suspendInactiveTabs(tab.id);
     if (isProtectedAuthUrl(tab.url)) {
@@ -99,7 +99,6 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
       return { success: false, error };
     }
 
-    const url = tab.url;
     const messageId = createMessageId('user');
     const userMessage: ChatMessage = {
       id: messageId,
@@ -146,6 +145,75 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
       return { success: false };
     };
 
+    // Let the Rust core handle the cheap intent route before touching the page.
+    // If it is still starting or unavailable, the browser path remains usable.
+    const sidecar = chatRuntime.getSidecar?.();
+    if (sidecar?.status.state === 'ready' && sidecar.status.capabilities.includes('agent.intent-routing')) {
+      try {
+        const route = await sidecar.classifyInstruction(text, settingsCache.provider !== 'embedded');
+        chatRuntime.appendSessionLog({ event: 'sidecar-intent-route', route, tabId: tab.id });
+        if (route === 'direct_chat') {
+          const modelClient = settingsCache.provider === 'embedded' ? extensions.embeddedModels : null;
+          const history = tab.messages
+            .filter((message) => message.id !== assistantMessage.id)
+            .slice(-12)
+            .map((message) => ({ role: message.role, content: message.text }));
+          const embedded = settingsCache.provider === 'embedded' ? extensions.embeddedModels : null;
+          embedded?.pinActiveTask();
+          let result;
+          let fallbackNotice = '';
+          try {
+            if (embedded && !await embedded.ensureReady()) return failChat('O modelo local Qwen2.5 0.5B não está pronto. Verifique o download no painel de modelos.');
+            if (settingsCache.provider === 'embedded' && modelClient) result = await modelClient.chat({
+              messages: [
+                { role: 'system', content: 'You are Oyvyo, a helpful browser assistant. Answer conversational requests directly and do not claim to have changed the current page.' },
+                ...history,
+              ],
+              model: settingsCache.models.controller,
+            });
+            else result = { response: await sidecar.planWithProvider(settingsCache.provider as 'ollama' | 'anthropic' | 'gemini', settingsCache.models.controller, [
+              { role: 'system', content: 'You are Oyvyo, a helpful browser assistant. Answer conversational requests directly and do not claim to have changed the current page.' },
+              ...history,
+            ], { endpoint: settingsCache.provider === 'ollama' ? settingsCache.ollamaUrl : undefined }) };
+          } catch (error) {
+            if (embedded) return failChat(error instanceof Error ? error.message : String(error));
+            const localReasoning = extensions.embeddedModels;
+            localReasoning.pinActiveTask();
+            try {
+              if (!await localReasoning.ensureReady()) throw new Error('O modelo local Qwen2.5 0.5B não está pronto.');
+              result = await localReasoning.chat({
+                messages: [
+                  { role: 'system', content: 'You are Oyvyo, a helpful browser assistant. Answer conversational requests directly and do not claim to have changed the current page.' },
+                  ...history,
+                ],
+                model: 'qwen2.5-0.5b',
+              });
+              fallbackNotice = `O provider ${settingsCache.provider} está indisponível; respondi com o Qwen local.\n\n`;
+              chatRuntime.appendSessionLog({ event: 'provider-fallback-local', provider: settingsCache.provider, model: 'qwen2.5-0.5b', tabId: tab.id });
+            } catch (fallbackError) {
+              return failChat(fallbackError instanceof Error ? fallbackError.message : 'O provider e o modelo local estão indisponíveis.');
+            } finally {
+              localReasoning.unpinActiveTask();
+            }
+          } finally {
+            embedded?.unpinActiveTask();
+          }
+          assistantMessage.text = `${fallbackNotice}${result.response}`;
+          assistantMessage.success = true;
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('tab-messages-updated', { tabId: tab.id, messages: tab.messages });
+          }
+          getBridge()?.broadcast({ type: 'chat', id: assistantMessage.id, text: assistantMessage.text, success: true });
+          chatRuntime.appendSessionLog({ event: 'chat', role: 'assistant', text: assistantMessage.text, tabId: tab.id });
+          return { success: true };
+        }
+      } catch (error) {
+        // The sidecar is advisory for this fast route. A failed/late request
+        // must not prevent the existing browser automation path from running.
+        console.warn('[Chat] Rust intent route unavailable; continuing with page interaction:', error);
+      }
+    }
+
     // Garantir que o browserManager está conectado à aba ativa
     const manager = extensions?.browserManager ?? null;
     automationManager = manager;
@@ -159,131 +227,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
       return failChat('Interação cancelada pelo usuário.');
     }
 
-    const legacyRuntime = process.env.OYVYO_AGENT_RUNTIME_LEGACY === 'true';
-    let prompt = text;
-    if (legacyRuntime) {
-    // Verificar se o usuário solicitou explicitamente análise visual/gráfico/imagem
-    const userWantsVision = /\b(imagem|foto|gráfico|grafico|figura|canvas|desenho|print|printscreen|screenshot|leia a imagem)\b/i.test(text);
-
-    let pageContext = `URL atual: ${url}\n`;
-
-    // Rota Primária: DOM Scraping e Entendimento Semântico Ultra-rápido (~15ms)
-    let pageUnderstanding = null;
-    let markedElements: any[] = [];
-    const vp = (extensions?.actionAgent as any)?.visualPerception ?? (extensions?.localModels as any)?.visualPerception;
-    if (!userWantsVision && extensions.pageUnderstanding) {
-      try {
-        pageUnderstanding = await extensions.pageUnderstanding.capture();
-        if (vp && typeof vp.markInteractiveElements === 'function') {
-          markedElements = await vp.markInteractiveElements({ renderMarkers: false });
-        }
-      } catch (err) {
-        console.warn('[Chat] Falha na extração de DOM semântico; caindo para percepção visual:', err);
-      }
-    }
-
-    const hasRichDom = Boolean(
-      pageUnderstanding && (
-        (pageUnderstanding.fullText && pageUnderstanding.fullText.trim().length > 30) ||
-        (Array.isArray(markedElements) && markedElements.length > 0)
-      )
-    );
-
-    // Rota primária leve e veloz: DOM e controles interativos mapeados por coordenadas
-    if (pageUnderstanding || (Array.isArray(markedElements) && markedElements.length > 0)) {
-      if (pageUnderstanding && extensions.pageUnderstanding) {
-        pageContext += `\n${extensions.pageUnderstanding.toContext(pageUnderstanding)}\n`;
-      }
-      if (Array.isArray(markedElements) && markedElements.length > 0) {
-        pageContext += `\nCONTROLES INTERATIVOS IDENTIFICADOS NA PÁGINA (GROUNDING DIRETO):\nREGRA DE OURO PARA CLIQUES: Use SEMPRE {"type":"clickId","data":{"id":N}} com o ID abaixo para clicar no elemento com precisão:\n`;
-        markedElements.forEach((el: any) => {
-          const markerId = Number.isInteger(el.id) ? el.id : Number(el.text);
-          const rawLabel = (el.text && String(el.text) !== String(markerId) ? el.text : '') || el.ariaLabel || el.placeholder || el.name || '';
-          const label = rawLabel ? ` "${rawLabel.slice(0, 60)}"` : '';
-          const coords = el.location ? ` em (x: ${Math.round(el.location.x + el.location.width / 2)}, y: ${Math.round(el.location.y + el.location.height / 2)})` : (el.center ? ` em (x: ${Math.round(el.center.x)}, y: ${Math.round(el.center.y)})` : '');
-          const kind = el.editable ? 'campo editável' : (el.role === 'button' || el.type === 'button' || el.semanticHint === 'submit' ? 'botão' : (el.role === 'link' || el.type === 'a' ? 'link' : 'controle'));
-          const state = [el.editable ? 'editável' : '', el.disabled ? 'desabilitado' : ''].filter(Boolean).join(', ');
-          const stateStr = state ? ` [${state}]` : '';
-          pageContext += `- [ID ${markerId}] ${kind}${label}${coords}${stateStr}\n`;
-        });
-      }
-    } else if (userWantsVision && extensions.localModels) {
-      // Rota Secundária: Visão Multimodal sob demanda (apenas se o usuário solicitou explicitamente análise de imagem)
-      let pageAnalysis = null;
-      try {
-        if (mainWindow) {
-          assistantMessage.text = t('analyzing.visual', undefined, settingsCache.language as any);
-          mainWindow.webContents.send('tab-messages-updated', {
-            tabId: tab.id,
-            messages: tab.messages,
-          });
-        }
-        pageAnalysis = await extensions.localModels.analyzePageContent();
-        if (cancellationToken.isCancelled) {
-          return failChat('Interação cancelada pelo usuário.');
-        }
-      } catch (error) {
-        console.error('[Chat] Error analyzing visual page content:', error);
-      }
-
-      if (pageAnalysis && (pageAnalysis.description || (pageAnalysis.elements && pageAnalysis.elements.length > 0))) {
-        const visualDescription = pageAnalysis.description
-          .replace(/\b(?:marker|marcador)\s*#?\s*\[?\d+\]?/gi, 'controle visual identificado')
-          .replace(/\b(?:clickId|visual\s*id)\s*[:=]?\s*\d+/gi, 'referência visual');
-        pageContext += `\nBEGIN_VISUAL_PAGE_OBSERVATION\n${visualDescription}\nEND_VISUAL_PAGE_OBSERVATION\n`;
-        pageContext += 'IMPORTANTE: Navegação visual via coordenadas (x, y) de cada controle.\n';
-
-        if (pageAnalysis.elements && pageAnalysis.elements.length > 0) {
-          pageContext += `\nCONTROLES VISUAIS IDENTIFICADOS NA TELA:\n`;
-          pageAnalysis.elements.forEach((el: any) => {
-            const markerId = Number.isInteger(el.id) ? el.id : Number(el.text);
-            const rawLabel = (el.text && String(el.text) !== String(markerId) ? el.text : '') || el.ariaLabel || el.placeholder || el.name || '';
-            const label = rawLabel ? ` "${rawLabel.slice(0, 60)}"` : '';
-            const coords = el.location ? ` em (x: ${Math.round(el.location.x + el.location.width / 2)}, y: ${Math.round(el.location.y + el.location.height / 2)})` : '';
-            const kind = el.editable ? 'campo editável' : (el.role === 'button' || el.type === 'button' || el.semanticHint === 'submit' ? 'botão' : (el.role === 'link' || el.type === 'a' ? 'link' : 'controle'));
-            const state = [el.editable ? 'editável' : '', el.disabled ? 'desabilitado' : ''].filter(Boolean).join(', ');
-            const stateStr = state ? ` [${state}]` : '';
-            pageContext += `- [ID ${markerId}] ${kind}${label}${coords}${stateStr}\n`;
-          });
-        }
-      }
-    }
-
-    // Build chat history for context
-    const history = tab.messages
-      .slice(-6) // Last 6 messages for context
-      // Filter out the current "Thinking" message to avoid confusion in prompt
-      .filter(msg => msg.id !== assistantMessage.id)
-      .map((msg) => ({
-        role: msg.role,
-        content: msg.text,
-      }));
-
-    // Prepare prompt with system instructions and chat history
-    const systemPrompt = buildSystemPrompt();
-    prompt = buildAgentContext({
-      system: systemPrompt,
-      history,
-      page: pageContext,
-      maxChars: 480_000,
-    }).text;
-
-    }
-
-    // Client do provider selecionado nas settings (ollama/anthropic/gemini/embedded)
-    const modelClient = getActiveModelClient();
-    if (legacyRuntime && !modelClient) {
-      return failChat(
-        t('error.provider_not_configured', { provider: settingsCache.provider }, settingsCache.language as any),
-      );
-    }
-    if (legacyRuntime && !settingsCache.models.controller) {
-      return failChat(
-        t('error.model_not_selected', { provider: settingsCache.provider }, settingsCache.language as any),
-      );
-    }
     console.log(`[Chat] Usando provider "${settingsCache.provider}" para processamento`);
-    if (legacyRuntime) console.warn('[Chat] Agent loop compatibility mode enabled');
 
     // Update status to "Planning"
     if (mainWindow) {
@@ -313,9 +257,14 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
           const approved = await sharedPermissionManager.request(command, context);
           return { allowed: approved, reason: approved ? undefined : 'Ação rejeitada ou confirmação expirada.' };
         },
+        requestApproval: async (command, context, metadata) => {
+          const approved = await sharedPermissionManager.request(command, context, metadata);
+          return { approved, reason: approved ? undefined : 'Ação rejeitada ou confirmação expirada.' };
+        },
         browserManager: manager
           ? {
             evaluate: (expression: string) => manager.evaluate(expression),
+            getCurrentTabId: () => manager.getCurrentTabId(),
             waitForStability: () => manager.waitForStability(),
             captureScreenshot: () => manager.captureScreenshot(),
             startPageStateWatcher: () => manager.startPageStateWatcher(),
@@ -326,22 +275,22 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
           }
           : undefined,
       };
+    const embedded = extensions.embeddedModels;
+    embedded.pinActiveTask();
     let interaction;
-    if (legacyRuntime) {
-      interaction = await runAssistantInteraction({ ollamaClient: modelClient!, providerName: settingsCache.provider,
-        prompt, model: settingsCache.models.controller, localModels: extensions.localModels, deps: executionDeps });
-    } else {
-      const embedded = extensions.embeddedModels;
-      embedded.pinActiveTask();
-      try {
-        if (!await embedded.ensureReady()) return failChat('O modelo local Qwen2.5 0.5B não está pronto. Verifique o download no painel de modelos.');
-        interaction = await runBrowserTask({ instruction: text, reasoning: embedded, vision: embedded,
-          planner: settingsCache.provider === 'embedded' ? undefined : modelClient ?? undefined,
-          plannerModel: settingsCache.models.controller, deps: executionDeps,
-          memoryPath: path.join(app.getPath('userData'), 'agent-sessions.sqlite'),
-        });
-      } finally { embedded.unpinActiveTask(); }
-    }
+    try {
+      if (!await embedded.ensureReady()) return failChat('O modelo local Qwen2.5 0.5B não está pronto. Verifique o download no painel de modelos.');
+      if (!profileContext) return failChat('Não foi possível identificar o perfil desta aba com segurança.');
+      interaction = await runBrowserTask({ instruction: text, reasoning: embedded, vision: embedded,
+        browserScope: { profileId: profileContext.id, tabId: tab.id },
+        planner: settingsCache.provider === 'embedded' ? undefined : {
+          provider: settingsCache.provider as 'ollama' | 'anthropic' | 'gemini',
+          endpoint: settingsCache.provider === 'ollama' ? settingsCache.ollamaUrl : undefined,
+        },
+        plannerModel: settingsCache.models.controller, deps: executionDeps,
+        sidecar: chatRuntime.getSidecar?.() ?? undefined,
+      });
+    } finally { embedded.unpinActiveTask(); }
     interactionSuccess = interaction.success;
 
     // Exibir plano de ação no console para debug
@@ -407,7 +356,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
       success: interaction.success,
     });
     if (interaction.mode === 'aborted') {
-      chatRuntime.appendSessionLog({ event: 'chat-aborted', raw: interaction.raw, tabId: tab.id });
+      chatRuntime.appendSessionLog({ event: 'chat-aborted', tabId: tab.id, outcome: 'aborted' });
     }
   } catch (error) {
     const messageText =

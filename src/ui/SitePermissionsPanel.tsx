@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import Icon from './Icon';
 
 
@@ -34,7 +34,7 @@ export const SitePermissionsPanel: React.FC<SitePermissionsPanelProps> = ({
   const [permissions, setPermissions] = useState<Record<string, 'allow-always' | 'deny' | 'default'>>({});
   const [loading, setLoading] = useState(true);
 
-  const loadPermissions = async () => {
+  const loadPermissions = useCallback(async () => {
     try {
       setLoading(true);
       const res = await (window as any).electronBrowser.getSitePermissions(origin, partition);
@@ -50,13 +50,13 @@ export const SitePermissionsPanel: React.FC<SitePermissionsPanelProps> = ({
     } finally {
       setLoading(false);
     }
-  };
+  }, [origin, partition]);
 
   useEffect(() => {
     if (origin) {
       void loadPermissions();
     }
-  }, [origin, partition]);
+  }, [loadPermissions, origin]);
 
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {

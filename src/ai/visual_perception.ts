@@ -13,12 +13,17 @@ export interface MarkedElement {
   inputType?: string;
   role?: string;
   ariaLabel?: string;
+  ariaAutoComplete?: string;
+  ariaExpanded?: boolean;
+  ariaHasPopup?: string;
+  autocomplete?: string;
   semanticHint?: string;
   name?: string;
   placeholder?: string;
   value?: string;
   disabled?: boolean;
   editable?: boolean;
+  readOnly?: boolean;
   text: string;
   xpath: string;
   rect: { x: number; y: number; width: number; height: number };
@@ -172,6 +177,7 @@ export class VisualPerceptionLayer {
           'a[href]', 'button', 'input', 'textarea', 'select', 
           '[role="button"]', '[role="link"]', '[role="checkbox"]', '[role="menuitem"]',
           '[role="tab"]', '[role="switch"]', '[role="option"]', '[role="treeitem"]',
+          '[role="gridcell"]', '[role="listbox"]',
           '[role="textbox"]', '[role="searchbox"]', '[role="combobox"]',
           '[tabindex]:not([tabindex="-1"])',
           '[onclick]', '[contenteditable]:not([contenteditable="false"])', '.btn', '.button',
@@ -390,11 +396,16 @@ export class VisualPerceptionLayer {
             inputType: el.getAttribute && el.getAttribute('type') ? el.getAttribute('type').toLowerCase() : undefined,
             role: el.getAttribute ? el.getAttribute('role') || undefined : undefined,
             ariaLabel: el.getAttribute ? el.getAttribute('aria-label') || undefined : undefined,
+            ariaAutoComplete: el.getAttribute ? el.getAttribute('aria-autocomplete') || undefined : undefined,
+            ariaExpanded: el.hasAttribute && el.hasAttribute('aria-expanded') ? el.getAttribute('aria-expanded') === 'true' : undefined,
+            ariaHasPopup: el.getAttribute ? el.getAttribute('aria-haspopup') || undefined : undefined,
+            autocomplete: el.getAttribute ? el.getAttribute('autocomplete') || undefined : undefined,
             semanticHint: semanticHintOf(el),
             name: el.getAttribute ? el.getAttribute('name') || undefined : undefined,
             placeholder: el.getAttribute ? el.getAttribute('placeholder') || undefined : undefined,
             value: typeof el.value === 'string' && el.value.trim() ? el.value.trim().slice(0, 80) : undefined,
             disabled: Boolean(el.disabled),
+            readOnly: Boolean(el.readOnly || el.hasAttribute('readonly')),
             editable: Boolean(
               (el.tagName === 'TEXTAREA') ||
               (el.tagName === 'INPUT' && !['hidden', 'button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'image', 'range', 'color'].includes((el.getAttribute('type') || '').toLowerCase())) ||

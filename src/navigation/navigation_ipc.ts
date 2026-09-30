@@ -21,9 +21,6 @@ import {
   getActiveTabId,
   getBrowserTabs,
   getMainWindow,
-  goToTabHistoryIndex,
-  notifyTabsList,
-  switchToTab,
 } from '../main/tabs';
 
 function resolveEffectiveSearchProvider(settings?: BrowserDefaultSettings): SearchProvider {

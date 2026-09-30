@@ -83,7 +83,6 @@ export function renderNetErrorHtml(params: Record<string, string>): string {
   const attemptedUrl = params.url ? decodeURIComponent(params.url) : 'sobre:em-branco';
   const category = (params.category as ErrorCategory) || 'network';
   const description = params.desc ? decodeURIComponent(params.desc) : undefined;
-  const token = params.token || '';
 
   const title = getFriendlyErrorTitle(category);
   const detail = getFriendlyErrorDescription(category, attemptedUrl, description);

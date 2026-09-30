@@ -5,7 +5,7 @@ import {
   finishLoop,
   canContinue,
   reconcileStepProgress,
-  SqliteChecklistStore,
+  MemoryChecklistStore,
   executeMacroActionChunk,
   detectStateDrift,
 } from '../agents/agent_loop_runtime';
@@ -88,8 +88,8 @@ describe('agent loop runtime contracts', () => {
     expect(values).toEqual(Array.from({ length: 25 }, (_, index) => index * 2));
   });
 
-  it('persists and restores macro-goal checklist in SqliteChecklistStore', () => {
-    const store = new SqliteChecklistStore(':memory:');
+  it('keeps the TypeScript compatibility checklist in memory; durable task state belongs to Rust', () => {
+    const store = new MemoryChecklistStore();
     const session = 'test-session-1';
     
     expect(store.load(session)).toBeNull();

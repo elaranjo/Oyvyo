@@ -21,18 +21,6 @@ const SENSITIVE_QUERY_PARAMS = new Set([
   'sig',
 ]);
 
-const EXCLUDED_SCHEMES = new Set([
-  'oyvyo:',
-  'chrome:',
-  'devtools:',
-  'about:',
-  'file:',
-  'data:',
-  'javascript:',
-  'blob:',
-  'view-source:',
-]);
-
 export interface SanitizationOptions {
   stripFragment?: boolean;
   stripSensitiveParams?: boolean;

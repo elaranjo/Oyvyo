@@ -51,6 +51,8 @@ contextBridge.exposeInMainWorld('electronBrowser', {
     ipcRenderer.invoke('embedded-model-status', modelId),
   downloadEmbeddedModel: (modelId?: string) =>
     ipcRenderer.invoke('embedded-model-download', modelId),
+  cancelEmbeddedModelDownload: (modelId?: string) =>
+    ipcRenderer.invoke('embedded-model-cancel', modelId),
   onEmbeddedModelProgress: (callback: (data: any) => void) => {
     const handler = (_event: any, data: any) => callback(data);
     ipcRenderer.on('embedded-model-progress', handler);
@@ -63,10 +65,14 @@ contextBridge.exposeInMainWorld('electronBrowser', {
     return () => ipcRenderer.removeListener('laya-progress', handler);
   },
     prepareLaya: () => ipcRenderer.invoke('laya-prepare'),
-    cancelLayaPreparation: () => ipcRenderer.invoke('laya-cancel'),
-    unloadLaya: () => ipcRenderer.invoke('laya-unload'),
 
   // Agent Settings (LLM configuration)
+  getRustSidecarStatus: () => ipcRenderer.invoke('rust-sidecar-status'),
+  onRustSidecarStatus: (callback: (status: { state: string; error?: string; capabilities: string[] }) => void) => {
+    const handler = (_event: any, status: { state: string; error?: string; capabilities: string[] }) => callback(status);
+    ipcRenderer.on('rust-sidecar-status', handler);
+    return () => ipcRenderer.removeListener('rust-sidecar-status', handler);
+  },
   getSettings: () => ipcRenderer.invoke('settings-get'),
   updateSettings: (settings: any) => ipcRenderer.invoke('settings-update', settings),
   setChatOpen: (isOpen: boolean) => ipcRenderer.invoke('agent-chat-open-state', isOpen),
@@ -134,8 +140,13 @@ contextBridge.exposeInMainWorld('electronBrowser', {
     ipcRenderer.on('agent-permission-request', handler);
     return () => ipcRenderer.removeListener('agent-permission-request', handler);
   },
-  resolvePermission: (requestId: string, approved: boolean) =>
-    ipcRenderer.invoke('agent-permission-resolve', { requestId, approved }),
+  onPermissionSettled: (callback: (data: { requestId: string; approved: boolean; reason?: string }) => void) => {
+    const handler = (_event: any, data: { requestId: string; approved: boolean; reason?: string }) => callback(data);
+    ipcRenderer.on('agent-permission-settled', handler);
+    return () => ipcRenderer.removeListener('agent-permission-settled', handler);
+  },
+  resolvePermission: (requestId: string, approved: boolean, reason?: string) =>
+    ipcRenderer.invoke('agent-permission-resolve', { requestId, approved, reason }),
 
   // Site Permissions
   getSitePermissions: (origin: string, partition?: string) =>

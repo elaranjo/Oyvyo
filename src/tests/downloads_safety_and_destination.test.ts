@@ -20,7 +20,7 @@ describe('Destination and File Safety (Group 2)', () => {
   afterEach(() => {
     try {
       fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {}
+    } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
   });
 
   describe('2.1 Filename Sanitization and Directory Containment', () => {

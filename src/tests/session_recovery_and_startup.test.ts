@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
@@ -38,7 +38,7 @@ describe('Startup and Crash Recovery (Group 5)', () => {
     storageFactory.closeAllHandlesForProfile(profileContext1.id);
     try {
       fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {}
+    } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
   });
 
   it('5.1: Startup coordinator restores session through registered provider for restore mode', async () => {
@@ -46,7 +46,7 @@ describe('Startup and Crash Recovery (Group 5)', () => {
     const sessionCoordinator = new SessionCoordinator({
       storageFactory,
       tabRestoreHandler: {
-        openTab: async (url, ctx) => {
+        openTab: async (url) => {
           openedTabs.push(url);
           return 'tab-' + Date.now();
         },

@@ -1,9 +1,8 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import TabBar, { Tab } from './TabBar';
+import type { Tab } from './TabBar';
 import BookmarkBar from './BookmarkBar';
 import { BookmarkManager } from './BookmarkManager';
 import Icon from './Icon';
-import ProfileSelector from './ProfileSelector';
 import { useTranslation } from './i18n';
 import { getActiveTabUrl, shouldSyncActiveTabUrl } from './urlSync';
 import { SitePermissionsPanel } from './SitePermissionsPanel';
@@ -19,7 +18,6 @@ import WindowControls from './WindowControls';
 interface NativeBrowserViewProps {
   onNavigate?: (url: string) => void;
   isLocked?: boolean;
-  cdpConnected?: boolean | null;
   recoverableCrash?: { hasCrash?: boolean; tabCount?: number; windowCount?: number } | null;
   onRestoreCrash?: () => void;
   onDiscardCrash?: () => void;
@@ -39,7 +37,6 @@ interface NavHistoryEntry {
 export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
   onNavigate,
   isLocked,
-  cdpConnected,
   recoverableCrash,
   onRestoreCrash,
   onDiscardCrash,
@@ -417,53 +414,10 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
     }
   };
 
-  const handleHomeClick = async () => {
-    if (isLocked || !window.electronBrowser) return;
-    if (window.electronBrowser.executeNavigationCommand) {
-      await window.electronBrowser.executeNavigationCommand({ command: 'home' });
-    } else {
-      await window.electronBrowser.navigate('https://www.google.com');
-    }
-  };
-
-  const handleToggleDevTools = async () => {
-    if (window.electronBrowser) {
-      await window.electronBrowser.toggleDevTools();
-    }
-  };
-
-  const handleNewTab = async () => {
-    if (isLocked || !window.electronBrowser) return;
-    if (window.electronBrowser) {
-      await window.electronBrowser.createTab();
-    }
-  };
-
   const handleTabClick = async (tabId: string) => {
     if (isLocked || !window.electronBrowser) return;
     if (window.electronBrowser) {
       await window.electronBrowser.switchTab(tabId);
-    }
-  };
-
-  const handleTabClose = async (tabId: string) => {
-    if (isLocked || !window.electronBrowser) return;
-    if (window.electronBrowser) {
-      await window.electronBrowser.closeTab(tabId);
-    }
-  };
-
-  const handleReorderTabs = async (orderedTabIds: string[]) => {
-    // Optimistically update local tabs state
-    const tabMap = new Map(tabs.map((t) => [t.id, t]));
-    const reorderedTabs = orderedTabIds
-      .map((id) => tabMap.get(id))
-      .filter((t): t is Tab => t !== undefined);
-    setTabs(reorderedTabs);
-    tabsRef.current = reorderedTabs;
-
-    if (window.electronBrowser?.reorderTabs) {
-      await window.electronBrowser.reorderTabs(orderedTabIds);
     }
   };
 

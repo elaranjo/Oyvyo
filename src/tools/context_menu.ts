@@ -49,7 +49,7 @@ export function buildNativeContextMenu(
         label: 'Abrir link em aba de fundo',
         enabled: !isAgentControlled,
         click: () => {
-          createTab(linkUrl, undefined, { background: true });
+          createTab(linkUrl);
         },
       })
     );

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { PrivateWindowCoordinator } from '../security/private_window/private_window_coordinator';
 import { SitePermissionStore } from '../permissions/permission_store';
 

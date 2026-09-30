@@ -1,4 +1,3 @@
-import type { Client } from 'chrome-remote-interface';
 import { BrowserManager } from '../core/browser_manager';
 import { HumanInteraction } from '../ai/human_interaction';
 import { AIControl } from '../ai/ai_control_mode';

@@ -20,7 +20,7 @@ describe('Navigation and Omnibox Integration Suite (Tasks 4.1-4.5, 7.1-7.4)', ()
   };
 
   it('preserves unconfirmed typing locally without making remote network requests (Task 3.3, 7.4)', async () => {
-    let remoteCallCount = 0;
+    const remoteCallCount = 0;
 
     // Simulate suggestion service with spy
     const suggestionService = new OmniboxSuggestionService({

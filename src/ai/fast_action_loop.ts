@@ -1,5 +1,5 @@
 import type { ModelClient } from './model_client';
-import type { NativeAction } from '../core/native_core_bridge';
+import type { AgentActionIntent } from '../agents/action_types';
 
 export const FAST_ACTIONS = ['click', 'type', 'scroll', 'navigate', 'visual_ground', 'key', 'select', 'back', 'wait', 'finish'] as const;
 export interface FastActionPayload {
@@ -24,7 +24,7 @@ export const FAST_ACTION_SCHEMA = {
     }, required: ['thought', 'action', 'target_id', 'value'], additionalProperties: false,
   })),
 };
-export function toNativeAction(payload: FastActionPayload): NativeAction {
+export function toAgentAction(payload: FastActionPayload): AgentActionIntent {
   return { actionId: `${Date.now()}-${Math.random().toString(36).slice(2)}`, actionType: payload.action,
     targetId: payload.target_id ?? undefined, value: payload.value ?? undefined, thought: payload.thought };
 }
@@ -44,7 +44,7 @@ Choose the next action using only this observation.`;
   }
 
   public async executeStep(client: ModelClient, model: string, instruction: string, domSummary: string,
-    maxRetries = 2, validate?: (action: NativeAction) => void): Promise<FastActionLoopResult> {
+    maxRetries = 2, validate?: (action: AgentActionIntent) => void): Promise<FastActionLoopResult> {
     const start = Date.now();
     const prompt = this.buildFastPrompt(instruction, domSummary);
     let error = '';
@@ -59,7 +59,7 @@ Choose the next action using only this observation.`;
         if (['click', 'type', 'select'].includes(parsed.action) && parsed.target_id == null) throw new Error('Action requires a current target_id');
         if (parsed.value != null && typeof parsed.value !== 'string') throw new Error('value must be a string');
         if (['type', 'select', 'key', 'navigate', 'visual_ground', 'finish'].includes(parsed.action) && !parsed.value?.trim()) throw new Error('Action requires value');
-        validate?.(toNativeAction(parsed));
+        validate?.(toAgentAction(parsed));
         return { command: parsed, validationSuccess: true, retries: attempt, latencyMs: Date.now() - start };
       } catch (err) { error = err instanceof Error ? err.message : String(err); }
     }

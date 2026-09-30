@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { DownloadCoordinator } from '../downloads/download_coordinator';
 import { DownloadStore, registerDownloadsStoreManifest } from '../downloads/download_store';
 import { ProfileStorageFactory } from '../profiles/storage_factory';
@@ -8,7 +8,6 @@ import {
   sanitizeFilename,
   resolveNonCollidingPath,
   evaluateDownloadDanger,
-  sanitizeDownloadUrl,
 } from '../downloads/safety';
 import fs from 'fs';
 import path from 'path';
@@ -55,44 +54,20 @@ describe('End-to-End Download Gate and Private Lifecycle (Group 6 & Group 7)', (
     storageFactory.closeAllHandlesForProfile(persistentProfile.id);
     try {
       fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {}
+    } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
   });
 
   describe('7.1 & 7.2 Last Private Window Close & Zero Persistence Leakage', () => {
-    it('prompts user and cancels private downloads when user chooses cancel', async () => {
-      let promptCalled = false;
+    it('does not create persistent state when an empty private window closes', async () => {
       const coordinator = new DownloadCoordinator({
         storageFactory,
-        promptPrivateWindowCloseChoice: async (count) => {
-          promptCalled = true;
-          expect(count).toBe(1);
-          return 'cancel';
-        },
       });
-
-      // Add a simulated in-memory private download
-      const privateItem = {
-        id: 'dl-private-active',
-        profileId: privateContext.id,
-        isPrivate: true,
-        url: 'https://secret.example.com/confidential.pdf',
-        origin: 'https://secret.example.com',
-        filename: 'confidential.pdf',
-        savePath: path.join(tmpDir, 'confidential.pdf'),
-        totalBytes: 5000,
-        receivedBytes: 2500,
-        state: 'progressing' as const,
-        dangerType: 'safe' as const,
-        startTime: Date.now(),
-        paused: false,
-        canResume: true,
-      };
 
       // Query initial private items
       const queryBefore = await coordinator.queryDownloads({}, privateContext);
       expect(queryBefore.totalCount).toBe(0);
 
-      // Verify prompt cancellation
+      // There is no active download to prompt about; private state is discarded.
       const outcome = await coordinator.handleLastPrivateWindowClosing('transient:private-test');
       expect(outcome).toBe('cancelled');
 

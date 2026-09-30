@@ -1,24 +1,22 @@
 import fs from 'fs';
 import path from 'path';
-import { app, BrowserWindow, Menu, safeStorage, session } from 'electron';
-import type { Client } from 'chrome-remote-interface';
+import { app, BrowserWindow, Menu, ipcMain, session } from 'electron';
 import { BrowserManager } from './core/browser_manager';
+import { RustSidecarClient } from './core/rust_sidecar_client';
 import { AIControl } from './ai/ai_control_mode';
 import { HumanInteraction } from './ai/human_interaction';
 import { ActionAgent } from './agents/action_agent';
+import { sharedPermissionManager } from './agents/agent_permissions';
 import { WebSocketBridge } from './ai/websocket_bridge';
-import { LocalModels } from './ai/local_models';
-import type { OllamaClient } from './ai/ollama_client';
 
 import { VisualPerceptionLayer } from './ai/visual_perception';
 import { PageUnderstandingService } from './ai/page_understanding_service';
 import { EmbeddedModels } from './ai/embedded_models';
-import { DecisionGate } from './ai/decision_gate';
-import { LayaDecisionClient } from './ai/laya_client';
+import { DEFAULT_DECISION_TIMEOUT_MS, DecisionGate } from './ai/decision_gate';
+import { RustLayaDecisionClient } from './ai/rust_laya_client';
 import { t } from './i18n/i18n';
 import {
   settingsCache,
-  ollamaClient,
   loadMainSettings,
   loadApiKeys,
   applyAgentSettings,
@@ -26,7 +24,6 @@ import {
   broadcastSettings,
   configureModelsOnStartup,
   registerSettingsRuntime,
-  getActiveModelClient,
 } from './main/settings';
 import {
   createTab,
@@ -34,17 +31,15 @@ import {
   closeTab,
   getActiveTab,
   getBrowserTabs,
-  getPanelWidth,
   updateAllTabsBounds,
   registerTabsRuntime,
-  getToolbarHeight,
-  TOOLBAR_HEIGHT,
   handleTabKeyboardShortcut,
   suspendInactiveTabs,
 } from './main/tabs';
 export { suspendInactiveTabs };
 import { handleChatInput, registerChatRuntime } from './main/chat';
 import { registerIpcHandlers } from './main/ipc';
+import { migrateLegacyUserData } from './main/user_data_migration';
 
 import { internalPageRegistry } from './security/internal_page_registry';
 import { isExplicitInsecureDevModeAllowed, createSecureBrowserWindowOptions } from './security/web_content_config';
@@ -97,16 +92,6 @@ if (isExplicitInsecureDevModeAllowed()) {
   app.commandLine.appendSwitch('disable-web-security');
   app.commandLine.appendSwitch('ignore-certificate-errors');
 }
-// Linux: o backend gnome_libsecret do safeStorage devolve uma chave diferente
-// a cada sessão neste ambiente (decryptString falha em toda reinicialização),
-// o que inviabiliza persistir as API keys. "basic" usa uma chave fixa do
-// Chromium — ofuscação local protegida por permissão de arquivo (0600), não
-// criptografia forte, mas estável entre sessões. As chaves seguem fora do
-// renderer e nunca são difundidas via WebSocket.
-if (process.platform === 'linux') {
-  app.commandLine.appendSwitch('password-store', 'basic');
-}
-
 const WS_PORT = Number(process.env.OYVYO_WS_PORT ?? 9424);
 const REMOTE_MODEL_URL = process.env.OYVYO_REMOTE_WS;
 const REMOTE_DEBUG_PORT = 9336;
@@ -123,12 +108,10 @@ export interface AgentExtensions {
   aiControl: AIControl;
   browserManager: BrowserManager;
   humanInteraction: HumanInteraction;
-  ollamaClient: OllamaClient;
-  localModels: LocalModels;
   pageUnderstanding: PageUnderstandingService;
 
   embeddedModels: EmbeddedModels;
-  layaDecisionClient?: LayaDecisionClient;
+  layaDecisionClient?: RustLayaDecisionClient;
   decisionGate: DecisionGate;
   isBusy: boolean;
 }
@@ -150,6 +133,10 @@ export interface AssistantExecutionDeps {
 
 let extensions: AgentExtensions | null = null;
 let mainWindow: BrowserWindow | null = null;
+let rustSidecar: RustSidecarClient | null = null;
+let providerCredentialFingerprint = '';
+let pendingProviderCredentialEnv: Record<string, string | undefined> | undefined;
+let providerCredentialRestartTimer: NodeJS.Timeout | undefined;
 let bridge: WebSocketBridge | null = null;
 
 const browserManager = new BrowserManager({
@@ -262,7 +249,9 @@ export function lockWindowForAgent(): void {
     try {
       mainWindow.setMaximizable(false);
       mainWindow.setFullScreenable(false);
-    } catch {}
+    } catch {
+      // Window may close while agent controls are being changed.
+    }
   }
 }
 
@@ -272,7 +261,9 @@ export function unlockWindowForAgent(): void {
     try {
       mainWindow.setMaximizable(true);
       mainWindow.setFullScreenable(true);
-    } catch {}
+    } catch {
+      // Keep browser controls usable even when the native window state changed.
+    }
   }
 }
 
@@ -304,7 +295,9 @@ async function createMainWindow(): Promise<void> {
   try {
     mainWindow.setMenu(null);
     Menu.setApplicationMenu(null);
-  } catch {}
+  } catch {
+    // The menu API is unavailable during some headless/test startup paths.
+  }
 
   // Emit window maximize / unmaximize state to renderer
   mainWindow.on('maximize', () => {
@@ -318,7 +311,9 @@ async function createMainWindow(): Promise<void> {
   mainWindow.on('enter-html-full-screen', () => {
     try {
       mainWindow?.setFullScreen(false);
-    } catch {}
+    } catch {
+      // The window may already be closing.
+    }
   });
 
   // Increase max listeners to prevent warnings
@@ -403,6 +398,7 @@ async function createMainWindow(): Promise<void> {
   });
 
   mainWindow.on('closed', () => {
+    sharedPermissionManager.cancelAll();
     // Close all tabs
     getBrowserTabs().forEach((_, tabId) => closeTab(tabId));
     getBrowserTabs().clear();
@@ -458,14 +454,11 @@ async function initialiseAgents(): Promise<void> {
   const pageUnderstanding = new PageUnderstandingService(browserManager);
 
   // Inicializar modelos embarcados
-  const embeddedModels = new EmbeddedModels({ requireBundledVisionRuntime: app.isPackaged });
+  const embeddedModels = new EmbeddedModels({ getSidecar: () => rustSidecar });
   // Laya is part of the browser core, not an optional agent-panel model.
   // Construct it with the application services and warm it as soon as the
   // extension graph is available below.
-  const layaDecisionClient = new LayaDecisionClient({
-    cacheDir: path.join(app.getPath('userData'), 'models', 'laya'),
-    onProgress: (event) => {
-      // Registrar log de sessão apenas em transições de estado, não em cada chunk de byte
+  const layaDecisionClient = new RustLayaDecisionClient(() => rustSidecar, (event) => {
       if (event.received === undefined) {
         appendSessionLog({ event: 'laya-lifecycle', ...event });
         console.log(`[Laya] Ciclo de vida: ${event.state}`);
@@ -473,10 +466,14 @@ async function initialiseAgents(): Promise<void> {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('laya-progress', event);
       }
-    },
   });
   const decisionGate = new DecisionGate(layaDecisionClient, {
     mode: settingsCache.laya?.mode ?? 'active',
+    // The pinned ONNX model needs ~0.9 s per warm two-question inference on
+    // the reference Apple Silicon host; 100 ms made every active gate time out.
+    // This remains bounded, and Laya initialization itself is still detached
+    // from browser startup above.
+    timeoutMs: DEFAULT_DECISION_TIMEOUT_MS,
     thresholds: settingsCache.laya ? {
       'pre-execution': settingsCache.laya.thresholds.preExecution,
       'post-observation': settingsCache.laya.thresholds.postObservation,
@@ -485,36 +482,15 @@ async function initialiseAgents(): Promise<void> {
     onEvent: (event) => appendSessionLog({ event: 'laya-decision', ...event }),
   });
 
-  const localModels = new LocalModels({
-    ollamaClient: getActiveModelClient() ?? ollamaClient,
-    browserManager,
-    visualPerception,
-    embeddedModels,
-    models: {
-      perception: settingsCache.models.perception,
-      planning: settingsCache.models.planning,
-    },
-  });
-
   // Re-inicializar ActionAgent com dependências
   actionAgent.visualPerception = visualPerception;
-
-  // Inicializar modelos
-  try {
-    await localModels.initialize();
-  } catch (error) {
-    console.error('[Main] Erro ao inicializar modelos locais:', error);
-  }
-
-  // Reasoning loads on task demand; visual worker loads only with the agent panel.
+  // Qwen loads on task demand; ShowUI loads only when visual grounding is needed.
 
   extensions = {
     actionAgent,
     aiControl,
     browserManager,
     humanInteraction,
-    ollamaClient,
-    localModels,
     pageUnderstanding,
 
     embeddedModels,
@@ -528,7 +504,11 @@ async function initialiseAgents(): Promise<void> {
   // pela lista do Ollama).
   setTimeout(() => {
     if (settingsCache.provider === 'ollama') {
-      configureModelsOnStartup(ollamaClient);
+      configureModelsOnStartup(async () => {
+        const sidecar = rustSidecar;
+        if (!sidecar) throw new Error('Rust sidecar is unavailable');
+        return sidecar.listProviderModels('ollama', settingsCache.ollamaUrl);
+      });
     }
   }, 1000);
 
@@ -555,6 +535,66 @@ let newTabService: NewTabService | null = null;
 
 async function bootstrap(): Promise<void> {
   await app.whenReady();
+
+  const userDataMigration = migrateLegacyUserData(app.getPath('userData'));
+  if (userDataMigration.status === 'partial') {
+    console.warn('[UserDataMigration] Migração de dados ybytu incompleta; o diretório original foi preservado:', userDataMigration.error);
+  } else if (userDataMigration.status === 'migrated') {
+    console.info('[UserDataMigration] Dados existentes preservados no diretório Oyvyo.', {
+      filesCopied: userDataMigration.filesCopied,
+      filesPreserved: userDataMigration.filesPreserved,
+    });
+  }
+
+  // Load encrypted provider credentials before launching the sidecar. Values
+  // are inherited only by that child process; they never enter JSONL requests.
+  loadMainSettings();
+  loadApiKeys();
+  providerCredentialFingerprint = JSON.stringify([
+    settingsCache.apiKey,
+    settingsCache.anthropicApiKey,
+    settingsCache.geminiApiKey,
+  ]);
+
+  // Start the independently packaged Rust process without tying browser startup
+  // to model readiness or sidecar availability.
+  const sidecarPath = process.env.OYVYO_AGENT_BIN || (app.isPackaged
+    ? path.join(process.resourcesPath, 'bin', process.platform === 'win32' ? 'oyvyo-agent.exe' : 'oyvyo-agent')
+    : path.resolve(process.cwd(), 'target/debug', process.platform === 'win32' ? 'oyvyo-agent.exe' : 'oyvyo-agent'));
+  const bundledLlamaServer = app.isPackaged
+    ? path.join(process.resourcesPath, 'bin', 'llama', process.platform === 'win32' ? 'llama-server.exe' : 'llama-server')
+    : path.resolve(process.cwd(), 'build-resources/llama-runtime', process.platform === 'win32' ? 'llama-server.exe' : 'llama-server');
+  const layaRevision = '68f27dfe5a27a54fb2b1fefc432f43f972e90868';
+  const onnxRuntimeName = process.platform === 'win32' ? 'onnxruntime.dll' : process.platform === 'darwin' ? 'libonnxruntime.1.30.0.dylib' : 'libonnxruntime.so.1';
+  const onnxRuntimePath = process.env.OYVYO_ONNXRUNTIME || (app.isPackaged
+    ? path.join(process.resourcesPath, 'bin', 'onnxruntime', onnxRuntimeName)
+    : path.resolve(process.cwd(), 'build-resources/onnxruntime', onnxRuntimeName));
+  rustSidecar = new RustSidecarClient({
+    executablePath: sidecarPath,
+    env: {
+      PATH: process.env.PATH,
+      HOME: process.env.HOME,
+      USERPROFILE: process.env.USERPROFILE,
+      TMPDIR: process.env.TMPDIR,
+      TEMP: process.env.TEMP,
+      TMP: process.env.TMP,
+      SystemRoot: process.env.SystemRoot,
+      OYVYO_MODELS_DIR: path.join(app.getPath('userData'), 'models'),
+      OYVYO_USER_DATA_DIR: app.getPath('userData'),
+      OYVYO_LLAMA_SERVER: process.env.OYVYO_LLAMA_SERVER || bundledLlamaServer,
+      OYVYO_LAYA_MODEL_DIR: path.join(app.getPath('userData'), 'models', 'laya', 'laya-english', layaRevision),
+      OYVYO_ONNXRUNTIME: onnxRuntimePath,
+      OYVYO_OLLAMA_API_KEY: settingsCache.apiKey,
+      OYVYO_ANTHROPIC_API_KEY: settingsCache.anthropicApiKey,
+      OYVYO_GEMINI_API_KEY: settingsCache.geminiApiKey,
+    },
+    onStatus: (status) => {
+      if (status.state === 'error') console.warn('[RustSidecar] Agente Rust indisponível:', status.error);
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('rust-sidecar-status', status);
+    },
+  });
+  ipcMain.handle('rust-sidecar-status', () => rustSidecar?.status ?? { state: 'stopped', capabilities: [] });
+  void rustSidecar.start();
 
   // 1. Verify security prerequisites from restore-browser-security-boundaries
   assertSecurityPrerequisites();
@@ -583,7 +623,19 @@ async function bootstrap(): Promise<void> {
   storeManifestRegistry.lock();
 
   // Initialize history service and session coordinator
-  historyService = new HistoryService({ storageFactory });
+  historyService = new HistoryService({
+    storageFactory,
+    persistence: {
+      read: async (profileId, kind) => {
+        if (!rustSidecar) throw new Error('Rust sidecar is unavailable');
+        return rustSidecar.readProfileStore(profileId, kind);
+      },
+      write: async (profileId, kind, schemaVersion, data) => {
+        if (!rustSidecar) throw new Error('Rust sidecar is unavailable');
+        await rustSidecar.writeProfileStore(profileId, kind, schemaVersion, data);
+      },
+    },
+  });
   sessionCoordinator = new SessionCoordinator({
     tabRestoreHandler: {
       openTab: (url, ctx, activate) => {
@@ -593,6 +645,16 @@ async function bootstrap(): Promise<void> {
       },
     },
     storageFactory,
+    persistence: {
+      read: async (profileId, kind) => {
+        if (!rustSidecar) throw new Error('Rust sidecar is unavailable');
+        return rustSidecar.readProfileStore(profileId, kind);
+      },
+      write: async (profileId, kind, schemaVersion, data) => {
+        if (!rustSidecar) throw new Error('Rust sidecar is unavailable');
+        await rustSidecar.writeProfileStore(profileId, kind, schemaVersion, data);
+      },
+    },
   });
 
   // Initialize bookmarks service and new tab service
@@ -615,7 +677,9 @@ async function bootstrap(): Promise<void> {
       try {
         const settings = await profileSettingsService.getSettings(context);
         effectiveSearch = settings.search?.providers?.find((p) => p.id === settings.search?.defaultProviderId) || settings.search?.providers?.[0];
-      } catch {}
+        } catch {
+          // Use the configured search provider fallback.
+        }
 
       const resolution = resolveOmniboxInput(query, effectiveSearch);
       const targetUrl = resolution.resolvedUrl || query;
@@ -710,7 +774,7 @@ async function bootstrap(): Promise<void> {
       }
       return [];
     },
-    getOpenTabs: async (_ctx) => {
+    getOpenTabs: async () => {
       return Array.from(getBrowserTabs().values()).map((t) => ({
         favicon: t.favicon,
         id: t.id,
@@ -789,6 +853,34 @@ async function bootstrap(): Promise<void> {
   registerSettingsRuntime({
     getExtensions: () => extensions,
     getBridge: () => bridge,
+    onProviderCredentialsChanged: () => {
+      const keys = {
+        OYVYO_OLLAMA_API_KEY: settingsCache.apiKey,
+        OYVYO_ANTHROPIC_API_KEY: settingsCache.anthropicApiKey,
+        OYVYO_GEMINI_API_KEY: settingsCache.geminiApiKey,
+      };
+      const fingerprint = JSON.stringify(Object.values(keys));
+      if (fingerprint === providerCredentialFingerprint) return;
+      providerCredentialFingerprint = fingerprint;
+      pendingProviderCredentialEnv = keys;
+      if (providerCredentialRestartTimer) return;
+      const restartWhenIdle = () => {
+        if (extensions?.isBusy) {
+          providerCredentialRestartTimer = setTimeout(restartWhenIdle, 500);
+          providerCredentialRestartTimer.unref?.();
+          return;
+        }
+        providerCredentialRestartTimer = undefined;
+        const latestCredentials = pendingProviderCredentialEnv;
+        pendingProviderCredentialEnv = undefined;
+        if (latestCredentials) {
+          void rustSidecar?.restartWithEnvironment(latestCredentials).catch((error: unknown) => {
+            console.warn('[RustSidecar] Provider credentials refresh failed:', error instanceof Error ? error.name : 'unknown');
+          });
+        }
+      };
+      restartWhenIdle();
+    },
   });
   registerTabsRuntime({
     getMainWindow: () => mainWindow,
@@ -801,20 +893,12 @@ async function bootstrap(): Promise<void> {
     getExtensions: () => extensions,
     getBridge: () => bridge,
     appendSessionLog,
+    getSidecar: () => rustSidecar,
     lockWindow: lockWindowForAgent,
     unlockWindow: unlockWindowForAgent,
   });
 
-  // Com password-store=basic (Linux), o Electron exige opt-in explícito para
-  // habilitar encryptString/decryptString com a chave fixa do backend basic;
-  // sem isso isEncryptionAvailable() fica false e nada persiste.
-  if (process.platform === 'linux' && typeof safeStorage.setUsePlainTextEncryption === 'function') {
-    safeStorage.setUsePlainTextEncryption(true);
-  }
-
   ensureLogDirectory();
-  loadMainSettings();
-  loadApiKeys();
 
   // Register IPC handlers BEFORE creating the window, so the UI can invoke
   // them (e.g. tab-get-list) as soon as it loads.
@@ -823,6 +907,7 @@ async function bootstrap(): Promise<void> {
     getExtensions: () => extensions,
     getBrowserManager: () => browserManager,
     getHistoryService: () => historyService,
+    getSidecar: () => rustSidecar,
   });
 
 
@@ -878,7 +963,7 @@ async function bootstrap(): Promise<void> {
     }
   } else {
     console.info(
-      '[Main] initVirtualDevices ignorado (aiControlEnabled=false) — robotjs desativado',
+      '[Main] initVirtualDevices ignorado (aiControlEnabled=false) — apenas a automação física via robotjs está desativada; CDP continua disponível',
     );
   }
 
@@ -938,6 +1023,9 @@ async function bootstrap(): Promise<void> {
 }
 
 export async function shutdown(): Promise<void> {
+  await rustSidecar?.stop().catch((error) => {
+    console.warn('[RustSidecar] Falha ao encerrar sidecar:', error);
+  });
   await extensions?.embeddedModels?.unload(true);
   appendSessionLog({ event: 'session-end' });
 

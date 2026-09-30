@@ -138,7 +138,7 @@ describe('tabs reordering and shortcuts', () => {
 
   describe('closedTabsHistory and reopenClosedTab', () => {
     it('saves closed tabs in history and reopens them', () => {
-      const tab1 = createTab('https://example.com/one');
+      createTab('https://example.com/one');
       const tab2 = createTab('https://example.com/two');
       switchToTab(tab2);
 

@@ -4,19 +4,15 @@ import fs from 'fs/promises';
 import path from 'path';
 import { Readable, Transform } from 'stream';
 import { pipeline } from 'stream/promises';
-import type { Laya, ChoiceQuestion as LayaChoiceQuestion, ScoreQuestion as LayaScoreQuestion, NoulQuestion as LayaNoulQuestion } from '@receptron/laya';
 import {
-  type ChoiceQuestion,
   type DecisionClient,
   type DecisionRequest,
   type DecisionResponse,
-  type NoulQuestion,
-  type ScoreQuestion,
 } from './decision_client';
 import { LAYA_ENGLISH_MANIFEST, validateLayaManifest, type LayaArtifact, type LayaModelManifest } from './laya_manifest';
 
 type LayaModule = typeof import('@receptron/laya');
-import type { SystemOneResult, Question } from '@receptron/laya';
+import type { Laya, SystemOneResult, Question, ChoiceQuestion as LayaChoiceQuestion, ScoreQuestion as LayaScoreQuestion, NoulQuestion as LayaNoulQuestion } from '@receptron/laya';
 
 export type LayaLifecycle = 'unavailable' | 'downloading' | 'verifying' | 'loading' | 'ready' | 'unloading' | 'error';
 

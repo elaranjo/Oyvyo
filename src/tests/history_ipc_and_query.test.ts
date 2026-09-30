@@ -6,7 +6,6 @@ import { ProfileStorageFactory } from '../profiles/storage_factory';
 import { storeManifestRegistry } from '../profiles/store_manifest_registry';
 import { createProfileContext } from '../profiles/schemas';
 import { HistoryStore, registerHistoryStoreManifest } from '../history/history_store';
-import { HistoryService } from '../history/history_service';
 
 describe('History Query, Deletion and IPC (Group 3)', () => {
   let tmpDir: string;
@@ -51,7 +50,7 @@ describe('History Query, Deletion and IPC (Group 3)', () => {
     storageFactory.closeAllHandlesForProfile(profileContext2.id);
     try {
       fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {}
+    } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
   });
 
   it('3.1: Supports chronological listing, query search and pagination with cross-profile isolation', async () => {

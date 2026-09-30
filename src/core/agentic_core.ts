@@ -5,12 +5,12 @@
  * - Árvore de acessibilidade e despacho de eventos CDP
  * - Hierarquia de memória em 4 camadas (PageContext, L1, L2, L3)
  * - LLM Gateway unificado com triagem System-1 (Laya)
- * - Integração de alta performance via NativeCoreBridge
+ * - Serviços de domínio usados pelo adaptador durante a migração ao sidecar
  *
  * Mantém a UI React desacoplada, atuando unicamente como view e emissora de comandos.
  */
 
-import { AccessibilityTreeExtractor, type AXNodeSnapshot } from '../ai/accessibility_tree';
+import { AccessibilityTreeExtractor } from '../ai/accessibility_tree';
 import { CdpInputDispatcher } from '../ai/cdp_input';
 import {
   PageContextManager,
@@ -20,7 +20,6 @@ import {
   type PageContext,
 } from '../ai/memory';
 import { LlmGateway, type IntentRouteResult } from '../ai/llm_gateway';
-import { NativeCoreBridge } from './native_core_bridge';
 
 export interface CoreStateSnapshot {
   activeTaskId?: string;
@@ -28,7 +27,6 @@ export interface CoreStateSnapshot {
   activeProvider: string;
   openTabsCount: number;
   memoryL3Size: number;
-  nativeBridgeActive: boolean;
 }
 
 export interface InstructionExecutionResult {
@@ -151,7 +149,6 @@ export class AgenticCore {
       activeProvider: this.gateway.getActiveProviderName(),
       openTabsCount: this.pageContext.size,
       memoryL3Size: this.semanticMemory.size,
-      nativeBridgeActive: NativeCoreBridge.isNativeAvailable(),
     };
   }
 

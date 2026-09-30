@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { LlmGateway } from '../ai/llm_gateway';
-import type { ModelClient, ModelResult } from '../ai/model_client';
+import type { ModelClient } from '../ai/model_client';
 
 describe('LlmGateway', () => {
   let gateway: LlmGateway;
@@ -11,7 +11,7 @@ describe('LlmGateway', () => {
     mockEmbeddedClient = {
       chat: vi.fn().mockResolvedValue({ response: 'Resposta local do Qwen' }),
       generate: vi.fn().mockResolvedValue({ response: 'Texto gerado local' }),
-      listModels: vi.fn().mockResolvedValue(['qwen3-vl-2b']),
+      listModels: vi.fn().mockResolvedValue(['qwen2.5:7b']),
     };
 
     mockCloudClient = {

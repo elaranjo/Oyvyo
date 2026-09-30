@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 import { AccessibilityTreeExtractor, ACTIONABLE_ROLES } from '../ai/accessibility_tree';
-import { NativeCoreBridge } from '../core/native_core_bridge';
 
 describe('AccessibilityTreeExtractor', () => {
   it('identifies actionable roles correctly', () => {
@@ -107,7 +106,7 @@ describe('AccessibilityTreeExtractor', () => {
     expect(foundLink?.center).toEqual({ x: 70, y: 60 });
   });
 
-  it('ranks nodes semantically via NativeCoreBridge / fast ranking in <10ms', () => {
+  it('ranks nodes semantically in TypeScript for Electron accessibility targets', () => {
     const extractor = new AccessibilityTreeExtractor();
     const mockNodes = [
       {
@@ -138,7 +137,7 @@ describe('AccessibilityTreeExtractor', () => {
     const ranked = extractor.rankNodesByQuery(mockNodes, 'submit button', 3, 0.2);
     const duration = performance.now() - start;
 
-    expect(duration).toBeLessThan(15); // sub-15ms steady state
+    expect(duration).toBeLessThan(15);
     expect(ranked.length).toBeGreaterThan(0);
     expect(ranked[0].node.nodeId).toBe('btn-submit');
     expect(ranked[0].score).toBeGreaterThan(0.6);

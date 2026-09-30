@@ -140,6 +140,7 @@ describe('Fast Hybrid Decision Engine - End-to-End Benchmark', () => {
     // 4. Assertions & Performance Constraints
     expect(chunkResult.success).toBe(true);
     expect(chunkResult.executedCount).toBe(4);
+    expect(chunkDuration).toBeLessThan(200);
     expect(executedActions).toHaveLength(4);
 
     // Verify each decision/grounding step completed in under 50ms

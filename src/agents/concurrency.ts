@@ -3,7 +3,7 @@ export async function runWithConcurrency<T, R>(items: T[], worker: (item: T, ind
   const results = new Array<R>(items.length);
   let next = 0;
   const run = async (): Promise<void> => {
-    while (true) {
+    while (next < items.length) {
       const index = next++;
       if (index >= items.length) return;
       results[index] = await worker(items[index], index);

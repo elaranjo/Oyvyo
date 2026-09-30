@@ -1,10 +1,11 @@
-import { ipcMain, dialog } from 'electron';
+import { ipcMain } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { t } from '../i18n/i18n';
 import type { ModelProvider } from '../ai/model_client';
-import { detectBrowsers, importBrowserData, importAndPersistBrowserData, BrowserProfile } from '../browserImporter';
+import { detectBrowsers, importAndPersistBrowserData, BrowserProfile } from '../browserImporter';
 import { windowContextRegistry } from '../profiles/window_context_registry';
-import { settingsCache, getClientForProvider, getSettingsCache, applyAgentSettings, coerceSettings } from './settings';
+import { settingsCache, getSettingsCache, applyAgentSettings, coerceSettings } from './settings';
+import type { RustSidecarClient } from '../core/rust_sidecar_client';
 import { handleChatInput, abortCurrentChat } from './chat';
 import {
   createTab,
@@ -19,11 +20,8 @@ import {
   switchPreviousTab,
   switchToTabIndex,
   setPanelWidth,
-  getPanelWidth,
   updateAllTabsBounds,
-  getToolbarHeight,
   setToolbarHeight,
-  TOOLBAR_HEIGHT,
   setCanvasBounds,
   getTabNavigationState,
   goToTabHistoryIndex,
@@ -39,6 +37,7 @@ export interface IpcDeps {
   getExtensions: () => AgentExtensions | null;
   getBrowserManager?: () => any;
   getHistoryService?: () => any;
+  getSidecar?: () => RustSidecarClient | null;
 }
 
 
@@ -53,7 +52,6 @@ export function syncAgentChatOpenState(isOpen: boolean, extensions?: AgentExtens
   const ext = extensions ?? currentGetExtensions?.() ?? null;
   if (ext) {
     ext.embeddedModels?.setChatOpen(isOpen);
-    ext.localModels?.setChatOpen?.(isOpen);
     ext.layaDecisionClient?.setChatOpen?.(isOpen);
   }
   if (isOpen && activeChatCooldownTimer) {
@@ -66,10 +64,11 @@ export function syncAgentChatOpenState(isOpen: boolean, extensions?: AgentExtens
 export function registerIpcHandlers(deps: IpcDeps): void {
   const { getMainWindow, getExtensions, getBrowserManager } = deps;
   currentGetExtensions = getExtensions;
-  const permissionDialogs = new Map<string, AbortController>();
-  sharedPermissionManager.setSettledHandler(id => {
-    permissionDialogs.get(id)?.abort();
-    permissionDialogs.delete(id);
+  sharedPermissionManager.setSettledHandler((id, approved, reason) => {
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('agent-permission-settled', { requestId: id, approved, reason });
+    }
   });
   sharedPermissionManager.setRequestHandler(request => {
     const win = getMainWindow();
@@ -77,16 +76,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       sharedPermissionManager.resolve(request.id, false);
       return;
     }
-    const controller = new AbortController();
-    permissionDialogs.set(request.id, controller);
-    void dialog.showMessageBox(win, {
-      type: 'question', title: 'Autorizar ação do agente',
-      message: 'O agente precisa da sua confirmação para continuar.',
-      detail: request.description,
-      buttons: ['Recusar', 'Permitir esta ação'], defaultId: 0, cancelId: 0,
-      noLink: true, signal: controller.signal,
-    }).then(result => sharedPermissionManager.resolve(request.id, result.response === 1))
-      .catch(() => sharedPermissionManager.resolve(request.id, false));
+    win.webContents.send('agent-permission-request', request);
   });
 
   // IPC handlers for tab management
@@ -199,45 +189,42 @@ export function registerIpcHandlers(deps: IpcDeps): void {
 
   // IPC handlers for tab-specific chat
   ipcMain.handle('ollama-list-models', async () => {
-    const extensions = getExtensions();
-    if (!extensions?.ollamaClient) {
-      return { success: false, error: t('error.ollama_client_not_initialized', undefined, settingsCache.language as any) };
-    }
     try {
-      const models = await extensions.ollamaClient.listModels();
+      const sidecar = deps.getSidecar?.();
+      if (!sidecar) throw new Error('Rust sidecar is unavailable');
+      const models = await sidecar.listProviderModels('ollama', settingsCache.ollamaUrl);
       return { success: true, models };
     } catch (error) {
-      return { success: false, error: String(error) };
+      return { success: false, error: error instanceof Error ? error.message : 'Provider model listing failed' };
     }
   });
 
   // Modelos do provider ativo — sempre dinâmico via listModels() do provider.
   ipcMain.handle('provider-list-models', async (_event, provider?: ModelProvider) => {
     const target = provider ?? settingsCache.provider;
-    const client = getClientForProvider(target);
-    if (!client) {
-      return {
-        success: false,
-        provider: target,
-        error: t('error.provider_not_configured', { provider: target }, settingsCache.language as any),
-      };
-    }
     try {
-      const models = typeof client.listModels === 'function' ? await client.listModels() : [];
+      if (target === 'embedded') {
+        const embedded = getExtensions()?.embeddedModels;
+        if (!embedded) throw new Error(t('error.provider_not_configured', { provider: target }, settingsCache.language as any));
+        return { success: true, provider: target, models: await embedded.listModels() };
+      }
+      const sidecar = deps.getSidecar?.();
+      if (!sidecar) throw new Error('Rust sidecar is unavailable');
+      const models = await sidecar.listProviderModels(target, target === 'ollama' ? settingsCache.ollamaUrl : undefined);
       return { success: true, provider: target, models };
     } catch (error) {
-      return { success: false, provider: target, error: String(error) };
+      return { success: false, provider: target, error: error instanceof Error ? error.message : 'Provider model listing failed' };
     }
   });
 
-  // Status e download do modelo de visão embarcado (ShowUI-2B / Qwen3-VL)
+  // Status e download dos modelos embarcados de reasoning e visão.
   ipcMain.handle('embedded-model-status', async (_event, modelId: string = 'showui-2b') => {
     const ext = getExtensions();
     const embedded = ext?.embeddedModels;
     if (!embedded) {
       return { status: 'missing', available: false };
     }
-    const status = embedded.getModelStatus(modelId);
+    const status = await embedded.getVerifiedModelStatus(modelId, true);
     const lastProgress = embedded.getLastProgress?.(modelId);
     return { status, available: true, progress: lastProgress };
   });
@@ -264,14 +251,25 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       }
     });
     const success = await embedded.downloadModel(config);
-    return { success };
+    return { success, status: await embedded.getVerifiedModelStatus(modelId) };
+  });
+
+  ipcMain.handle('embedded-model-cancel', async (_event, modelId: string = 'showui-2b') => {
+    const embedded = getExtensions()?.embeddedModels;
+    if (!embedded) return { success: false, error: 'Embedded models not initialized' };
+    try {
+      await embedded.cancelDownload(modelId);
+      return { success: true, status: await embedded.getVerifiedModelStatus(modelId, true) };
+    } catch (error) {
+      return { success: false, error: String(error) };
+    }
   });
 
   ipcMain.handle('laya-status', async (event) => {
     const mainWindow = getMainWindow();
     if (!mainWindow || !validateIpcSender(event.sender, mainWindow.webContents.id)) return { success: false, error: 'UNAUTHORIZED_SENDER' };
     const laya = getExtensions()?.layaDecisionClient;
-    return laya ? { success: true, state: laya.lifecycle, model: laya.model, version: laya.version } : { success: true, state: 'unavailable' };
+    return laya ? { success: true, state: laya.lifecycle, model: laya.model, version: laya.version, progress: laya.progress } : { success: true, state: 'unavailable' };
   });
 
   ipcMain.handle('laya-prepare', async (event) => {
@@ -280,22 +278,6 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     const laya = getExtensions()?.layaDecisionClient;
     if (!laya) return { success: false, state: 'unavailable', error: 'Laya is disabled' };
     return laya.prepare();
-  });
-
-  ipcMain.handle('laya-cancel', async (event) => {
-    const mainWindow = getMainWindow();
-    if (!mainWindow || !validateIpcSender(event.sender, mainWindow.webContents.id)) return { success: false, error: 'UNAUTHORIZED_SENDER' };
-    getExtensions()?.layaDecisionClient?.cancelPrepare();
-    return { success: true };
-  });
-
-  ipcMain.handle('laya-unload', async (event) => {
-    const mainWindow = getMainWindow();
-    if (!mainWindow || !validateIpcSender(event.sender, mainWindow.webContents.id)) return { success: false, state: 'unavailable', error: 'UNAUTHORIZED_SENDER' };
-    const laya = getExtensions()?.layaDecisionClient;
-    if (!laya) return { success: true, state: 'unavailable' };
-    await laya.unload();
-    return { success: true, state: laya.lifecycle };
   });
 
   ipcMain.handle('agent-chat-open-state', async (event, isOpen: boolean) => {
@@ -499,13 +481,23 @@ export function registerIpcHandlers(deps: IpcDeps): void {
 
   ipcMain.handle('browser-import-data', async (event, profile: BrowserProfile) => {
     try {
+      if (!profile || typeof profile !== 'object' || typeof profile.browser !== 'string' ||
+          typeof profile.profileName !== 'string' || typeof profile.profilePath !== 'string') {
+        return { success: false, error: 'INVALID_PROFILE' };
+      }
+      const detectedProfile = detectBrowsers().find((candidate) =>
+        candidate.browser === profile.browser &&
+        candidate.profileName === profile.profileName &&
+        candidate.profilePath === profile.profilePath,
+      );
+      if (!detectedProfile) return { success: false, error: 'PROFILE_NOT_AVAILABLE' };
       let historyStore;
       const hs = deps.getHistoryService?.();
       const context = windowContextRegistry.getContextForSender(event.sender);
       if (hs && context) {
         historyStore = await hs.getStoreForProfile(context);
       }
-      const data = await importAndPersistBrowserData(profile, historyStore);
+      const data = await importAndPersistBrowserData(detectedProfile, historyStore, deps.getSidecar?.());
       return { success: true, data };
     } catch (error) {
       console.error('[BrowserImport] Error importing data:', error);
@@ -561,11 +553,12 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     };
   });
 
-  ipcMain.handle('agent-permission-resolve', async (event, payload: { requestId?: string; approved?: boolean }) => {
+  ipcMain.handle('agent-permission-resolve', async (event, payload: { requestId?: string; approved?: boolean; reason?: string }) => {
     const win = getMainWindow();
     if (!win || !validateIpcSender(event.sender, win.webContents.id)) return { success: false };
     if (!payload?.requestId || typeof payload.approved !== 'boolean') return { success: false };
-    return { success: sharedPermissionManager.resolve(payload.requestId, payload.approved) };
+    const reason = typeof payload.reason === 'string' ? payload.reason.slice(0, 256) : undefined;
+    return { success: sharedPermissionManager.resolve(payload.requestId, payload.approved, reason) };
   });
 
   // Window Control Handlers (Windows & Linux embedded titlebar buttons)

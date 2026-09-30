@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const {
-  mockIsDestroyedWin,
   mockMainWindow,
   mockApp,
   mockSafeStorage,
@@ -40,7 +39,6 @@ const {
   const isDestroyedWin = vi.fn(() => false);
 
   return {
-    mockIsDestroyedWin: isDestroyedWin,
     mockMainWindow: {
       webContents: { id: 1, send: vi.fn(), on: vi.fn(), isDestroyed: () => false },
       addBrowserView: vi.fn(),
@@ -131,7 +129,7 @@ describe('Navigation Snapshot and Tab Events (Tasks 2.1, 2.2, 2.3, 2.4, 2.5)', (
   });
 
   it('does not attach BrowserManager merely because the user switched tabs', () => {
-    const tab1 = createTab('https://tab1.com');
+    createTab('https://tab1.com');
     const tab2 = createTab('https://tab2.com');
 
     switchToTab(tab2);

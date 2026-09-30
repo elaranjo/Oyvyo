@@ -5,7 +5,6 @@ import type { DefaultBrowserCheckResult, DefaultBrowserRequestResult } from './p
 import type { ProfileDeletionResult } from './profiles/profile_deletion_coordinator';
 import type {
     DownloadItemRecord,
-    DownloadState,
     DownloadCommand,
     DownloadQueryOptions,
     DownloadQueryResult,
@@ -53,9 +52,12 @@ declare global {
             detectBrowsers: () => Promise<{ success: boolean; browsers?: any[] }>;
             importBrowserData: (profile: any) => Promise<{ success: boolean; data?: any; error?: string }>;
             listProviderModels: (provider?: string) => Promise<{ success: boolean; provider?: string; models?: any[]; error?: string }>;
-            getEmbeddedModelStatus?: (modelId?: string) => Promise<{ available: boolean; status: 'installed' | 'missing' | 'partial' }>;
-            downloadEmbeddedModel?: (modelId?: string) => Promise<{ success: boolean }>;
+            getEmbeddedModelStatus?: (modelId?: string) => Promise<{ available: boolean; status: 'installed' | 'missing' | 'partial' | 'downloading' | 'verifying' | 'error' }>;
+            downloadEmbeddedModel?: (modelId?: string) => Promise<{ success: boolean; status?: 'installed' | 'missing' | 'partial' | 'downloading' | 'verifying' | 'error' }>;
+            cancelEmbeddedModelDownload?: (modelId?: string) => Promise<{ success: boolean; status?: 'installed' | 'missing' | 'partial' | 'downloading' | 'verifying' | 'error'; error?: string }>;
             onEmbeddedModelProgress?: (callback: (data: { percentage: number; status: string }) => void) => () => void;
+            getRustSidecarStatus?: () => Promise<{ state: string; error?: string; capabilities: string[] }>;
+            onRustSidecarStatus?: (callback: (status: { state: string; error?: string; capabilities: string[] }) => void) => () => void;
             getSettings: () => Promise<{ success: boolean; settings?: any; error?: string }>;
             updateSettings: (settings: any) => Promise<{ success: boolean; settings?: any; error?: string }>;
             setChatOpen?: (isOpen: boolean) => Promise<{ success: boolean }>;
@@ -84,7 +86,8 @@ declare global {
             onAgentStatus: (callback: (data: { busy?: boolean; mode?: string; lastAction?: string; progress?: { type?: string; phase?: string } }) => void) => () => void;
             onCdpStatus: (callback: (data: { connected: boolean }) => void) => () => void;
             onPermissionRequest: (callback: (data: any) => void) => () => void;
-            resolvePermission: (requestId: string, approved: boolean) => Promise<{ success: boolean }>;
+            onPermissionSettled: (callback: (data: { requestId: string; approved: boolean; reason?: string }) => void) => () => void;
+            resolvePermission: (requestId: string, approved: boolean, reason?: string) => Promise<{ success: boolean }>;
 
             // Site Permissions & Privacy Controls
             getSitePermissions?: (origin: string, partition?: string) => Promise<{ success: boolean; permissions?: any[]; error?: string }>;

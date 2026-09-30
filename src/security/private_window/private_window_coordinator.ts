@@ -183,7 +183,9 @@ export class PrivateWindowCoordinator {
         if (typeof privSession.clearStorageData === 'function') {
           await privSession.clearStorageData();
         }
-      } catch {}
+      } catch {
+        // Clearing private storage is best effort during shutdown.
+      }
     }
 
     this.activeDownloads.clear();

@@ -1,11 +1,9 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   DownloadState,
-  DownloadCommand,
   isValidDownloadTransition,
   isCommandAllowedForState,
   isTerminalDownloadState,
-  ALLOWED_TRANSITIONS,
 } from '../downloads/types';
 import { DownloadCoordinator } from '../downloads/download_coordinator';
 import { ProfileStorageFactory } from '../profiles/storage_factory';
@@ -58,7 +56,7 @@ describe('Download Domain and State Machine (Group 1 & Group 3)', () => {
     storageFactory.closeAllHandlesForProfile(profileContext2.id);
     try {
       fs.rmSync(tmpDir, { recursive: true, force: true });
-    } catch {}
+    } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
   });
 
   describe('1.1 Profile Isolation and Zero Duplicate Settings', () => {
@@ -161,9 +159,9 @@ describe('Download Domain and State Machine (Group 1 & Group 3)', () => {
   describe('1.3 & 1.4 Session Will-Download Attachment and Event Handling', () => {
     it('attaches and detaches sessions without duplicate registrations', () => {
       const coordinator = new DownloadCoordinator({ storageFactory });
-      const listeners: Record<string, Function[]> = {};
+      const listeners: Record<string, Array<(...args: unknown[]) => void>> = {};
       const mockSession = {
-        on: (event: string, fn: Function) => {
+        on: (event: string, fn: (...args: unknown[]) => void) => {
           listeners[event] = listeners[event] || [];
           listeners[event].push(fn);
         },

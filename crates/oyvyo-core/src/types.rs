@@ -1,9 +1,7 @@
-use napi_derive::napi;
 use serde::{Deserialize, Serialize};
 
 /// Coordenadas matemáticas exatas no layout da página
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
-#[napi(object)]
 pub struct BoundingBox {
     pub x: f64,
     pub y: f64,
@@ -28,7 +26,6 @@ impl BoundingBox {
 
 /// Nó do DOM / AXTree normalizado com ID numérico e coordenadas
 #[derive(Serialize, Deserialize, Debug, Clone)]
-#[napi(object)]
 pub struct DOMNodePayload {
     pub target_id: u32,
     pub node_id: String,
@@ -42,8 +39,9 @@ pub struct DOMNodePayload {
 
 /// Ação atômica gerada pelo modelo local de raciocínio ou nuvem
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
-#[napi(object)]
+#[serde(deny_unknown_fields)]
 pub struct AgentActionCommand {
+    #[serde(default)]
     pub action_id: String,
     pub action_type: String, // "click", "type", "scroll", "navigate", "visual_ground", "finish"
     pub target_id: Option<u32>,
@@ -53,9 +51,8 @@ pub struct AgentActionCommand {
     pub thought: Option<String>,
 }
 
-/// Snapshot do estado do agente exposto para NAPI-rs
+/// Snapshot do estado do agente exposto pelo protocolo do sidecar.
 #[derive(Serialize, Deserialize, Debug, Clone)]
-#[napi(object)]
 pub struct AgentRuntimeState {
     pub task_id: String,
     pub status: String, // "Idle", "Planning", "Executing", "WaitingApproval", "Paused", "Completed", "Failed"

@@ -9,6 +9,20 @@ pub struct StepMemoryRecord {
     pub action: AgentActionCommand,
     pub result_summary: String,
     pub timestamp_ms: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provenance: Option<ActionProvenance>,
+}
+
+/// Safe correlation data for diagnosing/replaying a decision without saving a page snapshot.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ActionProvenance {
+    pub observation_generation: u64,
+    pub observed_at_ms: u64,
+    pub observation_sha256: String,
+    pub risk: String,
+    pub authorization: String,
+    pub successful: bool,
+    pub resulting_origin: String,
 }
 
 pub struct WorkingMemoryL1 {
@@ -64,6 +78,7 @@ impl SessionMemoryL2 {
         self.conn.execute(
             "CREATE TABLE IF NOT EXISTS session_checkpoints (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                profile_id TEXT NOT NULL DEFAULT 'legacy',
                 session_id TEXT NOT NULL,
                 url TEXT NOT NULL,
                 title TEXT,
@@ -72,22 +87,49 @@ impl SessionMemoryL2 {
             )",
             [],
         )?;
+        let mut columns = self
+            .conn
+            .prepare("PRAGMA table_info(session_checkpoints)")?;
+        let has_profile_id = columns
+            .query_map([], |row| row.get::<_, String>(1))?
+            .collect::<SqlResult<Vec<_>>>()?
+            .iter()
+            .any(|name| name == "profile_id");
+        drop(columns);
+        if !has_profile_id {
+            self.conn.execute(
+                "ALTER TABLE session_checkpoints ADD COLUMN profile_id TEXT NOT NULL DEFAULT 'legacy'",
+                [],
+            )?;
+        }
+        self.conn.busy_timeout(std::time::Duration::from_secs(3))?;
         Ok(())
     }
 
-    pub fn save_checkpoint(&self, session_id: &str, url: &str, title: &str, summary: &str) -> SqlResult<i64> {
+    pub fn save_checkpoint(
+        &self,
+        profile_id: &str,
+        session_id: &str,
+        url: &str,
+        title: &str,
+        summary: &str,
+    ) -> SqlResult<i64> {
         self.conn.execute(
-            "INSERT INTO session_checkpoints (session_id, url, title, summary) VALUES (?1, ?2, ?3, ?4)",
-            params![session_id, url, title, summary],
+            "INSERT INTO session_checkpoints (profile_id, session_id, url, title, summary) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![profile_id, session_id, url, title, summary],
         )?;
         Ok(self.conn.last_insert_rowid())
     }
 
-    pub fn get_checkpoints(&self, session_id: &str) -> SqlResult<Vec<(String, String, String)>> {
+    pub fn get_checkpoints(
+        &self,
+        profile_id: &str,
+        session_id: &str,
+    ) -> SqlResult<Vec<(String, String, String)>> {
         let mut stmt = self.conn.prepare(
-            "SELECT url, title, summary FROM session_checkpoints WHERE session_id = ?1 ORDER BY id DESC",
+            "SELECT url, title, summary FROM session_checkpoints WHERE profile_id = ?1 AND session_id = ?2 ORDER BY id DESC",
         )?;
-        let rows = stmt.query_map(params![session_id], |row| {
+        let rows = stmt.query_map(params![profile_id, session_id], |row| {
             Ok((row.get(0)?, row.get(1)?, row.get(2)?))
         })?;
 
@@ -116,7 +158,12 @@ impl SemanticMemoryL3 {
         Self { facts: Vec::new() }
     }
 
-    pub fn store(&mut self, key: impl Into<String>, value: impl Into<String>, category: impl Into<String>) {
+    pub fn store(
+        &mut self,
+        key: impl Into<String>,
+        value: impl Into<String>,
+        category: impl Into<String>,
+    ) {
         let key_str = key.into();
         self.facts.retain(|f| f.key != key_str);
         self.facts.push(SemanticFact {
@@ -130,7 +177,9 @@ impl SemanticMemoryL3 {
         let q_lower = query.to_lowercase();
         self.facts
             .iter()
-            .filter(|f| f.key.to_lowercase().contains(&q_lower) || f.value.to_lowercase().contains(&q_lower))
+            .filter(|f| {
+                f.key.to_lowercase().contains(&q_lower) || f.value.to_lowercase().contains(&q_lower)
+            })
             .collect()
     }
 }
@@ -155,6 +204,7 @@ mod tests {
             },
             result_summary: "Clicked".into(),
             timestamp_ms: 1000,
+            provenance: None,
         });
         l1.push(StepMemoryRecord {
             step_index: 2,
@@ -169,6 +219,7 @@ mod tests {
             },
             result_summary: "Typed".into(),
             timestamp_ms: 1050,
+            provenance: None,
         });
         assert_eq!(l1.get_history().len(), 2);
 
@@ -186,6 +237,7 @@ mod tests {
             },
             result_summary: "Done".into(),
             timestamp_ms: 1100,
+            provenance: None,
         });
 
         assert_eq!(l1.get_history().len(), 2);
@@ -195,11 +247,100 @@ mod tests {
     #[test]
     fn test_session_memory_l2_sqlite() {
         let l2 = SessionMemoryL2::in_memory().unwrap();
-        l2.save_checkpoint("sess_1", "https://google.com", "Google", "Search page").unwrap();
+        l2.save_checkpoint(
+            "profile-a",
+            "sess_1",
+            "https://google.com",
+            "Google",
+            "Search page",
+        )
+        .unwrap();
 
-        let cps = l2.get_checkpoints("sess_1").unwrap();
+        let cps = l2.get_checkpoints("profile-a", "sess_1").unwrap();
         assert_eq!(cps.len(), 1);
         assert_eq!(cps[0].0, "https://google.com");
+        assert!(l2
+            .get_checkpoints("profile-b", "sess_1")
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn profile_scoped_agent_checkpoints_survive_database_reopen() {
+        let path = std::env::temp_dir().join(format!(
+            "oyvyo-agent-memory-{}-{}.sqlite3",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        ));
+        {
+            let storage = SessionMemoryL2::open(path.to_str().unwrap()).unwrap();
+            storage
+                .save_checkpoint(
+                    "profile-a",
+                    "task-a",
+                    "https://example.com",
+                    "click",
+                    "Action succeeded",
+                )
+                .unwrap();
+        }
+        {
+            let storage = SessionMemoryL2::open(path.to_str().unwrap()).unwrap();
+            assert_eq!(
+                storage
+                    .get_checkpoints("profile-a", "task-a")
+                    .unwrap()
+                    .len(),
+                1
+            );
+            assert!(storage
+                .get_checkpoints("profile-b", "task-a")
+                .unwrap()
+                .is_empty());
+        }
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
+    }
+
+    #[test]
+    fn old_agent_checkpoint_schema_is_upgraded_without_dropping_rows() {
+        let path = std::env::temp_dir().join(format!(
+            "oyvyo-agent-memory-legacy-{}-{}.sqlite3",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        ));
+        {
+            let old = Connection::open(&path).unwrap();
+            old.execute_batch(
+                "CREATE TABLE session_checkpoints (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    session_id TEXT NOT NULL,
+                    url TEXT NOT NULL,
+                    title TEXT,
+                    summary TEXT,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                );
+                INSERT INTO session_checkpoints (session_id, url, title, summary)
+                VALUES ('task-old', 'https://legacy.example', 'click', 'Action succeeded');",
+            )
+            .unwrap();
+        }
+        {
+            let migrated = SessionMemoryL2::open(path.to_str().unwrap()).unwrap();
+            let old_rows = migrated.get_checkpoints("legacy", "task-old").unwrap();
+            assert_eq!(old_rows.len(), 1);
+            assert_eq!(old_rows[0].0, "https://legacy.example");
+        }
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
     }
 
     #[test]

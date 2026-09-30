@@ -18,20 +18,29 @@
     "copy:ui": "ts-node src/scripts/copy_ui_assets.ts",
     "generate:icons": "ts-node src/scripts/generate_icons.ts",
     "watch:icons": "ts-node src/scripts/watch_icons.ts",
+    "build:sidecar": "cargo build --manifest-path crates/oyvyo-agent-sidecar/Cargo.toml",
+    "build:sidecar:release": "cargo build --release --manifest-path crates/oyvyo-agent-sidecar/Cargo.toml",
+    "smoke:sidecar": "node src/scripts/smoke_sidecar_protocol.cjs",
+    "smoke:showui": "node src/scripts/smoke_showui_sidecar.cjs",
+    "smoke:models": "node src/scripts/smoke_showui_sidecar.cjs",
+    "smoke:browser": "electron src/scripts/smoke_browser_runtime.cjs",
+    "stage:onnx-runtime": "node src/scripts/stage_onnx_runtime.cjs",
     "build:ui": "npm run copy:ui && esbuild src/ui/index.tsx --bundle --outfile=dist/ui/bundle.js --format=esm --loader:.ts=ts --loader:.tsx=tsx --loader:.css=css --sourcemap",
-    "build:native": "cargo build --manifest-path crates/oyvyo-core/Cargo.toml --release && ts-node src/scripts/copy_native_addon.ts",
     "typecheck": "tsc --noEmit",
-    "build": "npm run clean && npm run build:native && npm run build:ui && tsc -p tsconfig.json && npm run generate:icons",
+    "build": "npm run clean && npm run build:sidecar:release && npm run build:ui && tsc -p tsconfig.build.json && npm run generate:icons",
     "dev:backend": "node src/scripts/dev_backend.cjs",
     "dev:ui": "esbuild src/ui/index.tsx --bundle --outfile=dist/ui/bundle.js --format=esm --loader:.ts=ts --loader:.tsx=tsx --loader:.css=css --sourcemap --watch",
     "dev": "concurrently \"npm:dev:backend\" \"npm:dev:ui\" \"npm:watch:icons\"",
     "start": "electron .",
-    "dist:mac": "npm run build && node src/scripts/stage_vision_runtime.cjs darwin arm64 && electron-builder --mac --arm64 --publish never",
-    "dist:win": "npm run build && node src/scripts/stage_vision_runtime.cjs win32 x64 && electron-builder --win --x64 --publish never",
-    "dist:linux": "npm run build && node src/scripts/stage_vision_runtime.cjs linux x64 && electron-builder --linux --x64 --publish never",
+    "dist:mac": "node src/scripts/assert_release_host.cjs darwin arm64 && npm run build && npm run stage:onnx-runtime -- darwin arm64 && node src/scripts/stage_vision_runtime.cjs darwin arm64 && electron-builder --mac --arm64 --publish never && node src/scripts/verify_packaged_resources.cjs darwin arm64",
+    "dist:win": "node src/scripts/assert_release_host.cjs win32 x64 && npm run build && npm run stage:onnx-runtime -- win32 x64 && node src/scripts/stage_vision_runtime.cjs win32 x64 && electron-builder --win --x64 --publish never && node src/scripts/verify_packaged_resources.cjs win32 x64",
+    "dist:linux": "node src/scripts/assert_release_host.cjs linux x64 && npm run build && npm run stage:onnx-runtime -- linux x64 && node src/scripts/stage_vision_runtime.cjs linux x64 && electron-builder --linux --x64 --publish never && node src/scripts/verify_packaged_resources.cjs linux x64",
+    "package:dir:mac": "node src/scripts/assert_release_host.cjs darwin arm64 && npm run build && npm run stage:onnx-runtime -- darwin arm64 && node src/scripts/stage_vision_runtime.cjs darwin arm64 && electron-builder --mac --arm64 --dir --publish never && node src/scripts/verify_packaged_resources.cjs darwin arm64",
+    "package:dir:win": "node src/scripts/assert_release_host.cjs win32 x64 && npm run build && npm run stage:onnx-runtime -- win32 x64 && node src/scripts/stage_vision_runtime.cjs win32 x64 && electron-builder --win --x64 --dir --publish never && node src/scripts/verify_packaged_resources.cjs win32 x64",
+    "package:dir:linux": "node src/scripts/assert_release_host.cjs linux x64 && npm run build && npm run stage:onnx-runtime -- linux x64 && node src/scripts/stage_vision_runtime.cjs linux x64 && electron-builder --linux --x64 --dir --publish never && node src/scripts/verify_packaged_resources.cjs linux x64",
     "lint": "eslint \"src/**/*.{ts,tsx}\"",
     "test": "vitest run",
-    "predev": "npm run build:native && npm run build:ui"
+    "predev": "npm run build:sidecar && npm run build:ui"
   },
   "build": {
     "appId": "com.oyvyo.browser",
@@ -41,20 +50,33 @@
     },
     "files": [
       "dist/**/*",
-      "package.json",
-      "crates/oyvyo-core/oyvyo-core.node"
+      "package.json"
     ],
     "extraResources": [
       {
         "from": "build-resources/llama-runtime",
+        "to": "bin/llama",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "build-resources/onnxruntime",
+        "to": "bin/onnxruntime",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "target/release",
         "to": "bin",
-        "filter": ["**/*"]
+        "filter": [
+          "oyvyo-agent",
+          "oyvyo-agent.exe"
+        ]
       }
     ],
     "asar": true,
-    "asarUnpack": [
-      "**/*.node"
-    ],
     "mac": {
       "category": "public.app-category.productivity",
       "target": [
@@ -83,15 +105,7 @@
     }
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.110.0",
-    "@google/genai": "^2.10.0",
-    "@mlc-ai/web-llm": "^0.2.79",
-    "@mlc-ai/web-tokenizers": "^0.1.6",
-    "@receptron/laya": "0.1.2",
-    "better-sqlite3": "^13.0.3",
     "chrome-remote-interface": "^0.33.0",
-    "node-llama-cpp": "^3.20.0",
-    "ollama": "^0.6.2",
     "plist": "^5.0.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -100,8 +114,11 @@
   },
   "devDependencies": {
     "@electron/rebuild": "^4.2.0",
-    "electron-builder": "^26.15.3",
+    "@anthropic-ai/sdk": "^0.110.0",
+    "@google/genai": "^2.10.0",
+    "@receptron/laya": "^0.1.2",
     "@types/better-sqlite3": "^9.6.0",
+    "better-sqlite3": "^13.0.3",
     "@types/chrome": "^0.0.248",
     "@types/chrome-remote-interface": "^0.31.14",
     "@types/node": "^20.11.30",
@@ -113,11 +130,14 @@
     "@webgpu/types": "^0.1.66",
     "concurrently": "^8.2.2",
     "electron": "^39.0.0",
+    "electron-builder": "^26.15.3",
     "esbuild": "^0.20.2",
     "eslint": "^8.57.0",
     "eslint-config-prettier": "^9.1.0",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.0.1",
+    "onnxruntime-node": "^1.30.0",
+    "ollama": "^0.6.2",
     "prettier": "^3.2.5",
     "rimraf": "^5.0.5",
     "ts-node": "^10.9.2",

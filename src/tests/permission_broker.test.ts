@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { EventEmitter } from 'events';
 import { SitePermissionBroker } from '../permissions/permission_broker';
 import { SitePermissionStore } from '../permissions/permission_store';
@@ -208,7 +208,7 @@ describe('SitePermissionBroker (Group 2 & 3)', () => {
   describe('Agent Permissions Separation', () => {
     it('ensures granting agent capability does not grant or bypass site permission', async () => {
       // Setup an agent permission request
-      const agentGranted = sharedPermissionManager.request({
+      sharedPermissionManager.request({
         type: 'click',
         data: { x: 100, y: 100 },
       } as any);

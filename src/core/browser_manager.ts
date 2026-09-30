@@ -403,7 +403,7 @@ export class BrowserManager {
                   moveTo: { value: noop, writable: false, configurable: false },
                   moveBy: { value: noop, writable: false, configurable: false },
                 });
-              } catch {}
+              } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
               try {
                 if (typeof Element !== 'undefined' && Element.prototype) {
                   Element.prototype.requestFullscreen = () => Promise.reject(new Error('Fullscreen disabled'));
@@ -415,7 +415,7 @@ export class BrowserManager {
                   document.exitFullscreen = () => Promise.resolve();
                   (document as any).webkitExitFullscreen = noop;
                 }
-              } catch {}
+              } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
             })();
           `,
         });
@@ -975,7 +975,9 @@ export class BrowserManager {
     if (this.client && typeof (this.client as any).close === 'function') {
       try {
         await (this.client as any).close();
-      } catch {}
+      } catch {
+        // The connection is already detached; cleanup is best effort.
+      }
     }
     this.client = undefined;
     this.currentTabId = undefined;

@@ -74,107 +74,10 @@ export class MemoryChecklistStore implements ChecklistStore {
   }
 }
 
-export class SqliteChecklistStore implements ChecklistStore {
-  private db: any = null;
-  private readonly memoryFallback = new MemoryChecklistStore();
-
-  constructor(dbPath?: string) {
-    try {
-      const Database = require('better-sqlite3');
-      let targetPath = dbPath;
-      if (!targetPath) {
-        try {
-          const { app } = require('electron');
-          if (app?.getPath) {
-            const path = require('path');
-            const fs = require('fs');
-            const userData = app.getPath('userData');
-            if (userData) {
-              targetPath = path.join(userData, 'agent_checklist.sqlite');
-              const dir = path.dirname(targetPath);
-              if (!fs.existsSync(dir)) {
-                fs.mkdirSync(dir, { recursive: true });
-              }
-            }
-          }
-        } catch {
-          // Electron not initialized or running in test/cli
-        }
-      }
-      if (!targetPath) {
-        targetPath = ':memory:';
-      }
-      this.db = new Database(targetPath);
-      this.db.exec(`
-        CREATE TABLE IF NOT EXISTS agent_checklists (
-          session_id TEXT PRIMARY KEY,
-          goal TEXT,
-          current_step_index INTEGER,
-          steps_json TEXT,
-          updated_at INTEGER
-        )
-      `);
-    } catch {
-      // Graceful fallback to memory store
-      this.db = null;
-    }
-  }
-
-  public save(sessionId: string, spec: AgentExecutionSpec): void {
-    if (!this.db) {
-      this.memoryFallback.save(sessionId, spec);
-      return;
-    }
-    try {
-      const stmt = this.db.prepare(`
-        INSERT INTO agent_checklists (session_id, goal, current_step_index, steps_json, updated_at)
-        VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT(session_id) DO UPDATE SET
-          goal = excluded.goal,
-          current_step_index = excluded.current_step_index,
-          steps_json = excluded.steps_json,
-          updated_at = excluded.updated_at
-      `);
-      stmt.run(sessionId, spec.goal || '', spec.currentStepIndex, JSON.stringify(spec.steps), Date.now());
-    } catch {
-      this.memoryFallback.save(sessionId, spec);
-    }
-  }
-
-  public load(sessionId: string): AgentExecutionSpec | null {
-    if (!this.db) {
-      return this.memoryFallback.load(sessionId);
-    }
-    try {
-      const stmt = this.db.prepare('SELECT goal, current_step_index, steps_json FROM agent_checklists WHERE session_id = ?');
-      const row = stmt.get(sessionId) as { goal: string; current_step_index: number; steps_json: string } | undefined;
-      if (!row) {
-        return this.memoryFallback.load(sessionId);
-      }
-      return {
-        goal: row.goal,
-        currentStepIndex: row.current_step_index,
-        steps: JSON.parse(row.steps_json),
-      };
-    } catch {
-      return this.memoryFallback.load(sessionId);
-    }
-  }
-
-  public clear(sessionId: string): void {
-    if (this.db) {
-      try {
-        const stmt = this.db.prepare('DELETE FROM agent_checklists WHERE session_id = ?');
-        stmt.run(sessionId);
-      } catch {
-        // ignore
-      }
-    }
-    this.memoryFallback.clear(sessionId);
-  }
-}
-
-export const defaultChecklistStore = new SqliteChecklistStore();
+// Production task state belongs to the Rust sidecar. Keep this in-memory
+// store only for the isolated TypeScript compatibility/test adapter; never
+// open a second SQLite writer at Electron module load.
+export const defaultChecklistStore = new MemoryChecklistStore();
 
 export interface AgentLoopLimits {
   maxRounds: number;
@@ -386,4 +289,3 @@ export function detectStateDrift(input: {
 
   return { drifted: false };
 }
-

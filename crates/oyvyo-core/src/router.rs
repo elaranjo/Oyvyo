@@ -23,12 +23,23 @@ impl LayaCoreRouter {
     pub fn classify_instruction(&self, instruction: &str) -> IntentRoute {
         let text_lower = instruction.trim().to_lowercase();
 
-        // Detecta conversas diretas
-        if text_lower.starts_with("olá")
-            || text_lower.starts_with("oi")
-            || text_lower.starts_with("quem é você")
-            || text_lower == "obrigado"
-        {
+        // Keep the fast chat route narrow: a greeting followed by a browser
+        // instruction must still reach the page-action path.
+        let normalized = text_lower.trim_matches(|character: char| {
+            character.is_whitespace() || matches!(character, '!' | '?' | '.' | ',' | ';' | ':')
+        });
+        if matches!(
+            normalized,
+            "olá"
+                | "ola"
+                | "oi"
+                | "quem é você"
+                | "obrigado"
+                | "obrigada"
+                | "bom dia"
+                | "boa tarde"
+                | "boa noite"
+        ) {
             return IntentRoute::DirectChat;
         }
 
@@ -66,6 +77,10 @@ mod tests {
     fn test_classify_direct_chat() {
         let router = LayaCoreRouter::new(true);
         assert_eq!(router.classify_instruction("Olá!"), IntentRoute::DirectChat);
+        assert_eq!(
+            router.classify_instruction("Oi, clique no botão Entrar"),
+            IntentRoute::DirectLocalAction
+        );
     }
 
     #[test]
@@ -81,13 +96,15 @@ mod tests {
     fn test_classify_complex_escalation() {
         let router_cloud = LayaCoreRouter::new(true);
         assert_eq!(
-            router_cloud.classify_instruction("pesquise e encontre a melhor opção custo-benefício de voo"),
+            router_cloud
+                .classify_instruction("pesquise e encontre a melhor opção custo-benefício de voo"),
             IntentRoute::ComplexCloudEscalation
         );
 
         let router_no_cloud = LayaCoreRouter::new(false);
         assert_eq!(
-            router_no_cloud.classify_instruction("pesquise e encontre a melhor opção custo-benefício de voo"),
+            router_no_cloud
+                .classify_instruction("pesquise e encontre a melhor opção custo-benefício de voo"),
             IntentRoute::DirectLocalAction // Graceful fallback to local
         );
     }

@@ -5,7 +5,6 @@ import { SitePermissionStore } from '../permissions/permission_store';
 import { SUPPORTED_CAPABILITY_MATRIX, type PermissionCapability } from '../permissions/types';
 import { DataCleanerService } from '../privacy/data_cleaner';
 import { DataInventoryService } from '../privacy/data_inventory';
-import { CookiePolicyService } from '../privacy/cookie_policy';
 import { PrivateWindowCoordinator } from '../security/private_window/private_window_coordinator';
 import { sharedPermissionManager } from '../agents/agent_permissions';
 
@@ -43,7 +42,6 @@ describe('Privacy and Permission Regression Gate (Group 8)', () => {
   let store: SitePermissionStore;
   let inventoryService: DataInventoryService;
   let cleanerService: DataCleanerService;
-  let cookiePolicy: CookiePolicyService;
   let privateCoordinator: PrivateWindowCoordinator;
 
   beforeEach(() => {
@@ -54,7 +52,6 @@ describe('Privacy and Permission Regression Gate (Group 8)', () => {
     });
     inventoryService = new DataInventoryService();
     cleanerService = new DataCleanerService();
-    cookiePolicy = new CookiePolicyService();
     privateCoordinator = new PrivateWindowCoordinator({ permissionStore: store });
   });
 
@@ -105,7 +102,7 @@ describe('Privacy and Permission Regression Gate (Group 8)', () => {
 
     it('maintains strict isolation between site permissions and agent permissions', async () => {
       // Grant agent permission
-      const agentGranted = sharedPermissionManager.request({
+      sharedPermissionManager.request({
         type: 'click',
         data: { x: 50, y: 50 },
       } as any);

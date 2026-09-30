@@ -59,7 +59,7 @@ describe('Omnibox Suggestions and Deterministic Ranking (Tasks 1.5, 3.1, 3.2, 3.
         }
         return [{ title: 'Bookmark B', url: 'https://bookmark-b.com' }];
       },
-      getHistory: async (ctx, query) => {
+      getHistory: async (ctx) => {
         if (ctx.id === 'ProfileA') {
           return [{ title: 'History A', url: 'https://history-a.com', visitCount: 5 }];
         }

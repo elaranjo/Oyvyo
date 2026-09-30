@@ -15,16 +15,22 @@ import { isEligibleForHistory } from './url_sanitizer';
 export interface HistoryServiceOptions {
   storageFactory: ProfileStorageFactory;
   retentionConfig?: HistoryRetentionConfig;
+  persistence?: {
+    read: (profileId: string, kind: 'history') => Promise<{ schemaVersion: number; data: unknown } | null>;
+    write: (profileId: string, kind: 'history', schemaVersion: number, data: unknown) => Promise<void>;
+  };
 }
 
 export class HistoryService {
   private storageFactory: ProfileStorageFactory;
   private retentionConfig?: HistoryRetentionConfig;
+  private persistence?: HistoryServiceOptions['persistence'];
   private stores = new Map<string, HistoryStore>();
 
   constructor(options: HistoryServiceOptions) {
     this.storageFactory = options.storageFactory;
     this.retentionConfig = options.retentionConfig;
+    this.persistence = options.persistence;
   }
 
   public async initializeForProfile(context: ProfileContext): Promise<HistoryStore> {
@@ -49,6 +55,7 @@ export class HistoryService {
         storageFactory: this.storageFactory,
         profileContext: context,
         retentionConfig: this.retentionConfig,
+        persistence: this.persistence,
       });
       await store.initialize();
       this.stores.set(profileId, store);
@@ -191,4 +198,3 @@ export class HistoryService {
     this.closeAll();
   }
 }
-

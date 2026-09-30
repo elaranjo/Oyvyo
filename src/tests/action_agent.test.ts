@@ -444,7 +444,7 @@ describe('ActionAgent', () => {
     };
     const browserManager = {
       ensureConnection: vi.fn(async () => ({})),
-      evaluate: vi.fn(async () => undefined),
+      evaluate: vi.fn(async (script: string) => { void script; return undefined; }),
     };
 
     const agent = new ActionAgent({
@@ -460,6 +460,12 @@ describe('ActionAgent', () => {
     expect(human.click).toHaveBeenCalledWith(480, 210, 'left');
     expect(visualPerception.visualizeClick).toHaveBeenCalledWith(480, 210);
     expect(human.replaceText).toHaveBeenCalledWith('Hello visual world');
+    const focusRecoveryScripts = browserManager.evaluate.mock.calls
+      .map(([script]) => String(script))
+      .filter((script) => script.includes('document.elementFromPoint'));
+    expect(focusRecoveryScripts).toHaveLength(1);
+    expect(focusRecoveryScripts[0]).not.toContain('target.click()');
+    expect(focusRecoveryScripts[0]).not.toContain("new Event('focusin'");
   });
 
   it('allows only read-only probes in parallel', async () => {
@@ -579,4 +585,3 @@ describe('ActionAgent', () => {
     });
   });
 });
-

@@ -15,6 +15,8 @@ import {
   validateHistoryData,
 } from './types';
 import { canonicalizeUrl, extractOrigin, isEligibleForHistory } from './url_sanitizer';
+import { createHash } from 'crypto';
+import fs from 'fs';
 import { historyDiagnostics } from './history_diagnostics';
 
 /**
@@ -52,6 +54,10 @@ export interface HistoryStoreOptions {
   profileContext: ProfileContext;
   retentionConfig?: HistoryRetentionConfig;
   retentionOptions?: HistoryRetentionConfig;
+  persistence?: {
+    read: (profileId: string, kind: 'history') => Promise<{ schemaVersion: number; data: unknown } | null>;
+    write: (profileId: string, kind: 'history', schemaVersion: number, data: unknown) => Promise<void>;
+  };
 }
 
 export class HistoryStore {
@@ -64,10 +70,12 @@ export class HistoryStore {
   private pendingSaveTimeout: NodeJS.Timeout | null = null;
   private isDirty = false;
   private isClosed = false;
+  private persistence?: HistoryStoreOptions['persistence'];
 
   constructor(options: HistoryStoreOptions) {
     this.storageFactory = options.storageFactory;
     this.profileContext = options.profileContext;
+    this.persistence = options.persistence;
     const incomingRetention = options.retentionConfig || options.retentionOptions || {};
     this.retentionConfig = {
       ...DEFAULT_HISTORY_RETENTION,
@@ -86,33 +94,51 @@ export class HistoryStore {
       CURRENT_HISTORY_SCHEMA_VERSION
     );
 
+    let legacy: HistoryData | null = null;
     try {
       const stored = await this.handle.read();
       if (stored) {
-        this.inMemoryData = validateHistoryData(stored);
+        legacy = validateHistoryData(stored);
       } else {
-        this.inMemoryData = {
+        legacy = {
           schemaVersion: CURRENT_HISTORY_SCHEMA_VERSION,
           profileId: this.profileContext.id,
           visits: {},
           lastUpdated: Date.now(),
         };
-        await this.handle.write(this.inMemoryData);
       }
-    } catch (err: any) {
+    } catch {
       historyDiagnostics.log({
         operation: 'record_visit',
         status: 'failed',
         profileId: this.profileContext.id,
         errorCategory: 'store_corrupt_or_unreadable',
       });
-      // Fallback in-memory state
-      this.inMemoryData = {
+      legacy = {
         schemaVersion: CURRENT_HISTORY_SCHEMA_VERSION,
         profileId: this.profileContext.id,
         visits: {},
         lastUpdated: Date.now(),
       };
+    }
+    this.inMemoryData = legacy;
+    if (this.persistence) {
+      try {
+        const stored = await this.persistence.read(this.profileContext.id, 'history');
+        if (stored) {
+          this.inMemoryData = validateHistoryData(stored.data);
+          if (this.inMemoryData.profileId !== this.profileContext.id) throw new Error('SQLite history belongs to a different profile');
+        } else if (legacy) {
+          this.backupLegacyStore();
+          await this.persistence.write(this.profileContext.id, 'history', CURRENT_HISTORY_SCHEMA_VERSION, legacy);
+          this.inMemoryData = legacy;
+        }
+      } catch (error) {
+        historyDiagnostics.log({ operation: 'record_visit', status: 'failed', profileId: this.profileContext.id, errorCategory: 'rust_sqlite_unavailable' });
+        console.warn('[HistoryStore] Rust SQLite unavailable; using profile JSON:', error instanceof Error ? error.message : 'unknown error');
+      }
+    } else if (legacy && !this.handle.isClosed()) {
+      await this.handle.write(legacy).catch(() => undefined);
     }
   }
 
@@ -456,10 +482,17 @@ export class HistoryStore {
 
     this.writeQueue = this.writeQueue
       .then(async () => {
-        if (!this.handle) return;
-        await this.handle.write(payload);
+        if (this.persistence) {
+          try {
+            await this.persistence.write(this.profileContext.id, 'history', CURRENT_HISTORY_SCHEMA_VERSION, payload);
+            return;
+          } catch {
+            // Keep browsing available and preserve a recoverable profile JSON copy if Rust is offline.
+          }
+        }
+        if (this.handle) await this.handle.write(payload);
       })
-      .catch((err) => {
+      .catch(() => {
         historyDiagnostics.log({
           operation: 'record_visit',
           status: 'failed',
@@ -570,5 +603,25 @@ export class HistoryStore {
       this.handle = null;
     }
   }
-}
 
+  private backupLegacyStore(): void {
+    if (!this.handle) return;
+    const source = this.storageFactory.getStoreFilePath(this.profileContext.id, HISTORY_STORE_KIND);
+    if (!fs.existsSync(source)) return;
+    const sourceBytes = fs.readFileSync(source);
+    const digest = createHash('sha256').update(sourceBytes).digest('hex');
+    const backup = `${source}.pre-sqlite-${digest}.bak`;
+    if (fs.existsSync(backup)) {
+      if (sourceBytes.equals(fs.readFileSync(backup))) return;
+      throw new Error('legacy history backup does not match its source');
+    }
+    const temporary = `${backup}.${process.pid}.tmp`;
+    try {
+      fs.copyFileSync(source, temporary);
+      if (!sourceBytes.equals(fs.readFileSync(temporary))) throw new Error('legacy history backup verification failed');
+      fs.renameSync(temporary, backup);
+    } finally {
+      if (fs.existsSync(temporary)) fs.rmSync(temporary, { force: true });
+    }
+  }
+}

@@ -21,7 +21,6 @@ import type {
   CertErrorDetails,
 } from '../navigation/types';
 import { classifyOriginSecurity } from '../navigation/origin_security';
-import { storeNavigationError } from '../navigation/error_page';
 import { pageToolsDispatcher } from '../tools/page_tools_dispatcher';
 import { findSessionManager } from '../tools/find_session';
 
@@ -744,13 +743,6 @@ export function updateAllTabsBounds(): void {
     }
   }
 
-  if (overlayView && !overlayView.webContents.isDestroyed()) {
-    try {
-      overlayView.setBounds(newBounds);
-    } catch (err) {
-      console.warn('[Tabs] Failed to set bounds on overlay view:', err);
-    }
-  }
 }
 
 export function setPanelWidth(width: number): void {
@@ -779,101 +771,9 @@ export function pushTabMessage(tabId: string, message: ChatMessage): boolean {
   return true;
 }
 
-// --- Overlay BrowserView -------------------------------------------------
-let overlayView: BrowserView | null = null;
-const overlayHtml = (busyText: string) => `
-<!DOCTYPE html>
-<html>
-<head>
-  <style>
-    body {
-      margin: 0;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
-      background: rgba(255, 255, 255, 0.8);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      user-select: none;
-      -webkit-app-region: no-drag;
-    }
-    .container {
-      text-align: center;
-      background: white;
-      padding: 24px 48px;
-      border-radius: 12px;
-      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.1);
-      border: 1px solid rgba(0, 0, 0, 0.05);
-      animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .spinner {
-      width: 24px;
-      height: 24px;
-      border: 3px solid #e2e8f0;
-      border-top-color: #3b82f6;
-      border-radius: 50%;
-      animation: spin 1s linear infinite;
-      margin: 0 auto 16px;
-    }
-    .text {
-      color: #1e293b;
-      font-weight: 500;
-      font-size: 14px;
-    }
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-    @keyframes popIn {
-      from { transform: scale(0.95); opacity: 0; }
-      to { transform: scale(1); opacity: 1; }
-    }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <div class="spinner"></div>
-    <div class="text">${busyText}</div>
-  </div>
-</body>
-</html>
-`;
-
-function ensureOverlayView(): BrowserView {
-  if (overlayView && !overlayView.webContents.isDestroyed()) {
-    return overlayView;
-  }
-
-  overlayView = new BrowserView(
-    createSecureBrowserViewOptions('overlay')
-  );
-
-  overlayView.webContents.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(overlayHtml(t('overlay.busy', undefined, settingsCache.language as any)))}`);
-  return overlayView;
-}
-
 export function updateOverlayState(isBusy: boolean): void {
-  const mainWindow = getMainWindow();
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-
-  // O overlay era um BrowserView adicional. Isso criava um target CDP
-  // concorrente e podia cobrir a página visível durante a execução. O estado
-  // ocupado já é exibido pelo painel de chat; não criar outro documento.
-  if (isBusy) return;
-
-  if (overlayView) {
-      mainWindow.removeBrowserView(overlayView);
-      // Destroy the overlay's webContents so busy-toggles don't accumulate
-      // memory: removeBrowserView only drops the window's reference, leaving
-      // the webContents alive in the render process.
-      try {
-        if (!overlayView.webContents.isDestroyed()) {
-          overlayView.webContents.close();
-        }
-      } catch (error) {
-        // View might already be destroyed, ignore error
-      }
-      overlayView = null;
-  }
+  // ChatPanel owns the busy indicator; no secondary browser target is created.
+  void isBusy;
 }
 
 export function parseWindowFeatures(featuresStr?: string): { width?: number; height?: number } {
@@ -956,7 +856,7 @@ export const IMMUNIZE_WINDOW_SCRIPT = `
       document.exitFullscreen = () => Promise.resolve();
       document.webkitExitFullscreen = noop;
     }
-  } catch {}
+  } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
 `;
 
 export function immunizeWebContents(webContents: any, initialUrl?: string): void {
@@ -974,9 +874,9 @@ export function immunizeWebContents(webContents: any, initialUrl?: string): void
         if (win && !win.isDestroyed()) {
           win.setFullScreen(false);
         }
-      } catch {}
+      } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
     });
-  } catch {}
+  } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
 
   const inject = () => {
     try {
@@ -985,7 +885,7 @@ export function immunizeWebContents(webContents: any, initialUrl?: string): void
       if (!webContents.isDestroyed?.() && typeof webContents.executeJavaScript === 'function') {
         webContents.executeJavaScript(IMMUNIZE_WINDOW_SCRIPT).catch(() => {});
       }
-    } catch {}
+    } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
   };
 
   try {
@@ -993,7 +893,7 @@ export function immunizeWebContents(webContents: any, initialUrl?: string): void
       if (isMainFrame !== false) protectedNavigation = isProtectedAuthUrl(url);
     });
     webContents.on('dom-ready', inject);
-  } catch {}
+  } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
 
   inject();
 }
@@ -1001,7 +901,6 @@ export function immunizeWebContents(webContents: any, initialUrl?: string): void
 export function createTab(
   url: string = 'oyvyo://newtab',
   profileContext?: ProfileContext,
-  options?: { background?: boolean }
 ): string {
   const mainWindow = getMainWindow();
   if (!mainWindow) {

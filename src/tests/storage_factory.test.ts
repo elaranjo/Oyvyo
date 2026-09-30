@@ -5,7 +5,6 @@ import os from 'os';
 import {
   ProfileStorageFactory,
   StoreIncompatibleVersionError,
-  StoreCorruptedError,
 } from '../profiles/storage_factory';
 import { storeManifestRegistry } from '../profiles/store_manifest_registry';
 import { createProfileContext, validateProfileMetadata, CURRENT_PROFILE_SCHEMA_VERSION } from '../profiles/schemas';
@@ -65,7 +64,7 @@ describe('Profile Foundation - ProfileStorageFactory (Tasks 3.2, 3.3, 3.4)', () 
   afterEach(() => {
     try {
       fs.rmSync(tempDir, { recursive: true, force: true });
-    } catch {}
+    } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
   });
 
   it('isolates data between two profiles opening the same store kind', async () => {

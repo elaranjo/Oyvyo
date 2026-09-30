@@ -148,7 +148,7 @@ export class LocalModels {
   }
 
   /**
-   * Inspeciona uma região ou elemento específico na tela usando o scout visual (Qwen3-VL).
+   * Inspeciona uma região ou elemento específico na tela usando o scout visual (ShowUI).
    */
   public async inspectScreen(query: string): Promise<any> {
     if (!this.browserManager) return null;
@@ -257,7 +257,7 @@ export class LocalModels {
       const screenshot = await this.captureScreenshot();
       console.log(`[LocalModels] Screenshot capturado: ${screenshot ? `${Math.round(screenshot.length / 1024)} KB base64` : 'nenhum (fallback texto)'}`);
 
-      // Se tivermos modelo embarcado (Qwen3-VL), garantir inicialização sob demanda se necessário
+      // Se tivermos modelo embarcado (ShowUI), garantir inicialização sob demanda se necessário
       const visionClient: ModelClient | null = screenshot && this.embeddedModels ? this.embeddedModels : null;
       const hasNativeVision = Boolean(visionClient);
 

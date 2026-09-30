@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { internalPageRegistry, INTERNAL_SCHEME } from '../security/internal_page_registry';
 import { registerBuiltInPages } from '../security/tls_handler';
 

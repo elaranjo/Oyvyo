@@ -99,7 +99,7 @@ export function registerPrivacyIpc(deps: PrivacyIpcDeps): void {
   );
 
   // 3. Get Cookie Policy
-  ipcMain.handle('privacy-cookie-policy-get', async (event, _payload: { partition?: string }) => {
+  ipcMain.handle('privacy-cookie-policy-get', async (event) => {
     const authorizedId = getMainWindowWebContentsId?.();
     if (!validateIpcSender(event.sender, authorizedId)) {
       return { success: false, error: 'UNAUTHORIZED_SENDER' };

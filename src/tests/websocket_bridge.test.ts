@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import WebSocket from 'ws';
 import { WebSocketBridge } from '../ai/websocket_bridge';
 import { ActionAgent } from '../agents/action_agent';
 import type { AIControl } from '../ai/ai_control_mode';
@@ -37,7 +36,7 @@ describe('WebSocketBridge', () => {
     const bridge = new WebSocketBridge({ agent });
 
     const mockSocket = {
-      on: vi.fn((event: string, callback: Function) => {
+      on: vi.fn((event: string, callback: (...args: unknown[]) => void) => {
         if (event === 'message') {
           callback(JSON.stringify({ type: 'chat', text: 'scroll down' }));
         }
@@ -57,7 +56,7 @@ describe('WebSocketBridge', () => {
     const bridge = new WebSocketBridge({ agent });
 
     const mockSocket = {
-      on: vi.fn((event: string, callback: Function) => {
+      on: vi.fn((event: string, callback: (...args: unknown[]) => void) => {
         if (event === 'message') {
           callback(
             JSON.stringify({
