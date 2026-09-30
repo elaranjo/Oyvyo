@@ -19,7 +19,6 @@ jobs:
             platform: darwin
             arch: arm64
             package_script: package:dir:mac
-            app_executable: release/mac-arm64/Oyvyo.app/Contents/MacOS/Oyvyo
             sidecar: release/mac-arm64/Oyvyo.app/Contents/Resources/bin/oyvyo-agent
             llama_server: release/mac-arm64/Oyvyo.app/Contents/Resources/bin/llama/llama-server
           - name: Windows x64
@@ -27,7 +26,6 @@ jobs:
             platform: win32
             arch: x64
             package_script: package:dir:win
-            app_executable: release/win-unpacked/Oyvyo.exe
             sidecar: release/win-unpacked/resources/bin/oyvyo-agent.exe
             llama_server: release/win-unpacked/resources/bin/llama/llama-server.exe
           - name: Linux x64
@@ -37,7 +35,6 @@ jobs:
             package_script: package:dir:linux
             sidecar: release/linux-unpacked/resources/bin/oyvyo-agent
             llama_server: release/linux-unpacked/resources/bin/llama/llama-server
-            app_executable: release/linux-unpacked/oyvyo
     defaults:
       run:
         shell: bash
@@ -56,6 +53,15 @@ jobs:
       - run: npm ci
       - name: Build package with bundled native runtimes
         run: npm run ${{ matrix.package_script }}
+      - name: Build unsigned macOS disk image for clean installation smoke
+        if: runner.os == 'macOS'
+        run: npx electron-builder --mac dmg --arm64 --publish never --config.mac.forceCodeSigning=false --config.mac.notarize=false
+      - name: Build unsigned Windows installer for clean installation smoke
+        if: runner.os == 'Windows'
+        run: npx electron-builder --win nsis --x64 --publish never --config.win.forceCodeSigning=false
+      - name: Build unsigned Linux package for clean installation smoke
+        if: runner.os == 'Linux'
+        run: npx electron-builder --linux deb --x64 --publish never
       - name: Verify packaged resources and standalone sidecar
         run: |
           node src/scripts/verify_packaged_resources.cjs "${{ matrix.platform }}" "${{ matrix.arch }}"
@@ -75,10 +81,10 @@ jobs:
           OYVYO_TEST_MODELS_DIR: ${{ runner.temp }}/oyvyo-app-data/models
           OYVYO_LLAMA_SERVER: ${{ matrix.llama_server }}
         run: npm run smoke:browser
-      - name: Launch the packaged browser with a clean runtime environment
+      - name: Install native artifact and smoke browser, models, and Laya without external runtimes
         env:
           OYVYO_SMOKE_REPORT_PATH: ${{ runner.temp }}/oyvyo-packaged-app-smoke.json
-        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node src/scripts/smoke_packaged_app.cjs "${{ matrix.app_executable }}" "$OYVYO_USER_DATA_DIR"
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node src/scripts/install_smoke_packaged_app.cjs "${{ matrix.platform }}" release "$OYVYO_USER_DATA_DIR"
       - name: Upload runtime validation evidence
         if: always()
         uses: actions/upload-artifact@v4
