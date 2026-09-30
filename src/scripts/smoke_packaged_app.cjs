@@ -218,6 +218,58 @@ async function main() {
     30000
   );
   report.modelStatus = modelStates.models;
+  const uiActions = await cdpClient.Runtime.evaluate({
+    expression: `(() => {
+      const cards = [...document.querySelectorAll('.settings-modal-overlay.active .settings-card')];
+      const controls = [
+        ['Percepção Visual', 'Reinstalar Modelo'],
+        ['Raciocínio Local', 'Reinstalar Modelo'],
+        ['Percepção Visual', 'Verificar arquivos no disco'],
+        ['Raciocínio Local', 'Verificar arquivos no disco']
+      ];
+      return controls.map(([heading, control]) => {
+        const card = cards.find((item) => item.innerText.includes(heading));
+        const button = [...(card?.querySelectorAll('button') || [])].find((item) =>
+          control === 'Verificar arquivos no disco'
+            ? item.title === control
+            : item.innerText.trim() === control
+        );
+        if (!button || button.disabled) return { heading, control, clicked: false };
+        button.click();
+        return { heading, control, clicked: true };
+      });
+    })()`,
+    returnByValue: true
+  });
+  if (!uiActions.result.value?.every((action) => action.clicked)) {
+    throw new Error(
+      `Model Settings actions were unavailable: ${JSON.stringify(uiActions.result.value)}`
+    );
+  }
+  report.modelUiActions = uiActions.result.value;
+  await waitUntil(
+    "model status refreshed by Settings UI actions",
+    async () => {
+      const { result } = await cdpClient.Runtime.evaluate({
+        expression: `Promise.all(['qwen2.5-0.5b', 'showui-2b'].map(async (id) => {
+          const response = await window.electronBrowser.getEmbeddedModelStatus(id);
+          return { id, status: response?.status };
+        })).then((models) => ({
+          models,
+          readyCards: [...document.querySelectorAll('.settings-modal-overlay.active .settings-card')]
+            .filter((card) => card.innerText.includes('Percepção Visual') || card.innerText.includes('Raciocínio Local'))
+            .filter((card) => card.querySelector('.status-badge')?.innerText?.trim() === 'Pronto').length
+        }))`,
+        returnByValue: true,
+        awaitPromise: true
+      });
+      return (
+        result.value?.models?.every((model) => model.status === "installed") &&
+        result.value.readyCards === 2
+      );
+    },
+    30000
+  );
 
   const layaTimeoutMs = Number(process.env.OYVYO_LAYA_READY_TIMEOUT_MS || 300000);
   const readyLayaStatus = await waitUntil(
