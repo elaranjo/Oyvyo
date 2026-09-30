@@ -108,12 +108,32 @@ async function main() {
     fs.writeFileSync(archivePath, bytes, { flag: 'wx' });
 
     fs.mkdirSync(extractRoot, { recursive: true });
-    const archiveArg = platform === 'win32' ? path.basename(archivePath) : archivePath;
-    const tarArgs = runtime.asset.endsWith('.tar.gz')
-      ? ['-xzf', archiveArg, '-C', extractRoot]
-      : ['-xf', archiveArg, '-C', extractRoot];
-    // Windows tar interprets a drive-letter archive path as a remote host.
-    execFileSync('tar', tarArgs, { cwd: tempRoot, stdio: 'inherit' });
+    if (platform === 'win32') {
+      // Windows tar does not handle the ZIP release asset, and drive-letter
+      // paths are treated as remote archive hosts. Use the native ZIP extractor.
+      execFileSync(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-Command',
+          'Expand-Archive -LiteralPath $env:OYVYO_LLAMA_ARCHIVE -DestinationPath $env:OYVYO_LLAMA_EXTRACT -Force',
+        ],
+        {
+          env: {
+            ...process.env,
+            OYVYO_LLAMA_ARCHIVE: archivePath,
+            OYVYO_LLAMA_EXTRACT: extractRoot,
+          },
+          stdio: 'inherit',
+        },
+      );
+    } else {
+      const tarArgs = ['-xzf', archivePath, '-C', extractRoot];
+      execFileSync('tar', tarArgs, { stdio: 'inherit' });
+    }
 
     const entries = fs.readdirSync(extractRoot);
     // Release archives have not used a consistent top-level layout: the
