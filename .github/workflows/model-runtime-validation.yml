@@ -81,7 +81,12 @@ jobs:
           OYVYO_SIDECAR_PATH: ${{ matrix.sidecar }}
           OYVYO_TEST_MODELS_DIR: ${{ runner.temp }}/oyvyo-app-data/models
           OYVYO_LLAMA_SERVER: ${{ matrix.llama_server }}
-        run: npm run smoke:browser
+        run: |
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            xvfb-run -a ./node_modules/.bin/electron --no-sandbox src/scripts/smoke_browser_runtime.cjs
+          else
+            npm run smoke:browser
+          fi
       - name: Install native artifact and smoke browser, models, and Laya without external runtimes
         env:
           OYVYO_SMOKE_REPORT_PATH: ${{ runner.temp }}/oyvyo-packaged-app-smoke.json
