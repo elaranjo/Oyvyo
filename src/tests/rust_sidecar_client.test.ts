@@ -106,6 +106,28 @@ describe('RustSidecarClient', () => {
     expect(client.status.state).toBe('error');
   });
 
+  it('handles an asynchronous spawn failure while waiting for stdin backpressure', async () => {
+    const child = new FakeSidecarProcess();
+    child.stdin = new PassThrough({ highWaterMark: 1 });
+    const spawnError = Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' });
+    const client = new RustSidecarClient({
+      executablePath: '/missing/oyvyo-agent',
+      spawnProcess: (() => {
+        queueMicrotask(() => {
+          child.stdin.emit('error', spawnError);
+          child.emit('error', spawnError);
+        });
+        return child as unknown as ChildProcessWithoutNullStreams;
+      }) as any,
+    });
+
+    await expect(client.start()).resolves.toMatchObject({
+      state: 'error',
+      error: expect.stringContaining('ENOENT'),
+    });
+    expect(client.status.state).toBe('error');
+  });
+
   it('starts over private stdio, negotiates protocol and correlates requests', async () => {
     const child = new FakeSidecarProcess();
     const spawnProcess = vi.fn(() => child as unknown as ChildProcessWithoutNullStreams);

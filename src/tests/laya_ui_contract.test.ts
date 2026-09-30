@@ -13,6 +13,7 @@ describe('Laya settings surface contract', () => {
     expect(chatSource).toContain('unsubscribeSidecar?.()');
     expect(chatSource).toContain('prepareLaya');
     expect(chatSource).toContain('isLayaReady');
+    expect(chatSource).toContain("layaState === 'ready'");
     expect(chatSource).toContain("useState<string>('unavailable')");
     expect(chatSource).toContain("setLayaState('error')");
     expect(chatSource).toContain("layaState === 'warming'");
@@ -39,5 +40,22 @@ describe('Laya settings surface contract', () => {
     expect(settingsSource).toContain('onEmbeddedModelProgress');
     expect(settingsSource).toContain('Validando integridade...');
     expect(settingsSource).toContain('Verificar arquivos no disco');
+  });
+
+  it('shows an unavailable sidecar in model status and disables downloads until recovery', () => {
+    const settingsSource = fs.readFileSync(path.resolve(process.cwd(), 'src/ui/SettingsPanel.tsx'), 'utf8');
+    expect(settingsSource).toContain('getRustSidecarStatus');
+    expect(settingsSource).toContain('onRustSidecarStatus');
+    expect(settingsSource).toContain('Runtime indisponível');
+    expect(settingsSource).toContain('disabled={isDownloadingVisual || sidecarUnavailable}');
+    expect(settingsSource).toContain('disabled={isDownloadingReasoning || sidecarUnavailable}');
+  });
+
+  it('keeps the consent prompt an accessible, explicit user decision', () => {
+    const appSource = fs.readFileSync(path.resolve(process.cwd(), 'src/ui/App.tsx'), 'utf8');
+    expect(appSource).toContain('role="alertdialog"');
+    expect(appSource).toContain('resolveAgentPermission(true)');
+    expect(appSource).toContain('resolveAgentPermission(false');
+    expect(appSource).toContain('permissionPrompt.expiresAt');
   });
 });

@@ -327,6 +327,22 @@ describe('settings.configureModelsOnStartup', () => {
       planning: 'deepseek-r1:remote',
     });
   });
+
+  it('reports sidecar unavailability as deferred model discovery, not an Ollama connection failure', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await configureModelsOnStartup(async () => {
+        throw new Error('Rust sidecar does not provide provider adapters');
+      });
+
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('Descoberta de modelos adiada'));
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+    }
+  });
 });
 
 describe('tabs module', () => {

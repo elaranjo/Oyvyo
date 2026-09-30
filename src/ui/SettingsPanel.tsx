@@ -146,11 +146,28 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const [reasoningModelStatus, setReasoningModelStatus] = useState<'ready' | 'missing' | 'partial' | 'downloading' | 'verifying' | 'error' | 'loading'>('loading');
   const [reasoningDownloadProgress, setReasoningDownloadProgress] = useState<number | null>(null);
   const [isDownloadingReasoning, setIsDownloadingReasoning] = useState<boolean>(false);
+  const [sidecarUnavailable, setSidecarUnavailable] = useState(false);
 
   // Load visual & reasoning model status and progress listener
   useEffect(() => {
     const api = (window as any).electronBrowser;
-    if (!api?.getEmbeddedModelStatus) return;
+    const updateSidecarAvailability = (status: any) => {
+      const unavailable = !status || ['error', 'stopped', 'stopping'].includes(status.state);
+      setSidecarUnavailable(unavailable);
+      if (unavailable) {
+        setVisualModelStatus('error');
+        setReasoningModelStatus('error');
+        setIsDownloadingVisual(false);
+        setIsDownloadingReasoning(false);
+      }
+    };
+    if (!api?.getRustSidecarStatus || !api?.getEmbeddedModelStatus) {
+      updateSidecarAvailability(null);
+      return;
+    }
+
+    const unsubscribeSidecar = api.onRustSidecarStatus?.(updateSidecarAvailability);
+    api.getRustSidecarStatus().then(updateSidecarAvailability).catch(() => updateSidecarAvailability(null));
 
     api.getEmbeddedModelStatus('showui-2b').then((res: any) => {
       if (res?.status) {
@@ -167,7 +184,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         }
       }
     }).catch(() => {
-      setVisualModelStatus('missing');
+      setVisualModelStatus('error');
     });
 
     api.getEmbeddedModelStatus('qwen2.5-0.5b').then((res: any) => {
@@ -185,7 +202,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
         }
       }
     }).catch(() => {
-      setReasoningModelStatus('missing');
+      setReasoningModelStatus('error');
     });
 
     const unsub = api.onEmbeddedModelProgress?.((data: any) => {
@@ -219,6 +236,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     });
     return () => {
       unsub?.();
+      unsubscribeSidecar?.();
     };
   }, []);
 
@@ -559,7 +577,11 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             <div className="settings-card-title">
               <span>Percepção Visual & OCR (Scout Multimodal)</span>
               <span className={`status-badge ${visualModelStatus === 'ready' ? 'online' : visualModelStatus === 'downloading' || visualModelStatus === 'verifying' ? 'info' : visualModelStatus === 'partial' ? 'warning' : 'warning'}`}>
-                {visualModelStatus === 'ready'
+                {sidecarUnavailable
+                  ? 'Runtime indisponível'
+                  : visualModelStatus === 'error'
+                    ? 'Falha ao verificar'
+                  : visualModelStatus === 'ready'
                   ? 'Pronto'
                   : visualModelStatus === 'downloading'
                     ? `Baixando (${visualDownloadProgress || 0}%)`
@@ -583,7 +605,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     type="button"
                     className="btn btn-primary"
                     onClick={handleDownloadVisualModel}
-                    disabled={isDownloadingVisual}
+                    disabled={isDownloadingVisual || sidecarUnavailable}
                   >
                     {visualModelStatus === 'ready' ? 'Reinstalar Modelo' : visualModelStatus === 'partial' ? 'Completar Download' : isDownloadingVisual ? 'Baixando...' : 'Baixar Modelo Visual'}
                   </button>
@@ -619,7 +641,11 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             <div className="settings-card-title">
               <span>Raciocínio Local & Decisão Rápida (Fast Decision)</span>
               <span className={`status-badge ${reasoningModelStatus === 'ready' ? 'online' : reasoningModelStatus === 'downloading' || reasoningModelStatus === 'verifying' ? 'info' : reasoningModelStatus === 'partial' ? 'warning' : 'warning'}`}>
-                {reasoningModelStatus === 'ready'
+                {sidecarUnavailable
+                  ? 'Runtime indisponível'
+                  : reasoningModelStatus === 'error'
+                    ? 'Falha ao verificar'
+                  : reasoningModelStatus === 'ready'
                   ? 'Pronto'
                   : reasoningModelStatus === 'downloading'
                     ? `Baixando (${reasoningDownloadProgress || 0}%)`
@@ -646,7 +672,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     type="button"
                     className="btn btn-primary"
                     onClick={handleDownloadReasoningModel}
-                    disabled={isDownloadingReasoning}
+                    disabled={isDownloadingReasoning || sidecarUnavailable}
                   >
                     {reasoningModelStatus === 'ready' ? 'Reinstalar Modelo' : reasoningModelStatus === 'partial' ? 'Completar Download' : isDownloadingReasoning ? 'Baixando...' : 'Baixar Modelo de Raciocínio'}
                   </button>

@@ -211,16 +211,26 @@ export class RustSidecarClient {
       }
     });
     if (!canWrite) {
-      await new Promise<void>((resolve, reject) => {
+      let cleanup = () => {};
+      const drainPromise = new Promise<void>((resolve, reject) => {
         const onDrain = () => { cleanup(); resolve(); };
         const onError = (error: Error) => { cleanup(); reject(error); };
-        const cleanup = () => {
+        cleanup = () => {
           child.stdin.removeListener('drain', onDrain);
           child.stdin.removeListener('error', onError);
         };
         child.stdin.once('drain', onDrain);
         child.stdin.once('error', onError);
       });
+      try {
+        const outcome = await Promise.race([
+          drainPromise.then(() => ({ kind: 'drained' as const })),
+          responsePromise.then((response) => ({ kind: 'response' as const, response })),
+        ]);
+        if (outcome.kind === 'response') return outcome.response;
+      } finally {
+        cleanup();
+      }
     }
     return responsePromise;
   }

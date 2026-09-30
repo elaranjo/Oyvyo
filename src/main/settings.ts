@@ -420,6 +420,10 @@ export async function configureModelsOnStartup(listModels: () => Promise<string[
     }
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : String(err);
+    if (errorMessage.toLowerCase().includes('rust sidecar')) {
+      console.warn(`[Main] Descoberta de modelos adiada: ${errorMessage}`);
+      return;
+    }
     console.error(`[Main] ❌ Falha ao conectar com Ollama: ${errorMessage}`);
     console.error('[Main] Certifique-se de que o Ollama está rodando: ollama serve');
   }
