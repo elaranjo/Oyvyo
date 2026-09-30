@@ -108,10 +108,12 @@ async function main() {
     fs.writeFileSync(archivePath, bytes, { flag: 'wx' });
 
     fs.mkdirSync(extractRoot, { recursive: true });
+    const archiveArg = platform === 'win32' ? path.basename(archivePath) : archivePath;
     const tarArgs = runtime.asset.endsWith('.tar.gz')
-      ? ['-xzf', archivePath, '-C', extractRoot]
-      : ['-xf', archivePath, '-C', extractRoot];
-    execFileSync('tar', tarArgs, { stdio: 'inherit' });
+      ? ['-xzf', archiveArg, '-C', extractRoot]
+      : ['-xf', archiveArg, '-C', extractRoot];
+    // Windows tar interprets a drive-letter archive path as a remote host.
+    execFileSync('tar', tarArgs, { cwd: tempRoot, stdio: 'inherit' });
 
     const entries = fs.readdirSync(extractRoot);
     // Release archives have not used a consistent top-level layout: the
