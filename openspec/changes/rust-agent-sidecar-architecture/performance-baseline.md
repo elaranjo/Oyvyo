@@ -25,12 +25,14 @@ The release sidecar was launched directly with the installed, hash-verified Laya
 
 | Measurement | Observed |
 | --- | ---: |
-| Sidecar protocol ready | 53 ms |
-| Laya ready from benchmark process launch | 24,750 ms |
+| Sidecar protocol ready | 63 ms |
+| Laya ready from benchmark process launch | 35,503 ms |
+| Sidecar RSS when Laya became ready | 457,664 KiB |
+| Sidecar CPU sample when Laya became ready | 0% |
 | Sidecar physical footprint once Laya was ready | 1.4 GiB |
 | Sidecar shutdown | clean |
 
-An earlier manual run measured Laya ready at 10.6 seconds. The spread between 10.6 and 24.8 seconds shows that a single run is not a reliable latency guarantee; repeat under controlled cold/warm cache conditions before setting a regression threshold. The latest run was used for the table above.
+Three runs measured Laya readiness at 10.6, 24.8, and 35.5 seconds. A separate point sample at six seconds observed 100% CPU with 7 MiB RSS while loading; the latest run observed 0% CPU at readiness. These are point samples, not a CPU profile. The spread shows that a single run is not a reliable latency guarantee; repeat under controlled cold/warm cache conditions before setting a regression threshold.
 
 ## Packaged local model runtime
 
