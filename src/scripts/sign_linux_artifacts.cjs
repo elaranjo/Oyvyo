@@ -7,6 +7,7 @@ const path = require('node:path');
 if (process.platform !== 'linux') throw new Error('Linux artifact signing must run on Linux.');
 const releaseDir = path.resolve(process.argv[2] || 'release');
 const signingKey = process.env.OYVYO_RELEASE_GPG_KEY;
+const signingPassphrase = process.env.OYVYO_RELEASE_GPG_PASSPHRASE;
 if (!signingKey) throw new Error('Set OYVYO_RELEASE_GPG_KEY to the release signing key ID.');
 
 const artifacts = fs.readdirSync(releaseDir)
@@ -25,9 +26,13 @@ const digest = (file) => new Promise((resolve, reject) => {
 function sign(file) {
   const signature = `${file}.asc`;
   execFileSync('gpg', [
+    ...(signingPassphrase ? ['--pinentry-mode', 'loopback', '--passphrase-fd', '0'] : []),
     '--batch', '--yes', '--armor', '--local-user', signingKey,
     '--detach-sign', '--output', signature, file,
-  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+  ], {
+    input: signingPassphrase ? `${signingPassphrase}\n` : undefined,
+    stdio: signingPassphrase ? ['pipe', 'pipe', 'pipe'] : ['ignore', 'pipe', 'pipe'],
+  });
   execFileSync('gpg', ['--batch', '--verify', signature, file], { stdio: ['ignore', 'pipe', 'pipe'] });
   console.log(`GPG signature verified for ${path.basename(file)}.`);
 }

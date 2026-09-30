@@ -1,0 +1,69 @@
+name: Native model runtime validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  packaged-models:
+    name: Packaged models (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS arm64
+            os: macos-14
+            platform: darwin
+            arch: arm64
+            package_script: package:dir:mac
+            sidecar: release/mac-arm64/Oyvyo.app/Contents/Resources/bin/oyvyo-agent
+            llama_server: release/mac-arm64/Oyvyo.app/Contents/Resources/bin/llama/llama-server
+          - name: Windows x64
+            os: windows-latest
+            platform: win32
+            arch: x64
+            package_script: package:dir:win
+            sidecar: release/win-unpacked/resources/bin/oyvyo-agent.exe
+            llama_server: release/win-unpacked/resources/bin/llama/llama-server.exe
+          - name: Linux x64
+            os: ubuntu-latest
+            platform: linux
+            arch: x64
+            package_script: package:dir:linux
+            sidecar: release/linux-unpacked/resources/bin/oyvyo-agent
+            llama_server: release/linux-unpacked/resources/bin/llama/llama-server
+    defaults:
+      run:
+        shell: bash
+    env:
+      OYVYO_MODELS_DIR: ${{ runner.temp }}/oyvyo-models
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Install Linux native build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxtst-dev libpng++-dev
+      - run: npm ci
+      - name: Build package with bundled native runtimes
+        run: npm run ${{ matrix.package_script }}
+      - name: Verify packaged resources and standalone sidecar
+        run: |
+          node src/scripts/verify_packaged_resources.cjs "${{ matrix.platform }}" "${{ matrix.arch }}"
+          node src/scripts/smoke_sidecar_protocol.cjs "${{ matrix.sidecar }}"
+          node src/scripts/smoke_packaged_llama.cjs "${{ matrix.platform }}" "${{ matrix.arch }}"
+      - name: Download and infer with the selected Qwen and ShowUI models
+        run: node src/scripts/smoke_showui_sidecar.cjs "${{ matrix.sidecar }}" "$OYVYO_MODELS_DIR" "${{ matrix.llama_server }}"
+      - name: Prepare Laya with the packaged ONNX runtime
+        run: node src/scripts/benchmark_laya_startup.cjs "${{ matrix.sidecar }}"
+      - name: Replay browser actions with packaged models and worker
+        env:
+          OYVYO_SIDECAR_PATH: ${{ matrix.sidecar }}
+          OYVYO_TEST_MODELS_DIR: ${{ runner.temp }}/oyvyo-models
+          OYVYO_LLAMA_SERVER: ${{ matrix.llama_server }}
+        run: npm run smoke:browser
