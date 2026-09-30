@@ -4,7 +4,7 @@ const { createInterface } = require("node:readline");
 const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
-const { readFile } = require("node:fs/promises");
+const { readFile, writeFile } = require("node:fs/promises");
 const { sampleProcessTree } = require("./process_memory_sampler.cjs");
 
 const [binaryArg, modelDirArg, llamaArg, imageArg] = process.argv.slice(2);
@@ -157,7 +157,7 @@ async function stop() {
   clearInterval(sampleTimer);
   if (child.exitCode !== null || child.signalCode !== null) {
     if (process.env.OYVYO_MEMORY_REPORT_PATH) {
-      await fs.writeFile(
+      await writeFile(
         process.env.OYVYO_MEMORY_REPORT_PATH,
         `${JSON.stringify(memoryReport, null, 2)}\n`
       );
@@ -182,12 +182,37 @@ async function stop() {
     });
   });
   if (process.env.OYVYO_MEMORY_REPORT_PATH) {
-    await fs.writeFile(
+    await writeFile(
       process.env.OYVYO_MEMORY_REPORT_PATH,
       `${JSON.stringify(memoryReport, null, 2)}\n`
     );
   }
   fs.rmSync(userDataDir, { recursive: true, force: true });
+}
+
+async function waitForVerifiedModel(modelId, label, timeoutMs = 30 * 60_000) {
+  let status = (await request("model_get_download_status", { model_id: modelId })).payload.status;
+  if (["missing", "partial"].includes(status.status)) {
+    console.log(`${label} artifacts are ${status.status}; starting download and verification.`);
+    const started = await request("model_download_start", { model_id: modelId });
+    if (started?.type === "model_failed") {
+      throw new Error(`${label} download could not start: ${started.payload.message}`);
+    }
+    status = started?.payload?.status || status;
+  }
+
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (status.status === "installed") return status;
+    if (["error", "unavailable"].includes(status.status)) {
+      throw new Error(`${label} model is ${status.status}: ${status.error || "unknown error"}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    status = (await request("model_get_download_status", { model_id: modelId })).payload.status;
+  }
+  throw new Error(
+    `${label} model did not finish download and verification within ${timeoutMs / 60_000} minutes (last state: ${status.status})`
+  );
 }
 
 async function main() {
@@ -202,27 +227,7 @@ async function main() {
   console.log("Sidecar handshake and ShowUI capability passed.");
   advancePhase("qwen-load");
 
-  let reasoningStatus;
-  for (let attempt = 0; attempt < 240; attempt += 1) {
-    reasoningStatus = (await request("model_get_download_status", { model_id: "qwen2.5-0.5b" }))
-      .payload.status;
-    if (attempt === 0 && reasoningStatus.status === "partial") {
-      // Existing model files may predate the verified manifest. Starting the
-      // normal manager flow hashes those bytes and records the installation.
-      await request("model_download_start", { model_id: "qwen2.5-0.5b" });
-      reasoningStatus = { ...reasoningStatus, status: "verifying" };
-      console.log("Qwen artifact verification started.");
-    }
-    if (reasoningStatus.status === "installed") break;
-    if (["partial", "missing", "error", "unavailable"].includes(reasoningStatus.status)) {
-      throw new Error(
-        `Qwen reasoning model is ${reasoningStatus.status}: ${reasoningStatus.error || "download or verify the model first"}`
-      );
-    }
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  if (reasoningStatus?.status !== "installed")
-    throw new Error("Qwen model was not verified within 120 seconds");
+  await waitForVerifiedModel("qwen2.5-0.5b", "Qwen");
   const qwenLoaded = await request("model_load", { model_id: "qwen2.5-0.5b" }, 240_000);
   if (qwenLoaded?.type !== "model_loaded" || qwenLoaded.payload.model_id !== "qwen2.5-0.5b") {
     throw new Error(`Qwen reasoning worker did not load: ${JSON.stringify(qwenLoaded)}`);
@@ -268,21 +273,7 @@ async function main() {
   await request("model_unload", { model_id: "qwen2.5-0.5b" });
   advancePhase("showui-load");
 
-  let status;
-  for (let attempt = 0; attempt < 240; attempt += 1) {
-    status = (await request("model_get_download_status", { model_id: "showui-2b" })).payload.status;
-    if (attempt === 0)
-      console.log(`ShowUI artifact verification started in state ${status.status}.`);
-    if (status.status === "installed") break;
-    if (["partial", "missing", "error", "unavailable"].includes(status.status)) {
-      throw new Error(
-        `ShowUI model pair is ${status.status}: ${status.error || "download or verify the model first"}`
-      );
-    }
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  if (status?.status !== "installed")
-    throw new Error("ShowUI artifacts were not verified within 120 seconds");
+  await waitForVerifiedModel("showui-2b", "ShowUI");
 
   const loaded = await request("model_load", { model_id: "showui-2b" }, 240_000);
   if (loaded?.type !== "model_loaded" || loaded.payload.model_id !== "showui-2b") {
