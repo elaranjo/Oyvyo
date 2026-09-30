@@ -71,6 +71,9 @@ jobs:
       - name: Download and infer with the selected Qwen and ShowUI models
         env:
           OYVYO_MEMORY_REPORT_PATH: ${{ runner.temp }}/oyvyo-model-memory.json
+          # GitHub macOS runners expose a paravirtual Metal GPU that can return
+          # malformed multimodal output; exercise the supported CPU fallback.
+          LLAMA_ARG_N_GPU_LAYERS: ${{ matrix.platform == 'darwin' && '0' || 'auto' }}
         run: node src/scripts/smoke_showui_sidecar.cjs "${{ matrix.sidecar }}" "$OYVYO_MODELS_DIR" "${{ matrix.llama_server }}"
       - name: Prepare Laya with the packaged ONNX runtime
         env:
