@@ -5,6 +5,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
 const { readFile } = require("node:fs/promises");
+const { sampleProcessTree } = require("./process_memory_sampler.cjs");
 
 const [binaryArg, modelDirArg, llamaArg, imageArg] = process.argv.slice(2);
 if (!binaryArg || !modelDirArg || !llamaArg) {
@@ -35,6 +36,73 @@ const pending = new Map();
 const lines = createInterface({ input: child.stdout });
 let sequence = 0;
 let settled = false;
+let samplePhase = "startup";
+let sampling = false;
+const memoryReport = {
+  schemaVersion: 1,
+  platform: process.platform,
+  arch: process.arch,
+  metric: "sum of process-tree resident set size; shared pages may be counted more than once",
+  samplingIntervalMs: 500,
+  status: "running",
+  qwen: { samples: 0, peakTreeRssKb: 0, peakCpuPercent: 0 },
+  showui: { samples: 0, peakTreeRssKb: 0, peakCpuPercent: 0 }
+};
+const previousCpu = new Map();
+const sampleTimer = setInterval(() => {
+  if (sampling || !child.pid || child.exitCode !== null) return;
+  sampling = true;
+  try {
+    const sample = sampleProcessTree(child.pid);
+    const sampledAt = Date.now();
+    let cpuPercent = 0;
+    for (const item of sample.processes) {
+      if (Number.isFinite(item.cpuPercent)) {
+        cpuPercent += item.cpuPercent;
+      } else if (Number.isFinite(item.cpuSeconds)) {
+        const previous = previousCpu.get(item.pid);
+        if (previous) {
+          cpuPercent +=
+            Math.max(0, item.cpuSeconds - previous.cpuSeconds) *
+            (100000 / Math.max(1, sampledAt - previous.sampledAt));
+        }
+        previousCpu.set(item.pid, { cpuSeconds: item.cpuSeconds, sampledAt });
+      }
+    }
+    const key = samplePhase.startsWith("qwen")
+      ? "qwen"
+      : samplePhase.startsWith("showui")
+        ? "showui"
+        : null;
+    if (key) {
+      const bucket = memoryReport[key];
+      bucket.samples += 1;
+      bucket.peakCpuPercent = Math.max(bucket.peakCpuPercent, cpuPercent);
+      if (sample.rssKb > bucket.peakTreeRssKb) {
+        bucket.peakTreeRssKb = sample.rssKb;
+        bucket.peakProcessCount = sample.processCount;
+        bucket.peakProcesses = sample.processes;
+      }
+    }
+  } catch (error) {
+    memoryReport.samplingError = error instanceof Error ? error.message : String(error);
+  } finally {
+    sampling = false;
+  }
+}, 500);
+let phaseStartedAt = Date.now();
+
+function advancePhase(phase) {
+  const metric = {
+    "qwen-load": ["qwen", "loadMs"],
+    "qwen-inference": ["qwen", "inferenceMs"],
+    "showui-load": ["showui", "loadMs"],
+    "showui-inference": ["showui", "inferenceMs"]
+  }[samplePhase];
+  if (metric) memoryReport[metric[0]][metric[1]] = Date.now() - phaseStartedAt;
+  samplePhase = phase;
+  phaseStartedAt = Date.now();
+}
 
 lines.on("line", (line) => {
   let envelope;
@@ -75,6 +143,8 @@ function request(type, payload, timeoutMs = 10_000) {
 function fail(error) {
   if (settled) return;
   settled = true;
+  memoryReport.status = "failed";
+  memoryReport.error = error instanceof Error ? error.message : String(error);
   console.error(`ShowUI sidecar smoke failed: ${error instanceof Error ? error.message : error}`);
   for (const request of pending.values()) {
     clearTimeout(request.timer);
@@ -84,7 +154,14 @@ function fail(error) {
 }
 
 async function stop() {
+  clearInterval(sampleTimer);
   if (child.exitCode !== null || child.signalCode !== null) {
+    if (process.env.OYVYO_MEMORY_REPORT_PATH) {
+      await fs.writeFile(
+        process.env.OYVYO_MEMORY_REPORT_PATH,
+        `${JSON.stringify(memoryReport, null, 2)}\n`
+      );
+    }
     fs.rmSync(userDataDir, { recursive: true, force: true });
     return;
   }
@@ -104,6 +181,12 @@ async function stop() {
       resolve();
     });
   });
+  if (process.env.OYVYO_MEMORY_REPORT_PATH) {
+    await fs.writeFile(
+      process.env.OYVYO_MEMORY_REPORT_PATH,
+      `${JSON.stringify(memoryReport, null, 2)}\n`
+    );
+  }
   fs.rmSync(userDataDir, { recursive: true, force: true });
 }
 
@@ -117,6 +200,7 @@ async function main() {
     throw new Error("Invalid sidecar handshake or missing ShowUI/SQLite capability");
   }
   console.log("Sidecar handshake and ShowUI capability passed.");
+  advancePhase("qwen-load");
 
   let reasoningStatus;
   for (let attempt = 0; attempt < 240; attempt += 1) {
@@ -143,6 +227,7 @@ async function main() {
   if (qwenLoaded?.type !== "model_loaded" || qwenLoaded.payload.model_id !== "qwen2.5-0.5b") {
     throw new Error(`Qwen reasoning worker did not load: ${JSON.stringify(qwenLoaded)}`);
   }
+  advancePhase("qwen-inference");
   const qwenResult = await request(
     "model_chat",
     {
@@ -179,7 +264,9 @@ async function main() {
     throw new Error(`Qwen structured reasoning smoke failed: ${JSON.stringify(qwenResult)}`);
   }
   console.log("Qwen2.5 reasoning and structured output passed.");
+  advancePhase("idle-after-qwen");
   await request("model_unload", { model_id: "qwen2.5-0.5b" });
+  advancePhase("showui-load");
 
   let status;
   for (let attempt = 0; attempt < 240; attempt += 1) {
@@ -202,6 +289,7 @@ async function main() {
     throw new Error(`ShowUI worker did not load: ${JSON.stringify(loaded)}`);
   }
   console.log("ShowUI GGUF + mmproj worker loaded.");
+  advancePhase("showui-inference");
 
   const image = (await readFile(imagePath)).toString("base64");
   const output = await request(
@@ -230,7 +318,16 @@ async function main() {
     throw new Error(`ShowUI point [${x}, ${y}] missed the red button in the reference image.`);
   }
   console.log(`ShowUI visual grounding passed at [${x.toFixed(3)}, ${y.toFixed(3)}].`);
+  if (!memoryReport.showui.samples || !memoryReport.showui.peakTreeRssKb) {
+    throw new Error("ShowUI memory sampling did not produce a usable process-tree RSS peak");
+  }
+  if (memoryReport.samplingError) {
+    throw new Error(`Process-tree memory sampling failed: ${memoryReport.samplingError}`);
+  }
+  memoryReport.status = "passed";
+  advancePhase("shutdown");
   await stop();
+  console.log(`MODEL_MEMORY_METRICS ${JSON.stringify(memoryReport)}`);
   console.log("Sidecar shutdown passed.");
 }
 

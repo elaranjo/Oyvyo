@@ -67,7 +67,8 @@ The worker and libraries came from the packaged app resources, so this macOS run
 
 - The current full-app first-window latency was captured once. Repeat cold/warm launches before setting a regression threshold.
 - Laya's sidecar physical footprint and Electron main footprint were captured, but a controlled aggregate process-tree peak is still needed.
-- ShowUI inference passed, but its peak memory was not sampled.
+- ShowUI inference passed, but its peak memory was not sampled yet. The native model-validation workflow now samples the sidecar/worker process tree every 500 ms during Qwen and ShowUI loading/inference and uploads a JSON report with peak summed RSS, sampled CPU, sample count, and per-stage latency. Shared pages can be counted more than once in summed RSS; the metric is explicitly labeled in the report.
+- Laya benchmark samples the sidecar/worker process tree every second through readiness on macOS, Windows, and Linux, and writes a redacted JSON report containing peak RSS/CPU plus the macOS physical-footprint snapshot where available. These metrics still require native workflow runs before comparison thresholds can be set.
 - CPU values are instantaneous samples, not a statistically useful profile. Repeat under controlled cold/warm cache conditions.
 - The current installer directory was unsigned because the available Apple signing identities were expired. Signing and notarization must be validated with a valid release identity.
 - Windows x64 and Linux x64 native build, runtime, signing, and clean-install checks remain open.
