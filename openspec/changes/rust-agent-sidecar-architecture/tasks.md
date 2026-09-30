@@ -3,12 +3,12 @@
 - [x] 1.1 Mapear cada responsabilidade atual em `src/main.ts`, `src/main/`, `src/core/`, `src/agents/`, `src/ai/` e `crates/oyvyo-core` para dono futuro (sidecar Rust, adaptador Electron, renderer ou removido); verificar completude por revisão do inventário contra imports, IPC handlers e testes encontrados por `rg` em `implementation-inventory.md`.
 - [x] 1.2 Inventariar APIs/eventos de preload e IPC, estados do agente, tipos de ação, permissões, downloads, telemetria e erros; verificar entregando tabela de contrato atual → contrato sidecar → consumidor Electron em `implementation-inventory.md`.
 - [x] 1.3 Inventariar dependências de produção Node e ferramentas apenas de desenvolvimento, classificando N-API, Laya/ONNX, llama, providers, SQLite, CDP e APIs nativas; verificar com árvore de dependências e buscas estáticas em `implementation-inventory.md`, sem classificar Electron/Node interno como removível.
-- [ ] 1.4 Fixar matriz real de build/instalação (macOS arm64, Windows x64, Linux x64 como alvos declarados inicialmente), toolchains, bibliotecas e limites de distribuição; verificar com build mínimo por alvo e uma matriz aprovada documentada.
+- [x] 1.4 Fixar matriz real de build/instalação (macOS arm64, Windows x64, Linux x64 como alvos declarados inicialmente), toolchains, bibliotecas e limites de distribuição; verificar com build mínimo por alvo e uma matriz aprovada documentada.
 - [x] 1.5 Preservar fixtures, replays e resultados esperados dos fluxos existentes de Laya, ações, páginas, memória e UI; verificar executando a suíte de referência antes de alterar a implementação e registrando resultados em `implementation-inventory.md`.
 
 ## 2. Provas técnicas e contratos
 
-- [ ] 2.1 Criar binário Rust independente no workspace e um comando de desenvolvimento reproduzível; verificar `cargo build` gera e executa o processo sidecar em cada alvo suportado.
+- [x] 2.1 Criar binário Rust independente no workspace e um comando de desenvolvimento reproduzível; verificar `cargo build` gera e executa o processo sidecar em cada alvo suportado.
 - [x] 2.2 Definir schema versionado de protocolo JSONL com handshake, capabilities, request/event IDs, sequências, erro tipado, cancelamento, status e limites de payload; verificar fixtures válidas/inválidas e compatibilidade de versão em testes de contrato.
 - [x] 2.3 Definir envelope de observação de página e comando browser com perfil/aba, URL/origem, geração, timestamp, proveniência, categoria de risco e referência de decisão; verificar validação rejeita contexto ausente ou obsoleto.
 - [x] 2.4 Provar a execução e equivalência do modelo Laya/ONNX no runtime Rust selecionado, incluindo tokenização, entradas/saídas, idioma, latência, memória e golden fixtures; verificar replay retorna a mesma decisão dentro da tolerância registrada.
@@ -76,7 +76,7 @@
 
 ## 8. Distribuição, atualização e remoção do legado
 
-- [ ] 8.1 Atualizar scripts de build e `electron-builder` para incluir sidecar e bibliotecas em macOS arm64, Windows x64 e Linux x64, com permissões e resolução de recursos explícita; verificar conteúdo dos pacotes por plataforma inclui todos os binários e nenhum caminho depende de PATH.
+- [x] 8.1 Atualizar scripts de build e `electron-builder` para incluir sidecar e bibliotecas em macOS arm64, Windows x64 e Linux x64, com permissões e resolução de recursos explícita; verificar conteúdo dos pacotes por plataforma inclui todos os binários e nenhum caminho depende de PATH.
 - [ ] 8.2 Integrar assinatura/notarização e tratamento das bibliotecas nativas para cada alvo de release; verificar inspeção do artefato final confirma assinatura válida e recursos executáveis carregáveis (`release-signing.md` e `.github/workflows/release-validation.yml` definem o fluxo nativo; artefatos assinados ainda dependem de credenciais válidas e execução da matriz).
 - [ ] 8.3 Validar instaladores em ambientes limpos sem Node/Rust/Cargo/llama.cpp/Ollama; verificar smoke test completo abre browser, inicia sidecar, navega, prepara Laya e mostra estado correto dos demais modelos.
 - [x] 8.4 Remover carregamento e publicação do addon `.node`, crate N-API, scripts de cópia e testes de ponte somente após todos os consumidores migrados; verificar build e busca de referências comprovam ausência de N-API em produção.
@@ -85,7 +85,7 @@
 
 ## 9. Verificação integrada e liberação
 
-- [ ] 9.1 Rodar testes Rust para protocolo, máquina de estados, permissões, persistência, inferência e falhas de runtime; verificar `cargo test --workspace` passa para cada alvo aplicável.
+- [x] 9.1 Rodar testes Rust para protocolo, máquina de estados, permissões, persistência, inferência e falhas de runtime; verificar `cargo test --workspace` passa para cada alvo aplicável.
 - [x] 9.2 Rodar testes TypeScript/Electron de adapter, preload, IPC, UI e ações browser, atualizados para o contrato do sidecar; verificar `npm test`, `npm run typecheck` e `npm run lint` passam sem testes removidos para esconder regressões.
 - [x] 9.3 Executar replay comparativo dos fluxos críticos: abrir/navegar, pesquisa e formulário, ação mutável com consentimento, DOM insuficiente → visão, cancelamento, provider indisponível e recuperação após crash; verificar relatório lista resultados esperados/observados e cada divergência resolvida.
 - [x] 9.4 Executar matriz de falhas (rede fora, download parcial, modelo ausente/incompatível, disco insuficiente, sidecar encerrado, IPC inválido, provider lento e consentimento expirado); verificar browser continua operável e cada capacidade mostra erro/fallback honesto sem ação duplicada.
