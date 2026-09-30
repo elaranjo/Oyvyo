@@ -70,7 +70,11 @@ function sidecarMemory() {
   if (platform === 'darwin') {
     const result = spawnSync('vmmap', ['-summary', String(child.pid)], { encoding: 'utf8' });
     if (result.status !== 0) return { error: result.stderr || 'vmmap unavailable' };
+    const processStats = spawnSync('ps', ['-o', 'rss=,%cpu=', '-p', String(child.pid)], { encoding: 'utf8' });
+    const [rssKb, cpuPercent] = processStats.status === 0 ? processStats.stdout.trim().split(/\s+/) : [];
     return {
+      rssKb: rssKb ? Number(rssKb) : undefined,
+      cpuPercent: cpuPercent ? Number(cpuPercent) : undefined,
       physicalFootprint: result.stdout.match(/^Physical footprint:\s*(.+)$/m)?.[1]?.trim(),
       physicalFootprintPeak: result.stdout.match(/^Physical footprint \(peak\):\s*(.+)$/m)?.[1]?.trim(),
     };
