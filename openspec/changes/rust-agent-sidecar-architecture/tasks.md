@@ -77,7 +77,7 @@
 ## 8. Distribuição, atualização e remoção do legado
 
 - [ ] 8.1 Atualizar scripts de build e `electron-builder` para incluir sidecar e bibliotecas em macOS arm64, Windows x64 e Linux x64, com permissões e resolução de recursos explícita; verificar conteúdo dos pacotes por plataforma inclui todos os binários e nenhum caminho depende de PATH.
-- [ ] 8.2 Integrar assinatura/notarização e tratamento das bibliotecas nativas para cada alvo de release; verificar inspeção do artefato final confirma assinatura válida e recursos executáveis carregáveis.
+- [ ] 8.2 Integrar assinatura/notarização e tratamento das bibliotecas nativas para cada alvo de release; verificar inspeção do artefato final confirma assinatura válida e recursos executáveis carregáveis (`release-signing.md` define os guardas e verificações; assinatura dos artefatos finais ainda depende de credenciais válidas por plataforma).
 - [ ] 8.3 Validar instaladores em ambientes limpos sem Node/Rust/Cargo/llama.cpp/Ollama; verificar smoke test completo abre browser, inicia sidecar, navega, prepara Laya e mostra estado correto dos demais modelos.
 - [x] 8.4 Remover carregamento e publicação do addon `.node`, crate N-API, scripts de cópia e testes de ponte somente após todos os consumidores migrados; verificar build e busca de referências comprovam ausência de N-API em produção.
 - [x] 8.5 Remover `@receptron/laya`, `node-llama-cpp`, `better-sqlite3`, SDKs Node substituídos e subprocessos/duplicações de inferência; manter Electron, React, CDP e dependências ainda necessárias ao browser; verificar árvore production e lint/build sem imports residuais.
