@@ -35,7 +35,9 @@ if (!fs.existsSync(executable)) throw new Error(`Packaged llama-server missing: 
 const result = spawnSync(executable, ["--version"], {
   cwd: path.dirname(executable),
   encoding: "utf8",
-  timeout: 30_000,
+  // Shared macOS CI runners can take over a minute to initialize llama.cpp,
+  // even for --version. Real model inference is measured by the model smoke.
+  timeout: 180_000,
   maxBuffer: 4 * 1024 * 1024,
   windowsHide: true
 });
