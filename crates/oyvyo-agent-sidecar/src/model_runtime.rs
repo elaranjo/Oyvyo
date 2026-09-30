@@ -209,7 +209,15 @@ impl LlamaWorker {
             &self.api_key,
             "/v1/chat/completions",
             &body,
-            Duration::from_secs(90),
+            // Multimodal inference can take longer than text generation on
+            // CPU-only or virtualized Metal hosts. The sidecar's image request
+            // deadline is 240 seconds, so keep the local HTTP read timeout in
+            // step with that contract instead of returning an OS timeout at 90s.
+            if image.is_some() {
+                Duration::from_secs(240)
+            } else {
+                Duration::from_secs(90)
+            },
             cancelled,
         )?;
         response["choices"][0]["message"]["content"]
