@@ -19,6 +19,7 @@ jobs:
             platform: darwin
             arch: arm64
             package_script: package:dir:mac
+            app_executable: release/mac-arm64/Oyvyo.app/Contents/MacOS/Oyvyo
             sidecar: release/mac-arm64/Oyvyo.app/Contents/Resources/bin/oyvyo-agent
             llama_server: release/mac-arm64/Oyvyo.app/Contents/Resources/bin/llama/llama-server
           - name: Windows x64
@@ -26,6 +27,7 @@ jobs:
             platform: win32
             arch: x64
             package_script: package:dir:win
+            app_executable: release/win-unpacked/Oyvyo.exe
             sidecar: release/win-unpacked/resources/bin/oyvyo-agent.exe
             llama_server: release/win-unpacked/resources/bin/llama/llama-server.exe
           - name: Linux x64
@@ -35,11 +37,13 @@ jobs:
             package_script: package:dir:linux
             sidecar: release/linux-unpacked/resources/bin/oyvyo-agent
             llama_server: release/linux-unpacked/resources/bin/llama/llama-server
+            app_executable: release/linux-unpacked/oyvyo
     defaults:
       run:
         shell: bash
     env:
-      OYVYO_MODELS_DIR: ${{ runner.temp }}/oyvyo-models
+      OYVYO_USER_DATA_DIR: ${{ runner.temp }}/oyvyo-app-data
+      OYVYO_MODELS_DIR: ${{ runner.temp }}/oyvyo-app-data/models
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -48,7 +52,7 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v1
       - name: Install Linux native build dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxtst-dev libpng++-dev
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxtst-dev libpng++-dev xvfb
       - run: npm ci
       - name: Build package with bundled native runtimes
         run: npm run ${{ matrix.package_script }}
@@ -64,6 +68,8 @@ jobs:
       - name: Replay browser actions with packaged models and worker
         env:
           OYVYO_SIDECAR_PATH: ${{ matrix.sidecar }}
-          OYVYO_TEST_MODELS_DIR: ${{ runner.temp }}/oyvyo-models
+          OYVYO_TEST_MODELS_DIR: ${{ runner.temp }}/oyvyo-app-data/models
           OYVYO_LLAMA_SERVER: ${{ matrix.llama_server }}
         run: npm run smoke:browser
+      - name: Launch the packaged browser with a clean runtime environment
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node src/scripts/smoke_packaged_app.cjs "${{ matrix.app_executable }}" "$OYVYO_USER_DATA_DIR"
