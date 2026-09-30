@@ -19,6 +19,22 @@ The historical build at `088ea18f07303580c954e3b328246f469cb12909` was launched 
 
 The browser window opened while Laya was still loading. The 1.78 GiB value is a sampled RSS value, while the later 1.5 GiB value is macOS physical footprint; they are different measurements and should not be compared as though they were the same metric.
 
+## Current full-app startup
+
+The current release build was launched in Electron with a fresh temporary user-data directory and the verified model bundle linked into that directory. Temporary instrumentation in the generated `dist/main.js` recorded the app lifecycle; no production source was changed for this measurement.
+
+| Measurement | Observed |
+| --- | ---: |
+| Electron ready | 228 ms |
+| Sidecar start requested | 247 ms |
+| Agent services ready | 287 ms |
+| Laya warming / loading / ready | 287 ms / 9,901 ms / 21,971 ms |
+| Browser window ready | 1,500 ms |
+| Electron main process physical footprint at 52 seconds (`vmmap -summary`) | 53.3 MiB, peak 60.2 MiB |
+| Laya sidecar physical footprint at the same sample | 1.4 GiB, peak 1.4 GiB |
+
+The window opened about 20.5 seconds before Laya became ready. Compared with the historical 515 ms window-ready sample, the current 1,500 ms sample is 985 ms slower on this single run; it still shows that Laya preparation does not gate browser startup. The model's memory resides in the separate Rust process, while the Electron main process remained under 61 MiB physical footprint. The sidecar's 1.4 GiB footprint means this migration isolates model memory from the browser process but does not remove the model's RAM requirement.
+
 ## Rust sidecar after migration
 
 The release sidecar was launched directly with the installed, hash-verified Laya bundle and staged ONNX Runtime. `src/scripts/benchmark_laya_startup.cjs` sends the protocol handshake, requests Laya preparation, polls readiness, samples sidecar memory with `vmmap`, and requests graceful shutdown.
@@ -49,9 +65,9 @@ The worker and libraries came from the packaged app resources, so this macOS run
 
 ## Limits and follow-up
 
-- The historical build's actual first-window latency was measured; a directly comparable current full-app first-window latency was not captured in this run.
-- The Laya memory sample is the sidecar physical footprint; a controlled full-browser process-tree peak is still needed.
+- The current full-app first-window latency was captured once. Repeat cold/warm launches before setting a regression threshold.
+- Laya's sidecar physical footprint and Electron main footprint were captured, but a controlled aggregate process-tree peak is still needed.
 - ShowUI inference passed, but its peak memory was not sampled.
-- No cold/warm repeated sample set or statistically useful CPU profile is recorded yet.
+- CPU values are instantaneous samples, not a statistically useful profile. Repeat under controlled cold/warm cache conditions.
 - The current installer directory was unsigned because the available Apple signing identities were expired. Signing and notarization must be validated with a valid release identity.
 - Windows x64 and Linux x64 native build, runtime, signing, and clean-install checks remain open.
