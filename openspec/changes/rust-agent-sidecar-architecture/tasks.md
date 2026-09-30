@@ -14,7 +14,7 @@
 - [x] 2.4 Provar a execução e equivalência do modelo Laya/ONNX no runtime Rust selecionado, incluindo tokenização, entradas/saídas, idioma, latência, memória e golden fixtures; verificar replay retorna a mesma decisão dentro da tolerância registrada.
 - [x] 2.5 Resolver proveniência do modelo ShowUI-2B e do `mmproj` compatível (origem, revisão, licenças, arquitetura, hashes e metadados); verificar um teste de carga e inferência com imagem de referência, ou registrar capacidade visual explicitamente bloqueada sem falso estado `installed`.
 - [ ] 2.6 Provar worker llama.cpp/mtmd oficial fixado, execução e inferência real dos modelos-alvo em todos os SO/arquiteturas; verificar pipeline produz binários carregáveis e teste real de texto e imagem, sem depender de PATH ou de `node-llama-cpp`.
-- [ ] 2.7 Medir baseline de startup, interação do browser, CPU/RAM e tempo até Laya pronto em máquina de referência; verificar relatório registra hardware, procedimento e limites de regressão para a comparação pós-migração.
+- [x] 2.7 Medir baseline de startup, interação do browser, CPU/RAM e tempo até Laya pronto em máquina de referência; verificar relatório registra hardware, procedimento e limites de regressão para a comparação pós-migração (`performance-baseline.md`; o limite de regressão permanece pendente da comparação integral em 9.5).
 - [x] 2.8 Fixar manifesto e identidade dos dois modelos escolhidos: `Qwen/Qwen2.5-0.5B-Instruct-GGUF` para reasoning e `localattention/ShowUI-2B-Q4_K_M-GGUF` para visão; verificar nomes, papéis, revisões/arquivos quantizados e hashes conferem com as origens e nenhum catálogo referencia Qwen3-VL como substituto em `implementation-inventory.md` e `src/ai/embedded_models.ts`.
 
 ## 3. Sidecar e protocolo IPC
