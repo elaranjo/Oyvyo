@@ -3,24 +3,18 @@ import fs from 'fs';
 import path from 'path';
 
 describe('Laya settings surface contract', () => {
-  it('keeps Laya preparation in the agent panel and exposes no user unload/cancel controls', () => {
+  it('starts Laya with the browser without showing its loader in the agent panel', () => {
     const settingsSource = fs.readFileSync(path.resolve(process.cwd(), 'src/ui/SettingsPanel.tsx'), 'utf8');
     const chatSource = fs.readFileSync(path.resolve(process.cwd(), 'src/ui/ChatPanel.tsx'), 'utf8');
-    expect(chatSource).toContain('getLayaStatus');
-    expect(chatSource).toContain('onLayaProgress');
-    expect(chatSource).toContain('onRustSidecarStatus');
-    expect(chatSource).toContain("status?.state === 'error'");
-    expect(chatSource).toContain('unsubscribeSidecar?.()');
-    expect(chatSource).toContain('prepareLaya');
-    expect(chatSource).toContain('isLayaReady');
-    expect(chatSource).toContain("layaState === 'ready'");
-    expect(chatSource).toContain("useState<string>('unavailable')");
-    expect(chatSource).toContain("setLayaState('error')");
-    expect(chatSource).toContain("layaState === 'warming'");
-    expect(chatSource).toContain('O navegador continua disponível enquanto o serviço Rust inicia.');
-    expect(chatSource).toContain("layaState === 'unavailable'");
-    expect(chatSource).toContain("layaState === 'error' || layaState === 'unavailable'");
-    expect(chatSource).not.toContain("if (active) setLayaState('ready')");
+    const mainSource = fs.readFileSync(path.resolve(process.cwd(), 'src/main.ts'), 'utf8');
+    expect(mainSource).toContain('void layaDecisionClient.prepare()');
+    expect(chatSource).not.toContain('laya-loading-card');
+    expect(chatSource).not.toContain('laya-spinner');
+    expect(chatSource).not.toContain('getLayaStatus');
+    expect(chatSource).not.toContain('onLayaProgress');
+    expect(chatSource).not.toContain('prepareLaya');
+    expect(chatSource).toContain('disabled={agentBusy}');
+    expect(chatSource).toContain('disabled={!message.trim()}');
     expect(settingsSource).not.toContain('handleLayaModeChange');
     expect(settingsSource).not.toContain('cancelLayaPreparation');
     expect(settingsSource).not.toContain('unloadLaya');
@@ -44,11 +38,16 @@ describe('Laya settings surface contract', () => {
 
   it('shows an unavailable sidecar in model status and disables downloads until recovery', () => {
     const settingsSource = fs.readFileSync(path.resolve(process.cwd(), 'src/ui/SettingsPanel.tsx'), 'utf8');
+    const statusSource = fs.readFileSync(path.resolve(process.cwd(), 'src/ui/embedded_model_status.ts'), 'utf8');
     expect(settingsSource).toContain('getRustSidecarStatus');
     expect(settingsSource).toContain('onRustSidecarStatus');
+    expect(settingsSource).toContain('loadEmbeddedModelStatus');
+    expect(settingsSource).toContain("visualModelStatus === 'verifying'");
+    expect(settingsSource).toContain("reasoningModelStatus === 'verifying'");
+    expect(statusSource).toContain("sidecar.state === 'ready'");
     expect(settingsSource).toContain('Runtime indisponível');
-    expect(settingsSource).toContain('disabled={isDownloadingVisual || sidecarUnavailable}');
-    expect(settingsSource).toContain('disabled={isDownloadingReasoning || sidecarUnavailable}');
+    expect(settingsSource).toContain('disabled={isDownloadingVisual || sidecarUnavailable || visualModelStatus');
+    expect(settingsSource).toContain('disabled={isDownloadingReasoning || sidecarUnavailable || reasoningModelStatus');
   });
 
   it('keeps the consent prompt an accessible, explicit user decision', () => {

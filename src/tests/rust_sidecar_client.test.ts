@@ -28,7 +28,7 @@ class FakeSidecarProcess extends EventEmitter {
               protocol_version: helloProtocolVersion,
               build_version: 'test',
               readiness: 'ready',
-              capabilities: ['protocol.v2', 'agent.intent-routing', 'agent.task-state', 'agent.action-loop', 'models.qwen-chat', 'models.showui-vision', 'models.catalog-downloads', 'providers.macro-planning', 'laya.permanent-decision', 'profile.storage', 'browser.import'],
+              capabilities: ['protocol.v2', 'agent.intent-routing', 'agent.task-state', 'agent.action-loop', 'models.qwen-chat', 'models.showui-vision', 'models.catalog-downloads', 'providers.macro-planning', 'providers.action-planning', 'laya.permanent-decision', 'profile.storage', 'browser.import'],
             },
           };
         } else if (request.type === 'ping') {
@@ -130,12 +130,17 @@ describe('RustSidecarClient', () => {
 
   it('starts over private stdio, negotiates protocol and correlates requests', async () => {
     const child = new FakeSidecarProcess();
+    const observedStatuses: string[] = [];
     const spawnProcess = vi.fn(() => child as unknown as ChildProcessWithoutNullStreams);
-    const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent', spawnProcess: spawnProcess as any });
+    const client = new RustSidecarClient({
+      executablePath: '/bundled/oyvyo-agent',
+      spawnProcess: spawnProcess as any,
+      onStatus: (status) => observedStatuses.push(status.state),
+    });
 
     const status = await client.start();
     expect(spawnProcess).toHaveBeenCalledWith('/bundled/oyvyo-agent', [], expect.objectContaining({ stdio: ['pipe', 'pipe', 'pipe'] }));
-    expect(status).toMatchObject({ state: 'ready', buildVersion: 'test', capabilities: expect.arrayContaining(['protocol.v2', 'agent.intent-routing', 'agent.task-state', 'agent.action-loop', 'models.qwen-chat', 'models.showui-vision', 'models.catalog-downloads', 'providers.macro-planning', 'laya.permanent-decision', 'profile.storage', 'browser.import']) });
+    expect(status).toMatchObject({ state: 'ready', buildVersion: 'test', capabilities: expect.arrayContaining(['protocol.v2', 'agent.intent-routing', 'agent.task-state', 'agent.action-loop', 'models.qwen-chat', 'models.showui-vision', 'models.catalog-downloads', 'providers.macro-planning', 'providers.action-planning', 'laya.permanent-decision', 'profile.storage', 'browser.import']) });
     await expect(client.request('ping')).resolves.toMatchObject({ type: 'pong' });
     await expect(client.classifyInstruction('Oi', false)).resolves.toBe('direct_chat');
     await expect(client.startTask('task-1', 'Clique em continuar', false, 'profile-test', 'tab-test')).resolves.toMatchObject({ route: 'direct_local_action', state: { status: 'Planning' } });
@@ -154,6 +159,7 @@ describe('RustSidecarClient', () => {
     await client.stop(100);
     expect(child.requests.find((request) => request.type === 'shutdown')).not.toHaveProperty('payload');
     expect(client.status.state).toBe('stopped');
+    expect(observedStatuses).not.toContain('error');
   });
 
   it('routes macro planning through Rust without serializing provider credentials', async () => {
@@ -237,10 +243,19 @@ describe('RustSidecarClient', () => {
     await client.setTaskStrategy('task-1', 'Open Continue; suggested plan: click Continue');
     const observation = { profileId: 'profile-test', tabId: 'tab-test', generation: 3, url: 'https://example.test', title: 'Example', pageText: 'Continue', fields: [], nodes: [{ targetId: 4 }] };
     await expect(client.observeTask('task-1', observation)).resolves.toEqual({ generation: 3, acceptedNodes: 1 });
-    const planned = await client.nextTaskAction('task-1', observation);
+    const actionPlanner = {
+      provider: 'ollama' as const,
+      endpoint: 'http://localhost:11434',
+      model: 'qwen3:8b',
+    };
+    const planned = await client.nextTaskAction('task-1', observation, actionPlanner);
     expect(planned).toMatchObject({ action: { actionId: 'a-1', actionType: 'click', targetId: 4 }, generation: 3, risk: 'reversible', permission: 'allow' });
     expect(child.requests.find(request => request.type === 'agent_start')?.payload).toMatchObject({ profile_id: 'profile-test', tab_id: 'tab-test' });
     expect(child.requests.find(request => request.type === 'agent_observe')?.payload).toMatchObject({ profile_id: 'profile-test', tab_id: 'tab-test' });
+    expect(child.requests.find(request => request.type === 'agent_next_action')?.payload).toEqual({
+      task_id: 'task-1',
+      action_planner: actionPlanner,
+    });
     await expect(client.resolveTaskActionPermission('task-1', 3, 'a-1', true)).resolves.toMatchObject({ status: 'Executing' });
     await expect(client.recordTaskActionResult('task-1', 3, planned.action, 'clicked', observation.url, true)).resolves.toMatchObject({ status: 'Planning' });
     expect(child.requests.map(request => request.type)).toContain('agent_observe');

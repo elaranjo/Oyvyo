@@ -376,12 +376,14 @@ export const App: React.FC = () => {
     if (window.electronBrowser?.setOverlayState) {
       window.electronBrowser.setOverlayState('settings-modal', isSettingsModalOpen);
     }
+    return () => { void window.electronBrowser?.setOverlayState?.('settings-modal', false); };
   }, [isSettingsModalOpen]);
 
   useEffect(() => {
     if (window.electronBrowser?.setOverlayState) {
       window.electronBrowser.setOverlayState('command-bar', isCommandBarOpen);
     }
+    return () => { void window.electronBrowser?.setOverlayState?.('command-bar', false); };
   }, [isCommandBarOpen]);
 
   // Handle Tab clicks
@@ -590,7 +592,6 @@ export const App: React.FC = () => {
         {/* ========================================================= */}
         <main className="browser-canvas">
           <NativeBrowserView
-            onNavigate={handleNavigate}
             isLocked={false}
             isSidebarCollapsed={isSidebarCollapsed}
             onToggleSidebar={toggleSidebar}

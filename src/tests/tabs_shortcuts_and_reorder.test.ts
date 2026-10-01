@@ -91,6 +91,7 @@ import {
   registerTabsRuntime,
   setOverlayState,
   isOverlayActive,
+  updateOverlayState,
   suspendInactiveTabs,
 } from '../main/tabs';
 
@@ -137,6 +138,22 @@ describe('tabs reordering and shortcuts', () => {
 
       reorderTabs([tab2]);
       expect(Array.from(getBrowserTabs().keys())).toEqual([tab2, tab1, tab3]);
+    });
+  });
+
+  describe('createTab navigation target validation', () => {
+    it('rejects empty or blocked targets before constructing a BrowserView', () => {
+      expect(createTab('')).toBe('');
+      expect(createTab('javascript:alert(1)')).toBe('');
+      expect(mockBrowserViewCtor).not.toHaveBeenCalled();
+    });
+
+    it('resolves a search target before loading it into a new tab', () => {
+      const tabId = createTab('search the web');
+      const tab = getBrowserTabs().get(tabId);
+
+      expect(tab?.url).toBe('https://www.google.com/search?q=search%20the%20web');
+      expect(tab?.view.webContents.loadURL).toHaveBeenCalledWith('https://www.google.com/search?q=search%20the%20web');
     });
   });
 
@@ -359,6 +376,48 @@ describe('tabs reordering and shortcuts', () => {
 
       expect(mockMainWindow.webContents.send).toHaveBeenCalledWith('tab-preview-updated', {
         tabId: tab1,
+        dataUrl: null,
+      });
+    });
+
+    it('clears a stale overlay when an agent task starts and restores the live BrowserView', () => {
+      const tabId = createTab('https://example.com');
+      const tab = getBrowserTabs().get(tabId)!;
+      switchToTab(tabId);
+
+      setOverlayState('omnibox-dropdown', true);
+      expect(isOverlayActive()).toBe(true);
+
+      updateOverlayState(true);
+
+      expect(isOverlayActive()).toBe(false);
+      expect(tab.view.setBounds).toHaveBeenLastCalledWith({ x: 0, y: 124, width: 1200, height: 676 });
+      expect(mockMainWindow.webContents.send).toHaveBeenCalledWith('tab-preview-updated', {
+        tabId,
+        dataUrl: null,
+      });
+    });
+
+    it('does not publish a page capture after its overlay has already closed', async () => {
+      const tabId = createTab('https://example.com');
+      const tab = getBrowserTabs().get(tabId)!;
+      switchToTab(tabId);
+      let resolveCapture!: (image: { isEmpty: () => boolean; toDataURL: () => string }) => void;
+      (tab.view.webContents as any).capturePage = vi.fn(() => new Promise((resolve) => {
+        resolveCapture = resolve;
+      }));
+
+      setOverlayState('history-dropdown', true);
+      setOverlayState('history-dropdown', false);
+      resolveCapture({ isEmpty: () => false, toDataURL: () => 'data:image/png;base64,late' });
+      await Promise.resolve();
+
+      expect(mockMainWindow.webContents.send).not.toHaveBeenCalledWith('tab-preview-updated', {
+        tabId,
+        dataUrl: 'data:image/png;base64,late',
+      });
+      expect(mockMainWindow.webContents.send).toHaveBeenLastCalledWith('tab-preview-updated', {
+        tabId,
         dataUrl: null,
       });
     });

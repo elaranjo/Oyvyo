@@ -1,5 +1,5 @@
-//! Macro-planning adapters. Provider credentials are read from the sidecar's
-//! private process environment and never travel through the JSONL protocol.
+//! Model adapters. Provider credentials are read from the sidecar's private
+//! process environment and never travel through the JSONL protocol.
 use crate::model_runtime::ChatMessage;
 use serde_json::{json, Value};
 use std::time::Duration;
@@ -7,6 +7,16 @@ use std::time::Duration;
 const PROVIDER_TIMEOUT: Duration = Duration::from_secs(45);
 
 pub fn macro_plan(
+    provider: &str,
+    endpoint: Option<&str>,
+    model: &str,
+    messages: &[ChatMessage],
+    schema: Option<&Value>,
+) -> Result<String, String> {
+    complete(provider, endpoint, model, messages, schema)
+}
+
+pub fn complete(
     provider: &str,
     endpoint: Option<&str>,
     model: &str,
@@ -64,11 +74,15 @@ pub fn list_models(provider: &str, endpoint: Option<&str>) -> Result<Vec<String>
             {
                 return Err("invalid Ollama endpoint".into());
             }
-            let mut request = client.get(format!("{endpoint}/api/tags"));
-            if let Ok(key) = std::env::var("OYVYO_OLLAMA_API_KEY") {
-                if !key.is_empty() {
-                    request = request.bearer_auth(key);
-                }
+            let key = ollama_api_key();
+            if is_ollama_cloud_endpoint(endpoint) && key.is_empty() {
+                return Err(
+                    "Ollama Cloud requires an API key; configure it in provider settings".into(),
+                );
+            }
+            let mut request = client.get(ollama_api_url(endpoint, "tags")?);
+            if !key.is_empty() {
+                request = request.bearer_auth(key);
             }
             let value = send_json(request)?;
             Ok(value
@@ -163,16 +177,18 @@ fn ollama(
     {
         return Err("invalid Ollama endpoint".into());
     }
-    let mut request = client.post(format!("{endpoint}/api/chat")).json(&json!({
+    let api_key = ollama_api_key();
+    if is_ollama_cloud_endpoint(endpoint) && api_key.is_empty() {
+        return Err("Ollama Cloud requires an API key; configure it in provider settings".into());
+    }
+    let mut request = client.post(ollama_api_url(endpoint, "chat")?).json(&json!({
         "model": model,
         "messages": messages,
         "stream": false,
         "format": schema.cloned().unwrap_or(Value::Null)
     }));
-    if let Ok(key) = std::env::var("OYVYO_OLLAMA_API_KEY") {
-        if !key.is_empty() {
-            request = request.bearer_auth(key);
-        }
+    if !api_key.is_empty() {
+        request = request.bearer_auth(api_key);
     }
     let value = send_json(request)?;
     value
@@ -181,6 +197,33 @@ fn ollama(
         .filter(|text| !text.trim().is_empty())
         .map(ToOwned::to_owned)
         .ok_or_else(|| "Ollama returned no planning text".into())
+}
+
+fn is_ollama_cloud_endpoint(endpoint: &str) -> bool {
+    reqwest::Url::parse(endpoint)
+        .ok()
+        .and_then(|url| {
+            url.host_str()
+                .map(|host| host.eq_ignore_ascii_case("ollama.com"))
+        })
+        .unwrap_or(false)
+}
+
+fn ollama_api_key() -> String {
+    std::env::var("OYVYO_OLLAMA_API_KEY")
+        .or_else(|_| std::env::var("OLLAMA_API_KEY"))
+        .unwrap_or_default()
+}
+
+fn ollama_api_url(endpoint: &str, route: &str) -> Result<String, String> {
+    let parsed =
+        reqwest::Url::parse(endpoint).map_err(|_| "invalid Ollama endpoint".to_string())?;
+    let path = parsed.path().trim_end_matches('/');
+    let api_suffix = if path.ends_with("/api") { "" } else { "/api" };
+    Ok(format!(
+        "{}{api_suffix}/{route}",
+        endpoint.trim_end_matches('/')
+    ))
 }
 
 fn anthropic(
@@ -302,6 +345,32 @@ mod tests {
         assert_eq!(
             macro_plan("ollama", Some("file:///tmp"), "m", &messages, None).unwrap_err(),
             "invalid Ollama endpoint"
+        );
+    }
+
+    #[test]
+    fn identifies_direct_ollama_cloud_endpoint_for_authentication() {
+        assert!(is_ollama_cloud_endpoint("https://ollama.com"));
+        assert!(is_ollama_cloud_endpoint("https://ollama.com/api"));
+        assert!(!is_ollama_cloud_endpoint("http://localhost:11434"));
+        assert!(!is_ollama_cloud_endpoint(
+            "https://ollama.com.attacker.test"
+        ));
+    }
+
+    #[test]
+    fn builds_ollama_routes_from_host_or_api_base_url() {
+        assert_eq!(
+            ollama_api_url("https://ollama.com", "chat").unwrap(),
+            "https://ollama.com/api/chat"
+        );
+        assert_eq!(
+            ollama_api_url("https://ollama.com/api/", "chat").unwrap(),
+            "https://ollama.com/api/chat"
+        );
+        assert_eq!(
+            ollama_api_url("http://localhost:11434", "tags").unwrap(),
+            "http://localhost:11434/api/tags"
         );
     }
 

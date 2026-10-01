@@ -1,7 +1,38 @@
 // Restart Electron only after a successful complete TypeScript compilation.
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const electron = require('electron');
 const path = require('node:path');
+const projectRoot = process.cwd();
+
+// Do not let Electron boot against an older debug sidecar: the TypeScript
+// watcher cannot detect Rust capability or protocol changes on its own.
+const sidecarBuild = spawnSync('cargo', [
+  'build',
+  '--manifest-path',
+  path.join(projectRoot, 'crates/oyvyo-agent-sidecar/Cargo.toml'),
+], { cwd: projectRoot, stdio: 'inherit' });
+if (sidecarBuild.error) {
+  console.error(`[dev:backend] Could not build the Rust sidecar: ${sidecarBuild.error.message}`);
+  process.exit(1);
+}
+if (sidecarBuild.status !== 0) {
+  process.exit(sidecarBuild.status || 1);
+}
+
+const builtSidecarPath = path.resolve(
+  projectRoot,
+  'target/debug',
+  process.platform === 'win32' ? 'oyvyo-agent.exe' : 'oyvyo-agent',
+);
+const sidecarPath = process.env.OYVYO_AGENT_BIN
+  ? path.resolve(process.env.OYVYO_AGENT_BIN)
+  : builtSidecarPath;
+if (sidecarPath !== builtSidecarPath) {
+  console.warn(`[dev:backend] OYVYO_AGENT_BIN overrides the freshly built sidecar: ${sidecarPath}`);
+} else {
+  console.info(`[dev:backend] Using freshly built Rust sidecar: ${sidecarPath}`);
+}
+
 const compiler = spawn(process.execPath, [require.resolve('typescript/bin/tsc'), '--watch', '--preserveWatchOutput', '--pretty', 'false'], { stdio: ['inherit', 'pipe', 'inherit'] });
 let app;
 let restarting = Promise.resolve();
@@ -26,14 +57,10 @@ compiler.stdout.on('data', chunk => {
         await stopApp();
         if (!stopping) app = spawn(electron, ['.'], {
           stdio: 'inherit',
-          env: {
-            ...process.env,
-            OYVYO_AGENT_BIN: process.env.OYVYO_AGENT_BIN || path.resolve(
-              process.cwd(),
-              'target/debug',
-              process.platform === 'win32' ? 'oyvyo-agent.exe' : 'oyvyo-agent',
-            ),
-          },
+            env: {
+              ...process.env,
+              OYVYO_AGENT_BIN: sidecarPath,
+            },
         });
       });
     }

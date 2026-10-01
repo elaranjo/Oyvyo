@@ -172,6 +172,27 @@ describe('EmbeddedModels', () => {
     expect(loadModel).toHaveBeenCalledWith('qwen2.5-0.5b');
   });
 
+  it('waits for the Rust sidecar before deciding an installed model is missing', async () => {
+    vi.useFakeTimers();
+    let sidecarState = 'starting';
+    const getModelDownloadStatus = vi.fn(async () => ({
+      model_id: 'qwen2.5-0.5b', status: 'installed', received: 0, total: 0,
+    }));
+    const instance = new EmbeddedModels({ getSidecar: () => ({
+      get status() { return { state: sidecarState, capabilities: ['models.qwen-chat'] }; },
+      getModelDownloadStatus,
+    } as any) });
+
+    const status = instance.getVerifiedModelStatus('qwen2.5-0.5b', true);
+    await vi.advanceTimersByTimeAsync(250);
+    sidecarState = 'ready';
+    await vi.advanceTimersByTimeAsync(250);
+
+    await expect(status).resolves.toBe('installed');
+    expect(getModelDownloadStatus).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
   it('keeps model loaded when isChatOpen is true and rejects normal unload()', async () => {
     const instance = makeInstance(os.tmpdir());
     instance.setChatOpen(true);

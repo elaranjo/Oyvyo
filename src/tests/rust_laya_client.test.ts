@@ -44,6 +44,8 @@ describe('RustLayaDecisionClient', () => {
 
   it('validates and removes implementation diagnostics from the public decision contract', async () => {
     const sidecar = {
+      status: { state: 'ready', capabilities: ['laya.permanent-decision'] },
+      prepareLaya: vi.fn().mockResolvedValue({ state: 'ready', model: 'laya-english', version: 'rev' }),
       decideWithLaya: vi.fn().mockResolvedValue({
         answers: {
           status: { type: 'choice', choice: 'ready', probabilities: { ready: 0.8, blocked: 0.2 }, confidence: 0.28, rl_agent: { act_probability: 0.5 } },
@@ -53,6 +55,7 @@ describe('RustLayaDecisionClient', () => {
       }),
     };
     const client = new RustLayaDecisionClient(() => sidecar as any);
+    await client.prepare();
     const response = await client.decide({
       state: { stage: 'pre-execution' },
       questions: { status: { type: 'choice', instructions: 'Pick status', options: { ready: 'Ready', blocked: 'Blocked' } } },
@@ -70,5 +73,17 @@ describe('RustLayaDecisionClient', () => {
     await expect(client.prepare()).resolves.toEqual({
       success: false, state: 'unavailable', error: 'Rust sidecar is not running',
     });
+  });
+
+  it('does not queue an inference while Laya is unavailable so decision gates can fall back immediately', async () => {
+    const decideWithLaya = vi.fn();
+    const client = new RustLayaDecisionClient(() => ({ decideWithLaya } as any));
+
+    await expect(client.decide({
+      state: { stage: 'pre-execution' },
+      questions: { status: { type: 'choice', instructions: 'Pick status', options: { ready: 'Ready', blocked: 'Blocked' } } },
+      instructionLanguage: 'en', gate: 'pre-execution',
+    })).rejects.toThrow('Laya is unavailable');
+    expect(decideWithLaya).not.toHaveBeenCalled();
   });
 });

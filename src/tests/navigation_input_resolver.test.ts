@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveOmniboxInput } from '../navigation/input_resolver';
+import { getNavigableUrl, resolveOmniboxInput } from '../navigation/input_resolver';
 import type { SearchProvider } from '../profiles/settings_schemas';
 
 describe('Navigation Input Resolver (Tasks 1.3, 1.4)', () => {
@@ -20,6 +20,14 @@ describe('Navigation Input Resolver (Tasks 1.3, 1.4)', () => {
   it('handles empty and whitespace input', () => {
     expect(resolveOmniboxInput('')).toEqual({ type: 'empty', rawInput: '' });
     expect(resolveOmniboxInput('   ')).toEqual({ type: 'empty', rawInput: '   ' });
+  });
+
+  it('never produces a load target for empty, blocked, or malformed resolutions', () => {
+    expect(getNavigableUrl(resolveOmniboxInput('   '))).toBeNull();
+    expect(getNavigableUrl(resolveOmniboxInput('javascript:alert(1)'))).toBeNull();
+    expect(getNavigableUrl({ type: 'search', rawInput: 'query', resolvedUrl: '' })).toBeNull();
+    expect(getNavigableUrl({ type: 'search', rawInput: 'query', resolvedUrl: 'https://' })).toBeNull();
+    expect(getNavigableUrl(resolveOmniboxInput('https://example.com'))).toBe('https://example.com/');
   });
 
   it('resolves explicit allowed URL schemes', () => {

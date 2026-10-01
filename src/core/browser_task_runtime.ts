@@ -12,6 +12,7 @@ import type { ActionCommand } from "../agents/action_agent";
 import type { PlanStep } from "../ai/assistant_response";
 import type {
   RustSidecarClient,
+  SidecarActionPlanner,
   SidecarAction,
   SidecarPermissionRule
 } from "./rust_sidecar_client";
@@ -61,6 +62,7 @@ export interface BrowserTaskOptions {
   vision?: ModelClient;
   planner?: { provider: Exclude<ModelProvider, "embedded">; endpoint?: string };
   plannerModel?: string;
+  actionPlannerModel?: string;
   deps: AssistantExecutionDeps;
   maxSteps?: number;
   permissionRules?: SidecarPermissionRule[];
@@ -169,6 +171,14 @@ export async function runBrowserTask(
         "O serviço Rust do agente ainda não está pronto. O navegador continua disponível; tente novamente em instantes."
       );
     }
+    if (
+      options.planner &&
+      !sidecar.status.capabilities.includes("providers.action-planning")
+    ) {
+      throw new Error(
+        "O serviço Rust não oferece planejamento de ações com o modelo configurado."
+      );
+    }
     sidecarTaskId = `task-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const routeNames: Record<string, string> = {
       direct_local_action: "DirectLocalAction",
@@ -224,8 +234,10 @@ export async function runBrowserTask(
       event: "rust-task-start",
       taskId: sidecarTaskId,
       state: { status: started.state.status, step_count: started.state.step_count },
-      reasoning: "qwen2.5-0.5b",
-      planner: options.plannerModel
+      actionPlanner: options.planner
+        ? `${options.planner.provider}/${options.actionPlannerModel ?? options.plannerModel ?? "unconfigured"}`
+        : "qwen2.5-0.5b",
+      macroPlanner: options.plannerModel
     });
     cancelled();
     cancelled();
@@ -365,7 +377,37 @@ export async function runBrowserTask(
         }
       }
       deps.progress?.({ type: "phase", phase: "planning", round: step });
-      const decision = await sidecar.nextTaskAction(sidecarTaskId, options.browserScope);
+      let decision: Awaited<ReturnType<RustSidecarClient["nextTaskAction"]>>;
+      try {
+        const actionModel = options.actionPlannerModel ?? options.plannerModel;
+        const actionPlanner: SidecarActionPlanner | undefined =
+          options.planner && actionModel
+            ? {
+                ...options.planner,
+                model: actionModel
+              }
+            : undefined;
+        decision = await sidecar.nextTaskAction(
+          sidecarTaskId,
+          options.browserScope,
+          actionPlanner
+        );
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (!message.includes("duplicate_spa_activation:")) throw error;
+
+        const recovery = `The previous ${message}. Re-observe the current page and continue the original user task: ${instruction}. Use the current controls; do not repeat that link, tab, or menu click. If the current page already satisfies the requested result, finish with an exact quote from the page.`;
+        strategy = `${strategy}\n${recovery}`;
+        await sidecar.setTaskStrategy(sidecarTaskId, strategy);
+        feedback = recovery;
+        deps.log({
+          event: "rust-action-replanned-after-duplicate",
+          taskId: sidecarTaskId,
+          generation,
+          reason: "duplicate_spa_activation"
+        });
+        continue;
+      }
       cancelled();
       if (
         decision.profileId !== options.browserScope.profileId ||
@@ -794,11 +836,12 @@ export async function runBrowserTask(
       }
       const after = await deps.browserManager.evaluate<PageObservation>(TASK_OBSERVATION);
       if (!after) throw new Error("Sem observação após a ação.");
+      const changed = signature(after) !== state;
       const successful =
         summaries.length === 1 &&
         summaries[0].result === "success" &&
-        summaries[0].verification?.outcome !== "failed";
-      const changed = signature(after) !== state;
+        summaries[0].verification?.outcome !== "failed" &&
+        (changed || action.actionType === "wait");
       if (pendingAutocomplete && selectedAutocompleteOption && successful) {
         const field = findPageField(after, pendingAutocomplete);
         const value = normalized(field?.value ?? "");

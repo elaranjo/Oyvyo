@@ -8,6 +8,7 @@ import { AccessibilityTreeExtractor, type AXNodeSnapshot } from '../ai/accessibi
 import { CdpInputDispatcher } from '../ai/cdp_input';
 import { DecisionGate } from '../ai/decision_gate';
 import { t } from '../i18n/i18n';
+import { getNavigableUrl, resolveOmniboxInput } from '../navigation/input_resolver';
 
 export type ActionCommand =
   | {
@@ -299,6 +300,12 @@ export class ActionAgent {
 
   private async performCommand(command: ActionCommand): Promise<void> {
     let lastAction: string = command.type;
+    const navigationTarget = command.type === 'navigate'
+      ? (typeof command.data.url === 'string' ? getNavigableUrl(resolveOmniboxInput(command.data.url)) : null)
+      : undefined;
+    if (command.type === 'navigate' && !navigationTarget) {
+      throw new Error('O agente forneceu um destino de navegação vazio, inválido ou bloqueado.');
+    }
 
     const forbiddenTypes = ['resize', 'windowResize', 'maximize', 'unmaximize', 'minimize', 'fullscreen'];
     if (forbiddenTypes.includes((command as any).type)) {
@@ -613,15 +620,20 @@ export class ActionAgent {
       }
 
       case 'navigate': {
-        const { url } = command.data;
+        const targetUrl = navigationTarget!;
         if (this.browserManager) {
           const cdp = await this.browserManager.ensureConnection();
           if (cdp) {
             await cdp.Page.enable();
-            await cdp.Page.navigate({ url });
+            const navigation = await cdp.Page.navigate({ url: targetUrl });
+            if (navigation?.errorText) throw new Error(`Falha ao navegar: ${navigation.errorText}`);
             await this.visualPerception?.markInteractiveElements();
-            lastAction = `navigate:${url}`;
+            lastAction = `navigate:${targetUrl}`;
+          } else {
+            throw new Error('Não foi possível conectar ao Chromium para navegar.');
           }
+        } else {
+          throw new Error('O navegador não está disponível para executar a navegação.');
         }
         break;
       }

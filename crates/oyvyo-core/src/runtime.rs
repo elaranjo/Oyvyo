@@ -83,6 +83,10 @@ impl AgentRuntimeCore {
         serde_json::to_string(&self.current_nodes).unwrap_or_else(|_| "[]".into())
     }
 
+    pub fn current_nodes(&self) -> &[DOMNodePayload] {
+        &self.current_nodes
+    }
+
     pub fn current_node(&self, target_id: Option<u32>) -> Option<&DOMNodePayload> {
         let id = target_id?;
         self.current_nodes.iter().find(|node| node.target_id == id)

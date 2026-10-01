@@ -3,6 +3,7 @@ import {
   type DecisionClient,
   type DecisionRequest,
   type DecisionResponse,
+  DecisionNotReadyError,
   validateDecisionResponse,
 } from './decision_client';
 
@@ -68,6 +69,10 @@ export class RustLayaDecisionClient implements DecisionClient {
   async decide(request: DecisionRequest): Promise<DecisionResponse> {
     if (request.instructionLanguage !== 'en') throw new Error('Laya requires English instructions');
     if (request.signal?.aborted) throw new Error('Laya decision was cancelled');
+    if (['unavailable', 'warming', 'downloading', 'verifying', 'loading'].includes(this.state)) {
+      throw new DecisionNotReadyError(`Laya is ${this.state}; use the gate fallback while it prepares`);
+    }
+    if (this.state !== 'ready') throw new Error(`Laya is ${this.state}`);
     const sidecar = this.getSidecar();
     if (!sidecar) throw new Error('Rust sidecar is not running');
     const result = await sidecar.decideWithLaya(request.state, request.questions as Record<string, unknown>);

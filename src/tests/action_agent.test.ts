@@ -474,6 +474,39 @@ describe('ActionAgent', () => {
     await expect(agent.executeParallel([{ type: 'navigate', data: { url: 'https://example.com' } }])).rejects.toThrow('read-only');
   });
 
+  it('rejects empty or malformed navigation targets before calling Chromium', async () => {
+    const cdp = { Page: { enable: vi.fn(), navigate: vi.fn(async () => ({ frameId: 'frame-1' })) } };
+    const browserManager = { ensureConnection: vi.fn(async () => cdp) };
+    const agent = new ActionAgent({
+      aiControl: makeMockAIControl('AI') as never,
+      humanInteraction: makeHumanInteractionMock() as never,
+      browserManager: browserManager as never,
+    });
+
+    await expect(agent.execute({ type: 'navigate', data: { url: '' } })).rejects.toThrow('vazio, inválido ou bloqueado');
+    await expect(agent.execute({ type: 'navigate', data: { url: 'javascript:alert(1)' } })).rejects.toThrow('vazio, inválido ou bloqueado');
+    expect(browserManager.ensureConnection).not.toHaveBeenCalled();
+    expect(cdp.Page.navigate).not.toHaveBeenCalled();
+  });
+
+  it('checks Chromium navigation errors instead of reporting a successful action', async () => {
+    const cdp = {
+      Page: {
+        enable: vi.fn(),
+        navigate: vi.fn(async () => ({ frameId: 'frame-1', errorText: 'net::ERR_INVALID_URL' })),
+      },
+    };
+    const browserManager = { ensureConnection: vi.fn(async () => cdp) };
+    const agent = new ActionAgent({
+      aiControl: makeMockAIControl('AI') as never,
+      humanInteraction: makeHumanInteractionMock() as never,
+      browserManager: browserManager as never,
+    });
+
+    await expect(agent.execute({ type: 'navigate', data: { url: 'https://example.com' } })).rejects.toThrow('net::ERR_INVALID_URL');
+    expect(cdp.Page.navigate).toHaveBeenCalledWith({ url: 'https://example.com/' });
+  });
+
   it('handles scroll command with direction and amount correctly', async () => {
     const human = makeHumanInteractionMock();
     const visualPerception = {

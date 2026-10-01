@@ -182,11 +182,11 @@ export function loadMainSettings(): void {
     const file = settingsFilePath();
     secureUserDataDirectory(file);
     if (!fs.existsSync(file)) return;
-    const stored = JSON.parse(fs.readFileSync(file, 'utf-8')) as { laya?: { mode?: string } };
+    const stored = JSON.parse(fs.readFileSync(file, 'utf-8')) as { laya?: { mode?: string }; ollamaUrl?: string };
     const parsed = coerceSettings(stored);
     if (parsed) {
       settingsCache = parsed;
-      if (stored.laya?.mode !== 'active') saveMainSettings();
+      if (stored.laya?.mode !== 'active' || stored.ollamaUrl !== parsed.ollamaUrl) saveMainSettings();
     }
   } catch (error) {
     console.error('[Main] Falha ao carregar settings:', error);
@@ -330,8 +330,15 @@ export function coerceSettings(payload: unknown): SettingsState | null {
   };
 
   const rawUrl = candidate.ollamaUrl.trim();
-  const normalizedOllamaUrl =
-    (!rawUrl || rawUrl === 'https://ollama.com') ? 'http://localhost:11434' : rawUrl;
+  const ollamaCloudModelSelected = Object.values(models).some((model) => /-cloud(?:$|[-:.])/i.test(model!));
+  // A cloud-tagged Ollama model must use the Cloud API directly. Older saved
+  // settings pointed every Ollama model at localhost, so migrate that default
+  // while preserving any explicitly configured non-local endpoint.
+  const useDirectOllamaCloud = resolvedProvider === 'ollama' && ollamaCloudModelSelected &&
+    (!rawUrl || rawUrl === 'http://localhost:11434');
+  const normalizedOllamaUrl = useDirectOllamaCloud
+    ? 'https://ollama.com'
+    : rawUrl || 'http://localhost:11434';
 
   return {
     provider: resolvedProvider,
@@ -363,7 +370,7 @@ export function broadcastSettings(): void {
     const { apiKey, anthropicApiKey, geminiApiKey, ...rest } = settingsCache;
     const sanitised = {
       ...rest,
-      hasOllamaKey: Boolean(apiKey),
+      hasOllamaKey: Boolean(apiKey || process.env.OLLAMA_API_KEY),
       hasAnthropicKey: Boolean(anthropicApiKey),
       hasGeminiKey: Boolean(geminiApiKey),
     };

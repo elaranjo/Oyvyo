@@ -81,8 +81,10 @@ async function main() {
   if (hello?.type !== "hello" || hello.payload?.protocol_version !== 2) {
     throw new Error("Sidecar handshake returned an incompatible protocol version");
   }
-  if (!hello.payload.capabilities.includes("profile.storage")) {
-    throw new Error("Sidecar did not initialize its profile-scoped SQLite store");
+  for (const capability of ["providers.macro-planning", "providers.action-planning", "profile.storage"]) {
+    if (!hello.payload.capabilities.includes(capability)) {
+      throw new Error(`Sidecar handshake is missing required capability: ${capability}`);
+    }
   }
   const pong = await request("ping");
   if (pong?.type !== "pong") throw new Error("Sidecar did not answer ping");

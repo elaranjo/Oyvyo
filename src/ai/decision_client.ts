@@ -78,6 +78,16 @@ export class DecisionValidationError extends Error {
   }
 }
 
+/** The decision service is still warming; callers should use their normal fallback. */
+export class DecisionNotReadyError extends Error {
+  public readonly code = 'decision-service-not-ready';
+
+  constructor(message: string) {
+    super(message);
+    this.name = 'DecisionNotReadyError';
+  }
+}
+
 function isFiniteProbability(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
 }

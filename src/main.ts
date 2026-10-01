@@ -74,7 +74,7 @@ import { registerDownloadIpc } from './downloads/download_ipc';
 import { OmniboxSuggestionService } from './navigation/suggestions';
 import { NavigationIpcManager } from './navigation/navigation_ipc';
 import { registerNavigationErrorPage } from './navigation/error_page';
-import { resolveOmniboxInput } from './navigation/input_resolver';
+import { getNavigableUrl, resolveOmniboxInput } from './navigation/input_resolver';
 import { BookmarksService } from './bookmarks/bookmarks_service';
 import { registerBookmarksStoreManifest } from './bookmarks/bookmarks_store';
 import { registerBookmarksIpcHandlers } from './bookmarks/bookmarks_ipc';
@@ -458,7 +458,9 @@ async function initialiseAgents(): Promise<void> {
   // Laya is part of the browser core, not an optional agent-panel model.
   // Construct it with the application services and warm it as soon as the
   // extension graph is available below.
+  let onLayaReady: () => void = () => {};
   const layaDecisionClient = new RustLayaDecisionClient(() => rustSidecar, (event) => {
+      if (event.state === 'ready') onLayaReady();
       if (event.received === undefined) {
         appendSessionLog({ event: 'laya-lifecycle', ...event });
         console.log(`[Laya] Ciclo de vida: ${event.state}`);
@@ -481,6 +483,7 @@ async function initialiseAgents(): Promise<void> {
     } : undefined,
     onEvent: (event) => appendSessionLog({ event: 'laya-decision', ...event }),
   });
+  onLayaReady = () => decisionGate.resetCircuit();
 
   // Re-inicializar ActionAgent com dependências
   actionAgent.visualPerception = visualPerception;
@@ -561,6 +564,7 @@ async function bootstrap(): Promise<void> {
   const sidecarPath = process.env.OYVYO_AGENT_BIN || (app.isPackaged
     ? path.join(process.resourcesPath, 'bin', process.platform === 'win32' ? 'oyvyo-agent.exe' : 'oyvyo-agent')
     : path.resolve(process.cwd(), 'target/release', process.platform === 'win32' ? 'oyvyo-agent.exe' : 'oyvyo-agent'));
+  console.info('[RustSidecar] Executable selected:', path.resolve(sidecarPath));
   const bundledLlamaServer = app.isPackaged
     ? path.join(process.resourcesPath, 'bin', 'llama', process.platform === 'win32' ? 'llama-server.exe' : 'llama-server')
     : path.resolve(process.cwd(), 'build-resources/llama-runtime', process.platform === 'win32' ? 'llama-server.exe' : 'llama-server');
@@ -584,12 +588,21 @@ async function bootstrap(): Promise<void> {
       OYVYO_LLAMA_SERVER: process.env.OYVYO_LLAMA_SERVER || bundledLlamaServer,
       OYVYO_LAYA_MODEL_DIR: path.join(app.getPath('userData'), 'models', 'laya', 'laya-english', layaRevision),
       OYVYO_ONNXRUNTIME: onnxRuntimePath,
-      OYVYO_OLLAMA_API_KEY: settingsCache.apiKey,
+      OYVYO_OLLAMA_API_KEY: settingsCache.apiKey || process.env.OLLAMA_API_KEY,
       OYVYO_ANTHROPIC_API_KEY: settingsCache.anthropicApiKey,
       OYVYO_GEMINI_API_KEY: settingsCache.geminiApiKey,
     },
     onStatus: (status) => {
       if (status.state === 'error') console.warn('[RustSidecar] Agente Rust indisponível:', status.error);
+      if (status.state === 'ready' || status.state === 'warming') {
+        console.info('[RustSidecar] Handshake:', {
+          buildVersion: status.buildVersion ?? 'unknown',
+          capabilities: status.capabilities,
+        });
+        if (!status.capabilities.includes('providers.macro-planning')) {
+          console.warn('[RustSidecar] The selected executable does not advertise providers.macro-planning.');
+        }
+      }
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('rust-sidecar-status', status);
     },
   });
@@ -682,7 +695,8 @@ async function bootstrap(): Promise<void> {
         }
 
       const resolution = resolveOmniboxInput(query, effectiveSearch);
-      const targetUrl = resolution.resolvedUrl || query;
+      const targetUrl = getNavigableUrl(resolution);
+      if (!targetUrl) return;
       targetTab.url = targetUrl;
       targetTab.view.webContents.loadURL(targetUrl).catch(() => {});
     },
@@ -855,7 +869,7 @@ async function bootstrap(): Promise<void> {
     getBridge: () => bridge,
     onProviderCredentialsChanged: () => {
       const keys = {
-        OYVYO_OLLAMA_API_KEY: settingsCache.apiKey,
+        OYVYO_OLLAMA_API_KEY: settingsCache.apiKey || process.env.OLLAMA_API_KEY,
         OYVYO_ANTHROPIC_API_KEY: settingsCache.anthropicApiKey,
         OYVYO_GEMINI_API_KEY: settingsCache.geminiApiKey,
       };

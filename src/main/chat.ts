@@ -279,7 +279,9 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
     embedded.pinActiveTask();
     let interaction;
     try {
-      if (!await embedded.ensureReady()) return failChat('O modelo local Qwen2.5 0.5B não está pronto. Verifique o download no painel de modelos.');
+      if (settingsCache.provider === 'embedded' && !await embedded.ensureReady()) {
+        return failChat('O modelo local Qwen2.5 0.5B não está pronto. Verifique o download no painel de modelos.');
+      }
       if (!profileContext) return failChat('Não foi possível identificar o perfil desta aba com segurança.');
       interaction = await runBrowserTask({ instruction: text, reasoning: embedded, vision: embedded,
         browserScope: { profileId: profileContext.id, tabId: tab.id },
@@ -287,7 +289,9 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
           provider: settingsCache.provider as 'ollama' | 'anthropic' | 'gemini',
           endpoint: settingsCache.provider === 'ollama' ? settingsCache.ollamaUrl : undefined,
         },
-        plannerModel: settingsCache.models.controller, deps: executionDeps,
+        plannerModel: settingsCache.models.controller,
+        actionPlannerModel: settingsCache.models.action,
+        deps: executionDeps,
         sidecar: chatRuntime.getSidecar?.() ?? undefined,
       });
     } finally { embedded.unpinActiveTask(); }

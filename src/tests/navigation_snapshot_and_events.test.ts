@@ -158,7 +158,7 @@ describe('Navigation Snapshot and Tab Events (Tasks 2.1, 2.2, 2.3, 2.4, 2.5)', (
       'navigation:snapshot-changed',
       expect.objectContaining({
         tabId,
-        committedUrl: 'https://tab.example.com',
+        committedUrl: 'https://tab.example.com/',
       })
     );
   });

@@ -6,7 +6,7 @@ import type {
   DecisionRequest,
   DecisionResponse,
 } from './decision_client';
-import { DecisionValidationError, validateDecisionResponse } from './decision_client';
+import { DecisionNotReadyError, DecisionValidationError, validateDecisionResponse } from './decision_client';
 
 export type DecisionGateName =
   | 'pre-execution'
@@ -52,7 +52,7 @@ export interface DecisionGateEvent {
   model?: string;
   version?: string;
   applied: boolean;
-  reason: 'off' | 'shadow' | 'applied' | 'defer' | 'invalid' | 'timeout' | 'error' | 'circuit-open';
+  reason: 'off' | 'shadow' | 'applied' | 'defer' | 'invalid' | 'timeout' | 'not-ready' | 'error' | 'circuit-open';
 }
 
 export interface DecisionGateResult {
@@ -290,8 +290,9 @@ export class DecisionGate {
       if (this.mode === 'shadow') return this.finish(request, threshold, request.fallback, false, 'shadow', response, extracted.branch, extracted.confidence, Date.now() - started);
       return this.finish(request, threshold, extracted.branch!, true, 'applied', response, extracted.branch, extracted.confidence, Date.now() - started);
     } catch (error) {
-      this.failures += 1;
-      const reason = timer.signal.aborted ? 'timeout' : error instanceof DecisionValidationError ? 'invalid' : 'error';
+      const notReady = error instanceof DecisionNotReadyError;
+      if (!notReady) this.failures += 1;
+      const reason = timer.signal.aborted ? 'timeout' : notReady ? 'not-ready' : error instanceof DecisionValidationError ? 'invalid' : 'error';
       return this.finish(request, threshold, request.fallback, false, reason, undefined, undefined, undefined, Date.now() - started);
     } finally {
       timer.dispose();

@@ -31,9 +31,6 @@ export const BookmarksManagerPanel: React.FC<BookmarksManagerPanelProps> = ({
 
   useEffect(() => {
     let active = true;
-    if (window.electronBrowser?.setOverlayState) {
-      window.electronBrowser.setOverlayState('bookmarks-manager', true);
-    }
 
     BookmarkManager.refresh().then((snap) => {
       if (active && snap) {
@@ -69,9 +66,6 @@ export const BookmarksManagerPanel: React.FC<BookmarksManagerPanelProps> = ({
       active = false;
       window.removeEventListener('bookmarks-updated', handleUpdate);
       window.removeEventListener('keydown', handleKeyDown);
-      if (window.electronBrowser?.setOverlayState) {
-        window.electronBrowser.setOverlayState('bookmarks-manager', false);
-      }
     };
   }, [editingBookmark, isAddingBookmark, isAddingFolder, onClose]);
 

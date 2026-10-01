@@ -180,6 +180,40 @@ describe('settings.coerceSettings', () => {
     })).toBeNull();
   });
 
+  it('preserves the explicit Ollama Cloud endpoint instead of rewriting it to localhost', () => {
+    const result = coerceSettings({
+      ollamaUrl: 'https://ollama.com',
+      models: { controller: 'm1', perception: 'm2', action: 'gemma4:31b-cloud', planning: 'm4' },
+      simulateHuman: true,
+      aiControlEnabled: false,
+      provider: 'ollama',
+      apiKey: 'ollama-cloud-key',
+    });
+
+    expect(result).toMatchObject({
+      ollamaUrl: 'https://ollama.com',
+      apiKey: 'ollama-cloud-key',
+      models: { action: 'gemma4:31b-cloud' },
+    });
+  });
+
+  it('routes saved cloud-tagged Ollama models directly to Ollama Cloud when the old localhost default is stored', () => {
+    const result = coerceSettings({
+      ollamaUrl: 'http://localhost:11434',
+      models: {
+        controller: 'gemma4:31b-cloud',
+        perception: 'gemma4:31b-cloud',
+        action: 'gemma4:31b-cloud',
+        planning: 'gemma4:31b-cloud',
+      },
+      simulateHuman: true,
+      aiControlEnabled: false,
+      provider: 'ollama',
+    });
+
+    expect(result?.ollamaUrl).toBe('https://ollama.com');
+  });
+
   it('forces Laya active for legacy off/shadow settings and rejects invalid thresholds', () => {
     const base = {
       ollamaUrl: 'http://localhost:11434',
@@ -354,7 +388,7 @@ describe('tabs module', () => {
     const id = createTab('https://example.com');
     expect(id).not.toBe('');
     expect(getBrowserTabs().has(id)).toBe(true);
-    expect(getBrowserTabs().get(id)!.url).toBe('https://example.com');
+    expect(getBrowserTabs().get(id)!.url).toBe('https://example.com/');
   });
 
   it('switchToTab activates a tab and sets the BrowserView', () => {

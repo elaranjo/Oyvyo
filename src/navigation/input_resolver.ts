@@ -100,6 +100,19 @@ export function formatSearchUrl(query: string, provider?: SearchProvider): { url
   return { url: replaced };
 }
 
+/** Return a non-empty URL only for resolutions that are safe to navigate to. */
+export function getNavigableUrl(resolution: InputResolution): string | null {
+  if (resolution.type !== 'url' && resolution.type !== 'search') return null;
+  const url = resolution.resolvedUrl?.trim();
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return ALLOWED_SCHEMES.has(parsed.protocol) ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Pure input resolver for omnibox text.
  */

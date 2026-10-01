@@ -11,6 +11,15 @@ fn default_vision_mode() -> String {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ActionPlannerConfig {
+    pub provider: String,
+    #[serde(default)]
+    pub endpoint: Option<String>,
+    pub model: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
 #[serde(
     tag = "type",
     content = "payload",
@@ -60,6 +69,8 @@ pub enum Request {
     },
     AgentNextAction {
         task_id: String,
+        #[serde(default)]
+        action_planner: Option<ActionPlannerConfig>,
     },
     AgentActionResult {
         task_id: String,
@@ -379,7 +390,7 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
         | Request::AgentGetState { task_id }
         | Request::AgentSetStrategy { task_id, .. }
         | Request::AgentObserve { task_id, .. }
-        | Request::AgentNextAction { task_id }
+        | Request::AgentNextAction { task_id, .. }
         | Request::AgentActionResult { task_id, .. }
         | Request::AgentPermissionResolve { task_id, .. }
         | Request::AgentDiscardAction { task_id, .. }
@@ -442,6 +453,30 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
                 Some(envelope.request_id.clone()),
                 "invalid_max_steps",
                 "max_steps must be in 1..=100",
+            ));
+        }
+    }
+    if let Request::AgentNextAction {
+        action_planner: Some(planner),
+        ..
+    } = &envelope.request
+    {
+        let provider_supported =
+            matches!(planner.provider.as_str(), "ollama" | "anthropic" | "gemini");
+        let endpoint_valid = planner.endpoint.as_ref().map_or(true, |value| {
+            value.len() <= 2048
+                && (value.starts_with("http://") || value.starts_with("https://"))
+                && !value.chars().any(char::is_control)
+        });
+        if !provider_supported
+            || !endpoint_valid
+            || planner.model.trim().is_empty()
+            || planner.model.len() > 256
+        {
+            return Err(ErrorEnvelope::new(
+                Some(envelope.request_id.clone()),
+                "invalid_action_planner",
+                "action planner requires a supported provider, bounded model and HTTP endpoint",
             ));
         }
     }
@@ -984,6 +1019,37 @@ mod tests {
         assert_eq!(
             validate_request(&unsupported).unwrap_err().error.code,
             "invalid_macro_plan_request"
+        );
+    }
+
+    #[test]
+    fn action_planner_selection_is_bounded_and_rejects_credentials() {
+        let valid: RequestEnvelope = serde_json::from_str(
+            r#"{"protocol_version":2,"request_id":"next-1","type":"agent_next_action","payload":{"task_id":"task-1","action_planner":{"provider":"ollama","endpoint":"http://localhost:11434","model":"qwen3:8b"}}}"#,
+        )
+        .unwrap();
+        assert!(validate_request(&valid).is_ok());
+
+        let with_credential: Result<RequestEnvelope, _> = serde_json::from_str(
+            r#"{"protocol_version":2,"request_id":"next-2","type":"agent_next_action","payload":{"task_id":"task-1","action_planner":{"provider":"anthropic","model":"claude-sonnet","api_key":"must-not-cross-jsonl"}}}"#,
+        );
+        assert!(with_credential.is_err());
+
+        let unsupported = RequestEnvelope {
+            protocol_version: PROTOCOL_VERSION,
+            request_id: "next-3".into(),
+            request: Request::AgentNextAction {
+                task_id: "task-1".into(),
+                action_planner: Some(ActionPlannerConfig {
+                    provider: "unknown".into(),
+                    endpoint: None,
+                    model: "model".into(),
+                }),
+            },
+        };
+        assert_eq!(
+            validate_request(&unsupported).unwrap_err().error.code,
+            "invalid_action_planner"
         );
     }
 

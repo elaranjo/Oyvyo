@@ -55,6 +55,11 @@ export interface SidecarAction {
   value?: string;
   thought?: string;
 }
+export type SidecarActionPlanner = {
+  provider: 'ollama' | 'anthropic' | 'gemini';
+  endpoint?: string;
+  model: string;
+};
 export type SidecarActionRisk = 'read' | 'reversible' | 'mutating' | 'sensitive';
 export type SidecarPermissionDecision = 'deny' | 'allow' | 'ask';
 export type SidecarPermissionRule = {
@@ -147,6 +152,12 @@ export class RustSidecarClient {
         this.stopHeartbeat();
         this.child = null;
         const reason = `sidecar exited (code=${code ?? 'null'}, signal=${signal ?? 'none'})`;
+        const expectedExit = this.stopRequested || this.currentStatus.state === 'stopping';
+        if (expectedExit && code === 0 && signal === null) {
+          this.fail(new Error('Rust sidecar stopped cleanly'));
+          this.setStatus({ state: 'stopped', capabilities: [] });
+          return;
+        }
         const shouldRestart = this.everReady && !this.stopRequested && this.currentStatus.state !== 'stopping';
         this.fail(new Error(reason));
         this.setStatus({ state: 'error', error: reason, capabilities: [] });
@@ -352,9 +363,15 @@ export class RustSidecarClient {
     return { generation: payload.generation, acceptedNodes: payload.accepted_nodes };
   }
 
-  async nextTaskAction(taskId: string, scope: Pick<SidecarObservation, 'profileId' | 'tabId'>): Promise<{ action: SidecarAction; profileId: string; tabId: string; pageOrigin: string; observedAtMs: number; observationFingerprint: string; generation: number; latencyMs: number; risk: SidecarActionRisk; permission: SidecarPermissionDecision }> {
+  async nextTaskAction(taskId: string, scope: Pick<SidecarObservation, 'profileId' | 'tabId'>, actionPlanner?: SidecarActionPlanner): Promise<{ action: SidecarAction; profileId: string; tabId: string; pageOrigin: string; observedAtMs: number; observationFingerprint: string; generation: number; latencyMs: number; risk: SidecarActionRisk; permission: SidecarPermissionDecision }> {
     this.requireAgentLoop();
-    const result = await this.request('agent_next_action', { task_id: taskId }, INFERENCE_TIMEOUT_MS);
+    if (actionPlanner && !this.status.capabilities.includes('providers.action-planning')) {
+      throw new Error('Rust sidecar does not provide providers.action-planning');
+    }
+    const result = await this.request('agent_next_action', {
+      task_id: taskId,
+      ...(actionPlanner ? { action_planner: actionPlanner } : {}),
+    }, INFERENCE_TIMEOUT_MS);
     if (result?.type === 'agent_rejected') throw new Error(result.payload?.message ?? 'Rust could not choose a browser action');
     const payload = result?.payload;
     const raw = payload?.action;

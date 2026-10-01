@@ -16,8 +16,8 @@ use oyvyo_core::runtime::AgentRuntimeCore;
 use oyvyo_core::state::AgentState;
 use oyvyo_core::types::{AgentActionCommand, DOMNodePayload};
 use protocol::{
-    validate_request, ErrorEnvelope, Event, EventEnvelope, Request, RequestEnvelope, Response,
-    ResponseEnvelope, MAX_LINE_BYTES, PROTOCOL_VERSION,
+    validate_request, ActionPlannerConfig, ErrorEnvelope, Event, EventEnvelope, Request,
+    RequestEnvelope, Response, ResponseEnvelope, MAX_LINE_BYTES, PROTOCOL_VERSION,
 };
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -340,6 +340,175 @@ fn explicit_completion_quote(instruction: &str) -> Option<String> {
     None
 }
 
+const MAX_ACTION_PROMPT_BYTES: usize = 7_000;
+
+fn truncate_utf8(value: &str, max_bytes: usize) -> &str {
+    if value.len() <= max_bytes {
+        return value;
+    }
+    let boundary = value
+        .char_indices()
+        .map(|(index, character)| index + character.len_utf8())
+        .take_while(|end| *end <= max_bytes)
+        .last()
+        .unwrap_or(0);
+    &value[..boundary]
+}
+
+fn clean_context(value: &str, max_bytes: usize) -> String {
+    let collapsed = value.split_whitespace().collect::<Vec<_>>().join(" ");
+    truncate_utf8(&collapsed, max_bytes).to_string()
+}
+
+fn compact_action_fields(fields: &[serde_json::Value], max_bytes: usize) -> String {
+    let mut output = String::new();
+    for (index, field) in fields.iter().take(20).enumerate() {
+        let Some(object) = field.as_object() else {
+            continue;
+        };
+        let values = [
+            "type",
+            "role",
+            "name",
+            "placeholder",
+            "value",
+            "autocomplete",
+        ]
+        .iter()
+        .filter_map(|key| {
+            object
+                .get(*key)
+                .and_then(|value| value.as_str())
+                .map(|value| format!("{key}=\"{}\"", clean_context(value, 48)))
+        })
+        .collect::<Vec<_>>();
+        let line = format!("[{}] {}\n", index + 1, values.join(" "));
+        if output.len() + line.len() > max_bytes {
+            break;
+        }
+        output.push_str(&line);
+    }
+    output
+}
+
+fn compact_action_controls(
+    nodes: &[DOMNodePayload],
+    instruction: &str,
+    max_bytes: usize,
+) -> String {
+    let instruction_words = instruction
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|word| word.chars().count() >= 3)
+        .map(str::to_lowercase)
+        .collect::<std::collections::HashSet<_>>();
+    let mut ranked = nodes
+        .iter()
+        .enumerate()
+        .map(|(index, node)| {
+            let text = [
+                node.name.as_deref(),
+                node.description.as_deref(),
+                node.value.as_deref(),
+            ]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" ");
+            let score = text
+                .split(|character: char| !character.is_alphanumeric())
+                .filter(|word| instruction_words.contains(&word.to_lowercase()))
+                .count();
+            (score, index, node)
+        })
+        .collect::<Vec<_>>();
+    ranked.sort_by(|(score_a, index_a, _), (score_b, index_b, _)| {
+        score_b.cmp(score_a).then_with(|| index_a.cmp(index_b))
+    });
+
+    let mut output = String::new();
+    for (_, _, node) in ranked {
+        let role = clean_context(&node.role, 20);
+        let name = clean_context(node.name.as_deref().unwrap_or_default(), 64);
+        let description = clean_context(node.description.as_deref().unwrap_or_default(), 48);
+        let value = clean_context(node.value.as_deref().unwrap_or_default(), 32);
+        let mut line = format!("[{}] {}", node.target_id, role);
+        if !name.is_empty() {
+            line.push_str(&format!(" \"{name}\""));
+        }
+        if !description.is_empty() {
+            line.push_str(&format!(" ({description})"));
+        }
+        if !value.is_empty() {
+            line.push_str(&format!(" value=\"{value}\""));
+        }
+        line.push('\n');
+        if output.len() + line.len() > max_bytes {
+            continue;
+        }
+        output.push_str(&line);
+    }
+    output
+}
+
+fn compact_action_history(history_json: &str, max_bytes: usize) -> String {
+    let Ok(history) = serde_json::from_str::<Vec<serde_json::Value>>(history_json) else {
+        return String::new();
+    };
+    let mut output = String::new();
+    for entry in history.iter().rev().take(4).rev() {
+        let action = entry.get("action").unwrap_or(&serde_json::Value::Null);
+        let action_type = action
+            .get("action_type")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("unknown");
+        let target = action
+            .get("target_id")
+            .and_then(serde_json::Value::as_u64)
+            .map(|id| format!(" target={id}"))
+            .unwrap_or_default();
+        let result = entry
+            .get("result_summary")
+            .and_then(serde_json::Value::as_str)
+            .map(|value| clean_context(value, 48))
+            .unwrap_or_default();
+        let line = format!("{action_type}{target}: {result}\n");
+        if output.len() + line.len() > max_bytes {
+            continue;
+        }
+        output.push_str(&line);
+    }
+    output
+}
+
+fn build_action_planner_prompt(
+    instruction: &str,
+    observation: &AgentObservation,
+    nodes: &[DOMNodePayload],
+    history_json: &str,
+    failures: u8,
+) -> String {
+    let mut prompt = String::from(
+        "You are a browser action planner. Return exactly one JSON object matching the supplied schema, with action fields at the top level (or under a single `action` object). Do not add commentary or any other wrapper. For example: {\"action_type\":\"click\",\"target_id\":12,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"Open the visible search field\"}. Choose one action from click,type,select,key,scroll,navigate,back,wait,visual_ground,finish. Use only target IDs in CURRENT CONTROLS; never invent coordinates. Prefer named visible controls. Use visual_ground only when the observed DOM cannot identify the target. After each action, inspect the fresh page and continue until the user's full request is done. For searches, use a relevant visible search field or choose an appropriate search engine from the user's request and current context. Then inspect results and follow any remaining request. Opening results alone is not completion when more work was requested. Do not repeat actions that made no progress. Finish only with an exact quote of at least 3 characters from current page text proving completion.\n",
+    );
+    prompt.push_str("TASK:\n");
+    prompt.push_str(truncate_utf8(instruction, 1_800));
+    prompt.push_str("\nCURRENT PAGE: ");
+    prompt.push_str(&clean_context(&observation.url, 300));
+    prompt.push(' ');
+    prompt.push_str(&clean_context(&observation.title, 160));
+    prompt.push_str("\nPAGE TEXT:\n");
+    prompt.push_str(&clean_context(&observation.page_text, 1_200));
+    prompt.push_str("\nFIELDS:\n");
+    prompt.push_str(&compact_action_fields(&observation.fields, 350));
+    prompt.push_str("\nCURRENT CONTROLS (prioritized by overlap with the task):\n");
+    prompt.push_str(&compact_action_controls(nodes, instruction, 1_900));
+    prompt.push_str("\nRECENT ACTION HISTORY:\n");
+    prompt.push_str(&compact_action_history(history_json, 300));
+    prompt.push_str(&format!("\nFAILED ACTION COUNT: {}", failures));
+    debug_assert!(prompt.len() <= MAX_ACTION_PROMPT_BYTES);
+    prompt
+}
+
 fn reject_denied_action(task: &mut AgentTask, reason: Option<String>) -> Option<Response> {
     if task.pending_action.is_some() {
         return Some(Response::AgentRejected {
@@ -375,7 +544,19 @@ fn parse_action_response(raw: &str) -> Result<AgentActionCommand, String> {
     if end < start {
         return Err("model output contained an invalid JSON object".into());
     }
-    let action = serde_json::from_str::<AgentActionCommand>(&raw[start..=end])
+    let value = serde_json::from_str::<serde_json::Value>(&raw[start..=end])
+        .map_err(|error| format!("model action JSON failed validation: {error}"))?;
+    // Some providers put the single action in an `action` envelope even when
+    // asked for the action object. Accept that explicit form, then keep the
+    // action payload itself strict through deny_unknown_fields.
+    let action_value = match &value {
+        serde_json::Value::Object(object) if object.len() == 1 => object
+            .get("action")
+            .filter(|value| value.is_object())
+            .unwrap_or(&value),
+        _ => &value,
+    };
+    let action = serde_json::from_value::<AgentActionCommand>(action_value.clone())
         .map_err(|error| format!("model action JSON failed validation: {error}"))?;
     if ![
         "click",
@@ -421,6 +602,27 @@ fn is_duplicate_spa_activation(
             == *previous_name
 }
 
+fn build_action_retry_prompt(
+    base_prompt: &str,
+    last_error: &str,
+    current_page_text: &str,
+) -> String {
+    let suffix = if last_error.starts_with("duplicate_spa_activation:") {
+        format!(
+            "\nPREVIOUS ACTION REJECTED: {}\nCURRENT PAGE AFTER THAT ACTION: {}\nUse the current controls, never repeat the rejected click, and continue the original task. Finish only with exact page evidence.",
+            clean_context(last_error, 240),
+            clean_context(current_page_text, 500)
+        )
+    } else {
+        format!(
+            "\nPrevious output rejected: {}. Return a corrected action using the same task and current controls.",
+            clean_context(last_error, 300)
+        )
+    };
+    let base_budget = MAX_ACTION_PROMPT_BYTES.saturating_sub(suffix.len());
+    format!("{}{}", truncate_utf8(base_prompt, base_budget), suffix)
+}
+
 impl AgentService {
     fn capabilities(&self) -> Vec<&'static str> {
         let mut capabilities = vec![
@@ -432,6 +634,7 @@ impl AgentService {
             "models.showui-vision",
             "models.catalog-downloads",
             "providers.macro-planning",
+            "providers.action-planning",
             "laya.permanent-decision",
             "browser.import",
         ];
@@ -677,7 +880,16 @@ impl AgentService {
         }
     }
 
+    #[cfg(test)]
     fn next_action(&mut self, task_id: String) -> Response {
+        self.next_action_with_planner(task_id, None)
+    }
+
+    fn next_action_with_planner(
+        &mut self,
+        task_id: String,
+        action_planner: Option<ActionPlannerConfig>,
+    ) -> Response {
         let Some(task) = self.tasks.get_mut(&task_id) else {
             return Response::AgentRejected {
                 code: "task_not_found",
@@ -742,10 +954,13 @@ impl AgentService {
             observation.page_text,
             task.core.current_nodes_json()
         );
-        let prompt = format!("You are the local browser action planner. Return exactly one JSON object matching the schema.\nTASK:\n{}\nCURRENT PAGE: {} {}\nPAGE TEXT:\n{}\nFIELDS:\n{}\nCURRENT CONTROLS (only these target ids are valid):\n{}\nRECENT ACTION HISTORY:\n{}\nFAILED ACTION COUNT: {}\nChoose one next action from click,type,select,key,scroll,navigate,back,wait,visual_ground,finish. Prefer DOM/accessibility controls and their target ids whenever a suitable control is listed. Request visual_ground only when the current DOM/accessibility observation cannot identify or uniquely target the required control; never invent raw coordinates. If the requested result is already visible in the current page text, finish now with an exact quote from that text. Never repeat a successful click on the same link, tab, or menu item after the page has changed unless the user explicitly requested another activation. FORM RULES: when a combobox/autocomplete is expanded or matching role=option suggestions are visible, click the matching suggestion and confirm its value before changing fields or submitting; never leave an unconfirmed origin/destination suggestion. For a readonly/non-editable date field, open its visible date picker and choose a day through the calendar controls; do not type into it. For finish, value must be an exact quote (at least 3 characters) from current page text proving completion. Never claim completion without the quote.\n",
-            task.instruction, observation.url, observation.title, observation.page_text,
-            serde_json::to_string(&observation.fields).unwrap_or_else(|_| "[]".into()),
-            task.core.current_nodes_json(), task.core.history_json(), task.failures);
+        let prompt = build_action_planner_prompt(
+            &task.instruction,
+            observation,
+            task.core.current_nodes(),
+            &task.core.history_json(),
+            task.failures,
+        );
         let schema = serde_json::json!({"type":"object","properties":{
             "action_type":{"enum":["click","type","select","key","scroll","navigate","back","wait","visual_ground","finish"]},
             "target_id":{"type":["integer","null"]},"x":{"type":["number","null"]},"y":{"type":["number","null"]},
@@ -766,31 +981,41 @@ impl AgentService {
             }
             let retry_messages = if attempt == 0 {
                 messages.to_vec()
-            } else if last_error.starts_with("duplicate_spa_activation:") {
-                vec![model_runtime::ChatMessage {
-                    role: "user".into(),
-                    content: format!(
-                        "Do not click the same tab, link, or menu item again. Your previous click succeeded and changed the page. The current page now shows: {:?}. The user's task is: {:?}. If this current page satisfies the task, return a finish action whose value is an exact quote from the current page text. Otherwise choose a different next action. Return only the required JSON.",
-                        observation.page_text, task.instruction
-                    ),
-                }]
             } else {
                 vec![model_runtime::ChatMessage {
                     role: "user".into(),
-                    content: format!(
-                        "{}\nPrevious output rejected: {}. Return a corrected action.",
-                        messages[0].content, last_error
+                    content: build_action_retry_prompt(
+                        &messages[0].content,
+                        &last_error,
+                        &observation.page_text,
                     ),
                 }]
             };
-            let raw = match self.models.chat_cancellable(
-                &retry_messages,
-                Some("json"),
-                Some(&schema),
-                Some(256),
-                Some(0.0),
-                &cancelled,
-            ) {
+            let inference = if let Some(planner) = action_planner.as_ref() {
+                if cancelled.load(Ordering::Relaxed) {
+                    return Response::AgentRejected {
+                        code: "task_cancelled",
+                        message: "Task cancelled during model inference".into(),
+                    };
+                }
+                providers::complete(
+                    &planner.provider,
+                    planner.endpoint.as_deref(),
+                    &planner.model,
+                    &retry_messages,
+                    Some(&schema),
+                )
+            } else {
+                self.models.chat_cancellable(
+                    &retry_messages,
+                    Some("json"),
+                    Some(&schema),
+                    Some(256),
+                    Some(0.0),
+                    &cancelled,
+                )
+            };
+            let raw = match inference {
                 Ok(raw) => raw,
                 Err(message) => {
                     if cancelled.load(Ordering::Relaxed) {
@@ -805,6 +1030,12 @@ impl AgentService {
                     };
                 }
             };
+            if cancelled.load(Ordering::Relaxed) {
+                return Response::AgentRejected {
+                    code: "task_cancelled",
+                    message: "Task cancelled during model inference".into(),
+                };
+            }
             let mut action = match parse_action_response(&raw) {
                 Ok(action) => action,
                 Err(message) => {
@@ -1335,7 +1566,13 @@ fn response_for_with_agent(
             ),
             false,
         ),
-        Request::AgentNextAction { task_id } => (agent_service.next_action(task_id), false),
+        Request::AgentNextAction {
+            task_id,
+            action_planner,
+        } => (
+            agent_service.next_action_with_planner(task_id, action_planner),
+            false,
+        ),
         Request::AgentActionResult {
             task_id,
             generation,
@@ -1614,7 +1851,7 @@ fn track_request_cancellation(
     request_cancellations: &Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
 ) {
     match &request.request {
-        Request::AgentNextAction { task_id } => {
+        Request::AgentNextAction { task_id, .. } => {
             if let (Ok(tasks), Ok(mut requests)) =
                 (task_cancellations.lock(), request_cancellations.lock())
             {
@@ -1784,7 +2021,166 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Cursor;
+    use std::io::{Cursor, Read, Write};
+
+    #[test]
+    fn planner_prompt_stays_inside_the_model_context_for_large_browser_observations() {
+        let node = DOMNodePayload {
+            target_id: 7,
+            node_id: "opaque-internal-node-id".into(),
+            role: "link".into(),
+            name: Some("Search result for browser automation".repeat(12)),
+            description: Some("Visible result description".repeat(12)),
+            value: None,
+            is_actionable: true,
+            bounding_box: Some(oyvyo_core::types::BoundingBox::new(10.0, 20.0, 80.0, 24.0)),
+        };
+        let observation = AgentObservation {
+            profile_id: "profile".into(),
+            tab_id: "tab".into(),
+            generation: 1,
+            observed_at_ms: 0,
+            fingerprint: "fingerprint".into(),
+            url: "https://example.test/".repeat(200),
+            title: "Search results".repeat(100),
+            page_text: "Relevant search result text. ".repeat(2_000),
+            fields: (0..100)
+                .map(|index| {
+                    serde_json::json!({
+                        "name": format!("field-{index}"),
+                        "placeholder": "Type a search query".repeat(20),
+                        "value": "previous input".repeat(20),
+                    })
+                })
+                .collect(),
+        };
+        let nodes = (1..=120)
+            .map(|id| DOMNodePayload {
+                target_id: id,
+                name: node.name.clone(),
+                description: node.description.clone(),
+                ..node.clone()
+            })
+            .collect::<Vec<_>>();
+        let prompt = build_action_planner_prompt(
+            &"Search the web and inspect the most relevant result. ".repeat(100),
+            &observation,
+            &nodes,
+            &"[]".repeat(2_000),
+            3,
+        );
+
+        assert!(prompt.len() <= MAX_ACTION_PROMPT_BYTES);
+        assert!(prompt.contains("Search the web"));
+        assert!(prompt.contains("CURRENT CONTROLS"));
+        assert!(prompt.contains(
+            "choose an appropriate search engine from the user's request and current context"
+        ));
+        assert!(!prompt.contains("https://www.google.com/search?q="));
+        assert!(!prompt.contains("opaque-internal-node-id"));
+    }
+
+    #[test]
+    fn configured_external_reasoning_model_plans_each_action_before_rust_validation() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let endpoint = format!("http://{}", listener.local_addr().unwrap());
+        let provider = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = Vec::new();
+            let mut buffer = [0u8; 4096];
+            let mut expected_len = None;
+            loop {
+                let count = stream.read(&mut buffer).unwrap();
+                if count == 0 {
+                    break;
+                }
+                request.extend_from_slice(&buffer[..count]);
+                if expected_len.is_none() {
+                    if let Some(headers_end) =
+                        request.windows(4).position(|window| window == b"\r\n\r\n")
+                    {
+                        let headers = String::from_utf8_lossy(&request[..headers_end]);
+                        expected_len = headers
+                            .lines()
+                            .find_map(|line| {
+                                let (name, value) = line.split_once(':')?;
+                                name.eq_ignore_ascii_case("content-length")
+                                    .then(|| value.trim().parse::<usize>().ok())
+                                    .flatten()
+                            })
+                            .map(|body_len| headers_end + 4 + body_len);
+                    }
+                }
+                if expected_len.is_some_and(|length| request.len() >= length) {
+                    break;
+                }
+            }
+            let request_text = String::from_utf8_lossy(&request);
+            assert!(request_text.contains("configured-action-model"));
+            assert!(request_text.contains("CURRENT CONTROLS"));
+            let body = serde_json::json!({"message":{"content":
+                r#"{"action_type":"click","target_id":7,"x":null,"y":null,"value":null,"thought":"Use the observed search control"}"#
+            }}).to_string();
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            ).unwrap();
+        });
+
+        let mut service = AgentService::default();
+        assert!(matches!(
+            service.start_task(
+                "task-external-action".into(),
+                "Use the visible search control".into(),
+                false,
+                "profile-action".into(),
+                "tab-action".into(),
+                Some("direct_local_action".into()),
+                Some(6),
+                vec![],
+            ),
+            Response::AgentStarted { .. }
+        ));
+        service.observe(
+            "task-external-action".into(),
+            "profile-action".into(),
+            "tab-action".into(),
+            1,
+            "https://example.test".into(),
+            "Example".into(),
+            "Search".into(),
+            vec![],
+            vec![DOMNodePayload {
+                target_id: 7,
+                node_id: "search-box".into(),
+                role: "textbox".into(),
+                name: Some("Search".into()),
+                description: None,
+                value: None,
+                is_actionable: true,
+                bounding_box: Some(oyvyo_core::types::BoundingBox::new(10.0, 20.0, 120.0, 32.0)),
+            }],
+        );
+
+        let result = service.next_action_with_planner(
+            "task-external-action".into(),
+            Some(ActionPlannerConfig {
+                provider: "ollama".into(),
+                endpoint: Some(endpoint),
+                model: "configured-action-model".into(),
+            }),
+        );
+        provider.join().unwrap();
+        assert!(matches!(
+            result,
+            Response::AgentAction {
+                action: AgentActionCommand { action_type, target_id: Some(7), .. },
+                ..
+            } if action_type == "click"
+        ));
+    }
 
     #[test]
     fn recognizes_only_explicitly_declared_exact_completion_text() {
@@ -1933,6 +2329,22 @@ mod tests {
     }
 
     #[test]
+    fn duplicate_click_retry_keeps_the_original_task_and_observed_controls() {
+        let prompt = "TASK: search for koalas\nCURRENT CONTROLS: [7] <input name=Search>";
+        let retry = build_action_retry_prompt(
+            prompt,
+            "duplicate_spa_activation: the same link already changed the page",
+            "Gmail home page",
+        );
+
+        assert!(retry.contains("TASK: search for koalas"));
+        assert!(retry.contains("[7] <input name=Search>"));
+        assert!(retry.contains("CURRENT PAGE AFTER THAT ACTION: Gmail home page"));
+        assert!(retry.contains("never repeat the rejected click"));
+        assert!(retry.len() <= MAX_ACTION_PROMPT_BYTES);
+    }
+
+    #[test]
     fn reads_fragmented_lines_and_preserves_following_message() {
         let data = b"{\"protocol_version\":1}\nsecond\n";
         let mut reader = Cursor::new(data);
@@ -1982,6 +2394,7 @@ mod tests {
                         "models.showui-vision",
                         "models.catalog-downloads",
                         "providers.macro-planning",
+                        "providers.action-planning",
                         "laya.permanent-decision",
                         "browser.import"
                     ]
@@ -2412,6 +2825,24 @@ mod tests {
     }
 
     #[test]
+    fn provider_action_envelope_is_normalized_and_still_validated_strictly() {
+        let action = parse_action_response(
+            r#"{"action":{"action_type":"click","target_id":7,"x":null,"y":null,"value":null,"thought":"Open search"}}"#,
+        )
+        .unwrap();
+        assert_eq!(action.action_type, "click");
+        assert_eq!(action.target_id, Some(7));
+        assert!(parse_action_response(
+            r#"{"action":{"action_type":"run_shell","target_id":null,"x":null,"y":null,"value":"rm -rf","thought":""}}"#
+        )
+        .is_err());
+        assert!(parse_action_response(
+            r#"{"action":{"action_type":"click","target_id":7,"x":null,"y":null,"value":null,"thought":""},"extra":true}"#
+        )
+        .is_err());
+    }
+
+    #[test]
     fn routes_intents_through_the_shared_rust_core() {
         let complex = RequestEnvelope {
             protocol_version: 2,
@@ -2548,6 +2979,7 @@ mod tests {
             request_id: "request-next-action".into(),
             request: Request::AgentNextAction {
                 task_id: "task-1".into(),
+                action_planner: None,
             },
         };
         track_request_cancellation(&next, &task_cancellations, &request_cancellations);

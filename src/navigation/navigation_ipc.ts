@@ -16,7 +16,7 @@ import type {
   SuggestionQueryRequest,
   SuggestionQueryResponse,
 } from './types';
-import { resolveOmniboxInput } from './input_resolver';
+import { getNavigableUrl, resolveOmniboxInput } from './input_resolver';
 import {
   getActiveTabId,
   getBrowserTabs,
@@ -146,7 +146,7 @@ export class NavigationIpcManager {
             if (!targetTab) {
               return { success: false, command: 'navigate', error: 'No active tab to navigate.' };
             }
-            if (!payload.url) {
+            if (typeof payload.url !== 'string' || !payload.url.trim()) {
               return { success: false, command: 'navigate', error: 'Missing navigation target URL.' };
             }
 
@@ -168,16 +168,29 @@ export class NavigationIpcManager {
                 error: resolution.errorReason || 'Navigation blocked.',
               };
             }
-            if (resolution.type === 'empty') {
-              return { success: true, command: 'navigate' };
+            const targetUrl = getNavigableUrl(resolution);
+            if (!targetUrl) {
+              return { success: false, command: 'navigate', error: 'Missing navigation target URL.' };
             }
 
-            const targetUrl = resolution.resolvedUrl || payload.url;
             targetTab.url = targetUrl;
-            targetTab.view.webContents.loadURL(targetUrl).catch((err) => {
-              console.warn('[NavigationIPC] Load URL error:', err);
-            });
-            return { success: true, command: 'navigate', tabId: targetTab.id };
+            try {
+              await targetTab.view.webContents.loadURL(targetUrl);
+              return { success: true, command: 'navigate', tabId: targetTab.id };
+            } catch (err) {
+              const message = err instanceof Error ? err.message : String(err);
+              console.warn('[NavigationIPC] Load URL failed:', {
+                tabId: targetTab.id,
+                resolvedTargetPresent: Boolean(targetUrl),
+                error: message,
+              });
+              return {
+                success: false,
+                command: 'navigate',
+                tabId: targetTab.id,
+                error: message,
+              };
+            }
           }
 
           case 'back': {
@@ -226,9 +239,22 @@ export class NavigationIpcManager {
                 // fallback
               }
             }
-            targetTab.url = homeUrl;
-            targetTab.view.webContents.loadURL(homeUrl).catch(() => {});
-            return { success: true, command: 'home', tabId: targetTab.id };
+            const targetUrl = getNavigableUrl(resolveOmniboxInput(homeUrl));
+            if (!targetUrl) {
+              return { success: false, command: 'home', tabId: targetTab.id, error: 'A página inicial configurada é inválida.' };
+            }
+            targetTab.url = targetUrl;
+            try {
+              await targetTab.view.webContents.loadURL(targetUrl);
+              return { success: true, command: 'home', tabId: targetTab.id };
+            } catch (err) {
+              return {
+                success: false,
+                command: 'home',
+                tabId: targetTab.id,
+                error: err instanceof Error ? err.message : String(err),
+              };
+            }
           }
 
           case 'focus-location': {

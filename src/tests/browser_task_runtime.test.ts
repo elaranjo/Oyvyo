@@ -53,7 +53,10 @@ function setup(actions: Record<string, unknown>[]) {
     error_message: null
   };
   const sidecar = {
-    status: { state: "ready", capabilities: ["agent.action-loop", "providers.macro-planning"] },
+    status: {
+      state: "ready",
+      capabilities: ["agent.action-loop", "providers.macro-planning", "providers.action-planning"]
+    },
     classifyInstruction: vi.fn(async (instruction: string) =>
       instruction.includes("pesquise") ? "complex_cloud_escalation" : "direct_local_action"
     ),
@@ -230,6 +233,52 @@ describe("Rust sidecar browser task integration", () => {
     expect(result.success).toBe(false);
     expect(result.reply).toContain("permission_denied");
     expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("re-observes and replans after Rust rejects a duplicate SPA activation", async () => {
+    const { sidecar, deps, execute } = setup([click, finish]);
+    (sidecar.nextTaskAction as any).mockRejectedValueOnce(
+      new Error("invalid_action: duplicate_spa_activation: the same link already changed the page")
+    );
+
+    const result = await runBrowserTask({
+      browserScope: { profileId: "profile-test", tabId: "tab-test" },
+      instruction: "Pesquise por passagens",
+      reasoning: {} as any,
+      deps,
+      sidecar
+    });
+
+    expect(result.success).toBe(true);
+    expect(sidecar.setTaskStrategy).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.stringContaining("continue the original user task: Pesquise por passagens")
+    );
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not mark a dispatched click complete when the page shows no effect", async () => {
+    const { sidecar, deps, execute } = setup([click, finish]);
+    execute.mockImplementation(async () => undefined);
+
+    const result = await runBrowserTask({
+      browserScope: { profileId: "profile-test", tabId: "tab-test" },
+      instruction: "Pesquise por passagens",
+      reasoning: {} as any,
+      deps,
+      sidecar
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.parsed?.plan?.[0].status).toBe("failed");
+    expect(sidecar.recordTaskActionResult).toHaveBeenCalledWith(
+      expect.any(String),
+      1,
+      expect.any(Object),
+      expect.stringContaining('"successful":false'),
+      "https://example.com",
+      false
+    );
   });
 
   it("sends fresh observations to Rust and executes only the returned action", async () => {
@@ -423,11 +472,15 @@ describe("Rust sidecar browser task integration", () => {
   it("grounds each visual action from a fresh frame and keeps screenshots out of reasoning observations", async () => {
     const frames = ["frame-1-base64", "frame-2-base64"];
     let frameIndex = 0;
-    const { sidecar, deps, execute } = setup([
+    const { sidecar, deps, execute, setPage } = setup([
       { action: "visual_ground", thought: "Locate first control", value: "First button" },
       { action: "visual_ground", thought: "Locate second control", value: "Second button" },
       finish
     ]);
+    let visualStep = 0;
+    execute.mockImplementation(async () => {
+      setPage(`Visual interaction ${++visualStep}: Busca de voos`);
+    });
     (deps.browserManager as any).captureScreenshot = vi.fn(async () => frames[frameIndex++]);
     const vision = {
       analyzeImage: vi
@@ -604,7 +657,7 @@ describe("Rust sidecar browser task integration", () => {
     expect(res.success).toBe(true);
     expect(sidecar.planWithProvider).toHaveBeenCalledTimes(1);
   });
-  it("uses the configured provider model for optional macro planning while Rust keeps local action reasoning", async () => {
+  it("uses the configured action model for each decision and the controller model for macro planning", async () => {
     const { sidecar, deps } = setup([click, finish]);
     const result = await runBrowserTask({
       browserScope: { profileId: "profile-test", tabId: "tab-test" },
@@ -612,6 +665,7 @@ describe("Rust sidecar browser task integration", () => {
       reasoning: {} as any,
       planner: { provider: "ollama", endpoint: "https://ollama.example" },
       plannerModel: "gemma4:31b-cloud",
+      actionPlannerModel: "gemma4:12b",
       deps,
       sidecar
     });
@@ -624,6 +678,18 @@ describe("Rust sidecar browser task integration", () => {
       expect.objectContaining({ endpoint: "https://ollama.example" })
     );
     expect(sidecar.nextTaskAction).toHaveBeenCalledTimes(2);
+    expect((sidecar.nextTaskAction as any).mock.calls.map((call: unknown[]) => call[2])).toEqual([
+      {
+        provider: "ollama",
+        endpoint: "https://ollama.example",
+        model: "gemma4:12b"
+      },
+      {
+        provider: "ollama",
+        endpoint: "https://ollama.example",
+        model: "gemma4:12b"
+      }
+    ]);
   });
   it("uses the pre-execution Laya gate to defer an unready target without executing it", async () => {
     const { sidecar, deps, execute } = setup([
@@ -900,7 +966,8 @@ describe("Rust sidecar browser task integration", () => {
         } as any;
       return originalEvaluate(expression);
     });
-    setPage("Formulário de voos", formFields);
+    const emptyFields = formFields.map((field) => ({ ...field, value: "" }));
+    setPage("Formulário de voos", emptyFields);
     setMarks([origin, destination]);
     (execute as any).mockImplementation(async (command: any) => {
       if (command.type === "replaceText" && command.data.id === 10) {
@@ -911,7 +978,7 @@ describe("Rust sidecar browser task integration", () => {
         activeValue = "Rio de Janeiro, RJ";
         setPage("Formulário de voos", [
           { ...formFields[0], value: "Rio de Janeiro, RJ", ariaExpanded: "false" },
-          formFields[1]
+          emptyFields[1]
         ]);
         setMarks([{ ...origin, value: "Rio de Janeiro, RJ", ariaExpanded: false }, destination]);
       } else if (command.type === "replaceText" && command.data.id === 20) {

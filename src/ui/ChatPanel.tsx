@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState } from 'react';
 import Icon from './Icon';
 import WindowControls from './WindowControls';
 import { useTranslation } from './i18n';
@@ -12,6 +12,7 @@ export interface ChatMessage {
   plan?: PlanStep[];
   currentStep?: number;
   mode?: string;
+  success?: boolean;
 }
 
 export interface PlanStep {
@@ -38,6 +39,19 @@ export interface ChatPanelProps {
   currentModel?: { provider: string; model: string };
 }
 
+export function getActivePlanMessage(messages: ChatMessage[]): ChatMessage | undefined {
+  const latestAssistantMessage = [...messages].reverse().find((message) => message.role === 'assistant');
+  return latestAssistantMessage?.plan?.length ? latestAssistantMessage : undefined;
+}
+
+export function getPlanCompletionState(message: ChatMessage): 'completed' | 'failed' | 'in_progress' {
+  if (message.success === false) return 'failed';
+  if (message.success === true && message.plan?.length && message.plan.every((step) => step.status === 'completed')) {
+    return 'completed';
+  }
+  return 'in_progress';
+}
+
 export const ChatPanel: React.FC<ChatPanelProps> = ({
   messages,
   onSendMessage,
@@ -56,85 +70,6 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const [message, setMessage] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const [layaState, setLayaState] = useState<string>('unavailable');
-  const [layaProgress, setLayaProgress] = useState<{ file?: string; received?: number; total?: number; percent?: number }>({});
-
-  useEffect(() => {
-    let active = true;
-    let sidecarFailed = false;
-    const api = (window as any).electronBrowser;
-    const handleSidecarStatus = (status: any) => {
-      if (!active) return;
-      if (status?.state === 'error') {
-        sidecarFailed = true;
-        setLayaState('error');
-        return;
-      }
-      if (sidecarFailed && status?.state === 'ready') {
-        sidecarFailed = false;
-        void api?.prepareLaya?.().then((result: any) => {
-          if (active && result?.state) setLayaState(result.state);
-        }).catch(() => {
-          if (active) setLayaState('error');
-        });
-      }
-    };
-    if (api?.getLayaStatus) {
-      api.getLayaStatus().then((res: any) => {
-        if (active && res?.state) {
-          setLayaState(res.state);
-          if (res.progress) setLayaProgress(res.progress);
-        }
-      }).catch(() => {
-        if (active) setLayaState('error');
-      });
-    }
-
-    if (api?.getRustSidecarStatus) {
-      api.getRustSidecarStatus().then(handleSidecarStatus).catch(() => {
-        if (active) setLayaState('error');
-      });
-    }
-    const unsubscribeSidecar = api?.onRustSidecarStatus?.(handleSidecarStatus);
-
-    const unsub = api?.onLayaProgress?.((event: any) => {
-      if (!active) return;
-      if (event?.state) {
-        setLayaState(event.state);
-      }
-      if (event?.received !== undefined && event?.total) {
-        const percent = Math.min(100, Math.round((event.received / event.total) * 100));
-        setLayaProgress({
-          file: event.file,
-          received: event.received,
-          total: event.total,
-          percent,
-        });
-      }
-    });
-
-    return () => {
-      active = false;
-      unsub?.();
-      unsubscribeSidecar?.();
-    };
-  }, []);
-
-  const handleRetryLaya = async () => {
-    const api = (window as any).electronBrowser;
-    if (api?.prepareLaya) {
-      setLayaState('loading');
-      try {
-        const result = await api.prepareLaya('laya-english');
-        setLayaState(result?.state ?? (result?.success ? 'ready' : 'error'));
-      } catch {
-        setLayaState('error');
-      }
-    }
-  };
-
-  const isLayaReady = layaState === 'ready';
-
   const adjustTextareaHeight = () => {
     const el = textareaRef.current;
     if (el) {
@@ -152,7 +87,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      if (message.trim() && !agentBusy && isLayaReady) {
+      if (message.trim() && !agentBusy) {
         onSendMessage(message);
         setMessage('');
         if (textareaRef.current) {
@@ -164,7 +99,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (message.trim() && !agentBusy && isLayaReady) {
+    if (message.trim() && !agentBusy) {
       onSendMessage(message);
       setMessage('');
       if (textareaRef.current) {
@@ -173,8 +108,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     }
   };
 
-  // Find most recent active plan from messages
-  const activePlanMessage = [...messages].reverse().find((m) => m.plan && m.plan.length > 0);
+  // Plans belong to the latest assistant turn. Falling back to an older plan
+  // makes a failed/new request display stale goals as if they were completed.
+  const activePlanMessage = getActivePlanMessage(messages);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', overflow: 'hidden' }}>
@@ -214,73 +150,6 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
       {/* Main Agent Scroll Area */}
       <div className="agent-scroll">
-        {/* Laya Engine Preparation / Loading Card */}
-        {!isLayaReady && (
-          <div className="laya-loading-card">
-            <div className="laya-loading-header">
-              <div className="laya-loading-icon">
-                {layaState === 'error' ? (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" strokeWidth="2">
-                    <circle cx="12" cy="12" r="10" />
-                    <line x1="12" y1="8" x2="12" y2="12" />
-                    <line x1="12" y1="16" x2="12.01" y2="16" />
-                  </svg>
-                ) : (
-                  <div className="laya-spinner" />
-                )}
-              </div>
-              <div className="laya-loading-info">
-                <div className="laya-loading-title">
-                  {layaState === 'downloading'
-                    ? 'Baixando Motor Laya...'
-                    : layaState === 'warming'
-                    ? 'Iniciando serviço local...'
-                    : layaState === 'verifying'
-                    ? 'Verificando Integridade...'
-                    : layaState === 'loading'
-                    ? 'Carregando Motor Laya...'
-                    : layaState === 'error'
-                    ? 'Falha ao Preparar Laya'
-                    : layaState === 'unavailable'
-                    ? 'Laya Indisponível'
-                    : 'Preparando Copiloto Laya...'}
-                </div>
-                <div className="laya-loading-subtitle">
-                  {layaState === 'downloading' && layaProgress.total
-                    ? `${layaProgress.file || 'Pesos ONNX'}: ${Math.round((layaProgress.received || 0) / 1024 / 1024)} MB / ${Math.round(layaProgress.total / 1024 / 1024)} MB (${layaProgress.percent || 0}%)`
-                    : layaState === 'warming'
-                    ? 'O navegador continua disponível enquanto o serviço Rust inicia.'
-                    : layaState === 'error'
-                    ? 'Não foi possível carregar os componentes locais de decisão em tempo real.'
-                    : layaState === 'unavailable'
-                    ? 'O serviço Laya ainda não está disponível. Tente prepará-lo novamente.'
-                    : 'Download em segundo plano em andamento... O agente será desbloqueado quando estiver 100% pronto.'}
-                </div>
-              </div>
-            </div>
-
-            {layaState === 'downloading' && layaProgress.percent !== undefined && (
-              <div className="laya-progress-track">
-                <div
-                  className="laya-progress-fill"
-                  style={{ width: `${layaProgress.percent}%` }}
-                />
-              </div>
-            )}
-
-            {(layaState === 'error' || layaState === 'unavailable') && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ alignSelf: 'flex-start', marginTop: 4 }}
-                onClick={handleRetryLaya}
-              >
-                Tentar Novamente
-              </button>
-            )}
-          </div>
-        )}
-
         {/* Decision Gate Card (Permission Interception) */}
         {permissionRequest && (
           <div className="decision-gate-card">
@@ -315,7 +184,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         {activePlanMessage?.plan && activePlanMessage.plan.length > 0 && (() => {
           const totalGoals = activePlanMessage.plan.length;
           const completedGoals = activePlanMessage.plan.filter((s) => s.status === 'completed').length;
-          const isAllCompleted = completedGoals === totalGoals && totalGoals > 0;
+          const completionState = getPlanCompletionState(activePlanMessage);
+          const isAllCompleted = completionState === 'completed';
+          const hasFailed = completionState === 'failed';
           const progressPercent = Math.round((completedGoals / totalGoals) * 100);
 
           return (
@@ -332,15 +203,17 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                 <span
                   style={{
                     fontSize: 11,
-                    color: isAllCompleted ? 'var(--success)' : 'var(--accent)',
+                    color: isAllCompleted ? 'var(--success)' : hasFailed ? 'var(--danger)' : 'var(--accent)',
                     fontWeight: 600,
-                    background: isAllCompleted ? 'var(--success-soft)' : 'var(--accent-soft)',
+                    background: isAllCompleted ? 'var(--success-soft)' : hasFailed ? 'var(--danger-soft)' : 'var(--accent-soft)',
                     padding: '2px 8px',
                     borderRadius: '12px',
                   }}
                 >
                   {isAllCompleted
                     ? t('chat.goals.allCompleted')
+                    : hasFailed
+                    ? t('chat.goals.failed')
                     : t('chat.goals.progress', { completed: completedGoals, total: totalGoals })}
                 </span>
               </div>
@@ -351,7 +224,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                   style={{
                     width: `${progressPercent}%`,
                     height: '100%',
-                    background: isAllCompleted ? 'var(--success)' : 'var(--accent)',
+                    background: isAllCompleted ? 'var(--success)' : hasFailed ? 'var(--danger)' : 'var(--accent)',
                     transition: 'width 0.3s ease',
                   }}
                 />
@@ -486,15 +359,11 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           <textarea
             ref={textareaRef}
             value={message}
-            placeholder={
-              !isLayaReady
-                ? 'Aguarde o carregamento do Laya para interagir com o agente...'
-                : 'Instrua o agente Oyvyo sobre esta aba...'
-            }
+            placeholder="Instrua o agente Oyvyo sobre esta aba..."
             onChange={handleChange}
             onKeyDown={handleKeyDown}
             rows={1}
-            disabled={agentBusy || !isLayaReady}
+            disabled={agentBusy}
           />
           {agentBusy ? (
             <button
@@ -511,8 +380,8 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
             <button
               type="submit"
               className="btn btn-primary btn-icon"
-              disabled={!message.trim() || !isLayaReady}
-              title={!isLayaReady ? 'Aguarde o motor Laya' : t('chat.send')}
+              disabled={!message.trim()}
+              title={t('chat.send')}
             >
               <Icon name="send" size={12} />
             </button>

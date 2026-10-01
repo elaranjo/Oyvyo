@@ -336,8 +336,22 @@ export class EmbeddedModels implements ModelClient {
 
   public async getVerifiedModelStatus(modelId: string, waitForVerification = false): Promise<'installed' | 'missing' | 'partial' | 'downloading' | 'verifying' | 'error'> {
     if (!DEFAULT_EMBEDDED_MODELS[modelId]) return 'missing';
-    const sidecar = this.getSidecar?.();
-    if (!sidecar || sidecar.status.state !== 'ready') return this.getModelStatus(modelId);
+    let sidecar = this.getSidecar?.();
+    if (!sidecar) return this.getModelStatus(modelId);
+    if (sidecar.status.state !== 'ready') {
+      if (!waitForVerification || ['error', 'stopped', 'stopping'].includes(sidecar.status.state)) {
+        return this.getModelStatus(modelId);
+      }
+      for (let attempt = 0; attempt < 120 && sidecar.status.state !== 'ready'; attempt += 1) {
+        if (['error', 'stopped', 'stopping'].includes(sidecar.status.state)) {
+          return this.getModelStatus(modelId);
+        }
+        await new Promise(resolve => setTimeout(resolve, 250));
+        sidecar = this.getSidecar?.();
+        if (!sidecar) return this.getModelStatus(modelId);
+      }
+      if (sidecar.status.state !== 'ready') return this.getModelStatus(modelId);
+    }
     let result = await sidecar.getModelDownloadStatus(modelId as 'qwen2.5-0.5b' | 'showui-2b');
     for (let attempt = 0; waitForVerification && result.status === 'verifying' && attempt < 120; attempt += 1) {
       await new Promise(resolve => setTimeout(resolve, 250));

@@ -81,7 +81,7 @@ describe('Real Browser Harness Integration Suite', () => {
 
     // Navigate to local fixture
     await agent.execute({ type: 'navigate', data: { url: server.url } });
-    expect(cdpClient.Page.navigate).toHaveBeenCalledWith({ url: server.url });
+    expect(cdpClient.Page.navigate).toHaveBeenCalledWith({ url: `${server.url}/` });
 
     // Wait for composite stability
     await browserManager.waitForStability();

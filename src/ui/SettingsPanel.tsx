@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { BookmarkManager } from './BookmarkManager';
 import type { Locale } from './i18n';
 import type { ProfileMetadata } from '../profiles/schemas';
+import { loadEmbeddedModelStatus } from './embedded_model_status';
 
 export interface AgentModelConfig {
   controller: string;
@@ -151,12 +152,46 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   // Load visual & reasoning model status and progress listener
   useEffect(() => {
     const api = (window as any).electronBrowser;
+    let disposed = false;
+    const checkingModels = new Set<string>();
+    const applyModelStatus = (
+      modelId: 'showui-2b' | 'qwen2.5-0.5b',
+      result: any,
+    ) => {
+      if (disposed) return;
+      const setStatus = modelId === 'showui-2b' ? setVisualModelStatus : setReasoningModelStatus;
+      const setProgress = modelId === 'showui-2b' ? setVisualDownloadProgress : setReasoningDownloadProgress;
+      const setDownloading = modelId === 'showui-2b' ? setIsDownloadingVisual : setIsDownloadingReasoning;
+      if (result?.status) setStatus(result.status === 'installed' ? 'ready' : result.status);
+      setDownloading(result?.status === 'downloading');
+      if (result?.progress) {
+        const pct = result.progress.percentage ?? result.progress.percent;
+        if (pct !== undefined) setProgress(Math.round(pct));
+      }
+    };
+    const refreshModelStatus = (modelId: 'showui-2b' | 'qwen2.5-0.5b') => {
+      if (disposed || checkingModels.has(modelId)) return;
+      checkingModels.add(modelId);
+      void loadEmbeddedModelStatus(api, modelId, { shouldContinue: () => !disposed })
+        .then(result => applyModelStatus(modelId, result))
+        .catch(() => applyModelStatus(modelId, { status: 'error' }))
+        .finally(() => checkingModels.delete(modelId));
+    };
     const updateSidecarAvailability = (status: any) => {
+      if (disposed) return;
       const unavailable = !status || ['error', 'stopped', 'stopping'].includes(status.state);
       setSidecarUnavailable(unavailable);
       if (unavailable) {
         setVisualModelStatus('error');
         setReasoningModelStatus('error');
+        setIsDownloadingVisual(false);
+        setIsDownloadingReasoning(false);
+      } else if (status.state === 'ready') {
+        refreshModelStatus('showui-2b');
+        refreshModelStatus('qwen2.5-0.5b');
+      } else {
+        setVisualModelStatus('loading');
+        setReasoningModelStatus('loading');
         setIsDownloadingVisual(false);
         setIsDownloadingReasoning(false);
       }
@@ -168,42 +203,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
     const unsubscribeSidecar = api.onRustSidecarStatus?.(updateSidecarAvailability);
     api.getRustSidecarStatus().then(updateSidecarAvailability).catch(() => updateSidecarAvailability(null));
-
-    api.getEmbeddedModelStatus('showui-2b').then((res: any) => {
-      if (res?.status) {
-        setVisualModelStatus(res.status === 'installed' ? 'ready' : res.status);
-      }
-      if (res?.progress) {
-        const pct = res.progress.percentage ?? res.progress.percent;
-        if (pct !== undefined) {
-          setVisualDownloadProgress(Math.round(pct));
-          if (res.progress.status === 'downloading') {
-            setVisualModelStatus('downloading');
-            setIsDownloadingVisual(true);
-          }
-        }
-      }
-    }).catch(() => {
-      setVisualModelStatus('error');
-    });
-
-    api.getEmbeddedModelStatus('qwen2.5-0.5b').then((res: any) => {
-      if (res?.status) {
-        setReasoningModelStatus(res.status === 'installed' ? 'ready' : res.status);
-      }
-      if (res?.progress) {
-        const pct = res.progress.percentage ?? res.progress.percent;
-        if (pct !== undefined) {
-          setReasoningDownloadProgress(Math.round(pct));
-          if (res.progress.status === 'downloading') {
-            setReasoningModelStatus('downloading');
-            setIsDownloadingReasoning(true);
-          }
-        }
-      }
-    }).catch(() => {
-      setReasoningModelStatus('error');
-    });
+    refreshModelStatus('showui-2b');
+    refreshModelStatus('qwen2.5-0.5b');
 
     const unsub = api.onEmbeddedModelProgress?.((data: any) => {
       const pct = data?.percentage ?? data?.percent;
@@ -235,6 +236,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       }
     });
     return () => {
+      disposed = true;
       unsub?.();
       unsubscribeSidecar?.();
     };
@@ -421,7 +423,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Chave de Autenticação / Bearer (Opcional)</label>
+                  <label className="form-label">Chave API (obrigatória para Ollama Cloud; opcional no servidor local)</label>
                   <input
                     type="password"
                     className="form-input"
@@ -605,9 +607,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     type="button"
                     className="btn btn-primary"
                     onClick={handleDownloadVisualModel}
-                    disabled={isDownloadingVisual || sidecarUnavailable}
+                    disabled={isDownloadingVisual || sidecarUnavailable || visualModelStatus === 'loading' || visualModelStatus === 'verifying'}
                   >
-                    {visualModelStatus === 'ready' ? 'Reinstalar Modelo' : visualModelStatus === 'partial' ? 'Completar Download' : isDownloadingVisual ? 'Baixando...' : 'Baixar Modelo Visual'}
+                    {visualModelStatus === 'loading' ? 'Verificando runtime...' : visualModelStatus === 'verifying' ? 'Validando integridade...' : visualModelStatus === 'ready' ? 'Reinstalar Modelo' : visualModelStatus === 'partial' ? 'Completar Download' : isDownloadingVisual ? 'Baixando...' : 'Baixar Modelo Visual'}
                   </button>
                   {isDownloadingVisual && <button type="button" className="btn btn-secondary" onClick={() => void handleCancelModelDownload('showui-2b')}>Cancelar</button>}
                   <button
@@ -672,9 +674,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     type="button"
                     className="btn btn-primary"
                     onClick={handleDownloadReasoningModel}
-                    disabled={isDownloadingReasoning || sidecarUnavailable}
+                    disabled={isDownloadingReasoning || sidecarUnavailable || reasoningModelStatus === 'loading' || reasoningModelStatus === 'verifying'}
                   >
-                    {reasoningModelStatus === 'ready' ? 'Reinstalar Modelo' : reasoningModelStatus === 'partial' ? 'Completar Download' : isDownloadingReasoning ? 'Baixando...' : 'Baixar Modelo de Raciocínio'}
+                    {reasoningModelStatus === 'loading' ? 'Verificando runtime...' : reasoningModelStatus === 'verifying' ? 'Validando integridade...' : reasoningModelStatus === 'ready' ? 'Reinstalar Modelo' : reasoningModelStatus === 'partial' ? 'Completar Download' : isDownloadingReasoning ? 'Baixando...' : 'Baixar Modelo de Raciocínio'}
                   </button>
                   {isDownloadingReasoning && <button type="button" className="btn btn-secondary" onClick={() => void handleCancelModelDownload('qwen2.5-0.5b')}>Cancelar</button>}
                   <button

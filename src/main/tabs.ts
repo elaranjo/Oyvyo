@@ -24,6 +24,7 @@ import { classifyOriginSecurity } from '../navigation/origin_security';
 import { pageToolsDispatcher } from '../tools/page_tools_dispatcher';
 import { findSessionManager } from '../tools/find_session';
 import { internalPageRegistry } from '../security/internal_page_registry';
+import { getNavigableUrl, resolveOmniboxInput } from '../navigation/input_resolver';
 
 export interface ChatMessage {
   id: string;
@@ -641,14 +642,40 @@ export function getPanelWidth(): number {
 }
 
 const activeOverlays = new Set<string>();
+let overlayGeneration = 0;
+
+function clearActiveOverlays(reason: string): void {
+  if (activeOverlays.size === 0) return;
+  const cleared = Array.from(activeOverlays);
+  activeOverlays.clear();
+  overlayGeneration += 1;
+  console.warn('[Tabs] Clearing stale browser overlays:', { reason, overlays: cleared });
+  const mainWindow = getMainWindow();
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('tab-preview-updated', { tabId: activeTabId, dataUrl: null });
+  }
+  updateAllTabsBounds();
+}
 
 export function setOverlayState(id: string, active: boolean): void {
+  const normalizedId = id.trim();
+  if (!normalizedId) return;
+
   const wasActive = activeOverlays.size > 0;
+  const wasThisOverlayActive = activeOverlays.has(normalizedId);
+  if (active === wasThisOverlayActive) return;
+
   if (active) {
-    activeOverlays.add(id);
+    activeOverlays.add(normalizedId);
   } else {
-    activeOverlays.delete(id);
+    activeOverlays.delete(normalizedId);
   }
+  overlayGeneration += 1;
+  console.info('[Tabs] Browser overlay state changed:', {
+    id: normalizedId,
+    active,
+    activeOverlays: Array.from(activeOverlays),
+  });
   const isNowActive = activeOverlays.size > 0;
   const mainWindow = getMainWindow();
 
@@ -665,9 +692,16 @@ export function setOverlayState(id: string, active: boolean): void {
 
       // 2. Capture fresh page snapshot
       if (typeof activeTab.view.webContents.capturePage === 'function') {
+        const captureGeneration = overlayGeneration;
+        const capturedTabId = activeTab.id;
         activeTab.view.webContents
           .capturePage()
           .then((image) => {
+            if (
+              captureGeneration !== overlayGeneration ||
+              activeOverlays.size === 0 ||
+              activeTabId !== capturedTabId
+            ) return;
             if (image && typeof image.isEmpty === 'function' && !image.isEmpty()) {
               activeTab.previewDataUrl = image.toDataURL();
               if (mainWindow && !mainWindow.isDestroyed()) {
@@ -773,8 +807,10 @@ export function pushTabMessage(tabId: string, message: ChatMessage): boolean {
 }
 
 export function updateOverlayState(isBusy: boolean): void {
-  // ChatPanel owns the busy indicator; no secondary browser target is created.
-  void isBusy;
+  // A task may start while a renderer overlay is stale (for example after HMR
+  // or a missed close event). Restore the live BrowserView before the agent
+  // observes or acts on the page.
+  if (isBusy) clearActiveOverlays('agent-task-started');
 }
 
 export function parseWindowFeatures(featuresStr?: string): { width?: number; height?: number } {
@@ -903,6 +939,13 @@ export function createTab(
   url: string = 'oyvyo://newtab',
   profileContext?: ProfileContext,
 ): string {
+  const targetUrl = getNavigableUrl(resolveOmniboxInput(url));
+  if (!targetUrl) {
+    console.warn('[Tab] Refusing to create a tab with an invalid navigation target.');
+    return '';
+  }
+  url = targetUrl;
+
   const mainWindow = getMainWindow();
   if (!mainWindow) {
     // eslint-disable-next-line no-console

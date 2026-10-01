@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-var-requires */
-// Isolated Chromium fixture + real Qwen inference + Rust action policy + real CDP click.
+// Isolated Chromium fixture + Rust action policy + real CDP actions. The first
+// action-planner request uses a deterministic Ollama protocol fixture so this
+// smoke tests execution rather than small-model sampling variance.
 // Never downloads models or touches the user's normal browser profile.
 require("ts-node/register/transpile-only");
 const { app, BrowserWindow } = require("electron");
@@ -48,6 +50,65 @@ const server = http.createServer((_request, response) => {
   response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
   response.end(fixture);
 });
+let plannerRequests = 0;
+const plannerServer = http.createServer((request, response) => {
+  let body = "";
+  request.setEncoding("utf8");
+  request.on("data", (chunk) => (body += chunk));
+  request.on("end", () => {
+    try {
+      assert.equal(request.url, "/api/chat");
+      const prompt = JSON.parse(body)?.messages?.at(-1)?.content ?? "";
+      plannerRequests++;
+      let action;
+      const pageText = prompt.split("\nPAGE TEXT:\n")[1]?.split("\nFIELDS:\n")[0] ?? "";
+      if (pageText.includes("Busca de voos")) {
+        action = {
+          action_type: "finish",
+          target_id: null,
+          x: null,
+          y: null,
+          value: "Busca de voos",
+          thought: "The requested page content is visible."
+        };
+      } else if (pageText.includes("Visual target activated.")) {
+        action = {
+          action_type: "finish",
+          target_id: null,
+          x: null,
+          y: null,
+          value: "Visual target activated.",
+          thought: "The visual target action succeeded."
+        };
+      } else if (prompt.includes("bright red rectangle")) {
+        action = {
+          action_type: "visual_ground",
+          target_id: null,
+          x: null,
+          y: null,
+          value: "bright red rectangle shown visually on the page",
+          thought: "Ground the visible red rectangle before clicking."
+        };
+      } else {
+        const target = prompt.match(/\[(\d+)\] tab "Passagens"/);
+        assert.ok(target, "Planner prompt should expose the visible Passagens tab");
+        action = {
+          action_type: "click",
+          target_id: Number(target[1]),
+          x: null,
+          y: null,
+          value: null,
+          thought: "Open the visible Passagens tab."
+        };
+      }
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ message: { content: JSON.stringify(action) } }));
+    } catch (error) {
+      response.writeHead(500, { "content-type": "application/json" });
+      response.end(JSON.stringify({ error: String(error) }));
+    }
+  });
+});
 let win;
 let embedded;
 let sidecar;
@@ -83,6 +144,7 @@ async function stop() {
   }
   win?.destroy();
   server.close();
+  plannerServer.close();
   try {
     fs.rmSync(temp, { recursive: true, force: true });
   } catch {
@@ -92,6 +154,7 @@ async function stop() {
 }
 
 server.listen(0, "127.0.0.1", () => {
+  plannerServer.listen(0, "127.0.0.1", () => {
   app
     .whenReady()
     .then(async () => {
@@ -180,6 +243,11 @@ server.listen(0, "127.0.0.1", () => {
         instruction:
           "Clique uma única vez na aba Passagens para abrir o formulário de Busca de voos. Pare quando Busca de voos estiver visível.",
         reasoning: embedded,
+        planner: {
+          provider: "ollama",
+          endpoint: `http://127.0.0.1:${plannerServer.address().port}`
+        },
+        actionPlannerModel: "smoke-action-planner",
         sidecar,
         maxSteps: 8,
         deps: {
@@ -205,6 +273,7 @@ server.listen(0, "127.0.0.1", () => {
         })
       );
       assert.equal(result.success, true, result.reply);
+      assert.equal(plannerRequests, 2, "Action planner must click once then finish with page evidence");
       assert.equal(
         clicks,
         1,
@@ -334,6 +403,11 @@ server.listen(0, "127.0.0.1", () => {
           "Click the bright red rectangle shown visually on the page. The page confirms success by showing the exact text 'Visual target activated.' Stop after that text appears.",
         reasoning: embedded,
         vision: embedded,
+        planner: {
+          provider: "ollama",
+          endpoint: `http://127.0.0.1:${plannerServer.address().port}`
+        },
+        actionPlannerModel: "smoke-action-planner",
         sidecar,
         maxSteps: 6,
         deps: {
@@ -365,9 +439,9 @@ server.listen(0, "127.0.0.1", () => {
         ),
         "Rust/Qwen must explicitly escalate the DOM-insufficient target to visual grounding"
       );
-      console.log("Live Qwen visual_ground → ShowUI grounding → CDP click replay passed.");
+      console.log("Rust visual_ground → ShowUI grounding → CDP click replay passed.");
       console.log(
-        "Rust Qwen, single CDP SPA clicks, autocomplete confirmation and readonly calendar flow passed."
+        "Rust Ollama action planning, single CDP SPA clicks, autocomplete confirmation and readonly calendar flow passed."
       );
     })
     .catch(async (error) => {
@@ -375,4 +449,5 @@ server.listen(0, "127.0.0.1", () => {
       process.exitCode = 1;
     })
     .finally(stop);
+  });
 });

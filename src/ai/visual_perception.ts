@@ -38,6 +38,7 @@ export class VisualPerceptionLayer {
   private browserManager: BrowserManager;
   private currentMarks: Map<number, MarkedElement> = new Map();
   private nextMarkId = 1;
+  private lastCursorPosition?: { x: number; y: number; action: 'move' | 'click' | 'type' | 'loading' };
 
   constructor(browserManager: BrowserManager) {
     this.browserManager = browserManager;
@@ -438,6 +439,15 @@ export class VisualPerceptionLayer {
         this.currentMarks.clear();
         markedElements.forEach((m) => this.currentMarks.set(m.id, m));
         this.nextMarkId = markedElements.length + 1;
+        // A full navigation replaces the document and removes injected DOM. Recreate
+        // the cursor at its last position after every fresh page observation.
+        if (this.lastCursorPosition) {
+          await this.updateVirtualCursor(
+            this.lastCursorPosition.x,
+            this.lastCursorPosition.y,
+            this.lastCursorPosition.action,
+          );
+        }
         console.log(`[VisualPerception] Marked ${markedElements.length} elements with IDs:`, markedElements.map((m) => m.id));
         return markedElements;
       }
@@ -544,6 +554,7 @@ ${elements.map((e) => {
    * Updates or creates the virtual cursor indicator on the page.
    */
   public async updateVirtualCursor(x: number, y: number, action: 'move' | 'click' | 'type' | 'loading' = 'move'): Promise<void> {
+    this.lastCursorPosition = { x, y, action };
     try {
       await this.browserManager.evaluate(`(() => {
         const CURSOR_ID = 'oyvyo-virtual-cursor';
@@ -777,6 +788,7 @@ ${elements.map((e) => {
    * Schedules virtual cursor dismissal after the specified delay (default: 5000ms).
    */
   public async scheduleCursorDismissal(delayMs = 5000): Promise<void> {
+    this.lastCursorPosition = undefined;
     try {
       await this.browserManager.evaluate(`(() => {
         const CURSOR_ID = 'oyvyo-virtual-cursor';

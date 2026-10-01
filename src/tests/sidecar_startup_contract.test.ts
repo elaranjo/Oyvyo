@@ -16,7 +16,8 @@ describe('Rust sidecar startup contract', () => {
     expect(source).toContain("path.resolve(process.cwd(), 'target/release'");
     const devBackend = fs.readFileSync(path.resolve(process.cwd(), 'src/scripts/dev_backend.cjs'), 'utf8');
     expect(devBackend).toContain("'target/debug'");
-    expect(devBackend).toContain('OYVYO_AGENT_BIN: process.env.OYVYO_AGENT_BIN');
+    expect(devBackend).toContain('OYVYO_AGENT_BIN: sidecarPath');
+    expect(devBackend).toContain('OYVYO_AGENT_BIN overrides the freshly built sidecar');
     expect(fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')).toContain('"predev": "npm run build:sidecar');
     const tabs = fs.readFileSync(path.resolve(process.cwd(), 'src/main/tabs.ts'), 'utf8');
     expect(tabs).toContain("import { BrowserView, session } from 'electron'");

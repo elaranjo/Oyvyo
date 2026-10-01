@@ -31,6 +31,7 @@ import {
 import type { AgentExtensions } from '../main';
 import { sharedPermissionManager } from '../agents/agent_permissions';
 import { validateChatPayload, validateIpcSender, streamLifecycleManager } from '../security/ipc_contracts';
+import { getNavigableUrl, resolveOmniboxInput } from '../navigation/input_resolver';
 
 export interface IpcDeps {
   getMainWindow: () => BrowserWindow | null;
@@ -224,7 +225,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     if (!embedded) {
       return { status: 'missing', available: false };
     }
-    const status = await embedded.getVerifiedModelStatus(modelId, true);
+    const status = await embedded.getVerifiedModelStatus(modelId);
     const lastProgress = embedded.getLastProgress?.(modelId);
     return { status, available: true, progress: lastProgress };
   });
@@ -291,12 +292,6 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     syncAgentChatOpenState(isOpen, extensions);
 
     if (isOpen) {
-      if (extensions?.layaDecisionClient && extensions.layaDecisionClient.lifecycle !== 'ready') {
-        extensions.layaDecisionClient.prepare().catch((err) => {
-          console.warn('[Main/IPC] Aviso ao preparar Laya:', err?.message || err);
-        });
-      }
-
       return { success: true, state: 'warming' };
     } else {
       if (activeChatCooldownTimer) {
@@ -339,11 +334,25 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   });
 
   // IPC handlers for browser control (active tab)
-  ipcMain.handle('browser-navigate', async (_event, url: string) => {
+  ipcMain.handle('browser-navigate', async (_event, url: unknown) => {
+    if (typeof url !== 'string' || !url.trim()) {
+      return { success: false, error: 'O destino da navegação está vazio.' };
+    }
+
+    const targetUrl = getNavigableUrl(resolveOmniboxInput(url));
+    if (!targetUrl) return { success: false, error: 'O destino da navegação é inválido ou bloqueado.' };
+
     const tab = getActiveTab();
     if (tab) {
-      await tab.view.webContents.loadURL(url);
-      return { success: true };
+      try {
+        await tab.view.webContents.loadURL(targetUrl);
+        return { success: true };
+      } catch (error) {
+        return {
+          success: false,
+          error: error instanceof Error ? error.message : String(error),
+        };
+      }
     }
     return { success: false };
   });

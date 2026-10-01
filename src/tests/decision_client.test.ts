@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import os from 'os';
 import path from 'path';
 import fs from 'fs/promises';
-import { DecisionValidationError, validateDecisionResponse, type DecisionRequest, type DecisionResponse } from '../ai/decision_client';
+import { DecisionNotReadyError, DecisionValidationError, validateDecisionResponse, type DecisionRequest, type DecisionResponse } from '../ai/decision_client';
 import { ACTIVE_PROMOTION_THRESHOLDS, DEFAULT_DECISION_TIMEOUT_MS, DecisionGate, sanitizeDecisionState } from '../ai/decision_gate';
 import { LAYA_ENGLISH_MANIFEST, validateLayaManifest } from '../ai/laya_manifest';
 import { normalizeLayaResult } from '../ai/laya_client';
@@ -139,6 +139,14 @@ describe('typed decision contract', () => {
     const input = { gate: 'post-observation' as const, state: {}, questions: request.questions, fallback: 'defer', allowedBranches: ['continue', 'defer'] };
     await expect(new DecisionGate(lowConfidence, { mode: 'active' }).evaluate(input)).resolves.toMatchObject({ effectiveBranch: 'defer', reason: 'defer' });
     await expect(new DecisionGate(failing, { mode: 'active' }).evaluate(input)).resolves.toMatchObject({ effectiveBranch: 'defer', reason: 'error' });
+  });
+
+  it('uses the configured fallback while Laya is warming without counting a backend failure', async () => {
+    const warming = { model: 'laya-onnx', version: '1', decide: async () => { throw new DecisionNotReadyError('Laya is verifying'); } };
+    const gate = new DecisionGate(warming, { mode: 'active' });
+    await expect(gate.evaluate({ ...request, gate: 'post-observation', fallback: 'continue', allowedBranches: ['continue'] }))
+      .resolves.toMatchObject({ effectiveBranch: 'continue', applied: false, reason: 'not-ready' });
+    expect(gate.getFailures()).toBe(0);
   });
 
   it('opens the circuit after repeated failures and recovers on success', async () => {

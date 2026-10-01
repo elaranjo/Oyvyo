@@ -16,7 +16,6 @@ import WindowControls from './WindowControls';
 
 
 interface NativeBrowserViewProps {
-  onNavigate?: (url: string) => void;
   isLocked?: boolean;
   recoverableCrash?: { hasCrash?: boolean; tabCount?: number; windowCount?: number } | null;
   onRestoreCrash?: () => void;
@@ -35,7 +34,6 @@ interface NavHistoryEntry {
 }
 
 export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
-  onNavigate,
   isLocked,
   recoverableCrash,
   onRestoreCrash,
@@ -356,12 +354,10 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
 
     try {
       if (window.electronBrowser.executeNavigationCommand) {
-        await window.electronBrowser.executeNavigationCommand({ command: 'navigate', url: dest });
+        const result = await window.electronBrowser.executeNavigationCommand({ command: 'navigate', url: dest });
+        if (!result.success) throw new Error(result.error || 'A navegação foi rejeitada.');
       } else {
         await window.electronBrowser.navigate(dest);
-      }
-      if (onNavigate) {
-        onNavigate(dest);
       }
     } catch (error) {
       console.error('Navigation failed:', error);
@@ -445,18 +441,21 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
     if (window.electronBrowser?.setOverlayState) {
       window.electronBrowser.setOverlayState('bookmarks-manager', isBookmarksManagerOpen);
     }
+    return () => { void window.electronBrowser?.setOverlayState?.('bookmarks-manager', false); };
   }, [isBookmarksManagerOpen]);
 
   useEffect(() => {
     if (window.electronBrowser?.setOverlayState) {
       window.electronBrowser.setOverlayState('site-permissions-dropdown', isSitePermissionsOpen);
     }
+    return () => { void window.electronBrowser?.setOverlayState?.('site-permissions-dropdown', false); };
   }, [isSitePermissionsOpen]);
 
   useEffect(() => {
     if (window.electronBrowser?.setOverlayState) {
       window.electronBrowser.setOverlayState('history-dropdown', Boolean(historyMenu?.open));
     }
+    return () => { void window.electronBrowser?.setOverlayState?.('history-dropdown', false); };
   }, [historyMenu]);
   const currentOrigin = React.useMemo(() => {
     try {
