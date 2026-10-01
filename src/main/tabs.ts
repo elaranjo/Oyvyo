@@ -661,6 +661,14 @@ export function setOverlayState(id: string, active: boolean): void {
   const normalizedId = id.trim();
   if (!normalizedId) return;
 
+  // A renderer event may arrive after the task-start cleanup (for example, a
+  // dropdown's delayed effect). Never let presentation overlays replace the
+  // live Chromium surface while the agent is observing or executing actions.
+  if (active && tabsRuntime.isBusy()) {
+    console.info('[Tabs] Ignoring browser-hiding overlay during agent task:', { id: normalizedId });
+    return;
+  }
+
   const wasActive = activeOverlays.size > 0;
   const wasThisOverlayActive = activeOverlays.has(normalizedId);
   if (active === wasThisOverlayActive) return;
@@ -746,7 +754,7 @@ export function updateAllTabsBounds(): void {
 
   const windowBounds = mainWindow.getContentBounds();
   const th = getToolbarHeight();
-  const isHidden = activeOverlays.size > 0;
+  const isHidden = activeOverlays.size > 0 && !tabsRuntime.isBusy();
   
   let newBounds: { x: number; y: number; width: number; height: number };
 

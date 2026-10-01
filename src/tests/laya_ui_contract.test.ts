@@ -52,9 +52,14 @@ describe('Laya settings surface contract', () => {
 
   it('keeps the consent prompt an accessible, explicit user decision', () => {
     const appSource = fs.readFileSync(path.resolve(process.cwd(), 'src/ui/App.tsx'), 'utf8');
-    expect(appSource).toContain('role="alertdialog"');
-    expect(appSource).toContain('resolveAgentPermission(true)');
-    expect(appSource).toContain('resolveAgentPermission(false');
-    expect(appSource).toContain('permissionPrompt.expiresAt');
+    const chatPanelSource = fs.readFileSync(path.resolve(process.cwd(), 'src/ui/ChatPanel.tsx'), 'utf8');
+    expect(appSource).toContain('permissionRequest={permissionPrompt}');
+    expect(appSource).toContain('async (requestId: string, approved: boolean');
+    expect(appSource).toContain('requestId,\n                approved,');
+    expect(appSource).not.toContain('agent-permission-overlay');
+    expect(chatPanelSource).toContain('role="alertdialog"');
+    expect(chatPanelSource).toContain('onPermissionDecision?.(permissionRequest.id, true)');
+    expect(chatPanelSource).toContain('onPermissionDecision?.(permissionRequest.id, false)');
+    expect(chatPanelSource).toContain('permissionRequest.expiresAt');
   });
 });

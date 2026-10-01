@@ -398,6 +398,31 @@ describe('tabs reordering and shortcuts', () => {
       });
     });
 
+    it('keeps the live BrowserView visible when a renderer opens an overlay during an agent task', () => {
+      let busy = true;
+      registerTabsRuntime({
+        getMainWindow: () => mockMainWindow as any,
+        isBusy: () => busy,
+      });
+      const tabId = createTab('https://example.com');
+      const tab = getBrowserTabs().get(tabId)!;
+      switchToTab(tabId);
+
+      setOverlayState('omnibox-dropdown', true);
+
+      expect(isOverlayActive()).toBe(false);
+      expect(tab.view.setBounds).toHaveBeenLastCalledWith({ x: 0, y: 124, width: 1200, height: 676 });
+      expect(mockMainWindow.webContents.send).not.toHaveBeenCalledWith('tab-preview-updated', {
+        tabId,
+        dataUrl: expect.any(String),
+      });
+
+      busy = false;
+      setOverlayState('omnibox-dropdown', true);
+      expect(isOverlayActive()).toBe(true);
+      setOverlayState('omnibox-dropdown', false);
+    });
+
     it('does not publish a page capture after its overlay has already closed', async () => {
       const tabId = createTab('https://example.com');
       const tab = getBrowserTabs().get(tabId)!;

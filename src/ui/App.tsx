@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import ChatPanel, { ChatMessage } from './ChatPanel';
+import ChatPanel, { AgentPermissionRequest, ChatMessage } from './ChatPanel';
 import SettingsPanel, { SettingsState } from './SettingsPanel';
 import NativeBrowserView from './NativeBrowserView';
 import TabBar, { Tab } from './TabBar';
@@ -28,20 +28,6 @@ const DEFAULT_SETTINGS: SettingsState = {
   allowRemoteScreenshotAnalysis: false,
   language: getDefaultLocale(),
 };
-
-interface AgentPermissionPrompt {
-  id: string;
-  command: { type: string; data?: Record<string, unknown> };
-  risk: 'read' | 'reversible' | 'mutating' | 'sensitive';
-  description: string;
-  createdAt: number;
-  expiresAt: number;
-  taskId?: string;
-  actionId?: string;
-  pageGeneration?: number;
-  currentUrl?: string;
-  target?: { tagName?: string; role?: string; name?: string; ariaLabel?: string; text?: string };
-}
 
 const loadSettings = (): SettingsState => {
   try {
@@ -119,7 +105,7 @@ export const App: React.FC = () => {
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [settingsActiveTab, setSettingsActiveTab] = useState('tab-ai-models');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [permissionPrompt, setPermissionPrompt] = useState<AgentPermissionPrompt | null>(null);
+  const [permissionPrompt, setPermissionPrompt] = useState<AgentPermissionRequest | null>(null);
 
   const isMac = window.electronBrowser?.isMac ?? (typeof navigator !== 'undefined' && navigator.platform.toUpperCase().indexOf('MAC') >= 0);
 
@@ -130,12 +116,11 @@ export const App: React.FC = () => {
     }, 3200);
   }, []);
 
-  const resolveAgentPermission = useCallback(async (approved: boolean, reason?: string) => {
-    const pending = permissionPrompt;
-    if (!pending || !window.electronBrowser?.resolvePermission) return;
-    const result = await window.electronBrowser.resolvePermission(pending.id, approved, reason);
+  const resolveAgentPermission = useCallback(async (requestId: string, approved: boolean, reason?: string) => {
+    if (permissionPrompt?.id !== requestId || !window.electronBrowser?.resolvePermission) return;
+    const result = await window.electronBrowser.resolvePermission(requestId, approved, reason);
     if (!result?.success) {
-      setPermissionPrompt((current) => current?.id === pending.id ? null : current);
+      setPermissionPrompt((current) => current?.id === requestId ? null : current);
       showToast('A solicitação de autorização expirou ou já foi encerrada.');
     }
   }, [permissionPrompt, showToast]);
@@ -222,7 +207,7 @@ export const App: React.FC = () => {
       } else if (e.key === 'Escape') {
         if (permissionPrompt) {
           e.preventDefault();
-          void resolveAgentPermission(false, 'Consentimento fechado pelo usuário.');
+          void resolveAgentPermission(permissionPrompt.id, false, 'Consentimento fechado pelo usuário.');
         }
         setIsCommandBarOpen(false);
         setIsSettingsModalOpen(false);
@@ -349,9 +334,12 @@ export const App: React.FC = () => {
         }
       }
     });
-    const unsubPermissionRequest = api.onPermissionRequest?.((request: AgentPermissionPrompt) => {
+    const unsubPermissionRequest = api.onPermissionRequest?.((request: AgentPermissionRequest) => {
       if (request && typeof request.id === 'string' && typeof request.expiresAt === 'number') {
         setPermissionPrompt(request);
+        setIsAgentPanelOpen(true);
+        syncLayout(true, agentPanelWidth);
+        api.setChatOpen?.(true).catch(() => {});
       }
     });
     const unsubPermissionSettled = api.onPermissionSettled?.((settled: { requestId: string; approved: boolean; reason?: string }) => {
@@ -369,7 +357,7 @@ export const App: React.FC = () => {
       unsubPermissionRequest?.();
       unsubPermissionSettled?.();
     };
-  }, [activeTabId, showToast]);
+  }, [activeTabId, agentPanelWidth, showToast, syncLayout]);
 
   // Sync Overlay States with Main process
   useEffect(() => {
@@ -593,6 +581,7 @@ export const App: React.FC = () => {
         <main className="browser-canvas">
           <NativeBrowserView
             isLocked={false}
+            agentBusy={agentBusy}
             isSidebarCollapsed={isSidebarCollapsed}
             onToggleSidebar={toggleSidebar}
             isAgentOpen={isAgentPanelOpen}
@@ -628,6 +617,12 @@ export const App: React.FC = () => {
               lastThinking={lastThinking}
               thinkingOpen={isThinkingOpen}
               onToggleThinking={() => setIsThinkingOpen((prev) => !prev)}
+              permissionRequest={permissionPrompt}
+              onPermissionDecision={(requestId, approved) => void resolveAgentPermission(
+                requestId,
+                approved,
+                approved ? undefined : 'Ação recusada pelo usuário.',
+              )}
               currentModel={{
                 provider: settings.provider,
                 model: settings.models.controller,
@@ -799,39 +794,6 @@ export const App: React.FC = () => {
               background: 'transparent',
             }}
           />
-        )}
-
-        {permissionPrompt && (
-          <div
-            className="agent-permission-overlay"
-            role="presentation"
-            onClick={(event) => {
-              if (event.target === event.currentTarget) void resolveAgentPermission(false, 'Consentimento fechado pelo usuário.');
-            }}
-          >
-            <section className="agent-permission-dialog" role="alertdialog" aria-modal="true" aria-labelledby="agent-permission-title" aria-describedby="agent-permission-description">
-              <div className="agent-permission-heading">
-                <span className="agent-permission-icon"><Icon name="shield" size={18} /></span>
-                <div>
-                  <h2 id="agent-permission-title">Autorizar ação do agente?</h2>
-                  <p>Revise a ação e o alvo antes de permitir a execução.</p>
-                </div>
-              </div>
-              <div className="agent-permission-details" id="agent-permission-description">
-                <div><span>Ação</span><strong>{permissionPrompt.command.type}</strong></div>
-                <div><span>Alvo</span><strong>{permissionPrompt.target?.ariaLabel || permissionPrompt.target?.text || permissionPrompt.target?.name || permissionPrompt.description}</strong></div>
-                {permissionPrompt.currentUrl && <div><span>Página</span><strong className="agent-permission-url">{permissionPrompt.currentUrl}</strong></div>}
-                <div><span>Risco</span><strong className={`agent-permission-risk risk-${permissionPrompt.risk}`}>{permissionPrompt.risk}</strong></div>
-                {permissionPrompt.taskId && <div><span>Tarefa</span><strong>{permissionPrompt.taskId}</strong></div>}
-                {permissionPrompt.actionId && <div><span>Referência</span><strong>{permissionPrompt.actionId} · geração {permissionPrompt.pageGeneration ?? '—'}</strong></div>}
-                <div><span>Expira</span><strong>{new Date(permissionPrompt.expiresAt).toLocaleTimeString()}</strong></div>
-              </div>
-              <div className="agent-permission-actions">
-                <button type="button" className="btn btn-secondary" onClick={() => void resolveAgentPermission(false, 'Ação recusada pelo usuário.')}>Recusar</button>
-                <button type="button" className="btn btn-primary" onClick={() => void resolveAgentPermission(true)} autoFocus>Permitir esta ação</button>
-              </div>
-            </section>
-          </div>
         )}
 
         {/* Floating Toast Notification */}

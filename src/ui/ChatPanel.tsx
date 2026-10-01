@@ -24,6 +24,19 @@ export interface PlanStep {
   result?: string;
 }
 
+export interface AgentPermissionRequest {
+  id: string;
+  command: { type: string; data?: Record<string, unknown> };
+  risk: string;
+  description: string;
+  expiresAt: number;
+  taskId?: string;
+  actionId?: string;
+  pageGeneration?: number;
+  currentUrl?: string;
+  target?: { tagName?: string; role?: string; name?: string; ariaLabel?: string; text?: string };
+}
+
 export interface ChatPanelProps {
   messages: ChatMessage[];
   onSendMessage: (message: string) => void;
@@ -34,8 +47,8 @@ export interface ChatPanelProps {
   lastThinking: string | null;
   thinkingOpen: boolean;
   onToggleThinking: () => void;
-  permissionRequest?: { id: string; description: string; risk: string } | null;
-  onPermissionDecision?: (approved: boolean) => void;
+  permissionRequest?: AgentPermissionRequest | null;
+  onPermissionDecision?: (requestId: string, approved: boolean) => void;
   currentModel?: { provider: string; model: string };
 }
 
@@ -152,27 +165,35 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       <div className="agent-scroll">
         {/* Decision Gate Card (Permission Interception) */}
         {permissionRequest && (
-          <div className="decision-gate-card">
+          <div className="decision-gate-card" role="alertdialog" aria-labelledby={`permission-title-${permissionRequest.id}`}>
             <div className="gate-header">
               <span className="gate-badge">Decision Gate</span>
               <span style={{ fontSize: 11, color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}>
                 #{permissionRequest.id ? permissionRequest.id.slice(-6).toUpperCase() : 'AUTH'}
               </span>
             </div>
-            <h4>{t('chat.permission.title')}</h4>
-            <p>{permissionRequest.description}</p>
+            <h4 id={`permission-title-${permissionRequest.id}`}>{t('chat.permission.title')}</h4>
+            <div className="decision-gate-details">
+              <div><span>Ação</span><strong>{permissionRequest.command.type}</strong></div>
+              <div><span>Alvo</span><strong>{permissionRequest.target?.ariaLabel || permissionRequest.target?.text || permissionRequest.target?.name || permissionRequest.description}</strong></div>
+              {permissionRequest.currentUrl && <div className="decision-gate-page"><span>Página</span><strong>{permissionRequest.currentUrl}</strong></div>}
+              <div><span>Risco</span><strong className={`risk-${permissionRequest.risk}`}>{permissionRequest.risk}</strong></div>
+              {permissionRequest.taskId && <div><span>Tarefa</span><strong>{permissionRequest.taskId}</strong></div>}
+              {permissionRequest.actionId && <div><span>Referência</span><strong>{permissionRequest.actionId} · geração {permissionRequest.pageGeneration ?? '—'}</strong></div>}
+              <div><span>Expira</span><strong>{new Date(permissionRequest.expiresAt).toLocaleTimeString()}</strong></div>
+            </div>
             <div className="decision-actions">
               <button
                 type="button"
                 className="btn btn-primary"
-                onClick={() => onPermissionDecision?.(true)}
+                onClick={() => onPermissionDecision?.(permissionRequest.id, true)}
               >
                 {t('chat.permission.approve')}
               </button>
               <button
                 type="button"
                 className="btn btn-secondary"
-                onClick={() => onPermissionDecision?.(false)}
+                onClick={() => onPermissionDecision?.(permissionRequest.id, false)}
               >
                 {t('chat.permission.reject')}
               </button>

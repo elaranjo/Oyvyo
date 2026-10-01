@@ -12,11 +12,13 @@ import { BookmarksManagerPanel } from './BookmarksManagerPanel';
 import { FindInPageBar } from './FindInPageBar';
 import { ZoomControls } from './ZoomControls';
 import WindowControls from './WindowControls';
+import { shouldAcceptTabPreviewUpdate, shouldDisplayTabPreview } from './browser_preview_visibility';
 
 
 
 interface NativeBrowserViewProps {
   isLocked?: boolean;
+  agentBusy?: boolean;
   recoverableCrash?: { hasCrash?: boolean; tabCount?: number; windowCount?: number } | null;
   onRestoreCrash?: () => void;
   onDiscardCrash?: () => void;
@@ -35,6 +37,7 @@ interface NavHistoryEntry {
 
 export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
   isLocked,
+  agentBusy = false,
   recoverableCrash,
   onRestoreCrash,
   onDiscardCrash,
@@ -428,14 +431,18 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
   useEffect(() => {
     if (!window.electronBrowser?.onTabPreviewUpdated) return;
     const unsub = window.electronBrowser.onTabPreviewUpdated((data) => {
-      if (data.tabId === activeTabId || !data.tabId) {
+      if (shouldAcceptTabPreviewUpdate(agentBusy, data.dataUrl, data.tabId, activeTabId)) {
         setTabPreviewUrl(data.dataUrl);
       }
     });
     return () => {
       unsub();
     };
-  }, [activeTabId]);
+  }, [activeTabId, agentBusy]);
+
+  useEffect(() => {
+    if (agentBusy) setTabPreviewUrl(null);
+  }, [agentBusy]);
 
   useEffect(() => {
     if (window.electronBrowser?.setOverlayState) {
@@ -619,7 +626,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
           overflow: 'hidden',
         }}
       >
-        {tabPreviewUrl && (
+        {shouldDisplayTabPreview(agentBusy, tabPreviewUrl) && (
           <img
             src={tabPreviewUrl}
             alt=""

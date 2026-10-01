@@ -10,6 +10,7 @@
 ## Root causes and fixes
 
 - Overlay state had no diagnostics, stale entries could survive UI teardown, and asynchronous captures had no generation guard. Overlay owners now clear state on unmount, the bookmarks manager has a single owner, task start clears stale overlays, and late captures are discarded. Logs identify overlay IDs and transitions.
+- A renderer can still send a delayed overlay activation after task start. The main process now rejects overlay activations while the agent is busy, and bounds calculation independently guarantees the native BrowserView stays live for the full task.
 - Navigation entry points now resolve and validate destinations before loading. The Electron navigation IPC awaits `loadURL` and returns its real error. Browser action navigation uses the same resolver and surfaces Chromium `errorText`. The renderer no longer issues a second navigation after IPC already handled it.
 - Development startup builds and selects the current `target/debug` sidecar unless `OYVYO_AGENT_BIN` explicitly overrides it. Startup logs the selected executable and negotiated capabilities. A clean expected shutdown no longer emits an error.
 - The browser smoke test now drives the real sidecar action loop through a deterministic local Ollama protocol fixture for action selection, then exercises actual Chromium/CDP clicks, autocomplete, calendar and visual grounding paths. This avoids model sampling variance while retaining real browser execution.
