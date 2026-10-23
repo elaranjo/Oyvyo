@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   createSecureWebPreferences,
   createSecureBrowserWindowOptions,
-  createSecureBrowserViewOptions,
+  createSecureWebContentsViewOptions,
   isExplicitInsecureDevModeAllowed,
 } from '../security/web_content_config';
 import { internalPageRegistry, INTERNAL_SCHEME } from '../security/internal_page_registry';
@@ -53,7 +53,7 @@ describe('Security Regression Gate (Negative Attack & Boundary Verification)', (
     });
 
     it('ensures overlay views have JavaScript disabled and sandboxing enabled', () => {
-      const overlayOptions = createSecureBrowserViewOptions('overlay', {}, { isPackaged: true });
+      const overlayOptions = createSecureWebContentsViewOptions('overlay', {}, { isPackaged: true });
       expect(overlayOptions.webPreferences?.sandbox).toBe(true);
       expect(overlayOptions.webPreferences?.javascript).toBe(false);
       expect(overlayOptions.webPreferences?.nodeIntegration).toBe(false);

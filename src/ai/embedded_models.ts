@@ -14,6 +14,11 @@ import type {
   ModelResult,
 } from './model_client';
 
+const MODEL_VERIFICATION_POLL_MS = 250;
+// ShowUI validates a 1.1 GB model plus a 1.3 GB projector. Hashing both can
+// take longer than the old 30-second wait on slower or busy disks.
+const MODEL_VERIFICATION_MAX_WAIT_MS = 5 * 60_000;
+
 export interface EmbeddedModelConfig {
   id: string;
   name: string;
@@ -32,10 +37,9 @@ export interface EmbeddedModelConfig {
   mmprojSizeApproxBytes?: number;
 }
 
-export interface VisualVerificationResult {
-  success: boolean;
+export interface VisualEvidenceReport {
   observation: string;
-  pageChanged: boolean;
+  modelMarkedPageChanged?: boolean;
 }
 
 export interface ModelDownloadProgress {
@@ -318,7 +322,8 @@ export class EmbeddedModels implements ModelClient {
 
   private async ensureVisionReady(): Promise<void> {
     const visual = DEFAULT_EMBEDDED_MODELS['showui-2b'];
-    if (await this.getVerifiedModelStatus(visual.id, true) !== 'installed') throw new Error('Artefatos ShowUI ausentes ou não verificados.');
+    const status = await this.getVerifiedModelStatus(visual.id, true);
+    if (status !== 'installed') throw new Error(`Artefatos ShowUI estão ${status} ou não foram verificados.`);
     const sidecar = this.getSidecar?.();
     if (!sidecar || sidecar.status.state !== 'ready') throw new Error('Sidecar Rust indisponível.');
     await sidecar.loadModel('showui-2b');
@@ -353,8 +358,9 @@ export class EmbeddedModels implements ModelClient {
       if (sidecar.status.state !== 'ready') return this.getModelStatus(modelId);
     }
     let result = await sidecar.getModelDownloadStatus(modelId as 'qwen2.5-0.5b' | 'showui-2b');
-    for (let attempt = 0; waitForVerification && result.status === 'verifying' && attempt < 120; attempt += 1) {
-      await new Promise(resolve => setTimeout(resolve, 250));
+    const verificationPolls = Math.ceil(MODEL_VERIFICATION_MAX_WAIT_MS / MODEL_VERIFICATION_POLL_MS);
+    for (let attempt = 0; waitForVerification && result.status === 'verifying' && attempt < verificationPolls; attempt += 1) {
+      await new Promise(resolve => setTimeout(resolve, MODEL_VERIFICATION_POLL_MS));
       result = await sidecar.getModelDownloadStatus(modelId as 'qwen2.5-0.5b' | 'showui-2b');
     }
     const status = result.status === 'unavailable' ? 'missing' : result.status;
@@ -497,19 +503,22 @@ As coordenadas devem estar na escala 0 a 1000.`;
   }
 
   /**
-   * Avalia visualmente o resultado de uma ação usando o ShowUI local.
-   * Micro-verificação rápida focada em JSON determinístico.
+   * Produces auxiliary visual evidence with ShowUI. This report is not an
+   * authoritative effect or task-completion assessment.
    */
-  public async verifyActionOutcome(options: {
+  public async inspectActionOutcome(options: {
     screenshotBase64: string; expectedOutcome: string; previousAction?: string;
-  }): Promise<VisualVerificationResult> {
+  }): Promise<VisualEvidenceReport> {
     const res = await this.analyzeImage(options.screenshotBase64,
-      `Check the screenshot. Previous action: ${options.previousAction ?? ''}. Expected result: ${options.expectedOutcome}. Return JSON {"success":boolean,"observation":string,"pageChanged":boolean}. Only confirm visible evidence.`);
+      `Describe only what is visibly present in this screenshot in relation to the expected effect. Previous action: ${options.previousAction ?? ''}. Expected effect: ${options.expectedOutcome}. Return JSON {"observation":string,"pageChanged":boolean}. This is auxiliary evidence; do not claim that the action or task succeeded.`);
     const match = res.response.match(/\{[\s\S]*\}/);
-    if (!match) throw new Error('Verificação visual inconclusiva: ShowUI não retornou JSON.');
+    if (!match) throw new Error('Evidência visual inconclusiva: ShowUI não retornou JSON.');
     const parsed = JSON.parse(match[0]);
-    if (typeof parsed.success !== 'boolean' || typeof parsed.observation !== 'string') throw new Error('Verificação visual inválida.');
-    return { success: parsed.success, observation: parsed.observation, pageChanged: parsed.pageChanged === true };
+    if (typeof parsed.observation !== 'string') throw new Error('Evidência visual inválida.');
+    return {
+      observation: parsed.observation,
+      ...(typeof parsed.pageChanged === 'boolean' ? { modelMarkedPageChanged: parsed.pageChanged } : {})
+    };
   }
 
   /**

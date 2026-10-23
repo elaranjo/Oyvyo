@@ -5,7 +5,7 @@ const {
   mockMainWindow,
   mockApp,
   mockSafeStorage,
-  mockBrowserViewCtor,
+  mockWebContentsViewCtor,
 } = vi.hoisted(() => {
   function createMockWebContents() {
     return {
@@ -29,7 +29,7 @@ const {
     };
   }
 
-  function createMockBrowserView() {
+  function createMockWebContentsView() {
     return {
       webContents: createMockWebContents(),
       setBounds: vi.fn(),
@@ -42,11 +42,7 @@ const {
     mockIsDestroyedWin: isDestroyedWin,
     mockMainWindow: {
       webContents: { send: vi.fn(), on: vi.fn() },
-      addBrowserView: vi.fn(),
-      removeBrowserView: vi.fn(),
-      setTopBrowserView: vi.fn(),
-      setBrowserView: vi.fn(),
-      getBrowserView: vi.fn(() => null),
+      contentView: { addChildView: vi.fn(), removeChildView: vi.fn() },
       getContentBounds: vi.fn(() => ({ x: 0, y: 0, width: 1200, height: 800 })),
       isDestroyed: isDestroyedWin,
     },
@@ -56,19 +52,19 @@ const {
       commandLine: { appendSwitch: vi.fn() },
     },
     mockSafeStorage: {
-      isEncryptionAvailable: vi.fn(() => false),
-      encryptString: vi.fn(() => ({ toString: () => 'cipher' })),
-      decryptString: vi.fn(),
+      isAsyncEncryptionAvailable: vi.fn(async () => false),
+      encryptStringAsync: vi.fn(async () => Buffer.from('cipher')),
+      decryptStringAsync: vi.fn(async () => ({ result: 'cipher', shouldReEncrypt: false })),
       setUsePlainTextEncryption: vi.fn(),
     },
-    mockBrowserViewCtor: vi.fn(() => createMockBrowserView()),
+    mockWebContentsViewCtor: vi.fn(function MockWebContentsView() { return createMockWebContentsView(); }),
   };
 });
 
 vi.mock('electron', () => ({
   app: mockApp,
   safeStorage: mockSafeStorage,
-  BrowserView: mockBrowserViewCtor,
+  WebContentsView: mockWebContentsViewCtor,
   session: {
     defaultSession: { protocol: { handle: vi.fn() } },
     fromPartition: vi.fn(() => ({ protocol: { handle: vi.fn() } })),
@@ -92,6 +88,7 @@ import {
   setOverlayState,
   isOverlayActive,
   updateOverlayState,
+  setCanvasBounds,
   suspendInactiveTabs,
 } from '../main/tabs';
 
@@ -142,10 +139,10 @@ describe('tabs reordering and shortcuts', () => {
   });
 
   describe('createTab navigation target validation', () => {
-    it('rejects empty or blocked targets before constructing a BrowserView', () => {
+    it('rejects empty or blocked targets before constructing a WebContentsView', () => {
       expect(createTab('')).toBe('');
       expect(createTab('javascript:alert(1)')).toBe('');
-      expect(mockBrowserViewCtor).not.toHaveBeenCalled();
+      expect(mockWebContentsViewCtor).not.toHaveBeenCalled();
     });
 
     it('resolves a search target before loading it into a new tab', () => {
@@ -232,7 +229,8 @@ describe('tabs reordering and shortcuts', () => {
   });
 
   describe('handleTabKeyboardShortcut', () => {
-    it('creates a new tab with Cmd+T / Ctrl+T', () => {
+    it('opens the command bar without creating a tab with Cmd+T / Ctrl+T', () => {
+      mockMainWindow.webContents.send.mockClear();
       const handled = handleTabKeyboardShortcut({
         type: 'keyDown',
         key: 't',
@@ -240,7 +238,93 @@ describe('tabs reordering and shortcuts', () => {
         control: true,
       });
       expect(handled).toBe(true);
-      expect(getBrowserTabs().size).toBe(1);
+      expect(getBrowserTabs().size).toBe(0);
+      expect(mockMainWindow.webContents.send).toHaveBeenCalledWith('browser:open-command-bar');
+      mockMainWindow.webContents.send.mockClear();
+      expect(handleTabKeyboardShortcut({ type: 'keyDown', key: 't', meta: true, control: true, isAutoRepeat: true })).toBe(true);
+      expect(mockMainWindow.webContents.send).not.toHaveBeenCalled();
+    });
+
+    it('delivers the command bar event only to the focused window', () => {
+      const other = { isDestroyed: () => false, webContents: { send: vi.fn(), focus: vi.fn() } };
+      registerTabsRuntime({
+        getMainWindow: () => mockMainWindow as any,
+        getWindowById: (id) => id === 'window-2' ? other as any : null,
+        isBusy: () => false,
+      });
+      mockMainWindow.webContents.send.mockClear();
+      expect(handleTabKeyboardShortcut({ type: 'keyDown', key: 't', meta: true, control: true }, 'window-2')).toBe(true);
+      expect(other.webContents.send).toHaveBeenCalledWith('browser:open-command-bar');
+      expect(mockMainWindow.webContents.send).not.toHaveBeenCalled();
+      expect(getBrowserTabs().size).toBe(0);
+    });
+
+    it('routes navigation shortcuts to the active tab in the window that received them', () => {
+      const secondaryWindow = {
+        id: 2,
+        isDestroyed: () => false,
+        webContents: { send: vi.fn(), focus: vi.fn() },
+        contentView: { addChildView: vi.fn(), removeChildView: vi.fn() },
+        getContentBounds: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+      };
+      registerTabsRuntime({
+        getMainWindow: () => mockMainWindow as any,
+        getWindowById: (id) => id === 'window-2' ? secondaryWindow as any : null,
+        isBusy: () => false,
+      });
+      const primaryId = createTab('https://primary.example');
+      const secondaryId = createTab('https://secondary.example', undefined, { targetWindowId: 'window-2' });
+      switchToTab(primaryId);
+      switchToTab(secondaryId);
+      const primaryReload = vi.spyOn(getBrowserTabs().get(primaryId)!.view.webContents, 'reload');
+      const secondaryReload = vi.spyOn(getBrowserTabs().get(secondaryId)!.view.webContents, 'reload');
+
+      expect(handleTabKeyboardShortcut({ type: 'keyDown', key: 'r', meta: true }, 'window-primary')).toBe(true);
+      expect(primaryReload).toHaveBeenCalledOnce();
+      expect(secondaryReload).not.toHaveBeenCalled();
+    });
+
+    it('routes settings and sidebar shortcuts through the focused window renderer', () => {
+      const secondaryWindow = {
+        isDestroyed: () => false,
+        webContents: { send: vi.fn(), focus: vi.fn() },
+      };
+      registerTabsRuntime({
+        getMainWindow: () => mockMainWindow as any,
+        getWindowById: (id) => id === 'window-2' ? secondaryWindow as any : null,
+        isBusy: () => false,
+      });
+
+      expect(handleTabKeyboardShortcut({ type: 'keyDown', key: ',', meta: true }, 'window-2')).toBe(true);
+      expect(handleTabKeyboardShortcut({ type: 'keyDown', key: 's', meta: true }, 'window-2')).toBe(true);
+      expect(secondaryWindow.webContents.send).toHaveBeenNthCalledWith(1, 'browser:open-settings');
+      expect(secondaryWindow.webContents.send).toHaveBeenNthCalledWith(2, 'browser:toggle-sidebar');
+      expect(mockMainWindow.webContents.send).not.toHaveBeenCalledWith('browser:open-settings');
+    });
+
+    it('routes Cmd+T to the main window when the explicit window lookup misses', () => {
+      const mainWindowWithId = { ...mockMainWindow, id: 17 };
+      registerTabsRuntime({
+        getMainWindow: () => mainWindowWithId as any,
+        getWindowById: () => null,
+        isBusy: () => false,
+      });
+      mockMainWindow.webContents.send.mockClear();
+
+      const handled = handleTabKeyboardShortcut({ type: 'keyDown', key: 't', meta: true }, 'window-17');
+
+      expect(handled).toBe(true);
+      expect(mockMainWindow.webContents.send).toHaveBeenCalledWith('browser:open-command-bar');
+    });
+
+    it('does not consume Cmd+T when no live destination window exists', () => {
+      registerTabsRuntime({
+        getMainWindow: () => null,
+        getWindowById: () => null,
+        isBusy: () => false,
+      });
+
+      expect(handleTabKeyboardShortcut({ type: 'keyDown', key: 't', meta: true }, 'window-stale')).toBe(false);
     });
 
     it('closes the active tab with Cmd+W / Ctrl+W', () => {
@@ -334,10 +418,54 @@ describe('tabs reordering and shortcuts', () => {
   });
 
   describe('setOverlayState and modal visibility', () => {
-    it('sets BrowserView bounds to zero when overlays are active and restores on close', () => {
+    it('scopes overlay hiding and canvas bounds to the owning window', () => {
+      const secondaryWindow = {
+        id: 2,
+        isDestroyed: () => false,
+        webContents: { send: vi.fn(), focus: vi.fn() },
+        contentView: { addChildView: vi.fn(), removeChildView: vi.fn() },
+        getContentBounds: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+      };
+      registerTabsRuntime({
+        getMainWindow: () => mockMainWindow as any,
+        getWindowById: (id) => id === 'window-2' ? secondaryWindow as any : null,
+        isBusy: () => false,
+      });
+      const primaryId = createTab('https://primary.example');
+      const secondaryId = createTab('https://secondary.example', undefined, { targetWindowId: 'window-2' });
+      switchToTab(primaryId);
+      const primary = getBrowserTabs().get(primaryId)!;
+      const secondary = getBrowserTabs().get(secondaryId)!;
+      expect(setCanvasBounds({ x: 260, y: 124, width: 700, height: 676 }, 'window-primary')).toBe(true);
+      expect(setCanvasBounds({ x: 180, y: 90, width: 600, height: 500 }, 'window-2')).toBe(true);
+
+      setOverlayState('settings-modal', true, 'window-primary');
+
+      expect(primary.view.setBounds).toHaveBeenLastCalledWith({ x: 0, y: 124, width: 0, height: 0 });
+      expect(secondary.view.setBounds).toHaveBeenLastCalledWith({ x: 180, y: 90, width: 600, height: 500 });
+      expect(isOverlayActive('window-primary')).toBe(true);
+      expect(isOverlayActive('window-2')).toBe(false);
+      setOverlayState('settings-modal', false, 'window-primary');
+      expect(primary.view.setBounds).toHaveBeenLastCalledWith({ x: 260, y: 124, width: 700, height: 676 });
+    });
+
+    it('rejects invalid canvas bounds without applying them to a native view', () => {
+      const tabId = createTab('https://bounds.example');
+      const tab = getBrowserTabs().get(tabId)!;
+      expect(setCanvasBounds({ x: 1000, y: 100, width: 400, height: 300 })).toBe(false);
+      expect(tab.view.setBounds).not.toHaveBeenLastCalledWith({ x: 1000, y: 100, width: 400, height: 300 });
+    });
+
+    it('uses the immediate hide fallback when a page snapshot is unavailable', () => {
       const tab1 = createTab('https://tab1.com');
       const tab = getBrowserTabs().get(tab1);
       expect(tab).toBeDefined();
+
+      const initialBounds = (tab!.view.setBounds as any).mock.lastCall?.[0];
+      expect(initialBounds).toBeDefined();
+      expect(initialBounds).not.toEqual({ x: 0, y: 0, width: 1200, height: 800 });
+      expect(setCanvasBounds({ x: 264, y: 124, width: 700, height: 676 })).toBe(true);
+      expect(tab!.view.setBounds).toHaveBeenLastCalledWith({ x: 264, y: 124, width: 700, height: 676 });
 
       setOverlayState('privacy-manager', true);
       expect(isOverlayActive()).toBe(true);
@@ -354,12 +482,13 @@ describe('tabs reordering and shortcuts', () => {
       // Remove all overlays - restores normal bounds
       setOverlayState('site-permissions-dropdown', false);
       expect(isOverlayActive()).toBe(false);
-      expect(tab!.view.setBounds).toHaveBeenCalledWith({ x: 0, y: 124, width: 1200, height: 676 });
+      expect(tab!.view.setBounds).toHaveBeenCalledWith({ x: 264, y: 124, width: 700, height: 676 });
     });
 
     it('emits tab-preview-updated to renderer when opening and closing overlay', () => {
       const tab1 = createTab('https://tab1.com');
       switchToTab(tab1);
+      setCanvasBounds({ x: 264, y: 124, width: 700, height: 676 });
       const tab = getBrowserTabs().get(tab1)!;
       tab.previewDataUrl = 'data:image/png;base64,mockPreview';
 
@@ -380,46 +509,38 @@ describe('tabs reordering and shortcuts', () => {
       });
     });
 
-    it('clears a stale overlay when an agent task starts and restores the live BrowserView', () => {
+    it('keeps an open overlay above the native surface while an agent task starts', () => {
       const tabId = createTab('https://example.com');
       const tab = getBrowserTabs().get(tabId)!;
       switchToTab(tabId);
+      setCanvasBounds({ x: 264, y: 124, width: 700, height: 676 });
 
       setOverlayState('omnibox-dropdown', true);
       expect(isOverlayActive()).toBe(true);
 
       updateOverlayState(true);
 
-      expect(isOverlayActive()).toBe(false);
-      expect(tab.view.setBounds).toHaveBeenLastCalledWith({ x: 0, y: 124, width: 1200, height: 676 });
-      expect(mockMainWindow.webContents.send).toHaveBeenCalledWith('tab-preview-updated', {
-        tabId,
-        dataUrl: null,
-      });
+      expect(isOverlayActive()).toBe(true);
+      expect(tab.view.setBounds).toHaveBeenLastCalledWith({ x: 0, y: 124, width: 0, height: 0 });
+      setOverlayState('omnibox-dropdown', false);
+      expect(tab.view.setBounds).toHaveBeenLastCalledWith({ x: 264, y: 124, width: 700, height: 676 });
     });
 
-    it('keeps the live BrowserView visible when a renderer opens an overlay during an agent task', () => {
-      let busy = true;
+    it('keeps modal visibility while the agent is busy without destroying its WebContents', () => {
       registerTabsRuntime({
         getMainWindow: () => mockMainWindow as any,
-        isBusy: () => busy,
+        isBusy: () => true,
       });
       const tabId = createTab('https://example.com');
       const tab = getBrowserTabs().get(tabId)!;
       switchToTab(tabId);
+      setCanvasBounds({ x: 264, y: 124, width: 700, height: 676 });
 
       setOverlayState('omnibox-dropdown', true);
 
-      expect(isOverlayActive()).toBe(false);
-      expect(tab.view.setBounds).toHaveBeenLastCalledWith({ x: 0, y: 124, width: 1200, height: 676 });
-      expect(mockMainWindow.webContents.send).not.toHaveBeenCalledWith('tab-preview-updated', {
-        tabId,
-        dataUrl: expect.any(String),
-      });
-
-      busy = false;
-      setOverlayState('omnibox-dropdown', true);
       expect(isOverlayActive()).toBe(true);
+      expect(tab.view.setBounds).toHaveBeenLastCalledWith({ x: 0, y: 124, width: 0, height: 0 });
+      expect(tab.view.webContents.isDestroyed()).toBe(false);
       setOverlayState('omnibox-dropdown', false);
     });
 
@@ -427,6 +548,7 @@ describe('tabs reordering and shortcuts', () => {
       const tabId = createTab('https://example.com');
       const tab = getBrowserTabs().get(tabId)!;
       switchToTab(tabId);
+      setCanvasBounds({ x: 264, y: 124, width: 700, height: 676 });
       let resolveCapture!: (image: { isEmpty: () => boolean; toDataURL: () => string }) => void;
       (tab.view.webContents as any).capturePage = vi.fn(() => new Promise((resolve) => {
         resolveCapture = resolve;
@@ -445,6 +567,33 @@ describe('tabs reordering and shortcuts', () => {
         tabId,
         dataUrl: null,
       });
+    });
+
+    it('hides the native surface immediately and refreshes its preview asynchronously', async () => {
+      const tabId = createTab('https://example.com');
+      const tab = getBrowserTabs().get(tabId)!;
+      switchToTab(tabId);
+      setCanvasBounds({ x: 264, y: 124, width: 700, height: 676 });
+
+      let resolveCapture!: (image: { isEmpty: () => boolean; toDataURL: () => string }) => void;
+      (tab.view.webContents as any).capturePage = vi.fn(() => new Promise((resolve) => {
+        resolveCapture = resolve;
+      }));
+
+      setOverlayState('tab-context-menu', true);
+      expect(tab.view.setBounds).toHaveBeenLastCalledWith({ x: 0, y: 124, width: 0, height: 0 });
+
+      resolveCapture({ isEmpty: () => false, toDataURL: () => 'data:image/png;base64,ready' });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(tab.view.setBounds).toHaveBeenLastCalledWith({ x: 0, y: 124, width: 0, height: 0 });
+      expect(mockMainWindow.webContents.send).toHaveBeenCalledWith('tab-preview-updated', {
+        tabId,
+        dataUrl: 'data:image/png;base64,ready',
+      });
+
+      setOverlayState('tab-context-menu', false);
+      expect(tab.view.setBounds).toHaveBeenLastCalledWith({ x: 264, y: 124, width: 700, height: 676 });
     });
   });
 

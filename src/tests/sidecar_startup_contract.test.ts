@@ -20,9 +20,9 @@ describe('Rust sidecar startup contract', () => {
     expect(devBackend).toContain('OYVYO_AGENT_BIN overrides the freshly built sidecar');
     expect(fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')).toContain('"predev": "npm run build:sidecar');
     const tabs = fs.readFileSync(path.resolve(process.cwd(), 'src/main/tabs.ts'), 'utf8');
-    expect(tabs).toContain("import { BrowserView, session } from 'electron'");
+    expect(tabs).toContain("import { WebContentsView, session } from 'electron'");
     expect(tabs).toContain('internalPageRegistry.initializeProtocolHandler(browserSession)');
-    expect(tabs.indexOf('internalPageRegistry.initializeProtocolHandler(browserSession)')).toBeLessThan(tabs.indexOf('new BrowserView('));
+    expect(tabs.indexOf('internalPageRegistry.initializeProtocolHandler(browserSession)')).toBeLessThan(tabs.indexOf('new WebContentsView('));
     expect(source).toContain("ipcMain.handle('rust-sidecar-status'");
     expect(source).toContain('void rustSidecar.start()');
     expect(source).not.toContain('await rustSidecar.start()');

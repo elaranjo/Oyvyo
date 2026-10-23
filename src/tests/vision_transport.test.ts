@@ -57,7 +57,7 @@ describe('real image transport contract', () => {
   });
   it('rejects unavailable vision instead of claiming successful verification', async () => {
     const embedded = new EmbeddedModels({ modelsDir: '/missing' });
-    await expect(embedded.verifyActionOutcome({ screenshotBase64: 'image', expectedOutcome: 'success' })).rejects.toThrow('painel');
+    await expect(embedded.inspectActionOutcome({ screenshotBase64: 'image', expectedOutcome: 'effect evidence' })).rejects.toThrow('painel');
   });
   it('does not return a fabricated default click when grounding fails', async () => {
     const tool = new VisualGroundingTool();

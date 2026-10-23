@@ -4,7 +4,7 @@ const {
   mockMainWindow,
   mockApp,
   mockSafeStorage,
-  mockBrowserViewCtor,
+  mockWebContentsViewCtor,
 } = vi.hoisted(() => {
   const callbacks: Record<string, ((...args: any[]) => void)[]> = {};
 
@@ -26,7 +26,7 @@ const {
     };
   }
 
-  function createMockBrowserView() {
+  function createMockWebContentsView() {
     return {
       webContents: createMockWebContents(),
       setBounds: vi.fn(),
@@ -39,9 +39,7 @@ const {
       webContents: {
         send: vi.fn(),
       },
-      addBrowserView: vi.fn(),
-      removeBrowserView: vi.fn(),
-      setTopBrowserView: vi.fn(),
+      contentView: { addChildView: vi.fn(), removeChildView: vi.fn() },
       getContentBounds: vi.fn(() => ({ width: 1000, height: 800 })),
     },
     mockApp: {
@@ -50,19 +48,19 @@ const {
       commandLine: { appendSwitch: vi.fn() },
     },
     mockSafeStorage: {
-      isEncryptionAvailable: vi.fn(() => false),
+      isAsyncEncryptionAvailable: vi.fn(async () => false),
       getSelectedStorageBackend: vi.fn(() => 'basic_text'),
-      encryptString: vi.fn(() => ({ toString: () => 'cipher' })),
-      decryptString: vi.fn(),
+      encryptStringAsync: vi.fn(async () => Buffer.from('cipher')),
+      decryptStringAsync: vi.fn(async () => ({ result: 'cipher', shouldReEncrypt: false })),
     },
-    mockBrowserViewCtor: vi.fn(() => createMockBrowserView()),
+    mockWebContentsViewCtor: vi.fn(function MockWebContentsView() { return createMockWebContentsView(); }),
   };
 });
 
 vi.mock('electron', () => ({
   app: mockApp,
   safeStorage: mockSafeStorage,
-  BrowserView: mockBrowserViewCtor,
+  WebContentsView: mockWebContentsViewCtor,
   session: {
     defaultSession: { protocol: { handle: vi.fn() } },
     fromPartition: vi.fn(() => ({ protocol: { handle: vi.fn() } })),
@@ -70,7 +68,14 @@ vi.mock('electron', () => ({
 }));
 
 import { abortCurrentChat, handleChatInput, registerChatRuntime } from '../main/chat';
-import { registerTabsRuntime, createTab, getBrowserTabs, switchToTab } from '../main/tabs';
+import {
+  beginAgentTabAction,
+  createTab,
+  getBrowserTabs,
+  getTabInteractionSnapshot,
+  registerTabsRuntime,
+  switchToTab,
+} from '../main/tabs';
 import { settingsCache } from '../main/settings';
 
 describe('UI Feedback and Agent Controls', () => {
@@ -280,5 +285,22 @@ describe('UI Feedback and Agent Controls', () => {
       tabId,
       isLoading: false,
     });
+  });
+
+  it('tracks user keyboard and mouse activity while suppressing events during known agent actions', () => {
+    const tabId = createTab('https://example.com');
+    const tab = getBrowserTabs().get(tabId);
+    expect(getTabInteractionSnapshot(tabId)).toMatchObject({ sequence: 0, origin: 'unknown' });
+
+    (tab?.view.webContents as any).emit('before-input-event', { preventDefault: vi.fn() }, { type: 'keyDown', key: 'x' });
+    expect(getTabInteractionSnapshot(tabId)).toMatchObject({ sequence: 1, origin: 'human' });
+
+    const endAgentAction = beginAgentTabAction(tabId);
+    (tab?.view.webContents as any).emit('before-mouse-event', {}, { type: 'mouseDown' });
+    endAgentAction();
+    expect(getTabInteractionSnapshot(tabId)).toMatchObject({ sequence: 1, origin: 'human' });
+
+    (tab?.view.webContents as any).emit('before-mouse-event', {}, { type: 'mouseWheel' });
+    expect(getTabInteractionSnapshot(tabId)).toMatchObject({ sequence: 2, origin: 'human' });
   });
 });

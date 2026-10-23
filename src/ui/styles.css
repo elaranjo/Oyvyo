@@ -256,6 +256,8 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   display: flex;
+  width: calc(100% - 2 * var(--space-3));
+  text-align: left;
   align-items: center;
   gap: var(--space-2);
   font-size: var(--text-xs);
@@ -270,17 +272,6 @@ body {
   color: var(--fg);
   box-shadow: 0 4px 14px rgba(79, 140, 255, 0.16);
   transform: translateY(-1px);
-}
-
-.command-pill kbd {
-  margin-left: auto;
-  background: rgba(0, 0, 0, 0.06);
-  padding: 2px 6px;
-  border-radius: 6px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--fg-2);
 }
 
 /* Pinned Web Apps 4x1 Grid */
@@ -330,10 +321,23 @@ body {
   box-shadow: 0 0 6px var(--accent);
 }
 
+.command-pill kbd {
+  margin-left: auto;
+  background: rgba(0, 0, 0, 0.06);
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--fg-2);
+}
+
 /* Scrollable Vertical Tabs List */
 .sidebar-scroll {
   flex: 1;
   overflow-y: auto;
+  min-width: 0;
+  scrollbar-gutter: stable;
   padding: var(--space-2) var(--space-3);
   display: flex;
   flex-direction: column;
@@ -356,6 +360,13 @@ body {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  width: 100%;
+  min-width: 0;
+}
+
+.tabs-list--pinned {
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--border-soft);
 }
 
 .tab-item {
@@ -370,6 +381,10 @@ body {
   border: 1px solid transparent;
   transition: all var(--motion-fast) var(--ease-standard);
   position: relative;
+  width: 100%;
+  min-width: 0;
+  flex: 0 0 auto;
+  overflow: hidden;
 }
 
 .tab-item:hover {
@@ -383,6 +398,44 @@ body {
   font-weight: 600;
   border-color: var(--border);
   box-shadow: 0 4px 14px rgba(79, 140, 255, 0.12);
+}
+
+.tab-item[aria-selected="true"] {
+  outline: 2px solid rgba(79, 140, 255, 0.28);
+  outline-offset: -2px;
+}
+
+.context-menu-item {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+  padding: 7px 9px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.context-menu-item:hover,
+.context-menu-item:focus-visible {
+  background: rgba(79, 140, 255, 0.12);
+  outline: none;
+}
+
+.tab-context-menu {
+  position: fixed;
+  z-index: var(--z-modal);
+  width: min(224px, calc(100vw - 16px));
+  max-height: min(420px, calc(100vh - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  border-radius: 8px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border-soft);
+  box-shadow: var(--elev-modal);
 }
 
 .tab-item .tab-icon {
@@ -402,10 +455,16 @@ body {
 
 .tab-item .tab-title {
   flex: 1;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: var(--text-xs);
+}
+
+.tab-item .tab-state-icon {
+  flex: 0 0 auto;
+  line-height: 1;
 }
 
 .tab-item .agent-status-indicator {
@@ -430,6 +489,7 @@ body {
   color: var(--muted);
   cursor: pointer;
   transition: all var(--motion-fast);
+  flex: 0 0 18px;
 }
 
 .tab-item:hover .tab-close-btn {
@@ -1371,6 +1431,11 @@ body {
   pointer-events: auto;
 }
 
+@media (max-width: 680px) {
+  .command-dialog { width: calc(100vw - 24px); }
+  .command-modal-overlay { padding-top: 10vh; }
+}
+
 .command-dialog {
   width: 580px;
   background: rgba(255, 255, 255, 0.94);
@@ -1419,6 +1484,11 @@ body {
 
 .command-row {
   display: flex;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-family: var(--font-body);
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
@@ -1427,6 +1497,20 @@ body {
   font-size: var(--text-sm);
   color: var(--fg-2);
   transition: all var(--motion-fast) var(--ease-standard);
+}
+
+.command-row:focus-visible,
+.command-pill:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.command-row:disabled { opacity: 0.55; cursor: wait; }
+
+.command-error {
+  padding: var(--space-2) var(--space-5);
+  color: var(--danger, #b42318);
+  font-size: var(--text-sm);
 }
 
 .command-row:hover,

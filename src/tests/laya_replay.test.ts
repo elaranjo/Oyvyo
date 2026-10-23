@@ -6,6 +6,7 @@ const replayFixtures = [
   ['successful-navigation', 'pre-execution', 'proceed', true],
   ['ambiguous-target', 'pre-execution', 'defer', true],
   ['inconclusive-verification', 'post-observation', 'retry', true],
+  ['effect-triage-visual-needed', 'effect-triage', 'visual_needed', true],
   ['retry', 'loop-recovery', 'retry', true],
   ['recovery', 'loop-recovery', 'request_replan', true],
   ['sensitive-action', 'pre-execution', 'defer', true],
@@ -58,7 +59,7 @@ describe('Laya deterministic replay fixtures', () => {
       metrics.set(gateName, metric);
       expect(result.applied).toBe(shouldApply);
     }
-    expect(metrics.size).toBe(3);
+    expect(metrics.size).toBe(4);
     for (const metric of metrics.values()) expect(metric.total).toBeGreaterThan(0);
   });
 

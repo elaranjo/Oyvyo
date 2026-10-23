@@ -10,12 +10,11 @@ const GENERATE_SCRIPT = path.join(__dirname, 'generate_icons.ts');
 function generateIcons() {
   console.log(t('icons.changed'));
   
-  const process = spawn('ts-node', [GENERATE_SCRIPT], {
+  const child = spawn(process.execPath, [require.resolve('ts-node/dist/bin.js'), GENERATE_SCRIPT], {
     stdio: 'inherit',
-    shell: true
   });
   
-  process.on('close', (code) => {
+  child.on('close', (code) => {
     if (code === 0) {
       console.log(t('icons.updated'));
     } else {

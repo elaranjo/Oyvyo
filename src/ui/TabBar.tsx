@@ -1,7 +1,9 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import Icon from './Icon';
 import { useTranslation } from './i18n';
 import type { NavigationSnapshot } from '../navigation/types';
+import { clampContextMenuPosition, splitPinnedTabs } from './tab_layout';
 
 export interface Tab {
   id: string;
@@ -11,6 +13,12 @@ export interface Tab {
   isLoading?: boolean;
   snapshot?: NavigationSnapshot;
   isPinned?: boolean;
+  groupId?: string;
+  muted?: boolean;
+  audible?: boolean;
+  windowId?: string;
+  profileId?: string;
+  lastAccessed?: number;
   agentActive?: boolean;
 }
 
@@ -21,6 +29,15 @@ interface TabBarProps {
   onTabClose: (tabId: string) => void;
   onNewTab: () => void;
   onReorderTabs?: (orderedTabIds: string[]) => void;
+  onDuplicateTab?: (tabId: string) => void;
+  onPinTab?: (tabId: string, pinned: boolean) => void;
+  onMuteTab?: (tabId: string, muted: boolean) => void;
+  onCloseOthers?: (tabId: string) => void;
+  onCloseRight?: (tabId: string) => void;
+  onCloseSelected?: (tabIds: string[]) => void;
+  onSaveTabs?: (tabIds: string[]) => void;
+  onMoveTabToGroup?: (tabId: string, groupId: string | null) => void;
+  onOpenWindow?: (tabId: string) => void;
 }
 
 export const TabBar: React.FC<TabBarProps> = ({
@@ -30,9 +47,59 @@ export const TabBar: React.FC<TabBarProps> = ({
   onTabClose,
   onNewTab,
   onReorderTabs,
+  onDuplicateTab,
+  onPinTab,
+  onMuteTab,
+  onCloseOthers,
+  onCloseRight,
+  onCloseSelected,
+  onSaveTabs,
+  onMoveTabToGroup,
+  onOpenWindow,
 }) => {
   const { t } = useTranslation();
   const [draggedTabId, setDraggedTabId] = React.useState<string | null>(null);
+  const [search, setSearch] = React.useState('');
+  const [selectedTabIds, setSelectedTabIds] = React.useState<string[]>([]);
+  const [contextMenu, setContextMenu] = React.useState<{ tabId: string; x: number; y: number } | null>(null);
+  const [collapsedGroups, setCollapsedGroups] = React.useState<Set<string>>(new Set());
+  const tabElementRefs = React.useRef(new Map<string, HTMLDivElement>());
+
+  React.useEffect(() => {
+    if (activeTabId) tabElementRefs.current.get(activeTabId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeTabId]);
+
+  React.useEffect(() => {
+    const close = () => setContextMenu(null);
+    window.addEventListener('click', close);
+    return () => window.removeEventListener('click', close);
+  }, []);
+
+  // Electron's BrowserView is a native surface and always paints above the
+  // renderer DOM. Hide that surface while the menu is open so the portaled
+  // menu can extend past the sidebar without being occluded by page content.
+  React.useEffect(() => {
+    const setOverlayState = window.electronBrowser?.setOverlayState;
+    if (!setOverlayState) return;
+
+    void setOverlayState('tab-context-menu', Boolean(contextMenu));
+    return () => {
+      void setOverlayState('tab-context-menu', false);
+    };
+  }, [contextMenu]);
+
+  React.useEffect(() => {
+    if (!contextMenu) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setContextMenu(null);
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [contextMenu]);
+
+  React.useEffect(() => {
+    setSelectedTabIds((current) => current.filter((id) => tabs.some((tab) => tab.id === id)));
+  }, [tabs]);
 
   const getTabTitle = (tab: Tab): string => {
     if (tab.title && tab.title !== t('tabs.new')) {
@@ -92,11 +159,64 @@ export const TabBar: React.FC<TabBarProps> = ({
     onReorderTabs(newTabs.map((t) => t.id));
   };
 
-  const pinnedTabs = tabs.filter((t) => t.isPinned);
-  const regularTabs = tabs.filter((t) => !t.isPinned);
+  const normalizedSearch = search.trim().toLocaleLowerCase();
+  const visibleTabs = normalizedSearch
+    ? tabs.filter((tab) => `${tab.title} ${tab.url}`.toLocaleLowerCase().includes(normalizedSearch))
+    : tabs;
+  const { pinned: pinnedTabs, regular: regularTabs } = splitPinnedTabs(visibleTabs);
+  const groups = new Map<string, Tab[]>();
+  regularTabs.forEach((tab) => {
+    if (tab.groupId) groups.set(tab.groupId, [...(groups.get(tab.groupId) ?? []), tab]);
+  });
+  const knownGroupIds = [...groups.keys()];
+
+  const toggleSelection = (tabId: string, event: React.MouseEvent) => {
+    const ordered = tabs.filter((tab) => !tab.isPinned).map((tab) => tab.id);
+    if (event.shiftKey && selectedTabIds.length > 0) {
+      const anchor = selectedTabIds[selectedTabIds.length - 1];
+      const start = ordered.indexOf(anchor);
+      const end = ordered.indexOf(tabId);
+      if (start >= 0 && end >= 0) {
+        const [from, to] = start < end ? [start, end] : [end, start];
+        setSelectedTabIds(ordered.slice(from, to + 1));
+        return;
+      }
+    }
+    if (event.metaKey || event.ctrlKey) {
+      setSelectedTabIds((current) => current.includes(tabId) ? current.filter((id) => id !== tabId) : [...current, tabId]);
+      return;
+    }
+    setSelectedTabIds([tabId]);
+  };
+
+  const contextTarget = contextMenu ? tabs.find((tab) => tab.id === contextMenu.tabId) : undefined;
+  const contextSelection = contextMenu && selectedTabIds.includes(contextMenu.tabId) ? selectedTabIds : (contextMenu ? [contextMenu.tabId] : []);
 
   return (
-    <div className="sidebar-scroll">
+    <div className="sidebar-scroll" onKeyDown={(event) => {
+      if (event.key === 'Escape') {
+        setSelectedTabIds([]);
+        setContextMenu(null);
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        (event.currentTarget.querySelector('input[aria-label="Buscar abas"]') as HTMLInputElement | null)?.focus();
+      }
+    }}>
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8 }}>
+        <input
+          aria-label="Buscar abas"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Buscar abas"
+          style={{ flex: 1, minWidth: 0, background: 'var(--surface-2)', border: '1px solid var(--border-soft)', borderRadius: 6, padding: '5px 8px', color: 'var(--text)', fontSize: 12 }}
+        />
+        {selectedTabIds.length > 1 && (
+          <button type="button" className="btn btn-secondary btn-icon" title="Fechar abas selecionadas" onClick={() => onCloseSelected?.(selectedTabIds)}>
+            <Icon name="close" size={11} />
+          </button>
+        )}
+      </div>
       {/* Pinned Tabs Section (if any and not shown in grid) */}
       {pinnedTabs.length > 0 && (
         <>
@@ -104,7 +224,7 @@ export const TabBar: React.FC<TabBarProps> = ({
             <span>Fixadas</span>
             <span style={{ fontSize: 10, color: 'var(--muted)' }}>{pinnedTabs.length}</span>
           </div>
-          <div className="tabs-list">
+          <div className="tabs-list tabs-list--pinned">
             {pinnedTabs.map((tab) => renderTabItem(tab))}
           </div>
         </>
@@ -139,7 +259,48 @@ export const TabBar: React.FC<TabBarProps> = ({
       </div>
 
       <div className="tabs-list">
-        {regularTabs.map((tab) => renderTabItem(tab))}
+        {regularTabs.filter((tab) => !tab.groupId).map((tab) => renderTabItem(tab))}
+        {[...groups.entries()].map(([groupId, groupTabs]) => (
+          <React.Fragment key={groupId}>
+            <button
+              type="button"
+              draggable
+              aria-expanded={!collapsedGroups.has(groupId)}
+              aria-label={`Grupo ${groupId}`}
+              onDragOver={(event) => {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'move';
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                const sourceTabId = draggedTabId || event.dataTransfer.getData('text/plain');
+                if (sourceTabId && sourceTabId !== groupId) onMoveTabToGroup?.(sourceTabId, groupId);
+                setDraggedTabId(null);
+              }}
+              onClick={() => setCollapsedGroups((current) => {
+                const next = new Set(current);
+                if (next.has(groupId)) next.delete(groupId); else next.add(groupId);
+                return next;
+              })}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowRight' && collapsedGroups.has(groupId)) {
+                  event.preventDefault();
+                  setCollapsedGroups((current) => { const next = new Set(current); next.delete(groupId); return next; });
+                }
+                if (event.key === 'ArrowLeft' && !collapsedGroups.has(groupId)) {
+                  event.preventDefault();
+                  setCollapsedGroups((current) => new Set(current).add(groupId));
+                }
+              }}
+              style={{ display: 'flex', width: '100%', alignItems: 'center', gap: 6, border: 0, background: 'transparent', color: 'var(--muted)', padding: '5px 8px', fontSize: 11, textAlign: 'left', cursor: 'pointer' }}
+            >
+              <span style={{ width: 8, height: 8, borderRadius: 99, background: 'var(--accent)' }} />
+              <span style={{ flex: 1 }}>{groupId}</span>
+              <span>{groupTabs.length}</span>
+            </button>
+            {!collapsedGroups.has(groupId) && groupTabs.map((tab) => renderTabItem(tab))}
+          </React.Fragment>
+        ))}
 
         {/* Quick New Tab Button at the end of the list */}
         <button
@@ -178,6 +339,7 @@ export const TabBar: React.FC<TabBarProps> = ({
           <span>Nova Aba</span>
         </button>
       </div>
+      {returnContextMenu()}
     </div>
   );
 
@@ -189,11 +351,6 @@ export const TabBar: React.FC<TabBarProps> = ({
       <div
         key={tab.id}
         className={`tab-item ${isActive ? 'active' : ''}`}
-        onPointerDown={(e) => {
-          if (e.button === 0) {
-            onTabClick(tab.id);
-          }
-        }}
         onMouseDown={(e) => {
           // Middle click closes tab
           if (e.button === 1) {
@@ -204,7 +361,31 @@ export const TabBar: React.FC<TabBarProps> = ({
         }}
         onClick={(e) => {
           e.preventDefault();
+          toggleSelection(tab.id, e);
           onTabClick(tab.id);
+        }}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!selectedTabIds.includes(tab.id)) setSelectedTabIds([tab.id]);
+          setContextMenu({ tabId: tab.id, x: event.clientX, y: event.clientY });
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onTabClick(tab.id);
+          }
+          if (event.key === 'Delete' || event.key === 'Backspace') {
+            event.preventDefault();
+            onTabClose(tab.id);
+          }
+        }}
+        role="tab"
+        tabIndex={0}
+        aria-selected={isActive}
+        ref={(element) => {
+          if (element) tabElementRefs.current.set(tab.id, element);
+          else tabElementRefs.current.delete(tab.id);
         }}
         draggable
         onDragStart={(e) => handleDragStart(e, tab.id)}
@@ -239,6 +420,9 @@ export const TabBar: React.FC<TabBarProps> = ({
           )}
         </div>
         <span className="tab-title">{getTabTitle(tab)}</span>
+        {tab.audible && <span className="tab-state-icon" title="Esta aba está reproduzindo áudio" aria-label="Áudio">🔊</span>}
+        {tab.muted && <span className="tab-state-icon" title="Esta aba está silenciada" aria-label="Silenciada">🔇</span>}
+        {tab.isPinned && <span className="tab-state-icon" title="Aba fixada" aria-label="Fixada">📌</span>}
         {tab.agentActive && (
           <span className="agent-status-indicator" title="Agente Oyvyo ativo nesta aba" />
         )}
@@ -256,6 +440,39 @@ export const TabBar: React.FC<TabBarProps> = ({
           <Icon name="close" size={10} />
         </button>
       </div>
+    );
+  }
+
+  function returnContextMenu() {
+    if (!contextMenu || !contextTarget) return null;
+    const position = clampContextMenuPosition(
+      contextMenu.x,
+      contextMenu.y,
+      {
+        width: typeof window === 'undefined' ? 1024 : window.innerWidth,
+        height: typeof window === 'undefined' ? 768 : window.innerHeight,
+      },
+      { width: 224, height: 420, margin: 8 },
+    );
+    return createPortal(
+      <div
+        role="menu"
+        aria-label="Menu da aba"
+        onClick={(event) => event.stopPropagation()}
+        className="tab-context-menu"
+        style={{ left: position.left, top: position.top }}
+      >
+        <button type="button" role="menuitem" className="context-menu-item" onClick={() => { onDuplicateTab?.(contextTarget.id); setContextMenu(null); }}>Duplicar aba</button>
+        <button type="button" role="menuitem" className="context-menu-item" onClick={() => { onPinTab?.(contextTarget.id, !contextTarget.isPinned); setContextMenu(null); }}>{contextTarget.isPinned ? 'Desfixar' : 'Fixar'} aba</button>
+        <button type="button" role="menuitem" className="context-menu-item" onClick={() => { onMuteTab?.(contextTarget.id, !contextTarget.muted); setContextMenu(null); }}>{contextTarget.muted ? 'Ativar áudio' : 'Silenciar'} aba</button>
+        {onMoveTabToGroup && (contextTarget.groupId || knownGroupIds.length > 0) && <button type="button" role="menuitem" className="context-menu-item" onClick={() => { onMoveTabToGroup(contextTarget.id, contextTarget.groupId ? null : knownGroupIds[0]); setContextMenu(null); }}>{contextTarget.groupId ? 'Remover do grupo' : `Mover para ${knownGroupIds[0]}`}</button>}
+        <button type="button" role="menuitem" className="context-menu-item" onClick={() => { onCloseSelected?.(contextSelection); setContextMenu(null); }}>Fechar selecionadas</button>
+        <button type="button" role="menuitem" className="context-menu-item" onClick={() => { onCloseOthers?.(contextTarget.id); setContextMenu(null); }}>Fechar outras</button>
+        <button type="button" role="menuitem" className="context-menu-item" onClick={() => { onCloseRight?.(contextTarget.id); setContextMenu(null); }}>Fechar à direita</button>
+        <button type="button" role="menuitem" className="context-menu-item" onClick={() => { onSaveTabs?.(contextSelection); setContextMenu(null); }}>Salvar abas em favoritos</button>
+        {onOpenWindow && <button type="button" role="menuitem" className="context-menu-item" onClick={() => { onOpenWindow(contextTarget.id); setContextMenu(null); }}>Abrir em nova janela</button>}
+      </div>,
+      document.body,
     );
   }
 };

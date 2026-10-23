@@ -93,7 +93,7 @@ export class AccessibilityTreeExtractor {
     // Tenta extração via JS nativo em < 5ms se o Runtime estiver disponível
     if (client.Runtime?.evaluate) {
       try {
-        const { EXTRACT_DOM_SNAPSHOT_JS } = await import('../scripts/extract_dom_snapshot');
+        const { EXTRACT_DOM_SNAPSHOT_JS } = await import('../scripts/extract_dom_snapshot.js');
         const evalResult = await client.Runtime.evaluate({
           expression: EXTRACT_DOM_SNAPSHOT_JS,
           returnByValue: true,

@@ -85,9 +85,9 @@ describe('typed decision contract', () => {
     const normalized = normalizeLayaResult({
       model: 'laya',
       answers: {
-        next: { type: 'choice', choice: 'continue', probabilities: { continue: 0.9, defer: 0.1 }, confidence: 0.8, rl_agent: { act_probability: 0.9 } },
-        urgency: { type: 'score', score: 0.5, legend: { low: 'low', high: 'high' }, probabilities: { low: 0.5, high: 0.5 }, confidence: 0.5, rl_agent: { act_probability: 0.5 } },
-        risky: { type: 'noul', noul: 0.2, rl_agent: { act_probability: 0.8 } },
+        next: { type: 'choice', choice: 'continue', probabilities: { continue: 0.9, defer: 0.1 }, confidence: 0.8, answer_confidence: 0.8, rl_agent: { act_probability: 0.9 } },
+        urgency: { type: 'score', score: 0.5, legend: { low: 'low', high: 'high' }, probabilities: { low: 0.5, high: 0.5 }, confidence: 0.5, answer_confidence: 0.5, rl_agent: { act_probability: 0.5 } },
+        risky: { type: 'noul', noul: 0.2, answer_confidence: 0.8, rl_agent: { act_probability: 0.8 } },
       },
       usage: { input_tokens: 12, output_tokens: 0 },
     }, 'laya', 'fixture', 3);

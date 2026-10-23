@@ -4,7 +4,7 @@ const {
   mockMainWindow,
   mockApp,
   mockSafeStorage,
-  mockBrowserViewCtor,
+  mockWebContentsViewCtor,
 } = vi.hoisted(() => {
   function createMockWebContents() {
     return {
@@ -29,7 +29,7 @@ const {
     };
   }
 
-  function createMockBrowserView() {
+  function createMockWebContentsView() {
     return {
       webContents: createMockWebContents(),
       setBounds: vi.fn(),
@@ -41,11 +41,7 @@ const {
   return {
     mockMainWindow: {
       webContents: { id: 1, send: vi.fn(), on: vi.fn(), isDestroyed: () => false },
-      addBrowserView: vi.fn(),
-      removeBrowserView: vi.fn(),
-      setTopBrowserView: vi.fn(),
-      setBrowserView: vi.fn(),
-      getBrowserView: vi.fn(() => null),
+      contentView: { addChildView: vi.fn(), removeChildView: vi.fn() },
       getContentBounds: vi.fn(() => ({ x: 0, y: 0, width: 1200, height: 800 })),
       getBounds: vi.fn(() => ({ x: 0, y: 0, width: 1200, height: 800 })),
       isDestroyed: isDestroyedWin,
@@ -56,19 +52,19 @@ const {
       commandLine: { appendSwitch: vi.fn() },
     },
     mockSafeStorage: {
-      isEncryptionAvailable: vi.fn(() => false),
-      encryptString: vi.fn(() => ({ toString: () => 'cipher' })),
-      decryptString: vi.fn(),
+      isAsyncEncryptionAvailable: vi.fn(async () => false),
+      encryptStringAsync: vi.fn(async () => Buffer.from('cipher')),
+      decryptStringAsync: vi.fn(async () => ({ result: 'cipher', shouldReEncrypt: false })),
       setUsePlainTextEncryption: vi.fn(),
     },
-    mockBrowserViewCtor: vi.fn(() => createMockBrowserView()),
+    mockWebContentsViewCtor: vi.fn(function MockWebContentsView() { return createMockWebContentsView(); }),
   };
 });
 
 vi.mock('electron', () => ({
   app: mockApp,
   safeStorage: mockSafeStorage,
-  BrowserView: mockBrowserViewCtor,
+  WebContentsView: mockWebContentsViewCtor,
   session: {
     defaultSession: { protocol: { handle: vi.fn() } },
     fromPartition: vi.fn(() => ({ protocol: { handle: vi.fn() } })),

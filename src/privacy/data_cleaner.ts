@@ -99,7 +99,7 @@ export class DataCleanerService {
       if (category === 'storage') {
         if (typeof session?.clearStorageData === 'function') {
           await session.clearStorageData({
-            storages: ['localstorage', 'indexdb', 'websql'],
+            storages: ['localstorage', 'indexdb'],
             origin: origin || undefined,
           });
         }

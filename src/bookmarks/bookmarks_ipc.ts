@@ -10,6 +10,9 @@ import type {
 } from './types';
 
 export function registerBookmarksIpcHandlers(bookmarksService: BookmarksService): void {
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
   function getValidatedContext(event: IpcMainInvokeEvent) {
     const context = windowContextRegistry.getContextForSender(event.sender);
     if (!context) {
@@ -121,7 +124,7 @@ export function registerBookmarksIpcHandlers(bookmarksService: BookmarksService)
     try {
       const context = getValidatedContext(event);
       const store = await bookmarksService.getStoreForContext(context);
-      const { performLegacyMigration } = await import('./bookmarks_migration');
+      const { performLegacyMigration } = await import('./bookmarks_migration.js');
       const summary = await performLegacyMigration(store, payload);
       if (summary.added > 0) {
         bookmarksService.notifySubscribers(context, store.getSnapshot().revision);
@@ -136,8 +139,8 @@ export function registerBookmarksIpcHandlers(bookmarksService: BookmarksService)
     try {
       const context = getValidatedContext(event);
       const store = await bookmarksService.getStoreForContext(context);
-      const { parseBookmarksFromHtml } = await import('./bookmarks_exporter');
-      const { importIntermediateTree } = await import('./bookmarks_importer');
+      const { parseBookmarksFromHtml } = await import('./bookmarks_exporter.js');
+      const { importIntermediateTree } = await import('./bookmarks_importer.js');
       const nodes = parseBookmarksFromHtml(htmlContent);
       const summary = await importIntermediateTree(store, nodes);
       if (summary.added > 0) {
@@ -153,9 +156,79 @@ export function registerBookmarksIpcHandlers(bookmarksService: BookmarksService)
     try {
       const context = getValidatedContext(event);
       const snapshot = await bookmarksService.getSnapshot(context);
-      const { exportBookmarksToHtml } = await import('./bookmarks_exporter');
+      const { exportBookmarksToHtml } = await import('./bookmarks_exporter.js');
       const html = exportBookmarksToHtml(snapshot);
       return { success: true, html };
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle('bookmarks:save-tabs', async (event, payload: { tabIds?: unknown; tabs?: unknown; folderTitle?: unknown; baseRevision?: unknown }) => {
+    try {
+      const context = getValidatedContext(event);
+      if (!isRecord(payload) || !Array.isArray(payload.tabIds) || payload.tabIds.length === 0 || payload.tabIds.length > 1000) {
+        return { success: false, error: 'INVALID_ARGUMENT' };
+      }
+      const tabIds = payload.tabIds;
+      if (
+        tabIds.some((id) => typeof id !== 'string' || id.length === 0 || id.length > 200) ||
+        new Set(tabIds).size !== tabIds.length
+      ) {
+        return { success: false, error: 'INVALID_ARGUMENT' };
+      }
+      if (payload.tabs !== undefined && (!Array.isArray(payload.tabs) || payload.tabs.length > 1000)) {
+        return { success: false, error: 'INVALID_ARGUMENT' };
+      }
+      if (
+        payload.folderTitle !== undefined &&
+        (typeof payload.folderTitle !== 'string' || payload.folderTitle.length > 500)
+      ) {
+        return { success: false, error: 'INVALID_ARGUMENT' };
+      }
+      if (
+        payload.baseRevision !== undefined &&
+        (typeof payload.baseRevision !== 'number' || !Number.isSafeInteger(payload.baseRevision) || payload.baseRevision < 0)
+      ) {
+        return { success: false, error: 'INVALID_ARGUMENT' };
+      }
+      const entries = Array.isArray(payload.tabs)
+        ? payload.tabs.map((tab: unknown) => {
+            if (!isRecord(tab)) throw new Error('INVALID_ARGUMENT');
+            if (tab.id !== undefined && (typeof tab.id !== 'string' || tab.id.length > 200)) {
+              throw new Error('INVALID_ARGUMENT');
+            }
+            if (typeof tab.url !== 'string' || tab.url.length > 8192) {
+              throw new Error('INVALID_ARGUMENT');
+            }
+            if (tab.title !== undefined && (typeof tab.title !== 'string' || tab.title.length > 2000)) {
+              throw new Error('INVALID_ARGUMENT');
+            }
+            if (tab.favicon !== undefined && (typeof tab.favicon !== 'string' || tab.favicon.length > 8192)) {
+              throw new Error('INVALID_ARGUMENT');
+            }
+            if (tab.partition !== undefined && (typeof tab.partition !== 'string' || tab.partition.length > 256)) {
+              throw new Error('INVALID_ARGUMENT');
+            }
+            if (tab.private !== undefined && typeof tab.private !== 'boolean') {
+              throw new Error('INVALID_ARGUMENT');
+            }
+            return {
+              id: typeof tab.id === 'string' ? tab.id : undefined,
+              url: tab.url,
+              title: typeof tab.title === 'string' ? tab.title : undefined,
+              favicon: typeof tab.favicon === 'string' ? tab.favicon : undefined,
+              partition: typeof tab.partition === 'string' ? tab.partition : undefined,
+              private: tab.private === true,
+            };
+          })
+        : [];
+      return await bookmarksService.saveTabsAsFolder(
+        context,
+        entries,
+        typeof payload.folderTitle === 'string' ? payload.folderTitle : 'Abas salvas',
+        typeof payload.baseRevision === 'number' ? payload.baseRevision : undefined,
+      );
     } catch (err: any) {
       return { success: false, error: err.message };
     }

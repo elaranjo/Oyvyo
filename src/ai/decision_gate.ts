@@ -11,6 +11,8 @@ import { DecisionNotReadyError, DecisionValidationError, validateDecisionRespons
 export type DecisionGateName =
   | 'pre-execution'
   | 'post-observation'
+  | 'effect-triage'
+  | 'completion-triage'
   | 'loop-recovery'
   | 'intent-route'
   | 'obstacle-check';
@@ -100,6 +102,8 @@ export class DecisionGate {
     this.thresholds = {
       'pre-execution': options.thresholds?.['pre-execution'] ?? 0.8,
       'post-observation': options.thresholds?.['post-observation'] ?? 0.85,
+      'effect-triage': options.thresholds?.['effect-triage'] ?? 0.95,
+      'completion-triage': options.thresholds?.['completion-triage'] ?? 0.95,
       'loop-recovery': options.thresholds?.['loop-recovery'] ?? 0.9,
       'intent-route': options.thresholds?.['intent-route'] ?? 0.8,
       'obstacle-check': options.thresholds?.['obstacle-check'] ?? 0.85,

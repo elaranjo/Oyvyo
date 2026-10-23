@@ -4,7 +4,7 @@
 //! `@receptron/laya` 0.1.2 so we can compare both runtimes against the same
 //! verified bundle before moving lifecycle and downloads into this process.
 
-use ort::{session::Session, value::Tensor};
+use ort::{environment::Environment, session::Session, value::Tensor};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::{
@@ -187,7 +187,7 @@ fn remove_stale_parts(destination: &Path) -> Result<(), String> {
     Ok(())
 }
 
-static ORT_INIT: OnceLock<Result<PathBuf, String>> = OnceLock::new();
+static ORT_INIT: OnceLock<Result<(PathBuf, Environment), String>> = OnceLock::new();
 
 #[derive(Debug, Clone, Copy)]
 struct SpecialIds {
@@ -261,7 +261,8 @@ impl LayaModel {
         }
 
         let model_path = model_dir.join("laya.onnx");
-        let mut builder = Session::builder()
+        let environment = initialize_onnx_runtime(runtime_library.as_ref())?;
+        let mut builder = Session::builder(environment)
             .map_err(|error| format!("Unable to create ONNX session: {error}"))?;
         builder = builder
             .with_intra_threads(2)
@@ -572,19 +573,19 @@ struct EncodedQuestion {
     markers: Vec<usize>,
 }
 
-fn initialize_onnx_runtime(runtime_library: &Path) -> Result<(), String> {
+fn initialize_onnx_runtime(runtime_library: &Path) -> Result<&'static Environment, String> {
     let resolved = std::fs::canonicalize(runtime_library)
         .map_err(|error| format!("ONNX Runtime library not found: {error}"))?;
     let loaded = ORT_INIT.get_or_init(|| {
         let builder = ort::init_from(&resolved)
             .map_err(|error| format!("Unable to load ONNX Runtime library: {error}"))?;
-        if !builder.commit() {
-            return Err("ONNX Runtime environment could not be initialized".into());
-        }
-        Ok(resolved.clone())
+        let environment = builder
+            .build()
+            .map_err(|error| format!("Unable to initialize ONNX Runtime environment: {error}"))?;
+        Ok((resolved.clone(), environment))
     });
     match loaded {
-        Ok(loaded_path) if loaded_path == &resolved => Ok(()),
+        Ok((loaded_path, environment)) if loaded_path == &resolved => Ok(environment),
         Ok(_) => Err("Sidecar cannot switch ONNX Runtime libraries after initialization".into()),
         Err(error) => Err(error.clone()),
     }

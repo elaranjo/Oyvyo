@@ -15,7 +15,7 @@ jobs:
       matrix:
         include:
           - name: macOS arm64
-            os: macos-14
+            os: macos-15
             target: aarch64-apple-darwin
             binary: target/aarch64-apple-darwin/release/oyvyo-agent
           - name: Windows x64
@@ -30,14 +30,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           target: ${{ matrix.target }}
       - name: Test Rust workspace on native target
-        run: cargo test --workspace --target ${{ matrix.target }} -- --test-threads=1
+        run: cargo test --workspace --locked --target ${{ matrix.target }} -- --test-threads=1
       - name: Build release sidecar on native target
-        run: cargo build --release -p oyvyo-agent-sidecar --target ${{ matrix.target }}
+        run: cargo build --locked --release -p oyvyo-agent-sidecar --target ${{ matrix.target }}
       - name: Smoke sidecar protocol
         run: npm run smoke:sidecar -- "${{ matrix.binary }}"
 
@@ -48,11 +48,24 @@ jobs:
       - name: Use Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
+      - name: Install pinned npm
+        run: npm install --global npm@11.19.1
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
       - name: Install Linux native build dependencies
-        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxtst-dev libpng++-dev
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxtst-dev libpng++-dev xvfb
       - name: Install deps
         run: npm ci
+      - name: Install pinned Electron binary
+        run: npm run install:electron
+      - name: Rebuild native modules for Electron
+        run: npm run rebuild:native
+      - name: Exercise SQLite and RobotJS in Electron
+        run: xvfb-run -a npm run smoke:native
+      - name: Exercise Electron browser view, session, popup, and unload APIs
+        run: xvfb-run -a npm run smoke:electron
+      - name: Typecheck
+        run: npm run typecheck
       - name: Lint
         run: npm run lint
       - name: Test
@@ -68,37 +81,70 @@ jobs:
       matrix:
         include:
           - name: macOS arm64
-            os: macos-14
+            os: macos-15
             platform: darwin
             arch: arm64
             package_script: package:dir:mac
+            app_executable: release/mac-arm64/Oyvyo.app/Contents/MacOS/Oyvyo
             sidecar: release/mac-arm64/Oyvyo.app/Contents/Resources/bin/oyvyo-agent
           - name: Windows x64
             os: windows-latest
             platform: win32
             arch: x64
             package_script: package:dir:win
+            app_executable: release/win-unpacked/Oyvyo.exe
             sidecar: release/win-unpacked/resources/bin/oyvyo-agent.exe
           - name: Linux x64
             os: ubuntu-latest
             platform: linux
             arch: x64
             package_script: package:dir:linux
+            app_executable: release/linux-unpacked/oyvyo
             sidecar: release/linux-unpacked/resources/bin/oyvyo-agent
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
+      - name: Install pinned npm
+        run: npm install --global npm@11.19.1
       - uses: actions-rust-lang/setup-rust-toolchain@v1
       - name: Install Linux native build dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxtst-dev libpng++-dev
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxtst-dev libpng++-dev libnss3-tools xvfb
       - name: Install dependencies
         run: npm ci
+      - name: Install pinned Electron binary
+        run: npm run install:electron
+      - name: Rebuild native modules for Electron
+        run: npm run rebuild:native
+      - name: Exercise SQLite and RobotJS in Electron
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run smoke:native
+      - name: Exercise Electron browser view, session, popup, and unload APIs
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run smoke:electron
       - name: Build unsigned package directory with pinned model runtimes
         run: npm run ${{ matrix.package_script }}
+      - name: Verify production tab bar visibility with isolated profile
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node src/scripts/smoke_packaged_tab_bar.cjs "${{ matrix.app_executable }}"
+        env:
+          OYVYO_TABBAR_SCREENSHOT: release/packaged-tab-bar.png
+      - name: Trust the test-only local HTTPS CA
+        run: node src/scripts/manage_https_smoke_ca.cjs trust
+      - name: Verify HTTPS navigation and popup handling in the packaged app
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node src/scripts/smoke_packaged_https_security.cjs "${{ matrix.app_executable }}"
+      - name: Remove the test-only local HTTPS CA
+        if: always()
+        run: node src/scripts/manage_https_smoke_ca.cjs remove
+      - name: Generate packaged dependency SBOM
+        run: npm run dependency:sbom -- --output release/dependency-sbom.cdx.json
       - name: Verify packaged sidecar protocol
         run: node src/scripts/smoke_sidecar_protocol.cjs "${{ matrix.sidecar }}"
       - name: Execute the packaged llama.cpp worker
         run: node src/scripts/smoke_packaged_llama.cjs ${{ matrix.platform }} ${{ matrix.arch }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dependency-sbom-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            release/dependency-sbom.cdx.json
+            release/packaged-tab-bar.png
+          if-no-files-found: error

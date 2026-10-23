@@ -100,7 +100,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      if (message.trim() && !agentBusy) {
+      if (message.trim()) {
         onSendMessage(message);
         setMessage('');
         if (textareaRef.current) {
@@ -112,7 +112,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (message.trim() && !agentBusy) {
+    if (message.trim()) {
       onSendMessage(message);
       setMessage('');
       if (textareaRef.current) {
@@ -380,13 +380,20 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           <textarea
             ref={textareaRef}
             value={message}
-            placeholder="Instrua o agente Oyvyo sobre esta aba..."
+            placeholder={agentBusy ? t('chat.guide.placeholder') : "Instrua o agente Oyvyo sobre esta aba..."}
             onChange={handleChange}
             onKeyDown={handleKeyDown}
             rows={1}
-            disabled={agentBusy}
           />
-          {agentBusy ? (
+          <button
+            type="submit"
+            className="btn btn-primary btn-icon"
+            disabled={!message.trim()}
+            title={agentBusy ? t('chat.guide.send') : t('chat.send')}
+          >
+            <Icon name="send" size={12} />
+          </button>
+          {agentBusy && (
             <button
               type="button"
               className="btn btn-abort btn-icon"
@@ -396,15 +403,6 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
                 <rect x="4" y="4" width="16" height="16" rx="2" />
               </svg>
-            </button>
-          ) : (
-            <button
-              type="submit"
-              className="btn btn-primary btn-icon"
-              disabled={!message.trim()}
-              title={t('chat.send')}
-            >
-              <Icon name="send" size={12} />
             </button>
           )}
         </form>

@@ -13,7 +13,9 @@ describe('Laya settings surface contract', () => {
     expect(chatSource).not.toContain('getLayaStatus');
     expect(chatSource).not.toContain('onLayaProgress');
     expect(chatSource).not.toContain('prepareLaya');
-    expect(chatSource).toContain('disabled={agentBusy}');
+    expect(chatSource).not.toContain('disabled={agentBusy}');
+    expect(chatSource).toContain("t('chat.guide.placeholder')");
+    expect(chatSource).toContain("t('chat.guide.send')");
     expect(chatSource).toContain('disabled={!message.trim()}');
     expect(settingsSource).not.toContain('handleLayaModeChange');
     expect(settingsSource).not.toContain('cancelLayaPreparation');

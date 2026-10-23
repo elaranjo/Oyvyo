@@ -268,7 +268,7 @@ const Icon: React.FC<IconProps> = ({
       role={alt ? 'img' : undefined}
       aria-label={alt || undefined}
     >
-      {React.cloneElement(icon as React.ReactElement, {
+      {React.cloneElement(icon as React.ReactElement<{ width?: number | string; height?: number | string }>, {
         width: size,
         height: size,
       })}

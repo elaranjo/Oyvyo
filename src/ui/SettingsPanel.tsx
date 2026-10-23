@@ -61,6 +61,35 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const [showBookmarksBar, setShowBookmarksBar] = useState<boolean>(() => BookmarkManager.isBarVisibleSync());
   const [profiles, setProfiles] = useState<ProfileMetadata[]>([]);
   const [zoomLevel, setZoomLevel] = useState<number>(100);
+  const [tabPreferences, setTabPreferences] = useState({
+    lastTabPolicy: 'new-tab' as 'new-tab' | 'close-window',
+    openLinksInBackground: false,
+    cycleByRecentlyUsed: false,
+    overflowBehavior: 'scroll' as 'scroll' | 'search',
+    maxRecentlyClosed: 50,
+  });
+  const [tabPreferencesError, setTabPreferencesError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const api = (window as any).electronBrowser;
+    api?.getBrowserSettings?.().then((result: any) => {
+      if (result?.success && result.settings?.tabs) setTabPreferences((current: any) => ({ ...current, ...result.settings.tabs }));
+    }).catch(() => {});
+  }, []);
+
+  const updateTabPreference = async (updates: Partial<typeof tabPreferences>) => {
+    const next = { ...tabPreferences, ...updates };
+    setTabPreferences(next);
+    setTabPreferencesError(null);
+    try {
+      const api = (window as any).electronBrowser;
+      const result = await api?.updateBrowserSettings?.({ tabs: next });
+      if (!result?.success) throw new Error(result?.error || 'Não foi possível salvar a preferência.');
+      await api?.updateTabPreferences?.(next);
+    } catch (error: any) {
+      setTabPreferencesError(error?.message || 'Não foi possível salvar a preferência.');
+    }
+  };
 
   // Load imported browsers
   useEffect(() => {
@@ -801,6 +830,40 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 </select>
               </div>
             </div>
+          </div>
+
+          <div className="settings-card">
+            <div className="settings-card-title">Abas e navegação</div>
+            <p className="settings-card-desc">Escolha como novas abas, fechamento e alternância devem funcionar.</p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+              <div className="form-group">
+                <label className="form-label">Ao fechar a última aba</label>
+                <select className="form-select" value={tabPreferences.lastTabPolicy} onChange={(event) => void updateTabPreference({ lastTabPolicy: event.target.value as any })}>
+                  <option value="new-tab">Abrir nova aba</option>
+                  <option value="close-window">Fechar janela</option>
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Abas fechadas mantidas</label>
+                <input className="form-input" type="number" min={0} max={500} value={tabPreferences.maxRecentlyClosed} onChange={(event) => void updateTabPreference({ maxRecentlyClosed: Math.max(0, Math.min(500, Number(event.target.value) || 0)) })} />
+              </div>
+            </div>
+            <div className="toggle-row">
+              <div className="toggle-info"><div className="toggle-title">Abrir links em segundo plano</div><div className="toggle-desc">Mantém a aba atual e o destino CDP selecionados.</div></div>
+              <label className="switch"><input type="checkbox" checked={tabPreferences.openLinksInBackground} onChange={(event) => void updateTabPreference({ openLinksInBackground: event.target.checked })} /><span className="slider" /></label>
+            </div>
+            <div className="toggle-row">
+              <div className="toggle-info"><div className="toggle-title">Ctrl/Cmd+Tab por uso recente</div><div className="toggle-desc">Alterna usando a ordem MRU em vez da ordem visual.</div></div>
+              <label className="switch"><input type="checkbox" checked={tabPreferences.cycleByRecentlyUsed} onChange={(event) => void updateTabPreference({ cycleByRecentlyUsed: event.target.checked })} /><span className="slider" /></label>
+            </div>
+            <div className="form-group" style={{ marginTop: 12 }}>
+              <label className="form-label">Abas fora da largura disponível</label>
+              <select className="form-select" value={tabPreferences.overflowBehavior} onChange={(event) => void updateTabPreference({ overflowBehavior: event.target.value as any })}>
+                <option value="scroll">Rolar para alcançar</option>
+                <option value="search">Abrir busca de abas</option>
+              </select>
+            </div>
+            {tabPreferencesError && <div style={{ color: 'var(--danger)', fontSize: 12, marginTop: 8 }}>{tabPreferencesError}</div>}
           </div>
 
           {/* Importar dados */}

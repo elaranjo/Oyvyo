@@ -18,7 +18,7 @@ jobs:
       matrix:
         include:
           - name: macOS (Apple Silicon)
-            os: macos-14
+            os: macos-15
             command: npm run dist:mac
             artifact: Oyvyo-macOS-arm64
           - name: Windows (x64)
@@ -35,8 +35,12 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
+      - name: Install pinned npm
+        run: npm install --global npm@11.19.1
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
 
       - name: Install Linux native build dependencies
         if: runner.os == 'Linux'
@@ -50,6 +54,9 @@ jobs:
         env:
           # Code-signing credentials can be added later as repository secrets.
           CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Generate packaged dependency SBOM
+        run: npm run dependency:sbom -- --output release/dependency-sbom.cdx.json
 
       - name: Upload packaged application
         uses: actions/upload-artifact@v4

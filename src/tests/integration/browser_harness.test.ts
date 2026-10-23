@@ -63,7 +63,7 @@ describe('Real Browser Harness Integration Suite', () => {
 
     const browserManager = new BrowserManager({ maxConnectAttempts: 1 });
     vi.spyOn(browserManager, 'connect').mockResolvedValue(cdpClient as any);
-    vi.spyOn(browserManager, 'waitForStability').mockResolvedValue(undefined);
+    vi.spyOn(browserManager, 'waitForStability').mockResolvedValue(true);
 
     const client = await browserManager.connect();
     expect(client).toBe(cdpClient);

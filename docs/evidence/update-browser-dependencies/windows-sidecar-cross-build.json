@@ -1,0 +1,31 @@
+{
+  "evidenceType": "cross-build",
+  "host": {
+    "platform": "darwin",
+    "architecture": "arm64"
+  },
+  "target": {
+    "platform": "win32",
+    "architecture": "x64",
+    "rustTarget": "x86_64-pc-windows-gnu",
+    "binaryFormat": "PE32+"
+  },
+  "toolchain": {
+    "rustc": "1.99.1",
+    "linker": "x86_64-w64-mingw32-gcc",
+    "cargoLockfile": "Cargo.lock",
+    "locked": true,
+    "profile": "release"
+  },
+  "command": "cargo build --locked --release --target x86_64-pc-windows-gnu -p oyvyo-agent-sidecar",
+  "result": "passed",
+  "artifact": {
+    "path": "target/x86_64-pc-windows-gnu/release/oyvyo-agent.exe",
+    "sizeBytes": 23796038,
+    "sha256": "ea5cd39d1792999333875556c482cb541113a5fedeac5c9e85405e8c58128803"
+  },
+  "limitations": [
+    "Cross-compilation only; this artifact was not executed on Windows.",
+    "Does not verify MSVC ABI, Electron native addons, Windows installer contents, or Windows runtime calls."
+  ]
+}

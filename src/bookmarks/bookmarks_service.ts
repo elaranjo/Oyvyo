@@ -7,6 +7,7 @@ import type {
   BookmarkItemNode,
   BookmarkMoveInput,
   BookmarkMutationResult,
+  BookmarkBatchMutationResult,
   BookmarkQueryResult,
   BookmarkReorderInput,
   BookmarkTreeSnapshot,
@@ -14,6 +15,7 @@ import type {
   BookmarksBarPreferences,
   BookmarksData,
 } from './types';
+import { canonicalizeBookmarkUrl } from './url_canonicalizer';
 
 export interface BookmarksServiceOptions {
   storageFactory: ProfileStorageFactory;
@@ -84,6 +86,52 @@ export class BookmarksService {
       this.notifySubscribers(context, result.revision);
     }
     return result;
+  }
+
+  public async saveTabsAsFolder(
+    context: ProfileContext,
+    tabs: Array<{ id?: string; url: string; title?: string; favicon?: string; partition?: string; private?: boolean }>,
+    folderTitle = 'Abas salvas',
+    baseRevision?: number,
+  ): Promise<BookmarkBatchMutationResult & { omitted?: number; folderId?: string }> {
+    if (context.partition.startsWith('private') || context.partition.includes('persist:private')) {
+      return { success: false, revision: 0, omitted: tabs.length, error: 'PRIVATE_CONTEXT' };
+    }
+    const store = await this.getStoreForContext(context);
+    const snapshot = store.getSnapshot();
+    if (baseRevision !== undefined && baseRevision !== snapshot.revision) {
+      return { success: false, revision: snapshot.revision, omitted: tabs.length, error: 'STALE_REVISION' };
+    }
+    const seen = new Set<string>();
+    const prepared = tabs.flatMap((tab) => {
+      if (tab.private || (tab.partition && (tab.partition.startsWith('private') || tab.partition.includes('persist:private')))) return [];
+      const url = canonicalizeBookmarkUrl(tab.url);
+      if (!url || !/^https?:\/\//i.test(url)) return [];
+      if (seen.has(url) || store.findByUrl(url)) return [];
+      seen.add(url);
+      return [{ type: 'bookmark' as const, title: (tab.title || url).trim().slice(0, 500) || url, url, favicon: typeof tab.favicon === 'string' ? tab.favicon : undefined }];
+    });
+    const omitted = tabs.length - prepared.length;
+    if (prepared.length === 0) return { success: true, revision: snapshot.revision, nodes: [], skippedDuplicates: omitted, omitted };
+
+    const batchResult = await store.addFolderWithBookmarks(
+      { type: 'folder', title: folderTitle.trim().slice(0, 120) || 'Abas salvas' },
+      prepared,
+      baseRevision,
+    );
+    if (!batchResult.success || !batchResult.nodes?.[0] || batchResult.nodes[0].type !== 'folder') {
+      return { ...batchResult, omitted };
+    }
+    const folderId = batchResult.nodes[0].id;
+    const finalResult = {
+      ...batchResult,
+      nodes: batchResult.nodes,
+      skippedDuplicates: omitted,
+      omitted,
+      folderId,
+    };
+    this.notifySubscribers(context, finalResult.revision);
+    return finalResult;
   }
 
   public async update(

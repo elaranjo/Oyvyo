@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "prereleaseExceptions": [
+    {
+      "ecosystem": "cargo",
+      "package": "ort",
+      "version": "2.0.0-rc.15",
+      "path": "Cargo.lock",
+      "scope": "runtime",
+      "owner": "Ernane Laranjo",
+      "reviewBy": "2027-01-21",
+      "condition": "Used by the optional local Laya/ONNX inference path in the Rust sidecar.",
+      "rationale": "The upstream ort 2.0 line is still published as release candidates. This moves the existing 2.0.0-rc.13 integration to rc.15 and keeps the exact version pinned; review and migrate when upstream publishes a stable 2.0 release."
+    },
+    {
+      "ecosystem": "cargo",
+      "package": "ort-sys",
+      "version": "2.0.0-rc.15",
+      "path": "Cargo.lock",
+      "scope": "runtime",
+      "owner": "Ernane Laranjo",
+      "reviewBy": "2027-01-21",
+      "condition": "Used only through the pinned ort wrapper for local Laya/ONNX inference.",
+      "rationale": "The upstream ort 2.0 line is still published as release candidates. This moves the existing 2.0.0-rc.13 integration to rc.15 and keeps the exact version pinned; review and migrate when upstream publishes a stable 2.0 release."
+    },
+    {
+      "ecosystem": "npm",
+      "package": "gensync",
+      "version": "1.0.0-beta.2",
+      "path": "node_modules/gensync",
+      "scope": "build-test",
+      "owner": "Ernane Laranjo",
+      "reviewBy": "2027-01-21",
+      "condition": "Reached through Babel in the ESLint React Hooks toolchain; not part of the packaged runtime.",
+      "rationale": "The locked Babel toolchain requires the only published gensync 1.0 release, beta.2. Keep it confined to development tooling and replace it when Babel provides a compatible stable release."
+    },
+    {
+      "ecosystem": "npm",
+      "package": "postject",
+      "version": "1.0.0-alpha.6",
+      "path": "node_modules/postject",
+      "scope": "build",
+      "owner": "Ernane Laranjo",
+      "reviewBy": "2027-01-21",
+      "condition": "Reached through electron-winstaller for Windows installer signing; not part of the packaged runtime.",
+      "rationale": "The locked Windows installer chain exposes only postject alpha.6. Keep it confined to installer production and replace it when the upstream Windows signing chain offers a compatible stable release."
+    }
+  ]
+}

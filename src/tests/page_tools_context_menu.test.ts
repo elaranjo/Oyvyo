@@ -40,7 +40,9 @@ vi.mock('electron', () => ({
     isReady: vi.fn(() => true),
   },
   safeStorage: {
-    isEncryptionAvailable: vi.fn(() => false),
+    isAsyncEncryptionAvailable: vi.fn(async () => false),
+    encryptStringAsync: vi.fn(async () => Buffer.from('cipher')),
+    decryptStringAsync: vi.fn(async () => ({ result: 'cipher', shouldReEncrypt: false })),
   },
 }));
 
@@ -77,6 +79,15 @@ describe('Native Context Menu (Task 4)', () => {
     expect(labels).toContain('Abrir link em nova aba');
     expect(labels).toContain('Abrir link em aba de fundo');
     expect(labels).toContain('Copiar endereço do link');
+
+    const selectionMenu = buildNativeContextMenu(mockWindow, mockWebContents, {
+      x: 1,
+      y: 1,
+      selectionText: 'browser tabs',
+    } as any);
+    const selectionLabels = (selectionMenu as any).items.map((i: any) => i.label);
+    expect(selectionLabels.some((label: string) => label?.startsWith('Pesquisar no Google'))).toBe(true);
+    expect(selectionLabels.some((label: string) => label?.startsWith('Pesquisar em aba de fundo'))).toBe(true);
   });
 
   it('4.4: builds editable context menu with enabled/disabled edit capabilities', () => {

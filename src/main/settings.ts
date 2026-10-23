@@ -77,9 +77,9 @@ export function canPersistApiKeys(platform: string, encryptionAvailable: boolean
   return encryptionAvailable && isProtectedCredentialStorageBackend(platform, backend);
 }
 
-function hasProtectedCredentialStorage(): boolean {
+async function hasProtectedCredentialStorage(): Promise<boolean> {
   const platform = process.platform;
-  const encryptionAvailable = safeStorage.isEncryptionAvailable();
+  const encryptionAvailable = await safeStorage.isAsyncEncryptionAvailable();
   if (!encryptionAvailable) return false;
   if (platform !== 'linux') return true;
   return canPersistApiKeys(platform, true, safeStorage.getSelectedStorageBackend());
@@ -109,48 +109,68 @@ function writePrivateUserDataFile(destination: string, contents: string): void {
 // bloqueado). Preservados no arquivo para não destruir chaves recuperáveis
 // numa sessão futura.
 const unreadableApiKeys: Partial<Record<ApiKeyField, string>> = {};
+let apiKeysSaveQueue: Promise<void> = Promise.resolve();
 
-export function saveApiKeys(): void {
-  if (!app || typeof app.isReady !== 'function' || !app.isReady()) return;
-  if (!hasProtectedCredentialStorage()) {
-    console.warn('[Main] Armazenamento protegido de credenciais indisponível; chaves de API permanecerão apenas em memória.');
-    return;
-  }
-  try {
-    const payload: Record<string, string> = {};
-    for (const field of API_KEY_FIELDS) {
-      const value = settingsCache[field];
-      if (value) {
-        payload[field] = safeStorage.encryptString(value).toString('base64');
-        delete unreadableApiKeys[field];
-      } else if (unreadableApiKeys[field]) {
-        payload[field] = unreadableApiKeys[field]!;
+export function saveApiKeys(): Promise<void> {
+  if (!app || typeof app.isReady !== 'function' || !app.isReady()) return Promise.resolve();
+  const values = Object.fromEntries(API_KEY_FIELDS.map((field) => [field, settingsCache[field]])) as Record<ApiKeyField, string | undefined>;
+  const persist = async (): Promise<void> => {
+    try {
+      const hasPlaintextCredentials = API_KEY_FIELDS.some((field) => Boolean(values[field]));
+      const hasUnreadableCredentials = API_KEY_FIELDS.some((field) => Boolean(unreadableApiKeys[field]));
+      const file = apiKeysFilePath();
+      if (!hasPlaintextCredentials && !hasUnreadableCredentials) {
+        if (fs.existsSync(file)) writePrivateUserDataFile(file, '{}');
+        return;
       }
+      if (!await hasProtectedCredentialStorage()) {
+        console.warn('[Main] Armazenamento protegido de credenciais indisponível; chaves de API permanecerão apenas em memória.');
+        return;
+      }
+      const payload: Record<string, string> = {};
+      for (const field of API_KEY_FIELDS) {
+        const value = values[field];
+        if (value) {
+          payload[field] = (await safeStorage.encryptStringAsync(value)).toString('base64');
+          delete unreadableApiKeys[field];
+        } else if (unreadableApiKeys[field]) {
+          payload[field] = unreadableApiKeys[field]!;
+        }
+      }
+      writePrivateUserDataFile(file, JSON.stringify(payload));
+    } catch (error) {
+      console.error('[Main] Falha ao salvar chaves de API:', error);
     }
-    writePrivateUserDataFile(apiKeysFilePath(), JSON.stringify(payload));
-  } catch (error) {
-    console.error('[Main] Falha ao salvar chaves de API:', error);
-  }
+  };
+  apiKeysSaveQueue = apiKeysSaveQueue.then(persist, persist);
+  return apiKeysSaveQueue;
 }
 
-export function loadApiKeys(): void {
-  if (!hasProtectedCredentialStorage()) return;
+export async function loadApiKeys(): Promise<void> {
   try {
+    if (!await hasProtectedCredentialStorage()) return;
     const file = apiKeysFilePath();
     if (!fs.existsSync(file)) return;
     const payload = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, string>;
+    let reencrypted = false;
     for (const field of API_KEY_FIELDS) {
       const encrypted = payload[field];
       if (encrypted && !settingsCache[field]) {
         try {
-          (settingsCache as Record<ApiKeyField, string | undefined>)[field] =
-            safeStorage.decryptString(Buffer.from(encrypted, 'base64'));
+          const decrypted = await safeStorage.decryptStringAsync(Buffer.from(encrypted, 'base64'));
+          (settingsCache as Record<ApiKeyField, string | undefined>)[field] = decrypted.result;
+          if (decrypted.shouldReEncrypt) {
+            payload[field] = (await safeStorage.encryptStringAsync(decrypted.result)).toString('base64');
+            reencrypted = true;
+          }
+          delete unreadableApiKeys[field];
         } catch (error) {
           console.warn(`[Main] Não foi possível descriptografar ${field}:`, error);
           unreadableApiKeys[field] = encrypted;
         }
       }
     }
+    if (reencrypted) writePrivateUserDataFile(file, JSON.stringify(payload));
   } catch (error) {
     console.error('[Main] Falha ao carregar chaves de API:', error);
   }
@@ -193,7 +213,7 @@ export function loadMainSettings(): void {
   }
 }
 
-export function applyAgentSettings(next: SettingsState): void {
+export async function applyAgentSettings(next: SettingsState): Promise<void> {
   settingsCache = {
     ...next,
     models: { ...next.models },
@@ -202,7 +222,7 @@ export function applyAgentSettings(next: SettingsState): void {
       mode: 'active',
     },
   };
-  saveApiKeys();
+  await saveApiKeys();
   saveMainSettings();
   settingsRuntime.onProviderCredentialsChanged?.();
 
@@ -420,7 +440,7 @@ export async function configureModelsOnStartup(listModels: () => Promise<string[
     }
 
     if (changed) {
-      applyAgentSettings({ ...settingsCache, models: newModels });
+      await applyAgentSettings({ ...settingsCache, models: newModels });
       broadcastSettings();
     } else {
       console.log('[Main] Modelos Ollama configurados mantidos por papel.');
@@ -438,4 +458,4 @@ export async function configureModelsOnStartup(listModels: () => Promise<string[
 
 // Reflect default settings onto the clients on module load (matches the
 // original `applyAgentSettings(settingsCache)` call in main.ts).
-applyAgentSettings(getSettingsCache());
+void applyAgentSettings(getSettingsCache());

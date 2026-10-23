@@ -5,14 +5,22 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const binaryArg = process.argv[2];
+const executableName = process.platform === "win32" ? "oyvyo-agent.exe" : "oyvyo-agent";
+const requestedBinary = process.argv[2] || process.env.OYVYO_SIDECAR_PATH;
+const binaryCandidates = requestedBinary
+  ? [path.resolve(requestedBinary)]
+  : [
+      path.resolve(process.cwd(), "target/debug", executableName),
+      path.resolve(process.cwd(), "target/release", executableName),
+    ];
+const binaryArg = binaryCandidates.find((candidate) => fs.existsSync(candidate));
 if (!binaryArg) {
-  console.error("Usage: node smoke_sidecar_protocol.cjs <oyvyo-agent>");
+  console.error("No sidecar binary found. Build it or set OYVYO_SIDECAR_PATH.");
   process.exit(2);
 }
 
 const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "oyvyo-sidecar-smoke-"));
-const child = spawn(path.resolve(binaryArg), [], {
+const child = spawn(binaryArg, [], {
   stdio: ["pipe", "pipe", "inherit"],
   windowsHide: true,
   env: { ...process.env, OYVYO_USER_DATA_DIR: userDataDir }
@@ -81,7 +89,18 @@ async function main() {
   if (hello?.type !== "hello" || hello.payload?.protocol_version !== 2) {
     throw new Error("Sidecar handshake returned an incompatible protocol version");
   }
-  for (const capability of ["providers.macro-planning", "providers.action-planning", "profile.storage"]) {
+  for (const capability of [
+    "agent.effect-verification.v1",
+    "agent.completion-assessment.v1",
+    "agent.completion-assessment.v2",
+    "agent.objective-revision.v1",
+    "agent.task-suspension.v1",
+    "providers.macro-planning",
+    "providers.action-planning",
+    "providers.vision-assessment",
+    "providers.vision-assessment.v2",
+    "profile.storage"
+  ]) {
     if (!hello.payload.capabilities.includes(capability)) {
       throw new Error(`Sidecar handshake is missing required capability: ${capability}`);
     }

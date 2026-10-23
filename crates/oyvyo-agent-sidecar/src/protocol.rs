@@ -1,10 +1,15 @@
 use crate::model_runtime::ChatMessage;
-use oyvyo_core::types::AgentRuntimeState;
+use oyvyo_core::types::{
+    ActionExecutionStatus, AgentRuntimeState, EffectAssessment, EffectVerificationLimits,
+    TaskCompletionAssessment, TaskCompletionStatus,
+};
 use serde::{Deserialize, Serialize};
 
 pub const PROTOCOL_VERSION: u16 = 2;
 pub const MAX_LINE_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_REQUEST_ID_BYTES: usize = 128;
+const MAX_PROVIDER_VISION_PAYLOAD_BYTES: usize = 6 * 1024 * 1024;
+const MAX_PROVIDER_VISION_IMAGE_BYTES: usize = 4 * 1024 * 1024;
 
 fn default_vision_mode() -> String {
     "answer".into()
@@ -17,6 +22,10 @@ pub struct ActionPlannerConfig {
     #[serde(default)]
     pub endpoint: Option<String>,
     pub model: String,
+    /// Larger reasoning/controller model used for recovery after local planning
+    /// fails to make progress. Older clients may omit it.
+    #[serde(default)]
+    pub recovery_model: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -48,6 +57,8 @@ pub enum Request {
         max_steps: Option<u32>,
         #[serde(default)]
         permission_rules: Vec<oyvyo_core::action::PermissionRule>,
+        #[serde(default)]
+        verification_limits: EffectVerificationLimits,
     },
     AgentGetState {
         task_id: String,
@@ -55,6 +66,29 @@ pub enum Request {
     AgentSetStrategy {
         task_id: String,
         strategy: String,
+    },
+    AgentUpdateObjective {
+        task_id: String,
+        objective: String,
+    },
+    AgentPause {
+        task_id: String,
+        reason: String,
+    },
+    AgentIntervention {
+        task_id: String,
+        source: String,
+        effect: String,
+    },
+    AgentRequestHelp {
+        task_id: String,
+        message: String,
+    },
+    AgentResume {
+        task_id: String,
+        profile_id: String,
+        tab_id: String,
+        additional_steps: u32,
     },
     AgentObserve {
         task_id: String,
@@ -79,6 +113,16 @@ pub enum Request {
         summary: String,
         url: String,
         success: bool,
+        #[serde(default)]
+        execution_status: Option<ActionExecutionStatus>,
+    },
+    AgentEffectAssessment {
+        task_id: String,
+        assessment: EffectAssessment,
+    },
+    AgentCompletionAssessment {
+        task_id: String,
+        assessment: TaskCompletionAssessment,
     },
     AgentPermissionResolve {
         task_id: String,
@@ -139,6 +183,29 @@ pub enum Request {
         model: String,
         messages: Vec<ChatMessage>,
         schema: Option<serde_json::Value>,
+    },
+    ProviderVisionAssessment {
+        provider: String,
+        endpoint: Option<String>,
+        model: String,
+        task_id: String,
+        #[serde(default)]
+        profile_id: Option<String>,
+        #[serde(default)]
+        tab_id: Option<String>,
+        objective_revision: u64,
+        action_id: String,
+        generation: u64,
+        #[serde(default)]
+        before_generation: Option<u64>,
+        #[serde(default)]
+        before_fingerprint: Option<String>,
+        prompt: String,
+        image_base64: String,
+        #[serde(default)]
+        before_image_base64: Option<String>,
+        schema: Option<serde_json::Value>,
+        timeout_ms: u32,
     },
     ProviderListModels {
         provider: String,
@@ -204,11 +271,20 @@ pub enum Response {
     },
     AgentObserved {
         generation: u64,
+        observation_fingerprint: String,
+        observed_at_ms: u64,
         accepted_nodes: usize,
     },
     AgentStrategyAccepted,
+    AgentObjectiveUpdated {
+        objective_revision: u64,
+        changed: bool,
+        state: AgentRuntimeState,
+    },
     AgentAction {
         action: oyvyo_core::types::AgentActionCommand,
+        expected_outcome: Option<String>,
+        objective_revision: u64,
         profile_id: String,
         tab_id: String,
         generation: u64,
@@ -229,6 +305,26 @@ pub enum Response {
     },
     AgentActionResultAccepted {
         state: AgentRuntimeState,
+    },
+    AgentEffectAssessmentAccepted {
+        state: AgentRuntimeState,
+    },
+    AgentCompletionAssessed {
+        completed: bool,
+        status: TaskCompletionStatus,
+        state: AgentRuntimeState,
+    },
+    AgentHelpRequired {
+        message: String,
+        state: AgentRuntimeState,
+    },
+    AgentSuspended {
+        state: AgentRuntimeState,
+    },
+    AgentResumed {
+        state: AgentRuntimeState,
+        objective_revision: u64,
+        observation_generation: u64,
     },
     AgentRejected {
         code: &'static str,
@@ -264,6 +360,19 @@ pub enum Response {
     MacroPlanOutput {
         provider: String,
         model: String,
+        text: String,
+    },
+    ProviderVisionAssessmentOutput {
+        provider: String,
+        model: String,
+        task_id: String,
+        profile_id: Option<String>,
+        tab_id: Option<String>,
+        objective_revision: u64,
+        action_id: String,
+        generation: u64,
+        before_generation: Option<u64>,
+        before_fingerprint: Option<String>,
         text: String,
     },
     ProviderModels {
@@ -312,7 +421,19 @@ pub struct EventEnvelope {
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type", content = "payload", rename_all = "snake_case")]
 pub enum Event {
-    Lifecycle { state: &'static str },
+    Lifecycle {
+        state: &'static str,
+    },
+    AgentTaskState {
+        task_id: String,
+        profile_id: String,
+        tab_id: String,
+        objective_revision: u64,
+        observation_generation: u64,
+        status: String,
+        step_count: u32,
+        suspension_reason: Option<oyvyo_core::types::SuspensionReason>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -389,9 +510,16 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
         Request::AgentStart { task_id, .. }
         | Request::AgentGetState { task_id }
         | Request::AgentSetStrategy { task_id, .. }
+        | Request::AgentUpdateObjective { task_id, .. }
+        | Request::AgentPause { task_id, .. }
+        | Request::AgentIntervention { task_id, .. }
+        | Request::AgentRequestHelp { task_id, .. }
+        | Request::AgentResume { task_id, .. }
         | Request::AgentObserve { task_id, .. }
         | Request::AgentNextAction { task_id, .. }
         | Request::AgentActionResult { task_id, .. }
+        | Request::AgentEffectAssessment { task_id, .. }
+        | Request::AgentCompletionAssessment { task_id, .. }
         | Request::AgentPermissionResolve { task_id, .. }
         | Request::AgentDiscardAction { task_id, .. }
         | Request::AgentCancel { task_id, .. } => Some(task_id),
@@ -448,11 +576,24 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
         ..
     } = &envelope.request
     {
-        if *max_steps == 0 || *max_steps > 100 {
+        if *max_steps == 0 || *max_steps > 1000 {
             return Err(ErrorEnvelope::new(
                 Some(envelope.request_id.clone()),
                 "invalid_max_steps",
-                "max_steps must be in 1..=100",
+                "max_steps must be in 1..=1000",
+            ));
+        }
+    }
+    if let Request::AgentStart {
+        verification_limits,
+        ..
+    } = &envelope.request
+    {
+        if let Err(message) = verification_limits.validate() {
+            return Err(ErrorEnvelope::new(
+                Some(envelope.request_id.clone()),
+                "invalid_verification_limits",
+                message,
             ));
         }
     }
@@ -472,6 +613,9 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
             || !endpoint_valid
             || planner.model.trim().is_empty()
             || planner.model.len() > 256
+            || planner.recovery_model.as_ref().is_some_and(|model| {
+                model.trim().is_empty() || model.len() > 256 || model.chars().any(char::is_control)
+            })
         {
             return Err(ErrorEnvelope::new(
                 Some(envelope.request_id.clone()),
@@ -573,6 +717,64 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
             ));
         }
     }
+    if let Request::AgentUpdateObjective { objective, .. } = &envelope.request {
+        if objective.trim().is_empty() || objective.len() > 16 * 1024 {
+            return Err(ErrorEnvelope::new(
+                Some(envelope.request_id.clone()),
+                "invalid_objective",
+                "objective must contain 1..=16384 UTF-8 bytes",
+            ));
+        }
+    }
+    if let Request::AgentResume {
+        profile_id,
+        tab_id,
+        additional_steps,
+        ..
+    } = &envelope.request
+    {
+        let valid_scope_id = |value: &str| {
+            !value.is_empty()
+                && value.len() <= MAX_REQUEST_ID_BYTES
+                && value
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+        };
+        if !valid_scope_id(profile_id)
+            || !valid_scope_id(tab_id)
+            || *additional_steps == 0
+            || *additional_steps > 1_000
+        {
+            return Err(ErrorEnvelope::new(
+                Some(envelope.request_id.clone()),
+                "invalid_resume_scope_or_budget",
+                "resume requires valid profile and tab identifiers and 1..=1000 additional steps",
+            ));
+        }
+    }
+    match &envelope.request {
+        Request::AgentPause { reason, .. }
+        | Request::AgentRequestHelp {
+            message: reason, ..
+        } if reason.trim().is_empty() || reason.len() > 4 * 1024 => {
+            return Err(ErrorEnvelope::new(
+                Some(envelope.request_id.clone()),
+                "invalid_task_guidance",
+                "task pause or help message must contain 1..=4096 bytes",
+            ));
+        }
+        Request::AgentIntervention { source, effect, .. }
+            if !matches!(source.as_str(), "human" | "unknown")
+                || !matches!(effect.as_str(), "changed" | "unchanged") =>
+        {
+            return Err(ErrorEnvelope::new(
+                Some(envelope.request_id.clone()),
+                "invalid_intervention_source",
+                "intervention source or observed effect is invalid",
+            ));
+        }
+        _ => {}
+    }
     if let Request::AgentObserve {
         url,
         title,
@@ -604,6 +806,24 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
                 Some(envelope.request_id.clone()),
                 "invalid_action_result",
                 "action result exceeds its summary or URL limit",
+            ));
+        }
+    }
+    if let Request::AgentEffectAssessment { assessment, .. } = &envelope.request {
+        if serde_json::to_vec(assessment).map_or(usize::MAX, |bytes| bytes.len()) > 16 * 1024 {
+            return Err(ErrorEnvelope::new(
+                Some(envelope.request_id.clone()),
+                "invalid_effect_assessment",
+                "effect assessment exceeds its payload limit",
+            ));
+        }
+    }
+    if let Request::AgentCompletionAssessment { assessment, .. } = &envelope.request {
+        if serde_json::to_vec(assessment).map_or(usize::MAX, |bytes| bytes.len()) > 16 * 1024 {
+            return Err(ErrorEnvelope::new(
+                Some(envelope.request_id.clone()),
+                "invalid_completion_assessment",
+                "completion assessment exceeds its payload limit",
             ));
         }
     }
@@ -709,6 +929,115 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
                 Some(envelope.request_id.clone()),
                 "invalid_macro_plan_request",
                 "macro plan request requires a supported provider, bounded endpoint/model/messages and schema",
+            ));
+        }
+    }
+    if let Request::ProviderVisionAssessment {
+        provider,
+        endpoint,
+        model,
+        task_id,
+        profile_id,
+        tab_id,
+        objective_revision,
+        action_id,
+        generation,
+        before_generation,
+        before_fingerprint,
+        prompt,
+        image_base64,
+        before_image_base64,
+        schema,
+        timeout_ms,
+    } = &envelope.request
+    {
+        let endpoint_valid = endpoint.as_ref().map_or(true, |value| {
+            value.len() <= 2048
+                && (value.starts_with("http://") || value.starts_with("https://"))
+                && !value.chars().any(char::is_control)
+        });
+        let image_chars_valid = image_base64
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'/' | b'='));
+        let before_image_valid = before_image_base64.as_ref().map_or(true, |image| {
+            image.len() >= 4
+                && image.len() <= MAX_PROVIDER_VISION_IMAGE_BYTES.div_ceil(3) * 4
+                && image
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'/' | b'='))
+        });
+        let valid_scope_id = |value: &str| {
+            !value.is_empty()
+                && value.len() <= MAX_REQUEST_ID_BYTES
+                && value
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+        };
+        let valid_before_provenance =
+            match (before_image_base64, before_generation, before_fingerprint) {
+                (Some(_), Some(value), Some(fingerprint)) => {
+                    *value > 0
+                        && fingerprint.len() == 64
+                        && fingerprint.bytes().all(|byte| byte.is_ascii_hexdigit())
+                }
+                (None, None, None) => true,
+                _ => false,
+            };
+        let schema_bytes = schema.as_ref().map_or(0, |value| {
+            serde_json::to_vec(value).map_or(usize::MAX, |bytes| bytes.len())
+        });
+        let request_bytes = serde_json::to_vec(&(
+            provider,
+            endpoint,
+            model,
+            task_id,
+            profile_id,
+            tab_id,
+            objective_revision,
+            action_id,
+            generation,
+            before_generation,
+            before_fingerprint,
+            prompt,
+            image_base64,
+            before_image_base64,
+            schema,
+            timeout_ms,
+        ))
+        .map_or(usize::MAX, |bytes| bytes.len());
+        if !matches!(provider.as_str(), "ollama" | "anthropic" | "gemini")
+            || !endpoint_valid
+            || model.trim().is_empty()
+            || model.len() > 256
+            || task_id.is_empty()
+            || task_id.len() > MAX_REQUEST_ID_BYTES
+            || !task_id
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+            || profile_id
+                .as_ref()
+                .is_some_and(|value| !valid_scope_id(value))
+            || tab_id.as_ref().is_some_and(|value| !valid_scope_id(value))
+            || profile_id.is_some() != tab_id.is_some()
+            || *objective_revision == 0
+            || action_id.is_empty()
+            || action_id.len() > MAX_REQUEST_ID_BYTES
+            || *generation == 0
+            || prompt.trim().is_empty()
+            || prompt.len() > 64 * 1024
+            || image_base64.len() < 4
+            || image_base64.len() > MAX_PROVIDER_VISION_IMAGE_BYTES.div_ceil(3) * 4
+            || !image_chars_valid
+            || !before_image_valid
+            || !valid_before_provenance
+            || schema_bytes > 16 * 1024
+            || !(1_000..=90_000).contains(timeout_ms)
+            || request_bytes > MAX_PROVIDER_VISION_PAYLOAD_BYTES
+        {
+            return Err(ErrorEnvelope::new(
+                Some(envelope.request_id.clone()),
+                "invalid_provider_vision_request",
+                "vision assessment requires bounded task provenance, optional before and after base64 images, schema and timeout",
             ));
         }
     }
@@ -832,6 +1161,150 @@ mod tests {
     }
 
     #[test]
+    fn effect_assessment_contract_is_additive_and_bounded() {
+        let raw = serde_json::json!({
+            "protocol_version": 2,
+            "request_id": "assessment-1",
+            "type": "agent_effect_assessment",
+            "payload": {
+                "task_id": "task-1",
+                "assessment": {
+                    "task_id": "task-1",
+                    "objective_revision": 1,
+                    "action_id": "action-1",
+                    "before_generation": 3,
+                    "after_generation": 4,
+                    "effect": "not_confirmed",
+                    "impact": "nonblocking",
+                    "evidence": [
+                        {"generation": 3, "source": "page_observation", "fingerprint": "a".repeat(64)},
+                        {"generation": 4, "source": "page_observation", "fingerprint": "b".repeat(64)}
+                    ],
+                    "assessor": "local_reasoning",
+                    "uncertainty": null
+                }
+            }
+        });
+        let request: RequestEnvelope = serde_json::from_value(raw).unwrap();
+        assert!(validate_request(&request).is_ok());
+
+        let legacy_result: RequestEnvelope = serde_json::from_str(
+            r#"{"protocol_version":2,"request_id":"legacy-result","type":"agent_action_result","payload":{"task_id":"task-1","generation":3,"action":{"action_id":"action-1","action_type":"click","target_id":null,"x":null,"y":null,"value":null,"thought":null},"summary":"clicked","url":"https://example.test","success":true}}"#,
+        )
+        .unwrap();
+        assert!(validate_request(&legacy_result).is_ok());
+    }
+
+    #[test]
+    fn objective_revision_request_is_bounded_and_typed() {
+        let valid: RequestEnvelope = serde_json::from_value(serde_json::json!({
+            "protocol_version": 2,
+            "request_id": "objective-1",
+            "type": "agent_update_objective",
+            "payload": { "task_id": "task-1", "objective": "Open the result and summarize it" }
+        }))
+        .unwrap();
+        assert!(validate_request(&valid).is_ok());
+
+        let blank = RequestEnvelope {
+            protocol_version: PROTOCOL_VERSION,
+            request_id: "objective-blank".into(),
+            request: Request::AgentUpdateObjective {
+                task_id: "task-1".into(),
+                objective: "  ".into(),
+            },
+        };
+        assert_eq!(
+            validate_request(&blank).unwrap_err().error.code,
+            "invalid_objective"
+        );
+
+        let oversized = RequestEnvelope {
+            protocol_version: PROTOCOL_VERSION,
+            request_id: "objective-large".into(),
+            request: Request::AgentUpdateObjective {
+                task_id: "task-1".into(),
+                objective: "x".repeat(16 * 1024 + 1),
+            },
+        };
+        assert_eq!(
+            validate_request(&oversized).unwrap_err().error.code,
+            "invalid_objective"
+        );
+    }
+
+    #[test]
+    fn task_resume_requires_original_scope_and_a_bounded_positive_extension() {
+        let valid: RequestEnvelope = serde_json::from_value(serde_json::json!({
+            "protocol_version": 2,
+            "request_id": "resume-1",
+            "type": "agent_resume",
+            "payload": {
+                "task_id": "task-1",
+                "profile_id": "profile-1",
+                "tab_id": "tab-1",
+                "additional_steps": 25
+            }
+        }))
+        .unwrap();
+        assert!(validate_request(&valid).is_ok());
+
+        let invalid: RequestEnvelope = serde_json::from_value(serde_json::json!({
+            "protocol_version": 2,
+            "request_id": "resume-2",
+            "type": "agent_resume",
+            "payload": {
+                "task_id": "task-1",
+                "profile_id": "profile-1",
+                "tab_id": "tab-1",
+                "additional_steps": 0
+            }
+        }))
+        .unwrap();
+        assert_eq!(
+            validate_request(&invalid).unwrap_err().error.code,
+            "invalid_resume_scope_or_budget"
+        );
+    }
+
+    #[test]
+    fn effect_assessment_rejects_unknown_fields_and_oversized_payloads() {
+        let unknown: Result<RequestEnvelope, _> = serde_json::from_str(
+            r#"{"protocol_version":2,"request_id":"assessment-unknown","type":"agent_effect_assessment","payload":{"task_id":"task-1","assessment":{"unexpected":true}}}"#,
+        );
+        assert!(unknown.is_err());
+
+        let assessment = oyvyo_core::types::EffectAssessment {
+            task_id: "task-1".into(),
+            objective_revision: 1,
+            action_id: "action-1".into(),
+            before_generation: 3,
+            after_generation: 4,
+            effect: oyvyo_core::types::EffectStatus::Uncertain,
+            impact: oyvyo_core::types::TaskImpact::Uncertain,
+            evidence: vec![oyvyo_core::types::EffectEvidence {
+                generation: 4,
+                source: "x".repeat(16 * 1024),
+                fingerprint: "b".repeat(64),
+            }],
+            assessor: "local_reasoning".into(),
+            uncertainty: Some("not enough evidence".into()),
+        };
+        let request = RequestEnvelope {
+            protocol_version: PROTOCOL_VERSION,
+            request_id: "assessment-large".into(),
+            request: Request::AgentEffectAssessment {
+                task_id: "task-1".into(),
+                assessment,
+            },
+        };
+        assert_eq!(
+            validate_request(&request).unwrap_err().error.code,
+            "invalid_effect_assessment"
+        );
+    }
+
+    #[test]
     fn validates_bounded_classification_instruction() {
         let valid: RequestEnvelope = serde_json::from_str(
             r#"{"protocol_version":2,"request_id":"route-1","type":"classify_instruction","payload":{"instruction":"Oi","cloud_enabled":false}}"#,
@@ -881,6 +1354,7 @@ mod tests {
                 route_override: None,
                 max_steps: None,
                 permission_rules: vec![],
+                verification_limits: EffectVerificationLimits::default(),
             },
         };
         assert_eq!(
@@ -892,6 +1366,39 @@ mod tests {
             r#"{"protocol_version":2,"request_id":"task-scope","type":"agent_start","payload":{"task_id":"task-1","instruction":"Open the page","cloud_enabled":false}}"#,
         );
         assert!(missing_scope.is_err());
+    }
+
+    #[test]
+    fn agent_start_verification_limits_are_bounded_before_task_creation() {
+        let request = RequestEnvelope {
+            protocol_version: PROTOCOL_VERSION,
+            request_id: "limits-test".into(),
+            request: Request::AgentStart {
+                task_id: "task-limits".into(),
+                instruction: "Inspect the current page".into(),
+                cloud_enabled: false,
+                profile_id: "profile-1".into(),
+                tab_id: "tab-1".into(),
+                route_override: None,
+                max_steps: Some(20),
+                permission_rules: vec![],
+                verification_limits: EffectVerificationLimits {
+                    max_capture_bytes: 4 * 1024 * 1024,
+                    max_payload_bytes: 128 * 1024,
+                    ..EffectVerificationLimits::default()
+                },
+            },
+        };
+        assert_eq!(
+            validate_request(&request).unwrap_err().error.code,
+            "invalid_verification_limits"
+        );
+
+        let legacy: RequestEnvelope = serde_json::from_str(
+            r#"{"protocol_version":2,"request_id":"legacy-start","type":"agent_start","payload":{"task_id":"task-legacy","instruction":"Inspect the page","cloud_enabled":false,"profile_id":"profile-1","tab_id":"tab-1"}}"#,
+        )
+        .unwrap();
+        assert!(validate_request(&legacy).is_ok());
     }
 
     #[test]
@@ -913,6 +1420,7 @@ mod tests {
                     decision,
                     reason: "test policy".into(),
                 }],
+                verification_limits: EffectVerificationLimits::default(),
             },
         };
         assert!(validate_request(&request(oyvyo_core::action::PermissionDecision::Deny)).is_ok());
@@ -1023,9 +1531,95 @@ mod tests {
     }
 
     #[test]
+    fn provider_vision_contract_accepts_an_optional_bounded_before_frame() {
+        let legacy: RequestEnvelope = serde_json::from_str(
+            r#"{"protocol_version":2,"request_id":"vision-legacy","type":"provider_vision_assessment","payload":{"provider":"ollama","model":"vision-model","task_id":"task-1","objective_revision":1,"action_id":"action-1","generation":2,"prompt":"Assess the expected effect.","image_base64":"YWZ0ZXI=","schema":{"type":"object"},"timeout_ms":5000}}"#,
+        ).unwrap();
+        assert!(validate_request(&legacy).is_ok());
+
+        let paired = RequestEnvelope {
+            protocol_version: PROTOCOL_VERSION,
+            request_id: "vision-pair".into(),
+            request: Request::ProviderVisionAssessment {
+                provider: "gemini".into(),
+                endpoint: None,
+                model: "vision-model".into(),
+                task_id: "task-1".into(),
+                profile_id: Some("profile-1".into()),
+                tab_id: Some("tab-1".into()),
+                objective_revision: 1,
+                action_id: "action-1".into(),
+                generation: 2,
+                before_generation: Some(1),
+                before_fingerprint: Some("a".repeat(64)),
+                prompt: "Compare before and after against the expected effect.".into(),
+                image_base64: "YWZ0ZXI=".into(),
+                before_image_base64: Some("YmVmb3Jl".into()),
+                schema: Some(serde_json::json!({"type":"object"})),
+                timeout_ms: 5_000,
+            },
+        };
+        assert!(validate_request(&paired).is_ok());
+
+        let invalid = RequestEnvelope {
+            protocol_version: PROTOCOL_VERSION,
+            request_id: "vision-bad-frame".into(),
+            request: Request::ProviderVisionAssessment {
+                provider: "gemini".into(),
+                endpoint: None,
+                model: "vision-model".into(),
+                task_id: "task-1".into(),
+                profile_id: Some("profile-1".into()),
+                tab_id: Some("tab-1".into()),
+                objective_revision: 1,
+                action_id: "action-1".into(),
+                generation: 2,
+                before_generation: Some(1),
+                before_fingerprint: Some("a".repeat(64)),
+                prompt: "Compare frames.".into(),
+                image_base64: "YWZ0ZXI=".into(),
+                before_image_base64: Some("not@base64".into()),
+                schema: None,
+                timeout_ms: 5_000,
+            },
+        };
+        assert_eq!(
+            validate_request(&invalid).unwrap_err().error.code,
+            "invalid_provider_vision_request"
+        );
+
+        let oversized_pair = RequestEnvelope {
+            protocol_version: PROTOCOL_VERSION,
+            request_id: "vision-too-large".into(),
+            request: Request::ProviderVisionAssessment {
+                provider: "gemini".into(),
+                endpoint: None,
+                model: "vision-model".into(),
+                task_id: "task-1".into(),
+                profile_id: Some("profile-1".into()),
+                tab_id: Some("tab-1".into()),
+                objective_revision: 1,
+                action_id: "action-1".into(),
+                generation: 2,
+                before_generation: Some(1),
+                before_fingerprint: Some("a".repeat(64)),
+                prompt: "Compare frames.".into(),
+                image_base64: "a".repeat(3 * 1024 * 1024),
+                before_image_base64: Some("b".repeat(3 * 1024 * 1024)),
+                schema: None,
+                timeout_ms: 5_000,
+            },
+        };
+        assert_eq!(
+            validate_request(&oversized_pair).unwrap_err().error.code,
+            "invalid_provider_vision_request"
+        );
+    }
+
+    #[test]
     fn action_planner_selection_is_bounded_and_rejects_credentials() {
         let valid: RequestEnvelope = serde_json::from_str(
-            r#"{"protocol_version":2,"request_id":"next-1","type":"agent_next_action","payload":{"task_id":"task-1","action_planner":{"provider":"ollama","endpoint":"http://localhost:11434","model":"qwen3:8b"}}}"#,
+            r#"{"protocol_version":2,"request_id":"next-1","type":"agent_next_action","payload":{"task_id":"task-1","action_planner":{"provider":"ollama","endpoint":"http://localhost:11434","model":"qwen3:8b","recovery_model":"qwen3:32b"}}}"#,
         )
         .unwrap();
         assert!(validate_request(&valid).is_ok());
@@ -1044,6 +1638,7 @@ mod tests {
                     provider: "unknown".into(),
                     endpoint: None,
                     model: "model".into(),
+                    recovery_model: None,
                 }),
             },
         };

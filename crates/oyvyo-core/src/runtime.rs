@@ -1,6 +1,8 @@
 use crate::action::{ActionQueue, SafetyPolicy};
 use crate::dom::DOMParserEngine;
-use crate::memory::{ActionProvenance, SessionMemoryL2, StepMemoryRecord, WorkingMemoryL1};
+use crate::memory::{
+    ActionProvenance, SessionMemoryL2, StepMemoryRecord, VerifiedExperience, WorkingMemoryL1,
+};
 use crate::router::{IntentRoute, LayaCoreRouter};
 use crate::state::{AgentState, AgentStateMachine};
 use crate::types::{AgentActionCommand, AgentRuntimeState, DOMNodePayload};
@@ -70,6 +72,15 @@ impl AgentRuntimeCore {
             last_action: self.last_action.clone(),
             error_message: match self.state_machine.current_state() {
                 AgentState::Failed(message) => Some(message.clone()),
+                AgentState::Cancelled(reason) => Some(reason.clone()),
+                _ => None,
+            },
+            help_message: match self.state_machine.current_state() {
+                AgentState::WaitingForHelp(message) => Some(message.clone()),
+                _ => None,
+            },
+            suspension_reason: match self.state_machine.current_state() {
+                AgentState::Suspended(reason) => Some(*reason),
                 _ => None,
             },
         }
@@ -134,9 +145,43 @@ impl AgentRuntimeCore {
         serde_json::to_string(self.l1_memory.get_history()).unwrap_or_else(|_| "[]".into())
     }
 
+    pub fn append_latest_result_assessment(&mut self, assessment: &str) {
+        self.l1_memory.append_latest_result_assessment(assessment);
+    }
+
     pub fn open_session_memory(&mut self, db_path: &str) -> Result<(), String> {
         self.l2_session = SessionMemoryL2::open(db_path).map_err(|error| error.to_string())?;
         Ok(())
+    }
+
+    pub fn save_verified_experience(
+        &self,
+        profile_id: &str,
+        objective_tokens: &[String],
+        experience: &VerifiedExperience,
+    ) -> Result<i64, String> {
+        self.l2_session
+            .save_verified_experience(profile_id, objective_tokens, experience)
+            .map_err(|error| error.to_string())
+    }
+
+    pub fn relevant_experiences(
+        &self,
+        profile_id: &str,
+        objective_tokens: &[String],
+        observed_action_outcomes: &[crate::memory::ExperienceOutcome],
+        domain_hint: &str,
+        limit: usize,
+    ) -> Result<Vec<VerifiedExperience>, String> {
+        self.l2_session
+            .get_relevant_experiences(
+                profile_id,
+                objective_tokens,
+                observed_action_outcomes,
+                domain_hint,
+                limit,
+            )
+            .map_err(|error| error.to_string())
     }
 
     pub fn history_len(&self) -> u32 {
@@ -145,6 +190,10 @@ impl AgentRuntimeCore {
 
     pub fn transition(&mut self, next_state: AgentState) -> Result<(), String> {
         self.state_machine.transition(next_state)
+    }
+
+    pub fn extend_action_budget(&mut self, additional_steps: u32) -> Result<(), String> {
+        self.state_machine.extend_max_steps(additional_steps)
     }
 }
 
@@ -175,6 +224,7 @@ mod tests {
             y: None,
             value: None,
             thought: None,
+            effect_dependency: None,
         }
     }
 

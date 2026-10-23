@@ -37,17 +37,37 @@ declare global {
             updateCanvasBounds?: (bounds: { x: number; y: number; width: number; height: number }) => Promise<{ success: boolean }>;
             setToolbarHeight?: (height: number) => Promise<{ success: boolean }>;
             setOverlayState?: (id: string, active: boolean) => Promise<{ success: boolean }>;
+            onOpenCommandBar?: (callback: () => void) => () => void;
+            onCloseCommandBar?: (callback: () => void) => () => void;
+            focusActiveTab?: () => Promise<{ success: boolean }>;
+            isPrimaryWindow?: () => Promise<{ primary: boolean }>;
             setModalOpen?: (open: boolean) => Promise<{ success: boolean }>;
             toggleDevTools: () => Promise<{ success: boolean; isOpen?: boolean }>;
-            createTab: (url?: string) => Promise<{ success: boolean; tabId: string }>;
-            closeTab: (tabId: string) => Promise<{ success: boolean }>;
+            createTab: (url?: string, options?: { id?: string; requestId?: string; openerTabId?: string; activation?: 'foreground' | 'background'; targetWindowId?: string; pinned?: boolean; groupId?: string; muted?: boolean }) => Promise<{ success: boolean; tabId: string; error?: string }>;
+            closeTab: (tabId: string, options?: { includePinned?: boolean; expectedRevision?: number; applyLastTabPolicy?: boolean; confirmSensitive?: boolean; confirmBeforeUnload?: boolean }) => Promise<{ success: boolean; error?: string }>;
             switchTab: (tabId: string) => Promise<{ success: boolean }>;
             reorderTabs?: (tabIds: string[]) => Promise<{ success: boolean }>;
             reopenClosedTab?: () => Promise<{ success: boolean; tabId?: string }>;
-            switchNextTab?: () => Promise<{ success: boolean }>;
-            switchPreviousTab?: () => Promise<{ success: boolean }>;
+            switchNextTab?: (options?: { cycleByRecentlyUsed?: boolean }) => Promise<{ success: boolean }>;
+            switchPreviousTab?: (options?: { cycleByRecentlyUsed?: boolean }) => Promise<{ success: boolean }>;
             switchTabByIndex?: (index: number) => Promise<{ success: boolean }>;
             getTabList: () => Promise<{ tabs: Tab[]; activeTabId: string | null }>;
+            getTabDomainSnapshot?: (profileId?: string) => Promise<{ success: boolean; snapshot?: any; error?: string }>;
+            searchTabs?: (payload: { query: string; limit?: number }) => Promise<{ success: boolean; revision?: number; results?: any[]; error?: string }>;
+            duplicateTab?: (tabId: string, options?: { activation?: 'foreground' | 'background' }) => Promise<{ success: boolean; tabId?: string; error?: string }>;
+            pinTab?: (tabId: string, pinned: boolean, expectedRevision?: number) => Promise<{ success: boolean; error?: string }>;
+            muteTab?: (tabId: string, muted: boolean, expectedRevision?: number) => Promise<{ success: boolean; mediaState?: any; error?: string }>;
+            closeOtherTabs?: (tabId: string, options?: { includePinned?: boolean; expectedRevision?: number; confirmSensitive?: boolean; confirmBeforeUnload?: boolean }) => Promise<{ success: boolean; closed: string[]; skipped: string[]; cancelled?: string[]; error?: string }>;
+            closeTabsToRight?: (tabId: string, options?: { includePinned?: boolean; expectedRevision?: number; confirmSensitive?: boolean; confirmBeforeUnload?: boolean }) => Promise<{ success: boolean; closed: string[]; skipped: string[]; cancelled?: string[]; error?: string }>;
+            closeTabs?: (payload: { tabIds: string[]; includePinned?: boolean; expectedRevision?: number; confirmSensitive?: boolean; confirmBeforeUnload?: boolean }) => Promise<{ success: boolean; closed: string[]; skipped: string[]; cancelled?: string[]; error?: string }>;
+            createTabGroup?: (payload: { name: string; color: string; windowId?: string }) => Promise<{ success: boolean; groupId?: string; error?: string }>;
+            updateTabGroup?: (groupId: string, updates: { name?: string; color?: string; collapsed?: boolean }) => Promise<{ success: boolean; error?: string }>;
+            moveTabToGroup?: (tabId: string, groupId: string | null) => Promise<{ success: boolean; error?: string }>;
+            transferTabToWindow?: (tabId: string, targetWindowId: string, expectedRevision?: number) => Promise<{ success: boolean; error?: string }>;
+            openTabInNewWindow?: (tabId: string) => Promise<{ success: boolean; error?: string }>;
+            getTabMediaState?: (tabId: string) => Promise<{ success: boolean; mediaState?: any; error?: string }>;
+            getTabPreferences?: () => Promise<{ success: boolean; preferences?: any; error?: string }>;
+            updateTabPreferences?: (updates: any) => Promise<{ success: boolean; preferences?: any; error?: string }>;
             onTabPreviewUpdated?: (callback: (data: { tabId: string; dataUrl: string | null }) => void) => () => void;
             detectBrowsers: () => Promise<{ success: boolean; browsers?: any[] }>;
             importBrowserData: (profile: any) => Promise<{ success: boolean; data?: any; error?: string }>;
@@ -75,15 +95,18 @@ declare global {
             requestSetDefaultBrowser?: () => Promise<DefaultBrowserRequestResult>;
 
             onTabsUpdated: (callback: (data: { tabs: Tab[]; activeTabId: string | null }) => void) => () => void;
-            onTabUpdated: (callback: (data: { id: string; url: string; title: string; favicon?: string; snapshot?: any }) => void) => () => void;
+            onTabsDelta?: (callback: (data: any) => void) => () => void;
+            onTabUpdated: (callback: (data: { id: string; url: string; title: string; favicon?: string; isPinned?: boolean; groupId?: string; snapshot?: any }) => void) => () => void;
             onTabMessagesUpdated: (callback: (data: { tabId: string; messages: any[] }) => void) => () => void;
             onTabLoading: (callback: (data: { tabId: string; isLoading: boolean }) => void) => () => void;
+            onTabMediaState?: (callback: (data: { tabId: string; documentGeneration: number; revision: number; audible: boolean; muted: boolean }) => void) => () => void;
+            onTabOperationError?: (callback: (data: { code: string; tabId?: string; message: string }) => void) => () => void;
             onNavigationStateChanged?: (callback: (state: NavigationState) => void) => () => void;
-            sendChat: (text: string) => Promise<{ success: boolean; error?: string }>;
+            sendChat: (text: string) => Promise<{ success: boolean; error?: string; queued?: boolean }>;
             abortAgent: () => Promise<{ success: boolean }>;
             checkCDP: () => Promise<{ connected: boolean }>;
             getAgentStatus: () => Promise<{ busy: boolean; mode: string }>;
-            onAgentStatus: (callback: (data: { busy?: boolean; mode?: string; lastAction?: string; progress?: { type?: string; phase?: string } }) => void) => () => void;
+            onAgentStatus: (callback: (data: { busy?: boolean; mode?: string; lastAction?: string; progress?: { type?: string; phase?: string; taskId?: string; reason?: string; stepCount?: number; objectiveRevision?: number } }) => void) => () => void;
             onCdpStatus: (callback: (data: { connected: boolean }) => void) => () => void;
             onPermissionRequest: (callback: (data: any) => void) => () => void;
             onPermissionSettled: (callback: (data: { requestId: string; approved: boolean; reason?: string }) => void) => () => void;
@@ -114,6 +137,8 @@ declare global {
             discardCrashSession?: () => Promise<{ success: boolean }>;
             getRecentlyClosedTabs?: () => Promise<{ success: boolean; tabs: any[] }>;
             reopenRecentlyClosedTab?: () => Promise<{ success: boolean; tab: any }>;
+            getRecentlyClosedWindows?: () => Promise<{ success: boolean; windows: any[] }>;
+            reopenRecentlyClosedWindow?: () => Promise<{ success: boolean; window: any }>;
 
             // Web Download Management
             queryDownloads?: (options?: DownloadQueryOptions) => Promise<{ success: boolean; result?: DownloadQueryResult; error?: string }>;
@@ -140,6 +165,7 @@ declare global {
             migrateLegacyBookmarks?: (payload: any) => Promise<{ success: boolean; summary?: any; error?: string }>;
             importBookmarksHtml?: (htmlContent: string) => Promise<{ success: boolean; summary?: any; error?: string }>;
             exportBookmarksHtml?: () => Promise<{ success: boolean; html?: string; error?: string }>;
+            saveTabsAsBookmarks?: (payload: { tabIds: string[]; tabs?: any[]; folderTitle?: string; baseRevision?: number }) => Promise<{ success: boolean; revision?: number; nodes?: any[]; omitted?: number; error?: string }>;
             onBookmarksChanged?: (callback: (data: { profileId: string; revision: number }) => void) => () => void;
 
             // Page Tools (Find, Zoom, Print, Save, Copy, Share)

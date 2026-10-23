@@ -1,6 +1,7 @@
 // Restart Electron only after a successful complete TypeScript compilation.
 const { spawn, spawnSync } = require('node:child_process');
 const electron = require('electron');
+const esbuild = require('esbuild');
 const path = require('node:path');
 const projectRoot = process.cwd();
 
@@ -47,6 +48,23 @@ async function stopApp() {
     child.kill('SIGTERM');
   });
 }
+function buildPreload() {
+  try {
+    esbuild.buildSync({
+      entryPoints: [path.join(projectRoot, 'src/preload.ts')],
+      bundle: true,
+      platform: 'node',
+      format: 'cjs',
+      external: ['electron'],
+      outfile: path.join(projectRoot, 'dist/preload.js'),
+    });
+    console.info('[dev:backend] Built bundled Electron preload.');
+    return true;
+  } catch (error) {
+    console.error('[dev:backend] Could not build the Electron preload:', error);
+    return false;
+  }
+}
 compiler.stdout.on('data', chunk => {
   process.stdout.write(chunk);
   output += chunk.toString();
@@ -54,6 +72,7 @@ compiler.stdout.on('data', chunk => {
   for (const line of lines) {
     if (line.includes('Found 0 errors. Watching for file changes.')) {
       restarting = restarting.then(async () => {
+        if (stopping || !buildPreload()) return;
         await stopApp();
         if (!stopping) app = spawn(electron, ['.'], {
           stdio: 'inherit',

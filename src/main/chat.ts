@@ -5,6 +5,9 @@ import { settingsCache } from './settings';
 import type { RustSidecarClient } from '../core/rust_sidecar_client';
 import {
   getActiveTab,
+  getBrowserTabs,
+  getTabInteractionSnapshot,
+  beginAgentTabAction,
   getMainWindowRef,
   pushTabMessage,
   suspendInactiveTabs,
@@ -45,8 +48,29 @@ function getBridge(): WebSocketBridge | null {
 
 let messageCounter = 0;
 
-let activeCancellation: { isCancelled: boolean } | null = null;
+interface ActiveChatControl {
+  isCancelled: boolean;
+  tabId?: string;
+  agentTaskActive?: boolean;
+  guidance: string[];
+}
+
+interface SuspendedTaskCheckpoint {
+  taskId: string;
+  objective: string;
+  strategy: string;
+  objectiveRevision: number;
+  stepCount: number;
+  profileId: string;
+}
+
+let activeCancellation: ActiveChatControl | null = null;
 let activeAutomationManager: AgentExtensions['browserManager'] | null = null;
+const suspendedTasksByTab = new Map<string, SuspendedTaskCheckpoint>();
+
+function isExplicitContinuation(text: string): boolean {
+  return /^(?:continuar|continue|retomar|retome|prossiga|prosseguir)(?:\s*[.!…]*)?$/i.test(text.trim());
+}
 
 export function abortCurrentChat(): boolean {
   if (activeCancellation) {
@@ -65,15 +89,36 @@ function createMessageId(role: ChatMessage['role']): string {
   return `${role}-${Date.now()}-${counter}`;
 }
 
-export async function handleChatInput(text: string): Promise<{ success: boolean; error?: string }> {
+export async function handleChatInput(text: string, targetTabId?: string): Promise<{ success: boolean; error?: string; queued?: boolean }> {
   const extensions = chatRuntime.getExtensions();
   if (!extensions) {
     return { success: false, error: t('error.agents_not_initialised', undefined, settingsCache.language as any) };
   }
 
   if (extensions.isBusy) {
-    return { success: false, error: t('error.agent_busy', undefined, settingsCache.language as any) };
+    const control = activeCancellation;
+    const taskTab = control?.tabId ? getBrowserTabs().get(control.tabId) : undefined;
+    if (targetTabId && taskTab && taskTab.id !== targetTabId) {
+      return { success: false, error: t('error.agent_busy_other_tab', undefined, settingsCache.language as any) };
+    }
+    if (!control?.agentTaskActive || !taskTab) {
+      return { success: false, error: t('error.agent_busy', undefined, settingsCache.language as any) };
+    }
+    const userMessage: ChatMessage = { id: createMessageId('user'), role: 'user', text };
+    taskTab.messages.push(userMessage);
+    control.guidance.push(text);
+    const mainWindow = getMainWindowRef(taskTab.id);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('tab-messages-updated', { tabId: taskTab.id, messages: taskTab.messages });
+      mainWindow.webContents.send('agent-status', { busy: true, progress: { type: 'guidanceReceived' } });
+    }
+    chatRuntime.appendSessionLog({ event: 'agent-guidance-received', tabId: taskTab.id });
+    return { success: true, queued: true };
   }
+
+  const selectedTab = targetTabId ? getBrowserTabs().get(targetTabId) ?? null : getActiveTab();
+  const selectedCheckpoint = selectedTab ? suspendedTasksByTab.get(selectedTab.id) : undefined;
+  const resumeCheckpoint = selectedCheckpoint && isExplicitContinuation(text) ? selectedCheckpoint : undefined;
 
   // Notifica o backend imediatamente de que o chat está ativo, cancelando cooldown e mantendo os modelos carregados
   syncAgentChatOpenState(true, extensions);
@@ -81,15 +126,16 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
   extensions.isBusy = true;
   chatRuntime.lockWindow?.();
   updateOverlayState(true);
-  const cancellationToken = { isCancelled: false };
+  const cancellationToken: ActiveChatControl = { isCancelled: false, guidance: [] };
   activeCancellation = cancellationToken;
   let interactionSuccess = false;
   let automationManager: AgentExtensions['browserManager'] | null = null;
   try {
-    const tab = getActiveTab();
+    const tab = selectedTab;
     if (!tab) {
       return { success: false, error: t('error.no_active_tab', undefined, settingsCache.language as any) };
     }
+    cancellationToken.tabId = tab.id;
     const profileContext = windowContextRegistry.getContextForSender(tab.view.webContents);
     // Tab Sleeper: suspende abas inativas de segundo plano para economizar memória (8 GB RAM)
     suspendInactiveTabs(tab.id);
@@ -107,7 +153,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
     };
 
     tab.messages.push(userMessage);
-    const mainWindow = getMainWindowRef();
+    const mainWindow = getMainWindowRef(tab.id);
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('tab-messages-updated', {
         tabId: tab.id,
@@ -125,6 +171,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
       execution: [],
       success: undefined,
     };
+    let taskWaitingForHelp = false;
 
     // Push the "Thinking..." message immediately
     pushTabMessage(tab.id, assistantMessage);
@@ -148,7 +195,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
     // Let the Rust core handle the cheap intent route before touching the page.
     // If it is still starting or unavailable, the browser path remains usable.
     const sidecar = chatRuntime.getSidecar?.();
-    if (sidecar?.status.state === 'ready' && sidecar.status.capabilities.includes('agent.intent-routing')) {
+    if (!resumeCheckpoint && sidecar?.status.state === 'ready' && sidecar.status.capabilities.includes('agent.intent-routing')) {
       try {
         const route = await sidecar.classifyInstruction(text, settingsCache.provider !== 'embedded');
         chatRuntime.appendSessionLog({ event: 'sidecar-intent-route', route, tabId: tab.id });
@@ -246,6 +293,36 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
         log: (entry) => chatRuntime.appendSessionLog(entry),
         progress: (event) => {
           getBridge()?.broadcast({ type: 'status', progress: event });
+          if (event.type === 'suspended') {
+            suspendedTasksByTab.set(tab.id, {
+              taskId: event.taskId,
+              objective: event.objective,
+              strategy: event.strategy,
+              objectiveRevision: event.objectiveRevision,
+              stepCount: event.stepCount,
+              profileId: profileContext?.id ?? '',
+            });
+            assistantMessage.text = 'A tarefa foi suspensa com segurança ao atingir o limite global de ações. O estado e o orçamento foram preservados nesta sessão. Envie “continuar” para retomar do mesmo ponto.';
+            assistantMessage.success = undefined;
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('tab-messages-updated', { tabId: tab.id, messages: tab.messages });
+            }
+            chatRuntime.appendSessionLog({ event: 'agent-task-suspended', taskId: event.taskId, stepCount: event.stepCount, reason: event.reason, tabId: tab.id });
+          }
+          if (event.type === 'waitingForHelp') {
+            taskWaitingForHelp = true;
+            assistantMessage.text = `Preciso de ajuda: ${event.message}`;
+            assistantMessage.success = undefined;
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('tab-messages-updated', { tabId: tab.id, messages: tab.messages });
+            }
+          } else if (event.type === 'phase' && taskWaitingForHelp) {
+            taskWaitingForHelp = false;
+            assistantMessage.text = t('chat.guide.resumed', undefined, settingsCache.language as any);
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('tab-messages-updated', { tabId: tab.id, messages: tab.messages });
+            }
+          }
           if (mainWindow && !mainWindow.isDestroyed()) {
             mainWindow.webContents.send('agent-status', { progress: event, busy: true });
           }
@@ -264,9 +341,12 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
         browserManager: manager
           ? {
             evaluate: (expression: string) => manager.evaluate(expression),
+            attachToTab: (tabId: string) => manager.attachToTab(tabId),
             getCurrentTabId: () => manager.getCurrentTabId(),
-            waitForStability: () => manager.waitForStability(),
-            captureScreenshot: () => manager.captureScreenshot(),
+            getCurrentProfileId: () => manager.getCurrentProfileId(),
+            waitForStability: (options) => manager.waitForStability(options),
+            captureScreenshot: (tabId?: string, captureOptions?: { maxBytes?: number; maxWidth?: number; maxHeight?: number }) =>
+              manager.captureScreenshot(tabId, captureOptions),
             startPageStateWatcher: () => manager.startPageStateWatcher(),
             checkPageStateDivergence: () => manager.checkPageStateDivergence(),
             resetPageStateDivergence: () => manager.resetPageStateDivergence(),
@@ -283,19 +363,35 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
         return failChat('O modelo local Qwen2.5 0.5B não está pronto. Verifique o download no painel de modelos.');
       }
       if (!profileContext) return failChat('Não foi possível identificar o perfil desta aba com segurança.');
-      interaction = await runBrowserTask({ instruction: text, reasoning: embedded, vision: embedded,
+      if (resumeCheckpoint && (tab.id !== selectedTab?.id || profileContext.id !== resumeCheckpoint.profileId)) {
+        return failChat('A tarefa suspensa só pode ser retomada na aba e no perfil em que foi iniciada.');
+      }
+      interaction = await runBrowserTask({ instruction: resumeCheckpoint?.objective ?? text, reasoning: embedded, vision: embedded,
         browserScope: { profileId: profileContext.id, tabId: tab.id },
+        ...(resumeCheckpoint ? {
+          resumeTaskId: resumeCheckpoint.taskId,
+          resumeObjective: resumeCheckpoint.objective,
+          resumeStrategy: resumeCheckpoint.strategy,
+          resumeObjectiveRevision: resumeCheckpoint.objectiveRevision,
+        } : {}),
         planner: settingsCache.provider === 'embedded' ? undefined : {
           provider: settingsCache.provider as 'ollama' | 'anthropic' | 'gemini',
           endpoint: settingsCache.provider === 'ollama' ? settingsCache.ollamaUrl : undefined,
         },
         plannerModel: settingsCache.models.controller,
         actionPlannerModel: settingsCache.models.action,
+        getHumanInteraction: () => getTabInteractionSnapshot(tab.id),
+        beginAgentAction: () => beginAgentTabAction(tab.id),
+        takeUserGuidance: () => cancellationToken.guidance.splice(0),
+        onTaskStarted: () => { cancellationToken.agentTaskActive = true; },
         deps: executionDeps,
         sidecar: chatRuntime.getSidecar?.() ?? undefined,
       });
     } finally { embedded.unpinActiveTask(); }
-    interactionSuccess = interaction.success;
+    if (resumeCheckpoint && !interaction.suspended && suspendedTasksByTab.get(tab.id)?.taskId === resumeCheckpoint.taskId) {
+      suspendedTasksByTab.delete(tab.id);
+    }
+    interactionSuccess = interaction.suspended ? true : interaction.success;
 
     // Exibir plano de ação no console para debug
     if (interaction.parsed?.plan && interaction.parsed.plan.length > 0) {
@@ -329,7 +425,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
     assistantMessage.currentStep = currentStep;
     assistantMessage.mode = planMode;
     assistantMessage.execution = execution;
-    assistantMessage.success = interaction.success;
+    assistantMessage.success = interaction.suspended ? undefined : interaction.success;
 
     // Notify UI of the final update
     if (mainWindow) {
@@ -357,7 +453,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
       currentStep,
       mode: planMode,
       execution,
-      success: interaction.success,
+      success: interaction.suspended ? undefined : interaction.success,
     });
     if (interaction.mode === 'aborted') {
       chatRuntime.appendSessionLog({ event: 'chat-aborted', tabId: tab.id, outcome: 'aborted' });
@@ -374,7 +470,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
     };
 
     // Obter a tab novamente para garantir que ainda é válida
-    const currentTab = getActiveTab();
+    const currentTab = cancellationToken.tabId ? getBrowserTabs().get(cancellationToken.tabId) : getActiveTab();
     if (currentTab) {
       pushTabMessage(currentTab.id, assistantMessage);
       chatRuntime.appendSessionLog({
@@ -416,7 +512,7 @@ export async function handleChatInput(text: string): Promise<{ success: boolean;
       });
     }
     activeAutomationManager = null;
-    const mainWindow = getMainWindowRef();
+    const mainWindow = getMainWindowRef(cancellationToken.tabId);
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('agent-status', { busy: false, lastAction: 'idle' });
     }

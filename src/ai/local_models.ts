@@ -7,7 +7,7 @@ import type { ModelClient } from './model_client';
 import { t } from '../i18n/i18n';
 import type { BrowserManager } from '../core/browser_manager';
 import { VisualPerceptionLayer } from './visual_perception';
-import type { EmbeddedModels, VisualVerificationResult } from './embedded_models';
+import type { EmbeddedModels, VisualEvidenceReport } from './embedded_models';
 
 export interface LocalModelOptions {
   ollamaClient: ModelClient;
@@ -167,24 +167,18 @@ export class LocalModels {
     return null;
   }
 
-  /**
-   * Avalia visualmente o resultado de uma ação usando o scout visual.
-   * Se houver modelo embarcado com GPU (Metal/CUDA), usa Qwen2-VL local.
-   * Se for uma máquina sem GPU (ex: notebook de trabalho), usa o provedor
-   * remoto/cloud configurado (Ollama, Gemini, Claude) ou cai graciosamente
-   * para a verificação por DOM sem sobrecarregar a CPU.
-   */
-  public async verifyVisualOutcome(options: {
+  /** Returns auxiliary image observations; reasoning models own effect verification. */
+  public async inspectVisualOutcome(options: {
     expectedOutcome: string;
     previousAction?: string;
-  }): Promise<VisualVerificationResult | null> {
+  }): Promise<VisualEvidenceReport | null> {
     if (!this.browserManager) return null;
     const screenshot = await this.captureScreenshot();
     if (!screenshot) return null;
 
     if (!this.embeddedModels) return null;
     try {
-      return await this.embeddedModels.verifyActionOutcome({ screenshotBase64: screenshot, ...options });
+      return await this.embeddedModels.inspectActionOutcome({ screenshotBase64: screenshot, ...options });
     } catch (error) {
       console.warn('[LocalModels] Evidência visual indisponível:', error);
       return null;

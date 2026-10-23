@@ -1,0 +1,34 @@
+{
+  "observedAt": "2026-10-22",
+  "host": {
+    "platform": "darwin",
+    "architecture": "arm64"
+  },
+  "target": {
+    "platform": "win32",
+    "architecture": "x64"
+  },
+  "status": "passed",
+  "checks": [
+    "ONNX Runtime 1.30.0 source DLL SHA-256",
+    "llama.cpp b11800 Windows release archive byte size and SHA-256",
+    "staged runtime manifest target and expected release hashes",
+    "staged files, sizes, and SHA-256 values against each manifest"
+  ],
+  "runtimes": {
+    "onnxruntime": {
+      "version": "1.30.0",
+      "fileCount": 3,
+      "binarySha256": "508c362f5673483dd3a086379c392795b2e42d10d5e6f3f90ebd7ac21c97af67"
+    },
+    "llama.cpp": {
+      "release": "b11800",
+      "fileCount": 31,
+      "archiveSha256": "99154bbdcec5a62b8d45884b016830699e29cf1464536edcc542a69b42349e7d"
+    }
+  },
+  "limitations": [
+    "This validates staged Windows runtime artifacts from a macOS arm64 host.",
+    "It does not validate a Windows installer, Electron, native modules, or Windows execution."
+  ]
+}

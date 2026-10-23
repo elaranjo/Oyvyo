@@ -1,11 +1,12 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ChatPanel, { AgentPermissionRequest, ChatMessage } from './ChatPanel';
 import SettingsPanel, { SettingsState } from './SettingsPanel';
 import NativeBrowserView from './NativeBrowserView';
 import TabBar, { Tab } from './TabBar';
 import Icon from './Icon';
 import './styles.css';
-import { getDefaultLocale, I18nProvider } from './i18n';
+import { getDefaultLocale, I18nProvider, translateForLocale } from './i18n';
+import { matchingCommandActions, resolveCommandInput, type CommandActionId } from './command_bar';
 import type { ProfileContext, ProfileMetadata } from '../profiles/schemas';
 
 const SETTINGS_KEY = 'abytu-browser-settings';
@@ -102,12 +103,49 @@ export const App: React.FC = () => {
   // Modals & Overlays
   const [isCommandBarOpen, setIsCommandBarOpen] = useState(false);
   const [commandSearchQuery, setCommandSearchQuery] = useState('');
+  const [selectedCommandAction, setSelectedCommandAction] = useState<CommandActionId | null>(null);
+  const [commandError, setCommandError] = useState<string | null>(null);
+  const [commandPending, setCommandPending] = useState(false);
+  const commandPendingRef = useRef(false);
+  const commandInputRef = useRef<HTMLInputElement>(null);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [settingsActiveTab, setSettingsActiveTab] = useState('tab-ai-models');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [permissionPrompt, setPermissionPrompt] = useState<AgentPermissionRequest | null>(null);
 
   const isMac = window.electronBrowser?.isMac ?? (typeof navigator !== 'undefined' && navigator.platform.toUpperCase().indexOf('MAC') >= 0);
+  const commandText = (key: Parameters<typeof translateForLocale>[1]) => translateForLocale(settings.language, key);
+  const commandLabels: Record<CommandActionId, string> = {
+    'agent-panel': commandText('command.agentPanel'),
+    settings: commandText('command.settings'),
+    'new-tab': commandText('command.newTab'),
+  };
+  const matchingActions = matchingCommandActions(commandSearchQuery, commandLabels);
+
+  const openCommandBar = useCallback(() => {
+    setCommandSearchQuery('');
+    setSelectedCommandAction(null);
+    setCommandError(null);
+    setIsCommandBarOpen(true);
+  }, []);
+
+  const closeCommandBar = useCallback((restorePageFocus = true) => {
+    if (!isCommandBarOpen) return;
+    setIsCommandBarOpen(false);
+    setCommandError(null);
+    if (restorePageFocus) {
+      void Promise.resolve(window.electronBrowser?.setOverlayState?.('command-bar', false))
+        .finally(() => window.electronBrowser?.focusActiveTab?.());
+    }
+  }, [isCommandBarOpen]);
+
+  useEffect(() => window.electronBrowser?.onOpenCommandBar?.(openCommandBar), [openCommandBar]);
+
+  useEffect(() => window.electronBrowser?.onCloseCommandBar?.(() => closeCommandBar()), [closeCommandBar]);
+
+  useEffect(() => {
+    if (isCommandBarOpen) requestAnimationFrame(() => commandInputRef.current?.focus());
+  }, [isCommandBarOpen]);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -195,10 +233,7 @@ export const App: React.FC = () => {
   // Global Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 't') {
-        e.preventDefault();
-        setIsCommandBarOpen((prev) => !prev);
-      } else if ((e.metaKey || e.ctrlKey) && e.key === ',') {
+      if ((e.metaKey || e.ctrlKey) && e.key === ',') {
         e.preventDefault();
         openSettings('tab-ai-models');
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
@@ -209,14 +244,25 @@ export const App: React.FC = () => {
           e.preventDefault();
           void resolveAgentPermission(permissionPrompt.id, false, 'Consentimento fechado pelo usuário.');
         }
-        setIsCommandBarOpen(false);
+        closeCommandBar();
         setIsSettingsModalOpen(false);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [openSettings, toggleSidebar, permissionPrompt, resolveAgentPermission]);
+  }, [openSettings, toggleSidebar, permissionPrompt, resolveAgentPermission, closeCommandBar]);
+
+  useEffect(() => {
+    const handleOpenSettings = () => openSettings('tab-ai-models');
+    const handleToggleSidebar = () => toggleSidebar();
+    window.addEventListener('browser:open-settings', handleOpenSettings);
+    window.addEventListener('browser:toggle-sidebar', handleToggleSidebar);
+    return () => {
+      window.removeEventListener('browser:open-settings', handleOpenSettings);
+      window.removeEventListener('browser:toggle-sidebar', handleToggleSidebar);
+    };
+  }, [openSettings, toggleSidebar]);
 
   // Load and Listen to Profiles
   const loadProfiles = useCallback(async () => {
@@ -281,12 +327,16 @@ export const App: React.FC = () => {
     const unsubLoad = window.electronBrowser.onTabLoading?.((data) => {
       setTabs((prev) => prev.map((t) => (t.id === data.tabId ? { ...t, isLoading: data.isLoading } : t)));
     });
+    const unsubMedia = window.electronBrowser.onTabMediaState?.((data) => {
+      setTabs((prev) => prev.map((t) => (t.id === data.tabId ? { ...t, audible: data.audible, muted: data.muted } : t)));
+    });
 
     return () => {
       unsubTabs?.();
       unsubTab?.();
       unsubSnap?.();
       unsubLoad?.();
+      unsubMedia?.();
     };
   }, []);
 
@@ -365,14 +415,14 @@ export const App: React.FC = () => {
       window.electronBrowser.setOverlayState('settings-modal', isSettingsModalOpen);
     }
     return () => { void window.electronBrowser?.setOverlayState?.('settings-modal', false); };
-  }, [isSettingsModalOpen]);
+  }, [isSettingsModalOpen, agentBusy]);
 
   useEffect(() => {
     if (window.electronBrowser?.setOverlayState) {
-      window.electronBrowser.setOverlayState('command-bar', isCommandBarOpen);
+      void window.electronBrowser.setOverlayState('command-bar', isCommandBarOpen);
     }
     return () => { void window.electronBrowser?.setOverlayState?.('command-bar', false); };
-  }, [isCommandBarOpen]);
+  }, [isCommandBarOpen, agentBusy]);
 
   // Handle Tab clicks
   const handleTabClick = (tabId: string) => {
@@ -390,7 +440,12 @@ export const App: React.FC = () => {
 
   const handleNewTab = () => {
     if (window.electronBrowser?.createTab) {
-      window.electronBrowser.createTab().catch(console.error);
+      void window.electronBrowser.createTab().then((result) => {
+        if (!result.success) showToast('Não foi possível criar a nova aba.');
+      }).catch((error) => {
+        console.error('Failed to create tab:', error);
+        showToast('Não foi possível criar a nova aba.');
+      });
     }
   };
 
@@ -400,27 +455,85 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleNavigate = (url: string) => {
-    if (window.electronBrowser?.navigate) {
-      window.electronBrowser.navigate(url).catch(console.error);
-    }
+  const handleDuplicateTab = (tabId: string) => {
+    void window.electronBrowser?.duplicateTab?.(tabId).catch((error) => showToast(`Não foi possível duplicar a aba: ${String(error)}`));
+  };
+
+  const handlePinTab = (tabId: string, pinned: boolean) => {
+    void window.electronBrowser?.pinTab?.(tabId, pinned).then((result) => {
+      if (result && !result.success) showToast('Não foi possível alterar a fixação da aba.');
+    });
+  };
+
+  const handleMuteTab = (tabId: string, muted: boolean) => {
+    void window.electronBrowser?.muteTab?.(tabId, muted).then((result) => {
+      if (result && !result.success) showToast('Não foi possível alterar o áudio da aba.');
+    });
+  };
+
+  const handleMoveTabToGroup = (tabId: string, groupId: string | null) => {
+    void window.electronBrowser?.moveTabToGroup?.(tabId, groupId).then((result) => {
+      if (result && !result.success) showToast(result.error || 'Não foi possível mover a aba para o grupo.');
+    });
+  };
+
+  const handleOpenWindow = (tabId: string) => {
+    void window.electronBrowser?.openTabInNewWindow?.(tabId).then((result) => {
+      if (result && !result.success) showToast(result.error || 'Não foi possível abrir a aba em uma nova janela.');
+    });
+  };
+
+  const handleCloseOthers = (tabId: string) => {
+    void window.electronBrowser?.closeOtherTabs?.(tabId).then((result) => {
+      if (result && !result.success) showToast(result.error || 'Não foi possível fechar as outras abas.');
+    });
+  };
+
+  const handleCloseRight = (tabId: string) => {
+    void window.electronBrowser?.closeTabsToRight?.(tabId).then((result) => {
+      if (result && !result.success) showToast(result.error || 'Não foi possível fechar as abas à direita.');
+    });
+  };
+
+  const handleCloseSelected = (tabIds: string[]) => {
+    void window.electronBrowser?.closeTabs?.({ tabIds }).then((result) => {
+      if (result && !result.success) showToast(result.error || 'Não foi possível fechar as abas selecionadas.');
+    });
+  };
+
+  const handleSaveTabs = (tabIds: string[]) => {
+    if (typeof window.confirm === 'function' && !window.confirm(`Salvar ${tabIds.length} aba(s) em uma nova pasta de favoritos?`)) return;
+    const selectedTabs = tabs.filter((tab) => tabIds.includes(tab.id)).map((tab) => ({
+      id: tab.id,
+      url: tab.url,
+      title: tab.title,
+      favicon: tab.favicon,
+      private: tab.url.startsWith('private:') || tab.url.startsWith('oyvyo://'),
+    }));
+    void window.electronBrowser?.saveTabsAsBookmarks?.({ tabIds, tabs: selectedTabs, folderTitle: 'Abas salvas' }).then((result) => {
+      if (!result?.success) showToast(result?.error || 'Não foi possível salvar as abas.');
+      else showToast(`${result.omitted ? result.omitted + ' aba(s) omitida(s); ' : ''}${tabIds.length - (result.omitted ?? 0)} aba(s) salvas nos favoritos.`);
+    });
   };
 
   const handleSendMessage = async (text: string) => {
     if (!activeTabId) return;
+    const alreadyBusy = agentBusy;
 
     setMessages((prev) => [
       ...prev,
       { id: `user-${Date.now()}`, role: 'user', content: text, text },
     ]);
 
-    setAgentBusy(true);
+    if (!alreadyBusy) setAgentBusy(true);
     setConnectionStatus('open');
     window.electronBrowser?.setChatOpen?.(true).catch(() => {});
 
     if (window.electronBrowser?.sendChat) {
+      let queuedSteering = false;
       try {
         const res = await window.electronBrowser.sendChat(text);
+        queuedSteering = Boolean(res?.queued);
         if (res && !res.success && res.error) {
           setMessages((prev) => [
             ...prev,
@@ -433,10 +546,72 @@ export const App: React.FC = () => {
           { id: `system-${Date.now()}`, role: 'assistant', content: `Erro ao enviar: ${String(err)}`, text: `Erro ao enviar: ${String(err)}` },
         ]);
       } finally {
-        setAgentBusy(false);
+        if (!queuedSteering) setAgentBusy(false);
       }
     } else {
       setAgentBusy(false);
+    }
+  };
+
+  const createFromCommand = async (url = 'oyvyo://newtab') => {
+    if (commandPendingRef.current) return;
+    const create = window.electronBrowser?.createTab;
+    if (!create) {
+      setCommandError(commandText('command.unavailable'));
+      return;
+    }
+    commandPendingRef.current = true;
+    setCommandPending(true);
+    setCommandError(null);
+    try {
+      const requestId = globalThis.crypto?.randomUUID?.() ?? `command-${Date.now()}-${Math.random()}`;
+      const result = await create(url, { activation: 'foreground', requestId });
+      if (!result?.success) {
+        setCommandError(commandText('command.createFailed'));
+        return;
+      }
+      closeCommandBar();
+    } catch {
+      setCommandError(commandText('command.createFailed'));
+    } finally {
+      commandPendingRef.current = false;
+      setCommandPending(false);
+      if (isCommandBarOpen) requestAnimationFrame(() => commandInputRef.current?.focus());
+    }
+  };
+
+  const runCommandAction = (action: CommandActionId) => {
+    if (commandPendingRef.current) return;
+    if (action === 'new-tab') {
+      void createFromCommand();
+    } else if (action === 'agent-panel') {
+      toggleAgentPanel();
+      closeCommandBar(false);
+    } else {
+      openSettings('tab-ai-models');
+      closeCommandBar(false);
+    }
+  };
+
+  const submitCommand = () => {
+    if (commandPendingRef.current) return;
+    if (selectedCommandAction && matchingActions.includes(selectedCommandAction)) {
+      runCommandAction(selectedCommandAction);
+      return;
+    }
+    const input = resolveCommandInput(commandSearchQuery);
+    if (input.kind === 'blocked') {
+      setCommandError(commandText('command.invalidUrl'));
+    } else if (input.kind === 'blank' || input.kind === 'url') {
+      void createFromCommand(input.kind === 'url' ? input.url : undefined);
+    } else if (!activeTabId) {
+      setCommandError(commandText('command.noTab'));
+    } else {
+      setIsAgentPanelOpen(true);
+      syncLayout(true, agentPanelWidth);
+      void window.electronBrowser?.setChatOpen?.(true).catch(() => {});
+      void handleSendMessage(input.text);
+      closeCommandBar(false);
     }
   };
 
@@ -484,35 +659,33 @@ export const App: React.FC = () => {
           </div>
 
           {/* Command Bar Pill (⌘T) */}
-          <div className="command-pill" onClick={() => setIsCommandBarOpen(true)}>
+          <button type="button" className="command-pill" onClick={openCommandBar} aria-label={commandText('command.open')}>
             <Icon name="sparkles" size={13} />
-            <span>Buscar ou comando...</span>
-            <kbd>⌘T</kbd>
-          </div>
+            <span>{commandText('command.pill')}</span>
+            <kbd>{isMac ? '⌘T' : 'Ctrl+T'}</kbd>
+          </button>
 
-          {/* Pinned Web Apps Grid (Only shown if there are pinned tabs) */}
-          {tabs.filter((t) => t.isPinned).length > 0 && (
+          {/* Pinned Web Apps Grid (shown alongside their entries in the tab list). */}
+          {tabs.filter((tab) => tab.isPinned).length > 0 && (
             <div className="pinned-apps">
-              {tabs
-                .filter((t) => t.isPinned)
-                .map((tab) => (
-                  <div
-                    key={tab.id}
-                    className={`app-icon-tile ${activeTabId === tab.id ? 'active' : ''}`}
-                    title={tab.title || tab.url}
-                    onClick={() => handleTabClick(tab.id)}
-                  >
-                    {tab.favicon ? (
-                      <img src={tab.favicon} alt="" style={{ width: 18, height: 18, borderRadius: 4 }} />
-                    ) : (
-                      <span style={{ fontSize: 12, fontWeight: 600 }}>{(tab.title || tab.url || 'A').charAt(0).toUpperCase()}</span>
-                    )}
-                  </div>
-                ))}
+              {tabs.filter((tab) => tab.isPinned).map((tab) => (
+                <div
+                  key={tab.id}
+                  className={`app-icon-tile ${activeTabId === tab.id ? 'active' : ''}`}
+                  title={tab.title || tab.url}
+                  onClick={() => handleTabClick(tab.id)}
+                >
+                  {tab.favicon ? (
+                    <img src={tab.favicon} alt="" style={{ width: 18, height: 18, borderRadius: 4 }} />
+                  ) : (
+                    <span style={{ fontSize: 12, fontWeight: 600 }}>{(tab.title || tab.url || 'A').charAt(0).toUpperCase()}</span>
+                  )}
+                </div>
+              ))}
             </div>
           )}
 
-          {/* Scrollable Tabs List */}
+          {/* Scrollable tabs list, including the original pinned section. */}
           <TabBar
             tabs={tabs}
             activeTabId={activeTabId}
@@ -520,6 +693,15 @@ export const App: React.FC = () => {
             onTabClose={handleTabClose}
             onNewTab={handleNewTab}
             onReorderTabs={handleReorderTabs}
+            onDuplicateTab={handleDuplicateTab}
+            onPinTab={handlePinTab}
+            onMuteTab={handleMuteTab}
+            onCloseOthers={handleCloseOthers}
+            onCloseRight={handleCloseRight}
+            onCloseSelected={handleCloseSelected}
+            onSaveTabs={handleSaveTabs}
+            onMoveTabToGroup={handleMoveTabToGroup}
+            onOpenWindow={handleOpenWindow}
           />
 
           {/* Spaces Bar Switcher (Real Profile Switcher) */}
@@ -636,68 +818,63 @@ export const App: React.FC = () => {
         {/* ========================================================= */}
 
         {/* Arc Command Bar (⌘T) */}
-        <div
-          className={`command-modal-overlay ${isCommandBarOpen ? 'active' : ''}`}
+        {isCommandBarOpen && <div
+          className="command-modal-overlay active"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setIsCommandBarOpen(false);
+            if (e.target === e.currentTarget) closeCommandBar();
           }}
         >
-          <div className="command-dialog">
+          <div className="command-dialog" role="dialog" aria-modal="true" aria-label={commandText('command.open')}>
             <div className="command-search-head">
               <Icon name="sparkles" size={18} />
               <input
+                ref={commandInputRef}
                 type="text"
                 value={commandSearchQuery}
-                placeholder="Navegar para URL ou comandar o Agente Oyvyo..."
-                onChange={(e) => setCommandSearchQuery(e.target.value)}
+                placeholder={commandText('command.placeholder')}
+                aria-label={commandText('command.placeholder')}
+                onChange={(e) => {
+                  setCommandSearchQuery(e.target.value);
+                  setSelectedCommandAction(null);
+                  setCommandError(null);
+                }}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && commandSearchQuery.trim()) {
-                    handleNavigate(commandSearchQuery.trim());
-                    setIsCommandBarOpen(false);
-                    setCommandSearchQuery('');
+                  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (matchingActions.length) {
+                      const current = selectedCommandAction ? matchingActions.indexOf(selectedCommandAction) : -1;
+                      const next = e.key === 'ArrowDown'
+                        ? (current + 1) % matchingActions.length
+                        : (current < 0 ? matchingActions.length - 1 : current - 1 + matchingActions.length) % matchingActions.length;
+                      setSelectedCommandAction(matchingActions[next]);
+                    }
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    submitCommand();
                   }
                 }}
-                autoFocus
+                disabled={commandPending}
               />
-              <kbd>ESC para fechar</kbd>
+              <kbd>{commandText('command.escape')}</kbd>
             </div>
+            {commandError && <div className="command-error" role="alert">{commandError}</div>}
             <div className="command-results-list">
-              <div
-                className="command-row selected"
-                onClick={() => {
-                  toggleAgentPanel();
-                  setIsCommandBarOpen(false);
-                }}
-              >
-                <Icon name="sparkles" size={14} />
-                <span>Alternar Painel do <strong>Agente Oyvyo</strong></span>
-                <kbd>Painel</kbd>
-              </div>
-              <div
-                className="command-row"
-                onClick={() => {
-                  openSettings('tab-ai-models');
-                  setIsCommandBarOpen(false);
-                }}
-              >
-                <Icon name="settings" size={14} />
-                <span>Abrir <strong>Configurações de IA & Modelos</strong></span>
-                <kbd>⌘,</kbd>
-              </div>
-              <div
-                className="command-row"
-                onClick={() => {
-                  handleNewTab();
-                  setIsCommandBarOpen(false);
-                }}
-              >
-                <Icon name="plus" size={14} />
-                <span>Criar <strong>Nova Aba</strong></span>
-                <kbd>⌘N</kbd>
-              </div>
+              {matchingActions.map((action) => (
+                <button
+                  key={action}
+                  type="button"
+                  className={`command-row ${selectedCommandAction === action ? 'selected' : ''}`}
+                  onClick={() => runCommandAction(action)}
+                  disabled={commandPending}
+                >
+                  <Icon name={action === 'agent-panel' ? 'sparkles' : action === 'settings' ? 'settings' : 'plus'} size={14} />
+                  <span>{commandLabels[action]}</span>
+                  {action === 'settings' && <kbd>{isMac ? '⌘,' : 'Ctrl+,'}</kbd>}
+                </button>
+              ))}
             </div>
           </div>
-        </div>
+        </div>}
 
         {/* Complete Settings Modal Window (⌘,) */}
         <div

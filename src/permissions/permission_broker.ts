@@ -11,7 +11,11 @@ import {
 } from './origin_resolver';
 import { SitePermissionStore } from './permission_store';
 import { permissionDiagnostics } from './permission_diagnostics';
-import { assertSecurityPrerequisites } from '../profiles';
+// Import the leaf module directly so permission consumers do not pull the
+// profiles barrel (which also registers settings IPC and the tab runtime).
+// This keeps the broker side-effect free in isolated IPC tests and startup
+// paths that intentionally mock only the Electron primitives they need.
+import { assertSecurityPrerequisites } from '../profiles/security_prerequisites';
 
 export interface PendingPermissionRequest {
   id: string;

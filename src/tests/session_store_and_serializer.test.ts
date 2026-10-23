@@ -200,4 +200,23 @@ describe('Session Serialization and Atomic Snapshots (Group 4)', () => {
 
     store.close();
   });
+
+  it('restores a closed window as one LIFO record with its active position', async () => {
+    const store = new SessionStore({ storageFactory, profileContext: profileContext1, maxClosedTabs: 2 });
+    await store.initialize();
+    const closed = await store.recordClosedWindow({
+      id: 'win-closed',
+      activeTabIndex: 1,
+      tabs: [
+        { url: 'https://first.example', title: 'First' },
+        { url: 'https://active.example', title: 'Active' },
+        { url: 'about:blank', title: 'Ignored' },
+      ],
+    });
+    expect(closed?.tabs).toHaveLength(2);
+    expect(closed?.activeTabIndex).toBe(1);
+    expect((await store.getRecentlyClosedWindows())[0].id).toBe('win-closed');
+    expect((await store.popRecentlyClosedWindow())?.tabs[1].url).toBe('https://active.example/');
+    store.close();
+  });
 });

@@ -81,3 +81,18 @@ export function isProtectedAuthUrl(urlStr: string | undefined | null): boolean {
     return false;
   }
 }
+
+/**
+ * Google OAuth must be presented in a full browser surface.  A popup created
+ * by an embedded app has no address bar and is classified by Google as an
+ * embedded user-agent (`disallowed_useragent`).
+ */
+export function isGoogleAuthUrl(urlStr: string | undefined | null): boolean {
+  if (!urlStr) return false;
+  try {
+    const host = new URL(urlStr).hostname.toLowerCase();
+    return host === 'accounts.google.com' || host.endsWith('.accounts.google.com');
+  } catch {
+    return false;
+  }
+}

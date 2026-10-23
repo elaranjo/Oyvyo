@@ -78,4 +78,19 @@ export function registerSessionIpc(options: RegisterSessionIpcOptions): void {
     },
     'Reopens the most recently closed tab in the sender profile'
   );
+
+  profileIpcManager.registerProfileScopedHandler<void, { success: boolean; windows: any[] }>(
+    'session-get-recently-closed-windows',
+    async (context) => ({ success: true, windows: await sessionCoordinator.getRecentlyClosedWindows(context) }),
+    'Returns recently closed windows for the sender profile'
+  );
+
+  profileIpcManager.registerProfileScopedHandler<void, { success: boolean; window: any | null }>(
+    'session-reopen-closed-window',
+    async (context) => {
+      const window = await sessionCoordinator.reopenRecentlyClosedWindow(context);
+      return { success: Boolean(window), window };
+    },
+    'Reopens the most recently closed window in the sender profile'
+  );
 }

@@ -44,6 +44,75 @@ export interface SidecarAgentState {
   active_url: string;
   last_action: unknown | null;
   error_message: string | null;
+  help_message?: string | null;
+  suspension_reason?: 'global_action_budget' | 'resource_unavailable' | 'user_requested' | null;
+}
+
+export type SidecarTaskDecision =
+  | { kind: 'action'; action: SidecarAction; expectedOutcome?: string; objectiveRevision: number; profileId: string; tabId: string; pageOrigin: string; observedAtMs: number; observationFingerprint: string; generation: number; latencyMs: number; risk: SidecarActionRisk; permission: SidecarPermissionDecision }
+  | { kind: 'help'; message: string; state: SidecarAgentState }
+  | { kind: 'suspended'; state: SidecarAgentState };
+
+export type SidecarEffectStatus = 'confirmed' | 'not_confirmed' | 'uncertain';
+export type SidecarTaskImpact = 'nonblocking' | 'requires_adaptation' | 'error_or_blocked' | 'uncertain';
+export interface SidecarEffectAssessment {
+  taskId: string;
+  objectiveRevision: number;
+  actionId: string;
+  beforeGeneration: number;
+  afterGeneration: number;
+  effect: SidecarEffectStatus;
+  impact: SidecarTaskImpact;
+  evidence: Array<{ generation: number; source: string; fingerprint: string }>;
+  assessor: 'local_reasoning' | 'external_reasoning' | 'runtime_invalidation';
+  uncertainty?: string;
+}
+export interface SidecarTaskCompletionAssessment {
+  taskId: string;
+  objectiveRevision: number;
+  actionId?: string;
+  generation: number;
+  observationFingerprint: string;
+  completed: boolean;
+  status?: 'complete' | 'pending' | 'uncertain';
+  assessor: 'local_reasoning' | 'external_reasoning';
+  evidence: Array<{ generation: number; source: 'page_observation' | 'visual_reasoning_model'; fingerprint: string }>;
+  quote?: string;
+  explanation: string;
+}
+
+export interface SidecarEffectVerificationLimits {
+  maxCaptureBytes: number;
+  maxPayloadBytes: number;
+  maxCaptureWidth: number;
+  maxCaptureHeight: number;
+  inferenceTimeoutMs: number;
+  stabilizationWindowMs: number;
+}
+
+export const DEFAULT_EFFECT_VERIFICATION_LIMITS: SidecarEffectVerificationLimits = {
+  maxCaptureBytes: 3 * 1024 * 1024,
+  maxPayloadBytes: 5 * 1024 * 1024,
+  maxCaptureWidth: 1920,
+  maxCaptureHeight: 1200,
+  inferenceTimeoutMs: 30_000,
+  stabilizationWindowMs: 800,
+};
+
+export function validateEffectVerificationLimits(
+  limits: SidecarEffectVerificationLimits = DEFAULT_EFFECT_VERIFICATION_LIMITS,
+): SidecarEffectVerificationLimits {
+  const integer = (value: number) => Number.isSafeInteger(value);
+  const base64Payload = Math.ceil(limits.maxCaptureBytes / 3) * 4 + 1024;
+  if (!integer(limits.maxCaptureBytes) || limits.maxCaptureBytes < 64 * 1024 || limits.maxCaptureBytes > 4 * 1024 * 1024 ||
+      !integer(limits.maxPayloadBytes) || limits.maxPayloadBytes < 128 * 1024 || limits.maxPayloadBytes > 6 * 1024 * 1024 || limits.maxPayloadBytes < base64Payload ||
+      !integer(limits.maxCaptureWidth) || limits.maxCaptureWidth < 320 || limits.maxCaptureWidth > 3840 ||
+      !integer(limits.maxCaptureHeight) || limits.maxCaptureHeight < 240 || limits.maxCaptureHeight > 2160 ||
+      !integer(limits.inferenceTimeoutMs) || limits.inferenceTimeoutMs < 1_000 || limits.inferenceTimeoutMs > 90_000 ||
+      !integer(limits.stabilizationWindowMs) || limits.stabilizationWindowMs < 0 || limits.stabilizationWindowMs > 5_000) {
+    throw new Error('Effect verification limits are outside the supported resource bounds');
+  }
+  return { ...limits };
 }
 
 export interface SidecarAction {
@@ -54,11 +123,13 @@ export interface SidecarAction {
   y?: number;
   value?: string;
   thought?: string;
+  effectDependency?: 'independent' | 'requires_previous_effect';
 }
 export type SidecarActionPlanner = {
   provider: 'ollama' | 'anthropic' | 'gemini';
   endpoint?: string;
   model: string;
+  recoveryModel?: string;
 };
 export type SidecarActionRisk = 'read' | 'reversible' | 'mutating' | 'sensitive';
 export type SidecarPermissionDecision = 'deny' | 'allow' | 'ask';
@@ -263,10 +334,14 @@ export class RustSidecarClient {
     return route as IntentRoute;
   }
 
-  async startTask(taskId: string, instruction: string, cloudEnabled: boolean, profileId: string, tabId: string, routeOverride?: IntentRoute, maxSteps = 40, permissionRules: SidecarPermissionRule[] = []): Promise<{ route: string; state: SidecarAgentState }> {
+  async startTask(taskId: string, instruction: string, cloudEnabled: boolean, profileId: string, tabId: string, routeOverride?: IntentRoute, maxSteps = 40, permissionRules: SidecarPermissionRule[] = [], verificationLimits?: SidecarEffectVerificationLimits): Promise<{ route: string; state: SidecarAgentState }> {
     if (!profileId.trim() || !tabId.trim()) throw new Error('Agent tasks require a browser profile and tab');
     if (!this.status.capabilities.includes('agent.task-state')) {
       throw new Error('Rust sidecar does not provide agent.task-state');
+    }
+    const checkedLimits = verificationLimits ? validateEffectVerificationLimits(verificationLimits) : undefined;
+    if (checkedLimits && !this.status.capabilities.includes('agent.effect-verification.v1')) {
+      throw new Error('Rust sidecar does not provide agent.effect-verification.v1');
     }
     const result = await this.request('agent_start', {
       task_id: taskId,
@@ -282,6 +357,14 @@ export class RustSidecarClient {
         decision: rule.decision,
         reason: rule.reason,
       })),
+      ...(checkedLimits ? { verification_limits: {
+        max_capture_bytes: checkedLimits.maxCaptureBytes,
+        max_payload_bytes: checkedLimits.maxPayloadBytes,
+        max_capture_width: checkedLimits.maxCaptureWidth,
+        max_capture_height: checkedLimits.maxCaptureHeight,
+        inference_timeout_ms: checkedLimits.inferenceTimeoutMs,
+        stabilization_window_ms: checkedLimits.stabilizationWindowMs,
+      } } : {}),
     });
     const payload = result?.payload;
     if (result?.type !== 'agent_started' || typeof payload?.route !== 'string' || !this.isAgentState(payload?.state)) {
@@ -344,7 +427,88 @@ export class RustSidecarClient {
     if (result?.type !== 'agent_strategy_accepted') throw new Error('Rust sidecar returned an invalid strategy acknowledgement');
   }
 
-  async observeTask(taskId: string, observation: SidecarObservation): Promise<{ generation: number; acceptedNodes: number }> {
+  async updateTaskObjective(taskId: string, objective: string): Promise<{ objectiveRevision: number; changed: boolean; state: SidecarAgentState }> {
+    this.requireAgentLoop();
+    if (!this.status.capabilities.includes('agent.objective-revision.v1')) {
+      throw new Error('Rust sidecar does not provide agent.objective-revision.v1');
+    }
+    if (!objective.trim() || Buffer.byteLength(objective, 'utf8') > 16 * 1024) {
+      throw new Error('Agent objective must contain 1..=16384 UTF-8 bytes');
+    }
+    const result = await this.request('agent_update_objective', { task_id: taskId, objective });
+    if (result?.type === 'agent_rejected') throw new Error(result.payload?.message ?? 'Rust rejected the task objective update');
+    const payload = result?.payload;
+    if (result?.type !== 'agent_objective_updated' ||
+        !Number.isSafeInteger(payload?.objective_revision) || payload.objective_revision < 1 ||
+        typeof payload.changed !== 'boolean' || !this.isAgentState(payload.state)) {
+      throw new Error('Rust sidecar returned an invalid objective-update acknowledgement');
+    }
+    return { objectiveRevision: payload.objective_revision, changed: payload.changed, state: payload.state };
+  }
+
+  async pauseTask(taskId: string, reason: string): Promise<SidecarAgentState> {
+    this.requireAgentLoop();
+    const result = await this.request('agent_pause', { task_id: taskId, reason });
+    if (result?.type === 'agent_rejected') throw new Error(result.payload?.message ?? 'Rust could not pause the task');
+    if (result?.type !== 'agent_action_result_accepted' || !this.isAgentState(result?.payload?.state)) {
+      throw new Error('Rust sidecar returned an invalid task-pause acknowledgement');
+    }
+    return result.payload.state;
+  }
+
+  async recordTaskIntervention(taskId: string, source: 'human' | 'unknown', effect: 'changed' | 'unchanged'): Promise<SidecarAgentState> {
+    this.requireAgentLoop();
+    const result = await this.request('agent_intervention', { task_id: taskId, source, effect });
+    if (result?.type === 'agent_rejected') throw new Error(result.payload?.message ?? 'Rust could not record the intervention');
+    if (result?.type !== 'agent_action_result_accepted' || !this.isAgentState(result?.payload?.state)) {
+      throw new Error('Rust sidecar returned an invalid intervention acknowledgement');
+    }
+    return result.payload.state;
+  }
+
+  async requestTaskHelp(taskId: string, message: string): Promise<{ message: string; state: SidecarAgentState }> {
+    this.requireAgentLoop();
+    const result = await this.request('agent_request_help', { task_id: taskId, message });
+    if (result?.type === 'agent_rejected') throw new Error(result.payload?.message ?? 'Rust could not request task assistance');
+    if (result?.type !== 'agent_help_required' || typeof result.payload?.message !== 'string' || !this.isAgentState(result?.payload?.state)) {
+      throw new Error('Rust sidecar returned an invalid help request');
+    }
+    return { message: result.payload.message, state: result.payload.state };
+  }
+
+  async resumeTask(
+    taskId: string,
+    scope: { profileId: string; tabId: string },
+    additionalSteps = 1_000,
+  ): Promise<{ state: SidecarAgentState; objectiveRevision: number; observationGeneration: number }> {
+    this.requireAgentLoop();
+    if (!this.status.capabilities.includes('agent.task-suspension.v1')) {
+      throw new Error('Rust sidecar does not provide agent.task-suspension.v1');
+    }
+    if (!Number.isSafeInteger(additionalSteps) || additionalSteps < 1 || additionalSteps > 1_000) {
+      throw new Error('Resume step extension must be within 1..=1000');
+    }
+    const result = await this.request('agent_resume', {
+      task_id: taskId,
+      profile_id: scope.profileId,
+      tab_id: scope.tabId,
+      additional_steps: additionalSteps,
+    });
+    if (result?.type === 'agent_rejected') throw new Error(result.payload?.message ?? 'Rust rejected task resumption');
+    const payload = result?.payload;
+    if (result?.type !== 'agent_resumed' || !this.isAgentState(payload?.state) ||
+        payload.state.status !== 'Planning' || !Number.isSafeInteger(payload.objective_revision) || payload.objective_revision < 1 ||
+        !Number.isSafeInteger(payload.observation_generation) || payload.observation_generation < 0) {
+      throw new Error('Rust sidecar returned an invalid task-resumption acknowledgement');
+    }
+    return {
+      state: payload.state,
+      objectiveRevision: payload.objective_revision,
+      observationGeneration: payload.observation_generation,
+    };
+  }
+
+  async observeTask(taskId: string, observation: SidecarObservation): Promise<{ generation: number; acceptedNodes: number; observationFingerprint: string; observedAtMs: number }> {
     this.requireAgentLoop();
     const nodes = observation.nodes.map((node: any) => ({ target_id: node.targetId, node_id: node.nodeId,
       role: node.role, name: node.name ?? null, description: node.description ?? null,
@@ -357,35 +521,61 @@ export class RustSidecarClient {
       fields: observation.fields, nodes });
     if (result?.type === 'agent_rejected') throw new Error(result.payload?.message ?? 'Rust rejected the page observation');
     const payload = result?.payload;
-    if (result?.type !== 'agent_observed' || payload.generation !== observation.generation || !Number.isSafeInteger(payload.accepted_nodes)) {
+    if (result?.type !== 'agent_observed' || payload.generation !== observation.generation || !Number.isSafeInteger(payload.accepted_nodes) ||
+        typeof payload.observation_fingerprint !== 'string' || !/^[a-f\d]{64}$/i.test(payload.observation_fingerprint) ||
+        !Number.isSafeInteger(payload.observed_at_ms)) {
       throw new Error('Rust sidecar returned an invalid observation acknowledgement');
     }
-    return { generation: payload.generation, acceptedNodes: payload.accepted_nodes };
+    return { generation: payload.generation, acceptedNodes: payload.accepted_nodes,
+      observationFingerprint: payload.observation_fingerprint, observedAtMs: payload.observed_at_ms };
   }
 
-  async nextTaskAction(taskId: string, scope: Pick<SidecarObservation, 'profileId' | 'tabId'>, actionPlanner?: SidecarActionPlanner): Promise<{ action: SidecarAction; profileId: string; tabId: string; pageOrigin: string; observedAtMs: number; observationFingerprint: string; generation: number; latencyMs: number; risk: SidecarActionRisk; permission: SidecarPermissionDecision }> {
+  async nextTaskAction(taskId: string, scope: Pick<SidecarObservation, 'profileId' | 'tabId'>, actionPlanner?: SidecarActionPlanner, timeoutMs = INFERENCE_TIMEOUT_MS): Promise<SidecarTaskDecision> {
     this.requireAgentLoop();
     if (actionPlanner && !this.status.capabilities.includes('providers.action-planning')) {
       throw new Error('Rust sidecar does not provide providers.action-planning');
     }
     const result = await this.request('agent_next_action', {
       task_id: taskId,
-      ...(actionPlanner ? { action_planner: actionPlanner } : {}),
-    }, INFERENCE_TIMEOUT_MS);
+      ...(actionPlanner ? { action_planner: {
+        provider: actionPlanner.provider,
+        endpoint: actionPlanner.endpoint,
+        model: actionPlanner.model,
+        ...(actionPlanner.recoveryModel ? { recovery_model: actionPlanner.recoveryModel } : {}),
+      } } : {}),
+    }, timeoutMs);
+    if (result?.type === 'agent_help_required') {
+      if (typeof result.payload?.message !== 'string' || !this.isAgentState(result.payload?.state) || result.payload.state.status !== 'WaitingForHelp') {
+        throw new Error('Rust sidecar returned an invalid recovery-help state');
+      }
+      return { kind: 'help', message: result.payload.message, state: result.payload.state };
+    }
+    if (result?.type === 'agent_suspended') {
+      if (!this.isAgentState(result.payload?.state) || result.payload.state.status !== 'Suspended' ||
+          !result.payload.state.suspension_reason) {
+        throw new Error('Rust sidecar returned an invalid task-suspension state');
+      }
+      return { kind: 'suspended', state: result.payload.state };
+    }
     if (result?.type === 'agent_rejected') throw new Error(result.payload?.message ?? 'Rust could not choose a browser action');
     const payload = result?.payload;
     const raw = payload?.action;
     if (result?.type !== 'agent_action' || payload.profile_id !== scope.profileId || payload.tab_id !== scope.tabId ||
         typeof payload.page_origin !== 'string' || !Number.isSafeInteger(payload.observed_at_ms) ||
         typeof payload.observation_fingerprint !== 'string' || !/^[a-f\d]{64}$/i.test(payload.observation_fingerprint) ||
+        !Number.isSafeInteger(payload.objective_revision) || payload.objective_revision < 1 ||
         !raw || typeof raw.action_id !== 'string' || typeof raw.action_type !== 'string' ||
+        (raw.effect_dependency !== undefined && !['independent', 'requires_previous_effect'].includes(raw.effect_dependency)) ||
         !Number.isSafeInteger(payload.generation) || !Number.isSafeInteger(payload.latency_ms) ||
         !['read', 'reversible', 'mutating', 'sensitive'].includes(payload.risk) ||
         !['deny', 'allow', 'ask'].includes(payload.permission)) {
       throw new Error('Rust sidecar returned an invalid browser action');
     }
-    return { action: { actionId: raw.action_id, actionType: raw.action_type, targetId: raw.target_id ?? undefined,
-      x: raw.x ?? undefined, y: raw.y ?? undefined, value: raw.value ?? undefined, thought: raw.thought ?? undefined },
+    return { kind: 'action', action: { actionId: raw.action_id, actionType: raw.action_type, targetId: raw.target_id ?? undefined,
+      x: raw.x ?? undefined, y: raw.y ?? undefined, value: raw.value ?? undefined, thought: raw.thought ?? undefined,
+      effectDependency: raw.effect_dependency ?? undefined },
+      expectedOutcome: typeof payload.expected_outcome === 'string' ? payload.expected_outcome : undefined,
+      objectiveRevision: payload.objective_revision,
       profileId: payload.profile_id, tabId: payload.tab_id,
       pageOrigin: payload.page_origin, observedAtMs: payload.observed_at_ms, observationFingerprint: payload.observation_fingerprint,
       generation: payload.generation, latencyMs: payload.latency_ms, risk: payload.risk, permission: payload.permission };
@@ -411,17 +601,97 @@ export class RustSidecarClient {
     return result.payload.state;
   }
 
-  async recordTaskActionResult(taskId: string, generation: number, action: SidecarAction, summary: string, url: string, success: boolean): Promise<SidecarAgentState> {
+  async recordTaskActionResult(taskId: string, generation: number, action: SidecarAction, summary: string, url: string, success: boolean,
+    executionStatus?: 'dispatched' | 'succeeded' | 'failed' | 'unknown'): Promise<SidecarAgentState> {
     this.requireAgentLoop();
     const result = await this.request('agent_action_result', { task_id: taskId, generation,
       action: { action_id: action.actionId, action_type: action.actionType, target_id: action.targetId ?? null,
         x: action.x ?? null, y: action.y ?? null, value: action.value ?? null, thought: action.thought ?? null },
-      summary, url, success });
+      summary, url, success, ...(executionStatus ? { execution_status: executionStatus } : {}) });
     if (result?.type === 'agent_rejected') throw new Error(result.payload?.message ?? 'Rust rejected the action result');
     if (result?.type !== 'agent_action_result_accepted' || !this.isAgentState(result?.payload?.state)) {
       throw new Error('Rust sidecar returned an invalid action-result acknowledgement');
     }
     return result.payload.state;
+  }
+
+  async assessTaskEffect(assessment: SidecarEffectAssessment): Promise<SidecarAgentState> {
+    this.requireAgentLoop();
+    if (!this.status.capabilities.includes('agent.effect-verification.v1')) {
+      throw new Error('Rust sidecar does not provide agent.effect-verification.v1');
+    }
+    const result = await this.request('agent_effect_assessment', {
+      task_id: assessment.taskId,
+      assessment: {
+        task_id: assessment.taskId,
+        objective_revision: assessment.objectiveRevision,
+        action_id: assessment.actionId,
+        before_generation: assessment.beforeGeneration,
+        after_generation: assessment.afterGeneration,
+        effect: assessment.effect,
+        impact: assessment.impact,
+        evidence: assessment.evidence.map((item) => ({ generation: item.generation, source: item.source, fingerprint: item.fingerprint })),
+        assessor: assessment.assessor,
+        uncertainty: assessment.uncertainty ?? null,
+      },
+    });
+    if (result?.type === 'agent_rejected') throw new Error(result.payload?.message ?? 'Rust rejected the effect assessment');
+    if (result?.type !== 'agent_effect_assessment_accepted' || !this.isAgentState(result?.payload?.state)) {
+      throw new Error('Rust sidecar returned an invalid effect-assessment acknowledgement');
+    }
+    return result.payload.state;
+  }
+
+  async assessTaskCompletion(assessment: SidecarTaskCompletionAssessment): Promise<{
+    completed: boolean;
+    status: 'complete' | 'pending' | 'uncertain';
+    state: SidecarAgentState;
+  }> {
+    this.requireAgentLoop();
+    const supportsV1 = this.status.capabilities.includes('agent.completion-assessment.v1');
+    const supportsV2 = this.status.capabilities.includes('agent.completion-assessment.v2');
+    if (!supportsV1 && !supportsV2) {
+      throw new Error('Rust sidecar does not provide agent.completion-assessment.v1');
+    }
+    if (!assessment.actionId && !supportsV2) {
+      throw new Error('Rust sidecar does not provide proactive agent.completion-assessment.v2');
+    }
+    const completionStatus = assessment.status ?? (assessment.completed ? 'complete' : 'pending');
+    if ((completionStatus === 'complete') !== assessment.completed) {
+      throw new Error('Completion status disagrees with the completed flag');
+    }
+    const wireAssessment: Record<string, unknown> = {
+      task_id: assessment.taskId,
+      objective_revision: assessment.objectiveRevision,
+      action_id: assessment.actionId ?? null,
+      generation: assessment.generation,
+      observation_fingerprint: assessment.observationFingerprint,
+      completed: assessment.completed,
+      assessor: assessment.assessor,
+      evidence: assessment.evidence.map((item) => ({ generation: item.generation, source: item.source, fingerprint: item.fingerprint })),
+      quote: assessment.quote ?? null,
+      explanation: assessment.explanation,
+    };
+    if (supportsV2) wireAssessment.status = completionStatus;
+    const result = await this.request('agent_completion_assessment', {
+      task_id: assessment.taskId,
+      assessment: wireAssessment,
+    });
+    if (result?.type === 'agent_rejected') throw new Error(result.payload?.message ?? 'Rust rejected the completion assessment');
+    if (result?.type !== 'agent_completion_assessed' || typeof result.payload?.completed !== 'boolean' || !this.isAgentState(result.payload?.state)) {
+      throw new Error('Rust sidecar returned an invalid completion-assessment acknowledgement');
+    }
+    const status = result.payload?.status;
+    if (supportsV2 && !['complete', 'pending', 'uncertain'].includes(status)) {
+      throw new Error('Rust sidecar returned an invalid proactive completion status');
+    }
+    return {
+      completed: result.payload.completed,
+      status: status === 'complete' || status === 'pending' || status === 'uncertain'
+        ? status
+        : result.payload.completed ? 'complete' : 'pending',
+      state: result.payload.state
+    };
   }
 
   async cancelTask(taskId: string, reason?: string): Promise<SidecarAgentState> {
@@ -503,7 +773,7 @@ export class RustSidecarClient {
     provider: 'ollama' | 'anthropic' | 'gemini',
     model: string,
     messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
-    options: { endpoint?: string; schema?: Record<string, unknown> } = {},
+    options: { endpoint?: string; schema?: Record<string, unknown>; timeoutMs?: number } = {},
   ): Promise<string> {
     if (!this.status.capabilities.includes('providers.macro-planning')) {
       throw new Error('Rust sidecar does not provide macro-planning adapters');
@@ -514,13 +784,80 @@ export class RustSidecarClient {
       model,
       messages,
       schema: options.schema,
-    }, 50_000);
+    }, options.timeoutMs ?? 90_000);
     if (result?.type === 'model_failed') throw new Error(result.payload?.message ?? 'Macro-planning provider failed');
     const text = result?.payload?.text;
     if (result?.type !== 'macro_plan_output' || result.payload?.provider !== provider || result.payload?.model !== model || typeof text !== 'string' || !text.trim()) {
       throw new Error('Rust sidecar returned an invalid macro-planning response');
     }
     return text;
+  }
+
+  async assessWithProviderVision(
+    provider: 'ollama' | 'anthropic' | 'gemini',
+    model: string,
+    provenance: {
+      taskId: string;
+      profileId: string;
+      tabId: string;
+      objectiveRevision: number;
+      actionId: string;
+      generation: number;
+      beforeGeneration?: number;
+      beforeFingerprint?: string;
+    },
+    prompt: string,
+    imageBase64: string,
+    options: { endpoint?: string; schema?: Record<string, unknown>; timeoutMs?: number; beforeImageBase64?: string } = {},
+  ): Promise<string> {
+    if (!this.status.capabilities.includes('providers.vision-assessment.v2')) {
+      throw new Error('Rust sidecar does not provide providers.vision-assessment.v2');
+    }
+    const timeoutMs = options.timeoutMs ?? 30_000;
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1_000 || timeoutMs > 90_000 ||
+        !Number.isSafeInteger(provenance.objectiveRevision) || provenance.objectiveRevision < 1 ||
+        !Number.isSafeInteger(provenance.generation) || provenance.generation < 1 ||
+        !model.trim() || !provenance.taskId.trim() || !provenance.profileId.trim() || !provenance.tabId.trim() || !provenance.actionId.trim() || !prompt.trim() ||
+        Buffer.byteLength(imageBase64, 'base64') > 4 * 1024 * 1024 ||
+        (options.beforeImageBase64 !== undefined &&
+          (Buffer.byteLength(options.beforeImageBase64, 'base64') > 4 * 1024 * 1024 ||
+            Buffer.byteLength(options.beforeImageBase64, 'utf8') + Buffer.byteLength(imageBase64, 'utf8') + Buffer.byteLength(prompt, 'utf8') > 5 * 1024 * 1024 ||
+            !Number.isSafeInteger(provenance.beforeGeneration) || (provenance.beforeGeneration ?? 0) < 1 ||
+            !/^[a-f\d]{64}$/i.test(provenance.beforeFingerprint ?? ''))) ||
+        (options.beforeImageBase64 === undefined && (provenance.beforeGeneration !== undefined || provenance.beforeFingerprint !== undefined))) {
+      throw new Error('Provider vision assessment exceeds its provenance or resource bounds');
+    }
+    const result = await this.request('provider_vision_assessment', {
+      provider,
+      endpoint: options.endpoint,
+      model,
+      task_id: provenance.taskId,
+      profile_id: provenance.profileId,
+      tab_id: provenance.tabId,
+      objective_revision: provenance.objectiveRevision,
+      action_id: provenance.actionId,
+      generation: provenance.generation,
+      before_generation: provenance.beforeGeneration,
+      before_fingerprint: provenance.beforeFingerprint,
+      prompt,
+      image_base64: imageBase64,
+      before_image_base64: options.beforeImageBase64,
+      schema: options.schema,
+      timeout_ms: timeoutMs,
+    }, timeoutMs + 1_000);
+    if (result?.type === 'model_failed') throw new Error(result.payload?.message ?? 'External vision assessment failed');
+    const payload = result?.payload;
+    if (result?.type !== 'provider_vision_assessment_output' || payload.provider !== provider ||
+        payload.model !== model || payload.task_id !== provenance.taskId ||
+        payload.profile_id !== provenance.profileId || payload.tab_id !== provenance.tabId ||
+        payload.objective_revision !== provenance.objectiveRevision || payload.action_id !== provenance.actionId ||
+        payload.generation !== provenance.generation ||
+        payload.before_generation !== (provenance.beforeGeneration ?? null) ||
+        payload.before_fingerprint !== (provenance.beforeFingerprint ?? null) ||
+        typeof payload.text !== 'string' || !payload.text.trim()) {
+      throw new Error('Rust sidecar returned a stale or invalid external vision assessment');
+    }
+    return payload.text;
   }
 
   async listProviderModels(

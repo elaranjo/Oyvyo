@@ -6,11 +6,7 @@ const {
   return {
     mockMainWindow: {
       webContents: { send: vi.fn(), on: vi.fn() },
-      addBrowserView: vi.fn(),
-      removeBrowserView: vi.fn(),
-      setTopBrowserView: vi.fn(),
-      setBrowserView: vi.fn(),
-      getBrowserView: vi.fn(() => null),
+      contentView: { addChildView: vi.fn(), removeChildView: vi.fn() },
       getContentBounds: vi.fn(() => ({ x: 0, y: 0, width: 1200, height: 800 })),
       isDestroyed: vi.fn(() => false),
     },
@@ -18,7 +14,7 @@ const {
 });
 
 vi.mock('electron', () => {
-  class MockBrowserView {
+  class MockWebContentsView {
     webContents: any;
     setBounds = vi.fn();
     constructor() {
@@ -59,7 +55,7 @@ vi.mock('electron', () => {
   }
 
   return {
-    BrowserView: MockBrowserView,
+    WebContentsView: MockWebContentsView,
     BrowserWindow: vi.fn(),
     session: {
       defaultSession: { protocol: { handle: vi.fn() } },
@@ -71,9 +67,9 @@ vi.mock('electron', () => {
       commandLine: { appendSwitch: vi.fn() },
     },
     safeStorage: {
-      isEncryptionAvailable: vi.fn(() => false),
-      encryptString: vi.fn(() => ({ toString: () => 'cipher' })),
-      decryptString: vi.fn(),
+      isAsyncEncryptionAvailable: vi.fn(async () => false),
+      encryptStringAsync: vi.fn(async () => Buffer.from('cipher')),
+      decryptStringAsync: vi.fn(async () => ({ result: 'cipher', shouldReEncrypt: false })),
     },
   };
 });

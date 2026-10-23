@@ -8,11 +8,13 @@ import {
   RECENTLY_CLOSED_STORE_KIND,
   SESSION_STORE_KIND,
   type ClosedTabRecord,
+  type ClosedWindowRecord,
   type RecentlyClosedData,
   type SerializableWindow,
   type SessionSnapshot,
   validateRecentlyClosedData,
   validateSessionSnapshot,
+  migrateSessionSnapshot,
 } from './types';
 import fs from 'fs';
 import { createHash } from 'crypto';
@@ -34,8 +36,7 @@ export function registerSessionStoreManifests(): void {
         }
       },
       migrate: async (fromVersion: number, data: unknown) => {
-        if (fromVersion === 1) return data;
-        return data;
+        return fromVersion < CURRENT_SESSION_SCHEMA_VERSION ? migrateSessionSnapshot(data) : data;
       },
     });
   }
@@ -55,7 +56,9 @@ export function registerSessionStoreManifests(): void {
         }
       },
       migrate: async (fromVersion: number, data: unknown) => {
-        if (fromVersion === 1) return data;
+        if (fromVersion < CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION && data && typeof data === 'object') {
+          return { ...(data as object), schemaVersion: CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION };
+        }
         return data;
       },
     });
@@ -114,7 +117,7 @@ export class SessionStore {
     try {
       const stored = await this.sessionHandle.read();
       if (stored) {
-        legacySnapshot = validateSessionSnapshot(stored);
+        legacySnapshot = migrateSessionSnapshot(stored);
       }
     } catch {
       this.isUncleanShutdownDetected = true;
@@ -124,7 +127,7 @@ export class SessionStore {
       try {
         const stored = await this.persistence.read(this.profileContext.id, 'session');
         if (stored) {
-          selectedSnapshot = validateSessionSnapshot(stored.data);
+          selectedSnapshot = migrateSessionSnapshot(stored.data);
           if (selectedSnapshot.profileId !== this.profileContext.id) throw new Error('SQLite session belongs to a different profile');
         }
         else if (legacySnapshot) {
@@ -146,7 +149,7 @@ export class SessionStore {
     try {
       const storedClosed = await this.recentlyClosedHandle.read();
       if (storedClosed) {
-        legacyRecentlyClosed = validateRecentlyClosedData(storedClosed);
+        legacyRecentlyClosed = validateRecentlyClosedData({ ...storedClosed, schemaVersion: CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION });
       }
     } catch {
       legacyRecentlyClosed = null;
@@ -156,7 +159,7 @@ export class SessionStore {
       try {
         const stored = await this.persistence.read(this.profileContext.id, 'recently_closed');
         if (stored) {
-          selectedRecentlyClosed = validateRecentlyClosedData(stored.data);
+          selectedRecentlyClosed = validateRecentlyClosedData({ ...stored.data as any, schemaVersion: CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION });
           if (selectedRecentlyClosed.profileId && selectedRecentlyClosed.profileId !== this.profileContext.id) {
             throw new Error('SQLite recently-closed list belongs to a different profile');
           }
@@ -230,15 +233,29 @@ export class SessionStore {
     if (this.isClosed || !this.sessionHandle) return;
 
     // Sanitize URLs in windows
-    const sanitizedWindows: SerializableWindow[] = windows.map((w) => ({
-      ...w,
-      tabs: w.tabs
+    const sanitizedWindows: SerializableWindow[] = windows.map((w) => {
+      const tabs = w.tabs
         .filter((t) => isEligibleForHistory(t.url, this.profileContext.partition))
         .map((t) => ({
           ...t,
           url: canonicalizeUrl(t.url, { stripFragment: false }) || t.url,
-        })),
-    }));
+          muted: Boolean(t.muted),
+        }));
+      const visibleIds = new Set(tabs.map((tab) => tab.id));
+      const groups = Array.isArray(w.groups)
+        ? w.groups
+          .map((group) => ({ ...group, orderedMemberIds: group.orderedMemberIds.filter((id) => visibleIds.has(id)) }))
+          .filter((group) => group.orderedMemberIds.length > 0)
+        : undefined;
+      return {
+        ...w,
+        tabs,
+        groups,
+        mruTabIds: Array.isArray(w.mruTabIds) ? w.mruTabIds.filter((id) => visibleIds.has(id)) : undefined,
+        activeTabIndex: tabs.length ? Math.min(w.activeTabIndex, tabs.length - 1) : 0,
+        closingPolicy: w.closingPolicy ?? 'new-tab',
+      };
+    }).filter((window) => window.tabs.length > 0);
 
     const snapshot: SessionSnapshot = {
       schemaVersion: CURRENT_SESSION_SCHEMA_VERSION,
@@ -248,8 +265,12 @@ export class SessionStore {
       cleanExit,
     };
 
-    this.inMemorySnapshot = snapshot;
-    await this.writeStore('session', CURRENT_SESSION_SCHEMA_VERSION, snapshot);
+    // Validate before changing the in-memory pointer so a malformed or
+    // partially written snapshot cannot become the next recovery source.
+    const validated = migrateSessionSnapshot(snapshot);
+
+    this.inMemorySnapshot = validated;
+    await this.writeStore('session', CURRENT_SESSION_SCHEMA_VERSION, validated);
   }
 
   public async getLatestSnapshot(): Promise<SessionSnapshot | null> {
@@ -263,16 +284,13 @@ export class SessionStore {
   /**
    * Records a closed tab into recently-closed list.
    */
-  public async recordClosedTab(tab: { url: string; title: string; favicon?: string; partition?: string }): Promise<ClosedTabRecord | null> {
+  public async recordClosedTab(tab: { url: string; title: string; favicon?: string; partition?: string; pinned?: boolean; groupId?: string; windowId?: string; muted?: boolean }): Promise<ClosedTabRecord | null> {
     if (this.isClosed) return null;
 
     const partition = tab.partition || this.profileContext.partition;
     if (!isEligibleForHistory(tab.url, partition)) {
       return null;
     }
-
-    const canonical = canonicalizeUrl(tab.url, { stripFragment: false });
-    if (!canonical) return null;
 
     if (!this.inMemoryRecentlyClosed) {
       this.inMemoryRecentlyClosed = {
@@ -283,13 +301,8 @@ export class SessionStore {
       };
     }
 
-    const record: ClosedTabRecord = {
-      id: `closed-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
-      url: canonical,
-      title: tab.title || 'Untitled',
-      favicon: tab.favicon,
-      closedAt: Date.now(),
-    };
+    const record = this.prepareClosedTabRecord(tab);
+    if (!record) return null;
 
     this.inMemoryRecentlyClosed.tabs.unshift(record);
 
@@ -301,6 +314,27 @@ export class SessionStore {
     await this.writeStore('recently_closed', CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION, this.inMemoryRecentlyClosed);
 
     return record;
+  }
+
+  public async recordClosedWindow(window: { id: string; tabs: Array<{ url: string; title: string; favicon?: string; partition?: string; pinned?: boolean; groupId?: string; muted?: boolean }>; activeTabIndex: number }): Promise<ClosedWindowRecord | null> {
+    if (this.isClosed || this.profileContext.partition.startsWith('private')) return null;
+    const prepared = window.tabs.map((tab, index) => ({ index, record: this.prepareClosedTabRecord(tab) })).filter((entry): entry is { index: number; record: ClosedTabRecord } => Boolean(entry.record));
+    const records = prepared.map((entry) => entry.record);
+    if (records.length === 0) return null;
+    const activeOriginalIndex = Math.max(0, Math.min(window.activeTabIndex, Math.max(0, window.tabs.length - 1)));
+    const activeTabIndex = Math.max(0, prepared.findIndex((entry) => entry.index === activeOriginalIndex));
+    const closedWindow: ClosedWindowRecord = {
+      id: window.id,
+      tabs: records,
+      activeTabIndex,
+      closedAt: Date.now(),
+    };
+    if (!this.inMemoryRecentlyClosed) {
+      this.inMemoryRecentlyClosed = { schemaVersion: CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION, profileId: this.profileContext.id, tabs: [], windows: [], maxEntries: this.maxClosedTabs };
+    }
+    this.inMemoryRecentlyClosed.windows = [closedWindow, ...(this.inMemoryRecentlyClosed.windows ?? [])].slice(0, this.maxClosedTabs);
+    await this.writeStore('recently_closed', CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION, this.inMemoryRecentlyClosed);
+    return closedWindow;
   }
 
   /**
@@ -324,6 +358,17 @@ export class SessionStore {
     return this.getRecentlyClosedTabs();
   }
 
+  public getRecentlyClosedWindows(): ClosedWindowRecord[] {
+    return this.inMemoryRecentlyClosed?.windows ? JSON.parse(JSON.stringify(this.inMemoryRecentlyClosed.windows)) : [];
+  }
+
+  public async popRecentlyClosedWindow(): Promise<ClosedWindowRecord | null> {
+    if (this.isClosed || !this.inMemoryRecentlyClosed?.windows?.length) return null;
+    const window = this.inMemoryRecentlyClosed.windows.shift() ?? null;
+    await this.writeStore('recently_closed', CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION, this.inMemoryRecentlyClosed);
+    return window;
+  }
+
   public async removeClosedTab(id: string): Promise<ClosedTabRecord | null> {
     if (this.isClosed || !this.inMemoryRecentlyClosed) return null;
     const index = this.inMemoryRecentlyClosed.tabs.findIndex((t) => t.id === id);
@@ -341,6 +386,7 @@ export class SessionStore {
     if (this.isClosed) return;
     if (this.inMemoryRecentlyClosed) {
       this.inMemoryRecentlyClosed.tabs = [];
+      this.inMemoryRecentlyClosed.windows = [];
       await this.writeStore('recently_closed', CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION, this.inMemoryRecentlyClosed);
     }
   }
@@ -368,6 +414,24 @@ export class SessionStore {
     }
     const handle = kind === 'session' ? this.sessionHandle : this.recentlyClosedHandle;
     if (handle) await handle.write(data as any);
+  }
+
+  private prepareClosedTabRecord(tab: { url: string; title: string; favicon?: string; partition?: string; pinned?: boolean; groupId?: string; windowId?: string; muted?: boolean }): ClosedTabRecord | null {
+    const partition = tab.partition || this.profileContext.partition;
+    if (!isEligibleForHistory(tab.url, partition)) return null;
+    const canonical = canonicalizeUrl(tab.url, { stripFragment: false });
+    if (!canonical) return null;
+    return {
+      id: `closed-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
+      url: canonical,
+      title: tab.title || 'Untitled',
+      favicon: tab.favicon,
+      closedAt: Date.now(),
+      pinned: Boolean(tab.pinned),
+      groupId: tab.groupId,
+      windowId: tab.windowId,
+      muted: Boolean(tab.muted),
+    };
   }
 
   private backupLegacyStore(storeKind: string): void {

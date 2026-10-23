@@ -1,6 +1,7 @@
 use crate::types::AgentActionCommand;
 use rusqlite::{params, Connection, Result as SqlResult};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 
 /// Camada L1: Memória de Trabalho em RAM (Curto Prazo)
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -25,6 +26,52 @@ pub struct ActionProvenance {
     pub resulting_origin: String,
 }
 
+/// A privacy-minimized, completed task episode. Objective tokens are digests,
+/// while outcomes contain only action classes and coarse observed effects.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct VerifiedExperience {
+    pub action_outcomes: Vec<ExperienceOutcome>,
+    pub domain_hint: String,
+    pub evidence_sha256: String,
+    pub source: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ExperienceOutcome {
+    pub action_type: String,
+    pub effect: String,
+    pub source: String,
+}
+
+fn recovery_behavior(outcomes: &[ExperienceOutcome]) -> Vec<(String, String)> {
+    let relevant = outcomes
+        .iter()
+        .filter(|outcome| outcome.action_type != "finish" && outcome.effect != "confirmed")
+        .collect::<Vec<_>>();
+    relevant
+        .iter()
+        .skip(relevant.len().saturating_sub(8))
+        .map(|outcome| (outcome.action_type.clone(), outcome.effect.clone()))
+        .collect()
+}
+
+fn ordered_behavior_similarity(left: &[(String, String)], right: &[(String, String)]) -> f32 {
+    if left.is_empty() || right.is_empty() {
+        return 0.0;
+    }
+    let mut lcs = vec![vec![0usize; right.len() + 1]; left.len() + 1];
+    for (left_index, left_item) in left.iter().enumerate() {
+        for (right_index, right_item) in right.iter().enumerate() {
+            lcs[left_index + 1][right_index + 1] = if left_item == right_item {
+                lcs[left_index][right_index] + 1
+            } else {
+                lcs[left_index][right_index + 1].max(lcs[left_index + 1][right_index])
+            };
+        }
+    }
+    lcs[left.len()][right.len()] as f32 / left.len().max(right.len()) as f32
+}
+
 pub struct WorkingMemoryL1 {
     records: Vec<StepMemoryRecord>,
     max_capacity: usize,
@@ -47,6 +94,14 @@ impl WorkingMemoryL1 {
 
     pub fn get_history(&self) -> &[StepMemoryRecord] {
         &self.records
+    }
+
+    pub fn append_latest_result_assessment(&mut self, assessment: &str) {
+        if let Some(record) = self.records.last_mut() {
+            record
+                .result_summary
+                .push_str(&format!("; expected_effect_assessment={assessment}"));
+        }
     }
 
     pub fn clear(&mut self) {
@@ -83,6 +138,20 @@ impl SessionMemoryL2 {
                 url TEXT NOT NULL,
                 title TEXT,
                 summary TEXT,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )",
+            [],
+        )?;
+        self.conn.execute(
+            "CREATE TABLE IF NOT EXISTS verified_agent_experiences (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                profile_id TEXT NOT NULL,
+                objective_tokens TEXT NOT NULL,
+                domain_hint TEXT NOT NULL,
+                action_outcomes TEXT NOT NULL,
+                evidence_sha256 TEXT NOT NULL,
+                source TEXT NOT NULL,
+                confirmed INTEGER NOT NULL CHECK (confirmed IN (0, 1)),
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )",
             [],
@@ -138,6 +207,179 @@ impl SessionMemoryL2 {
             results.push(r?);
         }
         Ok(results)
+    }
+
+    pub fn save_verified_experience(
+        &self,
+        profile_id: &str,
+        objective_tokens: &[String],
+        experience: &VerifiedExperience,
+    ) -> SqlResult<i64> {
+        let tokens = objective_tokens
+            .iter()
+            .filter(|token| token.len() == 64 && token.bytes().all(|b| b.is_ascii_hexdigit()))
+            .cloned()
+            .collect::<HashSet<_>>();
+        if profile_id.trim().is_empty()
+            || tokens.is_empty()
+            || experience.action_outcomes.is_empty()
+            || experience.evidence_sha256.len() != 64
+            || !experience
+                .evidence_sha256
+                .bytes()
+                .all(|byte| byte.is_ascii_hexdigit())
+        {
+            return Ok(0);
+        }
+        let outcomes = experience
+            .action_outcomes
+            .iter()
+            .filter(|outcome| {
+                matches!(
+                    outcome.action_type.as_str(),
+                    "click"
+                        | "type"
+                        | "select"
+                        | "key"
+                        | "scroll"
+                        | "navigate"
+                        | "back"
+                        | "wait"
+                        | "visual_ground"
+                        | "finish"
+                        | "human_intervention"
+                        | "unknown"
+                ) && matches!(
+                    outcome.effect.as_str(),
+                    "changed"
+                        | "unchanged"
+                        | "failed"
+                        | "oscillated"
+                        | "confirmed"
+                        | "not_confirmed"
+                        | "uncertain"
+                ) && matches!(outcome.source.as_str(), "agent" | "human" | "unknown")
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        let has_verified_completion = outcomes.iter().any(|outcome| {
+            outcome.action_type == "finish"
+                && outcome.effect == "confirmed"
+                && outcome.source == "agent"
+        });
+        if outcomes.is_empty() || !has_verified_completion {
+            return Ok(0);
+        }
+        let tokens_json = serde_json::to_string(&tokens.into_iter().collect::<Vec<_>>())
+            .unwrap_or_else(|_| "[]".into());
+        let outcomes_json = serde_json::to_string(&outcomes).unwrap_or_else(|_| "[]".into());
+        self.conn.execute(
+            "INSERT INTO verified_agent_experiences
+             (profile_id, objective_tokens, domain_hint, action_outcomes, evidence_sha256, source, confirmed)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1)",
+            params![
+                profile_id,
+                tokens_json,
+                experience.domain_hint.chars().take(255).collect::<String>(),
+                outcomes_json,
+                experience.evidence_sha256,
+                experience.source,
+            ],
+        )?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    /// Returns only confirmed experiences. Objective overlap drives ranking;
+    /// domain is an optional tie-breaker, never a retrieval requirement.
+    pub fn get_relevant_experiences(
+        &self,
+        profile_id: &str,
+        objective_tokens: &[String],
+        observed_action_outcomes: &[ExperienceOutcome],
+        domain_hint: &str,
+        limit: usize,
+    ) -> SqlResult<Vec<VerifiedExperience>> {
+        let query = objective_tokens.iter().cloned().collect::<HashSet<_>>();
+        let query_behavior = recovery_behavior(observed_action_outcomes);
+        if query.is_empty() || limit == 0 {
+            return Ok(Vec::new());
+        }
+        let mut stmt = self.conn.prepare(
+            "SELECT objective_tokens, domain_hint, action_outcomes, evidence_sha256, source
+             FROM verified_agent_experiences
+             WHERE profile_id = ?1 AND confirmed = 1
+             ORDER BY id DESC LIMIT 256",
+        )?;
+        let rows = stmt.query_map([profile_id], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, String>(4)?,
+            ))
+        })?;
+        let mut ranked = Vec::new();
+        for row in rows {
+            let (tokens_json, domain, outcomes_json, evidence_sha256, source) = row?;
+            let tokens = serde_json::from_str::<Vec<String>>(&tokens_json)
+                .unwrap_or_default()
+                .into_iter()
+                .collect::<HashSet<_>>();
+            let overlap = query.intersection(&tokens).count();
+            if overlap == 0 {
+                continue;
+            }
+            let mut action_outcomes =
+                serde_json::from_str::<Vec<ExperienceOutcome>>(&outcomes_json).unwrap_or_default();
+            action_outcomes.retain(|outcome| {
+                matches!(
+                    outcome.action_type.as_str(),
+                    "click"
+                        | "type"
+                        | "select"
+                        | "key"
+                        | "scroll"
+                        | "navigate"
+                        | "back"
+                        | "wait"
+                        | "visual_ground"
+                        | "finish"
+                        | "human_intervention"
+                        | "unknown"
+                ) && matches!(
+                    outcome.effect.as_str(),
+                    "changed"
+                        | "unchanged"
+                        | "failed"
+                        | "oscillated"
+                        | "confirmed"
+                        | "not_confirmed"
+                        | "uncertain"
+                ) && matches!(outcome.source.as_str(), "agent" | "human" | "unknown")
+            });
+            let behavior_score =
+                ordered_behavior_similarity(&query_behavior, &recovery_behavior(&action_outcomes));
+            let domain_match = !domain_hint.is_empty() && domain == domain_hint;
+            let score = (overlap as f32 / query.len() as f32)
+                + behavior_score * 0.4
+                + if domain_match { 0.05 } else { 0.0 };
+            ranked.push((
+                score,
+                VerifiedExperience {
+                    action_outcomes,
+                    domain_hint: domain,
+                    evidence_sha256,
+                    source,
+                },
+            ));
+        }
+        ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
+        Ok(ranked
+            .into_iter()
+            .take(limit)
+            .map(|(_, experience)| experience)
+            .collect())
     }
 }
 
@@ -201,6 +443,7 @@ mod tests {
                 y: None,
                 value: None,
                 thought: None,
+                effect_dependency: None,
             },
             result_summary: "Clicked".into(),
             timestamp_ms: 1000,
@@ -216,6 +459,7 @@ mod tests {
                 y: None,
                 value: Some("hi".into()),
                 thought: None,
+                effect_dependency: None,
             },
             result_summary: "Typed".into(),
             timestamp_ms: 1050,
@@ -234,6 +478,7 @@ mod tests {
                 y: None,
                 value: None,
                 thought: None,
+                effect_dependency: None,
             },
             result_summary: "Done".into(),
             timestamp_ms: 1100,
@@ -304,6 +549,193 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
         let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
+    }
+
+    #[test]
+    fn verified_experiences_are_profile_scoped_and_match_without_domain_identity() {
+        let memory = SessionMemoryL2::in_memory().unwrap();
+        let objective_tokens = vec!["a".repeat(64), "b".repeat(64)];
+        let experience = VerifiedExperience {
+            action_outcomes: vec![
+                ExperienceOutcome {
+                    action_type: "type".into(),
+                    effect: "unchanged".into(),
+                    source: "agent".into(),
+                },
+                ExperienceOutcome {
+                    action_type: "click".into(),
+                    effect: "changed".into(),
+                    source: "human".into(),
+                },
+                ExperienceOutcome {
+                    action_type: "finish".into(),
+                    effect: "confirmed".into(),
+                    source: "agent".into(),
+                },
+            ],
+            domain_hint: "https://previous.example".into(),
+            evidence_sha256: "c".repeat(64),
+            source: "user_assisted".into(),
+        };
+        memory
+            .save_verified_experience("profile-a", &objective_tokens, &experience)
+            .unwrap();
+
+        let matches = memory
+            .get_relevant_experiences(
+                "profile-a",
+                &["a".repeat(64)],
+                &[],
+                "https://different.example",
+                3,
+            )
+            .unwrap();
+        assert_eq!(matches.len(), 1);
+        assert_eq!(matches[0].action_outcomes[1].source, "human");
+        assert!(memory
+            .get_relevant_experiences("profile-b", &objective_tokens, &[], "", 3)
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn observed_action_effect_sequence_ranks_matching_experience_ahead_of_same_goal() {
+        let memory = SessionMemoryL2::in_memory().unwrap();
+        let objective_tokens = vec!["a".repeat(64)];
+        let make_experience =
+            |action_outcomes: Vec<ExperienceOutcome>, evidence: &str| VerifiedExperience {
+                action_outcomes,
+                domain_hint: String::new(),
+                evidence_sha256: evidence.repeat(64),
+                source: "agent".into(),
+            };
+        let outcome = |action_type: &str, effect: &str| ExperienceOutcome {
+            action_type: action_type.into(),
+            effect: effect.into(),
+            source: "agent".into(),
+        };
+
+        memory
+            .save_verified_experience(
+                "profile-a",
+                &objective_tokens,
+                &make_experience(
+                    vec![
+                        outcome("type", "not_confirmed"),
+                        outcome("click", "unchanged"),
+                        outcome("finish", "confirmed"),
+                    ],
+                    "c",
+                ),
+            )
+            .unwrap();
+        // Save the less similar case last: recency alone should not outrank behavior.
+        memory
+            .save_verified_experience(
+                "profile-a",
+                &objective_tokens,
+                &make_experience(
+                    vec![
+                        outcome("click", "unchanged"),
+                        outcome("type", "not_confirmed"),
+                        outcome("finish", "confirmed"),
+                    ],
+                    "d",
+                ),
+            )
+            .unwrap();
+
+        let matches = memory
+            .get_relevant_experiences(
+                "profile-a",
+                &objective_tokens,
+                &[
+                    outcome("type", "not_confirmed"),
+                    outcome("click", "unchanged"),
+                ],
+                "",
+                2,
+            )
+            .unwrap();
+
+        assert_eq!(matches[0].evidence_sha256, "c".repeat(64));
+        assert_eq!(matches[1].evidence_sha256, "d".repeat(64));
+    }
+
+    #[test]
+    fn verified_experience_assessments_survive_reopening_profile_memory() {
+        let path = std::env::temp_dir().join(format!(
+            "oyvyo-verified-agent-memory-{}-{}.sqlite3",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        ));
+        let objective_tokens = vec!["e".repeat(64)];
+        let experience = VerifiedExperience {
+            action_outcomes: vec![
+                ExperienceOutcome {
+                    action_type: "type".into(),
+                    effect: "not_confirmed".into(),
+                    source: "agent".into(),
+                },
+                ExperienceOutcome {
+                    action_type: "click".into(),
+                    effect: "confirmed".into(),
+                    source: "human".into(),
+                },
+                ExperienceOutcome {
+                    action_type: "finish".into(),
+                    effect: "confirmed".into(),
+                    source: "agent".into(),
+                },
+            ],
+            domain_hint: "https://previous.example".into(),
+            evidence_sha256: "f".repeat(64),
+            source: "user_assisted".into(),
+        };
+        {
+            let memory = SessionMemoryL2::open(path.to_str().unwrap()).unwrap();
+            memory
+                .save_verified_experience("profile-a", &objective_tokens, &experience)
+                .unwrap();
+        }
+        {
+            let memory = SessionMemoryL2::open(path.to_str().unwrap()).unwrap();
+            let matches = memory
+                .get_relevant_experiences("profile-a", &objective_tokens, &[], "", 3)
+                .unwrap();
+            assert_eq!(matches, vec![experience]);
+        }
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
+        let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
+    }
+
+    #[test]
+    fn experience_without_a_verified_completion_is_not_stored() {
+        let memory = SessionMemoryL2::in_memory().unwrap();
+        let experience = VerifiedExperience {
+            action_outcomes: vec![ExperienceOutcome {
+                action_type: "type".into(),
+                effect: "not_confirmed".into(),
+                source: "agent".into(),
+            }],
+            domain_hint: "https://example.test".into(),
+            evidence_sha256: "d".repeat(64),
+            source: "unknown".into(),
+        };
+        assert_eq!(
+            memory
+                .save_verified_experience("profile-a", &["a".repeat(64)], &experience)
+                .unwrap(),
+            0
+        );
+        assert!(memory
+            .get_relevant_experiences("profile-a", &["a".repeat(64)], &[], "", 3)
+            .unwrap()
+            .is_empty());
     }
 
     #[test]

@@ -172,6 +172,30 @@ describe('EmbeddedModels', () => {
     expect(loadModel).toHaveBeenCalledWith('qwen2.5-0.5b');
   });
 
+  it('keeps waiting when large ShowUI artifacts take longer than 30 seconds to verify', async () => {
+    vi.useFakeTimers();
+    try {
+      let statusCalls = 0;
+      const getModelDownloadStatus = vi.fn(async () => ({
+        model_id: 'showui-2b',
+        status: ++statusCalls <= 125 ? 'verifying' : 'installed',
+        received: 0,
+        total: 0,
+      }));
+      const instance = new EmbeddedModels({ getSidecar: () => ({
+        status: { state: 'ready', capabilities: ['models.showui-vision'] },
+        getModelDownloadStatus,
+      } as any) });
+
+      const verified = instance.getVerifiedModelStatus('showui-2b', true);
+      await vi.advanceTimersByTimeAsync(31_250);
+      await expect(verified).resolves.toBe('installed');
+      expect(getModelDownloadStatus).toHaveBeenCalledTimes(126);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('waits for the Rust sidecar before deciding an installed model is missing', async () => {
     vi.useFakeTimers();
     let sidecarState = 'starting';

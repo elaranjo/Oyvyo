@@ -7,6 +7,9 @@ export interface TabInput {
   title: string;
   favicon?: string;
   pinned?: boolean;
+  groupId?: string;
+  muted?: boolean;
+  lastAccessed?: number;
   partition?: string;
 }
 
@@ -17,6 +20,9 @@ export interface WindowInput {
   bounds?: { x: number; y: number; width: number; height: number };
   isMaximized?: boolean;
   partition?: string;
+  groups?: SerializableWindow['groups'];
+  mruTabIds?: string[];
+  closingPolicy?: SerializableWindow['closingPolicy'];
 }
 
 /**
@@ -35,6 +41,7 @@ export function serializeSessionWindows(windows: WindowInput[]): SerializableWin
     }
 
     const sanitizedTabs: SerializableTab[] = [];
+    const activeSourceId = win.tabs[Math.max(0, Math.min(win.activeTabIndex, Math.max(0, win.tabs.length - 1)))]?.id;
     for (const tab of win.tabs) {
       const tabPartition = tab.partition || win.partition;
       if (tabPartition && (tabPartition.startsWith('private') || tabPartition.includes('persist:private'))) {
@@ -53,17 +60,29 @@ export function serializeSessionWindows(windows: WindowInput[]): SerializableWin
         title: tab.title || 'Untitled',
         favicon: tab.favicon,
         pinned: tab.pinned,
+        groupId: tab.groupId,
+        muted: Boolean(tab.muted),
+        lastAccessed: tab.lastAccessed,
       });
     }
 
     if (sanitizedTabs.length > 0) {
-      const activeIdx = Math.max(0, Math.min(win.activeTabIndex, sanitizedTabs.length - 1));
+      const activeIdx = activeSourceId
+        ? Math.max(0, sanitizedTabs.findIndex((tab) => tab.id === activeSourceId))
+        : Math.max(0, Math.min(win.activeTabIndex, sanitizedTabs.length - 1));
+      const visibleIds = new Set(sanitizedTabs.map((tab) => tab.id));
+      const groups = (win.groups ?? [])
+        .map((group) => ({ ...group, orderedMemberIds: group.orderedMemberIds.filter((id) => visibleIds.has(id)) }))
+        .filter((group) => group.orderedMemberIds.length > 0);
       result.push({
         id: win.id,
         tabs: sanitizedTabs,
         activeTabIndex: activeIdx,
         bounds: win.bounds,
         isMaximized: win.isMaximized,
+        groups,
+        mruTabIds: win.mruTabIds?.filter((id) => visibleIds.has(id)),
+        closingPolicy: win.closingPolicy,
       });
     }
   }

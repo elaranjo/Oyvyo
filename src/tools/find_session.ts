@@ -85,7 +85,7 @@ export class FindSessionManager {
       this.activeFindTabId = null;
     }
 
-    if (webContents && typeof webContents.isDestroyed === 'function' && !webContents.isDestroyed()) {
+    if (webContents && typeof webContents.isDestroyed === 'function' && !webContents.isDestroyed() && typeof (webContents as any).stopFindInPage === 'function') {
       try {
         webContents.stopFindInPage(action);
       } catch (err) {

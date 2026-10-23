@@ -1,7 +1,7 @@
 export const SESSION_STORE_KIND = 'browser-session';
 export const RECENTLY_CLOSED_STORE_KIND = 'browser-recently-closed';
-export const CURRENT_SESSION_SCHEMA_VERSION = 1;
-export const CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION = 1;
+export const CURRENT_SESSION_SCHEMA_VERSION = 2;
+export const CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION = 2;
 
 export interface SerializableTab {
   id: string;
@@ -9,7 +9,17 @@ export interface SerializableTab {
   title: string;
   favicon?: string;
   pinned?: boolean;
+  groupId?: string;
+  muted?: boolean;
   lastAccessed?: number;
+}
+
+export interface SerializableGroup {
+  id: string;
+  name: string;
+  color: string;
+  collapsed?: boolean;
+  orderedMemberIds: string[];
 }
 
 export interface SerializableWindow {
@@ -23,6 +33,9 @@ export interface SerializableWindow {
     height: number;
   };
   isMaximized?: boolean;
+  groups?: SerializableGroup[];
+  mruTabIds?: string[];
+  closingPolicy?: 'new-tab' | 'close-window';
 }
 
 export interface SessionSnapshot {
@@ -39,12 +52,24 @@ export interface ClosedTabRecord {
   title: string;
   favicon?: string;
   closedAt: number;
+  pinned?: boolean;
+  groupId?: string;
+  muted?: boolean;
+  windowId?: string;
+}
+
+export interface ClosedWindowRecord {
+  id: string;
+  tabs: ClosedTabRecord[];
+  activeTabIndex: number;
+  closedAt: number;
 }
 
 export interface RecentlyClosedData {
   schemaVersion: number;
   profileId?: string;
   tabs: ClosedTabRecord[];
+  windows?: ClosedWindowRecord[];
   maxEntries?: number;
 }
 
@@ -72,6 +97,8 @@ export function validateSerializableTab(data: unknown): SerializableTab {
     title: t.title,
     favicon: typeof t.favicon === 'string' ? t.favicon.trim() : undefined,
     pinned: Boolean(t.pinned),
+    groupId: typeof t.groupId === 'string' && t.groupId.trim() ? t.groupId.trim() : undefined,
+    muted: Boolean(t.muted),
     lastAccessed: typeof t.lastAccessed === 'number' ? t.lastAccessed : undefined,
   };
 }
@@ -103,6 +130,23 @@ export function validateSerializableWindow(data: unknown): SerializableWindow {
       height: Number(w.bounds.height) || 600,
     } : undefined,
     isMaximized: Boolean(w.isMaximized),
+    groups: Array.isArray(w.groups) ? w.groups.map(validateSerializableGroup) : undefined,
+    mruTabIds: Array.isArray(w.mruTabIds) ? w.mruTabIds.filter((id): id is string => typeof id === 'string') : undefined,
+    closingPolicy: w.closingPolicy === 'close-window' ? 'close-window' : 'new-tab',
+  };
+}
+
+export function validateSerializableGroup(data: unknown): SerializableGroup {
+  if (!data || typeof data !== 'object') throw new Error('Invalid SerializableGroup: expected object.');
+  const g = data as Partial<SerializableGroup>;
+  if (typeof g.id !== 'string' || !g.id.trim() || typeof g.name !== 'string' || !g.name.trim() ||
+      typeof g.color !== 'string' || !g.color.trim() || !Array.isArray(g.orderedMemberIds) ||
+      new Set(g.orderedMemberIds).size !== g.orderedMemberIds.length) {
+    throw new Error('SerializableGroup contains invalid fields.');
+  }
+  return {
+    id: g.id.trim(), name: g.name.trim(), color: g.color.trim(), collapsed: Boolean(g.collapsed),
+    orderedMemberIds: g.orderedMemberIds.filter((id): id is string => typeof id === 'string'),
   };
 }
 
@@ -165,6 +209,10 @@ export function validateClosedTabRecord(data: unknown): ClosedTabRecord {
     title: c.title,
     favicon: typeof c.favicon === 'string' ? c.favicon.trim() : undefined,
     closedAt: c.closedAt,
+    pinned: Boolean(c.pinned),
+    groupId: typeof c.groupId === 'string' && c.groupId.trim() ? c.groupId.trim() : undefined,
+    muted: Boolean(c.muted),
+    windowId: typeof c.windowId === 'string' && c.windowId.trim() ? c.windowId.trim() : undefined,
   };
 }
 
@@ -191,6 +239,34 @@ export function validateRecentlyClosedData(data: unknown): RecentlyClosedData {
     schemaVersion: r.schemaVersion,
     profileId: typeof r.profileId === 'string' ? r.profileId : undefined,
     tabs: r.tabs.map(validateClosedTabRecord),
+    windows: Array.isArray(r.windows) ? r.windows.map((window) => {
+      const candidate = window as Partial<ClosedWindowRecord>;
+      if (typeof candidate.id !== 'string' || !candidate.id.trim() || !Array.isArray(candidate.tabs) ||
+          typeof candidate.closedAt !== 'number' || !Number.isFinite(candidate.closedAt) || candidate.closedAt <= 0) {
+        throw new Error('ClosedWindowRecord contains invalid fields.');
+      }
+      const tabs = candidate.tabs.map(validateClosedTabRecord);
+      const activeTabIndex = Number.isSafeInteger(candidate.activeTabIndex)
+        ? Math.max(0, Math.min(candidate.activeTabIndex as number, Math.max(0, tabs.length - 1)))
+        : 0;
+      return { id: candidate.id.trim(), tabs, activeTabIndex, closedAt: candidate.closedAt };
+    }) : undefined,
     maxEntries: typeof r.maxEntries === 'number' && r.maxEntries > 0 ? r.maxEntries : DEFAULT_RECENTLY_CLOSED_LIMIT,
+  };
+}
+
+/** Migrates v1 records without trusting runtime-only fields or private data. */
+export function migrateSessionSnapshot(data: unknown): SessionSnapshot {
+  const validated = validateSessionSnapshot(data);
+  return {
+    ...validated,
+    schemaVersion: CURRENT_SESSION_SCHEMA_VERSION,
+    windows: validated.windows.map((window) => ({
+      ...window,
+      groups: window.groups ?? [],
+      mruTabIds: window.mruTabIds ?? window.tabs.map((tab) => tab.id),
+      closingPolicy: window.closingPolicy ?? 'new-tab',
+      tabs: window.tabs.map((tab) => ({ ...tab, pinned: Boolean(tab.pinned), muted: Boolean(tab.muted), groupId: tab.groupId })),
+    })),
   };
 }

@@ -1,6 +1,6 @@
 import { Menu, MenuItem, clipboard } from 'electron';
 import type { BrowserWindow, WebContents, ContextMenuParams } from 'electron';
-import { createTab } from '../main/tabs';
+import { navigateTabFromWebContents, openTabFromWebContents } from '../main/tabs';
 import { pageToolsDispatcher } from './page_tools_dispatcher';
 
 export function isSafeWebUrl(rawUrl: string | undefined | null): boolean {
@@ -29,9 +29,7 @@ export function buildNativeContextMenu(
         label: 'Abrir link',
         enabled: !isAgentControlled,
         click: () => {
-          if (webContents && !webContents.isDestroyed()) {
-            webContents.loadURL(linkUrl);
-          }
+          void navigateTabFromWebContents(linkUrl, webContents);
         },
       })
     );
@@ -40,7 +38,7 @@ export function buildNativeContextMenu(
         label: 'Abrir link em nova aba',
         enabled: !isAgentControlled,
         click: () => {
-          createTab(linkUrl);
+          openTabFromWebContents(linkUrl, webContents, 'foreground');
         },
       })
     );
@@ -49,7 +47,7 @@ export function buildNativeContextMenu(
         label: 'Abrir link em aba de fundo',
         enabled: !isAgentControlled,
         click: () => {
-          createTab(linkUrl);
+          openTabFromWebContents(linkUrl, webContents, 'background');
         },
       })
     );
@@ -73,7 +71,16 @@ export function buildNativeContextMenu(
           label: 'Abrir imagem em nova aba',
           enabled: !isAgentControlled,
           click: () => {
-            createTab(srcUrl);
+            openTabFromWebContents(srcUrl, webContents, 'foreground');
+          },
+        })
+      );
+      menu.append(
+        new MenuItem({
+          label: 'Abrir imagem em aba de fundo',
+          enabled: !isAgentControlled,
+          click: () => {
+            openTabFromWebContents(srcUrl, webContents, 'background');
           },
         })
       );
@@ -127,7 +134,17 @@ export function buildNativeContextMenu(
         enabled: !isAgentControlled,
         click: () => {
           const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(selectedText)}`;
-          createTab(searchUrl);
+          openTabFromWebContents(searchUrl, webContents, 'foreground');
+        },
+      })
+    );
+    menu.append(
+      new MenuItem({
+        label: `Pesquisar em aba de fundo por "${truncated}"`,
+        enabled: !isAgentControlled,
+        click: () => {
+          const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(selectedText)}`;
+          openTabFromWebContents(searchUrl, webContents, 'background');
         },
       })
     );

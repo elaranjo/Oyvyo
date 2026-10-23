@@ -32,7 +32,7 @@ interface LegacyLocalModels {
   pinActiveTask?: () => void;
   unpinActiveTask?: () => void;
   analyzePageContent: () => Promise<any>;
-  verifyVisualOutcome: (input: any) => Promise<any>;
+  inspectVisualOutcome: (input: any) => Promise<any>;
   getEmbeddedModels: () => { isReady?: boolean } | null;
 }
 
@@ -159,6 +159,14 @@ export interface CommandExecutionSummary {
   toolResult?: ToolResult;
 }
 
+function commandTelemetry(command: ActionCommand): { commandType: string; targetId?: number } {
+  const data = command.data as Record<string, unknown> | undefined;
+  return {
+    commandType: command.type,
+    ...(typeof data?.id === 'number' ? { targetId: data.id } : {}),
+  };
+}
+
 export type AssistantProgressEvent =
   | { type: 'phase'; phase: string; round: number }
   | { type: 'compacted'; before: number; after: number }
@@ -169,6 +177,8 @@ export type AssistantProgressEvent =
   | { type: 'retry'; reason: string; attempt: number }
   | { type: 'stepCompleted'; step: number; total: number; evidence: ToolResult[] }
   | { type: 'nextStepRequested'; step: number; total: number }
+  | { type: 'waitingForHelp'; message: string }
+  | { type: 'suspended'; taskId: string; objective: string; strategy: string; objectiveRevision: number; stepCount: number; reason: string }
   | { type: 'aborted'; reason: 'fallback' | 'no-commands'; raw: string };
 
 type AssistantProgressCallback = (event: AssistantProgressEvent) => void;
@@ -359,15 +369,7 @@ A 2ª imagem anexada é um zoom ampliado em alta resolução centrado exatamente
 Observe a posição do cursor em relação ao elemento desejado na imagem de zoom para fazer um micro-ajuste de coordenadas (ex: mover pixels na direção correta) ou prefira utilizar o comando {"type":"clickId","data":{"id":N}} com o ID do controle indicado na lista!\n`
     : '';
 
-  const textFailureGuidance = summary.includes('vazio') || summary.includes('não foi confirmado no campo')
-    ? `\n[⚠️ ATENÇÃO COM CAMPOS DE AUTOCOMPLETE / BUSCA]:
-O texto digitado não persistiu no campo (campo permaneceu vazio). Se este campo requer selecionar uma cidade/origem/destino em um dropdown de sugestões (ex: Confins/CNF):
-1. Clique no campo correto (preferencialmente via clickId ou coordenadas precisas).
-2. Digite o texto com replaceText ou type.
-3. SELECIONE A OPÇÃO desejada no dropdown de sugestões que se abre, ou envie {"submit": true} ou {"type":"keyPress","data":{"key":"Enter"}} para confirmar!\n`
-    : '';
-
-  const observation = `Observação após a tentativa ${previousAttempt}: ${summary}. A tentativa falhou; não repita a mesma combinação de comando ou coordenadas sem corrigir a seleção.${zoomGuidance}${textFailureGuidance}Reanalise visualmente o estado da página, localize o controle correto e confirme o resultado antes de finalizar.${refreshedContext}\n`;
+  const observation = `Observação após a tentativa ${previousAttempt}: ${summary}. A tentativa falhou ou não foi confirmada. Compare o estado atual com o efeito esperado do passo; identifique qual transição ainda falta e escolha uma ação diferente, sustentada pela evidência atual. Não trate mudança de página, execução do comando ou texto temporário como prova de sucesso. Não repita a mesma estratégia sem informação nova.${zoomGuidance}Verifique o efeito esperado antes de avançar ou concluir.${refreshedContext}\n`;
 
   if (basePrompt.endsWith(marker)) {
     return `${basePrompt.slice(0, -marker.length)}${observation}${marker}`;
@@ -659,27 +661,19 @@ async function verifyCommand(
       };
     }
 
-    // Visual Critic com ShowUI: Se o resultado de DOM for inconclusivo ou indefinido,
-    // consultamos o modelo de visão embarcado para validação rápida (~800ms).
+    // ShowUI contributes auxiliary visual evidence only. It cannot confirm or
+    // refute an effect; the reasoning runtime must assess the original state.
     if ((!verification || verification.outcome === 'inconclusive') && deps.localModels) {
       try {
-        const visualCheck = await deps.localModels.verifyVisualOutcome({
+        const visualEvidence = await deps.localModels.inspectVisualOutcome({
           previousAction: `${command.type}: ${JSON.stringify(command.data)}`,
-          expectedOutcome: `Confirmar se o comando ${command.type} alterou a interface, abriu modal/menu ou preencheu o campo de forma visível`,
+          expectedOutcome: `Descrever evidência visível relacionada ao efeito esperado do comando ${command.type}`,
         });
-        if (visualCheck) {
-          console.log(`[VisualCritic] 🔍 Verificação rápida via ShowUI:`, visualCheck);
-          if (visualCheck.success) {
-            verification = {
-              outcome: 'passed',
-              detail: `[Visual Critic ShowUI] Confirmado: ${visualCheck.observation}`,
-            };
-          } else {
-            verification = {
-              outcome: 'failed',
-              detail: `[Visual Critic ShowUI] Não confirmado: ${visualCheck.observation}`,
-            };
-          }
+        if (visualEvidence) {
+          verification = {
+            outcome: 'inconclusive',
+            detail: `Evidência auxiliar ShowUI (não conclusiva): ${String(visualEvidence.observation).slice(0, 500)}. Um modelo de raciocínio deve verificar o efeito.`,
+          };
         }
       } catch (vcErr) {
         console.warn('[VisualCritic] Erro ao consultar Visual Critic:', vcErr);
@@ -841,7 +835,7 @@ export function parseAgentResponse(raw: string): ParsedAgentResponse | null {
     );
 
     // Extrair plano de ação se existir
-    const plan = Array.isArray(parsed.plan) ? parsed.plan : [];
+    const plan: PlanStep[] = Array.isArray(parsed.plan) ? parsed.plan as PlanStep[] : [];
     const currentStep = typeof parsed.currentStep === 'number' ? parsed.currentStep : 0;
     const mode = typeof parsed.mode === 'string' ? parsed.mode : 'analyze';
     const replan = typeof parsed.replan === 'boolean' ? parsed.replan : undefined;
@@ -872,7 +866,10 @@ export function parseAgentResponse(raw: string): ParsedAgentResponse | null {
 
     // Mostrar plano no console para debug
     if (plan.length > 0) {
-      console.log('[AgentResponse] Plano de ação:', JSON.stringify(plan, null, 2));
+      console.log('[AgentResponse] Plano de ação:', {
+        stepCount: plan.length,
+        steps: plan.map(({ id, status }) => ({ id, status })),
+      });
     }
 
     return {
@@ -901,9 +898,11 @@ export interface AssistantExecutionDeps {
   } | null;
   log: (entry: Record<string, unknown>) => void;
   browserManager?: Pick<BrowserManager, 'evaluate'> & {
+    attachToTab?: (tabId: string) => Promise<unknown>;
     getCurrentTabId?: () => string | undefined;
-    waitForStability?: () => Promise<void>;
-    captureScreenshot?: () => Promise<string | undefined>;
+    getCurrentProfileId?: () => string | undefined;
+    waitForStability?: (options?: { timeoutMs?: number; networkTimeoutMs?: number; mutationSilenceMs?: number }) => Promise<boolean>;
+    captureScreenshot?: (tabId?: string, options?: { maxBytes?: number; maxWidth?: number; maxHeight?: number }) => Promise<string | undefined>;
     captureFocusCrop?: (center: { x: number; y: number }, size?: number) => Promise<string | undefined>;
     startPageStateWatcher?: () => Promise<boolean>;
     checkPageStateDivergence?: () => Promise<PageStateDivergence>;
@@ -928,9 +927,11 @@ export interface AssistantInteractionResult {
   raw: string;
   reply: string;
   parsed: ParsedAgentResponse | null;
-  mode: 'parsed' | 'aborted' | 'none' | 'analyze' | 'execute_plan' | 'verify_result';
+  mode: 'parsed' | 'aborted' | 'none' | 'analyze' | 'execute_plan' | 'verify_result' | 'suspended';
   execution: CommandExecutionSummary[];
   success: boolean;
+  taskId?: string;
+  suspended?: boolean;
   plan?: PlanStep[];
   currentStep?: number;
 }
@@ -1121,8 +1122,8 @@ export async function executeCommands(
             evidence: [{ kind: 'none', detail: 'Execução impedida pela política de permissões.' }],
           };
           summaries.push(summary);
-          deps.log({ event: 'command-denied', command, reason: summary.error });
-          console.warn('[AgentResponse] Comando não executado: autorização recusada ou expirada.', command.type, summary.error);
+          deps.log({ event: 'command-denied', ...commandTelemetry(command) });
+          console.warn('[AgentResponse] Comando não executado: autorização recusada ou expirada.', command.type);
           progress?.({ type: 'commandEnd', index, total, summary, attempt });
           break;
         }
@@ -1136,7 +1137,7 @@ export async function executeCommands(
       }
       await deps.actionAgent.execute(command);
       if (deps.isCancelled?.()) break;
-      deps.log({ event: 'command-executed', command });
+      deps.log({ event: 'command-executed', ...commandTelemetry(command) });
 
       if (isClick) {
         await new Promise((resolve) => setTimeout(resolve, 350));
@@ -1169,8 +1170,8 @@ export async function executeCommands(
         summary.verification = verification.result;
         deps.log({
           event: 'command-verified',
-          command,
-          verification: summary.verification,
+          ...commandTelemetry(command),
+          verificationOutcome: summary.verification.outcome,
         });
       }
       if (verification?.currentUrl) {
@@ -1183,9 +1184,13 @@ export async function executeCommands(
       const message = error instanceof Error ? error.message : String(error);
       summary.result = 'error';
       summary.error = message;
-      deps.log({ event: 'command-error', command, error: message });
+      deps.log({
+        event: 'command-error',
+        ...commandTelemetry(command),
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      });
       // eslint-disable-next-line no-console
-      console.error('[AgentResponse] Failed to execute command', command, error);
+      console.error('[AgentResponse] Failed to execute command', commandTelemetry(command), error instanceof Error ? error.name : 'UnknownError');
     }
 
     summaries.push(summary);
@@ -1511,8 +1516,7 @@ REGRA OBRIGATÓRIA: Para fixar o valor digitado, você DEVE clicar na opção co
       let screenshot: string | undefined;
       let focusCrop: string | undefined;
 
-      // Otimização: se temos DOM rico (ex: Google Search ou sites com texto/botões semânticos) ou
-      // se a percepção visual/grounding já foi extraída localmente pelo modelo embarcado,
+      // Otimização: se a percepção visual/grounding já foi extraída localmente,
       // e o usuário não pediu análise visual explícita no prompt, NÃO capturamos ou transmitimos screenshot pesado para a LLM na nuvem.
       const shouldOmitRemoteScreenshot = Boolean(
         !maySendImagesToProvider ||
@@ -1858,8 +1862,14 @@ Assistant:`;
         console.log(`[AssistantResponse] ⚡ ReAct Atômico: limitando lote de ${parsed.commands.length} comandos para o primeiro comando (${maxCommands} ação por turno).`);
         parsed.commands = parsed.commands.slice(0, maxCommands);
       }
-      console.log('[AssistantResponse] Comandos recebidos para execução:', JSON.stringify(parsed.commands, null, 2));
-      console.log('[AssistantResponse] Plano de ação:', JSON.stringify(parsed.plan, null, 2));
+      console.log(
+        '[AssistantResponse] Comandos recebidos para execução:',
+        parsed.commands.map(commandTelemetry),
+      );
+      console.log('[AssistantResponse] Plano de ação:', {
+        stepCount: parsed.plan.length,
+        steps: parsed.plan.map(({ id, status }) => ({ id, status })),
+      });
       deps.progress?.({ type: 'planReady', plan: parsed.commands, attempt });
       emitPhase('authorization');
       const execution = await executeCommands(parsed.commands, deps, attempt);
@@ -1887,8 +1897,8 @@ Assistant:`;
         return { raw: result.response, reply: denied.error ?? 'Autorização recusada. Nenhuma nova tentativa será executada.', parsed, mode: 'aborted', execution: allExecution, success: false };
       }
 
-      // Só conta como sucesso se REALMENTE executou algo (evita verdade vácua
-      // de `[].every()`). `executeCommands` pode retornar [] se não há agente.
+      // A execução operacional, sozinha, não conclui um passo. Resultados
+      // inconclusivos voltam ao ciclo de observação e recuperação.
       const actuallyExecuted = execution.length > 0;
       let executionSuccess =
         actuallyExecuted &&
@@ -1896,13 +1906,7 @@ Assistant:`;
           if (item.result !== 'success') return false;
           if (!item.verification) return true;
           if (item.verification.outcome === 'failed') return false;
-          const isSubmit =
-            (item.command.type === 'replaceText' || item.command.type === 'type') &&
-            Boolean((item.command.data as { submit?: boolean })?.submit);
-          const isEnterKey =
-            item.command.type === 'keyPress' &&
-            String((item.command.data as any)?.key || '').toLowerCase().includes('enter');
-          if ((isSubmit || isEnterKey) && item.verification.outcome === 'inconclusive') return false;
+          if (item.verification.outcome === 'inconclusive') return false;
           return true;
         });
 

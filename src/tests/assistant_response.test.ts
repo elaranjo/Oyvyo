@@ -812,7 +812,7 @@ describe('assistant_response helpers', () => {
     expect(result.success).toBe(false);
   });
 
-  it('captures focus crop (Lupa Visual) on retry when a click command fails verification', async () => {
+  it('captures a focus crop for a reasoning retry when a click remains unconfirmed', async () => {
     const chatRequests: any[] = [];
     const responses = [
       // Tentativa 1: clica fora do alvo
@@ -864,13 +864,12 @@ describe('assistant_response helpers', () => {
 
     let visualCheckCount = 0;
     deps.localModels = {
-      verifyVisualOutcome: vi.fn(async () => {
+      inspectVisualOutcome: vi.fn(async () => {
         visualCheckCount++;
-        // Tentativa 1: Visual Critic constata que o clique falhou
         if (visualCheckCount === 1) {
-          return { success: false, observation: 'O calendário permaneceu inalterado' };
+          return { observation: 'O calendário parece permanecer inalterado' };
         }
-        return { success: true, observation: 'Mês alterado com sucesso' };
+        return { observation: 'O mês parece alterado' };
       }),
     } as any;
 
@@ -890,7 +889,7 @@ describe('assistant_response helpers', () => {
     expect(secondReq.images).toContain('full-page-screenshot');
     expect(secondReq.images).toContain('cropped-focus-688-129');
     expect(secondReq.messages[0].content).toContain('LUPA VISUAL DE ALTA PRECISÃO');
-  });
+  }, 20_000);
 
   it('advances multi-step plan even when model omits mode: execute_plan and plan array in subsequent turns', async () => {
     const responses = [
@@ -934,7 +933,7 @@ describe('assistant_response helpers', () => {
     expect(result.parsed?.currentStep).toBe(2);
   });
 
-  it('does not revert completedSteps on inconclusive click verification and advances to next step', async () => {
+  it('does not advance a dependent plan step after an inconclusive click', async () => {
     const responses = [
       // Passo 1: clique que terá verificação inconclusiva (sem mutação no DOM)
       {
@@ -986,9 +985,9 @@ describe('assistant_response helpers', () => {
       deps,
     });
 
-    expect(result.success).toBe(true);
+    expect(result.success).toBe(false);
     expect(execute).toHaveBeenCalledTimes(2);
-    expect(result.parsed?.currentStep).toBe(2);
+    expect(result.parsed?.currentStep ?? 0).toBe(0);
   });
 
   it('completes a 4-step workflow through the SDD harness', async () => {

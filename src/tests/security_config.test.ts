@@ -2,9 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   createSecureWebPreferences,
   createSecureBrowserWindowOptions,
-  createSecureBrowserViewOptions,
+  createSecureWebContentsViewOptions,
   isExplicitInsecureDevModeAllowed,
   isInsecureDevModeRequested,
+  sanitizeBrowserUserAgent,
+  applySanitizedBrowserUserAgent,
 } from '../security/web_content_config';
 
 describe('Security Configuration Factory', () => {
@@ -107,8 +109,8 @@ describe('Security Configuration Factory', () => {
       expect(opts.webPreferences?.sandbox).toBe(true);
     });
 
-    it('creates secure BrowserView options for browser_tab', () => {
-      const opts = createSecureBrowserViewOptions('browser_tab', {
+    it('creates secure WebContentsView options for browser_tab', () => {
+      const opts = createSecureWebContentsViewOptions('browser_tab', {
         webPreferences: {
           nodeIntegration: true as any,
           contextIsolation: false as any,
@@ -125,6 +127,30 @@ describe('Security Configuration Factory', () => {
       const prefs = createSecureWebPreferences('overlay', {}, { isPackaged: true });
       expect(prefs.sandbox).toBe(true);
       expect(prefs.javascript).toBe(false);
+    });
+  });
+
+  describe('Browser identity compatibility', () => {
+    it('removes Electron and application tokens while preserving Chromium identity', () => {
+      const sanitized = sanitizeBrowserUserAgent(
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.7444.52 Safari/537.36 Electron/39.0.0 Oyvyo-Browser/0.1.0',
+      );
+
+      expect(sanitized).toContain('Chrome/142.0.7444.52');
+      expect(sanitized).not.toContain('Electron/');
+      expect(sanitized).not.toContain('Oyvyo-Browser/');
+    });
+
+    it('applies the sanitized identity to persistent profile sessions', () => {
+      const setUserAgent = vi.fn();
+      const userAgent = applySanitizedBrowserUserAgent(
+        { setUserAgent },
+        'Mozilla/5.0 Electron/39.0.0 Oyvyo/0.1.0',
+      );
+
+      expect(setUserAgent).toHaveBeenCalledWith(userAgent);
+      expect(userAgent).not.toContain('Electron/');
+      expect(userAgent).not.toContain('Oyvyo/');
     });
   });
 });

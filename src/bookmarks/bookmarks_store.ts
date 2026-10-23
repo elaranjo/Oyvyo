@@ -6,8 +6,10 @@ import {
   CURRENT_BOOKMARKS_SCHEMA_VERSION,
   type BookmarkCreateInput,
   type BookmarkItemNode,
+  type BookmarkNode,
   type BookmarkMoveInput,
   type BookmarkMutationResult,
+  type BookmarkBatchMutationResult,
   type BookmarkQueryResult,
   type BookmarkReorderInput,
   type BookmarkTreeSnapshot,
@@ -141,6 +143,55 @@ export class BookmarksStore {
     return { success: true, revision: nextData.revision, node };
   }
 
+  /** Adds a prepared batch in one validated persistence write. */
+  public async addMany(inputs: BookmarkCreateInput[], baseRevision?: number): Promise<BookmarkBatchMutationResult> {
+    if (this.isClosed) throw new Error('Store is closed.');
+    let nextData = this.ensureData();
+    if (baseRevision !== undefined && baseRevision !== nextData.revision) {
+      throw new Error(`Conflict: store revision is ${nextData.revision}, but baseRevision was ${baseRevision}.`);
+    }
+    const nodes: BookmarkNode[] = [];
+    try {
+      for (const input of inputs) {
+        const result = addBookmarkNode(nextData, input, nextData.revision);
+        nextData = result.nextData;
+        nodes.push(result.node);
+      }
+      await this.persist(nextData);
+      return { success: true, revision: nextData.revision, nodes };
+    } catch (error) {
+      return { success: false, revision: this.ensureData().revision, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
+  public async addFolderWithBookmarks(
+    folder: BookmarkCreateInput,
+    bookmarks: BookmarkCreateInput[],
+    baseRevision?: number,
+  ): Promise<BookmarkBatchMutationResult> {
+    if (this.isClosed) throw new Error('Store is closed.');
+    let nextData = this.ensureData();
+    if (baseRevision !== undefined && baseRevision !== nextData.revision) {
+      throw new Error(`Conflict: store revision is ${nextData.revision}, but baseRevision was ${baseRevision}.`);
+    }
+    const nodes: BookmarkNode[] = [];
+    try {
+      const folderResult = addBookmarkNode(nextData, { ...folder, type: 'folder' }, nextData.revision);
+      nextData = folderResult.nextData;
+      nodes.push(folderResult.node);
+      if (folderResult.node.type !== 'folder') throw new Error('Batch folder creation returned a non-folder node.');
+      for (const input of bookmarks) {
+        const result = addBookmarkNode(nextData, { ...input, parentId: folderResult.node.id }, nextData.revision);
+        nextData = result.nextData;
+        nodes.push(result.node);
+      }
+      await this.persist(nextData);
+      return { success: true, revision: nextData.revision, nodes };
+    } catch (error) {
+      return { success: false, revision: this.ensureData().revision, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   public async update(
     id: string,
     updates: BookmarkUpdateInput,
@@ -204,10 +255,10 @@ export class BookmarksStore {
   }
 
   private async persist(nextData: BookmarksData): Promise<void> {
-    this.inMemoryData = nextData;
     if (this.handle) {
       await this.handle.write(nextData);
     }
+    this.inMemoryData = nextData;
   }
 
   public close(): void {

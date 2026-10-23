@@ -18,7 +18,9 @@ vi.mock('electron', () => ({
     isReady: vi.fn(() => true),
   },
   safeStorage: {
-    isEncryptionAvailable: vi.fn(() => false),
+    isAsyncEncryptionAvailable: vi.fn(async () => false),
+    encryptStringAsync: vi.fn(async () => Buffer.from('cipher')),
+    decryptStringAsync: vi.fn(async () => ({ result: 'cipher', shouldReEncrypt: false })),
   },
 }));
 

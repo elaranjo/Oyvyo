@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   createSecureBrowserWindowOptions,
-  createSecureBrowserViewOptions,
+  createSecureWebContentsViewOptions,
   createSecureWebPreferences,
 } from '../security/web_content_config';
 
@@ -42,9 +42,9 @@ describe('Surface Protection Integration', () => {
     expect(popupWin.webPreferences?.sandbox).toBe(true);
   });
 
-  it('confirms BrowserView options for tabs and overlay have secure webPreferences', () => {
-    const tabView = createSecureBrowserViewOptions('browser_tab', {}, { isPackaged: true });
-    const overlayView = createSecureBrowserViewOptions('overlay', {}, { isPackaged: true });
+  it('confirms WebContentsView options for tabs and overlay have secure webPreferences', () => {
+    const tabView = createSecureWebContentsViewOptions('browser_tab', {}, { isPackaged: true });
+    const overlayView = createSecureWebContentsViewOptions('overlay', {}, { isPackaged: true });
 
     expect(tabView.webPreferences?.contextIsolation).toBe(true);
     expect(tabView.webPreferences?.nodeIntegration).toBe(false);

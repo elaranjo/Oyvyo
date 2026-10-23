@@ -3,10 +3,11 @@ import { ProfileStorageFactory } from '../profiles/storage_factory';
 import type { SessionRestoreProvider, SessionRestoreResult } from '../profiles/startup_coordinator';
 import { SessionStore } from './session_store';
 import { serializeSessionWindows, type WindowInput } from './session_serializer';
-import { type ClosedTabRecord, type SessionSnapshot } from './types';
+import { type ClosedTabRecord, type ClosedWindowRecord, type SerializableGroup, type SessionSnapshot } from './types';
 
 export interface TabRestoreHandler {
-  openTab: (url: string, context: ProfileContext, activate?: boolean) => Promise<string | null> | string | null;
+  openTab: (url: string, context: ProfileContext, activate?: boolean, options?: { id?: string; title?: string; favicon?: string; pinned?: boolean; groupId?: string; muted?: boolean; windowId?: string; closingPolicy?: 'new-tab' | 'close-window' }) => Promise<string | null> | string | null;
+  restoreGroup?: (group: SerializableGroup, context: ProfileContext, windowId: string) => Promise<boolean> | boolean;
   clearTabs?: (context: ProfileContext) => void;
 }
 
@@ -173,11 +174,25 @@ export class SessionCoordinator implements SessionRestoreProvider {
       let restoredCount = 0;
       if (this.tabRestoreHandler) {
         for (const win of snapshot.windows) {
+          if (this.tabRestoreHandler.restoreGroup) {
+            for (const group of win.groups ?? []) {
+              try { await this.tabRestoreHandler.restoreGroup(group, context, win.id); } catch { /* keep valid tabs restorable */ }
+            }
+          }
           for (let i = 0; i < win.tabs.length; i++) {
             const tab = win.tabs[i];
             const isTargetActive = i === win.activeTabIndex;
             try {
-              const res = await this.tabRestoreHandler.openTab(tab.url, context, isTargetActive);
+              const res = await this.tabRestoreHandler.openTab(tab.url, context, isTargetActive, {
+                id: tab.id,
+                title: tab.title,
+                favicon: tab.favicon,
+                pinned: tab.pinned,
+                groupId: tab.groupId,
+                muted: tab.muted,
+                windowId: win.id,
+                closingPolicy: win.closingPolicy,
+              });
               if (res) restoredCount++;
             } catch (tabErr) {
               console.warn(`[SessionCoordinator] Failed restoring tab ${tab.url}:`, tabErr);
@@ -202,7 +217,7 @@ export class SessionCoordinator implements SessionRestoreProvider {
   /**
    * Records a closed tab for reopening.
    */
-  public async recordClosedTab(context: ProfileContext, tab: { url: string; title: string; favicon?: string; partition?: string }): Promise<ClosedTabRecord | null> {
+  public async recordClosedTab(context: ProfileContext, tab: { url: string; title: string; favicon?: string; partition?: string; pinned?: boolean; groupId?: string; windowId?: string; muted?: boolean }): Promise<ClosedTabRecord | null> {
     const store = await this.getStoreForProfile(context);
     return await store.recordClosedTab(tab);
   }
@@ -214,9 +229,47 @@ export class SessionCoordinator implements SessionRestoreProvider {
     const store = await this.getStoreForProfile(context);
     const popped = await store.popRecentlyClosedTab();
     if (popped && this.tabRestoreHandler) {
-      await this.tabRestoreHandler.openTab(popped.url, context, true);
+      await this.tabRestoreHandler.openTab(popped.url, context, true, {
+        id: popped.id,
+        title: popped.title,
+        favicon: popped.favicon,
+        pinned: popped.pinned,
+        groupId: popped.groupId,
+        muted: popped.muted,
+        windowId: popped.windowId,
+      });
     }
     return popped;
+  }
+
+  public async recordClosedWindow(context: ProfileContext, window: { id: string; tabs: Array<{ url: string; title: string; favicon?: string; partition?: string; pinned?: boolean; groupId?: string; muted?: boolean }>; activeTabIndex: number }): Promise<ClosedWindowRecord | null> {
+    const store = await this.getStoreForProfile(context);
+    return store.recordClosedWindow(window);
+  }
+
+  public async getRecentlyClosedWindows(context: ProfileContext): Promise<ClosedWindowRecord[]> {
+    const store = await this.getStoreForProfile(context);
+    return store.getRecentlyClosedWindows();
+  }
+
+  public async reopenRecentlyClosedWindow(context: ProfileContext): Promise<ClosedWindowRecord | null> {
+    const store = await this.getStoreForProfile(context);
+    const window = await store.popRecentlyClosedWindow();
+    if (window && this.tabRestoreHandler) {
+      for (let index = 0; index < window.tabs.length; index += 1) {
+        const tab = window.tabs[index];
+        await this.tabRestoreHandler.openTab(tab.url, context, index === window.activeTabIndex, {
+          id: tab.id,
+          title: tab.title,
+          favicon: tab.favicon,
+          pinned: tab.pinned,
+          groupId: tab.groupId,
+          muted: tab.muted,
+          windowId: window.id,
+        });
+      }
+    }
+    return window;
   }
 
   public async getRecentlyClosedTabs(context: ProfileContext): Promise<ClosedTabRecord[]> {

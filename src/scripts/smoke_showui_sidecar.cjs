@@ -7,11 +7,32 @@ const os = require("node:os");
 const { readFile, writeFile } = require("node:fs/promises");
 const { sampleProcessTree } = require("./process_memory_sampler.cjs");
 
-const [binaryArg, modelDirArg, llamaArg, imageArg] = process.argv.slice(2);
-if (!binaryArg || !modelDirArg || !llamaArg) {
-  console.error(
-    "Usage: node smoke_showui_sidecar.cjs <oyvyo-agent> <models-dir> <llama-server> [screenshot.png]"
-  );
+const [binaryInput, modelDirInput, llamaInput, imageArg] = process.argv.slice(2);
+const executableName = process.platform === "win32" ? "oyvyo-agent.exe" : "oyvyo-agent";
+const binaryCandidates = binaryInput || process.env.OYVYO_SIDECAR_PATH
+  ? [path.resolve(binaryInput || process.env.OYVYO_SIDECAR_PATH)]
+  : ["target/debug", "target/release"].map((directory) =>
+      path.resolve(process.cwd(), directory, executableName)
+    );
+const binaryArg = binaryCandidates.find((candidate) => fs.existsSync(candidate));
+const modelDirCandidates = [
+  modelDirInput,
+  process.env.OYVYO_TEST_MODELS_DIR,
+  process.env.OYVYO_MODELS_DIR,
+  path.join(os.homedir(), "Library/Application Support/Oyvyo/models"),
+  path.join(os.homedir(), "Library/Application Support/oyvyo/models"),
+  path.join(os.homedir(), ".local/share/oyvyo/models"),
+  path.join(os.homedir(), ".config/oyvyo/models"),
+].filter(Boolean);
+const modelDirArg = modelDirCandidates.find((candidate) => fs.existsSync(candidate));
+const defaultLlama = path.resolve(
+  process.cwd(),
+  "build-resources/llama-runtime",
+  process.platform === "win32" ? "llama-server.exe" : "llama-server",
+);
+const llamaArg = llamaInput || process.env.OYVYO_LLAMA_SERVER || defaultLlama;
+if (!binaryArg || !modelDirArg || !fs.existsSync(llamaArg)) {
+  console.error("Sidecar, installed model directory, and llama-server are required; set OYVYO_SIDECAR_PATH, OYVYO_TEST_MODELS_DIR, and OYVYO_LLAMA_SERVER or pass them as arguments.");
   process.exit(2);
 }
 

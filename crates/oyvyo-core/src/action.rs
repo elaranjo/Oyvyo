@@ -340,6 +340,7 @@ mod tests {
             y: None,
             value: value.map(str::to_string),
             thought: None,
+            effect_dependency: None,
         }
     }
 
@@ -367,6 +368,7 @@ mod tests {
             y: None,
             value: None,
             thought: Some("Clicking button".into()),
+            effect_dependency: None,
         };
         let cmd2 = AgentActionCommand {
             action_id: "2".into(),
@@ -376,6 +378,7 @@ mod tests {
             y: None,
             value: Some("hello".into()),
             thought: None,
+            effect_dependency: None,
         };
 
         assert!(q.push(cmd1.clone()).is_ok());
@@ -397,6 +400,7 @@ mod tests {
             y: None,
             value: None,
             thought: None,
+            effect_dependency: None,
         };
         assert!(q.push(cmd).is_err());
     }

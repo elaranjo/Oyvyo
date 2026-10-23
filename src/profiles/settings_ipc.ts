@@ -7,11 +7,13 @@ import {
   BROWSER_SETTINGS_STORE_KIND,
   CURRENT_BROWSER_SETTINGS_SCHEMA_VERSION,
   DEFAULT_BROWSER_SETTINGS,
+  migrateBrowserDefaultSettings,
   type BrowserDefaultSettings,
   validateBrowserDefaultSettings,
 } from './settings_schemas';
 import { ProfileDeletionCoordinator, type ProfileDeletionResult } from './profile_deletion_coordinator';
 import { defaultBrowserAdapter, type DefaultBrowserCheckResult, type DefaultBrowserRequestResult } from './default_browser_adapter';
+import { setTabPreferences } from '../main/tabs';
 
 export type ProfileSwitchHook = (targetProfileId: string) => Promise<{ success: boolean; windowId?: number }>;
 
@@ -48,7 +50,9 @@ export class ProfileSettingsService {
       return { ...DEFAULT_BROWSER_SETTINGS };
     }
 
-    return stored;
+    const migrated = migrateBrowserDefaultSettings(stored);
+    setTabPreferences(migrated.tabs);
+    return migrated;
   }
 
   public async updateSettings(
@@ -64,9 +68,11 @@ export class ProfileSettingsService {
       downloads: updates.downloads ? { ...current.downloads, ...updates.downloads } : current.downloads,
       appearance: updates.appearance ? { ...current.appearance, ...updates.appearance } : current.appearance,
       system: updates.system ? { ...current.system, ...updates.system } : current.system,
+      tabs: updates.tabs ? { ...current.tabs, ...updates.tabs } : current.tabs,
     };
 
     const validated = validateBrowserDefaultSettings(merged);
+    setTabPreferences(validated.tabs);
 
     const handle = await this.storageFactory.openStore<BrowserDefaultSettings>(
       context,
@@ -141,6 +147,9 @@ export function initializeBrowserProfilesDefaultSettings(
         } catch {
           return false;
         }
+      },
+      migrate: async (fromVersion: number, data: unknown) => {
+        return fromVersion < CURRENT_BROWSER_SETTINGS_SCHEMA_VERSION ? migrateBrowserDefaultSettings(data) : data;
       },
     });
   }

@@ -1,7 +1,9 @@
-export const CURRENT_BROWSER_SETTINGS_SCHEMA_VERSION = 1;
+export const CURRENT_BROWSER_SETTINGS_SCHEMA_VERSION = 2;
 export const BROWSER_SETTINGS_STORE_KIND = 'browser-settings';
 
 export type StartupMode = 'new-tab' | 'home-pages' | 'restore';
+export type LastTabPolicy = 'new-tab' | 'close-window';
+export type TabOverflowBehavior = 'scroll' | 'search';
 
 export interface StartupSettings {
   mode: StartupMode;
@@ -37,6 +39,14 @@ export interface SystemIntegrationSettings {
   isDefaultBrowser?: boolean;
 }
 
+export interface TabSettings {
+  lastTabPolicy: LastTabPolicy;
+  openLinksInBackground: boolean;
+  cycleByRecentlyUsed: boolean;
+  overflowBehavior: TabOverflowBehavior;
+  maxRecentlyClosed: number;
+}
+
 export interface BrowserDefaultSettings {
   schemaVersion: number;
   startup: StartupSettings;
@@ -44,6 +54,7 @@ export interface BrowserDefaultSettings {
   downloads: DownloadSettings;
   appearance: AppearanceSettings;
   system: SystemIntegrationSettings;
+  tabs: TabSettings;
 }
 
 export const BUILTIN_SEARCH_PROVIDERS: SearchProvider[] = [
@@ -99,6 +110,13 @@ export const DEFAULT_BROWSER_SETTINGS: BrowserDefaultSettings = {
   },
   system: {
     isDefaultBrowser: false,
+  },
+  tabs: {
+    lastTabPolicy: 'new-tab',
+    openLinksInBackground: false,
+    cycleByRecentlyUsed: false,
+    overflowBehavior: 'scroll',
+    maxRecentlyClosed: 50,
   },
 };
 
@@ -327,6 +345,33 @@ export function validateSystemIntegrationSettings(data: unknown): SystemIntegrat
   };
 }
 
+export function validateTabSettings(data: unknown): TabSettings {
+  const tabs = (data && typeof data === 'object' ? data : {}) as Partial<TabSettings>;
+  if (tabs.lastTabPolicy !== undefined && tabs.lastTabPolicy !== 'new-tab' && tabs.lastTabPolicy !== 'close-window') {
+    throw new Error(`Invalid lastTabPolicy: '${tabs.lastTabPolicy}'.`);
+  }
+  if (tabs.overflowBehavior !== undefined && tabs.overflowBehavior !== 'scroll' && tabs.overflowBehavior !== 'search') {
+    throw new Error(`Invalid overflowBehavior: '${tabs.overflowBehavior}'.`);
+  }
+  if (tabs.openLinksInBackground !== undefined && typeof tabs.openLinksInBackground !== 'boolean') {
+    throw new Error('openLinksInBackground must be a boolean.');
+  }
+  if (tabs.cycleByRecentlyUsed !== undefined && typeof tabs.cycleByRecentlyUsed !== 'boolean') {
+    throw new Error('cycleByRecentlyUsed must be a boolean.');
+  }
+  const maxRecentlyClosed = tabs.maxRecentlyClosed ?? DEFAULT_BROWSER_SETTINGS.tabs.maxRecentlyClosed;
+  if (!Number.isSafeInteger(maxRecentlyClosed) || maxRecentlyClosed < 0 || maxRecentlyClosed > 500) {
+    throw new Error('maxRecentlyClosed must be an integer between 0 and 500.');
+  }
+  return {
+    lastTabPolicy: tabs.lastTabPolicy ?? 'new-tab',
+    openLinksInBackground: tabs.openLinksInBackground ?? false,
+    cycleByRecentlyUsed: tabs.cycleByRecentlyUsed ?? false,
+    overflowBehavior: tabs.overflowBehavior ?? 'scroll',
+    maxRecentlyClosed,
+  };
+}
+
 /**
  * Validates the complete BrowserDefaultSettings payload.
  */
@@ -352,5 +397,15 @@ export function validateBrowserDefaultSettings(data: unknown): BrowserDefaultSet
     downloads: validateDownloadSettings(s.downloads),
     appearance: validateAppearanceSettings(s.appearance),
     system: validateSystemIntegrationSettings(s.system),
+    tabs: validateTabSettings(s.tabs),
+  };
+}
+
+export function migrateBrowserDefaultSettings(data: unknown): BrowserDefaultSettings {
+  const validated = validateBrowserDefaultSettings(data);
+  return {
+    ...validated,
+    schemaVersion: CURRENT_BROWSER_SETTINGS_SCHEMA_VERSION,
+    tabs: validateTabSettings((data as any)?.tabs),
   };
 }

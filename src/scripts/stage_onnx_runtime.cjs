@@ -51,12 +51,21 @@ async function main() {
     if (crypto.createHash('sha256').update(license).digest('hex') !== expected) throw new Error(`ONNX Runtime ${name} SHA-256 mismatch`);
     fs.writeFileSync(path.join(stageDir, name), license);
   }
+  const files = {};
+  for (const name of [artifact.output, ...Object.keys(LICENSES)]) {
+    const filePath = path.join(stageDir, name);
+    files[name] = {
+      sizeBytes: fs.statSync(filePath).size,
+      sha256: crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex'),
+    };
+  }
   fs.writeFileSync(path.join(stageDir, 'oyvyo-runtime-manifest.json'), `${JSON.stringify({
     runtime: 'onnxruntime', version: declaredVersion, target,
     binary: artifact.output, binarySizeBytes: bytes.length, binarySha256: digest,
     sourcePackage: 'onnxruntime-node@1.30.0 (native runtime library only)',
     licenseSha256: LICENSES.LICENSE,
     thirdPartyNoticesSha256: LICENSES['ThirdPartyNotices.txt'],
+    files,
   }, null, 2)}\n`);
   fs.rmSync(outputDir, { recursive: true, force: true });
   fs.renameSync(stageDir, outputDir);

@@ -91,6 +91,14 @@ export interface BookmarkMutationResult {
   error?: string;
 }
 
+export interface BookmarkBatchMutationResult {
+  success: boolean;
+  revision: number;
+  nodes?: BookmarkNode[];
+  skippedDuplicates?: number;
+  error?: string;
+}
+
 export interface BookmarkTreeSnapshot {
   revision: number;
   rootId: string;

@@ -225,9 +225,16 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
       const height = Math.round(rect.height);
 
       if (width > 0 && height > 0 && window.electronBrowser.updateCanvasBounds) {
-        window.electronBrowser.updateCanvasBounds({ x: left, y: top, width, height });
+        void window.electronBrowser.updateCanvasBounds({ x: left, y: top, width, height })
+          .then((result) => {
+            if (!result?.success) {
+              console.warn('[BrowserView] Main process rejected native canvas bounds.', { left, top, width, height });
+            }
+          })
+          .catch((error) => console.warn('[BrowserView] Could not sync native canvas bounds:', error));
       } else if (top > 0 && window.electronBrowser.setToolbarHeight) {
-        window.electronBrowser.setToolbarHeight(top);
+        void window.electronBrowser.setToolbarHeight(top)
+          .catch((error) => console.warn('[BrowserView] Could not sync toolbar height:', error));
       }
     };
 
