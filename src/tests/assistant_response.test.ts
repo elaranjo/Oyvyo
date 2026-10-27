@@ -77,7 +77,7 @@ describe('assistant_response helpers', () => {
       generate: vi.fn(async () => ({ response: '' })),
       listModels: vi.fn(async () => []),
     };
-    const { deps, execute, interpret } = createDeps();
+    const { deps, execute } = createDeps();
 
     const result = await runAssistantInteraction({
       ollamaClient: mockClient,
@@ -103,6 +103,7 @@ describe('assistant_response helpers', () => {
     expect(execute).not.toHaveBeenCalled();
     expect(result.success).toBe(false);
     expect(logs.some((entry) => entry.event === 'command-denied')).toBe(true);
+    expect(mockClient.chat).toHaveBeenCalledTimes(1);
   });
 
   it('stops before the provider when the interaction is cancelled', async () => {
@@ -117,6 +118,45 @@ describe('assistant_response helpers', () => {
     expect(mockClient.chat).not.toHaveBeenCalled();
     expect(result.mode).toBe('aborted');
     expect(result.success).toBe(false);
+  });
+
+  it('does not execute or reconnect after cancellation between commands', async () => {
+    const mockClient = {
+      chat: vi.fn(async () => ({
+        response: JSON.stringify({
+          reply: 'executando',
+          commands: [
+            { type: 'keyPress', data: { key: 'Tab' } },
+            { type: 'keyPress', data: { key: 'Enter' } },
+          ],
+        }),
+      })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+    const { deps, execute } = createDeps();
+    let cancelled = false;
+    const evaluate = vi.fn(async (expression: string) => expression === 'document.readyState' ? 'complete' : 'https://example.com');
+    const stopPageStateWatcher = vi.fn(async () => undefined);
+    let evaluateCallsAtAbort = 0;
+    execute.mockImplementationOnce(async () => {
+      evaluateCallsAtAbort = evaluate.mock.calls.length;
+      cancelled = true;
+    });
+    deps.isCancelled = () => cancelled;
+    deps.browserManager = { evaluate: evaluate as any, stopPageStateWatcher };
+
+    const result = await runAssistantInteraction({
+      ollamaClient: mockClient,
+      prompt: 'test',
+      model: 'test-model',
+      deps,
+    });
+
+    expect(result.mode).toBe('aborted');
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(evaluate).toHaveBeenCalledTimes(evaluateCallsAtAbort);
+    expect(stopPageStateWatcher).not.toHaveBeenCalled();
   });
 
   it('handles valid JSON without commands', async () => {
@@ -642,6 +682,7 @@ describe('assistant_response helpers', () => {
 
     const result = await runAssistantInteraction({
       ollamaClient: mockClient,
+      allowRemoteScreenshotAnalysis: true,
       prompt: 'clique no botão',
       model: 'gemma4:31b',
       deps,
@@ -652,6 +693,75 @@ describe('assistant_response helpers', () => {
     expect(capturedRequest).toBeDefined();
     expect(capturedRequest.images).toEqual(['fake-base64-screenshot-png-data']);
     expect(result.reply).toBe('Visualmente identificado');
+  });
+
+  it('does not capture or send a screenshot to a remote provider without explicit consent', async () => {
+    const mockClient = {
+      chat: vi.fn(async (request: any) => {
+        void request;
+        return { response: JSON.stringify({ reply: 'Posso analisar o texto da página.', commands: [] }) };
+      }),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+    const { deps } = createDeps();
+    const captureScreenshot = vi.fn(async () => 'private-page-screenshot');
+    deps.browserManager = {
+      evaluate: vi.fn(async (expr: string) => {
+        if (expr.includes('document.readyState')) return 'complete';
+        if (expr.includes('window.location.href')) return 'https://example.com';
+        return undefined;
+      }) as any,
+      captureScreenshot,
+    };
+
+    await runAssistantInteraction({
+      ollamaClient: mockClient,
+      providerName: 'gemini',
+      prompt: 'analise esta screenshot',
+      model: 'gemini-test',
+      deps,
+    });
+
+    expect(captureScreenshot).not.toHaveBeenCalled();
+    expect(mockClient.chat).toHaveBeenCalledOnce();
+    expect(mockClient.chat.mock.calls[0][0].images).toBeUndefined();
+  });
+
+  it('uses rich DOM grounding without invoking ShowUI vision analysis', async () => {
+    const mockClient = {
+      chat: vi.fn(async (request: any) => {
+        void request;
+        return { response: JSON.stringify({ reply: 'Encontrei os controles no DOM.', commands: [] }) };
+      }),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+    const { deps } = createDeps();
+    const analyzePageContent = vi.fn(async () => ({ description: 'visual scan' }));
+    deps.localModels = { analyzePageContent } as any;
+    deps.pageUnderstanding = {
+      capture: vi.fn(async () => ({ fullText: 'Pesquisa e resultados estruturados presentes na página.' })),
+      toContext: vi.fn(() => 'BEGIN_PAGE_UNDERSTANDING\nCONTROLES INTERATIVOS IDENTIFICADOS\nEND_PAGE_UNDERSTANDING'),
+    } as any;
+    deps.browserManager = {
+      evaluate: vi.fn(async (expr: string) => {
+        if (expr.includes('document.readyState')) return 'complete';
+        if (expr.includes('window.location.href')) return 'https://example.com/search';
+        return undefined;
+      }) as any,
+    };
+
+    await runAssistantInteraction({
+      ollamaClient: mockClient,
+      providerName: 'gemini',
+      prompt: 'Pesquise por Oyvyo\nBEGIN_PAGE_UNDERSTANDING\nCONTROLES INTERATIVOS IDENTIFICADOS\nEND_PAGE_UNDERSTANDING',
+      model: 'gemini-test',
+      deps,
+    });
+
+    expect(analyzePageContent).not.toHaveBeenCalled();
+    expect(mockClient.chat.mock.calls[0][0].images).toBeUndefined();
   });
 
   it('rejects text input verification as failed when input field is empty even if text appears in page body', async () => {
@@ -702,7 +812,7 @@ describe('assistant_response helpers', () => {
     expect(result.success).toBe(false);
   });
 
-  it('captures focus crop (Lupa Visual) on retry when a click command fails verification', async () => {
+  it('captures a focus crop for a reasoning retry when a click remains unconfirmed', async () => {
     const chatRequests: any[] = [];
     const responses = [
       // Tentativa 1: clica fora do alvo
@@ -746,23 +856,26 @@ describe('assistant_response helpers', () => {
         return null;
       }) as any,
       captureScreenshot: vi.fn(async () => 'full-page-screenshot'),
-      captureFocusCrop: vi.fn(async (center: { x: number; y: number }, size?: number) => `cropped-focus-${center.x}-${center.y}`),
+      captureFocusCrop: vi.fn(async (center: { x: number; y: number }, size?: number) => {
+        void size;
+        return `cropped-focus-${center.x}-${center.y}`;
+      }),
     };
 
     let visualCheckCount = 0;
     deps.localModels = {
-      verifyVisualOutcome: vi.fn(async () => {
+      inspectVisualOutcome: vi.fn(async () => {
         visualCheckCount++;
-        // Tentativa 1: Visual Critic constata que o clique falhou
         if (visualCheckCount === 1) {
-          return { success: false, observation: 'O calendário permaneceu inalterado' };
+          return { observation: 'O calendário parece permanecer inalterado' };
         }
-        return { success: true, observation: 'Mês alterado com sucesso' };
+        return { observation: 'O mês parece alterado' };
       }),
     } as any;
 
-    const result = await runAssistantInteraction({
+    await runAssistantInteraction({
       ollamaClient: mockClient,
+      allowRemoteScreenshotAnalysis: true,
       prompt: 'mude o mês',
       model: 'test-model',
       deps,
@@ -776,7 +889,7 @@ describe('assistant_response helpers', () => {
     expect(secondReq.images).toContain('full-page-screenshot');
     expect(secondReq.images).toContain('cropped-focus-688-129');
     expect(secondReq.messages[0].content).toContain('LUPA VISUAL DE ALTA PRECISÃO');
-  });
+  }, 20_000);
 
   it('advances multi-step plan even when model omits mode: execute_plan and plan array in subsequent turns', async () => {
     const responses = [
@@ -820,7 +933,7 @@ describe('assistant_response helpers', () => {
     expect(result.parsed?.currentStep).toBe(2);
   });
 
-  it('does not revert completedSteps on inconclusive click verification and advances to next step', async () => {
+  it('does not advance a dependent plan step after an inconclusive click', async () => {
     const responses = [
       // Passo 1: clique que terá verificação inconclusiva (sem mutação no DOM)
       {
@@ -872,9 +985,9 @@ describe('assistant_response helpers', () => {
       deps,
     });
 
-    expect(result.success).toBe(true);
+    expect(result.success).toBe(false);
     expect(execute).toHaveBeenCalledTimes(2);
-    expect(result.parsed?.currentStep).toBe(2);
+    expect(result.parsed?.currentStep ?? 0).toBe(0);
   });
 
   it('completes a 4-step workflow through the SDD harness', async () => {
@@ -892,7 +1005,7 @@ describe('assistant_response helpers', () => {
       },
       {
         reply: 'Passo 2: digitando',
-        commands: [{ type: 'type', data: { text: 'aether' } }],
+        commands: [{ type: 'type', data: { text: 'oyvyo' } }],
       },
       {
         reply: 'Passo 3: clicando',
@@ -1126,4 +1239,47 @@ describe('assistant_response helpers', () => {
     expect(capturedPromptOnSecondCall).toContain('1700px');
     expect(execute).toHaveBeenCalledWith(expect.objectContaining({ type: 'scroll' }));
   }, 10_000);
+
+  it('emits atomic replaceText for combobox fields and datepicker interactions', async () => {
+    const responses = [
+      {
+        reply: 'Preenchendo o campo de origem com Rio de Janeiro',
+        mode: 'execute_plan',
+        currentStep: 1,
+        plan: [
+          { id: '1', description: 'Preencher origem com Rio de Janeiro', action: 'replaceText', status: 'pending', successCriteria: 'texto digitado' },
+          { id: '2', description: 'Selecionar opção no autocomplete', action: 'click', status: 'pending', successCriteria: 'origem selecionada' },
+        ],
+        commands: [{ type: 'replaceText', data: { text: 'Rio de Janeiro', id: 30 } }],
+      },
+      {
+        reply: 'Selecionando opção Rio de Janeiro no autocomplete',
+        commands: [{ type: 'clickId', data: { id: 31 } }],
+      },
+    ];
+
+    const mockClient = {
+      chat: vi.fn(async () => ({ response: JSON.stringify(responses.shift()) })),
+      generate: vi.fn(async () => ({ response: '' })),
+      listModels: vi.fn(async () => []),
+    };
+
+    const { deps, execute } = createDeps();
+    const result = await runAssistantInteraction({
+      ollamaClient: mockClient,
+      prompt: 'buscar voos de Rio de Janeiro',
+      model: 'test-model',
+      deps,
+    });
+
+    expect(result.success).toBe(true);
+    expect(execute).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      type: 'replaceText',
+      data: expect.objectContaining({ text: 'Rio de Janeiro', id: 30 }),
+    }));
+    expect(execute).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      type: 'clickId',
+      data: expect.objectContaining({ id: 31 }),
+    }));
+  });
 });

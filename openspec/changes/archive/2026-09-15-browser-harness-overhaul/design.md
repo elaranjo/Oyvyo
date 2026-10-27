@@ -1,6 +1,6 @@
 ## Context
 
-O harness atual do Ybytu conecta ao primeiro target do Chromium no boot e permanece estático, ignorando a criação ou chaveamento de abas. A camada de percepção (Set-of-Marks) e a execução de ações (CDP vs robotjs) foram construídas com suposições de página única estática, resultando em falhas graves de sincronização em SPAs, verificações vazias de sucesso e brechas de segurança. Ver detalhes de motivação em [proposal.md](proposal.md).
+O harness atual do Oyvyo conecta ao primeiro target do Chromium no boot e permanece estático, ignorando a criação ou chaveamento de abas. A camada de percepção (Set-of-Marks) e a execução de ações (CDP vs robotjs) foram construídas com suposições de página única estática, resultando em falhas graves de sincronização em SPAs, verificações vazias de sucesso e brechas de segurança. Ver detalhes de motivação em [proposal.md](proposal.md).
 
 ## Goals / Non-Goals
 
@@ -50,7 +50,7 @@ O harness atual do Ybytu conecta ao primeiro target do Chromium no boot e perman
 - **Decisão:**
   - Deletar a flag `--disable-web-security` de `src/main.ts`.
   - Migrar a comunicação da interface React com o agente de WebSocket (porta 9424) para IPC nativo do Electron (`ipcRenderer.invoke` / `webContents.send`).
-  - O suporte a `YBYTU_REMOTE_WS` será mantido estritamente como cliente remoto quando o usuário configurar explicitamente um servidor externo, sem abrir servidor local desnecessário no desktop do usuário.
+  - O suporte a `OYVYO_REMOTE_WS` será mantido estritamente como cliente remoto quando o usuário configurar explicitamente um servidor externo, sem abrir servidor local desnecessário no desktop do usuário.
 - **Alternativa Considerada:** Manter o WebSocket local rodando em porta aleatória com token de autenticação. Rejeitada por adicionar complexidade desnecessária em relação ao IPC nativo do Electron que já é isolado por design.
 
 ### 7. Test Harness de Integração Real
@@ -64,7 +64,7 @@ O harness atual do Ybytu conecta ao primeiro target do Chromium no boot e perman
 - **[Risco]** A sincronização de Network Idle pode demorar em sites com analíticos contínuos ou streams de áudio/vídeo.
   → **Mitigação:** Estabelecer um timeout rígido de 3 segundos para Network Idle, ignorando requisições com header `Accept: text/event-stream` ou tipos de mídia contínuos.
 - **[Risco]** Remoção de `robotjs` impede emulação de cliques fora da janela do Electron.
-  → **Mitigação:** O objetivo do Ybytu é ser um navegador com agente web integrado, não um controlador de desktop OS (como PyAutoGUI). A remoção reduz superfícies de ataque e falhas de compilação de binários nativos no macOS/Linux/Windows.
+  → **Mitigação:** O objetivo do Oyvyo é ser um navegador com agente web integrado, não um controlador de desktop OS (como PyAutoGUI). A remoção reduz superfícies de ataque e falhas de compilação de binários nativos no macOS/Linux/Windows.
 
 ## Migration Plan
 

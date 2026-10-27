@@ -93,6 +93,7 @@ export interface PageUnderstandingSnapshot {
   focusedElementId?: number;
   viewport: { width: number; height: number; scrollX: number; scrollY: number; scrollHeight: number };
   accessibilityTree?: unknown[];
+  validationErrors?: string[];
 }
 
 export interface PageUnderstandingLimits {

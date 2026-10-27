@@ -71,6 +71,7 @@ describe('LocalModels', () => {
       ollamaClient,
       browserManager: browserManager as unknown as BrowserManager,
       visualPerception,
+      embeddedModels: { analyzeImage: ollamaClient.analyzeImage } as any,
     });
     await lm.initialize();
 
@@ -108,12 +109,12 @@ describe('LocalModels', () => {
     expect(textOnlyClient.generate).not.toHaveBeenCalled();
   });
 
-  it('analyzePageContent() prioritizes embeddedModels (Qwen2-VL) as the primary visual scout over ollamaClient', async () => {
+  it('analyzePageContent() prioritizes embeddedModels (ShowUI) as the primary visual scout over ollamaClient', async () => {
     const mockEmbeddedModels = {
       isInitialized: true,
       getIsInitialized: vi.fn(() => true),
       initialize: vi.fn(async () => true),
-      analyzeImage: vi.fn(async () => ({ response: 'qwen2-vl visual observation' })),
+      analyzeImage: vi.fn(async () => ({ response: 'ShowUI visual observation' })),
     };
 
     const lm = new LocalModels({
@@ -126,7 +127,7 @@ describe('LocalModels', () => {
     const result = await lm.analyzePageContent();
 
     expect(result).not.toBeNull();
-    expect(result?.description).toBe('qwen2-vl visual observation');
+    expect(result?.description).toBe('ShowUI visual observation');
     expect(mockEmbeddedModels.analyzeImage).toHaveBeenCalled();
     // OllamaClient analyzeImage should NOT have been called because embeddedModels was prioritized
     expect(ollamaClient.analyzeImage).not.toHaveBeenCalled();

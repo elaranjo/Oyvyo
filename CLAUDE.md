@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Ybytu (package name `ybytu`, repo dir `Aether-Browser`) — an Electron-based browser shell that lets AI agents observe and act on web content. UI is React, agent orchestration is TypeScript, browser control goes over Chrome DevTools Protocol (CDP).
+Oyvyo (package name `oyvyo`, repo dir `Oyvyo-Browser`) — an Electron-based browser shell that lets AI agents observe and act on web content. UI is React, agent orchestration is TypeScript, browser control goes over Chrome DevTools Protocol (CDP).
 
 `AIControl` (`src/ai/ai_control_mode.ts`) uses **robotjs** for real system input (mouse/teclado a nível de SO) via `require('robotjs')`, activated only after explicit user consent (the "Enable AI Control" toggle + modal confirmation, recorded in `/logs/consent-*.json`). Native drivers `uinput`/`IOHIDFamily`/`ViGEm` remain **not implemented** — do not wire them up without an explicit, separate security review.
 
@@ -58,7 +58,7 @@ Two parallel ways to drive the page exist and are both live:
 ### Model backends
 
 Two swappable model backends, chosen per-request in `main.ts` via `settingsCache.useEmbeddedModels`:
-- `src/ai/ollama_client.ts` — talks to a local/remote Ollama server (`http://localhost:11434` by default, or `YBYTU_REMOTE_WS`/remote endpoints).
+- `src/ai/ollama_client.ts` — talks to a local/remote Ollama server (`http://localhost:11434` by default, or `OYVYO_REMOTE_WS`/remote endpoints).
 - `src/ai/embedded_models.ts` — in-process models (web-llm) requiring no external server.
 - `src/ai/local_models.ts` (`LocalModels`) — page analysis / perception glue used regardless of backend (calls into `VisualPerceptionLayer` and the active model client).
 
@@ -66,7 +66,7 @@ Two swappable model backends, chosen per-request in `main.ts` via `settingsCache
 
 ### WebSocket bridge
 
-`src/ai/websocket_bridge.ts` (`WebSocketBridge`) is a dual-mode WS: server for UI/local clients and client for a remote model backend (`YBYTU_REMOTE_WS`, port `YBYTU_WS_PORT`/9424 default). Message types: `chat`, `action`, `status`, `settings`. Chat/settings/status handlers registered in `main.ts`'s `bootstrap()`.
+`src/ai/websocket_bridge.ts` (`WebSocketBridge`) is a dual-mode WS: server for UI/local clients and client for a remote model backend (`OYVYO_REMOTE_WS`, port `OYVYO_WS_PORT`/9424 default). Message types: `chat`, `action`, `status`, `settings`. Chat/settings/status handlers registered in `main.ts`'s `bootstrap()`.
 
 ### i18n
 
@@ -81,3 +81,14 @@ Session logs (`appendSessionLog`) and AI-control consent records (`recordConsent
 - `tsconfig.json` targets `CommonJS`/ES2022, strict mode on, path aliases `@core/*`, `@agents/*`, `@ai/*`, `@ui/*` (baseUrl `.`).
 - `tsconfig.electron.json` extends it with `ESNext` modules for `ts-node` dev usage (`electron.js` registers `ts-node` at runtime for the unbundled dev path — note this differs from the `dev` npm script, which uses `tsc --watch` + compiled output instead).
 - Two dev launch mechanisms coexist: `electron.js` (ts-node, on-the-fly) and `electron-start.js` (spawns Electron against pre-built `dist/main.js`). Check which one an npm script actually points to before assuming behavior.
+
+## Design System & UI Guidelines
+
+- **Style & Language**: Arc-inspired Glassmorphism with deep backdrop blur (`backdrop-filter: blur(28px)`), translucent surfaces (`--surface: rgba(255, 255, 255, 0.74)`), airy glass borders (`--border: rgba(255, 255, 255, 0.64)`), and luminous cyan-blue accents (`--accent: #4f8cff`).
+- **Official Agent**: The in-app autonomous agent is named **Oyvyo** (or **Agente Oyvyo**). Do NOT name or refer to it as "Laya".
+- **3-Column Resizable Layout**:
+  - Left Arc Sidebar (`.sidebar`, `200-450px`, resizable via mouse drag on `.resize-handle`, collapsible with `Cmd+S`).
+  - Center Floating Browser Canvas (`.browser-canvas`, elevated glass frame, `.browser-navbar` with Omnibox).
+  - Right Oyvyo Copilot Panel (`.agent-sidebar`, `280-600px`, resizable via mouse drag on `.resize-handle`, Decision Gate cards, Task Queue, Thought Stream).
+- **Guidelines Reference**: Refer to `DESIGN.md` and `DESIGN_SYSTEM_HIERARCHY.md` before making any frontend modifications.
+

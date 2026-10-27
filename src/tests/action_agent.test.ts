@@ -444,7 +444,7 @@ describe('ActionAgent', () => {
     };
     const browserManager = {
       ensureConnection: vi.fn(async () => ({})),
-      evaluate: vi.fn(async () => undefined),
+      evaluate: vi.fn(async (script: string) => { void script; return undefined; }),
     };
 
     const agent = new ActionAgent({
@@ -460,12 +460,51 @@ describe('ActionAgent', () => {
     expect(human.click).toHaveBeenCalledWith(480, 210, 'left');
     expect(visualPerception.visualizeClick).toHaveBeenCalledWith(480, 210);
     expect(human.replaceText).toHaveBeenCalledWith('Hello visual world');
+    const focusRecoveryScripts = browserManager.evaluate.mock.calls
+      .map(([script]) => String(script))
+      .filter((script) => script.includes('document.elementFromPoint'));
+    expect(focusRecoveryScripts).toHaveLength(1);
+    expect(focusRecoveryScripts[0]).not.toContain('target.click()');
+    expect(focusRecoveryScripts[0]).not.toContain("new Event('focusin'");
   });
 
   it('allows only read-only probes in parallel', async () => {
     const agent = new ActionAgent({ aiControl: makeMockAIControl() as never, humanInteraction: makeHumanInteractionMock() as never });
     await expect(agent.executeParallel([{ type: 'checkCDP', data: {} }, { type: 'checkCDP', data: {} }])).resolves.toBeUndefined();
     await expect(agent.executeParallel([{ type: 'navigate', data: { url: 'https://example.com' } }])).rejects.toThrow('read-only');
+  });
+
+  it('rejects empty or malformed navigation targets before calling Chromium', async () => {
+    const cdp = { Page: { enable: vi.fn(), navigate: vi.fn(async () => ({ frameId: 'frame-1' })) } };
+    const browserManager = { ensureConnection: vi.fn(async () => cdp) };
+    const agent = new ActionAgent({
+      aiControl: makeMockAIControl('AI') as never,
+      humanInteraction: makeHumanInteractionMock() as never,
+      browserManager: browserManager as never,
+    });
+
+    await expect(agent.execute({ type: 'navigate', data: { url: '' } })).rejects.toThrow('vazio, inválido ou bloqueado');
+    await expect(agent.execute({ type: 'navigate', data: { url: 'javascript:alert(1)' } })).rejects.toThrow('vazio, inválido ou bloqueado');
+    expect(browserManager.ensureConnection).not.toHaveBeenCalled();
+    expect(cdp.Page.navigate).not.toHaveBeenCalled();
+  });
+
+  it('checks Chromium navigation errors instead of reporting a successful action', async () => {
+    const cdp = {
+      Page: {
+        enable: vi.fn(),
+        navigate: vi.fn(async () => ({ frameId: 'frame-1', errorText: 'net::ERR_INVALID_URL' })),
+      },
+    };
+    const browserManager = { ensureConnection: vi.fn(async () => cdp) };
+    const agent = new ActionAgent({
+      aiControl: makeMockAIControl('AI') as never,
+      humanInteraction: makeHumanInteractionMock() as never,
+      browserManager: browserManager as never,
+    });
+
+    await expect(agent.execute({ type: 'navigate', data: { url: 'https://example.com' } })).rejects.toThrow('net::ERR_INVALID_URL');
+    expect(cdp.Page.navigate).toHaveBeenCalledWith({ url: 'https://example.com/' });
   });
 
   it('handles scroll command with direction and amount correctly', async () => {
@@ -492,5 +531,90 @@ describe('ActionAgent', () => {
     expect(human.scrollSmooth).toHaveBeenCalledWith(400);
 
     expect(visualPerception.markInteractiveElements).toHaveBeenCalledTimes(3);
+  });
+
+  it('records immediate CDP evidence and invalidates obsolete marks upon clicking', async () => {
+    const human = makeHumanInteractionMock();
+    const visualPerception = {
+      unmarkElements: vi.fn(async () => undefined),
+      visualizeClick: vi.fn(async () => undefined),
+    };
+    const agent = new ActionAgent({
+      aiControl: makeMockAIControl() as never,
+      humanInteraction: human as never,
+      visualPerception: visualPerception as never,
+    });
+
+    await agent.execute({ type: 'click', data: { x: 120, y: 340 } });
+
+    expect(human.click).toHaveBeenCalledWith(120, 340, 'left');
+    expect(visualPerception.unmarkElements).toHaveBeenCalled();
+
+    const evidence = agent.getLastEvidence();
+    expect(evidence).toBeDefined();
+    expect(evidence?.kind).toBe('cdp');
+    expect(evidence?.targetCoords).toEqual({ x: 120, y: 340 });
+    expect(evidence?.detail).toContain('Physical CDP click dispatched at (120, 340)');
+  });
+
+  it('prioritizes semantic AX Tree targeting over coordinates when axNodeId or role/name is provided', async () => {
+    const human = makeHumanInteractionMock();
+    const mockCdpClient = {
+      Accessibility: {
+        enable: vi.fn().mockResolvedValue({}),
+        getFullAXTree: vi.fn().mockResolvedValue({
+          nodes: [
+            {
+              nodeId: 'ax-submit',
+              role: { value: 'button' },
+              name: { value: 'Confirmar Pedido' },
+              backendDOMNodeId: 42,
+            },
+          ],
+        }),
+      },
+      DOM: {
+        enable: vi.fn().mockResolvedValue({}),
+        getBoxModel: vi.fn().mockResolvedValue({
+          model: {
+            content: [200, 300, 320, 300, 320, 340, 200, 340], // center: (260, 320)
+          },
+        }),
+      },
+      Input: {
+        dispatchMouseEvent: vi.fn().mockResolvedValue({}),
+      },
+    };
+
+    const browserManager = {
+      ensureConnection: vi.fn().mockResolvedValue(true),
+      getClient: vi.fn(() => mockCdpClient),
+      evaluate: vi.fn().mockResolvedValue(null),
+    };
+
+    const agent = new ActionAgent({
+      aiControl: makeMockAIControl() as never,
+      humanInteraction: human as never,
+      browserManager: browserManager as never,
+    });
+
+    await agent.execute({
+      type: 'click',
+      data: {
+        role: 'button',
+        name: 'Confirmar Pedido',
+      },
+    });
+
+    const evidence = agent.getLastEvidence();
+    expect(evidence?.kind).toBe('cdp');
+    expect(evidence?.detail).toContain('Semantic AX Tree click dispatched');
+    expect(evidence?.targetCoords).toEqual({ x: 260, y: 320 });
+    // CDP Input dispatch was used directly without humanInteraction.click physical mouse move
+    expect(mockCdpClient.Input.dispatchMouseEvent).toHaveBeenCalledWith({
+      type: 'mouseMoved',
+      x: 260,
+      y: 320,
+    });
   });
 });

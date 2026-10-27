@@ -1,0 +1,43 @@
+name: Dependency audit
+
+on:
+  push:
+    branches: [main, feature/*]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '19 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use pinned Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install pinned npm
+        run: npm install --global npm@11.19.1
+      - name: Use pinned Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Install locked npm dependencies
+        run: npm ci
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --version 0.22.2 --locked
+      - name: Test audit decisions with simulated reports
+        run: npm run dependency:gate:test
+      - name: Check supported toolchain versions
+        run: npm run dependency:check-support
+      - name: Audit npm and Cargo dependencies
+        run: npm run dependency:audit -- --output release/dependency-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-audit-report
+          path: release/dependency-audit.json
+          if-no-files-found: ignore

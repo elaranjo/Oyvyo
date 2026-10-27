@@ -1,11 +1,43 @@
-import { BrowserView } from 'electron';
+import { WebContentsView, session } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { t } from '../i18n/i18n';
 import { settingsCache } from './settings';
+import {
+  createSecureWebContentsViewOptions,
+  createSecureBrowserWindowOptions,
+  applySanitizedBrowserUserAgent,
+} from '../security/web_content_config';
+import type { ProfileContext } from '../profiles/schemas';
+import { windowContextRegistry } from '../profiles/window_context_registry';
+import { isGoogleAuthUrl, isProtectedAuthUrl } from '../security/protected_auth';
 import type {
   CommandExecutionSummary,
   PlanStep,
 } from '../ai/assistant_response';
+
+import type {
+  NavigationSnapshot,
+  DocumentStatus,
+  ErrorCategory,
+  CertErrorDetails,
+} from '../navigation/types';
+import { classifyOriginSecurity } from '../navigation/origin_security';
+import { pageToolsDispatcher } from '../tools/page_tools_dispatcher';
+import { findSessionManager } from '../tools/find_session';
+import { internalPageRegistry } from '../security/internal_page_registry';
+import { getNavigableUrl, resolveOmniboxInput } from '../navigation/input_resolver';
+import { isEligibleForHistory } from '../history/url_sanitizer';
+import {
+  TabDomain,
+  type TabClosingPolicy,
+  type TabActivationMode,
+  type TabDomainSnapshot,
+  type TabSearchResult,
+  type TabGroupMetadata,
+} from './tab_domain';
+import { TabCdpCoordinator } from './tab_cdp_coordinator';
+import { diffTabSnapshots } from './tab_projector';
+import { BeforeUnloadCoordinator } from './tab_close_coordinator';
 
 export interface ChatMessage {
   id: string;
@@ -19,15 +51,121 @@ export interface ChatMessage {
   success?: boolean;
 }
 
+export interface NavigationEntry {
+  index: number;
+  url: string;
+  title: string;
+}
+
+export interface NavigationState {
+  canGoBack: boolean;
+  canGoForward: boolean;
+  activeIndex: number;
+  entries: NavigationEntry[];
+}
+
 export interface BrowserTab {
   id: string;
-  view: BrowserView;
+  view: WebContentsView;
+  windowId?: string;
+  profileId?: string;
+  partition?: string;
+  openerTabId?: string;
   url: string;
   title: string;
   favicon?: string;
   isLoading?: boolean;
+  isPinned?: boolean;
+  groupId?: string;
+  muted?: boolean;
+  audible?: boolean;
+  documentGeneration?: number;
+  mediaRevision?: number;
+  lastAccessed?: number;
+  agentActive?: boolean;
+  pendingSensitiveAction?: { kind: 'authentication' | 'permission' | 'certificate'; reason?: string };
+  /** Set when the page requested a beforeunload confirmation. */
+  beforeUnloadPending?: boolean;
+  /** One-shot acknowledgement for an explicit close confirmation. */
+  beforeUnloadAllowOnce?: boolean;
+  closing?: boolean;
+  pendingNativeMute?: boolean;
   messages: ChatMessage[];
   popups?: Set<BrowserWindow>;
+  revision?: number;
+  snapshot?: NavigationSnapshot;
+  certError?: CertErrorDetails;
+  attemptedUrl?: string;
+  pendingUrl?: string;
+  errorCategory?: ErrorCategory;
+  previewDataUrl?: string;
+}
+
+export function categorizeErrorCode(errorCode: number, errorDescription?: string): ErrorCategory {
+  const desc = (errorDescription || '').toUpperCase();
+  if (errorCode === -105 || desc.includes('NAME_NOT_RESOLVED') || desc.includes('DNS')) return 'dns';
+  if (errorCode === -106 || desc.includes('INTERNET_DISCONNECTED')) return 'offline';
+  if (errorCode === -118 || errorCode === -7 || desc.includes('TIMED_OUT')) return 'timeout';
+  if ((errorCode >= -299 && errorCode <= -200) || desc.includes('CERT') || desc.includes('SSL') || desc.includes('TLS')) return 'tls';
+  if (errorCode === -3 || desc.includes('ABORTED')) return 'aborted';
+  if (errorCode === -10 || desc.includes('BLOCKED') || desc.includes('ACCESS_DENIED')) return 'blocked';
+  if (errorCode < 0) return 'network';
+  return 'unknown';
+}
+
+export function updateTabSnapshot(tab: BrowserTab): NavigationSnapshot {
+  const nextRev = (tab.revision || 0) + 1;
+  tab.revision = nextRev;
+
+  const wc = tab.view?.webContents;
+  const isDestroyed = !wc || (typeof wc.isDestroyed === 'function' && wc.isDestroyed());
+
+  const navHistory = !isDestroyed ? (wc as any).navigationHistory : null;
+  const canGoBack = !isDestroyed
+    ? (navHistory && typeof navHistory.canGoBack === 'function'
+        ? navHistory.canGoBack()
+        : (typeof wc.canGoBack === 'function' ? wc.canGoBack() : false))
+    : false;
+  const canGoForward = !isDestroyed
+    ? (navHistory && typeof navHistory.canGoForward === 'function'
+        ? navHistory.canGoForward()
+        : (typeof wc.canGoForward === 'function' ? wc.canGoForward() : false))
+    : false;
+
+  const currentUrl = tab.url || 'about:blank';
+  const originSecurity = classifyOriginSecurity(currentUrl, tab.certError);
+
+  let documentStatus: DocumentStatus = 'committed';
+  if (tab.isLoading) {
+    documentStatus = 'loading';
+  } else if (tab.errorCategory && tab.errorCategory !== 'aborted') {
+    documentStatus = 'error';
+  } else if (!tab.url || tab.url === 'about:blank') {
+    documentStatus = 'idle';
+  }
+
+  const snapshot: NavigationSnapshot = {
+    id: `nav-${tab.id}-${nextRev}`,
+    tabId: tab.id,
+    revision: nextRev,
+    committedUrl: currentUrl,
+    displayUrl: originSecurity.displayUrl,
+    pendingUrl: tab.pendingUrl,
+    title: tab.title || '',
+    favicon: tab.favicon,
+    canGoBack,
+    canGoForward,
+    isLoading: Boolean(tab.isLoading),
+    documentStatus,
+    errorCategory: tab.errorCategory,
+    attemptedUrl: tab.attemptedUrl,
+    originKind: originSecurity.originKind,
+    securityState: originSecurity.securityState,
+    certErrorDetails: tab.certError,
+  };
+
+  tab.snapshot = snapshot;
+  return snapshot;
 }
 
 export const DEFAULT_TOOLBAR_HEIGHT = 124;
@@ -48,36 +186,463 @@ export const TOOLBAR_HEIGHT = DEFAULT_TOOLBAR_HEIGHT; // Tab bar + Bookmark bar 
 // module (and its peers) can reach them without a circular runtime import.
 export interface TabsRuntime {
   getMainWindow: () => BrowserWindow | null;
+  getWindowById?: (windowId: string) => BrowserWindow | null;
   isBusy: () => boolean;
   getBrowserManager?: () => any;
+  getHistoryService?: () => any;
+  getSessionCoordinator?: () => any;
+  openTabInNewWindow?: (tab: BrowserTab, context: ProfileContext) => Promise<boolean> | boolean;
 }
 
 let tabsRuntime: TabsRuntime = {
   getMainWindow: () => null,
   isBusy: () => false,
   getBrowserManager: () => null,
+  getHistoryService: () => null,
+  getSessionCoordinator: () => null,
 };
 
 export function registerTabsRuntime(runtime: TabsRuntime): void {
   tabsRuntime = runtime;
 }
 
-function getMainWindow(): BrowserWindow | null {
+export function getTabNavigationState(tabId?: string): NavigationState {
+  const targetId = tabId || activeTabId;
+  if (!targetId) {
+    return { canGoBack: false, canGoForward: false, activeIndex: -1, entries: [] };
+  }
+  const tab = browserTabs.get(targetId);
+  if (!tab || !tab.view || !tab.view.webContents || tab.view.webContents.isDestroyed?.()) {
+    return { canGoBack: false, canGoForward: false, activeIndex: -1, entries: [] };
+  }
+
+  const wc = tab.view.webContents as any;
+  const navHistory = wc.navigationHistory;
+
+  let canGoBack = false;
+  let canGoForward = false;
+  let activeIndex = 0;
+  const entries: NavigationEntry[] = [];
+
+  if (navHistory) {
+    canGoBack = typeof navHistory.canGoBack === 'function' ? navHistory.canGoBack() : false;
+    canGoForward = typeof navHistory.canGoForward === 'function' ? navHistory.canGoForward() : false;
+    activeIndex = typeof navHistory.getActiveIndex === 'function' ? navHistory.getActiveIndex() : 0;
+    const len = typeof navHistory.length === 'number' ? navHistory.length : 0;
+    for (let i = 0; i < len; i++) {
+      try {
+        const entry = navHistory.getEntryAtIndex(i);
+        if (entry) {
+          entries.push({
+            index: i,
+            url: entry.url || '',
+            title: entry.title || entry.url || '',
+          });
+        }
+      } catch (err) {
+        // ignore entry extraction error
+      }
+    }
+  } else {
+    canGoBack = typeof wc.canGoBack === 'function' ? wc.canGoBack() : false;
+    canGoForward = typeof wc.canGoForward === 'function' ? wc.canGoForward() : false;
+    activeIndex = typeof wc.getActiveIndex === 'function' ? wc.getActiveIndex() : 0;
+  }
+
+  return { canGoBack, canGoForward, activeIndex, entries };
+}
+
+export async function navigateTab(tabId: string, url: string): Promise<{ success: boolean; error?: string }> {
+  const tab = browserTabs.get(tabId);
+  const targetUrl = getNavigableUrl(resolveOmniboxInput(url));
+  if (!tab || !targetUrl) return { success: false, error: 'INVALID_DESTINATION' };
+  const wc = tab.view?.webContents;
+  if (!wc || wc.isDestroyed?.()) return { success: false, error: 'TARGET_DESTROYED' };
+  try {
+    await wc.loadURL(targetUrl);
+    return { success: true };
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+export function goToTabHistoryIndex(index: number, tabId?: string): boolean {
+  const targetId = tabId || activeTabId;
+  if (!targetId) return false;
+  const tab = browserTabs.get(targetId);
+  if (!tab || !tab.view || !tab.view.webContents || tab.view.webContents.isDestroyed?.()) return false;
+
+  const wc = tab.view.webContents as any;
+  if (wc.navigationHistory && typeof wc.navigationHistory.goToIndex === 'function') {
+    wc.navigationHistory.goToIndex(index);
+    notifyNavigationState();
+    return true;
+  } else if (typeof wc.goToIndex === 'function') {
+    wc.goToIndex(index);
+    notifyNavigationState();
+    return true;
+  } else if (typeof wc.goToOffset === 'function') {
+    const currentIdx = typeof wc.getActiveIndex === 'function' ? wc.getActiveIndex() : 0;
+    wc.goToOffset(index - currentIdx);
+    notifyNavigationState();
+    return true;
+  }
+  return false;
+}
+
+export function notifyNavigationState(): void {
+  const win = getMainWindow();
+  if (win && !win.isDestroyed()) {
+    const state = getTabNavigationState();
+    win.webContents.send('navigation-state-changed', state);
+    if (activeTabId) {
+      const activeTab = browserTabs.get(activeTabId);
+      if (activeTab) {
+        const snap = activeTab.snapshot || updateTabSnapshot(activeTab);
+        win.webContents.send('navigation:snapshot-changed', snap);
+      }
+    }
+  }
+}
+
+export function getMainWindow(): BrowserWindow | null {
   return tabsRuntime.getMainWindow();
 }
 
-export function getMainWindowRef(): BrowserWindow | null {
-  return getMainWindow();
+export function getMainWindowRef(tabId?: string): BrowserWindow | null {
+  const windowId = tabId ? browserTabs.get(tabId)?.windowId : undefined;
+  return (windowId && tabsRuntime.getWindowById?.(windowId)) || getMainWindow();
 }
 
 const browserTabs: Map<string, BrowserTab> = new Map();
 let activeTabId: string | null = null;
 let currentPanelWidth = 0;
+const lastPublishedDomainSnapshots = new Map<string, TabDomainSnapshot>();
+export const tabDomain = new TabDomain();
+const tabCdpCoordinator = new TabCdpCoordinator();
+const beforeUnloadCoordinator = new BeforeUnloadCoordinator();
+
+export function waitForTabCdpIdle(): Promise<void> {
+  return tabCdpCoordinator.whenIdle();
+}
+export interface TabPreferences {
+  lastTabPolicy: TabClosingPolicy;
+  openLinksInBackground: boolean;
+  cycleByRecentlyUsed: boolean;
+  maxRecentlyClosed: number;
+}
+let tabPreferences: TabPreferences = {
+  lastTabPolicy: 'new-tab',
+  openLinksInBackground: false,
+  cycleByRecentlyUsed: false,
+  maxRecentlyClosed: 50,
+};
+
+export function getTabPreferences(): TabPreferences {
+  return { ...tabPreferences };
+}
+
+export function setTabPreferences(updates: Partial<TabPreferences>): TabPreferences {
+  tabPreferences = {
+    ...tabPreferences,
+    ...updates,
+    lastTabPolicy: updates.lastTabPolicy === 'close-window' ? 'close-window' : updates.lastTabPolicy === 'new-tab' ? 'new-tab' : tabPreferences.lastTabPolicy,
+    openLinksInBackground: updates.openLinksInBackground ?? tabPreferences.openLinksInBackground,
+    cycleByRecentlyUsed: updates.cycleByRecentlyUsed ?? tabPreferences.cycleByRecentlyUsed,
+    maxRecentlyClosed: Number.isSafeInteger(updates.maxRecentlyClosed) ? Math.max(0, Math.min(500, updates.maxRecentlyClosed as number)) : tabPreferences.maxRecentlyClosed,
+  };
+  tabDomain.setClosingPolicy(ensureTabDomainWindow(), tabPreferences.lastTabPolicy);
+  return getTabPreferences();
+}
+
+function getTabWindowId(mainWindow = getMainWindow()): string {
+  return mainWindow && Number.isFinite(mainWindow.id) ? `window-${mainWindow.id}` : 'window-primary';
+}
+
+function getTabContext(tab?: BrowserTab): { profileId: string; partition: string } {
+  const mainWindow = getMainWindow();
+  const ownerWindow = tab?.windowId
+    ? (tabsRuntime.getWindowById?.(tab.windowId) ?? mainWindow)
+    : mainWindow;
+  const context = ownerWindow ? windowContextRegistry.getContextForWindow(ownerWindow) : undefined;
+  return {
+    profileId: tab?.profileId ?? context?.id ?? 'default',
+    partition: tab?.partition ?? context?.partition ?? 'persist:default',
+  };
+}
+
+function ensureTabDomainWindow(mainWindow = getMainWindow(), closingPolicy?: TabClosingPolicy): string {
+  const windowId = getTabWindowId(mainWindow);
+  const context = mainWindow ? windowContextRegistry.getContextForWindow(mainWindow) : undefined;
+  tabDomain.registerWindow({
+    id: windowId,
+    profileId: context?.id ?? 'default',
+    partition: context?.partition ?? 'persist:default',
+    closingPolicy,
+  });
+  // Tests, renderer reloads and crash recovery can discard the runtime map
+  // before the persistence/domain registry is rebuilt. Reconcile only the
+  // current window here so stale IDs cannot poison a reorder or close batch.
+  const domainWindow = tabDomain.getWindow(windowId);
+  for (const staleId of domainWindow?.orderedTabIds ?? []) {
+    if (!browserTabs.has(staleId)) tabDomain.removeTab(staleId, true);
+  }
+  return windowId;
+}
+
+function syncTabDomain(tab: BrowserTab): void {
+  const mainWindow = tab.windowId ? (tabsRuntime.getWindowById?.(tab.windowId) ?? getMainWindow()) : getMainWindow();
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const { profileId, partition } = getTabContext(tab);
+  const windowId = tab.windowId ?? ensureTabDomainWindow(mainWindow);
+  tab.windowId = windowId;
+  tab.profileId = profileId;
+  tab.partition = partition;
+  const result = tabDomain.upsertTab({
+    id: tab.id,
+    windowId,
+    profileId,
+    partition,
+    url: tab.url || 'about:blank',
+    title: tab.title || '',
+    favicon: tab.favicon,
+    pinned: Boolean(tab.isPinned),
+    groupId: tab.groupId,
+    muted: Boolean(tab.muted),
+    audible: Boolean(tab.audible),
+    documentGeneration: tab.documentGeneration,
+    mediaRevision: tab.mediaRevision,
+    lastAccessed: tab.lastAccessed,
+    isLoading: Boolean(tab.isLoading),
+    errorCategory: tab.errorCategory,
+  });
+  if (!result.success) console.warn('[Tabs] Failed to sync tab domain:', result.error);
+}
+
+export function getTabDomainSnapshot(profileId?: string, partition?: string): TabDomainSnapshot {
+  const snapshot = tabDomain.snapshot(profileId);
+  if (partition === undefined) return snapshot;
+  return {
+    ...snapshot,
+    windows: snapshot.windows.filter((window) => window.partition === partition),
+  };
+}
+
+export function searchOpenTabs(query: string, profileId?: string, limit = 50, partition?: string): TabSearchResult[] {
+  return tabDomain.search(query, profileId, limit, partition);
+}
+
+export function getTabDomainWindowId(): string {
+  return ensureTabDomainWindow();
+}
+
+export function transferTabToWindow(tabId: string, targetWindowId: string, expectedRevision?: number): boolean {
+  if (rejectMutationWhileAgentBusy(tabId, 'mover a aba')) return false;
+  const tab = browserTabs.get(tabId);
+  const targetWindow = tabsRuntime.getWindowById?.(targetWindowId);
+  if (!tab || !targetWindow || targetWindow.isDestroyed()) return false;
+  if (tab.pendingSensitiveAction) {
+    getMainWindow()?.webContents.send('tab-operation-error', {
+      code: 'SENSITIVE_ACTION_PENDING',
+      tabId,
+      message: tab.pendingSensitiveAction.reason || 'A aba aguarda uma decisão antes de ser movida.',
+    });
+    return false;
+  }
+  const sourceWindowId = tab.windowId ?? getTabWindowId();
+  const sourceWindow = tabsRuntime.getWindowById?.(sourceWindowId) ?? getMainWindow();
+  if (!sourceWindow || sourceWindow.isDestroyed()) return false;
+  if (sourceWindowId === targetWindowId) return true;
+  const sourceContext = windowContextRegistry.getContextForWindow(sourceWindow);
+  const targetContext = windowContextRegistry.getContextForWindow(targetWindow);
+  if (!sourceContext || !targetContext || sourceContext.id !== targetContext.id || sourceContext.partition !== targetContext.partition) {
+    return false;
+  }
+  const targetDomainWindow = tabDomain.getWindow(targetWindowId);
+  if (!targetDomainWindow || targetDomainWindow.profileId !== targetContext.id || targetDomainWindow.partition !== targetContext.partition) {
+    return false;
+  }
+  const bm = tabsRuntime.getBrowserManager?.();
+  void tabCdpCoordinator.detach(bm, tabId).catch(() => {});
+  const result = tabDomain.transferTab(tabId, targetWindowId, expectedRevision);
+  if (!result.success) return false;
+  let removedFromSource = false;
+  try {
+    sourceWindow.contentView.removeChildView(tab.view);
+    removedFromSource = true;
+    if (targetWindow.isDestroyed()) throw new Error('Target window closed during transfer.');
+    targetWindow.contentView.addChildView(tab.view);
+    tab.windowId = targetWindowId;
+    tab.profileId = targetContext.id;
+    tab.partition = targetContext.partition;
+    windowContextRegistry.bindWebContents(tab.view.webContents, targetContext);
+    tab.view.setBounds(targetWindow.getContentBounds());
+    const activeTargetId = tabDomain.getWindow(targetWindowId)?.activeTabId;
+    if (activeTargetId === tabId && typeof targetWindow.focus === 'function') targetWindow.focus();
+    void tabCdpCoordinator.retarget(bm, { tabId, webContents: tab.view.webContents, url: tab.url, title: tab.title });
+    notifyTabsList();
+    notifySessionChanged();
+    return true;
+  } catch (error) {
+    tabDomain.transferTab(tabId, sourceWindowId);
+    if (removedFromSource) {
+      try {
+        if (!sourceWindow.isDestroyed()) sourceWindow.contentView.addChildView(tab.view);
+        tab.view.setBounds(sourceWindow.getContentBounds());
+      } catch (restoreError) {
+        console.error('[Tabs] WebContentsView transfer failed and source restore failed:', restoreError);
+      }
+    }
+    tab.windowId = sourceWindowId;
+    tab.profileId = sourceContext.id;
+    tab.partition = sourceContext.partition;
+    windowContextRegistry.bindWebContents(tab.view.webContents, sourceContext);
+    console.warn('[Tabs] WebContentsView transfer failed; ownership restored:', error);
+    return false;
+  }
+}
+
+export async function openTabInNewWindow(tabId: string): Promise<boolean> {
+  if (rejectMutationWhileAgentBusy(tabId, 'abrir a aba em uma nova janela')) return false;
+  const tab = browserTabs.get(tabId);
+  if (!tab) return false;
+  if (tab.pendingSensitiveAction) {
+    getMainWindow()?.webContents.send('tab-operation-error', {
+      code: 'SENSITIVE_ACTION_PENDING',
+      tabId,
+      message: tab.pendingSensitiveAction.reason || 'A aba aguarda uma decisão antes de ser movida.',
+    });
+    return false;
+  }
+  const context = windowContextRegistry.getContextForSender(tab.view.webContents);
+  if (!context || !tabsRuntime.openTabInNewWindow) {
+    getMainWindow()?.webContents.send('tab-operation-error', {
+      code: 'WINDOW_UNAVAILABLE',
+      tabId,
+      message: 'Nenhuma fábrica de janelas está disponível para mover esta aba.',
+    });
+    return false;
+  }
+  return Boolean(await tabsRuntime.openTabInNewWindow(tab, context));
+}
+
+export type TabInteractionOrigin = 'human' | 'unknown';
+export interface TabInteractionSnapshot {
+  sequence: number;
+  lastAt: number;
+  origin: TabInteractionOrigin;
+}
+interface TrackedTabInteraction extends TabInteractionSnapshot {
+  agentActionDepth: number;
+}
+const tabInteractions = new Map<string, TrackedTabInteraction>();
+
+function recordTabInteraction(tabId: string, origin: TabInteractionOrigin): void {
+  const tracked = tabInteractions.get(tabId);
+  if (!tracked) return;
+  if (tracked.agentActionDepth > 0) return;
+  tracked.sequence += 1;
+  tracked.lastAt = Date.now();
+  tracked.origin = origin;
+}
+
+export function getTabInteractionSnapshot(tabId: string): TabInteractionSnapshot {
+  const tracked = tabInteractions.get(tabId);
+  return tracked
+    ? { sequence: tracked.sequence, lastAt: tracked.lastAt, origin: tracked.origin }
+    : { sequence: 0, lastAt: 0, origin: 'unknown' };
+}
+
+export function beginAgentTabAction(tabId: string): () => void {
+  const tracked = tabInteractions.get(tabId);
+  if (!tracked) return () => {};
+  tracked.agentActionDepth += 1;
+  let ended = false;
+  return () => {
+    if (ended) return;
+    ended = true;
+    tracked.agentActionDepth = Math.max(0, tracked.agentActionDepth - 1);
+  };
+}
+
+export function notifySessionChanged(): void {
+  const sc = tabsRuntime.getSessionCoordinator?.();
+  const mainWindow = getMainWindow();
+  if (!sc || !mainWindow || mainWindow.isDestroyed()) return;
+
+  const mainContext = windowContextRegistry.getContextForWindow(mainWindow);
+  if (!mainContext) return;
+
+  // Session writes are profile-scoped. Build one bucket per trusted owner
+  // context instead of serializing every live window under the main profile;
+  // otherwise a secondary window from another profile could leak its tabs
+  // into the default session snapshot.
+  const profileBuckets = new Map<string, {
+    context: ProfileContext;
+    windows: Map<string, BrowserTab[]>;
+  }>();
+  const mainWindowId = getTabWindowId(mainWindow);
+  for (const tab of browserTabs.values()) {
+    const windowId = tab.windowId ?? mainWindowId;
+    const ownerWindow = tabsRuntime.getWindowById?.(windowId) ?? (windowId === mainWindowId ? mainWindow : null);
+    const ownerContext = ownerWindow ? windowContextRegistry.getContextForWindow(ownerWindow) : undefined;
+    const context = ownerContext ?? (windowId === mainWindowId ? mainContext : undefined);
+    if (!context) continue;
+    // Runtime metadata is never allowed to override the trusted window
+    // context. A mismatched record is omitted rather than persisted under the
+    // wrong profile or partition.
+    if (tab.profileId && tab.profileId !== context.id) continue;
+    if (tab.partition && tab.partition !== context.partition) continue;
+    const bucket = profileBuckets.get(context.id) ?? { context, windows: new Map<string, BrowserTab[]>() };
+    bucket.windows.set(windowId, [...(bucket.windows.get(windowId) ?? []), tab]);
+    profileBuckets.set(context.id, bucket);
+  }
+
+  for (const { context, windows } of profileBuckets.values()) {
+    const domainSnapshot = tabDomain.snapshot(context.id);
+    sc.notifyTabsChanged(context, [...windows.entries()].map(([windowId, tabList]) => {
+      const ownerWindow = tabsRuntime.getWindowById?.(windowId) ?? (windowId === mainWindowId ? mainWindow : null);
+      const ownerContext = ownerWindow ? windowContextRegistry.getContextForWindow(ownerWindow) : undefined;
+      const domainWindow = domainSnapshot.windows.find((window) => window.id === windowId);
+      const runtimeById = new Map(tabList.map((tab) => [tab.id, tab]));
+      const orderedTabList = (domainWindow?.orderedTabIds ?? tabList.map((tab) => tab.id))
+        .map((id) => runtimeById.get(id))
+        .filter((tab): tab is BrowserTab => Boolean(tab));
+      const activeId = domainWindow?.activeTabId ?? (activeTabId && tabList.some((tab) => tab.id === activeTabId) ? activeTabId : null);
+      const activeIndex = activeId ? orderedTabList.findIndex((tab) => tab.id === activeId) : 0;
+      return {
+        id: `win-${windowId.replace(/^window-/, '')}`,
+        tabs: orderedTabList.map((t) => ({
+          id: t.id,
+          url: t.url,
+          title: t.title,
+          favicon: t.favicon,
+          pinned: Boolean(t.isPinned),
+          groupId: t.groupId,
+          muted: Boolean(t.muted),
+          lastAccessed: t.lastAccessed,
+          partition: t.partition ?? ownerContext?.partition ?? context.partition,
+        })),
+        activeTabIndex: activeIndex >= 0 ? activeIndex : 0,
+        bounds: ownerWindow && !ownerWindow.isDestroyed() ? ownerWindow.getBounds() : mainWindow.getBounds(),
+        isMaximized: ownerWindow && !ownerWindow.isDestroyed() ? ownerWindow.isMaximized() : mainWindow.isMaximized(),
+        partition: ownerContext?.partition ?? context.partition,
+        groups: domainWindow?.groups,
+        mruTabIds: domainWindow?.mruTabIds,
+        closingPolicy: domainWindow?.closingPolicy,
+      };
+    }));
+  }
+}
 
 export interface ClosedTabInfo {
   url: string;
   title: string;
+  windowId?: string;
+  profileId?: string;
+  partition?: string;
 }
+
 
 const closedTabsHistory: ClosedTabInfo[] = [];
 
@@ -86,25 +651,25 @@ export function getClosedTabsHistory(): ClosedTabInfo[] {
 }
 
 export function reorderTabs(orderedIds: string[]): boolean {
-  // Validate that all IDs in orderedIds exist in browserTabs
-  const validIds = orderedIds.filter(id => browserTabs.has(id));
-  if (validIds.length === 0 && browserTabs.size > 0) return false;
+  const windowId = ensureTabDomainWindow();
+  const currentIds = orderedTabIdsForWindow(windowId);
+  const requested = [...new Set(orderedIds)];
+  if (requested.some((id) => !currentIds.includes(id))) return false;
+  const validIds = [
+    ...requested,
+    ...currentIds.filter((id) => !requested.includes(id)),
+  ];
+  if (validIds.length === 0 && currentIds.length > 0) return false;
 
-  // Add any remaining tabs not in orderedIds to the end
-  for (const id of browserTabs.keys()) {
-    if (!validIds.includes(id)) {
-      validIds.push(id);
-    }
-  }
+  const domainResult = tabDomain.reorderTabs(windowId, validIds);
+  if (!domainResult.success) return false;
 
-  // Re-populate Map in the new order
+  // Keep legacy Map iteration compatible with the single-window renderer while
+  // leaving the domain collection as the ordering authority. Tabs owned by
+  // other windows remain in their existing relative order.
   const newMap = new Map<string, BrowserTab>();
-  for (const id of validIds) {
-    const tab = browserTabs.get(id);
-    if (tab) {
-      newMap.set(id, tab);
-    }
-  }
+  for (const id of validIds) if (browserTabs.has(id)) newMap.set(id, browserTabs.get(id)!);
+  for (const [id, tab] of browserTabs) if (!newMap.has(id)) newMap.set(id, tab);
 
   browserTabs.clear();
   for (const [id, tab] of newMap.entries()) {
@@ -112,97 +677,142 @@ export function reorderTabs(orderedIds: string[]): boolean {
   }
 
   // Notify renderer of updated tabs list
-  const mainWindow = getMainWindow();
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    const tabs = Array.from(browserTabs.values()).map(t => ({
-      id: t.id,
-      url: t.url,
-      title: t.title,
-      favicon: t.favicon,
-      isLoading: t.isLoading,
-    }));
-    mainWindow.webContents.send('tabs-list', { tabs, activeTabId });
-  }
-
+  notifyTabsList();
+  notifySessionChanged();
   return true;
 }
 
-export function reopenClosedTab(): string | null {
-  if (closedTabsHistory.length === 0) {
-    return null;
-  }
-  const lastClosed = closedTabsHistory.pop();
-  if (!lastClosed || !lastClosed.url) {
-    return null;
-  }
-  const newTabId = createTab(lastClosed.url);
-  if (newTabId) {
-    switchToTab(newTabId);
-    const win = getMainWindow();
-    if (win && !win.isDestroyed()) {
-      const tabs = Array.from(browserTabs.values()).map(t => ({
+export function notifyTabsList(): void {
+  const mainWindow = getMainWindow();
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const mainContext = windowContextRegistry.getContextForWindow(mainWindow);
+  const targetWindows = mainContext
+    ? windowContextRegistry.getBrowserWindowsForProfile(mainContext.id)
+    : [];
+  if (!targetWindows.some((window) => window === mainWindow)) targetWindows.push(mainWindow);
+
+  for (const targetWindow of targetWindows) {
+    if (targetWindow.isDestroyed()) continue;
+    const context = windowContextRegistry.getContextForWindow(targetWindow) ?? mainContext;
+    const windowId = getTabWindowId(targetWindow);
+    const profileSnapshot = context ? getTabDomainSnapshot(context.id, context.partition) : undefined;
+    const currentDomainSnapshot: TabDomainSnapshot = profileSnapshot
+      ? { ...profileSnapshot, windows: profileSnapshot.windows.filter((window) => window.id === windowId) }
+      : { schemaVersion: 1, revision: 0, windows: [] };
+    const previousSnapshot = lastPublishedDomainSnapshots.get(windowId);
+    const delta = diffTabSnapshots(previousSnapshot, currentDomainSnapshot);
+    lastPublishedDomainSnapshots.set(windowId, currentDomainSnapshot);
+    const visibleTabs = context
+      ? getTabsForContext(context.id, context.partition, windowId)
+      : [...browserTabs.values()].filter((tab) => (tab.windowId ?? windowId) === windowId);
+    const runtimeById = new Map(visibleTabs.map((tab) => [tab.id, tab]));
+    const orderedIds = currentDomainSnapshot.windows.flatMap((window) => window.orderedTabIds);
+    const orderedTabs = [
+      ...orderedIds.map((id) => runtimeById.get(id)).filter((tab): tab is BrowserTab => Boolean(tab)),
+      ...visibleTabs.filter((tab) => !orderedIds.includes(tab.id)),
+    ];
+    const tabs = orderedTabs.map(t => {
+      const snap = t.snapshot || updateTabSnapshot(t);
+      return {
         id: t.id,
         url: t.url,
         title: t.title,
         favicon: t.favicon,
         isLoading: t.isLoading,
-      }));
-      win.webContents.send('tabs-list', { tabs, activeTabId: newTabId });
+        isPinned: Boolean(t.isPinned),
+        groupId: t.groupId,
+        muted: Boolean(t.muted),
+        audible: Boolean(t.audible),
+        windowId: t.windowId,
+        profileId: t.profileId,
+        lastAccessed: t.lastAccessed,
+        snapshot: snap,
+      };
+    });
+    const activeId = context
+      ? (currentDomainSnapshot.windows[0]?.activeTabId ?? getActiveTabIdForWindow(windowId))
+      : getActiveTabId();
+    targetWindow.webContents.send('tabs-list', { tabs, activeTabId: activeId });
+    targetWindow.webContents.send('tabs-delta', delta);
+  }
+}
+
+export function reopenClosedTab(requestedWindowId?: string): string | null {
+  if (closedTabsHistory.length === 0) return null;
+  let index = closedTabsHistory.length - 1;
+  if (requestedWindowId) {
+    index = -1;
+    for (let candidate = closedTabsHistory.length - 1; candidate >= 0; candidate -= 1) {
+      const closed = closedTabsHistory[candidate];
+      if (!closed.windowId || closed.windowId === requestedWindowId) {
+        index = candidate;
+        break;
+      }
     }
+  }
+  if (index < 0) return null;
+  const lastClosed = closedTabsHistory[index];
+  if (!lastClosed?.url) return null;
+  const targetWindowId = requestedWindowId ?? lastClosed.windowId ?? getTabWindowId();
+  const targetWindow = tabsRuntime.getWindowById?.(targetWindowId) ?? (targetWindowId === getTabWindowId() ? getMainWindow() : null);
+  if (!targetWindow || targetWindow.isDestroyed()) return null;
+  const context = windowContextRegistry.getContextForWindow(targetWindow);
+  if (context && ((lastClosed.profileId && lastClosed.profileId !== context.id) || (lastClosed.partition && lastClosed.partition !== context.partition))) return null;
+  closedTabsHistory.splice(index, 1);
+  const newTabId = createTab(lastClosed.url, context, { targetWindowId, activation: 'foreground' });
+  if (newTabId) {
+    switchToTab(newTabId);
+    notifyTabsList();
+  } else {
+    closedTabsHistory.splice(index, 0, lastClosed);
   }
   return newTabId;
 }
 
-export function switchNextTab(): boolean {
-  if (browserTabs.size <= 1 || !activeTabId) return false;
-  const tabIds = Array.from(browserTabs.keys());
-  const currentIndex = tabIds.indexOf(activeTabId);
+export function switchNextTab(useRecentlyUsed = false, requestedWindowId?: string): boolean {
+  if (browserTabs.size <= 1) return false;
+  const windowId = requestedWindowId ?? browserTabs.get(activeTabId ?? '')?.windowId ?? getTabWindowId();
+  const currentActiveTabId = getActiveTabIdForWindow(windowId);
+  if (!currentActiveTabId) return false;
+  const visualIds = orderedTabIdsForWindow(windowId);
+  if (visualIds.length <= 1) return false;
+  const mruIds = tabDomain.getWindow(windowId)?.mruTabIds ?? [];
+  const tabIds = useRecentlyUsed ? [...mruIds, ...visualIds.filter((id) => !mruIds.includes(id))] : visualIds;
+  const currentIndex = tabIds.indexOf(currentActiveTabId);
   if (currentIndex === -1) return false;
   const nextIndex = (currentIndex + 1) % tabIds.length;
   const nextTabId = tabIds[nextIndex];
   if (switchToTab(nextTabId)) {
-    const win = getMainWindow();
-    if (win && !win.isDestroyed()) {
-      const tabs = Array.from(browserTabs.values()).map(t => ({
-        id: t.id,
-        url: t.url,
-        title: t.title,
-        favicon: t.favicon,
-        isLoading: t.isLoading,
-      }));
-      win.webContents.send('tabs-list', { tabs, activeTabId: nextTabId });
-    }
+    notifyTabsList();
     return true;
   }
   return false;
 }
 
-export function switchPreviousTab(): boolean {
-  if (browserTabs.size <= 1 || !activeTabId) return false;
-  const tabIds = Array.from(browserTabs.keys());
-  const currentIndex = tabIds.indexOf(activeTabId);
+export function switchPreviousTab(useRecentlyUsed = false, requestedWindowId?: string): boolean {
+  if (browserTabs.size <= 1) return false;
+  const windowId = requestedWindowId ?? browserTabs.get(activeTabId ?? '')?.windowId ?? getTabWindowId();
+  const currentActiveTabId = getActiveTabIdForWindow(windowId);
+  if (!currentActiveTabId) return false;
+  const visualIds = orderedTabIdsForWindow(windowId);
+  if (visualIds.length <= 1) return false;
+  const mruIds = tabDomain.getWindow(windowId)?.mruTabIds ?? [];
+  const tabIds = useRecentlyUsed ? [...mruIds, ...visualIds.filter((id) => !mruIds.includes(id))] : visualIds;
+  const currentIndex = tabIds.indexOf(currentActiveTabId);
   if (currentIndex === -1) return false;
   const prevIndex = (currentIndex - 1 + tabIds.length) % tabIds.length;
   const prevTabId = tabIds[prevIndex];
   if (switchToTab(prevTabId)) {
-    const win = getMainWindow();
-    if (win && !win.isDestroyed()) {
-      const tabs = Array.from(browserTabs.values()).map(t => ({
-        id: t.id,
-        url: t.url,
-        title: t.title,
-        favicon: t.favicon,
-        isLoading: t.isLoading,
-      }));
-      win.webContents.send('tabs-list', { tabs, activeTabId: prevTabId });
-    }
+    notifyTabsList();
     return true;
   }
   return false;
 }
 
-export function switchToTabIndex(index: number): boolean {
-  const tabIds = Array.from(browserTabs.keys());
+export function switchToTabIndex(index: number, requestedWindowId?: string): boolean {
+  const windowId = requestedWindowId ?? browserTabs.get(activeTabId ?? '')?.windowId ?? getTabWindowId();
+  const currentActiveTabId = getActiveTabIdForWindow(windowId);
+  const tabIds = orderedTabIdsForWindow(windowId);
   if (tabIds.length === 0) return false;
 
   // If index is 8 (representing 9th tab in 1-based or last tab) and tabIds.length <= 8, or index >= tabIds.length
@@ -214,19 +824,9 @@ export function switchToTabIndex(index: number): boolean {
     targetTabId = tabIds[index];
   }
 
-  if (targetTabId && targetTabId !== activeTabId) {
+  if (targetTabId && targetTabId !== currentActiveTabId) {
     if (switchToTab(targetTabId)) {
-      const win = getMainWindow();
-      if (win && !win.isDestroyed()) {
-        const tabs = Array.from(browserTabs.values()).map(t => ({
-          id: t.id,
-          url: t.url,
-          title: t.title,
-          favicon: t.favicon,
-          isLoading: t.isLoading,
-        }));
-        win.webContents.send('tabs-list', { tabs, activeTabId: targetTabId });
-      }
+      notifyTabsList();
       return true;
     }
   }
@@ -241,58 +841,57 @@ export function handleTabKeyboardShortcut(input: {
   meta?: boolean;
   shift?: boolean;
   alt?: boolean;
-}): boolean {
-  if (input.type !== 'keyDown' && input.type !== 'rawKeyDown') {
+  isAutoRepeat?: boolean;
+}, sourceWindowId?: string): boolean {
+  if (input.type !== 'keyDown') {
     return false;
   }
 
   const isMac = process.platform === 'darwin';
   const primaryModifier = isMac ? input.meta : input.control;
   const key = input.key.toLowerCase();
+  const mainWindow = tabsRuntime.getMainWindow();
+  const requestedWindowId = sourceWindowId ?? getTabWindowId(mainWindow);
+  const ownerWindow = sourceWindowId
+    ? tabsRuntime.getWindowById?.(sourceWindowId) ?? (sourceWindowId === getTabWindowId(mainWindow) ? mainWindow : null)
+    : mainWindow;
+  const ownerActiveTabId = getActiveTabIdForWindow(requestedWindowId);
+  const ownerActiveTab = ownerActiveTabId ? browserTabs.get(ownerActiveTabId) : undefined;
 
-  // 1. Cmd+T / Ctrl+T -> New Tab
+  // 1. Cmd+T / Ctrl+T -> command bar in the window that received the key.
   if (primaryModifier && !input.shift && !input.alt && key === 't') {
-    const newTabId = createTab();
-    if (newTabId) {
-      switchToTab(newTabId);
-      const win = getMainWindow();
-      if (win && !win.isDestroyed()) {
-        const tabs = Array.from(browserTabs.values()).map(t => ({
-          id: t.id,
-          url: t.url,
-          title: t.title,
-          favicon: t.favicon,
-          isLoading: t.isLoading,
-        }));
-        win.webContents.send('tabs-list', { tabs, activeTabId: newTabId });
-      }
+    if (!input.isAutoRepeat && ownerWindow && !ownerWindow.isDestroyed()) {
+      ownerWindow.webContents.focus?.();
+      ownerWindow.webContents.send('browser:open-command-bar');
     }
-    return true;
+    // Do not swallow the browser's shortcut if a stale window ID prevented us
+    // from routing the command to any live renderer.
+    return Boolean(ownerWindow && !ownerWindow.isDestroyed());
   }
 
   // 2. Cmd+Shift+T / Ctrl+Shift+T -> Reopen closed tab
   if (primaryModifier && input.shift && !input.alt && key === 't') {
-    return !!reopenClosedTab();
+    return !!reopenClosedTab(requestedWindowId);
   }
 
   // 3. Cmd+W / Ctrl+W -> Close active tab
   if (primaryModifier && !input.shift && !input.alt && key === 'w') {
-    if (activeTabId) {
-      const toClose = activeTabId;
-      closeTab(toClose);
-      const win = getMainWindow();
-      if (win && !win.isDestroyed() && browserTabs.size > 0) {
-        const tabs = Array.from(browserTabs.values()).map(t => ({
-          id: t.id,
-          url: t.url,
-          title: t.title,
-          favicon: t.favicon,
-          isLoading: t.isLoading,
-        }));
-        win.webContents.send('tabs-list', { tabs, activeTabId });
-      }
+    if (ownerActiveTabId) {
+      closeTab(ownerActiveTabId, { applyLastTabPolicy: true });
       return true;
     }
+  }
+
+  if (primaryModifier && !input.shift && !input.alt && key === ',') {
+    if (!ownerWindow || ownerWindow.isDestroyed()) return false;
+    ownerWindow.webContents.send('browser:open-settings');
+    return true;
+  }
+
+  if (primaryModifier && !input.shift && !input.alt && key === 's') {
+    if (!ownerWindow || ownerWindow.isDestroyed()) return false;
+    ownerWindow.webContents.send('browser:toggle-sidebar');
+    return true;
   }
 
   // 4. Ctrl+Tab or Cmd+Option+Right / Cmd+Shift+] -> Next Tab
@@ -302,7 +901,7 @@ export function handleTabKeyboardShortcut(input: {
     (isMac && input.meta && input.shift && (key === ']' || key === '}')) ||
     (input.control && (key === 'pagedown' || input.code === 'PageDown'))
   ) {
-    return switchNextTab();
+    return switchNextTab(getTabPreferences().cycleByRecentlyUsed, requestedWindowId);
   }
 
   // 5. Ctrl+Shift+Tab or Cmd+Option+Left / Cmd+Shift+[ -> Previous Tab
@@ -312,7 +911,7 @@ export function handleTabKeyboardShortcut(input: {
     (isMac && input.meta && input.shift && (key === '[' || key === '{')) ||
     (input.control && (key === 'pageup' || input.code === 'PageUp'))
   ) {
-    return switchPreviousTab();
+    return switchPreviousTab(getTabPreferences().cycleByRecentlyUsed, requestedWindowId);
   }
 
   // 6. Cmd+1..9 / Ctrl+1..9 -> Switch to Tab index (1 to 9)
@@ -322,9 +921,92 @@ export function handleTabKeyboardShortcut(input: {
       const num = parseInt(digitMatch[0], 10);
       if (num === 9) {
         // Tab 9 is last tab
-        return switchToTabIndex(8);
+        return switchToTabIndex(8, requestedWindowId);
       } else {
-        return switchToTabIndex(num - 1);
+        return switchToTabIndex(num - 1, requestedWindowId);
+      }
+    }
+  }
+
+  // 7. Cmd+H / Ctrl+H or Cmd+Y -> History
+  if (primaryModifier && !input.shift && !input.alt && (key === 'h' || key === 'y')) {
+    const win = ownerWindow;
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('open-history-modal');
+    }
+    return true;
+  }
+
+  // 8. Cmd+J / Ctrl+J -> Downloads
+  if (primaryModifier && !input.shift && !input.alt && key === 'j') {
+    const win = ownerWindow;
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('open-downloads-modal');
+    }
+    return true;
+  }
+
+  // 9. Cmd+L / Ctrl+L -> Focus Omnibox
+  if (primaryModifier && !input.shift && !input.alt && key === 'l') {
+    const win = ownerWindow;
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('navigation:focus-location');
+    }
+    return true;
+  }
+
+  // 10. Cmd+R / Ctrl+R / F5 -> Reload
+  if ((primaryModifier && !input.shift && !input.alt && key === 'r') || key === 'f5') {
+    if (ownerActiveTab) {
+      if (ownerActiveTab.view?.webContents && !ownerActiveTab.view.webContents.isDestroyed()) {
+        ownerActiveTab.view.webContents.reload();
+        return true;
+      }
+    }
+  }
+
+  // 11. Cmd+Shift+R / Ctrl+Shift+R -> Reload ignoring cache
+  if (primaryModifier && input.shift && !input.alt && key === 'r') {
+    if (ownerActiveTab) {
+      if (ownerActiveTab.view?.webContents && !ownerActiveTab.view.webContents.isDestroyed()) {
+        ownerActiveTab.view.webContents.reloadIgnoringCache();
+        return true;
+      }
+    }
+  }
+
+  // 12. Alt+Left / Cmd+[ / Cmd+Left -> Back
+  if (
+    (!input.shift && input.alt && (key === 'arrowleft' || input.code === 'ArrowLeft')) ||
+    (isMac && input.meta && !input.shift && (key === 'arrowleft' || key === '['))
+  ) {
+    if (ownerActiveTab) {
+      if (ownerActiveTab.view?.webContents && !ownerActiveTab.view.webContents.isDestroyed() && ownerActiveTab.view.webContents.canGoBack()) {
+        ownerActiveTab.view.webContents.goBack();
+        return true;
+      }
+    }
+  }
+
+  // 13. Alt+Right / Cmd+] / Cmd+Right -> Forward
+  if (
+    (!input.shift && input.alt && (key === 'arrowright' || input.code === 'ArrowRight')) ||
+    (isMac && input.meta && !input.shift && (key === 'arrowright' || key === ']'))
+  ) {
+    if (ownerActiveTab) {
+      if (ownerActiveTab.view?.webContents && !ownerActiveTab.view.webContents.isDestroyed() && ownerActiveTab.view.webContents.canGoForward()) {
+        ownerActiveTab.view.webContents.goForward();
+        return true;
+      }
+    }
+  }
+
+  // 14. Escape -> Stop loading if active tab is loading
+  if (key === 'escape') {
+    if (ownerActiveTab) {
+      if (ownerActiveTab.isLoading && ownerActiveTab.view?.webContents && !ownerActiveTab.view.webContents.isDestroyed()) {
+        ownerActiveTab.view.webContents.stop();
+        return true;
       }
     }
   }
@@ -336,44 +1018,272 @@ export function getBrowserTabs(): Map<string, BrowserTab> {
   return browserTabs;
 }
 
+function orderedTabIdsForWindow(windowId: string): string[] {
+  const domainIds = tabDomain.getWindow(windowId)?.orderedTabIds ?? [];
+  const ids = domainIds.filter((id) => {
+    const tab = browserTabs.get(id);
+    return tab && (tab.windowId === windowId || (!tab.windowId && windowId === getTabWindowId()));
+  });
+  const seen = new Set(ids);
+  for (const [id, tab] of browserTabs) {
+    if ((tab.windowId ?? getTabWindowId()) === windowId && !seen.has(id)) ids.push(id);
+  }
+  return ids;
+}
+
+/**
+ * Tab Sleeper: suspende abas inativas de segundo plano chamando
+ * `webContents.discard()` para liberar de 500 MB a 1 GB de RAM
+ * durante tarefas de automação ativas em máquinas com recursos restritos (ex: 8 GB RAM).
+ */
+export function suspendInactiveTabs(activeId?: string): number {
+  const currentActive = activeId ?? activeTabId;
+  let discardedCount = 0;
+
+  for (const [id, tab] of browserTabs.entries()) {
+    if (id === currentActive) continue;
+    const wc = tab.view?.webContents;
+    if (wc && !wc.isDestroyed?.()) {
+      try {
+        if (typeof (wc as any).discard === 'function') {
+          (wc as any).discard();
+          discardedCount++;
+          console.log(`[TabSleeper] 💤 Aba inativa suspensa (${id}: ${tab.url})`);
+        }
+      } catch (err) {
+        console.warn(`[TabSleeper] Erro ao suspender aba ${id}:`, err);
+      }
+    }
+  }
+
+  return discardedCount;
+}
+
 export function getActiveTabId(): string | null {
   return activeTabId;
+}
+
+/** Returns the active tab for a specific authorized window collection. */
+export function getActiveTabIdForWindow(windowId?: string): string | null {
+  if (!windowId) return activeTabId;
+  const candidate = tabDomain.getWindow(windowId)?.activeTabId;
+  return candidate && browserTabs.has(candidate) ? candidate : null;
+}
+
+/** Resolves a renderer's owning collection without trusting renderer input. */
+export function getTabWindowIdForWebContents(webContents: any): string | null {
+  const ownerWindow = windowContextRegistry.getWindowForSender(webContents);
+  return ownerWindow ? getTabWindowId(ownerWindow) : null;
+}
+
+export function getTabsForContext(profileId: string, partition: string, windowId?: string): BrowserTab[] {
+  return [...browserTabs.values()].filter((tab) =>
+    tab.profileId === profileId &&
+    tab.partition === partition &&
+    (windowId === undefined || (tab.windowId ?? getTabWindowId()) === windowId)
+  );
 }
 
 export function getPanelWidth(): number {
   return currentPanelWidth;
 }
 
+interface WindowOverlayState {
+  active: Set<string>;
+  generation: number;
+  hidden: boolean;
+}
+
+const overlayStatesByWindow = new Map<string, WindowOverlayState>();
+
+function getWindowOverlayState(windowId = getTabWindowId()): WindowOverlayState {
+  let state = overlayStatesByWindow.get(windowId);
+  if (!state) {
+    state = { active: new Set(), generation: 0, hidden: false };
+    overlayStatesByWindow.set(windowId, state);
+  }
+  return state;
+}
+
+export function setOverlayState(id: string, active: boolean, windowId = getTabWindowId()): void {
+  const normalizedId = id.trim();
+  if (!normalizedId) return;
+  const state = getWindowOverlayState(windowId);
+  const wasActive = state.active.size > 0;
+  const wasThisOverlayActive = state.active.has(normalizedId);
+  if (active === wasThisOverlayActive) return;
+
+  if (active) {
+    state.active.add(normalizedId);
+  } else {
+    state.active.delete(normalizedId);
+  }
+  // One capture belongs to the whole overlay cycle.  Adding/removing a
+  // second overlay must not invalidate the first capture while another
+  // overlay is still open.
+  if (!wasActive && state.active.size > 0) state.generation += 1;
+  if (wasActive && state.active.size === 0) state.generation += 1;
+  console.info('[Tabs] Browser overlay state changed:', {
+    id: normalizedId,
+    active,
+    windowId,
+    activeOverlays: Array.from(state.active),
+  });
+  const isNowActive = state.active.size > 0;
+  const owner = tabsRuntime.getWindowById?.(windowId) ?? (windowId === getTabWindowId() ? getMainWindow() : null);
+
+  if (!wasActive && isNowActive) {
+    const currentActiveTabId = getActiveTabIdForWindow(windowId);
+    const activeTab = currentActiveTabId ? browserTabs.get(currentActiveTabId) : null;
+    if (activeTab && activeTab.view && !activeTab.view.webContents.isDestroyed()) {
+      const captureGeneration = state.generation;
+      const capturedTabId = activeTab.id;
+      const hideWebContentsViews = () => {
+        if (
+          captureGeneration !== state.generation ||
+          state.active.size === 0 ||
+          getActiveTabIdForWindow(windowId) !== capturedTabId
+        ) return;
+        state.hidden = true;
+        updateAllTabsBounds();
+      };
+
+      // Hide the native surface synchronously because renderer overlays cannot
+      // paint above a WebContentsView, regardless of their z-index. A cached
+      // or fresh snapshot fills the canvas while the overlay is open.
+      state.hidden = true;
+      updateAllTabsBounds();
+
+      // 1. Immediately send cached preview if available.
+      if (activeTab.previewDataUrl && owner && !owner.isDestroyed()) {
+        owner.webContents.send('tab-preview-updated', {
+          tabId: activeTab.id,
+          dataUrl: activeTab.previewDataUrl,
+        });
+      }
+
+      // 2. Refresh the preview asynchronously. A failed/slow capture must not
+      // make the native view reappear above the open overlay.
+      if (typeof activeTab.view.webContents.capturePage === 'function') {
+        try {
+          activeTab.view.webContents
+            .capturePage()
+            .then((image) => {
+              if (captureGeneration !== state.generation || state.active.size === 0 || getActiveTabIdForWindow(windowId) !== capturedTabId) return;
+              if (image && typeof image.isEmpty === 'function' && !image.isEmpty()) {
+                activeTab.previewDataUrl = image.toDataURL();
+                if (owner && !owner.isDestroyed()) {
+                  owner.webContents.send('tab-preview-updated', {
+                    tabId: activeTab.id,
+                    dataUrl: activeTab.previewDataUrl,
+                  });
+                }
+              }
+              hideWebContentsViews();
+            })
+            .catch((err) => {
+              console.warn('[Tabs] Failed to capture page for overlay:', err);
+              hideWebContentsViews();
+            });
+        } catch (err) {
+          console.warn('[Tabs] Failed to start page capture for overlay:', err);
+          hideWebContentsViews();
+        }
+      } else {
+        // Test doubles and older Electron builds may not expose capturePage;
+        // keep the previous behaviour as a safe fallback.
+        hideWebContentsViews();
+      }
+    } else {
+      // There is no active tab to snapshot (for example during the first
+      // renderer handshake).  The overlay still has to be able to sit above
+      // the native surfaces, so fall back to the immediate hide path.
+      state.hidden = true;
+      updateAllTabsBounds();
+    }
+  } else if (wasActive && !isNowActive) {
+    state.hidden = false;
+    // Restore the live native surface before clearing the renderer snapshot;
+    // this prevents a blank frame while the WebContentsView is being reattached.
+    updateAllTabsBounds();
+    if (owner && !owner.isDestroyed()) {
+      owner.webContents.send('tab-preview-updated', {
+        tabId: getActiveTabIdForWindow(windowId),
+        dataUrl: null,
+      });
+    }
+  }
+
+  // Every transition that changes visibility updates bounds in its branch.
+}
+
+export function isOverlayActive(windowId = getTabWindowId()): boolean {
+  return (overlayStatesByWindow.get(windowId)?.active.size ?? 0) > 0;
+}
+
+const canvasBoundsByWindow = new Map<string, { x: number; y: number; width: number; height: number }>();
+
+export function setCanvasBounds(bounds: { x: number; y: number; width: number; height: number }, windowId = getTabWindowId()): boolean {
+  if (![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite) || bounds.x < 0 || bounds.y < 0 || bounds.width <= 0 || bounds.height <= 0) {
+    return false;
+  }
+  const owner = tabsRuntime.getWindowById?.(windowId) ?? (windowId === getTabWindowId() ? getMainWindow() : null);
+  if (owner && !owner.isDestroyed()) {
+    const contentBounds = owner.getContentBounds();
+    if (bounds.x + bounds.width > contentBounds.width + 2 || bounds.y + bounds.height > contentBounds.height + 2) return false;
+  }
+  canvasBoundsByWindow.set(windowId, {
+    x: Math.round(bounds.x),
+    y: Math.round(bounds.y),
+    width: Math.round(bounds.width),
+    height: Math.round(bounds.height),
+  });
+  updateAllTabsBounds();
+  return true;
+}
+
 export function updateAllTabsBounds(): void {
   const mainWindow = getMainWindow();
   if (!mainWindow || mainWindow.isDestroyed()) return;
-
-  const windowBounds = mainWindow.getContentBounds();
   const th = getToolbarHeight();
-  const newBounds = {
-    x: 0,
-    y: th,
-    width: Math.max(0, windowBounds.width - currentPanelWidth),
-    height: Math.max(0, windowBounds.height - th),
+  const boundsByWindow = new Map<number, { x: number; y: number; width: number; height: number }>();
+  const getBounds = (owner: BrowserWindow): { x: number; y: number; width: number; height: number } => {
+    const ownerWindowId = getTabWindowId(owner);
+    const overlayState = overlayStatesByWindow.get(ownerWindowId);
+    if (overlayState?.hidden && overlayState.active.size > 0) return { x: 0, y: th, width: 0, height: 0 };
+    const canvas = canvasBoundsByWindow.get(ownerWindowId);
+    if (canvas && canvas.width > 0 && canvas.height > 0) {
+      return {
+        x: Math.max(0, Math.round(canvas.x)),
+        y: Math.max(0, Math.round(canvas.y)),
+        width: Math.max(0, Math.round(canvas.width)),
+        height: Math.max(0, Math.round(canvas.height)),
+      };
+    }
+    // A native child view paints above renderer elements. Until the renderer
+    // reports its actual canvas, keep it detached visually instead of using a
+    // window-sized guess that can cover the sidebar or an open dialog.
+    return { x: 0, y: th, width: 0, height: 0 };
   };
-
   for (const tab of browserTabs.values()) {
     try {
       if (tab.view && !tab.view.webContents.isDestroyed()) {
-        tab.view.setBounds(newBounds);
+        const owner = tab.windowId
+          ? tabsRuntime.getWindowById?.(tab.windowId) ?? (tab.windowId === getTabWindowId(mainWindow) ? mainWindow : null)
+          : mainWindow;
+        if (!owner || owner.isDestroyed()) continue;
+        let bounds = boundsByWindow.get(owner.id);
+        if (!bounds) {
+          bounds = getBounds(owner);
+          boundsByWindow.set(owner.id, bounds);
+        }
+        tab.view.setBounds(bounds);
       }
     } catch (err) {
       console.warn('[Tabs] Failed to set bounds on tab:', tab.id, err);
     }
   }
 
-  if (overlayView && !overlayView.webContents.isDestroyed()) {
-    try {
-      overlayView.setBounds(newBounds);
-    } catch (err) {
-      console.warn('[Tabs] Failed to set bounds on overlay view:', err);
-    }
-  }
 }
 
 export function setPanelWidth(width: number): void {
@@ -392,7 +1302,7 @@ export function pushTabMessage(tabId: string, message: ChatMessage): boolean {
     return false;
   }
   tab.messages.push(message);
-  const mainWindow = getMainWindow();
+  const mainWindow = getMainWindowRef(tabId);
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('tab-messages-updated', {
       tabId,
@@ -402,104 +1312,11 @@ export function pushTabMessage(tabId: string, message: ChatMessage): boolean {
   return true;
 }
 
-// --- Overlay BrowserView -------------------------------------------------
-let overlayView: BrowserView | null = null;
-const overlayHtml = (busyText: string) => `
-<!DOCTYPE html>
-<html>
-<head>
-  <style>
-    body {
-      margin: 0;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
-      background: rgba(255, 255, 255, 0.8);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      user-select: none;
-      -webkit-app-region: no-drag;
-    }
-    .container {
-      text-align: center;
-      background: white;
-      padding: 24px 48px;
-      border-radius: 12px;
-      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.1);
-      border: 1px solid rgba(0, 0, 0, 0.05);
-      animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .spinner {
-      width: 24px;
-      height: 24px;
-      border: 3px solid #e2e8f0;
-      border-top-color: #3b82f6;
-      border-radius: 50%;
-      animation: spin 1s linear infinite;
-      margin: 0 auto 16px;
-    }
-    .text {
-      color: #1e293b;
-      font-weight: 500;
-      font-size: 14px;
-    }
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-    @keyframes popIn {
-      from { transform: scale(0.95); opacity: 0; }
-      to { transform: scale(1); opacity: 1; }
-    }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <div class="spinner"></div>
-    <div class="text">${busyText}</div>
-  </div>
-</body>
-</html>
-`;
-
-function ensureOverlayView(): BrowserView {
-  if (overlayView && !overlayView.webContents.isDestroyed()) {
-    return overlayView;
-  }
-
-  overlayView = new BrowserView({
-    webPreferences: {
-      nodeIntegration: false,
-      contextIsolation: true,
-    },
-  });
-
-  overlayView.webContents.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(overlayHtml(t('overlay.busy', undefined, settingsCache.language as any)))}`);
-  return overlayView;
-}
-
 export function updateOverlayState(isBusy: boolean): void {
-  const mainWindow = getMainWindow();
-  if (!mainWindow || mainWindow.isDestroyed()) return;
-
-  // O overlay era um BrowserView adicional. Isso criava um target CDP
-  // concorrente e podia cobrir a página visível durante a execução. O estado
-  // ocupado já é exibido pelo painel de chat; não criar outro documento.
-  if (isBusy) return;
-
-  if (overlayView) {
-      mainWindow.removeBrowserView(overlayView);
-      // Destroy the overlay's webContents so busy-toggles don't accumulate
-      // memory: removeBrowserView only drops the window's reference, leaving
-      // the webContents alive in the render process.
-      try {
-        if (!overlayView.webContents.isDestroyed()) {
-          overlayView.webContents.close();
-        }
-      } catch (error) {
-        // View might already be destroyed, ignore error
-      }
-      overlayView = null;
-  }
+  // Starting an agent task does not change whether a user-facing modal is
+  // open. The native page surface can remain visually replaced by its latest
+  // snapshot while its WebContents continues running the task.
+  void isBusy;
 }
 
 export function parseWindowFeatures(featuresStr?: string): { width?: number; height?: number } {
@@ -522,82 +1339,10 @@ export function parseWindowFeatures(featuresStr?: string): { width?: number; hei
 }
 
 export function isAuthUrl(urlStr: string): boolean {
-  if (!urlStr) return false;
-  try {
-    const parsed = new URL(urlStr);
-    const host = parsed.hostname.toLowerCase();
-    const pathname = parsed.pathname.toLowerCase();
-    const search = parsed.search.toLowerCase();
-
-    // Provedores conhecidos de autenticação / OAuth / SSO
-    const authHosts = [
-      'accounts.google.com',
-      'appleid.apple.com',
-      'login.microsoftonline.com',
-      'login.live.com',
-      'github.com',
-      'gitlab.com',
-      'twitter.com',
-      'x.com',
-      'facebook.com',
-      'auth0.com',
-      'okta.com',
-      'clerk.com',
-      'supabase.co',
-      'cognito',
-      'auth.atlassian.com',
-      'slack.com',
-      'discord.com',
-    ];
-
-    if (authHosts.some(h => host === h || host.endsWith(`.${h}`))) {
-      if (host.includes('github.com') || host.includes('gitlab.com')) {
-        return pathname.includes('/login') || pathname.includes('/oauth');
-      }
-      if (host.includes('twitter.com') || host.includes('x.com')) {
-        return pathname.includes('/oauth');
-      }
-      if (host.includes('facebook.com')) {
-        return pathname.includes('/oauth') || pathname.includes('/dialog');
-      }
-      if (host.includes('slack.com')) {
-        return pathname.includes('/oauth') || pathname.includes('/signin');
-      }
-      if (host.includes('discord.com')) {
-        return pathname.includes('/oauth2');
-      }
-      return true;
-    }
-
-    // Padrões comuns em caminhos de autenticação OAuth / SSO
-    const authPaths = [
-      '/oauth',
-      '/oauth2',
-      '/authorize',
-      '/auth/login',
-      '/auth/callback',
-      '/auth/popup',
-      '/saml',
-      '/sso',
-      '/signin',
-      '/login/oauth',
-    ];
-    if (authPaths.some(p => pathname.includes(p))) {
-      return true;
-    }
-
-    // Parâmetros de consulta típicos de OAuth
-    if (
-      (search.includes('response_type=code') || search.includes('response_type=token')) &&
-      search.includes('client_id=')
-    ) {
-      return true;
-    }
-  } catch {
-    // URL inválida, ignorar
-  }
-  return false;
+  return isProtectedAuthUrl(urlStr);
 }
+
+export { isGoogleAuthUrl } from '../security/protected_auth';
 
 export function isPopupRequest(details: {
   url: string;
@@ -656,11 +1401,13 @@ export const IMMUNIZE_WINDOW_SCRIPT = `
       document.exitFullscreen = () => Promise.resolve();
       document.webkitExitFullscreen = noop;
     }
-  } catch {}
+  } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
 `;
 
-export function immunizeWebContents(webContents: any): void {
+export function immunizeWebContents(webContents: any, initialUrl?: string): void {
   if (!webContents || typeof webContents.on !== 'function') return;
+
+  let protectedNavigation = isProtectedAuthUrl(initialUrl);
 
   try {
     webContents.on('enter-html-full-screen', (event: any) => {
@@ -672,86 +1419,266 @@ export function immunizeWebContents(webContents: any): void {
         if (win && !win.isDestroyed()) {
           win.setFullScreen(false);
         }
-      } catch {}
+      } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
     });
-  } catch {}
+  } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
 
   const inject = () => {
     try {
+      const currentUrl = typeof webContents.getURL === 'function' ? webContents.getURL() : undefined;
+      if (protectedNavigation || isProtectedAuthUrl(currentUrl)) return;
       if (!webContents.isDestroyed?.() && typeof webContents.executeJavaScript === 'function') {
         webContents.executeJavaScript(IMMUNIZE_WINDOW_SCRIPT).catch(() => {});
       }
-    } catch {}
+    } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
   };
 
   try {
-    webContents.on('did-start-navigation', inject);
+    webContents.on('did-start-navigation', (_event: unknown, url: string, _isInPlace: boolean, isMainFrame: boolean) => {
+      if (isMainFrame !== false) protectedNavigation = isProtectedAuthUrl(url);
+    });
     webContents.on('dom-ready', inject);
-  } catch {}
+  } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
 
   inject();
 }
 
-export function createTab(url: string = 'https://www.google.com'): string {
+export interface CreateTabOptions {
+  id?: string;
+  openerTabId?: string;
+  activation?: TabActivationMode;
+  targetWindowId?: string;
+  pinned?: boolean;
+  groupId?: string;
+  muted?: boolean;
+}
+
+/**
+ * Opens a URL from a web-content initiated action (context menu, link
+ * preview, or a future page affordance).  Keeping this operation here makes
+ * foreground/background semantics identical to `window.open` and omnibox
+ * creation, including preserving the current CDP target for background tabs.
+ */
+export function openTabFromWebContents(
+  url: string,
+  sourceWebContents: any,
+  activation: TabActivationMode = 'foreground',
+): string | null {
+  let sourceTab: BrowserTab | undefined;
+  for (const candidate of browserTabs.values()) {
+    if (candidate.view?.webContents === sourceWebContents) {
+      sourceTab = candidate;
+      break;
+    }
+  }
+
+  const previousActiveTabId = getActiveTabId();
+  const sourceContext = sourceTab?.view?.webContents
+    ? windowContextRegistry.getContextForSender(sourceTab.view.webContents)
+    : getMainWindow()
+      ? windowContextRegistry.getContextForWindow(getMainWindow()!)
+      : undefined;
+  if (!sourceContext) return null;
+  const tabId = createTab(url, sourceContext, {
+    openerTabId: sourceTab?.id,
+    activation,
+    targetWindowId: sourceTab?.windowId,
+  });
+  if (!tabId) return null;
+
+  if (activation === 'foreground') {
+    if (!switchToTab(tabId)) return null;
+  } else if (previousActiveTabId && previousActiveTabId !== tabId) {
+    // `createTab` only registers the view.  Explicitly restoring the previous
+    // selection guarantees that a background command never retargets CDP.
+    switchToTab(previousActiveTabId);
+  }
+  return tabId;
+}
+
+/**
+ * Routes an in-page navigation through the same validated tab facade used by
+ * the omnibox and navigation IPC.  Context-menu callers only have a
+ * WebContents reference; resolving it back to the runtime owner prevents a
+ * page from bypassing tab ownership, URL sanitization, and navigation
+ * bookkeeping with a raw `loadURL` call.
+ */
+export async function navigateTabFromWebContents(
+  url: string,
+  sourceWebContents: any,
+): Promise<boolean> {
+  const sourceTab = [...browserTabs.values()].find(
+    (candidate) => candidate.view?.webContents === sourceWebContents,
+  );
+  if (!sourceTab) return false;
+  const result = await navigateTab(sourceTab.id, url);
+  return result.success;
+}
+
+export function createTab(
+  url: string = 'oyvyo://newtab',
+  profileContext?: ProfileContext,
+  options: CreateTabOptions = {},
+): string {
+  const targetUrl = getNavigableUrl(resolveOmniboxInput(url));
+  if (!targetUrl) {
+    console.warn('[Tab] Refusing to create a tab with an invalid navigation target.');
+    return '';
+  }
+  url = targetUrl;
+
   const mainWindow = getMainWindow();
-  if (!mainWindow) {
+  const targetWindow = options.targetWindowId
+    ? tabsRuntime.getWindowById?.(options.targetWindowId) ?? (options.targetWindowId === getTabWindowId(mainWindow) ? mainWindow : null)
+    : mainWindow;
+  if (!targetWindow || targetWindow.isDestroyed()) {
     // eslint-disable-next-line no-console
-    console.log('[Tab] No main window available');
+    console.log('[Tab] Target window is unavailable');
     return '';
   }
 
-  const tabId = `tab-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  const context = profileContext ?? windowContextRegistry.getContextForWindow(targetWindow);
+  const targetContext = windowContextRegistry.getContextForWindow(targetWindow);
+  if (profileContext && targetContext && (profileContext.id !== targetContext.id || profileContext.partition !== targetContext.partition)) {
+    console.warn('[Tab] Refusing to create a tab across profile/partition ownership boundaries.');
+    return '';
+  }
+  const partition = context?.partition;
+  const windowId = getTabWindowId(targetWindow);
+  ensureTabDomainWindow(targetWindow);
+  if (options.openerTabId) {
+    const opener = browserTabs.get(options.openerTabId);
+    // The target window/context was already resolved from the trusted window
+    // registry above.  The opener only needs to belong to that window; using
+    // renderer-supplied profile fields here would make the legacy single-
+    // window wrapper depend on optional metadata that older callers omit.
+    if (!opener || opener.windowId !== windowId) {
+      console.warn('[Tab] Refusing an opener outside the target window/profile context.');
+      return '';
+    }
+  }
+  if (options.groupId) {
+    const group = tabDomain.getGroup(options.groupId);
+    if (!group || group.windowId !== windowId || Boolean(options.pinned)) {
+      console.warn('[Tab] Refusing an invalid tab group assignment.');
+      return '';
+    }
+  }
+  const browserSession = partition ? session.fromPartition(partition) : session.defaultSession;
+  // Profile tabs use persistent partition sessions rather than the default
+  // session configured during bootstrap.  Keep the browser identity aligned
+  // across both surfaces so Google OAuth does not receive an Electron UA.
+  applySanitizedBrowserUserAgent(browserSession);
+  internalPageRegistry.initializeProtocolHandler(browserSession);
 
-  const view = new BrowserView({
-    webPreferences: {
-      nodeIntegration: false,
-      contextIsolation: true,
-    },
-  });
+  const requestedId = typeof options.id === 'string' && /^[A-Za-z0-9_-]{3,128}$/.test(options.id) ? options.id : undefined;
+  const tabId = requestedId && !browserTabs.has(requestedId)
+    ? requestedId
+    : `tab-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+
+  const view = new WebContentsView(
+    createSecureWebContentsViewOptions('browser_tab', {
+      webPreferences: partition ? { partition } : {},
+    })
+  );
+  if (options.muted && typeof (view.webContents as any).setAudioMuted === 'function') {
+    (view.webContents as any).setAudioMuted(true);
+  }
+
+  if (context) {
+    windowContextRegistry.bindWebContents(view.webContents, context);
+  }
 
   const popups = new Set<BrowserWindow>();
 
   const tab: BrowserTab = {
     id: tabId,
     view,
+    windowId,
+    profileId: context?.id,
+    partition,
+    openerTabId: options.openerTabId,
     url,
     title: t('tab.new', undefined, settingsCache.language as any),
     isLoading: false,
+    isPinned: Boolean(options.pinned),
+    groupId: options.groupId,
+    muted: Boolean(options.muted),
+    audible: false,
+    documentGeneration: 0,
+    mediaRevision: 0,
+    lastAccessed: Date.now(),
     messages: [],
     popups,
   };
 
+  updateTabSnapshot(tab);
   browserTabs.set(tabId, tab);
-  mainWindow.addBrowserView(view);
+  syncTabDomain(tab);
+  tabInteractions.set(tabId, { sequence: 0, lastAt: 0, origin: 'unknown', agentActionDepth: 0 });
+  targetWindow.contentView.addChildView(view);
+  pageToolsDispatcher.attachTabEventListeners(tab, context?.id || 'default');
+
+  const openGoogleAuthInTab = (details: { url: string }) => {
+    const newTabId = createTab(details.url, context, {
+      openerTabId: tabId,
+      activation: 'foreground',
+      targetWindowId: windowId,
+    });
+    if (newTabId) switchToTab(newTabId);
+    return { action: 'deny' as const };
+  };
 
   // Helper para registrar e gerenciar popups filhos
-  const registerChildPopup = (childWindow: BrowserWindow) => {
+  const registerChildPopup = (childWindow: BrowserWindow, initialUrl?: string) => {
     popups.add(childWindow);
-    immunizeWebContents(childWindow.webContents);
+    if (context) {
+      windowContextRegistry.bindWebContents(childWindow.webContents, context);
+    }
+    immunizeWebContents(childWindow.webContents, initialUrl);
     childWindow.once('closed', () => {
       popups.delete(childWindow);
     });
 
+    const rerouteGoogleAuthNavigation = (event: any, url: string) => {
+      if (!isGoogleAuthUrl(url)) return;
+      event?.preventDefault?.();
+      openGoogleAuthInTab({ url });
+      if (!childWindow.isDestroyed()) childWindow.close();
+    };
+    if (typeof childWindow.webContents.on === 'function') {
+      childWindow.webContents.on('will-navigate', rerouteGoogleAuthNavigation);
+      childWindow.webContents.on('will-redirect', rerouteGoogleAuthNavigation);
+    }
+
     childWindow.webContents.setWindowOpenHandler((childDetails) => {
+      if (isGoogleAuthUrl(childDetails.url)) {
+        console.log('[Tab] Opening nested Google authentication in a full browser tab:', childDetails.url);
+        return openGoogleAuthInTab(childDetails);
+      }
       if (isPopupRequest(childDetails)) {
         const parsed = parseWindowFeatures(childDetails.features);
         return {
           action: 'allow',
-          overrideBrowserWindowOptions: {
+          overrideBrowserWindowOptions: createSecureBrowserWindowOptions('browser_popup', {
             width: parsed.width || 600,
             height: parsed.height || 700,
             autoHideMenuBar: true,
-            webPreferences: {
-              nodeIntegration: false,
-              contextIsolation: true,
-              sandbox: true,
-            },
-          },
+            webPreferences: partition ? { partition } : {},
+          }),
         };
       }
-      const newTabId = createTab(childDetails.url);
-      if (newTabId) {
+      const activation = getTabPreferences().openLinksInBackground ? 'background' : 'foreground';
+      const previous = getActiveTabId();
+      const newTabId = createTab(childDetails.url, context, {
+        openerTabId: tabId,
+        activation,
+        targetWindowId: windowId,
+      });
+      if (newTabId && activation === 'foreground') {
         switchToTab(newTabId);
+      } else if (newTabId && previous) {
+        switchToTab(previous);
       }
       return { action: 'deny' };
     });
@@ -759,30 +1686,41 @@ export function createTab(url: string = 'https://www.google.com'): string {
 
   // Intercept window.open and links with target="_blank"
   view.webContents.setWindowOpenHandler((details) => {
+    if (isGoogleAuthUrl(details.url)) {
+      // Google explicitly disallows OAuth in embedded/popup user agents.  A
+      // normal tab keeps the verified origin and security indicator visible
+      // while retaining the profile partition's cookies.
+      console.log('[Tab] Opening Google authentication in a full browser tab:', details.url);
+      return openGoogleAuthInTab(details);
+    }
     if (isPopupRequest(details)) {
       // eslint-disable-next-line no-console
       console.log('[Tab] Allowing popup window for:', details.url);
       const parsed = parseWindowFeatures(details.features);
       return {
         action: 'allow',
-        overrideBrowserWindowOptions: {
+        overrideBrowserWindowOptions: createSecureBrowserWindowOptions('browser_popup', {
           width: parsed.width || 600,
           height: parsed.height || 700,
           autoHideMenuBar: true,
-          webPreferences: {
-            nodeIntegration: false,
-            contextIsolation: true,
-            sandbox: true,
-          },
-        },
+          webPreferences: partition ? { partition } : {},
+        }),
       };
     }
 
     // eslint-disable-next-line no-console
     console.log('[Tab] Intercepted new window request (opening as tab):', details.url);
-    const newTabId = createTab(details.url);
-    if (newTabId) {
+    const activation = getTabPreferences().openLinksInBackground ? 'background' : 'foreground';
+    const previous = getActiveTabId();
+    const newTabId = createTab(details.url, context, {
+      openerTabId: tabId,
+      activation,
+      targetWindowId: windowId,
+    });
+    if (newTabId && activation === 'foreground') {
       switchToTab(newTabId);
+    } else if (newTabId && previous) {
+      switchToTab(previous);
     }
     return { action: 'deny' };
   });
@@ -790,98 +1728,316 @@ export function createTab(url: string = 'https://www.google.com'): string {
   view.webContents.on('did-create-window', (childWindow, createDetails) => {
     // eslint-disable-next-line no-console
     console.log('[Tab] Child popup window created for URL:', (createDetails as any)?.url);
-    registerChildPopup(childWindow);
+    registerChildPopup(childWindow, (createDetails as any)?.url);
   });
 
-  // Ensure newly created tab immediately respects the current panel width and toolbar height
-  const windowBounds = mainWindow.getContentBounds();
+  // Ensure newly created tab immediately respects the current canvas bounds or fallback
   const th = getToolbarHeight();
-  view.setBounds({
-    x: 0,
-    y: th,
-    width: Math.max(0, windowBounds.width - currentPanelWidth),
-    height: Math.max(0, windowBounds.height - th),
-  });
+  const initialCanvasBounds = canvasBoundsByWindow.get(windowId);
+  const initialBounds = initialCanvasBounds && initialCanvasBounds.width > 0 && initialCanvasBounds.height > 0
+    ? {
+        x: Math.max(0, Math.round(initialCanvasBounds.x)),
+        y: Math.max(0, Math.round(initialCanvasBounds.y)),
+        width: Math.max(0, Math.round(initialCanvasBounds.width)),
+        height: Math.max(0, Math.round(initialCanvasBounds.height)),
+      }
+    : {
+        x: 0,
+        y: th,
+        width: 0,
+        height: 0,
+      };
+  view.setBounds(initialBounds);
 
   // Listen for loading events
   view.webContents.on('did-start-loading', () => {
     tab.isLoading = true;
+    syncTabDomain(tab);
+    updateTabSnapshot(tab);
     const win = getMainWindow();
     if (win && !win.isDestroyed()) {
       win.webContents.send('tab-loading', { tabId, isLoading: true });
     }
   });
 
+  // Listen for navigation start
+  view.webContents.on('did-start-navigation', (_event, navUrl, _isInPlace, isMainFrame) => {
+    if (isMainFrame !== false) {
+      recordTabInteraction(tabId, 'unknown');
+      const media = tabDomain.markNavigation(tabId);
+      if (media.success) {
+        tab.documentGeneration = media.value?.documentGeneration;
+        tab.mediaRevision = media.value?.revision;
+        tab.audible = false;
+      }
+      tab.pendingUrl = navUrl;
+      tab.isLoading = true;
+      updateTabSnapshot(tab);
+      syncTabDomain(tab);
+      if (activeTabId === tabId) {
+        notifyNavigationState();
+      }
+      if (isProtectedAuthUrl(navUrl)) {
+        const bm = tabsRuntime.getBrowserManager?.();
+        void bm?.detachFromTab?.(tabId);
+      }
+    }
+  });
+
   // Intercept keyboard shortcuts even when focus is inside the web content
   view.webContents.on('before-input-event', (event, input) => {
-    if (handleTabKeyboardShortcut(input)) {
+    if (input.type === 'keyDown') recordTabInteraction(tabId, 'human');
+    if (handleTabKeyboardShortcut(input, tab.windowId)) {
       event.preventDefault();
+    }
+  });
+  view.webContents.on('before-mouse-event', (_event, input) => {
+    if (input.type === 'mouseDown' || input.type === 'mouseWheel' || input.type === 'contextMenu') {
+      recordTabInteraction(tabId, 'human');
+    }
+    if (input.type === 'mouseDown') {
+      getMainWindowRef(tabId)?.webContents.send('browser:close-command-bar');
+    }
+  });
+
+  // Pages may veto a close through `beforeunload`.  Keep that state on the
+  // tab runtime and let the close/batch command decide whether the user (or a
+  // trusted explicit confirmation) acknowledged it.  Never publish a closed
+  // tab until Chromium accepted the close attempt.
+  view.webContents.on('will-prevent-unload', (event: any) => {
+    if (tab.beforeUnloadAllowOnce) {
+      tab.beforeUnloadAllowOnce = false;
+      tab.beforeUnloadPending = false;
+      if (event && typeof event === 'object') event.returnValue = true;
+      return;
+    }
+    tab.beforeUnloadPending = true;
+    beforeUnloadCoordinator.markPending(tabId);
+    if (event && typeof event.preventDefault === 'function') event.preventDefault();
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('tab-operation-error', {
+        code: 'BEFOREUNLOAD_CONFIRMATION_REQUIRED',
+        tabId,
+        message: 'A página solicitou confirmação antes de fechar esta aba.',
+      });
     }
   });
 
   // Impedir terminantemente que scripts da página web redimensionem ou maximizem a janela do navegador
-  immunizeWebContents(view.webContents);
+  immunizeWebContents(view.webContents, url);
 
   view.webContents.on('did-stop-loading', () => {
     tab.isLoading = false;
+    syncTabDomain(tab);
+    updateTabSnapshot(tab);
     const win = getMainWindow();
     if (win && !win.isDestroyed()) {
       win.webContents.send('tab-loading', { tabId, isLoading: false });
     }
+    if (activeTabId === tabId) {
+      notifyNavigationState();
+    }
+    if (typeof view.webContents.capturePage === 'function' && !view.webContents.isDestroyed()) {
+      view.webContents
+        .capturePage()
+        .then((image) => {
+          if (image && typeof image.isEmpty === 'function' && !image.isEmpty()) {
+            tab.previewDataUrl = image.toDataURL();
+            if (isOverlayActive() && activeTabId === tabId && win && !win.isDestroyed()) {
+              win.webContents.send('tab-preview-updated', {
+                tabId,
+                dataUrl: tab.previewDataUrl,
+              });
+            }
+          }
+        })
+        .catch(() => {});
+    }
   });
 
-  view.webContents.on('did-fail-load', () => {
+  view.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
     tab.isLoading = false;
+    if (isMainFrame !== false) {
+      tab.errorCategory = categorizeErrorCode(errorCode, errorDescription);
+      tab.attemptedUrl = validatedURL || tab.url;
+      updateTabSnapshot(tab);
+      syncTabDomain(tab);
+    }
     const win = getMainWindow();
     if (win && !win.isDestroyed()) {
       win.webContents.send('tab-loading', { tabId, isLoading: false });
+    }
+    if (activeTabId === tabId) {
+      notifyNavigationState();
+    }
+  });
+
+  view.webContents.on('destroyed', () => {
+    if (!browserTabs.has(tabId)) return;
+    // Intentional closes are reconciled by closeTab after the runtime effect;
+    // an unexpected destruction must remove the dead owner immediately.
+    if (tab.closing) return;
+    const wasActive = activeTabId === tabId;
+    const windowId = tab.windowId ?? getTabWindowId();
+    void tabCdpCoordinator.detach(tabsRuntime.getBrowserManager?.(), tabId).catch(() => {});
+    const domainResult = tabDomain.removeTab(tabId, true);
+    browserTabs.delete(tabId);
+    tabInteractions.delete(tabId);
+    if (wasActive) activeTabId = null;
+    const survivor = tabDomain.getWindow(windowId)?.activeTabId;
+    if (wasActive && survivor && browserTabs.has(survivor)) switchToTab(survivor);
+    getMainWindow()?.webContents.send('tab-operation-error', {
+      code: 'TARGET_DESTROYED',
+      tabId,
+      message: 'O destino da aba foi destruído; selecione outra aba para reconectar o agente.',
+      snapshot: getTabDomainSnapshot(tab.profileId, tab.partition),
+      reconciled: domainResult.success,
+    });
+    notifyTabsList();
+    notifySessionChanged();
+  });
+
+  view.webContents.on('certificate-error', (_event, certUrl, error) => {
+    try {
+      const parsed = new URL(certUrl);
+      tab.certError = {
+        errorCode: -200,
+        errorDescription: error,
+        url: certUrl,
+        host: parsed.host,
+      };
+      updateTabSnapshot(tab);
+      if (activeTabId === tabId) {
+        notifyNavigationState();
+      }
+    } catch {
+      // ignore
     }
   });
 
   // Listen for navigation events
   view.webContents.on('did-navigate', (_event, url) => {
     tab.url = url;
-    const bm = tabsRuntime.getBrowserManager?.();
-    if (bm && activeTabId === tabId) void bm.attachToTab(tabId, { url, title: tab.title });
+    tab.pendingUrl = undefined;
+    tab.attemptedUrl = undefined;
+    tab.errorCategory = undefined;
+    tab.certError = undefined;
+    updateTabSnapshot(tab);
+    syncTabDomain(tab);
+
+    if (isProtectedAuthUrl(url)) {
+      const bm = tabsRuntime.getBrowserManager?.();
+      void bm?.detachFromTab?.(tabId);
+    }
     const win = getMainWindow();
     if (win && activeTabId === tabId) {
-      win.webContents.send('tab-updated', { id: tabId, url, title: tab.title });
+      win.webContents.send('tab-updated', {
+        id: tabId,
+        url,
+        title: tab.title,
+        favicon: tab.favicon,
+        isPinned: Boolean(tab.isPinned),
+        groupId: tab.groupId,
+        snapshot: tab.snapshot,
+      });
+      notifyNavigationState();
     }
+
+    const hs = tabsRuntime.getHistoryService?.();
+    if (hs) {
+      hs.handleNavigation({
+        webContents: view.webContents,
+        url,
+        isMainFrame: true,
+        title: tab.title,
+        favicon: tab.favicon,
+      }).catch((err: unknown) => {
+        console.warn('[Tabs] Failed to record history navigation:', err);
+      });
+    }
+    notifySessionChanged();
   });
 
   view.webContents.on('did-navigate-in-page', (_event, url) => {
     tab.url = url;
-    const bm = tabsRuntime.getBrowserManager?.();
-    if (bm && activeTabId === tabId) void bm.attachToTab(tabId, { url, title: tab.title });
+    tab.pendingUrl = undefined;
+    updateTabSnapshot(tab);
+    syncTabDomain(tab);
+
+    if (isProtectedAuthUrl(url)) {
+      const bm = tabsRuntime.getBrowserManager?.();
+      void bm?.detachFromTab?.(tabId);
+    }
     const win = getMainWindow();
     if (win && activeTabId === tabId) {
-      win.webContents.send('tab-updated', { id: tabId, url, title: tab.title });
+      win.webContents.send('tab-updated', {
+        id: tabId,
+        url,
+        title: tab.title,
+        favicon: tab.favicon,
+        isPinned: Boolean(tab.isPinned),
+        groupId: tab.groupId,
+        snapshot: tab.snapshot,
+      });
+      notifyNavigationState();
     }
+
+    const hs = tabsRuntime.getHistoryService?.();
+    if (hs) {
+      hs.handleNavigation({
+        webContents: view.webContents,
+        url,
+        isMainFrame: true,
+        title: tab.title,
+        favicon: tab.favicon,
+      }).catch((err: unknown) => {
+        console.warn('[Tabs] Failed to record history in-page navigation:', err);
+      });
+    }
+    notifySessionChanged();
   });
 
   // Listen for title updates
   view.webContents.on('page-title-updated', (_event, title) => {
     tab.title = title;
+    updateTabSnapshot(tab);
+    syncTabDomain(tab);
     const win = getMainWindow();
     if (win) {
-      win.webContents.send('tab-updated', { id: tabId, url: tab.url, title, favicon: tab.favicon });
-
-      // Also update the tabs list
-      const tabs = Array.from(browserTabs.values()).map(t => ({
-        id: t.id,
-        url: t.url,
-        title: t.title,
-        favicon: t.favicon,
-        isLoading: t.isLoading,
-      }));
-      win.webContents.send('tabs-list', { tabs, activeTabId });
+      win.webContents.send('tab-updated', {
+        id: tabId,
+        url: tab.url,
+        title,
+        favicon: tab.favicon,
+        isPinned: Boolean(tab.isPinned),
+        groupId: tab.groupId,
+        snapshot: tab.snapshot,
+      });
+      // Keep every projection (including pin/group metadata) canonical.
+      notifyTabsList();
     }
+
+    const hs = tabsRuntime.getHistoryService?.();
+    if (hs) {
+      hs.handleTitleUpdate({
+        webContents: view.webContents,
+        url: tab.url,
+        title,
+        favicon: tab.favicon,
+      }).catch((err: unknown) => {
+        console.warn('[Tabs] Failed to update history title:', err);
+      });
+    }
+    notifySessionChanged();
   });
 
   // Listen for favicon updates
   view.webContents.on('page-favicon-updated', (_event, favicons) => {
     if (favicons && favicons.length > 0) {
       tab.favicon = favicons[0];
+      updateTabSnapshot(tab);
+      syncTabDomain(tab);
       const win = getMainWindow();
       if (win && !win.isDestroyed()) {
         win.webContents.send('tab-updated', {
@@ -889,17 +2045,63 @@ export function createTab(url: string = 'https://www.google.com'): string {
           url: tab.url,
           title: tab.title,
           favicon: tab.favicon,
+          isPinned: Boolean(tab.isPinned),
+          groupId: tab.groupId,
+          snapshot: tab.snapshot,
         });
-
-        const tabs = Array.from(browserTabs.values()).map(t => ({
-          id: t.id,
-          url: t.url,
-          title: t.title,
-          favicon: t.favicon,
-          isLoading: t.isLoading,
-        }));
-        win.webContents.send('tabs-list', { tabs, activeTabId });
+        notifyTabsList();
       }
+    }
+  });
+
+  const publishMediaState = () => {
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('tab-media-state', {
+        tabId: tab.id,
+        documentGeneration: tab.documentGeneration ?? 0,
+        revision: tab.mediaRevision ?? 0,
+        audible: Boolean(tab.audible),
+        muted: Boolean(tab.muted),
+      });
+    }
+    notifyTabsList();
+  };
+
+  const applyNativeMediaEvent = (audible: boolean, revision?: number) => {
+    const currentDocumentGeneration = tab.documentGeneration ?? 0;
+    const currentRevision = Math.max((tab.mediaRevision ?? 0) + 1, revision ?? 0);
+    const result = tabDomain.applyMediaEvent(tab.id, {
+      documentGeneration: currentDocumentGeneration,
+      revision: currentRevision,
+      audible,
+    });
+    if (result.success && result.value) {
+      tab.audible = result.value.audible;
+      tab.mediaRevision = result.value.revision;
+      publishMediaState();
+    }
+  };
+
+  // Chromium emits these events for background media. They are deliberately
+  // reduced to the read-only MediaState contract owned by TabDomain.
+  const mediaWebContents = view.webContents as any;
+  mediaWebContents.on('media-started-playing', () => applyNativeMediaEvent(true));
+  mediaWebContents.on('media-paused', () => applyNativeMediaEvent(false));
+  mediaWebContents.on('media-stopped-playing', () => applyNativeMediaEvent(false));
+  mediaWebContents.on('audio-muted', (_event: unknown, muted: boolean) => {
+    if (tab.pendingNativeMute === Boolean(muted)) {
+      tab.pendingNativeMute = undefined;
+      tab.muted = Boolean(muted);
+      publishMediaState();
+      return;
+    }
+    tab.muted = Boolean(muted);
+    const result = tabDomain.setMuted(tab.id, tab.muted);
+    if (result.success) {
+      tab.mediaRevision = result.value?.revision ?? tab.mediaRevision;
+      syncTabDomain(tab);
+      publishMediaState();
     }
   });
 
@@ -912,7 +2114,306 @@ export function createTab(url: string = 'https://www.google.com'): string {
   // eslint-disable-next-line no-console
   console.log('[Tab] Created:', tabId);
 
+  notifySessionChanged();
   return tabId;
+
+}
+
+export interface TabMutationOptions {
+  includePinned?: boolean;
+  expectedRevision?: number;
+  applyLastTabPolicy?: boolean;
+  confirmSensitive?: boolean;
+  confirmBeforeUnload?: boolean;
+}
+
+export interface BatchCloseResult {
+  success: boolean;
+  closed: string[];
+  skipped: string[];
+  cancelled?: string[];
+  error?: string;
+}
+
+function rejectMutationWhileAgentBusy(tabId: string, operation: string): boolean {
+  if (!tabsRuntime.isBusy()) return false;
+  getMainWindow()?.webContents.send('tab-operation-error', {
+    code: 'AGENT_BUSY',
+    tabId,
+    message: `A operação ${operation} foi bloqueada enquanto o agente está executando uma tarefa.`,
+  });
+  return true;
+}
+
+function applyLastTabPolicy(windowId: string, mainWindow: BrowserWindow | null): void {
+  const window = tabDomain.getWindow(windowId);
+  if (window?.orderedTabIds.length) return;
+  const policy = window?.closingPolicy ?? tabPreferences.lastTabPolicy;
+  if (policy === 'close-window') {
+    const target = tabsRuntime.getWindowById?.(windowId) ?? mainWindow;
+    try { target?.close(); } catch { /* best effort */ }
+    return;
+  }
+
+  // A new tab is created only after the domain has observed an empty
+  // collection, so the replacement cannot race the selection of a survivor.
+  const replacement = createTab('oyvyo://newtab', undefined, {
+    activation: 'foreground',
+    targetWindowId: windowId,
+  });
+  if (replacement) switchToTab(replacement);
+}
+
+export function setTabPendingSensitiveAction(tabId: string, action: BrowserTab['pendingSensitiveAction']): boolean {
+  const tab = browserTabs.get(tabId);
+  if (!tab) return false;
+  tab.pendingSensitiveAction = action;
+  notifyTabsList();
+  return true;
+}
+
+export function clearTabPendingSensitiveAction(tabId: string): boolean {
+  const tab = browserTabs.get(tabId);
+  if (!tab) return false;
+  tab.pendingSensitiveAction = undefined;
+  notifyTabsList();
+  return true;
+}
+
+export function setTabPinned(tabId: string, pinned: boolean, expectedRevision?: number): boolean {
+  const tab = browserTabs.get(tabId);
+  if (!tab) return false;
+  const result = tabDomain.setPinned(tabId, pinned, expectedRevision);
+  if (!result.success) return false;
+  tab.isPinned = pinned;
+  syncTabDomain(tab);
+  notifyTabsList();
+  notifySessionChanged();
+  return true;
+}
+
+export function setTabMuted(tabId: string, muted: boolean, expectedRevision?: number): boolean {
+  const tab = browserTabs.get(tabId);
+  if (!tab) return false;
+  const previousMedia = tabDomain.getTab(tabId);
+  const previousWindow = tab.windowId ? tabDomain.getWindow(tab.windowId) : undefined;
+  const result = tabDomain.setMuted(tabId, muted, expectedRevision);
+  if (!result.success) return false;
+  tab.muted = muted;
+  tab.mediaRevision = result.value?.revision ?? tab.mediaRevision;
+  tab.pendingNativeMute = muted;
+  try {
+    const wc = tab.view?.webContents as any;
+    if (!wc || wc.isDestroyed?.() || typeof wc.setAudioMuted !== 'function') {
+      throw new Error('MUTE_UNAVAILABLE');
+    }
+    wc.setAudioMuted(muted);
+  } catch (error) {
+    console.warn('[Tabs] Failed to apply mute to WebContentsView:', error);
+    // Keep the domain and runtime in lockstep if Chromium rejects the native
+    // operation.  A later retry can then use the same expected revision.
+    if (previousMedia) {
+      tabDomain.restoreMediaState(tabId, {
+        documentGeneration: previousMedia.documentGeneration,
+        revision: previousMedia.mediaRevision,
+        audible: previousMedia.audible,
+        muted: previousMedia.muted,
+      }, previousWindow?.revision);
+      tab.muted = previousMedia.muted;
+      tab.audible = previousMedia.audible;
+      tab.documentGeneration = previousMedia.documentGeneration;
+      tab.mediaRevision = previousMedia.mediaRevision;
+    }
+    tab.pendingNativeMute = undefined;
+    return false;
+  }
+  notifyTabsList();
+  const win = getMainWindow();
+  win?.webContents.send('tab-media-state', {
+    tabId,
+    documentGeneration: tab.documentGeneration ?? 0,
+    revision: tab.mediaRevision ?? 0,
+    audible: Boolean(tab.audible),
+    muted: Boolean(tab.muted),
+  });
+  notifySessionChanged();
+  return true;
+}
+
+export function duplicateTab(tabId: string, activation: TabActivationMode = 'foreground', confirmSensitive = false): string | null {
+  if (rejectMutationWhileAgentBusy(tabId, 'duplicar a aba')) return null;
+  const source = browserTabs.get(tabId);
+  if (!source) return null;
+  if (source.pendingSensitiveAction && !confirmSensitive) {
+    getMainWindow()?.webContents.send('tab-operation-error', {
+      code: 'SENSITIVE_ACTION_PENDING',
+      tabId,
+      message: source.pendingSensitiveAction.reason || 'A aba aguarda uma decisão antes de ser duplicada.',
+    });
+    return null;
+  }
+  const sourceContext = windowContextRegistry.getContextForSender(source.view.webContents) ??
+    (getMainWindow() ? windowContextRegistry.getContextForWindow(getMainWindow()!) : undefined);
+  const duplicateId = createTab(source.url, sourceContext, {
+    openerTabId: tabId,
+    activation,
+    targetWindowId: source.windowId,
+    pinned: Boolean(source.isPinned),
+    muted: Boolean(source.muted),
+  });
+  if (!duplicateId) return null;
+  const duplicate = browserTabs.get(duplicateId);
+  if (duplicate) {
+    duplicate.title = source.title;
+    duplicate.favicon = source.favicon;
+    duplicate.isPinned = source.isPinned;
+    duplicate.muted = source.muted;
+    duplicate.groupId = source.groupId;
+    syncTabDomain(duplicate);
+  }
+  if (activation === 'foreground') switchToTab(duplicateId);
+  else notifyTabsList();
+  return duplicateId;
+}
+
+export function closeTabs(tabIds: string[], options: TabMutationOptions = {}): BatchCloseResult {
+  const uniqueIds = [...new Set(tabIds)];
+  if (uniqueIds.some((id) => !browserTabs.has(id))) {
+    return { success: false, closed: [], skipped: [], error: 'A lista contém uma aba inexistente.' };
+  }
+  if (options.expectedRevision !== undefined) {
+    const windowIds = new Set(uniqueIds.map((id) => browserTabs.get(id)?.windowId ?? getTabWindowId()));
+    if ([...windowIds].some((windowId) => tabDomain.getWindow(windowId)?.revision !== options.expectedRevision)) {
+      return { success: false, closed: [], skipped: [], error: 'A coleção de abas mudou antes do lote ser confirmado.' };
+    }
+  }
+
+  const closePlan = beforeUnloadCoordinator.planBatch(uniqueIds, Boolean(options.confirmBeforeUnload));
+  if (closePlan.cancelled.length > 0) {
+    return {
+      success: false,
+      closed: [],
+      skipped: [],
+      cancelled: closePlan.cancelled,
+      error: 'O fechamento foi interrompido por uma confirmação pendente.',
+    };
+  }
+
+  const closed: string[] = [];
+  const skipped: string[] = [];
+  const cancelled: string[] = [];
+  const touchedWindows = new Set<string>();
+  const shouldApplyLastTabPolicy = options.applyLastTabPolicy ?? true;
+  for (const id of uniqueIds) {
+    const tab = browserTabs.get(id);
+    if (!tab) continue;
+    touchedWindows.add(tab.windowId ?? getTabWindowId());
+    if (tab.isPinned && !options.includePinned) {
+      skipped.push(id);
+      continue;
+    }
+    const didClose = closeTab(id, {
+      includePinned: true,
+      applyLastTabPolicy: false,
+      confirmSensitive: options.confirmSensitive,
+      confirmBeforeUnload: options.confirmBeforeUnload,
+      expectedRevision: closed.length === 0 ? options.expectedRevision : undefined,
+    });
+    if (didClose) {
+      closed.push(id);
+    } else {
+      cancelled.push(id);
+      // A beforeunload dialog is an explicit user decision boundary.  Do not
+      // silently continue closing unrelated tabs after it blocks the batch.
+      if (tab.beforeUnloadPending || tab.pendingSensitiveAction) break;
+    }
+  }
+
+  for (const windowId of touchedWindows) {
+    if (!tabDomain.getWindow(windowId)?.orderedTabIds.length && shouldApplyLastTabPolicy) {
+      applyLastTabPolicy(windowId, getMainWindow());
+    }
+  }
+  notifyTabsList();
+  notifySessionChanged();
+  return {
+    success: cancelled.length === 0,
+    closed,
+    skipped,
+    cancelled: cancelled.length ? cancelled : undefined,
+    error: cancelled.length ? 'O fechamento foi interrompido por uma confirmação pendente.' : undefined,
+  };
+}
+
+export function closeOtherTabs(tabId: string, options: TabMutationOptions = {}): { success: boolean; closed: string[]; skipped: string[]; error?: string } {
+  const tab = browserTabs.get(tabId);
+  if (!tab) return { success: false, closed: [], skipped: [], error: 'Tab not found.' };
+  const targetIds = [...browserTabs.values()].filter((candidate) => candidate.windowId === tab.windowId && candidate.id !== tabId).map((candidate) => candidate.id);
+  return closeTabs(targetIds, options);
+}
+
+export function closeTabsToRight(tabId: string, options: TabMutationOptions = {}): { success: boolean; closed: string[]; skipped: string[]; error?: string } {
+  const tab = browserTabs.get(tabId);
+  if (!tab) return { success: false, closed: [], skipped: [], error: 'Tab not found.' };
+  const windowId = tab.windowId ?? getTabWindowId();
+  const ids = tabDomain.getWindow(windowId)?.orderedTabIds ?? Array.from(browserTabs.keys()).filter((id) => browserTabs.get(id)?.windowId === windowId);
+  const index = ids.indexOf(tabId);
+  return closeTabs(ids.slice(index + 1), options);
+}
+
+export function setTabClosingPolicy(policy: TabClosingPolicy): boolean {
+  const result = tabDomain.setClosingPolicy(ensureTabDomainWindow(), policy);
+  return result.success;
+}
+
+export function createTabGroup(name: string, color: string, windowId = getTabWindowId()): string | null {
+  const groupId = `group-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const result = tabDomain.createGroup(windowId, groupId, name, color);
+  if (!result.success) return null;
+  notifyTabsList();
+  notifySessionChanged();
+  return groupId;
+}
+
+export function restoreTabGroup(group: TabGroupMetadata, windowId = getTabWindowId()): boolean {
+  const result = tabDomain.restoreGroup(windowId, group);
+  if (!result.success) return false;
+  notifyTabsList();
+  return true;
+}
+
+export function updateTabGroup(groupId: string, updates: { name?: string; color?: string; collapsed?: boolean }): boolean {
+  const result = tabDomain.updateGroup(groupId, updates);
+  if (!result.success) return false;
+  notifyTabsList();
+  notifySessionChanged();
+  return true;
+}
+
+export function moveTabToGroup(tabId: string, groupId: string | null): boolean {
+  if (rejectMutationWhileAgentBusy(tabId, 'mover a aba para um grupo')) return false;
+  const result = tabDomain.moveTabToGroup(tabId, groupId);
+  if (!result.success) return false;
+  const tab = browserTabs.get(tabId);
+  if (tab) {
+    tab.groupId = groupId ?? undefined;
+    syncTabDomain(tab);
+  }
+  notifyTabsList();
+  notifySessionChanged();
+  return true;
+}
+
+export function getTabMediaState(tabId: string): Readonly<{ tabId: string; documentGeneration: number; revision: number; audible: boolean; muted: boolean }> | null {
+  const tab = tabDomain.getTab(tabId);
+  if (!tab) return null;
+  return Object.freeze({
+    tabId,
+    documentGeneration: tab.documentGeneration,
+    revision: tab.mediaRevision,
+    audible: tab.audible,
+    muted: tab.muted,
+  });
 }
 
 export function switchToTab(tabId: string): boolean {
@@ -926,36 +2427,48 @@ export function switchToTab(tabId: string): boolean {
     return false;
   }
 
-  // Show the selected view above the other registered views.
-  mainWindow.setTopBrowserView(tab.view);
+  const owningWindow = tab.windowId
+    ? tabsRuntime.getWindowById?.(tab.windowId) ?? (tab.windowId === getTabWindowId(mainWindow) ? mainWindow : null)
+    : mainWindow;
+  if (!owningWindow || owningWindow.isDestroyed()) return false;
+
+  // Re-adding an attached child moves it to the top of the native view stack.
+  owningWindow.contentView.addChildView(tab.view);
   activeTabId = tabId;
-
-  // Notificar o BrowserManager para chavear a sessão CDP para a aba ativa
-  const bm = tabsRuntime.getBrowserManager?.();
-  if (bm && typeof bm.attachToTab === 'function') {
-    bm.attachToTab(tabId, { url: tab.url, title: tab.title })
-      .then((attachedClient: unknown) => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('cdp-status', { connected: Boolean(attachedClient) });
-        }
-      })
-      .catch((err: unknown) => {
-        console.warn(`[Tab] Falha ao chavear CDP para a aba ${tabId}:`, err);
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('cdp-status', { connected: false });
-        }
-      });
+  const activation = tabDomain.activateTab(tabId);
+  if (activation.success && activation.value) {
+    tab.lastAccessed = activation.value.lastAccessed;
   }
+  syncTabDomain(tab);
+  updateTabSnapshot(tab);
 
-  // Position all BrowserViews correctly, accounting for panel width and dynamic toolbar height
+  // Retarget the agent before publishing the new active state. The attach is
+  // asynchronous in Electron, so a failure is surfaced as a reconciliation
+  // event instead of silently falling back to another target.
+  const bm = tabsRuntime.getBrowserManager?.();
+  void tabCdpCoordinator.retarget(bm, { tabId, webContents: tab.view.webContents, url: tab.url, title: tab.title })
+    .then((result) => {
+      if (!result.success && tabsRuntime.isBusy()) {
+        getMainWindow()?.webContents.send('tab-operation-error', {
+          code: result.error || 'CDP_ATTACH_FAILED',
+          tabId,
+          message: 'Não foi possível retargetear o agente para a aba selecionada.',
+        });
+      }
+    });
+
+  const ctx = windowContextRegistry.getContextForSender(tab.view.webContents) ?? windowContextRegistry.getContextForWindow(mainWindow);
+  pageToolsDispatcher.applyEffectiveZoom(tab, ctx?.id || 'default');
+
+  // Position all WebContentsViews correctly, accounting for panel width and dynamic toolbar height
   updateAllTabsBounds();
 
-  // Re-apply overlay if busy, as setBrowserView clears others
+  // Re-apply the overlay if busy after moving this view to the top.
   if (tabsRuntime.isBusy()) {
     updateOverlayState(true);
   }
 
-  const bounds = mainWindow.getContentBounds();
+  const bounds = owningWindow.getContentBounds();
   const th = getToolbarHeight();
   // eslint-disable-next-line no-console
   console.log('[Tab] Switched to:', tabId, 'bounds:', {
@@ -964,30 +2477,84 @@ export function switchToTab(tabId: string): boolean {
     width: Math.max(0, bounds.width - currentPanelWidth),
     height: Math.max(0, bounds.height - th),
   }, 'panelWidth:', currentPanelWidth);
+  if (isOverlayActive() && owningWindow && !owningWindow.isDestroyed()) {
+    owningWindow.webContents.send('tab-preview-updated', {
+      tabId: tab.id,
+      dataUrl: tab.previewDataUrl || null,
+    });
+  }
+  notifySessionChanged();
+  notifyTabsList();
+  notifyNavigationState();
+  if (owningWindow && !owningWindow.isDestroyed()) {
+    owningWindow.webContents.send('tab-messages-updated', {
+      tabId: tab.id,
+      messages: tab.messages || [],
+    });
+  }
   return true;
 }
 
-export function closeTab(tabId: string): boolean {
+export function closeTab(tabId: string, options: TabMutationOptions & { skipDomain?: boolean } = {}): boolean {
   const tab = browserTabs.get(tabId);
   if (!tab) return false;
-  const mainWindow = getMainWindow();
-
-  // If this is the active tab, hide it
-  if (activeTabId === tabId && mainWindow && !mainWindow.isDestroyed()) {
-    try {
-      activeTabId = null;
-    } catch (error) {
-      // Window might be closing, ignore error
-    }
+  // Direct callers use closeTab as a low-level primitive; higher-level IPC,
+  // batch, and keyboard commands opt into the resolved last-tab policy
+  // explicitly so recovery code cannot create a surprise replacement.
+  const shouldApplyLastTabPolicy = options.applyLastTabPolicy ?? false;
+  if (rejectMutationWhileAgentBusy(tabId, 'fechar a aba')) return false;
+  if (tab.isPinned && !options.includePinned) return false;
+  if (tab.pendingSensitiveAction && !options.confirmSensitive) {
+    getMainWindow()?.webContents.send('tab-operation-error', {
+      code: 'SENSITIVE_ACTION_PENDING',
+      tabId,
+      message: tab.pendingSensitiveAction.reason || 'A aba aguarda uma decisão de autenticação, permissão ou certificado.',
+    });
+    return false;
+  }
+  if (tab.beforeUnloadPending && !options.confirmBeforeUnload) {
+    getMainWindow()?.webContents.send('tab-operation-error', {
+      code: 'BEFOREUNLOAD_CONFIRMATION_REQUIRED',
+      tabId,
+      message: 'Confirme o fechamento solicitado pela página antes de continuar.',
+    });
+    return false;
   }
 
-  if (mainWindow && !mainWindow.isDestroyed()) {
+  const owningWindowId = tab.windowId ?? getTabWindowId();
+  const owningWindow = tabsRuntime.getWindowById?.(owningWindowId) ?? getMainWindow();
+  const domainWindow = tabDomain.getWindow(owningWindowId);
+  if (!options.skipDomain && options.expectedRevision !== undefined && domainWindow?.revision !== options.expectedRevision) {
+    getMainWindow()?.webContents.send('tab-operation-error', {
+      code: 'STALE_REVISION',
+      tabId,
+      message: 'A coleção de abas mudou antes do fechamento ser confirmado.',
+    });
+    return false;
+  }
+
+  if (options.confirmBeforeUnload) tab.beforeUnloadAllowOnce = true;
+  tab.closing = true;
+  const bm = tabsRuntime.getBrowserManager?.();
+  void tabCdpCoordinator.detach(bm, tabId).catch(() => {});
+  const mainWindow = getMainWindow();
+  const wasActive = activeTabId === tabId;
+  const tabIds = Array.from(browserTabs.keys());
+  const closingIndex = tabIds.indexOf(tabId);
+
+  if (wasActive) {
+    activeTabId = null;
+  }
+
+  if (owningWindow && !owningWindow.isDestroyed()) {
     try {
-      mainWindow.removeBrowserView(tab.view);
+      owningWindow.contentView.removeChildView(tab.view);
     } catch (error) {
       // View might already be detached, ignore error
     }
   }
+
+  findSessionManager.stopFind(tabId, tab.view?.webContents, 'clearSelection');
 
   // Close any popups opened by this tab
   if (tab.popups) {
@@ -1007,42 +2574,97 @@ export function closeTab(tabId: string): boolean {
   try {
     if (!tab.view.webContents.isDestroyed()) {
       // Close the webContents to free resources
-      tab.view.webContents.close();
+      if (typeof (tab.view.webContents as any).close === 'function') {
+      tab.view.webContents.close({ waitForBeforeUnload: true });
+      }
     }
   } catch (error) {
     // View might already be destroyed, ignore error
   }
 
-  // Save closed tab to history for reopen
-  if (tab.url && !tab.url.startsWith('chrome://') && !tab.url.startsWith('data:')) {
-    closedTabsHistory.push({ url: tab.url, title: tab.title });
+  // `waitForBeforeUnload` asks Electron to fire the page handler before closing.
+  // `will-prevent-unload` is dispatched synchronously during this close attempt.
+  // If the page vetoed it, restore the view and leave every
+  // authoritative record untouched so a batch can report a partial result.
+  if (tab.beforeUnloadPending && !options.confirmBeforeUnload) {
+    tab.closing = false;
+    tab.beforeUnloadAllowOnce = false;
+    try {
+      if (owningWindow && !owningWindow.isDestroyed()) owningWindow.contentView.addChildView(tab.view);
+      if (owningWindow && !owningWindow.isDestroyed()) tab.view.setBounds(owningWindow.getContentBounds());
+    } catch {
+      // The WebContentsView may already have been destroyed; the operation still
+      // remains a failed close and is surfaced to the caller below.
+    }
+    if (wasActive) activeTabId = tabId;
+    return false;
+  }
+
+  beforeUnloadCoordinator.clear(tabId);
+  tab.beforeUnloadPending = false;
+
+  if (!options.skipDomain) {
+    const domainResult = tabDomain.removeTab(tabId, Boolean(options.includePinned), options.expectedRevision);
+    if (!domainResult.success) {
+      tab.closing = false;
+      try {
+        if (owningWindow && !owningWindow.isDestroyed()) owningWindow.contentView.addChildView(tab.view);
+      } catch { /* best effort rollback */ }
+      if (wasActive) activeTabId = tabId;
+      return false;
+    }
+  }
+
+  // Save closed tab to memory and session coordinator
+  if (tab.url && isEligibleForHistory(tab.url, tab.partition)) {
+    const ownerContext = owningWindow && !owningWindow.isDestroyed()
+      ? windowContextRegistry.getContextForWindow(owningWindow)
+      : undefined;
+    closedTabsHistory.push({
+      url: tab.url,
+      title: tab.title,
+      windowId: owningWindowId,
+      profileId: ownerContext?.id,
+      partition: tab.partition,
+    });
     if (closedTabsHistory.length > 50) {
       closedTabsHistory.shift();
+    }
+
+    const sc = tabsRuntime.getSessionCoordinator?.();
+    if (sc && owningWindow && !owningWindow.isDestroyed()) {
+      const context = windowContextRegistry.getContextForWindow(owningWindow);
+      if (context && context.partition === tab.partition) {
+        sc.recordClosedTab(context, {
+          url: tab.url,
+          title: tab.title,
+          favicon: tab.favicon,
+          partition: tab.partition,
+          pinned: Boolean(tab.isPinned),
+          groupId: tab.groupId,
+          windowId: tab.windowId,
+          muted: Boolean(tab.muted),
+        }).catch(() => {});
+      }
     }
   }
 
   browserTabs.delete(tabId);
+  tabInteractions.delete(tabId);
 
-  if (activeTabId === null && browserTabs.size > 0) {
-    const nextTabId = Array.from(browserTabs.keys())[0];
-    switchToTab(nextTabId);
+  const remainingInWindow = Array.from(browserTabs.values()).filter((candidate) => (candidate.windowId ?? owningWindowId) === owningWindowId);
+  if (remainingInWindow.length === 0) {
+    activeTabId = activeTabId === tabId ? null : activeTabId;
+    if (shouldApplyLastTabPolicy) applyLastTabPolicy(owningWindowId, mainWindow);
+  } else if (wasActive) {
+    // The domain selected the deterministic survivor when it removed the tab;
+    // use that ID instead of deriving a second, potentially divergent order.
+    const survivor = tabDomain.getWindow(owningWindowId)?.activeTabId
+      ?? remainingInWindow[Math.min(closingIndex, remainingInWindow.length - 1)]?.id;
+    if (survivor) switchToTab(survivor);
   }
 
-  // eslint-disable-next-line no-console
-  console.log('[Tab] Closed:', tabId);
-
-  if (browserTabs.size === 0) {
-    activeTabId = null;
-
-    // Ensure renderer is aware of the empty state
-    const win = getMainWindow();
-    if (win && !win.isDestroyed()) {
-      try {
-        win.webContents.send('tabs-list', { tabs: [], activeTabId: null });
-      } catch (error) {
-        // Ignore errors when window is shutting down
-      }
-    }
-  }
+  notifyTabsList();
+  notifySessionChanged();
   return true;
 }

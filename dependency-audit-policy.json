@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "npmAdvisoryExceptions": [],
+  "cargoUnmaintainedExceptions": [
+    {
+      "advisoryId": "RUSTSEC-2024-0436",
+      "package": "paste",
+      "version": "1.0.15",
+      "owner": "Ernane Laranjo",
+      "reviewBy": "2027-01-21",
+      "condition": "Compile-time procedural macro only; not linked into or shipped with the desktop application.",
+      "rationale": "RUSTSEC classifies the archived macro as unmaintained and reports no vulnerability. The transitive tokenizers dependency uses the paste crate; pastey is only a source-level replacement and cannot replace this transitive package through Cargo patching without forking tokenizers."
+    }
+  ]
+}

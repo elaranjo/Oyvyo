@@ -1,6 +1,6 @@
 ## Context
 
-Aether-Browser currently includes an embedded model subsystem (`src/ai/embedded_models.ts`) powered by `node-llama-cpp` (v3). In v3, multimodal execution is stubbed out because `node-llama-cpp` lacked stable multimodal support in that major version. The project also connects to Ollama, Gemini, and Anthropic backends.
+Oyvyo-Browser currently includes an embedded model subsystem (`src/ai/embedded_models.ts`) powered by `node-llama-cpp` (v3). In v3, multimodal execution is stubbed out because `node-llama-cpp` lacked stable multimodal support in that major version. The project also connects to Ollama, Gemini, and Anthropic backends.
 
 To empower text-only models with grounded visual understanding without saturating client RAM, we establish an embedded "Visual Scout" using `Qwen2-VL-2B-Instruct` (Q4_K_M + mmproj), providing structured bounding box detection and OCR.
 

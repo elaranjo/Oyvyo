@@ -24,10 +24,11 @@ export interface SpecStep {
   id: string;
   description: string;
   action: string;
-  type?: 'action' | 'verify' | 'observe';
+  type?: 'action' | 'verify' | 'observe' | 'macro';
   status: 'pending' | 'in_progress' | 'completed' | 'failed';
   successCriteria: string;
   result?: string;
+  subActions?: ActionCommand[];
 }
 
 export function replanRemainingSteps(
@@ -50,6 +51,34 @@ export interface AgentExecutionSpec {
   currentStepIndex: number;
 }
 
+export interface ChecklistStore {
+  save(sessionId: string, spec: AgentExecutionSpec): void;
+  load(sessionId: string): AgentExecutionSpec | null;
+  clear(sessionId: string): void;
+}
+
+export class MemoryChecklistStore implements ChecklistStore {
+  private readonly specs = new Map<string, AgentExecutionSpec>();
+
+  public save(sessionId: string, spec: AgentExecutionSpec): void {
+    this.specs.set(sessionId, JSON.parse(JSON.stringify(spec)));
+  }
+
+  public load(sessionId: string): AgentExecutionSpec | null {
+    const found = this.specs.get(sessionId);
+    return found ? JSON.parse(JSON.stringify(found)) : null;
+  }
+
+  public clear(sessionId: string): void {
+    this.specs.delete(sessionId);
+  }
+}
+
+// Production task state belongs to the Rust sidecar. Keep this in-memory
+// store only for the isolated TypeScript compatibility/test adapter; never
+// open a second SQLite writer at Electron module load.
+export const defaultChecklistStore = new MemoryChecklistStore();
+
 export interface AgentLoopLimits {
   maxRounds: number;
   maxRetriesPerCommand: number;
@@ -59,9 +88,9 @@ export interface AgentLoopLimits {
 }
 
 export const DEFAULT_AGENT_LOOP_LIMITS: AgentLoopLimits = {
-  maxRounds: 15,
+  maxRounds: 25,
   maxRetriesPerCommand: 2,
-  maxCommandsPerRound: 10,
+  maxCommandsPerRound: 1, // ReAct atômico: 1 comando por rodada
   maxTotalMs: 180_000,
   // Operational approximation: 4 characters per token. Providers still
   // enforce their own exact tokenizer/window limits.
@@ -157,4 +186,106 @@ export function compactContext(input: string, maxChars: number): { text: string;
   const suffix = input.slice(-Math.max(0, available - prefix.length));
   const text = `${prefix}${marker}${suffix}`;
   return { text, compacted: true, before: input.length, after: text.length };
+}
+
+export interface MacroChunkExecutionResult {
+  success: boolean;
+  executedCount: number;
+  totalSubActions: number;
+  error?: string;
+  results: ToolResult[];
+}
+
+export async function executeMacroActionChunk(
+  step: SpecStep,
+  executor: (command: ActionCommand) => Promise<void>,
+  options: {
+    stopOnError?: boolean;
+    onSubCommandStart?: (command: ActionCommand, index: number) => void;
+  } = {}
+): Promise<MacroChunkExecutionResult> {
+  const subActions = step.subActions || [];
+  if (!subActions.length) {
+    return {
+      success: true,
+      executedCount: 0,
+      totalSubActions: 0,
+      results: [],
+    };
+  }
+
+  const results: ToolResult[] = [];
+  let executedCount = 0;
+
+  for (let i = 0; i < subActions.length; i++) {
+    const cmd = subActions[i];
+    options.onSubCommandStart?.(cmd, i);
+    const startedAt = Date.now();
+    try {
+      await executor(cmd);
+      executedCount += 1;
+      results.push({
+        id: `chunk_${step.id}_sub_${i + 1}`,
+        command: cmd,
+        status: 'success',
+        attempt: 1,
+        startedAt,
+        finishedAt: Date.now(),
+      });
+    } catch (err: any) {
+      results.push({
+        id: `chunk_${step.id}_sub_${i + 1}`,
+        command: cmd,
+        status: 'failed',
+        attempt: 1,
+        startedAt,
+        finishedAt: Date.now(),
+        error: err?.message || String(err),
+      });
+
+      if (options.stopOnError !== false) {
+        return {
+          success: false,
+          executedCount,
+          totalSubActions: subActions.length,
+          error: err?.message || String(err),
+          results,
+        };
+      }
+    }
+  }
+
+  return {
+    success: results.every((r) => r.status === 'success'),
+    executedCount,
+    totalSubActions: subActions.length,
+    results,
+  };
+}
+
+export function detectStateDrift(input: {
+  expectedUrl?: string;
+  currentUrl?: string;
+  expectedNodeNames?: string[];
+  currentNodeNames?: string[];
+}): { drifted: boolean; reason?: string } {
+  if (input.expectedUrl && input.currentUrl && input.expectedUrl !== input.currentUrl) {
+    return {
+      drifted: true,
+      reason: `URL changed unexpectedly from ${input.expectedUrl} to ${input.currentUrl}`,
+    };
+  }
+
+  if (input.expectedNodeNames && input.expectedNodeNames.length > 0) {
+    const currentSet = new Set(input.currentNodeNames || []);
+    const missing = input.expectedNodeNames.filter((name) => !currentSet.has(name));
+    if (missing.length > 0) {
+      return {
+        drifted: true,
+        reason: `Missing expected elements from observation: ${missing.join(', ')}`,
+      };
+    }
+  }
+
+  return { drifted: false };
 }

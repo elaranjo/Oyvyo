@@ -32,7 +32,7 @@
 
 - [x] 6.1 Implementar handlers de IPC no main process (`src/main/ipc.ts` e `chat.ts`) para envio de mensagens de chat, streaming de respostas e atualização de status, espelhando os métodos no `src/preload.ts`. Verificar invocação de chat via `ipcRenderer.invoke`.
 - [x] 6.2 Atualizar `src/ui/App.tsx` e `src/ui/ChatPanel.tsx` para consumir o canal IPC em vez de abrir conexão WebSocket com `ws://127.0.0.1:9424`. Verificar envio e recebimento de mensagens na interface.
-- [x] 6.3 Desativar o servidor WebSocket local por padrão em `src/main.ts`, mantendo a ponte apenas como cliente caso `YBYTU_REMOTE_WS` esteja explicitamente definido. Verificar boot da aplicação sem portas de socket locais abertas.
+- [x] 6.3 Desativar o servidor WebSocket local por padrão em `src/main.ts`, mantendo a ponte apenas como cliente caso `OYVYO_REMOTE_WS` esteja explicitamente definido. Verificar boot da aplicação sem portas de socket locais abertas.
 
 ## 7. Suíte de Testes de Integração Real (E2E Harness)
 

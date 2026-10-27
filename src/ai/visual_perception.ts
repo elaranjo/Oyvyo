@@ -13,12 +13,17 @@ export interface MarkedElement {
   inputType?: string;
   role?: string;
   ariaLabel?: string;
+  ariaAutoComplete?: string;
+  ariaExpanded?: boolean;
+  ariaHasPopup?: string;
+  autocomplete?: string;
   semanticHint?: string;
   name?: string;
   placeholder?: string;
   value?: string;
   disabled?: boolean;
   editable?: boolean;
+  readOnly?: boolean;
   text: string;
   xpath: string;
   rect: { x: number; y: number; width: number; height: number };
@@ -33,6 +38,7 @@ export class VisualPerceptionLayer {
   private browserManager: BrowserManager;
   private currentMarks: Map<number, MarkedElement> = new Map();
   private nextMarkId = 1;
+  private lastCursorPosition?: { x: number; y: number; action: 'move' | 'click' | 'type' | 'loading' };
 
   constructor(browserManager: BrowserManager) {
     this.browserManager = browserManager;
@@ -53,7 +59,7 @@ export class VisualPerceptionLayer {
       const renderMarkers = options.renderMarkers ?? true;
       let markedElements = await this.browserManager.evaluate<MarkedElement[]>(`(() => {
         const RENDER_MARKERS = ${renderMarkers ? 'true' : 'false'};
-        const MARKER_CONTAINER_ID = 'ybytu-som-container';
+        const MARKER_CONTAINER_ID = 'oyvyo-som-container';
         const Z_INDEX = 2147483647;
 
         // Remove existing containers from previous observations.
@@ -172,6 +178,7 @@ export class VisualPerceptionLayer {
           'a[href]', 'button', 'input', 'textarea', 'select', 
           '[role="button"]', '[role="link"]', '[role="checkbox"]', '[role="menuitem"]',
           '[role="tab"]', '[role="switch"]', '[role="option"]', '[role="treeitem"]',
+          '[role="gridcell"]', '[role="listbox"]',
           '[role="textbox"]', '[role="searchbox"]', '[role="combobox"]',
           '[tabindex]:not([tabindex="-1"])',
           '[onclick]', '[contenteditable]:not([contenteditable="false"])', '.btn', '.button',
@@ -234,7 +241,7 @@ export class VisualPerceptionLayer {
           const cy = Math.max(0, Math.min(window.innerHeight - 1, r.top + offsetY + Math.min(r.height / 2, 28)));
           const hit = document.elementFromPoint(cx, cy);
           if (!hit) return false;
-          if (hit.id && hit.id.startsWith('ybytu-')) return true;
+          if (hit.id && hit.id.startsWith('oyvyo-')) return true;
           return Boolean(hit === el || el.contains(hit) || hit.contains(el) || el.parentElement?.contains(hit));
         }
 
@@ -354,7 +361,10 @@ export class VisualPerceptionLayer {
           return { x, y };
         }
 
+        window.__oyvyoTargets = new Map();
         effectiveItems.forEach(({ el, rect }) => {
+          const localRect = el.getBoundingClientRect();
+          window.__oyvyoTargets.set(counter, { el, rect: { x: localRect.x, y: localRect.y, width: localRect.width, height: localRect.height }, text: el.innerText, value: el.value });
           const centerX = rect.x + rect.width / 2;
           const centerY = rect.y + rect.height / 2;
 
@@ -375,6 +385,7 @@ export class VisualPerceptionLayer {
             tag.style.fontFamily = 'monospace';
             tag.style.boxShadow = '0 2px 4px rgba(0,0,0,0.5)';
             tag.style.zIndex = (Z_INDEX + 1).toString();
+            tag.style.pointerEvents = 'none';
 
             const inModal = Boolean(modal && (el === modal || (modal.contains && modal.contains(el))));
             (inModal && modalContainer ? modalContainer : container).appendChild(tag);
@@ -386,11 +397,16 @@ export class VisualPerceptionLayer {
             inputType: el.getAttribute && el.getAttribute('type') ? el.getAttribute('type').toLowerCase() : undefined,
             role: el.getAttribute ? el.getAttribute('role') || undefined : undefined,
             ariaLabel: el.getAttribute ? el.getAttribute('aria-label') || undefined : undefined,
+            ariaAutoComplete: el.getAttribute ? el.getAttribute('aria-autocomplete') || undefined : undefined,
+            ariaExpanded: el.hasAttribute && el.hasAttribute('aria-expanded') ? el.getAttribute('aria-expanded') === 'true' : undefined,
+            ariaHasPopup: el.getAttribute ? el.getAttribute('aria-haspopup') || undefined : undefined,
+            autocomplete: el.getAttribute ? el.getAttribute('autocomplete') || undefined : undefined,
             semanticHint: semanticHintOf(el),
             name: el.getAttribute ? el.getAttribute('name') || undefined : undefined,
             placeholder: el.getAttribute ? el.getAttribute('placeholder') || undefined : undefined,
             value: typeof el.value === 'string' && el.value.trim() ? el.value.trim().slice(0, 80) : undefined,
             disabled: Boolean(el.disabled),
+            readOnly: Boolean(el.readOnly || el.hasAttribute('readonly')),
             editable: Boolean(
               (el.tagName === 'TEXTAREA') ||
               (el.tagName === 'INPUT' && !['hidden', 'button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'image', 'range', 'color'].includes((el.getAttribute('type') || '').toLowerCase())) ||
@@ -423,6 +439,15 @@ export class VisualPerceptionLayer {
         this.currentMarks.clear();
         markedElements.forEach((m) => this.currentMarks.set(m.id, m));
         this.nextMarkId = markedElements.length + 1;
+        // A full navigation replaces the document and removes injected DOM. Recreate
+        // the cursor at its last position after every fresh page observation.
+        if (this.lastCursorPosition) {
+          await this.updateVirtualCursor(
+            this.lastCursorPosition.x,
+            this.lastCursorPosition.y,
+            this.lastCursorPosition.action,
+          );
+        }
         console.log(`[VisualPerception] Marked ${markedElements.length} elements with IDs:`, markedElements.map((m) => m.id));
         return markedElements;
       }
@@ -439,7 +464,7 @@ export class VisualPerceptionLayer {
   public async unmarkElements(): Promise<void> {
     try {
       await this.browserManager.evaluate<void>(`(() => {
-        document.querySelectorAll('[id^="ybytu-som-container"]').forEach((node) => node.remove());
+        document.querySelectorAll('[id^="oyvyo-som-container"]').forEach((node) => node.remove());
       })()`);
       this.currentMarks.clear();
     } catch {
@@ -450,6 +475,17 @@ export class VisualPerceptionLayer {
   /**
    * Retrieves a marked element by its ID.
    */
+  /** Validate DOM identity and geometry after inference/permission latency. */
+  public async isElementCurrent(id: number): Promise<boolean> {
+    return Boolean(await this.browserManager.evaluate<boolean>(`(() => {
+      const target = window.__oyvyoTargets?.get(${JSON.stringify(id)});
+      if (!target || !target.el.isConnected || target.el.disabled) return false;
+      const rect = target.el.getBoundingClientRect();
+      return ['x','y','width','height'].every(k => Math.abs(rect[k] - target.rect[k]) < 2)
+        && target.el.innerText === target.text && target.el.value === target.value;
+    })()`));
+  }
+
   public getElementById(id: number): MarkedElement | undefined {
     return this.currentMarks.get(id);
   }
@@ -518,15 +554,16 @@ ${elements.map((e) => {
    * Updates or creates the virtual cursor indicator on the page.
    */
   public async updateVirtualCursor(x: number, y: number, action: 'move' | 'click' | 'type' | 'loading' = 'move'): Promise<void> {
+    this.lastCursorPosition = { x, y, action };
     try {
       await this.browserManager.evaluate(`(() => {
-        const CURSOR_ID = 'ybytu-virtual-cursor';
+        const CURSOR_ID = 'oyvyo-virtual-cursor';
         let cursor = document.getElementById(CURSOR_ID);
 
         // Cancel any pending dismissal timer
-        if (window.__ybytuCursorRemoveTimer) {
-          clearTimeout(window.__ybytuCursorRemoveTimer);
-          window.__ybytuCursorRemoveTimer = null;
+        if (window.__oyvyoCursorRemoveTimer) {
+          clearTimeout(window.__oyvyoCursorRemoveTimer);
+          window.__oyvyoCursorRemoveTimer = null;
         }
 
         if (!cursor) {
@@ -590,7 +627,7 @@ ${elements.map((e) => {
 
         // Remove spinner on normal physical interaction
         if ('${action}' !== 'loading') {
-          const spinner = document.getElementById('ybytu-cursor-spinner');
+          const spinner = document.getElementById('oyvyo-cursor-spinner');
           if (spinner) spinner.remove();
         }
 
@@ -629,13 +666,13 @@ ${elements.map((e) => {
   public async setCursorLoading(loading: boolean, x?: number, y?: number): Promise<void> {
     try {
       await this.browserManager.evaluate(`(() => {
-        const CURSOR_ID = 'ybytu-virtual-cursor';
+        const CURSOR_ID = 'oyvyo-virtual-cursor';
         let cursor = document.getElementById(CURSOR_ID);
 
         // Cancel any pending dismissal
-        if (window.__ybytuCursorRemoveTimer) {
-          clearTimeout(window.__ybytuCursorRemoveTimer);
-          window.__ybytuCursorRemoveTimer = null;
+        if (window.__oyvyoCursorRemoveTimer) {
+          clearTimeout(window.__oyvyoCursorRemoveTimer);
+          window.__oyvyoCursorRemoveTimer = null;
         }
 
         if (!cursor) {
@@ -698,16 +735,16 @@ ${elements.map((e) => {
         cursor.style.opacity = '1';
 
         // Inject keyframes if not present
-        const STYLE_ID = 'ybytu-cursor-styles';
+        const STYLE_ID = 'oyvyo-cursor-styles';
         if (!document.getElementById(STYLE_ID)) {
           const style = document.createElement('style');
           style.id = STYLE_ID;
           style.textContent = \`
-            @keyframes ybytu-spin {
+            @keyframes oyvyo-spin {
               0% { transform: rotate(0deg); }
               100% { transform: rotate(360deg); }
             }
-            .ybytu-cursor-spinner {
+            .oyvyo-cursor-spinner {
               position: absolute;
               top: -8px;
               left: -8px;
@@ -717,7 +754,7 @@ ${elements.map((e) => {
               border-top-color: #38BDF8;
               border-right-color: #60A5FA;
               border-radius: 50%;
-              animation: ybytu-spin 0.75s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+              animation: oyvyo-spin 0.75s cubic-bezier(0.4, 0, 0.2, 1) infinite;
               box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
               pointer-events: none;
               user-select: none;
@@ -727,12 +764,12 @@ ${elements.map((e) => {
           (document.head || document.documentElement).appendChild(style);
         }
 
-        let spinner = document.getElementById('ybytu-cursor-spinner');
+        let spinner = document.getElementById('oyvyo-cursor-spinner');
         if (${loading}) {
           if (!spinner) {
             spinner = document.createElement('div');
-            spinner.id = 'ybytu-cursor-spinner';
-            spinner.className = 'ybytu-cursor-spinner';
+            spinner.id = 'oyvyo-cursor-spinner';
+            spinner.className = 'oyvyo-cursor-spinner';
             const pointer = cursor.querySelector('div') || cursor;
             pointer.appendChild(spinner);
           }
@@ -751,21 +788,22 @@ ${elements.map((e) => {
    * Schedules virtual cursor dismissal after the specified delay (default: 5000ms).
    */
   public async scheduleCursorDismissal(delayMs = 5000): Promise<void> {
+    this.lastCursorPosition = undefined;
     try {
       await this.browserManager.evaluate(`(() => {
-        const CURSOR_ID = 'ybytu-virtual-cursor';
+        const CURSOR_ID = 'oyvyo-virtual-cursor';
         const cursor = document.getElementById(CURSOR_ID);
         if (!cursor) return;
 
         // Remove active spinner when scheduled for dismissal
-        const spinner = document.getElementById('ybytu-cursor-spinner');
+        const spinner = document.getElementById('oyvyo-cursor-spinner');
         if (spinner) spinner.remove();
 
-        if (window.__ybytuCursorRemoveTimer) {
-          clearTimeout(window.__ybytuCursorRemoveTimer);
+        if (window.__oyvyoCursorRemoveTimer) {
+          clearTimeout(window.__oyvyoCursorRemoveTimer);
         }
 
-        window.__ybytuCursorRemoveTimer = setTimeout(() => {
+        window.__oyvyoCursorRemoveTimer = setTimeout(() => {
           cursor.style.transition = 'opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1), transform 0.6s cubic-bezier(0.4, 0, 0.2, 1)';
           cursor.style.opacity = '0';
           cursor.style.transform += ' scale(0.6)';

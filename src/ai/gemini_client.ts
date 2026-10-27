@@ -1,4 +1,3 @@
-import { GoogleGenAI } from '@google/genai';
 import type {
   ModelClient,
   ModelChatRequest,
@@ -6,23 +5,30 @@ import type {
   ModelResult,
 } from './model_client';
 
+type GoogleGenAIModule = typeof import('@google/genai', {
+  with: { 'resolution-mode': 'import' }
+});
+type GoogleGenAIClient = InstanceType<GoogleGenAIModule['GoogleGenAI']>;
+
 export interface GeminiClientOptions {
   apiKey: string;
   defaultModel?: string;
 }
 
 export class GeminiClient implements ModelClient {
-  private client: GoogleGenAI;
+  private apiKey: string;
+  private clientPromise?: Promise<GoogleGenAIClient>;
   private defaultModel?: string;
 
   constructor(options: GeminiClientOptions) {
-    this.client = new GoogleGenAI({ apiKey: options.apiKey });
+    this.apiKey = options.apiKey;
     this.defaultModel = options.defaultModel;
   }
 
   public updateDefaults(options: Partial<GeminiClientOptions>): void {
-    if (options.apiKey) {
-      this.client = new GoogleGenAI({ apiKey: options.apiKey });
+    if (options.apiKey && options.apiKey !== this.apiKey) {
+      this.apiKey = options.apiKey;
+      this.clientPromise = undefined;
     }
     if (options.defaultModel) {
       this.defaultModel = options.defaultModel;
@@ -59,6 +65,7 @@ export class GeminiClient implements ModelClient {
     }
 
     const wantsJson = request.format === 'json';
+    const client = await this.getClient();
     const baseConfig = {
       systemInstruction: systemParts.length > 0 ? systemParts.join('\n\n') : undefined,
       responseMimeType: wantsJson ? 'application/json' : undefined,
@@ -68,7 +75,7 @@ export class GeminiClient implements ModelClient {
     // refaz só com responseMimeType.
     if (wantsJson && request.schema) {
       try {
-        const response = await this.client.models.generateContent({
+        const response = await client.models.generateContent({
           model,
           contents,
           config: {
@@ -86,7 +93,7 @@ export class GeminiClient implements ModelClient {
     }
 
     try {
-      const response = await this.client.models.generateContent({
+      const response = await client.models.generateContent({
         model,
         contents,
         config: baseConfig,
@@ -127,7 +134,8 @@ export class GeminiClient implements ModelClient {
   public async listModels(): Promise<string[]> {
     try {
       const ids: string[] = [];
-      const pager = await this.client.models.list();
+      const client = await this.getClient();
+      const pager = await client.models.list();
       for await (const model of pager) {
         // API devolve "models/gemini-..."; UI usa só o id curto.
         const name = model.name ?? '';
@@ -149,7 +157,8 @@ export class GeminiClient implements ModelClient {
     model?: string,
   ): Promise<ModelResult> {
     try {
-      const response = await this.client.models.generateContent({
+      const client = await this.getClient();
+      const response = await client.models.generateContent({
         model: this.resolveModel(model),
         contents: [
           {
@@ -175,6 +184,15 @@ export class GeminiClient implements ModelClient {
       );
     }
     return model;
+  }
+
+  private getClient(): Promise<GoogleGenAIClient> {
+    if (!this.clientPromise) {
+      const apiKey = this.apiKey;
+      this.clientPromise = import('@google/genai')
+        .then(({ GoogleGenAI }) => new GoogleGenAI({ apiKey }));
+    }
+    return this.clientPromise;
   }
 
   private wrapError(error: unknown): Error {

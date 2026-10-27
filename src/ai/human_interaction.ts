@@ -85,7 +85,7 @@ export class HumanInteraction {
                 sel.addRange(range);
                 metadata.selected = true;
               }
-            } catch {}
+            } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
             return metadata;
           }
           return { success: false, length: 0, selected: false };
@@ -97,6 +97,10 @@ export class HumanInteraction {
     const payload = evaluation.result?.value as
       | { success: boolean; length: number; selected?: boolean }
       | undefined;
+
+    if (payload?.success === false) {
+      return false;
+    }
 
     if (payload?.selected && payload.length > 0) {
       // Se selecionou tudo via DOM, um único Backspace limpa o campo instantaneamente
@@ -150,7 +154,7 @@ export class HumanInteraction {
             try {
               active.dispatchEvent(new Event('input', { bubbles: true, cancelable: true }));
               active.dispatchEvent(new Event('change', { bubbles: true, cancelable: true }));
-            } catch {}
+            } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
           }
         })();
       `,
@@ -293,15 +297,34 @@ export class HumanInteraction {
   }
 
   public async pressKey(key: string, modifiers: number = 0): Promise<void> {
-    await this.client.Input.dispatchKeyEvent({
-      type: 'keyDown',
+    if (key.toLowerCase() === 'enter' || key === 'Return') {
+      await this.pressEnter();
+      return;
+    }
+
+    const isEscape = key.toLowerCase() === 'escape' || key.toLowerCase() === 'esc';
+    const isTab = key.toLowerCase() === 'tab';
+
+    const eventData: any = {
+      type: 'rawKeyDown',
       key,
       modifiers,
-    });
+    };
+
+    if (isEscape) {
+      eventData.code = 'Escape';
+      eventData.windowsVirtualKeyCode = 27;
+      eventData.nativeVirtualKeyCode = 27;
+    } else if (isTab) {
+      eventData.code = 'Tab';
+      eventData.windowsVirtualKeyCode = 9;
+      eventData.nativeVirtualKeyCode = 9;
+    }
+
+    await this.client.Input.dispatchKeyEvent(eventData);
     await this.client.Input.dispatchKeyEvent({
+      ...eventData,
       type: 'keyUp',
-      key,
-      modifiers,
     });
   }
 

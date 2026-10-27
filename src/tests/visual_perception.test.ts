@@ -139,6 +139,23 @@ describe('VisualPerceptionLayer', () => {
     expect(layer.getElementById(1)).toEqual(markedStructure[0]);
   });
 
+  it('restores the virtual cursor after a page observation replaces the document', async () => {
+    const browser = makeBrowserManagerMock();
+    browser.evaluate
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(undefined);
+    const layer = new VisualPerceptionLayer(browser as never);
+
+    await layer.updateVirtualCursor(120, 240, 'click');
+    await layer.markInteractiveElements();
+
+    expect(browser.evaluate).toHaveBeenCalledTimes(4);
+    expect(browser.evaluate.mock.calls[3][0]).toContain('oyvyo-virtual-cursor');
+    expect(browser.evaluate.mock.calls[3][0]).toContain("'translate3d(' + 120 + 'px, ' + 240");
+  });
+
   it('getAllElements returns all marked elements', async () => {
     const bm = makeBrowserManagerMock();
     bm.evaluate.mockResolvedValue(markedStructure);
@@ -169,4 +186,3 @@ describe('VisualPerceptionLayer', () => {
     expect(far).toBeUndefined();
   });
 });
-

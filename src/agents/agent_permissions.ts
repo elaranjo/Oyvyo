@@ -32,6 +32,21 @@ export interface PermissionRequest {
   risk: CommandRisk;
   description: string;
   createdAt: number;
+  expiresAt: number;
+  taskId?: string;
+  pageGeneration?: number;
+  actionId?: string;
+  currentUrl?: string;
+  target?: ElementContextInfo;
+}
+
+export interface PermissionApprovalMetadata {
+  risk?: CommandRisk;
+  taskId?: string;
+  pageGeneration?: number;
+  actionId?: string;
+  /** Local cancellation signal; deliberately excluded from the renderer request payload. */
+  signal?: AbortSignal;
 }
 
 export interface PermissionManagerOptions {
@@ -41,7 +56,7 @@ export interface PermissionManagerOptions {
 
 const SENSITIVE_KEYWORDS = [
   'senha', 'password', 'pass', 'pwd',
-  'cartao', 'cartão', 'creditcard', 'credit_card', 'cardnumber', 'card_number', 'cc', 'cvv', 'cvc',
+  'cartao', 'cartão', 'credit card', 'creditcard', 'credit_card', 'cardnumber', 'card_number', 'cc', 'cvv', 'cvc',
   'cpf', 'ssn', 'segredo', 'secret', 'token',
   'excluir', 'deletar', 'delete', 'remover', 'remove', 'cancelar conta', 'cancel account',
   'pagar', 'pay', 'comprar', 'buy', 'checkout', 'finalizar compra', 'finalizar pedido',
@@ -53,8 +68,14 @@ const SEARCH_KEYWORDS = [
 ];
 
 function containsAnyKeyword(text: string, keywords: string[]): boolean {
-  const normalized = text.toLowerCase();
-  return keywords.some((kw) => normalized.includes(kw));
+  // Split identifiers too (creditCard, current_password). Never match short
+  // secrets such as 'pass' or 'cc' inside ordinary navigation labels.
+  const normalize = (value: string) => value
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const normalized = ` ${normalize(text)} `;
+  return keywords.some((kw) => normalized.includes(` ${normalize(kw)} `));
 }
 
 export function isExplicitlySensitiveElement(element?: ElementContextInfo): boolean {
@@ -67,7 +88,7 @@ export function isExplicitlySensitiveElement(element?: ElementContextInfo): bool
     element.ariaLabel ?? '',
     element.semanticHint ?? '',
     element.text ?? ''
-  ].join(' ').toLowerCase();
+  ].join(' ');
 
   return containsAnyKeyword(combined, SENSITIVE_KEYWORDS);
 }
@@ -89,7 +110,7 @@ export function isSearchOrNavigationElement(element?: ElementContextInfo): boole
     element.ariaLabel ?? '',
     element.semanticHint ?? '',
     element.text ?? ''
-  ].join(' ').toLowerCase();
+  ].join(' ');
 
   return containsAnyKeyword(combined, SEARCH_KEYWORDS);
 }
@@ -114,7 +135,7 @@ export function classifyCommand(command: ActionCommand, context?: PermissionCont
       return 'reversible';
     case 'navigate':
     case 'reload':
-      return 'mutating';
+      return 'reversible';
     case 'toggleMode':
       return 'sensitive';
     case 'click':
@@ -154,6 +175,15 @@ export function classifyCommand(command: ActionCommand, context?: PermissionCont
       }
       return 'mutating';
     }
+    case 'macroAction': {
+      const risks = command.data.actions.map((act) => classifyCommand(act, context));
+      if (risks.includes('sensitive')) return 'sensitive';
+      if (risks.includes('mutating')) return 'mutating';
+      if (risks.includes('reversible')) return 'reversible';
+      return 'read';
+    }
+    default:
+      return 'mutating';
   }
 }
 
@@ -187,9 +217,10 @@ export function evaluatePermission(
 }
 
 export class PermissionManager {
-  private readonly pending = new Map<string, { resolve: (approved: boolean) => void; timer: ReturnType<typeof setTimeout> }>();
+  private readonly pending = new Map<string, { resolve: (approved: boolean) => void; timer: ReturnType<typeof setTimeout>; signal?: AbortSignal; abort?: () => void }>();
   private readonly timeoutMs: number;
   private onRequest?: (request: PermissionRequest) => void;
+  private onSettled?: (id: string, approved: boolean, reason?: string) => void;
 
   public constructor(options: PermissionManagerOptions = {}) {
     this.timeoutMs = options.timeoutMs ?? 60_000;
@@ -200,37 +231,62 @@ export class PermissionManager {
     this.onRequest = handler;
   }
 
-  public request(command: ActionCommand, context?: PermissionContext): Promise<boolean> {
+  public setSettledHandler(handler: (id: string, approved: boolean, reason?: string) => void): void {
+    this.onSettled = handler;
+  }
+
+  public request(command: ActionCommand, context?: PermissionContext, metadata: PermissionApprovalMetadata = {}): Promise<boolean> {
+    if (metadata.signal?.aborted) return Promise.resolve(false);
     const id = `permission-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    const risk = classifyCommand(command, context);
+    const risk = metadata.risk ?? classifyCommand(command, context);
     const request: PermissionRequest = {
       id,
       command,
       risk,
-      description: `${command.type} requer confirmação explícita`,
-      createdAt: Date.now()
+      description: `${command.type}: ${context?.targetElement?.text || context?.targetElement?.ariaLabel || context?.targetElement?.name || 'ação que requer confirmação'}`,
+      createdAt: Date.now(),
+      expiresAt: Date.now() + this.timeoutMs,
+      taskId: metadata.taskId,
+      pageGeneration: metadata.pageGeneration,
+      actionId: metadata.actionId,
+      currentUrl: context?.currentUrl,
+      target: context?.targetElement,
     };
+    if (!this.onRequest) return Promise.resolve(false);
     return new Promise((resolve) => {
-      const timer = setTimeout(() => { this.pending.delete(id); resolve(false); }, this.timeoutMs);
-      this.pending.set(id, { resolve, timer });
+      const timer = setTimeout(() => this.resolve(id, false, 'A autorização expirou.'), this.timeoutMs);
+      const pending: { resolve: (approved: boolean) => void; timer: ReturnType<typeof setTimeout>; signal?: AbortSignal; abort?: () => void } = {
+        resolve, timer, signal: metadata.signal,
+      };
+      if (metadata.signal) {
+        pending.abort = () => this.resolve(id, false,
+          typeof metadata.signal?.reason === 'string' ? metadata.signal.reason : 'A autorização foi cancelada.');
+        metadata.signal.addEventListener('abort', pending.abort, { once: true });
+      }
+      this.pending.set(id, pending);
       this.onRequest?.(request);
     });
   }
 
-  public resolve(id: string, approved: boolean): boolean {
+  public resolve(id: string, approved: boolean, reason?: string): boolean {
     const pending = this.pending.get(id);
     if (!pending) return false;
     clearTimeout(pending.timer);
+    if (pending.signal && pending.abort) pending.signal.removeEventListener('abort', pending.abort);
     this.pending.delete(id);
     pending.resolve(approved);
+    const safeReason = typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 256) : 'Ação recusada pelo usuário.';
+    this.onSettled?.(id, approved, approved ? undefined : safeReason);
     return true;
   }
 
   public cancelAll(): void {
     for (const [id, pending] of this.pending) {
       clearTimeout(pending.timer);
+      if (pending.signal && pending.abort) pending.signal.removeEventListener('abort', pending.abort);
       this.pending.delete(id);
       pending.resolve(false);
+      this.onSettled?.(id, false, 'A solicitação foi encerrada.');
     }
   }
 }

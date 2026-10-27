@@ -1,0 +1,91 @@
+{
+  "evidenceType": "linux-x64-current-source-validation",
+  "date": "2026-10-22",
+  "source": {
+    "gitHead": "127e6e45a1a9d0f466c92ea1dc17679faf758759",
+    "worktreeWasDirty": true,
+    "packageLockSha256": "aa77d20c000842621b0e19935ee75dd420b6bd1b00abdf9cee16d83e3e293874",
+    "cargoLockSha256": "2b230f3d5ab0c97cde60565cda88f0abc61078f8123d7dc7e0feb7ebeac9d065"
+  },
+  "host": {
+    "platform": "darwin",
+    "architecture": "arm64"
+  },
+  "execution": {
+    "containerOs": "linux",
+    "containerArchitecture": "amd64",
+    "containerImage": "aether-dependency-validation:20261022",
+    "containerImageId": "sha256:712389b9cd339b6a37999b394a8b5685068f61f532d26eab686a20b1ee5a04d4",
+    "emulated": true
+  },
+  "toolchain": {
+    "node": "24.22.1",
+    "npm": "11.19.1",
+    "rust": "1.99.1",
+    "electron": "45.0.0",
+    "chromium": "156.0.8078.48"
+  },
+  "checks": {
+    "npmCi": {
+      "status": "passed",
+      "packagesAdded": 586,
+      "packagesAudited": 587,
+      "npmAuditFindings": 0
+    },
+    "electronBinaryInstall": "passed",
+    "nativeAddonRebuild": "passed",
+    "packageDirLinux": "passed",
+    "verifyPackagedResources": {
+      "status": "passed",
+      "resourceFiles": 46
+    },
+    "sbom": {
+      "status": "passed",
+      "format": "CycloneDX 1.6",
+      "componentCount": 934,
+      "path": "release/dependency-sbom-linux-x64.cdx.json",
+      "sha256": "19c96564f5586589e3e42f7e19e5e8a75a40f08379b31717c5e67732fa0c3270",
+      "verified": [
+        "11 runtime dependencies in app.asar",
+        "native addons in app.asar.unpacked",
+        "Rust sidecar and runtime extraResources"
+      ]
+    },
+    "nativeSmoke": {
+      "status": "passed",
+      "betterSqlite3": "13.0.3 insert/select",
+      "robotjs": "screen 1280x1024; pointer 640x512"
+    },
+    "electronSmoke": {
+      "status": "passed",
+      "electron": "45.0.0",
+      "chromium": "156.0.8078.48",
+      "apis": [
+        "BrowserWindow",
+        "WebContentsView",
+        "sandboxed partition session",
+        "popup denial",
+        "beforeunload"
+      ]
+    },
+    "packagedTabBar": {
+      "status": "passed",
+      "visible": true,
+      "tabCount": 2,
+      "isolatedUserData": true,
+      "screenshot": "docs/evidence/update-browser-dependencies/packaged-tab-bar-linux-x64-current.png",
+      "screenshotSha256": "b698c018f28796d8819fb50bf0b632193c4439c3f72dfff1d5b3e8ee49e2a8d1"
+    },
+    "packagedHttpsAndPopup": {
+      "status": "passed",
+      "userDataIsolated": true,
+      "httpsFixtureSecure": true,
+      "popupSecure": true,
+      "testCaRemoved": true
+    }
+  },
+  "limitations": [
+    "Linux x64 ran in a Docker amd64 container on an Apple Silicon Mac; it is not native Linux host validation.",
+    "No Windows package or native Windows execution is established by this evidence."
+  ]
+}
