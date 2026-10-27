@@ -27,12 +27,17 @@
     "smoke:browser": "electron src/scripts/smoke_browser_runtime.cjs",
     "smoke:electron": "electron src/scripts/smoke_electron_runtime.cjs",
     "smoke:packaged-tab-bar": "node src/scripts/smoke_packaged_tab_bar.cjs",
+    "smoke:packaged-private-history": "node src/scripts/smoke_packaged_private_history.cjs",
+    "smoke:packaged-profile-isolation": "node src/scripts/smoke_packaged_profile_isolation.cjs",
     "smoke:packaged-https": "node src/scripts/smoke_packaged_https_security.cjs",
+    "benchmark:browser": "node src/scripts/benchmark_browser_runtime.cjs",
     "install:electron": "node node_modules/electron/install.js",
     "stage:onnx-runtime": "node src/scripts/stage_onnx_runtime.cjs",
-    "build:ui": "npm run copy:ui && esbuild src/ui/index.tsx --bundle --outfile=dist/ui/bundle.js --format=esm --loader:.ts=ts --loader:.tsx=tsx --loader:.css=css --sourcemap",
+    "build:ui": "npm run build:ui:release",
+    "build:ui:dev": "node src/scripts/build_ui.cjs dev",
+    "build:ui:release": "node src/scripts/build_ui.cjs release",
     "typecheck": "tsc --noEmit",
-    "build": "npm run clean && npm run build:sidecar:release && npm run build:ui && tsc -p tsconfig.build.json && npm run build:preload && npm run generate:icons",
+    "build": "npm run clean && npm run build:sidecar:release && npm run build:ui:release && tsc -p tsconfig.build.json && npm run build:preload && npm run generate:icons",
     "dev:backend": "node src/scripts/dev_backend.cjs",
     "dev:ui": "esbuild src/ui/index.tsx --bundle --outfile=dist/ui/bundle.js --format=esm --loader:.ts=ts --loader:.tsx=tsx --loader:.css=css --sourcemap --watch",
     "dev": "concurrently \"npm:dev:backend\" \"npm:dev:ui\" \"npm:watch:icons\"",
@@ -50,10 +55,11 @@
     "dependency:check-support": "node src/scripts/check_supported_versions.cjs",
     "dependency:gate:test": "node src/scripts/test_dependency_audit_gate.cjs",
     "dependency:sbom": "node src/scripts/generate_dependency_sbom.cjs",
+    "browser:gate": "node src/scripts/browser_change_gate.cjs",
     "build:preload": "esbuild src/preload.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist/preload.js",
     "rebuild:native": "electron-rebuild --force --only better-sqlite3,robotjs",
     "smoke:native": "electron src/scripts/smoke_native_modules.cjs",
-    "predev": "npm run build:sidecar && npm run build:ui"
+    "predev": "npm run build:sidecar && npm run build:ui:dev"
   },
   "build": {
     "appId": "com.oyvyo.browser",
@@ -93,6 +99,9 @@
     "mac": {
       "category": "public.app-category.productivity",
       "hardenedRuntime": true,
+      "extendInfo": {
+        "NSAudioCaptureUsageDescription": "O Oyvyo pode capturar o áudio da tela quando você escolhe compartilhar áudio do sistema."
+      },
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.inherit.plist",
       "notarize": true,
@@ -134,6 +143,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "robotjs": "0.9.1",
+    "tldts": "7.4.19",
     "ws": "8.22.0"
   },
   "devDependencies": {
@@ -151,8 +161,8 @@
     "@typescript-eslint/parser": "8.72.0",
     "@webgpu/types": "0.1.74",
     "concurrently": "10.0.6",
-    "electron": "45.0.0",
-    "electron-builder": "26.15.3",
+    "electron": "45.1.0",
+    "electron-builder": "26.18.1",
     "esbuild": "0.28.2",
     "eslint": "10.13.0",
     "eslint-config-prettier": "10.1.8",

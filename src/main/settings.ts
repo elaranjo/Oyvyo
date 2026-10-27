@@ -148,9 +148,12 @@ export function saveApiKeys(): Promise<void> {
 
 export async function loadApiKeys(): Promise<void> {
   try {
-    if (!await hasProtectedCredentialStorage()) return;
     const file = apiKeysFilePath();
+    // Avoid touching the OS credential store for profiles that have never
+    // persisted provider credentials. On macOS this can otherwise wake the
+    // Keychain and display a native access prompt during ordinary startup.
     if (!fs.existsSync(file)) return;
+    if (!await hasProtectedCredentialStorage()) return;
     const payload = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, string>;
     let reencrypted = false;
     for (const field of API_KEY_FIELDS) {

@@ -1,5 +1,11 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
-import { windowContextRegistry } from '../profiles/window_context_registry';
+import { resolveTrustedBrowserCaller } from '../security/trusted_browser_caller';
+import {
+  validateNewTabPreferences,
+  validateNewTabShortcut,
+  validateNewTabShortcutId,
+  validateNewTabShortcutOrder,
+} from '../security/ipc_payload_schemas';
 import type { NewTabService } from './newtab_service';
 import type { NewTabPreferences } from './types';
 
@@ -13,11 +19,11 @@ export function registerNewTabIpcHandlers(options: NewTabIpcOptions): void {
   const { newTabService, onSearch, onFocusOmnibox } = options;
 
   function getValidatedContext(event: IpcMainInvokeEvent) {
-    const context = windowContextRegistry.getContextForSender(event.sender);
-    if (!context) {
+    const caller = resolveTrustedBrowserCaller(event);
+    if (!caller) {
       throw new Error('[NewTabIPC] Unauthorized or unregistered sender.');
     }
-    return context;
+    return caller.context;
   }
 
   ipcMain.handle('newtab:get-data', async (event) => {
@@ -35,6 +41,7 @@ export function registerNewTabIpcHandlers(options: NewTabIpcOptions): void {
   });
 
   ipcMain.handle('newtab:add-shortcut', async (event, data: { title: string; url: string; bookmarkId?: string; favicon?: string }) => {
+    if (!validateNewTabShortcut(data)) return { success: false, error: 'INVALID_ARGUMENT' };
     try {
       const context = getValidatedContext(event);
       return await newTabService.addShortcut(context, data);
@@ -44,6 +51,7 @@ export function registerNewTabIpcHandlers(options: NewTabIpcOptions): void {
   });
 
   ipcMain.handle('newtab:remove-shortcut', async (event, id: string) => {
+    if (!validateNewTabShortcutId(id)) return { success: false, error: 'INVALID_ARGUMENT' };
     try {
       const context = getValidatedContext(event);
       return await newTabService.removeShortcut(context, id);
@@ -53,6 +61,7 @@ export function registerNewTabIpcHandlers(options: NewTabIpcOptions): void {
   });
 
   ipcMain.handle('newtab:reorder-shortcuts', async (event, ids: string[]) => {
+    if (!validateNewTabShortcutOrder(ids)) return { success: false, error: 'INVALID_ARGUMENT' };
     try {
       const context = getValidatedContext(event);
       return await newTabService.reorderShortcuts(context, ids);
@@ -62,6 +71,7 @@ export function registerNewTabIpcHandlers(options: NewTabIpcOptions): void {
   });
 
   ipcMain.handle('newtab:update-preferences', async (event, prefs: Partial<NewTabPreferences>) => {
+    if (!validateNewTabPreferences(prefs)) return { success: false, error: 'INVALID_ARGUMENT' };
     try {
       const context = getValidatedContext(event);
       return await newTabService.updatePreferences(context, prefs);
@@ -71,7 +81,9 @@ export function registerNewTabIpcHandlers(options: NewTabIpcOptions): void {
   });
 
   ipcMain.handle('newtab:search', async (event, query: string) => {
+    if (typeof query !== 'string' || query.length > 2048) return { success: false, error: 'INVALID_ARGUMENT' };
     try {
+      getValidatedContext(event);
       if (onSearch) {
         await onSearch(query, event.sender);
       }

@@ -147,6 +147,23 @@ describe('preload', () => {
     expect(invokeMock).toHaveBeenCalledWith('settings-update', { provider: 'ollama' });
   });
 
+  it('derives permission and privacy context from the registered sender instead of renderer partition IDs', async () => {
+    invokeMock.mockClear();
+
+    await exposed.getSitePermissions('https://example.com');
+    expect(invokeMock).toHaveBeenCalledWith('site-permission-get-for-origin', { origin: 'https://example.com' });
+    await exposed.setSitePermission('https://example.com', 'camera', 'allow-always');
+    expect(invokeMock).toHaveBeenCalledWith('site-permission-set-for-origin', {
+      origin: 'https://example.com', capability: 'camera', decision: 'allow-always',
+    });
+    await exposed.getPrivacyDataInventory();
+    expect(invokeMock).toHaveBeenCalledWith('privacy-data-inventory', {});
+    await exposed.clearPrivacyData({ categories: ['cookies'] });
+    expect(invokeMock).toHaveBeenCalledWith('privacy-data-clear', { categories: ['cookies'] });
+    await exposed.setCookiePolicy({ blockThirdPartyCookies: true });
+    expect(invokeMock).toHaveBeenCalledWith('privacy-cookie-policy-set', { blockThirdPartyCookies: true });
+  });
+
   it('event subscription methods wire ipcRenderer.on and return an unsubscribe fn', () => {
     invokeMock.mockClear();
 

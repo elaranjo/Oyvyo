@@ -38,15 +38,16 @@ describe('Copy URL, Save Page and Share (Task 6)', () => {
   it('6.1: copies URL exclusively from committed navigation snapshot of active tab', async () => {
     const mockTab: any = {
       id: 'tab-c1',
+      profileId: 'default',
       url: 'https://example.com/draft',
       snapshot: { committedUrl: 'https://example.com/committed-page' },
       view: { webContents: { isDestroyed: () => false } },
     };
 
-    vi.spyOn(tabsModule, 'getActiveTab').mockReturnValue(mockTab);
+    vi.spyOn(tabsModule, 'getBrowserTabs').mockReturnValue(new Map([[mockTab.id, mockTab]]) as any);
     vi.spyOn(windowContextRegistry, 'getContextForSender').mockReturnValue({ id: 'default' } as any);
 
-    const result = await pageToolsDispatcher.executeCommand('copy-url');
+    const result = await pageToolsDispatcher.executeCommand('copy-url', mockTab.view.webContents);
     expect(result.status).toBe('success');
     expect(result.data?.url).toBe('https://example.com/committed-page');
     expect(clipboard.writeText).toHaveBeenCalledWith('https://example.com/committed-page');
@@ -60,6 +61,7 @@ describe('Copy URL, Save Page and Share (Task 6)', () => {
 
     const mockTab: any = {
       id: 'tab-s1',
+      profileId: 'default',
       title: 'Saved Page',
       url: 'https://example.com',
       snapshot: { committedUrl: 'https://example.com' },
@@ -67,12 +69,12 @@ describe('Copy URL, Save Page and Share (Task 6)', () => {
     };
 
     const mockWindow: any = { isDestroyed: () => false };
-    vi.spyOn(tabsModule, 'getMainWindow').mockReturnValue(mockWindow);
-    vi.spyOn(tabsModule, 'getActiveTab').mockReturnValue(mockTab);
+    vi.spyOn(tabsModule, 'getWindowRefForTab').mockReturnValue(mockWindow);
+    vi.spyOn(tabsModule, 'getBrowserTabs').mockReturnValue(new Map([[mockTab.id, mockTab]]) as any);
     vi.spyOn(windowContextRegistry, 'getContextForSender').mockReturnValue({ id: 'default' } as any);
     (dialog.showSaveDialog as any).mockResolvedValue({ canceled: false, filePath: '/path/to/page.html' });
 
-    const result = await pageToolsDispatcher.executeCommand('save-page');
+    const result = await pageToolsDispatcher.executeCommand('save-page', mockWebContents as any);
     expect(result.status).toBe('success');
     expect(result.data?.filePath).toBe('/path/to/page.html');
     expect(mockWebContents.savePage).toHaveBeenCalledWith('/path/to/page.html', 'HTMLComplete');
@@ -81,15 +83,16 @@ describe('Copy URL, Save Page and Share (Task 6)', () => {
   it('6.3: returns clean error/status for share when unsupported rather than crashing', async () => {
     const mockTab: any = {
       id: 'tab-share',
+      profileId: 'default',
       url: 'https://example.com',
       snapshot: { committedUrl: 'https://example.com' },
       view: { webContents: { isDestroyed: () => false } },
     };
 
-    vi.spyOn(tabsModule, 'getActiveTab').mockReturnValue(mockTab);
+    vi.spyOn(tabsModule, 'getBrowserTabs').mockReturnValue(new Map([[mockTab.id, mockTab]]) as any);
     vi.spyOn(windowContextRegistry, 'getContextForSender').mockReturnValue({ id: 'default' } as any);
 
-    const result = await pageToolsDispatcher.executeCommand('share-page');
+    const result = await pageToolsDispatcher.executeCommand('share-page', mockTab.view.webContents);
     expect(result.status === 'success' || result.status === 'error').toBe(true);
     if (result.status === 'success') {
       expect(result.data?.url).toBe('https://example.com');

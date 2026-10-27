@@ -1,11 +1,12 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import type { ProfileContext } from './schemas';
-import { windowContextRegistry } from './window_context_registry';
+import { isTrustedBrowserCallerCurrent, resolveTrustedBrowserCaller } from '../security/trusted_browser_caller';
 
 export type ProfileScopedHandler<TReq = unknown, TRes = unknown> = (
   context: ProfileContext,
   payload: TReq,
-  event: IpcMainInvokeEvent
+  event: IpcMainInvokeEvent,
+  isCallerCurrent: () => boolean,
 ) => Promise<TRes> | TRes;
 
 export type GlobalIpcHandler<TReq = unknown, TRes = unknown> = (
@@ -47,8 +48,8 @@ export class ProfileIpcManager {
 
     ipcMain.handle(channel, async (event, payload: TReq) => {
       // Validate sender context
-      const context = windowContextRegistry.getContextForSender(event.sender);
-      if (!context) {
+      const caller = resolveTrustedBrowserCaller(event);
+      if (!caller) {
         console.warn(`[ProfileIPC] Unauthorized sender attempted to call profile-scoped channel '${channel}'`);
         return {
           success: false,
@@ -58,7 +59,15 @@ export class ProfileIpcManager {
       }
 
       try {
-        const result = await handler(context, payload, event);
+        const isCallerCurrent = () => isTrustedBrowserCallerCurrent(event, caller);
+        const result = await handler(caller.context, payload, event, isCallerCurrent);
+        if (!isCallerCurrent()) {
+          return {
+            success: false,
+            error: 'Profile owner closed or changed while the request was running.',
+            code: 'UNAUTHORIZED_PROFILE_SENDER',
+          };
+        }
         return result;
       } catch (error: any) {
         console.error(`[ProfileIPC] Error in channel '${channel}':`, error);

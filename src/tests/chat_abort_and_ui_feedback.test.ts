@@ -110,23 +110,25 @@ describe('UI Feedback and Agent Controls', () => {
   });
 
   it('abortCurrentChat sets cancellation flag and returns true when active', () => {
-    expect(abortCurrentChat()).toBe(false);
+    expect(abortCurrentChat('window-primary')).toBe(false);
   });
 
-  it('abortCurrentChat can abort an active chat run', async () => {
+  it('abortCurrentChat only aborts a run owned by the requesting window', async () => {
     // Set up active tab and mock localModels
-    createTab('https://example.com');
+    const tabId = createTab('https://example.com');
+    const ownerWindowId = getBrowserTabs().get(tabId)!.windowId!;
     mockExtensions.localModels = {
       analyzePageContent: vi.fn(async () => {
         // While analyzing, trigger abort
-        expect(abortCurrentChat()).toBe(true);
+        expect(abortCurrentChat('window-from-another-profile')).toBe(false);
+        expect(abortCurrentChat(ownerWindowId)).toBe(true);
         return { description: 'test' };
       }),
     };
 
     await handleChatInput('Aborted request');
     // After execution finishes, activeCancellation is reset to null
-    expect(abortCurrentChat()).toBe(false);
+    expect(abortCurrentChat(ownerWindowId)).toBe(false);
     expect(mockMainWindow.webContents.send).toHaveBeenCalledWith('agent-status', {
       busy: false,
       lastAction: 'idle',

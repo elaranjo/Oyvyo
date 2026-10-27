@@ -4,7 +4,6 @@ import Icon from './Icon';
 
 interface SitePermissionRecord {
   origin: string;
-  partition: string;
   capability: string;
   decision: 'allow-always' | 'deny';
   updatedAt: string;
@@ -12,7 +11,6 @@ interface SitePermissionRecord {
 
 interface SitePermissionsPanelProps {
   origin: string;
-  partition?: string;
   onClose: () => void;
   onOpenPrivacyManager?: () => void;
 }
@@ -27,7 +25,6 @@ const COMMON_CAPABILITIES = [
 
 export const SitePermissionsPanel: React.FC<SitePermissionsPanelProps> = ({
   origin,
-  partition = 'default',
   onClose,
   onOpenPrivacyManager,
 }) => {
@@ -37,7 +34,7 @@ export const SitePermissionsPanel: React.FC<SitePermissionsPanelProps> = ({
   const loadPermissions = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await (window as any).electronBrowser.getSitePermissions(origin, partition);
+      const res = await (window as any).electronBrowser.getSitePermissions(origin);
       if (res?.success && Array.isArray(res.permissions)) {
         const map: Record<string, 'allow-always' | 'deny' | 'default'> = {};
         for (const p of res.permissions as SitePermissionRecord[]) {
@@ -50,7 +47,7 @@ export const SitePermissionsPanel: React.FC<SitePermissionsPanelProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [origin, partition]);
+  }, [origin]);
 
   useEffect(() => {
     if (origin) {
@@ -81,14 +78,14 @@ export const SitePermissionsPanel: React.FC<SitePermissionsPanelProps> = ({
   const handleDecisionChange = async (capability: string, newDecision: string) => {
     try {
       if (newDecision === 'default') {
-        await (window as any).electronBrowser.revokeSitePermission(origin, capability, partition);
+        await (window as any).electronBrowser.revokeSitePermission(origin, capability);
         setPermissions((prev) => {
           const next = { ...prev };
           delete next[capability];
           return next;
         });
       } else {
-        await (window as any).electronBrowser.setSitePermission(origin, capability, newDecision, partition);
+        await (window as any).electronBrowser.setSitePermission(origin, capability, newDecision);
         setPermissions((prev) => ({
           ...prev,
           [capability]: newDecision as 'allow-always' | 'deny',
@@ -106,7 +103,6 @@ export const SitePermissionsPanel: React.FC<SitePermissionsPanelProps> = ({
           origin,
           categories: ['cookies', 'cache', 'storage', 'service_workers'],
           timeframe: 'all',
-          partition,
         });
         alert(`Dados de ${origin} foram limpos com sucesso.`);
       } catch (err) {

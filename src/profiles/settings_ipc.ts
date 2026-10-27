@@ -9,13 +9,21 @@ import {
   DEFAULT_BROWSER_SETTINGS,
   migrateBrowserDefaultSettings,
   type BrowserDefaultSettings,
+  type PrivacySettings,
   validateBrowserDefaultSettings,
 } from './settings_schemas';
 import { ProfileDeletionCoordinator, type ProfileDeletionResult } from './profile_deletion_coordinator';
 import { defaultBrowserAdapter, type DefaultBrowserCheckResult, type DefaultBrowserRequestResult } from './default_browser_adapter';
 import { setTabPreferences } from '../main/tabs';
+import {
+  validateBrowserSettingsPatch,
+  validateProfileCreateRequest,
+  validateProfileRenameRequest,
+  validateProfileTargetRequest,
+} from '../security/ipc_payload_schemas';
 
-export type ProfileSwitchHook = (targetProfileId: string) => Promise<{ success: boolean; windowId?: number }>;
+export type ProfileSwitchHook = (targetProfileId: string) => Promise<{ success: boolean; windowId?: number; message?: string }>;
+export type PrivacySettingsChangedHook = (context: ProfileContext, settings: PrivacySettings) => void;
 
 export class ProfileSettingsService {
   private deletionCoordinator: ProfileDeletionCoordinator;
@@ -23,7 +31,8 @@ export class ProfileSettingsService {
 
   constructor(
     private registry: ProfileRegistry,
-    private storageFactory: ProfileStorageFactory
+    private storageFactory: ProfileStorageFactory,
+    private onPrivacySettingsChanged?: PrivacySettingsChangedHook
   ) {
     this.deletionCoordinator = new ProfileDeletionCoordinator(
       this.registry,
@@ -47,11 +56,13 @@ export class ProfileSettingsService {
     if (!stored) {
       // Initialize with default settings
       await handle.write(DEFAULT_BROWSER_SETTINGS);
+      this.onPrivacySettingsChanged?.(context, DEFAULT_BROWSER_SETTINGS.privacy);
       return { ...DEFAULT_BROWSER_SETTINGS };
     }
 
     const migrated = migrateBrowserDefaultSettings(stored);
-    setTabPreferences(migrated.tabs);
+    setTabPreferences(migrated.tabs, context.id);
+    this.onPrivacySettingsChanged?.(context, migrated.privacy);
     return migrated;
   }
 
@@ -69,10 +80,11 @@ export class ProfileSettingsService {
       appearance: updates.appearance ? { ...current.appearance, ...updates.appearance } : current.appearance,
       system: updates.system ? { ...current.system, ...updates.system } : current.system,
       tabs: updates.tabs ? { ...current.tabs, ...updates.tabs } : current.tabs,
+      privacy: updates.privacy ? { ...current.privacy, ...updates.privacy } : current.privacy,
     };
 
     const validated = validateBrowserDefaultSettings(merged);
-    setTabPreferences(validated.tabs);
+    setTabPreferences(validated.tabs, context.id);
 
     const handle = await this.storageFactory.openStore<BrowserDefaultSettings>(
       context,
@@ -81,6 +93,7 @@ export class ProfileSettingsService {
     );
 
     await handle.write(validated);
+    this.onPrivacySettingsChanged?.(context, validated.privacy);
     return validated;
   }
 
@@ -100,7 +113,7 @@ export class ProfileSettingsService {
     return this.deletionCoordinator.deleteProfile(profileId);
   }
 
-  public async switchProfile(targetProfileId: string): Promise<{ success: boolean; message?: string }> {
+  public async switchProfile(targetProfileId: string): Promise<{ success: boolean; windowId?: number; message?: string }> {
     const target = this.registry.getProfile(targetProfileId);
     if (!target || target.status === 'deleted') {
       return { success: false, message: `Profile '${targetProfileId}' not found.` };
@@ -111,9 +124,7 @@ export class ProfileSettingsService {
       return res;
     }
 
-    // Default fallback: activate in registry
-    this.registry.setActiveProfile(targetProfileId);
-    return { success: true };
+    return { success: false, message: 'Profile window service is unavailable.' };
   }
 }
 
@@ -124,7 +135,7 @@ export class ProfileSettingsService {
 export function initializeBrowserProfilesDefaultSettings(
   registry: ProfileRegistry,
   storageFactory: ProfileStorageFactory,
-  options: { allowInsecureDev?: boolean } = {}
+  options: { allowInsecureDev?: boolean; onPrivacySettingsChanged?: PrivacySettingsChangedHook } = {}
 ): ProfileSettingsService {
   // 1. Verify executable security prerequisites & foundation versions
   assertSecurityPrerequisites(options);
@@ -154,7 +165,7 @@ export function initializeBrowserProfilesDefaultSettings(
     });
   }
 
-  const service = new ProfileSettingsService(registry, storageFactory);
+  const service = new ProfileSettingsService(registry, storageFactory, options.onPrivacySettingsChanged);
 
   // 3. Register Profile-Scoped IPC Channels
   profileIpcManager.registerProfileScopedHandler<void, { success: boolean; settings: BrowserDefaultSettings }>(
@@ -172,6 +183,7 @@ export function initializeBrowserProfilesDefaultSettings(
   >(
     'browser-settings-update',
     async (context, payload) => {
+      if (!validateBrowserSettingsPatch(payload)) return { success: false, error: 'INVALID_ARGUMENT' };
       const updated = await service.updateSettings(context, payload);
       return { success: true, settings: updated };
     },
@@ -200,6 +212,7 @@ export function initializeBrowserProfilesDefaultSettings(
   >(
     'profile-create',
     (_context, payload) => {
+      if (!validateProfileCreateRequest(payload)) return { success: false, error: 'INVALID_ARGUMENT' };
       const newCtx = service.createProfile(payload.name, payload);
       return { success: true, profile: newCtx };
     },
@@ -212,6 +225,7 @@ export function initializeBrowserProfilesDefaultSettings(
   >(
     'profile-rename',
     (_context, payload) => {
+      if (!validateProfileRenameRequest(payload)) return { success: false, error: 'INVALID_ARGUMENT' };
       const updated = service.renameProfile(payload.id, payload.name);
       return { success: true, profile: updated };
     },
@@ -224,6 +238,7 @@ export function initializeBrowserProfilesDefaultSettings(
   >(
     'profile-delete-confirmed',
     async (_context, payload) => {
+      if (!validateProfileTargetRequest(payload)) return { success: false, profileId: '', code: 'INVALID_PROFILE_ID', error: 'INVALID_ARGUMENT' };
       return await service.deleteProfile(payload.profileId);
     },
     'Confirmed profile deletion with open-window guard and handle teardown'
@@ -235,6 +250,7 @@ export function initializeBrowserProfilesDefaultSettings(
   >(
     'profile-switch',
     async (_context, payload) => {
+      if (!validateProfileTargetRequest(payload)) return { success: false, error: 'INVALID_ARGUMENT' };
       return await service.switchProfile(payload.profileId);
     },
     'Switches active window context to target profile'

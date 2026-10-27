@@ -51,6 +51,7 @@ let messageCounter = 0;
 interface ActiveChatControl {
   isCancelled: boolean;
   tabId?: string;
+  windowId?: string;
   agentTaskActive?: boolean;
   guidance: string[];
 }
@@ -72,8 +73,8 @@ function isExplicitContinuation(text: string): boolean {
   return /^(?:continuar|continue|retomar|retome|prossiga|prosseguir)(?:\s*[.!…]*)?$/i.test(text.trim());
 }
 
-export function abortCurrentChat(): boolean {
-  if (activeCancellation) {
+export function abortCurrentChat(ownerWindowId: string): boolean {
+  if (activeCancellation && activeCancellation.windowId === ownerWindowId) {
     activeCancellation.isCancelled = true;
     sharedPermissionManager.cancelAll();
     void activeAutomationManager?.disconnect().catch((error: unknown) => {
@@ -136,6 +137,7 @@ export async function handleChatInput(text: string, targetTabId?: string): Promi
       return { success: false, error: t('error.no_active_tab', undefined, settingsCache.language as any) };
     }
     cancellationToken.tabId = tab.id;
+    cancellationToken.windowId = tab.windowId;
     const profileContext = windowContextRegistry.getContextForSender(tab.view.webContents);
     // Tab Sleeper: suspende abas inativas de segundo plano para economizar memória (8 GB RAM)
     suspendInactiveTabs(tab.id);

@@ -1,4 +1,4 @@
-export const CURRENT_BROWSER_SETTINGS_SCHEMA_VERSION = 2;
+export const CURRENT_BROWSER_SETTINGS_SCHEMA_VERSION = 3;
 export const BROWSER_SETTINGS_STORE_KIND = 'browser-settings';
 
 export type StartupMode = 'new-tab' | 'home-pages' | 'restore';
@@ -47,6 +47,10 @@ export interface TabSettings {
   maxRecentlyClosed: number;
 }
 
+export interface PrivacySettings {
+  blockThirdPartyCookies: boolean;
+}
+
 export interface BrowserDefaultSettings {
   schemaVersion: number;
   startup: StartupSettings;
@@ -55,6 +59,7 @@ export interface BrowserDefaultSettings {
   appearance: AppearanceSettings;
   system: SystemIntegrationSettings;
   tabs: TabSettings;
+  privacy: PrivacySettings;
 }
 
 export const BUILTIN_SEARCH_PROVIDERS: SearchProvider[] = [
@@ -117,6 +122,9 @@ export const DEFAULT_BROWSER_SETTINGS: BrowserDefaultSettings = {
     cycleByRecentlyUsed: false,
     overflowBehavior: 'scroll',
     maxRecentlyClosed: 50,
+  },
+  privacy: {
+    blockThirdPartyCookies: false,
   },
 };
 
@@ -372,6 +380,18 @@ export function validateTabSettings(data: unknown): TabSettings {
   };
 }
 
+export function validatePrivacySettings(data: unknown): PrivacySettings {
+  if (data === undefined || data === null) return { ...DEFAULT_BROWSER_SETTINGS.privacy };
+  if (typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('Invalid privacy settings: expected an object.');
+  }
+  const privacy = data as Partial<PrivacySettings>;
+  if (privacy.blockThirdPartyCookies !== undefined && typeof privacy.blockThirdPartyCookies !== 'boolean') {
+    throw new Error('blockThirdPartyCookies must be a boolean.');
+  }
+  return { blockThirdPartyCookies: privacy.blockThirdPartyCookies ?? false };
+}
+
 /**
  * Validates the complete BrowserDefaultSettings payload.
  */
@@ -398,6 +418,7 @@ export function validateBrowserDefaultSettings(data: unknown): BrowserDefaultSet
     appearance: validateAppearanceSettings(s.appearance),
     system: validateSystemIntegrationSettings(s.system),
     tabs: validateTabSettings(s.tabs),
+    privacy: validatePrivacySettings(s.privacy),
   };
 }
 
@@ -407,5 +428,6 @@ export function migrateBrowserDefaultSettings(data: unknown): BrowserDefaultSett
     ...validated,
     schemaVersion: CURRENT_BROWSER_SETTINGS_SCHEMA_VERSION,
     tabs: validateTabSettings((data as any)?.tabs),
+    privacy: validatePrivacySettings((data as any)?.privacy),
   };
 }

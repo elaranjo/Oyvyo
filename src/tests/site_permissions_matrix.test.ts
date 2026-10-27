@@ -49,6 +49,8 @@ describe('Site Permissions Capability Matrix & Origin Resolver (Group 1)', () =>
       expect(mapElectronPermissionToCapability('media', { mediaType: 'audio' })).toBe('microphone');
       expect(mapElectronPermissionToCapability('media', { mediaTypes: ['video'] })).toBe('camera');
       expect(mapElectronPermissionToCapability('media', { mediaTypes: ['audio'] })).toBe('microphone');
+      expect(mapElectronPermissionToCapability('media', { mediaTypes: ['audio', 'video'] })).toBeNull();
+      expect(mapElectronPermissionToCapability('media', {})).toBeNull();
       expect(mapElectronPermissionToCapability('geolocation')).toBe('geolocation');
       expect(mapElectronPermissionToCapability('notifications')).toBe('notifications');
       expect(mapElectronPermissionToCapability('clipboard-read')).toBe('clipboard-read');

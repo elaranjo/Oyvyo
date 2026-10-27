@@ -41,7 +41,7 @@ const {
   return {
     mockIsDestroyedWin: isDestroyedWin,
     mockMainWindow: {
-      webContents: { send: vi.fn(), on: vi.fn() },
+      webContents: { id: 1, send: vi.fn(), on: vi.fn(), once: vi.fn(), isDestroyed: () => false },
       contentView: { addChildView: vi.fn(), removeChildView: vi.fn() },
       getContentBounds: vi.fn(() => ({ x: 0, y: 0, width: 1200, height: 800 })),
       isDestroyed: isDestroyedWin,
@@ -82,19 +82,26 @@ import {
   switchToTabIndex,
   handleTabKeyboardShortcut,
   getBrowserTabs,
+  getWindowRefForTab,
   getActiveTabId,
   getClosedTabsHistory,
   registerTabsRuntime,
+  tabDomain,
+  notifyTabsList,
+  notifyNavigationState,
   setOverlayState,
   isOverlayActive,
   updateOverlayState,
   setCanvasBounds,
   suspendInactiveTabs,
 } from '../main/tabs';
+import { windowContextRegistry } from '../profiles/window_context_registry';
 
 describe('tabs reordering and shortcuts', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    delete (mockMainWindow as any).id;
+    windowContextRegistry.clear();
     mockIsDestroyedWin.mockReturnValue(false);
     getBrowserTabs().clear();
     getClosedTabsHistory().length = 0;
@@ -102,6 +109,109 @@ describe('tabs reordering and shortcuts', () => {
       getMainWindow: () => mockMainWindow as any,
       isBusy: () => false,
     });
+  });
+
+  it('fails closed when a named profile has no registered session factory', () => {
+    expect(() => createTab('https://profile.example', {
+      id: 'profile-a',
+      name: 'Profile A',
+      partition: 'persist:profile-a',
+    } as any)).toThrow(/registered browser-session factory/);
+    expect(mockWebContentsViewCtor).not.toHaveBeenCalled();
+  });
+
+  it('resolves permission-prompt owners without falling back to another window', () => {
+    const context = {
+      id: 'profile_prompt_owner',
+      name: 'Prompt owner',
+      partition: 'persist:profile-prompt-owner',
+      isDefault: false,
+      status: 'active',
+    } as any;
+    const secondaryWindow = {
+      id: 2,
+      isDestroyed: () => false,
+      webContents: { send: vi.fn() },
+      contentView: { addChildView: vi.fn(), removeChildView: vi.fn() },
+      getContentBounds: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+    };
+    registerTabsRuntime({
+      getMainWindow: () => mockMainWindow as any,
+      getWindowById: (id) => id === 'window-2' ? secondaryWindow as any : null,
+      getBrowserSession: () => ({ protocol: { handle: vi.fn() } } as any),
+      isBusy: () => false,
+    });
+    windowContextRegistry.bindWindow(mockMainWindow as any, context);
+    windowContextRegistry.bindWindow(secondaryWindow as any, context);
+    const tabId = createTab('https://secondary.example', context, { targetWindowId: 'window-2' });
+
+    expect(getWindowRefForTab(tabId)).toBe(secondaryWindow);
+    expect(getWindowRefForTab('missing-tab')).toBeNull();
+  });
+
+  it('publishes profile-scoped tab lists to each registered window without cross-profile tabs', () => {
+    const contextA = {
+      id: 'profile-window-a', name: 'Profile A', partition: 'persist:profile-window-a', isDefault: true,
+    } as any;
+    const contextB = {
+      id: 'profile-window-b', name: 'Profile B', partition: 'persist:profile-window-b', isDefault: false,
+    } as any;
+    const secondaryWindow = {
+      id: 9002,
+      isDestroyed: () => false,
+      webContents: { id: 202, send: vi.fn(), isDestroyed: () => false, once: vi.fn() },
+      contentView: { addChildView: vi.fn(), removeChildView: vi.fn() },
+      getContentBounds: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+    } as any;
+    registerTabsRuntime({
+      getMainWindow: () => mockMainWindow as any,
+      getWindowById: (id) => id === 'window-9002' ? secondaryWindow : id === 'window-9001' ? mockMainWindow as any : null,
+      getBrowserSession: () => ({ protocol: { handle: vi.fn() } } as any),
+      isBusy: () => false,
+    });
+    (mockMainWindow as any).id = 9001;
+    windowContextRegistry.bindWindow(mockMainWindow as any, contextA);
+    windowContextRegistry.bindWindow(secondaryWindow, contextB);
+    tabDomain.registerWindow({ id: 'window-9001', profileId: contextA.id, partition: contextA.partition });
+    tabDomain.registerWindow({ id: 'window-9002', profileId: contextB.id, partition: contextB.partition });
+
+    const tabA = createTab('https://profile-a.example', contextA, { targetWindowId: 'window-9001' });
+    const tabB = createTab('https://profile-b.example', contextB, { targetWindowId: 'window-9002' });
+    notifyTabsList();
+    const payloadA = mockMainWindow.webContents.send.mock.calls
+      .filter(([channel]) => channel === 'tabs-list').at(-1)?.[1];
+    const payloadB = secondaryWindow.webContents.send.mock.calls
+      .filter(([channel]: [string]) => channel === 'tabs-list').at(-1)?.[1];
+    mockMainWindow.webContents.send.mockClear();
+    secondaryWindow.webContents.send.mockClear();
+    notifyNavigationState(tabB);
+
+    expect(payloadA.tabs.map((tab: any) => tab.id)).toContain(tabA);
+    expect(payloadA.tabs.map((tab: any) => tab.id)).not.toContain(tabB);
+    expect(payloadB.tabs.map((tab: any) => tab.id)).toContain(tabB);
+    expect(payloadB.tabs.map((tab: any) => tab.id)).not.toContain(tabA);
+    expect(secondaryWindow.webContents.send).toHaveBeenCalledWith('navigation-state-changed', expect.any(Object));
+    expect(mockMainWindow.webContents.send).not.toHaveBeenCalledWith('navigation-state-changed', expect.anything());
+  });
+
+  it('redacts OAuth userinfo, path, codes, and tokens before popup logs', () => {
+    const tabId = createTab('https://source.example');
+    const opener = getBrowserTabs().get(tabId)!.view.webContents as any;
+    const handler = opener.setWindowOpenHandler.mock.calls[0]?.[0];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const secretUrl = 'https://user:password@accounts.google.com/o/oauth2/auth?code=AUTH_CODE&access_token=ACCESS_TOKEN#id_token=ID_TOKEN';
+    try {
+      expect(handler({ url: secretUrl, features: '' })).toEqual({ action: 'deny' });
+
+      const logged = JSON.stringify(logSpy.mock.calls);
+      expect(logged).toContain('https://accounts.google.com/');
+      expect(logged).not.toContain('password');
+      expect(logged).not.toContain('AUTH_CODE');
+      expect(logged).not.toContain('ACCESS_TOKEN');
+      expect(logged).not.toContain('ID_TOKEN');
+    } finally {
+      logSpy.mockRestore();
+    }
   });
 
   describe('reorderTabs', () => {

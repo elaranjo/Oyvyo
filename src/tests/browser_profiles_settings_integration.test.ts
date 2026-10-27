@@ -38,6 +38,7 @@ vi.mock('electron', () => ({
 function makeMockSender(id: number) {
   const emitter = new EventEmitter() as any;
   emitter.id = id;
+  emitter.mainFrame = { isDestroyed: () => false, parent: null };
   let destroyed = false;
   emitter.isDestroyed = () => destroyed;
   emitter.destroy = () => {
@@ -45,6 +46,15 @@ function makeMockSender(id: number) {
     emitter.emit('destroyed');
   };
   return emitter;
+}
+
+function bindMockWindow(sender: any, context: any) {
+  const window = { id: sender.id, webContents: sender, isDestroyed: () => false } as any;
+  windowContextRegistry.bindWindow(window, context);
+}
+
+function eventFrom(sender: any) {
+  return { sender, senderFrame: sender.mainFrame };
 }
 
 describe('Task 5: Independent Completion & Two-Profile E2E Verification', () => {
@@ -137,15 +147,15 @@ describe('Task 5: Independent Completion & Two-Profile E2E Verification', () => 
       const defaultSender = makeMockSender(201);
       const devSender = makeMockSender(202);
 
-      windowContextRegistry.bindWebContents(defaultSender, defaultCtx);
-      windowContextRegistry.bindWebContents(devSender, renamed);
+      bindMockWindow(defaultSender, defaultCtx);
+      bindMockWindow(devSender, renamed);
 
       // 4. Update settings on both windows via IPC
       const updateHandler = handleMap.get('browser-settings-update')!;
       const getHandler = handleMap.get('browser-settings-get')!;
 
       await updateHandler(
-        { sender: defaultSender },
+        eventFrom(defaultSender),
         {
           startup: { mode: 'home-pages', homePages: ['https://google.com'] },
           appearance: { defaultZoomLevel: 1.0, minFontSize: 6, standardFontSize: 16 },
@@ -153,7 +163,7 @@ describe('Task 5: Independent Completion & Two-Profile E2E Verification', () => 
       );
 
       await updateHandler(
-        { sender: devSender },
+        eventFrom(devSender),
         {
           startup: { mode: 'home-pages', homePages: ['https://github.com', 'https://stackoverflow.com'] },
           appearance: { defaultZoomLevel: 1.25, minFontSize: 10, standardFontSize: 20 },
@@ -161,8 +171,8 @@ describe('Task 5: Independent Completion & Two-Profile E2E Verification', () => 
       );
 
       // Verify complete isolation
-      const defRes = await getHandler({ sender: defaultSender }, undefined);
-      const devRes = await getHandler({ sender: devSender }, undefined);
+      const defRes = await getHandler(eventFrom(defaultSender), undefined);
+      const devRes = await getHandler(eventFrom(devSender), undefined);
 
       expect(defRes.settings.startup.homePages).toEqual(['https://google.com']);
       expect(defRes.settings.appearance.defaultZoomLevel).toBe(1.0);
@@ -173,7 +183,7 @@ describe('Task 5: Independent Completion & Two-Profile E2E Verification', () => 
       // 5. Guarded delete: attempting to delete dev profile while devSender is open fails
       const deleteHandler = handleMap.get('profile-delete-confirmed')!;
       const guardedAttempt = await deleteHandler(
-        { sender: defaultSender },
+        eventFrom(defaultSender),
         { profileId: renamed.id }
       );
       expect(guardedAttempt.success).toBe(false);
@@ -186,7 +196,7 @@ describe('Task 5: Independent Completion & Two-Profile E2E Verification', () => 
       windowContextRegistry.unbindWebContents(devSender);
 
       const successfulDelete = await deleteHandler(
-        { sender: defaultSender },
+        eventFrom(defaultSender),
         { profileId: renamed.id }
       );
       expect(successfulDelete.success).toBe(true);

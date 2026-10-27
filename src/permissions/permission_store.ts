@@ -15,6 +15,7 @@ export interface PermissionStoreOptions {
 
 export class SitePermissionStore {
   private persistentStoreHandle: ProfileStoreHandle<SitePermissionsStoreData> | null = null;
+  private persistentDecisionCache = new Map<string, StoredPermissionRecord>();
   // In-memory fallback if storage factory not provided (e.g. unit tests or isolated mode)
   private memoryPersistentFallback = new Map<string, StoredPermissionRecord>();
   // Transient grants (allow-once): key is `${partition}|${origin}|${capability}|${tabId || 'any'}`
@@ -27,6 +28,7 @@ export class SitePermissionStore {
   public async initialize(handle?: ProfileStoreHandle<SitePermissionsStoreData>): Promise<void> {
     if (handle) {
       this.persistentStoreHandle = handle;
+      await this.loadPersistentDecisionCache();
       return;
     }
 
@@ -36,14 +38,46 @@ export class SitePermissionStore {
           this.options.profileContext,
           'permissions'
         );
+        await this.loadPersistentDecisionCache();
       } catch (err) {
         console.warn('[SitePermissionStore] Could not open persistent permissions store, using memory fallback:', err);
       }
     }
   }
 
-  private getCompositeKey(origin: string, capability: PermissionCapability): string {
-    return `${origin}|${capability}`;
+  private getCompositeKey(partition: string, origin: string, capability: PermissionCapability): string {
+    return `${partition}|${origin}|${capability}`;
+  }
+
+  private async loadPersistentDecisionCache(): Promise<void> {
+    const data = await this.persistentStoreHandle?.read();
+    this.persistentDecisionCache.clear();
+    for (const record of Object.values(data?.records || {})) {
+      if (record?.partition && record.origin && record.capability) {
+        this.persistentDecisionCache.set(this.getCompositeKey(record.partition, record.origin, record.capability), record);
+      }
+    }
+  }
+
+  /** Synchronous view required by Electron's synchronous permission check callback. */
+  public getDecisionSync(
+    partition: string,
+    rawOrigin: string,
+    capability: PermissionCapability,
+    tabId?: string
+  ): PermissionDecision | null {
+    const origin = canonicalizeOrigin(rawOrigin);
+    if (!origin || !validatePartition(partition)) return null;
+    const tabGrant = `${partition}|${origin}|${capability}|${tabId || 'any'}`;
+    const sharedGrant = `${partition}|${origin}|${capability}|any`;
+    if (this.transientGrants.has(tabGrant) || this.transientGrants.has(sharedGrant)) return 'allow-once';
+    if (this.isPrivatePartition(partition)) {
+      return this.privatePartitionStore.get(`${partition}|${origin}|${capability}`)?.decision ?? null;
+    }
+    const key = this.getCompositeKey(partition, origin, capability);
+    const record = this.persistentDecisionCache.get(key) || this.memoryPersistentFallback.get(key);
+    const legacy = this.memoryPersistentFallback.get(`${origin}|${capability}`);
+    return (record || (legacy?.partition === partition ? legacy : undefined))?.decision ?? null;
   }
 
   private isPrivatePartition(partition: string): boolean {
@@ -79,13 +113,16 @@ export class SitePermissionStore {
     }
 
     // 3. Persistent store (disk or memory fallback)
-    const compositeKey = this.getCompositeKey(origin, capability);
+    const compositeKey = this.getCompositeKey(partition, origin, capability);
     if (this.persistentStoreHandle) {
       const data = await this.persistentStoreHandle.read();
-      const record = data?.records?.[compositeKey];
+      const records = data?.records || {};
+      const legacyRecord = records[`${origin}|${capability}`];
+      const record = records[compositeKey] || (legacyRecord?.partition === partition ? legacyRecord : undefined);
       return record ? record.decision : null;
     } else {
-      const record = this.memoryPersistentFallback.get(compositeKey);
+      const legacyRecord = this.memoryPersistentFallback.get(`${origin}|${capability}`);
+      const record = this.memoryPersistentFallback.get(compositeKey) || (legacyRecord?.partition === partition ? legacyRecord : undefined);
       return record ? record.decision : null;
     }
   }
@@ -127,7 +164,7 @@ export class SitePermissionStore {
     }
 
     // Persistent partition
-    const compositeKey = this.getCompositeKey(origin, capability);
+    const compositeKey = this.getCompositeKey(partition, origin, capability);
     if (this.persistentStoreHandle) {
       await this.persistentStoreHandle.update((current) => {
         const records = current?.records ? { ...current.records } : {};
@@ -137,6 +174,7 @@ export class SitePermissionStore {
           records,
         };
       });
+      this.persistentDecisionCache.set(compositeKey, record);
     } else {
       this.memoryPersistentFallback.set(compositeKey, record);
     }
@@ -167,24 +205,32 @@ export class SitePermissionStore {
     }
 
     // 3. Persistent store
-    const compositeKey = this.getCompositeKey(origin, capability);
+    const compositeKey = this.getCompositeKey(partition, origin, capability);
+    const legacyKey = `${origin}|${capability}`;
     if (this.persistentStoreHandle) {
       let existed = false;
       await this.persistentStoreHandle.update((current) => {
-        if (!current?.records?.[compositeKey]) {
+        const legacyRecord = current?.records?.[legacyKey];
+        const ownsLegacyRecord = legacyRecord?.partition === partition;
+        if (!current?.records?.[compositeKey] && !ownsLegacyRecord) {
           return current || { version: 1, records: {} };
         }
         existed = true;
-        const records = { ...current.records };
+        const records = { ...(current?.records || {}) };
         delete records[compositeKey];
+        if (ownsLegacyRecord) delete records[legacyKey];
         return {
           version: 1,
           records,
         };
       });
+      this.persistentDecisionCache.delete(compositeKey);
       return existed;
     } else {
-      return this.memoryPersistentFallback.delete(compositeKey);
+      const legacyRecord = this.memoryPersistentFallback.get(legacyKey);
+      const deleted = this.memoryPersistentFallback.delete(compositeKey);
+      this.persistentDecisionCache.delete(compositeKey);
+      return legacyRecord?.partition === partition ? this.memoryPersistentFallback.delete(legacyKey) || deleted : deleted;
     }
   }
 
@@ -213,13 +259,13 @@ export class SitePermissionStore {
 
     if (this.persistentStoreHandle) {
       const data = await this.persistentStoreHandle.read();
-      const records = Object.values(data?.records || {});
+      const records = Object.values(data?.records || {}).filter((record) => record.partition === partition);
       if (originFilter) {
         return records.filter((r) => r.origin === originFilter);
       }
       return records;
     } else {
-      const records = Array.from(this.memoryPersistentFallback.values());
+      const records = Array.from(this.memoryPersistentFallback.values()).filter((record) => record.partition === partition);
       if (originFilter) {
         return records.filter((r) => r.origin === originFilter);
       }

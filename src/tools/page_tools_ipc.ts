@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron';
 import { pageToolsDispatcher } from './page_tools_dispatcher';
+import { resolveTrustedBrowserCaller } from '../security/trusted_browser_caller';
 import type {
   FindInPageOptions,
   PrintOptions,
@@ -7,65 +8,79 @@ import type {
   SavePageOptions,
   SharePayload,
 } from './types';
+import { validatePageToolRequest } from '../security/ipc_payload_schemas';
+
+function executeForCaller(event: Electron.IpcMainInvokeEvent, command: Parameters<typeof pageToolsDispatcher.executeCommand>[0], options?: unknown) {
+  const caller = resolveTrustedBrowserCaller(event);
+  return pageToolsDispatcher.executeCommand(command, caller?.sender ?? null, options as any);
+}
 
 export function registerPageToolsIpc(): void {
   // Find in page
   ipcMain.handle('page-tools:find-in-page', async (event, options: FindInPageOptions) => {
-    return pageToolsDispatcher.executeCommand('find-in-page', event.sender, options);
+    if (!validatePageToolRequest('find-in-page', options)) return { status: 'error', error: 'INVALID_ARGUMENT' };
+    return executeForCaller(event, 'find-in-page', options);
   });
 
   ipcMain.handle('page-tools:find-next', async (event, forward?: boolean) => {
-    return pageToolsDispatcher.executeCommand('find-next', event.sender, { forward: forward !== false });
+    if (!validatePageToolRequest('find-next', forward)) return { status: 'error', error: 'INVALID_ARGUMENT' };
+    return executeForCaller(event, 'find-next', { forward: forward !== false });
   });
 
   ipcMain.handle('page-tools:find-previous', async (event) => {
-    return pageToolsDispatcher.executeCommand('find-previous', event.sender);
+    return executeForCaller(event, 'find-previous');
   });
 
   ipcMain.handle('page-tools:stop-find', async (event, action?: 'clearSelection' | 'keepSelection') => {
-    return pageToolsDispatcher.executeCommand('stop-find', event.sender, { action });
+    if (!validatePageToolRequest('stop-find', action)) return { status: 'error', error: 'INVALID_ARGUMENT' };
+    return executeForCaller(event, 'stop-find', { action });
   });
 
   // Zoom
   ipcMain.handle('page-tools:get-zoom', async (event) => {
-    return pageToolsDispatcher.executeCommand('get-zoom', event.sender);
+    return executeForCaller(event, 'get-zoom');
   });
 
   ipcMain.handle('page-tools:zoom-in', async (event) => {
-    return pageToolsDispatcher.executeCommand('zoom-in', event.sender);
+    return executeForCaller(event, 'zoom-in');
   });
 
   ipcMain.handle('page-tools:zoom-out', async (event) => {
-    return pageToolsDispatcher.executeCommand('zoom-out', event.sender);
+    return executeForCaller(event, 'zoom-out');
   });
 
   ipcMain.handle('page-tools:zoom-reset', async (event) => {
-    return pageToolsDispatcher.executeCommand('zoom-reset', event.sender);
+    return executeForCaller(event, 'zoom-reset');
   });
 
   ipcMain.handle('page-tools:set-zoom', async (event, payload: { zoomLevel: number }) => {
-    return pageToolsDispatcher.executeCommand('set-zoom', event.sender, payload);
+    if (!validatePageToolRequest('set-zoom', payload)) return { status: 'error', error: 'INVALID_ARGUMENT' };
+    return executeForCaller(event, 'set-zoom', payload);
   });
 
   // Printing & PDF
   ipcMain.handle('page-tools:print', async (event, options?: PrintOptions) => {
-    return pageToolsDispatcher.executeCommand('print', event.sender, options);
+    if (!validatePageToolRequest('print', options)) return { status: 'error', error: 'INVALID_ARGUMENT' };
+    return executeForCaller(event, 'print', options);
   });
 
   ipcMain.handle('page-tools:print-to-pdf', async (event, options?: PrintToPdfOptions) => {
-    return pageToolsDispatcher.executeCommand('print-to-pdf', event.sender, options);
+    if (!validatePageToolRequest('print-to-pdf', options)) return { status: 'error', error: 'INVALID_ARGUMENT' };
+    return executeForCaller(event, 'print-to-pdf', options);
   });
 
   // Save & Copy & Share
   ipcMain.handle('page-tools:save-page', async (event, options?: SavePageOptions) => {
-    return pageToolsDispatcher.executeCommand('save-page', event.sender, options);
+    if (!validatePageToolRequest('save-page', options)) return { status: 'error', error: 'INVALID_ARGUMENT' };
+    return executeForCaller(event, 'save-page', options);
   });
 
   ipcMain.handle('page-tools:copy-url', async (event) => {
-    return pageToolsDispatcher.executeCommand('copy-url', event.sender);
+    return executeForCaller(event, 'copy-url');
   });
 
   ipcMain.handle('page-tools:share-page', async (event, payload?: SharePayload) => {
-    return pageToolsDispatcher.executeCommand('share-page', event.sender, payload);
+    if (!validatePageToolRequest('share-page', payload)) return { status: 'error', error: 'INVALID_ARGUMENT' };
+    return executeForCaller(event, 'share-page', payload);
   });
 }

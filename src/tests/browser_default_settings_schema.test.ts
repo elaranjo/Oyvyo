@@ -19,6 +19,9 @@ import {
   assertSecurityPrerequisites,
   verifySecurityPrerequisites,
 } from '../profiles';
+import { ProfileSettingsService } from '../profiles/settings_ipc';
+import { CookiePolicyService } from '../privacy/cookie_policy';
+import { getTabPreferences } from '../main/tabs';
 
 const { handleMap, handleMock } = vi.hoisted(() => {
   const map = new Map<string, (event: any, payload: any) => Promise<any>>();
@@ -104,6 +107,42 @@ describe('BrowserDefaultSettings Schemas & Foundation Integration', () => {
       expect(envelope.profileId).toBe(ctx.id);
       expect(envelope.kind).toBe('browser-settings');
       expect(envelope.data.startup.mode).toBe('home-pages');
+    });
+
+    it('persists cookie policy independently per profile and reapplies it after settings reload', async () => {
+      const reg = new ProfileRegistry({ storageDir: path.join(tempDir, 'reg-cookie') });
+      await reg.initialize('Default');
+      const defaultContext = reg.getDefaultProfileContext();
+      const workContext = reg.createProfile('Work');
+      const factory = new ProfileStorageFactory({ baseDir: path.join(tempDir, 'storage-cookie') });
+      const runtimePolicy = new CookiePolicyService();
+      const applyPolicy = (context: any, privacy: { blockThirdPartyCookies: boolean }) => {
+        runtimePolicy.setBlockThirdParty(privacy.blockThirdPartyCookies, context.partition);
+      };
+      const settings = initializeBrowserProfilesDefaultSettings(reg, factory, {
+        onPrivacySettingsChanged: applyPolicy,
+      });
+
+      await settings.updateSettings(defaultContext, { privacy: { blockThirdPartyCookies: true } });
+      await settings.updateSettings(workContext, { privacy: { blockThirdPartyCookies: false } });
+      await settings.updateSettings(defaultContext, { tabs: { lastTabPolicy: 'close-window', openLinksInBackground: false, cycleByRecentlyUsed: false, overflowBehavior: 'scroll', maxRecentlyClosed: 25 } });
+      await settings.updateSettings(workContext, { tabs: { lastTabPolicy: 'new-tab', openLinksInBackground: true, cycleByRecentlyUsed: true, overflowBehavior: 'search', maxRecentlyClosed: 75 } });
+      expect(runtimePolicy.isBlockThirdPartyEnabled(defaultContext.partition)).toBe(true);
+      expect(runtimePolicy.isBlockThirdPartyEnabled(workContext.partition)).toBe(false);
+      expect(getTabPreferences(defaultContext.id)).toMatchObject({ lastTabPolicy: 'close-window', openLinksInBackground: false, cycleByRecentlyUsed: false, maxRecentlyClosed: 25 });
+      expect(getTabPreferences(workContext.id)).toMatchObject({ lastTabPolicy: 'new-tab', openLinksInBackground: true, cycleByRecentlyUsed: true, maxRecentlyClosed: 75 });
+
+      factory.closeAllHandlesForProfile(defaultContext.id);
+      factory.closeAllHandlesForProfile(workContext.id);
+      const restartedFactory = new ProfileStorageFactory({ baseDir: path.join(tempDir, 'storage-cookie') });
+      const restartedSettings = new ProfileSettingsService(reg, restartedFactory, applyPolicy);
+      await restartedSettings.getSettings(defaultContext);
+      await restartedSettings.getSettings(workContext);
+
+      expect(runtimePolicy.isBlockThirdPartyEnabled(defaultContext.partition)).toBe(true);
+      expect(runtimePolicy.isBlockThirdPartyEnabled(workContext.partition)).toBe(false);
+      restartedFactory.closeAllHandlesForProfile(defaultContext.id);
+      restartedFactory.closeAllHandlesForProfile(workContext.id);
     });
   });
 

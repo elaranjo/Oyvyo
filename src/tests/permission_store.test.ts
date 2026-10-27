@@ -33,6 +33,16 @@ describe('SitePermissionStore (Group 3)', () => {
       expect(await store.getDecision('default', 'http://example.com', 'camera')).toBe('deny');
     });
 
+    it('isolates the same origin across persistent profile partitions', async () => {
+      await store.setDecision('persist:profile-alpha', 'https://example.com', 'camera', 'allow-always');
+      await store.setDecision('persist:profile-beta', 'https://example.com', 'camera', 'deny');
+
+      expect(await store.getDecision('persist:profile-alpha', 'https://example.com', 'camera')).toBe('allow-always');
+      expect(await store.getDecision('persist:profile-beta', 'https://example.com', 'camera')).toBe('deny');
+      expect((await store.listDecisions('persist:profile-alpha')).map((record) => record.decision)).toEqual(['allow-always']);
+      expect((await store.listDecisions('persist:profile-beta')).map((record) => record.decision)).toEqual(['deny']);
+    });
+
     it('handles transient allow-once grants and clears them for a tab', async () => {
       await store.setDecision('default', 'https://meet.jit.si', 'microphone', 'allow-once', 'tab-1');
       
@@ -40,6 +50,8 @@ describe('SitePermissionStore (Group 3)', () => {
       expect(await store.getDecision('default', 'https://meet.jit.si', 'microphone', 'tab-1')).toBe('allow-once');
       // tab-2 does not see tab-1's grant
       expect(await store.getDecision('default', 'https://meet.jit.si', 'microphone', 'tab-2')).toBeNull();
+      // Another profile partition does not inherit the transient grant.
+      expect(await store.getDecision('persist:profile-beta', 'https://meet.jit.si', 'microphone', 'tab-1')).toBeNull();
 
       // Clear tab-1
       store.clearTransientGrantsForTab('tab-1');

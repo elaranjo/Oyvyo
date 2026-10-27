@@ -57,6 +57,7 @@ describe('Zoom by Origin and Profile (Task 3)', () => {
 
     const mockTab: any = {
       id: 'tab-1',
+      profileId: profileIdX,
       url: 'https://mysite.org/dashboard',
       view: { webContents: mockWebContents },
       snapshot: { committedUrl: 'https://mysite.org/dashboard' },
@@ -68,7 +69,7 @@ describe('Zoom by Origin and Profile (Task 3)', () => {
       isDefault: false,
     };
 
-    vi.spyOn(tabsModule, 'getActiveTab').mockReturnValue(mockTab);
+    vi.spyOn(tabsModule, 'getBrowserTabs').mockReturnValue(new Map([[mockTab.id, mockTab]]) as any);
     vi.spyOn(windowContextRegistry, 'getContextForSender').mockReturnValue(mockContext as any);
     vi.spyOn(windowContextRegistry, 'getContextForWindow').mockReturnValue(mockContext as any);
 

@@ -2,6 +2,12 @@ import { profileIpcManager } from '../profiles/profile_ipc';
 import type { HistoryService } from './history_service';
 import type { SessionStore } from '../session/session_store';
 import type { HistoryQueryOptions, HistoryQueryResult } from './types';
+import {
+  validateHistoryClearRequest,
+  validateHistoryDeleteItemRequest,
+  validateHistoryDeleteRangeRequest,
+  validateHistoryQueryOptions,
+} from '../security/ipc_payload_schemas';
 
 export interface RegisterHistoryIpcOptions {
   historyService: HistoryService;
@@ -10,6 +16,9 @@ export interface RegisterHistoryIpcOptions {
 
 export function registerHistoryIpc(options: RegisterHistoryIpcOptions): void {
   const { historyService, getSessionStoreForProfile } = options;
+  const isPrivateContext = (context: { partition?: string }) => Boolean(
+    context.partition?.startsWith('private:') || context.partition?.startsWith('transient:') || context.partition?.includes('persist:private')
+  );
 
   // 1. Query history
   profileIpcManager.registerProfileScopedHandler<
@@ -18,6 +27,8 @@ export function registerHistoryIpc(options: RegisterHistoryIpcOptions): void {
   >(
     'history-query',
     async (context, payload) => {
+      if (!validateHistoryQueryOptions(payload)) return { success: false, result: { items: [], totalCount: 0, hasMore: false } };
+      if (isPrivateContext(context)) return { success: true, result: { items: [], totalCount: 0, hasMore: false } };
       const result = await historyService.queryHistory(context, payload || {});
       return { success: true, result };
     },
@@ -31,9 +42,8 @@ export function registerHistoryIpc(options: RegisterHistoryIpcOptions): void {
   >(
     'history-delete-item',
     async (context, payload) => {
-      if (!payload || !payload.urlOrId) {
-        return { success: false, error: 'urlOrId is required' };
-      }
+      if (!validateHistoryDeleteItemRequest(payload)) return { success: false, error: 'INVALID_ARGUMENT' };
+      if (isPrivateContext(context)) return { success: false, error: 'PRIVATE_CONTEXT' };
       const success = await historyService.deleteVisit(context, payload.urlOrId);
       return { success };
     },
@@ -47,9 +57,8 @@ export function registerHistoryIpc(options: RegisterHistoryIpcOptions): void {
   >(
     'history-delete-range',
     async (context, payload) => {
-      if (!payload || typeof payload.startTime !== 'number' || typeof payload.endTime !== 'number') {
-        return { success: false, deletedCount: 0, error: 'Invalid time range' };
-      }
+      if (!validateHistoryDeleteRangeRequest(payload)) return { success: false, deletedCount: 0, error: 'INVALID_ARGUMENT' };
+      if (isPrivateContext(context)) return { success: false, deletedCount: 0, error: 'PRIVATE_CONTEXT' };
       const res = await historyService.deleteRange(context, payload.startTime, payload.endTime);
       return { success: true, deletedCount: res.deletedCount };
     },
@@ -63,6 +72,8 @@ export function registerHistoryIpc(options: RegisterHistoryIpcOptions): void {
   >(
     'history-clear-all',
     async (context, payload) => {
+      if (!validateHistoryClearRequest(payload)) return { success: false, clearedCount: 0, error: 'INVALID_ARGUMENT' };
+      if (isPrivateContext(context)) return { success: false, clearedCount: 0 };
       const res = await historyService.clearAllHistory(context);
 
       // If clearRelatedData is requested, also clear recently closed tabs

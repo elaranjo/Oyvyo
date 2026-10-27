@@ -142,6 +142,7 @@ export class DownloadStore {
     const sanitizedRecord: DownloadItemRecord = {
       id: item.id,
       profileId: this.profileContext.id,
+      partition: this.profileContext.partition,
       isPrivate: false,
       url: item.url,
       origin: item.origin,
@@ -198,10 +199,12 @@ export class DownloadStore {
       return null;
     }
     const item = { ...this.inMemoryData.downloads[id] };
-    if (item.state === 'completed' && item.savePath) {
-      item.fileAvailable = fs.existsSync(item.savePath);
+    const owned = this.attachOwnerPartition(item);
+    if (!owned) return null;
+    if (owned.state === 'completed' && owned.savePath) {
+      owned.fileAvailable = fs.existsSync(owned.savePath);
     }
-    return item;
+    return owned;
   }
 
   public queryDownloads(options: DownloadQueryOptions = {}): DownloadQueryResult {
@@ -210,7 +213,9 @@ export class DownloadStore {
     }
 
     const { search, state, limit = 50, offset = 0 } = options;
-    let list = Object.values(this.inMemoryData.downloads);
+    let list = Object.values(this.inMemoryData.downloads)
+      .map((item) => this.attachOwnerPartition(item))
+      .filter((item): item is DownloadItemRecord => item !== null);
 
     // Filter by search query (filename or url)
     if (search && search.trim()) {
@@ -245,6 +250,13 @@ export class DownloadStore {
       totalCount,
       hasMore: offset + limit < totalCount,
     };
+  }
+
+  /** Supplies the profile's known partition to legacy rows and rejects corrupted rows. */
+  private attachOwnerPartition(item: DownloadItemRecord): DownloadItemRecord | null {
+    if (!item || typeof item !== 'object' || item.isPrivate || item.profileId !== this.profileContext.id) return null;
+    if (item.partition !== undefined && item.partition !== this.profileContext.partition) return null;
+    return { ...item, partition: this.profileContext.partition, isPrivate: false };
   }
 
   private scheduleSave(): void {

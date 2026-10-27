@@ -88,6 +88,26 @@ describe('TabDomain', () => {
     expect(tabs.serialize().windows.some((window) => window.id === 'private-window')).toBe(false);
   });
 
+  it('scopes local tab search by both profile and partition before ranking', () => {
+    const { tabs } = domain();
+    tabs.registerWindow({ id: 'window-profile-b', profileId: 'profile-b', partition: 'persist:profile-b' });
+    tabs.upsertTab({
+      id: 'tab-profile-b',
+      windowId: 'window-profile-b',
+      profileId: 'profile-b',
+      partition: 'persist:profile-b',
+      url: 'https://private-search-marker.example',
+      title: 'Private search marker',
+    });
+
+    const profileAResults = tabs.search('private search marker', 'profile-a', 50, 'persist:profile-a');
+    const profileBResults = tabs.search('private search marker', 'profile-b', 50, 'persist:profile-b');
+
+    expect(profileAResults.some((result) => result.tabId === 'tab-profile-b')).toBe(false);
+    expect(profileAResults.some((result) => result.title.includes('Private search marker'))).toBe(false);
+    expect(profileBResults.map((result) => result.tabId)).toContain('tab-profile-b');
+  });
+
   it('closes only eligible batch targets and keeps a deterministic active tab', () => {
     const { tabs } = domain();
     expect(tabs.setPinned('tab-1', true).success).toBe(true);

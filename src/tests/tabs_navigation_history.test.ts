@@ -25,6 +25,7 @@ vi.mock('electron', () => {
         setBounds: vi.fn(),
         isDestroyed: vi.fn(() => false),
         close: vi.fn(),
+        destroy: vi.fn(),
         on: vi.fn(),
         navigationHistory: {
           canGoBack: vi.fn(() => true),
@@ -81,14 +82,22 @@ import {
   getTabNavigationState,
   goToTabHistoryIndex,
   notifyNavigationState,
+  closeTab,
+  getBrowserTabs,
 } from '../main/tabs';
+import { windowContextRegistry } from '../profiles/window_context_registry';
 
 describe('Tabs Navigation State & History Navigation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    windowContextRegistry.clear();
+    windowContextRegistry.bindWindow(mockMainWindow as any, {
+      id: 'default', name: 'Default', partition: 'persist:default', isDefault: true,
+    } as any);
     registerTabsRuntime({
       getMainWindow: () => mockMainWindow as any,
       isBusy: () => false,
+      getBrowserSession: () => ({ protocol: { handle: vi.fn() } } as any),
     });
   });
 
@@ -158,5 +167,55 @@ describe('Tabs Navigation State & History Navigation', () => {
         entries: expect.any(Array),
       })
     );
+  });
+
+  it('destroys an orphaned private WebContents without routing it through the global window', () => {
+    let ownerWindowAlive = true;
+    const privateWindow = {
+      id: 901,
+      webContents: { id: 901, send: vi.fn(), once: vi.fn() },
+      contentView: { addChildView: vi.fn(), removeChildView: vi.fn() },
+      getContentBounds: vi.fn(() => ({ x: 0, y: 0, width: 1200, height: 800 })),
+      isDestroyed: vi.fn(() => !ownerWindowAlive),
+    };
+    const privateContext = {
+      id: 'profile-private-close-test',
+      name: 'Private cleanup test',
+      partition: 'private:session-close-test',
+      isDefault: false,
+    } as any;
+    windowContextRegistry.bindWindow(privateWindow as any, privateContext);
+    registerTabsRuntime({
+      getMainWindow: () => mockMainWindow as any,
+      getWindowById: (id) => id === 'window-901' && ownerWindowAlive ? privateWindow as any : null,
+      isBusy: () => false,
+      getBrowserSession: () => ({ protocol: { handle: vi.fn() } } as any),
+    });
+
+    const tabId = createTab('https://private.example', privateContext, { targetWindowId: 'window-901' });
+    expect(tabId).toBeTruthy();
+    const tab = getBrowserTabs().get(tabId)!;
+
+    const unloadListener = (tab.view.webContents.on as any).mock.calls
+      .find(([name]: [string]) => name === 'will-prevent-unload')?.[1];
+    expect(unloadListener).toBeTypeOf('function');
+    (tab as any).beforeUnloadAllowOnce = true;
+    const preventDefault = vi.fn();
+    unloadListener({ preventDefault, returnValue: false });
+    expect(preventDefault).toHaveBeenCalledOnce();
+    expect((tab as any).beforeUnloadAllowOnce).toBe(false);
+
+    ownerWindowAlive = false;
+    expect(closeTab(tabId, {
+      includePinned: true,
+      applyLastTabPolicy: false,
+      confirmSensitive: true,
+      confirmBeforeUnload: true,
+      forceCloseForClosedOwner: true,
+    })).toBe(true);
+
+    expect(tab.view.webContents.close).toHaveBeenCalledWith({ waitForBeforeUnload: false });
+    expect(privateWindow.contentView.removeChildView).not.toHaveBeenCalled();
+    expect(mockMainWindow.contentView.removeChildView).not.toHaveBeenCalled();
   });
 });

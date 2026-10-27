@@ -134,6 +134,32 @@ describe('Startup and Crash Recovery (Group 5)', () => {
     sessionStore.close();
   });
 
+  it('stops crash recovery when the owner window closes between restored tabs', async () => {
+    const openedTabs: string[] = [];
+    const sessionCoordinator = new SessionCoordinator({
+      storageFactory,
+      tabRestoreHandler: {
+        openTab: async (url) => { openedTabs.push(url); return `restored-${openedTabs.length}`; },
+      },
+    });
+    const store = await sessionCoordinator.initializeForProfile(profileContext1);
+    await store.saveSnapshot([{
+      id: 'window-owner-race',
+      tabs: [
+        { id: 'race-1', url: 'https://one.example', title: 'One' },
+        { id: 'race-2', url: 'https://two.example', title: 'Two' },
+        { id: 'race-3', url: 'https://three.example', title: 'Three' },
+      ],
+      activeTabIndex: 0,
+    }]);
+
+    const result = await sessionCoordinator.restoreSession(profileContext1, () => openedTabs.length === 0);
+
+    expect(openedTabs).toEqual(['https://one.example/']);
+    expect(result).toMatchObject({ success: false, restoredCount: 1, error: 'UNAUTHORIZED_CONTEXT' });
+    sessionCoordinator.close();
+  });
+
   it('5.3: Detects crash recovery and allows user to restore or discard cleanly', async () => {
     const sessionCoordinator = new SessionCoordinator({ storageFactory });
     await sessionCoordinator.initializeForProfile(profileContext1);

@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { app, BrowserWindow, Menu, ipcMain, session } from 'electron';
+import { app, BrowserWindow, Menu, session, desktopCapturer, dialog, webContents } from 'electron';
 import { BrowserManager } from './core/browser_manager';
 import { RustSidecarClient } from './core/rust_sidecar_client';
 import { AIControl } from './ai/ai_control_mode';
@@ -31,8 +31,11 @@ import {
   closeTab,
   getActiveTab,
   getBrowserTabs,
+  getTabsForContext,
+  getWindowRefForTab,
   getActiveTabIdForWindow,
   getTabWindowIdForWebContents,
+  getTabPreferences,
   updateAllTabsBounds,
   registerTabsRuntime,
   handleTabKeyboardShortcut,
@@ -72,6 +75,7 @@ import { registerSitePermissionIpc } from './permissions/permission_ipc';
 import { cookiePolicyService } from './privacy/cookie_policy';
 import { registerPrivacyIpc } from './privacy/privacy_ipc';
 import { privateWindowCoordinator } from './security/private_window/private_window_coordinator';
+import { BrowserSessionRegistry } from './security/browser_session_registry';
 import { HistoryService } from './history/history_service';
 import { registerHistoryStoreManifest } from './history/history_store';
 import { registerHistoryIpc } from './history/history_ipc';
@@ -566,6 +570,7 @@ let sitePermissionBroker: SitePermissionBroker;
 let historyService: HistoryService | null = null;
 let sessionCoordinator: SessionCoordinator | null = null;
 let downloadCoordinator: DownloadCoordinator | null = null;
+let browserSessionRegistry: BrowserSessionRegistry | null = null;
 let bookmarksService: BookmarksService | null = null;
 let newTabService: NewTabService | null = null;
 
@@ -582,15 +587,16 @@ async function bootstrap(): Promise<void> {
     });
   }
 
-  // Load encrypted provider credentials before launching the sidecar. Values
-  // are inherited only by that child process; they never enter JSONL requests.
+  // Credential storage can block on the macOS Keychain while the session is
+  // locked. Start the read in the background so vault availability cannot
+  // prevent the browser window from opening. Values stay out of JSONL requests.
   loadMainSettings();
-  await loadApiKeys();
   providerCredentialFingerprint = JSON.stringify([
     settingsCache.apiKey,
     settingsCache.anthropicApiKey,
     settingsCache.geminiApiKey,
   ]);
+  const storedApiKeysLoaded = loadApiKeys();
 
   // Start the independently packaged Rust process without tying browser startup
   // to model readiness or sidecar availability.
@@ -639,7 +645,6 @@ async function bootstrap(): Promise<void> {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('rust-sidecar-status', status);
     },
   });
-  ipcMain.handle('rust-sidecar-status', () => rustSidecar?.status ?? { state: 'stopped', capabilities: [] });
   void rustSidecar.start();
 
   // 1. Verify security prerequisites from restore-browser-security-boundaries
@@ -665,7 +670,28 @@ async function bootstrap(): Promise<void> {
   storageFactory = new ProfileStorageFactory();
 
   // Initialize canonical browser default settings and profile administration IPC
-  profileSettingsService = initializeBrowserProfilesDefaultSettings(profileRegistry, storageFactory);
+  profileSettingsService = initializeBrowserProfilesDefaultSettings(profileRegistry, storageFactory, {
+    onPrivacySettingsChanged: (context, privacySettings) => {
+      cookiePolicyService.setBlockThirdParty(privacySettings.blockThirdPartyCookies, context.partition);
+    },
+  });
+  // Hydrate every active profile's cookie policy before any BrowserWindow or
+  // page session is created. If a profile settings store cannot be read, keep
+  // third-party cookies blocked for that partition until the user repairs it.
+  for (const metadata of profileRegistry.listProfiles()) {
+    if (metadata.status !== 'active') continue;
+    const context = profileRegistry.getProfileContext(metadata.id);
+    if (!context) continue;
+    try {
+      await profileSettingsService.getSettings(context);
+    } catch {
+      cookiePolicyService.setBlockThirdParty(true, context.partition);
+      console.error('[Main] Profile settings unavailable; third-party cookies remain blocked for this profile.');
+    }
+  }
+  // Loading settings for other profiles must not leave their tab preferences
+  // active in the shared shell before the default profile window is created.
+  await profileSettingsService.getSettings(defaultProfileContext);
   storeManifestRegistry.lock();
 
   // Initialize history service and session coordinator
@@ -820,7 +846,16 @@ async function bootstrap(): Promise<void> {
     },
     storageFactory,
   });
-  downloadCoordinator.attachToSession(session.defaultSession);
+  privateWindowCoordinator.setDownloadClosureHandler(async (_activeCount, profileId) => {
+    const partition = privateWindowCoordinator.getCurrentPartition(profileId);
+    if (!partition || !downloadCoordinator) return 'cancel';
+    const result = await downloadCoordinator.handleLastPrivateWindowClosing(partition);
+    return result === 'continued' ? 'continue' : 'cancel';
+  });
+  downloadCoordinator.setPrivateDownloadsFinishedCallback((partition) => {
+    const profileId = privateWindowCoordinator.getProfileIdForPartition(partition);
+    if (profileId) privateWindowCoordinator.finishTransientHost(profileId);
+  });
 
   // Register session restore provider with StartupCoordinator
   startupCoordinator.registerSessionRestoreProvider(sessionCoordinator);
@@ -834,6 +869,7 @@ async function bootstrap(): Promise<void> {
 
 
   sitePermissionBroker = new SitePermissionBroker({
+    getWebContentsForFrame: (frame) => webContents.fromFrame(frame),
     getTabIdForWebContents: (wc) => {
       for (const tab of getBrowserTabs().values()) {
         if (tab.view?.webContents?.id === wc.id) return tab.id;
@@ -841,19 +877,93 @@ async function bootstrap(): Promise<void> {
       return undefined;
     },
     permissionStore: sitePermissionStore,
+    selectDisplaySource: async (request) => {
+      const sources = await desktopCapturer.getSources({
+        types: ['screen', 'window'],
+        thumbnailSize: { width: 0, height: 0 },
+        fetchWindowIcons: false,
+      });
+      if (sources.length === 0) return null;
+      const requester = request.frame ? webContents.fromFrame(request.frame) : undefined;
+      const parent = requester
+        ? BrowserWindow.fromWebContents(requester) ?? undefined
+        : undefined;
+      const cancelLabel = 'Cancelar';
+      const result = parent
+        ? await dialog.showMessageBox(parent, {
+            type: 'question',
+            title: 'Compartilhar tela',
+            message: 'Escolha uma tela ou janela para compartilhar',
+            detail: 'O aplicativo e o sistema operacional podem solicitar consentimento antes de iniciar a captura.',
+            buttons: [...sources.map((source) => source.name), cancelLabel],
+            cancelId: sources.length,
+            defaultId: sources.length,
+            noLink: true,
+          })
+        : await dialog.showMessageBox({
+            type: 'question',
+            title: 'Compartilhar tela',
+            message: 'Escolha uma tela ou janela para compartilhar',
+            detail: 'O aplicativo e o sistema operacional podem solicitar consentimento antes de iniciar a captura.',
+            buttons: [...sources.map((source) => source.name), cancelLabel],
+            cancelId: sources.length,
+            defaultId: sources.length,
+            noLink: true,
+          });
+      return result.response >= 0 && result.response < sources.length ? sources[result.response] : null;
+    },
   });
 
   sitePermissionBroker.setPromptRequestedListener((event) => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('site-permission-prompt-requested', event);
-    }
+    const promptWindow = event.tabId ? getWindowRefForTab(event.tabId) : mainWindow;
+    if (promptWindow && !promptWindow.isDestroyed()) promptWindow.webContents.send('site-permission-prompt-requested', event);
   });
 
   privateWindowCoordinator.setPermissionStore(sitePermissionStore);
 
-  // Register session handlers and cookie policy on default session
-  sitePermissionBroker.registerSessionHandlers(session.defaultSession, 'default');
-  cookiePolicyService.attachToSession(session.defaultSession);
+  // Every browser partition receives mandatory policies before its first
+  // WebContents is constructed. The registry refuses unknown partitions and
+  // installs each handler set at most once per Electron Session.
+  browserSessionRegistry = new BrowserSessionRegistry({
+    permissions: (browserSession, partition) => sitePermissionBroker.registerSessionHandlers(browserSession, partition),
+    cookies: (browserSession, partition) => cookiePolicyService.attachToSession(browserSession, partition),
+    downloads: (browserSession) => downloadCoordinator?.attachToSession(browserSession),
+    teardown: (browserSession) => {
+      sitePermissionBroker.unregisterSessionHandlers(browserSession);
+      cookiePolicyService.detachFromSession(browserSession);
+      downloadCoordinator?.detachSession(browserSession);
+    },
+  });
+  browserSessionRegistry.register('default', session.defaultSession);
+  privateWindowCoordinator.setSessionRegistry(
+    (partition) => {
+      if (!partition.startsWith('private:') || !browserSessionRegistry) return undefined;
+      return browserSessionRegistry.register(partition, session.fromPartition(partition, { cache: false }));
+    },
+    (partition, browserSession) => browserSessionRegistry?.unregister(partition, browserSession),
+  );
+  privateWindowCoordinator.setPrivateTabsCleanupHandler((profileId, partition) => {
+    const privateTabs = getTabsForContext(profileId, partition);
+    if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
+      console.info('[PrivateWindow] cleanup stage', { stage: 'close-tabs-listed', count: privateTabs.length });
+    }
+    for (const tab of privateTabs) {
+      if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
+        console.info('[PrivateWindow] cleanup stage', { stage: 'close-tab-start', tabId: tab.id });
+      }
+      const closed = closeTab(tab.id, {
+        includePinned: true,
+        applyLastTabPolicy: false,
+        confirmSensitive: true,
+        confirmBeforeUnload: true,
+        forceCloseForClosedOwner: true,
+      });
+      if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
+        console.info('[PrivateWindow] cleanup stage', { stage: 'close-tab-finished', tabId: tab.id, closed });
+      }
+      if (!closed) throw new Error(`Could not dispose private tab ${tab.id} before clearing its session.`);
+    }
+  });
 
   // Initialize omnibox suggestion service and navigation IPC
   registerNavigationErrorPage();
@@ -888,13 +998,15 @@ async function bootstrap(): Promise<void> {
       }
       return [];
     },
-    getOpenTabs: async () => {
-      return Array.from(getBrowserTabs().values()).map((t) => ({
+    getOpenTabs: async (context) => {
+      return Array.from(getBrowserTabs().values())
+        .filter((tab) => tab.profileId === context.id && tab.partition === context.partition)
+        .map((t) => ({
         favicon: t.favicon,
         id: t.id,
         title: t.title || t.url,
         url: t.url,
-      }));
+        }));
     },
   });
 
@@ -946,37 +1058,42 @@ async function bootstrap(): Promise<void> {
 
   // Register settings runtime deps (extensions/bridge accessors) so the
   // settings module can reach main.ts-owned state without a circular import.
+  const onProviderCredentialsChanged = () => {
+    const keys = {
+      OYVYO_OLLAMA_API_KEY: settingsCache.apiKey || process.env.OLLAMA_API_KEY,
+      OYVYO_ANTHROPIC_API_KEY: settingsCache.anthropicApiKey,
+      OYVYO_GEMINI_API_KEY: settingsCache.geminiApiKey,
+    };
+    const fingerprint = JSON.stringify(Object.values(keys));
+    if (fingerprint === providerCredentialFingerprint) return;
+    providerCredentialFingerprint = fingerprint;
+    pendingProviderCredentialEnv = keys;
+    if (providerCredentialRestartTimer) return;
+    const restartWhenIdle = () => {
+      if (extensions?.isBusy) {
+        providerCredentialRestartTimer = setTimeout(restartWhenIdle, 500);
+        providerCredentialRestartTimer.unref?.();
+        return;
+      }
+      providerCredentialRestartTimer = undefined;
+      const latestCredentials = pendingProviderCredentialEnv;
+      pendingProviderCredentialEnv = undefined;
+      if (latestCredentials) {
+        void rustSidecar?.restartWithEnvironment(latestCredentials).catch((error: unknown) => {
+          console.warn('[RustSidecar] Provider credentials refresh failed:', error instanceof Error ? error.name : 'unknown');
+        });
+      }
+    };
+    restartWhenIdle();
+  };
+
   registerSettingsRuntime({
     getExtensions: () => extensions,
     getBridge: () => bridge,
-    onProviderCredentialsChanged: () => {
-      const keys = {
-        OYVYO_OLLAMA_API_KEY: settingsCache.apiKey || process.env.OLLAMA_API_KEY,
-        OYVYO_ANTHROPIC_API_KEY: settingsCache.anthropicApiKey,
-        OYVYO_GEMINI_API_KEY: settingsCache.geminiApiKey,
-      };
-      const fingerprint = JSON.stringify(Object.values(keys));
-      if (fingerprint === providerCredentialFingerprint) return;
-      providerCredentialFingerprint = fingerprint;
-      pendingProviderCredentialEnv = keys;
-      if (providerCredentialRestartTimer) return;
-      const restartWhenIdle = () => {
-        if (extensions?.isBusy) {
-          providerCredentialRestartTimer = setTimeout(restartWhenIdle, 500);
-          providerCredentialRestartTimer.unref?.();
-          return;
-        }
-        providerCredentialRestartTimer = undefined;
-        const latestCredentials = pendingProviderCredentialEnv;
-        pendingProviderCredentialEnv = undefined;
-        if (latestCredentials) {
-          void rustSidecar?.restartWithEnvironment(latestCredentials).catch((error: unknown) => {
-            console.warn('[RustSidecar] Provider credentials refresh failed:', error instanceof Error ? error.name : 'unknown');
-          });
-        }
-      };
-      restartWhenIdle();
-    },
+    onProviderCredentialsChanged,
+  });
+  void storedApiKeysLoaded.then(onProviderCredentialsChanged).catch((error: unknown) => {
+    console.warn('[Main] Could not load stored provider credentials:', error instanceof Error ? error.name : 'unknown');
   });
   registerTabsRuntime({
     getMainWindow: () => mainWindow,
@@ -989,6 +1106,19 @@ async function bootstrap(): Promise<void> {
     getBrowserManager: () => browserManager,
     getHistoryService: () => historyService,
     getSessionCoordinator: () => sessionCoordinator,
+    getBrowserSession: (partition) => {
+      const effectivePartition = partition || 'default';
+      if (!browserSessionRegistry) throw new Error('Browser session policies have not been initialized.');
+      if (effectivePartition === 'default') return browserSessionRegistry.register(effectivePartition, session.defaultSession);
+      const profileContext = profileRegistry.listProfiles()
+        .map((profile) => profileRegistry.getProfileContext(profile.id))
+        .find((context) => context?.partition === effectivePartition);
+      if (!profileContext && !privateWindowCoordinator.isPrivatePartition(effectivePartition)) {
+        throw new Error('Unknown or unauthorized browser session partition.');
+      }
+      const effectiveSession = session.fromPartition(effectivePartition, { cache: !effectivePartition.startsWith('private:') });
+      return browserSessionRegistry.register(effectivePartition, effectiveSession);
+    },
     openTabInNewWindow: async (tab, context) => {
       if (extensions?.isBusy) return false;
       const win = new BrowserWindow(
@@ -1024,6 +1154,113 @@ async function bootstrap(): Promise<void> {
       }
     },
   });
+  profileSettingsService.registerSwitchHook(async (targetProfileId) => {
+    if (extensions?.isBusy) return { success: false, message: 'O agente está usando o navegador; tente novamente quando a tarefa terminar.' };
+    const context = profileRegistry.getProfileContext(targetProfileId);
+    if (!context || context.status !== 'active' || privateWindowCoordinator.isPrivatePartition(context.partition)) {
+      return { success: false, message: 'Perfil indisponível.' };
+    }
+
+    const existingWindow = BrowserWindow.getAllWindows().find((win) => {
+      const existingContext = windowContextRegistry.getContextForWindow(win);
+      const windowId = `window-${win.id}`;
+      const domainWindow = tabDomain.getWindow(windowId);
+      return existingContext?.id === context.id && existingContext.partition === context.partition &&
+        domainWindow?.profileId === context.id && domainWindow.partition === context.partition;
+    });
+    if (existingWindow && !existingWindow.isDestroyed()) {
+      profileRegistry.setActiveProfile(targetProfileId);
+      existingWindow.show();
+      existingWindow.focus();
+      return { success: true, windowId: existingWindow.id };
+    }
+
+    let win: BrowserWindow | null = null;
+    let registeredWindowId: string | null = null;
+    try {
+      const settings = await profileSettingsService.getSettings(context);
+      win = new BrowserWindow(
+        createSecureBrowserWindowOptions('main_window', {
+          width: 1200,
+          height: 800,
+          title: `Oyvyo — ${context.name}`,
+          webPreferences: { preload: path.join(__dirname, 'preload.js') },
+        })
+      );
+      try { win.setMenu(null); } catch { /* menu may be unavailable in test startup */ }
+      registerShellShortcuts(win);
+
+      registeredWindowId = `window-${win.id}`;
+      windowContextRegistry.bindWindow(win, context);
+      tabDomain.registerWindow({
+        id: registeredWindowId,
+        profileId: context.id,
+        partition: context.partition,
+        closingPolicy: getTabPreferences(context.id).lastTabPolicy,
+      });
+      const ownedWindowId = registeredWindowId;
+      const ownedWindow = win;
+      win.on('closed', () => {
+        if (tabDomain.getWindow(ownedWindowId)?.orderedTabIds.length === 0) tabDomain.removeWindow(ownedWindowId);
+        windowContextRegistry.unbindWindow(ownedWindow);
+        for (const [key, value] of restoredWindowIds) {
+          if (value === ownedWindowId) restoredWindowIds.delete(key);
+        }
+      });
+
+      const htmlPath = path.join(__dirname, 'ui', 'index.html');
+      if (!fs.existsSync(htmlPath)) throw new Error('A interface do navegador não foi empacotada.');
+      await win.loadFile(htmlPath);
+
+      let openedTabIds: string[] = [];
+      if (settings.startup.mode === 'restore' && sessionCoordinator) {
+        const store = await sessionCoordinator.getStoreForProfile(context);
+        const snapshot = await store.getLatestSnapshot();
+        const firstPersistedWindow = snapshot?.windows[0];
+        if (firstPersistedWindow) {
+          restoredWindowIds.set(`${context.id}:${context.partition}:${firstPersistedWindow.id}`, ownedWindowId);
+        }
+        const restored = await sessionCoordinator.restoreSession(context);
+        if (restored.success) {
+          openedTabIds = tabDomain.getWindow(ownedWindowId)?.orderedTabIds ?? [];
+        }
+      } else {
+        const startupUrls = settings.startup.mode === 'home-pages' && settings.startup.homePages.length > 0
+          ? settings.startup.homePages
+          : ['oyvyo://newtab'];
+        openedTabIds = startupUrls.flatMap((url, index) => {
+          const tabId = createTab(url, context, {
+            targetWindowId: ownedWindowId,
+            activation: index === 0 ? 'foreground' : 'background',
+          });
+          return tabId ? [tabId] : [];
+        });
+      }
+      if (openedTabIds.length === 0) {
+        const tabId = createTab('oyvyo://newtab', context, {
+          targetWindowId: ownedWindowId,
+          activation: 'foreground',
+        });
+        if (tabId) openedTabIds = [tabId];
+      }
+      if (openedTabIds.length === 0) throw new Error('Não foi possível criar a aba inicial do perfil.');
+
+      profileRegistry.setActiveProfile(targetProfileId);
+      switchToTab(openedTabIds[0]);
+      notifyTabsList();
+      win.show();
+      win.focus();
+      return { success: true, windowId: win.id };
+    } catch (error) {
+      console.warn('[Main] Failed to open profile window:', error instanceof Error ? error.name : 'unknown');
+      try { win?.close(); } catch { /* best effort */ }
+      if (registeredWindowId && !win?.isDestroyed()) {
+        windowContextRegistry.unbindWindow(win!);
+        tabDomain.removeWindow(registeredWindowId);
+      }
+      return { success: false, message: 'Não foi possível abrir a janela do perfil.' };
+    }
+  });
   registerChatRuntime({
     getExtensions: () => extensions,
     getBridge: () => bridge,
@@ -1043,19 +1280,80 @@ async function bootstrap(): Promise<void> {
     getBrowserManager: () => browserManager,
     getHistoryService: () => historyService,
     getSidecar: () => rustSidecar,
+    openPrivateWindow: async (sourceContext) => {
+      if (extensions?.isBusy) return false;
+      let win: BrowserWindow | null = null;
+      try {
+        win = privateWindowCoordinator.createPrivateWindow(path.join(__dirname, 'preload.js'), sourceContext.id);
+        registerShellShortcuts(win);
+        const partition = privateWindowCoordinator.getCurrentPartition(sourceContext.id);
+        if (!partition) throw new Error('Private partition initialization failed.');
+        const privateContext = Object.freeze({
+          ...sourceContext,
+          name: `${sourceContext.name} (Private)`,
+          partition,
+        });
+        const windowId = `window-${win.id}`;
+        windowContextRegistry.bindWindow(win, privateContext);
+        tabDomain.registerWindow({ id: windowId, profileId: sourceContext.id, partition });
+        win.on('closed', () => {
+          if (tabDomain.getWindow(windowId)?.orderedTabIds.length === 0) tabDomain.removeWindow(windowId);
+          windowContextRegistry.unbindWindow(win!);
+        });
+        const htmlPath = path.join(__dirname, 'ui', 'index.html');
+        if (fs.existsSync(htmlPath)) await win.loadFile(htmlPath);
+        const tabId = createTab('oyvyo://newtab', privateContext, { targetWindowId: windowId, activation: 'foreground' });
+        if (!tabId) throw new Error('Private start tab could not be created.');
+        switchToTab(tabId);
+        notifyTabsList();
+        return true;
+      } catch (error) {
+        console.warn('[Main] Failed to open a private window:', error instanceof Error ? error.message : 'unknown');
+        try { win?.close(); } catch { /* best effort */ }
+        return false;
+      }
+    },
   });
 
 
   registerSitePermissionIpc({
     broker: sitePermissionBroker,
     getMainWindowWebContentsId: () => mainWindow?.webContents.id,
+    onActiveStreamRevoked: (origin, capability, partition) => {
+      for (const tab of getBrowserTabs().values()) {
+        if (tab.partition !== partition || !tab.view || tab.view.webContents.isDestroyed()) continue;
+        let tabOrigin: string;
+        try { tabOrigin = new URL(tab.view.webContents.getURL()).origin; } catch { continue; }
+        if (tabOrigin !== origin) continue;
+        const ownerWindow = getWindowRefForTab(tab.id);
+        if (ownerWindow && !ownerWindow.isDestroyed()) {
+          ownerWindow.webContents.send('site-permission-stream-revoked', { tabId: tab.id, origin, capability });
+        }
+        tab.view.webContents.reload();
+      }
+    },
   });
 
   registerPrivacyIpc({
+    getCookiePolicyForProfile: async (context) => {
+      const settings = await profileSettingsService.getSettings(context);
+      return settings.privacy.blockThirdPartyCookies;
+    },
+    setCookiePolicyForProfile: async (context, blockThirdPartyCookies) => {
+      await profileSettingsService.updateSettings(context, { privacy: { blockThirdPartyCookies } });
+    },
     getSessionForPartition: (partition) => {
-      if (partition === 'default') return session.defaultSession;
-      if (partition.startsWith('private')) return privateWindowCoordinator.getPrivateSession() ?? undefined;
-      return session.fromPartition(partition);
+      if (!browserSessionRegistry) return undefined;
+      if (partition === defaultProfileContext.partition) return browserSessionRegistry.register(partition, session.defaultSession);
+      const profileContext = profileRegistry.listProfiles()
+        .map((profile) => profileRegistry.getProfileContext(profile.id))
+        .find((context) => context?.partition === partition);
+      if (profileContext) return browserSessionRegistry.register(partition, session.fromPartition(partition, { cache: true }));
+      if (privateWindowCoordinator.isPrivatePartition(partition)) {
+        const privateSession = privateWindowCoordinator.getPrivateSessionForPartition(partition);
+        return privateSession ? browserSessionRegistry.register(partition, privateSession) : undefined;
+      }
+      return undefined;
     },
     getMainWindowWebContentsId: () => mainWindow?.webContents.id,
   });
@@ -1079,7 +1377,6 @@ async function bootstrap(): Promise<void> {
   if (downloadCoordinator) {
     registerDownloadIpc({
       coordinator: downloadCoordinator,
-      getMainWindow: () => mainWindow,
     });
   }
 

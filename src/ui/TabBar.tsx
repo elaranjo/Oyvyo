@@ -28,6 +28,7 @@ interface TabBarProps {
   onTabClick: (tabId: string) => void;
   onTabClose: (tabId: string) => void;
   onNewTab: () => void;
+  onOpenPrivateWindow?: () => void;
   onReorderTabs?: (orderedTabIds: string[]) => void;
   onDuplicateTab?: (tabId: string) => void;
   onPinTab?: (tabId: string, pinned: boolean) => void;
@@ -46,6 +47,7 @@ export const TabBar: React.FC<TabBarProps> = ({
   onTabClick,
   onTabClose,
   onNewTab,
+  onOpenPrivateWindow,
   onReorderTabs,
   onDuplicateTab,
   onPinTab,
@@ -256,6 +258,31 @@ export const TabBar: React.FC<TabBarProps> = ({
         >
           <Icon name="plus" size={12} />
         </button>
+        {onOpenPrivateWindow && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenPrivateWindow();
+            }}
+            aria-label="Abrir janela privada"
+            title="Abrir janela privada"
+            style={{
+              border: 'none',
+              background: 'rgba(120, 120, 140, 0.14)',
+              color: 'var(--muted)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 20,
+              height: 20,
+              borderRadius: 6,
+            }}
+          >
+            <Icon name="shield" size={12} />
+          </button>
+        )}
       </div>
 
       <div className="tabs-list">

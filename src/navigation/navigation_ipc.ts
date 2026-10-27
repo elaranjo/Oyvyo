@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron';
 import type { IpcMainInvokeEvent } from 'electron';
-import type { ProfileContext } from '../profiles/schemas';
 import { windowContextRegistry } from '../profiles/window_context_registry';
+import { resolveTrustedBrowserCaller } from '../security/trusted_browser_caller';
 import { ProfileSettingsService, ProfileStorageFactory, ProfileRegistry } from '../profiles';
 import {
   BUILTIN_SEARCH_PROVIDERS,
@@ -10,6 +10,7 @@ import {
 } from '../profiles/settings_schemas';
 import type { OmniboxSuggestionService } from './suggestions';
 import type {
+  NavigationCommand,
   NavigationCommandPayload,
   NavigationCommandResult,
   NavigationSnapshot,
@@ -18,11 +19,9 @@ import type {
 } from './types';
 import { getNavigableUrl, resolveOmniboxInput } from './input_resolver';
 import {
-  getActiveTabId,
   getActiveTabIdForWindow,
   getTabWindowIdForWebContents,
   getBrowserTabs,
-  getMainWindow,
   navigateTab,
 } from '../main/tabs';
 
@@ -68,25 +67,17 @@ export class NavigationIpcManager {
     ipcMain.handle(
       'navigation:get-snapshot',
       async (event: IpcMainInvokeEvent, tabId?: string): Promise<{ snapshot: NavigationSnapshot | null }> => {
-        const win = getMainWindow();
-        if (!win || event.sender.id !== win.webContents.id) {
-          // Verify sender
-          const context = windowContextRegistry.getContextForSender(event.sender);
-          if (!context) {
-            throw new Error('Unauthorized navigation snapshot query: sender context not registered.');
-          }
-        }
-
+        const caller = resolveTrustedBrowserCaller(event);
+        if (!caller) return { snapshot: null };
+        const { sender, context: senderContext } = caller;
         const tabs = getBrowserTabs();
-        const senderWindowId = getTabWindowIdForWebContents(event.sender) ?? undefined;
-        const targetId = tabId || getActiveTabIdForWindow(senderWindowId) || getActiveTabId();
+        const senderWindowId = getTabWindowIdForWebContents(sender);
+        if (!senderWindowId) return { snapshot: null };
+        const targetId = tabId || getActiveTabIdForWindow(senderWindowId) || undefined;
         if (!targetId) return { snapshot: null };
         const tab = tabs.get(targetId);
-        const senderContext = windowContextRegistry.getContextForSender(event.sender);
         const targetContext = tab?.view?.webContents ? windowContextRegistry.getContextForSender(tab.view.webContents) : undefined;
-        if (senderContext && targetContext && (senderContext.id !== targetContext.id || senderContext.partition !== targetContext.partition)) {
-          throw new Error('Unauthorized navigation snapshot query for target context.');
-        }
+        if (!tab || tab.windowId !== senderWindowId || !targetContext || senderContext.id !== targetContext.id || senderContext.partition !== targetContext.partition) return { snapshot: null };
         return { snapshot: (tab as any)?.snapshot || null };
       }
     );
@@ -95,19 +86,29 @@ export class NavigationIpcManager {
     ipcMain.handle(
       'navigation:get-suggestions',
       async (event: IpcMainInvokeEvent, request: SuggestionQueryRequest): Promise<SuggestionQueryResponse> => {
-        const win = getMainWindow();
-        const defaultContext: ProfileContext = {
-          id: 'default',
-          name: 'Default',
-          partition: 'persist:default',
-          isDefault: true,
-          status: 'active',
-        };
-
-        const context: ProfileContext =
-          windowContextRegistry.getContextForSender(event.sender) ||
-          (win ? windowContextRegistry.getContextForWindow(win) : null) ||
-          defaultContext;
+        const caller = resolveTrustedBrowserCaller(event);
+        const isValidRequest = Boolean(
+          request &&
+          typeof request === 'object' &&
+          !Array.isArray(request) &&
+          Object.keys(request).every((key) => ['query', 'sequenceId', 'limit'].includes(key)) &&
+          typeof request.query === 'string' &&
+          request.query.length <= 2048 &&
+          Number.isSafeInteger(request.sequenceId) &&
+          request.sequenceId >= 0 &&
+          (request.limit === undefined || (Number.isSafeInteger(request.limit) && request.limit >= 1 && request.limit <= 100))
+        );
+        if (!isValidRequest) {
+          return {
+            query: typeof request?.query === 'string' ? request.query.slice(0, 2048) : '',
+            sequenceId: Number.isSafeInteger(request?.sequenceId) && request.sequenceId >= 0 ? request.sequenceId : 0,
+            suggestions: [],
+          };
+        }
+        if (!caller) {
+          return { query: request.query, sequenceId: request.sequenceId, suggestions: [] };
+        }
+        const { context } = caller;
 
         try {
           let effectiveSearch;
@@ -116,6 +117,16 @@ export class NavigationIpcManager {
             effectiveSearch = resolveEffectiveSearchProvider(settings);
           } catch {
             // fallback to default built-in search provider
+          }
+          const currentCaller = resolveTrustedBrowserCaller(event);
+          if (
+            !currentCaller ||
+            currentCaller.sender !== caller.sender ||
+            currentCaller.window !== caller.window ||
+            currentCaller.context.id !== context.id ||
+            currentCaller.context.partition !== context.partition
+          ) {
+            return { query: request.query, sequenceId: request.sequenceId, suggestions: [] };
           }
           return await this.options.suggestionService.getSuggestions(context, request, effectiveSearch);
         } catch (err) {
@@ -133,34 +144,65 @@ export class NavigationIpcManager {
     ipcMain.handle(
       'navigation:execute-command',
       async (event: IpcMainInvokeEvent, payload: NavigationCommandPayload): Promise<NavigationCommandResult> => {
-        const win = getMainWindow();
-        if (!win || event.sender.id !== win.webContents.id) {
-          const context = windowContextRegistry.getContextForSender(event.sender);
-          if (!context) {
-            return {
-              success: false,
-              command: payload.command,
-              error: 'Unauthorized navigation command execution: sender context not registered.',
-            };
-          }
+        const caller = resolveTrustedBrowserCaller(event);
+        const allowedCommands = new Set(['navigate', 'back', 'forward', 'reload', 'stop', 'home', 'focus-location']);
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !allowedCommands.has((payload as any).command)) {
+          return { success: false, command: (payload as any)?.command, error: 'INVALID_ARGUMENT' };
         }
+        const command = (payload as any).command as string;
+        const allowedKeys = command === 'navigate'
+          ? ['command', 'tabId', 'url']
+          : command === 'focus-location'
+            ? ['command']
+            : ['command', 'tabId'];
+        if (Object.keys(payload as object).some((key) => !allowedKeys.includes(key))) {
+          return { success: false, command: command as NavigationCommand, error: 'INVALID_ARGUMENT' };
+        }
+        if (
+          ((payload as any).tabId !== undefined && (typeof (payload as any).tabId !== 'string' || !/^[A-Za-z0-9_-]{1,160}$/.test((payload as any).tabId))) ||
+          ((payload as any).url !== undefined && (typeof (payload as any).url !== 'string' || (payload as any).url.length > 8192))
+        ) {
+          return { success: false, command: payload.command, error: 'INVALID_ARGUMENT' };
+        }
+        if (!caller) return { success: false, command: payload.command, error: 'UNAUTHORIZED_CONTEXT' };
+        const { sender, context: senderContext } = caller;
 
         // Prefer the sender's registered context even when the sender belongs
         // to a secondary window. Falling back to the main window here would
         // let navigation commands resolve profile-scoped settings against the
         // wrong collection after a same-profile window transfer.
-        const context =
-          windowContextRegistry.getContextForSender(event.sender) ||
-          (win ? windowContextRegistry.getContextForWindow(win) : null);
+        const context = senderContext;
         const tabs = getBrowserTabs();
-        const senderWindowId = getTabWindowIdForWebContents(event.sender) ?? undefined;
-        const targetId = payload.tabId || getActiveTabIdForWindow(senderWindowId) || getActiveTabId();
+        const senderWindowId = getTabWindowIdForWebContents(sender);
+        const targetId = payload.tabId || (senderWindowId ? getActiveTabIdForWindow(senderWindowId) : null);
         const targetTab = targetId ? tabs.get(targetId) : undefined;
-        const senderContext = windowContextRegistry.getContextForSender(event.sender) ?? context;
         const targetContext = targetTab?.view?.webContents ? windowContextRegistry.getContextForSender(targetTab.view.webContents) : undefined;
-        if (targetContext && senderContext && (targetContext.id !== senderContext.id || targetContext.partition !== senderContext.partition)) {
+        if (!senderWindowId || !targetTab || targetTab.windowId !== senderWindowId || !targetContext || targetContext.id !== senderContext.id || targetContext.partition !== senderContext.partition) {
           return { success: false, command: payload.command, tabId: targetId ?? undefined, error: 'UNAUTHORIZED_CONTEXT' };
         }
+
+        // Settings lookups can yield to the event loop. Re-resolve the live
+        // sender and target after that boundary so a closed, transferred, or
+        // replaced tab cannot receive a delayed navigation command.
+        const targetIsStillOwned = (): boolean => {
+          const currentCaller = resolveTrustedBrowserCaller(event);
+          const currentTab = getBrowserTabs().get(targetTab.id);
+          const currentTabContext = currentTab?.view?.webContents
+            ? windowContextRegistry.getContextForSender(currentTab.view.webContents)
+            : undefined;
+          return Boolean(
+            currentCaller &&
+            currentCaller.window === caller.window &&
+            currentCaller.context.id === senderContext.id &&
+            currentCaller.context.partition === senderContext.partition &&
+            currentTab === targetTab &&
+            currentTab.windowId === senderWindowId &&
+            currentTab.view?.webContents &&
+            !currentTab.view.webContents.isDestroyed() &&
+            currentTabContext?.id === senderContext.id &&
+            currentTabContext.partition === senderContext.partition
+          );
+        };
 
         switch (payload.command) {
           case 'navigate': {
@@ -179,6 +221,10 @@ export class NavigationIpcManager {
               } catch (err) {
                 // fallback to default search provider
               }
+            }
+
+            if (!targetIsStillOwned()) {
+              return { success: false, command: 'navigate', tabId: targetTab.id, error: 'TARGET_CHANGED' };
             }
 
             const resolution = resolveOmniboxInput(payload.url, effectiveSearch);
@@ -201,7 +247,7 @@ export class NavigationIpcManager {
               console.warn('[NavigationIPC] Load URL failed:', {
                 tabId: targetTab.id,
                 resolvedTargetPresent: Boolean(targetUrl),
-                error: message,
+                error: 'Navigation failed; details are omitted to avoid logging URL data.',
               });
               return {
                 success: false,
@@ -258,6 +304,9 @@ export class NavigationIpcManager {
                 // fallback
               }
             }
+            if (!targetIsStillOwned()) {
+              return { success: false, command: 'home', tabId: targetTab.id, error: 'TARGET_CHANGED' };
+            }
             const targetUrl = getNavigableUrl(resolveOmniboxInput(homeUrl));
             if (!targetUrl) {
               return { success: false, command: 'home', tabId: targetTab.id, error: 'A página inicial configurada é inválida.' };
@@ -275,12 +324,9 @@ export class NavigationIpcManager {
           }
 
           case 'focus-location': {
-            const senderWindow = windowContextRegistry.getWindowForSender(event.sender);
-            if (senderWindow && !senderWindow.isDestroyed()) {
-              senderWindow.webContents.send('navigation:focus-location');
-            } else if (win && !win.isDestroyed()) {
-              win.webContents.send('navigation:focus-location');
-            }
+            const caller = resolveTrustedBrowserCaller(event);
+            if (!caller) return { success: false, command: 'focus-location', error: 'UNAUTHORIZED_CONTEXT' };
+            caller.window.webContents.send('navigation:focus-location');
             return { success: true, command: 'focus-location' };
           }
 

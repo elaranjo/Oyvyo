@@ -1,4 +1,4 @@
-import type { Session, WebContents } from 'electron';
+import type { DesktopCapturerSource, Session, WebContents } from 'electron';
 import {
   type PermissionCapability,
   type PermissionDecision,
@@ -11,6 +11,7 @@ import {
 } from './origin_resolver';
 import { SitePermissionStore } from './permission_store';
 import { permissionDiagnostics } from './permission_diagnostics';
+import { windowContextRegistry } from '../profiles/window_context_registry';
 // Import the leaf module directly so permission consumers do not pull the
 // profiles barrel (which also registers settings IPC and the tab runtime).
 // This keeps the broker side-effect free in isolated IPC tests and startup
@@ -42,12 +43,16 @@ export interface SitePermissionBrokerOptions {
   permissionStore?: SitePermissionStore;
   onPromptRequested?: PromptRequestedListener;
   getTabIdForWebContents?: (webContents: WebContents) => string | undefined;
+  getWebContentsForFrame?: (frame: Electron.WebFrameMain) => WebContents | undefined;
+  selectDisplaySource?: (request: Electron.DisplayMediaRequestHandlerHandlerRequest) => Promise<DesktopCapturerSource | null>;
 }
 
 export class SitePermissionBroker {
   private permissionStore: SitePermissionStore;
   private onPromptRequested?: PromptRequestedListener;
   private getTabIdForWebContents?: (webContents: WebContents) => string | undefined;
+  private getWebContentsForFrame?: (frame: Electron.WebFrameMain) => WebContents | undefined;
+  private selectDisplaySource?: (request: Electron.DisplayMediaRequestHandlerHandlerRequest) => Promise<DesktopCapturerSource | null>;
   private pendingRequests = new Map<string, PendingPermissionRequest>();
   private webContentsListeners = new Map<number, () => void>();
 
@@ -55,6 +60,8 @@ export class SitePermissionBroker {
     this.permissionStore = options.permissionStore ?? new SitePermissionStore();
     this.onPromptRequested = options.onPromptRequested;
     this.getTabIdForWebContents = options.getTabIdForWebContents;
+    this.getWebContentsForFrame = options.getWebContentsForFrame;
+    this.selectDisplaySource = options.selectDisplaySource;
   }
 
   public getStore(): SitePermissionStore {
@@ -92,6 +99,53 @@ export class SitePermissionBroker {
       }
     );
 
+    if (typeof session.setDisplayMediaRequestHandler === 'function') {
+      session.setDisplayMediaRequestHandler((request, callback) => {
+        void this.handleDisplayMediaRequest(request, callback, partitionName);
+      });
+    }
+
+  }
+
+  public unregisterSessionHandlers(session: Session): void {
+    session.setPermissionCheckHandler(null);
+    session.setPermissionRequestHandler(null);
+    session.setDisplayMediaRequestHandler?.(null);
+  }
+
+  private async handleDisplayMediaRequest(
+    request: Electron.DisplayMediaRequestHandlerHandlerRequest,
+    callback: (streams: Electron.Streams | null) => void,
+    partitionName: string,
+  ): Promise<void> {
+    const frame = request.frame;
+    const webContents = frame ? this.getWebContentsForFrame?.(frame) : undefined;
+    if (!frame || !webContents || frame !== frame.top || webContents.isDestroyed() || !request.videoRequested || !request.userGesture || !this.selectDisplaySource) {
+      callback(null);
+      return;
+    }
+    const context = windowContextRegistry.getContextForSender(webContents);
+    const origin = canonicalizeOrigin(request.securityOrigin);
+    if (!context || context.partition !== partitionName || !origin || !isSecureContext(origin)) {
+      callback(null);
+      return;
+    }
+    const tabId = this.getTabIdForWebContents?.(webContents);
+    const decision = this.permissionStore.getDecisionSync(partitionName, origin, 'screen-share', tabId);
+    if (decision !== 'allow-once' && decision !== 'allow-always') {
+      callback(null);
+      return;
+    }
+    try {
+      const source = await this.selectDisplaySource(request);
+      if (!source || frame.isDestroyed() || frame !== frame.top || webContents.isDestroyed() || canonicalizeOrigin(frame.url) !== origin) {
+        callback(null);
+        return;
+      }
+      callback({ video: source, ...(request.audioRequested && process.platform === 'win32' ? { audio: 'loopback' as const } : {}) });
+    } catch {
+      callback(null);
+    }
   }
 
   /**
@@ -141,9 +195,9 @@ export class SitePermissionBroker {
       return false;
     }
 
-    // Note: getDecision is async in general for disk, but for check handlers we check in-memory cache or sync fallback
-    // In Electron checkHandler is synchronous. If needed, we query transient / in-memory store
-    return false; // Check handler fails closed unless explicit grant is active
+    const tabId = webContents ? this.getTabIdForWebContents?.(webContents) : undefined;
+    const decision = this.permissionStore.getDecisionSync(partitionName, effectiveOrigin, capability, tabId);
+    return decision === 'allow-always' || decision === 'allow-once';
   }
 
   /**
@@ -307,10 +361,11 @@ export class SitePermissionBroker {
    */
   public async resolvePrompt(
     requestId: string,
-    decision: PermissionDecision
+    decision: PermissionDecision,
+    expectedPartition?: string,
   ): Promise<boolean> {
     const pending = this.pendingRequests.get(requestId);
-    if (!pending) {
+    if (!pending || (expectedPartition !== undefined && pending.partition !== expectedPartition)) {
       return false;
     }
 

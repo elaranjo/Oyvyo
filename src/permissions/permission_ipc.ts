@@ -6,19 +6,32 @@ import {
 } from './types';
 import { canonicalizeOrigin, validatePartition } from './origin_resolver';
 import type { SitePermissionBroker } from './permission_broker';
-import { validateIpcSender } from '../security/ipc_contracts';
+import { resolveTrustedBrowserCaller } from '../security/trusted_browser_caller';
+import {
+  validateSitePermissionMutation,
+  validateSitePermissionOriginQuery,
+  validateSitePermissionPromptResolution,
+} from '../security/ipc_payload_schemas';
 
 export interface SitePermissionIpcDeps {
   broker: SitePermissionBroker;
+  /** @deprecated Registered window ownership is authoritative; retained for source compatibility. */
   getMainWindowWebContentsId?: () => number | undefined;
-  onActiveStreamRevoked?: (origin: string, capability: PermissionCapability) => void;
+  onActiveStreamRevoked?: (origin: string, capability: PermissionCapability, partition: string) => void;
 }
 
 /**
  * Registers secure, sender-validated IPC handlers for site permission queries, prompt resolution, and revocation.
  */
 export function registerSitePermissionIpc(deps: SitePermissionIpcDeps): void {
-  const { broker, getMainWindowWebContentsId, onActiveStreamRevoked } = deps;
+  const { broker, onActiveStreamRevoked } = deps;
+  const resolveCallerPartition = (event: Electron.IpcMainInvokeEvent, requested?: unknown): string | null => {
+    const caller = resolveTrustedBrowserCaller(event);
+    if (!caller) return null;
+    const { context } = caller;
+    if (requested !== undefined && requested !== context.partition && !(requested === 'default' && context.isDefault)) return null;
+    return context.partition;
+  };
 
   // 1. Resolve pending permission prompt from chrome UI
   ipcMain.handle(
@@ -27,21 +40,15 @@ export function registerSitePermissionIpc(deps: SitePermissionIpcDeps): void {
       event,
       payload: { requestId?: string; decision?: PermissionDecision }
     ) => {
-      const authorizedId = getMainWindowWebContentsId?.();
-      if (!validateIpcSender(event.sender, authorizedId)) {
-        return { success: false, error: 'UNAUTHORIZED_SENDER' };
-      }
-
-      if (!payload?.requestId || !payload?.decision) {
-        return { success: false, error: 'INVALID_PARAMETERS' };
-      }
+      if (!validateSitePermissionPromptResolution(payload)) return { success: false, error: 'INVALID_ARGUMENT' };
+      const partition = resolveCallerPartition(event);
+      if (!partition) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
 
       const validDecisions = ['allow-once', 'allow-always', 'deny'];
-      if (!validDecisions.includes(payload.decision)) {
-        return { success: false, error: 'INVALID_DECISION' };
-      }
+      const decision = payload.decision as PermissionDecision;
+      if (!validDecisions.includes(decision)) return { success: false, error: 'INVALID_DECISION' };
 
-      const success = await broker.resolvePrompt(payload.requestId, payload.decision);
+      const success = await broker.resolvePrompt(payload.requestId!, decision, partition);
       return { success };
     }
   );
@@ -53,12 +60,9 @@ export function registerSitePermissionIpc(deps: SitePermissionIpcDeps): void {
       event,
       payload: { origin?: string; partition?: string }
     ) => {
-      const authorizedId = getMainWindowWebContentsId?.();
-      if (!validateIpcSender(event.sender, authorizedId)) {
-        return { success: false, error: 'UNAUTHORIZED_SENDER' };
-      }
-
-      const partition = payload?.partition || 'default';
+      if (!validateSitePermissionOriginQuery(payload)) return { success: false, error: 'INVALID_ARGUMENT' };
+      const partition = resolveCallerPartition(event, payload?.partition);
+      if (!partition) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
       if (!validatePartition(partition)) {
         return { success: false, error: 'INVALID_PARTITION' };
       }
@@ -86,12 +90,9 @@ export function registerSitePermissionIpc(deps: SitePermissionIpcDeps): void {
         decision?: PermissionDecision;
       }
     ) => {
-      const authorizedId = getMainWindowWebContentsId?.();
-      if (!validateIpcSender(event.sender, authorizedId)) {
-        return { success: false, error: 'UNAUTHORIZED_SENDER' };
-      }
-
-      const partition = payload?.partition || 'default';
+      if (!validateSitePermissionMutation(payload, true)) return { success: false, error: 'INVALID_ARGUMENT' };
+      const partition = resolveCallerPartition(event, payload?.partition);
+      if (!partition) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
       if (!validatePartition(partition)) {
         return { success: false, error: 'INVALID_PARTITION' };
       }
@@ -114,7 +115,7 @@ export function registerSitePermissionIpc(deps: SitePermissionIpcDeps): void {
       await store.setDecision(partition, origin, payload.capability, payload.decision);
 
       if (payload.decision === 'deny' && (payload.capability === 'camera' || payload.capability === 'microphone')) {
-        onActiveStreamRevoked?.(origin, payload.capability);
+        onActiveStreamRevoked?.(origin, payload.capability, partition);
       }
 
       return { success: true };
@@ -128,12 +129,9 @@ export function registerSitePermissionIpc(deps: SitePermissionIpcDeps): void {
       event,
       payload: { origin?: string; partition?: string; capability?: string }
     ) => {
-      const authorizedId = getMainWindowWebContentsId?.();
-      if (!validateIpcSender(event.sender, authorizedId)) {
-        return { success: false, error: 'UNAUTHORIZED_SENDER' };
-      }
-
-      const partition = payload?.partition || 'default';
+      if (!validateSitePermissionMutation(payload, false)) return { success: false, error: 'INVALID_ARGUMENT' };
+      const partition = resolveCallerPartition(event, payload?.partition);
+      if (!partition) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
       if (!validatePartition(partition)) {
         return { success: false, error: 'INVALID_PARTITION' };
       }
@@ -151,7 +149,7 @@ export function registerSitePermissionIpc(deps: SitePermissionIpcDeps): void {
       const revoked = await store.revokeDecision(partition, origin, payload.capability);
 
       if (payload.capability === 'camera' || payload.capability === 'microphone') {
-        onActiveStreamRevoked?.(origin, payload.capability);
+        onActiveStreamRevoked?.(origin, payload.capability, partition);
       }
 
       return { success: true, revoked };
@@ -165,12 +163,9 @@ export function registerSitePermissionIpc(deps: SitePermissionIpcDeps): void {
       event,
       payload: { partition?: string }
     ) => {
-      const authorizedId = getMainWindowWebContentsId?.();
-      if (!validateIpcSender(event.sender, authorizedId)) {
-        return { success: false, error: 'UNAUTHORIZED_SENDER' };
-      }
-
-      const partition = payload?.partition || 'default';
+      if (payload !== undefined && !validateSitePermissionOriginQuery(payload, false)) return { success: false, error: 'INVALID_ARGUMENT' };
+      const partition = resolveCallerPartition(event, payload?.partition);
+      if (!partition) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
       if (!validatePartition(partition)) {
         return { success: false, error: 'INVALID_PARTITION' };
       }

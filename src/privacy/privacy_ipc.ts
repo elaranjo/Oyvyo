@@ -3,24 +3,38 @@ import { dataInventoryService } from './data_inventory';
 import { dataCleanerService, type DataCleanerOptions } from './data_cleaner';
 import { cookiePolicyService } from './cookie_policy';
 import { validatePartition, canonicalizeOrigin } from '../permissions/origin_resolver';
-import { validateIpcSender } from '../security/ipc_contracts';
+import { resolveTrustedBrowserCaller } from '../security/trusted_browser_caller';
+import {
+  hasOnlyIpcKeys,
+  isIpcRecord,
+  validatePrivacyClearRequest,
+  validatePrivacyInventoryRequest,
+} from '../security/ipc_payload_schemas';
+import type { ProfileContext } from '../profiles/schemas';
 
 export interface PrivacyIpcDeps {
   getSessionForPartition: (partition: string) => Session | undefined;
+  getCookiePolicyForProfile?: (context: ProfileContext) => Promise<boolean>;
+  setCookiePolicyForProfile?: (context: ProfileContext, enabled: boolean) => Promise<void>;
   getMainWindowWebContentsId?: () => number | undefined;
 }
 
 export function registerPrivacyIpc(deps: PrivacyIpcDeps): void {
-  const { getSessionForPartition, getMainWindowWebContentsId } = deps;
+  const { getSessionForPartition } = deps;
+  const resolveCallerContext = (event: Electron.IpcMainInvokeEvent, requested?: unknown): ProfileContext | null => {
+    const caller = resolveTrustedBrowserCaller(event);
+    if (!caller) return null;
+    const { context } = caller;
+    if (requested !== undefined && requested !== context.partition && !(requested === 'default' && context.isDefault)) return null;
+    return context;
+  };
 
   // 1. Get site data inventory
   ipcMain.handle('privacy-data-inventory', async (event, payload: { partition?: string }) => {
-    const authorizedId = getMainWindowWebContentsId?.();
-    if (!validateIpcSender(event.sender, authorizedId)) {
-      return { success: false, error: 'UNAUTHORIZED_SENDER' };
-    }
-
-    const partition = payload?.partition || 'default';
+    if (!validatePrivacyInventoryRequest(payload)) return { success: false, error: 'INVALID_ARGUMENT' };
+    const context = resolveCallerContext(event, payload?.partition);
+    if (!context) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    const partition = context.partition;
     if (!validatePartition(partition)) {
       return { success: false, error: 'INVALID_PARTITION' };
     }
@@ -51,12 +65,10 @@ export function registerPrivacyIpc(deps: PrivacyIpcDeps): void {
         preservePreferences?: boolean;
       }
     ) => {
-      const authorizedId = getMainWindowWebContentsId?.();
-      if (!validateIpcSender(event.sender, authorizedId)) {
-        return { success: false, error: 'UNAUTHORIZED_SENDER' };
-      }
-
-      const partition = payload?.partition || 'default';
+      if (!validatePrivacyClearRequest(payload)) return { success: false, error: 'INVALID_ARGUMENT' };
+      const context = resolveCallerContext(event, payload?.partition);
+      if (!context) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+      const partition = context.partition;
       if (!validatePartition(partition)) {
         return { success: false, error: 'INVALID_PARTITION' };
       }
@@ -73,14 +85,7 @@ export function registerPrivacyIpc(deps: PrivacyIpcDeps): void {
         return { success: false, error: 'SESSION_NOT_FOUND' };
       }
 
-      const validCategories = ['cookies', 'cache', 'storage', 'service_workers'] as const;
-      const categories = (payload?.categories || []).filter((c): c is any =>
-        validCategories.includes(c as any)
-      );
-
-      if (categories.length === 0) {
-        return { success: false, error: 'NO_VALID_CATEGORIES' };
-      }
+      const categories = payload.categories! as DataCleanerOptions['categories'];
 
       const options: DataCleanerOptions = {
         origin: payload.origin,
@@ -100,14 +105,20 @@ export function registerPrivacyIpc(deps: PrivacyIpcDeps): void {
 
   // 3. Get Cookie Policy
   ipcMain.handle('privacy-cookie-policy-get', async (event) => {
-    const authorizedId = getMainWindowWebContentsId?.();
-    if (!validateIpcSender(event.sender, authorizedId)) {
-      return { success: false, error: 'UNAUTHORIZED_SENDER' };
+    const context = resolveCallerContext(event);
+    if (!context) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+
+    let blockThirdPartyCookies = cookiePolicyService.isBlockThirdPartyEnabled(context.partition);
+    try {
+      if (deps.getCookiePolicyForProfile) blockThirdPartyCookies = await deps.getCookiePolicyForProfile(context);
+    } catch {
+      return { success: false, error: 'SETTINGS_UNAVAILABLE' };
     }
+    cookiePolicyService.setBlockThirdParty(blockThirdPartyCookies, context.partition);
 
     return {
       success: true,
-      blockThirdPartyCookies: cookiePolicyService.isBlockThirdPartyEnabled(),
+      blockThirdPartyCookies,
     };
   });
 
@@ -118,19 +129,25 @@ export function registerPrivacyIpc(deps: PrivacyIpcDeps): void {
       event,
       payload: { blockThirdPartyCookies?: boolean; partition?: string }
     ) => {
-      const authorizedId = getMainWindowWebContentsId?.();
-      if (!validateIpcSender(event.sender, authorizedId)) {
-        return { success: false, error: 'UNAUTHORIZED_SENDER' };
+      if (!isIpcRecord(payload) || !hasOnlyIpcKeys(payload, ['blockThirdPartyCookies', 'partition']) ||
+          typeof payload.blockThirdPartyCookies !== 'boolean' ||
+          (payload.partition !== undefined && (typeof payload.partition !== 'string' || payload.partition.length > 256))) {
+        return { success: false, error: 'INVALID_ARGUMENT' };
       }
+      const context = resolveCallerContext(event, payload?.partition);
+      if (!context) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
 
-      if (typeof payload?.blockThirdPartyCookies !== 'boolean') {
-        return { success: false, error: 'INVALID_PARAMETERS' };
+      try {
+        if (deps.setCookiePolicyForProfile) {
+          await deps.setCookiePolicyForProfile(context, payload.blockThirdPartyCookies);
+        }
+      } catch {
+        return { success: false, error: 'SETTINGS_WRITE_FAILED' };
       }
-
-      cookiePolicyService.setBlockThirdParty(payload.blockThirdPartyCookies);
+      cookiePolicyService.setBlockThirdParty(payload.blockThirdPartyCookies, context.partition);
       return {
         success: true,
-        blockThirdPartyCookies: cookiePolicyService.isBlockThirdPartyEnabled(),
+        blockThirdPartyCookies: cookiePolicyService.isBlockThirdPartyEnabled(context.partition),
       };
     }
   );

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, feature/*]
+    branches: [main, feature/*, fix/**]
   pull_request:
     branches: [main]
 
@@ -19,11 +19,11 @@ jobs:
             target: aarch64-apple-darwin
             binary: target/aarch64-apple-darwin/release/oyvyo-agent
           - name: Windows x64
-            os: windows-latest
+            os: windows-2025
             target: x86_64-pc-windows-msvc
             binary: target/x86_64-pc-windows-msvc/release/oyvyo-agent.exe
           - name: Linux x64
-            os: ubuntu-latest
+            os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
             binary: target/x86_64-unknown-linux-gnu/release/oyvyo-agent
     steps:
@@ -42,7 +42,7 @@ jobs:
         run: npm run smoke:sidecar -- "${{ matrix.binary }}"
 
   build-test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Use Node.js
@@ -88,14 +88,14 @@ jobs:
             app_executable: release/mac-arm64/Oyvyo.app/Contents/MacOS/Oyvyo
             sidecar: release/mac-arm64/Oyvyo.app/Contents/Resources/bin/oyvyo-agent
           - name: Windows x64
-            os: windows-latest
+            os: windows-2025
             platform: win32
             arch: x64
             package_script: package:dir:win
             app_executable: release/win-unpacked/Oyvyo.exe
             sidecar: release/win-unpacked/resources/bin/oyvyo-agent.exe
           - name: Linux x64
-            os: ubuntu-latest
+            os: ubuntu-24.04
             platform: linux
             arch: x64
             package_script: package:dir:linux
@@ -128,6 +128,20 @@ jobs:
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node src/scripts/smoke_packaged_tab_bar.cjs "${{ matrix.app_executable }}"
         env:
           OYVYO_TABBAR_SCREENSHOT: release/packaged-tab-bar.png
+      - name: Verify private history isolation in packaged app
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run smoke:packaged-private-history -- "${{ matrix.app_executable }}"
+      - name: Verify profile and private-window isolation in packaged app
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run smoke:packaged-profile-isolation -- "${{ matrix.app_executable }}"
+      - name: Benchmark packaged runtime at 5, 15, and 30 tabs
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run benchmark:browser
+        env:
+          OYVYO_BENCH_REPETITIONS: 3
+      - name: Preserve per-target runtime measurements
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-runtime-${{ matrix.platform }}-${{ matrix.arch }}
+          path: docs/performance/browser-runtime-${{ matrix.platform }}-${{ matrix.arch }}.json
+          if-no-files-found: error
       - name: Trust the test-only local HTTPS CA
         run: node src/scripts/manage_https_smoke_ca.cjs trust
       - name: Verify HTTPS navigation and popup handling in the packaged app

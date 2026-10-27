@@ -1,4 +1,5 @@
 import type { ProfileContext } from '../profiles/schemas';
+import { sanitizeUrlForLog } from '../security/log_redaction';
 import { ProfileStorageFactory } from '../profiles/storage_factory';
 import type { SessionRestoreProvider, SessionRestoreResult } from '../profiles/startup_coordinator';
 import { SessionStore } from './session_store';
@@ -162,10 +163,12 @@ export class SessionCoordinator implements SessionRestoreProvider {
   /**
    * Implements SessionRestoreProvider interface for StartupCoordinator.
    */
-  public async restoreSession(context: ProfileContext): Promise<SessionRestoreResult> {
+  public async restoreSession(context: ProfileContext, isCallerCurrent: () => boolean = () => true): Promise<SessionRestoreResult> {
     try {
       const store = await this.getStoreForProfile(context);
+      if (!isCallerCurrent()) return { success: false, restoredCount: 0, error: 'UNAUTHORIZED_CONTEXT' };
       const snapshot = await store.getLatestSnapshot();
+      if (!isCallerCurrent()) return { success: false, restoredCount: 0, error: 'UNAUTHORIZED_CONTEXT' };
 
       if (!snapshot || snapshot.windows.length === 0) {
         return { success: false, restoredCount: 0, error: 'No previous session found' };
@@ -174,12 +177,15 @@ export class SessionCoordinator implements SessionRestoreProvider {
       let restoredCount = 0;
       if (this.tabRestoreHandler) {
         for (const win of snapshot.windows) {
+          if (!isCallerCurrent()) break;
           if (this.tabRestoreHandler.restoreGroup) {
             for (const group of win.groups ?? []) {
+              if (!isCallerCurrent()) break;
               try { await this.tabRestoreHandler.restoreGroup(group, context, win.id); } catch { /* keep valid tabs restorable */ }
             }
           }
           for (let i = 0; i < win.tabs.length; i++) {
+            if (!isCallerCurrent()) break;
             const tab = win.tabs[i];
             const isTargetActive = i === win.activeTabIndex;
             try {
@@ -195,11 +201,16 @@ export class SessionCoordinator implements SessionRestoreProvider {
               });
               if (res) restoredCount++;
             } catch (tabErr) {
-              console.warn(`[SessionCoordinator] Failed restoring tab ${tab.url}:`, tabErr);
+              console.warn(
+                `[SessionCoordinator] Failed restoring tab ${sanitizeUrlForLog(tab.url, { privateContext: context.partition.startsWith('private:') })}:`,
+                tabErr instanceof Error ? tabErr.name : 'unknown error',
+              );
             }
           }
         }
       }
+
+      if (!isCallerCurrent()) return { success: false, restoredCount, error: 'UNAUTHORIZED_CONTEXT' };
 
       return {
         success: restoredCount > 0,

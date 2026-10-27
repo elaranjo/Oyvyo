@@ -20,6 +20,8 @@ export type DownloadDangerType =
 export interface DownloadItemRecord {
   id: string;
   profileId: string;
+  /** Trusted storage/session partition that owns this transfer. */
+  partition?: string;
   isPrivate: boolean;
   url: string;
   origin: string;

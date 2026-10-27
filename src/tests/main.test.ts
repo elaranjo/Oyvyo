@@ -311,6 +311,22 @@ describe('provider credential storage', () => {
     }
   });
 
+  it('does not query the OS credential store when no provider credential file exists', async () => {
+    const directory = fs.mkdtempSync(path.join('/tmp', 'oyvyo-credentials-empty-'));
+    mockApp.getPath.mockReturnValue(directory);
+    mockSafeStorage.isAsyncEncryptionAvailable.mockClear();
+    mockSafeStorage.getSelectedStorageBackend.mockClear();
+
+    try {
+      await loadApiKeys();
+      expect(mockSafeStorage.isAsyncEncryptionAvailable).not.toHaveBeenCalled();
+      expect(mockSafeStorage.getSelectedStorageBackend).not.toHaveBeenCalled();
+    } finally {
+      mockApp.getPath.mockReturnValue('/tmp/fake-user-data');
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it('stores non-secret settings in a private user-data directory and file', () => {
     const directory = fs.mkdtempSync(path.join('/tmp', 'oyvyo-settings-'));
     fs.chmodSync(directory, 0o777);
@@ -490,7 +506,7 @@ describe('tabs module', () => {
     expect(getBrowserTabs().get(getActiveTabId()!)?.url).toBe('oyvyo://newtab');
   });
 
-  it('updates bounds for all tabs (both active and inactive) when panel width changes', () => {
+  it('keeps native views detached until the owning renderer reports canvas bounds', () => {
     const firstId = createTab('https://one.example');
     const secondId = createTab('https://two.example');
     switchToTab(secondId);
@@ -498,29 +514,29 @@ describe('tabs module', () => {
     const firstView = getBrowserTabs().get(firstId)!.view;
     const secondView = getBrowserTabs().get(secondId)!.view;
 
-    // Initially window width is 1200, toolbar 124, panel 0
+    // A window-sized fallback could cover shell UI because native child views paint above it.
     expect(secondView.setBounds).toHaveBeenCalledWith({
       x: 0,
       y: 124,
-      width: 1200,
-      height: 676,
+      width: 0,
+      height: 0,
     });
 
-    // Open agent panel with width 400
+    // Changing panel width cannot restore a guessed full-window rectangle.
     setPanelWidth(400);
 
-    // Both views (active and inactive) must have bounds adjusted to width = 1200 - 400 = 800
+    // Both active and inactive views stay detached until renderer canvas geometry arrives.
     expect(firstView.setBounds).toHaveBeenLastCalledWith({
       x: 0,
       y: 124,
-      width: 800,
-      height: 676,
+      width: 0,
+      height: 0,
     });
     expect(secondView.setBounds).toHaveBeenLastCalledWith({
       x: 0,
       y: 124,
-      width: 800,
-      height: 676,
+      width: 0,
+      height: 0,
     });
   });
 

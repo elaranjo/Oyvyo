@@ -45,7 +45,10 @@ export class NewTabService {
     const data = store.getData();
 
     const recentVisits: NewTabRecentVisit[] = [];
-    if (data.preferences.showRecent && this.historyService) {
+    const privateContext = Boolean(
+      context.partition?.startsWith('private:') || context.partition?.startsWith('transient:') || context.partition?.includes('persist:private')
+    );
+    if (!privateContext && data.preferences.showRecent && this.historyService) {
       try {
         const queryRes = await this.historyService.queryHistory(context, { limit: 12 });
         const seen = new Set<string>();

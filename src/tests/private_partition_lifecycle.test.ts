@@ -1,6 +1,41 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { EventEmitter } from 'node:events';
+import { BrowserSessionRegistry } from '../security/browser_session_registry';
 import { PrivateWindowCoordinator } from '../security/private_window/private_window_coordinator';
 import { SitePermissionStore } from '../permissions/permission_store';
+import { SitePermissionBroker } from '../permissions/permission_broker';
+import { CookiePolicyService } from '../privacy/cookie_policy';
+import { DownloadCoordinator } from '../downloads/download_coordinator';
+
+vi.mock('electron', () => {
+  class MockBrowserWindow {
+    private readonly listeners = new Map<string, Array<(...args: unknown[]) => void>>();
+    public readonly webContents = new EventEmitter() as EventEmitter & { isDestroyed: () => boolean };
+    public webContentsIsDestroyed = false;
+    public readonly options: unknown;
+
+    constructor(options: unknown) {
+      this.options = options;
+      this.webContents.isDestroyed = () => this.webContentsIsDestroyed;
+    }
+
+    public on(event: string, listener: (...args: unknown[]) => void): this {
+      const listeners = this.listeners.get(event) ?? [];
+      listeners.push(listener);
+      this.listeners.set(event, listeners);
+      return this;
+    }
+
+    public emit(event: string, ...args: unknown[]): void {
+      for (const listener of this.listeners.get(event) ?? []) listener(...args);
+    }
+  }
+
+  return {
+    app: { isPackaged: false },
+    BrowserWindow: MockBrowserWindow,
+  };
+});
 
 describe('Private Partition Lifecycle & Security Isolation (Group 6)', () => {
   let coordinator: PrivateWindowCoordinator;
@@ -20,6 +55,115 @@ describe('Private Partition Lifecycle & Security Isolation (Group 6)', () => {
       expect(coordinator.getCurrentPartition()).toBe(p1);
     });
 
+    it('resolves and unregisters the private session through the session-policy registry', async () => {
+      const browserSession = { clearStorageData: vi.fn(async () => undefined) } as any;
+      const resolveSession = vi.fn(() => browserSession);
+      const unregisterSession = vi.fn();
+      const closePrivateTabs = vi.fn();
+      coordinator = new PrivateWindowCoordinator({
+        permissionStore,
+        closePrivateTabs,
+        resolveSession,
+        unregisterSession,
+      });
+
+      const partition = coordinator.getOrCreatePrivatePartition();
+      expect(coordinator.getPrivateSession()).toBe(browserSession);
+      expect(resolveSession).toHaveBeenCalledWith(partition);
+
+      await coordinator.teardownPrivateSession();
+
+      expect(closePrivateTabs).toHaveBeenCalledWith('default', partition);
+      expect(browserSession.clearStorageData).toHaveBeenCalledOnce();
+      expect(unregisterSession).toHaveBeenCalledWith(partition, browserSession);
+      expect(coordinator.getCurrentPartition()).toBeNull();
+    });
+
+    it('detaches real session policies when the last private window closes', async () => {
+      const webRequest = {
+        onHeadersReceived: vi.fn(),
+        onBeforeSendHeaders: vi.fn(),
+      };
+      const sessionEmitter = new (await import('node:events')).EventEmitter();
+      const browserSession = Object.assign(sessionEmitter, {
+        webRequest,
+        clearStorageData: vi.fn(async () => undefined),
+        setPermissionCheckHandler: vi.fn(function (this: { permissionCheckHandler: unknown }, handler: unknown) { this.permissionCheckHandler = handler; }),
+        setPermissionRequestHandler: vi.fn(function (this: { permissionRequestHandler: unknown }, handler: unknown) { this.permissionRequestHandler = handler; }),
+        setDisplayMediaRequestHandler: vi.fn(function (this: { displayMediaRequestHandler: unknown }, handler: unknown) { this.displayMediaRequestHandler = handler; }),
+        permissionCheckHandler: undefined as unknown,
+        permissionRequestHandler: undefined as unknown,
+        displayMediaRequestHandler: undefined as unknown,
+      }) as any;
+      const broker = new SitePermissionBroker({ permissionStore });
+      const cookiePolicy = new CookiePolicyService();
+      const downloads = new DownloadCoordinator();
+      const registry = new BrowserSessionRegistry({
+        permissions: (session, partition) => broker.registerSessionHandlers(session, partition),
+        cookies: (session, partition) => cookiePolicy.attachToSession(session, partition),
+        downloads: (session) => downloads.attachToSession(session),
+        teardown: (session) => {
+          broker.unregisterSessionHandlers(session);
+          cookiePolicy.detachFromSession(session);
+          downloads.detachSession(session);
+        },
+      });
+      coordinator = new PrivateWindowCoordinator({
+        permissionStore,
+        resolveSession: (partition) => registry.get(partition),
+        unregisterSession: (partition, session) => registry.unregister(partition, session),
+      });
+
+      const partition = coordinator.getOrCreatePrivatePartition();
+      registry.register(partition, browserSession);
+      const win = coordinator.createPrivateWindow();
+
+      expect(registry.get(partition)).toBe(browserSession);
+      expect(browserSession.permissionCheckHandler).toEqual(expect.any(Function));
+      expect(browserSession.permissionRequestHandler).toEqual(expect.any(Function));
+      expect(browserSession.displayMediaRequestHandler).toEqual(expect.any(Function));
+      expect(webRequest.onHeadersReceived).toHaveBeenCalledWith(expect.any(Function));
+      expect(webRequest.onBeforeSendHeaders).toHaveBeenCalledWith(expect.any(Function));
+      expect(browserSession.listenerCount('will-download')).toBe(1);
+
+      win.emit('closed');
+      expect(browserSession.clearStorageData).not.toHaveBeenCalled();
+      (win as any).webContentsIsDestroyed = true;
+      win.webContents.emit('destroyed');
+      await vi.waitFor(() => expect(coordinator.getCurrentPartition()).toBeNull());
+
+      expect(browserSession.clearStorageData).toHaveBeenCalledOnce();
+      expect(registry.get(partition)).toBeUndefined();
+      expect(browserSession.permissionCheckHandler).toBeNull();
+      expect(browserSession.permissionRequestHandler).toBeNull();
+      expect(browserSession.displayMediaRequestHandler).toBeNull();
+      expect(webRequest.onHeadersReceived).toHaveBeenLastCalledWith(null);
+      expect(webRequest.onBeforeSendHeaders).toHaveBeenLastCalledWith(null);
+      expect(browserSession.listenerCount('will-download')).toBe(0);
+    });
+
+    it('tears down directly when the last private window closes without active downloads', async () => {
+      const prompt = vi.fn(async () => 'cancel' as const);
+      coordinator.setDownloadClosureHandler(prompt);
+      const browserSession = { clearStorageData: vi.fn(async () => undefined) } as any;
+      const resolveSession = vi.fn(() => browserSession);
+      const unregisterSession = vi.fn();
+      coordinator.setSessionRegistry(resolveSession, unregisterSession);
+      const partition = coordinator.getOrCreatePrivatePartition();
+      const win = coordinator.createPrivateWindow();
+
+      win.emit('closed');
+      expect(browserSession.clearStorageData).not.toHaveBeenCalled();
+      (win as any).webContentsIsDestroyed = true;
+      win.webContents.emit('destroyed');
+      await vi.waitFor(() => expect(coordinator.getCurrentPartition()).toBeNull());
+
+      expect(prompt).not.toHaveBeenCalled();
+      expect(resolveSession).toHaveBeenCalledWith(partition);
+      expect(browserSession.clearStorageData).toHaveBeenCalledOnce();
+      expect(unregisterSession).toHaveBeenCalledWith(partition, browserSession);
+    });
+
     it('isolates temporary in-memory permissions within the private lifecycle', async () => {
       const partition = coordinator.getOrCreatePrivatePartition();
       await permissionStore.setDecision(partition, 'https://secret.com', 'camera', 'allow-always');
@@ -35,6 +179,15 @@ describe('Private Partition Lifecycle & Security Isolation (Group 6)', () => {
       const p2 = coordinator.getOrCreatePrivatePartition();
       expect(p2).not.toBe(partition);
       expect(await permissionStore.getDecision(p2, 'https://secret.com', 'camera')).toBeNull();
+    });
+
+    it('keeps private partitions isolated between profiles', () => {
+      const alpha = coordinator.getOrCreatePrivatePartition('profile-alpha');
+      const beta = coordinator.getOrCreatePrivatePartition('profile-beta');
+      expect(alpha).not.toBe(beta);
+      expect(coordinator.isPrivatePartition(alpha)).toBe(true);
+      expect(coordinator.getCurrentPartition('profile-alpha')).toBe(alpha);
+      expect(coordinator.getCurrentPartition('profile-beta')).toBe(beta);
     });
 
     it('rejects common windows from accessing or querying private partition', () => {
@@ -67,6 +220,10 @@ describe('Private Partition Lifecycle & Security Isolation (Group 6)', () => {
     });
 
     it('supports transient host mode until last download finishes then tears down', async () => {
+      coordinator = new PrivateWindowCoordinator({
+        permissionStore,
+        onPromptDownloadClosure: async () => 'continue',
+      });
       coordinator.getOrCreatePrivatePartition();
       coordinator.registerPrivateDownload({
         id: 'dl-2',
@@ -76,9 +233,10 @@ describe('Private Partition Lifecycle & Security Isolation (Group 6)', () => {
         state: 'progressing',
       });
 
-      // User chose 'continue'
-      (coordinator as any).isTransientHost = true;
+      // Closing the last private window asks whether active downloads should continue.
+      await coordinator.handleWindowClosed();
       expect(coordinator.isTransientHostActive()).toBe(true);
+      expect(() => coordinator.getOrCreatePrivatePartition()).toThrow(/still closing/);
 
       // Rejects new downloads in transient host
       expect(() => {
@@ -93,6 +251,7 @@ describe('Private Partition Lifecycle & Security Isolation (Group 6)', () => {
 
       // Download finishes
       coordinator.updateDownloadState('dl-2', 'completed');
+      await Promise.resolve();
       expect(coordinator.getActiveDownloadsCount()).toBe(0);
       expect(coordinator.getCurrentPartition()).toBeNull();
       expect(coordinator.isTransientHostActive()).toBe(false);

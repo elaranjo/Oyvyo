@@ -195,14 +195,14 @@ export function createPreloadApi(ipcRenderer: IpcRendererApi) {
     ipcRenderer.invoke('agent-permission-resolve', { requestId, approved, reason }),
 
   // Site Permissions
-  getSitePermissions: (origin: string, partition?: string) =>
-    ipcRenderer.invoke('site-permission-get-for-origin', { origin, partition }),
-  setSitePermission: (origin: string, capability: string, decision: string, partition?: string) =>
-    ipcRenderer.invoke('site-permission-set-for-origin', { origin, capability, decision, partition }),
-  revokeSitePermission: (origin: string, capability: string, partition?: string) =>
-    ipcRenderer.invoke('site-permission-revoke', { origin, capability, partition }),
-  listAllSitePermissions: (partition?: string) =>
-    ipcRenderer.invoke('site-permission-list-all', { partition }),
+  getSitePermissions: (origin: string) =>
+    ipcRenderer.invoke('site-permission-get-for-origin', { origin }),
+  setSitePermission: (origin: string, capability: string, decision: string) =>
+    ipcRenderer.invoke('site-permission-set-for-origin', { origin, capability, decision }),
+  revokeSitePermission: (origin: string, capability: string) =>
+    ipcRenderer.invoke('site-permission-revoke', { origin, capability }),
+  listAllSitePermissions: () =>
+    ipcRenderer.invoke('site-permission-list-all', {}),
   resolveSitePermissionPrompt: (requestId: string, decision: 'allow-once' | 'allow-always' | 'deny') =>
     ipcRenderer.invoke('site-permission-prompt-resolve', { requestId, decision }),
   onSitePermissionPrompt: (callback: (data: any) => void) => {
@@ -210,15 +210,20 @@ export function createPreloadApi(ipcRenderer: IpcRendererApi) {
     ipcRenderer.on('site-permission-prompt-requested', handler);
     return () => ipcRenderer.removeListener('site-permission-prompt-requested', handler);
   },
+  onSitePermissionStreamRevoked: (callback: (data: { tabId: string; origin: string; capability: string }) => void) => {
+    const handler = (_event: any, data: { tabId: string; origin: string; capability: string }) => callback(data);
+    ipcRenderer.on('site-permission-stream-revoked', handler);
+    return () => ipcRenderer.removeListener('site-permission-stream-revoked', handler);
+  },
 
   // Privacy Controls & Site Data
-  getPrivacyDataInventory: (partition?: string) =>
-    ipcRenderer.invoke('privacy-data-inventory', { partition }),
-  clearPrivacyData: (payload: { origin?: string; categories: string[]; timeframe?: string; partition?: string; preservePreferences?: boolean }) =>
+  getPrivacyDataInventory: () =>
+    ipcRenderer.invoke('privacy-data-inventory', {}),
+  clearPrivacyData: (payload: { origin?: string; categories: string[]; timeframe?: string; preservePreferences?: boolean }) =>
     ipcRenderer.invoke('privacy-data-clear', payload),
-  getCookiePolicy: (partition?: string) =>
-    ipcRenderer.invoke('privacy-cookie-policy-get', { partition }),
-  setCookiePolicy: (payload: { blockThirdPartyCookies: boolean; partition?: string }) =>
+  getCookiePolicy: () =>
+    ipcRenderer.invoke('privacy-cookie-policy-get', {}),
+  setCookiePolicy: (payload: { blockThirdPartyCookies: boolean }) =>
     ipcRenderer.invoke('privacy-cookie-policy-set', payload),
 
   // Private Window

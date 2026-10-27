@@ -1,9 +1,10 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { EventEmitter } from 'events';
 import { SitePermissionBroker } from '../permissions/permission_broker';
 import { SitePermissionStore } from '../permissions/permission_store';
 import { permissionDiagnostics } from '../permissions/permission_diagnostics';
 import { sharedPermissionManager } from '../agents/agent_permissions';
+import { windowContextRegistry } from '../profiles/window_context_registry';
 
 class MockWebContents extends EventEmitter {
   public id: number;
@@ -45,6 +46,67 @@ describe('SitePermissionBroker (Group 2 & 3)', () => {
       getTabIdForWebContents: (wc: any) => `tab-${wc.id}`,
     });
     permissionDiagnostics.clearLogs();
+    windowContextRegistry.clear();
+  });
+
+  describe('display capture lifecycle', () => {
+    it('requires a registered top frame, explicit gesture, secure origin and stored grant before source selection', async () => {
+      const wc = new MockWebContents(71, 'https://meet.example') as any;
+      const frame: any = { isDestroyed: () => false, url: 'https://meet.example/call' };
+      frame.top = frame;
+      const profile = { id: 'display-test', name: 'Display test', partition: 'persist:profile-display-test', isDefault: false, status: 'active' } as any;
+      windowContextRegistry.bindWindow({ id: 71, webContents: wc, isDestroyed: () => false } as any, profile);
+      const source = { id: 'screen:1', name: 'Screen 1' } as any;
+      const selectDisplaySource = vi.fn(async () => source);
+      broker = new SitePermissionBroker({
+        permissionStore: store,
+        getWebContentsForFrame: () => wc,
+        getTabIdForWebContents: () => 'tab-71',
+        selectDisplaySource,
+      });
+      await store.setDecision(profile.partition, 'https://meet.example', 'screen-share', 'allow-once', 'tab-71');
+      const session: any = { setPermissionCheckHandler: vi.fn(), setPermissionRequestHandler: vi.fn(), setDisplayMediaRequestHandler: vi.fn() };
+      broker.registerSessionHandlers(session, profile.partition);
+      const handler = session.setDisplayMediaRequestHandler.mock.calls[0][0];
+      const request = { frame, userGesture: true, videoRequested: true, securityOrigin: 'https://meet.example', audioRequested: false };
+      let result: any;
+
+      await handler(request, (streams: any) => { result = streams; });
+
+      expect(selectDisplaySource).toHaveBeenCalledOnce();
+      expect(result).toEqual({ video: source });
+
+      frame.url = 'https://meet.example/call';
+      selectDisplaySource.mockImplementationOnce(async () => {
+        frame.url = 'https://other.example/';
+        return source;
+      });
+      result = 'unset';
+      await handler(request, (streams: any) => { result = streams; });
+      expect(result).toBeNull();
+    });
+
+    it('denies unregistered, subframe, ungestured and ungranted capture requests without opening a picker', async () => {
+      const wc = new MockWebContents(72, 'https://meet.example') as any;
+      const frame: any = { isDestroyed: () => false, url: 'https://meet.example/call' };
+      frame.top = frame;
+      const selectDisplaySource = vi.fn(async () => ({ id: 'screen:1', name: 'Screen 1' } as any));
+      broker = new SitePermissionBroker({ permissionStore: store, getWebContentsForFrame: () => wc, selectDisplaySource });
+      const session: any = { setPermissionCheckHandler: vi.fn(), setPermissionRequestHandler: vi.fn(), setDisplayMediaRequestHandler: vi.fn() };
+      broker.registerSessionHandlers(session, 'default');
+      const handler = session.setDisplayMediaRequestHandler.mock.calls[0][0];
+      const run = async (request: any) => {
+        let result: any = 'unset';
+        await handler(request, (streams: any) => { result = streams; });
+        return result;
+      };
+      const base = { frame, userGesture: true, videoRequested: true, securityOrigin: 'https://meet.example', audioRequested: false };
+
+      expect(await run(base)).toBeNull();
+      expect(await run({ ...base, userGesture: false })).toBeNull();
+      expect(await run({ ...base, frame: { ...frame, top: frame } })).toBeNull();
+      expect(selectDisplaySource).not.toHaveBeenCalled();
+    });
   });
 
   describe('Capability routing and deny-by-default', () => {
@@ -65,6 +127,28 @@ describe('SitePermissionBroker (Group 2 & 3)', () => {
       expect(callbackResult).toBe(false);
       const logs = permissionDiagnostics.getRecentLogs();
       expect(logs.some(l => l.decision === 'deny-unsupported')).toBe(true);
+    });
+
+    it('uses the effective session partition for persisted permission checks', async () => {
+      const alphaSession: any = {
+        setPermissionCheckHandler: vi.fn(),
+        setPermissionRequestHandler: vi.fn(),
+      };
+      const betaSession: any = {
+        setPermissionCheckHandler: vi.fn(),
+        setPermissionRequestHandler: vi.fn(),
+      };
+      broker.registerSessionHandlers(alphaSession, 'persist:profile-alpha');
+      broker.registerSessionHandlers(betaSession, 'persist:profile-beta');
+      await store.setDecision('persist:profile-alpha', 'https://secure.example', 'camera', 'allow-always');
+      const alphaCheck = alphaSession.setPermissionCheckHandler.mock.calls[0][0];
+      const betaCheck = betaSession.setPermissionCheckHandler.mock.calls[0][0];
+      const alphaWebContents = new MockWebContents(11, 'https://secure.example') as any;
+      const betaWebContents = new MockWebContents(12, 'https://secure.example') as any;
+
+      expect(alphaCheck(alphaWebContents, 'camera', 'https://secure.example', {})).toBe(true);
+      expect(betaCheck(betaWebContents, 'camera', 'https://secure.example', {})).toBe(false);
+      expect(betaCheck(betaWebContents, 'unknown-capability', 'https://secure.example', {})).toBe(false);
     });
 
     it('denies requests in insecure context for sensitive capabilities without persisting', async () => {
@@ -136,6 +220,7 @@ describe('SitePermissionBroker (Group 2 & 3)', () => {
       const resolved = await broker.resolvePrompt(promptEvent.requestId, 'allow-always');
       expect(resolved).toBe(true);
       expect(grantedResult).toBe(true);
+      expect(broker.handlePermissionCheck(wc, 'camera', 'https://secure-app.com', {}, 'default')).toBe(true);
 
       // Subsequent requests to the same origin auto-grant from store
       let autoGranted: boolean | null = null;
@@ -147,6 +232,23 @@ describe('SitePermissionBroker (Group 2 & 3)', () => {
         'default'
       );
       expect(autoGranted).toBe(true);
+      await store.revokeDecision('default', 'https://secure-app.com', 'camera');
+      expect(broker.handlePermissionCheck(wc, 'camera', 'https://secure-app.com', {}, 'default')).toBe(false);
+
+      let reprompt: any = null;
+      let repromptDecision: boolean | null = null;
+      broker.setPromptRequestedListener((event) => { reprompt = event; });
+      await broker.handlePermissionRequest(
+        wc,
+        'camera',
+        (granted) => { repromptDecision = granted; },
+        { requestingUrl: 'https://secure-app.com' },
+        'default',
+      );
+      expect(reprompt).not.toBeNull();
+      expect(repromptDecision).toBeNull();
+      await broker.resolvePrompt(reprompt.requestId, 'deny');
+      expect(repromptDecision).toBe(false);
     });
 
     it('dispatches prompt event to UI and resolves with allow-once (transient)', async () => {

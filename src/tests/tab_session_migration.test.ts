@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { migrateSessionSnapshot, validateSessionSnapshot, validateRecentlyClosedData } from '../session/types';
-import { migrateBrowserDefaultSettings, validateTabSettings } from '../profiles/settings_schemas';
+import { CURRENT_BROWSER_SETTINGS_SCHEMA_VERSION, migrateBrowserDefaultSettings, validateTabSettings } from '../profiles/settings_schemas';
 
 describe('tab/session migrations and privacy contracts', () => {
   it('migrates v1 snapshots with safe defaults and never adds runtime audio/loading fields', () => {
@@ -32,7 +32,7 @@ describe('tab/session migrations and privacy contracts', () => {
       appearance: { defaultZoomLevel: 1, minFontSize: 6, standardFontSize: 16 },
       system: {},
     });
-    expect(migrated.schemaVersion).toBe(2);
+    expect(migrated.schemaVersion).toBe(CURRENT_BROWSER_SETTINGS_SCHEMA_VERSION);
     expect(migrated.tabs.openLinksInBackground).toBe(false);
     expect(() => validateTabSettings({ maxRecentlyClosed: 501 })).toThrow();
   });

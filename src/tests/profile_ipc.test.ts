@@ -23,6 +23,7 @@ vi.mock('electron', () => ({
 function makeMockSender(id: number) {
   const emitter = new EventEmitter() as any;
   emitter.id = id;
+  emitter.mainFrame = { isDestroyed: () => false, parent: null };
   let destroyed = false;
   emitter.isDestroyed = () => destroyed;
   emitter.destroy = () => {
@@ -56,7 +57,8 @@ describe('Profile Foundation - ProfileIpcManager (Tasks 5.1, 5.2, 5.3, 5.4)', ()
 
   it('delivers ProfileContext derived strictly from event.sender to profile-scoped handler', async () => {
     const sender = makeMockSender(501);
-    windowContextRegistry.bindWebContents(sender, profileContext);
+    const ownerWindow = { id: 501, webContents: sender, isDestroyed: () => false } as any;
+    windowContextRegistry.bindWindow(ownerWindow, profileContext);
 
     let receivedContext: any = null;
     manager.registerProfileScopedHandler('test-profile-channel', async (ctx, payload: any) => {
@@ -67,7 +69,7 @@ describe('Profile Foundation - ProfileIpcManager (Tasks 5.1, 5.2, 5.3, 5.4)', ()
     const handler = handleMap.get('test-profile-channel');
     expect(handler).toBeDefined();
 
-    const response = await handler!({ sender }, { message: 'hi' });
+    const response = await handler!({ sender, senderFrame: sender.mainFrame }, { message: 'hi' });
     expect(response.success).toBe(true);
     expect(receivedContext?.id).toBe(profileContext.id);
     expect(response.greeting).toBe('Hello, IPC User');
@@ -85,6 +87,28 @@ describe('Profile Foundation - ProfileIpcManager (Tasks 5.1, 5.2, 5.3, 5.4)', ()
     expect(response.success).toBe(false);
     expect(response.code).toBe('UNAUTHORIZED_PROFILE_SENDER');
     expect(response.error).toContain('Unauthorized profile sender');
+  });
+
+  it('does not return profile data after its owner sender is destroyed during an async handler', async () => {
+    const sender = makeMockSender(503);
+    const ownerWindow = { id: 503, webContents: sender, isDestroyed: () => false } as any;
+    windowContextRegistry.bindWindow(ownerWindow, profileContext);
+    let finish!: (value: unknown) => void;
+    manager.registerProfileScopedHandler('async-owner-check', async (_context, _payload, _event, isCurrent) => {
+      expect(isCurrent()).toBe(true);
+      return await new Promise((resolve) => { finish = resolve; });
+    });
+
+    const handler = handleMap.get('async-owner-check')!;
+    const pending = handler({ sender, senderFrame: sender.mainFrame }, {});
+    await Promise.resolve();
+    sender.destroy();
+    finish({ success: true, secret: 'private profile data' });
+
+    await expect(pending).resolves.toMatchObject({
+      success: false,
+      code: 'UNAUTHORIZED_PROFILE_SENDER',
+    });
   });
 
   it('registers and executes global IPC handler', async () => {

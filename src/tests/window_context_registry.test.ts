@@ -69,6 +69,21 @@ describe('Profile Foundation - WindowContextRegistry (Tasks 2.1 & 2.2)', () => {
 
     expect(reg.getContextForSender(win1.webContents)?.name).toBe('Profile 1');
     expect(reg.getContextForSender(win2.webContents)?.name).toBe('Profile 2');
+    expect(reg.getAllBrowserWindows()).toEqual([win1, win2]);
+  });
+
+  it('returns each registered shell once and excludes destroyed or unowned windows', () => {
+    const reg = new WindowContextRegistry();
+    const win1 = makeMockWindow(111);
+    const win2 = makeMockWindow(112);
+    const unowned = makeMockWindow(113);
+
+    reg.bindWindow(win1, context1);
+    reg.bindWindow(win2, context2);
+    win2.destroy();
+
+    expect(reg.getAllBrowserWindows()).toEqual([win1]);
+    expect(reg.getAllBrowserWindows()).not.toContain(unowned);
   });
 
   it('inherits owner profile context for child tab and popup WebContents', () => {
@@ -104,5 +119,17 @@ describe('Profile Foundation - WindowContextRegistry (Tasks 2.1 & 2.2)', () => {
 
     const unknown = makeMockWebContents(999);
     expect(reg.getContextForSender(unknown)).toBeUndefined();
+  });
+
+  it('clears window ownership and profile contexts together', () => {
+    const reg = new WindowContextRegistry();
+    const win = makeMockWindow(404);
+    reg.bindWindow(win, context1);
+
+    reg.clear();
+
+    expect(reg.getContextForWindow(win)).toBeUndefined();
+    expect(reg.getContextForSender(win.webContents)).toBeUndefined();
+    expect(reg.getWindowForSender(win.webContents)).toBeUndefined();
   });
 });

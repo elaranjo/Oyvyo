@@ -31,11 +31,18 @@ function isPrivateContext(context?: ProfileContext): boolean {
   );
 }
 
+function downloadBelongsToContext(record: DownloadItemRecord, context: ProfileContext): boolean {
+  return record.profileId === context.id &&
+    record.partition === context.partition &&
+    record.isPrivate === isPrivateContext(context);
+}
+
 export interface DownloadCoordinatorOptions {
   storageFactory?: ProfileStorageFactory;
   getDefaultDownloadDirectory?: (profileId: string) => Promise<{ downloadDirectory?: string; askEveryTime: boolean }>;
   onDownloadEvent?: (event: DownloadProgressEvent) => void;
   promptPrivateWindowCloseChoice?: (activeCount: number) => Promise<'cancel' | 'continue'>;
+  onPrivateDownloadsFinished?: (partition: string) => void;
 }
 
 interface ActiveDownloadRuntime {
@@ -53,17 +60,23 @@ export class DownloadCoordinator {
   private onDownloadEventCallback?: (event: DownloadProgressEvent) => void;
   private promptPrivateWindowCloseChoiceCallback?: (activeCount: number) => Promise<'cancel' | 'continue'>;
 
-  private attachedSessions: Set<Session> = new Set();
+  private attachedSessions = new Map<Session, (event: Electron.Event, item: DownloadItem, webContents: WebContents) => void>();
   private stores: Map<string, DownloadStore> = new Map();
   private activeRuntimes: Map<string, ActiveDownloadRuntime> = new Map();
   private inMemoryPrivateDownloads: Map<string, DownloadItemRecord> = new Map(); // id -> record
   private transientPrivateHosts: Set<string> = new Set(); // partition strings
+  private onPrivateDownloadsFinished?: (partition: string) => void;
 
   constructor(options: DownloadCoordinatorOptions = {}) {
     this.storageFactory = options.storageFactory;
     this.getDefaultDownloadDirectory = options.getDefaultDownloadDirectory;
     this.onDownloadEventCallback = options.onDownloadEvent;
     this.promptPrivateWindowCloseChoiceCallback = options.promptPrivateWindowCloseChoice;
+    this.onPrivateDownloadsFinished = options.onPrivateDownloadsFinished;
+  }
+
+  public setPrivateDownloadsFinishedCallback(callback: (partition: string) => void): void {
+    this.onPrivateDownloadsFinished = callback;
   }
 
   public setStorageFactory(factory: ProfileStorageFactory): void {
@@ -97,14 +110,17 @@ export class DownloadCoordinator {
 
   public attachToSession(sess: Session): void {
     if (this.attachedSessions.has(sess)) return;
-    this.attachedSessions.add(sess);
-
-    sess.on('will-download', (event, item, webContents) => {
+    const listener = (event: Electron.Event, item: DownloadItem, webContents: WebContents): void => {
       void this.handleWillDownload(event, item, webContents);
-    });
+    };
+    this.attachedSessions.set(sess, listener);
+    sess.on('will-download', listener);
   }
 
   public detachSession(sess: Session): void {
+    const listener = this.attachedSessions.get(sess);
+    if (!listener) return;
+    sess.removeListener('will-download', listener);
     this.attachedSessions.delete(sess);
   }
 
@@ -125,6 +141,10 @@ export class DownloadCoordinator {
     const context = windowContextRegistry.getContextForSender(webContents);
     const isPrivate = isPrivateContext(context);
     const profileId = context?.id || 'default';
+    if (isPrivate && context?.partition && this.transientPrivateHosts.has(context.partition)) {
+      item.cancel();
+      return;
+    }
 
     // Check danger
     const dangerType = evaluateDownloadDanger(rawUrl, sanitizedName, mimeType);
@@ -171,6 +191,7 @@ export class DownloadCoordinator {
     const record: DownloadItemRecord = {
       id: downloadId,
       profileId,
+      partition: context?.partition,
       isPrivate,
       url,
       origin,
@@ -320,7 +341,23 @@ export class DownloadCoordinator {
     }
   }
 
-  public async executeCommand(id: string, command: DownloadCommand, callerContext?: ProfileContext): Promise<{ success: boolean; error?: string }> {
+  public async executeCommand(id: string, command: DownloadCommand, callerContext: ProfileContext): Promise<{ success: boolean; error?: string }> {
+    if (!callerContext || typeof callerContext.id !== 'string' || typeof callerContext.partition !== 'string') {
+      return { success: false, error: 'Access denied: caller context is required' };
+    }
+
+    if (command === 'clear-history') {
+      if (isPrivateContext(callerContext)) {
+        for (const [downloadId, record] of this.inMemoryPrivateDownloads) {
+          if (downloadBelongsToContext(record, callerContext)) this.inMemoryPrivateDownloads.delete(downloadId);
+        }
+      } else {
+        const store = await this.getStoreForProfile(callerContext);
+        if (store) await store.clearDownloads();
+      }
+      return { success: true };
+    }
+
     const runtime = this.activeRuntimes.get(id);
     let record: DownloadItemRecord | null = runtime?.record || null;
 
@@ -338,7 +375,7 @@ export class DownloadCoordinator {
     }
 
     // Authorize caller context
-    if (callerContext && callerContext.id !== record.profileId) {
+    if (!downloadBelongsToContext(record, callerContext)) {
       return { success: false, error: 'Access denied: ProfileContext mismatch' };
     }
 
@@ -444,22 +481,15 @@ export class DownloadCoordinator {
         }
         return { success: true };
       }
-      case 'clear-history': {
-        this.inMemoryPrivateDownloads.clear();
-        if (callerContext && !isPrivateContext(callerContext)) {
-          const store = await this.getStoreForProfile(callerContext);
-          if (store) {
-            await store.clearDownloads();
-          }
-        }
-        return { success: true };
-      }
       default:
         return { success: false, error: `Unknown command: ${command}` };
     }
   }
 
   public async retryDownload(id: string, callerContext?: ProfileContext): Promise<{ success: boolean; newItem?: DownloadItemRecord; error?: string }> {
+    if (!callerContext || typeof callerContext.id !== 'string' || typeof callerContext.partition !== 'string') {
+      return { success: false, error: 'Access denied: caller context is required' };
+    }
     let priorRecord: DownloadItemRecord | null = null;
     const runtime = this.activeRuntimes.get(id);
     if (runtime) {
@@ -477,6 +507,10 @@ export class DownloadCoordinator {
       return { success: false, error: 'Prior download not found' };
     }
 
+    if (!downloadBelongsToContext(priorRecord, callerContext)) {
+      return { success: false, error: 'Access denied: ProfileContext mismatch' };
+    }
+
     if (!isTerminalDownloadState(priorRecord.state)) {
       return { success: false, error: 'Cannot retry non-terminal download' };
     }
@@ -489,6 +523,7 @@ export class DownloadCoordinator {
     const newRecord: DownloadItemRecord = {
       id: newId,
       profileId: priorRecord.profileId,
+      partition: priorRecord.partition,
       isPrivate: priorRecord.isPrivate,
       url,
       origin,
@@ -518,9 +553,13 @@ export class DownloadCoordinator {
     return { success: true, newItem: newRecord };
   }
 
-  public async queryDownloads(options: DownloadQueryOptions = {}, context?: ProfileContext): Promise<DownloadQueryResult> {
+  public async queryDownloads(context: ProfileContext, options: DownloadQueryOptions = {}): Promise<DownloadQueryResult> {
+    if (!context || typeof context.id !== 'string' || typeof context.partition !== 'string') {
+      return { items: [], totalCount: 0, hasMore: false };
+    }
     if (isPrivateContext(context)) {
-      let list = Array.from(this.inMemoryPrivateDownloads.values());
+      let list = Array.from(this.inMemoryPrivateDownloads.values())
+        .filter((item) => downloadBelongsToContext(item, context));
       if (options.search) {
         const q = options.search.toLowerCase();
         list = list.filter((it) => it.filename.toLowerCase().includes(q) || it.url.toLowerCase().includes(q));
@@ -545,7 +584,7 @@ export class DownloadCoordinator {
         // Include any active non-persisted downloads for this profile
         const activeItems = Array.from(this.activeRuntimes.values())
           .map((r) => r.record)
-          .filter((r) => r.profileId === context.id);
+          .filter((r) => !r.isPrivate && r.profileId === context.id && r.partition === context.partition);
 
         const mergedMap = new Map<string, DownloadItemRecord>();
         for (const item of result.items) {
@@ -569,11 +608,13 @@ export class DownloadCoordinator {
 
   public async handleLastPrivateWindowClosing(partition: string): Promise<'cancelled' | 'continued'> {
     const activePrivate = Array.from(this.activeRuntimes.values()).filter(
-      (r) => r.record.isPrivate && !isTerminalDownloadState(r.record.state)
+      (r) => r.record.isPrivate && r.record.partition === partition && !isTerminalDownloadState(r.record.state)
     );
 
     if (activePrivate.length === 0) {
-      this.inMemoryPrivateDownloads.clear();
+      for (const [id, record] of this.inMemoryPrivateDownloads) {
+        if (record.partition === partition) this.inMemoryPrivateDownloads.delete(id);
+      }
       return 'cancelled';
     }
 
@@ -588,7 +629,9 @@ export class DownloadCoordinator {
           runtime.downloadItem.cancel();
         }
       }
-      this.inMemoryPrivateDownloads.clear();
+      for (const [id, record] of this.inMemoryPrivateDownloads) {
+        if (record.partition === partition) this.inMemoryPrivateDownloads.delete(id);
+      }
       return 'cancelled';
     } else {
       this.transientPrivateHosts.add(partition);
@@ -598,13 +641,16 @@ export class DownloadCoordinator {
 
   private checkTransientHostTeardown(): void {
     if (this.transientPrivateHosts.size === 0) return;
-    const activePrivate = Array.from(this.activeRuntimes.values()).filter(
-      (r) => r.record.isPrivate && !isTerminalDownloadState(r.record.state)
-    );
-
-    if (activePrivate.length === 0) {
-      this.transientPrivateHosts.clear();
-      this.inMemoryPrivateDownloads.clear();
+    for (const partition of [...this.transientPrivateHosts]) {
+      const activePrivate = Array.from(this.activeRuntimes.values()).some(
+        (runtime) => runtime.record.isPrivate && runtime.record.partition === partition && !isTerminalDownloadState(runtime.record.state)
+      );
+      if (activePrivate) continue;
+      this.transientPrivateHosts.delete(partition);
+      for (const [id, record] of this.inMemoryPrivateDownloads) {
+        if (record.partition === partition) this.inMemoryPrivateDownloads.delete(id);
+      }
+      this.onPrivateDownloadsFinished?.(partition);
     }
   }
 

@@ -64,7 +64,7 @@ describe('End-to-End Download Gate and Private Lifecycle (Group 6 & Group 7)', (
       });
 
       // Query initial private items
-      const queryBefore = await coordinator.queryDownloads({}, privateContext);
+      const queryBefore = await coordinator.queryDownloads(privateContext);
       expect(queryBefore.totalCount).toBe(0);
 
       // There is no active download to prompt about; private state is discarded.
@@ -88,6 +88,74 @@ describe('End-to-End Download Gate and Private Lifecycle (Group 6 & Group 7)', (
 
       // Private file on disk remains intact
       expect(fs.existsSync(completedPrivateFile)).toBe(true);
+    });
+
+    it('scopes private download history and clear commands to the exact profile partition', async () => {
+      const coordinator = new DownloadCoordinator({ storageFactory });
+      const privateForMainProfile = createProfileContext(
+        {
+          id: persistentProfile.id,
+          name: 'Main User Private Window',
+          status: 'active',
+          schemaVersion: 1,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+        'transient:main-private',
+        false
+      );
+      const privateForOtherProfile = createProfileContext(
+        {
+          id: 'profile-other-user',
+          name: 'Other User Private Window',
+          status: 'active',
+          schemaVersion: 1,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+        'transient:other-private',
+        false
+      );
+      const privateDownloads = (coordinator as any).inMemoryPrivateDownloads as Map<string, any>;
+      const record = (id: string, owner: typeof privateForMainProfile) => ({
+        id,
+        profileId: owner.id,
+        partition: owner.partition,
+        isPrivate: true,
+        url: `https://fixture.test/${id}`,
+        origin: 'https://fixture.test',
+        filename: `${id}.txt`,
+        savePath: path.join(tmpDir, `${id}.txt`),
+        totalBytes: 1,
+        receivedBytes: 1,
+        state: 'completed',
+        dangerType: 'safe',
+        startTime: Date.now(),
+        paused: false,
+        canResume: false,
+      });
+      privateDownloads.set('private-main-download', record('private-main-download', privateForMainProfile));
+      privateDownloads.set('private-other-download', record('private-other-download', privateForOtherProfile));
+
+      const mainQuery = await coordinator.queryDownloads(privateForMainProfile);
+      const otherQuery = await coordinator.queryDownloads(privateForOtherProfile);
+      const persistentQuery = await coordinator.queryDownloads(persistentProfile);
+      expect(mainQuery.items.map((item) => item.id)).toEqual(['private-main-download']);
+      expect(otherQuery.items.map((item) => item.id)).toEqual(['private-other-download']);
+      expect(persistentQuery.items).toEqual([]);
+
+      const crossPartitionRemove = await coordinator.executeCommand('private-other-download', 'remove-history', privateForMainProfile);
+      expect(crossPartitionRemove).toMatchObject({ success: false, error: 'Access denied: ProfileContext mismatch' });
+      expect(privateDownloads.has('private-other-download')).toBe(true);
+      const crossPartitionRetry = await coordinator.retryDownload('private-other-download', privateForMainProfile);
+      expect(crossPartitionRetry).toMatchObject({ success: false, error: 'Access denied: ProfileContext mismatch' });
+      expect(privateDownloads.has('private-other-download')).toBe(true);
+
+      await coordinator.executeCommand('all', 'clear-history', persistentProfile);
+      expect(privateDownloads.size).toBe(2);
+      await coordinator.executeCommand('all', 'clear-history', privateForMainProfile);
+      expect(privateDownloads.has('private-main-download')).toBe(false);
+      expect(privateDownloads.has('private-other-download')).toBe(true);
     });
   });
 

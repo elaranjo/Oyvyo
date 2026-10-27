@@ -1,4 +1,4 @@
-import { WebContentsView, session } from 'electron';
+import { WebContentsView, session, type Session } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { t } from '../i18n/i18n';
 import { settingsCache } from './settings';
@@ -9,6 +9,7 @@ import {
 import type { ProfileContext } from '../profiles/schemas';
 import { windowContextRegistry } from '../profiles/window_context_registry';
 import { isGoogleAuthUrl, isProtectedAuthUrl } from '../security/protected_auth';
+import { sanitizeUrlForLog } from '../security/log_redaction';
 import type {
   CommandExecutionSummary,
   PlanStep,
@@ -169,13 +170,15 @@ export function updateTabSnapshot(tab: BrowserTab): NavigationSnapshot {
 
 export const DEFAULT_TOOLBAR_HEIGHT = 124;
 let currentToolbarHeight = DEFAULT_TOOLBAR_HEIGHT;
+const toolbarHeightByWindow = new Map<string, number>();
 
-export function getToolbarHeight(): number {
-  return currentToolbarHeight;
+export function getToolbarHeight(windowId?: string): number {
+  return windowId ? toolbarHeightByWindow.get(windowId) ?? currentToolbarHeight : currentToolbarHeight;
 }
 
-export function setToolbarHeight(height: number): void {
-  currentToolbarHeight = height;
+export function setToolbarHeight(height: number, windowId?: string): void {
+  if (windowId) toolbarHeightByWindow.set(windowId, height);
+  else currentToolbarHeight = height;
 }
 
 export const TOOLBAR_HEIGHT = DEFAULT_TOOLBAR_HEIGHT; // Tab bar + Bookmark bar + Toolbar + borders
@@ -190,6 +193,7 @@ export interface TabsRuntime {
   getBrowserManager?: () => any;
   getHistoryService?: () => any;
   getSessionCoordinator?: () => any;
+  getBrowserSession?: (partition?: string) => Session;
   openTabInNewWindow?: (tab: BrowserTab, context: ProfileContext) => Promise<boolean> | boolean;
 }
 
@@ -274,32 +278,32 @@ export function goToTabHistoryIndex(index: number, tabId?: string): boolean {
   const wc = tab.view.webContents as any;
   if (wc.navigationHistory && typeof wc.navigationHistory.goToIndex === 'function') {
     wc.navigationHistory.goToIndex(index);
-    notifyNavigationState();
+    notifyNavigationState(targetId);
     return true;
   } else if (typeof wc.goToIndex === 'function') {
     wc.goToIndex(index);
-    notifyNavigationState();
+    notifyNavigationState(targetId);
     return true;
   } else if (typeof wc.goToOffset === 'function') {
     const currentIdx = typeof wc.getActiveIndex === 'function' ? wc.getActiveIndex() : 0;
     wc.goToOffset(index - currentIdx);
-    notifyNavigationState();
+    notifyNavigationState(targetId);
     return true;
   }
   return false;
 }
 
-export function notifyNavigationState(): void {
-  const win = getMainWindow();
+export function notifyNavigationState(tabId?: string): void {
+  const targetTabId = tabId ?? activeTabId ?? undefined;
+  const scopedTab = targetTabId ? browserTabs.get(targetTabId) : undefined;
+  if (targetTabId && !scopedTab) return;
+  const win = scopedTab ? getWindowRefForTab(scopedTab.id) : getMainWindow();
   if (win && !win.isDestroyed()) {
-    const state = getTabNavigationState();
+    const state = getTabNavigationState(scopedTab?.id);
     win.webContents.send('navigation-state-changed', state);
-    if (activeTabId) {
-      const activeTab = browserTabs.get(activeTabId);
-      if (activeTab) {
-        const snap = activeTab.snapshot || updateTabSnapshot(activeTab);
-        win.webContents.send('navigation:snapshot-changed', snap);
-      }
+    if (scopedTab) {
+      const snap = scopedTab.snapshot || updateTabSnapshot(scopedTab);
+      win.webContents.send('navigation:snapshot-changed', snap);
     }
   }
 }
@@ -309,13 +313,32 @@ export function getMainWindow(): BrowserWindow | null {
 }
 
 export function getMainWindowRef(tabId?: string): BrowserWindow | null {
-  const windowId = tabId ? browserTabs.get(tabId)?.windowId : undefined;
-  return (windowId && tabsRuntime.getWindowById?.(windowId)) || getMainWindow();
+  return tabId ? getWindowRefForTab(tabId) : getMainWindow();
+}
+
+/** Resolves the live owning window without falling back to another profile's main window. */
+export function getWindowRefForTab(tabId: string): BrowserWindow | null {
+  const tab = browserTabs.get(tabId);
+  if (!tab || typeof tab.windowId !== 'string') return null;
+  const mainWindow = getMainWindow();
+  const owner = tabsRuntime.getWindowById?.(tab.windowId)
+    ?? (getTabWindowId(mainWindow) === tab.windowId ? mainWindow : null);
+  if (!owner || owner.isDestroyed()) return null;
+  const tabContext = tab.view?.webContents ? windowContextRegistry.getContextForSender(tab.view.webContents) : undefined;
+  const ownerContext = windowContextRegistry.getContextForWindow(owner);
+  if (!tabContext || !ownerContext || tabContext.id !== ownerContext.id || tabContext.partition !== ownerContext.partition) return null;
+  return owner;
+}
+
+function sendTabOperationError(tabId: string, details: Record<string, unknown>): void {
+  const owner = getWindowRefForTab(tabId);
+  if (owner && !owner.isDestroyed()) owner.webContents.send('tab-operation-error', { tabId, ...details });
 }
 
 const browserTabs: Map<string, BrowserTab> = new Map();
 let activeTabId: string | null = null;
 let currentPanelWidth = 0;
+const panelWidthByWindow = new Map<string, number>();
 const lastPublishedDomainSnapshots = new Map<string, TabDomainSnapshot>();
 export const tabDomain = new TabDomain();
 const tabCdpCoordinator = new TabCdpCoordinator();
@@ -330,28 +353,33 @@ export interface TabPreferences {
   cycleByRecentlyUsed: boolean;
   maxRecentlyClosed: number;
 }
-let tabPreferences: TabPreferences = {
+const defaultTabPreferences: TabPreferences = {
   lastTabPolicy: 'new-tab',
   openLinksInBackground: false,
   cycleByRecentlyUsed: false,
   maxRecentlyClosed: 50,
 };
+const tabPreferencesByProfile = new Map<string, TabPreferences>();
 
-export function getTabPreferences(): TabPreferences {
-  return { ...tabPreferences };
+export function getTabPreferences(profileId = 'default'): TabPreferences {
+  return { ...(tabPreferencesByProfile.get(profileId) ?? defaultTabPreferences) };
 }
 
-export function setTabPreferences(updates: Partial<TabPreferences>): TabPreferences {
-  tabPreferences = {
-    ...tabPreferences,
+export function setTabPreferences(updates: Partial<TabPreferences>, profileId = 'default'): TabPreferences {
+  const current = getTabPreferences(profileId);
+  const next: TabPreferences = {
+    ...current,
     ...updates,
-    lastTabPolicy: updates.lastTabPolicy === 'close-window' ? 'close-window' : updates.lastTabPolicy === 'new-tab' ? 'new-tab' : tabPreferences.lastTabPolicy,
-    openLinksInBackground: updates.openLinksInBackground ?? tabPreferences.openLinksInBackground,
-    cycleByRecentlyUsed: updates.cycleByRecentlyUsed ?? tabPreferences.cycleByRecentlyUsed,
-    maxRecentlyClosed: Number.isSafeInteger(updates.maxRecentlyClosed) ? Math.max(0, Math.min(500, updates.maxRecentlyClosed as number)) : tabPreferences.maxRecentlyClosed,
+    lastTabPolicy: updates.lastTabPolicy === 'close-window' ? 'close-window' : updates.lastTabPolicy === 'new-tab' ? 'new-tab' : current.lastTabPolicy,
+    openLinksInBackground: updates.openLinksInBackground ?? current.openLinksInBackground,
+    cycleByRecentlyUsed: updates.cycleByRecentlyUsed ?? current.cycleByRecentlyUsed,
+    maxRecentlyClosed: Number.isSafeInteger(updates.maxRecentlyClosed) ? Math.max(0, Math.min(500, updates.maxRecentlyClosed as number)) : current.maxRecentlyClosed,
   };
-  tabDomain.setClosingPolicy(ensureTabDomainWindow(), tabPreferences.lastTabPolicy);
-  return getTabPreferences();
+  tabPreferencesByProfile.set(profileId, next);
+  for (const window of tabDomain.snapshot(profileId).windows) {
+    tabDomain.setClosingPolicy(window.id, next.lastTabPolicy);
+  }
+  return { ...next };
 }
 
 function getTabWindowId(mainWindow = getMainWindow()): string {
@@ -441,9 +469,8 @@ export function transferTabToWindow(tabId: string, targetWindowId: string, expec
   const targetWindow = tabsRuntime.getWindowById?.(targetWindowId);
   if (!tab || !targetWindow || targetWindow.isDestroyed()) return false;
   if (tab.pendingSensitiveAction) {
-    getMainWindow()?.webContents.send('tab-operation-error', {
+    sendTabOperationError(tabId, {
       code: 'SENSITIVE_ACTION_PENDING',
-      tabId,
       message: tab.pendingSensitiveAction.reason || 'A aba aguarda uma decisão antes de ser movida.',
     });
     return false;
@@ -506,18 +533,16 @@ export async function openTabInNewWindow(tabId: string): Promise<boolean> {
   const tab = browserTabs.get(tabId);
   if (!tab) return false;
   if (tab.pendingSensitiveAction) {
-    getMainWindow()?.webContents.send('tab-operation-error', {
+    sendTabOperationError(tabId, {
       code: 'SENSITIVE_ACTION_PENDING',
-      tabId,
       message: tab.pendingSensitiveAction.reason || 'A aba aguarda uma decisão antes de ser movida.',
     });
     return false;
   }
   const context = windowContextRegistry.getContextForSender(tab.view.webContents);
   if (!context || !tabsRuntime.openTabInNewWindow) {
-    getMainWindow()?.webContents.send('tab-operation-error', {
+    sendTabOperationError(tabId, {
       code: 'WINDOW_UNAVAILABLE',
-      tabId,
       message: 'Nenhuma fábrica de janelas está disponível para mover esta aba.',
     });
     return false;
@@ -586,6 +611,7 @@ export function notifySessionChanged(): void {
     const ownerWindow = tabsRuntime.getWindowById?.(windowId) ?? (windowId === mainWindowId ? mainWindow : null);
     const ownerContext = ownerWindow ? windowContextRegistry.getContextForWindow(ownerWindow) : undefined;
     const context = ownerContext ?? (windowId === mainWindowId ? mainContext : undefined);
+    if (context?.partition.startsWith('private:')) continue;
     if (!context) continue;
     // Runtime metadata is never allowed to override the trusted window
     // context. A mismatched record is omitted rather than persisted under the
@@ -649,8 +675,12 @@ export function getClosedTabsHistory(): ClosedTabInfo[] {
   return closedTabsHistory;
 }
 
-export function reorderTabs(orderedIds: string[]): boolean {
-  const windowId = ensureTabDomainWindow();
+export function reorderTabs(orderedIds: string[], requestedWindowId?: string): boolean {
+  const requestedWindow = requestedWindowId
+    ? tabsRuntime.getWindowById?.(requestedWindowId) ?? (requestedWindowId === getTabWindowId() ? getMainWindow() : null)
+    : getMainWindow();
+  if (!requestedWindow || requestedWindow.isDestroyed()) return false;
+  const windowId = ensureTabDomainWindow(requestedWindow);
   const currentIds = orderedTabIdsForWindow(windowId);
   const requested = [...new Set(orderedIds)];
   if (requested.some((id) => !currentIds.includes(id))) return false;
@@ -685,24 +715,30 @@ export function notifyTabsList(): void {
   const mainWindow = getMainWindow();
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const mainContext = windowContextRegistry.getContextForWindow(mainWindow);
-  const targetWindows = mainContext
-    ? windowContextRegistry.getBrowserWindowsForProfile(mainContext.id)
-    : [];
+  // A shell can belong to any active profile. Publish a per-window projection
+  // to every registered owner instead of limiting events to the primary
+  // window's profile; each projection below is still filtered by its exact
+  // profile, partition, and window ID.
+  const targetWindows = windowContextRegistry.getAllBrowserWindows();
   if (!targetWindows.some((window) => window === mainWindow)) targetWindows.push(mainWindow);
 
   for (const targetWindow of targetWindows) {
     if (targetWindow.isDestroyed()) continue;
-    const context = windowContextRegistry.getContextForWindow(targetWindow) ?? mainContext;
+    const context = windowContextRegistry.getContextForWindow(targetWindow);
+    // Preserve the primary-window startup fallback for legacy/test paths, but
+    // never send another unregistered window a projection from the primary.
+    if (!context && targetWindow !== mainWindow) continue;
+    const effectiveContext = context ?? mainContext;
     const windowId = getTabWindowId(targetWindow);
-    const profileSnapshot = context ? getTabDomainSnapshot(context.id, context.partition) : undefined;
+    const profileSnapshot = effectiveContext ? getTabDomainSnapshot(effectiveContext.id, effectiveContext.partition) : undefined;
     const currentDomainSnapshot: TabDomainSnapshot = profileSnapshot
       ? { ...profileSnapshot, windows: profileSnapshot.windows.filter((window) => window.id === windowId) }
       : { schemaVersion: 1, revision: 0, windows: [] };
     const previousSnapshot = lastPublishedDomainSnapshots.get(windowId);
     const delta = diffTabSnapshots(previousSnapshot, currentDomainSnapshot);
     lastPublishedDomainSnapshots.set(windowId, currentDomainSnapshot);
-    const visibleTabs = context
-      ? getTabsForContext(context.id, context.partition, windowId)
+    const visibleTabs = effectiveContext
+      ? getTabsForContext(effectiveContext.id, effectiveContext.partition, windowId)
       : [...browserTabs.values()].filter((tab) => (tab.windowId ?? windowId) === windowId);
     const runtimeById = new Map(visibleTabs.map((tab) => [tab.id, tab]));
     const orderedIds = currentDomainSnapshot.windows.flatMap((window) => window.orderedTabIds);
@@ -728,7 +764,7 @@ export function notifyTabsList(): void {
         snapshot: snap,
       };
     });
-    const activeId = context
+    const activeId = effectiveContext
       ? (currentDomainSnapshot.windows[0]?.activeTabId ?? getActiveTabIdForWindow(windowId))
       : getActiveTabId();
     targetWindow.webContents.send('tabs-list', { tabs, activeTabId: activeId });
@@ -900,7 +936,8 @@ export function handleTabKeyboardShortcut(input: {
     (isMac && input.meta && input.shift && (key === ']' || key === '}')) ||
     (input.control && (key === 'pagedown' || input.code === 'PageDown'))
   ) {
-    return switchNextTab(getTabPreferences().cycleByRecentlyUsed, requestedWindowId);
+    const profileId = requestedWindowId ? tabDomain.getWindow(requestedWindowId)?.profileId : undefined;
+    return switchNextTab(getTabPreferences(profileId).cycleByRecentlyUsed, requestedWindowId);
   }
 
   // 5. Ctrl+Shift+Tab or Cmd+Option+Left / Cmd+Shift+[ -> Previous Tab
@@ -910,7 +947,8 @@ export function handleTabKeyboardShortcut(input: {
     (isMac && input.meta && input.shift && (key === '[' || key === '{')) ||
     (input.control && (key === 'pageup' || input.code === 'PageUp'))
   ) {
-    return switchPreviousTab(getTabPreferences().cycleByRecentlyUsed, requestedWindowId);
+    const profileId = requestedWindowId ? tabDomain.getWindow(requestedWindowId)?.profileId : undefined;
+    return switchPreviousTab(getTabPreferences(profileId).cycleByRecentlyUsed, requestedWindowId);
   }
 
   // 6. Cmd+1..9 / Ctrl+1..9 -> Switch to Tab index (1 to 9)
@@ -1047,7 +1085,7 @@ export function suspendInactiveTabs(activeId?: string): number {
         if (typeof (wc as any).discard === 'function') {
           (wc as any).discard();
           discardedCount++;
-          console.log(`[TabSleeper] 💤 Aba inativa suspensa (${id}: ${tab.url})`);
+          console.log(`[TabSleeper] 💤 Aba inativa suspensa (${id}: ${sanitizeUrlForLog(tab.url, { privateContext: tab.partition?.startsWith('private:') })})`);
         }
       } catch (err) {
         console.warn(`[TabSleeper] Erro ao suspender aba ${id}:`, err);
@@ -1083,8 +1121,8 @@ export function getTabsForContext(profileId: string, partition: string, windowId
   );
 }
 
-export function getPanelWidth(): number {
-  return currentPanelWidth;
+export function getPanelWidth(windowId?: string): number {
+  return windowId ? panelWidthByWindow.get(windowId) ?? currentPanelWidth : currentPanelWidth;
 }
 
 interface WindowOverlayState {
@@ -1237,17 +1275,17 @@ export function setCanvasBounds(bounds: { x: number; y: number; width: number; h
     width: Math.round(bounds.width),
     height: Math.round(bounds.height),
   });
-  updateAllTabsBounds();
+  updateAllTabsBounds(windowId);
   return true;
 }
 
-export function updateAllTabsBounds(): void {
+export function updateAllTabsBounds(targetWindowId?: string): void {
   const mainWindow = getMainWindow();
   if (!mainWindow || mainWindow.isDestroyed()) return;
-  const th = getToolbarHeight();
   const boundsByWindow = new Map<number, { x: number; y: number; width: number; height: number }>();
   const getBounds = (owner: BrowserWindow): { x: number; y: number; width: number; height: number } => {
     const ownerWindowId = getTabWindowId(owner);
+    const th = getToolbarHeight(ownerWindowId);
     const overlayState = overlayStatesByWindow.get(ownerWindowId);
     if (overlayState?.hidden && overlayState.active.size > 0) return { x: 0, y: th, width: 0, height: 0 };
     const canvas = canvasBoundsByWindow.get(ownerWindowId);
@@ -1265,6 +1303,7 @@ export function updateAllTabsBounds(): void {
     return { x: 0, y: th, width: 0, height: 0 };
   };
   for (const tab of browserTabs.values()) {
+    if (targetWindowId && tab.windowId !== targetWindowId) continue;
     try {
       if (tab.view && !tab.view.webContents.isDestroyed()) {
         const owner = tab.windowId
@@ -1285,9 +1324,10 @@ export function updateAllTabsBounds(): void {
 
 }
 
-export function setPanelWidth(width: number): void {
-  currentPanelWidth = width;
-  updateAllTabsBounds();
+export function setPanelWidth(width: number, windowId?: string): void {
+  if (windowId) panelWidthByWindow.set(windowId, width);
+  else currentPanelWidth = width;
+  updateAllTabsBounds(windowId);
 }
 
 export function getActiveTab(): BrowserTab | null {
@@ -1403,7 +1443,7 @@ export const IMMUNIZE_WINDOW_SCRIPT = `
   } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
 `;
 
-export function immunizeWebContents(webContents: any, initialUrl?: string): void {
+export function immunizeWebContents(webContents: any, initialUrl?: string, ownerWindow?: BrowserWindow): void {
   if (!webContents || typeof webContents.on !== 'function') return;
 
   let protectedNavigation = isProtectedAuthUrl(initialUrl);
@@ -1414,7 +1454,7 @@ export function immunizeWebContents(webContents: any, initialUrl?: string): void
         event.preventDefault();
       }
       try {
-        const win = getMainWindow();
+        const win = ownerWindow ?? getMainWindow();
         if (win && !win.isDestroyed()) {
           win.setFullScreen(false);
         }
@@ -1563,7 +1603,16 @@ export function createTab(
       return '';
     }
   }
-  const browserSession = partition ? session.fromPartition(partition) : session.defaultSession;
+  // Named partitions must pass through the main-process session registry so
+  // permission, cookie, and download handlers are installed before the first
+  // WebContents is created. Falling back to session.fromPartition here would
+  // silently create an ungoverned profile when runtime wiring is incomplete.
+  if (partition && !tabsRuntime.getBrowserSession) {
+    throw new Error('A registered browser-session factory is required for named partitions.');
+  }
+  const browserSession = tabsRuntime.getBrowserSession
+    ? tabsRuntime.getBrowserSession(partition)
+    : session.defaultSession;
   // Keep Electron's native user agent consistent across each profile. Some
   // sign-in providers reject an Electron runtime presenting a Chrome-only UA.
   internalPageRegistry.initializeProtocolHandler(browserSession);
@@ -1632,7 +1681,7 @@ export function createTab(
     if (context) {
       windowContextRegistry.bindWebContents(childWindow.webContents, context);
     }
-    immunizeWebContents(childWindow.webContents, initialUrl);
+    immunizeWebContents(childWindow.webContents, initialUrl, targetWindow);
     childWindow.once('closed', () => {
       popups.delete(childWindow);
     });
@@ -1650,7 +1699,7 @@ export function createTab(
 
     childWindow.webContents.setWindowOpenHandler((childDetails) => {
       if (isGoogleAuthUrl(childDetails.url)) {
-        console.log('[Tab] Opening nested Google authentication in a full browser tab:', childDetails.url);
+        console.log('[Tab] Opening nested Google authentication in a full browser tab:', sanitizeUrlForLog(childDetails.url, { privateContext: partition?.startsWith('private:') }));
         return openGoogleAuthInTab(childDetails);
       }
       if (isPopupRequest(childDetails)) {
@@ -1665,7 +1714,7 @@ export function createTab(
           }),
         };
       }
-      const activation = getTabPreferences().openLinksInBackground ? 'background' : 'foreground';
+      const activation = getTabPreferences(tab.profileId).openLinksInBackground ? 'background' : 'foreground';
       const previous = getActiveTabId();
       const newTabId = createTab(childDetails.url, context, {
         openerTabId: tabId,
@@ -1687,12 +1736,12 @@ export function createTab(
       // Google explicitly disallows OAuth in embedded/popup user agents.  A
       // normal tab keeps the verified origin and security indicator visible
       // while retaining the profile partition's cookies.
-      console.log('[Tab] Opening Google authentication in a full browser tab:', details.url);
+      console.log('[Tab] Opening Google authentication in a full browser tab:', sanitizeUrlForLog(details.url, { privateContext: partition?.startsWith('private:') }));
       return openGoogleAuthInTab(details);
     }
     if (isPopupRequest(details)) {
       // eslint-disable-next-line no-console
-      console.log('[Tab] Allowing popup window for:', details.url);
+      console.log('[Tab] Allowing popup window for:', sanitizeUrlForLog(details.url, { privateContext: partition?.startsWith('private:') }));
       const parsed = parseWindowFeatures(details.features);
       return {
         action: 'allow',
@@ -1706,8 +1755,8 @@ export function createTab(
     }
 
     // eslint-disable-next-line no-console
-    console.log('[Tab] Intercepted new window request (opening as tab):', details.url);
-    const activation = getTabPreferences().openLinksInBackground ? 'background' : 'foreground';
+    console.log('[Tab] Intercepted new window request (opening as tab):', sanitizeUrlForLog(details.url, { privateContext: partition?.startsWith('private:') }));
+    const activation = getTabPreferences(tab.profileId).openLinksInBackground ? 'background' : 'foreground';
     const previous = getActiveTabId();
     const newTabId = createTab(details.url, context, {
       openerTabId: tabId,
@@ -1724,12 +1773,12 @@ export function createTab(
 
   view.webContents.on('did-create-window', (childWindow, createDetails) => {
     // eslint-disable-next-line no-console
-    console.log('[Tab] Child popup window created for URL:', (createDetails as any)?.url);
+    console.log('[Tab] Child popup window created for URL:', sanitizeUrlForLog((createDetails as any)?.url, { privateContext: partition?.startsWith('private:') }));
     registerChildPopup(childWindow, (createDetails as any)?.url);
   });
 
   // Ensure newly created tab immediately respects the current canvas bounds or fallback
-  const th = getToolbarHeight();
+  const th = getToolbarHeight(windowId);
   const initialCanvasBounds = canvasBoundsByWindow.get(windowId);
   const initialBounds = initialCanvasBounds && initialCanvasBounds.width > 0 && initialCanvasBounds.height > 0
     ? {
@@ -1751,7 +1800,7 @@ export function createTab(
     tab.isLoading = true;
     syncTabDomain(tab);
     updateTabSnapshot(tab);
-    const win = getMainWindow();
+    const win = targetWindow;
     if (win && !win.isDestroyed()) {
       win.webContents.send('tab-loading', { tabId, isLoading: true });
     }
@@ -1771,8 +1820,8 @@ export function createTab(
       tab.isLoading = true;
       updateTabSnapshot(tab);
       syncTabDomain(tab);
-      if (activeTabId === tabId) {
-        notifyNavigationState();
+      if (getActiveTabIdForWindow(windowId) === tabId) {
+        notifyNavigationState(tabId);
       }
       if (isProtectedAuthUrl(navUrl)) {
         const bm = tabsRuntime.getBrowserManager?.();
@@ -1793,7 +1842,7 @@ export function createTab(
       recordTabInteraction(tabId, 'human');
     }
     if (input.type === 'mouseDown') {
-      getMainWindowRef(tabId)?.webContents.send('browser:close-command-bar');
+      if (!targetWindow.isDestroyed()) targetWindow.webContents.send('browser:close-command-bar');
     }
   });
 
@@ -1802,16 +1851,21 @@ export function createTab(
   // trusted explicit confirmation) acknowledged it.  Never publish a closed
   // tab until Chromium accepted the close attempt.
   view.webContents.on('will-prevent-unload', (event: any) => {
+    if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
+      console.info('[Tab] will-prevent-unload event', { tabId });
+    }
     if (tab.beforeUnloadAllowOnce) {
       tab.beforeUnloadAllowOnce = false;
       tab.beforeUnloadPending = false;
-      if (event && typeof event === 'object') event.returnValue = true;
+      // Electron documents preventDefault() as the way to honor this explicit
+      // close confirmation and allow the page to unload without a native modal.
+      if (event && typeof event.preventDefault === 'function') event.preventDefault();
       return;
     }
     tab.beforeUnloadPending = true;
     beforeUnloadCoordinator.markPending(tabId);
     if (event && typeof event.preventDefault === 'function') event.preventDefault();
-    const win = getMainWindow();
+    const win = targetWindow;
     if (win && !win.isDestroyed()) {
       win.webContents.send('tab-operation-error', {
         code: 'BEFOREUNLOAD_CONFIRMATION_REQUIRED',
@@ -1822,18 +1876,18 @@ export function createTab(
   });
 
   // Impedir terminantemente que scripts da página web redimensionem ou maximizem a janela do navegador
-  immunizeWebContents(view.webContents, url);
+  immunizeWebContents(view.webContents, url, targetWindow);
 
   view.webContents.on('did-stop-loading', () => {
     tab.isLoading = false;
     syncTabDomain(tab);
     updateTabSnapshot(tab);
-    const win = getMainWindow();
+    const win = targetWindow;
     if (win && !win.isDestroyed()) {
       win.webContents.send('tab-loading', { tabId, isLoading: false });
     }
-    if (activeTabId === tabId) {
-      notifyNavigationState();
+    if (getActiveTabIdForWindow(windowId) === tabId) {
+      notifyNavigationState(tabId);
     }
     if (typeof view.webContents.capturePage === 'function' && !view.webContents.isDestroyed()) {
       view.webContents
@@ -1841,7 +1895,7 @@ export function createTab(
         .then((image) => {
           if (image && typeof image.isEmpty === 'function' && !image.isEmpty()) {
             tab.previewDataUrl = image.toDataURL();
-            if (isOverlayActive() && activeTabId === tabId && win && !win.isDestroyed()) {
+            if (isOverlayActive(windowId) && getActiveTabIdForWindow(windowId) === tabId && win && !win.isDestroyed()) {
               win.webContents.send('tab-preview-updated', {
                 tabId,
                 dataUrl: tab.previewDataUrl,
@@ -1861,12 +1915,12 @@ export function createTab(
       updateTabSnapshot(tab);
       syncTabDomain(tab);
     }
-    const win = getMainWindow();
+    const win = targetWindow;
     if (win && !win.isDestroyed()) {
       win.webContents.send('tab-loading', { tabId, isLoading: false });
     }
-    if (activeTabId === tabId) {
-      notifyNavigationState();
+    if (getActiveTabIdForWindow(windowId) === tabId) {
+      notifyNavigationState(tabId);
     }
   });
 
@@ -1875,22 +1929,24 @@ export function createTab(
     // Intentional closes are reconciled by closeTab after the runtime effect;
     // an unexpected destruction must remove the dead owner immediately.
     if (tab.closing) return;
-    const wasActive = activeTabId === tabId;
     const windowId = tab.windowId ?? getTabWindowId();
+    const wasActive = getActiveTabIdForWindow(windowId) === tabId;
     void tabCdpCoordinator.detach(tabsRuntime.getBrowserManager?.(), tabId).catch(() => {});
     const domainResult = tabDomain.removeTab(tabId, true);
     browserTabs.delete(tabId);
     tabInteractions.delete(tabId);
-    if (wasActive) activeTabId = null;
+    if (wasActive && activeTabId === tabId) activeTabId = null;
     const survivor = tabDomain.getWindow(windowId)?.activeTabId;
     if (wasActive && survivor && browserTabs.has(survivor)) switchToTab(survivor);
-    getMainWindow()?.webContents.send('tab-operation-error', {
-      code: 'TARGET_DESTROYED',
-      tabId,
-      message: 'O destino da aba foi destruído; selecione outra aba para reconectar o agente.',
-      snapshot: getTabDomainSnapshot(tab.profileId, tab.partition),
-      reconciled: domainResult.success,
-    });
+    if (!targetWindow.isDestroyed()) {
+      targetWindow.webContents.send('tab-operation-error', {
+        code: 'TARGET_DESTROYED',
+        tabId,
+        message: 'O destino da aba foi destruído; selecione outra aba para reconectar o agente.',
+        snapshot: getTabDomainSnapshot(tab.profileId, tab.partition),
+        reconciled: domainResult.success,
+      });
+    }
     notifyTabsList();
     notifySessionChanged();
   });
@@ -1905,8 +1961,8 @@ export function createTab(
         host: parsed.host,
       };
       updateTabSnapshot(tab);
-      if (activeTabId === tabId) {
-        notifyNavigationState();
+      if (getActiveTabIdForWindow(windowId) === tabId) {
+        notifyNavigationState(tabId);
       }
     } catch {
       // ignore
@@ -1927,8 +1983,8 @@ export function createTab(
       const bm = tabsRuntime.getBrowserManager?.();
       void bm?.detachFromTab?.(tabId);
     }
-    const win = getMainWindow();
-    if (win && activeTabId === tabId) {
+    const win = targetWindow;
+    if (win && getActiveTabIdForWindow(windowId) === tabId) {
       win.webContents.send('tab-updated', {
         id: tabId,
         url,
@@ -1938,13 +1994,13 @@ export function createTab(
         groupId: tab.groupId,
         snapshot: tab.snapshot,
       });
-      notifyNavigationState();
+      notifyNavigationState(tabId);
     }
 
     const hs = tabsRuntime.getHistoryService?.();
-    if (hs) {
+    if (hs && context) {
       hs.handleNavigation({
-        webContents: view.webContents,
+        context,
         url,
         isMainFrame: true,
         title: tab.title,
@@ -1966,8 +2022,8 @@ export function createTab(
       const bm = tabsRuntime.getBrowserManager?.();
       void bm?.detachFromTab?.(tabId);
     }
-    const win = getMainWindow();
-    if (win && activeTabId === tabId) {
+    const win = targetWindow;
+    if (win && getActiveTabIdForWindow(windowId) === tabId) {
       win.webContents.send('tab-updated', {
         id: tabId,
         url,
@@ -1977,13 +2033,13 @@ export function createTab(
         groupId: tab.groupId,
         snapshot: tab.snapshot,
       });
-      notifyNavigationState();
+      notifyNavigationState(tabId);
     }
 
     const hs = tabsRuntime.getHistoryService?.();
-    if (hs) {
+    if (hs && context) {
       hs.handleNavigation({
-        webContents: view.webContents,
+        context,
         url,
         isMainFrame: true,
         title: tab.title,
@@ -2000,7 +2056,7 @@ export function createTab(
     tab.title = title;
     updateTabSnapshot(tab);
     syncTabDomain(tab);
-    const win = getMainWindow();
+    const win = targetWindow;
     if (win) {
       win.webContents.send('tab-updated', {
         id: tabId,
@@ -2016,9 +2072,9 @@ export function createTab(
     }
 
     const hs = tabsRuntime.getHistoryService?.();
-    if (hs) {
+    if (hs && context) {
       hs.handleTitleUpdate({
-        webContents: view.webContents,
+        context,
         url: tab.url,
         title,
         favicon: tab.favicon,
@@ -2035,7 +2091,7 @@ export function createTab(
       tab.favicon = favicons[0];
       updateTabSnapshot(tab);
       syncTabDomain(tab);
-      const win = getMainWindow();
+      const win = targetWindow;
       if (win && !win.isDestroyed()) {
         win.webContents.send('tab-updated', {
           id: tabId,
@@ -2052,7 +2108,7 @@ export function createTab(
   });
 
   const publishMediaState = () => {
-    const win = getMainWindow();
+    const win = targetWindow;
     if (win && !win.isDestroyed()) {
       win.webContents.send('tab-media-state', {
         tabId: tab.id,
@@ -2105,7 +2161,7 @@ export function createTab(
   // Load URL
   view.webContents.loadURL(url).catch((err) => {
     // eslint-disable-next-line no-console
-    console.error('[Tab] Failed to load URL:', err);
+    console.error('[Tab] Failed to load URL:', err instanceof Error ? err.name : 'unknown error');
   });
 
   // eslint-disable-next-line no-console
@@ -2122,6 +2178,7 @@ export interface TabMutationOptions {
   applyLastTabPolicy?: boolean;
   confirmSensitive?: boolean;
   confirmBeforeUnload?: boolean;
+  forceCloseForClosedOwner?: boolean;
 }
 
 export interface BatchCloseResult {
@@ -2134,9 +2191,8 @@ export interface BatchCloseResult {
 
 function rejectMutationWhileAgentBusy(tabId: string, operation: string): boolean {
   if (!tabsRuntime.isBusy()) return false;
-  getMainWindow()?.webContents.send('tab-operation-error', {
+  sendTabOperationError(tabId, {
     code: 'AGENT_BUSY',
-    tabId,
     message: `A operação ${operation} foi bloqueada enquanto o agente está executando uma tarefa.`,
   });
   return true;
@@ -2145,7 +2201,7 @@ function rejectMutationWhileAgentBusy(tabId: string, operation: string): boolean
 function applyLastTabPolicy(windowId: string, mainWindow: BrowserWindow | null): void {
   const window = tabDomain.getWindow(windowId);
   if (window?.orderedTabIds.length) return;
-  const policy = window?.closingPolicy ?? tabPreferences.lastTabPolicy;
+  const policy = window?.closingPolicy ?? getTabPreferences(window?.profileId).lastTabPolicy;
   if (policy === 'close-window') {
     const target = tabsRuntime.getWindowById?.(windowId) ?? mainWindow;
     try { target?.close(); } catch { /* best effort */ }
@@ -2225,7 +2281,7 @@ export function setTabMuted(tabId: string, muted: boolean, expectedRevision?: nu
     return false;
   }
   notifyTabsList();
-  const win = getMainWindow();
+  const win = getWindowRefForTab(tabId);
   win?.webContents.send('tab-media-state', {
     tabId,
     documentGeneration: tab.documentGeneration ?? 0,
@@ -2242,9 +2298,8 @@ export function duplicateTab(tabId: string, activation: TabActivationMode = 'for
   const source = browserTabs.get(tabId);
   if (!source) return null;
   if (source.pendingSensitiveAction && !confirmSensitive) {
-    getMainWindow()?.webContents.send('tab-operation-error', {
+    sendTabOperationError(tabId, {
       code: 'SENSITIVE_ACTION_PENDING',
-      tabId,
       message: source.pendingSensitiveAction.reason || 'A aba aguarda uma decisão antes de ser duplicada.',
     });
     return null;
@@ -2446,9 +2501,8 @@ export function switchToTab(tabId: string): boolean {
   void tabCdpCoordinator.retarget(bm, { tabId, webContents: tab.view.webContents, url: tab.url, title: tab.title })
     .then((result) => {
       if (!result.success && tabsRuntime.isBusy()) {
-        getMainWindow()?.webContents.send('tab-operation-error', {
+        sendTabOperationError(tabId, {
           code: result.error || 'CDP_ATTACH_FAILED',
-          tabId,
           message: 'Não foi possível retargetear o agente para a aba selecionada.',
         });
       }
@@ -2466,15 +2520,16 @@ export function switchToTab(tabId: string): boolean {
   }
 
   const bounds = owningWindow.getContentBounds();
-  const th = getToolbarHeight();
+  const ownerWindowId = tab.windowId ?? getTabWindowId(owningWindow);
+  const th = getToolbarHeight(ownerWindowId);
   // eslint-disable-next-line no-console
   console.log('[Tab] Switched to:', tabId, 'bounds:', {
     x: 0,
     y: th,
-    width: Math.max(0, bounds.width - currentPanelWidth),
+    width: Math.max(0, bounds.width - getPanelWidth(ownerWindowId)),
     height: Math.max(0, bounds.height - th),
-  }, 'panelWidth:', currentPanelWidth);
-  if (isOverlayActive() && owningWindow && !owningWindow.isDestroyed()) {
+  }, 'panelWidth:', getPanelWidth(ownerWindowId));
+  if (isOverlayActive(ownerWindowId) && owningWindow && !owningWindow.isDestroyed()) {
     owningWindow.webContents.send('tab-preview-updated', {
       tabId: tab.id,
       dataUrl: tab.previewDataUrl || null,
@@ -2482,7 +2537,7 @@ export function switchToTab(tabId: string): boolean {
   }
   notifySessionChanged();
   notifyTabsList();
-  notifyNavigationState();
+  notifyNavigationState(tabId);
   if (owningWindow && !owningWindow.isDestroyed()) {
     owningWindow.webContents.send('tab-messages-updated', {
       tabId: tab.id,
@@ -2502,29 +2557,30 @@ export function closeTab(tabId: string, options: TabMutationOptions & { skipDoma
   if (rejectMutationWhileAgentBusy(tabId, 'fechar a aba')) return false;
   if (tab.isPinned && !options.includePinned) return false;
   if (tab.pendingSensitiveAction && !options.confirmSensitive) {
-    getMainWindow()?.webContents.send('tab-operation-error', {
+    sendTabOperationError(tabId, {
       code: 'SENSITIVE_ACTION_PENDING',
-      tabId,
       message: tab.pendingSensitiveAction.reason || 'A aba aguarda uma decisão de autenticação, permissão ou certificado.',
     });
     return false;
   }
   if (tab.beforeUnloadPending && !options.confirmBeforeUnload) {
-    getMainWindow()?.webContents.send('tab-operation-error', {
+    sendTabOperationError(tabId, {
       code: 'BEFOREUNLOAD_CONFIRMATION_REQUIRED',
-      tabId,
       message: 'Confirme o fechamento solicitado pela página antes de continuar.',
     });
     return false;
   }
 
   const owningWindowId = tab.windowId ?? getTabWindowId();
-  const owningWindow = tabsRuntime.getWindowById?.(owningWindowId) ?? getMainWindow();
+  // A cleanup triggered after a BrowserWindow has been destroyed must not
+  // fall back to the global window: the tab may belong to another profile or
+  // to a private partition whose owner no longer exists.
+  const owningWindow = tabsRuntime.getWindowById?.(owningWindowId)
+    ?? (options.forceCloseForClosedOwner ? null : getMainWindow());
   const domainWindow = tabDomain.getWindow(owningWindowId);
   if (!options.skipDomain && options.expectedRevision !== undefined && domainWindow?.revision !== options.expectedRevision) {
-    getMainWindow()?.webContents.send('tab-operation-error', {
+    sendTabOperationError(tabId, {
       code: 'STALE_REVISION',
-      tabId,
       message: 'A coleção de abas mudou antes do fechamento ser confirmado.',
     });
     return false;
@@ -2535,11 +2591,11 @@ export function closeTab(tabId: string, options: TabMutationOptions & { skipDoma
   const bm = tabsRuntime.getBrowserManager?.();
   void tabCdpCoordinator.detach(bm, tabId).catch(() => {});
   const mainWindow = getMainWindow();
-  const wasActive = activeTabId === tabId;
+  const wasActive = getActiveTabIdForWindow(owningWindowId) === tabId;
   const tabIds = Array.from(browserTabs.keys());
   const closingIndex = tabIds.indexOf(tabId);
 
-  if (wasActive) {
+  if (wasActive && activeTabId === tabId) {
     activeTabId = null;
   }
 
@@ -2570,9 +2626,14 @@ export function closeTab(tabId: string, options: TabMutationOptions & { skipDoma
   // Destroy the view
   try {
     if (!tab.view.webContents.isDestroyed()) {
-      // Close the webContents to free resources
-      if (typeof (tab.view.webContents as any).close === 'function') {
-      tab.view.webContents.close({ waitForBeforeUnload: true });
+      // The owning BrowserWindow is already gone, so no page confirmation can
+      // be presented to the user. Close the orphaned WebContents without
+      // waiting for beforeunload; close() with the default option can enter a
+      // native modal with no live owner.
+      if (options.forceCloseForClosedOwner) {
+        tab.view.webContents.close({ waitForBeforeUnload: false });
+      } else if (typeof (tab.view.webContents as any).close === 'function') {
+        tab.view.webContents.close({ waitForBeforeUnload: true });
       }
     }
   } catch (error) {
@@ -2593,7 +2654,7 @@ export function closeTab(tabId: string, options: TabMutationOptions & { skipDoma
       // The WebContentsView may already have been destroyed; the operation still
       // remains a failed close and is surfaced to the caller below.
     }
-    if (wasActive) activeTabId = tabId;
+    if (wasActive && activeTabId === null) activeTabId = tabId;
     return false;
   }
 
@@ -2607,7 +2668,7 @@ export function closeTab(tabId: string, options: TabMutationOptions & { skipDoma
       try {
         if (owningWindow && !owningWindow.isDestroyed()) owningWindow.contentView.addChildView(tab.view);
       } catch { /* best effort rollback */ }
-      if (wasActive) activeTabId = tabId;
+      if (wasActive && activeTabId === null) activeTabId = tabId;
       return false;
     }
   }

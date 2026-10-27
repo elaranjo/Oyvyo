@@ -3,7 +3,7 @@ import path from 'path';
 import { dialog, clipboard } from 'electron';
 import type { WebContents, Input } from 'electron';
 import { windowContextRegistry } from '../profiles/window_context_registry';
-import { getActiveTab, getMainWindow } from '../main/tabs';
+import { getActiveTabIdForWindow, getBrowserTabs, getTabWindowIdForWebContents, getWindowRefForTab } from '../main/tabs';
 import type { BrowserTab } from '../main/tabs';
 import { zoomStore } from './zoom_store';
 import { findSessionManager } from './find_session';
@@ -61,6 +61,27 @@ export class PageToolsDispatcher {
     return this.agentBusy || this.agentMode === 'AI';
   }
 
+  private isSameLiveTarget(
+    sender: WebContents,
+    tab: BrowserTab,
+    webContents: WebContents,
+    ownerWindow: ReturnType<typeof getWindowRefForTab>,
+    profileId: string,
+    partition: string | undefined,
+  ): boolean {
+    if (sender.isDestroyed() || webContents.isDestroyed()) return false;
+    const currentTab = getBrowserTabs().get(tab.id);
+    const context = windowContextRegistry.getContextForSender(sender);
+    if (currentTab !== tab || currentTab.view?.webContents !== webContents ||
+      currentTab.profileId !== profileId || currentTab.partition !== partition ||
+      context?.id !== profileId || (context.partition !== undefined && context.partition !== partition)) return false;
+
+    const senderWindowId = getTabWindowIdForWebContents(sender);
+    if (senderWindowId && tab.windowId && senderWindowId !== tab.windowId) return false;
+    if (!ownerWindow || ownerWindow.isDestroyed() || getWindowRefForTab(tab.id) !== ownerWindow) return false;
+    return true;
+  }
+
   /**
    * Resolves ProfileContext and active BrowserTab for a given sender or main window.
    */
@@ -69,22 +90,23 @@ export class PageToolsDispatcher {
     profileId: string;
     profileDefaultZoom: number;
   } | null {
-    const mainWindow = getMainWindow();
-    const activeTab = getActiveTab();
+    if (!sender || sender.isDestroyed()) return null;
+    const context = windowContextRegistry.getContextForSender(sender);
+    if (!context) return null;
 
-    if (!activeTab || !activeTab.view || activeTab.view.webContents.isDestroyed()) {
-      return null;
+    const tabs = getBrowserTabs();
+    const senderTab = [...tabs.values()].find((tab) => tab.view?.webContents === sender);
+    let activeTab = senderTab;
+    if (!activeTab) {
+      const windowId = getTabWindowIdForWebContents(sender);
+      const activeTabId = windowId ? getActiveTabIdForWindow(windowId) : null;
+      activeTab = activeTabId ? tabs.get(activeTabId) : undefined;
+      if (!activeTab || activeTab.windowId !== windowId) return null;
     }
+    if (!activeTab.view || activeTab.view.webContents.isDestroyed() ||
+      activeTab.profileId !== context.id || activeTab.partition !== context.partition) return null;
 
-    // Resolve profile context from windowContextRegistry
-    let context = sender ? windowContextRegistry.getContextForSender(sender) : undefined;
-    if (!context && mainWindow) {
-      context = windowContextRegistry.getContextForWindow(mainWindow);
-    }
-    if (!context && activeTab.view?.webContents) {
-      context = windowContextRegistry.getContextForSender(activeTab.view.webContents);
-    }
-    const profileId = context ? context.id : 'default';
+    const profileId = context.id;
     const profileDefaultZoom = getProfileDefaultZoom(profileId);
 
     return {
@@ -132,7 +154,8 @@ export class PageToolsDispatcher {
 
     const { tab, profileId, profileDefaultZoom } = ctx;
     const webContents = tab.view.webContents;
-    const mainWindow = getMainWindow();
+    const ownerWindow = getWindowRefForTab(tab.id);
+    const requestPartition = windowContextRegistry.getContextForSender(sender!)?.partition;
 
     // Enforce agent control blocking for mutating commands
     const mutatingCommands: PageToolCommandId[] = [
@@ -209,7 +232,7 @@ export class PageToolsDispatcher {
         }
         zoomStore.setOriginZoom(profileId, tab.url, nextZoom);
         const newState = this.getZoomState(tab, profileId, profileDefaultZoom);
-        this.notifyZoomChanged(newState);
+        this.notifyZoomChanged(newState, tab.id);
         return {
           status: 'success',
           data: newState as any,
@@ -225,7 +248,7 @@ export class PageToolsDispatcher {
         }
         zoomStore.setOriginZoom(profileId, tab.url, nextZoom);
         const newState = this.getZoomState(tab, profileId, profileDefaultZoom);
-        this.notifyZoomChanged(newState);
+        this.notifyZoomChanged(newState, tab.id);
         return {
           status: 'success',
           data: newState as any,
@@ -239,7 +262,7 @@ export class PageToolsDispatcher {
           webContents.setZoomFactor(profileDefaultZoom);
         }
         const newState = this.getZoomState(tab, profileId, profileDefaultZoom);
-        this.notifyZoomChanged(newState);
+        this.notifyZoomChanged(newState, tab.id);
         return {
           status: 'success',
           data: newState as any,
@@ -254,7 +277,7 @@ export class PageToolsDispatcher {
         }
         zoomStore.setOriginZoom(profileId, tab.url, zoomLevel);
         const newState = this.getZoomState(tab, profileId, profileDefaultZoom);
-        this.notifyZoomChanged(newState);
+        this.notifyZoomChanged(newState, tab.id);
         return {
           status: 'success',
           data: newState as any,
@@ -282,6 +305,11 @@ export class PageToolsDispatcher {
                 deviceName: options.deviceName,
               },
               (success, failureReason) => {
+                const current = this.isSameLiveTarget(sender!, tab, webContents, ownerWindow, profileId, requestPartition);
+                if (!current) {
+                  resolve({ status: 'error', error: 'Aba ou janela de origem foi fechada durante a impressão.', tabId: tab.id });
+                  return;
+                }
                 if (success) {
                   resolve({ status: 'success', tabId: tab.id });
                 } else if (failureReason === 'cancelled') {
@@ -307,11 +335,11 @@ export class PageToolsDispatcher {
 
       case 'print-to-pdf': {
         const options: PrintToPdfOptions = payload || {};
-        if (!mainWindow || mainWindow.isDestroyed()) {
-          return { status: 'error', error: 'Janela principal indisponível.', tabId: tab.id };
+        if (!ownerWindow || ownerWindow.isDestroyed()) {
+          return { status: 'error', error: 'Janela proprietária indisponível.', tabId: tab.id };
         }
 
-        const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+        const { canceled, filePath } = await dialog.showSaveDialog(ownerWindow, {
           title: 'Salvar como PDF',
           defaultPath: `${tab.title || 'pagina'}.pdf`.replace(/[/\\?%*:|"<>]/g, '_'),
           filters: [{ name: 'Documentos PDF', extensions: ['pdf'] }],
@@ -321,11 +349,11 @@ export class PageToolsDispatcher {
           return { status: 'cancelled', tabId: tab.id };
         }
 
-        // Revalidate tab target before write
-        if (webContents.isDestroyed()) {
+        if (!this.isSameLiveTarget(sender!, tab, webContents, ownerWindow, profileId, requestPartition)) {
           return { status: 'error', error: 'Aba de origem foi fechada antes da captura.', tabId: tab.id };
         }
 
+        let tempPath: string | undefined;
         try {
           const pdfBuffer = await webContents.printToPDF({
             landscape: !!options.landscape,
@@ -333,8 +361,16 @@ export class PageToolsDispatcher {
             printBackground: options.printBackground !== false,
           });
 
-          const tempPath = `${filePath}.tmp.${Date.now()}`;
+          if (!this.isSameLiveTarget(sender!, tab, webContents, ownerWindow, profileId, requestPartition)) {
+            return { status: 'error', error: 'Aba ou janela de origem foi fechada durante a captura.', tabId: tab.id };
+          }
+
+          tempPath = `${filePath}.tmp.${Date.now()}`;
           await fs.promises.writeFile(tempPath, pdfBuffer);
+          if (!this.isSameLiveTarget(sender!, tab, webContents, ownerWindow, profileId, requestPartition)) {
+            await fs.promises.rm(tempPath, { force: true });
+            return { status: 'error', error: 'Aba ou janela de origem foi fechada antes de salvar o PDF.', tabId: tab.id };
+          }
           await fs.promises.rename(tempPath, filePath);
 
           return {
@@ -343,6 +379,7 @@ export class PageToolsDispatcher {
             tabId: tab.id,
           };
         } catch (err: any) {
+          if (tempPath) await fs.promises.rm(tempPath, { force: true }).catch(() => undefined);
           return {
             status: 'error',
             error: `Falha ao gerar PDF: ${err?.message || 'Erro desconhecido'}`,
@@ -353,11 +390,11 @@ export class PageToolsDispatcher {
 
       case 'save-page': {
         const options: SavePageOptions = payload || {};
-        if (!mainWindow || mainWindow.isDestroyed()) {
-          return { status: 'error', error: 'Janela principal indisponível.', tabId: tab.id };
+        if (!ownerWindow || ownerWindow.isDestroyed()) {
+          return { status: 'error', error: 'Janela proprietária indisponível.', tabId: tab.id };
         }
 
-        const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+        const { canceled, filePath } = await dialog.showSaveDialog(ownerWindow, {
           title: 'Salvar página como',
           defaultPath: `${tab.title || 'pagina'}.html`.replace(/[/\\?%*:|"<>]/g, '_'),
           filters: [
@@ -370,7 +407,7 @@ export class PageToolsDispatcher {
           return { status: 'cancelled', tabId: tab.id };
         }
 
-        if (webContents.isDestroyed()) {
+        if (!this.isSameLiveTarget(sender!, tab, webContents, ownerWindow, profileId, requestPartition)) {
           return { status: 'error', error: 'Aba de origem foi fechada.', tabId: tab.id };
         }
 
@@ -382,6 +419,9 @@ export class PageToolsDispatcher {
 
         try {
           await webContents.savePage(filePath, saveType);
+          if (!this.isSameLiveTarget(sender!, tab, webContents, ownerWindow, profileId, requestPartition)) {
+            return { status: 'error', error: 'Aba ou janela de origem foi fechada durante o salvamento.', tabId: tab.id };
+          }
           return {
             status: 'success',
             data: { filePath, format: saveType } as any,
@@ -466,19 +506,19 @@ export class PageToolsDispatcher {
     webContents.on('found-in-page', (_event, result) => {
       const findResult = findSessionManager.handleFoundInPage(tab.id, result);
       if (findResult) {
-        const mainWindow = getMainWindow();
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('page-tools:find-result', findResult);
+        const ownerWindow = getWindowRefForTab(tab.id);
+        if (ownerWindow && !ownerWindow.isDestroyed()) {
+          ownerWindow.webContents.send('page-tools:find-result', findResult);
         }
       }
     });
 
     // 2. Context menu events
     webContents.on('context-menu', (_event, params) => {
-      const mainWindow = getMainWindow();
-      if (!mainWindow || mainWindow.isDestroyed()) return;
-      const menu = buildNativeContextMenu(mainWindow, webContents, params);
-      menu.popup({ window: mainWindow, x: params.x, y: params.y });
+      const ownerWindow = getWindowRefForTab(tab.id);
+      if (!ownerWindow || ownerWindow.isDestroyed()) return;
+      const menu = buildNativeContextMenu(ownerWindow, webContents, params);
+      menu.popup({ window: ownerWindow, x: params.x, y: params.y });
     });
 
     // 3. Navigation lifecycle -> cleanup find and reapply effective zoom
@@ -501,9 +541,9 @@ export class PageToolsDispatcher {
       // Ctrl/Cmd + F -> Open find in page
       if (cmdOrCtrl && !input.alt && key === 'f') {
         event.preventDefault();
-        const mainWindow = getMainWindow();
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('page-tools:open-find');
+        const ownerWindow = getWindowRefForTab(tab.id);
+        if (ownerWindow && !ownerWindow.isDestroyed()) {
+          ownerWindow.webContents.send('page-tools:open-find');
         }
         return;
       }
@@ -548,19 +588,19 @@ export class PageToolsDispatcher {
         if (findSessionManager.getActiveFindTabId() === tab.id) {
           event.preventDefault();
           findSessionManager.stopFind(tab.id, webContents, 'clearSelection');
-          const mainWindow = getMainWindow();
-          if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('page-tools:close-find');
+          const ownerWindow = getWindowRefForTab(tab.id);
+          if (ownerWindow && !ownerWindow.isDestroyed()) {
+            ownerWindow.webContents.send('page-tools:close-find');
           }
         }
       }
     });
   }
 
-  public notifyZoomChanged(state: ZoomState): void {
-    const mainWindow = getMainWindow();
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('page-tools:zoom-changed', state);
+  public notifyZoomChanged(state: ZoomState, tabId: string): void {
+    const ownerWindow = getWindowRefForTab(tabId);
+    if (ownerWindow && !ownerWindow.isDestroyed()) {
+      ownerWindow.webContents.send('page-tools:zoom-changed', state);
     }
   }
 }

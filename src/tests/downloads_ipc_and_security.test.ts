@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { EventEmitter } from 'node:events';
 import { DownloadCoordinator } from '../downloads/download_coordinator';
 import { registerDownloadIpc } from '../downloads/download_ipc';
 import { ProfileStorageFactory } from '../profiles/storage_factory';
 import { storeManifestRegistry } from '../profiles/store_manifest_registry';
 import { registerDownloadsStoreManifest } from '../downloads/download_store';
 import { createProfileContext } from '../profiles/schemas';
+import { windowContextRegistry } from '../profiles/window_context_registry';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
@@ -63,6 +65,7 @@ describe('Restricted IPC and System Actions (Group 5)', () => {
 
   afterEach(() => {
     if (cleanupIpc) cleanupIpc();
+    windowContextRegistry.clear();
     storageFactory.closeAllHandlesForProfile(profileContext1.id);
     try {
       fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -92,16 +95,46 @@ describe('Restricted IPC and System Actions (Group 5)', () => {
         });
       }
 
-      const res = await coordinator.queryDownloads({ limit: 5, offset: 0 }, profileContext1);
+      const res = await coordinator.queryDownloads(profileContext1, { limit: 5, offset: 0 });
       expect(res.items.length).toBe(5);
       expect(res.totalCount).toBe(15);
       expect(res.hasMore).toBe(true);
 
-      const searchRes = await coordinator.queryDownloads({ search: 'file-1' }, profileContext1);
+      const searchRes = await coordinator.queryDownloads(profileContext1, { search: 'file-1' });
       expect(searchRes.items.length).toBeGreaterThan(0);
       for (const itm of searchRes.items) {
         expect(itm.filename).toContain('file-1');
       }
+    });
+
+    it('adds the store owner partition to legacy records and hides corrupted cross-scope rows', async () => {
+      const store = await coordinator.getStoreForProfile(profileContext1);
+      const downloads = (store as any).inMemoryData.downloads as Record<string, any>;
+      const row = (id: string, overrides: Record<string, unknown> = {}) => ({
+        id,
+        profileId: profileContext1.id,
+        isPrivate: false,
+        url: `https://example.com/${id}.txt`,
+        origin: 'https://example.com',
+        filename: `${id}.txt`,
+        savePath: path.join(tmpDir, `${id}.txt`),
+        totalBytes: 1,
+        receivedBytes: 1,
+        state: 'completed',
+        dangerType: 'safe',
+        startTime: Date.now(),
+        paused: false,
+        canResume: false,
+        ...overrides,
+      });
+      downloads['legacy-no-partition'] = row('legacy-no-partition');
+      downloads['wrong-partition'] = row('wrong-partition', { partition: 'persist:other' });
+      downloads['private-row'] = row('private-row', { isPrivate: true, partition: 'transient:private' });
+
+      expect(store?.getDownload('legacy-no-partition')?.partition).toBe(profileContext1.partition);
+      expect(store?.getDownload('wrong-partition')).toBeNull();
+      expect(store?.getDownload('private-row')).toBeNull();
+      expect(store?.queryDownloads().items.map((item) => item.id)).toEqual(['legacy-no-partition']);
     });
   });
 
@@ -161,6 +194,119 @@ describe('Restricted IPC and System Actions (Group 5)', () => {
   });
 
   describe('5.3 Context and Profile Mismatch Rejection', () => {
+    it('rejects malformed download query and command payloads with a stable error code', async () => {
+      const sender = new EventEmitter() as any;
+      const frame = { isDestroyed: () => false, parent: null };
+      sender.id = 990;
+      sender.mainFrame = frame;
+      sender.isDestroyed = () => false;
+      const ownerWindow = { id: 990, webContents: sender, isDestroyed: () => false } as any;
+      windowContextRegistry.bindWindow(ownerWindow, profileContext1);
+      const invocation = { sender, senderFrame: frame };
+      const queryHandler = handleMap.get('download-query')!;
+      const commandHandler = handleMap.get('download-command')!;
+      const querySpy = vi.spyOn(coordinator, 'queryDownloads');
+      const commandSpy = vi.spyOn(coordinator, 'executeCommand');
+
+      await expect(queryHandler(invocation, { partition: 'persist:other' }))
+        .resolves.toMatchObject({ success: false, error: 'INVALID_ARGUMENT' });
+      await expect(queryHandler(invocation, { limit: Number.POSITIVE_INFINITY }))
+        .resolves.toMatchObject({ success: false, error: 'INVALID_ARGUMENT' });
+      await expect(queryHandler(invocation, { state: 'unknown' }))
+        .resolves.toMatchObject({ success: false, error: 'INVALID_ARGUMENT' });
+      await expect(commandHandler(invocation, { id: 'dl-test', command: 'cancel', partition: 'persist:other' }))
+        .resolves.toMatchObject({ success: false, error: 'INVALID_ARGUMENT' });
+      await expect(commandHandler(invocation, { id: '', command: 'cancel' }))
+        .resolves.toMatchObject({ success: false, error: 'INVALID_ARGUMENT' });
+
+      expect(querySpy).not.toHaveBeenCalled();
+      expect(commandSpy).not.toHaveBeenCalled();
+    });
+
+    it('routes progress to every authorized owner window and no other profile or partition', () => {
+      const makeOwner = (id: number, context: typeof profileContext1) => {
+        const webContents = new EventEmitter() as any;
+        webContents.id = id;
+        webContents.isDestroyed = () => false;
+        webContents.send = vi.fn();
+        const owner = { id, webContents, isDestroyed: () => false } as any;
+        windowContextRegistry.bindWindow(owner, context);
+        return { owner, webContents };
+      };
+      const primary = makeOwner(981, profileContext1);
+      const secondary = makeOwner(982, profileContext1);
+      const otherPartition = makeOwner(983, { ...profileContext1, partition: 'persist:another-partition' });
+      const otherProfile = createProfileContext({
+        id: 'profile-ipc-other',
+        name: 'Other Profile',
+        status: 'active',
+        schemaVersion: 1,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }, 'persist:other-profile', false);
+      const other = makeOwner(984, otherProfile);
+
+      (coordinator as any).onDownloadEventCallback({
+        item: { id: 'dl-event', profileId: profileContext1.id, partition: profileContext1.partition },
+      });
+
+      expect(primary.webContents.send).toHaveBeenCalledWith('download-updated', expect.any(Object));
+      expect(secondary.webContents.send).toHaveBeenCalledWith('download-updated', expect.any(Object));
+      expect(otherPartition.webContents.send).not.toHaveBeenCalled();
+      expect(other.webContents.send).not.toHaveBeenCalled();
+    });
+
+    it('rejects missing browser context and same-profile cross-partition commands at IPC', async () => {
+      const sender = new EventEmitter() as any;
+      const frame = { isDestroyed: () => false, parent: null };
+      sender.id = 991;
+      sender.mainFrame = frame;
+      sender.isDestroyed = () => false;
+      const ownerWindow = { id: 991, webContents: sender, isDestroyed: () => false } as any;
+      windowContextRegistry.bindWindow(ownerWindow, profileContext1);
+
+      const invocation = { sender, senderFrame: frame };
+      const queryHandler = handleMap.get('download-query');
+      const commandHandler = handleMap.get('download-command');
+      expect(queryHandler).toBeDefined();
+      expect(commandHandler).toBeDefined();
+      windowContextRegistry.clear();
+      await expect(queryHandler!(invocation)).resolves.toMatchObject({ success: false, error: 'UNAUTHORIZED_CONTEXT' });
+
+      windowContextRegistry.bindWindow(ownerWindow, profileContext1);
+      (coordinator as any).activeRuntimes.set('dl-partition-target', {
+        record: {
+          id: 'dl-partition-target',
+          profileId: profileContext1.id,
+          partition: profileContext1.partition,
+          isPrivate: false,
+          url: 'https://example.com/partition-target.pdf',
+          origin: 'https://example.com',
+          filename: 'partition-target.pdf',
+          savePath: path.join(tmpDir, 'partition-target.pdf'),
+          totalBytes: 10,
+          receivedBytes: 0,
+          state: 'progressing',
+          dangerType: 'safe',
+          startTime: Date.now(),
+          paused: false,
+          canResume: true,
+        },
+      });
+      const sameProfileOtherPartition = { ...profileContext1, partition: 'persist:other-partition' };
+      const otherWindow = { id: 992, webContents: new EventEmitter() as any, isDestroyed: () => false } as any;
+      otherWindow.webContents.id = 992;
+      otherWindow.webContents.isDestroyed = () => false;
+      otherWindow.webContents.once = vi.fn();
+      const otherFrame = { isDestroyed: () => false, parent: null };
+      otherWindow.webContents.mainFrame = otherFrame;
+      windowContextRegistry.bindWindow(otherWindow, sameProfileOtherPartition);
+
+      await expect(commandHandler!({ sender: otherWindow.webContents, senderFrame: otherFrame }, {
+        id: 'dl-partition-target', command: 'cancel',
+      })).resolves.toMatchObject({ success: false, error: 'Access denied: ProfileContext mismatch' });
+    });
+
     it('denies command execution when caller profile context does not match item profile', async () => {
       const otherProfile = createProfileContext(
         {

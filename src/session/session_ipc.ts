@@ -30,9 +30,11 @@ export function registerSessionIpc(options: RegisterSessionIpcOptions): void {
     { success: boolean; restoredCount: number; error?: string }
   >(
     'session-restore-crash',
-    async (context) => {
+    async (context, _payload, _event, isCallerCurrent) => {
       const store = await sessionCoordinator.getStoreForProfile(context);
-      const res = await sessionCoordinator.restoreSession(context);
+      if (!isCallerCurrent()) return { success: false, restoredCount: 0, error: 'UNAUTHORIZED_CONTEXT' };
+      const res = await sessionCoordinator.restoreSession(context, isCallerCurrent);
+      if (!isCallerCurrent()) return { success: false, restoredCount: res.restoredCount, error: 'UNAUTHORIZED_CONTEXT' };
       store.clearCrashState();
       return { success: res.success, restoredCount: res.restoredCount, error: res.error };
     },

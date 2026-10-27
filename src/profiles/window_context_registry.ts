@@ -113,6 +113,19 @@ export class WindowContextRegistry {
     return windows;
   }
 
+  /** Returns every live, registered browser shell window exactly once. */
+  public getAllBrowserWindows(): BrowserWindow[] {
+    const windows: BrowserWindow[] = [];
+    const seen = new Set<BrowserWindow>();
+    for (const window of this.webContentsWindowMap.values()) {
+      if (seen.has(window) || (typeof window.isDestroyed === 'function' && window.isDestroyed())) continue;
+      if (!this.getContextForWindow(window)) continue;
+      seen.add(window);
+      windows.push(window);
+    }
+    return windows;
+  }
+
   /**
    * Returns whether any active WebContents are bound to the specified profile ID.
    */
@@ -159,6 +172,7 @@ export class WindowContextRegistry {
   public clear(): void {
     this.webContentsContextMap.clear();
     this.webContentsWindowMap.clear();
+    this.windowContextMap = new WeakMap<BrowserWindow, ProfileContext>();
   }
 }
 

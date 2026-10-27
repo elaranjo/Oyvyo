@@ -130,14 +130,23 @@ export function mapElectronPermissionToCapability(
   if (permission === 'media') {
     const mediaType = details?.mediaType as string | undefined;
     const mediaTypes = details?.mediaTypes as string[] | undefined;
-    if (mediaType === 'video' || (Array.isArray(mediaTypes) && mediaTypes.includes('video'))) {
+    const requestedTypes = new Set<string>([
+      ...(mediaType ? [mediaType] : []),
+      ...(Array.isArray(mediaTypes) ? mediaTypes : []),
+    ]);
+    // Electron's boolean callback grants or denies the whole request. A
+    // combined audio+video request cannot be safely reduced to one stored
+    // capability, so fail closed until the site requests each device alone.
+    const requestsCamera = requestedTypes.has('video');
+    const requestsMicrophone = requestedTypes.has('audio');
+    if (requestsCamera && requestsMicrophone) return null;
+    if (requestsCamera) {
       return 'camera';
     }
-    if (mediaType === 'audio' || (Array.isArray(mediaTypes) && mediaTypes.includes('audio'))) {
+    if (requestsMicrophone) {
       return 'microphone';
     }
-    // Default to camera if unspecified media
-    return 'camera';
+    return null;
   }
 
   if (permission === 'camera') return 'camera';

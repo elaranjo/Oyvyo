@@ -17,6 +17,8 @@ export interface ElementContextInfo {
 export interface PermissionContext {
   targetElement?: ElementContextInfo;
   currentUrl?: string;
+  /** Browser tab that owns the action requiring approval. */
+  tabId?: string;
 }
 
 export interface PermissionRule {
@@ -37,6 +39,7 @@ export interface PermissionRequest {
   pageGeneration?: number;
   actionId?: string;
   currentUrl?: string;
+  tabId?: string;
   target?: ElementContextInfo;
 }
 
@@ -250,6 +253,7 @@ export class PermissionManager {
       pageGeneration: metadata.pageGeneration,
       actionId: metadata.actionId,
       currentUrl: context?.currentUrl,
+      tabId: context?.tabId,
       target: context?.targetElement,
     };
     if (!this.onRequest) return Promise.resolve(false);

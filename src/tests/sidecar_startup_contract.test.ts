@@ -5,6 +5,9 @@ import path from 'path';
 describe('Rust sidecar startup contract', () => {
   it('selects development or packaged binary, reports readiness, and never awaits it during browser startup', () => {
     const source = fs.readFileSync(path.resolve(process.cwd(), 'src/main.ts'), 'utf8');
+    expect(source).toContain('const storedApiKeysLoaded = loadApiKeys();');
+    expect(source).not.toContain('await loadApiKeys()');
+    expect(source).toContain('storedApiKeysLoaded.then(onProviderCredentialsChanged)');
     expect(source).toContain("app.isPackaged");
     expect(source).toContain("path.join(process.resourcesPath, 'bin'");
     expect(source).toContain("path.join(process.resourcesPath, 'bin', 'llama'");
@@ -20,12 +23,24 @@ describe('Rust sidecar startup contract', () => {
     expect(devBackend).toContain('OYVYO_AGENT_BIN overrides the freshly built sidecar');
     expect(fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')).toContain('"predev": "npm run build:sidecar');
     const tabs = fs.readFileSync(path.resolve(process.cwd(), 'src/main/tabs.ts'), 'utf8');
-    expect(tabs).toContain("import { WebContentsView, session } from 'electron'");
+    expect(tabs).toContain("import { WebContentsView, session, type Session } from 'electron'");
     expect(tabs).toContain('internalPageRegistry.initializeProtocolHandler(browserSession)');
     expect(tabs.indexOf('internalPageRegistry.initializeProtocolHandler(browserSession)')).toBeLessThan(tabs.indexOf('new WebContentsView('));
-    expect(source).toContain("ipcMain.handle('rust-sidecar-status'");
     expect(source).toContain('void rustSidecar.start()');
     expect(source).not.toContain('await rustSidecar.start()');
+    const ipc = fs.readFileSync(path.resolve(process.cwd(), 'src/main/ipc.ts'), 'utf8');
+    const sidecarStatusHandler = ipc.slice(ipc.indexOf("ipcMain.handle('rust-sidecar-status'"), ipc.indexOf("ipcMain.handle('tab-create'"));
+    expect(sidecarStatusHandler).toContain('resolveTrustedBrowserCaller(event)');
+    expect(sidecarStatusHandler).toContain("deps.getSidecar?.()?.status");
+    expect(ipc).toContain("const caller = resolveTrustedBrowserCaller(_event);");
+    expect(ipc).toContain("if (activeEmbeddedModelDownloadOwner) return { success: false, error: 'DOWNLOAD_IN_PROGRESS' }");
+    expect(ipc).toContain("error: 'DOWNLOAD_OWNED_BY_ANOTHER_WINDOW'");
+    expect(ipc).toContain('activeEmbeddedModelDownloadOwner = { modelId: config.id, window: caller.window }');
+    expect(ipc).toContain("if (!resolveTrustedBrowserCaller(event)) return { success: false, error: 'UNAUTHORIZED_SENDER' };");
+    const authorizedWindowResolver = ipc.slice(ipc.indexOf('const getAuthorizedTabContext'), ipc.indexOf('const getActiveTabForRequest'));
+    expect(authorizedWindowResolver).toContain('senderWindowId !== `window-${ownerWindow.id}`');
+    expect(authorizedWindowResolver).toContain('return senderWindowId ? { context, windowId: senderWindowId } : null');
+    expect(authorizedWindowResolver).not.toContain('getTabDomainWindowId()');
     expect(source.indexOf('migrateLegacyUserData(app.getPath(\'userData\'))')).toBeLessThan(source.indexOf('loadMainSettings()'));
     expect(source.indexOf('migrateLegacyUserData(app.getPath(\'userData\'))')).toBeLessThan(source.indexOf('void rustSidecar.start()'));
   });

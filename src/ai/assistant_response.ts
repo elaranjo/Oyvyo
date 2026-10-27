@@ -1103,6 +1103,7 @@ export async function executeCommands(
         const permContext: import('../agents/agent_permissions').PermissionContext = {
           targetElement,
           currentUrl: lastKnownUrl ?? undefined,
+          tabId: deps.tabId,
         };
 
         const authorization = await deps.authorizeCommand(command, permContext);

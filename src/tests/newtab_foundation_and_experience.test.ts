@@ -129,4 +129,13 @@ describe('New Tab Foundation & Experience (Phases 4 & 5)', () => {
     expect(updatedPayload.preferences.showRecent).toBe(false);
     expect(updatedPayload.recentVisits.length).toBe(0); // Recent visits not projected when disabled
   });
+
+  it('does not project persistent history into a private new tab', async () => {
+    const historyService: any = { queryHistory: vi.fn(async () => ({ items: [{ url: 'https://private-leak.test', title: 'Persistent visit' }] })) };
+    const service = new NewTabService({ storageFactory, historyService });
+    const privateProfile = { ...profileA, partition: 'private:session-alpha' };
+    const payload = await service.getPagePayload(privateProfile);
+    expect(payload.recentVisits).toEqual([]);
+    expect(historyService.queryHistory).not.toHaveBeenCalled();
+  });
 });

@@ -10,7 +10,6 @@ interface OriginDataSummary {
 }
 
 interface PrivacyInventory {
-  partition: string;
   origins: OriginDataSummary[];
   totalCacheSizeBytes: number;
   totalCookiesCount: number;
@@ -18,12 +17,10 @@ interface PrivacyInventory {
 
 interface PrivacyManagerPanelProps {
   onClose: () => void;
-  partition?: string;
 }
 
 export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
   onClose,
-  partition = 'default',
 }) => {
   const [activeTab, setActiveTab] = useState<'settings' | 'clear' | 'inventory'>('settings');
   const [blockThirdParty, setBlockThirdParty] = useState(false);
@@ -44,12 +41,12 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
-      const policyRes = await (window as any).electronBrowser.getCookiePolicy(partition);
+      const policyRes = await (window as any).electronBrowser.getCookiePolicy();
       if (policyRes?.success) {
         setBlockThirdParty(policyRes.blockThirdPartyCookies);
       }
 
-      const invRes = await (window as any).electronBrowser.getPrivacyDataInventory(partition);
+      const invRes = await (window as any).electronBrowser.getPrivacyDataInventory();
       if (invRes?.success && invRes.inventory) {
         setInventory(invRes.inventory);
       }
@@ -58,7 +55,7 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [partition]);
+  }, []);
 
   useEffect(() => {
     void loadData();
@@ -69,7 +66,6 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
       setBlockThirdParty(checked);
       await (window as any).electronBrowser.setCookiePolicy({
         blockThirdPartyCookies: checked,
-        partition,
       });
     } catch (err) {
       console.error('[PrivacyManagerPanel] Error setting cookie policy:', err);
@@ -88,7 +84,6 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
       const res = await (window as any).electronBrowser.clearPrivacyData({
         categories: categoriesToClear,
         timeframe,
-        partition,
         preservePreferences: true,
       });
 
@@ -111,7 +106,6 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
           origin,
           categories: ['cookies', 'cache', 'storage', 'service_workers'],
           timeframe: 'all',
-          partition,
         });
         await loadData();
       } catch (err) {

@@ -292,9 +292,9 @@ export const App: React.FC = () => {
   const handleSwitchProfile = async (profileId: string) => {
     if (profileId === currentProfile?.id) return;
     if (window.electronBrowser?.switchProfile) {
-      await window.electronBrowser.switchProfile(profileId);
+      const result = await window.electronBrowser.switchProfile(profileId);
       await loadProfiles();
-      showToast('Perfil alternado com sucesso');
+      showToast(result?.windowId ? 'Perfil aberto em uma nova janela' : 'Perfil alternado com sucesso');
     }
   };
 
@@ -399,6 +399,10 @@ export const App: React.FC = () => {
         return null;
       });
     });
+    const unsubStreamRevoked = api.onSitePermissionStreamRevoked?.((event: { origin: string; capability: string }) => {
+      const capability = event.capability === 'camera' ? 'da câmera' : 'do microfone';
+      showToast(`A permissão ${capability} foi revogada em ${event.origin}; a página foi recarregada para interromper o stream.`);
+    });
 
     return () => {
       unsubAgent?.();
@@ -406,6 +410,7 @@ export const App: React.FC = () => {
       unsubMsgs?.();
       unsubPermissionRequest?.();
       unsubPermissionSettled?.();
+      unsubStreamRevoked?.();
     };
   }, [activeTabId, agentPanelWidth, showToast, syncLayout]);
 
@@ -447,6 +452,15 @@ export const App: React.FC = () => {
         showToast('Não foi possível criar a nova aba.');
       });
     }
+  };
+
+  const handleOpenPrivateWindow = () => {
+    void window.electronBrowser?.openPrivateWindow?.().then((result: any) => {
+      if (!result?.success) showToast('Não foi possível abrir a janela privada.');
+    }).catch((error: unknown) => {
+      console.error('Failed to open private window:', error);
+      showToast('Não foi possível abrir a janela privada.');
+    });
   };
 
   const handleReorderTabs = (orderedTabIds: string[]) => {
@@ -692,6 +706,7 @@ export const App: React.FC = () => {
             onTabClick={handleTabClick}
             onTabClose={handleTabClose}
             onNewTab={handleNewTab}
+            onOpenPrivateWindow={handleOpenPrivateWindow}
             onReorderTabs={handleReorderTabs}
             onDuplicateTab={handleDuplicateTab}
             onPinTab={handlePinTab}

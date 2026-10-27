@@ -90,7 +90,7 @@ declare global {
             createProfile?: (data: { name: string; color?: string; avatar?: string }) => Promise<{ success: boolean; profile?: ProfileContext; error?: string }>;
             renameProfile?: (data: { id: string; name: string }) => Promise<{ success: boolean; profile?: ProfileContext; error?: string }>;
             deleteProfile?: (profileId: string) => Promise<ProfileDeletionResult>;
-            switchProfile?: (profileId: string) => Promise<{ success: boolean; message?: string }>;
+            switchProfile?: (profileId: string) => Promise<{ success: boolean; windowId?: number; message?: string }>;
             checkDefaultBrowser?: () => Promise<DefaultBrowserCheckResult>;
             requestSetDefaultBrowser?: () => Promise<DefaultBrowserRequestResult>;
 
@@ -113,17 +113,18 @@ declare global {
             resolvePermission: (requestId: string, approved: boolean, reason?: string) => Promise<{ success: boolean }>;
 
             // Site Permissions & Privacy Controls
-            getSitePermissions?: (origin: string, partition?: string) => Promise<{ success: boolean; permissions?: any[]; error?: string }>;
-            setSitePermission?: (origin: string, capability: string, decision: string, partition?: string) => Promise<{ success: boolean; error?: string }>;
-            revokeSitePermission?: (origin: string, capability: string, partition?: string) => Promise<{ success: boolean; revoked?: boolean; error?: string }>;
-            listAllSitePermissions?: (partition?: string) => Promise<{ success: boolean; permissions?: any[]; error?: string }>;
+            getSitePermissions?: (origin: string) => Promise<{ success: boolean; permissions?: any[]; error?: string }>;
+            setSitePermission?: (origin: string, capability: string, decision: string) => Promise<{ success: boolean; error?: string }>;
+            revokeSitePermission?: (origin: string, capability: string) => Promise<{ success: boolean; revoked?: boolean; error?: string }>;
+            listAllSitePermissions?: () => Promise<{ success: boolean; permissions?: any[]; error?: string }>;
             resolveSitePermissionPrompt?: (requestId: string, decision: 'allow-once' | 'allow-always' | 'deny') => Promise<{ success: boolean; error?: string }>;
             onSitePermissionPrompt?: (callback: (data: { requestId: string; tabId?: string; origin: string; capability: string; description: string }) => void) => () => void;
+            onSitePermissionStreamRevoked?: (callback: (data: { tabId: string; origin: string; capability: string }) => void) => () => void;
 
-            getPrivacyDataInventory?: (partition?: string) => Promise<{ success: boolean; inventory?: any; error?: string }>;
-            clearPrivacyData?: (payload: { origin?: string; categories: string[]; timeframe?: string; partition?: string; preservePreferences?: boolean }) => Promise<{ success: boolean; result?: any; error?: string }>;
-            getCookiePolicy?: (partition?: string) => Promise<{ success: boolean; blockThirdPartyCookies: boolean; error?: string }>;
-            setCookiePolicy?: (payload: { blockThirdPartyCookies: boolean; partition?: string }) => Promise<{ success: boolean; blockThirdPartyCookies: boolean; error?: string }>;
+            getPrivacyDataInventory?: () => Promise<{ success: boolean; inventory?: any; error?: string }>;
+            clearPrivacyData?: (payload: { origin?: string; categories: string[]; timeframe?: string; preservePreferences?: boolean }) => Promise<{ success: boolean; result?: any; error?: string }>;
+            getCookiePolicy?: () => Promise<{ success: boolean; blockThirdPartyCookies: boolean; error?: string }>;
+            setCookiePolicy?: (payload: { blockThirdPartyCookies: boolean }) => Promise<{ success: boolean; blockThirdPartyCookies: boolean; error?: string }>;
             openPrivateWindow?: () => Promise<{ success: boolean; error?: string }>;
 
             // Browser History & Session Recovery

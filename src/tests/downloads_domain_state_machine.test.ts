@@ -160,10 +160,16 @@ describe('Download Domain and State Machine (Group 1 & Group 3)', () => {
     it('attaches and detaches sessions without duplicate registrations', () => {
       const coordinator = new DownloadCoordinator({ storageFactory });
       const listeners: Record<string, Array<(...args: unknown[]) => void>> = {};
+      const removed: Array<{ event: string; listener: (...args: unknown[]) => void }> = [];
       const mockSession = {
         on: (event: string, fn: (...args: unknown[]) => void) => {
           listeners[event] = listeners[event] || [];
           listeners[event].push(fn);
+        },
+        removeListener: (event: string, listener: (...args: unknown[]) => void) => {
+          removed.push({ event, listener });
+          listeners[event] = (listeners[event] || []).filter((candidate) => candidate !== listener);
+          return mockSession;
         },
       } as any;
 
@@ -173,6 +179,9 @@ describe('Download Domain and State Machine (Group 1 & Group 3)', () => {
       expect(listeners['will-download'].length).toBe(1);
 
       coordinator.detachSession(mockSession);
+      expect(removed).toHaveLength(1);
+      expect(removed[0].event).toBe('will-download');
+      expect(listeners['will-download']).toHaveLength(0);
     });
   });
 

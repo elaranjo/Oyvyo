@@ -87,6 +87,39 @@ describe('Browser History Capture and Retention (Group 2)', () => {
     service.close();
   });
 
+  it('shares one in-flight history store initialization across a navigation and query', async () => {
+    const persisted = new Map<string, { schemaVersion: number; data: unknown }>();
+    let readCount = 0;
+    const service = new HistoryService({
+      storageFactory,
+      persistence: {
+        read: async (profileId) => {
+          readCount += 1;
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          return persisted.get(profileId) ?? null;
+        },
+        write: async (profileId, _kind, schemaVersion, data) => {
+          persisted.set(profileId, { schemaVersion, data });
+        },
+      },
+    });
+
+    const [visit] = await Promise.all([
+      service.handleNavigation({
+        context: profileContext1,
+        url: 'http://127.0.0.1:4173/history-init-race',
+        isMainFrame: true,
+      }),
+      service.queryHistory(profileContext1, { limit: 10 }),
+    ]);
+
+    const result = await service.queryHistory(profileContext1, { limit: 10 });
+    expect(readCount).toBe(1);
+    expect(visit?.url).toBe('http://127.0.0.1:4173/history-init-race');
+    expect(result.items.map((item) => item.url)).toContain('http://127.0.0.1:4173/history-init-race');
+    service.close();
+  });
+
   it('2.2: Aggregates visits for repeated URLs with transition and visit count increment', async () => {
     const store = new HistoryStore({ storageFactory, profileContext: profileContext1 });
     await store.initialize();

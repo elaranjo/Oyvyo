@@ -81,11 +81,16 @@ import {
   updateTabSnapshot,
   notifyNavigationState,
 } from '../main/tabs';
+import { windowContextRegistry } from '../profiles/window_context_registry';
 
 describe('Navigation Snapshot and Tab Events (Tasks 2.1, 2.2, 2.3, 2.4, 2.5)', () => {
   let mockBrowserManager: any;
 
   beforeEach(() => {
+    windowContextRegistry.clear();
+    windowContextRegistry.bindWindow(mockMainWindow as any, {
+      id: 'default', name: 'Default', partition: 'persist:default', isDefault: true,
+    } as any);
     mockBrowserManager = {
       attachToTab: vi.fn().mockResolvedValue({}),
     };
@@ -94,6 +99,7 @@ describe('Navigation Snapshot and Tab Events (Tasks 2.1, 2.2, 2.3, 2.4, 2.5)', (
       getMainWindow: () => mockMainWindow as any,
       isBusy: () => false,
       getBrowserManager: () => mockBrowserManager,
+      getBrowserSession: () => ({ protocol: { handle: vi.fn() } } as any),
     });
 
     const tabs = getBrowserTabs();

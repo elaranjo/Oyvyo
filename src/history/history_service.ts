@@ -26,6 +26,7 @@ export class HistoryService {
   private retentionConfig?: HistoryRetentionConfig;
   private persistence?: HistoryServiceOptions['persistence'];
   private stores = new Map<string, HistoryStore>();
+  private storeInitializations = new Map<string, Promise<HistoryStore>>();
 
   constructor(options: HistoryServiceOptions) {
     this.storageFactory = options.storageFactory;
@@ -39,8 +40,11 @@ export class HistoryService {
 
   public async getStoreForProfile(contextOrId: ProfileContext | string): Promise<HistoryStore> {
     const profileId = typeof contextOrId === 'string' ? contextOrId : contextOrId.id;
-    let store = this.stores.get(profileId);
-    if (!store) {
+    const existing = this.stores.get(profileId);
+    if (existing) return existing;
+
+    let initialization = this.storeInitializations.get(profileId);
+    if (!initialization) {
       const context: ProfileContext =
         typeof contextOrId === 'object'
           ? contextOrId
@@ -51,16 +55,26 @@ export class HistoryService {
               isDefault: false,
               status: 'active',
             };
-      store = new HistoryStore({
+      const store = new HistoryStore({
         storageFactory: this.storageFactory,
         profileContext: context,
         retentionConfig: this.retentionConfig,
         persistence: this.persistence,
       });
-      await store.initialize();
-      this.stores.set(profileId, store);
+      initialization = store.initialize().then(() => {
+        this.stores.set(profileId, store);
+        return store;
+      });
+      this.storeInitializations.set(profileId, initialization);
     }
-    return store;
+
+    try {
+      return await initialization;
+    } finally {
+      if (this.storeInitializations.get(profileId) === initialization) {
+        this.storeInitializations.delete(profileId);
+      }
+    }
   }
 
   public async onNavigationCommitted(

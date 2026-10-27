@@ -30,6 +30,7 @@ vi.mock('electron', () => ({
 function makeMockSender(id: number) {
   const emitter = new EventEmitter() as any;
   emitter.id = id;
+  emitter.mainFrame = { isDestroyed: () => false, parent: null };
   let destroyed = false;
   emitter.isDestroyed = () => destroyed;
   emitter.destroy = () => {
@@ -39,6 +40,8 @@ function makeMockSender(id: number) {
   emitter.send = vi.fn();
   return emitter;
 }
+
+const eventFor = (sender: any) => ({ sender, senderFrame: sender.mainFrame });
 
 describe('Bookmarks IPC and Event Isolation (Task 1.6)', () => {
   let tempBaseDir: string;
@@ -81,17 +84,44 @@ describe('Bookmarks IPC and Event Isolation (Task 1.6)', () => {
 
     registerBookmarksIpcHandlers(bookmarksService);
 
-    windowContextRegistry.bindWebContents(senderA, profileA);
-    windowContextRegistry.bindWebContents(senderB, profileB);
+    windowContextRegistry.bindWindow({ id: 101, webContents: senderA, isDestroyed: () => false } as any, profileA);
+    windowContextRegistry.bindWindow({ id: 202, webContents: senderB, isDestroyed: () => false } as any, profileB);
   });
 
   it('rejects unauthorized/unregistered senders', async () => {
     const getSnapshotHandler = handleMap.get('bookmarks:get-snapshot');
     expect(getSnapshotHandler).toBeDefined();
 
-    const res = await getSnapshotHandler!({ sender: senderUnregistered });
+    const res = await getSnapshotHandler!(eventFor(senderUnregistered));
     expect(res.success).toBe(false);
     expect(res.error).toMatch(/Unauthorized or unregistered sender/);
+  });
+
+  it('drops an asynchronous snapshot response after its owning sender is destroyed', async () => {
+    const handler = handleMap.get('bookmarks:get-snapshot')!;
+    let resolveSnapshot!: (value: Awaited<ReturnType<typeof bookmarksService.getSnapshot>>) => void;
+    vi.spyOn(bookmarksService, 'getSnapshot').mockImplementation(() => new Promise((resolve) => {
+      resolveSnapshot = resolve;
+    }));
+
+    const pending = handler(eventFor(senderA));
+    senderA.destroy();
+    resolveSnapshot({ nodes: [], revision: 1 } as any);
+
+    expect(await pending).toEqual({ success: false, error: 'UNAUTHORIZED_CONTEXT' });
+  });
+
+  it('rejects bookmark mutations with extra renderer authority before writing', async () => {
+    const addHandler = handleMap.get('bookmarks:add')!;
+    const result = await addHandler(eventFor(senderA), {
+      title: 'External folder',
+      url: 'https://example.com',
+      partition: profileB.partition,
+    });
+
+    expect(result).toEqual({ success: false, error: 'INVALID_ARGUMENT' });
+    expect((await bookmarksService.getSnapshot(profileA)).nodes).not.toHaveProperty('https://example.com');
+    expect(senderA.send).not.toHaveBeenCalledWith('bookmarks:changed', expect.anything());
   });
 
   it('isolates mutations and events between ProfileContext A and B', async () => {
@@ -101,7 +131,7 @@ describe('Bookmarks IPC and Event Isolation (Task 1.6)', () => {
 
     // Profile A adds a bookmark
     const addResA = await addHandler(
-      { sender: senderA },
+      eventFor(senderA),
       { title: 'Alpha Site', url: 'https://alpha.com', parentId: TOOLBAR_FOLDER_ID }
     );
     expect(addResA.success).toBe(true);
@@ -114,20 +144,20 @@ describe('Bookmarks IPC and Event Isolation (Task 1.6)', () => {
     expect(senderB.send).not.toHaveBeenCalled();
 
     // Query from Profile A
-    const snapA = await getSnapshotHandler({ sender: senderA });
+    const snapA = await getSnapshotHandler(eventFor(senderA));
     expect(snapA.success).toBe(true);
     expect(snapA.snapshot.revision).toBe(addResA.revision);
 
-    const lookupA = await findByUrlHandler({ sender: senderA }, 'https://alpha.com');
+    const lookupA = await findByUrlHandler(eventFor(senderA), 'https://alpha.com');
     expect(lookupA.success).toBe(true);
     expect(lookupA.isBookmarked).toBe(true);
 
     // Query from Profile B - should not see Profile A's bookmark
-    const snapB = await getSnapshotHandler({ sender: senderB });
+    const snapB = await getSnapshotHandler(eventFor(senderB));
     expect(snapB.success).toBe(true);
     expect(snapB.snapshot.revision).toBe(1);
 
-    const lookupB = await findByUrlHandler({ sender: senderB }, 'https://alpha.com');
+    const lookupB = await findByUrlHandler(eventFor(senderB), 'https://alpha.com');
     expect(lookupB.success).toBe(true);
     expect(lookupB.isBookmarked).toBe(false);
 

@@ -35,6 +35,7 @@ import {
 } from '../tools/types';
 import * as tabsModule from '../main/tabs';
 import { windowContextRegistry } from '../profiles/window_context_registry';
+import { clipboard } from 'electron';
 
 describe('Page Tools Prerequisites and Contracts (Task 1)', () => {
   beforeEach(() => {
@@ -62,6 +63,7 @@ describe('Page Tools Prerequisites and Contracts (Task 1)', () => {
   it('1.2: executes safe CommandResult envelope structure', async () => {
     const mockTab: any = {
       id: 'tab-123',
+      profileId: 'profile-a',
       url: 'https://example.com',
       snapshot: { committedUrl: 'https://example.com' },
       view: {
@@ -73,14 +75,14 @@ describe('Page Tools Prerequisites and Contracts (Task 1)', () => {
       },
     };
 
-    vi.spyOn(tabsModule, 'getActiveTab').mockReturnValue(mockTab);
+    vi.spyOn(tabsModule, 'getBrowserTabs').mockReturnValue(new Map([[mockTab.id, mockTab]]) as any);
     vi.spyOn(windowContextRegistry, 'getContextForSender').mockReturnValue({
       id: 'profile-a',
       name: 'Profile A',
       isDefault: true,
     } as any);
 
-    const result = await pageToolsDispatcher.executeCommand('get-zoom');
+    const result = await pageToolsDispatcher.executeCommand('get-zoom', mockTab.view.webContents);
     expect(result).toBeDefined();
     expect(result.status).toBe('success');
     expect(result.data).toBeDefined();
@@ -91,6 +93,7 @@ describe('Page Tools Prerequisites and Contracts (Task 1)', () => {
   it('1.3: enforces agent-control blocking policy for mutating commands', async () => {
     const mockTab: any = {
       id: 'tab-123',
+      profileId: 'profile-a',
       url: 'https://example.com/page',
       snapshot: { committedUrl: 'https://example.com/page' },
       view: {
@@ -103,7 +106,7 @@ describe('Page Tools Prerequisites and Contracts (Task 1)', () => {
       },
     };
 
-    vi.spyOn(tabsModule, 'getActiveTab').mockReturnValue(mockTab);
+    vi.spyOn(tabsModule, 'getBrowserTabs').mockReturnValue(new Map([[mockTab.id, mockTab]]) as any);
     vi.spyOn(windowContextRegistry, 'getContextForSender').mockReturnValue({
       id: 'profile-a',
       name: 'Profile A',
@@ -114,18 +117,44 @@ describe('Page Tools Prerequisites and Contracts (Task 1)', () => {
     pageToolsDispatcher.setAgentStatus(true, 'AI');
 
     // Mutating command should be blocked
-    const zoomInRes = await pageToolsDispatcher.executeCommand('zoom-in');
+    const zoomInRes = await pageToolsDispatcher.executeCommand('zoom-in', mockTab.view.webContents);
     expect(zoomInRes.status).toBe('error');
     expect(zoomInRes.error).toContain('bloqueado temporariamente pelo agente');
 
-    const printRes = await pageToolsDispatcher.executeCommand('print');
+    const printRes = await pageToolsDispatcher.executeCommand('print', mockTab.view.webContents);
     expect(printRes.status).toBe('error');
     expect(printRes.error).toContain('bloqueado temporariamente pelo agente');
 
     // Read-only command (copy-url, get-zoom) should succeed
-    const copyRes = await pageToolsDispatcher.executeCommand('copy-url');
+    const copyRes = await pageToolsDispatcher.executeCommand('copy-url', mockTab.view.webContents);
     expect(copyRes.status).toBe('success');
     expect(copyRes.data?.url).toBe('https://example.com/page');
+  });
+
+  it('resolves toolbar page tools to the active tab of the sender window', async () => {
+    const sender = { isDestroyed: () => false } as any;
+    const tabA: any = {
+      id: 'tab-window-a', windowId: 'window-a', profileId: 'profile-a', partition: 'persist:a',
+      url: 'https://profile-a.test/draft', snapshot: { committedUrl: 'https://profile-a.test/committed' },
+      view: { webContents: { isDestroyed: () => false } },
+    };
+    const tabB: any = {
+      id: 'tab-window-b', windowId: 'window-b', profileId: 'profile-b', partition: 'persist:b',
+      url: 'https://profile-b.test/private', snapshot: { committedUrl: 'https://profile-b.test/private' },
+      view: { webContents: { isDestroyed: () => false } },
+    };
+    vi.spyOn(tabsModule, 'getBrowserTabs').mockReturnValue(new Map([[tabA.id, tabA], [tabB.id, tabB]]) as any);
+    vi.spyOn(tabsModule, 'getTabWindowIdForWebContents').mockReturnValue('window-a');
+    vi.spyOn(tabsModule, 'getActiveTabIdForWindow').mockReturnValue('tab-window-a');
+    vi.spyOn(windowContextRegistry, 'getContextForSender').mockReturnValue({
+      id: 'profile-a', partition: 'persist:a',
+    } as any);
+
+    expect(pageToolsDispatcher.resolveActiveContext(sender)?.tab).toBe(tabA);
+    const result = await pageToolsDispatcher.executeCommand('copy-url', sender);
+    expect(result.status).toBe('success');
+    expect(clipboard.writeText).toHaveBeenCalledWith('https://profile-a.test/committed');
+    expect(clipboard.writeText).not.toHaveBeenCalledWith('https://profile-b.test/private');
   });
 
   it('1.4 & 1.5: canonical origin and zoom step math contracts', () => {

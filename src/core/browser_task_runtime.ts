@@ -2059,6 +2059,7 @@ export async function runBrowserTask(
         const context = target
           ? {
               currentUrl: page.url,
+              tabId: options.browserScope.tabId,
               targetElement: {
                 tagName: target.tagName,
                 inputType: target.inputType,
@@ -2069,7 +2070,7 @@ export async function runBrowserTask(
                 text: target.text
               }
             }
-          : { currentUrl: page.url };
+          : { currentUrl: page.url, tabId: options.browserScope.tabId };
         const approvalController = new AbortController();
         const approvalPromise = Promise.resolve(
           deps.requestApproval?.(command, context, {

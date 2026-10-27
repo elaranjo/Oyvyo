@@ -101,7 +101,7 @@ export const ProfileSelector: React.FC<ProfileSelectorProps> = ({
         const res = await window.electronBrowser.switchProfile(profileId);
         if (res?.success) {
           setIsOpen(false);
-          onProfileSwitched?.(profileId);
+          if (!res.windowId) onProfileSwitched?.(profileId);
           loadData();
         } else {
           setErrorMessage(res?.message || 'Failed to switch profile.');
