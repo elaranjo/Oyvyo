@@ -52,7 +52,6 @@ import { internalPageRegistry } from './security/internal_page_registry';
 import {
   isExplicitInsecureDevModeAllowed,
   createSecureBrowserWindowOptions,
-  sanitizeBrowserUserAgent,
 } from './security/web_content_config';
 import { sanitizeTlsDiagnostics, registerBuiltInPages } from './security/tls_handler';
 import {
@@ -925,18 +924,6 @@ async function bootstrap(): Promise<void> {
     await migrationCoordinator.migrateDefaultProfile(defaultProfileContext);
   } catch (migErr) {
     console.warn('[Main] Legacy migration check for Default profile:', migErr);
-  }
-
-  // Sanitizar User-Agent removendo tokens do Electron/app que provocam bloqueio
-  // de autenticação OAuth (ex: erro "403 disallowed_useragent" do Google).
-  const cleanUa = sanitizeBrowserUserAgent(app.userAgentFallback || '');
-  if (cleanUa) {
-    app.userAgentFallback = cleanUa;
-    try {
-      session.defaultSession.setUserAgent(cleanUa);
-    } catch {
-      // Ignorar se session ainda não estiver pronta
-    }
   }
 
   // Inicializar páginas internas e rotas seguras

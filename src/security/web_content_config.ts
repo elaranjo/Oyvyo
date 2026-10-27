@@ -8,57 +8,6 @@ export interface SecurityConfigOptions {
 }
 
 /**
- * Removes application/runtime identifiers from the Chromium user agent.
- *
- * Google OAuth rejects embedded user agents that advertise Electron.  Oyvyo
- * is a full browser surface, so the browser session must present the same
- * Chromium identity consistently across the default session and profile
- * partitions.  This helper only removes identifiers owned by Oyvyo/Electron;
- * it does not disable any web security boundary or change the Chromium
- * version advertised by the runtime.
- */
-export function sanitizeBrowserUserAgent(rawUserAgent?: string): string {
-  const raw = typeof rawUserAgent === 'string' ? rawUserAgent : '';
-  const sanitized = raw
-    .replace(/\s*Electron\/[^\s]+/g, '')
-    .replace(/\s*oyvyo\/[^\s]+/gi, '')
-    .replace(/\s*Oyvyo-Browser\/[^\s]+/gi, '')
-    .replace(/\s*OyvyoBrowser\/[^\s]+/gi, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  if (sanitized) return sanitized;
-
-  const chromeVersion = process.versions.chrome || '1.0.0.0';
-  const platform = process.platform === 'darwin'
-    ? 'Macintosh; Intel Mac OS X 10_15_7'
-    : process.platform === 'win32'
-      ? 'Windows NT 10.0; Win64; x64'
-      : 'X11; Linux x86_64';
-  return `Mozilla/5.0 (${platform}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromeVersion} Safari/537.36`;
-}
-
-/**
- * Applies the sanitized browser identity to a session, including persistent
- * profile partitions.  Session APIs are optional here to keep this helper
- * safe during startup and straightforward to exercise with Electron mocks.
- */
-export function applySanitizedBrowserUserAgent(
-  browserSession: { setUserAgent?: (userAgent: string) => void },
-  rawUserAgent: string = (typeof app !== 'undefined' && typeof app.userAgentFallback === 'string'
-    ? app.userAgentFallback
-    : ''),
-): string {
-  const userAgent = sanitizeBrowserUserAgent(rawUserAgent);
-  try {
-    browserSession.setUserAgent?.(userAgent);
-  } catch {
-    // A session may not be ready during early startup; the next tab retries.
-  }
-  return userAgent;
-}
-
-/**
  * Checks if explicit insecure development mode is requested via environment.
  */
 export function isInsecureDevModeRequested(env: NodeJS.ProcessEnv = process.env): boolean {

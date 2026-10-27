@@ -19,6 +19,8 @@ const {
   mockApp,
   mockSafeStorage,
   mockWebContentsViewCtor,
+  mockDefaultSession,
+  mockProfileSession,
 } = vi.hoisted(() => {
   function createMockWebContents() {
     return {
@@ -76,6 +78,8 @@ const {
       setUsePlainTextEncryption: vi.fn(),
     },
     mockWebContentsViewCtor: vi.fn(function MockWebContentsView() { return createMockWebContentsView(); }),
+    mockDefaultSession: { protocol: { handle: vi.fn() }, setUserAgent: vi.fn() },
+    mockProfileSession: { protocol: { handle: vi.fn() }, setUserAgent: vi.fn() },
   };
 });
 
@@ -84,8 +88,8 @@ vi.mock('electron', () => ({
   safeStorage: mockSafeStorage,
   WebContentsView: mockWebContentsViewCtor,
   session: {
-    defaultSession: { protocol: { handle: vi.fn() } },
-    fromPartition: vi.fn(() => ({ protocol: { handle: vi.fn() } })),
+    defaultSession: mockDefaultSession,
+    fromPartition: vi.fn(() => mockProfileSession),
   },
 }));
 
@@ -409,6 +413,12 @@ describe('settings.configureModelsOnStartup', () => {
 describe('tabs module', () => {
   beforeEach(() => {
     resetMocks();
+  });
+
+  it('keeps the native browser identity when opening a Google sign-in tab', () => {
+    createTab('https://accounts.google.com/');
+    expect(mockDefaultSession.setUserAgent).not.toHaveBeenCalled();
+    expect(mockProfileSession.setUserAgent).not.toHaveBeenCalled();
   });
 
   it('createTab adds a tab to the map and returns its id', () => {
