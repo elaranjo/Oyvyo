@@ -3,6 +3,7 @@ import ChatPanel, { AgentPermissionRequest, ChatMessage } from './ChatPanel';
 import SettingsPanel, { SettingsState } from './SettingsPanel';
 import NativeBrowserView from './NativeBrowserView';
 import TabBar, { Tab } from './TabBar';
+import { SitePermissionsPrompt, type SitePermissionPromptData } from './SitePermissionsPrompt';
 import Icon from './Icon';
 import './styles.css';
 import { getDefaultLocale, I18nProvider, translateForLocale } from './i18n';
@@ -112,6 +113,7 @@ export const App: React.FC = () => {
   const [settingsActiveTab, setSettingsActiveTab] = useState('tab-ai-models');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [permissionPrompt, setPermissionPrompt] = useState<AgentPermissionRequest | null>(null);
+  const [sitePermissionPrompts, setSitePermissionPrompts] = useState<SitePermissionPromptData[]>([]);
 
   const isMac = window.electronBrowser?.isMac ?? (typeof navigator !== 'undefined' && navigator.platform.toUpperCase().indexOf('MAC') >= 0);
   const commandText = (key: Parameters<typeof translateForLocale>[1]) => translateForLocale(settings.language, key);
@@ -162,6 +164,19 @@ export const App: React.FC = () => {
       showToast('A solicitação de autorização expirou ou já foi encerrada.');
     }
   }, [permissionPrompt, showToast]);
+
+  const resolveSitePermissionPrompt = useCallback(async (
+    requestId: string,
+    decision: 'allow-once' | 'allow-always' | 'deny',
+  ) => {
+    setSitePermissionPrompts((current) => current.filter((prompt) => prompt.requestId !== requestId));
+    try {
+      const result = await window.electronBrowser?.resolveSitePermissionPrompt?.(requestId, decision);
+      if (!result?.success) showToast('A solicitação de permissão expirou ou já foi encerrada.');
+    } catch {
+      showToast('Não foi possível registrar a decisão de permissão.');
+    }
+  }, [showToast]);
 
   const syncLayout = useCallback((agentOpen: boolean, width: number) => {
     if (window.electronBrowser?.updateLayout) {
@@ -240,7 +255,11 @@ export const App: React.FC = () => {
         e.preventDefault();
         toggleSidebar();
       } else if (e.key === 'Escape') {
-        if (permissionPrompt) {
+        const sitePrompt = sitePermissionPrompts[0];
+        if (sitePrompt) {
+          e.preventDefault();
+          void resolveSitePermissionPrompt(sitePrompt.requestId, 'deny');
+        } else if (permissionPrompt) {
           e.preventDefault();
           void resolveAgentPermission(permissionPrompt.id, false, 'Consentimento fechado pelo usuário.');
         }
@@ -251,7 +270,7 @@ export const App: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [openSettings, toggleSidebar, permissionPrompt, resolveAgentPermission, closeCommandBar]);
+  }, [openSettings, toggleSidebar, permissionPrompt, sitePermissionPrompts, resolveSitePermissionPrompt, resolveAgentPermission, closeCommandBar]);
 
   useEffect(() => {
     const handleOpenSettings = () => openSettings('tab-ai-models');
@@ -399,6 +418,17 @@ export const App: React.FC = () => {
         return null;
       });
     });
+    const unsubSitePermissionRequest = api.onSitePermissionPrompt?.((request: SitePermissionPromptData) => {
+      if (!request || typeof request.requestId !== 'string' || typeof request.origin !== 'string' ||
+          typeof request.capability !== 'string' || typeof request.description !== 'string') return;
+      setSitePermissionPrompts((current) => current.some((prompt) => prompt.requestId === request.requestId)
+        ? current
+        : [...current, request]);
+    });
+    const unsubSitePermissionDismissed = api.onSitePermissionPromptDismissed?.((event: { requestId: string }) => {
+      if (typeof event?.requestId !== 'string') return;
+      setSitePermissionPrompts((current) => current.filter((prompt) => prompt.requestId !== event.requestId));
+    });
     const unsubStreamRevoked = api.onSitePermissionStreamRevoked?.((event: { origin: string; capability: string }) => {
       const capability = event.capability === 'camera' ? 'da câmera' : 'do microfone';
       showToast(`A permissão ${capability} foi revogada em ${event.origin}; a página foi recarregada para interromper o stream.`);
@@ -410,6 +440,8 @@ export const App: React.FC = () => {
       unsubMsgs?.();
       unsubPermissionRequest?.();
       unsubPermissionSettled?.();
+      unsubSitePermissionRequest?.();
+      unsubSitePermissionDismissed?.();
       unsubStreamRevoked?.();
     };
   }, [activeTabId, agentPanelWidth, showToast, syncLayout]);
@@ -975,6 +1007,13 @@ export const App: React.FC = () => {
         </div>
 
         {/* Global Resizing Overlay to catch mousemove outside windows */}
+        {sitePermissionPrompts[0] && (
+          <SitePermissionsPrompt
+            prompt={sitePermissionPrompts[0]}
+            onResolve={(requestId, decision) => { void resolveSitePermissionPrompt(requestId, decision); }}
+          />
+        )}
+
         {(isDraggingLeftSidebar || isDraggingAgentPanel) && (
           <div
             style={{

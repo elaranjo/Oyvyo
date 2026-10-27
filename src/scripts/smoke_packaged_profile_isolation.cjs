@@ -117,7 +117,10 @@ async function main() {
     server.listen(0, host, resolve);
   });
   const fixtureBase = `http://${host}:${server.address().port}`;
-  const sourceUrl = `${fixtureBase}/source-${Date.now()}`;
+  const sourcePathCanary = `source-${Date.now()}`;
+  const sourceQueryCanary = `source-log-canary-${Date.now()}`;
+  const sourceUrl = `${fixtureBase}/${sourcePathCanary}?token=${sourceQueryCanary}`;
+  const sourceHistoryUrl = `${fixtureBase}/${sourcePathCanary}`;
   const targetUrl = `${fixtureBase}/target-${Date.now()}`;
 
   const env = { ...process.env };
@@ -126,6 +129,7 @@ async function main() {
     `--user-data-dir=${userData}`,
     `--remote-debugging-port=${port}`,
     `--remote-debugging-address=${host}`,
+    '--use-fake-device-for-media-stream',
     '--no-first-run',
     '--no-default-browser-check',
   ], { cwd: os.tmpdir(), env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -261,16 +265,16 @@ async function main() {
   }
   const sourceHistory = await waitUntil('source-profile history record', async () => {
     const value = await evaluate(sourceClient, 'window.electronBrowser.queryHistory({ limit: 100 }).then(value => value)');
-    return value?.success && value.result?.items?.some((item) => item.url === sourceUrl) ? value : undefined;
+    return value?.success && value.result?.items?.some((item) => item.url === sourceHistoryUrl) ? value : undefined;
   });
   const targetHistory = await waitUntil('target-profile history record', async () => {
     const value = await evaluate(targetClient, 'window.electronBrowser.queryHistory({ limit: 100 }).then(value => value)');
     return value?.success && value.result?.items?.some((item) => item.url === targetUrl) ? value : undefined;
   });
-  const sourceHistoryHasSource = sourceHistory?.success && sourceHistory.result?.items?.some((item) => item.url === sourceUrl);
+  const sourceHistoryHasSource = sourceHistory?.success && sourceHistory.result?.items?.some((item) => item.url === sourceHistoryUrl);
   const sourceHistoryHidesTarget = sourceHistory?.success && !sourceHistory.result?.items?.some((item) => item.url === targetUrl);
   const targetHistoryHasTarget = targetHistory?.success && targetHistory.result?.items?.some((item) => item.url === targetUrl);
-  const targetHistoryHidesSource = targetHistory?.success && !targetHistory.result?.items?.some((item) => item.url === sourceUrl);
+  const targetHistoryHidesSource = targetHistory?.success && !targetHistory.result?.items?.some((item) => item.url === sourceHistoryUrl);
   if (!sourceHistoryHasSource || !sourceHistoryHidesTarget || !targetHistoryHasTarget || !targetHistoryHidesSource) {
     throw new Error(`History crossed profiles or missed fixture visits: ${JSON.stringify({
       sourceHistoryHasSource,
@@ -278,6 +282,17 @@ async function main() {
       targetHistoryHasTarget,
       targetHistoryHidesSource,
     })}`);
+  }
+
+  const suggestionQuery = `source-${sourceUrl.split('/source-')[1]}`;
+  const [sourceSuggestions, targetSuggestions] = await Promise.all([
+    evaluate(sourceClient, `window.electronBrowser.getOmniboxSuggestions({ query: ${JSON.stringify(suggestionQuery)}, sequenceId: 1 }).then(value => value)`),
+    evaluate(targetClient, `window.electronBrowser.getOmniboxSuggestions({ query: ${JSON.stringify(suggestionQuery)}, sequenceId: 2 }).then(value => value)`),
+  ]);
+  const sourceSuggestionVisible = sourceSuggestions?.suggestions?.some((item) => item.source === 'open-tab' && item.url === sourceUrl);
+  const targetSuggestionHidden = !targetSuggestions?.suggestions?.some((item) => item.url === sourceUrl);
+  if (!sourceSuggestionVisible || !targetSuggestionHidden) {
+    throw new Error(`Omnibox suggestions crossed profiles: ${JSON.stringify({ sourceSuggestionVisible, targetSuggestionHidden })}`);
   }
 
   const openedPrivate = await evaluate(targetClient,
@@ -290,6 +305,13 @@ async function main() {
   );
   privateClient = privateResult.client;
   privateTargetId = privateResult.target.id;
+  const privatePathCanary = `private-${Date.now()}`;
+  const privateQueryCanary = `private-log-canary-${Date.now()}`;
+  const privateUrl = `${fixtureBase}/${privatePathCanary}?token=${privateQueryCanary}`;
+  const privateLogTab = await evaluate(privateClient,
+    `window.electronBrowser.createTab(${JSON.stringify(privateUrl)}).then(value => value)`);
+  if (!privateLogTab?.success) throw new Error(`Could not create a private logging fixture tab: ${JSON.stringify(privateLogTab)}`);
+  await waitForFixture(privateUrl);
   const privateSnapshot = await evaluate(privateClient,
     'window.electronBrowser.getTabDomainSnapshot().then(value => value)');
   const privateDoesNotReadPersistentTabs = privateSnapshot?.success && !privateSnapshot.snapshot?.windows
@@ -297,11 +319,129 @@ async function main() {
   if (!privateDoesNotReadPersistentTabs) {
     throw new Error('Private window exposed tabs from the persistent target profile.');
   }
+  const privateSuggestions = await evaluate(privateClient,
+    `window.electronBrowser.getOmniboxSuggestions({ query: ${JSON.stringify(suggestionQuery)}, sequenceId: 3 }).then(value => value)`);
+  if (privateSuggestions?.suggestions?.some((item) => item.url === sourceUrl)) {
+    throw new Error('Private window received a persistent-profile omnibox suggestion.');
+  }
   const privateHistory = await evaluate(privateClient,
     'window.electronBrowser.queryHistory({ limit: 100 }).then(value => value)');
   if (!privateHistory?.success || privateHistory.result?.totalCount !== 0 || privateHistory.result?.items?.length !== 0) {
     throw new Error(`Private window exposed persistent history: ${JSON.stringify(privateHistory)}`);
   }
+
+  const sourcePermissionSet = await evaluate(sourceClient,
+    `window.electronBrowser.setSitePermission(${JSON.stringify(fixtureBase)}, 'camera', 'allow-always').then(value => value)`);
+  const sourceMicrophonePermissionSet = await evaluate(sourceClient,
+    `window.electronBrowser.setSitePermission(${JSON.stringify(fixtureBase)}, 'microphone', 'deny').then(value => value)`);
+  const targetPermissionSet = await evaluate(targetClient,
+    `window.electronBrowser.setSitePermission(${JSON.stringify(fixtureBase)}, 'microphone', 'deny').then(value => value)`);
+  const targetCameraPermissionSet = await evaluate(targetClient,
+    `window.electronBrowser.setSitePermission(${JSON.stringify(fixtureBase)}, 'camera', 'deny').then(value => value)`);
+  if (!sourcePermissionSet?.success || !sourceMicrophonePermissionSet?.success || !targetPermissionSet?.success || !targetCameraPermissionSet?.success) {
+    throw new Error(`Could not prepare profile-isolated permission decisions: ${JSON.stringify({ sourcePermissionSet, sourceMicrophonePermissionSet, targetPermissionSet, targetCameraPermissionSet })}`);
+  }
+  const [sourcePermissions, targetPermissions, privatePermissions] = await Promise.all([
+    evaluate(sourceClient, `window.electronBrowser.getSitePermissions(${JSON.stringify(fixtureBase)}).then(value => value)`),
+    evaluate(targetClient, `window.electronBrowser.getSitePermissions(${JSON.stringify(fixtureBase)}).then(value => value)`),
+    evaluate(privateClient, `window.electronBrowser.getSitePermissions(${JSON.stringify(fixtureBase)}).then(value => value)`),
+  ]);
+  const hasDecision = (result, capability, decision) => result?.permissions?.some((item) =>
+    item.capability === capability && item.decision === decision
+  );
+  if (!hasDecision(sourcePermissions, 'camera', 'allow-always') ||
+      !hasDecision(sourcePermissions, 'microphone', 'deny') ||
+      !hasDecision(targetPermissions, 'microphone', 'deny') ||
+      !hasDecision(targetPermissions, 'camera', 'deny') ||
+      privatePermissions?.permissions?.length !== 0) {
+    throw new Error(`Site permission decisions crossed profile/private partitions: ${JSON.stringify({
+      sourcePermissions,
+      targetPermissions,
+      privatePermissions,
+    })}`);
+  }
+
+  const sourceMediaClient = await CDP({ host, port, target: sourceFixtureTarget });
+  const sourceMediaState = await evaluate(sourceMediaClient,
+    "navigator.mediaDevices.getUserMedia({ video: true, audio: false }).then(stream => { window.__profileIsolationStream = stream; const track = stream.getVideoTracks()[0]; return { readyState: track?.readyState, kind: track?.kind }; }).catch(error => ({ error: error.name }))");
+  if (sourceMediaState?.readyState !== 'live' || sourceMediaState?.kind !== 'video') {
+    throw new Error(`Allowed source-profile camera request did not produce a live fake video track: ${JSON.stringify(sourceMediaState)}`);
+  }
+  const sourceMicrophoneState = await evaluate(sourceMediaClient,
+    "navigator.mediaDevices.getUserMedia({ video: false, audio: true }).then(() => ({ granted: true })).catch(error => ({ error: error.name }))");
+  if (sourceMicrophoneState?.error !== 'NotAllowedError') {
+    throw new Error(`Source-profile microphone request did not honor its independent deny decision: ${JSON.stringify(sourceMicrophoneState)}`);
+  }
+  const targetMediaClient = await CDP({ host, port, target: targetFixtureTarget });
+  const targetMediaState = await evaluate(targetMediaClient,
+    "navigator.mediaDevices.getUserMedia({ video: true, audio: false }).then(() => ({ granted: true })).catch(error => ({ error: error.name }))");
+  if (targetMediaState?.error !== 'NotAllowedError') {
+    throw new Error(`Target-profile camera request did not honor its own deny decision: ${JSON.stringify(targetMediaState)}`);
+  }
+  let targetNavigationCount = 0;
+  await targetMediaClient.Page.enable();
+  targetMediaClient.Page.frameNavigated(() => { targetNavigationCount += 1; });
+  await sleep(250);
+  const targetNavigationCountBeforeSourceRevoke = targetNavigationCount;
+  await evaluate(sourceClient,
+    'window.__revokedSiteStreams = []; window.electronBrowser.onSitePermissionStreamRevoked(event => window.__revokedSiteStreams.push(event)); true');
+  const sourcePermissionRevoked = await evaluate(sourceClient,
+    `window.electronBrowser.revokeSitePermission(${JSON.stringify(fixtureBase)}, 'camera').then(value => value)`);
+  if (!sourcePermissionRevoked?.success || !sourcePermissionRevoked.revoked) {
+    throw new Error(`Could not revoke the active source-profile camera permission: ${JSON.stringify(sourcePermissionRevoked)}`);
+  }
+  await waitUntil('source-profile media revocation event', async () => evaluate(sourceClient,
+    `window.__revokedSiteStreams.some(event => event.origin === ${JSON.stringify(fixtureBase)} && event.capability === 'camera')`));
+  const sourceNavigationAfterRevoke = await waitUntil('source-profile camera stream teardown reload', async () => {
+    const type = await evaluate(sourceMediaClient, "performance.getEntriesByType('navigation')[0]?.type");
+    return type === 'reload' ? type : undefined;
+  });
+  await sleep(250);
+  if (sourceNavigationAfterRevoke !== 'reload' || targetNavigationCount !== targetNavigationCountBeforeSourceRevoke) {
+    throw new Error(`Camera revocation was not limited to its profile partition: ${JSON.stringify({
+      sourceNavigationAfterRevoke,
+      targetNavigationCountBeforeSourceRevoke,
+      targetNavigationCountAfterSourceRevoke: targetNavigationCount,
+      sourceProfilePartition: sourceProfile.partition,
+      targetProfilePartition: targetProfileId,
+      targetProfile: (await evaluate(targetClient, 'window.electronBrowser.getCurrentProfile().then(value => value)'))?.profile,
+    })}`);
+  }
+  await evaluate(sourceMediaClient,
+    "window.__promptedMediaResult = navigator.mediaDevices.getUserMedia({ video: true, audio: false }).then(stream => { window.__promptedMediaStream = stream; return { readyState: stream.getVideoTracks()[0]?.readyState }; }).catch(error => ({ error: error.name })); true");
+  await waitUntil('site permission prompt rendered in owning profile window', async () => evaluate(sourceClient,
+    `Array.from(document.querySelectorAll('[role="dialog"]')).some(dialog => dialog.textContent?.includes(${JSON.stringify(fixtureBase)}))`));
+  const resolvedPromptButton = await evaluate(sourceClient,
+    "(() => { const dialog = Array.from(document.querySelectorAll('[role=\"dialog\"]')).find(node => node.textContent?.includes('Permitir desta vez')); const button = Array.from(dialog?.querySelectorAll('button') || []).find(node => node.textContent?.includes('Permitir desta vez')); if (!button) return false; button.click(); return true; })()");
+  if (resolvedPromptButton !== true) throw new Error('The owning profile window did not expose an allow-once site-permission action.');
+  const promptedMediaState = await waitUntil('allow-once camera stream', async () => {
+    const result = await evaluate(sourceMediaClient, 'window.__promptedMediaResult');
+    return result?.readyState === 'live' || result?.error ? result : undefined;
+  });
+  if (promptedMediaState?.readyState !== 'live') {
+    throw new Error(`The allow-once prompt did not grant the requested camera capability: ${JSON.stringify(promptedMediaState)}`);
+  }
+  const permissionsAfterAllowOnce = await evaluate(sourceClient,
+    `window.electronBrowser.getSitePermissions(${JSON.stringify(fixtureBase)}).then(value => value)`);
+  if (hasDecision(permissionsAfterAllowOnce, 'camera', 'allow-always') || hasDecision(permissionsAfterAllowOnce, 'camera', 'deny')) {
+    throw new Error('The allow-once camera decision was incorrectly persisted.');
+  }
+  await evaluate(sourceMediaClient,
+    'window.__promptedMediaStream?.getTracks().forEach(track => track.stop()); true');
+  const rearmUrl = `${fixtureBase}/permission-prompt-rearm-${Date.now()}`;
+  await sourceMediaClient.Page.navigate({ url: rearmUrl });
+  await waitForFixture(rearmUrl);
+  await evaluate(sourceMediaClient,
+    "window.__dismissedMediaResult = navigator.mediaDevices.getUserMedia({ video: true, audio: false }).then(() => ({ granted: true })).catch(error => ({ error: error.name })); true");
+  await waitUntil('second site permission prompt before navigation', async () => evaluate(sourceClient,
+    `Array.from(document.querySelectorAll('[role="dialog"]')).some(dialog => dialog.textContent?.includes(${JSON.stringify(fixtureBase)}))`));
+  const dismissalUrl = `${fixtureBase}/permission-prompt-dismiss-${Date.now()}`;
+  await sourceMediaClient.Page.navigate({ url: dismissalUrl });
+  await waitForFixture(dismissalUrl);
+  await waitUntil('stale site permission prompt dismissed after navigation', async () =>
+    !(await evaluate(sourceClient, `Array.from(document.querySelectorAll('[role="dialog"]')).some(dialog => dialog.textContent?.includes(${JSON.stringify(fixtureBase)}))`)));
+  await sourceMediaClient.close();
+  await targetMediaClient.close();
 
   const downloadsRoot = path.join(userData, 'downloads');
   const sourceDownloads = path.join(downloadsRoot, 'source-profile');
@@ -444,6 +584,13 @@ async function main() {
     throw new Error('A persistent profile window stopped responding after private-window teardown.');
   }
 
+  const logText = logs.join('');
+  const leakedUrlDetails = [sourcePathCanary, sourceQueryCanary, privatePathCanary, privateQueryCanary]
+    .filter((canary) => logText.includes(canary));
+  if (leakedUrlDetails.length) {
+    throw new Error(`Browser logs exposed URL path/query values: ${JSON.stringify(leakedUrlDetails)}`);
+  }
+
   console.log(JSON.stringify({
     status: 'passed',
     platform: process.platform,
@@ -455,10 +602,16 @@ async function main() {
     profileCookiesIsolated: true,
     profileHistoryIsolated: true,
     profileEventsScoped: true,
+    omniboxSuggestionsScopedByProfileAndPartition: true,
+    persistentAndPrivateUrlDetailsRedactedFromAppLogs: true,
     tabPreferencesIsolated: true,
     profileClosingPoliciesIsolated: true,
     privateWindowDoesNotReadPersistentTabs: true,
     privateWindowDoesNotReadPersistentHistory: true,
+    sitePermissionDecisionsScopedByProfileAndPartition: true,
+    independentCameraGrantAndMicrophoneDenyWorkAndRevocationReloadsOnlyOwningPartition: true,
+    sitePermissionPromptRoutedToOwnerAndAllowOnceRemainsTransient: true,
+    pendingSitePermissionPromptDismissedOnNavigation: true,
     downloadsScopedByProfile: true,
     privateDownloadsScopedByPartition: true,
     privateWindowClosedWithoutBlockingPersistentWindows: true,

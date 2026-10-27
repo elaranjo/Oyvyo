@@ -38,6 +38,7 @@ export interface PermissionPromptEvent {
 }
 
 export type PromptRequestedListener = (event: PermissionPromptEvent) => void;
+export type PromptDismissedListener = (event: { requestId: string; tabId?: string }) => void;
 
 export interface SitePermissionBrokerOptions {
   permissionStore?: SitePermissionStore;
@@ -50,6 +51,7 @@ export interface SitePermissionBrokerOptions {
 export class SitePermissionBroker {
   private permissionStore: SitePermissionStore;
   private onPromptRequested?: PromptRequestedListener;
+  private onPromptDismissed?: PromptDismissedListener;
   private getTabIdForWebContents?: (webContents: WebContents) => string | undefined;
   private getWebContentsForFrame?: (frame: Electron.WebFrameMain) => WebContents | undefined;
   private selectDisplaySource?: (request: Electron.DisplayMediaRequestHandlerHandlerRequest) => Promise<DesktopCapturerSource | null>;
@@ -70,6 +72,10 @@ export class SitePermissionBroker {
 
   public setPromptRequestedListener(listener: PromptRequestedListener): void {
     this.onPromptRequested = listener;
+  }
+
+  public setPromptDismissedListener(listener: PromptDismissedListener): void {
+    this.onPromptDismissed = listener;
   }
 
   public setTabIdResolver(resolver: (webContents: WebContents) => string | undefined): void {
@@ -389,6 +395,7 @@ export class SitePermissionBroker {
   public invalidateRequestsForWebContents(webContentsId: number): void {
     for (const [id, req] of Array.from(this.pendingRequests.entries())) {
       if (req.webContentsId === webContentsId) {
+        this.onPromptDismissed?.({ requestId: id, tabId: req.tabId });
         req.resolve('deny');
         this.pendingRequests.delete(id);
       }
@@ -398,6 +405,7 @@ export class SitePermissionBroker {
   public invalidateRequestsForTab(tabId: string): void {
     for (const [id, req] of Array.from(this.pendingRequests.entries())) {
       if (req.tabId === tabId) {
+        this.onPromptDismissed?.({ requestId: id, tabId: req.tabId });
         req.resolve('deny');
         this.pendingRequests.delete(id);
       }

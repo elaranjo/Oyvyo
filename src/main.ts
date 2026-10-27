@@ -919,6 +919,12 @@ async function bootstrap(): Promise<void> {
     const promptWindow = event.tabId ? getWindowRefForTab(event.tabId) : mainWindow;
     if (promptWindow && !promptWindow.isDestroyed()) promptWindow.webContents.send('site-permission-prompt-requested', event);
   });
+  sitePermissionBroker.setPromptDismissedListener((event) => {
+    const promptWindow = event.tabId ? getWindowRefForTab(event.tabId) : mainWindow;
+    if (promptWindow && !promptWindow.isDestroyed()) {
+      promptWindow.webContents.send('site-permission-prompt-dismissed', { requestId: event.requestId });
+    }
+  });
 
   privateWindowCoordinator.setPermissionStore(sitePermissionStore);
 

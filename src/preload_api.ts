@@ -210,6 +210,11 @@ export function createPreloadApi(ipcRenderer: IpcRendererApi) {
     ipcRenderer.on('site-permission-prompt-requested', handler);
     return () => ipcRenderer.removeListener('site-permission-prompt-requested', handler);
   },
+  onSitePermissionPromptDismissed: (callback: (data: { requestId: string }) => void) => {
+    const handler = (_event: any, data: { requestId: string }) => callback(data);
+    ipcRenderer.on('site-permission-prompt-dismissed', handler);
+    return () => ipcRenderer.removeListener('site-permission-prompt-dismissed', handler);
+  },
   onSitePermissionStreamRevoked: (callback: (data: { tabId: string; origin: string; capability: string }) => void) => {
     const handler = (_event: any, data: { tabId: string; origin: string; capability: string }) => callback(data);
     ipcRenderer.on('site-permission-stream-revoked', handler);

@@ -23,17 +23,7 @@ export const SitePermissionsPrompt: React.FC<SitePermissionsPromptProps> = ({
 
   useEffect(() => {
     allowOnceButtonRef.current?.focus();
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onResolve(prompt.requestId, 'deny');
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [prompt.requestId, onResolve]);
+  }, [prompt.requestId]);
 
   const getCapabilityIcon = (capability: string) => {
     switch (capability) {

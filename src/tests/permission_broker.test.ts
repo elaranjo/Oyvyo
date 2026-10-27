@@ -282,8 +282,12 @@ describe('SitePermissionBroker (Group 2 & 3)', () => {
     it('invalidates pending prompt on navigation / close, failing closed', async () => {
       const wc = new MockWebContents(6, 'https://nav-app.com') as any;
       let promptEvent: any = null;
+      let dismissedEvent: any = null;
       broker.setPromptRequestedListener((event) => {
         promptEvent = event;
+      });
+      broker.setPromptDismissedListener((event) => {
+        dismissedEvent = event;
       });
 
       let grantedResult: boolean | null = null;
@@ -300,6 +304,7 @@ describe('SitePermissionBroker (Group 2 & 3)', () => {
       // Navigation occurs before user responds
       wc.emit('did-start-navigation');
       expect(grantedResult).toBe(false);
+      expect(dismissedEvent).toEqual({ requestId: promptEvent.requestId, tabId: 'tab-6' });
 
       // Stale prompt resolution attempt fails
       const resolved = await broker.resolvePrompt(promptEvent.requestId, 'allow-always');

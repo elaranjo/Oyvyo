@@ -119,6 +119,7 @@ declare global {
             listAllSitePermissions?: () => Promise<{ success: boolean; permissions?: any[]; error?: string }>;
             resolveSitePermissionPrompt?: (requestId: string, decision: 'allow-once' | 'allow-always' | 'deny') => Promise<{ success: boolean; error?: string }>;
             onSitePermissionPrompt?: (callback: (data: { requestId: string; tabId?: string; origin: string; capability: string; description: string }) => void) => () => void;
+            onSitePermissionPromptDismissed?: (callback: (data: { requestId: string }) => void) => () => void;
             onSitePermissionStreamRevoked?: (callback: (data: { tabId: string; origin: string; capability: string }) => void) => () => void;
 
             getPrivacyDataInventory?: () => Promise<{ success: boolean; inventory?: any; error?: string }>;
