@@ -252,6 +252,14 @@ async function main() {
     : undefined;
   if (pdfOutputPath) {
     fs.rmSync(pdfOutputPath, { force: true });
+    const activatedFixture = await evaluate(sourceClient,
+      `window.electronBrowser.switchTab(${JSON.stringify(sourceTab.tabId)}).then(value => value)`);
+    if (!activatedFixture?.success) throw new Error('Could not activate the source fixture tab for packaged print-to-PDF.');
+    const activeFixtureSnapshot = await evaluate(sourceClient,
+      'window.electronBrowser.getTabDomainSnapshot().then(value => value)');
+    const sourceFixtureIsActive = activeFixtureSnapshot?.success && activeFixtureSnapshot.snapshot?.windows
+      .some((window) => window.tabs?.some((tab) => tab.id === sourceTab.tabId && tab.active));
+    if (!sourceFixtureIsActive) throw new Error('The source fixture tab was not active before packaged print-to-PDF.');
     const requestedPdf = await evaluate(sourceClient,
       "window.__packagedPdfResult = undefined; window.electronBrowser.printToPdf().then(result => { window.__packagedPdfResult = result; }).catch(error => { window.__packagedPdfResult = { status: 'error', error: error.message }; }); true");
     if (requestedPdf !== true) throw new Error('Could not request packaged print-to-PDF.');

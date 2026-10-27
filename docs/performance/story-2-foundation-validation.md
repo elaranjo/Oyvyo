@@ -29,7 +29,11 @@ Remaining: clean dependency installation and build, native build/acceptance on W
 
 The independent native runtime checks above passed as well. This smoke uses a fake camera device and does not establish real hardware consent. Unit tests cover macOS 15+ system-picker option routing and trusted-tab checks, but native OS consent, visible capture indicators, direct `MediaStreamTrack.ended` observation, stream cleanup on tab/window close, and Windows/Linux behavior remain open.
 
-The packaged profile smoke was also invoked with `OYVYO_PROFILE_SMOKE_PRINT_PDF_PATH=/tmp/oyvyo-story2-native-print.pdf`. It returned `status: cancelled` from the app's save-dialog flow and produced no PDF. The CUA could inspect Finder but timed out when binding the Oyvyo window, so it could not make or observe the native dialog selection. This is inconclusive about PDF functionality and is not accepted as a pass; repeat with an accessible native dialog.
+### Native print-to-PDF proof
+
+The smoke helper now activates the local source-fixture tab and asserts it is active before printing. The native save dialog returned `status: success`; the complete `smoke:packaged-profile-isolation` run passed with `packagedPrintToPdf: true` and every profile/private isolation assertion true. Because the native panel defaulted to `Documents/Oyvyo profile isolation fixture.pdf`, the smoke's expected output path was set to that exact location for the successful integrated run.
+
+After the smoke passed, the generated artifact was moved from Documents into `/tmp/oyvyo-story2-native-print-fixture.pdf`. It is a valid one-page PDF 1.4 (8,546 bytes); `pdftotext` extracted `local fixture`, confirming that the browser printed the controlled web fixture. The CUA still timed out when binding the Oyvyo window, so the native destination was selected manually. No test output remains in Documents. This closes the print-to-PDF evidence item on macOS, while master task 2.2 remains open for IPC, media lifecycle, capture-consent, and cross-platform criteria.
 
 ## Task 2.4: performance baseline
 
