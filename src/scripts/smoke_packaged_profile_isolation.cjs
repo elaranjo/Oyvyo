@@ -246,6 +246,27 @@ async function main() {
   if (targetCookies.cookies?.some((cookie) => cookie.name === 'oyvyo-profile-isolation')) {
     throw new Error('Target profile received a cookie created in the source profile.');
   }
+
+  const pdfOutputPath = process.env.OYVYO_PROFILE_SMOKE_PRINT_PDF_PATH
+    ? path.resolve(process.env.OYVYO_PROFILE_SMOKE_PRINT_PDF_PATH)
+    : undefined;
+  if (pdfOutputPath) {
+    fs.rmSync(pdfOutputPath, { force: true });
+    const requestedPdf = await evaluate(sourceClient,
+      "window.__packagedPdfResult = undefined; window.electronBrowser.printToPdf().then(result => { window.__packagedPdfResult = result; }).catch(error => { window.__packagedPdfResult = { status: 'error', error: error.message }; }); true");
+    if (requestedPdf !== true) throw new Error('Could not request packaged print-to-PDF.');
+    const pdfResult = await waitUntil('packaged print-to-PDF result', async () => {
+      const result = await evaluate(sourceClient, 'window.__packagedPdfResult');
+      return result !== undefined ? result : undefined;
+    }, 120000);
+    if (pdfResult?.status !== 'success' || !fs.existsSync(pdfOutputPath)) {
+      throw new Error(`Packaged print-to-PDF did not save its native-dialog selection: ${JSON.stringify(pdfResult)}`);
+    }
+    const pdfBytes = fs.readFileSync(pdfOutputPath);
+    if (!pdfBytes.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+      throw new Error('Packaged print-to-PDF output does not have a PDF header.');
+    }
+  }
   await waitUntil('target-window tab update', async () => evaluate(targetClient,
     `window.__profileIsolationEvents.some(event => event.tabs?.some(tab => tab.url === ${JSON.stringify(targetUrl)}))`));
   const sourceEvents = await evaluate(sourceClient, 'window.__profileIsolationEvents');
@@ -612,6 +633,7 @@ async function main() {
     independentCameraGrantAndMicrophoneDenyWorkAndRevocationReloadsOnlyOwningPartition: true,
     sitePermissionPromptRoutedToOwnerAndAllowOnceRemainsTransient: true,
     pendingSitePermissionPromptDismissedOnNavigation: true,
+    packagedPrintToPdf: Boolean(pdfOutputPath),
     downloadsScopedByProfile: true,
     privateDownloadsScopedByPartition: true,
     privateWindowClosedWithoutBlockingPersistentWindows: true,

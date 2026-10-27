@@ -56,6 +56,23 @@ function createWebContents() {
 afterEach(() => windowContextRegistry.clear());
 
 describe('DownloadCoordinator will-download event timing', () => {
+  it('cancels downloads from WebContents without a registered profile owner', async () => {
+    const item = createDownloadItem();
+    const unownedContents = Object.assign(new EventEmitter(), {
+      id: 8802,
+      isDestroyed: () => false,
+    });
+    const coordinator = new DownloadCoordinator({
+      getDefaultDownloadDirectory: () => ({ downloadDirectory: '/tmp', askEveryTime: false }),
+    });
+
+    await coordinator.handleWillDownload({} as Electron.Event, item as any, unownedContents as any);
+
+    expect(item.cancel).toHaveBeenCalledOnce();
+    expect(item.setSavePath).not.toHaveBeenCalled();
+    expect(item.setSaveDialogOptions).not.toHaveBeenCalled();
+  });
+
   it('sets the configured save path synchronously before the event callback yields', async () => {
     const item = createDownloadItem();
     const coordinator = new DownloadCoordinator({

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   DownloadState,
   isValidDownloadTransition,
@@ -75,6 +75,20 @@ describe('Download Domain and State Machine (Group 1 & Group 3)', () => {
       expect(store1).not.toBeNull();
       expect(store2).not.toBeNull();
       expect(store1).not.toBe(store2);
+    });
+
+    it('coalesces concurrent initialization of a profile download store', async () => {
+      const coordinator = new DownloadCoordinator({ storageFactory });
+      const openStore = vi.spyOn(storageFactory, 'openStore');
+
+      const [first, second] = await Promise.all([
+        coordinator.getStoreForProfile(profileContext1),
+        coordinator.getStoreForProfile(profileContext1),
+      ]);
+
+      expect(first).not.toBeNull();
+      expect(second).toBe(first);
+      expect(openStore).toHaveBeenCalledTimes(1);
     });
   });
 
