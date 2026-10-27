@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { EventEmitter } from 'events';
-import { SitePermissionBroker } from '../permissions/permission_broker';
+import { isMacSystemPickerAvailable, SitePermissionBroker } from '../permissions/permission_broker';
 import { SitePermissionStore } from '../permissions/permission_store';
 import { permissionDiagnostics } from '../permissions/permission_diagnostics';
 import { sharedPermissionManager } from '../agents/agent_permissions';
@@ -50,6 +50,69 @@ describe('SitePermissionBroker (Group 2 & 3)', () => {
   });
 
   describe('display capture lifecycle', () => {
+    it('enables the system picker only for macOS 15 and newer', () => {
+      expect(isMacSystemPickerAvailable('darwin', '15.0.0')).toBe(true);
+      expect(isMacSystemPickerAvailable('darwin', '26.6.2')).toBe(true);
+      expect(isMacSystemPickerAvailable('darwin', '14.7.5')).toBe(false);
+      expect(isMacSystemPickerAvailable('win32', '15.0.0')).toBe(false);
+      expect(isMacSystemPickerAvailable('linux', '15.0.0')).toBe(false);
+      expect(isMacSystemPickerAvailable('darwin', 'unknown')).toBe(false);
+    });
+
+    it('uses the native picker option when enabled and keeps display grants bound to an owner top-level tab', async () => {
+      const wc = new MockWebContents(70, 'https://meet.example') as any;
+      const profile = { id: 'display-picker', name: 'Display picker', partition: 'persist:profile-display-picker', isDefault: false, status: 'active' } as any;
+      windowContextRegistry.bindWindow({ id: 70, webContents: wc, isDestroyed: () => false } as any, profile);
+      await store.setDecision(profile.partition, 'https://meet.example', 'screen-share', 'allow-once', 'tab-70');
+
+      const session: any = {
+        setPermissionCheckHandler: vi.fn(),
+        setPermissionRequestHandler: vi.fn(),
+        setDisplayMediaRequestHandler: vi.fn(),
+      };
+      broker = new SitePermissionBroker({
+        permissionStore: store,
+        getTabIdForWebContents: () => 'tab-70',
+        useSystemPicker: true,
+      });
+      broker.registerSessionHandlers(session, profile.partition);
+
+      expect(session.setDisplayMediaRequestHandler).toHaveBeenCalledWith(expect.any(Function), { useSystemPicker: true });
+      const check = session.setPermissionCheckHandler.mock.calls[0][0];
+      expect(check(wc, 'display-capture', 'https://meet.example', { isMainFrame: true })).toBe(true);
+      expect(check(wc, 'display-capture', 'https://meet.example', { isMainFrame: false })).toBe(false);
+
+      let granted: boolean | undefined;
+      await broker.handlePermissionRequest(
+        wc,
+        'display-capture',
+        (value) => { granted = value; },
+        { isMainFrame: true, requestingUrl: 'https://meet.example/call' },
+        profile.partition,
+      );
+      expect(granted).toBe(true);
+
+      granted = undefined;
+      await broker.handlePermissionRequest(
+        wc,
+        'display-capture',
+        (value) => { granted = value; },
+        { isMainFrame: false, requestingUrl: 'https://meet.example/embed' },
+        profile.partition,
+      );
+      expect(granted).toBe(false);
+
+      granted = undefined;
+      await broker.handlePermissionRequest(
+        new MockWebContents(701, 'https://meet.example') as any,
+        'display-capture',
+        (value) => { granted = value; },
+        { isMainFrame: true, requestingUrl: 'https://meet.example/call' },
+        profile.partition,
+      );
+      expect(granted).toBe(false);
+    });
+
     it('requires a registered top frame, explicit gesture, secure origin and stored grant before source selection', async () => {
       const wc = new MockWebContents(71, 'https://meet.example') as any;
       const frame: any = { isDestroyed: () => false, url: 'https://meet.example/call' };
@@ -106,6 +169,28 @@ describe('SitePermissionBroker (Group 2 & 3)', () => {
       expect(await run({ ...base, userGesture: false })).toBeNull();
       expect(await run({ ...base, frame: { ...frame, top: frame } })).toBeNull();
       expect(selectDisplaySource).not.toHaveBeenCalled();
+    });
+
+    it('denies a granted display request if its tab navigates while permission lookup is pending', async () => {
+      const wc = new MockWebContents(73, 'https://meet.example') as any;
+      const profile = { id: 'display-race', name: 'Display race', partition: 'persist:profile-display-race', isDefault: false, status: 'active' } as any;
+      windowContextRegistry.bindWindow({ id: 73, webContents: wc, isDestroyed: () => false } as any, profile);
+      let resolveDecision: ((decision: 'allow-once' | 'allow-always' | 'deny' | null) => void) | undefined;
+      vi.spyOn(store, 'getDecision').mockImplementation(() => new Promise((resolve) => { resolveDecision = resolve; }));
+      let granted: boolean | undefined;
+
+      const pending = broker.handlePermissionRequest(
+        wc,
+        'display-capture',
+        (value) => { granted = value; },
+        { isMainFrame: true, requestingUrl: 'https://meet.example/call' },
+        profile.partition,
+      );
+      wc.setURL('https://other.example/call');
+      resolveDecision?.('allow-once');
+      await pending;
+
+      expect(granted).toBe(false);
     });
   });
 

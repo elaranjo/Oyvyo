@@ -29,6 +29,7 @@ let app;
 let uiClient;
 let fixtureClient;
 let popupClient;
+let lastTargets = [];
 
 function defaultExecutable() {
   if (process.platform === "darwin")
@@ -53,7 +54,7 @@ async function waitUntil(label, check, timeoutMs) {
       throw new Error(`Packaged app exited with ${app.exitCode}: ${logs.join("")}`);
     await delay(250);
   }
-  throw new Error(`Timed out waiting for ${label}${lastError ? `: ${lastError.message}` : ""}`);
+  throw new Error(`Timed out waiting for ${label}${lastError ? `: ${lastError.message}` : ""}; targets=${JSON.stringify(lastTargets)}; appLog=${logs.join("").slice(-4000)}`);
 }
 
 function secureState(client) {
@@ -156,8 +157,8 @@ async function main() {
   const fixtureTarget = await waitUntil(
     "the trusted HTTPS fixture in a browser tab",
     async () => {
-      const targets = await CDP.List({ host, port: cdpPort });
-      return targets.find((target) => target.type === "page" && target.url === fixtureUrl);
+      lastTargets = await CDP.List({ host, port: cdpPort });
+      return lastTargets.find((target) => target.type === "page" && target.url === fixtureUrl);
     },
     30000
   );

@@ -4,9 +4,9 @@ Run date: 2026-10-27
 Host: macOS 26.6.2 (25G83), arm64, Apple M2 Pro, 10 logical cores, 16.0 GB RAM
 Runtime: Oyvyo 0.1.0, Electron 45.1.0 / Chromium 156.0.8078.49
 Build/benchmark host Node.js: v24.22.1 (pinned by `.nvmrc`)
-Packaged `app.asar` SHA-256: `882a2e009557e267f589adb5699125d3424c1215159a69ea25eed5ba54fed5d1`
-Source revision: `136bb54e2c94b8ea4b9387080655e6ca6ecececf`; source worktree was dirty during measurement.
-Report generated: `2026-10-27T22:34:05.696Z`.
+Packaged `app.asar` SHA-256: `a9670caa2dd52c6affa01d1f99161c6900b51f90553706a6ef93285cf0aab481`
+Source revision: `18b1bbb7f5bc9bfcce1807aa5a3effde97fec601`; source worktree was dirty during measurement.
+Report generated: `2026-10-27T22:53:06.636Z`.
 
 The package was rebuilt from the current checkout and verified for 27 macOS arm64 resources before measurement. Signing was skipped because the available Apple certificates are expired; this is local runtime evidence, not a release artifact. The harness uses an isolated temporary profile and deterministic loopback pages, records only aggregate performance/process data, and deletes the profile after each run.
 
@@ -29,11 +29,11 @@ Times are milliseconds, memory is MiB, and CPU is aggregate process-tree CPU per
 
 | Total tabs | Startup p50/p95 | Open p50/p95 | Switch p50/p95 | Close p50/p95 | Idle RSS p50/p95 | Idle CPU p50/p95 | Handles p50/p95 | RSS after close p50 | Handles after close p50 |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 5 | 343.5 / 3,561.1 | 77.4 / 1,209.3 | 2.5 / 73.4 | 3.0 / 6.1 | 976.3 / 989.0 | 42.3 / 46.1% | 484 / 484 | 630.2 | 356 |
-| 15 | 323.5 / 336.5 | 77.4 / 85.1 | 2.1 / 3.8 | 2.1 / 4.5 | 1,901.0 / 1,915.0 | 48.9 / 51.8% | 804 / 804 | 671.5 | 356 |
-| 30 | 331.1 / 362.4 | 75.3 / 81.9 | 2.4 / 4.5 | 2.1 / 4.0 | 3,194.1 / 3,309.8 | 53.6 / 55.0% | 1,282 / 1,282 | 689.8 | 354 |
+| 5 | 284.0 / 284.3 | 75.3 / 97.4 | 2.3 / 3.0 | 2.8 / 4.1 | 983.5 / 996.6 | 48.6 / 51.0% | 484 / 484 | 638.0 | 356 |
+| 15 | 278.6 / 286.2 | 73.8 / 80.0 | 1.9 / 3.5 | 2.0 / 3.8 | 1,918.9 / 1,919.7 | 49.2 / 54.3% | 804 / 804 | 688.3 | 356 |
+| 30 | 282.5 / 284.6 | 73.9 / 78.9 | 2.5 / 4.6 | 2.0 / 4.0 | 3,301.5 / 3,317.4 | 54.2 / 58.0% | 1,284 / 1,284 | 739.7 | 356 |
 
-The 5-tab group contains startup and open-operation outliers (3,561 ms and 1,209 ms); these are retained in the report rather than discarded. Median CPU and RSS rise with tab count in this sample. Closing tabs returns open handles close to the same range (354–356), while RSS remains 630–690 MiB. These are diagnostic observations from one host; they do not establish leak-free long sessions or acceptable budgets.
+The three cold runs have small startup dispersion on this host. Median CPU and RSS rise with tab count in this sample. Closing tabs returns open handles to 356; RSS remains about 638–740 MiB. These are diagnostic observations from one host; they do not establish leak-free long sessions or acceptable budgets.
 
 ## Limits and remaining acceptance
 

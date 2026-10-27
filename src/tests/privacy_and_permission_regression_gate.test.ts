@@ -7,6 +7,7 @@ import { DataCleanerService } from '../privacy/data_cleaner';
 import { DataInventoryService } from '../privacy/data_inventory';
 import { PrivateWindowCoordinator } from '../security/private_window/private_window_coordinator';
 import { sharedPermissionManager } from '../agents/agent_permissions';
+import { windowContextRegistry } from '../profiles/window_context_registry';
 
 class MockWebContents extends EventEmitter {
   public id: number;
@@ -45,6 +46,7 @@ describe('Privacy and Permission Regression Gate (Group 8)', () => {
   let privateCoordinator: PrivateWindowCoordinator;
 
   beforeEach(() => {
+    windowContextRegistry.clear();
     store = new SitePermissionStore();
     broker = new SitePermissionBroker({
       permissionStore: store,
@@ -61,6 +63,10 @@ describe('Privacy and Permission Regression Gate (Group 8)', () => {
     it('handles every supported capability with prompt and durable allow-always', async () => {
       for (const cap of allCapabilities) {
         const wc = new MockWebContents(100, `https://cap-test-${cap}.com`) as any;
+        if (cap === 'screen-share') {
+          const profile = { id: 'permission-matrix', name: 'Permission matrix', partition: 'default', isDefault: true, status: 'active' } as any;
+          windowContextRegistry.bindWindow({ id: 100, webContents: wc, isDestroyed: () => false } as any, profile);
+        }
         let promptEvent: any = null;
         broker.setPromptRequestedListener((ev) => {
           promptEvent = ev;
@@ -71,7 +77,7 @@ describe('Privacy and Permission Regression Gate (Group 8)', () => {
           wc,
           cap,
           (g) => { grantedResult = g; },
-          { requestingUrl: `https://cap-test-${cap}.com`, userGesture: true },
+          { requestingUrl: `https://cap-test-${cap}.com`, userGesture: true, ...(cap === 'screen-share' ? { isMainFrame: true } : {}) },
           'default'
         );
 

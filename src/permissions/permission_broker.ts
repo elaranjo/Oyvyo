@@ -46,6 +46,22 @@ export interface SitePermissionBrokerOptions {
   getTabIdForWebContents?: (webContents: WebContents) => string | undefined;
   getWebContentsForFrame?: (frame: Electron.WebFrameMain) => WebContents | undefined;
   selectDisplaySource?: (request: Electron.DisplayMediaRequestHandlerHandlerRequest) => Promise<DesktopCapturerSource | null>;
+  useSystemPicker?: boolean;
+}
+
+export function isMacSystemPickerAvailable(platform = process.platform, systemVersion?: string): boolean {
+  if (platform !== 'darwin') return false;
+  let version = systemVersion;
+  if (version === undefined) {
+    if (typeof process.getSystemVersion !== 'function') return false;
+    try {
+      version = process.getSystemVersion();
+    } catch {
+      return false;
+    }
+  }
+  const major = Number.parseInt(version.split('.')[0], 10);
+  return Number.isFinite(major) && major >= 15;
 }
 
 export class SitePermissionBroker {
@@ -55,6 +71,7 @@ export class SitePermissionBroker {
   private getTabIdForWebContents?: (webContents: WebContents) => string | undefined;
   private getWebContentsForFrame?: (frame: Electron.WebFrameMain) => WebContents | undefined;
   private selectDisplaySource?: (request: Electron.DisplayMediaRequestHandlerHandlerRequest) => Promise<DesktopCapturerSource | null>;
+  private useSystemPicker: boolean;
   private pendingRequests = new Map<string, PendingPermissionRequest>();
   private webContentsListeners = new Map<number, () => void>();
 
@@ -64,6 +81,7 @@ export class SitePermissionBroker {
     this.getTabIdForWebContents = options.getTabIdForWebContents;
     this.getWebContentsForFrame = options.getWebContentsForFrame;
     this.selectDisplaySource = options.selectDisplaySource;
+    this.useSystemPicker = options.useSystemPicker ?? isMacSystemPickerAvailable();
   }
 
   public getStore(): SitePermissionStore {
@@ -108,7 +126,7 @@ export class SitePermissionBroker {
     if (typeof session.setDisplayMediaRequestHandler === 'function') {
       session.setDisplayMediaRequestHandler((request, callback) => {
         void this.handleDisplayMediaRequest(request, callback, partitionName);
-      });
+      }, { useSystemPicker: this.useSystemPicker });
     }
 
   }
@@ -177,6 +195,17 @@ export class SitePermissionBroker {
       return false;
     }
 
+    if (capability === 'screen-share' && !this.isTrustedDisplayCaller(webContents, partitionName, details)) {
+      permissionDiagnostics.recordEvent({
+        capability,
+        rawUrlOrOrigin: requestingOrigin,
+        partition: partitionName,
+        decision: 'deny-invalid-context',
+        reason: 'Display capture requires a registered top-level browser tab in its owning partition',
+      });
+      return false;
+    }
+
     const effectiveOrigin = this.resolveTrustedOrigin(webContents, requestingOrigin, details);
     if (!effectiveOrigin) {
       permissionDiagnostics.recordEvent({
@@ -236,6 +265,18 @@ export class SitePermissionBroker {
       return;
     }
 
+    if (capability === 'screen-share' && !this.isTrustedDisplayCaller(webContents, partitionName, details)) {
+      permissionDiagnostics.recordEvent({
+        capability,
+        rawUrlOrOrigin: (details?.requestingUrl as string) || webContents.getURL(),
+        partition: partitionName,
+        decision: 'deny-invalid-context',
+        reason: 'Display capture requires a registered top-level browser tab in its owning partition',
+      });
+      callback(false);
+      return;
+    }
+
     const effectiveOrigin = this.resolveTrustedOrigin(webContents, rawOrigin, details);
     if (!effectiveOrigin) {
       permissionDiagnostics.recordEvent({
@@ -278,6 +319,7 @@ export class SitePermissionBroker {
     }
 
     const tabId = this.getTabIdForWebContents?.(webContents);
+    const webContentsId = webContents.id;
 
     // 3. Consult existing decision in store
     const existingDecision = await this.permissionStore.getDecision(
@@ -286,6 +328,24 @@ export class SitePermissionBroker {
       capability,
       tabId
     );
+
+    if (capability === 'screen-share' && (
+      webContents.isDestroyed() ||
+      webContents.id !== webContentsId ||
+      !this.isTrustedDisplayCaller(webContents, partitionName, details) ||
+      this.getTabIdForWebContents?.(webContents) !== tabId ||
+      canonicalizeOrigin(webContents.getURL()) !== effectiveOrigin
+    )) {
+      permissionDiagnostics.recordEvent({
+        capability,
+        rawUrlOrOrigin: effectiveOrigin,
+        partition: partitionName,
+        decision: 'deny-invalid-context',
+        reason: 'Display capture caller changed while the permission decision was loading',
+      });
+      callback(false);
+      return;
+    }
 
     if (existingDecision === 'allow-always' || existingDecision === 'allow-once') {
       permissionDiagnostics.recordEvent({
@@ -445,6 +505,17 @@ export class SitePermissionBroker {
     }
 
     return declaredOrigin;
+  }
+
+  private isTrustedDisplayCaller(
+    webContents: WebContents | null,
+    partitionName: string,
+    details: Record<string, unknown>,
+  ): boolean {
+    if (!webContents || webContents.isDestroyed() || details?.isMainFrame !== true) return false;
+    const context = windowContextRegistry.getContextForSender(webContents);
+    const tabId = this.getTabIdForWebContents?.(webContents);
+    return context?.partition === partitionName && Boolean(tabId);
   }
 
   private bindWebContentsLifecycle(webContents: WebContents): void {
