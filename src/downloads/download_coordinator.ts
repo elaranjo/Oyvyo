@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { app, dialog, shell, BrowserWindow, type DownloadItem, type WebContents, type Session } from 'electron';
+import { app, shell, type DownloadItem, type WebContents, type Session } from 'electron';
 import type { ProfileContext } from '../profiles/schemas';
 import { windowContextRegistry } from '../profiles/window_context_registry';
 import { ProfileStorageFactory } from '../profiles/storage_factory';
@@ -39,7 +39,7 @@ function downloadBelongsToContext(record: DownloadItemRecord, context: ProfileCo
 
 export interface DownloadCoordinatorOptions {
   storageFactory?: ProfileStorageFactory;
-  getDefaultDownloadDirectory?: (profileId: string) => Promise<{ downloadDirectory?: string; askEveryTime: boolean }>;
+  getDefaultDownloadDirectory?: (profileId: string) => { downloadDirectory?: string; askEveryTime: boolean };
   onDownloadEvent?: (event: DownloadProgressEvent) => void;
   promptPrivateWindowCloseChoice?: (activeCount: number) => Promise<'cancel' | 'continue'>;
   onPrivateDownloadsFinished?: (partition: string) => void;
@@ -48,20 +48,23 @@ export interface DownloadCoordinatorOptions {
 interface ActiveDownloadRuntime {
   record: DownloadItemRecord;
   downloadItem?: DownloadItem;
+  context: ProfileContext;
   lastBytes: number;
   lastTime: number;
   speedSamples: number[];
   progressThrottleTimer?: NodeJS.Timeout | null;
+  persistTail?: Promise<void>;
 }
 
 export class DownloadCoordinator {
   private storageFactory?: ProfileStorageFactory;
-  private getDefaultDownloadDirectory?: (profileId: string) => Promise<{ downloadDirectory?: string; askEveryTime: boolean }>;
+  private getDefaultDownloadDirectory?: (profileId: string) => { downloadDirectory?: string; askEveryTime: boolean };
   private onDownloadEventCallback?: (event: DownloadProgressEvent) => void;
   private promptPrivateWindowCloseChoiceCallback?: (activeCount: number) => Promise<'cancel' | 'continue'>;
 
   private attachedSessions = new Map<Session, (event: Electron.Event, item: DownloadItem, webContents: WebContents) => void>();
   private stores: Map<string, DownloadStore> = new Map();
+  private storeInitializations: Map<string, Promise<DownloadStore | null>> = new Map();
   private activeRuntimes: Map<string, ActiveDownloadRuntime> = new Map();
   private inMemoryPrivateDownloads: Map<string, DownloadItemRecord> = new Map(); // id -> record
   private transientPrivateHosts: Set<string> = new Set(); // partition strings
@@ -96,16 +99,29 @@ export class DownloadCoordinator {
     if (isPriv || !this.storageFactory) {
       return null;
     }
-    let store = this.stores.get(profileContext.id);
-    if (!store) {
-      store = new DownloadStore({
-        storageFactory: this.storageFactory,
+    const existing = this.stores.get(profileContext.id);
+    if (existing) return existing;
+
+    const initializing = this.storeInitializations.get(profileContext.id);
+    if (initializing) return initializing;
+
+    const promise = (async () => {
+      const store = new DownloadStore({
+        storageFactory: this.storageFactory!,
         profileContext,
       });
       await store.initialize();
       this.stores.set(profileContext.id, store);
+      return store;
+    })();
+    this.storeInitializations.set(profileContext.id, promise);
+    try {
+      return await promise;
+    } finally {
+      if (this.storeInitializations.get(profileContext.id) === promise) {
+        this.storeInitializations.delete(profileContext.id);
+      }
     }
-    return store;
   }
 
   public attachToSession(sess: Session): void {
@@ -137,10 +153,16 @@ export class DownloadCoordinator {
     const { url, origin } = sanitizeDownloadUrl(rawUrl);
     const sanitizedName = sanitizeFilename(rawFilename);
 
-    // Resolve context from webContents or default
+    // The will-download event does not await promises returned by listeners.
+    // Resolve the owner and apply a save path/dialog options synchronously while
+    // Electron still allows DownloadItem.setSavePath/setSaveDialogOptions.
     const context = windowContextRegistry.getContextForSender(webContents);
+    if (!context) {
+      item.cancel();
+      return;
+    }
     const isPrivate = isPrivateContext(context);
-    const profileId = context?.id || 'default';
+    const profileId = context.id;
     if (isPrivate && context?.partition && this.transientPrivateHosts.has(context.partition)) {
       item.cancel();
       return;
@@ -155,7 +177,7 @@ export class DownloadCoordinator {
 
     if (this.getDefaultDownloadDirectory) {
       try {
-        const prefs = await this.getDefaultDownloadDirectory(profileId);
+        const prefs = this.getDefaultDownloadDirectory(profileId);
         if (prefs.downloadDirectory && fs.existsSync(prefs.downloadDirectory)) {
           defaultDir = prefs.downloadDirectory;
         }
@@ -168,24 +190,14 @@ export class DownloadCoordinator {
     let resolvedSavePath = resolveNonCollidingPath(defaultDir, sanitizedName);
 
     if (askEveryTime && !app?.commandLine?.hasSwitch?.('headless')) {
-      const parentWindow = BrowserWindow.fromWebContents(webContents) ?? undefined;
       const saveDialogOptions: Electron.SaveDialogOptions = {
         title: 'Salvar arquivo',
         defaultPath: resolvedSavePath,
       };
-
-      const dialogResult = parentWindow
-        ? await dialog.showSaveDialog(parentWindow, saveDialogOptions)
-        : await dialog.showSaveDialog(saveDialogOptions);
-
-      if (dialogResult.canceled || !dialogResult.filePath) {
-        item.cancel();
-        return;
-      }
-      resolvedSavePath = dialogResult.filePath;
+      item.setSaveDialogOptions(saveDialogOptions);
+    } else {
+      item.setSavePath(resolvedSavePath);
     }
-
-    item.setSavePath(resolvedSavePath);
 
     const downloadId = `dl_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
     const record: DownloadItemRecord = {
@@ -210,6 +222,7 @@ export class DownloadCoordinator {
     const runtime: ActiveDownloadRuntime = {
       record,
       downloadItem: item,
+      context,
       lastBytes: item.getReceivedBytes(),
       lastTime: Date.now(),
       speedSamples: [],
@@ -218,17 +231,6 @@ export class DownloadCoordinator {
 
     this.activeRuntimes.set(downloadId, runtime);
 
-    if (isPrivate) {
-      this.inMemoryPrivateDownloads.set(downloadId, record);
-    } else if (context) {
-      const store = await this.getStoreForProfile(context);
-      if (store) {
-        await store.upsertDownload(record);
-      }
-    }
-
-    this.emitEvent(record);
-
     item.on('updated', (_evt, state) => {
       this.handleItemUpdated(downloadId, state);
     });
@@ -236,6 +238,41 @@ export class DownloadCoordinator {
     item.on('done', (_evt, state) => {
       this.handleItemDone(downloadId, state);
     });
+
+    if (isPrivate) {
+      this.inMemoryPrivateDownloads.set(downloadId, record);
+    } else {
+      this.queuePersist(runtime, context);
+    }
+
+    this.emitEvent(record);
+  }
+
+  private queuePersist(runtime: ActiveDownloadRuntime, context: ProfileContext): void {
+    if (runtime.record.isPrivate) return;
+    const snapshot = { ...runtime.record };
+    runtime.persistTail = (runtime.persistTail ?? Promise.resolve())
+      .then(async () => {
+        const store = await this.getStoreForProfile(context);
+        if (store) await store.upsertDownload(snapshot);
+      })
+      .catch((error) => {
+        console.warn('[DownloadCoordinator] Failed to persist download state:', error);
+      });
+  }
+
+  private syncSavePathFromItem(runtime: ActiveDownloadRuntime): string | undefined {
+    try {
+      const savePath = runtime.downloadItem?.getSavePath();
+      if (savePath) {
+        runtime.record.savePath = savePath;
+        runtime.record.filename = path.basename(savePath);
+        return savePath;
+      }
+    } catch {
+      // DownloadItem may become unavailable while Electron tears down a session.
+    }
+    return undefined;
   }
 
   private handleItemUpdated(id: string, electronState: 'progressing' | 'interrupted'): void {
@@ -243,6 +280,7 @@ export class DownloadCoordinator {
     if (!runtime || !runtime.downloadItem) return;
 
     const item = runtime.downloadItem;
+    this.syncSavePathFromItem(runtime);
     const now = Date.now();
     const received = item.getReceivedBytes();
     const total = item.getTotalBytes();
@@ -304,6 +342,7 @@ export class DownloadCoordinator {
       runtime.progressThrottleTimer = null;
     }
 
+    const actualSavePath = this.syncSavePathFromItem(runtime);
     const now = Date.now();
     runtime.record.endTime = now;
     runtime.record.estimatedSpeedBytesPerSec = 0;
@@ -315,7 +354,9 @@ export class DownloadCoordinator {
     } else if (electronState === 'cancelled') {
       runtime.record.state = 'cancelled';
       // Clean up partial file if present
-      this.cleanupPartialFile(runtime.record.savePath);
+      if (actualSavePath && runtime.record.receivedBytes > 0) {
+        this.cleanupPartialFile(actualSavePath);
+      }
     } else {
       runtime.record.state = 'failed';
       runtime.record.errorMessage = 'Download failed or was interrupted by host';
@@ -323,15 +364,9 @@ export class DownloadCoordinator {
 
     this.activeRuntimes.delete(id);
 
-    // Persist to store if non-private
-    if (!runtime.record.isPrivate) {
-      const profileContext = { id: runtime.record.profileId } as ProfileContext;
-      void this.getStoreForProfile(profileContext).then((store) => {
-        if (store) {
-          void store.upsertDownload(runtime.record);
-        }
-      });
-    }
+    // Serialize the terminal snapshot after the initial/progress snapshots so a
+    // fast completion cannot be overwritten by an older "progressing" write.
+    this.queuePersist(runtime, runtime.context);
 
     this.emitEvent(runtime.record);
 

@@ -28,6 +28,7 @@ export type PrivacySettingsChangedHook = (context: ProfileContext, settings: Pri
 export class ProfileSettingsService {
   private deletionCoordinator: ProfileDeletionCoordinator;
   private switchHook: ProfileSwitchHook | null = null;
+  private downloadSettingsByProfile = new Map<string, BrowserDefaultSettings['downloads']>();
 
   constructor(
     private registry: ProfileRegistry,
@@ -57,10 +58,12 @@ export class ProfileSettingsService {
       // Initialize with default settings
       await handle.write(DEFAULT_BROWSER_SETTINGS);
       this.onPrivacySettingsChanged?.(context, DEFAULT_BROWSER_SETTINGS.privacy);
+      this.downloadSettingsByProfile.set(context.id, { ...DEFAULT_BROWSER_SETTINGS.downloads });
       return { ...DEFAULT_BROWSER_SETTINGS };
     }
 
     const migrated = migrateBrowserDefaultSettings(stored);
+    this.downloadSettingsByProfile.set(context.id, { ...migrated.downloads });
     setTabPreferences(migrated.tabs, context.id);
     this.onPrivacySettingsChanged?.(context, migrated.privacy);
     return migrated;
@@ -93,8 +96,18 @@ export class ProfileSettingsService {
     );
 
     await handle.write(validated);
+    this.downloadSettingsByProfile.set(context.id, { ...validated.downloads });
     this.onPrivacySettingsChanged?.(context, validated.privacy);
     return validated;
+  }
+
+  /**
+   * Returns the last hydrated download preferences without crossing an async
+   * boundary. Electron requires save-path/dialog options to be set inside the
+   * synchronous `will-download` event callback.
+   */
+  public getDownloadSettingsSync(profileId: string): BrowserDefaultSettings['downloads'] {
+    return { ...(this.downloadSettingsByProfile.get(profileId) ?? DEFAULT_BROWSER_SETTINGS.downloads) };
   }
 
   public listProfiles(): ProfileMetadata[] {

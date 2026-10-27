@@ -835,15 +835,8 @@ async function bootstrap(): Promise<void> {
   });
 
   downloadCoordinator = new DownloadCoordinator({
-    getDefaultDownloadDirectory: async (profileId) => {
-      if (profileSettingsService) {
-        const settings = await profileSettingsService.getSettings({ id: profileId } as any);
-        return {
-          askEveryTime: Boolean(settings.downloads?.askEveryTime),
-          downloadDirectory: settings.downloads?.downloadDirectory,
-        };
-      }
-      return { askEveryTime: false };
+    getDefaultDownloadDirectory: (profileId) => {
+      return profileSettingsService?.getDownloadSettingsSync(profileId) ?? { askEveryTime: true };
     },
     storageFactory,
   });

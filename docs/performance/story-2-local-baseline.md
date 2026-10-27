@@ -4,11 +4,11 @@ Run date: 2026-10-27
 Host: macOS 26.6.2 (25G83), arm64, Apple M2 Pro, 10 logical cores, 16.0 GB RAM
 Runtime: Oyvyo 0.1.0, Electron 45.1.0 / Chromium 156.0.8078.49
 Build/benchmark host Node.js: v24.22.1 (pinned by `.nvmrc`)
-Packaged `app.asar` SHA-256: `e6e02e273b7315ff85107ebedd109c2a1835498bdcd18ccf256ae37f3f5177e7`
-Source revision: `52b63fb985cf13e7f118217c7b4baf91d439a408`; source worktree was dirty during measurement.
-Report generated: 2026-10-27T22:03:12.732Z.
+Packaged `app.asar` SHA-256: `5e89dd231dc8f53e46de5b169642d6484a6e2c5220251d740e5bc5be7623ef04`
+Source revision: `2cb13e32507ca75d292aeeb428af50c420ba345b`; source worktree was dirty during measurement.
+Report generated: 2026-10-27T22:16:43.165Z.
 
-This refresh measures the packaged app identified above (`sourceDirty: true`, source revision `52b63fb985cf13e7f118217c7b4baf91d439a408`). The app was packaged unsigned because the available Developer ID certificates are expired; this is local runtime evidence, not a release artifact. The harness reports process-specific RSS by OS process command line and CPU by Chromium process type. This makes renderer/GPU contribution visible while retaining aggregate measurements.
+This refresh measures the packaged app identified above (`sourceDirty: true`, source revision `2cb13e32507ca75d292aeeb428af50c420ba345b`). The package includes the synchronous download-path/dialog handling changes from the current dirty worktree. It was unsigned because the available Developer ID certificates are expired; this is local runtime evidence, not a release artifact. The harness reports process-specific RSS by OS process command line and CPU by Chromium process type. This makes renderer/GPU contribution visible while retaining aggregate measurements.
 
 ## Reproduce
 
@@ -29,11 +29,11 @@ Times are milliseconds, RSS is MiB, CPU is aggregate process-tree CPU percent, a
 
 | Total tabs | Startup p50/p95 | Open p50/p95 | Switch p50/p95 | Close p50/p95 | Idle RSS p50/p95 | Idle CPU p50/p95 | Idle handles p50/p95 | RSS after closing tabs p50 | Handles after closing tabs p50 |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 5 | 281.8 / 290.5 | 74.1 / 102.2 | 2.2 / 3.0 | 2.5 / 4.4 | 987.7 / 995.0 | 50.0 / 53.1% | 484 / 484 | 640.3 | 356 |
-| 15 | 280.7 / 282.6 | 73.3 / 77.4 | 2.0 / 3.4 | 1.9 / 3.8 | 1,903.1 / 1,906.0 | 53.6 / 55.0% | 796 / 804 | 670.6 | 348 |
-| 30 | 278.6 / 283.5 | 73.6 / 81.6 | 2.4 / 4.0 | 2.0 / 3.7 | 3,302.2 / 3,327.4 | 54.0 / 55.1% | 1,284 / 1,284 | 744.5 | 356 |
+| 5 | 282.5 / 282.9 | 74.9 / 97.0 | 2.2 / 4.6 | 2.7 / 4.1 | 982.9 / 992.6 | 47.2 / 50.7% | 484 / 484 | 640.4 | 356 |
+| 15 | 280.9 / 282.3 | 73.9 / 76.6 | 2.1 / 3.2 | 1.9 / 3.6 | 1,911.1 / 1,927.5 | 53.4 / 54.5% | 801 / 801 | 680.3 | 353 |
+| 30 | 281.5 / 281.7 | 74.1 / 80.8 | 2.5 / 4.8 | 2.0 / 3.7 | 3,278.8 / 3,320.7 | 51.5 / 54.1% | 1,284 / 1,284 | 743.5 | 356 |
 
-CPU p50 was 50.0%, 53.6%, and 54.0% at 5, 15, and 30 tabs. CPU rises with tab count in this sample; additional targets and repeated run comparisons are required before setting a budget. Post-close RSS p50 was 640.3, 670.6, and 744.5 MiB, with 356, 348, and 356 handles respectively. These single-host samples are diagnostic and do not establish budgets or prove resource behavior during long sessions.
+CPU p50 was 47.2%, 53.4%, and 51.5% at 5, 15, and 30 tabs. The shape is not monotonic in this sample; additional targets and repeated comparisons are required before setting a budget. Post-close RSS p50 was 640.4, 680.3, and 743.5 MiB, with 356, 353, and 356 handles respectively. These single-host samples are diagnostic and do not establish budgets or prove resource behavior during long sessions.
 
 ## Limits and remaining acceptance
 

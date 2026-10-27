@@ -63,7 +63,7 @@ describe('Download Domain and State Machine (Group 1 & Group 3)', () => {
     it('isolates store instances and download directories between profiles without duplicate settings', async () => {
       const coordinator = new DownloadCoordinator({
         storageFactory,
-        getDefaultDownloadDirectory: async (pid) => ({
+        getDefaultDownloadDirectory: (pid) => ({
           downloadDirectory: path.join(tmpDir, pid, 'downloads'),
           askEveryTime: false,
         }),

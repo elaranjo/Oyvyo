@@ -100,6 +100,14 @@ describe('BrowserDefaultSettings Schemas & Foundation Integration', () => {
       expect(updated.startup.homePages).toEqual(['https://example.com', 'https://github.com']);
       expect(updated.appearance.defaultZoomLevel).toBe(1.25);
 
+      await service.updateSettings(ctx, {
+        downloads: { downloadDirectory: path.join(tempDir, 'downloads'), askEveryTime: false },
+      });
+      expect(service.getDownloadSettingsSync(ctx.id)).toEqual({
+        downloadDirectory: path.join(tempDir, 'downloads'),
+        askEveryTime: false,
+      });
+
       // Verify file written in profile-scoped directory
       const storePath = factory.getStoreFilePath(ctx.id, 'browser-settings');
       expect(fs.existsSync(storePath)).toBe(true);
@@ -107,6 +115,16 @@ describe('BrowserDefaultSettings Schemas & Foundation Integration', () => {
       expect(envelope.profileId).toBe(ctx.id);
       expect(envelope.kind).toBe('browser-settings');
       expect(envelope.data.startup.mode).toBe('home-pages');
+
+      factory.closeAllHandlesForProfile(ctx.id);
+      const restartedFactory = new ProfileStorageFactory({ baseDir: path.join(tempDir, 'storage') });
+      const restartedService = new ProfileSettingsService(reg, restartedFactory);
+      await restartedService.getSettings(ctx);
+      expect(restartedService.getDownloadSettingsSync(ctx.id)).toEqual({
+        downloadDirectory: path.join(tempDir, 'downloads'),
+        askEveryTime: false,
+      });
+      restartedFactory.closeAllHandlesForProfile(ctx.id);
     });
 
     it('persists cookie policy independently per profile and reapplies it after settings reload', async () => {

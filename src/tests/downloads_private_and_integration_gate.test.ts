@@ -163,7 +163,7 @@ describe('End-to-End Download Gate and Private Lifecycle (Group 6 & Group 7)', (
     it('handles download progression, pause, resume, danger block/accept, collision and restart', async () => {
       const coordinator = new DownloadCoordinator({
         storageFactory,
-        getDefaultDownloadDirectory: async () => ({
+        getDefaultDownloadDirectory: () => ({
           downloadDirectory: tmpDir,
           askEveryTime: false,
         }),
