@@ -45,6 +45,7 @@ import {
   transferTabToWindow,
   navigateTab,
   notifyTabsList,
+  detachTabDebugger,
 } from './main/tabs';
 export { suspendInactiveTabs };
 import { handleChatInput, registerChatRuntime } from './main/chat';
@@ -942,12 +943,14 @@ async function bootstrap(): Promise<void> {
     },
     (partition, browserSession) => browserSessionRegistry?.unregister(partition, browserSession),
   );
-  privateWindowCoordinator.setPrivateTabsCleanupHandler((profileId, partition) => {
+  privateWindowCoordinator.setPrivateTabsCleanupHandler(async (profileId, partition) => {
     const privateTabs = getTabsForContext(profileId, partition);
     if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
       console.info('[PrivateWindow] cleanup stage', { stage: 'close-tabs-listed', count: privateTabs.length });
     }
     for (const tab of privateTabs) {
+      const contents = tab.view.webContents;
+      await detachTabDebugger(tab.id);
       if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
         console.info('[PrivateWindow] cleanup stage', { stage: 'close-tab-start', tabId: tab.id });
       }
@@ -957,11 +960,33 @@ async function bootstrap(): Promise<void> {
         confirmSensitive: true,
         confirmBeforeUnload: true,
         forceCloseForClosedOwner: true,
+        skipCdpDetach: true,
       });
       if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
         console.info('[PrivateWindow] cleanup stage', { stage: 'close-tab-finished', tabId: tab.id, closed });
       }
       if (!closed) throw new Error(`Could not dispose private tab ${tab.id} before clearing its session.`);
+      if (!contents.isDestroyed()) {
+        if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
+          console.info('[PrivateWindow] cleanup stage', { stage: 'wait-tab-destroyed', tabId: tab.id });
+        }
+        await new Promise<void>((resolve, reject) => {
+          const onDestroyed = () => {
+            clearTimeout(timeout);
+            if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
+              console.info('[PrivateWindow] cleanup stage', { stage: 'tab-destroyed', tabId: tab.id });
+            }
+            resolve();
+          };
+          const timeout = setTimeout(() => {
+            contents.removeListener('destroyed', onDestroyed);
+            reject(new Error(`Private tab ${tab.id} renderer did not stop before partition cleanup.`));
+          }, 5000);
+          contents.once('destroyed', onDestroyed);
+          // Cover a destroy that completed while the listener was being set.
+          if (contents.isDestroyed()) onDestroyed();
+        });
+      }
     }
   });
 

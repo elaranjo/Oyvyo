@@ -9,6 +9,7 @@ import type { ProfileContext } from './schemas';
 export class WindowContextRegistry {
   private webContentsContextMap = new Map<number, { context: ProfileContext; webContents: WebContents }>();
   private webContentsWindowMap = new Map<number, BrowserWindow>();
+  private windowWebContentsMap = new WeakMap<BrowserWindow, { id: number; webContents: WebContents }>();
   private windowContextMap = new WeakMap<BrowserWindow, ProfileContext>();
 
   /**
@@ -19,12 +20,15 @@ export class WindowContextRegistry {
       throw new Error('[WindowContextRegistry] Cannot bind destroyed or null window.');
     }
     this.windowContextMap.set(window, context);
-    if (window.webContents) {
-      this.bindWebContents(window.webContents, context);
-      this.webContentsWindowMap.set(window.webContents.id, window);
-      if (typeof window.webContents.once === 'function') {
-        window.webContents.once('destroyed', () => {
-          this.webContentsWindowMap.delete(window.webContents.id);
+    const contents = window.webContents;
+    if (contents) {
+      const webContentsId = contents.id;
+      this.windowWebContentsMap.set(window, { id: webContentsId, webContents: contents });
+      this.bindWebContents(contents, context);
+      this.webContentsWindowMap.set(webContentsId, window);
+      if (typeof contents.once === 'function') {
+        contents.once('destroyed', () => {
+          this.webContentsWindowMap.delete(webContentsId);
         });
       }
     }
@@ -145,10 +149,16 @@ export class WindowContextRegistry {
    */
   public unbindWindow(window: BrowserWindow): void {
     if (!window) return;
-    if (window.webContents) {
-      this.unbindWebContents(window.webContents);
-      this.webContentsWindowMap.delete(window.webContents.id);
+    // `closed` is emitted after Electron invalidates BrowserWindow getters.
+    // Use the WebContents reference and ID captured by bindWindow instead of
+    // reading `window.webContents` after destruction.
+    const registered = this.windowWebContentsMap.get(window);
+    if (registered) {
+      this.webContentsContextMap.delete(registered.id);
+      this.webContentsWindowMap.delete(registered.id);
+      this.windowWebContentsMap.delete(window);
     }
+    this.windowContextMap.delete(window);
   }
 
   /**
@@ -172,6 +182,7 @@ export class WindowContextRegistry {
   public clear(): void {
     this.webContentsContextMap.clear();
     this.webContentsWindowMap.clear();
+    this.windowWebContentsMap = new WeakMap<BrowserWindow, { id: number; webContents: WebContents }>();
     this.windowContextMap = new WeakMap<BrowserWindow, ProfileContext>();
   }
 }

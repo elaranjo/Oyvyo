@@ -347,6 +347,11 @@ const beforeUnloadCoordinator = new BeforeUnloadCoordinator();
 export function waitForTabCdpIdle(): Promise<void> {
   return tabCdpCoordinator.whenIdle();
 }
+
+export function detachTabDebugger(tabId: string): Promise<void> {
+  return tabCdpCoordinator.detach(tabsRuntime.getBrowserManager?.(), tabId);
+}
+
 export interface TabPreferences {
   lastTabPolicy: TabClosingPolicy;
   openLinksInBackground: boolean;
@@ -2179,6 +2184,8 @@ export interface TabMutationOptions {
   confirmSensitive?: boolean;
   confirmBeforeUnload?: boolean;
   forceCloseForClosedOwner?: boolean;
+  /** The caller has awaited debugger detachment before disposing an orphaned tab. */
+  skipCdpDetach?: boolean;
 }
 
 export interface BatchCloseResult {
@@ -2589,7 +2596,7 @@ export function closeTab(tabId: string, options: TabMutationOptions & { skipDoma
   if (options.confirmBeforeUnload) tab.beforeUnloadAllowOnce = true;
   tab.closing = true;
   const bm = tabsRuntime.getBrowserManager?.();
-  void tabCdpCoordinator.detach(bm, tabId).catch(() => {});
+  if (!options.skipCdpDetach) void tabCdpCoordinator.detach(bm, tabId).catch(() => {});
   const mainWindow = getMainWindow();
   const wasActive = getActiveTabIdForWindow(owningWindowId) === tabId;
   const tabIds = Array.from(browserTabs.keys());

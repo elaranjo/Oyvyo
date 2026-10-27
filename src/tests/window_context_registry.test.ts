@@ -29,6 +29,26 @@ function makeMockWindow(id: number) {
   } as any;
 }
 
+function makeWindowWithDestroyedGetter(id: number) {
+  const contents = makeMockWebContents(id);
+  let destroyed = false;
+  const window: Record<string, unknown> = {
+    id,
+    isDestroyed: () => destroyed,
+    destroy: () => {
+      destroyed = true;
+      contents.destroy();
+    },
+  };
+  Object.defineProperty(window, 'webContents', {
+    get() {
+      if (destroyed) throw new Error('Object has been destroyed');
+      return contents;
+    },
+  });
+  return window as any;
+}
+
 describe('Profile Foundation - WindowContextRegistry (Tasks 2.1 & 2.2)', () => {
   const context1 = createProfileContext(
     validateProfileMetadata({
@@ -110,6 +130,19 @@ describe('Profile Foundation - WindowContextRegistry (Tasks 2.1 & 2.2)', () => {
     contents.destroy();
     expect(reg.getContextForSender(contents)).toBeUndefined();
     expect(reg.getRegisteredCount()).toBe(0);
+  });
+
+  it('unbinds a closed window without reading its invalid webContents getter', () => {
+    const reg = new WindowContextRegistry();
+    const win = makeWindowWithDestroyedGetter(302);
+    reg.bindWindow(win, context1);
+    const sender = win.webContents;
+
+    win.destroy();
+    expect(() => reg.unbindWindow(win)).not.toThrow();
+
+    expect(reg.getRegisteredCount()).toBe(0);
+    expect(reg.getWindowForSender(sender)).toBeUndefined();
   });
 
   it('returns undefined for unknown or null sender without throwing', () => {

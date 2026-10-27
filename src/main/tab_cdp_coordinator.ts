@@ -48,6 +48,10 @@ export class TabCdpCoordinator {
         }
         const attached = await adapter.attachToTab(target.tabId, target);
         if (generation !== this.generation) {
+          // A close can invalidate this retarget while the debugger attach is
+          // in flight. Release that exact target when the stale attach settles
+          // so it cannot keep an orphaned WebContents alive.
+          if (adapter.detachFromTab) await adapter.detachFromTab(target.tabId);
           return { success: false, tabId: target.tabId, generation, error: 'STALE_RETARGET' };
         }
         if (!attached) {
@@ -65,10 +69,11 @@ export class TabCdpCoordinator {
 
   public detach(adapter: TabCdpAdapter | undefined, tabId: string): Promise<void> {
     this.generation += 1;
-    const run = async () => {
+    // Detachment is the safety action when a tab is closing. Do not queue it
+    // behind a CDP retarget that may itself be waiting on the closing renderer.
+    const next = Promise.resolve().then(async () => {
       if (adapter?.detachFromTab) await adapter.detachFromTab(tabId);
-    };
-    const next = this.operation.then(run, run);
+    });
     this.operation = next.then(() => undefined, () => undefined);
     return next;
   }

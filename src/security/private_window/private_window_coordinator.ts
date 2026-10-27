@@ -145,6 +145,11 @@ export class PrivateWindowCoordinator {
         },
       })
     );
+    // Electron may invalidate BrowserWindow getters as soon as `closed` is
+    // emitted. Keep the stable WebContents reference and id for teardown
+    // callbacks, which necessarily run after the native window is gone.
+    const windowId = win.id;
+    const shellWebContents = win.webContents;
 
     const state = this.profileSessions.get(profileId);
     if (!state) throw new Error('[PrivateWindowCoordinator] Private profile state was not created.');
@@ -152,29 +157,29 @@ export class PrivateWindowCoordinator {
     this.windowProfiles.set(win, profileId);
 
     if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
-      win.on('close', () => console.info('[PrivateWindow] close event', { windowId: win.id }));
-      win.webContents.on('will-prevent-unload', () => {
-        console.info('[PrivateWindow] shell unload was prevented', { windowId: win.id });
+      win.on('close', () => console.info('[PrivateWindow] close event', { windowId }));
+      shellWebContents.on('will-prevent-unload', () => {
+        console.info('[PrivateWindow] shell unload was prevented', { windowId });
       });
     }
 
     win.on('closed', () => {
       if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
         console.info('[PrivateWindow] closed event', {
-          windowId: win.id,
-          shellWebContentsDestroyed: win.webContents.isDestroyed(),
+          windowId,
+          shellWebContentsDestroyed: shellWebContents.isDestroyed(),
         });
       }
       state.activeWindows.delete(win);
       this.windowProfiles.delete(win);
       const cleanup = () => { void this.handleWindowClosed(profileId); };
-      if (win.webContents.isDestroyed()) {
+      if (shellWebContents.isDestroyed()) {
         cleanup();
       } else {
         // A remote debugger or pending renderer teardown can keep the shell's
         // WebContents alive after the native window closes. Do not clear its
         // session storage until that final owner has actually been destroyed.
-        win.webContents.once('destroyed', cleanup);
+        shellWebContents.once('destroyed', cleanup);
       }
     });
 

@@ -10,13 +10,20 @@ import { DownloadCoordinator } from '../downloads/download_coordinator';
 vi.mock('electron', () => {
   class MockBrowserWindow {
     private readonly listeners = new Map<string, Array<(...args: unknown[]) => void>>();
-    public readonly webContents = new EventEmitter() as EventEmitter & { isDestroyed: () => boolean };
+    public readonly shellWebContents = new EventEmitter() as EventEmitter & { isDestroyed: () => boolean };
     public webContentsIsDestroyed = false;
+    public rejectWebContentsAfterClosed = false;
+    private closed = false;
     public readonly options: unknown;
+
+    public get webContents(): EventEmitter & { isDestroyed: () => boolean } {
+      if (this.closed && this.rejectWebContentsAfterClosed) throw new Error('Object has been destroyed');
+      return this.shellWebContents;
+    }
 
     constructor(options: unknown) {
       this.options = options;
-      this.webContents.isDestroyed = () => this.webContentsIsDestroyed;
+      this.shellWebContents.isDestroyed = () => this.webContentsIsDestroyed;
     }
 
     public on(event: string, listener: (...args: unknown[]) => void): this {
@@ -27,6 +34,7 @@ vi.mock('electron', () => {
     }
 
     public emit(event: string, ...args: unknown[]): void {
+      if (event === 'closed') this.closed = true;
       for (const listener of this.listeners.get(event) ?? []) listener(...args);
     }
   }
@@ -116,7 +124,7 @@ describe('Private Partition Lifecycle & Security Isolation (Group 6)', () => {
 
       const partition = coordinator.getOrCreatePrivatePartition();
       registry.register(partition, browserSession);
-      const win = coordinator.createPrivateWindow();
+      const win = coordinator.createPrivateWindow() as any;
 
       expect(registry.get(partition)).toBe(browserSession);
       expect(browserSession.permissionCheckHandler).toEqual(expect.any(Function));
@@ -129,7 +137,7 @@ describe('Private Partition Lifecycle & Security Isolation (Group 6)', () => {
       win.emit('closed');
       expect(browserSession.clearStorageData).not.toHaveBeenCalled();
       (win as any).webContentsIsDestroyed = true;
-      win.webContents.emit('destroyed');
+      win.shellWebContents.emit('destroyed');
       await vi.waitFor(() => expect(coordinator.getCurrentPartition()).toBeNull());
 
       expect(browserSession.clearStorageData).toHaveBeenCalledOnce();
@@ -150,16 +158,36 @@ describe('Private Partition Lifecycle & Security Isolation (Group 6)', () => {
       const unregisterSession = vi.fn();
       coordinator.setSessionRegistry(resolveSession, unregisterSession);
       const partition = coordinator.getOrCreatePrivatePartition();
-      const win = coordinator.createPrivateWindow();
+      const win = coordinator.createPrivateWindow() as any;
 
       win.emit('closed');
       expect(browserSession.clearStorageData).not.toHaveBeenCalled();
       (win as any).webContentsIsDestroyed = true;
-      win.webContents.emit('destroyed');
+      win.shellWebContents.emit('destroyed');
       await vi.waitFor(() => expect(coordinator.getCurrentPartition()).toBeNull());
 
       expect(prompt).not.toHaveBeenCalled();
       expect(resolveSession).toHaveBeenCalledWith(partition);
+      expect(browserSession.clearStorageData).toHaveBeenCalledOnce();
+      expect(unregisterSession).toHaveBeenCalledWith(partition, browserSession);
+    });
+
+    it('tears down after closed without reading invalid BrowserWindow getters', async () => {
+      const browserSession = { clearStorageData: vi.fn(async () => undefined) } as any;
+      const unregisterSession = vi.fn();
+      const partition = coordinator.getOrCreatePrivatePartition();
+      coordinator.setSessionRegistry(() => browserSession, unregisterSession);
+      const win = coordinator.createPrivateWindow() as any;
+      win.rejectWebContentsAfterClosed = true;
+
+      expect(() => win.emit('closed')).not.toThrow();
+      expect(coordinator.getActiveWindowCount()).toBe(0);
+      expect(browserSession.clearStorageData).not.toHaveBeenCalled();
+
+      win.webContentsIsDestroyed = true;
+      win.shellWebContents.emit('destroyed');
+      await vi.waitFor(() => expect(coordinator.getCurrentPartition()).toBeNull());
+
       expect(browserSession.clearStorageData).toHaveBeenCalledOnce();
       expect(unregisterSession).toHaveBeenCalledWith(partition, browserSession);
     });
