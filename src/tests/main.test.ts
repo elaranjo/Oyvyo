@@ -1,4 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import fs from 'fs';
+import path from 'path';
 
 /**
  * Unit tests for the modularised main-process modules.
@@ -7,7 +9,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
  * modules under src/main/* that are testable in isolation:
  *   - settings.ts: coerceSettings + applyAgentSettings (with mocked Electron).
  *   - tabs.ts:     createTab / switchToTab / closeTab lifecycle (mocked
- *                  Electron BrowserWindow + BrowserView).
+ *                  Electron BrowserWindow + WebContentsView).
  */
 
 const {
@@ -16,7 +18,7 @@ const {
   mockMainWindow,
   mockApp,
   mockSafeStorage,
-  mockBrowserViewCtor,
+  mockWebContentsViewCtor,
 } = vi.hoisted(() => {
   function createMockWebContents() {
     return {
@@ -39,7 +41,7 @@ const {
     };
   }
 
-  function createMockBrowserView() {
+  function createMockWebContentsView() {
     return {
       webContents: createMockWebContents(),
       setBounds: vi.fn(),
@@ -54,11 +56,10 @@ const {
     mockIsDestroyedWin: isDestroyedWin,
     mockMainWindow: {
       webContents: { send: vi.fn() },
-      addBrowserView: vi.fn(),
-      removeBrowserView: vi.fn(),
-      setTopBrowserView: vi.fn(),
-      setBrowserView: vi.fn(),
-      getBrowserView: vi.fn(() => null),
+      contentView: {
+        addChildView: vi.fn(),
+        removeChildView: vi.fn(),
+      },
       getContentBounds: vi.fn(() => ({ x: 0, y: 0, width: 1200, height: 800 })),
       isDestroyed: isDestroyedWin,
     },
@@ -68,22 +69,27 @@ const {
       commandLine: { appendSwitch: vi.fn() },
     },
     mockSafeStorage: {
-      isEncryptionAvailable: vi.fn(() => false),
-      encryptString: vi.fn(() => ({ toString: () => 'cipher' })),
-      decryptString: vi.fn(),
+      isAsyncEncryptionAvailable: vi.fn(async () => false),
+      getSelectedStorageBackend: vi.fn(() => 'basic_text'),
+      encryptStringAsync: vi.fn(async () => Buffer.from('cipher')),
+      decryptStringAsync: vi.fn(async () => ({ result: 'cipher', shouldReEncrypt: false })),
       setUsePlainTextEncryption: vi.fn(),
     },
-    mockBrowserViewCtor: vi.fn(() => createMockBrowserView()),
+    mockWebContentsViewCtor: vi.fn(function MockWebContentsView() { return createMockWebContentsView(); }),
   };
 });
 
 vi.mock('electron', () => ({
   app: mockApp,
   safeStorage: mockSafeStorage,
-  BrowserView: mockBrowserViewCtor,
+  WebContentsView: mockWebContentsViewCtor,
+  session: {
+    defaultSession: { protocol: { handle: vi.fn() } },
+    fromPartition: vi.fn(() => ({ protocol: { handle: vi.fn() } })),
+  },
 }));
 
-import { coerceSettings, applyAgentSettings, registerSettingsRuntime, getSettingsCache } from '../main/settings';
+import { coerceSettings, applyAgentSettings, registerSettingsRuntime, getSettingsCache, configureModelsOnStartup, canPersistApiKeys, isProtectedCredentialStorageBackend, loadApiKeys, saveApiKeys, saveMainSettings } from '../main/settings';
 import {
   createTab,
   switchToTab,
@@ -93,13 +99,14 @@ import {
   registerTabsRuntime,
   setPanelWidth,
   isAuthUrl,
+  isGoogleAuthUrl,
   parseWindowFeatures,
   isPopupRequest,
 } from '../main/tabs';
 
 function resetMocks() {
   vi.clearAllMocks();
-  mockIsDestroyed.mockReturnValue(false); // fresh BrowserViews are alive
+  mockIsDestroyed.mockReturnValue(false); // fresh WebContentsViews are alive
   mockIsDestroyedWin.mockReturnValue(false);
   getBrowserTabs().clear();
   registerTabsRuntime({
@@ -153,6 +160,71 @@ describe('settings.coerceSettings', () => {
     expect(result!.provider).toBe('ollama');
     expect(result!.language).toBe('pt-BR');
     expect(result!.models.controller).toBe('m1');
+    expect(result!.laya).toMatchObject({ mode: 'active', checkpoint: 'laya-english' });
+    expect(result!.allowRemoteScreenshotAnalysis).toBe(false);
+    expect(coerceSettings({
+      ollamaUrl: 'http://localhost:11434',
+      models: { controller: 'm1', perception: 'm2', action: 'm3', planning: 'm4' },
+      simulateHuman: true,
+      aiControlEnabled: false,
+      provider: 'gemini',
+      allowRemoteScreenshotAnalysis: true,
+    })?.allowRemoteScreenshotAnalysis).toBe(true);
+    expect(coerceSettings({
+      ollamaUrl: 'http://localhost:11434',
+      models: { controller: 'm1', perception: 'm2', action: 'm3', planning: 'm4' },
+      simulateHuman: true,
+      aiControlEnabled: false,
+      provider: 'gemini',
+      allowRemoteScreenshotAnalysis: 'yes',
+    })).toBeNull();
+  });
+
+  it('preserves the explicit Ollama Cloud endpoint instead of rewriting it to localhost', () => {
+    const result = coerceSettings({
+      ollamaUrl: 'https://ollama.com',
+      models: { controller: 'm1', perception: 'm2', action: 'gemma4:31b-cloud', planning: 'm4' },
+      simulateHuman: true,
+      aiControlEnabled: false,
+      provider: 'ollama',
+      apiKey: 'ollama-cloud-key',
+    });
+
+    expect(result).toMatchObject({
+      ollamaUrl: 'https://ollama.com',
+      apiKey: 'ollama-cloud-key',
+      models: { action: 'gemma4:31b-cloud' },
+    });
+  });
+
+  it('routes saved cloud-tagged Ollama models directly to Ollama Cloud when the old localhost default is stored', () => {
+    const result = coerceSettings({
+      ollamaUrl: 'http://localhost:11434',
+      models: {
+        controller: 'gemma4:31b-cloud',
+        perception: 'gemma4:31b-cloud',
+        action: 'gemma4:31b-cloud',
+        planning: 'gemma4:31b-cloud',
+      },
+      simulateHuman: true,
+      aiControlEnabled: false,
+      provider: 'ollama',
+    });
+
+    expect(result?.ollamaUrl).toBe('https://ollama.com');
+  });
+
+  it('forces Laya active for legacy off/shadow settings and rejects invalid thresholds', () => {
+    const base = {
+      ollamaUrl: 'http://localhost:11434',
+      models: { controller: 'a', perception: 'b', action: 'c', planning: 'd' },
+      simulateHuman: true,
+      aiControlEnabled: false,
+      provider: 'ollama',
+    };
+    expect(coerceSettings({ ...base, laya: { mode: 'shadow', checkpoint: 'laya-english', thresholds: { preExecution: 0.7 } } })!.laya?.mode).toBe('active');
+    expect(coerceSettings({ ...base, laya: { mode: 'off' } })!.laya?.mode).toBe('active');
+    expect(coerceSettings({ ...base, laya: { mode: 'active', thresholds: { postObservation: 2 } } })).toBeNull();
   });
 
   it('defaults provider to embedded when useEmbeddedModels is set', () => {
@@ -168,33 +240,169 @@ describe('settings.coerceSettings', () => {
   });
 });
 
+describe('provider credential storage', () => {
+  it('rejects plaintext Linux storage and accepts OS keyring backends', () => {
+    expect(isProtectedCredentialStorageBackend('linux', 'basic_text')).toBe(false);
+    expect(isProtectedCredentialStorageBackend('linux', 'unknown')).toBe(false);
+    expect(isProtectedCredentialStorageBackend('linux', 'gnome_libsecret')).toBe(true);
+    expect(isProtectedCredentialStorageBackend('linux', 'kwallet6')).toBe(true);
+    expect(isProtectedCredentialStorageBackend('darwin', 'basic_text')).toBe(true);
+    expect(isProtectedCredentialStorageBackend('win32', 'unknown')).toBe(true);
+    expect(canPersistApiKeys('linux', true, 'basic_text')).toBe(false);
+    expect(canPersistApiKeys('linux', false, 'gnome_libsecret')).toBe(false);
+    expect(canPersistApiKeys('linux', true, 'gnome_libsecret')).toBe(true);
+  });
+
+  it('writes only encrypted credentials atomically with restrictive permissions', async () => {
+    const directory = fs.mkdtempSync(path.join('/tmp', 'oyvyo-credentials-'));
+    mockApp.getPath.mockReturnValue(directory);
+    const file = path.join(directory, 'api-keys.json');
+    const temp = `${file}.${process.pid}.tmp`;
+    fs.mkdirSync(directory, { recursive: true });
+    mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(true);
+    mockSafeStorage.getSelectedStorageBackend.mockReturnValue('gnome_libsecret');
+    mockSafeStorage.encryptStringAsync.mockResolvedValue(Buffer.from('encrypted-sentinel'));
+    const priorKey = getSettingsCache().apiKey;
+    getSettingsCache().apiKey = 'plaintext-sentinel';
+    try {
+      await saveApiKeys();
+      const serialized = fs.readFileSync(file, 'utf8');
+      expect(serialized).toContain(Buffer.from('encrypted-sentinel').toString('base64'));
+      expect(serialized).not.toContain('plaintext-sentinel');
+      expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+      expect(fs.existsSync(temp)).toBe(false);
+    } finally {
+      getSettingsCache().apiKey = priorKey;
+      mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(false);
+      mockSafeStorage.getSelectedStorageBackend.mockReturnValue('basic_text');
+      mockApp.getPath.mockReturnValue('/tmp/fake-user-data');
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('loads legacy safeStorage ciphertext asynchronously and rotates it when requested', async () => {
+    const directory = fs.mkdtempSync(path.join('/tmp', 'oyvyo-credentials-'));
+    mockApp.getPath.mockReturnValue(directory);
+    const file = path.join(directory, 'api-keys.json');
+    const priorKey = getSettingsCache().apiKey;
+    getSettingsCache().apiKey = undefined;
+    fs.writeFileSync(file, JSON.stringify({ apiKey: Buffer.from('legacy-ciphertext').toString('base64') }));
+    mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(true);
+    mockSafeStorage.getSelectedStorageBackend.mockReturnValue('gnome_libsecret');
+    mockSafeStorage.decryptStringAsync.mockResolvedValue({ result: 'restored-secret', shouldReEncrypt: true });
+    mockSafeStorage.encryptStringAsync.mockResolvedValue(Buffer.from('rotated-ciphertext'));
+
+    try {
+      await loadApiKeys();
+      expect(getSettingsCache().apiKey).toBe('restored-secret');
+      expect(mockSafeStorage.decryptStringAsync).toHaveBeenCalledWith(Buffer.from('legacy-ciphertext'));
+      expect(JSON.parse(fs.readFileSync(file, 'utf8')).apiKey).toBe(Buffer.from('rotated-ciphertext').toString('base64'));
+    } finally {
+      getSettingsCache().apiKey = priorKey;
+      mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(false);
+      mockSafeStorage.getSelectedStorageBackend.mockReturnValue('basic_text');
+      mockSafeStorage.decryptStringAsync.mockResolvedValue({ result: 'cipher', shouldReEncrypt: false });
+      mockApp.getPath.mockReturnValue('/tmp/fake-user-data');
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('stores non-secret settings in a private user-data directory and file', () => {
+    const directory = fs.mkdtempSync(path.join('/tmp', 'oyvyo-settings-'));
+    fs.chmodSync(directory, 0o777);
+    mockApp.getPath.mockReturnValue(directory);
+    mockApp.isReady.mockReturnValue(true);
+    const file = path.join(directory, 'settings.json');
+    try {
+      saveMainSettings();
+      expect(fs.statSync(directory).mode & 0o777).toBe(0o700);
+      expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+      expect(fs.existsSync(`${file}.${process.pid}.tmp`)).toBe(false);
+    } finally {
+      mockApp.getPath.mockReturnValue('/tmp/fake-user-data');
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('settings.applyAgentSettings', () => {
   beforeEach(() => {
     resetMocks();
   });
 
-  it('replaces the cached settings and propagates to local models', () => {
-    const localModels = {
-      updateModels: vi.fn(),
-      updateClient: vi.fn(),
-    };
+  it('replaces provider settings without initializing or updating Node model clients', async () => {
+    const decisionGate = { updateOptions: vi.fn() };
     registerSettingsRuntime({
-      getExtensions: () => ({ localModels }) as any,
+      getExtensions: () => ({ decisionGate }) as any,
       getBridge: () => null,
     });
 
-    applyAgentSettings({
+    await applyAgentSettings({
       provider: 'ollama',
       ollamaUrl: 'http://localhost:1234',
       models: { controller: 'x', perception: 'y', action: 'z', planning: 'w' },
       simulateHuman: true,
       aiControlEnabled: false,
       language: 'en',
+      laya: {
+        mode: 'shadow',
+        checkpoint: 'laya-english',
+        thresholds: { preExecution: 0.8, postObservation: 0.85, loopRecovery: 0.9 },
+      },
     });
 
     const cached = getSettingsCache();
     expect(cached.ollamaUrl).toBe('http://localhost:1234');
-    expect(localModels.updateModels).toHaveBeenCalledWith({ perception: 'y', planning: 'w' });
+    expect(cached.laya?.mode).toBe('active');
+    expect(decisionGate.updateOptions).toHaveBeenCalledWith(expect.objectContaining({ mode: 'active' }));
+  });
+});
+
+describe('settings.configureModelsOnStartup', () => {
+  beforeEach(() => {
+    resetMocks();
+    registerSettingsRuntime({ getExtensions: () => null, getBridge: () => null });
+  });
+
+  it('resolves Ollama defaults per role and preserves custom or cloud selections', async () => {
+    await applyAgentSettings({
+      provider: 'ollama',
+      ollamaUrl: 'http://localhost:11434',
+      models: {
+        controller: 'llama3.2',
+        perception: 'gemma4:31b-cloud',
+        action: 'mistral:7b-custom',
+        planning: 'deepseek-r1:remote',
+      },
+      simulateHuman: true,
+      aiControlEnabled: false,
+      language: 'en',
+    });
+
+    await configureModelsOnStartup(async () => ['llama3.2:latest', 'mistral:7b']);
+
+    expect(getSettingsCache().models).toEqual({
+      controller: 'llama3.2:latest',
+      perception: 'gemma4:31b-cloud',
+      action: 'mistral:7b-custom',
+      planning: 'deepseek-r1:remote',
+    });
+  });
+
+  it('reports sidecar unavailability as deferred model discovery, not an Ollama connection failure', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await configureModelsOnStartup(async () => {
+        throw new Error('Rust sidecar does not provide provider adapters');
+      });
+
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('Descoberta de modelos adiada'));
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+    }
   });
 });
 
@@ -207,23 +415,23 @@ describe('tabs module', () => {
     const id = createTab('https://example.com');
     expect(id).not.toBe('');
     expect(getBrowserTabs().has(id)).toBe(true);
-    expect(getBrowserTabs().get(id)!.url).toBe('https://example.com');
+    expect(getBrowserTabs().get(id)!.url).toBe('https://example.com/');
   });
 
-  it('switchToTab activates a tab and sets the BrowserView', () => {
+  it('switchToTab activates a tab and raises its WebContentsView', () => {
     const id = createTab('https://example.com');
     switchToTab(id);
     expect(getActiveTabId()).toBe(id);
-    expect(mockMainWindow.addBrowserView).toHaveBeenCalledTimes(1);
-    expect(mockMainWindow.setTopBrowserView).toHaveBeenCalled();
+    expect(mockMainWindow.contentView.addChildView).toHaveBeenCalledTimes(2);
+    expect(mockMainWindow.contentView.addChildView).toHaveBeenLastCalledWith(mockWebContentsViewCtor.mock.results[0].value);
   });
 
   it('closeTab removes the tab and closes its webContents', () => {
     const id = createTab('https://example.com');
     closeTab(id);
     expect(getBrowserTabs().has(id)).toBe(false);
-    const view = mockBrowserViewCtor.mock.results[0].value;
-    expect(mockMainWindow.removeBrowserView).toHaveBeenCalledWith(view);
+    const view = mockWebContentsViewCtor.mock.results[0].value;
+    expect(mockMainWindow.contentView.removeChildView).toHaveBeenCalledWith(view);
     expect(view.webContents.close).toHaveBeenCalled();
   });
 
@@ -235,13 +443,13 @@ describe('tabs module', () => {
 
     expect(getBrowserTabs().size).toBe(2);
     expect(getActiveTabId()).toBe(firstId);
-    expect(mockBrowserViewCtor.mock.results[1].value.webContents.close).not.toHaveBeenCalled();
+    expect(mockWebContentsViewCtor.mock.results[1].value.webContents.close).not.toHaveBeenCalled();
   });
 
   it('opens target blank links as active tabs without losing the source tab', () => {
     const sourceId = createTab('https://source.example');
     switchToTab(sourceId);
-    const sourceView = mockBrowserViewCtor.mock.results[0].value;
+    const sourceView = mockWebContentsViewCtor.mock.results[0].value;
     const handler = sourceView.webContents.setWindowOpenHandler.mock.calls[0][0];
 
     const result = handler({ url: 'https://destination.example' });
@@ -260,7 +468,16 @@ describe('tabs module', () => {
     closeTab(firstId);
 
     expect(getActiveTabId()).toBe(secondId);
-    expect(mockMainWindow.setTopBrowserView).toHaveBeenLastCalledWith(mockBrowserViewCtor.mock.results[1].value);
+    expect(mockMainWindow.contentView.addChildView).toHaveBeenLastCalledWith(mockWebContentsViewCtor.mock.results[1].value);
+  });
+
+  it('applies the configured last-tab policy only after the close commits', () => {
+    const onlyTab = createTab('https://last.example');
+    switchToTab(onlyTab);
+    expect(closeTab(onlyTab, { applyLastTabPolicy: true })).toBe(true);
+    expect(getBrowserTabs().size).toBe(1);
+    expect(getActiveTabId()).not.toBe(onlyTab);
+    expect(getBrowserTabs().get(getActiveTabId()!)?.url).toBe('oyvyo://newtab');
   });
 
   it('updates bounds for all tabs (both active and inactive) when panel width changes', () => {
@@ -310,6 +527,13 @@ describe('tabs module', () => {
       expect(isAuthUrl('https://news.ycombinator.com')).toBe(false);
     });
 
+    it('identifies Google authentication endpoints that must use a full tab', () => {
+      expect(isGoogleAuthUrl('https://accounts.google.com/v3/signin/identifier')).toBe(true);
+      expect(isGoogleAuthUrl('https://sub.accounts.google.com/o/oauth2/v2/auth')).toBe(true);
+      expect(isGoogleAuthUrl('https://workspace.google.com/intl/en-US/gmail/')).toBe(false);
+      expect(isGoogleAuthUrl('https://accounts.example.com/login')).toBe(false);
+    });
+
     it('parseWindowFeatures extracts requested width and height', () => {
       expect(parseWindowFeatures('width=500,height=600')).toEqual({ width: 500, height: 600 });
       expect(parseWindowFeatures('innerWidth=450, innerHeight=650, scrollbars=yes')).toEqual({ width: 450, height: 650 });
@@ -330,13 +554,13 @@ describe('tabs module', () => {
       expect(isPopupRequest({ url: 'https://destination.example' })).toBe(false);
     });
 
-    it('allows popup windows with custom options and does not create extra tabs', () => {
-      const sourceId = createTab('https://source.example');
-      const sourceView = mockBrowserViewCtor.mock.results[0].value;
+    it('allows non-Google popup windows with custom options and does not create extra tabs', () => {
+      createTab('https://source.example');
+      const sourceView = mockWebContentsViewCtor.mock.results[0].value;
       const handler = sourceView.webContents.setWindowOpenHandler.mock.calls[0][0];
 
       const popupResult = handler({
-        url: 'https://accounts.google.com/o/oauth2/v2/auth?client_id=123',
+        url: 'https://login.example.com/oauth/authorize?client_id=123',
         features: 'width=500,height=600',
         frameName: 'google_oauth',
         disposition: 'new-window',
@@ -357,9 +581,27 @@ describe('tabs module', () => {
       expect(getBrowserTabs().size).toBe(1);
     });
 
+    it('opens Google authentication in a full browser tab instead of an embedded popup', () => {
+      const sourceId = createTab('https://workspace.google.com/intl/en-US/gmail/');
+      const sourceView = mockWebContentsViewCtor.mock.results[0].value;
+      const handler = sourceView.webContents.setWindowOpenHandler.mock.calls[0][0];
+
+      const result = handler({
+        url: 'https://accounts.google.com/v3/signin/identifier?continue=https%3A%2F%2Fmail.google.com',
+        features: 'width=500,height=600',
+        frameName: 'google_oauth',
+        disposition: 'new-window',
+      });
+
+      expect(result).toEqual({ action: 'deny' });
+      expect(getBrowserTabs().size).toBe(2);
+      expect(getActiveTabId()).not.toBe(sourceId);
+      expect(getBrowserTabs().get(getActiveTabId()!)?.url).toContain('accounts.google.com');
+    });
+
     it('cleans up tracked popup windows when the tab is closed', () => {
       const sourceId = createTab('https://source.example');
-      const sourceView = mockBrowserViewCtor.mock.results[0].value;
+      const sourceView = mockWebContentsViewCtor.mock.results[0].value;
       const tab = getBrowserTabs().get(sourceId)!;
 
       // Simulate did-create-window
@@ -367,7 +609,7 @@ describe('tabs module', () => {
         close: vi.fn(),
         isDestroyed: vi.fn(() => false),
         once: vi.fn(),
-        webContents: { setWindowOpenHandler: vi.fn() },
+        webContents: { setWindowOpenHandler: vi.fn(), on: vi.fn() },
       };
 
       const didCreateWindowHandler = sourceView.webContents.on.mock.calls.find(
@@ -378,6 +620,16 @@ describe('tabs module', () => {
       didCreateWindowHandler(mockChildWindow, { url: 'https://accounts.google.com' });
 
       expect(tab.popups?.has(mockChildWindow as any)).toBe(true);
+
+      const willNavigateHandler = mockChildWindow.webContents.on.mock.calls.find(
+        (call: any[]) => call[0] === 'will-navigate',
+      )?.[1];
+      expect(willNavigateHandler).toBeDefined();
+      const navigationEvent = { preventDefault: vi.fn() };
+      willNavigateHandler(navigationEvent, 'https://accounts.google.com/v3/signin/identifier');
+      expect(navigationEvent.preventDefault).toHaveBeenCalled();
+      expect(mockChildWindow.close).toHaveBeenCalled();
+      expect(getBrowserTabs().size).toBe(2);
 
       closeTab(sourceId);
       expect(mockChildWindow.close).toHaveBeenCalled();

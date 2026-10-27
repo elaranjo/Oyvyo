@@ -1,0 +1,85 @@
+name: Package desktop apps
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (Apple Silicon)
+            os: macos-15
+            command: npm run dist:mac
+            artifact: Oyvyo-macOS-arm64
+          - name: Windows (x64)
+            os: windows-latest
+            command: npm run dist:win
+            artifact: Oyvyo-Windows-x64
+          - name: Linux (x64)
+            os: ubuntu-latest
+            command: npm run dist:linux
+            artifact: Oyvyo-Linux-x64
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install pinned npm
+        run: npm install --global npm@11.19.1
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      - name: Install Linux native build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxtst-dev libpng++-dev
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Package application
+        run: ${{ matrix.command }}
+        env:
+          # Code-signing credentials can be added later as repository secrets.
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Generate packaged dependency SBOM
+        run: npm run dependency:sbom -- --output release/dependency-sbom.cdx.json
+
+      - name: Upload packaged application
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: release/*
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub release
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Create release and upload assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" release/* --generate-notes

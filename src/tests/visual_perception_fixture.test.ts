@@ -74,7 +74,7 @@ describe('VisualPerceptionLayer Fixture & Grounding Tests', () => {
 
     const fakeBrowserManager = {
       evaluate: vi.fn(async (expr: string) => {
-        if (expr.includes('ybytu-som-container')) {
+        if (expr.includes('oyvyo-som-container')) {
           return mockElements;
         }
         return undefined;

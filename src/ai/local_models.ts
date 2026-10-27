@@ -1,5 +1,5 @@
 /**
- * Gerenciador de modelos locais para o navegador Ybytu
+ * Gerenciador de modelos locais para o navegador Oyvyo
  * Fornece interfaces para carregar e usar modelos de visão e planejamento
  */
 
@@ -7,7 +7,7 @@ import type { ModelClient } from './model_client';
 import { t } from '../i18n/i18n';
 import type { BrowserManager } from '../core/browser_manager';
 import { VisualPerceptionLayer } from './visual_perception';
-import type { EmbeddedModels, VisualVerificationResult } from './embedded_models';
+import type { EmbeddedModels, VisualEvidenceReport } from './embedded_models';
 
 export interface LocalModelOptions {
   ollamaClient: ModelClient;
@@ -120,7 +120,35 @@ export class LocalModels {
   }
 
   /**
-   * Inspeciona uma região ou elemento específico na tela usando o scout visual (Qwen2-VL).
+   * Retorna a instância de modelos embarcados (se presente).
+   */
+  public getEmbeddedModels(): EmbeddedModels | undefined {
+    return this.embeddedModels;
+  }
+
+  /**
+   * Mantém o modelo visual aquecido na memória durante uma tarefa ativa do agente.
+   */
+  public pinActiveTask(): void {
+    this.embeddedModels?.pinActiveTask();
+  }
+
+  /**
+   * Libera o modelo visual para o cooldown de inatividade após o término da tarefa.
+   */
+  public unpinActiveTask(): void {
+    this.embeddedModels?.unpinActiveTask();
+  }
+
+  /**
+   * Notifica se o chat do agente está aberto, mantendo os modelos aquecidos.
+   */
+  public setChatOpen(open: boolean): void {
+    this.embeddedModels?.setChatOpen(open);
+  }
+
+  /**
+   * Inspeciona uma região ou elemento específico na tela usando o scout visual (ShowUI).
    */
   public async inspectScreen(query: string): Promise<any> {
     if (!this.browserManager) return null;
@@ -133,75 +161,28 @@ export class LocalModels {
     }))()`) || { width: 1280, height: 800 };
 
     if (this.embeddedModels && typeof this.embeddedModels.inspectScreen === 'function') {
-      if (typeof (this.embeddedModels as any).getIsInitialized === 'function' && !(this.embeddedModels as any).getIsInitialized()) {
-        await this.embeddedModels.initialize().catch(() => false);
-      }
-      console.log(`[LocalModels] 👁️ Inspecionando tela via Qwen2-VL para query: "${query}"`);
+      console.log(`[LocalModels] 👁️ Inspecionando tela via modelo visual ShowUI para query: "${query}"`);
       return this.embeddedModels.inspectScreen(screenshot, query, viewport);
     }
     return null;
   }
 
-  /**
-   * Avalia visualmente o resultado de uma ação usando o scout visual.
-   * Se houver modelo embarcado com GPU (Metal/CUDA), usa Qwen2-VL local.
-   * Se for uma máquina sem GPU (ex: notebook de trabalho), usa o provedor
-   * remoto/cloud configurado (Ollama, Gemini, Claude) ou cai graciosamente
-   * para a verificação por DOM sem sobrecarregar a CPU.
-   */
-  public async verifyVisualOutcome(options: {
+  /** Returns auxiliary image observations; reasoning models own effect verification. */
+  public async inspectVisualOutcome(options: {
     expectedOutcome: string;
     previousAction?: string;
-  }): Promise<VisualVerificationResult | null> {
+  }): Promise<VisualEvidenceReport | null> {
     if (!this.browserManager) return null;
     const screenshot = await this.captureScreenshot();
     if (!screenshot) return null;
 
-    // 1. Tenta provedor multimodal com visão real (ex.: Ollama / Cloud) se disponível
-    if (this.ollamaClient && typeof this.ollamaClient.analyzeImage === 'function') {
-      try {
-        const prompt = `Você é o verificador visual de automação web.
-Ação executada: "${options.previousAction ?? 'Ação de interação'}"
-Critério / Resultado esperado: "${options.expectedOutcome}"
-
-Analise objetivamente o screenshot e responda se o critério foi atendido.
-Retorne APENAS um JSON no formato:
-{"success": true|false, "observation": "<descrição concisa>", "pageChanged": true|false}`;
-
-        const res = await this.ollamaClient.analyzeImage(screenshot, prompt);
-        const match = res.response.match(/\{[\s\S]*?\}/);
-        if (match) {
-          const parsed = JSON.parse(match[0]);
-          if (typeof parsed.success === 'boolean') {
-            return {
-              success: parsed.success,
-              observation: parsed.observation || res.response,
-              pageChanged: Boolean(parsed.pageChanged),
-            };
-          }
-        }
-      } catch (err) {
-        console.warn('[LocalModels] Verificação visual com visão falhou:', err);
-      }
+    if (!this.embeddedModels) return null;
+    try {
+      return await this.embeddedModels.inspectActionOutcome({ screenshotBase64: screenshot, ...options });
+    } catch (error) {
+      console.warn('[LocalModels] Evidência visual indisponível:', error);
+      return null;
     }
-
-    // 2. Modelo embarcado local (se já estiver carregado)
-    if (this.embeddedModels && typeof this.embeddedModels.verifyActionOutcome === 'function') {
-      const isInit = typeof (this.embeddedModels as any).getIsInitialized === 'function'
-        ? (this.embeddedModels as any).getIsInitialized()
-        : (this.embeddedModels as any).isInitialized;
-      if (isInit) {
-        return this.embeddedModels.verifyActionOutcome({
-          screenshotBase64: screenshot,
-          expectedOutcome: options.expectedOutcome,
-          previousAction: options.previousAction,
-        });
-      }
-    }
-
-    // 3. Em máquinas sem GPU e sem visão remota, retorna null para que a
-    // verificação determinística por DOM (0ms, 0% GPU) valide o resultado.
-    return null;
   }
 
   /**
@@ -270,38 +251,8 @@ Retorne APENAS um JSON no formato:
       const screenshot = await this.captureScreenshot();
       console.log(`[LocalModels] Screenshot capturado: ${screenshot ? `${Math.round(screenshot.length / 1024)} KB base64` : 'nenhum (fallback texto)'}`);
 
-      // Se tivermos modelo embarcado (Qwen2-VL), garantir inicialização sob demanda se necessário
-      if (screenshot && this.embeddedModels) {
-        const isInit = typeof (this.embeddedModels as any).getIsInitialized === 'function'
-          ? (this.embeddedModels as any).getIsInitialized()
-          : (this.embeddedModels as any).isInitialized;
-        if (!isInit && typeof this.embeddedModels.initialize === 'function') {
-          await this.embeddedModels.initialize().catch((err) => {
-            console.warn('[LocalModels] Falha ao inicializar modelo embarcado sob demanda:', err);
-            return false;
-          });
-        }
-      }
-
-      const isEmbeddedReady = Boolean(
-        screenshot &&
-        this.embeddedModels &&
-        (typeof (this.embeddedModels as any).getIsInitialized === 'function'
-          ? (this.embeddedModels as any).getIsInitialized()
-          : (this.embeddedModels as any).isInitialized) &&
-        typeof this.embeddedModels.analyzeImage === 'function'
-      );
-
-      // Prioridade: O scout visual embarcado (Qwen2-VL) é o motor primário de visão computacional!
-      let visionClient: ModelClient | null = null;
-      if (isEmbeddedReady) {
-        visionClient = this.embeddedModels!;
-        console.log('[LocalModels] 👁️ Usando scout visual embarcado (Qwen2-VL) como provedor primário de visão');
-      } else if (screenshot && typeof this.ollamaClient?.analyzeImage === 'function') {
-        visionClient = this.ollamaClient;
-        console.log('[LocalModels] Usando cliente secundário de visão para análise da página');
-      }
-
+      // Se tivermos modelo embarcado (ShowUI), garantir inicialização sob demanda se necessário
+      const visionClient: ModelClient | null = screenshot && this.embeddedModels ? this.embeddedModels : null;
       const hasNativeVision = Boolean(visionClient);
 
       let markedElements: any[] = [];

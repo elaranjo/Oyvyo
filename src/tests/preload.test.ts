@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { createPreloadApi } from '../preload_api.js';
 
 /**
  * preload.ts exposes `window.electronBrowser` via contextBridge. We mock the
@@ -6,38 +7,31 @@ import { describe, expect, it, vi } from 'vitest';
  * assert each method routes to the correct ipcRenderer.invoke channel.
  */
 
-const { exposeInMainWorldMock, invokeMock, onMock, removeListenerMock } = vi.hoisted(() => ({
-  exposeInMainWorldMock: vi.fn(),
+const { invokeMock, onMock, removeListenerMock } = vi.hoisted(() => ({
   invokeMock: vi.fn(async () => undefined),
   onMock: vi.fn(),
   removeListenerMock: vi.fn(),
 }));
-
-vi.mock('electron', () => ({
-  contextBridge: {
-    exposeInMainWorld: exposeInMainWorldMock,
-  },
-  ipcRenderer: {
-    invoke: invokeMock,
-    on: onMock,
-    removeListener: removeListenerMock,
-  },
-}));
-
-import '../preload';
 
 type ExposedApi = Record<string, (...args: unknown[]) => unknown>;
 
 let exposed: ExposedApi;
 
 describe('preload', () => {
+  beforeAll(() => {
+    exposed = createPreloadApi({
+      invoke: invokeMock,
+      on: onMock,
+      removeListener: removeListenerMock,
+    } as unknown as Parameters<typeof createPreloadApi>[0]) as unknown as ExposedApi;
+  });
+
   it('exposes window.electronBrowser with the expected methods', () => {
-    expect(exposeInMainWorldMock).toHaveBeenCalledTimes(1);
-    expect(exposeInMainWorldMock).toHaveBeenCalledWith(
-      'electronBrowser',
-      expect.any(Object),
-    );
-    exposed = exposeInMainWorldMock.mock.calls[0][1] as ExposedApi;
+    expect(exposed).toEqual(expect.objectContaining({
+      navigate: expect.any(Function),
+      createTab: expect.any(Function),
+      getSettings: expect.any(Function),
+    }));
   });
 
   it('browser control methods invoke the correct channels', async () => {
@@ -90,17 +84,59 @@ describe('preload', () => {
 
     await exposed.getTabList();
     expect(invokeMock).toHaveBeenCalledWith('tab-get-list');
+
+    await exposed.searchTabs({ query: 'research', limit: 5 });
+    expect(invokeMock).toHaveBeenCalledWith('tab-search', { query: 'research', limit: 5 });
+    await exposed.duplicateTab('tab-2', { activation: 'background' });
+    expect(invokeMock).toHaveBeenCalledWith('tab-duplicate', 'tab-2', { activation: 'background' });
+    await exposed.pinTab('tab-2', true, 3);
+    expect(invokeMock).toHaveBeenCalledWith('tab-pin', 'tab-2', true, 3);
+    await exposed.muteTab('tab-2', true);
+    expect(invokeMock).toHaveBeenCalledWith('tab-mute', 'tab-2', true, undefined);
+    await exposed.closeTabs({ tabIds: ['tab-1'], confirmBeforeUnload: true });
+    expect(invokeMock).toHaveBeenCalledWith('tab-close-many', { tabIds: ['tab-1'], confirmBeforeUnload: true });
+    await exposed.createTabGroup({ name: 'Research', color: 'blue' });
+    expect(invokeMock).toHaveBeenCalledWith('tab-group-create', { name: 'Research', color: 'blue' });
+    await exposed.moveTabToGroup('tab-2', null);
+    expect(invokeMock).toHaveBeenCalledWith('tab-group-move', 'tab-2', null);
+    await exposed.transferTabToWindow('tab-2', 'window-2', 4);
+    expect(invokeMock).toHaveBeenCalledWith('tab-transfer-window', 'tab-2', 'window-2', 4);
+    await exposed.openTabInNewWindow('tab-2');
+    expect(invokeMock).toHaveBeenCalledWith('tab-open-window', 'tab-2');
+  });
+
+  it('exposes a removable command bar event and page focus command', async () => {
+    const listener = vi.fn();
+    const remove = exposed.onOpenCommandBar(listener) as () => void;
+    expect(onMock).toHaveBeenCalledWith('browser:open-command-bar', expect.any(Function));
+    remove();
+    expect(removeListenerMock).toHaveBeenCalledWith('browser:open-command-bar', expect.any(Function));
+    const removeClose = exposed.onCloseCommandBar(listener) as () => void;
+    expect(onMock).toHaveBeenCalledWith('browser:close-command-bar', expect.any(Function));
+    removeClose();
+    expect(removeListenerMock).toHaveBeenCalledWith('browser:close-command-bar', expect.any(Function));
+    await exposed.focusActiveTab();
+    expect(invokeMock).toHaveBeenCalledWith('browser-focus-active-tab');
+    await exposed.isPrimaryWindow();
+    expect(invokeMock).toHaveBeenCalledWith('browser-is-primary-window');
   });
 
   it('model methods invoke the correct channels', async () => {
     await exposed.listProviderModels('ollama');
     expect(invokeMock).toHaveBeenCalledWith('provider-list-models', 'ollama');
 
-    await exposed.getEmbeddedModelStatus('qwen2-vl-2b');
-    expect(invokeMock).toHaveBeenCalledWith('embedded-model-status', 'qwen2-vl-2b');
+    await exposed.getEmbeddedModelStatus('showui-2b');
+    expect(invokeMock).toHaveBeenCalledWith('embedded-model-status', 'showui-2b');
 
-    await exposed.downloadEmbeddedModel('qwen2-vl-2b');
-    expect(invokeMock).toHaveBeenCalledWith('embedded-model-download', 'qwen2-vl-2b');
+    await exposed.downloadEmbeddedModel('showui-2b');
+    expect(invokeMock).toHaveBeenCalledWith('embedded-model-download', 'showui-2b');
+
+    await exposed.getLayaStatus();
+    expect(invokeMock).toHaveBeenCalledWith('laya-status');
+    await exposed.prepareLaya();
+    expect(invokeMock).toHaveBeenCalledWith('laya-prepare');
+    expect(exposed).not.toHaveProperty('cancelLayaPreparation');
+    expect(exposed).not.toHaveProperty('unloadLaya');
   });
 
   it('settings methods invoke the correct channels', async () => {
@@ -133,8 +169,20 @@ describe('preload', () => {
     unsubPermission();
   });
 
+  it('subscribes to agent permission settlement and removes the listener', () => {
+    const callback = vi.fn();
+    const unsubscribe = exposed.onPermissionSettled(callback) as () => void;
+    expect(onMock).toHaveBeenCalledWith('agent-permission-settled', expect.any(Function));
+    const [, handler] = onMock.mock.calls.at(-1)!;
+    const payload = { requestId: 'permission-1', approved: false, reason: 'The page changed.' };
+    handler({}, payload);
+    expect(callback).toHaveBeenCalledWith(payload);
+    unsubscribe();
+    expect(removeListenerMock).toHaveBeenCalledWith('agent-permission-settled', handler);
+  });
+
   it('resolves permission decisions through IPC', async () => {
-    await exposed.resolvePermission('permission-1', true);
-    expect(invokeMock).toHaveBeenCalledWith('agent-permission-resolve', { requestId: 'permission-1', approved: true });
+    await exposed.resolvePermission('permission-1', false, 'Declined by user.');
+    expect(invokeMock).toHaveBeenCalledWith('agent-permission-resolve', { requestId: 'permission-1', approved: false, reason: 'Declined by user.' });
   });
 });

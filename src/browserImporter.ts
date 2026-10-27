@@ -1,17 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-
-let Database: typeof import('better-sqlite3') | null = null;
-try {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  Database = require('better-sqlite3');
-} catch (error) {
-  console.error('better-sqlite3 unavailable, SQLite-based import disabled:', error);
-}
-
-// FILETIME epoch offset (1601-01-01) in microseconds; used for Chromium last_visit_time.
-const WINDOWS_EPOCH_OFFSET_US = 11644473600000000;
+import type { RustSidecarClient } from './core/rust_sidecar_client';
 
 export interface BrowserProfile {
   browser: string;
@@ -38,6 +28,9 @@ export interface HistoryItem {
   visitCount: number;
   lastVisitTime: number;
 }
+
+export type ImportedHistoryEntry = HistoryItem;
+export type ImportedBookmark = Bookmark;
 
 // Get browser data paths based on OS
 function getBrowserPaths(): { [key: string]: string[] } {
@@ -185,7 +178,7 @@ function importChromiumBookmarks(profilePath: string): Bookmark[] {
     const data = JSON.parse(fs.readFileSync(bookmarksPath, 'utf-8'));
     const bookmarks: Bookmark[] = [];
 
-    function traverseBookmarks(node: any, folder = '') {
+    const traverseBookmarks = (node: any, folder = ''): void => {
       if (node.type === 'url') {
         bookmarks.push({
           title: node.name || 'Untitled',
@@ -199,7 +192,7 @@ function importChromiumBookmarks(profilePath: string): Bookmark[] {
           traverseBookmarks(child, newFolder);
         }
       }
-    }
+    };
 
     if (data.roots) {
       for (const root of Object.values(data.roots)) {
@@ -210,40 +203,6 @@ function importChromiumBookmarks(profilePath: string): Bookmark[] {
     return bookmarks;
   } catch (error) {
     console.error('Error importing Chromium bookmarks:', error);
-    return [];
-  }
-}
-
-// Import bookmarks from Firefox
-function importFirefoxBookmarks(profilePath: string): Bookmark[] {
-  const placesPath = path.join(profilePath, 'places.sqlite');
-  if (!fs.existsSync(placesPath)) return [];
-  if (!Database) return [];
-
-  try {
-    const db = new Database(placesPath, { readonly: true });
-    try {
-      const rows = db
-        .prepare(
-          `SELECT b.title, p.url, b.dateAdded
-           FROM moz_bookmarks b
-           LEFT JOIN moz_places p ON b.fk = p.id
-           WHERE b.type = 1 AND p.url IS NOT NULL`
-        )
-        .all() as Array<{ title: string; url: string; dateAdded: number }>;
-
-      return rows.map((row) => ({
-        title: row.title || 'Untitled',
-        url: row.url,
-        folder: undefined,
-        // Firefox dateAdded is in microseconds since the Unix epoch.
-        dateAdded: row.dateAdded ? Math.floor(row.dateAdded / 1000) : undefined,
-      }));
-    } finally {
-      db.close();
-    }
-  } catch (error) {
-    console.error('Error importing Firefox bookmarks:', error);
     return [];
   }
 }
@@ -306,48 +265,13 @@ async function importSafariBookmarks(profilePath: string): Promise<Bookmark[]> {
   }
 }
 
-// Import history from Chromium-based browsers (History SQLite database)
-function importChromiumHistory(profilePath: string): HistoryItem[] {
-  const historyPath = path.join(profilePath, 'History');
-  if (!fs.existsSync(historyPath)) return [];
-  if (!Database) return [];
+import type { HistoryStore } from './history/history_store';
+import type { HistoryImportSummary } from './history/types';
 
-  try {
-    const db = new Database(historyPath, { readonly: true });
-    try {
-      const rows = db
-        .prepare(`SELECT url, title, visit_count, last_visit_time FROM urls`)
-        .all() as Array<{
-        url: string;
-        title: string | null;
-        visit_count: number;
-        last_visit_time: number;
-      }>;
-
-      return rows.map((row) => {
-        const lastVisitUs = row.last_visit_time || 0;
-        // Chrome last_visit_time is microseconds since 1601-01-01 (FILETIME).
-        const lastVisitMs = lastVisitUs
-          ? Math.floor((lastVisitUs - WINDOWS_EPOCH_OFFSET_US) / 1000)
-          : 0;
-        return {
-          title: row.title || '',
-          url: row.url,
-          visitCount: row.visit_count || 0,
-          lastVisitTime: lastVisitMs,
-        };
-      });
-    } finally {
-      db.close();
-    }
-  } catch (error) {
-    console.error('Error importing Chromium history:', error);
-    return [];
-  }
-}
+export type { HistoryImportSummary };
 
 // Main import function
-export async function importBrowserData(profile: BrowserProfile): Promise<ImportedData> {
+export async function importBrowserData(profile: BrowserProfile, sidecar?: RustSidecarClient | null): Promise<ImportedData> {
   let bookmarks: Bookmark[] = [];
   let history: HistoryItem[] = [];
 
@@ -355,9 +279,17 @@ export async function importBrowserData(profile: BrowserProfile): Promise<Import
 
   if (['chrome', 'edge', 'opera', 'brave'].includes(browserLower)) {
     bookmarks = importChromiumBookmarks(profile.profilePath);
-    history = importChromiumHistory(profile.profilePath);
+    if (fs.existsSync(path.join(profile.profilePath, 'History'))) {
+      if (!sidecar) throw new Error('Rust sidecar is unavailable for browser history import');
+      history = await sidecar.readBrowserImport(profile.browser as 'Chrome' | 'Edge' | 'Opera' | 'Brave', profile.profilePath)
+        .then((data) => data.history as HistoryItem[]);
+    }
   } else if (browserLower === 'firefox') {
-    bookmarks = importFirefoxBookmarks(profile.profilePath);
+    if (fs.existsSync(path.join(profile.profilePath, 'places.sqlite'))) {
+      if (!sidecar) throw new Error('Rust sidecar is unavailable for Firefox bookmark import');
+      bookmarks = await sidecar.readBrowserImport('Firefox', profile.profilePath)
+        .then((data) => data.bookmarks as Bookmark[]);
+    }
   } else if (browserLower === 'safari') {
     bookmarks = await importSafariBookmarks(profile.profilePath);
   }
@@ -365,5 +297,33 @@ export async function importBrowserData(profile: BrowserProfile): Promise<Import
   return {
     bookmarks,
     history,
+  };
+}
+
+export async function importAndPersistBrowserData(
+  profile: BrowserProfile,
+  historyStore?: HistoryStore,
+  sidecar?: RustSidecarClient | null,
+): Promise<ImportedData & { historySummary?: HistoryImportSummary }> {
+  const data = await importBrowserData(profile, sidecar);
+  let historySummary: HistoryImportSummary | undefined;
+
+  if (historyStore && data.history.length > 0) {
+    try {
+      historySummary = await historyStore.importBatch(data.history);
+    } catch (err) {
+      console.warn('[BrowserImporter] Failed to persist imported history to store:', err);
+      historySummary = {
+        added: 0,
+        merged: 0,
+        ignored: 0,
+        failed: data.history.length,
+      };
+    }
+  }
+
+  return {
+    ...data,
+    historySummary,
   };
 }

@@ -1,11 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import { app, safeStorage } from 'electron';
-import { OllamaClient } from '../ai/ollama_client';
-import type { AnthropicClient } from '../ai/anthropic_client';
-import type { GeminiClient } from '../ai/gemini_client';
-import type { ModelClient, ModelProvider } from '../ai/model_client';
-import type { SettingsState } from '../ui/SettingsPanel';
+import type { ModelProvider } from '../ai/model_client';
+import type { LayaSettings, SettingsState } from '../ui/SettingsPanel';
 import { t } from '../i18n/i18n';
 // Type-only import: resolves the circular reference main.ts <-> settings.ts at
 // compile time only; no runtime `require('../main')` is emitted.
@@ -21,6 +18,11 @@ export const DEFAULT_AGENT_SETTINGS: SettingsState = {
     action: 'llama3.2',
     planning: 'llama3.2',
   },
+  laya: {
+    mode: 'active',
+    checkpoint: 'laya-english',
+    thresholds: { preExecution: 0.8, postObservation: 0.85, loopRecovery: 0.9 },
+  },
   simulateHuman: true,
   aiControlEnabled: false,
   apiKey: undefined,
@@ -28,6 +30,7 @@ export const DEFAULT_AGENT_SETTINGS: SettingsState = {
   geminiApiKey: undefined,
   aiControlConsentAt: undefined,
   useEmbeddedModels: false,
+  allowRemoteScreenshotAnalysis: false,
   language: 'en',
 };
 
@@ -37,6 +40,7 @@ export const DEFAULT_AGENT_SETTINGS: SettingsState = {
 export interface SettingsRuntime {
   getExtensions: () => AgentExtensions | null;
   getBridge: () => WebSocketBridge | null;
+  onProviderCredentialsChanged?: () => void;
 }
 
 let settingsRuntime: SettingsRuntime = {
@@ -59,165 +63,114 @@ export function getSettingsCache(): SettingsState {
   return settingsCache;
 }
 
-export const ollamaClient = new OllamaClient({
-  baseUrl: settingsCache.ollamaUrl,
-  defaultModel: settingsCache.models.controller,
-  apiKey: settingsCache.apiKey,
-});
-
-export function getOllamaClient(): OllamaClient {
-  return ollamaClient;
-}
-
-let anthropicClient: AnthropicClient | null = null;
-let geminiClient: GeminiClient | null = null;
-
-export function getAnthropicClient(): AnthropicClient | null {
-  return anthropicClient;
-}
-
-export function getGeminiClient(): GeminiClient | null {
-  return geminiClient;
-}
-
-export function refreshApiClients(): void {
-  ollamaClient.updateDefaults({
-    baseUrl: settingsCache.ollamaUrl,
-    defaultModel: settingsCache.models.controller,
-    apiKey: settingsCache.apiKey,
-  });
-
-  if (settingsCache.anthropicApiKey) {
-    if (anthropicClient) {
-      anthropicClient.updateDefaults({
-        apiKey: settingsCache.anthropicApiKey,
-        defaultModel: settingsCache.models.controller,
-      });
-    } else {
-      const { AnthropicClient: LazyAnthropicClient } =
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
-        require('../ai/anthropic_client') as typeof import('../ai/anthropic_client');
-      anthropicClient = new LazyAnthropicClient({
-        apiKey: settingsCache.anthropicApiKey,
-        defaultModel: settingsCache.models.controller,
-      });
-    }
-  } else {
-    anthropicClient = null;
-  }
-
-  if (settingsCache.geminiApiKey) {
-    if (geminiClient) {
-      geminiClient.updateDefaults({
-        apiKey: settingsCache.geminiApiKey,
-        defaultModel: settingsCache.models.controller,
-      });
-    } else {
-      const { GeminiClient: LazyGeminiClient } =
-        // eslint-disable-next-line @typescript-eslint/no-var-requires
-        require('../ai/gemini_client') as typeof import('../ai/gemini_client');
-      geminiClient = new LazyGeminiClient({
-        apiKey: settingsCache.geminiApiKey,
-        defaultModel: settingsCache.models.controller,
-      });
-    }
-  } else {
-    geminiClient = null;
-  }
-}
-
-/**
- * Client ativo segundo settings.provider. Nunca devolve lista de modelos
- * hard-coded — modelos vêm sempre de listModels() do próprio provider.
- */
-export function getActiveModelClient(): ModelClient | null {
-  switch (settingsCache.provider) {
-    case 'anthropic':
-      return anthropicClient;
-    case 'gemini':
-      return geminiClient;
-    case 'embedded':
-      return settingsRuntime.getExtensions()?.embeddedModels ?? null;
-    case 'ollama':
-    default:
-      return ollamaClient;
-  }
-}
-
-/**
- * Retorna o client de um provider específico (para IPC provider-list-models).
- */
-export function getClientForProvider(provider: ModelProvider): ModelClient | null {
-  switch (provider) {
-    case 'anthropic':
-      return anthropicClient;
-    case 'gemini':
-      return geminiClient;
-    case 'embedded':
-      return settingsRuntime.getExtensions()?.embeddedModels ?? null;
-    case 'ollama':
-    default:
-      return ollamaClient;
-  }
-}
-
 // --- Persistência criptografada de chaves de API (Electron safeStorage) ---
 
 const API_KEY_FIELDS = ['apiKey', 'anthropicApiKey', 'geminiApiKey'] as const;
 type ApiKeyField = (typeof API_KEY_FIELDS)[number];
 
+export function isProtectedCredentialStorageBackend(platform: string, backend: string): boolean {
+  if (platform !== 'linux') return true;
+  return ['gnome_libsecret', 'kwallet', 'kwallet5', 'kwallet6'].includes(backend);
+}
+
+export function canPersistApiKeys(platform: string, encryptionAvailable: boolean, backend: string): boolean {
+  return encryptionAvailable && isProtectedCredentialStorageBackend(platform, backend);
+}
+
+async function hasProtectedCredentialStorage(): Promise<boolean> {
+  const platform = process.platform;
+  const encryptionAvailable = await safeStorage.isAsyncEncryptionAvailable();
+  if (!encryptionAvailable) return false;
+  if (platform !== 'linux') return true;
+  return canPersistApiKeys(platform, true, safeStorage.getSelectedStorageBackend());
+}
+
 function apiKeysFilePath(): string {
+  if (typeof app?.getPath !== 'function') return path.join(process.cwd(), 'user_data', 'api-keys.json');
   return path.join(app.getPath('userData'), 'api-keys.json');
+}
+
+function secureUserDataDirectory(file: string): void {
+  const directory = path.dirname(file);
+  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+  if (process.platform !== 'win32') fs.chmodSync(directory, 0o700);
+}
+
+function writePrivateUserDataFile(destination: string, contents: string): void {
+  secureUserDataDirectory(destination);
+  const temporary = `${destination}.${process.pid}.tmp`;
+  fs.writeFileSync(temporary, contents, { mode: 0o600 });
+  if (process.platform !== 'win32') fs.chmodSync(temporary, 0o600);
+  fs.renameSync(temporary, destination);
+  if (process.platform !== 'win32') fs.chmodSync(destination, 0o600);
 }
 
 // Ciphertexts que não conseguimos descriptografar nesta sessão (ex.: keyring
 // bloqueado). Preservados no arquivo para não destruir chaves recuperáveis
 // numa sessão futura.
-let unreadableApiKeys: Partial<Record<ApiKeyField, string>> = {};
+const unreadableApiKeys: Partial<Record<ApiKeyField, string>> = {};
+let apiKeysSaveQueue: Promise<void> = Promise.resolve();
 
-export function saveApiKeys(): void {
-  if (!app.isReady()) return;
-  if (!safeStorage.isEncryptionAvailable()) {
-    console.warn('[Main] safeStorage indisponível; chaves de API não serão persistidas em disco.');
-    return;
-  }
-  try {
-    const payload: Record<string, string> = {};
-    for (const field of API_KEY_FIELDS) {
-      const value = settingsCache[field];
-      if (value) {
-        payload[field] = safeStorage.encryptString(value).toString('base64');
-        delete unreadableApiKeys[field];
-      } else if (unreadableApiKeys[field]) {
-        payload[field] = unreadableApiKeys[field]!;
+export function saveApiKeys(): Promise<void> {
+  if (!app || typeof app.isReady !== 'function' || !app.isReady()) return Promise.resolve();
+  const values = Object.fromEntries(API_KEY_FIELDS.map((field) => [field, settingsCache[field]])) as Record<ApiKeyField, string | undefined>;
+  const persist = async (): Promise<void> => {
+    try {
+      const hasPlaintextCredentials = API_KEY_FIELDS.some((field) => Boolean(values[field]));
+      const hasUnreadableCredentials = API_KEY_FIELDS.some((field) => Boolean(unreadableApiKeys[field]));
+      const file = apiKeysFilePath();
+      if (!hasPlaintextCredentials && !hasUnreadableCredentials) {
+        if (fs.existsSync(file)) writePrivateUserDataFile(file, '{}');
+        return;
       }
+      if (!await hasProtectedCredentialStorage()) {
+        console.warn('[Main] Armazenamento protegido de credenciais indisponível; chaves de API permanecerão apenas em memória.');
+        return;
+      }
+      const payload: Record<string, string> = {};
+      for (const field of API_KEY_FIELDS) {
+        const value = values[field];
+        if (value) {
+          payload[field] = (await safeStorage.encryptStringAsync(value)).toString('base64');
+          delete unreadableApiKeys[field];
+        } else if (unreadableApiKeys[field]) {
+          payload[field] = unreadableApiKeys[field]!;
+        }
+      }
+      writePrivateUserDataFile(file, JSON.stringify(payload));
+    } catch (error) {
+      console.error('[Main] Falha ao salvar chaves de API:', error);
     }
-    fs.writeFileSync(apiKeysFilePath(), JSON.stringify(payload), { mode: 0o600 });
-  } catch (error) {
-    console.error('[Main] Falha ao salvar chaves de API:', error);
-  }
+  };
+  apiKeysSaveQueue = apiKeysSaveQueue.then(persist, persist);
+  return apiKeysSaveQueue;
 }
 
-export function loadApiKeys(): void {
-  if (!safeStorage.isEncryptionAvailable()) return;
+export async function loadApiKeys(): Promise<void> {
   try {
+    if (!await hasProtectedCredentialStorage()) return;
     const file = apiKeysFilePath();
     if (!fs.existsSync(file)) return;
     const payload = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, string>;
+    let reencrypted = false;
     for (const field of API_KEY_FIELDS) {
       const encrypted = payload[field];
       if (encrypted && !settingsCache[field]) {
         try {
-          (settingsCache as Record<ApiKeyField, string | undefined>)[field] =
-            safeStorage.decryptString(Buffer.from(encrypted, 'base64'));
+          const decrypted = await safeStorage.decryptStringAsync(Buffer.from(encrypted, 'base64'));
+          (settingsCache as Record<ApiKeyField, string | undefined>)[field] = decrypted.result;
+          if (decrypted.shouldReEncrypt) {
+            payload[field] = (await safeStorage.encryptStringAsync(decrypted.result)).toString('base64');
+            reencrypted = true;
+          }
+          delete unreadableApiKeys[field];
         } catch (error) {
           console.warn(`[Main] Não foi possível descriptografar ${field}:`, error);
           unreadableApiKeys[field] = encrypted;
         }
       }
     }
-    refreshApiClients();
-    ollamaClient.updateDefaults({ apiKey: settingsCache.apiKey });
+    if (reencrypted) writePrivateUserDataFile(file, JSON.stringify(payload));
   } catch (error) {
     console.error('[Main] Falha ao carregar chaves de API:', error);
   }
@@ -227,17 +180,18 @@ export function loadApiKeys(): void {
 // provider default (ollama) até o renderer conectar e mandar os settings
 // via WebSocket — janela em que autoconfig/chat usam o provider errado.
 function settingsFilePath(): string {
+  if (typeof app?.getPath !== 'function') return path.join(process.cwd(), 'user_data', 'settings.json');
   return path.join(app.getPath('userData'), 'settings.json');
 }
 
 export function saveMainSettings(): void {
-  if (!app.isReady()) return;
+  if (!app || typeof app.isReady !== 'function' || !app.isReady()) return;
   try {
     const { apiKey, anthropicApiKey, geminiApiKey, ...persistable } = settingsCache;
     void apiKey;
     void anthropicApiKey;
     void geminiApiKey;
-    fs.writeFileSync(settingsFilePath(), JSON.stringify(persistable));
+    writePrivateUserDataFile(settingsFilePath(), JSON.stringify(persistable));
   } catch (error) {
     console.error('[Main] Falha ao salvar settings:', error);
   }
@@ -246,41 +200,42 @@ export function saveMainSettings(): void {
 export function loadMainSettings(): void {
   try {
     const file = settingsFilePath();
+    secureUserDataDirectory(file);
     if (!fs.existsSync(file)) return;
-    const parsed = coerceSettings(JSON.parse(fs.readFileSync(file, 'utf-8')));
+    const stored = JSON.parse(fs.readFileSync(file, 'utf-8')) as { laya?: { mode?: string }; ollamaUrl?: string };
+    const parsed = coerceSettings(stored);
     if (parsed) {
       settingsCache = parsed;
-      refreshApiClients();
+      if (stored.laya?.mode !== 'active' || stored.ollamaUrl !== parsed.ollamaUrl) saveMainSettings();
     }
   } catch (error) {
     console.error('[Main] Falha ao carregar settings:', error);
   }
 }
 
-export function applyAgentSettings(next: SettingsState): void {
+export async function applyAgentSettings(next: SettingsState): Promise<void> {
   settingsCache = {
     ...next,
     models: { ...next.models },
+    laya: {
+      ...(next.laya ?? DEFAULT_AGENT_SETTINGS.laya!),
+      mode: 'active',
+    },
   };
-  ollamaClient.updateDefaults({
-    baseUrl: settingsCache.ollamaUrl,
-    defaultModel: settingsCache.models.controller,
-    apiKey: settingsCache.apiKey,
-  });
-  refreshApiClients();
-  saveApiKeys();
+  await saveApiKeys();
   saveMainSettings();
+  settingsRuntime.onProviderCredentialsChanged?.();
 
-  const localModels = settingsRuntime.getExtensions()?.localModels;
-  if (localModels) {
-    localModels.updateModels({
-      perception: settingsCache.models.perception,
-      planning: settingsCache.models.planning,
+  const decisionGate = settingsRuntime.getExtensions()?.decisionGate;
+  if (decisionGate && settingsCache.laya) {
+    decisionGate.updateOptions({
+      mode: settingsCache.laya.mode,
+      thresholds: {
+        'pre-execution': settingsCache.laya.thresholds.preExecution,
+        'post-observation': settingsCache.laya.thresholds.postObservation,
+        'loop-recovery': settingsCache.laya.thresholds.loopRecovery,
+      },
     });
-    const activeClient = getActiveModelClient();
-    if (activeClient) {
-      localModels.updateClient(activeClient);
-    }
   }
 }
 
@@ -290,6 +245,7 @@ export function coerceSettings(payload: unknown): SettingsState | null {
   }
   const candidate = payload as Partial<SettingsState> & {
     models?: Partial<SettingsState['models']>;
+    laya?: Partial<LayaSettings> & { thresholds?: Partial<LayaSettings['thresholds']> };
   };
   if (typeof candidate.ollamaUrl !== 'string') {
     return null;
@@ -355,10 +311,32 @@ export function coerceSettings(payload: unknown): SettingsState | null {
   ) {
     return null;
   }
+  if (
+    candidate.allowRemoteScreenshotAnalysis !== undefined &&
+    typeof candidate.allowRemoteScreenshotAnalysis !== 'boolean'
+  ) {
+    return null;
+  }
   const language = candidate.language;
   if (language !== undefined && language !== 'en' && language !== 'pt-BR') {
     return null;
   }
+
+  const layaInput = candidate.laya;
+  const requestedLayaMode = layaInput?.mode ?? DEFAULT_AGENT_SETTINGS.laya!.mode;
+  if (requestedLayaMode !== 'off' && requestedLayaMode !== 'shadow' && requestedLayaMode !== 'active') return null;
+  const layaMode = 'active' as const;
+  const layaThresholds: Partial<LayaSettings['thresholds']> = layaInput?.thresholds ?? {};
+  const laya = {
+    mode: layaMode,
+    checkpoint: typeof layaInput?.checkpoint === 'string' && layaInput.checkpoint.trim() ? layaInput.checkpoint.trim() : DEFAULT_AGENT_SETTINGS.laya!.checkpoint,
+    thresholds: {
+      preExecution: layaThresholds.preExecution ?? DEFAULT_AGENT_SETTINGS.laya!.thresholds.preExecution,
+      postObservation: layaThresholds.postObservation ?? DEFAULT_AGENT_SETTINGS.laya!.thresholds.postObservation,
+      loopRecovery: layaThresholds.loopRecovery ?? DEFAULT_AGENT_SETTINGS.laya!.thresholds.loopRecovery,
+    },
+  } satisfies LayaSettings;
+  if (Object.values(laya.thresholds).some((value) => typeof value !== 'number' || value < 0 || value > 1)) return null;
 
   // Compat: settings antigos sem provider usam o toggle useEmbeddedModels.
   const resolvedProvider: ModelProvider =
@@ -372,8 +350,15 @@ export function coerceSettings(payload: unknown): SettingsState | null {
   };
 
   const rawUrl = candidate.ollamaUrl.trim();
-  const normalizedOllamaUrl =
-    (!rawUrl || rawUrl === 'https://ollama.com') ? 'http://localhost:11434' : rawUrl;
+  const ollamaCloudModelSelected = Object.values(models).some((model) => /-cloud(?:$|[-:.])/i.test(model!));
+  // A cloud-tagged Ollama model must use the Cloud API directly. Older saved
+  // settings pointed every Ollama model at localhost, so migrate that default
+  // while preserving any explicitly configured non-local endpoint.
+  const useDirectOllamaCloud = resolvedProvider === 'ollama' && ollamaCloudModelSelected &&
+    (!rawUrl || rawUrl === 'http://localhost:11434');
+  const normalizedOllamaUrl = useDirectOllamaCloud
+    ? 'https://ollama.com'
+    : rawUrl || 'http://localhost:11434';
 
   return {
     provider: resolvedProvider,
@@ -384,6 +369,7 @@ export function coerceSettings(payload: unknown): SettingsState | null {
       action: models.action!,
       planning: models.planning!,
     },
+    laya,
     simulateHuman: candidate.simulateHuman,
     aiControlEnabled: candidate.aiControlEnabled,
     apiKey: resolveKey(candidate.apiKey, settingsCache.apiKey),
@@ -391,6 +377,7 @@ export function coerceSettings(payload: unknown): SettingsState | null {
     geminiApiKey: resolveKey(candidate.geminiApiKey, settingsCache.geminiApiKey),
     aiControlConsentAt: candidate.aiControlConsentAt,
     useEmbeddedModels: resolvedProvider === 'embedded',
+    allowRemoteScreenshotAnalysis: candidate.allowRemoteScreenshotAnalysis ?? false,
     language: language ?? 'en',
   };
 }
@@ -403,7 +390,7 @@ export function broadcastSettings(): void {
     const { apiKey, anthropicApiKey, geminiApiKey, ...rest } = settingsCache;
     const sanitised = {
       ...rest,
-      hasOllamaKey: Boolean(apiKey),
+      hasOllamaKey: Boolean(apiKey || process.env.OLLAMA_API_KEY),
       hasAnthropicKey: Boolean(anthropicApiKey),
       hasGeminiKey: Boolean(geminiApiKey),
     };
@@ -412,11 +399,11 @@ export function broadcastSettings(): void {
 }
 
 // Auto-configure models on startup if defaults are missing
-export async function configureModelsOnStartup(client: OllamaClient): Promise<void> {
+export async function configureModelsOnStartup(listModels: () => Promise<string[]>): Promise<void> {
   console.log(`[Main] Tentando conectar ao Ollama em ${settingsCache.ollamaUrl}...`);
 
   try {
-    const availableModels = await client.listModels();
+    const availableModels = await listModels();
 
     // Provider pode ter mudado enquanto a listagem estava em andamento;
     // nunca sobrescrever modelos de outro provider com a lista do Ollama.
@@ -432,52 +419,38 @@ export async function configureModelsOnStartup(client: OllamaClient): Promise<vo
     console.log(`[Main] ✅ Ollama conectado! Modelos disponíveis: ${availableModels.join(', ')}`);
 
     const currentModels = settingsCache.models;
-    const configuredModel = currentModels.controller;
+    const newModels = { ...currentModels };
+    let changed = false;
 
-    // Check if configured model exists
-    if (configuredModel && !availableModels.includes(configuredModel)) {
-      console.warn('[Main] ' + t('main.model_not_found', { model: configuredModel, available: availableModels.join(', ') }, settingsCache.language as any));
+    for (const role of ['controller', 'perception', 'action', 'planning'] as const) {
+      const configuredModel = currentModels[role]?.trim();
+      const isDefaultUnmodified = !configuredModel || configuredModel === DEFAULT_AGENT_SETTINGS.models[role];
+      if (!isDefaultUnmodified) continue;
 
-      // Auto-select first available model
-      const bestModel = availableModels[0];
-      console.log(`[Main] Auto-selecionando: ${bestModel}`);
+      // Resolve exact/tag matches per role; never copy one role's choice over the others.
+      const matchingModel = configuredModel && availableModels.find(
+        (model) => model === configuredModel || model.startsWith(`${configuredModel}:`) || model.split(':')[0] === configuredModel,
+      );
+      const selectedModel = matchingModel ?? availableModels[0];
+      if (selectedModel && selectedModel !== currentModels[role]) {
+        newModels[role] = selectedModel;
+        changed = true;
+        console.log(`[Main] Modelo ${role} configurado como ${selectedModel}.`);
+      }
+    }
 
-      const newModels = {
-        controller: bestModel,
-        perception: bestModel,
-        action: bestModel,
-        planning: bestModel,
-      };
-
-      applyAgentSettings({
-        ...settingsCache,
-        models: newModels,
-      });
-
-      broadcastSettings();
-    } else if (!configuredModel) {
-      // No model configured, use first available
-      const bestModel = availableModels[0];
-      console.log(`[Main] Nenhum modelo configurado, usando: ${bestModel}`);
-
-      const newModels = {
-        controller: bestModel,
-        perception: bestModel,
-        action: bestModel,
-        planning: bestModel,
-      };
-
-      applyAgentSettings({
-        ...settingsCache,
-        models: newModels,
-      });
-
+    if (changed) {
+      await applyAgentSettings({ ...settingsCache, models: newModels });
       broadcastSettings();
     } else {
-      console.log(`[Main] Modelo configurado (${configuredModel}) já está disponível.`);
+      console.log('[Main] Modelos Ollama configurados mantidos por papel.');
     }
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : String(err);
+    if (errorMessage.toLowerCase().includes('rust sidecar')) {
+      console.warn(`[Main] Descoberta de modelos adiada: ${errorMessage}`);
+      return;
+    }
     console.error(`[Main] ❌ Falha ao conectar com Ollama: ${errorMessage}`);
     console.error('[Main] Certifique-se de que o Ollama está rodando: ollama serve');
   }
@@ -485,4 +458,4 @@ export async function configureModelsOnStartup(client: OllamaClient): Promise<vo
 
 // Reflect default settings onto the clients on module load (matches the
 // original `applyAgentSettings(settingsCache)` call in main.ts).
-applyAgentSettings(getSettingsCache());
+void applyAgentSettings(getSettingsCache());

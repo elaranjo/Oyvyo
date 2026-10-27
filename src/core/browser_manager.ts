@@ -1,5 +1,9 @@
 import CDP, { type Client } from 'chrome-remote-interface';
 import { t } from '../i18n/i18n';
+import { WebContentsDebuggerAdapter } from './debugger_adapter';
+import type { ProfileContext } from '../profiles/schemas';
+import { windowContextRegistry } from '../profiles/window_context_registry';
+import { isProtectedAuthUrl } from '../security/protected_auth';
 
 export type TargetDescriptor = Awaited<ReturnType<typeof CDP.List>> extends (infer U)[]
   ? U
@@ -16,7 +20,46 @@ export interface TargetHint {
   url?: string;
   title?: string;
   targetId?: string;
+  webContents?: any;
 }
+
+export type TabInfoProvider = (tabId?: string) => { webContents: any; tabId: string } | undefined;
+export interface ScreenshotCaptureOptions {
+  maxBytes?: number;
+  maxWidth?: number;
+  maxHeight?: number;
+}
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+function isValidScreenshotLimit(value: number | undefined): boolean {
+  return value === undefined || (Number.isSafeInteger(value) && value > 0);
+}
+
+function inspectPngBase64(data: string): { bytes: number; width: number; height: number } | undefined {
+  if (!data || data.length % 4 !== 0 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(data)) {
+    return undefined;
+  }
+  const png = Buffer.from(data, 'base64');
+  if (png.length < 24 || !png.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) return undefined;
+  return { bytes: png.length, width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
+}
+
+function screenshotFitsLimits(
+  data: string,
+  options?: ScreenshotCaptureOptions,
+): boolean {
+  const dimensions = inspectPngBase64(data);
+  return Boolean(
+    dimensions &&
+    (!options?.maxBytes || dimensions.bytes <= options.maxBytes) &&
+    (!options?.maxWidth || dimensions.width <= options.maxWidth) &&
+    (!options?.maxHeight || dimensions.height <= options.maxHeight)
+  );
+}
+
+export type ScreenshotProvider = (tabId?: string, options?: ScreenshotCaptureOptions) => Promise<string | undefined>;
+export type FocusCropProvider = (center: { x: number; y: number }, size?: number, tabId?: string) => Promise<string | undefined>;
 
 export interface PageStateDivergence {
   diverged: boolean;
@@ -26,21 +69,25 @@ export interface PageStateDivergence {
 }
 
 /**
- * BrowserManager wraps chrome-remote-interface to provide dynamic access
- * to the DevTools Protocol target that agents operate on, supporting active tab
- * retargeting, network/DOM stabilization, and lifecycle monitoring.
+ * BrowserManager wraps chrome-remote-interface and Electron WebContentsDebuggerAdapter
+ * to provide dynamic access to the DevTools Protocol target that agents operate on,
+ * supporting active tab retargeting, network/DOM stabilization, and lifecycle monitoring.
  */
 export class BrowserManager {
   private client?: Client;
+  private debuggerAdapter: WebContentsDebuggerAdapter = new WebContentsDebuggerAdapter();
   private currentTabId?: string;
   private currentTargetId?: string;
-  private screenshotProvider?: () => Promise<string | undefined>;
+  private currentProfileContext?: ProfileContext;
+  private screenshotProvider?: ScreenshotProvider;
+  private activeTabProvider?: TabInfoProvider;
   private readonly host: string;
   private readonly port: number;
   private readonly maxConnectAttempts: number;
   private readonly connectRetryDelayMs: number;
   private lastWatchedUrl?: string;
   private expectedNavigationUrl?: string;
+  private targetLifecycleHandler?: (event: { type: 'destroyed' | 'disconnected'; tabId?: string; targetId?: string }) => void;
 
   constructor(options: BrowserManagerOptions = {}) {
     this.host = options.host ?? 'localhost';
@@ -49,8 +96,20 @@ export class BrowserManager {
     this.connectRetryDelayMs = options.connectRetryDelayMs ?? 250;
   }
 
+  public setActiveTabProvider(provider: TabInfoProvider): void {
+    this.activeTabProvider = provider;
+  }
+
+  public setTargetLifecycleHandler(handler?: (event: { type: 'destroyed' | 'disconnected'; tabId?: string; targetId?: string }) => void): void {
+    this.targetLifecycleHandler = handler;
+  }
+
   public getCurrentTabId(): string | undefined {
     return this.currentTabId;
+  }
+
+  public getCurrentProfileId(): string | undefined {
+    return this.currentProfileContext?.id;
   }
 
   public getCurrentTargetId(): string | undefined {
@@ -85,7 +144,7 @@ export class BrowserManager {
   private isAgentPageTarget(target: TargetDescriptor): boolean {
     if (target.type !== 'page' || !target.webSocketDebuggerUrl) return false;
     const url = target.url ?? '';
-    return !url.startsWith('devtools://') && !url.startsWith('chrome-devtools://') &&
+    return !isProtectedAuthUrl(url) && !url.startsWith('devtools://') && !url.startsWith('chrome-devtools://') &&
       !url.startsWith('file://') && !url.startsWith('data:') && url !== 'about:blank';
   }
 
@@ -95,6 +154,14 @@ export class BrowserManager {
   public async connect(): Promise<Client | undefined> {
     // If client exists and is alive, return it
     if (this.client) {
+      const attachedWebContents = this.debuggerAdapter.getAttachedWebContents();
+      const attachedUrl = typeof attachedWebContents?.getURL === 'function'
+        ? attachedWebContents.getURL()
+        : undefined;
+      if (isProtectedAuthUrl(attachedUrl)) {
+        await this.disconnect();
+        return undefined;
+      }
       try {
         await this.client.Runtime.evaluate({
           expression: "'ping'",
@@ -105,6 +172,26 @@ export class BrowserManager {
         console.warn('[BrowserManager] Existing client unresponsive, reconnecting...', err);
         this.client = undefined;
       }
+    }
+
+    // Prioritize in-process active tab debugger
+    if (this.activeTabProvider) {
+      try {
+        const activeTab = this.activeTabProvider(this.currentTabId);
+        if (activeTab?.webContents && !activeTab.webContents.isDestroyed?.()) {
+          const client = await this.attachToWebContents(activeTab.webContents, activeTab.tabId);
+          if (client) {
+            return client;
+          }
+        }
+      } catch (error) {
+        console.warn('[BrowserManager] Failed to attach in-process debugger via activeTabProvider:', error);
+      }
+    }
+
+    // When operating in in-process mode (activeTabProvider present), do not poll non-existent external ports
+    if (this.activeTabProvider) {
+      return undefined;
     }
 
     let lastError: unknown;
@@ -151,6 +238,37 @@ export class BrowserManager {
     return undefined;
   }
 
+  public getProfileContext(): ProfileContext | undefined {
+    return this.currentProfileContext;
+  }
+
+  public setProfileContext(context?: ProfileContext): void {
+    this.currentProfileContext = context;
+  }
+
+  /**
+   * Attaches debugger directly to a WebContents for in-process CDP automation.
+   */
+  public async attachToWebContents(webContents: any, tabId: string, hintedUrl?: string): Promise<Client | undefined> {
+    const currentUrl = typeof webContents?.getURL === 'function' ? webContents.getURL() : undefined;
+    if (isProtectedAuthUrl(hintedUrl) || isProtectedAuthUrl(currentUrl)) {
+      await this.disconnect();
+      return undefined;
+    }
+    this.currentTabId = tabId;
+    this.currentProfileContext = webContents
+      ? windowContextRegistry.getContextForSender(webContents)
+      : undefined;
+    const ok = await this.debuggerAdapter.attach(webContents, tabId);
+    if (ok) {
+      this.client = this.debuggerAdapter as any;
+      await this.immunizePageAgainstResizing();
+      return this.client;
+    }
+    this.client = undefined;
+    return undefined;
+  }
+
   /**
    * Dynamically retargets CDP to a specific tab.
    */
@@ -158,6 +276,24 @@ export class BrowserManager {
     tabId: string,
     hint?: TargetHint | TargetDescriptor,
   ): Promise<Client | undefined> {
+    const hintedUrl = hint && typeof (hint as any).webSocketDebuggerUrl !== 'string'
+      ? (hint as TargetHint).url
+      : (hint as TargetDescriptor | undefined)?.url;
+    if (isProtectedAuthUrl(hintedUrl)) {
+      await this.disconnect();
+      return undefined;
+    }
+    if (hint && (hint as TargetHint).webContents) {
+      return this.attachToWebContents((hint as TargetHint).webContents, tabId, hintedUrl);
+    }
+
+    if (this.activeTabProvider) {
+      const tab = this.activeTabProvider(tabId);
+      if (tab?.webContents && !tab.webContents.isDestroyed?.()) {
+        return this.attachToWebContents(tab.webContents, tabId, hintedUrl);
+      }
+    }
+
     if (this.currentTabId === tabId && this.client) {
       try {
         await this.client.Runtime.evaluate({
@@ -171,6 +307,11 @@ export class BrowserManager {
     }
 
     this.currentTabId = tabId;
+
+    if (this.activeTabProvider) {
+      console.warn(`[BrowserManager] No matching tab found for tab ${tabId}`);
+      return undefined;
+    }
 
     let matchedTarget: TargetDescriptor | undefined;
     const hintedTarget = hint && typeof (hint as any).webSocketDebuggerUrl === 'string'
@@ -270,6 +411,7 @@ export class BrowserManager {
               console.warn(`[BrowserManager] Target ${targetId} for current tab destroyed`);
               this.client = undefined;
               this.currentTargetId = undefined;
+              this.targetLifecycleHandler?.({ type: 'destroyed', tabId: this.currentTabId, targetId });
             }
           });
         }
@@ -304,7 +446,7 @@ export class BrowserManager {
                   moveTo: { value: noop, writable: false, configurable: false },
                   moveBy: { value: noop, writable: false, configurable: false },
                 });
-              } catch {}
+              } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
               try {
                 if (typeof Element !== 'undefined' && Element.prototype) {
                   Element.prototype.requestFullscreen = () => Promise.reject(new Error('Fullscreen disabled'));
@@ -316,7 +458,7 @@ export class BrowserManager {
                   document.exitFullscreen = () => Promise.resolve();
                   (document as any).webkitExitFullscreen = noop;
                 }
-              } catch {}
+              } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
             })();
           `,
         });
@@ -331,6 +473,10 @@ export class BrowserManager {
   }
 
   public getCDP(): Client | undefined {
+    return this.client;
+  }
+
+  public getClient(): Client | undefined {
     return this.client;
   }
 
@@ -428,13 +574,13 @@ export class BrowserManager {
     }
   }
 
-  private focusCropProvider?: (center: { x: number; y: number }, size?: number) => Promise<string | undefined>;
+  private focusCropProvider?: FocusCropProvider;
 
-  public setScreenshotProvider(provider: () => Promise<string | undefined>): void {
+  public setScreenshotProvider(provider: ScreenshotProvider): void {
     this.screenshotProvider = provider;
   }
 
-  public setFocusCropProvider(provider: (center: { x: number; y: number }, size?: number) => Promise<string | undefined>): void {
+  public setFocusCropProvider(provider: FocusCropProvider): void {
     this.focusCropProvider = provider;
   }
 
@@ -443,9 +589,10 @@ export class BrowserManager {
    * Useful for pinpointing cursor offsets and micro-adjustments on small UI controls.
    */
   public async captureFocusCrop(center: { x: number; y: number }, size = 320): Promise<string | undefined> {
+    const targetTabId = this.currentTabId;
     if (this.focusCropProvider) {
       try {
-        const data = await this.focusCropProvider(center, size);
+        const data = await this.focusCropProvider(center, size, targetTabId);
         if (data && data.length > 0) {
           return data;
         }
@@ -482,31 +629,98 @@ export class BrowserManager {
     }
   }
 
-  public async captureScreenshot(): Promise<string | undefined> {
-    if (this.screenshotProvider) {
-      try {
-        const data = await this.screenshotProvider();
-        if (data && data.length > 0) {
-          return data;
-        }
-      } catch (err) {
-        console.warn('[BrowserManager] screenshotProvider falhou; tentando fallback CDP:', err);
-      }
+  public async captureScreenshot(tabId?: string, options?: ScreenshotCaptureOptions): Promise<string | undefined> {
+    if (!isValidScreenshotLimit(options?.maxBytes) ||
+        !isValidScreenshotLimit(options?.maxWidth) ||
+        !isValidScreenshotLimit(options?.maxHeight)) return undefined;
+    const targetTabId = tabId ?? this.currentTabId;
+    if (targetTabId && this.currentTabId !== targetTabId) {
+      const attached = await this.attachToTab(targetTabId);
+      if (!attached) return undefined;
     }
-
     const client = await this.ensureConnection();
-    if (!client) {
-      return undefined;
-    }
+    const overlayToken = `capture-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    let overlaysHidden = false;
     try {
-      if (typeof client.Page?.enable === 'function') {
-        await client.Page.enable().catch(() => {});
+      // Exclude only the agent's own presentation markers. Site dialogs and
+      // overlays remain visible because they are part of the page being assessed.
+      if (client?.Runtime?.evaluate) {
+        const expression = `(() => {
+          const token = ${JSON.stringify(overlayToken)};
+          const stores = window.__oyvyoCaptureOverlayStates || (window.__oyvyoCaptureOverlayStates = new Map());
+          const nodes = Array.from(document.querySelectorAll('[id^="oyvyo-som-container"], #oyvyo-virtual-cursor'));
+          stores.set(token, nodes.map(node => ({ node, value: node.style.getPropertyValue('visibility'), priority: node.style.getPropertyPriority('visibility') })));
+          for (const { node } of stores.get(token)) node.style.setProperty('visibility', 'hidden', 'important');
+          return nodes.length;
+        })()`;
+        const result = await client.Runtime.evaluate({ expression, returnByValue: true, awaitPromise: false });
+        overlaysHidden = !result?.exceptionDetails;
       }
-      const { data } = await client.Page.captureScreenshot({ format: 'png' });
-      return data;
+      if (this.screenshotProvider) {
+        try {
+          const data = await this.screenshotProvider(targetTabId, options);
+          // The configured provider is scoped to the Electron tab and knows
+          // how to resize before encoding. If it fails or violates the
+          // requested limits, do not fall back to an unbounded CDP capture.
+          return data && screenshotFitsLimits(data, options) ? data : undefined;
+        } catch (err) {
+          console.warn('[BrowserManager] screenshotProvider falhou:', err);
+          return undefined;
+        }
+      }
+      if (!client) return undefined;
+      if (typeof client.Page?.enable === 'function') await client.Page.enable().catch(() => {});
+      if (!options) {
+        const { data } = await client.Page.captureScreenshot({ format: 'png' });
+        return data && screenshotFitsLimits(data) ? data : undefined;
+      }
+      const viewport = await client.Runtime.evaluate({
+        expression: '({ width: Math.ceil(window.innerWidth), height: Math.ceil(window.innerHeight) })',
+        returnByValue: true,
+        awaitPromise: false,
+      });
+      const width = Number(viewport?.result?.value?.width);
+      const height = Number(viewport?.result?.value?.height);
+      if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1) return undefined;
+      const initialScale = Math.min(
+        1,
+        (options.maxWidth ?? width) / width,
+        (options.maxHeight ?? height) / height,
+      );
+      let scale = initialScale;
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        const { data } = await client.Page.captureScreenshot({
+          format: 'png',
+          captureBeyondViewport: false,
+          clip: { x: 0, y: 0, width, height, scale },
+        });
+        const dimensions = data ? inspectPngBase64(data) : undefined;
+        if (!dimensions) return undefined;
+        if (screenshotFitsLimits(data, options)) return data;
+        scale *= 0.8;
+        if (scale < 0.01) break;
+      }
+      return undefined;
     } catch (error) {
       console.error('[BrowserManager] captureScreenshot failed:', error);
       return undefined;
+    } finally {
+      if (overlaysHidden && client?.Runtime?.evaluate) {
+        const expression = `(() => {
+          const token = ${JSON.stringify(overlayToken)};
+          const stores = window.__oyvyoCaptureOverlayStates;
+          const states = stores?.get(token) || [];
+          for (const { node, value, priority } of states) {
+            if (!node?.isConnected) continue;
+            if (value) node.style.setProperty('visibility', value, priority);
+            else node.style.removeProperty('visibility');
+          }
+          stores?.delete(token);
+          if (stores?.size === 0) delete window.__oyvyoCaptureOverlayStates;
+          return true;
+        })()`;
+        await client.Runtime.evaluate({ expression, returnByValue: true, awaitPromise: false }).catch(() => undefined);
+      }
     }
   }
 
@@ -533,9 +747,26 @@ export class BrowserManager {
       let idleTimer: NodeJS.Timeout | null = null;
       let settled = false;
 
+      const onRequest = () => {
+        if (settled) return;
+        pendingRequests += 1;
+        checkIdle();
+      };
+
+      const onFinished = () => {
+        if (settled) return;
+        pendingRequests = Math.max(0, pendingRequests - 1);
+        checkIdle();
+      };
+
       const cleanup = () => {
         if (idleTimer) clearTimeout(idleTimer);
         settled = true;
+        if (this.debuggerAdapter && typeof (this.debuggerAdapter as any).off === 'function') {
+          (this.debuggerAdapter as any).off('Network.requestWillBeSent', onRequest);
+          (this.debuggerAdapter as any).off('Network.loadingFinished', onFinished);
+          (this.debuggerAdapter as any).off('Network.loadingFailed', onFinished);
+        }
       };
 
       const overallTimeout = setTimeout(() => {
@@ -560,28 +791,18 @@ export class BrowserManager {
         }
       };
 
-      if (client.Network?.requestWillBeSent) {
-        client.Network.requestWillBeSent(() => {
-          if (settled) return;
-          pendingRequests += 1;
-          checkIdle();
-        });
-      }
-
-      if (client.Network?.loadingFinished) {
-        client.Network.loadingFinished(() => {
-          if (settled) return;
-          pendingRequests = Math.max(0, pendingRequests - 1);
-          checkIdle();
-        });
-      }
-
-      if (client.Network?.loadingFailed) {
-        client.Network.loadingFailed(() => {
-          if (settled) return;
-          pendingRequests = Math.max(0, pendingRequests - 1);
-          checkIdle();
-        });
+      if (this.debuggerAdapter && typeof (this.debuggerAdapter as any).on === 'function') {
+        (this.debuggerAdapter as any).on('Network.requestWillBeSent', onRequest);
+        (this.debuggerAdapter as any).on('Network.loadingFinished', onFinished);
+        (this.debuggerAdapter as any).on('Network.loadingFailed', onFinished);
+      } else if (client.Network?.requestWillBeSent && typeof client.Network.requestWillBeSent === 'function') {
+        try {
+          client.Network.requestWillBeSent(onRequest);
+          client.Network.loadingFinished?.(onFinished);
+          client.Network.loadingFailed?.(onFinished);
+        } catch {
+          // ignore proxy sendCommand errors
+        }
       }
 
       checkIdle();
@@ -680,13 +901,30 @@ export class BrowserManager {
    * Composite stabilization waiter for SPAs.
    */
   public async waitForStability(
-    options: { networkTimeoutMs?: number; mutationSilenceMs?: number } = {},
-  ): Promise<void> {
-    await Promise.all([
-      this.waitForNetworkIdle({ timeoutMs: options.networkTimeoutMs ?? 2500 }),
-      this.waitForDomMutations({ silenceMs: options.mutationSilenceMs ?? 200 }),
-    ]);
-    await this.waitForLayoutStability(800);
+    options: { timeoutMs?: number; networkTimeoutMs?: number; mutationSilenceMs?: number } = {},
+  ): Promise<boolean> {
+    const timeoutMs = Math.max(0, options.timeoutMs ?? 3300);
+    if (timeoutMs === 0) return false;
+    let timeout: NodeJS.Timeout | undefined;
+    let completed = false;
+    try {
+      await Promise.race([
+        (async () => {
+          await Promise.all([
+            this.waitForNetworkIdle({ timeoutMs: Math.min(options.networkTimeoutMs ?? 2500, timeoutMs) }),
+            this.waitForDomMutations({ silenceMs: Math.min(options.mutationSilenceMs ?? 200, timeoutMs) }),
+          ]);
+          await this.waitForLayoutStability(Math.min(800, timeoutMs));
+          completed = true;
+        })(),
+        new Promise<void>((resolve) => {
+          timeout = setTimeout(resolve, timeoutMs);
+        }),
+      ]);
+    } finally {
+      if (timeout) clearTimeout(timeout);
+    }
+    return completed;
   }
 
   public setExpectedNavigation(url?: string): void {
@@ -705,11 +943,11 @@ export class BrowserManager {
       await this.evaluate(`
         (() => {
           try {
-            if (window.__aetherStateWatcher) {
-              window.__aetherStateWatcher.disconnect();
+            if (window.__oyvyoStateWatcher) {
+              window.__oyvyoStateWatcher.disconnect();
             }
 
-            window.__aetherPageState = {
+            window.__oyvyoPageState = {
               diverged: false,
               reason: null,
               type: null,
@@ -744,7 +982,7 @@ export class BrowserManager {
                   if (node.nodeType === 1) {
                     const reason = isModalOrAlert(node);
                     if (reason) {
-                      window.__aetherPageState = {
+                      window.__oyvyoPageState = {
                         diverged: true,
                         reason: reason,
                         type: reason.includes('alert') ? 'alert_appeared' : 'modal_appeared',
@@ -756,7 +994,7 @@ export class BrowserManager {
                     if (modalChild) {
                       const childReason = isModalOrAlert(modalChild);
                       if (childReason) {
-                        window.__aetherPageState = {
+                        window.__oyvyoPageState = {
                           diverged: true,
                           reason: childReason,
                           type: childReason.includes('alert') ? 'alert_appeared' : 'modal_appeared',
@@ -778,7 +1016,7 @@ export class BrowserManager {
               });
             }
 
-            window.__aetherStateWatcher = observer;
+            window.__oyvyoStateWatcher = observer;
             return true;
           } catch {
             return false;
@@ -813,7 +1051,7 @@ export class BrowserManager {
       }
 
       // 2. Checa mutações críticas no DOM (modais, alertas, popups)
-      const pageState = await this.evaluate<PageStateDivergence>('window.__aetherPageState || { diverged: false }');
+      const pageState = await this.evaluate<PageStateDivergence>('window.__oyvyoPageState || { diverged: false }');
       if (pageState && pageState.diverged) {
         return pageState;
       }
@@ -832,8 +1070,8 @@ export class BrowserManager {
       this.lastWatchedUrl = await this.evaluate<string>('window.location.href');
       this.expectedNavigationUrl = undefined;
       await this.evaluate(`
-        if (window.__aetherPageState) {
-          window.__aetherPageState = { diverged: false, reason: null, type: null, timestamp: Date.now() };
+        if (window.__oyvyoPageState) {
+          window.__oyvyoPageState = { diverged: false, reason: null, type: null, timestamp: Date.now() };
         }
       `);
     } catch {
@@ -849,11 +1087,11 @@ export class BrowserManager {
       this.lastWatchedUrl = undefined;
       this.expectedNavigationUrl = undefined;
       await this.evaluate(`
-        if (window.__aetherStateWatcher) {
-          window.__aetherStateWatcher.disconnect();
-          delete window.__aetherStateWatcher;
+        if (window.__oyvyoStateWatcher) {
+          window.__oyvyoStateWatcher.disconnect();
+          delete window.__oyvyoStateWatcher;
         }
-        delete window.__aetherPageState;
+        delete window.__oyvyoPageState;
       `);
     } catch {
       // ignore
@@ -861,11 +1099,24 @@ export class BrowserManager {
   }
 
   public async disconnect(): Promise<void> {
-    if (this.client) {
-      await this.client.close();
-      this.client = undefined;
-      this.currentTabId = undefined;
-      this.currentTargetId = undefined;
+    const disconnectedTabId = this.currentTabId;
+    await this.debuggerAdapter.detach();
+    if (this.client && typeof (this.client as any).close === 'function') {
+      try {
+        await (this.client as any).close();
+      } catch {
+        // The connection is already detached; cleanup is best effort.
+      }
+    }
+    this.client = undefined;
+    this.currentTabId = undefined;
+    this.currentTargetId = undefined;
+    if (disconnectedTabId) this.targetLifecycleHandler?.({ type: 'disconnected', tabId: disconnectedTabId });
+  }
+
+  public async detachFromTab(tabId: string): Promise<void> {
+    if (this.currentTabId === tabId || this.debuggerAdapter.getAttachedTabId() === tabId) {
+      await this.disconnect();
     }
   }
 }

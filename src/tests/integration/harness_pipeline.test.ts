@@ -129,7 +129,7 @@ describe('Browser Harness End-to-End Pipeline Integration', () => {
     expect(cdpClient2.Runtime.evaluate).toHaveBeenCalled();
 
     // 7. Verify composite stability
-    vi.spyOn(browserManager, 'waitForStability').mockResolvedValue(undefined);
+    vi.spyOn(browserManager, 'waitForStability').mockResolvedValue(true);
     await browserManager.waitForStability();
     expect(browserManager.waitForStability).toHaveBeenCalled();
   });

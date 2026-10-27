@@ -47,6 +47,14 @@ function makeClient(overrides: Partial<FakeClient> = {}): FakeClient {
 const pageTarget = { id: 'target-1', type: 'page', url: 'https://tab1.com', webSocketDebuggerUrl: 'ws://localhost:9222/devtools/page/1' };
 const pageTarget2 = { id: 'target-2', type: 'page', url: 'https://tab2.com', webSocketDebuggerUrl: 'ws://localhost:9222/devtools/page/2' };
 
+function fakePngBase64(width: number, height: number, bytes = 32): string {
+  const png = Buffer.alloc(Math.max(bytes, 24));
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png);
+  png.writeUInt32BE(width, 16);
+  png.writeUInt32BE(height, 20);
+  return png.toString('base64');
+}
+
 describe('BrowserManager', () => {
   beforeEach(() => {
     listMock.mockReset();
@@ -189,8 +197,76 @@ describe('BrowserManager', () => {
     manager.setFocusCropProvider(provider);
 
     const result = await manager.captureFocusCrop({ x: 500, y: 300 }, 320);
-    expect(provider).toHaveBeenCalledWith({ x: 500, y: 300 }, 320);
+    expect(provider).toHaveBeenCalledWith({ x: 500, y: 300 }, 320, undefined);
     expect(result).toBe('base64cropdata');
+  });
+
+  it('captures screenshots for the explicitly requested task tab', async () => {
+    const client = makeClient();
+    listMock.mockResolvedValue([pageTarget2]);
+    connectMock.mockResolvedValue(client);
+    const manager = new BrowserManager({ maxConnectAttempts: 1 });
+    const frame = fakePngBase64(320, 200);
+    const provider = vi.fn(async () => frame);
+    manager.setScreenshotProvider(provider);
+    await manager.attachToTab('tab-2', { url: pageTarget2.url });
+
+    const limits = { maxBytes: 64, maxWidth: 320, maxHeight: 200 };
+    await expect(manager.captureScreenshot('tab-2', limits)).resolves.toBe(frame);
+    expect(provider).toHaveBeenCalledWith('tab-2', limits);
+    const overlayCalls = client.Runtime.evaluate.mock.calls.map(([request]: any[]) => request.expression);
+    const hideCall = overlayCalls.find((expression) => expression.includes('#oyvyo-virtual-cursor'));
+    const restoreCall = overlayCalls.find((expression) => expression.includes('removeProperty'));
+    expect(hideCall).toContain('oyvyo-som-container');
+    expect(restoreCall).toContain('visibility');
+  });
+
+  it('rejects a provider screenshot that violates limits without an unbounded CDP fallback', async () => {
+    const client = makeClient({
+      Page: { captureScreenshot: vi.fn(async () => ({ data: fakePngBase64(640, 480) })) } as any,
+    });
+    listMock.mockResolvedValue([pageTarget2]);
+    connectMock.mockResolvedValue(client);
+    const manager = new BrowserManager({ maxConnectAttempts: 1 });
+    manager.setScreenshotProvider(vi.fn(async () => fakePngBase64(640, 480)));
+    await manager.attachToTab('tab-2', { url: pageTarget2.url });
+
+    await expect(manager.captureScreenshot('tab-2', {
+      maxBytes: 64,
+      maxWidth: 320,
+      maxHeight: 240,
+    })).resolves.toBeUndefined();
+    expect(client.Page.captureScreenshot).not.toHaveBeenCalled();
+  });
+
+  it('scales bounded CDP fallback screenshots to the requested viewport dimensions', async () => {
+    const frame = fakePngBase64(500, 400);
+    const client = makeClient({
+      Runtime: {
+        evaluate: vi.fn(async ({ expression }: { expression: string }) => expression.includes('window.innerWidth')
+          ? { result: { value: { width: 1000, height: 800 } } }
+          : { result: { value: 'pong' } }),
+      } as any,
+      Page: {
+        enable: vi.fn(async () => undefined),
+        captureScreenshot: vi.fn(async () => ({ data: frame })),
+      } as any,
+    });
+    listMock.mockResolvedValue([pageTarget]);
+    connectMock.mockResolvedValue(client);
+    const manager = new BrowserManager({ maxConnectAttempts: 1 });
+    await manager.attachToTab('tab-1', { url: pageTarget.url });
+
+    await expect(manager.captureScreenshot('tab-1', {
+      maxBytes: 64,
+      maxWidth: 500,
+      maxHeight: 400,
+    })).resolves.toBe(frame);
+    expect(client.Page.captureScreenshot).toHaveBeenCalledWith({
+      format: 'png',
+      captureBeyondViewport: false,
+      clip: { x: 0, y: 0, width: 1000, height: 800, scale: 0.5 },
+    });
   });
 
   it('captureFocusCrop falls back to CDP clip screenshot when provider is absent', async () => {
@@ -220,4 +296,3 @@ describe('BrowserManager', () => {
     expect(result).toBe('cdp-cropped-png');
   });
 });
-

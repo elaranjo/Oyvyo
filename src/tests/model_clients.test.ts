@@ -14,11 +14,11 @@ const { ollamaListMock, ollamaGenerateMock, ollamaChatMock } = vi.hoisted(() => 
 }));
 
 vi.mock('ollama', () => ({
-  Ollama: vi.fn(() => ({
-    list: ollamaListMock,
-    generate: ollamaGenerateMock,
-    chat: ollamaChatMock,
-  })),
+  Ollama: class MockOllama {
+    list = ollamaListMock;
+    generate = ollamaGenerateMock;
+    chat = ollamaChatMock;
+  },
 }));
 
 const { anthropicListMock, anthropicCreateMock } = vi.hoisted(() => ({
@@ -46,12 +46,12 @@ const { geminiListMock, geminiGenerateMock } = vi.hoisted(() => ({
 }));
 
 vi.mock('@google/genai', () => ({
-  GoogleGenAI: vi.fn(() => ({
-    models: {
+  GoogleGenAI: class MockGoogleGenAI {
+    models = {
       list: geminiListMock,
       generateContent: geminiGenerateMock,
-    },
-  })),
+    };
+  },
 }));
 
 import { OllamaClient } from '../ai/ollama_client';

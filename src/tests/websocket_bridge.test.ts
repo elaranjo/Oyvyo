@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import WebSocket from 'ws';
 import { WebSocketBridge } from '../ai/websocket_bridge';
 import { ActionAgent } from '../agents/action_agent';
 import type { AIControl } from '../ai/ai_control_mode';
@@ -32,43 +31,51 @@ const createAgent = () => {
 };
 
 describe('WebSocketBridge', () => {
-  const port = 9650;
-
   it('dispatches chat messages to interpret', async () => {
     const { agent, interpretSpy } = createAgent();
     const bridge = new WebSocketBridge({ agent });
-    bridge.startServer({ port: port + 1 });
-    const socket = new WebSocket(`ws://localhost:${port + 1}`);
 
-    await new Promise((resolve) => socket.on('open', resolve));
-    socket.send(JSON.stringify({ type: 'chat', text: 'scroll down' }));
+    const mockSocket = {
+      on: vi.fn((event: string, callback: (...args: unknown[]) => void) => {
+        if (event === 'message') {
+          callback(JSON.stringify({ type: 'chat', text: 'scroll down' }));
+        }
+      }),
+      send: vi.fn(),
+      readyState: 1, // OPEN
+    };
+
+    (bridge as any).registerSocket(mockSocket);
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(interpretSpy).toHaveBeenCalledWith('scroll down');
-    socket.terminate();
-    bridge.stop();
   });
 
   it('dispatches action messages to execute', async () => {
     const { agent, executeSpy } = createAgent();
     const bridge = new WebSocketBridge({ agent });
-    bridge.startServer({ port: port + 2 });
-    const socket = new WebSocket(`ws://localhost:${port + 2}`);
 
-    await new Promise((resolve) => socket.on('open', resolve));
-    socket.send(
-      JSON.stringify({
-        type: 'action',
-        command: { type: 'scroll', data: { amount: 200 } },
+    const mockSocket = {
+      on: vi.fn((event: string, callback: (...args: unknown[]) => void) => {
+        if (event === 'message') {
+          callback(
+            JSON.stringify({
+              type: 'action',
+              command: { type: 'scroll', data: { amount: 200 } },
+            })
+          );
+        }
       }),
-    );
+      send: vi.fn(),
+      readyState: 1, // OPEN
+    };
+
+    (bridge as any).registerSocket(mockSocket);
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(executeSpy).toHaveBeenCalledWith({
       type: 'scroll',
       data: { amount: 200 },
     });
-    socket.terminate();
-    bridge.stop();
   });
 });

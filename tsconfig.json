@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "module": "CommonJS",
+    "module": "Node16",
     "lib": ["ES2022", "DOM"],
     "rootDir": "src",
     "outDir": "dist",
@@ -16,13 +16,12 @@
     "noUnusedLocals": false,
     "noUnusedParameters": false,
     "sourceMap": true,
-    "moduleResolution": "node",
-    "baseUrl": ".",
+    "moduleResolution": "Node16",
     "paths": {
-      "@core/*": ["src/core/*"],
-      "@agents/*": ["src/agents/*"],
-      "@ai/*": ["src/ai/*"],
-      "@ui/*": ["src/ui/*"]
+      "@core/*": ["./src/core/*"],
+      "@agents/*": ["./src/agents/*"],
+      "@ai/*": ["./src/ai/*"],
+      "@ui/*": ["./src/ui/*"]
     },
     "types": ["node", "chrome"]
   },

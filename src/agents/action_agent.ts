@@ -4,7 +4,11 @@ import { HumanInteraction } from '../ai/human_interaction';
 import type { BrowserManager } from '../core/browser_manager';
 import type { VisualPerceptionLayer } from '../ai/visual_perception';
 import { ActionQueue, type ActionQueueSnapshot } from './action_queue';
+import { AccessibilityTreeExtractor, type AXNodeSnapshot } from '../ai/accessibility_tree';
+import { CdpInputDispatcher } from '../ai/cdp_input';
+import { DecisionGate } from '../ai/decision_gate';
 import { t } from '../i18n/i18n';
+import { getNavigableUrl, resolveOmniboxInput } from '../navigation/input_resolver';
 
 export type ActionCommand =
   | {
@@ -13,6 +17,9 @@ export type ActionCommand =
       x?: number;
       y?: number;
       id?: number;
+      axNodeId?: string;
+      role?: string;
+      name?: string;
       button?: 'left' | 'right' | 'middle';
       selector?: string;
       sensitive?: boolean;
@@ -65,6 +72,9 @@ export type ActionCommand =
     type: 'replaceText';
     data: {
       id?: number;
+      axNodeId?: string;
+      role?: string;
+      name?: string;
       text: string;
       submit?: boolean;
       x?: number;
@@ -75,6 +85,9 @@ export type ActionCommand =
     type: 'type';
     data: {
       id?: number;
+      axNodeId?: string;
+      role?: string;
+      name?: string;
       text: string;
       submit?: boolean;
       x?: number;
@@ -121,6 +134,14 @@ export type ActionCommand =
     data: {
       query: string;
     };
+  }
+  | {
+    type: 'macroAction';
+    data: {
+      name: string;
+      actions: ActionCommand[];
+      stopOnError?: boolean;
+    };
   };
 
 export interface ActionAgentOptions {
@@ -128,6 +149,7 @@ export interface ActionAgentOptions {
   humanInteraction: HumanInteraction;
   browserManager?: BrowserManager;
   visualPerception?: VisualPerceptionLayer;
+  decisionGate?: DecisionGate;
   statusPublisher?: (payload: ActionAgentStatusPayload) => void;
 }
 
@@ -150,18 +172,33 @@ export class ActionAgent {
   private readonly humanInteraction: HumanInteraction;
   private readonly browserManager?: BrowserManager;
   public visualPerception?: VisualPerceptionLayer;
+  public decisionGate?: DecisionGate;
   private readonly sockets = new Set<WebSocket>();
   private readonly publishStatus?: (payload: ActionAgentStatusPayload) => void;
   private pointerPosition = { x: 0, y: 0 };
   private readonly actionQueue: ActionQueue;
+  public readonly accessibilityExtractor: AccessibilityTreeExtractor = new AccessibilityTreeExtractor();
+  public readonly cdpInputDispatcher: CdpInputDispatcher = new CdpInputDispatcher();
   private lastAction?: string;
   private lastQueueSnapshot?: ActionQueueSnapshot;
+  private lastEvidence?: { kind: 'cdp' | 'dom'; detail: string; targetCoords?: { x: number; y: number } };
+
+  public getLastEvidence(): { kind: 'cdp' | 'dom'; detail: string; targetCoords?: { x: number; y: number } } | undefined {
+    return this.lastEvidence;
+  }
+
+  public async invalidateCoordinates(): Promise<void> {
+    if (typeof this.visualPerception?.unmarkElements === 'function') {
+      await this.visualPerception.unmarkElements();
+    }
+  }
 
   constructor(options: ActionAgentOptions) {
     this.aiControl = options.aiControl;
     this.humanInteraction = options.humanInteraction;
     this.browserManager = options.browserManager;
     this.visualPerception = options.visualPerception;
+    this.decisionGate = options.decisionGate;
     this.publishStatus = options.statusPublisher;
 
     this.actionQueue = new ActionQueue(async (command) => this.performCommand(command), {
@@ -263,6 +300,12 @@ export class ActionAgent {
 
   private async performCommand(command: ActionCommand): Promise<void> {
     let lastAction: string = command.type;
+    const navigationTarget = command.type === 'navigate'
+      ? (typeof command.data.url === 'string' ? getNavigableUrl(resolveOmniboxInput(command.data.url)) : null)
+      : undefined;
+    if (command.type === 'navigate' && !navigationTarget) {
+      throw new Error('O agente forneceu um destino de navegação vazio, inválido ou bloqueado.');
+    }
 
     const forbiddenTypes = ['resize', 'windowResize', 'maximize', 'unmaximize', 'minimize', 'fullscreen'];
     if (forbiddenTypes.includes((command as any).type)) {
@@ -272,6 +315,24 @@ export class ActionAgent {
     // Ensure CDP connection is alive before attempting actions
     if (this.browserManager) {
       await this.browserManager.ensureConnection();
+    }
+
+    if (this.decisionGate && !this.decisionGate.isCircuitOpen()) {
+      try {
+        const cmdData = (command as any).data || {};
+        const preCheck = await this.decisionGate.evaluatePrecondition({
+          actionType: command.type,
+          targetName: cmdData.name,
+          targetRole: cmdData.role,
+        });
+        if (!preCheck.proceed) {
+          throw new Error(`[ActionAgent] Action blocked by DecisionGate precondition: ${command.type}`);
+        }
+      } catch (err: any) {
+        if (err?.message?.includes('Action blocked by DecisionGate')) {
+          throw err;
+        }
+      }
     }
 
     switch (command.type) {
@@ -352,10 +413,42 @@ export class ActionAgent {
       }
 
       case 'click': {
-        const { x, y, button = 'left', selector, id } = command.data;
+        const { x, y, button = 'left', selector, id, axNodeId, role, name } = command.data;
 
         if (selector) {
           throw new Error(`Selector-based clicking is forbidden in Visual Mode: ${selector}`);
+        }
+
+        // 1. Resolução Semântica Primária via Árvore de Acessibilidade (AX Tree)
+        const cdpClient = typeof this.browserManager?.getClient === 'function'
+          ? this.browserManager.getClient()
+          : undefined;
+        if (cdpClient && (axNodeId || (role && name))) {
+          try {
+            const tree = await this.accessibilityExtractor.extractTree(cdpClient);
+            let targetNode: AXNodeSnapshot | undefined;
+            if (axNodeId) {
+              const actionable = this.accessibilityExtractor.flattenActionableNodes(tree);
+              targetNode = actionable.find((n) => n.nodeId === axNodeId);
+            } else if (role && name) {
+              targetNode = this.accessibilityExtractor.findNodeByRoleAndName(tree, role, name);
+            }
+
+            if (targetNode && (targetNode.center || targetNode.bounds)) {
+              const result = await this.cdpInputDispatcher.clickNode(cdpClient, targetNode, { button });
+              this.pointerPosition = { x: result.x, y: result.y };
+              this.lastEvidence = {
+                kind: 'cdp',
+                detail: `Semantic AX Tree click dispatched on [${targetNode.role} "${targetNode.name || ''}"] at (${result.x}, ${result.y})`,
+                targetCoords: { x: result.x, y: result.y },
+              };
+              await this.invalidateCoordinates();
+              await new Promise((resolve) => setTimeout(resolve, 200));
+              break;
+            }
+          } catch (err) {
+            console.warn('[ActionAgent] Semantic AX Tree click fallback to visual:', err);
+          }
         }
 
         let targetX: number;
@@ -410,20 +503,16 @@ export class ActionAgent {
         this.pointerPosition = { x: targetX, y: targetY };
         await this.updateCursor(targetX, targetY, 'click');
         await this.humanInteraction.moveMouse(targetX, targetY);
+        // Prioritize hardware mouse event via CDP Input.dispatchMouseEvent
         await this.humanInteraction.click(targetX, targetY, button);
 
-        // Trigger sintético no DOM para SPAs com handlers complexos (React / Material-UI / Vue)
-        if (this.browserManager && typeof this.browserManager.evaluate === 'function') {
-          await this.browserManager.evaluate(`(() => {
-            const el = document.elementFromPoint(${targetX}, ${targetY});
-            if (el) {
-              const clickable = el.closest('button, a, [role="button"], [role="tab"], [role="option"], [tabindex], [onclick], input, [class*="card" i]') || el;
-              if (typeof clickable.click === 'function') {
-                clickable.click();
-              }
-            }
-          })()`).catch(() => {});
-        }
+        // Immediate post-click evidence and coordinate invalidation
+        this.lastEvidence = {
+          kind: 'cdp',
+          detail: `Physical CDP click dispatched at (${targetX}, ${targetY}) button=${button}`,
+          targetCoords: { x: targetX, y: targetY },
+        };
+        await this.invalidateCoordinates();
 
         await new Promise((resolve) => setTimeout(resolve, 350));
         break;
@@ -452,20 +541,16 @@ export class ActionAgent {
         this.pointerPosition = { x: targetX, y: targetY };
         await this.updateCursor(targetX, targetY, 'click');
         await this.humanInteraction.moveMouse(targetX, targetY);
+        // Prioritize clean hardware mouse event via CDP Input.dispatchMouseEvent
         await this.humanInteraction.click(targetX, targetY, 'left');
 
-        // Trigger sintético no DOM para o elemento específico
-        if (this.browserManager && typeof this.browserManager.evaluate === 'function') {
-          await this.browserManager.evaluate(`(() => {
-            const el = document.elementFromPoint(${targetX}, ${targetY});
-            if (el) {
-              const clickable = el.closest('button, a, [role="button"], [role="tab"], [role="option"], [tabindex], [onclick], input, [class*="card" i]') || el;
-              if (typeof clickable.click === 'function') {
-                clickable.click();
-              }
-            }
-          })()`).catch(() => {});
-        }
+        // Immediate post-click evidence and coordinate invalidation
+        this.lastEvidence = {
+          kind: 'cdp',
+          detail: `Physical CDP click dispatched at (${targetX}, ${targetY}) for element ID ${id}`,
+          targetCoords: { x: targetX, y: targetY },
+        };
+        await this.invalidateCoordinates();
 
         await new Promise((resolve) => setTimeout(resolve, 350));
         break;
@@ -481,14 +566,15 @@ export class ActionAgent {
           finalAmount = Math.abs(rawAmount);
         }
         await this.humanInteraction.scrollSmooth(finalAmount);
+        await this.invalidateCoordinates();
         await this.visualPerception?.markInteractiveElements();
         break;
       }
 
       case 'replaceText': {
-        const { text, submit, id, x, y } = command.data;
-        console.log(`[ActionAgent] Replacing text with "${text}" (submit: ${submit}${id !== undefined ? `, id: ${id}` : ''}${x !== undefined && y !== undefined ? `, at: (${x}, ${y})` : ''}) via CDP`);
-        const focused = await this.ensureEditableFocus(id, { x, y });
+        const { text, submit, id, x, y, axNodeId } = command.data;
+        console.log(`[ActionAgent] Replacing text with "${text}" (submit: ${submit}${id !== undefined ? `, id: ${id}` : ''}${axNodeId ? `, axNodeId: ${axNodeId}` : ''}${x !== undefined && y !== undefined ? `, at: (${x}, ${y})` : ''}) via CDP`);
+        const focused = await this.ensureEditableFocus(id, { x, y }, axNodeId);
         if (!focused) {
           throw new Error('[ActionAgent] No editable element available for text input');
         }
@@ -504,9 +590,9 @@ export class ActionAgent {
       }
 
       case 'type': {
-        const { text, submit, id, x, y } = command.data;
-        console.log(`[ActionAgent] Typing "${text}" (submit: ${submit}${id !== undefined ? `, id: ${id}` : ''}${x !== undefined && y !== undefined ? `, at: (${x}, ${y})` : ''}) via CDP`);
-        const focused = await this.ensureEditableFocus(id, { x, y });
+        const { text, submit, id, x, y, axNodeId } = command.data;
+        console.log(`[ActionAgent] Typing "${text}" (submit: ${submit}${id !== undefined ? `, id: ${id}` : ''}${axNodeId ? `, axNodeId: ${axNodeId}` : ''}${x !== undefined && y !== undefined ? `, at: (${x}, ${y})` : ''}) via CDP`);
+        const focused = await this.ensureEditableFocus(id, { x, y }, axNodeId);
         if (!focused) {
           throw new Error('[ActionAgent] No editable element available for text input');
         }
@@ -534,15 +620,20 @@ export class ActionAgent {
       }
 
       case 'navigate': {
-        const { url } = command.data;
+        const targetUrl = navigationTarget!;
         if (this.browserManager) {
           const cdp = await this.browserManager.ensureConnection();
           if (cdp) {
             await cdp.Page.enable();
-            await cdp.Page.navigate({ url });
+            const navigation = await cdp.Page.navigate({ url: targetUrl });
+            if (navigation?.errorText) throw new Error(`Falha ao navegar: ${navigation.errorText}`);
             await this.visualPerception?.markInteractiveElements();
-            lastAction = `navigate:${url}`;
+            lastAction = `navigate:${targetUrl}`;
+          } else {
+            throw new Error('Não foi possível conectar ao Chromium para navegar.');
           }
+        } else {
+          throw new Error('O navegador não está disponível para executar a navegação.');
         }
         break;
       }
@@ -605,6 +696,21 @@ export class ActionAgent {
         break;
       }
 
+      case 'macroAction': {
+        const { actions, stopOnError } = command.data;
+        for (const subCmd of actions) {
+          try {
+            await this.performCommand(subCmd);
+          } catch (err) {
+            if (stopOnError !== false) {
+              throw err;
+            }
+          }
+        }
+        lastAction = `macroAction:${command.data.name}`;
+        break;
+      }
+
       default:
         console.warn('[ActionAgent] Unknown command received', command);
     }
@@ -613,7 +719,27 @@ export class ActionAgent {
     this.emitStatus();
   }
 
-  private async ensureEditableFocus(id?: number, coords?: { x?: number; y?: number }): Promise<boolean> {
+  private async ensureEditableFocus(id?: number, coords?: { x?: number; y?: number }, axNodeId?: string): Promise<boolean> {
+    if (axNodeId && this.browserManager) {
+      const cdpClient = typeof this.browserManager.getClient === 'function'
+        ? this.browserManager.getClient()
+        : undefined;
+      if (cdpClient) {
+        try {
+          const tree = await this.accessibilityExtractor.extractTree(cdpClient);
+          const actionable = this.accessibilityExtractor.flattenActionableNodes(tree);
+          const targetNode = actionable.find((n) => n.nodeId === axNodeId);
+          if (targetNode && (targetNode.center || targetNode.bounds)) {
+            const res = await this.cdpInputDispatcher.clickNode(cdpClient, targetNode);
+            this.pointerPosition = { x: res.x, y: res.y };
+            return true;
+          }
+        } catch (err) {
+          console.warn('[ActionAgent] Semantic AX Tree focus fallback to coordinates:', err);
+        }
+      }
+    }
+
     if (typeof coords?.x === 'number' && typeof coords?.y === 'number') {
       let targetX = coords.x;
       let targetY = coords.y;
@@ -665,15 +791,8 @@ export class ActionAgent {
             );
             if (target) {
               if (typeof target.focus === 'function') {
-                target.focus();
+                target.focus({ preventScroll: true });
               }
-              if (typeof target.click === 'function') {
-                target.click();
-              }
-              try {
-                target.dispatchEvent(new Event('focus', { bubbles: true }));
-                target.dispatchEvent(new Event('focusin', { bubbles: true }));
-              } catch {}
               if (target.isContentEditable) {
                 try {
                   const range = document.createRange();
@@ -684,7 +803,7 @@ export class ActionAgent {
                     sel.removeAllRanges();
                     sel.addRange(range);
                   }
-                } catch {}
+                } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
               }
             }
           })()`);
@@ -733,7 +852,7 @@ export class ActionAgent {
                 if (el && typeof el.focus === 'function') {
                   el.focus();
                 }
-              } catch {}
+              } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
             })()`);
           } catch {
             // ignore evaluate error

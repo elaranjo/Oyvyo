@@ -47,4 +47,26 @@ describe('PageUnderstandingService', () => {
     await service.capture();
     expect(service.isCurrent(first!.interactiveElements[0].ref)).toBe(false);
   });
+
+  it('includes semantic hints for combobox and datepicker components', async () => {
+    const evaluate = vi.fn(async () => ({
+      url: 'https://app.travel.com/reserve', title: 'Reserva de Voos', fullText: 'Origem e Data',
+      contentPartial: false, regions: [], contentBlocks: [],
+      interactiveElements: [
+        { tag: 'input', role: 'combobox', text: 'Rio de Janeiro', semanticHint: 'combobox-input', editable: true, disabled: false,
+          state: { focused: true, disabled: false, visible: true }, rect: { x: 10, y: 20, width: 180, height: 40 }, signals: [], confidence: 0.9 },
+        { tag: 'div', role: 'option', text: 'Rio de Janeiro (GIG)', semanticHint: 'combobox-option', editable: false, disabled: false,
+          state: { focused: false, disabled: false, visible: true }, rect: { x: 10, y: 60, width: 180, height: 30 }, signals: [], confidence: 0.9 },
+        { tag: 'div', role: 'gridcell', text: '23', semanticHint: 'datepicker-cell', editable: false, disabled: false,
+          state: { focused: false, disabled: false, visible: true }, rect: { x: 50, y: 100, width: 30, height: 30 }, signals: [], confidence: 0.9 },
+      ],
+      viewport: { width: 1000, height: 700, scrollX: 0, scrollY: 0, scrollHeight: 1400 },
+    }));
+    const service = new PageUnderstandingService({ evaluate } as unknown as BrowserManager);
+    const snapshot = await service.capture();
+    const context = service.toContext(snapshot!);
+    expect(context).toContain('intent=combobox-input');
+    expect(context).toContain('intent=combobox-option');
+    expect(context).toContain('intent=datepicker-cell');
+  });
 });

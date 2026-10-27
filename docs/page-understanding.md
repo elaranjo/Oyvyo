@@ -6,7 +6,7 @@ Cada coleta cria um `observationId` e uma geração nova. Referências de uma co
 
 ## Diagnóstico e rollback
 
-Para desativar temporariamente o snapshot rico, inicie o processo com `YBYTU_PAGE_UNDERSTANDING=false`. O agente retorna ao contexto visual legado, sem apagar as referências nem alterar o documento da página. Para reativar, remova a variável ou defina `YBYTU_PAGE_UNDERSTANDING=true`.
+Para desativar temporariamente o snapshot rico, inicie o processo com `OYVYO_PAGE_UNDERSTANDING=false`. O agente retorna ao contexto visual legado, sem apagar as referências nem alterar o documento da página. Para reativar, remova a variável ou defina `OYVYO_PAGE_UNDERSTANDING=true`.
 
 Os logs registram apenas contagens, tamanho, geração e parcialidade; o snapshot bruto não é persistido. A árvore de acessibilidade é usada quando o CDP a oferece e ignorada quando indisponível.
 

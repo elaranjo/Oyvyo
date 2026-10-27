@@ -1,96 +1,28 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import { createPreloadApi } from './preload_api.js';
 
 // Expose protected methods that allow the renderer process to use
 // the ipcRenderer without exposing the entire object
-contextBridge.exposeInMainWorld('electronBrowser', {
-  // Browser control (active tab)
-  navigate: (url: string) => ipcRenderer.invoke('browser-navigate', url),
-  goBack: () => ipcRenderer.invoke('browser-go-back'),
-  goForward: () => ipcRenderer.invoke('browser-go-forward'),
-  reload: () => ipcRenderer.invoke('browser-reload'),
-  getURL: () => ipcRenderer.invoke('browser-get-url'),
-  updateLayout: (panelWidth: number, toolbarHeight?: number) =>
-    toolbarHeight !== undefined
-      ? ipcRenderer.invoke('browser-update-layout', panelWidth, toolbarHeight)
-      : ipcRenderer.invoke('browser-update-layout', panelWidth),
-  setToolbarHeight: (height: number) => ipcRenderer.invoke('browser-set-toolbar-height', height),
-  toggleDevTools: () => ipcRenderer.invoke('browser-toggle-devtools'),
+contextBridge.exposeInMainWorld('electronBrowser', createPreloadApi(ipcRenderer));
 
-  // Tab management
-  createTab: (url?: string) => ipcRenderer.invoke('tab-create', url),
-  closeTab: (tabId: string) => ipcRenderer.invoke('tab-close', tabId),
-  switchTab: (tabId: string) => ipcRenderer.invoke('tab-switch', tabId),
-  reorderTabs: (tabIds: string[]) => ipcRenderer.invoke('tab-reorder', tabIds),
-  reopenClosedTab: () => ipcRenderer.invoke('tab-reopen-closed'),
-  switchNextTab: () => ipcRenderer.invoke('tab-switch-next'),
-  switchPreviousTab: () => ipcRenderer.invoke('tab-switch-prev'),
-  switchTabByIndex: (index: number) => ipcRenderer.invoke('tab-switch-index', index),
-  getTabList: () => ipcRenderer.invoke('tab-get-list'),
 
-  // Browser import
-  detectBrowsers: () => ipcRenderer.invoke('browser-import-detect'),
-  importBrowserData: (profile: any) => ipcRenderer.invoke('browser-import-data', profile),
-  // Model providers
-  listProviderModels: (provider?: string) =>
-    ipcRenderer.invoke('provider-list-models', provider),
-  getEmbeddedModelStatus: (modelId?: string) =>
-    ipcRenderer.invoke('embedded-model-status', modelId),
-  downloadEmbeddedModel: (modelId?: string) =>
-    ipcRenderer.invoke('embedded-model-download', modelId),
-  onEmbeddedModelProgress: (callback: (data: any) => void) => {
-    const handler = (_event: any, data: any) => callback(data);
-    ipcRenderer.on('embedded-model-progress', handler);
-    return () => ipcRenderer.removeListener('embedded-model-progress', handler);
-  },
+// Forward global modal shortcuts dispatched from main process
+ipcRenderer.on('open-history-modal', () => {
+  window.dispatchEvent(new CustomEvent('openHistory'));
+});
 
-  // Settings
-  getSettings: () => ipcRenderer.invoke('settings-get'),
-  updateSettings: (settings: any) => ipcRenderer.invoke('settings-update', settings),
+ipcRenderer.on('open-downloads-modal', () => {
+  window.dispatchEvent(new CustomEvent('openDownloads'));
+});
 
-  // Tab events
-  onTabsUpdated: (callback: (data: any) => void) => {
-    const handler = (_event: any, data: any) => callback(data);
-    ipcRenderer.on('tabs-list', handler);
-    return () => ipcRenderer.removeListener('tabs-list', handler);
-  },
-  onTabUpdated: (callback: (data: any) => void) => {
-    const handler = (_event: any, data: any) => callback(data);
-    ipcRenderer.on('tab-updated', handler);
-    return () => ipcRenderer.removeListener('tab-updated', handler);
-  },
-  onTabMessagesUpdated: (callback: (data: any) => void) => {
-    const handler = (_event: any, data: any) => callback(data);
-    ipcRenderer.on('tab-messages-updated', handler);
-    return () => ipcRenderer.removeListener('tab-messages-updated', handler);
-  },
-  onTabLoading: (callback: (data: { tabId: string; isLoading: boolean }) => void) => {
-    const handler = (_event: any, data: any) => callback(data);
-    ipcRenderer.on('tab-loading', handler);
-    return () => ipcRenderer.removeListener('tab-loading', handler);
-  },
+ipcRenderer.on('navigation:focus-location', () => {
+  window.dispatchEvent(new CustomEvent('navigation:focus-location'));
+});
 
-  // Agent Chat & Status over IPC
-  sendChat: (text: string) => ipcRenderer.invoke('agent-send-chat', text),
-  abortAgent: () => ipcRenderer.invoke('agent-abort'),
-  checkCDP: () => ipcRenderer.invoke('agent-check-cdp'),
-  getAgentStatus: () => ipcRenderer.invoke('agent-get-status'),
-  onAgentStatus: (callback: (data: any) => void) => {
-    const handler = (_event: any, data: any) => callback(data);
-    ipcRenderer.on('agent-status', handler);
-    return () => ipcRenderer.removeListener('agent-status', handler);
-  },
-  onCdpStatus: (callback: (data: { connected: boolean }) => void) => {
-    const handler = (_event: any, data: any) => callback(data);
-    ipcRenderer.on('cdp-status', handler);
-    return () => ipcRenderer.removeListener('cdp-status', handler);
-  },
-  onPermissionRequest: (callback: (data: any) => void) => {
-    const handler = (_event: any, data: any) => callback(data);
-    ipcRenderer.on('agent-permission-request', handler);
-    return () => ipcRenderer.removeListener('agent-permission-request', handler);
-  },
-  resolvePermission: (requestId: string, approved: boolean) =>
-    ipcRenderer.invoke('agent-permission-resolve', { requestId, approved }),
-  platform: process.platform,
-  isMac: process.platform === 'darwin',
+ipcRenderer.on('browser:open-settings', () => {
+  window.dispatchEvent(new CustomEvent('browser:open-settings'));
+});
+
+ipcRenderer.on('browser:toggle-sidebar', () => {
+  window.dispatchEvent(new CustomEvent('browser:toggle-sidebar'));
 });

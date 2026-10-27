@@ -1,0 +1,119 @@
+import { ipcMain, type IpcMainInvokeEvent } from 'electron';
+import type { ProfileContext } from './schemas';
+import { windowContextRegistry } from './window_context_registry';
+
+export type ProfileScopedHandler<TReq = unknown, TRes = unknown> = (
+  context: ProfileContext,
+  payload: TReq,
+  event: IpcMainInvokeEvent
+) => Promise<TRes> | TRes;
+
+export type GlobalIpcHandler<TReq = unknown, TRes = unknown> = (
+  payload: TReq,
+  event: IpcMainInvokeEvent
+) => Promise<TRes> | TRes;
+
+export interface IpcClassificationInfo {
+  channel: string;
+  scope: 'profile' | 'global';
+  description?: string;
+}
+
+/**
+ * Manages profile-scoped IPC handlers, ensuring sender validation and context resolution
+ * without trusting any profile IDs submitted in renderer payloads.
+ */
+export class ProfileIpcManager {
+  private classifications = new Map<string, IpcClassificationInfo>();
+
+  /**
+   * Registers a profile-scoped IPC handler. The handler receives the verified ProfileContext
+   * derived directly from event.sender in WindowContextRegistry.
+   */
+  public registerProfileScopedHandler<TReq = unknown, TRes = unknown>(
+    channel: string,
+    handler: ProfileScopedHandler<TReq, TRes>,
+    description?: string
+  ): void {
+    if (!channel || typeof channel !== 'string') {
+      throw new Error('[ProfileIpcManager] Channel name must be a non-empty string.');
+    }
+
+    this.classifications.set(channel, {
+      channel,
+      scope: 'profile',
+      description,
+    });
+
+    ipcMain.handle(channel, async (event, payload: TReq) => {
+      // Validate sender context
+      const context = windowContextRegistry.getContextForSender(event.sender);
+      if (!context) {
+        console.warn(`[ProfileIPC] Unauthorized sender attempted to call profile-scoped channel '${channel}'`);
+        return {
+          success: false,
+          error: 'Unauthorized profile sender or context not found.',
+          code: 'UNAUTHORIZED_PROFILE_SENDER',
+        };
+      }
+
+      try {
+        const result = await handler(context, payload, event);
+        return result;
+      } catch (error: any) {
+        console.error(`[ProfileIPC] Error in channel '${channel}':`, error);
+        return {
+          success: false,
+          error: String(error?.message || error),
+          code: 'PROFILE_HANDLER_ERROR',
+        };
+      }
+    });
+  }
+
+  /**
+   * Registers an explicitly global IPC handler (e.g. system info, app quit, global windows).
+   */
+  public registerGlobalHandler<TReq = unknown, TRes = unknown>(
+    channel: string,
+    handler: GlobalIpcHandler<TReq, TRes>,
+    description?: string
+  ): void {
+    if (!channel || typeof channel !== 'string') {
+      throw new Error('[ProfileIpcManager] Channel name must be a non-empty string.');
+    }
+
+    this.classifications.set(channel, {
+      channel,
+      scope: 'global',
+      description,
+    });
+
+    ipcMain.handle(channel, async (event, payload: TReq) => {
+      try {
+        return await handler(payload, event);
+      } catch (error: any) {
+        console.error(`[ProfileIPC] Error in global channel '${channel}':`, error);
+        return {
+          success: false,
+          error: String(error?.message || error),
+          code: 'GLOBAL_HANDLER_ERROR',
+        };
+      }
+    });
+  }
+
+  public getClassification(channel: string): IpcClassificationInfo | undefined {
+    return this.classifications.get(channel);
+  }
+
+  public listClassifications(): IpcClassificationInfo[] {
+    return Array.from(this.classifications.values());
+  }
+
+  public clear(): void {
+    this.classifications.clear();
+  }
+}
+
+export const profileIpcManager = new ProfileIpcManager();

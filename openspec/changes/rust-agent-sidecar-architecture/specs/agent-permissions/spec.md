@@ -1,0 +1,42 @@
+## MODIFIED Requirements
+
+### Requirement: Classificação de comandos
+Cada comando SHALL ser classificado como leitura, reversível, mutável ou sensível antes da execução. A classificação SHALL pertencer à política única do core Rust; o adaptador Electron SHALL apenas executar comandos autorizados e não poderá reduzir ou substituir a categoria recebida.
+
+#### Scenario: Comando classificado
+- **WHEN** um comando chega à política
+- **THEN** recebe exatamente uma categoria de risco antes da execução
+
+#### Scenario: Adaptador preserva classificação
+- **WHEN** Electron recebe um comando autorizado do sidecar
+- **THEN** executa somente a ação e o alvo incluídos no envelope autorizado, preservando a categoria e o identificador da decisão
+
+#### Scenario: Palavra sensível não casa por substring
+- **WHEN** a política classifica um alvo como "Passagens", "passo" ou "passaporte"
+- **THEN** esses nomes não são marcados como senha pela substring `pass`; termos como `password`, `passcode`, `senha` e `pwd` continuam reconhecidos como indicadores sensíveis
+
+### Requirement: Política de autorização
+O sistema SHALL avaliar regras na ordem deny → allow → ask; comandos negados nunca são executados. A avaliação SHALL ser feita pelo sidecar Rust, e Electron SHALL apresentar pedidos de consentimento e devolver a resposta vinculada ao pedido original.
+
+#### Scenario: Comando negado
+- **WHEN** uma regra deny corresponde ao comando
+- **THEN** o comando é rejeitado e não chega ao executor
+
+#### Scenario: Consentimento encaminhado
+- **WHEN** a política decide ask para uma ação
+- **THEN** o sidecar suspende essa ação e Electron apresenta ao usuário ação, alvo e risco; só uma resposta válida para o mesmo pedido pode retomá-la
+
+### Requirement: Decisão do usuário e expiração
+Solicitações SHALL identificar ação, alvo e risco; rejeição, expiração e cancelamento impedem a execução automática. A resposta SHALL ser correlacionada ao request ID, usuário/sessão e observação de página que originaram a solicitação, e SHALL expirar se o alvo ou geração da página mudar.
+
+#### Scenario: Confirmação expirada
+- **WHEN** uma confirmação expira, é rejeitada ou cancelada
+- **THEN** a ação não é executada automaticamente
+
+#### Scenario: Página mudou durante o consentimento
+- **WHEN** a navegação ou geração da página muda antes do usuário aprovar
+- **THEN** a aprovação pendente fica inválida e o sidecar exige nova observação e autorização
+
+#### Scenario: Consentimento visível e falha observável
+- **WHEN** uma decisão `ask` é emitida ou expira
+- **THEN** a UI mostra o pedido associado à ação e o resultado de aprovação/negação/timeout é registrado como evento observável, sem espera silenciosa nem repetição automática do mesmo comando

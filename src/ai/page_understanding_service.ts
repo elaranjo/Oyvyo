@@ -21,6 +21,7 @@ interface RawUnderstanding {
   interactiveElements: Omit<InteractiveElementSnapshot, 'ref' | 'regionId'>[];
   focusedElementIndex?: number;
   viewport: PageUnderstandingSnapshot['viewport'];
+  validationErrors?: string[];
 }
 
 const DEFAULT_LIMITS: Required<PageUnderstandingLimits> = {
@@ -42,7 +43,14 @@ const EXTRACTION_EXPRESSION = (limits: Required<PageUnderstandingLimits>): strin
   const accessibleTextOf = (el) => clean(attr(el, 'aria-label') || labelledByText(el) || attr(el, 'title') || attr(el, 'placeholder') || el.value || el.innerText || el.textContent || '');
   const textOf = (el) => accessibleTextOf(el);
   const semanticHintOf = (el) => {
-    const text = clean([accessibleTextOf(el), attr(el, 'name'), attr(el, 'data-control-name'), attr(el, 'class')].filter(Boolean).join(' ')).toLowerCase();
+    const role = (attr(el, 'role') || '').toLowerCase();
+    const ariaHasPopup = (attr(el, 'aria-haspopup') || '').toLowerCase();
+    const ariaAutocomplete = attr(el, 'aria-autocomplete');
+    const className = clean((el.className && typeof el.className === 'string' ? el.className : '')).toLowerCase();
+    const text = clean([accessibleTextOf(el), attr(el, 'name'), attr(el, 'data-control-name'), className].filter(Boolean).join(' ')).toLowerCase();
+    if (role === 'combobox' || ariaAutocomplete || ariaHasPopup === 'listbox' || /combobox|autocomplete|select-dropdown/.test(className)) return 'combobox-input';
+    if (role === 'option' || /option|select-item|pac-item/.test(className)) return 'combobox-option';
+    if (role === 'gridcell' || attr(el, 'aria-roledescription') === 'datepicker' || /calendar|datepicker|day-cell|picker-cell/.test(className)) return 'datepicker-cell';
     if (/\\b(start|write|create|compose|new|add|escrever|criar|novo|nova)\\b/.test(text) && /\\b(post|article|artigo|publica[cç][aã]o|publicar)\\b/.test(text)) return 'compose-content';
     if (/\\b(search|buscar|pesquisar)\\b/.test(text)) return 'search';
     if (/\\b(send|submit|publish|postar|publicar|enviar)\\b/.test(text)) return 'submit';
@@ -127,7 +135,7 @@ const EXTRACTION_EXPRESSION = (limits: Required<PageUnderstandingLimits>): strin
     while (parent && regionIndex === undefined) { regionIndex = regionByElement.get(parent); parent = parent.parentElement; }
     if (text || type === 'image' || type === 'table') blocks.push({ type, text: text.slice(0, 8000), headingLevel: level, rect: rectOf(el), regionIndex: regionByElement.get(el.parentElement) });
   });
-  const interactiveSelector = 'a[href],button,input,textarea,select,summary,[role="button"],[role="link"],[role="checkbox"],[role="menuitem"],[role="option"],[role="tab"],[role="textbox"],[tabindex]:not([tabindex="-1"]),[onclick],[contenteditable]:not([contenteditable="false"])';
+  const interactiveSelector = 'a[href],button,input,textarea,select,summary,[role="button"],[role="link"],[role="checkbox"],[role="menuitem"],[role="option"],[role="tab"],[role="textbox"],[role="combobox"],[role="gridcell"],[tabindex]:not([tabindex="-1"]),[onclick],[contenteditable]:not([contenteditable="false"])';
   const nonEditable = new Set(['hidden','button','submit','reset','checkbox','radio','file','image','range','color']);
   Array.from((modal || document).querySelectorAll(interactiveSelector)).filter(visible).slice(0, ${limits.maxElements}).forEach((el, index) => {
     const tag = el.tagName.toLowerCase(); const inputType = attr(el, 'type')?.toLowerCase(); const role = attr(el, 'role');
@@ -142,7 +150,18 @@ const EXTRACTION_EXPRESSION = (limits: Required<PageUnderstandingLimits>): strin
   });
   const fullText = clean(document.body?.innerText || document.documentElement?.innerText || '');
   const scrollContainers = all.filter((el) => { const s = getComputedStyle(el); return (s.overflowY === 'auto' || s.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 20; }).length;
-  return { url: location.href, title: document.title, fullText: fullText.slice(0, ${limits.maxTextChars}), contentPartial: fullText.length > ${limits.maxTextChars} || scrollContainers > 0, partialReason: fullText.length > ${limits.maxTextChars} ? 'text-limit' : scrollContainers > 0 ? 'scroll-container-or-virtualization' : undefined, regions, contentBlocks: blocks, interactiveElements: elements, focusedElementIndex, viewport: { width: innerWidth, height: innerHeight, scrollX: scrollX, scrollY: scrollY, scrollHeight: document.documentElement.scrollHeight } };
+  const validationErrors = [];
+  const errorElements = Array.from(document.querySelectorAll('[aria-invalid="true"], [role="alert"], .invalid-feedback, .error-message, .form-error, [class*="error" i], [class*="invalid" i]')).filter(visible);
+  for (const el of errorElements) {
+    const errText = clean(textOf(el));
+    if (errText && errText.length > 2 && errText.length < 200 && !validationErrors.includes(errText)) {
+      if (/obrigat[oó]rio|required|inv[aá]lido|inv[aá]lida|invalid|erro|error|preencha/i.test(errText)) {
+        validationErrors.push(errText);
+        if (validationErrors.length >= 10) break;
+      }
+    }
+  }
+  return { url: location.href, title: document.title, fullText: fullText.slice(0, ${limits.maxTextChars}), contentPartial: fullText.length > ${limits.maxTextChars} || scrollContainers > 0, partialReason: fullText.length > ${limits.maxTextChars} ? 'text-limit' : scrollContainers > 0 ? 'scroll-container-or-virtualization' : undefined, regions, contentBlocks: blocks, interactiveElements: elements, focusedElementIndex, viewport: { width: innerWidth, height: innerHeight, scrollX: scrollX, scrollY: scrollY, scrollHeight: document.documentElement.scrollHeight }, validationErrors: validationErrors.length > 0 ? validationErrors : undefined };
 })()`;
 
 export class PageUnderstandingService {
@@ -152,7 +171,7 @@ export class PageUnderstandingService {
   private current?: PageUnderstandingSnapshot;
   private readonly enabled: boolean;
 
-  constructor(browserManager: BrowserManager, limits: PageUnderstandingLimits = {}, enabled = process.env.YBYTU_PAGE_UNDERSTANDING !== 'false') {
+  constructor(browserManager: BrowserManager, limits: PageUnderstandingLimits = {}, enabled = process.env.OYVYO_PAGE_UNDERSTANDING !== 'false') {
     this.browserManager = browserManager;
     this.limits = { ...DEFAULT_LIMITS, ...limits };
     this.enabled = enabled;
@@ -187,6 +206,7 @@ export class PageUnderstandingService {
       observationId, generation: ++this.generation, capturedAt: Date.now(), url: raw.url || '', title: raw.title || '',
       fullText: raw.fullText || '', textChunks: this.chunk(raw.fullText || ''), contentPartial: Boolean(raw.contentPartial), partialReason: raw.partialReason,
       regions, contentBlocks, interactiveElements, focusedElementId: typeof raw.focusedElementIndex === 'number' ? raw.focusedElementIndex + 1 : undefined, viewport: raw.viewport, accessibilityTree,
+      validationErrors: raw.validationErrors,
     };
     this.current = snapshot;
     console.info('[PageUnderstanding] snapshot captured', {
@@ -209,7 +229,10 @@ export class PageUnderstandingService {
     const regions = snapshot.regions.map((region) => `- ${region.role} (${Math.round(region.confidence * 100)}%): ${region.text.slice(0, 400)}`).join('\n');
     const blocks = snapshot.contentBlocks.map((block) => `- ${block.type}${block.headingLevel ? ` h${block.headingLevel}` : ''}: ${block.text}`).join('\n');
     const elements = snapshot.interactiveElements.map((element) => `- [elemento da página; referência não acionável] [${element.tag}${element.inputType ? ` type=${element.inputType}` : ''}${element.role ? ` role=${element.role}` : ''}${element.semanticHint ? ` intent=${element.semanticHint}` : ''}] ${element.editable ? 'editable' : 'not-editable'}${element.disabled ? ' disabled' : ''}: ${element.label || element.text}`).join('\n');
-    return `PAGE UNDERSTANDING (observation=${snapshot.observationId}, generation=${snapshot.generation})\nURL: ${snapshot.url}\nTítulo: ${snapshot.title}\nConteúdo${snapshot.contentPartial ? ' (parcial)' : ''}:\n${snapshot.fullText}\nRegiões:\n${regions || '- unknown'}\nBlocos:\n${blocks || '- nenhum'}\nElementos interativos observados (somente evidência semântica; não são alvos executáveis):\n${elements || '- nenhum'}`;
+    const validationAlerts = snapshot.validationErrors && snapshot.validationErrors.length > 0
+      ? `\n[ALERTAS E ERROS DE VALIDAÇÃO VISÍVEIS NA PÁGINA]:\n${snapshot.validationErrors.map((err) => `- ${err}`).join('\n')}`
+      : '';
+    return `PAGE UNDERSTANDING (observation=${snapshot.observationId}, generation=${snapshot.generation})\nURL: ${snapshot.url}\nTítulo: ${snapshot.title}\nConteúdo${snapshot.contentPartial ? ' (parcial)' : ''}:\n${snapshot.fullText}\nRegiões:\n${regions || '- unknown'}\nBlocos:\n${blocks || '- nenhum'}\nElementos interativos observados (somente evidência semântica; não são alvos executáveis):\n${elements || '- nenhum'}${validationAlerts}`;
   }
 
   private chunk(text: string): string[] { const chunks: string[] = []; for (let index = 0; index < text.length; index += this.limits.maxChunkChars) chunks.push(text.slice(index, index + this.limits.maxChunkChars)); return chunks; }
