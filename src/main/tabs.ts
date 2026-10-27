@@ -5,7 +5,6 @@ import { settingsCache } from './settings';
 import {
   createSecureWebContentsViewOptions,
   createSecureBrowserWindowOptions,
-  applySanitizedBrowserUserAgent,
 } from '../security/web_content_config';
 import type { ProfileContext } from '../profiles/schemas';
 import { windowContextRegistry } from '../profiles/window_context_registry';
@@ -1565,10 +1564,8 @@ export function createTab(
     }
   }
   const browserSession = partition ? session.fromPartition(partition) : session.defaultSession;
-  // Profile tabs use persistent partition sessions rather than the default
-  // session configured during bootstrap.  Keep the browser identity aligned
-  // across both surfaces so Google OAuth does not receive an Electron UA.
-  applySanitizedBrowserUserAgent(browserSession);
+  // Keep Electron's native user agent consistent across each profile. Some
+  // sign-in providers reject an Electron runtime presenting a Chrome-only UA.
   internalPageRegistry.initializeProtocolHandler(browserSession);
 
   const requestedId = typeof options.id === 'string' && /^[A-Za-z0-9_-]{3,128}$/.test(options.id) ? options.id : undefined;
