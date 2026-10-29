@@ -1,6 +1,14 @@
 import type { BrowserWindow, WebContents } from 'electron';
 import type { ProfileContext } from './schemas';
 
+export type WindowLifecycleState = 'opening' | 'active' | 'closing' | 'closed';
+export interface WindowLifecycleSnapshot {
+  ownerProfileId: string;
+  partition: string;
+  state: WindowLifecycleState;
+  revision: number;
+}
+
 /**
  * Tracks and enforces ProfileContext ownership across BrowserWindows,
  * BrowserViews, tabs, popups, and background content keyed by WebContents.
@@ -11,6 +19,7 @@ export class WindowContextRegistry {
   private webContentsWindowMap = new Map<number, BrowserWindow>();
   private windowWebContentsMap = new WeakMap<BrowserWindow, { id: number; webContents: WebContents }>();
   private windowContextMap = new WeakMap<BrowserWindow, ProfileContext>();
+  private windowLifecycleMap = new WeakMap<BrowserWindow, WindowLifecycleSnapshot>();
 
   /**
    * Binds a BrowserWindow and its main WebContents to a specific ProfileContext.
@@ -20,6 +29,13 @@ export class WindowContextRegistry {
       throw new Error('[WindowContextRegistry] Cannot bind destroyed or null window.');
     }
     this.windowContextMap.set(window, context);
+    const previous = this.windowLifecycleMap.get(window);
+    this.windowLifecycleMap.set(window, {
+      ownerProfileId: context.id,
+      partition: context.partition,
+      state: 'opening',
+      revision: (previous?.revision ?? 0) + 1,
+    });
     const contents = window.webContents;
     if (contents) {
       const webContentsId = contents.id;
@@ -149,6 +165,10 @@ export class WindowContextRegistry {
    */
   public unbindWindow(window: BrowserWindow): void {
     if (!window) return;
+    const lifecycle = this.windowLifecycleMap.get(window);
+    if (lifecycle && lifecycle.state !== 'closed') {
+      this.windowLifecycleMap.set(window, { ...lifecycle, state: 'closed', revision: lifecycle.revision + 1 });
+    }
     // `closed` is emitted after Electron invalidates BrowserWindow getters.
     // Use the WebContents reference and ID captured by bindWindow instead of
     // reading `window.webContents` after destruction.
@@ -159,6 +179,39 @@ export class WindowContextRegistry {
       this.windowWebContentsMap.delete(window);
     }
     this.windowContextMap.delete(window);
+  }
+
+  public getWindowLifecycle(window: BrowserWindow | null | undefined): WindowLifecycleSnapshot | undefined {
+    if (!window) return undefined;
+    const lifecycle = this.windowLifecycleMap.get(window);
+    return lifecycle ? { ...lifecycle } : undefined;
+  }
+
+  public activateWindow(window: BrowserWindow, expectedContext?: ProfileContext): boolean {
+    const lifecycle = this.windowLifecycleMap.get(window);
+    if (!lifecycle || lifecycle.state === 'closing' || lifecycle.state === 'closed') return false;
+    const context = this.getContextForWindow(window);
+    if (!context || (expectedContext && (context.id !== expectedContext.id || context.partition !== expectedContext.partition))) return false;
+    if (lifecycle.state === 'opening') {
+      this.windowLifecycleMap.set(window, { ...lifecycle, state: 'active', revision: lifecycle.revision + 1 });
+    }
+    return true;
+  }
+
+  public beginWindowClose(window: BrowserWindow): boolean {
+    const lifecycle = this.windowLifecycleMap.get(window);
+    if (!lifecycle || lifecycle.state === 'closed') return false;
+    if (lifecycle.state !== 'closing') {
+      this.windowLifecycleMap.set(window, { ...lifecycle, state: 'closing', revision: lifecycle.revision + 1 });
+    }
+    return true;
+  }
+
+  public cancelWindowClose(window: BrowserWindow): boolean {
+    const lifecycle = this.windowLifecycleMap.get(window);
+    if (!lifecycle || lifecycle.state !== 'closing') return false;
+    this.windowLifecycleMap.set(window, { ...lifecycle, state: 'active', revision: lifecycle.revision + 1 });
+    return true;
   }
 
   /**
@@ -184,6 +237,7 @@ export class WindowContextRegistry {
     this.webContentsWindowMap.clear();
     this.windowWebContentsMap = new WeakMap<BrowserWindow, { id: number; webContents: WebContents }>();
     this.windowContextMap = new WeakMap<BrowserWindow, ProfileContext>();
+    this.windowLifecycleMap = new WeakMap<BrowserWindow, WindowLifecycleSnapshot>();
   }
 }
 

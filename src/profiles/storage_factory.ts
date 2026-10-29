@@ -172,8 +172,31 @@ export class ProfileStorageFactory {
             try {
               const backupContent = fs.readFileSync(backupPath, 'utf-8');
               const backupEnvelope = JSON.parse(backupContent) as StoreFileEnvelope<T>;
+              if (backupEnvelope.kind !== storeKind || backupEnvelope.profileId !== context.id ||
+                  typeof backupEnvelope.schemaVersion !== 'number' || backupEnvelope.schemaVersion > manifest.version) {
+                throw new Error('Recovery backup metadata does not match the requested profile store.');
+              }
+              const recoveredData = backupEnvelope.schemaVersion < manifest.version && manifest.migrate
+                ? await manifest.migrate(backupEnvelope.schemaVersion, backupEnvelope.data)
+                : backupEnvelope.data;
+              if (manifest.validate && !manifest.validate(recoveredData)) {
+                throw new Error('Recovery backup failed store validation.');
+              }
+              const restoreTemp = `${filePath}.${process.pid}.restore.tmp`;
+              fs.copyFileSync(backupPath, restoreTemp);
+              fs.renameSync(restoreTemp, filePath);
+              if (backupEnvelope.schemaVersion < manifest.version && manifest.migrate) {
+                const upgraded: StoreFileEnvelope<T> = {
+                  schemaVersion: manifest.version,
+                  kind: storeKind,
+                  profileId: context.id,
+                  updatedAt: new Date().toISOString(),
+                  data: recoveredData as T,
+                };
+                this.writeAtomic(filePath, upgraded);
+              }
               console.warn(`[ProfileStorageFactory] Recovered '${storeKind}' from backup for profile '${context.id}'.`);
-              return backupEnvelope.data;
+              return recoveredData as T;
             } catch {
               // Ignore corrupt backup and throw
             }
@@ -223,10 +246,11 @@ export class ProfileStorageFactory {
 
     const backupPath = `${filePath}.bak`;
     if (fs.existsSync(filePath)) {
-      try {
-        fs.copyFileSync(filePath, backupPath);
-      } catch {
-        // Non-fatal backup failure
+      const primaryBytes = fs.readFileSync(filePath);
+      fs.copyFileSync(filePath, backupPath);
+      const backupBytes = fs.readFileSync(backupPath);
+      if (!primaryBytes.equals(backupBytes)) {
+        throw new Error(`Refusing to replace '${filePath}' because its recovery backup did not verify.`);
       }
     }
 

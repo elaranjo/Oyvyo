@@ -30,6 +30,8 @@ export interface HistoryData {
   schemaVersion: number;
   profileId?: string;
   visits: Record<string, HistoryVisitRecord>; // Keyed by canonical URL
+  /** Digests of imported batches already applied, bounded to the most recent 256. */
+  importBatchReceipts?: string[];
   lastUpdated: number;
 }
 
@@ -155,6 +157,9 @@ export function validateHistoryData(data: unknown): HistoryData {
     schemaVersion: h.schemaVersion,
     profileId: typeof h.profileId === 'string' ? h.profileId : undefined,
     visits: validatedVisits,
+    importBatchReceipts: Array.isArray(h.importBatchReceipts)
+      ? [...new Set(h.importBatchReceipts.filter((item): item is string => typeof item === 'string' && /^[a-f0-9]{64}$/.test(item)))].slice(-256)
+      : [],
     lastUpdated: typeof h.lastUpdated === 'number' && h.lastUpdated > 0 ? h.lastUpdated : Date.now(),
   };
 }

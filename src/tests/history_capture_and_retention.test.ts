@@ -7,6 +7,7 @@ import { storeManifestRegistry } from '../profiles/store_manifest_registry';
 import { createProfileContext } from '../profiles/schemas';
 import { HistoryStore, registerHistoryStoreManifest } from '../history/history_store';
 import { HistoryService } from '../history/history_service';
+import { HISTORY_STORE_KIND } from '../history/types';
 
 describe('Browser History Capture and Retention (Group 2)', () => {
   let tmpDir: string;
@@ -188,6 +189,23 @@ describe('Browser History Capture and Retention (Group 2)', () => {
     service.close();
   });
 
+  it('never creates a durable history index for a private partition', async () => {
+    const privateContext = createProfileContext({
+      id: 'profile-private-history-index',
+      name: 'Private history fixture',
+      status: 'active',
+      schemaVersion: 1,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }, 'private:history-index-fixture', true);
+    const store = new HistoryStore({ storageFactory, profileContext: privateContext });
+    await store.initialize();
+    expect(await store.recordVisit({ url: 'https://private.example/secret' })).toBeNull();
+    await store.close();
+    const indexPath = path.join(storageFactory.getProfileDirectory(privateContext.id), 'history-index.sqlite3');
+    expect(fs.existsSync(indexPath)).toBe(false);
+  });
+
   it('2.4: Prunes out-of-policy records using oldest-first temporal and volume retention', async () => {
     const store = new HistoryStore({
       storageFactory,
@@ -222,5 +240,77 @@ describe('Browser History Capture and Retention (Group 2)', () => {
     ]);
 
     store.close();
+  });
+
+  it('supports paginated search and deletion at the configured 10,000 visit limit', async () => {
+    const store = new HistoryStore({ storageFactory, profileContext: profileContext1, retentionConfig: { maxDays: 20_000 } });
+    await store.initialize();
+    const visits = Array.from({ length: 10_000 }, (_, index) => ({
+      url: `https://volume-${index}.example/path`,
+      title: index === 9_999 ? 'retention sentinel' : `representative page ${index}`,
+      lastVisitTime: 1_700_000_000_000 + index,
+    }));
+    const imported = await store.importBatch(visits);
+    expect(imported.added).toBe(10_000);
+
+    const pages = [];
+    let cursor: string | undefined;
+    const queryStartedAt = Date.now();
+    do {
+      const page = store.query({ limit: 250, cursor });
+      pages.push(...page.items);
+      cursor = page.nextCursor;
+    } while (cursor);
+    const queryElapsedMs = Date.now() - queryStartedAt;
+    expect(pages).toHaveLength(10_000);
+    expect(queryElapsedMs).toBeLessThan(10_000);
+    expect(pages[0].url).toBe('https://volume-9999.example/path');
+    expect(store.query({ search: 'retention sentinel' }).items).toHaveLength(1);
+    expect(await store.deleteVisit('https://volume-9999.example/path')).toBe(true);
+    expect(store.query().totalCount).toBe(9_999);
+    await store.close();
+
+    const reopened = new HistoryStore({ storageFactory, profileContext: profileContext1 });
+    await reopened.initialize();
+    expect(reopened.query({ limit: 10_000 }).totalCount).toBe(9_999);
+    await reopened.close();
+  });
+
+  it('migrates a legacy history larger than the old limit, keeps a verified rollback copy, and retains new visits', async () => {
+    const now = Date.now();
+    const visits = Object.fromEntries(Array.from({ length: 10_001 }, (_, index) => {
+      const url = `https://legacy-${index}.example/path`;
+      const timestamp = now - 10_001 + index;
+      return [url, {
+        id: `legacy-${index}`, url, title: `Legacy page ${index}`,
+        firstVisitTime: timestamp, lastVisitTime: timestamp, visitCount: 1, transition: 'link',
+        origin: new URL(url).origin,
+      }];
+    }));
+    const legacyPath = storageFactory.getStoreFilePath(profileContext1.id, HISTORY_STORE_KIND);
+    fs.mkdirSync(path.dirname(legacyPath), { recursive: true });
+    const legacyBytes = Buffer.from(JSON.stringify({
+      schemaVersion: 1, kind: HISTORY_STORE_KIND, profileId: profileContext1.id, updatedAt: new Date(now).toISOString(),
+      data: { schemaVersion: 1, profileId: profileContext1.id, visits, lastUpdated: now },
+    }));
+    fs.writeFileSync(legacyPath, legacyBytes);
+
+    const store = new HistoryStore({ storageFactory, profileContext: profileContext1 });
+    await store.initialize();
+    expect(store.query({ limit: 10_001 }).totalCount).toBe(10_001);
+    const backupPath = `${legacyPath}.pre-sqlite-${(await import('crypto')).createHash('sha256').update(legacyBytes).digest('hex')}.bak`;
+    expect(fs.readFileSync(backupPath).equals(legacyBytes)).toBe(true);
+
+    await store.recordVisit({ url: 'https://confirmed-new.example/', timestamp: Date.now() });
+    await store.flush();
+    expect(store.query({ limit: 10_000 }).items[0].url).toBe('https://confirmed-new.example/');
+    expect(store.query({ limit: 10_001 }).totalCount).toBe(10_000);
+    await store.close();
+
+    const reopened = new HistoryStore({ storageFactory, profileContext: profileContext1 });
+    await reopened.initialize();
+    expect(reopened.query({ limit: 10_000 }).items[0].url).toBe('https://confirmed-new.example/');
+    expect(reopened.query({ limit: 10_001 }).totalCount).toBe(10_000);
+    await reopened.close();
   });
 });

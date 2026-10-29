@@ -53,6 +53,7 @@ declare global {
             switchTabByIndex?: (index: number) => Promise<{ success: boolean }>;
             getTabList: () => Promise<{ tabs: Tab[]; activeTabId: string | null }>;
             getTabDomainSnapshot?: (profileId?: string) => Promise<{ success: boolean; snapshot?: any; error?: string }>;
+            smokeCrashTab?: (tabId: string) => Promise<{ success: boolean; error?: string }>;
             searchTabs?: (payload: { query: string; limit?: number }) => Promise<{ success: boolean; revision?: number; results?: any[]; error?: string }>;
             duplicateTab?: (tabId: string, options?: { activation?: 'foreground' | 'background' }) => Promise<{ success: boolean; tabId?: string; error?: string }>;
             pinTab?: (tabId: string, pinned: boolean, expectedRevision?: number) => Promise<{ success: boolean; error?: string }>;

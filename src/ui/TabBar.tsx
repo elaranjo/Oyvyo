@@ -11,6 +11,7 @@ export interface Tab {
   title: string;
   favicon?: string;
   isLoading?: boolean;
+  rendererState?: 'unresponsive' | 'crashed';
   snapshot?: NavigationSnapshot;
   isPinned?: boolean;
   groupId?: string;

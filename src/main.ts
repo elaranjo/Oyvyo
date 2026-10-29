@@ -3,6 +3,7 @@ import path from 'path';
 import { app, BrowserWindow, Menu, session, desktopCapturer, dialog, webContents } from 'electron';
 import { BrowserManager } from './core/browser_manager';
 import { RustSidecarClient } from './core/rust_sidecar_client';
+import { ShutdownCoordinator } from './main/shutdown_coordinator';
 import { AIControl } from './ai/ai_control_mode';
 import { HumanInteraction } from './ai/human_interaction';
 import { ActionAgent } from './agents/action_agent';
@@ -82,6 +83,7 @@ import { HistoryService } from './history/history_service';
 import { registerHistoryStoreManifest } from './history/history_store';
 import { registerHistoryIpc } from './history/history_ipc';
 import { SessionCoordinator } from './session/session_coordinator';
+import type { WindowInput } from './session/session_serializer';
 import { registerSessionStoreManifests } from './session/session_store';
 import { registerSessionIpc } from './session/session_ipc';
 import { DownloadCoordinator } from './downloads/download_coordinator';
@@ -98,6 +100,7 @@ import { NewTabService } from './newtab/newtab_service';
 import { registerNewTabStoreManifest } from './newtab/newtab_store';
 import { registerNewTabIpcHandlers } from './newtab/newtab_ipc';
 import { registerPageToolsIpc } from './tools/page_tools_ipc';
+import { ProfileSwitchSequence } from './profiles/profile_switch_sequence';
 
 
 // Register privileged custom schemes before app ready
@@ -315,6 +318,90 @@ function registerShellShortcuts(win: BrowserWindow): void {
   });
 }
 
+const windowCloseState = new WeakMap<BrowserWindow, { handling: boolean; allowClose: boolean }>();
+
+function getWindowSessionInput(ownerWindow: BrowserWindow, context: ProfileContext): WindowInput {
+  const windowId = `window-${ownerWindow.id}`;
+  const domainWindow = tabDomain.getWindow(windowId);
+  const domainSnapshot = tabDomain.snapshot(context.id).windows.find((window) => window.id === windowId);
+  const tabs = getTabsForContext(context.id, context.partition, windowId);
+  const byId = new Map(tabs.map((tab) => [tab.id, tab]));
+  const orderedTabs = (domainWindow?.orderedTabIds ?? tabs.map((tab) => tab.id))
+    .map((id) => byId.get(id)).filter((tab): tab is NonNullable<typeof tab> => Boolean(tab));
+  const activeTabId = domainWindow?.activeTabId ?? getActiveTabIdForWindow(windowId);
+  return {
+    id: `win-${ownerWindow.id}`,
+    partition: context.partition,
+    tabs: orderedTabs.map((tab) => ({
+      id: tab.id, url: tab.url, title: tab.title, favicon: tab.favicon,
+      pinned: Boolean(tab.isPinned), groupId: tab.groupId, muted: Boolean(tab.muted),
+      lastAccessed: tab.lastAccessed, partition: tab.partition,
+    })),
+    activeTabIndex: Math.max(0, orderedTabs.findIndex((tab) => tab.id === activeTabId)),
+    bounds: ownerWindow.getBounds(),
+    isMaximized: ownerWindow.isMaximized(),
+    groups: domainSnapshot?.groups,
+    mruTabIds: domainWindow?.mruTabIds,
+    closingPolicy: domainWindow?.closingPolicy,
+  };
+}
+
+function attachWindowCloseCoordinator(ownerWindow: BrowserWindow, context: ProfileContext): void {
+  // The private coordinator owns tab draining, active-download decisions and
+  // ephemeral-session cleanup for private windows. A second close listener
+  // would issue the same tab close requests concurrently.
+  if (context.partition.startsWith('private:')) return;
+  const state = { handling: false, allowClose: false };
+  windowCloseState.set(ownerWindow, state);
+  ownerWindow.on('close', (event) => {
+    if (state.allowClose || ownerWindow.isDestroyed()) return;
+    event.preventDefault();
+    if (state.handling) return;
+    windowContextRegistry.beginWindowClose(ownerWindow);
+    state.handling = true;
+
+    const windowId = `window-${ownerWindow.id}`;
+    const originalSnapshot = getWindowSessionInput(ownerWindow, context);
+    const tabIds = originalSnapshot.tabs.map((tab) => tab.id);
+    void (async () => {
+      for (const tabId of tabIds) {
+        if (!(await closeTabAndWait(tabId, { includePinned: true, applyLastTabPolicy: false }))) {
+          state.handling = false;
+          windowContextRegistry.cancelWindowClose(ownerWindow);
+          await sessionCoordinator?.flushPendingSaves();
+          return;
+        }
+      }
+
+      if (!shutdownCoordinator.completed && !context.partition.startsWith('private:') && sessionCoordinator) {
+        const profileWindows: WindowInput[] = windowContextRegistry.getBrowserWindowsForProfile(context.id)
+          .filter((candidate) => candidate !== ownerWindow && !candidate.isDestroyed())
+          .map((candidate) => {
+            const ownerContext = windowContextRegistry.getContextForWindow(candidate);
+            return ownerContext ? getWindowSessionInput(candidate, ownerContext) : null;
+          })
+          .filter((window): window is WindowInput => Boolean(window));
+        profileWindows.push(originalSnapshot);
+        await sessionCoordinator.saveSnapshotNow(context, profileWindows);
+      }
+
+      state.allowClose = true;
+      state.handling = false;
+      ownerWindow.close();
+    })().catch((error) => {
+      state.handling = false;
+      windowContextRegistry.cancelWindowClose(ownerWindow);
+      if (!ownerWindow.isDestroyed()) {
+        ownerWindow.webContents.send('tab-operation-error', {
+          code: 'WINDOW_CLOSE_PERSISTENCE_FAILED',
+          message: 'Não foi possível salvar a sessão; a janela permanece aberta.',
+        });
+      }
+      console.warn(`[Main] Could not complete close for ${windowId}:`, error instanceof Error ? error.message : 'unknown error');
+    });
+  });
+}
+
 async function createMainWindow(): Promise<void> {
   const isMac = process.platform === 'darwin';
   mainWindow = new BrowserWindow(
@@ -381,6 +468,7 @@ async function createMainWindow(): Promise<void> {
   // profile before loading so the first requests are authorized.
   if (defaultProfileContext) {
     windowContextRegistry.bindWindow(mainWindow, defaultProfileContext);
+    attachWindowCloseCoordinator(mainWindow, defaultProfileContext);
   }
 
   const htmlPath = path.join(__dirname, 'ui', 'index.html');
@@ -436,12 +524,19 @@ async function createMainWindow(): Promise<void> {
     updateAllTabsBounds();
   });
 
-  mainWindow.on('closed', () => {
-    sharedPermissionManager.cancelAll();
-    // Close all tabs
-    getBrowserTabs().forEach((_, tabId) => closeTab(tabId));
-    getBrowserTabs().clear();
-    mainWindow = null;
+  const closedWindow = mainWindow;
+  const closedWindowId = `window-${closedWindow.id}`;
+  closedWindow.on('closed', () => {
+    const ownedTabIds = [...getBrowserTabs().values()]
+      .filter((tab) => (tab.windowId ?? closedWindowId) === closedWindowId)
+      .map((tab) => tab.id);
+    sharedPermissionManager.cancelForTabs(ownedTabIds);
+    for (const tabId of ownedTabIds) {
+      closeTab(tabId, { forceCloseForClosedOwner: true, includePinned: true });
+    }
+    if (tabDomain.getWindow(closedWindowId)?.orderedTabIds.length === 0) tabDomain.removeWindow(closedWindowId);
+    windowContextRegistry.unbindWindow(closedWindow);
+    if (mainWindow === closedWindow) mainWindow = null;
   });
 }
 
@@ -736,6 +831,7 @@ async function bootstrap(): Promise<void> {
     const actualWindowId = `window-${restoredWindow.id}`;
     restoredWindowIds.set(restoreKey, actualWindowId);
     windowContextRegistry.bindWindow(restoredWindow, context);
+    attachWindowCloseCoordinator(restoredWindow, context);
     tabDomain.registerWindow({ id: actualWindowId, profileId: context.id, partition: context.partition });
     restoredWindow.on('closed', () => {
       const collection = tabDomain.getWindow(actualWindowId);
@@ -1163,6 +1259,7 @@ async function bootstrap(): Promise<void> {
       const windowId = `window-${win.id}`;
       try {
         windowContextRegistry.bindWindow(win, context);
+        attachWindowCloseCoordinator(win, context);
         tabDomain.registerWindow({ id: windowId, profileId: context.id, partition: context.partition });
         const loaded = await transferTabToWindow(tab.id, windowId);
         if (!loaded) {
@@ -1184,7 +1281,9 @@ async function bootstrap(): Promise<void> {
       }
     },
   });
+  const profileSwitchSequence = new ProfileSwitchSequence();
   profileSettingsService.registerSwitchHook(async (targetProfileId) => {
+    const switchGeneration = profileSwitchSequence.begin();
     if (extensions?.isBusy) return { success: false, message: 'O agente está usando o navegador; tente novamente quando a tarefa terminar.' };
     const context = profileRegistry.getProfileContext(targetProfileId);
     if (!context || context.status !== 'active' || privateWindowCoordinator.isPrivatePartition(context.partition)) {
@@ -1199,7 +1298,9 @@ async function bootstrap(): Promise<void> {
         domainWindow?.profileId === context.id && domainWindow.partition === context.partition;
     });
     if (existingWindow && !existingWindow.isDestroyed()) {
-      profileRegistry.setActiveProfile(targetProfileId);
+      if (!profileSwitchSequence.commitIfCurrent(switchGeneration, () => profileRegistry.setActiveProfile(targetProfileId))) {
+        return { success: false, message: 'A troca de perfil foi substituída por uma solicitação mais recente.' };
+      }
       existingWindow.show();
       existingWindow.focus();
       return { success: true, windowId: existingWindow.id };
@@ -1209,6 +1310,9 @@ async function bootstrap(): Promise<void> {
     let registeredWindowId: string | null = null;
     try {
       const settings = await profileSettingsService.getSettings(context);
+      if (!profileSwitchSequence.isCurrent(switchGeneration)) {
+        return { success: false, message: 'A troca de perfil foi substituída por uma solicitação mais recente.' };
+      }
       win = new BrowserWindow(
         createSecureBrowserWindowOptions('main_window', {
           width: 1200,
@@ -1222,6 +1326,7 @@ async function bootstrap(): Promise<void> {
 
       registeredWindowId = `window-${win.id}`;
       windowContextRegistry.bindWindow(win, context);
+      attachWindowCloseCoordinator(win, context);
       tabDomain.registerWindow({
         id: registeredWindowId,
         profileId: context.id,
@@ -1241,6 +1346,11 @@ async function bootstrap(): Promise<void> {
       const htmlPath = path.join(__dirname, 'ui', 'index.html');
       if (!fs.existsSync(htmlPath)) throw new Error('A interface do navegador não foi empacotada.');
       await win.loadFile(htmlPath);
+      if (!profileSwitchSequence.isCurrent(switchGeneration)) {
+        windowCloseState.get(win) && (windowCloseState.get(win)!.allowClose = true);
+        win.destroy();
+        return { success: false, message: 'A troca de perfil foi substituída por uma solicitação mais recente.' };
+      }
 
       let openedTabIds: string[] = [];
       if (settings.startup.mode === 'restore' && sessionCoordinator) {
@@ -1275,8 +1385,13 @@ async function bootstrap(): Promise<void> {
       }
       if (openedTabIds.length === 0) throw new Error('Não foi possível criar a aba inicial do perfil.');
 
-      profileRegistry.setActiveProfile(targetProfileId);
       switchToTab(openedTabIds[0]);
+      if (!profileSwitchSequence.commitIfCurrent(switchGeneration, () => profileRegistry.setActiveProfile(targetProfileId))) {
+        const lifecycle = windowCloseState.get(win);
+        if (lifecycle) lifecycle.allowClose = true;
+        win.destroy();
+        return { success: false, message: 'A troca de perfil foi substituída por uma solicitação mais recente.' };
+      }
       notifyTabsList();
       win.show();
       win.focus();
@@ -1325,6 +1440,10 @@ async function bootstrap(): Promise<void> {
         });
         const windowId = `window-${win.id}`;
         windowContextRegistry.bindWindow(win, privateContext);
+        // PrivateWindowCoordinator owns private close sequencing: it closes
+        // private tabs, resolves active downloads and tears down the ephemeral
+        // session. Attaching the generic coordinator as well races the same
+        // tab closes and can leave both close flows waiting on each other.
         tabDomain.registerWindow({ id: windowId, profileId: sourceContext.id, partition });
         win.on('closed', () => {
           if (tabDomain.getWindow(windowId)?.orderedTabIds.length === 0) tabDomain.removeWindow(windowId);
@@ -1479,44 +1598,92 @@ async function bootstrap(): Promise<void> {
   });
 
   app.on('window-all-closed', async () => {
-    await shutdown();
-    app.quit();
+    try {
+      await shutdown();
+      finalQuitAllowed = true;
+      app.quit();
+    } catch (error) {
+      console.error('[Main] Shutdown persistence failed; application remains open:', error);
+      if (BrowserWindow.getAllWindows().length === 0) {
+        await createMainWindow().catch((restoreError) => {
+          console.error('[Main] Could not restore a window after shutdown failure:', restoreError);
+        });
+      }
+    }
+  });
+
+  app.on('before-quit', () => {
+    quitWasRequested = true;
+  });
+  app.on('will-quit', (event) => {
+    if (finalQuitAllowed || shutdownCoordinator.completed) return;
+    event.preventDefault();
+    if (finalQuitInProgress) return;
+    finalQuitInProgress = true;
+    if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
+      console.info('[Main] durable shutdown started', { quitRequestedBeforeWindowsClosed: quitWasRequested });
+    }
+    void shutdown().then(() => {
+      finalQuitAllowed = true;
+      app.quit();
+    }).catch(async (error) => {
+      finalQuitInProgress = false;
+      console.error('[Main] Shutdown persistence failed; application remains open:', error);
+      if (BrowserWindow.getAllWindows().length === 0) {
+        await createMainWindow().catch((restoreError) => {
+          console.error('[Main] Could not restore a window after shutdown failure:', restoreError);
+        });
+      }
+    });
   });
 }
 
+const shutdownCoordinator = new ShutdownCoordinator();
+let finalQuitAllowed = false;
+let finalQuitInProgress = false;
+let quitWasRequested = false;
+
 export async function shutdown(): Promise<void> {
-  await rustSidecar?.stop().catch((error) => {
-    console.warn('[RustSidecar] Falha ao encerrar sidecar:', error);
-  });
+  return shutdownCoordinator.run(async () => {
   await extensions?.embeddedModels?.unload(true);
   appendSessionLog({ event: 'session-end' });
 
-  if (sessionCoordinator && mainWindow && !mainWindow.isDestroyed()) {
-    const context = windowContextRegistry.getContextForWindow(mainWindow) || defaultProfileContext;
-    const tabList = Array.from(getBrowserTabs().values());
-    const activeTab = getActiveTab();
-    const activeIndex = activeTab ? tabList.findIndex((t) => t.id === activeTab.id) : 0;
-    try {
-      await sessionCoordinator.handleCleanShutdown(context, [
-        {
-          id: `win-${mainWindow.id}`,
-          tabs: tabList.map((t) => ({ id: t.id, url: t.url, title: t.title, favicon: t.favicon })),
-          activeTabIndex: Math.max(0, activeIndex),
-          bounds: mainWindow.getBounds(),
-          isMaximized: mainWindow.isMaximized(),
-          partition: context.partition,
-        },
-      ]);
-    } catch (err) {
-      console.warn('[Main] Error handling clean session shutdown:', err);
+  if (sessionCoordinator) {
+    await sessionCoordinator.flushPendingSaves();
+    const windowsByProfile = new Map<string, { context: ProfileContext; windows: Array<{ id: string; tabs: Array<{ id: string; url: string; title: string; favicon?: string }>; activeTabIndex: number; bounds?: Electron.Rectangle; isMaximized?: boolean }> }>();
+    for (const ownerWindow of windowContextRegistry.getAllBrowserWindows()) {
+      if (ownerWindow.isDestroyed()) continue;
+      const context = windowContextRegistry.getContextForWindow(ownerWindow);
+      if (!context || context.partition.startsWith('private:')) continue;
+      const windowId = `window-${ownerWindow.id}`;
+      const domainWindow = tabDomain.getWindow(windowId);
+      const ownedTabs = getTabsForContext(context.id, context.partition, windowId);
+      const byId = new Map(ownedTabs.map((tab) => [tab.id, tab]));
+      const orderedTabs = (domainWindow?.orderedTabIds ?? ownedTabs.map((tab) => tab.id))
+        .map((id) => byId.get(id)).filter((tab): tab is NonNullable<typeof tab> => Boolean(tab));
+      if (!orderedTabs.length) continue;
+      const activeId = domainWindow?.activeTabId ?? getActiveTabIdForWindow(windowId);
+      const bucket = windowsByProfile.get(context.id) ?? { context, windows: [] };
+      bucket.windows.push({
+        id: `win-${ownerWindow.id}`,
+        tabs: orderedTabs.map((tab) => ({ id: tab.id, url: tab.url, title: tab.title, favicon: tab.favicon })),
+        activeTabIndex: Math.max(0, orderedTabs.findIndex((tab) => tab.id === activeId)),
+        bounds: ownerWindow.getBounds(),
+        isMaximized: ownerWindow.isMaximized(),
+      });
+      windowsByProfile.set(context.id, bucket);
     }
+    for (const { context, windows } of windowsByProfile.values()) {
+      await sessionCoordinator.handleCleanShutdown(context, windows);
+    }
+    await sessionCoordinator.markAllProfilesClean();
   }
 
   if (historyService) {
-    historyService.closeAll();
+    await historyService.closeAll();
   }
   if (sessionCoordinator) {
-    sessionCoordinator.closeAll();
+    await sessionCoordinator.closeAll();
   }
   if (bookmarksService) {
     bookmarksService.closeAll();
@@ -1539,8 +1706,12 @@ export async function shutdown(): Promise<void> {
 
   await aiControl.shutdown();
   await browserManager.disconnect();
+  await rustSidecar?.stop().catch((error) => {
+    console.warn('[RustSidecar] Falha ao encerrar sidecar:', error);
+  });
   bridge?.stop();
   bridge = null;
+  });
 }
 
 

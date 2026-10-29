@@ -1,27 +1,46 @@
 ## Context
 
-Ver `proposal.md` e deltas em `specs/`. `release.yml` pode publicar tags sem passar pela validação manual de assinatura/notarização; o app não tem fluxo de atualização automática. Associação de protocolo HTTP isolada não resolve abertura por sistema/segunda instância, e script bloqueia `requestFullscreen` indiscriminadamente. Suítes de domínio não provam o comportamento do aplicativo empacotado.
+Ver `proposal.md`, os contratos em `specs/` e o inventário versionado em [`docs/browser-capability-matrix.md`](../../../docs/browser-capability-matrix.md). O OpenSpec já contém changes dedicadas para isolamento, ciclo de vida, acessibilidade, desempenho, credenciais e ferramentas de leitura/mídia. A produtividade de abas (`complete-tab-navigation-and-productivity`) e ferramentas básicas (`add-everyday-browser-tools`) constam como concluídas; `improve-tab-productivity` foi comparada e fica supersedida sem residual funcional. O importador TypeScript delega alguns formatos ao sidecar Rust, mas o pacote atual revelou que os nomes/métodos usados na tela de Configurações não existem no preload; importação não pode ser classificada como suportada até corrigir e aceitar a jornada inteira.
+
+O app tem lacunas de fullscreen e tratamento de URLs entregues pelo sistema. O vault `safeStorage` existente protege chaves de provedores de IA, não credenciais de sites. A change de gerenciador de senhas propõe vault próprio por perfil; passkeys do sistema são outra capacidade e podem exigir associação do relying party que o app não controla. Login Google deve respeitar a política do provedor e não depende de copiar cookies, senhas ou códigos TOTP de outro vault/autenticador.
 
 ## Goals / Non-Goals
 
-**Goals:** critérios verificáveis de liberação nas plataformas alvo; corrigir lacunas básicas de browser; atualização segura e recuperável; publicar somente artefatos validados. **Non-Goals:** exigir sync, extensões ou um gerenciador de senhas como pré-requisito universal sem decisão explícita de escopo do produto; agente não compõe a matriz browser-only.
+**Goals:** definir escopo de capacidades por versão/plataforma; explicitar precedências e dependências entre changes; exigir critérios observáveis de conclusão e evidência no app instalado; resolver divergências de status e compatibilidade antes do gate final.
+
+**Non-Goals:** implementar todos os recursos existentes em outros navegadores sem uma decisão de produto; afirmar suporte universal a extensões, sync, passkeys, serviços de reputação, corretor ou DRM sem suporte e aceite verificáveis; duplicar specs de changes específicas; considerar recurso concluído apenas por teste unitário, plano OpenSpec ou checkbox marcado.
 
 ## Decisions
 
-1. **Matriz de jornada e plataforma é gate.** Definir macOS arm64, Windows x64 e Linux x64 conforme config; executar installer real e fixture HTTPS local para navegação, forms/auth, WebRTC, tela, áudio/vídeo, downloads, print/PDF, fullscreen, certificados, private/profile, recuperação, teclado e screen reader. Marcar obrigatório/condicionado por suporte do SO, registrar evidência de E2E/manual, sem considerar task marcada `x` como prova.
-2. **Fullscreen controlado por owner.** Remover bloqueio global de `requestFullscreen` para origem autorizada, sincronizar fullscreen da página/BrowserWindow com tab/janela e restaurar bounds/foco e chrome na saída. Negar transições de sender destruído ou cross-window; testar vídeo real em cada host. Alternativa de bloquear fullscreen mantém falha evidente de mídia.
-3. **Entrada de URL pelo sistema.** Uma instância processa argumentos iniciais, `open-url` (macOS) e segunda instância em Windows/Linux; valida http/https, roteia para janela comum escolhida conforme política e separa links recebidos do sistema de partições privadas. Declarar associação de protocolos no pacote e refletir resultado de registro do OS na UI. Não tomar protocolo global durante teste ou instalação sem gesto do usuário.
-4. **Update e rollback confiáveis.** Escolher canal de distribuição com manifesto assinado/verificado e HTTPS, avaliar suporte dos formatos empacotados e implementar fluxo de check/download/install com consentimento, status, retry e assinatura; backup do perfil e migrações retrocompatíveis ou restauração verificável em rollback. Não publicar auto-update em plataforma sem suporte comprovado; fornecer update manual seguro como política explícita somente se for aceito na matriz.
-5. **Publicação depende de um único commit e hashes.** Workflow de release chama/requer validação, auditoria de deps e desempenho das quatro changes, builds por plataforma, assinatura mac/win, notarização mac, assinatura/verificação linux conforme formato, instalação/upgrade limpos e análise de asar/binários. Artefatos e provenance são ligados a hashes, promoção só após todos gates; segredo ausente causa falha.
-6. **Reconciliação de escopo existente.** Avaliar `improve-browser-accessibility-responsive-ux`, `add-reading-translation-media-tools`, `add-password-manager-autofill` e `complete-tab-navigation-and-productivity`: registrar quais fluxos são necessários para primeira versão e evidência real, sem refazer a lógica do agente e sem declarar entregues recursos sem implementação.
+1. **A matriz de capacidades é a fonte de escopo.** `docs/browser-capability-matrix.md` classifica cada linha, identifica owner/change, pré-requisitos, critério de aceite, evidência e limitações conhecidas. A matriz define os pisos iniciais: macOS 15 arm64, Windows 11 25H2+ x64 e Ubuntu 24.04 LTS+ x64, sujeitos à manutenção pelo fornecedor. Uma funcionalidade sem decisão fica pendente, não é implicitamente prometida.
+
+2. **A ordem respeita dependências técnicas e evita duplicação.** Primeiro reconciliar inventário e compatibilidade de dependências; em seguida completar isolamento de contexto. O isolamento é pré-requisito de lifecycle/recovery e de ações privilegiadas. Depois vêm fluxos fundamentais e integrações dependentes; recursos de credenciais e leitura/mídia seguem suas próprias dependências. Acessibilidade acompanha cada superfície desde o início e recebe auditoria integrada. Performance ganha baseline inicial e budgets finais após as mudanças estruturais.
+
+3. **Changes de domínio continuam sendo donas da implementação.** Esta change é dona do inventário, das decisões de lançamento e dos gates. As changes de segurança, recuperação, acessibilidade, performance, vault e mídia mantêm seus detalhes de implementação e specs. A change mestre aponta dependências e exige evidência, sem copiar suas tarefas nem inventar novos contratos paralelos.
+
+4. **Compatibilidade é comprovada em aplicativo instalado.** Uma fixture HTTPS controlada e jornadas reais por plataforma cobrem links externos, redirects, formulários/autenticação, popups, uploads/downloads, permissões, TLS, impressão/PDF, áudio/vídeo/captura, fullscreen, múltiplas janelas, perfis e recuperação. OAuth usa fluxo aceito pelo provedor. Passkeys só são declaradas onde a integração da plataforma e o relying party foram comprovados; TOTP continua sob controle do usuário/autenticador.
+
+5. **Capacidades compartilhadas por navegadores exigem decisão explícita.** Extensões, sync entre dispositivos, proteção/reputação de sites, corretor ortográfico, autofill de endereço/pagamento e reprodução protegida (DRM) entram na matriz como itens a classificar. Não são requisitos de primeira versão por inferência; se forem incluídos, ganham owner, threat model quando aplicável e cenários de aceite antes do início da implementação.
+
+6. **Recurso concluído no código precisa de evidência compatível com a afirmação.** Abas e ferramentas básicas não serão reimplementadas se suas changes concluídas e o comportamento instalado cobrirem os critérios. Importação Chromium/Firefox será reconciliada entre specs e delegação ao sidecar por teste de pacote; discrepância documental não vira ausência confirmada nem prova de suporte.
+
+7. **Release e atualização são gates por target.** macOS arm64, Windows x64 e Linux x64 exigem evidência de build/instalação, compatibilidade, performance, segurança, assinatura/notarização conforme o target e preservação/recuperação dos dados. Manifesto/update precisa origem e integridade verificadas, consentimento e caminho recuperável. O gate referencia o mesmo commit e hashes aprovados.
 
 ## Risks / Trade-offs
 
-- [Infra de mídia/segredos não disponível em CI] → separar teste automatizado determinístico de aceite manual obrigatório em host real e impedir promoção até evidência.
-- [Atualizador depende do formato Linux/macOS/Windows] → compatibilizar canal/instalador por plataforma antes da implementação, manter alternativa manual explícita onde update automático não é suportado.
-- [Migração de dados dificulta rollback binário] → versionar esquema, backup antes de upgrade e teste da versão anterior com dados pós-upgrade.
-- [Gate longo atrasa correções] → paralelizar builds independentes no CI, sem eliminar verificação de assinatura/instalação.
+- [O inventário vira uma lista sem dono] → exigir owner, fonte de verdade, dependências e evidência em cada item, e reprovar linhas sem classificação.
+- [Acessibilidade e performance são empurradas para o fim] → incluir critérios por superfície nos trabalhos de domínio; executar baseline cedo e validação global perto do release.
+- [Atualização de Electron muda APIs usadas pelas outras changes] → fechar toolchain/ABI antes da implementação que depende de API nativa e repetir a matriz após atualização.
+- [O vault não integra com credenciais de terceiros ou passkeys de todos os sites] → declarar limites por backend/RP, apresentar indisponibilidade com clareza e preservar autenticação normal do site sem prometer acesso cruzado.
+- [Uma change antiga duplicada parece backlog pendente] → comparar capabilities e evidência com a change concluída, registrar a resolução da sobreposição e não reabrir implementação já entregue.
+- [CI não cobre sensores, dialogs ou serviços externos] → combinar fixtures automatizadas com aceite nativo documentado; resultado inconclusivo nunca equivale a aprovação.
 
 ## Migration Plan
 
-Criar matriz e falhas conhecidas; corrigir fullscreen e URLs; integrar updater e teste de rollback; condicionar release workflow a evidências do commit exato; fazer release candidate em canal de teste e promover os mesmos hashes para produção. Em falha, reter versão anterior assinada e plano de recuperação de perfil.
+1. Publicar a matriz e reconciliar a change de abas sobreposta, as ferramentas concluídas e a divergência documental de importação.
+2. Fechar toolchain/dependências suportadas e completar isolamento de contexto.
+3. Completar lifecycle, perfis, privado, persistência e recuperação sobre a fundação isolada.
+4. Fechar navegação compatível com o SO: URLs/deep links, navegador padrão, fullscreen e jornadas web de forms/auth, popups, arquivos, certificados, downloads, impressão, mídia e permissões.
+5. Integrar acessibilidade em cada superfície; completar vault/autofill e OAuth/passkeys somente dentro dos limites decididos; concluir reader/tradução/PiP conforme prioridade aprovada.
+6. Comparar performance com baseline, definir budgets por plataforma e validar compatibilidade e isolamento no app empacotado.
+7. Rodar instalação, upgrade, rollback, assinatura e gates para o mesmo commit/hashes. Promover somente o candidato que passou; em falha, bloquear promoção e preservar versão/perfil recuperáveis.

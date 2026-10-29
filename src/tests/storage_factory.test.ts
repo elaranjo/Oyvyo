@@ -142,7 +142,10 @@ describe('Profile Foundation - ProfileStorageFactory (Tasks 3.2, 3.3, 3.4)', () 
     fs.writeFileSync(file, 'CORRUPTED NON-JSON CONTENT');
 
     const recovered = await handle.read();
-    expect(recovered).toBeDefined();
+    expect(recovered).toEqual(['https://site-initial.com']);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).data).toEqual(['https://site-initial.com']);
+    await handle.write(['https://site-after-recovery.com']);
+    expect(await handle.read()).toEqual(['https://site-after-recovery.com']);
     handle.close();
   });
 

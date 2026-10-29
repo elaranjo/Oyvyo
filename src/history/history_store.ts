@@ -17,7 +17,9 @@ import {
 import { canonicalizeUrl, extractOrigin, isEligibleForHistory } from './url_sanitizer';
 import { createHash } from 'crypto';
 import fs from 'fs';
+import path from 'path';
 import { historyDiagnostics } from './history_diagnostics';
+import { HistoryIndexRepository, type HistoryIndexMutation } from './history_index_repository';
 
 /**
  * Registers the history store manifest with the global StoreManifestRegistry.
@@ -69,8 +71,11 @@ export class HistoryStore {
   private writeQueue: Promise<void> = Promise.resolve();
   private pendingSaveTimeout: NodeJS.Timeout | null = null;
   private isDirty = false;
+  private mutationRevision = 0;
   private isClosed = false;
   private persistence?: HistoryStoreOptions['persistence'];
+  private indexRepository: HistoryIndexRepository | null = null;
+  private pendingIndexMutations: HistoryIndexMutation[] = [];
 
   constructor(options: HistoryStoreOptions) {
     this.storageFactory = options.storageFactory;
@@ -121,13 +126,25 @@ export class HistoryStore {
         lastUpdated: Date.now(),
       };
     }
+    if (!this.profileContext.partition.startsWith('private:')) {
+      try { this.backupLegacyStore(); } catch (error) {
+        historyDiagnostics.log({ operation: 'record_visit', status: 'failed', profileId: this.profileContext.id, errorCategory: 'store_corrupt_or_unreadable' });
+        throw error;
+      }
+    }
     this.inMemoryData = legacy;
     if (this.persistence) {
       try {
         const stored = await this.persistence.read(this.profileContext.id, 'history');
         if (stored) {
-          this.inMemoryData = validateHistoryData(stored.data);
-          if (this.inMemoryData.profileId !== this.profileContext.id) throw new Error('SQLite history belongs to a different profile');
+          const primary = validateHistoryData(stored.data);
+          if (primary.profileId !== this.profileContext.id) throw new Error('SQLite history belongs to a different profile');
+          const newest = legacy && legacy.lastUpdated >= primary.lastUpdated ? legacy : primary;
+          this.inMemoryData = newest;
+          if (newest !== primary) {
+            await this.persistence.write(this.profileContext.id, 'history', CURRENT_HISTORY_SCHEMA_VERSION, newest);
+          }
+          if (this.handle) await this.handle.write(newest);
         } else if (legacy) {
           this.backupLegacyStore();
           await this.persistence.write(this.profileContext.id, 'history', CURRENT_HISTORY_SCHEMA_VERSION, legacy);
@@ -139,6 +156,31 @@ export class HistoryStore {
       }
     } else if (legacy && !this.handle.isClosed()) {
       await this.handle.write(legacy).catch(() => undefined);
+    }
+
+    if (!this.profileContext.partition.startsWith('private:') && this.inMemoryData) {
+      try {
+        const indexPath = path.join(this.storageFactory.getProfileDirectory(this.profileContext.id), 'history-index.sqlite3');
+        this.indexRepository = new HistoryIndexRepository(indexPath, this.profileContext.id);
+        const indexed = this.indexRepository.loadSnapshot();
+        if (indexed && indexed.lastUpdated >= this.inMemoryData.lastUpdated) {
+          this.inMemoryData = indexed;
+        } else {
+          const sourceChecksum = createHash('sha256').update(JSON.stringify(this.inMemoryData)).digest('hex');
+          const migration = this.indexRepository.migrateLegacy(this.inMemoryData, sourceChecksum);
+          if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
+            console.info('[HistoryStore] Indexed migration complete', {
+              profileId: this.profileContext.id,
+              imported: migration.imported,
+              resumed: migration.resumed,
+            });
+          }
+        }
+      } catch (error) {
+        this.indexRepository?.close();
+        this.indexRepository = null;
+        console.warn('[HistoryStore] Indexed history unavailable; using profile store:', error instanceof Error ? error.message : 'unknown error');
+      }
     }
   }
 
@@ -177,6 +219,7 @@ export class HistoryStore {
     }
 
     const data = this.ensureInitialized();
+    const priorUrls = new Set(Object.keys(data.visits));
     const now = params.timestamp && params.timestamp > 0 ? params.timestamp : Date.now();
     const title = params.title ? params.title.trim() : '';
     const transition = params.transition || 'link';
@@ -210,10 +253,14 @@ export class HistoryStore {
     }
 
     data.lastUpdated = now;
-    this.isDirty = true;
+    this.markDirty();
+    this.pendingIndexMutations.push({ kind: 'upsert', visit: { ...visitRecord } });
 
     // Prune if volume exceeds limit
     this.pruneInternal(data, undefined, false);
+    for (const url of priorUrls) {
+      if (!data.visits[url]) this.pendingIndexMutations.push({ kind: 'delete', url });
+    }
 
     this.scheduleSave();
     return visitRecord;
@@ -243,7 +290,8 @@ export class HistoryStore {
 
     if (changed) {
       data.lastUpdated = Date.now();
-      this.isDirty = true;
+      this.markDirty();
+      this.pendingIndexMutations.push({ kind: 'upsert', visit: { ...record } });
       this.scheduleSave();
     }
     return true;
@@ -256,6 +304,15 @@ export class HistoryStore {
    * Queries history with optional search term, time range, and pagination cursor.
    */
   public query(options: HistoryQueryOptions = {}): HistoryQueryResult {
+    if (this.indexRepository && !this.isDirty && this.pendingIndexMutations.length === 0) {
+      try {
+        return this.indexRepository.query(options);
+      } catch (error) {
+        console.warn('[HistoryStore] Indexed query failed; using in-memory history:', error instanceof Error ? error.message : 'unknown error');
+        this.indexRepository.close();
+        this.indexRepository = null;
+      }
+    }
     const data = this.ensureInitialized();
     let records = Object.values(data.visits);
 
@@ -334,7 +391,8 @@ export class HistoryStore {
 
     delete data.visits[targetKey];
     data.lastUpdated = Date.now();
-    this.isDirty = true;
+    this.markDirty();
+    this.pendingIndexMutations.push({ kind: 'delete', url: targetKey });
     await this.flush();
 
     historyDiagnostics.log({
@@ -370,7 +428,8 @@ export class HistoryStore {
 
     if (count > 0) {
       data.lastUpdated = Date.now();
-      this.isDirty = true;
+      this.markDirty();
+      this.pendingIndexMutations.push({ kind: 'delete-range', startTime, endTime });
       await this.flush();
     }
 
@@ -393,7 +452,8 @@ export class HistoryStore {
 
     data.visits = {};
     data.lastUpdated = Date.now();
-    this.isDirty = true;
+    this.markDirty();
+    this.pendingIndexMutations.push({ kind: 'clear' });
     await this.flush();
 
     historyDiagnostics.log({
@@ -445,10 +505,12 @@ export class HistoryStore {
 
   public async prune(referenceTime?: number): Promise<{ prunedCount: number }> {
     const data = this.ensureInitialized();
+    const before = new Set(Object.keys(data.visits));
     const count = this.pruneInternal(data, referenceTime, true);
     if (count > 0) {
+      for (const url of before) if (!data.visits[url]) this.pendingIndexMutations.push({ kind: 'delete', url });
       data.lastUpdated = Date.now();
-      this.isDirty = true;
+      this.markDirty();
       await this.flush();
     }
     return { prunedCount: count };
@@ -462,7 +524,7 @@ export class HistoryStore {
     if (this.pendingSaveTimeout) return;
     this.pendingSaveTimeout = setTimeout(() => {
       this.pendingSaveTimeout = null;
-      void this.flush();
+      void this.flush().catch((error) => console.warn('[HistoryStore] Scheduled flush failed:', error));
     }, 200);
   }
 
@@ -477,28 +539,46 @@ export class HistoryStore {
       this.pendingSaveTimeout = null;
     }
 
-    const payload = { ...this.inMemoryData };
-    this.isDirty = false;
+    const payload = { ...this.inMemoryData, visits: { ...this.inMemoryData.visits } };
+    const writeRevision = this.mutationRevision;
+    const indexMutations = this.pendingIndexMutations.splice(0);
 
-    this.writeQueue = this.writeQueue
-      .then(async () => {
+    this.writeQueue = this.writeQueue.catch(() => undefined).then(async () => {
+      let indexedCommit = false;
+      if (this.indexRepository && indexMutations.length) {
+        try {
+          this.indexRepository.apply(indexMutations, payload.lastUpdated);
+          indexedCommit = true;
+        } catch (error) {
+          console.warn('[HistoryStore] Indexed write failed; falling back to profile snapshot:', error instanceof Error ? error.message : 'unknown error');
+          this.indexRepository.close();
+          this.indexRepository = null;
+        }
+      }
+      try {
         if (this.persistence) {
           try {
             await this.persistence.write(this.profileContext.id, 'history', CURRENT_HISTORY_SCHEMA_VERSION, payload);
-            return;
-          } catch {
-            // Keep browsing available and preserve a recoverable profile JSON copy if Rust is offline.
+          } catch (error) {
+            console.warn('[HistoryStore] Rust SQLite history write failed; persisting the profile JSON copy:', error instanceof Error ? error.message : 'unknown error');
           }
         }
-        if (this.handle) await this.handle.write(payload);
-      })
-      .catch(() => {
+        if (!this.handle) throw new Error('Profile history fallback is unavailable.');
+        await this.handle.write(payload);
+      } catch (error) {
+        if (!indexedCommit) throw error;
+        console.warn('[HistoryStore] Indexed history committed; compatibility snapshot could not be refreshed:', error instanceof Error ? error.message : 'unknown error');
+      }
+      if (this.mutationRevision === writeRevision) this.isDirty = false;
+    }).catch((error) => {
+        this.pendingIndexMutations = [...indexMutations, ...this.pendingIndexMutations];
         historyDiagnostics.log({
           operation: 'record_visit',
           status: 'failed',
           profileId: this.profileContext.id,
           errorCategory: 'disk_write_failure',
         });
+        throw error;
       });
 
     await this.writeQueue;
@@ -512,6 +592,17 @@ export class HistoryStore {
   ): Promise<HistoryImportSummary> {
     if (this.isClosed) return { added: 0, merged: 0, ignored: 0, failed: 0 };
     const data = this.ensureInitialized();
+    const batchChecksum = createHash('sha256').update(JSON.stringify(items.map((item) => item && ({
+      url: item.url,
+      title: item.title,
+      visitCount: item.visitCount,
+      lastVisitTime: item.lastVisitTime,
+    })))).digest('hex');
+    if (data.importBatchReceipts?.includes(batchChecksum) || this.indexRepository?.hasImportReceipt(batchChecksum)) {
+      return { added: 0, merged: 0, ignored: items.length, failed: 0 };
+    }
+    const priorUrls = new Set(Object.keys(data.visits));
+    const mutationStart = this.pendingIndexMutations.length;
     let added = 0;
     let merged = 0;
     let ignored = 0;
@@ -573,12 +664,21 @@ export class HistoryStore {
         };
         added++;
       }
+      this.pendingIndexMutations.push({ kind: 'upsert', visit: { ...data.visits[canonical] } });
     }
 
-    if (added > 0 || merged > 0) {
+    if (added > 0 || merged > 0 || ignored > 0 || failed > 0) {
+      data.importBatchReceipts = [...new Set([...(data.importBatchReceipts ?? []), batchChecksum])].slice(-256);
+      this.pendingIndexMutations.push({ kind: 'import-receipt', checksum: batchChecksum });
       data.lastUpdated = Date.now();
-      this.isDirty = true;
-      this.pruneInternal(data, undefined, false);
+      this.markDirty();
+      this.pruneInternal(data, data.lastUpdated, true);
+      const retainedUrls = new Set(Object.keys(data.visits));
+      const newlyQueued = this.pendingIndexMutations.slice(mutationStart).filter((mutation) =>
+        mutation.kind !== 'upsert' || retainedUrls.has(mutation.visit.url),
+      );
+      this.pendingIndexMutations.splice(mutationStart, this.pendingIndexMutations.length - mutationStart, ...newlyQueued);
+      for (const url of priorUrls) if (!data.visits[url]) this.pendingIndexMutations.push({ kind: 'delete', url });
       await this.flush();
     }
 
@@ -592,16 +692,24 @@ export class HistoryStore {
     return { added, merged, ignored, failed };
   }
 
-  public close(): void {
-    this.isClosed = true;
+  public async close(): Promise<void> {
     if (this.pendingSaveTimeout) {
       clearTimeout(this.pendingSaveTimeout);
       this.pendingSaveTimeout = null;
     }
+    await this.flush();
+    this.isClosed = true;
+    this.indexRepository?.close();
+    this.indexRepository = null;
     if (this.handle) {
       this.handle.close();
       this.handle = null;
     }
+  }
+
+  private markDirty(): void {
+    this.isDirty = true;
+    this.mutationRevision += 1;
   }
 
   private backupLegacyStore(): void {

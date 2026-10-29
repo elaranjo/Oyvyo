@@ -3,7 +3,10 @@ import { createPreloadApi } from './preload_api.js';
 
 // Expose protected methods that allow the renderer process to use
 // the ipcRenderer without exposing the entire object
-contextBridge.exposeInMainWorld('electronBrowser', createPreloadApi(ipcRenderer));
+contextBridge.exposeInMainWorld(
+  'electronBrowser',
+  createPreloadApi(ipcRenderer, process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1'),
+);
 
 
 // Forward global modal shortcuts dispatched from main process

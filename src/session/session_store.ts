@@ -127,14 +127,27 @@ export class SessionStore {
       try {
         const stored = await this.persistence.read(this.profileContext.id, 'session');
         if (stored) {
-          selectedSnapshot = migrateSessionSnapshot(stored.data);
-          if (selectedSnapshot.profileId !== this.profileContext.id) throw new Error('SQLite session belongs to a different profile');
+          const primary = migrateSessionSnapshot(stored.data);
+          if (primary.profileId !== this.profileContext.id) throw new Error('SQLite session belongs to a different profile');
+          if (legacySnapshot && legacySnapshot.revision === primary.revision &&
+              legacySnapshot.timestamp === primary.timestamp && legacySnapshot.checksum !== primary.checksum) {
+            throw new Error('SESSION_SNAPSHOT_CONFLICT: matching revision has different contents');
+          }
+          selectedSnapshot = legacySnapshot && (
+            (legacySnapshot.revision ?? 0) > (primary.revision ?? 0) ||
+            (legacySnapshot.revision === primary.revision && legacySnapshot.timestamp >= primary.timestamp)
+          ) ? legacySnapshot : primary;
+          if (selectedSnapshot !== primary) {
+            await this.persistence.write(this.profileContext.id, 'session', CURRENT_SESSION_SCHEMA_VERSION, selectedSnapshot);
+          }
+          if (this.sessionHandle) await this.sessionHandle.write(selectedSnapshot);
         }
         else if (legacySnapshot) {
           this.backupLegacyStore(SESSION_STORE_KIND);
           await this.persistence.write(this.profileContext.id, 'session', CURRENT_SESSION_SCHEMA_VERSION, legacySnapshot);
         }
       } catch (error) {
+        if (error instanceof Error && error.message.startsWith('SESSION_SNAPSHOT_CONFLICT:')) throw error;
         console.warn('[SessionStore] Rust SQLite unavailable; using recoverable profile snapshot:', error instanceof Error ? error.message : 'unknown error');
       }
     }
@@ -204,10 +217,10 @@ export class SessionStore {
   }
 
   public async writeCleanShutdownMarker(): Promise<void> {
-    this.isUncleanShutdownDetected = false;
     const current = await this.getLatestSnapshot();
     if (current) {
       await this.saveSnapshot(current.windows, true);
+      this.isUncleanShutdownDetected = false;
     }
   }
 
@@ -261,6 +274,7 @@ export class SessionStore {
       schemaVersion: CURRENT_SESSION_SCHEMA_VERSION,
       profileId: this.profileContext.id,
       timestamp: Date.now(),
+      revision: (this.inMemorySnapshot?.revision ?? this.recoverableSnapshot?.revision ?? 0) + 1,
       windows: sanitizedWindows,
       cleanExit,
     };
@@ -269,8 +283,8 @@ export class SessionStore {
     // partially written snapshot cannot become the next recovery source.
     const validated = migrateSessionSnapshot(snapshot);
 
-    this.inMemorySnapshot = validated;
     await this.writeStore('session', CURRENT_SESSION_SCHEMA_VERSION, validated);
+    this.inMemorySnapshot = validated;
   }
 
   public async getLatestSnapshot(): Promise<SessionSnapshot | null> {
@@ -407,6 +421,9 @@ export class SessionStore {
     if (this.persistence) {
       try {
         await this.persistence.write(this.profileContext.id, kind, schemaVersion, data);
+        const handle = kind === 'session' ? this.sessionHandle : this.recentlyClosedHandle;
+        if (handle) await handle.write(data as any);
+        else throw new Error(`Profile ${kind} fallback is unavailable.`);
         return;
       } catch (error) {
         console.warn(`[SessionStore] Rust SQLite write failed for ${kind}; preserving profile JSON fallback:`, error instanceof Error ? error.message : 'unknown error');

@@ -8,6 +8,7 @@ import { createProfileContext } from '../profiles/schemas';
 import { SessionStore, registerSessionStoreManifests } from '../session/session_store';
 import { serializeWindowSnapshots } from '../session/session_serializer';
 import { SessionCoordinator } from '../session/session_coordinator';
+import { migrateSessionSnapshot } from '../session/types';
 
 describe('Session Serialization and Atomic Snapshots (Group 4)', () => {
   let tmpDir: string;
@@ -169,6 +170,181 @@ describe('Session Serialization and Atomic Snapshots (Group 4)', () => {
     expect((await reopened.getLatestSnapshot())?.windows[0].id).toBe('win-rust');
     expect(records.has('another-profile:session')).toBe(false);
     reopened.close();
+  });
+
+  it('migrates a legacy multi-window copy and recovers it across two restarts after primary corruption', async () => {
+    const legacyData = {
+      schemaVersion: 1,
+      profileId: profileContext1.id,
+      timestamp: Date.now(),
+      cleanExit: false,
+      windows: [
+        {
+          id: 'legacy-window-a',
+          activeTabIndex: 1,
+          tabs: [
+            { id: 'legacy-a1', url: 'https://one.example', title: 'One' },
+            { id: 'legacy-a2', url: 'https://two.example', title: 'Two' },
+          ],
+        },
+        {
+          id: 'legacy-window-b',
+          activeTabIndex: 0,
+          tabs: [{ id: 'legacy-b1', url: 'https://three.example', title: 'Three' }],
+        },
+      ],
+    };
+    const primaryPath = storageFactory.getStoreFilePath(profileContext1.id, 'browser-session');
+    fs.mkdirSync(path.dirname(primaryPath), { recursive: true });
+    fs.writeFileSync(primaryPath, JSON.stringify({
+      schemaVersion: 1,
+      kind: 'browser-session',
+      profileId: profileContext1.id,
+      updatedAt: new Date().toISOString(),
+      data: legacyData,
+    }));
+
+    const firstRestart = new SessionStore({ storageFactory, profileContext: profileContext1 });
+    await firstRestart.initialize();
+    const migrated = await firstRestart.getLatestSnapshot();
+    expect(migrated?.windows.map((window) => [window.id, window.tabs.length, window.activeTabIndex])).toEqual([
+      ['legacy-window-a', 2, 1],
+      ['legacy-window-b', 1, 0],
+    ]);
+    await firstRestart.close();
+    expect(fs.existsSync(`${primaryPath}.bak`)).toBe(true);
+    expect(JSON.parse(fs.readFileSync(`${primaryPath}.bak`, 'utf8')).data.schemaVersion).toBe(1);
+
+    fs.writeFileSync(primaryPath, '{corrupt primary');
+    const secondRestart = new SessionStore({ storageFactory, profileContext: profileContext1 });
+    await secondRestart.initialize();
+    const recovered = await secondRestart.getLatestSnapshot();
+    expect(recovered?.windows.map((window) => [window.id, window.tabs.map((tab) => tab.id), window.activeTabIndex])).toEqual([
+      ['legacy-window-a', ['legacy-a1', 'legacy-a2'], 1],
+      ['legacy-window-b', ['legacy-b1'], 0],
+    ]);
+    expect(recovered?.revision).toBe(migrated?.revision);
+    await secondRestart.close();
+
+    const thirdRestart = new SessionStore({ storageFactory, profileContext: profileContext1 });
+    await thirdRestart.initialize();
+    const stable = await thirdRestart.getLatestSnapshot();
+    expect(stable?.windows.map((window) => [window.id, window.tabs.length, window.activeTabIndex])).toEqual([
+      ['legacy-window-a', 2, 1],
+      ['legacy-window-b', 1, 0],
+    ]);
+    await thirdRestart.close();
+  });
+
+  it('recovers a newer JSON session snapshot when SQLite is stale', async () => {
+    const legacy = new SessionStore({ storageFactory, profileContext: profileContext1 });
+    await legacy.initialize();
+    await legacy.saveSnapshot([{ id: 'win-latest', tabs: [{ id: 'tab-latest', url: 'https://latest.example', title: 'Latest' }], activeTabIndex: 0 }]);
+    await legacy.saveSnapshot([{ id: 'win-latest', tabs: [{ id: 'tab-latest', url: 'https://latest.example', title: 'Latest' }], activeTabIndex: 0 }]);
+    const latest = await legacy.getLatestSnapshot();
+    expect(latest).not.toBeNull();
+    await legacy.close();
+
+    const latestWithoutChecksum = { ...latest! };
+    delete latestWithoutChecksum.checksum;
+    const records = new Map<string, { schemaVersion: number; data: any }>([[`${profileContext1.id}:session`, {
+      schemaVersion: 2,
+      data: { ...latestWithoutChecksum, revision: latest!.revision! - 1, timestamp: latest!.timestamp - 1, windows: [] },
+    }]]);
+    const persistence = {
+      read: async (profileId: string, kind: 'session' | 'recently_closed') => records.get(`${profileId}:${kind}`) ?? null,
+      write: async (profileId: string, kind: 'session' | 'recently_closed', schemaVersion: number, data: unknown) => {
+        records.set(`${profileId}:${kind}`, { schemaVersion, data });
+      },
+    };
+    const recovered = new SessionStore({ storageFactory, profileContext: profileContext1, persistence });
+    await recovered.initialize();
+    expect((await recovered.getLatestSnapshot())?.windows[0].id).toBe('win-latest');
+    expect(records.get(`${profileContext1.id}:session`)?.data.windows[0].tabs[0].url).toBe('https://latest.example/');
+    await recovered.close();
+  });
+
+  it('versions and checksums snapshots and rejects content changed after commit', async () => {
+    const store = new SessionStore({ storageFactory, profileContext: profileContext1 });
+    await store.initialize();
+    const windows = [{ id: 'win-checksum', tabs: [{ id: 'tab-checksum', url: 'https://checksum.example', title: 'Committed' }], activeTabIndex: 0 }];
+    await store.saveSnapshot(windows);
+    const first = await store.getLatestSnapshot();
+    await store.saveSnapshot(windows);
+    const second = await store.getLatestSnapshot();
+    expect(first?.revision).toBe(1);
+    expect(second?.revision).toBe(2);
+    expect(second?.checksum).toMatch(/^[a-f0-9]{64}$/);
+    const tampered = { ...second!, windows: [{ ...second!.windows[0], tabs: [] }] };
+    expect(() => migrateSessionSnapshot(tampered)).toThrow(/checksum/i);
+    await store.close();
+  });
+
+  it('fails visibly when primary and fallback have conflicting contents at the same revision', async () => {
+    const legacy = new SessionStore({ storageFactory, profileContext: profileContext1 });
+    await legacy.initialize();
+    await legacy.saveSnapshot([{ id: 'win-source', tabs: [{ id: 'tab-source', url: 'https://source.example', title: 'Source' }], activeTabIndex: 0 }]);
+    const source = await legacy.getLatestSnapshot();
+    await legacy.close();
+    const conflict = migrateSessionSnapshot({
+      ...source!,
+      checksum: undefined,
+      windows: [{ id: 'win-conflict', tabs: [{ id: 'tab-conflict', url: 'https://conflict.example', title: 'Conflict' }], activeTabIndex: 0 }],
+    });
+    const persistence = {
+      read: async (_profileId: string, kind: 'session' | 'recently_closed') => kind === 'session'
+        ? { schemaVersion: 2, data: conflict }
+        : null,
+      write: async () => undefined,
+    };
+    const recovered = new SessionStore({ storageFactory, profileContext: profileContext1, persistence });
+    await expect(recovered.initialize()).rejects.toThrow('SESSION_SNAPSHOT_CONFLICT');
+    recovered.close();
+  });
+
+  it('keeps a session recoverable when the primary snapshot write fails', async () => {
+    const records = new Map<string, { schemaVersion: number; data: unknown }>();
+    let failNextWrite = false;
+    const persistence = {
+      read: async (profileId: string, kind: 'session' | 'recently_closed') => records.get(`${profileId}:${kind}`) ?? null,
+      write: async (profileId: string, kind: 'session' | 'recently_closed', schemaVersion: number, data: unknown) => {
+        if (failNextWrite) {
+          failNextWrite = false;
+          throw new Error('injected primary write failure');
+        }
+        records.set(`${profileId}:${kind}`, { schemaVersion, data });
+      },
+    };
+    const firstRun = new SessionStore({ storageFactory, profileContext: profileContext1, persistence });
+    await firstRun.initialize();
+    failNextWrite = true;
+    await firstRun.saveSnapshot([{ id: 'win-fallback', tabs: [{ id: 'tab-fallback', url: 'https://fallback.example', title: 'Fallback' }], activeTabIndex: 0 }]);
+    await firstRun.close();
+
+    const nextRun = new SessionStore({ storageFactory, profileContext: profileContext1, persistence });
+    await nextRun.initialize();
+    expect((await nextRun.getLatestSnapshot())?.windows[0].id).toBe('win-fallback');
+    expect(records.get(`${profileContext1.id}:session`)).toMatchObject({ data: { windows: [{ id: 'win-fallback' }] } });
+    await nextRun.close();
+  });
+
+  it('ignores an interrupted temporary snapshot and recovers the last committed revision', async () => {
+    const firstRun = new SessionStore({ storageFactory, profileContext: profileContext1 });
+    await firstRun.initialize();
+    await firstRun.saveSnapshot([{ id: 'win-committed', tabs: [{ id: 'tab-committed', url: 'https://committed.example', title: 'Committed' }], activeTabIndex: 0 }]);
+    const committed = await firstRun.getLatestSnapshot();
+    await firstRun.close();
+
+    const primaryPath = storageFactory.getStoreFilePath(profileContext1.id, 'browser-session');
+    fs.writeFileSync(`${primaryPath}.interrupted.tmp`, '{"schemaVersion":2,"data":', 'utf8');
+
+    const afterCrash = new SessionStore({ storageFactory, profileContext: profileContext1 });
+    await afterCrash.initialize();
+    const recovered = await afterCrash.getLatestSnapshot();
+    expect(recovered?.revision).toBe(committed?.revision);
+    expect(recovered?.checksum).toBe(committed?.checksum);
+    expect(recovered?.windows[0].tabs[0].url).toBe('https://committed.example/');
+    await afterCrash.close();
   });
 
   it('4.4: Manages recently-closed tabs with FIFO eviction at max capacity and exclusions', async () => {

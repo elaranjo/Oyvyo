@@ -1,8 +1,8 @@
-/* eslint-disable @typescript-eslint/no-var-requires */
 // Exercise Electron's native BrowserWindow/WebContentsView lifecycle without
 // opening external pages or touching the user's profile.
-const { app, BrowserWindow, WebContentsView, session } = require('electron');
+const { app, BrowserWindow, WebContentsView, session, dialog } = require('electron');
 const assert = require('node:assert/strict');
+const { once } = require('node:events');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -47,30 +47,41 @@ async function run() {
   await view.webContents.executeJavaScript("window.open('https://example.test/popup'); true");
   assert.equal(popupUrl, 'https://example.test/popup');
 
-  let unloadPrevented = false;
-  const unloadObserved = new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error('Timed out waiting for will-prevent-unload')), 5000);
-    view.webContents.once('will-prevent-unload', (event) => {
-      unloadPrevented = true;
-      event.preventDefault();
-      clearTimeout(timeout);
-      resolve();
+  const nativeDialog = dialog.showMessageBoxSync;
+  let selectedAction = 0;
+  const unloadDecisions = [];
+  dialog.showMessageBoxSync = () => selectedAction;
+  view.webContents.on('will-prevent-unload', (event) => {
+    const choice = dialog.showMessageBoxSync(window, {
+      type: 'warning', buttons: ['Stay', 'Leave'], defaultId: 0, cancelId: 0,
     });
+    unloadDecisions.push(choice === 1 ? 'leave' : 'stay');
+    if (choice === 1) event.preventDefault();
   });
   await view.webContents.executeJavaScript("window.onbeforeunload = event => { event.returnValue = 'Unsaved changes'; return 'Unsaved changes'; }; true");
   assert.equal(await view.webContents.executeJavaScript('typeof window.onbeforeunload'), 'function');
+  const stayObserved = once(view.webContents, 'will-prevent-unload');
+  selectedAction = 0;
   view.webContents.close({ waitForBeforeUnload: true });
-  await unloadObserved;
-  assert.equal(unloadPrevented, true);
+  await stayObserved;
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  assert.equal(view.webContents.isDestroyed(), false, 'Stay must keep the dirty page alive.');
+  const destroyedObserved = once(view.webContents, 'destroyed');
+  selectedAction = 1;
+  view.webContents.close({ waitForBeforeUnload: true });
+  const destroyedBeforeCloseReturned = view.webContents.isDestroyed();
+  await destroyedObserved;
+  assert.deepEqual(unloadDecisions, ['stay', 'leave']);
+  dialog.showMessageBoxSync = nativeDialog;
 
-  window.contentView.removeChildView(view);
   window.destroy();
   console.log(JSON.stringify({
     status: 'passed',
     electron: process.versions.electron,
     chromium: process.versions.chrome,
     node: process.versions.node,
-    browserApis: ['BrowserWindow', 'WebContentsView', 'sandboxed partition session', 'popup denial', 'beforeunload'],
+    browserApis: ['BrowserWindow', 'WebContentsView', 'sandboxed partition session', 'popup denial', 'beforeunload stay/leave'],
+    beforeUnloadDestroyDecision: destroyedBeforeCloseReturned ? 'synchronous' : 'asynchronous event observed',
   }, null, 2));
 }
 

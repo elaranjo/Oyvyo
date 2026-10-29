@@ -92,6 +92,26 @@ describe('Profile Foundation - WindowContextRegistry (Tasks 2.1 & 2.2)', () => {
     expect(reg.getAllBrowserWindows()).toEqual([win1, win2]);
   });
 
+  it('tracks monotonic per-window lifecycle revisions without crossing profile owners', () => {
+    const reg = new WindowContextRegistry();
+    const win1 = makeMockWindow(103);
+    const win2 = makeMockWindow(104);
+    reg.bindWindow(win1, context1);
+    reg.bindWindow(win2, context2);
+
+    expect(reg.getWindowLifecycle(win1)).toMatchObject({ ownerProfileId: context1.id, partition: context1.partition, state: 'opening', revision: 1 });
+    expect(reg.getWindowLifecycle(win2)).toMatchObject({ ownerProfileId: context2.id, partition: context2.partition, state: 'opening', revision: 1 });
+    expect(reg.activateWindow(win1, context1)).toBe(true);
+    expect(reg.beginWindowClose(win1)).toBe(true);
+    expect(reg.getWindowLifecycle(win1)).toMatchObject({ state: 'closing', revision: 3 });
+    expect(reg.cancelWindowClose(win1)).toBe(true);
+    expect(reg.getWindowLifecycle(win1)).toMatchObject({ state: 'active', revision: 4 });
+
+    reg.unbindWindow(win1);
+    expect(reg.getWindowLifecycle(win1)).toMatchObject({ state: 'closed', revision: 5 });
+    expect(reg.getWindowLifecycle(win2)).toMatchObject({ ownerProfileId: context2.id, state: 'opening', revision: 1 });
+  });
+
   it('returns each registered shell once and excludes destroyed or unowned windows', () => {
     const reg = new WindowContextRegistry();
     const win1 = makeMockWindow(111);

@@ -239,6 +239,24 @@ body {
   -webkit-app-region: no-drag;
 }
 
+.private-window-indicator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: var(--space-2) var(--space-3) 0;
+  padding: 7px var(--space-3);
+  border: 1px solid rgba(139, 92, 246, 0.28);
+  border-radius: 8px;
+  background: rgba(139, 92, 246, 0.1);
+  color: #6d28d9;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+[data-theme="dark"] .private-window-indicator {
+  color: #c4b5fd;
+}
+
 .traffic-lights-spacer {
   width: 72px;
   height: 100%;

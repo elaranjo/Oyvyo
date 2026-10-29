@@ -116,6 +116,7 @@ export const App: React.FC = () => {
   const [sitePermissionPrompts, setSitePermissionPrompts] = useState<SitePermissionPromptData[]>([]);
 
   const isMac = window.electronBrowser?.isMac ?? (typeof navigator !== 'undefined' && navigator.platform.toUpperCase().indexOf('MAC') >= 0);
+  const isPrivateWindow = Boolean(currentProfile?.partition?.startsWith('private:'));
   const commandText = (key: Parameters<typeof translateForLocale>[1]) => translateForLocale(settings.language, key);
   const commandLabels: Record<CommandActionId, string> = {
     'agent-panel': commandText('command.agentPanel'),
@@ -703,6 +704,13 @@ export const App: React.FC = () => {
               </svg>
             </button>
           </div>
+
+          {isPrivateWindow && (
+            <div className="private-window-indicator" data-testid="private-window-indicator" role="status">
+              <span aria-hidden="true">◉</span>
+              <span>{commandText('privacy.privateWindow')}</span>
+            </div>
+          )}
 
           {/* Command Bar Pill (⌘T) */}
           <button type="button" className="command-pill" onClick={openCommandBar} aria-label={commandText('command.open')}>

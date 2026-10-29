@@ -121,6 +121,102 @@ describe('History and Session Persistence Foundation (Group 1)', () => {
     reopened.close();
   });
 
+  it('reconciles the newer profile JSON history over a stale SQLite copy', async () => {
+    const legacy = new HistoryStore({ storageFactory, profileContext: profileContext1 });
+    await legacy.initialize();
+    await legacy.recordVisit({ url: 'https://fallback-newer.example', timestamp: 1_700_000_000_000 });
+    await legacy.flush();
+    const fallbackData = legacy.query();
+    const legacyPath = storageFactory.getStoreFilePath(profileContext1.id, 'browser-history');
+    const fallbackRaw = JSON.parse(fs.readFileSync(legacyPath, 'utf8')).data;
+    await legacy.close();
+
+    const records = new Map<string, { schemaVersion: number; data: any }>([[profileContext1.id, {
+      schemaVersion: 1,
+      data: {
+        ...fallbackRaw,
+        lastUpdated: fallbackRaw.lastUpdated - 1,
+        visits: {},
+      },
+    }]]);
+    const recovered = new HistoryStore({
+      storageFactory,
+      profileContext: profileContext1,
+      persistence: {
+        read: async (profileId) => records.get(profileId) ?? null,
+        write: async (profileId, _kind, schemaVersion, data) => { records.set(profileId, { schemaVersion, data }); },
+      },
+    });
+    await recovered.initialize();
+    expect(recovered.query().items.map((item) => item.url)).toEqual(['https://fallback-newer.example/']);
+    expect((records.get(profileContext1.id)?.data as any).visits).toEqual(fallbackRaw.visits);
+    expect(fallbackData.totalCount).toBe(1);
+    await recovered.close();
+  });
+
+  it('recovers the JSON copy after a primary write fails and reconciles it on next startup', async () => {
+    const records = new Map<string, { schemaVersion: number; data: any }>();
+    let failNextWrite = false;
+    const persistence = {
+      read: async (profileId: string) => records.get(profileId) ?? null,
+      write: async (profileId: string, _kind: 'history', schemaVersion: number, data: unknown) => {
+        if (failNextWrite) {
+          failNextWrite = false;
+          throw new Error('injected primary write failure');
+        }
+        records.set(profileId, { schemaVersion, data });
+      },
+    };
+    const firstRun = new HistoryStore({ storageFactory, profileContext: profileContext1, persistence });
+    await firstRun.initialize();
+    await firstRun.recordVisit({ url: 'https://fallback-recovery.example', title: 'Must survive' });
+    failNextWrite = true;
+    await firstRun.flush();
+    expect(firstRun.query().totalCount).toBe(1);
+    await firstRun.close();
+
+    const nextRun = new HistoryStore({ storageFactory, profileContext: profileContext1, persistence });
+    await nextRun.initialize();
+    expect(nextRun.query().items[0].url).toBe('https://fallback-recovery.example/');
+    expect((records.get(profileContext1.id)?.data.visits ?? {})['https://fallback-recovery.example/']).toBeDefined();
+    await nextRun.close();
+  });
+
+  it('does not clear dirty state when a newer visit arrives during an in-flight flush', async () => {
+    const records = new Map<string, { schemaVersion: number; data: any }>();
+    let blockNextWrite = false;
+    let signalStarted!: () => void;
+    let releaseWrite!: () => void;
+    const writeStarted = new Promise<void>((resolve) => { signalStarted = resolve; });
+    const writeGate = new Promise<void>((resolve) => { releaseWrite = resolve; });
+    const store = new HistoryStore({
+      storageFactory,
+      profileContext: profileContext1,
+      persistence: {
+        read: async (profileId) => records.get(profileId) ?? null,
+        write: async (profileId, _kind, schemaVersion, data) => {
+          if (blockNextWrite) {
+            blockNextWrite = false;
+            signalStarted();
+            await writeGate;
+          }
+          records.set(profileId, { schemaVersion, data });
+        },
+      },
+    });
+    await store.initialize();
+    blockNextWrite = true;
+    await store.recordVisit({ url: 'https://first-flush.example' });
+    const firstFlush = store.flush();
+    await writeStarted;
+    await store.recordVisit({ url: 'https://arrived-during-flush.example' });
+    const secondFlush = store.flush();
+    releaseWrite();
+    await Promise.all([firstFlush, secondFlush]);
+    expect(Object.keys(records.get(profileContext1.id)?.data.visits ?? {})).toHaveLength(2);
+    await store.close();
+  });
+
   it('1.4: Canonicalizes URLs and strips sensitive query parameters, userinfo, and fragments', () => {
     // 1. Userinfo
     const urlWithAuth = 'https://admin:secret123@example.com/dashboard';

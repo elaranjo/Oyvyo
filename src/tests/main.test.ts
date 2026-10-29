@@ -23,14 +23,15 @@ const {
   mockProfileSession,
 } = vi.hoisted(() => {
   function createMockWebContents() {
+    const listeners = new Map<string, (...args: any[]) => void>();
     return {
       send: vi.fn(),
       setWindowOpenHandler: vi.fn(),
       loadURL: vi.fn(async () => undefined),
       setBounds: vi.fn(),
       isDestroyed: vi.fn(() => false),
-      close: vi.fn(),
-      on: vi.fn(),
+      close: vi.fn(() => listeners.get('destroyed')?.()),
+      on: vi.fn((event: string, listener: (...args: any[]) => void) => { listeners.set(event, listener); }),
       canGoBack: vi.fn(() => false),
       canGoForward: vi.fn(() => false),
       goBack: vi.fn(),

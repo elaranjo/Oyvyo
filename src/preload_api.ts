@@ -1,7 +1,7 @@
 type IpcRendererApi = Pick<Electron.IpcRenderer, 'invoke' | 'on' | 'removeListener'>;
 
-export function createPreloadApi(ipcRenderer: IpcRendererApi) {
-  return {
+export function createPreloadApi(ipcRenderer: IpcRendererApi, allowSmokeDiagnostics = false) {
+  const api = {
   // Browser control (active tab)
   navigate: (url: string) => ipcRenderer.invoke('browser-navigate', url),
   goBack: () => ipcRenderer.invoke('browser-go-back'),
@@ -351,4 +351,10 @@ export function createPreloadApi(ipcRenderer: IpcRendererApi) {
   platform: process.platform,
   isMac: process.platform === 'darwin',
   };
+  if (allowSmokeDiagnostics) {
+    Object.assign(api, {
+      smokeCrashTab: (tabId: string) => ipcRenderer.invoke('smoke:crash-tab', tabId),
+    });
+  }
+  return api;
 }

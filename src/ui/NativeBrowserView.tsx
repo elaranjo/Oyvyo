@@ -653,6 +653,24 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
         <div className="browser-view__overlay-message">
           {t('browser.overlayMessage')}
         </div>
+        {activeTab?.rendererState && (
+          <section
+            role="alert"
+            aria-live="assertive"
+            style={{
+              position: 'absolute', inset: 0, zIndex: 20, display: 'flex',
+              alignItems: 'center', justifyContent: 'center', flexDirection: 'column',
+              gap: 12, padding: 24, background: 'rgba(248, 250, 252, 0.97)', color: '#172033',
+            }}
+          >
+            <h2>{activeTab.rendererState === 'crashed' ? t('browser.rendererCrashed') : t('browser.rendererUnresponsive')}</h2>
+            <p>{t('browser.rendererRecoveryHint')}</p>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" onClick={() => void handleRefresh()}>{t('browser.reloadTab')}</button>
+              <button type="button" onClick={() => void window.electronBrowser?.closeTab(activeTab.id)}>{t('browser.closeTab')}</button>
+            </div>
+          </section>
+        )}
       </div>
 
       {historyMenu && historyMenu.open && (

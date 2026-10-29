@@ -1,3 +1,5 @@
+import { createHash } from 'crypto';
+
 export const SESSION_STORE_KIND = 'browser-session';
 export const RECENTLY_CLOSED_STORE_KIND = 'browser-recently-closed';
 export const CURRENT_SESSION_SCHEMA_VERSION = 2;
@@ -42,8 +44,16 @@ export interface SessionSnapshot {
   schemaVersion: number;
   profileId: string;
   timestamp: number;
+  revision?: number;
+  checksum?: string;
   windows: SerializableWindow[];
   cleanExit?: boolean;
+}
+
+export function computeSessionSnapshotChecksum(snapshot: Omit<SessionSnapshot, 'checksum'> | SessionSnapshot): string {
+  const payload = { ...snapshot } as SessionSnapshot;
+  delete payload.checksum;
+  return createHash('sha256').update(JSON.stringify(payload)).digest('hex');
 }
 
 export interface ClosedTabRecord {
@@ -175,13 +185,24 @@ export function validateSessionSnapshot(data: unknown): SessionSnapshot {
     throw new Error('SessionSnapshot windows must be an array.');
   }
 
-  return {
+  const validated: SessionSnapshot = {
     schemaVersion: s.schemaVersion,
     profileId: s.profileId.trim(),
     timestamp: s.timestamp,
+    revision: s.revision,
+    checksum: s.checksum,
     windows: s.windows.map(validateSerializableWindow),
     cleanExit: s.cleanExit !== undefined ? Boolean(s.cleanExit) : undefined,
   };
+  if (validated.revision !== undefined && (!Number.isSafeInteger(validated.revision) || validated.revision < 1)) {
+    throw new Error('SessionSnapshot revision must be a positive safe integer.');
+  }
+  if (validated.checksum !== undefined) {
+    if (!/^[a-f0-9]{64}$/.test(validated.checksum) || computeSessionSnapshotChecksum(validated) !== validated.checksum) {
+      throw new Error('SessionSnapshot checksum does not match its contents.');
+    }
+  }
+  return validated;
 }
 
 export function validateClosedTabRecord(data: unknown): ClosedTabRecord {
@@ -258,9 +279,11 @@ export function validateRecentlyClosedData(data: unknown): RecentlyClosedData {
 /** Migrates v1 records without trusting runtime-only fields or private data. */
 export function migrateSessionSnapshot(data: unknown): SessionSnapshot {
   const validated = validateSessionSnapshot(data);
-  return {
+  const migrated: SessionSnapshot = {
     ...validated,
     schemaVersion: CURRENT_SESSION_SCHEMA_VERSION,
+    revision: validated.revision ?? 1,
+    checksum: undefined,
     windows: validated.windows.map((window) => ({
       ...window,
       groups: window.groups ?? [],
@@ -269,4 +292,5 @@ export function migrateSessionSnapshot(data: unknown): SessionSnapshot {
       tabs: window.tabs.map((tab) => ({ ...tab, pinned: Boolean(tab.pinned), muted: Boolean(tab.muted), groupId: tab.groupId })),
     })),
   };
+  return { ...migrated, checksum: computeSessionSnapshotChecksum(migrated) };
 }

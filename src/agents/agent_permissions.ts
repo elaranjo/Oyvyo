@@ -220,7 +220,7 @@ export function evaluatePermission(
 }
 
 export class PermissionManager {
-  private readonly pending = new Map<string, { resolve: (approved: boolean) => void; timer: ReturnType<typeof setTimeout>; signal?: AbortSignal; abort?: () => void }>();
+  private readonly pending = new Map<string, { resolve: (approved: boolean) => void; timer: ReturnType<typeof setTimeout>; request: PermissionRequest; signal?: AbortSignal; abort?: () => void }>();
   private readonly timeoutMs: number;
   private onRequest?: (request: PermissionRequest) => void;
   private onSettled?: (id: string, approved: boolean, reason?: string) => void;
@@ -259,8 +259,8 @@ export class PermissionManager {
     if (!this.onRequest) return Promise.resolve(false);
     return new Promise((resolve) => {
       const timer = setTimeout(() => this.resolve(id, false, 'A autorização expirou.'), this.timeoutMs);
-      const pending: { resolve: (approved: boolean) => void; timer: ReturnType<typeof setTimeout>; signal?: AbortSignal; abort?: () => void } = {
-        resolve, timer, signal: metadata.signal,
+      const pending: { resolve: (approved: boolean) => void; timer: ReturnType<typeof setTimeout>; request: PermissionRequest; signal?: AbortSignal; abort?: () => void } = {
+        resolve, timer, request, signal: metadata.signal,
       };
       if (metadata.signal) {
         pending.abort = () => this.resolve(id, false,
@@ -285,7 +285,17 @@ export class PermissionManager {
   }
 
   public cancelAll(): void {
+    this.cancelMatching(() => true);
+  }
+
+  public cancelForTabs(tabIds: Iterable<string>): void {
+    const owners = new Set(tabIds);
+    this.cancelMatching((request) => Boolean(request.tabId && owners.has(request.tabId)));
+  }
+
+  private cancelMatching(matches: (request: PermissionRequest) => boolean): void {
     for (const [id, pending] of this.pending) {
+      if (!matches(pending.request)) continue;
       clearTimeout(pending.timer);
       if (pending.signal && pending.abort) pending.signal.removeEventListener('abort', pending.abort);
       this.pending.delete(id);

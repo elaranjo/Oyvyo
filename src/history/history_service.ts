@@ -201,14 +201,12 @@ export class HistoryService {
     return await store.importBatch(items);
   }
 
-  public closeAll(): void {
-    for (const store of this.stores.values()) {
-      store.close();
-    }
+  public async closeAll(): Promise<void> {
+    await Promise.all([...this.stores.values()].map((store) => store.close()));
     this.stores.clear();
   }
 
-  public close(): void {
-    this.closeAll();
+  public async close(): Promise<void> {
+    await this.closeAll();
   }
 }

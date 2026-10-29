@@ -41,7 +41,7 @@ describe('Idempotent Browser Import (Group 6)', () => {
   });
 
   it('6.1 & 6.2: Imports Chromium and Unix timestamp fixtures with deduplication and metrics', async () => {
-    const store = new HistoryStore({ storageFactory, profileContext: profileContext1 });
+    const store = new HistoryStore({ storageFactory, profileContext: profileContext1, retentionConfig: { maxDays: 2_000 } });
     await store.initialize();
 
     // Chromium timestamp for 2024-01-01 00:00:00 UTC = 13348550400000000 microseconds
@@ -83,11 +83,11 @@ describe('Idempotent Browser Import (Group 6)', () => {
     expect(summary1.ignored).toBe(2);
     expect(summary1.failed).toBe(0);
 
-    // Second batch import (idempotency / merge check)
+    // Replaying a completed batch is a no-op, including after its first durable import.
     const summary2 = await store.importBatch(importedEntries);
     expect(summary2.added).toBe(0);
-    expect(summary2.merged).toBe(2);
-    expect(summary2.ignored).toBe(2);
+    expect(summary2.merged).toBe(0);
+    expect(summary2.ignored).toBe(4);
     expect(summary2.failed).toBe(0);
 
     // Query store and verify totals
@@ -96,10 +96,14 @@ describe('Idempotent Browser Import (Group 6)', () => {
 
     const mdn = queryRes.items.find((i) => i.url.includes('developer.mozilla.org'));
     expect(mdn).toBeDefined();
-    // merged visitCount: 5 + 5 = 10
-    expect(mdn?.visitCount).toBe(10);
+    expect(mdn?.visitCount).toBe(5);
 
-    store.close();
+    await store.close();
+    const reopened = new HistoryStore({ storageFactory, profileContext: profileContext1, retentionConfig: { maxDays: 2_000 } });
+    await reopened.initialize();
+    expect(await reopened.importBatch(importedEntries)).toMatchObject({ added: 0, merged: 0 });
+    expect(reopened.query().totalCount).toBe(2);
+    await reopened.close();
   });
 
   it('6.3: Partial-failure isolation keeps valid entries intact', async () => {

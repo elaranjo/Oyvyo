@@ -1,6 +1,6 @@
 ## Purpose
 
-Garante a importação real de bookmarks Firefox/Safari e histórico Chromium, que hoje retornam vazio ou nunca são populados.
+Define os contratos para detectar e importar favoritos Firefox/Safari, histórico Chromium e formatos compatíveis, apresentando o resultado e preservando o perfil de origem. A existência de leitores no código não significa que o fluxo de interface e o pacote instalado estejam aceitos.
 
 ## Requirements
 

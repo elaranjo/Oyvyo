@@ -33,6 +33,7 @@ export class SessionCoordinator implements SessionRestoreProvider {
   private stores = new Map<string, SessionStore>();
   private profileContexts = new Map<string, ProfileContext>();
   private debouncedSaveTimers = new Map<string, NodeJS.Timeout>();
+  private pendingSaveOperations = new Map<string, () => Promise<void>>();
 
   constructor(options: SessionCoordinatorOptions) {
     this.storageFactory = options.storageFactory;
@@ -84,48 +85,49 @@ export class SessionCoordinator implements SessionRestoreProvider {
    */
   public notifyTabsChanged(context: ProfileContext, windows: WindowInput[]): void {
     this.profileContexts.set(context.id, context);
-    const existing = this.debouncedSaveTimers.get(context.id);
-    if (existing) {
-      clearTimeout(existing);
-    }
-
-    const timer = setTimeout(async () => {
-      this.debouncedSaveTimers.delete(context.id);
-      try {
-        const store = await this.getStoreForProfile(context);
-        const serialized = serializeSessionWindows(windows);
-        await store.saveSnapshot(serialized, false);
-      } catch (err) {
-        console.warn(`[SessionCoordinator] Failed to save session snapshot for profile ${context.id}:`, err);
-      }
-    }, this.debounceMs);
-
-    this.debouncedSaveTimers.set(context.id, timer);
+    this.scheduleSave(context.id, async () => {
+      const store = await this.getStoreForProfile(context);
+      await store.saveSnapshot(serializeSessionWindows(windows), false);
+    });
   }
 
   /**
    * Triggered by dirty events when windows can be pulled from registered windowProvider.
    */
   public notifySessionChanged(profileId: string): void {
+    this.scheduleSave(profileId, async () => {
+      if (!this.windowProvider) return;
+      const windows = await this.windowProvider(profileId);
+      const store = await this.getStoreForProfile(profileId);
+      await store.saveSnapshot(serializeSessionWindows(windows), false);
+    });
+  }
+
+  private scheduleSave(profileId: string, operation: () => Promise<void>): void {
+    this.pendingSaveOperations.set(profileId, operation);
     const existing = this.debouncedSaveTimers.get(profileId);
-    if (existing) {
-      clearTimeout(existing);
-    }
-
-    const timer = setTimeout(async () => {
-      this.debouncedSaveTimers.delete(profileId);
-      try {
-        if (!this.windowProvider) return;
-        const windows = await this.windowProvider(profileId);
-        const store = await this.getStoreForProfile(profileId);
-        const serialized = serializeSessionWindows(windows);
-        await store.saveSnapshot(serialized, false);
-      } catch (err) {
-        console.warn(`[SessionCoordinator] Failed to save debounced snapshot for profile ${profileId}:`, err);
-      }
-    }, this.debounceMs);
-
+    if (existing) clearTimeout(existing);
+    const timer = setTimeout(() => { void this.flushProfileSave(profileId).catch(() => undefined); }, this.debounceMs);
     this.debouncedSaveTimers.set(profileId, timer);
+  }
+
+  private async flushProfileSave(profileId: string): Promise<void> {
+    const timer = this.debouncedSaveTimers.get(profileId);
+    if (timer) clearTimeout(timer);
+    this.debouncedSaveTimers.delete(profileId);
+    const operation = this.pendingSaveOperations.get(profileId);
+    if (!operation) return;
+    this.pendingSaveOperations.delete(profileId);
+    try {
+      await operation();
+    } catch (err) {
+      console.warn(`[SessionCoordinator] Failed to save debounced snapshot for profile ${profileId}:`, err);
+      throw err;
+    }
+  }
+
+  public async flushPendingSaves(): Promise<void> {
+    await Promise.all([...this.pendingSaveOperations.keys()].map((profileId) => this.flushProfileSave(profileId)));
   }
 
   /**
@@ -137,6 +139,7 @@ export class SessionCoordinator implements SessionRestoreProvider {
       clearTimeout(existing);
       this.debouncedSaveTimers.delete(context.id);
     }
+    this.pendingSaveOperations.delete(context.id);
 
     try {
       const store = await this.getStoreForProfile(context);
@@ -144,6 +147,27 @@ export class SessionCoordinator implements SessionRestoreProvider {
       await store.saveSnapshot(serialized, true);
     } catch (err) {
       console.warn(`[SessionCoordinator] Failed to write clean shutdown snapshot for ${context.id}:`, err);
+      throw err;
+    }
+  }
+
+  public async saveSnapshotNow(context: ProfileContext, windows: WindowInput[]): Promise<void> {
+    this.profileContexts.set(context.id, context);
+    const timer = this.debouncedSaveTimers.get(context.id);
+    if (timer) clearTimeout(timer);
+    this.debouncedSaveTimers.delete(context.id);
+    this.pendingSaveOperations.delete(context.id);
+    const store = await this.getStoreForProfile(context);
+    await store.saveSnapshot(serializeSessionWindows(windows), false);
+  }
+
+  public async markAllProfilesClean(): Promise<void> {
+    for (const [profileId, context] of this.profileContexts) {
+      if (context.partition.startsWith('private:')) continue;
+      const store = await this.getStoreForProfile(context);
+      const snapshot = await store.getLatestSnapshot();
+      if (snapshot) await store.saveSnapshot(snapshot.windows, true);
+      this.profileContexts.set(profileId, context);
     }
   }
 
@@ -288,18 +312,20 @@ export class SessionCoordinator implements SessionRestoreProvider {
     return store.getRecentlyClosedTabs();
   }
 
-  public closeAll(): void {
+  public async closeAll(): Promise<void> {
+    await this.flushPendingSaves();
     for (const timer of this.debouncedSaveTimers.values()) {
       clearTimeout(timer);
     }
     this.debouncedSaveTimers.clear();
+    this.pendingSaveOperations.clear();
     for (const store of this.stores.values()) {
       store.close();
     }
     this.stores.clear();
   }
 
-  public close(): void {
-    this.closeAll();
+  public async close(): Promise<void> {
+    await this.closeAll();
   }
 }

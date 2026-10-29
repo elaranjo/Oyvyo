@@ -1,4 +1,4 @@
-import { WebContentsView, session, type Session } from 'electron';
+import { app, WebContentsView, dialog, session, type Session } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { t } from '../i18n/i18n';
 import { settingsCache } from './settings';
@@ -88,6 +88,8 @@ export interface BrowserTab {
   beforeUnloadPending?: boolean;
   /** One-shot acknowledgement for an explicit close confirmation. */
   beforeUnloadAllowOnce?: boolean;
+  /** A native beforeunload decision is currently being shown. */
+  beforeUnloadPromptPending?: boolean;
   closing?: boolean;
   pendingNativeMute?: boolean;
   messages: ChatMessage[];
@@ -98,6 +100,7 @@ export interface BrowserTab {
   attemptedUrl?: string;
   pendingUrl?: string;
   errorCategory?: ErrorCategory;
+  rendererState?: 'unresponsive' | 'crashed';
   previewDataUrl?: string;
 }
 
@@ -337,12 +340,21 @@ function sendTabOperationError(tabId: string, details: Record<string, unknown>):
 
 const browserTabs: Map<string, BrowserTab> = new Map();
 let activeTabId: string | null = null;
+const pendingCloseFinalizers = new Map<string, () => void>();
+interface PendingCloseWaiter {
+  resolve: (closed: boolean) => void;
+}
+const pendingCloseWaiters = new Map<string, Set<PendingCloseWaiter>>();
 let currentPanelWidth = 0;
 const panelWidthByWindow = new Map<string, number>();
 const lastPublishedDomainSnapshots = new Map<string, TabDomainSnapshot>();
 export const tabDomain = new TabDomain();
 const tabCdpCoordinator = new TabCdpCoordinator();
 const beforeUnloadCoordinator = new BeforeUnloadCoordinator();
+const smokeBeforeUnloadChoices = process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1'
+  ? (process.env.OYVYO_BROWSER_SMOKE_BEFOREUNLOAD_CHOICES ?? '').split(',').map((choice) => choice.trim()).filter(Boolean)
+  : [];
+let smokeBeforeUnloadChoiceIndex = 0;
 
 export function waitForTabCdpIdle(): Promise<void> {
   return tabCdpCoordinator.whenIdle();
@@ -759,6 +771,7 @@ export function notifyTabsList(): void {
         title: t.title,
         favicon: t.favicon,
         isLoading: t.isLoading,
+        rendererState: t.rendererState,
         isPinned: Boolean(t.isPinned),
         groupId: t.groupId,
         muted: Boolean(t.muted),
@@ -1803,6 +1816,7 @@ export function createTab(
   // Listen for loading events
   view.webContents.on('did-start-loading', () => {
     tab.isLoading = true;
+    tab.rendererState = undefined;
     syncTabDomain(tab);
     updateTabSnapshot(tab);
     const win = targetWindow;
@@ -1851,32 +1865,99 @@ export function createTab(
     }
   });
 
-  // Pages may veto a close through `beforeunload`.  Keep that state on the
-  // tab runtime and let the close/batch command decide whether the user (or a
-  // trusted explicit confirmation) acknowledged it.  Never publish a closed
-  // tab until Chromium accepted the close attempt.
+  // Electron may dispatch this after close({ waitForBeforeUnload:true }) returns.
   view.webContents.on('will-prevent-unload', (event: any) => {
     if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
       console.info('[Tab] will-prevent-unload event', { tabId });
     }
-    if (tab.beforeUnloadAllowOnce) {
-      tab.beforeUnloadAllowOnce = false;
-      tab.beforeUnloadPending = false;
-      // Electron documents preventDefault() as the way to honor this explicit
-      // close confirmation and allow the page to unload without a native modal.
+    const explicitConfirmation = tab.beforeUnloadAllowOnce;
+    tab.beforeUnloadAllowOnce = false;
+    if (explicitConfirmation) {
+      // The user already confirmed in the app's close flow. Ignore the page's
+      // second veto so Chromium can complete this close attempt.
       if (event && typeof event.preventDefault === 'function') event.preventDefault();
+      tab.beforeUnloadPending = false;
+      tab.beforeUnloadPromptPending = false;
+      beforeUnloadCoordinator.clear(tabId);
       return;
     }
-    tab.beforeUnloadPending = true;
-    beforeUnloadCoordinator.markPending(tabId);
-    if (event && typeof event.preventDefault === 'function') event.preventDefault();
-    const win = targetWindow;
-    if (win && !win.isDestroyed()) {
-      win.webContents.send('tab-operation-error', {
-        code: 'BEFOREUNLOAD_CONFIRMATION_REQUIRED',
-        tabId,
-        message: 'A página solicitou confirmação antes de fechar esta aba.',
+    const ownerAlive = targetWindow && !targetWindow.isDestroyed();
+    if (ownerAlive) {
+      if (typeof targetWindow!.isVisible === 'function' && !targetWindow!.isVisible()) {
+        targetWindow!.show();
+      }
+      // BrowserWindow.focus() alone does not activate a background macOS app.
+      // The native decision must be visible and actionable before we can honor
+      // the page's beforeunload veto.
+      app.focus({ steal: true });
+      if (typeof targetWindow!.focus === 'function') targetWindow!.focus();
+    }
+    if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
+      console.info('[Tab] beforeunload prompt owner', {
+        ownerAlive: Boolean(ownerAlive),
+        ownerVisible: ownerAlive && typeof targetWindow!.isVisible === 'function' ? targetWindow!.isVisible() : undefined,
+        ownerFocused: ownerAlive && typeof targetWindow!.isFocused === 'function' ? targetWindow!.isFocused() : undefined,
       });
+    }
+    if (tab.beforeUnloadPromptPending) return;
+    tab.beforeUnloadPromptPending = true;
+    const settleStay = () => {
+      tab.beforeUnloadPromptPending = false;
+      tab.beforeUnloadPending = true;
+      beforeUnloadCoordinator.markPending(tabId);
+      // A WebContentsView can report the page veto after close() has returned.
+      // Resolve the coordinated request so batch/window close preserves this
+      // live tab instead of issuing a second, non-vetoable close.
+      if (tab.closing) {
+        pendingCloseFinalizers.delete(tabId);
+        tab.closing = false;
+        tab.beforeUnloadAllowOnce = false;
+        resolveCloseWaiters(tabId, false);
+      }
+    };
+    const promptOptions = {
+      type: 'warning' as const,
+      // Keep the primary and Escape actions on distinct buttons. Electron's
+      // cross-platform beforeunload example uses this ordering: leave is the
+      // default action, while Escape maps to the safe stay choice.
+      buttons: ['Fechar aba', 'Ficar na página'],
+      defaultId: 0,
+      cancelId: 1,
+      title: 'A página tem alterações pendentes',
+      message: 'Esta página pediu confirmação antes de fechar.',
+      detail: 'Se fechar agora, alterações não salvas podem ser perdidas.',
+    };
+    if (!ownerAlive) {
+      if (event && typeof event.preventDefault === 'function') event.preventDefault();
+      tab.beforeUnloadPromptPending = false;
+      tab.beforeUnloadPending = false;
+      beforeUnloadCoordinator.clear(tabId);
+      return;
+    }
+
+    const smokeChoice = smokeBeforeUnloadChoices[smokeBeforeUnloadChoiceIndex++];
+    let response: number;
+    if (smokeChoice === 'close' || smokeChoice === 'stay') {
+      if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
+        console.info('[Tab] beforeunload smoke choice', { tabId, choice: smokeChoice });
+      }
+      response = smokeChoice === 'close' ? 0 : 1;
+    } else {
+      // Electron documents this event as a synchronous decision: preventDefault
+      // ignores the page veto and allows unload. Keeping the decision on the
+      // event stack avoids a second close attempt against a still-live renderer.
+      response = dialog.showMessageBoxSync(targetWindow!, promptOptions);
+    }
+    tab.beforeUnloadPromptPending = false;
+    if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
+      console.info('[Tab] beforeunload decision', { tabId, leave: response === 0, response, explicitConfirmation: false });
+    }
+    if (response === 0) {
+      if (event && typeof event.preventDefault === 'function') event.preventDefault();
+      tab.beforeUnloadPending = false;
+      beforeUnloadCoordinator.clear(tabId);
+    } else {
+      settleStay();
     }
   });
 
@@ -1929,11 +2010,46 @@ export function createTab(
     }
   });
 
-  view.webContents.on('destroyed', () => {
+  view.webContents.on('render-process-gone', (_event, details) => {
+    if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
+      console.info('[Tab] render-process-gone event', { tabId, reason: details?.reason, exitCode: details?.exitCode });
+    }
     if (!browserTabs.has(tabId)) return;
-    // Intentional closes are reconciled by closeTab after the runtime effect;
-    // an unexpected destruction must remove the dead owner immediately.
-    if (tab.closing) return;
+    tab.rendererState = 'crashed';
+    tab.isLoading = false;
+    const owner = targetWindow;
+    if (owner && !owner.isDestroyed()) {
+      owner.webContents.send('tab-operation-error', {
+        code: 'RENDERER_GONE',
+        tabId,
+        message: 'O conteúdo desta aba parou de responder. Recarregue ou feche a aba.',
+        reason: details?.reason,
+      });
+    }
+    notifyTabsList();
+  });
+  view.webContents.on('unresponsive', () => {
+    if (!browserTabs.has(tabId) || tab.rendererState === 'crashed') return;
+    tab.rendererState = 'unresponsive';
+    notifyTabsList();
+  });
+  view.webContents.on('responsive', () => {
+    if (tab.rendererState !== 'unresponsive') return;
+    tab.rendererState = undefined;
+    notifyTabsList();
+  });
+
+  view.webContents.on('destroyed', () => {
+    if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') console.info('[Tab] WebContents destroyed', { tabId });
+    if (!browserTabs.has(tabId)) return;
+    if (tab.closing) {
+      const finalize = pendingCloseFinalizers.get(tabId);
+      if (finalize) {
+        pendingCloseFinalizers.delete(tabId);
+        finalize();
+      }
+      return;
+    }
     const windowId = tab.windowId ?? getTabWindowId();
     const wasActive = getActiveTabIdForWindow(windowId) === tabId;
     void tabCdpCoordinator.detach(tabsRuntime.getBrowserManager?.(), tabId).catch(() => {});
@@ -2335,7 +2451,7 @@ export function duplicateTab(tabId: string, activation: TabActivationMode = 'for
   return duplicateId;
 }
 
-export function closeTabs(tabIds: string[], options: TabMutationOptions = {}): BatchCloseResult {
+export async function closeTabs(tabIds: string[], options: TabMutationOptions = {}): Promise<BatchCloseResult> {
   const uniqueIds = [...new Set(tabIds)];
   if (uniqueIds.some((id) => !browserTabs.has(id))) {
     return { success: false, closed: [], skipped: [], error: 'A lista contém uma aba inexistente.' };
@@ -2366,12 +2482,26 @@ export function closeTabs(tabIds: string[], options: TabMutationOptions = {}): B
   for (const id of uniqueIds) {
     const tab = browserTabs.get(id);
     if (!tab) continue;
+    const owningWindowId = tab.windowId ?? getTabWindowId();
     touchedWindows.add(tab.windowId ?? getTabWindowId());
     if (tab.isPinned && !options.includePinned) {
       skipped.push(id);
       continue;
     }
-    const didClose = closeTab(id, {
+    // Electron only presents the beforeunload decision for a live, active
+    // WebContentsView. Batch close can include background tabs, so make each
+    // candidate the visible tab before asking the renderer to close. If the
+    // page chooses to stay, this also leaves the surviving page focused.
+    const owningWindow = tabsRuntime.getWindowById?.(owningWindowId)
+      ?? (owningWindowId === getTabWindowId() ? getMainWindow() : undefined);
+    if (owningWindow && !owningWindow.isDestroyed()) {
+      if (typeof owningWindow.isVisible === 'function' && !owningWindow.isVisible() && typeof owningWindow.show === 'function') {
+        owningWindow.show();
+      }
+      if (typeof owningWindow.focus === 'function') owningWindow.focus();
+    }
+    if (getActiveTabIdForWindow(owningWindowId) !== id) switchToTab(id);
+    const didClose = await closeTabAndWait(id, {
       includePinned: true,
       applyLastTabPolicy: false,
       confirmSensitive: options.confirmSensitive,
@@ -2404,14 +2534,14 @@ export function closeTabs(tabIds: string[], options: TabMutationOptions = {}): B
   };
 }
 
-export function closeOtherTabs(tabId: string, options: TabMutationOptions = {}): { success: boolean; closed: string[]; skipped: string[]; error?: string } {
+export async function closeOtherTabs(tabId: string, options: TabMutationOptions = {}): Promise<{ success: boolean; closed: string[]; skipped: string[]; error?: string }> {
   const tab = browserTabs.get(tabId);
   if (!tab) return { success: false, closed: [], skipped: [], error: 'Tab not found.' };
   const targetIds = [...browserTabs.values()].filter((candidate) => candidate.windowId === tab.windowId && candidate.id !== tabId).map((candidate) => candidate.id);
   return closeTabs(targetIds, options);
 }
 
-export function closeTabsToRight(tabId: string, options: TabMutationOptions = {}): { success: boolean; closed: string[]; skipped: string[]; error?: string } {
+export async function closeTabsToRight(tabId: string, options: TabMutationOptions = {}): Promise<{ success: boolean; closed: string[]; skipped: string[]; error?: string }> {
   const tab = browserTabs.get(tabId);
   if (!tab) return { success: false, closed: [], skipped: [], error: 'Tab not found.' };
   const windowId = tab.windowId ?? getTabWindowId();
@@ -2490,6 +2620,7 @@ export function switchToTab(tabId: string): boolean {
     ? tabsRuntime.getWindowById?.(tab.windowId) ?? (tab.windowId === getTabWindowId(mainWindow) ? mainWindow : null)
     : mainWindow;
   if (!owningWindow || owningWindow.isDestroyed()) return false;
+  windowContextRegistry.activateWindow(owningWindow);
 
   // Re-adding an attached child moves it to the top of the native view stack.
   owningWindow.contentView.addChildView(tab.view);
@@ -2556,7 +2687,7 @@ export function switchToTab(tabId: string): boolean {
 
 export function closeTab(tabId: string, options: TabMutationOptions & { skipDomain?: boolean } = {}): boolean {
   const tab = browserTabs.get(tabId);
-  if (!tab) return false;
+  if (!tab || tab.closing) return false;
   // Direct callers use closeTab as a low-level primitive; higher-level IPC,
   // batch, and keyboard commands opt into the resolved last-tab policy
   // explicitly so recovery code cannot create a surprise replacement.
@@ -2570,13 +2701,8 @@ export function closeTab(tabId: string, options: TabMutationOptions & { skipDoma
     });
     return false;
   }
-  if (tab.beforeUnloadPending && !options.confirmBeforeUnload) {
-    sendTabOperationError(tabId, {
-      code: 'BEFOREUNLOAD_CONFIRMATION_REQUIRED',
-      message: 'Confirme o fechamento solicitado pela página antes de continuar.',
-    });
-    return false;
-  }
+  tab.beforeUnloadPending = false;
+  beforeUnloadCoordinator.clear(tabId);
 
   const owningWindowId = tab.windowId ?? getTabWindowId();
   // A cleanup triggered after a BrowserWindow has been destroyed must not
@@ -2602,17 +2728,77 @@ export function closeTab(tabId: string, options: TabMutationOptions & { skipDoma
   const tabIds = Array.from(browserTabs.keys());
   const closingIndex = tabIds.indexOf(tabId);
 
-  if (wasActive && activeTabId === tabId) {
-    activeTabId = null;
-  }
-
-  if (owningWindow && !owningWindow.isDestroyed()) {
-    try {
-      owningWindow.contentView.removeChildView(tab.view);
-    } catch (error) {
-      // View might already be detached, ignore error
+  const finalizeClose = () => {
+    if (!browserTabs.has(tabId)) return;
+    if (owningWindow && !owningWindow.isDestroyed()) {
+      try {
+        owningWindow.contentView.removeChildView(tab.view);
+      } catch {
+        // The view may already be detached or its owner may be closing.
+      }
     }
-  }
+    beforeUnloadCoordinator.clear(tabId);
+    tab.beforeUnloadPending = false;
+
+    if (!options.skipDomain) {
+      const domainResult = tabDomain.removeTab(tabId, Boolean(options.includePinned));
+      if (!domainResult.success) {
+        tab.closing = false;
+        resolveCloseWaiters(tabId, false);
+        return;
+      }
+    }
+
+    if (tab.url && isEligibleForHistory(tab.url, tab.partition)) {
+      const ownerContext = owningWindow && !owningWindow.isDestroyed()
+        ? windowContextRegistry.getContextForWindow(owningWindow)
+        : undefined;
+      closedTabsHistory.push({
+        url: tab.url,
+        title: tab.title,
+        windowId: owningWindowId,
+        profileId: ownerContext?.id,
+        partition: tab.partition,
+      });
+      if (closedTabsHistory.length > 50) closedTabsHistory.shift();
+
+      const sc = tabsRuntime.getSessionCoordinator?.();
+      if (sc && owningWindow && !owningWindow.isDestroyed()) {
+        const context = windowContextRegistry.getContextForWindow(owningWindow);
+        if (context && context.partition === tab.partition) {
+          sc.recordClosedTab(context, {
+            url: tab.url,
+            title: tab.title,
+            favicon: tab.favicon,
+            partition: tab.partition,
+            pinned: Boolean(tab.isPinned),
+            groupId: tab.groupId,
+            windowId: tab.windowId,
+            muted: Boolean(tab.muted),
+          }).catch(() => {});
+        }
+      }
+    }
+
+    browserTabs.delete(tabId);
+    tabInteractions.delete(tabId);
+
+    const remainingInWindow = Array.from(browserTabs.values())
+      .filter((candidate) => (candidate.windowId ?? owningWindowId) === owningWindowId);
+    if (remainingInWindow.length === 0) {
+      activeTabId = activeTabId === tabId ? null : activeTabId;
+      if (shouldApplyLastTabPolicy) applyLastTabPolicy(owningWindowId, mainWindow);
+    } else if (wasActive) {
+      const survivor = tabDomain.getWindow(owningWindowId)?.activeTabId
+        ?? remainingInWindow[Math.min(closingIndex, remainingInWindow.length - 1)]?.id;
+      if (survivor) switchToTab(survivor);
+    }
+
+    notifyTabsList();
+    notifySessionChanged();
+    resolveCloseWaiters(tabId, true);
+  };
+  pendingCloseFinalizers.set(tabId, finalizeClose);
 
   findSessionManager.stopFind(tabId, tab.view?.webContents, 'clearSelection');
 
@@ -2647,89 +2833,78 @@ export function closeTab(tabId: string, options: TabMutationOptions & { skipDoma
     // View might already be destroyed, ignore error
   }
 
-  // `waitForBeforeUnload` asks Electron to fire the page handler before closing.
-  // `will-prevent-unload` is dispatched synchronously during this close attempt.
-  // If the page vetoed it, restore the view and leave every
-  // authoritative record untouched so a batch can report a partial result.
+  // Electron may dispatch `will-prevent-unload` after close() returns. Never
+  // retry with waitForBeforeUnload:false here: that would override a later
+  // native choice to stay on the page.
   if (tab.beforeUnloadPending && !options.confirmBeforeUnload) {
+    pendingCloseFinalizers.delete(tabId);
     tab.closing = false;
     tab.beforeUnloadAllowOnce = false;
-    try {
-      if (owningWindow && !owningWindow.isDestroyed()) owningWindow.contentView.addChildView(tab.view);
-      if (owningWindow && !owningWindow.isDestroyed()) tab.view.setBounds(owningWindow.getContentBounds());
-    } catch {
-      // The WebContentsView may already have been destroyed; the operation still
-      // remains a failed close and is surfaced to the caller below.
-    }
     if (wasActive && activeTabId === null) activeTabId = tabId;
+    resolveCloseWaiters(tabId, false);
     return false;
   }
 
-  beforeUnloadCoordinator.clear(tabId);
-  tab.beforeUnloadPending = false;
-
-  if (!options.skipDomain) {
-    const domainResult = tabDomain.removeTab(tabId, Boolean(options.includePinned), options.expectedRevision);
-    if (!domainResult.success) {
-      tab.closing = false;
-      try {
-        if (owningWindow && !owningWindow.isDestroyed()) owningWindow.contentView.addChildView(tab.view);
-      } catch { /* best effort rollback */ }
-      if (wasActive && activeTabId === null) activeTabId = tabId;
-      return false;
-    }
+  if (tab.view.webContents.isDestroyed()) {
+    pendingCloseFinalizers.delete(tabId);
+    finalizeClose();
   }
-
-  // Save closed tab to memory and session coordinator
-  if (tab.url && isEligibleForHistory(tab.url, tab.partition)) {
-    const ownerContext = owningWindow && !owningWindow.isDestroyed()
-      ? windowContextRegistry.getContextForWindow(owningWindow)
-      : undefined;
-    closedTabsHistory.push({
-      url: tab.url,
-      title: tab.title,
-      windowId: owningWindowId,
-      profileId: ownerContext?.id,
-      partition: tab.partition,
-    });
-    if (closedTabsHistory.length > 50) {
-      closedTabsHistory.shift();
-    }
-
-    const sc = tabsRuntime.getSessionCoordinator?.();
-    if (sc && owningWindow && !owningWindow.isDestroyed()) {
-      const context = windowContextRegistry.getContextForWindow(owningWindow);
-      if (context && context.partition === tab.partition) {
-        sc.recordClosedTab(context, {
-          url: tab.url,
-          title: tab.title,
-          favicon: tab.favicon,
-          partition: tab.partition,
-          pinned: Boolean(tab.isPinned),
-          groupId: tab.groupId,
-          windowId: tab.windowId,
-          muted: Boolean(tab.muted),
-        }).catch(() => {});
-      }
-    }
-  }
-
-  browserTabs.delete(tabId);
-  tabInteractions.delete(tabId);
-
-  const remainingInWindow = Array.from(browserTabs.values()).filter((candidate) => (candidate.windowId ?? owningWindowId) === owningWindowId);
-  if (remainingInWindow.length === 0) {
-    activeTabId = activeTabId === tabId ? null : activeTabId;
-    if (shouldApplyLastTabPolicy) applyLastTabPolicy(owningWindowId, mainWindow);
-  } else if (wasActive) {
-    // The domain selected the deterministic survivor when it removed the tab;
-    // use that ID instead of deriving a second, potentially divergent order.
-    const survivor = tabDomain.getWindow(owningWindowId)?.activeTabId
-      ?? remainingInWindow[Math.min(closingIndex, remainingInWindow.length - 1)]?.id;
-    if (survivor) switchToTab(survivor);
-  }
-
-  notifyTabsList();
-  notifySessionChanged();
   return true;
+}
+
+function resolveCloseWaiters(tabId: string, closed: boolean): void {
+  const waiters = pendingCloseWaiters.get(tabId);
+  if (!waiters) return;
+  pendingCloseWaiters.delete(tabId);
+  for (const waiter of waiters) waiter.resolve(closed);
+}
+
+export async function closeTabAndWait(
+  tabId: string,
+  options: TabMutationOptions & { skipDomain?: boolean } = {},
+  timeoutMs = 10000
+): Promise<boolean> {
+  // Register first: Electron can synchronously emit `destroyed` from close().
+  let resolveClose!: (closed: boolean) => void;
+  const closeResult = new Promise<boolean>((resolve) => { resolveClose = resolve; });
+  const waiters = pendingCloseWaiters.get(tabId) ?? new Set<PendingCloseWaiter>();
+  pendingCloseWaiters.set(tabId, waiters);
+  let settled = false;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  const onClosed: PendingCloseWaiter = {
+    resolve: (closed) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      resolveClose(closed);
+    },
+  };
+  const onTimeout = () => {
+    if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
+      console.info('[Tab] close await timed out', {
+        tabId,
+        stillRegistered: browserTabs.has(tabId),
+        beforeUnloadPending: browserTabs.get(tabId)?.beforeUnloadPending,
+      });
+    }
+    waiters.delete(onClosed);
+    if (waiters.size === 0) pendingCloseWaiters.delete(tabId);
+    const tab = browserTabs.get(tabId);
+    if (tab?.closing && !tab.view.webContents.isDestroyed()) {
+      pendingCloseFinalizers.delete(tabId);
+      tab.closing = false;
+    }
+    onClosed.resolve(false);
+  };
+  waiters.add(onClosed);
+  timeout = setTimeout(onTimeout, timeoutMs);
+  if (!closeTab(tabId, options)) {
+    if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') console.info('[Tab] close request refused', { tabId, beforeUnloadPending: browserTabs.get(tabId)?.beforeUnloadPending });
+    waiters.delete(onClosed);
+    if (waiters.size === 0) pendingCloseWaiters.delete(tabId);
+    onClosed.resolve(false);
+    return false;
+  }
+  if (!browserTabs.has(tabId)) onClosed.resolve(true);
+  return closeResult;
 }

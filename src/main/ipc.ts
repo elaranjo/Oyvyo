@@ -11,7 +11,7 @@ import { handleChatInput, abortCurrentChat } from './chat';
 import {
   createTab,
   switchToTab,
-  closeTab,
+  closeTabAndWait,
   getBrowserTabs,
   reorderTabs,
   reopenClosedTab,
@@ -242,7 +242,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     const busy = rejectIfAgentBusy(_event, tabId);
     if (busy) return busy;
     streamLifecycleManager.cleanupForTab(tabId);
-    if (!closeTab(tabId, { includePinned: Boolean(parsedOptions.value.includePinned), expectedRevision: parsedOptions.value.expectedRevision, applyLastTabPolicy: Boolean(parsedOptions.value.applyLastTabPolicy), confirmSensitive: Boolean(parsedOptions.value.confirmSensitive), confirmBeforeUnload: Boolean(parsedOptions.value.confirmBeforeUnload) })) {
+    if (!(await closeTabAndWait(tabId, { includePinned: Boolean(parsedOptions.value.includePinned), expectedRevision: parsedOptions.value.expectedRevision, applyLastTabPolicy: Boolean(parsedOptions.value.applyLastTabPolicy), confirmSensitive: Boolean(parsedOptions.value.confirmSensitive), confirmBeforeUnload: Boolean(parsedOptions.value.confirmBeforeUnload) }))) {
       return { success: false };
     }
     await waitForTabCdpIdle();
@@ -315,6 +315,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       title: t.title,
       favicon: t.favicon,
       isLoading: t.isLoading,
+      rendererState: t.rendererState,
     }));
     return { tabs, activeTabId: getActiveTabIdForWindow(windowId) };
   });
@@ -323,6 +324,24 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     const context = getAuthorizedTabContext(event);
     if (!context) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     return { success: true, snapshot: getTabDomainSnapshot(context.id, context.partition) };
+  });
+
+  ipcMain.handle('smoke:crash-tab', async (event, tabId: unknown) => {
+    if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS !== '1' || typeof tabId !== 'string' || !tabId.trim()) {
+      return { success: false, error: 'UNAVAILABLE' };
+    }
+    const context = getAuthorizedTabContext(event, tabId);
+    const tab = context ? getBrowserTabs().get(tabId) : undefined;
+    if (!context || !tab || tab.profileId !== context.id || tab.partition !== context.partition || tab.view.webContents.isDestroyed()) {
+      return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    }
+    const contents = tab.view.webContents as Electron.WebContents & { forcefullyCrashRenderer?: () => void };
+    if (typeof contents.forcefullyCrashRenderer !== 'function') return { success: false, error: 'UNSUPPORTED' };
+    if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
+      console.info('[Smoke] forcefully crashing tab renderer', { tabId, webContentsId: contents.id });
+    }
+    contents.forcefullyCrashRenderer();
+    return { success: true };
   });
 
   ipcMain.handle('tab-search', async (event, payload?: unknown) => {
@@ -365,7 +384,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     if (!parsedOptions.valid) return { success: false, error: 'INVALID_ARGUMENT' };
     const busy = rejectIfAgentBusy(event, tabId);
     if (busy) return busy;
-    const result = closeOtherTabs(tabId, { includePinned: Boolean(parsedOptions.value.includePinned), expectedRevision: parsedOptions.value.expectedRevision, confirmSensitive: Boolean(parsedOptions.value.confirmSensitive), confirmBeforeUnload: Boolean(parsedOptions.value.confirmBeforeUnload) });
+    const result = await closeOtherTabs(tabId, { includePinned: Boolean(parsedOptions.value.includePinned), expectedRevision: parsedOptions.value.expectedRevision, confirmSensitive: Boolean(parsedOptions.value.confirmSensitive), confirmBeforeUnload: Boolean(parsedOptions.value.confirmBeforeUnload) });
     await waitForTabCdpIdle();
     return result;
   });
@@ -377,7 +396,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     if (!parsedOptions.valid) return { success: false, error: 'INVALID_ARGUMENT' };
     const busy = rejectIfAgentBusy(event, tabId);
     if (busy) return busy;
-    const result = closeTabsToRight(tabId, { includePinned: Boolean(parsedOptions.value.includePinned), expectedRevision: parsedOptions.value.expectedRevision, confirmSensitive: Boolean(parsedOptions.value.confirmSensitive), confirmBeforeUnload: Boolean(parsedOptions.value.confirmBeforeUnload) });
+    const result = await closeTabsToRight(tabId, { includePinned: Boolean(parsedOptions.value.includePinned), expectedRevision: parsedOptions.value.expectedRevision, confirmSensitive: Boolean(parsedOptions.value.confirmSensitive), confirmBeforeUnload: Boolean(parsedOptions.value.confirmBeforeUnload) });
     await waitForTabCdpIdle();
     return result;
   });
@@ -389,7 +408,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     if (payload.tabIds.some((id: string) => !getAuthorizedTabContext(event, id))) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     const busy = rejectIfAgentBusy(event, payload.tabIds[0]);
     if (busy) return busy;
-    const result = closeTabs(payload.tabIds, { includePinned: Boolean(payload.includePinned), expectedRevision: payload.expectedRevision, confirmSensitive: Boolean(payload.confirmSensitive), confirmBeforeUnload: Boolean(payload.confirmBeforeUnload) });
+    const result = await closeTabs(payload.tabIds, { includePinned: Boolean(payload.includePinned), expectedRevision: payload.expectedRevision, confirmSensitive: Boolean(payload.confirmSensitive), confirmBeforeUnload: Boolean(payload.confirmBeforeUnload) });
     await waitForTabCdpIdle();
     return result;
   });

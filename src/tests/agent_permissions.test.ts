@@ -233,4 +233,14 @@ describe('navigation permission regressions', () => {
     await expect(pending).resolves.toBe(false);
     expect(settled).toHaveBeenCalledTimes(1);
   });
+  it('cancels only permission prompts owned by closing tabs', async () => {
+    const requested: Array<{ id: string }> = [];
+    const manager = new PermissionManager({ onRequest: (request) => requested.push(request) });
+    const first = manager.request({ type: 'clickId', data: { id: 1 } }, { tabId: 'tab-a' });
+    const second = manager.request({ type: 'clickId', data: { id: 2 } }, { tabId: 'tab-b' });
+    manager.cancelForTabs(['tab-a']);
+    await expect(first).resolves.toBe(false);
+    expect(manager.resolve(requested[1].id, true)).toBe(true);
+    await expect(second).resolves.toBe(true);
+  });
 });

@@ -25,6 +25,12 @@ let sourceClient;
 let targetClient;
 let privateClient;
 let privateTargetId;
+const heldDownloadResponses = new Map();
+const progress = (stage, detail = {}) => {
+  if (process.env.OYVYO_PROFILE_SMOKE_PROGRESS === '1') {
+    console.error(`[profile-smoke] ${stage}${Object.keys(detail).length ? ` ${JSON.stringify(detail)}` : ''}`);
+  }
+};
 
 function defaultExecutable() {
   if (process.platform === 'darwin') return path.resolve('release/mac-arm64/Oyvyo.app/Contents/MacOS/Oyvyo');
@@ -96,6 +102,30 @@ async function stopApp() {
   if (app.exitCode === null) app.kill('SIGKILL');
 }
 
+function launchApp(executable, userData, port) {
+  const env = { ...process.env, OYVYO_BROWSER_SMOKE_DIAGNOSTICS: '1' };
+  if (env.OYVYO_PROFILE_SMOKE_DIRTY_CLOSE === '1') {
+    env.OYVYO_BROWSER_SMOKE_BEFOREUNLOAD_CHOICES = 'close,stay';
+  }
+  for (const key of ['NODE_OPTIONS', 'NODE_PATH', 'OYVYO_AGENT_BIN', 'OYVYO_LLAMA_SERVER', 'OYVYO_ONNXRUNTIME']) delete env[key];
+  const child = spawn(path.resolve(executable), [
+    `--user-data-dir=${userData}`,
+    `--remote-debugging-port=${port}`,
+    `--remote-debugging-address=${host}`,
+    '--use-fake-device-for-media-stream',
+    '--no-first-run',
+    '--no-default-browser-check',
+  ], { cwd: os.tmpdir(), env, stdio: ['ignore', 'pipe', 'pipe'] });
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.setEncoding('utf8');
+    stream.on('data', (chunk) => {
+      logs.push(chunk);
+      if (logs.join('').length > 20000) logs.splice(0, logs.length - 1);
+    });
+  }
+  return child;
+}
+
 async function main() {
   if (!executable || !fs.existsSync(executable)) throw new Error(`Packaged app executable not found: ${executable || '(none)'}`);
   server = http.createServer((request, response) => {
@@ -107,6 +137,22 @@ async function main() {
         'cache-control': 'no-store',
       });
       response.end(`isolated download: ${downloadName}`);
+      return;
+    }
+    const heldName = /^\/held-download\/([a-zA-Z0-9_.-]+)$/.exec(request.url || '')?.[1];
+    if (heldName) {
+      response.writeHead(200, {
+        'content-type': 'application/octet-stream',
+        'content-disposition': `attachment; filename="${heldName}"`,
+        'content-length': '65536',
+        'cache-control': 'no-store',
+      });
+      heldDownloadResponses.set(heldName, response);
+      return;
+    }
+    if (/^\/dirty-[a-zA-Z0-9_.-]+$/.test(request.url || '')) {
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+      response.end('<!doctype html><title>Dirty close fixture</title><input id="unsaved" value="saved" style="position:fixed;top:10px;left:10px"><script>window.__dirty = false; document.querySelector("#unsaved").addEventListener("input", () => { window.__dirty = true; }); window.addEventListener("beforeunload", event => { if (!window.__dirty) return; event.preventDefault(); event.returnValue = "Unsaved changes"; });</script>');
       return;
     }
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
@@ -123,23 +169,7 @@ async function main() {
   const sourceHistoryUrl = `${fixtureBase}/${sourcePathCanary}`;
   const targetUrl = `${fixtureBase}/target-${Date.now()}`;
 
-  const env = { ...process.env };
-  for (const key of ['NODE_OPTIONS', 'NODE_PATH', 'OYVYO_AGENT_BIN', 'OYVYO_LLAMA_SERVER', 'OYVYO_ONNXRUNTIME']) delete env[key];
-  app = spawn(path.resolve(executable), [
-    `--user-data-dir=${userData}`,
-    `--remote-debugging-port=${port}`,
-    `--remote-debugging-address=${host}`,
-    '--use-fake-device-for-media-stream',
-    '--no-first-run',
-    '--no-default-browser-check',
-  ], { cwd: os.tmpdir(), env, stdio: ['ignore', 'pipe', 'pipe'] });
-  for (const stream of [app.stdout, app.stderr]) {
-    stream.setEncoding('utf8');
-    stream.on('data', (chunk) => {
-      logs.push(chunk);
-      if (logs.join('').length > 20000) logs.splice(0, logs.length - 1);
-    });
-  }
+  app = launchApp(executable, userData, port);
 
   const sourceTarget = await waitUntil('initial browser window', async () => {
     const targets = await CDP.List({ host, port });
@@ -267,8 +297,15 @@ async function main() {
       const result = await evaluate(sourceClient, 'window.__packagedPdfResult');
       return result !== undefined ? result : undefined;
     }, 120000);
-    if (pdfResult?.status !== 'success' || !fs.existsSync(pdfOutputPath)) {
+    if (pdfResult?.status !== 'success') {
       throw new Error(`Packaged print-to-PDF did not save its native-dialog selection: ${JSON.stringify(pdfResult)}`);
+    }
+    const selectedPdfPath = pdfResult.data?.filePath;
+    if (selectedPdfPath && path.resolve(selectedPdfPath) !== pdfOutputPath && fs.existsSync(selectedPdfPath)) {
+      fs.renameSync(selectedPdfPath, pdfOutputPath);
+    }
+    if (!fs.existsSync(pdfOutputPath)) {
+      throw new Error(`Packaged print-to-PDF output was not found at the smoke path: ${pdfOutputPath}`);
     }
     const pdfBytes = fs.readFileSync(pdfOutputPath);
     if (!pdfBytes.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
@@ -334,13 +371,33 @@ async function main() {
   );
   privateClient = privateResult.client;
   privateTargetId = privateResult.target.id;
+  const privateProfileBeforeClose = await evaluate(privateClient,
+    'window.electronBrowser.getCurrentProfile().then(value => value.profile)');
+  const originalPrivatePartition = privateProfileBeforeClose?.partition;
+  if (typeof originalPrivatePartition !== 'string' || !originalPrivatePartition.startsWith('private:')) {
+    throw new Error(`Could not capture the active private partition: ${JSON.stringify(privateProfileBeforeClose)}`);
+  }
+  const privateIndicatorVisible = await waitUntil('private window indicator', async () =>
+    evaluate(privateClient, `(() => { const indicator = document.querySelector('[data-testid="private-window-indicator"]'); return indicator && getComputedStyle(indicator).display !== 'none' && indicator.children[1]?.textContent?.trim(); })()`)
+  );
+  if (privateIndicatorVisible !== 'Private window' && privateIndicatorVisible !== 'Janela privada') {
+    throw new Error(`Private-window indicator is missing or mislabeled: ${JSON.stringify(privateIndicatorVisible)}`);
+  }
   const privatePathCanary = `private-${Date.now()}`;
   const privateQueryCanary = `private-log-canary-${Date.now()}`;
   const privateUrl = `${fixtureBase}/${privatePathCanary}?token=${privateQueryCanary}`;
   const privateLogTab = await evaluate(privateClient,
     `window.electronBrowser.createTab(${JSON.stringify(privateUrl)}).then(value => value)`);
   if (!privateLogTab?.success) throw new Error(`Could not create a private logging fixture tab: ${JSON.stringify(privateLogTab)}`);
-  await waitForFixture(privateUrl);
+  const privateCanaryTarget = await waitForFixture(privateUrl);
+  const privateCanaryClient = await CDP({ host, port, target: privateCanaryTarget });
+  const privateStorageCanary = `private-storage-${Date.now()}`;
+  const privateStorageSeeded = await evaluate(privateCanaryClient,
+    `(() => { localStorage.setItem('oyvyo-private-smoke', ${JSON.stringify(privateStorageCanary)}); document.cookie = ${JSON.stringify(`oyvyo-private-smoke=${privateStorageCanary}; SameSite=Lax`)}; return { localStorage: localStorage.getItem('oyvyo-private-smoke'), cookie: document.cookie }; })()`);
+  if (privateStorageSeeded?.localStorage !== privateStorageCanary || !privateStorageSeeded.cookie.includes(privateStorageCanary)) {
+    throw new Error(`Could not seed private storage cleanup canaries: ${JSON.stringify(privateStorageSeeded)}`);
+  }
+  await privateCanaryClient.close();
   const privateSnapshot = await evaluate(privateClient,
     'window.electronBrowser.getTabDomainSnapshot().then(value => value)');
   const privateDoesNotReadPersistentTabs = privateSnapshot?.success && !privateSnapshot.snapshot?.windows
@@ -477,7 +534,11 @@ async function main() {
   const targetDownloads = path.join(downloadsRoot, 'target-profile');
   fs.mkdirSync(sourceDownloads, { recursive: true });
   fs.mkdirSync(targetDownloads, { recursive: true });
-  for (const [client, directory] of [[sourceClient, sourceDownloads], [targetClient, targetDownloads]]) {
+  for (const [client, directory] of [
+    [sourceClient, sourceDownloads],
+    [targetClient, targetDownloads],
+    [privateClient, targetDownloads],
+  ]) {
     const updated = await evaluate(client,
       `window.electronBrowser.updateBrowserSettings({ downloads: { downloadDirectory: ${JSON.stringify(directory)}, askEveryTime: false } }).then(value => value)`);
     if (!updated?.success || updated.settings?.downloads?.downloadDirectory !== directory) {
@@ -576,6 +637,135 @@ async function main() {
     throw new Error('Clearing persistent download history altered private download history.');
   }
 
+  let multiDirtyTabClosePreservedCancelledTab = false;
+  if (process.env.OYVYO_PROFILE_SMOKE_DIRTY_CLOSE === '1') {
+    const dirtyUrls = [
+      `${fixtureBase}/dirty-first-${Date.now()}`,
+      `${fixtureBase}/dirty-second-${Date.now()}`,
+    ];
+    const dirtyTabs = await Promise.all(dirtyUrls.map((url) =>
+      evaluate(targetClient, `window.electronBrowser.createTab(${JSON.stringify(url)}).then(value => value)`)));
+    if (dirtyTabs.some((tab) => !tab?.success || !tab.tabId)) {
+      throw new Error(`Could not create dirty close fixtures: ${JSON.stringify(dirtyTabs)}`);
+    }
+    const dirtyPageTargets = await Promise.all(dirtyUrls.map(waitForFixture));
+    const dirtyPageClients = await Promise.all(dirtyPageTargets.map((target) => CDP({ host, port, target })));
+    const settingsDismissed = await evaluate(targetClient,
+      `(() => { const button = [...document.querySelectorAll('button[title="Fechar (ESC)"]')].find((item) => item.offsetParent !== null); button?.click(); return !document.querySelector('.settings-modal-overlay.active'); })()`);
+    if (!settingsDismissed) throw new Error('Could not expose the active BrowserView for trusted beforeunload input.');
+    if (process.env.OYVYO_PROFILE_SMOKE_INTERACTIVE_DIRTY === '1') {
+      await targetClient.Page.bringToFront();
+      const foregroundDirtyTab = await evaluate(targetClient,
+        `window.electronBrowser.switchTab(${JSON.stringify(dirtyTabs[1].tabId)}).then(value => value)`);
+      if (!foregroundDirtyTab?.success) {
+        throw new Error(`Could not foreground the dirty-tab smoke window: ${JSON.stringify(foregroundDirtyTab)}`);
+      }
+      console.error('Interactive dirty-tab proof: edit both visible fixture inputs, press Enter in the smoke terminal, then choose “Fechar aba” for the first prompt and “Ficar na página” for the second.');
+      await new Promise((resolve) => process.stdin.once('data', resolve));
+    }
+    for (let index = 0; index < dirtyPageClients.length; index += 1) {
+      const dirtyPageClient = dirtyPageClients[index];
+      const activatedDirtyTab = await evaluate(targetClient,
+        `window.electronBrowser.switchTab(${JSON.stringify(dirtyTabs[index].tabId)}).then(value => value)`);
+      if (!activatedDirtyTab?.success) {
+        throw new Error(`Could not activate dirty close fixture ${index + 1}: ${JSON.stringify(activatedDirtyTab)}`);
+      }
+      await dirtyPageClient.Page.bringToFront();
+      // A beforeunload confirmation requires a user activation in Chromium.
+      // Focus the rendered control, then use CDP keyboard input instead of
+      // setting the dirty flag from page script.
+      if (process.env.OYVYO_PROFILE_SMOKE_INTERACTIVE_DIRTY !== '1') {
+        await evaluate(dirtyPageClient, 'document.querySelector("#unsaved")?.focus()');
+        const focusedControl = await evaluate(dirtyPageClient, 'document.activeElement?.id');
+        if (focusedControl !== 'unsaved') {
+          throw new Error(`Dirty close fixture input did not receive focus: ${JSON.stringify(focusedControl)}`);
+        }
+        await dirtyPageClient.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 20, y: 20 });
+        await dirtyPageClient.Input.dispatchMouseEvent({ type: 'mousePressed', x: 20, y: 20, button: 'left', clickCount: 1 });
+        await dirtyPageClient.Input.dispatchMouseEvent({ type: 'mouseReleased', x: 20, y: 20, button: 'left', clickCount: 1 });
+        await dirtyPageClient.Input.insertText({ text: 'edited' });
+      }
+      const dirtyState = await evaluate(dirtyPageClient,
+        '({ dirty: window.__dirty, value: document.querySelector("#unsaved")?.value })');
+      if (!dirtyState?.dirty || dirtyState.value === 'saved') {
+        throw new Error(`Dirty close fixture did not receive trusted input: ${JSON.stringify(dirtyState)}`);
+      }
+    }
+    const beforeClose = await evaluate(targetClient, 'window.electronBrowser.getTabDomainSnapshot().then(value => value)');
+    const priorRevision = beforeClose?.snapshot?.revision;
+    const batchResult = await evaluate(targetClient,
+      `window.electronBrowser.closeTabs({ tabIds: ${JSON.stringify(dirtyTabs.map((tab) => tab.tabId))} }).then(value => value)`);
+    const afterClose = await evaluate(targetClient, 'window.electronBrowser.getTabDomainSnapshot().then(value => value)');
+    const survivingId = dirtyTabs[1].tabId;
+    const survivingTab = afterClose?.snapshot?.windows?.flatMap((window) => window.tabs ?? [])
+      .find((tab) => tab.id === survivingId);
+    if (batchResult?.success !== false ||
+        !batchResult.closed?.includes(dirtyTabs[0].tabId) ||
+        !batchResult.cancelled?.includes(survivingId) ||
+        !survivingTab?.active ||
+        afterClose.snapshot.revision <= priorRevision) {
+      throw new Error(`Batch close did not preserve the tab whose native beforeunload chose stay: ${JSON.stringify({ batchResult, before: priorRevision, after: afterClose?.snapshot?.revision, survivingTab })}`);
+    }
+    const dirtyPageClient = dirtyPageClients[1];
+    await evaluate(dirtyPageClient, 'window.__dirty = false');
+    const cleanClose = await evaluate(targetClient,
+      `window.electronBrowser.closeTab(${JSON.stringify(survivingId)}).then(value => value)`);
+    await Promise.all(dirtyPageClients.map((client) => client.close()));
+    if (!cleanClose?.success) throw new Error(`Could not clean up surviving dirty fixture: ${JSON.stringify(cleanClose)}`);
+    multiDirtyTabClosePreservedCancelledTab = true;
+    progress('multi-dirty-tab-close-verified');
+  }
+
+  const rendererCrashUrl = `${fixtureBase}/renderer-crash-${Date.now()}`;
+  const rendererCrashTab = await evaluate(targetClient,
+    `window.electronBrowser.createTab(${JSON.stringify(rendererCrashUrl)}).then(value => value)`);
+  if (!rendererCrashTab?.success) throw new Error('Could not create the installed renderer-crash fixture.');
+  const rendererCrashTarget = await waitForFixture(rendererCrashUrl);
+  const rendererCrashClient = await CDP({ host, port, target: rendererCrashTarget });
+  const crashRequest = await evaluate(targetClient,
+    `window.electronBrowser.smokeCrashTab(${JSON.stringify(rendererCrashTab.tabId)}).then(value => value)`);
+  if (!crashRequest?.success) throw new Error(`Installed renderer-crash trigger failed: ${JSON.stringify(crashRequest)}`);
+  const crashedSnapshot = await waitUntil('per-tab renderer crash state', async () => {
+    const tabList = await evaluate(targetClient, 'window.electronBrowser.getTabList().then(value => value)');
+    const crashedTab = tabList?.tabs?.find((tab) => tab.id === rendererCrashTab.tabId);
+    return crashedTab?.rendererState === 'crashed' ? tabList : undefined;
+  }, 15000);
+  if (!crashedSnapshot) throw new Error('Renderer crash did not publish a per-tab recovery state.');
+  const reloadCrashTab = await evaluate(targetClient, 'window.electronBrowser.reload().then(value => value)');
+  if (!reloadCrashTab?.success) throw new Error('The crashed tab did not accept a reload action.');
+  await waitForFixture(rendererCrashUrl);
+  const sourceStillResponsiveAfterCrash = await evaluate(sourceClient,
+    'window.electronBrowser.getTabDomainSnapshot().then(value => value)');
+  if (!sourceStillResponsiveAfterCrash?.success) throw new Error('Renderer recovery disrupted the other profile window.');
+  try {
+    await Promise.race([rendererCrashClient.close(), sleep(1500)]);
+  } catch { /* renderer crash may already have detached it */ }
+  progress('renderer-crash-recovery-verified');
+
+  let privateDownloadContinuedInBackground = false;
+  let activePrivateDownloadName;
+  if (process.env.OYVYO_PROFILE_SMOKE_PRIVATE_DOWNLOAD_CLOSE === '1') {
+    progress('active-private-download-starting');
+    activePrivateDownloadName = `private-active-${Date.now()}.bin`;
+    const activeUrl = `${fixtureBase}/private-active-download-${Date.now()}`;
+    const activeTab = await evaluate(privateClient,
+      `window.electronBrowser.createTab(${JSON.stringify(activeUrl)}).then(value => value)`);
+    if (!activeTab?.success) throw new Error('Could not create the active private-download fixture tab.');
+    const activeTarget = await waitForFixture(activeUrl);
+    const activeDownloadClient = await CDP({ host, port, target: activeTarget });
+    try {
+      await evaluate(activeDownloadClient,
+        `(() => { const link = document.createElement('a'); link.href = ${JSON.stringify(`${fixtureBase}/held-download/${activePrivateDownloadName}`)}; link.download = ${JSON.stringify(activePrivateDownloadName)}; document.body.appendChild(link); link.click(); link.remove(); return true; })()`);
+    } finally {
+      await activeDownloadClient.close();
+    }
+    await waitUntil('active private download before closing its last window', async () =>
+      evaluate(privateClient, `window.__profileDownloadEvents.some(event => event.filename === ${JSON.stringify(activePrivateDownloadName)} && event.state === 'progressing')`),
+    15000);
+    if (!heldDownloadResponses.has(activePrivateDownloadName)) {
+      await waitUntil('held private download response', async () => heldDownloadResponses.has(activePrivateDownloadName), 5000);
+    }
+  }
   const closePrivateWindow = await Promise.race([
     evaluate(privateClient, 'window.electronBrowser.closeWindow().then(value => value)')
       .catch(() => ({ transportClosed: true })),
@@ -584,10 +774,29 @@ async function main() {
   if (closePrivateWindow === null || closePrivateWindow?.success === false) {
     throw new Error(`Private window did not close cleanly: ${JSON.stringify(closePrivateWindow)}`);
   }
+  progress('private-window-close-requested', { activePrivateDownload: Boolean(activePrivateDownloadName) });
+  if (activePrivateDownloadName) {
+    const response = heldDownloadResponses.get(activePrivateDownloadName);
+    if (!response) throw new Error('Active private download response disappeared before background continuation.');
+    response.end(Buffer.alloc(65536, 0x42));
+    heldDownloadResponses.delete(activePrivateDownloadName);
+    await waitUntil('continued private download file completion', async () =>
+      fs.existsSync(path.join(targetDownloads, activePrivateDownloadName)), 15000);
+    const completedDownload = fs.statSync(path.join(targetDownloads, activePrivateDownloadName));
+    if (completedDownload.size !== 65536) {
+      throw new Error(`Continued private download has unexpected size ${completedDownload.size}.`);
+    }
+    privateDownloadContinuedInBackground = true;
+    progress('private-download-completed', { bytes: completedDownload.size });
+  }
   // Release the CDP attachment before asserting target teardown. A remote
   // debugger client can keep a closed WebContents represented in the target
   // list while Electron finishes disposing its inspector target.
-  try { await privateClient?.close(); } catch { /* the close request may already have detached it */ }
+  try {
+    if (privateClient) {
+      await Promise.race([privateClient.close(), sleep(1500)]);
+    }
+  } catch { /* the close request may already have detached it */ }
   privateClient = undefined;
   try {
     await waitUntil('private window target teardown', async () => {
@@ -602,6 +811,7 @@ async function main() {
     }
     throw error;
   }
+  progress('private-window-target-destroyed');
   const persistentWindowsResponsive = await Promise.race([
     Promise.all([
       evaluate(sourceClient, 'window.electronBrowser.getTabDomainSnapshot().then(value => value)'),
@@ -613,12 +823,172 @@ async function main() {
     throw new Error('A persistent profile window stopped responding after private-window teardown.');
   }
 
+  const closeSecondaryProfileWindow = await Promise.race([
+    evaluate(targetClient, 'window.electronBrowser.closeWindow().then(value => value)')
+      .catch(() => ({ transportClosed: true })),
+    sleep(10000).then(() => null),
+  ]);
+  if (closeSecondaryProfileWindow === null || closeSecondaryProfileWindow?.success === false) {
+    throw new Error(`Secondary profile window did not close cleanly: ${JSON.stringify(closeSecondaryProfileWindow)}`);
+  }
+  try { await targetClient?.close(); } catch { /* the close request may have detached CDP */ }
+  targetClient = undefined;
+  await waitUntil('secondary profile window target teardown', async () => {
+    const targets = await CDP.List({ host, port });
+    return targets.some((target) => target.id === targetResult.target.id) ? undefined : true;
+  }, 15000);
+  const targetSessionPath = path.join(userData, 'profiles', targetProfileId, 'browser-session.json');
+  const targetSessionEnvelope = await waitUntil('secondary profile session snapshot on disk', async () => {
+    if (!fs.existsSync(targetSessionPath)) return undefined;
+    const envelope = JSON.parse(fs.readFileSync(targetSessionPath, 'utf8'));
+    const snapshot = envelope?.data;
+    const closedWindow = snapshot?.windows?.find((window) => window.tabs?.some((tab) => tab.url === targetUrl));
+    return closedWindow && Number.isSafeInteger(closedWindow.activeTabIndex) ? envelope : undefined;
+  }, 10000);
+  if (targetSessionEnvelope.data.profileId !== targetProfileId ||
+      !targetSessionEnvelope.data.windows.some((window) => window.tabs?.some((tab) => tab.url === targetUrl))) {
+    throw new Error('The secondary profile session snapshot omitted its owner or tabs.');
+  }
+  const sourceProfileAfterSecondaryClose = await evaluate(sourceClient,
+    'window.electronBrowser.getCurrentProfile().then(value => value)');
+  const sourceCanCreateTab = await evaluate(sourceClient,
+    `window.electronBrowser.createTab(${JSON.stringify(`${fixtureBase}/source-survivor-${Date.now()}`)}).then(value => value)`);
+  if (sourceProfileAfterSecondaryClose?.profile?.id !== sourceProfile.id || !sourceCanCreateTab?.success) {
+    throw new Error(`Closing the secondary profile window affected the source window: ${JSON.stringify({ sourceProfileAfterSecondaryClose, sourceCanCreateTab })}`);
+  }
+  const restartFixtureUrl = `${fixtureBase}/clean-shutdown-restart-${Date.now()}`;
+  const restartFixtureTab = await evaluate(sourceClient,
+    `window.electronBrowser.createTab(${JSON.stringify(restartFixtureUrl)}).then(value => value)`);
+  if (!restartFixtureTab?.success) throw new Error('Could not create the clean shutdown restart fixture.');
+  await waitForFixture(restartFixtureUrl);
+  const restoreSettings = await evaluate(sourceClient,
+    "window.electronBrowser.updateBrowserSettings({ startup: { mode: 'restore' } }).then(value => value)");
+  if (!restoreSettings?.success) throw new Error(`Could not enable session restore for the clean restart proof: ${JSON.stringify(restoreSettings)}`);
+
   const logText = logs.join('');
   const leakedUrlDetails = [sourcePathCanary, sourceQueryCanary, privatePathCanary, privateQueryCanary]
     .filter((canary) => logText.includes(canary));
   if (leakedUrlDetails.length) {
     throw new Error(`Browser logs exposed URL path/query values: ${JSON.stringify(leakedUrlDetails)}`);
   }
+
+  const finalWindowClose = await Promise.race([
+    evaluate(sourceClient, 'window.electronBrowser.closeWindow().then(value => value)')
+      .catch(() => ({ transportClosed: true })),
+    sleep(10000).then(() => null),
+  ]);
+  if (finalWindowClose === null || finalWindowClose?.success === false) {
+    throw new Error(`Last persistent window did not close cleanly: ${JSON.stringify(finalWindowClose)}`);
+  }
+  try { await sourceClient?.close(); } catch { /* close may have detached CDP */ }
+  sourceClient = undefined;
+  await Promise.race([
+    new Promise((resolve, reject) => {
+      if (app.exitCode !== null) return app.exitCode === 0 ? resolve() : reject(new Error(`Clean shutdown exited ${app.exitCode}.`));
+      app.once('exit', (code) => code === 0 ? resolve() : reject(new Error(`Clean shutdown exited ${code}.`)));
+    }),
+    sleep(20000).then(() => { throw new Error('App did not exit after the last persistent window closed.'); }),
+  ]);
+  app = null;
+
+  const sourceSessionPath = path.join(userData, 'profiles', sourceProfile.id, 'browser-session.json');
+  const cleanSourceEnvelope = await waitUntil('clean source-profile session snapshot on disk', async () => {
+    if (!fs.existsSync(sourceSessionPath)) return undefined;
+    const envelope = JSON.parse(fs.readFileSync(sourceSessionPath, 'utf8'));
+    return envelope?.data?.cleanExit === true ? envelope : undefined;
+  }, 10000);
+  const cleanSourceWindow = cleanSourceEnvelope.data.windows?.find((window) =>
+    window.tabs?.some((tab) => tab.url === restartFixtureUrl));
+  if (cleanSourceEnvelope.data.profileId !== sourceProfile.id || !cleanSourceWindow ||
+      cleanSourceWindow.activeTabIndex < 0 || !cleanSourceWindow.tabs[cleanSourceWindow.activeTabIndex] ||
+      cleanSourceWindow.tabs[cleanSourceWindow.activeTabIndex].url !== restartFixtureUrl) {
+    throw new Error(`Clean shutdown snapshot did not retain the owner, restart fixture, and active selection: ${JSON.stringify(cleanSourceEnvelope.data)}`);
+  }
+
+  app = launchApp(executable, userData, port);
+  const restartedTarget = await waitUntil('window after clean restart', async () => {
+    const targets = await CDP.List({ host, port });
+    return targets.find((target) => target.type === 'page' && /index\.html/.test(target.url));
+  }, 45000);
+  sourceClient = await CDP({ host, port, target: restartedTarget });
+  const restoredSession = await waitUntil('restored clean session after restart', async () => {
+    const snapshot = await evaluate(sourceClient, 'window.electronBrowser.getTabDomainSnapshot().then(value => value)');
+    const hasFixture = snapshot?.snapshot?.windows?.some((window) =>
+      window.tabs?.some((tab) => tab.url === restartFixtureUrl),
+    );
+    return hasFixture ? snapshot : undefined;
+  }, 30000);
+  if (!restoredSession?.snapshot?.windows?.some((window) => window.tabs?.some((tab) => tab.url === restartFixtureUrl))) {
+    throw new Error('Clean restart did not restore the confirmed source-profile tab in the browser UI.');
+  }
+
+  // A private partition is process-scoped and must be fresh after restart.
+  // Reopen the same profile's private window and prove its origin storage and
+  // transient download history did not survive the previous session.
+  const switchedBackToTarget = await evaluate(sourceClient,
+    `window.electronBrowser.switchProfile(${JSON.stringify(targetProfileId)}).then(value => value)`);
+  if (!switchedBackToTarget?.success) throw new Error(`Could not reopen the smoke profile after restart: ${JSON.stringify(switchedBackToTarget)}`);
+  const restartedProfileResult = await waitUntil('smoke profile after restart', () =>
+    findProfileClient((current) => current?.success && current.profile?.id === targetProfileId, new Set([restartedTarget.id])));
+  const restartedProfileClient = restartedProfileResult.client;
+  const reopenedPrivate = await evaluate(restartedProfileClient,
+    'window.electronBrowser.openPrivateWindow().then(value => value)');
+  if (!reopenedPrivate?.success) throw new Error(`Could not open a fresh private window after restart: ${JSON.stringify(reopenedPrivate)}`);
+  const restartedPrivateResult = await waitUntil('fresh private window after restart', () =>
+    findProfileClient((current) => current?.success && current.profile?.id === targetProfileId &&
+      typeof current.profile.partition === 'string' && current.profile.partition.startsWith('private:'),
+    new Set([restartedTarget.id, restartedProfileResult.target.id])));
+  const restartedPrivateClient = restartedPrivateResult.client;
+  const freshPrivateProfile = await evaluate(restartedPrivateClient,
+    'window.electronBrowser.getCurrentProfile().then(value => value.profile)');
+  if (freshPrivateProfile?.partition === originalPrivatePartition) {
+    throw new Error('Private partition identifier was reused after app restart.');
+  }
+  const restartedPrivateUrl = `${fixtureBase}/private-storage-restart-${Date.now()}`;
+  const restartedPrivateTab = await evaluate(restartedPrivateClient,
+    `window.electronBrowser.createTab(${JSON.stringify(restartedPrivateUrl)}).then(value => value)`);
+  if (!restartedPrivateTab?.success) throw new Error('Could not create the post-restart private storage fixture.');
+  const restartedPrivateFixture = await waitForFixture(restartedPrivateUrl);
+  const restartedPrivatePage = await CDP({ host, port, target: restartedPrivateFixture });
+  const privateStorageAfterRestart = await evaluate(restartedPrivatePage,
+    `({ localStorage: localStorage.getItem('oyvyo-private-smoke'), cookie: document.cookie })`);
+  await restartedPrivatePage.close();
+  const freshPrivateDownloads = await evaluate(restartedPrivateClient,
+    'window.electronBrowser.queryDownloads().then(value => value)');
+  const restartedPersistentDownloads = await evaluate(restartedProfileClient,
+    'window.electronBrowser.queryDownloads().then(value => value)');
+  if (privateStorageAfterRestart?.localStorage !== null || privateStorageAfterRestart?.cookie?.includes(privateStorageCanary) ||
+      !freshPrivateDownloads?.success || freshPrivateDownloads.result?.items?.some((item) => item.filename === activePrivateDownloadName) ||
+      !restartedPersistentDownloads?.success || restartedPersistentDownloads.result?.items?.some((item) => item.filename === activePrivateDownloadName)) {
+    throw new Error(`Private data survived cleanup/restart: ${JSON.stringify({ privateStorageAfterRestart, freshPrivateDownloads, restartedPersistentDownloads })}`);
+  }
+  const closeFreshPrivate = await evaluate(restartedPrivateClient,
+    'window.electronBrowser.closeWindow().then(value => value)').catch(() => ({ transportClosed: true }));
+  if (closeFreshPrivate?.success === false) throw new Error('Could not close the fresh post-restart private window.');
+  try { await restartedPrivateClient.close(); } catch { /* private target may have detached during close */ }
+  await waitUntil('post-restart private target teardown', async () =>
+    !(await CDP.List({ host, port })).some((target) => target.id === restartedPrivateResult.target.id), 10000);
+  const restartedTargetClose = await evaluate(restartedProfileClient,
+    'window.electronBrowser.closeWindow().then(value => value)').catch(() => ({ transportClosed: true }));
+  try { await restartedProfileClient.close(); } catch { /* target may detach during close */ }
+  await waitUntil('post-restart target profile window teardown', async () =>
+    !(await CDP.List({ host, port })).some((target) => target.id === restartedProfileResult.target.id), 10000);
+  if (restartedTargetClose?.success === false) throw new Error('Could not close the post-restart profile window.');
+
+  progress('private-cleanup-verified-after-restart', { newPartition: freshPrivateProfile?.partition !== originalPrivatePartition });
+  const restartedSourceSnapshot = await evaluate(sourceClient,
+    'window.electronBrowser.getTabDomainSnapshot().then(value => value)');
+  if (!restartedSourceSnapshot?.snapshot?.windows?.some((window) =>
+    window.tabs?.some((tab) => tab.url === restartFixtureUrl))) {
+    throw new Error('Private cleanup after restart disrupted the restored source profile.');
+  }
+  try { await sourceClient?.close(); } catch { /* close may have detached CDP */ }
+  sourceClient = undefined;
+  // The first process already proved clean shutdown and restore. Tear down the
+  // second disposable process after verifying the restored persistent window;
+  // a second quit would add another shutdown cycle to this acceptance.
+  await stopApp();
+  app = null;
 
   console.log(JSON.stringify({
     status: 'passed',
@@ -637,14 +1007,22 @@ async function main() {
     profileClosingPoliciesIsolated: true,
     privateWindowDoesNotReadPersistentTabs: true,
     privateWindowDoesNotReadPersistentHistory: true,
+    privateWindowIndicatorVisible: true,
     sitePermissionDecisionsScopedByProfileAndPartition: true,
     independentCameraGrantAndMicrophoneDenyWorkAndRevocationReloadsOnlyOwningPartition: true,
     sitePermissionPromptRoutedToOwnerAndAllowOnceRemainsTransient: true,
     pendingSitePermissionPromptDismissedOnNavigation: true,
     packagedPrintToPdf: Boolean(pdfOutputPath),
+    multiDirtyTabClosePreservedCancelledTab,
     downloadsScopedByProfile: true,
     privateDownloadsScopedByPartition: true,
     privateWindowClosedWithoutBlockingPersistentWindows: true,
+    privateDownloadContinuedInBackground,
+    secondaryProfileWindowClosedWithoutBlockingSourceWindow: true,
+    secondaryProfileSnapshotPersistedBeforeTeardown: true,
+    installedCleanShutdownAndSessionRestore: true,
+    cleanShutdownSnapshotMatchedRestoredUi: true,
+    restoredSourceWindowSurvivedPrivateCleanup: true,
   }, null, 2));
 }
 
@@ -663,6 +1041,9 @@ main()
     try { await targetClient?.close(); } catch { /* app may have exited */ }
     try { await sourceClient?.close(); } catch { /* app may have exited */ }
     await stopApp();
-    if (server) await new Promise((resolve) => server.close(resolve));
+    if (server) {
+      server.closeAllConnections?.();
+      await new Promise((resolve) => server.close(resolve));
+    }
     try { fs.rmSync(userData, { recursive: true, force: true }); } catch { /* Chromium may still hold files briefly */ }
   });
