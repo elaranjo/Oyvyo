@@ -383,49 +383,6 @@ impl SessionMemoryL2 {
     }
 }
 
-/// Camada L3: Memória Semântica Básica (Preferências / Fatos de Longo Prazo)
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SemanticFact {
-    pub key: String,
-    pub value: String,
-    pub category: String,
-}
-
-pub struct SemanticMemoryL3 {
-    facts: Vec<SemanticFact>,
-}
-
-impl SemanticMemoryL3 {
-    pub fn new() -> Self {
-        Self { facts: Vec::new() }
-    }
-
-    pub fn store(
-        &mut self,
-        key: impl Into<String>,
-        value: impl Into<String>,
-        category: impl Into<String>,
-    ) {
-        let key_str = key.into();
-        self.facts.retain(|f| f.key != key_str);
-        self.facts.push(SemanticFact {
-            key: key_str,
-            value: value.into(),
-            category: category.into(),
-        });
-    }
-
-    pub fn query(&self, query: &str) -> Vec<&SemanticFact> {
-        let q_lower = query.to_lowercase();
-        self.facts
-            .iter()
-            .filter(|f| {
-                f.key.to_lowercase().contains(&q_lower) || f.value.to_lowercase().contains(&q_lower)
-            })
-            .collect()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -775,14 +732,5 @@ mod tests {
         let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
     }
 
-    #[test]
-    fn test_semantic_memory_l3() {
-        let mut l3 = SemanticMemoryL3::new();
-        l3.store("user_email", "user@example.com", "user_profile");
-        l3.store("favorite_airline", "LATAM", "preferences");
 
-        let results = l3.query("email");
-        assert_eq!(results.len(), 1);
-        assert_eq!(results[0].value, "user@example.com");
-    }
 }

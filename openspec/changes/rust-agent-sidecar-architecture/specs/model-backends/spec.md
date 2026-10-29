@@ -31,9 +31,13 @@ O backend local SHALL ser comandado pelo sidecar Rust empacotado, sem carregar o
 - **WHEN** o GGUF do ShowUI ou seu projetor multimodal compatível estiver ausente, incompleto ou sem compatibilidade validada
 - **THEN** o ShowUI aparece como indisponível/incompleto e o sistema não o substitui silenciosamente por Qwen-VL, Qwen3-VL ou outro modelo
 
-#### Scenario: Laya sempre ativo e não bloqueante
-- **WHEN** o navegador inicia ou uma tarefa chega enquanto o Laya ainda prepara seus artefatos ONNX
-- **THEN** o serviço Laya do core mantém a preparação em segundo plano, o navegador continua utilizável, e o agente usa o estado de prontidão/fallback explícito sem aguardar a inicialização na thread do Electron
+#### Scenario: Laya instalado permanente e não bloqueante
+- **WHEN** o navegador inicia com Laya instalado ou uma tarefa chega durante sua preparação
+- **THEN** o serviço prepara a sessão em segundo plano e, após pronto, permanece residente durante a vida do navegador independente do painel, sem bloquear navegação ou a thread do Electron
+
+#### Scenario: Laya não instalado
+- **WHEN** os artefatos necessários ao Laya não estão instalados
+- **THEN** o navegador mantém a navegação disponível e informa o estado de instalação/prontidão; a exigência de residência permanente não presume pesos instalados nem transforma ausência em estado pronto
 
 #### Scenario: Escalonamento Ollama ou cloud
 - **WHEN** Laya classifica uma tarefa como ambígua ou de múltiplos critérios e um provider está configurado

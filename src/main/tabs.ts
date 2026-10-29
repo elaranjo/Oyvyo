@@ -13,7 +13,7 @@ import { sanitizeUrlForLog } from '../security/log_redaction';
 import type {
   CommandExecutionSummary,
   PlanStep,
-} from '../ai/assistant_response';
+} from '../agents/task_contracts';
 
 import type {
   NavigationSnapshot,

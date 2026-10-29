@@ -20,3 +20,7 @@
 
 - [x] 4.1 Create an end-to-end synthetic form-fill benchmark test measuring total step latency under 50ms.
 - [x] 4.2 Run full test suite (`npm test`) and verify all existing tests pass without regressions.
+
+## Subsequent consolidation — 2026-10-29
+
+The original implementation checkboxes record historical delivery, not proof of real sub-50ms inference. The synthetic ranking/gating fixture now exercises the active command executor; the retired TypeScript loop and native-addon-era assumptions are removed by `consolidate-agent-architecture`.

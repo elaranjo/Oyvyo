@@ -1,16 +1,16 @@
+import { executeCommands } from "../agents/command_executor";
 import { createHash } from "crypto";
 import type { AgentActionIntent } from "../agents/action_types";
 import { VisualGroundingTool } from "../ai/visual_grounding_tool";
 import type { MarkedElement } from "../ai/visual_perception";
-import {
-  executeCommands,
-  type AssistantExecutionDeps,
-  type AssistantInteractionResult,
-  type CommandExecutionSummary
-} from "../ai/assistant_response";
+import type {
+  AssistantExecutionDeps,
+  AssistantInteractionResult,
+  CommandExecutionSummary
+} from "../agents/task_contracts";
 import type { ModelClient, ModelProvider } from "../ai/model_client";
 import type { ActionCommand } from "../agents/action_agent";
-import type { PlanStep } from "../ai/assistant_response";
+import type { PlanStep } from "../agents/task_contracts";
 import { validateEffectVerificationLimits } from "./rust_sidecar_client";
 import type {
   RustSidecarClient,

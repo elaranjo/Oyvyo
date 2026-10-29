@@ -1,13 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import os from 'os';
-import path from 'path';
-import fs from 'fs/promises';
 import { DecisionNotReadyError, DecisionValidationError, validateDecisionResponse, type DecisionRequest, type DecisionResponse } from '../ai/decision_client';
 import { ACTIVE_PROMOTION_THRESHOLDS, DEFAULT_DECISION_TIMEOUT_MS, DecisionGate, sanitizeDecisionState } from '../ai/decision_gate';
-import { LAYA_ENGLISH_MANIFEST, validateLayaManifest } from '../ai/laya_manifest';
-import { normalizeLayaResult } from '../ai/laya_client';
 import { buildDecisionContext, DECISION_CONTEXT_VERSION } from '../ai/decision_context';
-import { LayaDecisionClient, assertLayaLifecycleTransition } from '../ai/laya_client';
 
 const request: DecisionRequest = {
   gate: 'post-observation',
@@ -40,16 +34,6 @@ describe('typed decision contract', () => {
     }
   });
 
-  it('rejects illegal lifecycle transitions and accepts the documented path', () => {
-    expect(() => assertLayaLifecycleTransition('unavailable', 'ready')).toThrow(/Illegal Laya lifecycle/);
-    expect(() => assertLayaLifecycleTransition('unavailable', 'downloading')).not.toThrow();
-    expect(() => assertLayaLifecycleTransition('downloading', 'verifying')).not.toThrow();
-    expect(() => assertLayaLifecycleTransition('verifying', 'loading')).not.toThrow();
-    expect(() => assertLayaLifecycleTransition('loading', 'ready')).not.toThrow();
-    expect(() => assertLayaLifecycleTransition('ready', 'unloading')).not.toThrow();
-    expect(() => assertLayaLifecycleTransition('unloading', 'unavailable')).not.toThrow();
-  });
-
   it('validates choices, scores and probabilities', () => {
     expect(validateDecisionResponse(request, response).answers.next).toEqual(response.answers.next);
     expect(() => validateDecisionResponse(request, { ...response, answers: { next: { ...response.answers.next, choice: 'unknown' } } })).toThrow(DecisionValidationError);
@@ -79,26 +63,6 @@ describe('typed decision contract', () => {
     await gate.evaluate({ gate: 'pre-execution', state: { password: 'sentinel-secret' }, questions: request.questions, fallback: 'defer', allowedBranches: ['defer'] });
     expect(JSON.stringify(events)).not.toContain('sentinel-secret');
     expect(events[0]).toMatchObject({ gate: 'pre-execution', effectiveBranch: 'defer', reason: 'applied' });
-  });
-
-  it('normalizes the published Laya response shape', () => {
-    const normalized = normalizeLayaResult({
-      model: 'laya',
-      answers: {
-        next: { type: 'choice', choice: 'continue', probabilities: { continue: 0.9, defer: 0.1 }, confidence: 0.8, answer_confidence: 0.8, rl_agent: { act_probability: 0.9 } },
-        urgency: { type: 'score', score: 0.5, legend: { low: 'low', high: 'high' }, probabilities: { low: 0.5, high: 0.5 }, confidence: 0.5, answer_confidence: 0.5, rl_agent: { act_probability: 0.5 } },
-        risky: { type: 'noul', noul: 0.2, answer_confidence: 0.8, rl_agent: { act_probability: 0.8 } },
-      },
-      usage: { input_tokens: 12, output_tokens: 0 },
-    }, 'laya', 'fixture', 3);
-    expect(normalized.answers.next).toMatchObject({ type: 'choice', choice: 'continue' });
-    expect(normalized.answers.urgency).toMatchObject({ type: 'score', distribution: [0.5, 0.5] });
-    expect(normalized.answers.risky).toMatchObject({ type: 'noul', noul: 0.2, confidence: 0.8 });
-  });
-
-  it('rejects incomplete manifest metadata', () => {
-    expect(() => validateLayaManifest(LAYA_ENGLISH_MANIFEST)).not.toThrow();
-    expect(() => validateLayaManifest({ ...LAYA_ENGLISH_MANIFEST, artifacts: [] })).toThrow();
   });
 
   it('sanitizes sensitive and oversized state', () => {
@@ -209,42 +173,6 @@ describe('typed decision contract', () => {
     });
     expect(result.effectiveBranch).toBe('escalate_to_visual');
     expect(result.applied).toBe(true);
-  });
-
-  it('downloads, verifies and reuses a complete test bundle without network bytes', async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'laya-test-'));
-    const manifest = {
-      id: 'fixture', checkpoint: 'fixture/repo', revision: '0123456789012345678901234567890123456789',
-      license: 'Apache-2.0', adapterPackage: '@receptron/laya', adapterVersion: '0.1.2',
-      artifacts: [{ path: 'fixture.bin', sizeBytes: 5, sha256: '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824' }],
-    } as const;
-    let calls = 0;
-    const client = new LayaDecisionClient({ cacheDir: root, manifest, fetchImpl: (async () => {
-      calls += 1;
-      return new Response('hello');
-    }) as typeof fetch });
-    const first = await (client as any).ensureBundle();
-    expect(await fs.readFile(path.join(first, 'fixture.bin'), 'utf8')).toBe('hello');
-    expect(calls).toBe(1);
-    await (client as any).ensureBundle();
-    expect(calls).toBe(1);
-    await fs.writeFile(path.join(first, 'fixture.bin'), 'bad');
-    await (client as any).ensureBundle();
-    expect(calls).toBe(2);
-    await fs.rm(root, { recursive: true, force: true });
-  });
-
-  it('preserves Laya in memory when chat is open and rejects normal unload', async () => {
-    const client = new LayaDecisionClient();
-    client.setChatOpen(true);
-    expect(client.isChatActive()).toBe(true);
-
-    await client.unload();
-    expect(client.isChatActive()).toBe(true);
-
-    client.setChatOpen(false);
-    expect(client.isChatActive()).toBe(false);
-    await expect(client.unload()).resolves.toBeUndefined();
   });
 
   it('evaluates preconditions and obstacles with local fast gate in active mode', async () => {

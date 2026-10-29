@@ -10,11 +10,17 @@ describe('production chat Rust authority', () => {
     expect(chat).not.toContain('runAssistantInteraction');
   });
 
-  it('does not open a second SQLite checklist writer when the Electron agent modules load', () => {
-    const runtime = fs.readFileSync(path.resolve(process.cwd(), 'src/agents/agent_loop_runtime.ts'), 'utf8');
-    expect(runtime).toContain('export const defaultChecklistStore = new MemoryChecklistStore()');
-    expect(runtime).not.toContain('SqliteChecklistStore');
-    expect(runtime).not.toContain('better-sqlite3');
+  it('has no retired loop, checklist writer or optional WebSocket action entry', () => {
+    const main = fs.readFileSync(path.resolve(process.cwd(), 'src/main.ts'), 'utf8');
+    const executor = fs.readFileSync(path.resolve(process.cwd(), 'src/agents/command_executor.ts'), 'utf8');
+    const agent = fs.readFileSync(path.resolve(process.cwd(), 'src/agents/action_agent.ts'), 'utf8');
+    expect(main).not.toContain('OYVYO_ENABLE_LOCAL_WS');
+    expect(main).not.toContain('OYVYO_REMOTE_WS');
+    expect(agent).not.toContain('attachWebSocket');
+    expect(executor).not.toContain('better-sqlite3');
+    for (const retired of ['ai/assistant_response.ts', 'agents/agent_loop_runtime.ts', 'ai/websocket_bridge.ts', 'core/agentic_core.ts', 'ai/llm_gateway.ts']) {
+      expect(fs.existsSync(path.resolve(process.cwd(), 'src', retired))).toBe(false);
+    }
   });
 
   it('does not initialize duplicate Node model/provider clients in the Electron main process', () => {

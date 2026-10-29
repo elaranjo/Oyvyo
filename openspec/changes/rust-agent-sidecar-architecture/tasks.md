@@ -61,7 +61,7 @@
 - [x] 6.8 Implementar detecção dinâmica Ollama por endpoint configurado e escolhas salvas para cada papel do agente; verificar `/api/tags` atualiza a lista, modelos customizados/cloud podem ser informados e reiniciar o app preserva a escolha sem substituição por Ornith/default.
 - [x] 6.9 Aplicar restrição de privacidade no roteamento: contexto padrão para Ollama/cloud contém snapshot textual estruturado e não screenshot; verificar páginas de busca/DOM rico não chamam ShowUI e nenhum payload remoto contém base64 de tela sem consentimento explícito para análise remota.
 - [x] 6.10 Implementar contrato do micro-grounder visual como chamada stateless de uma imagem atual e um pedido objetivo, sem histórico de screenshots no modelo de reasoning; verificar chamada de grounding libera contexto/imagem ao concluir e reasoning posterior recebe resultado textual/coords com proveniência.
-- [x] 6.11 Garantir Laya como serviço ativo 24/7 do core, sem toggle comum e com migração de qualquer `laya.mode=off` antigo para ativo; verificar estado `ready` após warmup independentemente de painel/provider e nenhum fluxo de download do Laya aguarda ou bloqueia abertura do browser.
+- [x] 6.11 Garantir Laya, quando instalado, como serviço permanente durante a vida do navegador, independente do painel e sem toggle comum e com migração de qualquer `laya.mode=off` antigo para ativo; verificar estado `ready` após warmup independentemente de painel/provider e nenhum fluxo de download do Laya aguarda ou bloqueia abertura do browser.
 - [x] 6.12 Instrumentar chamadas do Laya por gate (pré-ação, pós-observação, recuperação) e eliminar avaliações redundantes/defer sem efeito; verificar replay registra razão/latência por gate, preserva decisões úteis e mantém orçamento acordado por passo sem desabilitar Laya.
 
 ## 7. Persistência e migração de dados
@@ -80,7 +80,7 @@
 - [ ] 8.2 Integrar assinatura/notarização e tratamento das bibliotecas nativas para cada alvo de release; verificar inspeção do artefato final confirma assinatura válida e recursos executáveis carregáveis (`release-signing.md` e `.github/workflows/release-validation.yml` definem o fluxo nativo; artefatos assinados ainda dependem de credenciais válidas e execução da matriz).
 - [ ] 8.3 Validar instaladores em ambientes limpos sem Node/Rust/Cargo/llama.cpp/Ollama; verificar smoke test completo abre browser, inicia sidecar, navega, prepara Laya e mostra estado correto dos demais modelos.
 - [x] 8.4 Remover carregamento e publicação do addon `.node`, crate N-API, scripts de cópia e testes de ponte somente após todos os consumidores migrados; verificar build e busca de referências comprovam ausência de N-API em produção.
-- [x] 8.5 Remover `@receptron/laya`, `node-llama-cpp`, `better-sqlite3`, SDKs Node substituídos e subprocessos/duplicações de inferência; manter Electron, React, CDP e dependências ainda necessárias ao browser; verificar árvore production e lint/build sem imports residuais.
+- [x] 8.5 Remover `@receptron/laya`, `node-llama-cpp`, SDKs Node substituídos e subprocessos/duplicações de inferência; remover persistência Node exclusiva do agente, mantendo `better-sqlite3` enquanto necessário ao histórico, Electron, React, CDP e demais dependências usadas pelo browser; verificar árvore production e lint/build sem imports residuais.
 - [x] 8.6 Remover fallback legado de agente e timers de unload conflitantes por capacidade depois da equivalência; verificar uma única implementação de produção controla cada estado e o Laya permanece ativo durante todo o ciclo do browser.
 
 ## 9. Verificação integrada e liberação
@@ -93,3 +93,23 @@
 - [ ] 9.6 Validar instaladores finais nos três alvos declarados em máquinas limpas e percorrer fluxo de usuário sem ferramentas externas; verificar evidências versionadas de instalação, logs diagnósticos redigidos e critério de release por plataforma.
 - [x] 9.7 Executar `openspec validate rust-agent-sidecar-architecture --strict` e revisar cada requisito/scenario contra os testes e evidências de release; verificar validação estrita passa e nenhum requisito da change fica sem cobertura rastreável.
 - [x] 9.8 Executar regressões baseadas nos incidentes registrados: clique "Passagens" sem falso risco de senha, mudança de aba SPA, autocomplete/calendário, nenhum screenshot remoto por padrão, modelo escolhido igual ao realmente chamado e erro de autorização sem loop; verificar cada caso tem resultado observável e passa em replay ponta a ponta.
+
+## Reconciliação do legado — 2026-10-29
+
+Os itens 8.5 e 8.6 foram reabertos: ainda existem dependências Node substituídas, módulos antigos e caminhos concorrentes no repositório. A aprovação do usuário autoriza o seguinte escopo de limpeza, cuja implementação não foi realizada em modo explore:
+
+- Conferir consumidores e retirar `AgenticCore`/`LlmGateway` antigos.
+- Remover clientes Node e dependências substituídos apenas quando não houver consumidor necessário; preservar as dependências ainda usadas pelo navegador.
+- Extrair os helpers de execução ainda usados de `assistant_response.ts` e aposentar sua orquestração antiga.
+- Retirar promessas de memória semântica/vetorial ou integração Qdrant que as implementações simples atuais não oferecem.
+- Renomear `LayaCoreRouter` para refletir sua classificação heurística, preservando o serviço real de inferência Laya.
+- Reclassificar o benchmark com modelo/executor simulados como teste sintético; retirar a alegação de ciclo real abaixo de 50 ms sem eliminar cobertura útil.
+- Investigar consumidores do WebSocket direto de ações e removê-lo se não houver necessidade comprovada.
+
+DOM-first é uma decisão intencional motivada pela demora e pelos erros observados com vision-first. Laya permanece residente durante a vida do navegador quando instalado; isso não autoriza presumir que seus pesos já estejam instalados em todo ambiente.
+
+### Aplicação da consolidação — 2026-10-29
+
+`consolidate-agent-architecture` removeu os módulos antigos, a ponte WebSocket opcional, os clientes Node e a memória sem consumidores; extraiu `task_contracts.ts` e `command_executor.ts`; renomeou o roteador heurístico e reclassificou o teste sintético. `better-sqlite3` permanece necessário a `history/history_index_repository.ts`, portanto sua remoção indiscriminada não faz parte do critério de limpeza. Evidências e resultados finais constam do relatório da consolidação.
+
+Os itens 8.5 e 8.6 voltam a concluídos após a implementação e as verificações registradas em `consolidate-agent-architecture/implementation-report.md`: suíte TypeScript/Rust, typecheck, lint sem erros, build release e smoke com Electron/CDP/Qwen/ShowUI reais. Isso não conclui os itens de instaladores, assinatura ou aceitação multimodal externa real ainda pendentes.

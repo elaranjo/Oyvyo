@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { runBrowserTask as runBrowserTaskImpl, TASK_OBSERVATION } from "../core/browser_task_runtime";
 import { RustSidecarClient } from "../core/rust_sidecar_client";
 import { evaluatePermission, PermissionManager } from "../agents/agent_permissions";
-import type { AssistantExecutionDeps } from "../ai/assistant_response";
+import type { AssistantExecutionDeps } from "../agents/task_contracts";
 
 function completionResponse(prompt: string, completed = true, explanation = "The requested delivery is present in the current page text.") {
   const quote = prompt.match(/Proposed exact page quote: (.*)/)?.[1] ?? "result";
@@ -230,7 +230,6 @@ function setup(actions: Record<string, unknown>[]) {
     } as any,
     actionAgent: {
       execute,
-      interpret: vi.fn(),
       visualPerception: {
         markInteractiveElements: async () => (marks.length ? marks : [element]),
         getElementById: (id: number) =>

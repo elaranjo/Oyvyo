@@ -1,189 +1,74 @@
-# Oyvyo Scaffold
+# Oyvyo Browser
 
-Oyvyo is an experimental scaffold that wraps Chromium (via CEF or an Electron fallback) to let AI agents observe and act on web content. The current codebase focuses on providing the infrastructure required to plug local/remote language models (e.g. Ollama Cloud) into an environment with:
+Electron/Chromium browser with a React interface and a Rust agent sidecar. The agent observes a managed tab, proposes authorized actions and verifies their effect before continuing or concluding a task.
 
-- A sidebar UI with chat and settings panels powered by React.
-- An agent layer (controller/action/perception/planning) ready to consume instructions from models or human operators.
-- A Chrome DevTools Protocol bridge for DOM-level “human” interaction.
-- Real system input via `robotjs` (mouse/keyboard at the OS level) for AI control, enabled only after explicit user consent.
+## Development
 
-> **Important:** Real system input via `robotjs` is **active** but only after explicit user consent (the "Enable AI Control" toggle + modal confirmation, recorded in `/logs/consent-*.json`). Native HID drivers (`uinput`/`IOHIDFamily`/`ViGEm`) remain **not implemented**; wiring them up requires explicit, separate offline review.
-
-## Project Layout
-
-```
-/src
-  ├── ai/               // human interaction, AI control mode, websocket bridge
-  ├── agents/           // ActionAgent orchestration
-  ├── core/             // BrowserManager (CDP wrapper)
-  ├── examples/         // example loops / experiments
-  ├── ui/               // React UI source
-  ├── scripts/          // build utilities (e.g. copy UI assets)
-  └── tests/            // vitest test suites
-```
-
-Session logs and explicit consent acknowledgements are written under `/logs` when the app runs (`session-*.json` and `consent-*.json`).
-
-## Quick Start
+Use Node.js 24, npm and the Rust toolchain pinned in `rust-toolchain.toml`.
 
 ```bash
 npm install
-npm run build
 npm run dev
 ```
 
-## Using the Browser with CDP
-
-Oyvyo uses Chrome DevTools Protocol (CDP) for full browser control. To use the browser feature:
-
-### 1. Launch Chrome with Remote Debugging
-
-**macOS:**
+`predev` builds the development sidecar and UI. The development backend and UI/icon watchers then run together. Native dependencies used by Electron may require rebuilding for its ABI:
 
 ```bash
-/Applications/Google\ Chrome.app/Contents/MacOS/Google\ Chrome --remote-debugging-port=9222 --user-data-dir=/tmp/chrome-debug
+npm run rebuild:native
+npm run smoke:native
 ```
 
-**Linux:**
-
-```bash
-chromium --remote-debugging-port=9222 --user-data-dir=/tmp/chrome-debug
-```
-
-**Windows:**
-
-```bash
-"C:\Program Files\Google\Chrome\Application\chrome.exe" --remote-debugging-port=9222 --user-data-dir=C:\temp\chrome-debug
-```
-
-### 2. Start Oyvyo
-
-```bash
-npm run dev
-```
-
-### 3. Use the Browser
-
-- Click on the **🌐 Browser** tab
-- If Chrome CDP is connected, you'll see a green 🟢 indicator
-- Enter any URL or search term in the address bar
-- The browser will display screenshots of the page via CDP
-- Use navigation buttons (←, →, ↻) to navigate
-
-> **Note:** If CDP is not connected, you'll see instructions in the browser tab. The AI Assistant and Settings will still work without CDP.
-
-## Setup
-
-```bash
-npm install
-npm run build:ui
-npm run dev    # starts Electron fallback + WebSocket bridge
-```
-
-The dev script runs two concurrent tasks:
-
-1. `ts-node src/main.ts` boots the Electron window, WebSocket server (`ws://localhost:9424` by default) and agent layer.
-2. `esbuild` watches the React UI and rebuilds `dist/ui/bundle.js`.
-
-For a production-style build:
+For a production-style local build:
 
 ```bash
 npm run build
-npm start   # launches dist/main.js (Electron fallback); ensure Chromium CDP is running
+npm start
 ```
 
-### Available npm scripts
+The build compiles the release sidecar, bundles the UI, compiles the production TypeScript dependency graph, builds the preload and generates icons. Native distribution scripts are `npm run dist:mac`, `npm run dist:win` and `npm run dist:linux`; each has host/architecture, runtime staging and signing requirements. See [vision runtime packaging](docs/packaging-vision-runtime.md).
 
-| Script        | Description                                             |
-| ------------- | ------------------------------------------------------- |
-| `npm run dev` | Run backend (ts-node) + watch/build React bundle.       |
-| `npm run build` | Clean, bundle the UI, and compile TypeScript.        |
-| `npm start`   | Execute the compiled Electron bootstrap (`dist/main.js`). |
-| `npm run lint`| ESLint with TypeScript + Prettier rules.                |
-| `npm run test`| Execute Vitest suites.                                  |
-| `npm run build:ui` | Copy HTML and bundle the React UI with esbuild.    |
+## Agent architecture
 
-## React UI
-
-The control panel exposes:
-
-- **Chat Panel** – send prompts to the controller agent, stream status updates, display chat history.
-
-### Agent loop rollout
-
-#### Troubleshooting: loop interrompido após repetir um passo
-
-Quando o agente exibe “não conseguiu avançar para o próximo passo”, verifique primeiro os eventos `step-completed`, `step-repeated` e `next-step-requested` no log da sessão. Isso indica falha de progressão ou de evidência, não necessariamente falha do navegador.
-
-- Erros `trust_store_mac`, `Autofill.enable` e `Diretório de ícones não encontrado` são avisos de infraestrutura do Chromium/build e não explicam, por si só, a repetição do passo.
-- Se o `type`/submit aparece como executado, mas o passo não é confirmado, confira se URL, conteúdo ou DOM mudaram e se os marks foram renovados antes do `clickId` seguinte.
-- IDs visuais antigos devem ser rejeitados; reinicie a observação antes de tentar o terceiro resultado.
-
-The agent loop uses visual Set-of-Marks targeting, structured command results, bounded retries/rounds, optional model streaming, and explicit confirmation for mutating actions. Read-only CDP probes may run concurrently up to the configured limit; browser mutations remain serialized. If confirmation expires or the context cannot be compacted, the interaction fails explicitly and does not continue with an unverified action.
-
-The compatibility path can be controlled with `OYVYO_AGENT_RUNTIME_LEGACY=true` during rollout. The default path is the guarded runtime; rollback consists of restarting with the compatibility flag and preserving the existing session log.
-- **Settings Panel** – configure Ollama endpoint and model names per agent, toggle DOM-level “human interaction”, and (with explicit confirmation) enable the AI control mode (real system input via `robotjs`).
-
-When the “Enable AI Control” switch is turned on, the UI:
-
-1. Requests explicit confirmation via a modal dialog.
-2. Stores the consent timestamp in `localStorage`.
-3. Notifies the backend through the WebSocket bridge (which then records the event under `/logs/consent-*.json`).
-
-## Ollama / Model Integration
-
-The scaffold does not yet ship with an Ollama client, but the controller agent is ready to consume responses that look like:
-
-```json
-{
-  "model": "llama3.1",
-  "messages": [
-    { "role": "system", "content": "You are the Oyvyo controller..." },
-    { "role": "user", "content": "Scroll down to the login form" }
-  ]
-}
+```text
+Chat IPC → main/chat.ts → browser_task_runtime.ts ↔ Rust sidecar
+                               ↓                        ↓
+                      observation / browser I/O    state, planning,
+                               ↓                   permissions, memory
+                      command_executor.ts
+                               ↓
+                      ActionAgent → CDP
 ```
 
-The default settings page provides placeholders for controller, perception, action and planning models so you can wire each agent to a different model if needed.
+- `src/agents/task_contracts.ts` contains shared stateless result/progress contracts.
+- `src/agents/command_executor.ts` performs browser operations and operational checks. A dispatched command or changed URL does not prove task completion; the runtime separately assesses effects and the original requested delivery.
+- DOM, accessibility and CDP layout are primary evidence. Current observation-bound target IDs ground actions; ShowUI is used on demand when structure is insufficient.
+- Electron attaches to managed tabs through `webContents.debugger`; ordinary app operation does not require an external Chromium debugging port.
+- Human activity invalidates old decisions and triggers reconciliation before resumption. Mutations are serialized; only independent read-only probes may execute concurrently.
 
-## Security & Safety Notes
+The retired TypeScript agent loop, checklist, Node model clients and WebSocket action bridge are removed. There is no legacy-runtime flag. Old `OYVYO_ENABLE_LOCAL_WS`, `OYVYO_WS_PORT` and `OYVYO_REMOTE_WS` settings no longer open an action server or connect to a remote executor. Use chat IPC and configured provider APIs.
 
-- Real system input (`robotjs`) lets `AIControl` move the mouse and type at the OS level, outside the browser. It is enabled only after explicit user consent (toggle + modal confirmation, logged under `/logs/consent-*.json`) and defaults to `USER` mode. Never rely on it without consent.
-- The native HID drivers are **not** implemented — `uinput` (Linux), `IOHIDFamily` (macOS) and `ViGEm` (Windows) each require a separate, offline security review before wiring up:
-  - Linux: `uinput`
-  - macOS: `IOHIDFamily`
-  - Windows: `ViGEm`
-- Never ship kernel extensions or unsigned HID drivers without a security review.
-- Keep the WebSocket bridge on a trusted network and protect any remote Ollama endpoints with authentication.
-- Session logs intentionally avoid storing sensitive DOM data—extend responsibly if you need richer telemetry.
+## Models and memory
 
-## Testing
+Local reasoning uses Qwen2.5-0.5B; ShowUI-2B provides visual grounding. Model artifacts are verified against pinned metadata and managed through the application. Required native inference runtimes are staged for distribution.
+
+Laya is a separate Rust/ONNX decision service, permanent during the browser lifetime when installed and independent of the agent panel. `HeuristicIntentRouter` is a lightweight keyword classifier and does not perform Laya inference. See [Laya lifecycle and limits](docs/laya-decision-model.md).
+
+Configured Ollama, Anthropic and Gemini APIs are accessed by Rust provider adapters. Browser history still uses `better-sqlite3`; agent experiences are persisted by Rust only after verified completion. The project does not provide a vector database or Qdrant semantic-memory integration.
+
+## Verification
 
 ```bash
+npm run typecheck
 npm run lint
-npm run test
+npm test
+cargo test -p oyvyo-core -p oyvyo-agent-sidecar --locked
+npm run smoke:browser
 ```
 
-The current Vitest suites cover:
+The browser smoke uses an isolated local fixture and real Electron/CDP/Rust execution. Its deterministic provider fixtures validate integration, not model quality; optional model-dependent stages require installed artifacts. Synthetic ranking/gating tests do not establish real inference latency or end-to-end performance.
 
-- `ActionAgent.parseIntent` heuristics.
-- WebSocket dispatching for chat and structured commands.
+[Consolidation scope and evidence](openspec/changes/consolidate-agent-architecture/implementation-report.md) records retained consumers, removals and validation. [Browser lifecycle recovery](docs/browser-lifecycle-recovery-runbook.md) and [security architecture](docs/security_architecture.md) cover the browser foundations.
 
-Extend these tests as you add controller/planning orchestration or more complex DOM behaviours.
+## OS input
 
-## Examples
-
-Run the example script to exercise the CDP interaction primitives (requires a live Chromium target):
-
-```bash
-node -r ts-node/register src/examples/example_loop.ts
-```
-
-This connects to CDP, moves the mouse, performs a click, types sample text and broadcasts a status message through the WebSocket bridge.
-
-## Next Steps / TODOs
-
-- Wire up native HID integrations (`uinput`/`IOHIDFamily`/`ViGEm`) offline, with explicit security review, to replace the `robotjs`-based system input.
-- Integrate OCR / vision models for semantic DOM targeting.
-- Add perception feedback loops and planning agent orchestration.
-- Replace the Electron fallback with a native CEF harness when available.
+RobotJS can produce real OS input and remains subject to explicit user consent. Disabling OS input does not disable authorized CDP browser actions. Native HID drivers (`uinput`, `IOHIDFamily`, `ViGEm`) are not implemented and require separate review before integration.

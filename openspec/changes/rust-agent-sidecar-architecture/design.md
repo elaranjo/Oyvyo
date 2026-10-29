@@ -2,13 +2,13 @@
 
 Ver `proposal.md` para motivação e `specs/` para comportamento exigido. Hoje a aplicação já tem um crate Rust compilado como addon N-API (`cdylib`), mas a orquestração do agente, o cliente Laya, a inferência GGUF, os provedores e partes da memória ainda rodam em TypeScript/Node. Electron também hospeda a janela, IPC e integração com Chromium/CDP. Os scripts de distribuição atuais cobrem macOS arm64, Windows x64 e Linux x64; essa é a matriz inicial a confirmar contra os artefatos nativos existentes antes de prometer suporte.
 
-Os papéis escolhidos são explícitos: Qwen2.5-0.5B-Instruct local para reasoning, ShowUI-2B para grounding visual, e Laya como serviço de decisão permanente do browser. Os usuários pediram que downloads e reparos aconteçam pelo painel de configurações do próprio Oyvyo. O catálogo atual tem metadados de projetor (`mmproj`), mas artefato/compatibilidade exatos precisam ser confrontados com a origem antes de marcar ShowUI como instalado. O app também tem histórico de configurações sob o ID legado `ybytu`, escolhas por papel de provider e um incidente em que `pass` como substring classificou "Passagens" como senha.
+Os papéis escolhidos são explícitos: Qwen2.5-0.5B-Instruct local para reasoning, ShowUI-2B para grounding visual, e Laya como serviço de decisão permanente do browser quando instalado, residente durante a vida do navegador e independente do painel. Os usuários pediram que downloads e reparos aconteçam pelo painel de configurações do próprio Oyvyo. O catálogo atual tem metadados de projetor (`mmproj`), mas artefato/compatibilidade exatos precisam ser confrontados com a origem antes de marcar ShowUI como instalado. O app também tem histórico de configurações sob o ID legado `ybytu`, escolhas por papel de provider e um incidente em que `pass` como substring classificou "Passagens" como senha.
 
 ## Goals / Non-Goals
 
 **Goals:**
 - Criar uma fronteira de processo estável entre a aplicação Electron/Chromium e o runtime Rust, para migrar o core sem manter duas implementações de produção.
-- Preservar o Laya ativo desde o startup do navegador, mantendo preparação e recuperação assíncronas e sem bloquear janela, navegação ou entrada do usuário.
+- Preservar o Laya instalado ativo desde o startup do navegador, mantendo preparação e recuperação assíncronas e sem bloquear janela, navegação ou entrada do usuário.
 - Empacotar runtime e dependências nativas para que uma instalação limpa funcione sem Node, Rust, llama.cpp, Ollama ou outro runtime instalado pelo usuário.
 - Manter comportamento de decisão e ações verificável por fixtures/replays antes de remover os caminhos Node atuais.
 
@@ -61,3 +61,9 @@ Rollback: se uma fatia falhar antes da remoção de sua implementação legada, 
 ## Open Questions
 
 - Nenhuma decisão de arquitetura está pendente. A lista concreta de artefatos multimodais ShowUI, com projetor compatível e hashes verificáveis, é um gate explícito de implementação descrito acima; não altera a arquitetura escolhida.
+
+## Reconciliação de estado — 2026-10-29
+
+O contexto inicial descreve o ponto de partida da migração; o sidecar já é o caminho de produção. A remoção integral do legado não foi concluída: itens 8.5 e 8.6 foram reabertos e detalham o escopo de limpeza aprovado. O `LayaCoreRouter` heurístico deve receber nome que não o confunda com inferência ONNX. A comparação sintética com mocks não é evidência de latência fim a fim.
+
+Laya é permanente quando instalado. A preparação atual pode baixar artefatos ausentes; o esclarecimento do usuário não é prova de que instalação ausente já seja tratada como condição separada em todos os caminhos. Nenhuma implementação foi alterada nesta reconciliação.

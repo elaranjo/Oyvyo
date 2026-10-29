@@ -10,16 +10,16 @@ pub enum IntentRoute {
     DirectChat,
 }
 
-pub struct LayaCoreRouter {
+pub struct HeuristicIntentRouter {
     pub is_cloud_enabled: bool,
 }
 
-impl LayaCoreRouter {
+impl HeuristicIntentRouter {
     pub fn new(is_cloud_enabled: bool) -> Self {
         Self { is_cloud_enabled }
     }
 
-    /// Classifica a intenção da instrução do usuário (Motor Laya sempre ativo no core 24/7)
+    /// Classifies a narrow intent route using deterministic text heuristics, not Laya inference.
     pub fn classify_instruction(&self, instruction: &str) -> IntentRoute {
         let text_lower = instruction.trim().to_lowercase();
 
@@ -75,7 +75,7 @@ mod tests {
 
     #[test]
     fn test_classify_direct_chat() {
-        let router = LayaCoreRouter::new(true);
+        let router = HeuristicIntentRouter::new(true);
         assert_eq!(router.classify_instruction("Olá!"), IntentRoute::DirectChat);
         assert_eq!(
             router.classify_instruction("Oi, clique no botão Entrar"),
@@ -85,7 +85,7 @@ mod tests {
 
     #[test]
     fn test_classify_direct_action() {
-        let router = LayaCoreRouter::new(true);
+        let router = HeuristicIntentRouter::new(true);
         assert_eq!(
             router.classify_instruction("Clique no botão Entrar"),
             IntentRoute::DirectLocalAction
@@ -94,14 +94,14 @@ mod tests {
 
     #[test]
     fn test_classify_complex_escalation() {
-        let router_cloud = LayaCoreRouter::new(true);
+        let router_cloud = HeuristicIntentRouter::new(true);
         assert_eq!(
             router_cloud
                 .classify_instruction("pesquise e encontre a melhor opção custo-benefício de voo"),
             IntentRoute::ComplexCloudEscalation
         );
 
-        let router_no_cloud = LayaCoreRouter::new(false);
+        let router_no_cloud = HeuristicIntentRouter::new(false);
         assert_eq!(
             router_no_cloud
                 .classify_instruction("pesquise e encontre a melhor opção custo-benefício de voo"),

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { BrowserManager } from '../core/browser_manager';
-import { runAssistantInteraction } from '../ai/assistant_response';
+import { executeCommands } from '../agents/command_executor';
 
 describe('Page State Watcher and Dynamic Course Correction', () => {
   it('detects modal divergence from DOM mutations in BrowserManager', async () => {
@@ -68,41 +68,17 @@ describe('Page State Watcher and Dynamic Course Correction', () => {
       stopPageStateWatcher: vi.fn().mockResolvedValue(undefined),
     };
 
-    const mockClient = {
-      chat: vi.fn()
-        // First round: model returns two commands
-        .mockResolvedValueOnce({
-          response: JSON.stringify({
-            reply: 'Iniciando ação',
-            plan: [{ id: '1', description: 'Passo 1' }],
-            commands: [
-              { type: 'click', data: { x: 100, y: 100 } },
-              { type: 'click', data: { x: 200, y: 200 } },
-            ],
-          }),
-        })
-        // Second round (course correction retry): model replans and concludes
-        .mockResolvedValueOnce({
-          response: JSON.stringify({
-            reply: 'Modal detectado, adaptando e finalizando plano',
-            mode: 'verify_result',
-            commands: [],
-          }),
-        }),
-    };
-
-    await runAssistantInteraction({
-      ollamaClient: mockClient as any,
-      prompt: 'execute plano',
-      model: 'test-model',
-      deps: {
-        actionAgent: mockActionAgent as any,
-        browserManager: mockBrowserManager as any,
-        log: vi.fn(),
-        navigationTimeoutMs: 1,
-        limits: { maxCommandsPerRound: 5 },
-      },
-    });
+    const result = await executeCommands([
+      { type: 'click', data: { x: 100, y: 100 } },
+      { type: 'click', data: { x: 200, y: 200 } },
+    ], {
+      actionAgent: mockActionAgent,
+      browserManager: mockBrowserManager as any,
+      log: vi.fn(),
+      navigationTimeoutMs: 1,
+    }, 1);
+    expect(result[1].toolResult?.status).toBe('failed');
+    expect(mockBrowserManager.stopPageStateWatcher).toHaveBeenCalledTimes(1);
 
     // The second command was aborted because divergence occurred before command index 1
     expect(mockActionAgent.execute).toHaveBeenCalledTimes(1);

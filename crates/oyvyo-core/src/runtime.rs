@@ -3,7 +3,7 @@ use crate::dom::DOMParserEngine;
 use crate::memory::{
     ActionProvenance, SessionMemoryL2, StepMemoryRecord, VerifiedExperience, WorkingMemoryL1,
 };
-use crate::router::{IntentRoute, LayaCoreRouter};
+use crate::router::{IntentRoute, HeuristicIntentRouter};
 use crate::state::{AgentState, AgentStateMachine};
 use crate::types::{AgentActionCommand, AgentRuntimeState, DOMNodePayload};
 use std::collections::HashSet;
@@ -16,7 +16,7 @@ pub struct AgentRuntimeCore {
     action_queue: ActionQueue,
     l1_memory: WorkingMemoryL1,
     l2_session: SessionMemoryL2,
-    router: LayaCoreRouter,
+    router: HeuristicIntentRouter,
     active_url: String,
     targets: HashSet<u32>,
     current_nodes: Vec<DOMNodePayload>,
@@ -30,7 +30,7 @@ impl AgentRuntimeCore {
             action_queue: ActionQueue::new(SafetyPolicy::default()),
             l1_memory: WorkingMemoryL1::new(50),
             l2_session: SessionMemoryL2::in_memory().expect("in-memory SQLite should initialize"),
-            router: LayaCoreRouter::new(cloud_enabled),
+            router: HeuristicIntentRouter::new(cloud_enabled),
             active_url: String::new(),
             targets: HashSet::new(),
             current_nodes: Vec::new(),

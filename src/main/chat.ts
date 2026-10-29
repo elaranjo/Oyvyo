@@ -1,5 +1,5 @@
 import { runBrowserTask } from '../core/browser_task_runtime';
-import type { AssistantExecutionDeps } from '../ai/assistant_response';
+import type { AssistantExecutionDeps } from '../agents/task_contracts';
 import { t } from '../i18n/i18n';
 import { settingsCache } from './settings';
 import type { RustSidecarClient } from '../core/rust_sidecar_client';
@@ -15,7 +15,6 @@ import {
   type ChatMessage,
 } from './tabs';
 import type { AgentExtensions } from '../main';
-import type { WebSocketBridge } from '../ai/websocket_bridge';
 import { evaluatePermission, sharedPermissionManager } from '../agents/agent_permissions';
 import { isProtectedAuthUrl } from '../security/protected_auth';
 import { syncAgentChatOpenState } from './ipc';
@@ -23,7 +22,6 @@ import { windowContextRegistry } from '../profiles/window_context_registry';
 
 export interface ChatRuntime {
   getExtensions: () => AgentExtensions | null;
-  getBridge: () => WebSocketBridge | null;
   appendSessionLog: (entry: Record<string, unknown>) => void;
   getSidecar?: () => RustSidecarClient | null;
   lockWindow?: () => void;
@@ -32,7 +30,6 @@ export interface ChatRuntime {
 
 let chatRuntime: ChatRuntime = {
   getExtensions: () => null,
-  getBridge: () => null,
   appendSessionLog: () => {},
   lockWindow: () => {},
   unlockWindow: () => {},
@@ -40,10 +37,6 @@ let chatRuntime: ChatRuntime = {
 
 export function registerChatRuntime(runtime: ChatRuntime): void {
   chatRuntime = runtime;
-}
-
-function getBridge(): WebSocketBridge | null {
-  return chatRuntime.getBridge();
 }
 
 let messageCounter = 0;
@@ -189,7 +182,6 @@ export async function handleChatInput(text: string, targetTabId?: string): Promi
           messages: tab.messages,
         });
       }
-      getBridge()?.broadcast({ type: 'chat', id: assistantMessage.id, text: errorText, success: false });
       chatRuntime.appendSessionLog({ event: 'chat-error', detail: errorText, tabId: tab.id });
       return { success: false };
     };
@@ -252,7 +244,6 @@ export async function handleChatInput(text: string, targetTabId?: string): Promi
           if (mainWindow && !mainWindow.isDestroyed()) {
             mainWindow.webContents.send('tab-messages-updated', { tabId: tab.id, messages: tab.messages });
           }
-          getBridge()?.broadcast({ type: 'chat', id: assistantMessage.id, text: assistantMessage.text, success: true });
           chatRuntime.appendSessionLog({ event: 'chat', role: 'assistant', text: assistantMessage.text, tabId: tab.id });
           return { success: true };
         }
@@ -294,7 +285,6 @@ export async function handleChatInput(text: string, targetTabId?: string): Promi
         decisionGate: extensions.decisionGate,
         log: (entry) => chatRuntime.appendSessionLog(entry),
         progress: (event) => {
-          getBridge()?.broadcast({ type: 'status', progress: event });
           if (event.type === 'suspended') {
             suspendedTasksByTab.set(tab.id, {
               taskId: event.taskId,
@@ -446,17 +436,6 @@ export async function handleChatInput(text: string, targetTabId?: string): Promi
       text: assistantMessage.text,
       tabId: tab.id,
     });
-    getBridge()?.broadcast({
-      type: 'chat',
-      id: assistantMessage.id,
-      text: assistantMessage.text,
-      thinking: assistantMessage.thinking,
-      plan,
-      currentStep,
-      mode: planMode,
-      execution,
-      success: interaction.suspended ? undefined : interaction.success,
-    });
     if (interaction.mode === 'aborted') {
       chatRuntime.appendSessionLog({ event: 'chat-aborted', tabId: tab.id, outcome: 'aborted' });
     }
@@ -488,17 +467,11 @@ export async function handleChatInput(text: string, targetTabId?: string): Promi
       });
     }
 
-    getBridge()?.broadcast({ type: 'chat', text: messageText });
   } finally {
     activeCancellation = null;
     if (extensions) {
       extensions.isBusy = false;
       updateOverlayState(false);
-      getBridge()?.sendStatus({
-        mode: extensions.aiControl.getMode() as 'AI' | 'USER',
-        lastAction: 'idle',
-        busy: false,
-      });
       try {
         if (automationManager && !cancellationToken.isCancelled) {
           await extensions.actionAgent?.visualPerception?.unmarkElements();

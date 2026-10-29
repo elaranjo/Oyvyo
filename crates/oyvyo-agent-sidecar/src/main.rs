@@ -11,7 +11,7 @@ use oyvyo_core::action::{
     evaluate_action_permission, ActionRisk, PermissionDecision, PermissionRule,
 };
 use oyvyo_core::memory::{ActionProvenance, ExperienceOutcome, VerifiedExperience};
-use oyvyo_core::router::{IntentRoute, LayaCoreRouter};
+use oyvyo_core::router::{IntentRoute, HeuristicIntentRouter};
 use oyvyo_core::runtime::AgentRuntimeCore;
 use oyvyo_core::state::AgentState;
 use oyvyo_core::types::{
@@ -2994,7 +2994,7 @@ fn response_for_with_agent(
             instruction,
             cloud_enabled,
         } => {
-            let router = LayaCoreRouter::new(cloud_enabled);
+            let router = HeuristicIntentRouter::new(cloud_enabled);
             let route = match router.classify_instruction(&instruction) {
                 IntentRoute::DirectLocalAction => "direct_local_action",
                 IntentRoute::ComplexCloudEscalation => "complex_cloud_escalation",

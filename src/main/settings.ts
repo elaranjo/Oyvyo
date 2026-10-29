@@ -7,7 +7,6 @@ import { t } from '../i18n/i18n';
 // Type-only import: resolves the circular reference main.ts <-> settings.ts at
 // compile time only; no runtime `require('../main')` is emitted.
 import type { AgentExtensions } from '../main';
-import type { WebSocketBridge } from '../ai/websocket_bridge';
 
 export const DEFAULT_AGENT_SETTINGS: SettingsState = {
   provider: 'ollama',
@@ -36,16 +35,14 @@ export const DEFAULT_AGENT_SETTINGS: SettingsState = {
 
 // --- Settings runtime (dependency injection) -------------------------------
 // Avoids a circular runtime import with main.ts: main.ts registers accessors
-// for the pieces of state it owns (extensions, bridge) once bootstrap runs.
+// for the pieces of state it owns (extensions) once bootstrap runs.
 export interface SettingsRuntime {
   getExtensions: () => AgentExtensions | null;
-  getBridge: () => WebSocketBridge | null;
   onProviderCredentialsChanged?: () => void;
 }
 
 let settingsRuntime: SettingsRuntime = {
   getExtensions: () => null,
-  getBridge: () => null,
 };
 
 export function registerSettingsRuntime(runtime: SettingsRuntime): void {
@@ -181,7 +178,7 @@ export async function loadApiKeys(): Promise<void> {
 
 // Settings não-secretos persistidos no main: sem isso, o boot roda com o
 // provider default (ollama) até o renderer conectar e mandar os settings
-// via WebSocket — janela em que autoconfig/chat usam o provider errado.
+// via IPC — janela em que autoconfig/chat usam o provider errado.
 function settingsFilePath(): string {
   if (typeof app?.getPath !== 'function') return path.join(process.cwd(), 'user_data', 'settings.json');
   return path.join(app.getPath('userData'), 'settings.json');
@@ -385,22 +382,6 @@ export function coerceSettings(payload: unknown): SettingsState | null {
   };
 }
 
-export function broadcastSettings(): void {
-  const bridge = settingsRuntime.getBridge();
-  if (bridge) {
-    // Nunca transmitir chaves de API pelo WebSocket; clientes só precisam
-    // saber SE há chave configurada.
-    const { apiKey, anthropicApiKey, geminiApiKey, ...rest } = settingsCache;
-    const sanitised = {
-      ...rest,
-      hasOllamaKey: Boolean(apiKey || process.env.OLLAMA_API_KEY),
-      hasAnthropicKey: Boolean(anthropicApiKey),
-      hasGeminiKey: Boolean(geminiApiKey),
-    };
-    bridge.broadcast({ type: 'settings', data: sanitised });
-  }
-}
-
 // Auto-configure models on startup if defaults are missing
 export async function configureModelsOnStartup(listModels: () => Promise<string[]>): Promise<void> {
   console.log(`[Main] Tentando conectar ao Ollama em ${settingsCache.ollamaUrl}...`);
@@ -444,7 +425,6 @@ export async function configureModelsOnStartup(listModels: () => Promise<string[
 
     if (changed) {
       await applyAgentSettings({ ...settingsCache, models: newModels });
-      broadcastSettings();
     } else {
       console.log('[Main] Modelos Ollama configurados mantidos por papel.');
     }

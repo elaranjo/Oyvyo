@@ -1,0 +1,121 @@
+/** Stateless contracts shared by the Rust task adapter, executor and chat UI. */
+import type { ActionAgent, ActionCommand } from './action_agent';
+import type { BrowserManager, PageStateDivergence } from '../core/browser_manager';
+import type { PageUnderstandingService } from '../ai/page_understanding_service';
+import type { DecisionGate } from '../ai/decision_gate';
+
+export type ToolResultStatus = 'success' | 'failed' | 'inconclusive' | 'denied' | 'cancelled';
+
+export interface ToolEvidence {
+  kind: 'url' | 'dom' | 'cdp' | 'visual' | 'text' | 'none';
+  detail: string;
+  value?: unknown;
+}
+
+export interface ToolResult {
+  id: string;
+  command: ActionCommand;
+  status: ToolResultStatus;
+  attempt: number;
+  startedAt: number;
+  finishedAt: number;
+  error?: string;
+  evidence?: ToolEvidence[];
+}
+
+export interface ParsedAgentResponse {
+  reply: string;
+  sceneDescription?: string;
+  targetElement?: string;
+  commands: ActionCommand[];
+  plan: PlanStep[];
+  currentStep: number;
+  mode: string;
+  replan?: boolean;
+}
+
+export interface CommandVerificationResult {
+  outcome: 'passed' | 'failed' | 'inconclusive' | 'skipped';
+  detail: string;
+}
+
+export interface CommandExecutionSummary {
+  command: ActionCommand;
+  result: 'success' | 'error' | 'denied';
+  error?: string;
+  verification?: CommandVerificationResult;
+  attempt: number;
+  startedAt?: number;
+  finishedAt?: number;
+  toolResult?: ToolResult;
+}
+
+export type AssistantProgressEvent =
+  | { type: 'phase'; phase: string; round: number }
+  | { type: 'compacted'; before: number; after: number }
+  | { type: 'planReady'; plan: ActionCommand[]; attempt: number }
+  | { type: 'commandStart'; index: number; total: number; command: ActionCommand; attempt: number }
+  | { type: 'commandEnd'; index: number; total: number; summary: CommandExecutionSummary; attempt: number }
+  | { type: 'complete'; execution: CommandExecutionSummary[]; success: boolean; attempt: number }
+  | { type: 'retry'; reason: string; attempt: number }
+  | { type: 'stepCompleted'; step: number; total: number; evidence: ToolResult[] }
+  | { type: 'nextStepRequested'; step: number; total: number }
+  | { type: 'waitingForHelp'; message: string }
+  | { type: 'suspended'; taskId: string; objective: string; strategy: string; objectiveRevision: number; stepCount: number; reason: string }
+  | { type: 'aborted'; reason: 'fallback' | 'no-commands'; raw: string };
+
+type AssistantProgressCallback = (event: AssistantProgressEvent) => void;
+
+export interface PlanStep {
+  id: string;
+  description: string;
+  action: string;
+  type?: 'action' | 'verify' | 'observe';
+  status: 'pending' | 'in_progress' | 'completed' | 'failed';
+  successCriteria: string;
+  result?: string;
+}
+
+export interface AssistantInteractionResult {
+  raw: string;
+  reply: string;
+  parsed: ParsedAgentResponse | null;
+  mode: 'parsed' | 'aborted' | 'none' | 'analyze' | 'execute_plan' | 'verify_result' | 'suspended';
+  execution: CommandExecutionSummary[];
+  success: boolean;
+  taskId?: string;
+  suspended?: boolean;
+  plan?: PlanStep[];
+  currentStep?: number;
+}
+
+export interface AssistantExecutionDeps {
+  actionAgent: Pick<ActionAgent, 'execute'> & {
+    visualPerception?: import('../ai/visual_perception').VisualPerceptionLayer;
+    executeParallel?: (commands: ActionCommand[]) => Promise<void>;
+    setCursorLoading?: (loading: boolean) => Promise<void>;
+    scheduleCursorDismissal?: (delayMs?: number) => Promise<void>;
+  } | null;
+  log: (entry: Record<string, unknown>) => void;
+  browserManager?: Pick<BrowserManager, 'evaluate'> & {
+    attachToTab?: (tabId: string) => Promise<unknown>;
+    getCurrentTabId?: () => string | undefined;
+    getCurrentProfileId?: () => string | undefined;
+    waitForStability?: (options?: { timeoutMs?: number; networkTimeoutMs?: number; mutationSilenceMs?: number }) => Promise<boolean>;
+    captureScreenshot?: (tabId?: string, options?: { maxBytes?: number; maxWidth?: number; maxHeight?: number }) => Promise<string | undefined>;
+    captureFocusCrop?: (center: { x: number; y: number }, size?: number) => Promise<string | undefined>;
+    startPageStateWatcher?: () => Promise<boolean>;
+    checkPageStateDivergence?: () => Promise<PageStateDivergence>;
+    resetPageStateDivergence?: () => Promise<void>;
+    stopPageStateWatcher?: () => Promise<void>;
+    setExpectedNavigation?: (url?: string) => void;
+  };
+  progress?: AssistantProgressCallback;
+  navigationTimeoutMs?: number;
+  authorizeCommand?: (command: ActionCommand, context?: import('../agents/agent_permissions').PermissionContext) => Promise<{ allowed: boolean; reason?: string }>;
+  requestApproval?: (command: ActionCommand, context?: import('../agents/agent_permissions').PermissionContext, metadata?: import('../agents/agent_permissions').PermissionApprovalMetadata) => Promise<{ approved: boolean; reason?: string }>;
+  isCancelled?: () => boolean;
+  pageUnderstanding?: PageUnderstandingService;
+  decisionGate?: DecisionGate;
+  tabId?: string;
+}

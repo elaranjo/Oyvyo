@@ -107,3 +107,7 @@ OpenSpec tasks 1.5, 2.1, 2.9, 3.2, and 3.5 remain unchecked. They require clean 
 - [sprintf-js GHSA-hp3w-g68c-fv3c](https://github.com/advisories/GHSA-hp3w-g68c-fv3c)
 - [GitHub advisory API status](https://api.github.com/advisories/GHSA-hp3w-g68c-fv3c)
 - [RUSTSEC-2024-0436](https://rustsec.org/advisories/RUSTSEC-2024-0436.html)
+
+## Subsequent agent consolidation — 2026-10-29
+
+The table above is the dependency-update snapshot, not the current runtime inventory. Consolidation removes the Node Anthropic, Gemini, Laya and Ollama clients/packages and the direct `ws` bridge dependency. `better-sqlite3` remains for browser history; provider and model inference adapters run in Rust. The `ws` package may remain transitively through external CDP tooling. See `openspec/changes/consolidate-agent-architecture/implementation-report.md` for current consumers and verification.

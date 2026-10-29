@@ -8,7 +8,6 @@ import { AIControl } from './ai/ai_control_mode';
 import { HumanInteraction } from './ai/human_interaction';
 import { ActionAgent } from './agents/action_agent';
 import { sharedPermissionManager } from './agents/agent_permissions';
-import { WebSocketBridge } from './ai/websocket_bridge';
 
 import { VisualPerceptionLayer } from './ai/visual_perception';
 import { PageUnderstandingService } from './ai/page_understanding_service';
@@ -20,9 +19,6 @@ import {
   settingsCache,
   loadMainSettings,
   loadApiKeys,
-  applyAgentSettings,
-  coerceSettings,
-  broadcastSettings,
   configureModelsOnStartup,
   registerSettingsRuntime,
 } from './main/settings';
@@ -50,7 +46,7 @@ import {
   detachTabDebugger,
 } from './main/tabs';
 export { suspendInactiveTabs };
-import { handleChatInput, registerChatRuntime } from './main/chat';
+import { registerChatRuntime } from './main/chat';
 import { registerIpcHandlers } from './main/ipc';
 import { migrateLegacyUserData } from './main/user_data_migration';
 
@@ -111,14 +107,11 @@ if (isExplicitInsecureDevModeAllowed()) {
   app.commandLine.appendSwitch('disable-web-security');
   app.commandLine.appendSwitch('ignore-certificate-errors');
 }
-const WS_PORT = Number(process.env.OYVYO_WS_PORT ?? 9424);
-const REMOTE_MODEL_URL = process.env.OYVYO_REMOTE_WS;
 const REMOTE_DEBUG_PORT = 9336;
 
 // 2. Delay side-effects like Date API or FS calls
 let LOG_DIR = '';
 let SESSION_LOG = '';
-const CONSENT_FILE_PREFIX = 'consent-';
 
 type SessionLogEntry = Record<string, unknown> & { timestamp: string };
 
@@ -135,28 +128,12 @@ export interface AgentExtensions {
   isBusy: boolean;
 }
 
-// Movido para assistant_response.ts
-// Mantido aqui apenas para compatibilidade
-import { AssistantProgressEvent } from './ai/assistant_response';
-
-export interface AssistantExecutionDeps {
-  actionAgent: ActionAgent | null;
-  browserManager?: {
-    evaluate: <T>(expression: string) => Promise<T>;
-    captureScreenshot?: () => Promise<string | undefined>;
-  };
-  log?: (payload: Record<string, unknown>) => void;
-  progress?: (event: AssistantProgressEvent) => void;
-}
-
-
 let extensions: AgentExtensions | null = null;
 let mainWindow: BrowserWindow | null = null;
 let rustSidecar: RustSidecarClient | null = null;
 let providerCredentialFingerprint = '';
 let pendingProviderCredentialEnv: Record<string, string | undefined> | undefined;
 let providerCredentialRestartTimer: NodeJS.Timeout | undefined;
-let bridge: WebSocketBridge | null = null;
 
 const browserManager = new BrowserManager({
   host: '127.0.0.1',
@@ -271,20 +248,6 @@ function appendSessionLog(entry: Record<string, unknown>): void {
   };
   fs.appendFileSync(SESSION_LOG, `${JSON.stringify(payload)}\n`, 'utf-8');
 }
-
-function recordConsent(status: 'granted' | 'revoked'): void {
-  ensureLogDirectory();
-  const file = path.join(
-    LOG_DIR,
-    `${CONSENT_FILE_PREFIX}${new Date().toISOString().replace(/[:.]/g, '-')}.json`,
-  );
-  const payload = {
-    timestamp: new Date().toISOString(),
-    status,
-  };
-  fs.writeFileSync(file, JSON.stringify(payload, null, 2), 'utf-8');
-}
-
 
 let agentWindowBounds: Electron.Rectangle | null = null;
 
@@ -568,7 +531,6 @@ async function initialiseAgents(): Promise<void> {
         busy: typeof payload.busy === 'boolean' ? payload.busy : undefined,
         queue: payload.queue,
       };
-      bridge?.sendStatus({ ...payload, ...status });
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('agent-status', { ...payload, ...status });
       }
@@ -1182,7 +1144,7 @@ async function bootstrap(): Promise<void> {
     }
   });
 
-  // Register settings runtime deps (extensions/bridge accessors) so the
+  // Register settings runtime deps (extensions accessor) so the
   // settings module can reach main.ts-owned state without a circular import.
   const onProviderCredentialsChanged = () => {
     const keys = {
@@ -1215,7 +1177,6 @@ async function bootstrap(): Promise<void> {
 
   registerSettingsRuntime({
     getExtensions: () => extensions,
-    getBridge: () => bridge,
     onProviderCredentialsChanged,
   });
   void storedApiKeysLoaded.then(onProviderCredentialsChanged).catch((error: unknown) => {
@@ -1408,7 +1369,6 @@ async function bootstrap(): Promise<void> {
   });
   registerChatRuntime({
     getExtensions: () => extensions,
-    getBridge: () => bridge,
     appendSessionLog,
     getSidecar: () => rustSidecar,
     lockWindow: lockWindowForAgent,
@@ -1555,42 +1515,6 @@ async function bootstrap(): Promise<void> {
 
   await createMainWindow();
 
-  if (process.env.OYVYO_ENABLE_LOCAL_WS === 'true') {
-    bridge = new WebSocketBridge({ agent: extensions.actionAgent });
-    bridge.startServer({ port: WS_PORT, host: '127.0.0.1' });
-    bridge.onStatus((message) => {
-      if (
-        message.lastAction === 'consent:ai-control:on' ||
-        message.lastAction === 'consent:ai-control:off'
-      ) {
-        recordConsent(
-          message.lastAction === 'consent:ai-control:on' ? 'granted' : 'revoked',
-        );
-        appendSessionLog({ event: 'consent', state: message.lastAction });
-      }
-    });
-    if (REMOTE_MODEL_URL) {
-      await bridge.connectRemote(REMOTE_MODEL_URL);
-    }
-    bridge.onChat(async (text) => {
-      const result = await handleChatInput(text);
-      if (!result.success && result.error) {
-        bridge?.broadcast({ type: 'chat', text: result.error, success: false });
-      }
-    });
-    bridge.onSettings(async (payload) => {
-      const next = coerceSettings(payload);
-      if (!next) {
-        return;
-      }
-      await applyAgentSettings(next);
-      broadcastSettings();
-    });
-  }
-
-  // Share initial configuration with connected clients
-  broadcastSettings();
-
   app.on('ready', async () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       await createMainWindow();
@@ -1709,8 +1633,6 @@ export async function shutdown(): Promise<void> {
   await rustSidecar?.stop().catch((error) => {
     console.warn('[RustSidecar] Falha ao encerrar sidecar:', error);
   });
-  bridge?.stop();
-  bridge = null;
   });
 }
 

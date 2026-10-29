@@ -1,4 +1,3 @@
-import type WebSocket from 'ws';
 import { AIControl, ControlMode } from '../ai/ai_control_mode';
 import { HumanInteraction } from '../ai/human_interaction';
 import type { BrowserManager } from '../core/browser_manager';
@@ -173,7 +172,6 @@ export class ActionAgent {
   private readonly browserManager?: BrowserManager;
   public visualPerception?: VisualPerceptionLayer;
   public decisionGate?: DecisionGate;
-  private readonly sockets = new Set<WebSocket>();
   private readonly publishStatus?: (payload: ActionAgentStatusPayload) => void;
   private pointerPosition = { x: 0, y: 0 };
   private readonly actionQueue: ActionQueue;
@@ -209,23 +207,6 @@ export class ActionAgent {
       this.emitStatus({ queue: snapshot });
     });
     this.emitStatus();
-  }
-
-  public attachWebSocket(socket: WebSocket): void {
-    this.sockets.add(socket);
-    socket.on('message', async (event) => {
-      try {
-        const payload = JSON.parse(event.toString());
-        if (payload.type === 'chat' && typeof payload.text === 'string') {
-          await this.interpret(payload.text);
-        } else if (payload.type === 'action' && payload.command) {
-          await this.execute(payload.command as ActionCommand);
-        }
-      } catch (error) {
-        console.warn('[ActionAgent] Failed to handle socket message', error);
-      }
-    });
-    socket.on('close', () => this.sockets.delete(socket));
   }
 
   public async interpret(message: string): Promise<ActionCommand | null> {

@@ -17,7 +17,7 @@
 
 ## 3. Observação e transporte visual
 
-- [ ] 3.1 Associar observações estruturadas, mudanças externas e frames à mesma geração, perfil e aba no adaptador Electron; verificar detecção de captura inconsistente e isolamento entre abas com testes de corrida.
+- [x] 3.1 Associar observações estruturadas, mudanças externas e frames à mesma geração, perfil e aba no adaptador Electron; verificar detecção de captura inconsistente e isolamento entre abas com testes de corrida.
 - [ ] 3.2 Capturar frames antes/depois quando necessários, removendo overlays e declarando ausência de frame anterior; verificar em fixture visual que a avaliação recebe a tela correta e não inventa comparação quando só há imagem posterior.
 - [x] 3.3 Implementar estabilização limitada e observação de páginas continuamente dinâmicas; verificar que animações não geram espera infinita e que a instabilidade relevante chega ao avaliador.
 - [ ] 3.4 Transportar imagens transitórias pelo contrato negociado, limitando bytes/dimensões e liberando buffers em resposta, cancelamento e invalidação; verificar payload excessivo, cancelamento durante captura e ausência de imagens/base64 em logs e memória persistida.
@@ -33,7 +33,7 @@
 ## 5. Escalonamento multimodal real
 
 - [ ] 5.1 Resolver capacidades efetivas dos modelos local e externo selecionados, incluindo entrada visual, raciocínio visual e disponibilidade; verificar modelo apenas textual, modelo visual sem capacidade de raciocínio adequada, modelo multimodal indisponível e configuração externa ausente sem inferir capacidade só pelo nome do provider.
-- [ ] 5.2 Estender o adaptador Rust Ollama para payload visual nativo e resposta tipada de verificação; verificar contrato de imagem, expectativa, timeout e erro com servidor de teste que inspecione o corpo recebido.
+- [x] 5.2 Estender o adaptador Rust Ollama para payload visual nativo e resposta tipada de verificação; verificar contrato de imagem, expectativa, timeout e erro com servidor de teste que inspecione o corpo recebido.
 - [ ] 5.3 Estender o adaptador Rust Anthropic para payload visual nativo e resposta tipada de verificação; verificar estrutura multimodal, erro de autenticação e cancelamento sem executar conteúdo parcial.
 - [ ] 5.4 Estender o adaptador Rust Gemini para payload visual nativo e resposta tipada de verificação; verificar imagem, contexto da expectativa e tratamento de resposta inválida no contrato do adaptador.
 - [ ] 5.5 Implementar roteamento local → externo com o mesmo objetivo, expectativa, imagem real e histórico de hipóteses; verificar que a avaliação visual chega diretamente a um modelo com raciocínio visual e que fallback textual ou descrição auxiliar não se apresenta como verificação da imagem.
@@ -41,13 +41,13 @@
 
 ## 6. Recuperação e decisão de pedir ajuda
 
-- [ ] 6.1 Substituir `external_recovery_attempted` pelo ciclo solicitado/proposto/executado/verificado, incluindo indisponibilidade; verificar que receber uma sugestão não dispara ajuda antes de sua execução autorizada e avaliação.
+- [x] 6.1 Substituir `external_recovery_attempted` pelo ciclo solicitado/proposto/executado/verificado, incluindo indisponibilidade; verificar que receber uma sugestão não dispara ajuda antes de sua execução autorizada e avaliação.
 - [ ] 6.2 Registrar hipóteses, estratégias e informação nova em cada tentativa; diante de efeito não confirmado, revisar a ação anterior contra sua expectativa, identificar qual transição faltou e propor alternativa sustentada pelo estado atual, distinguindo repetição sem aprendizado de tentativa justificada; verificar estratégias diferentes que repetem a mesma hipótese e estratégia repetida por mudança real de estado.
 - [ ] 6.3 Encaminhar todas as saídas locais de inferência, parsing, decisão vazia, conclusão inválida, enqueue inválido, pedido prematuro de ajuda e ausência de progresso à política comum; verificar por testes parametrizados que o runtime reavalia passos incompletos e escala quando existe modelo adequado e a recuperação local não produz próxima ação fundamentada.
-- [ ] 6.4 Separar limites de reparo de planejamento, ações, estratégias, falhas de provider e teto global; verificar que os gatilhos atuais de quatro reparos e dois episódios sem progresso provocam revisão/escalonamento, não assistência automática.
+- [x] 6.4 Separar limites de reparo de planejamento, ações, estratégias, falhas de provider e teto global; verificar que os gatilhos atuais de quatro reparos e dois episódios sem progresso provocam revisão/escalonamento, não assistência automática.
 - [ ] 6.5 Implementar elegibilidade central de assistência com razão estruturada, evidência do bloqueio, tentativas, situação externa e contribuição humana esperada; verificar rejeição de ajuda por baixa confiança ou por um passo parcial quando resta ação fundamentada, e aceitação imediata de dependência exclusivamente humana comprovada.
 - [ ] 6.6 Remover pedidos diretos de ajuda por limite suave ou inconclusão nos adaptadores e encaminhar esses eventos ao runtime; verificar que todos os pedidos emitidos no caminho ativo possuem decisão de elegibilidade correlacionada.
-- [ ] 6.7 Implementar revisão de orçamento suave e suspensão explícita no teto global, preservando checkpoint e sem auto-reset por orientação; verificar tarefa retomável, nenhuma ação após teto e diferença observável entre assistência, suspensão, falha terminal e cancelamento.
+- [x] 6.7 Implementar revisão de orçamento suave e suspensão explícita no teto global, preservando checkpoint e sem auto-reset por orientação; verificar tarefa retomável, nenhuma ação após teto e diferença observável entre assistência, suspensão, falha terminal e cancelamento.
 
 ## 7. Intervenção humana, conclusão e memória
 
@@ -77,3 +77,29 @@
 - [ ] 9.8 Executar avaliações reais com modelo externo multimodal de raciocínio visual configurado em casos em que o local não consegue continuar, e comparar com configuração sem externo; comprovar que o modelo recebeu a imagem real e expectativa, que a estratégia foi executada/verificada e que assistência só ocorreu quando elegível, deixando a tarefa pendente se modelos ou acesso necessários não estiverem disponíveis.
 - [ ] 9.9 Entregar relatório de aceitação com resultados por cenário e pelo menos três execuções independentes de cada cenário crítico nas configurações aplicáveis; exigir ausência de falso sucesso, ajuda prematura e repetição ilimitada nas execuções obrigatórias, documentando falhas e repetindo somente após correção.
 - [ ] 9.10 Ativar a capacidade integrada por padrão somente após aceitação, documentar negociação, parâmetros, diagnóstico e rollback para a capacidade anterior; verificar que desativação não perde checkpoints e não anuncia garantias de verificação indisponíveis, e validar os artefatos com `openspec validate unify-agent-verification-and-recovery --strict`.
+
+## Reconciliação com implementação — 2026-10-29
+
+Revisão solicitada pelo usuário após auditoria da arquitetura. A atualização conserva pendências de critérios compostos e de aceitação real; presença de uma API ou teste de transporte não demonstra a capacidade integral.
+
+| Tarefas reconciliadas | Evidência existente |
+| --- | --- |
+| 3.1 | `browser_task_runtime.ts` compara observações antes/depois da captura e escopo; `rust_sidecar_client.ts` correlaciona frames. Testes `discards a visual assessment invalidated by navigation in flight and reevaluates fresh evidence`, `discards an authorized action if the CDP adapter switched to another tab` e `transports generation-bound before and after frames to external visual reasoning`. |
+| 5.2 | `providers.rs::build_ollama_vision_body` e testes `sends_both_frames_and_expected_effect_to_configured_ollama_endpoint` e `maps_a_slow_provider_to_a_bounded_timeout_error`. |
+| 6.1 | `ExternalRecoveryStatus`, estados de proposta/execução/avaliação e `assess_effect` no sidecar; testes de avaliação pendente consumida uma vez, escalonamento de planejamento inválido e conclusão tratada como proposta. |
+| 6.4, 6.7 | Contadores locais/externos e orçamento global separados, revisão suave e suspensão retomável; testes `reviews verified progress at the soft action budget and continues without asking for help`, `global_action_budget_suspends_without_help_and_resumes_the_same_checkpoint` e preservação do ledger após orientação humana. |
+
+Implementação parcial mantida pendente:
+
+- 3.2, 3.4: frames antes/depois, limites e cancelamento têm cobertura parcial; ainda conferir remoção de overlays e liberação/redação em todos os caminhos.
+- 4.1–4.2: triagem de efeito/conclusão está ligada, mas calibração, truncamento e fallback conservador completo ainda não foram demonstrados. O caminho local pode ficar sem avaliador quando o roteamento exige visão.
+- 4.3: ShowUI localiza elementos; isso não comprova um modelo local que raciocina sobre o frame para confirmar o efeito.
+- 5.1, 5.3–5.6: payloads nativos dos três providers, retry transitório e timeout existem; faltam provas completas de capacidade por modelo, cancelamento, autenticação e fluxo de recuperação. A preferência `allowRemoteScreenshotAnalysis` ainda não chega ao runtime atual.
+- 6.2–6.3, 6.5–6.6: há ledger, escalonamento e `help_is_eligible`; ainda falta demonstrar todos os caminhos de saída e o diagnóstico genérico antes de assistência.
+- 7.4–7.6: avaliação final e experiências verificadas já existem, mas resposta/síntese solicitada, episódios de recuperação/intervenção e reutilização segura precisam da cobertura integral prevista.
+- 8.1–8.4: `main/chat.ts` já chama o runtime ativo, mas não foi demonstrada a entrada real de chat atravessando toda a matriz de verificação, escalonamento, eventos e interface.
+- 9.1–9.4 e 9.7–9.10 continuam pendentes. Os itens 9.5–9.6 já marcados não foram reexecutados integralmente nesta revisão; sua marcação histórica não é nova evidência de aceitação.
+
+Validação anterior nesta conversa: 141 testes TypeScript e 123 Rust aprovados; 1 teste real do Laya ignorado por exigir artefatos locais. Esses testes não substituem avaliação fim a fim com modelos reais.
+
+Diretriz confirmada: observação DOM-first, visão somente quando necessária; Laya permanente quando instalado e disponível, sem vincular residência à abertura do painel.

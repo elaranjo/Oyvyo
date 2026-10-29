@@ -75,12 +75,12 @@ O runtime SHALL medir o contexto, preservar objetivo, plano, mensagem atual e re
 - **WHEN** o contexto se aproxima do orçamento
 - **THEN** o runtime compacta dados antigos e preserva objetivo, plano e resultados recentes
 
-### Requirement: Loop com observação vision-first
-O runtime SHALL montar cada rodada de decisão a partir de uma observação vision-first que descreve a tela visível antes de disponibilizar marcadores como mecanismo principal de ação.
+### Requirement: Loop com observação DOM-first
+O runtime SHALL usar DOM renderizado, acessibilidade e layout CDP como evidência primária em cada rodada. Visão SHALL ser solicitada sob demanda quando essas fontes não representarem suficientemente o alvo ou o estado necessário à tarefa. A mudança de vision-first para DOM-first é intencional, motivada pela demora e pelos erros frequentes observados no caminho visual.
 
 #### Scenario: Decisão inicial em página visualmente clara
 - **WHEN** a tarefa do usuário pode ser resolvida por um controle visível identificado com alta confiança
-- **THEN** o modelo recebe esse controle como alvo provável com evidências visuais e semânticas antes de considerar marcadores
+- **THEN** o modelo recebe esse controle como alvo provável a partir de DOM/acessibilidade/layout atuais, sem exigir inferência visual
 
 #### Scenario: Marcadores não são fonte primária de compreensão
 - **WHEN** marcadores Set-of-Marks são gerados
@@ -88,7 +88,7 @@ O runtime SHALL montar cada rodada de decisão a partir de uma observação visi
 
 #### Scenario: Nova rodada após mudança de estado
 - **WHEN** uma ação muda a tela sem mudar a URL
-- **THEN** a rodada seguinte começa com nova observação visual e invalida grounding anterior incompatível
+- **THEN** a rodada seguinte começa com nova observação DOM/CDP e invalida grounding anterior incompatível, incluindo coordenadas visuais quando utilizadas
 
 ### Requirement: Uso adaptativo de marcadores
 O runtime SHALL gerar ou enfatizar marcadores quando houver ambiguidade, baixa confiança, necessidade de clique preciso, falha de ação, ou ausência de provider com visão suficiente.
@@ -103,4 +103,4 @@ O runtime SHALL gerar ou enfatizar marcadores quando houver ambiguidade, baixa c
 
 #### Scenario: Provider sem visão
 - **WHEN** o provider ativo não consegue analisar screenshot
-- **THEN** o runtime usa o fluxo baseado em DOM, acessibilidade e marcadores como fallback explícito
+- **THEN** o runtime preserva o caminho primário DOM/acessibilidade/CDP; se a tarefa depender de pixels, informa a limitação sem alegar análise visual

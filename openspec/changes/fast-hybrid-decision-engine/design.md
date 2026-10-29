@@ -1,3 +1,5 @@
+> Historical design: the sub-50ms claims below were not demonstrated by real inference. On 2026-10-29, `consolidate-agent-architecture` retired the Node/N-API-era helpers and reclassified the mocked benchmark as `src/tests/accessibility_decision_synthetic.test.ts`. Use real browser/model measurements for performance claims; retain this document as design history.
+
 ## Context
 
 See `proposal.md` for motivation.

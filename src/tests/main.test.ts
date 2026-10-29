@@ -120,7 +120,6 @@ function resetMocks() {
   });
   registerSettingsRuntime({
     getExtensions: () => null,
-    getBridge: () => null,
   });
 }
 
@@ -355,7 +354,6 @@ describe('settings.applyAgentSettings', () => {
     const decisionGate = { updateOptions: vi.fn() };
     registerSettingsRuntime({
       getExtensions: () => ({ decisionGate }) as any,
-      getBridge: () => null,
     });
 
     await applyAgentSettings({
@@ -382,7 +380,7 @@ describe('settings.applyAgentSettings', () => {
 describe('settings.configureModelsOnStartup', () => {
   beforeEach(() => {
     resetMocks();
-    registerSettingsRuntime({ getExtensions: () => null, getBridge: () => null });
+    registerSettingsRuntime({ getExtensions: () => null });
   });
 
   it('resolves Ollama defaults per role and preserves custom or cloud selections', async () => {

@@ -1,6 +1,6 @@
 /**
  * Contrato comum entre provedores de modelo (Ollama, Anthropic, Gemini, Embedded).
- * `runAssistantInteraction` e `LocalModels` dependem apenas desta interface,
+ * O adaptador do runtime e `EmbeddedModels` dependem apenas desta interface,
  * nunca de um provider concreto.
  */
 

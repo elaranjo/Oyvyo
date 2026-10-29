@@ -87,3 +87,11 @@ Fixtures determinísticas e sessões com navegador/modelos reais devem registrar
 4. Executar testes determinísticos e avaliações com navegador/modelos reais; manter a nova decisão desativada ou não conclusiva se um contrato requerido não estiver disponível.
 5. Liberar quando os critérios de aceitação não registrarem falso sucesso, pedido prematuro de ajuda ou repetição sem progresso. Rollback desativa somente a reconciliação/gate novos, preservando histórico e limites; o ciclo anterior não deve anunciar verificação de objetivo que esteja desligada.
 
+
+## Reconciliação de estado — 2026-10-29
+
+As descrições de lacunas no contexto acima representam o diagnóstico que motivou a mudança, não um inventário atualizado de ausência de implementação. A reconciliação em `tasks.md` identifica o que já existe, sua cobertura e os critérios ainda pendentes. Avaliação de efeito, reconciliação proativa, intervenção humana e partes da recuperação já estão no caminho `main/chat.ts` → `browser_task_runtime.ts` → sidecar Rust. A orquestração de I/O e chamadas de avaliação continua distribuída; Rust valida transições e detém o estado autoritativo.
+
+Decisões confirmadas pelo usuário: manter DOM/acessibilidade/CDP como fonte primária, com visão sob demanda devido à demora e aos erros observados no antigo vision-first; manter Laya residente durante a vida do navegador quando instalado, independente do painel. Instalação ausente e preparação não equivalem a serviço pronto.
+
+Aprovação de limpeza de legado está registrada nos itens reabertos 8.5–8.6 de `rust-agent-sidecar-architecture/tasks.md`. Não implica conclusão da limpeza, capacidade multimodal local adicional ou aceitação com modelos reais. O envio de screenshots pelo runtime ativo ainda precisa respeitar `allowRemoteScreenshotAnalysis`; transporte multimodal existente não comprova autorização de exposição.

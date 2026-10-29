@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Oyvyo (package name `oyvyo`, repo dir `Oyvyo-Browser`) — an Electron-based browser shell that lets AI agents observe and act on web content. UI is React, agent orchestration is TypeScript, browser control goes over Chrome DevTools Protocol (CDP).
+Oyvyo (package name `oyvyo`, repo dir `Oyvyo-Browser`) — an Electron-based browser shell that lets AI agents observe and act on web content. UI is React; authoritative agent state, planning and permissions belong to a Rust sidecar. Electron adapts browser I/O over CDP.
 
-`AIControl` (`src/ai/ai_control_mode.ts`) uses **robotjs** for real system input (mouse/teclado a nível de SO) via `require('robotjs')`, activated only after explicit user consent (the "Enable AI Control" toggle + modal confirmation, recorded in `/logs/consent-*.json`). Native drivers `uinput`/`IOHIDFamily`/`ViGEm` remain **not implemented** — do not wire them up without an explicit, separate security review.
+`AIControl` (`src/ai/ai_control_mode.ts`) uses **robotjs** for real system input (mouse/teclado a nível de SO) via `require('robotjs')`, activated only after explicit user consent (the "Enable AI Control" toggle + modal confirmation, persisted in settings as `aiControlConsentAt`). Native drivers `uinput`/`IOHIDFamily`/`ViGEm` remain **not implemented** — do not wire them up without an explicit, separate security review.
 
 ## Commands
 
@@ -24,49 +24,40 @@ npm run test            # vitest run
 Run a single test file: `npx vitest run src/tests/browser_agent.test.ts`
 Run tests matching a name: `npx vitest run -t "pattern"`
 
-There is no separate electron packaging step configured; `npm start` just launches `dist/main.js` with the `electron` binary.
+`npm run build` compiles the Rust sidecar, bundles the UI, compiles the production TypeScript graph and builds the preload. Native package scripts are `dist:mac`, `dist:win` and `dist:linux`; each enforces its host/architecture and release requirements.
 
 ### Browser control prerequisite
 
-Agent/browser features need a CDP target to attach to. Either:
-- Launch system Chromium/Chrome yourself with `--remote-debugging-port=9222 --user-data-dir=<tmp>`, or
-- Rely on the Electron app's own `BrowserView` — `electron-main.ts`/`main.ts` also opens remote debugging on port `9336` via `app.commandLine.appendSwitch('remote-debugging-port', '9336')`.
-
-`BrowserManager` (`src/core/browser_manager.ts`) defaults to host `localhost:9222` and retries connecting; `main.ts` constructs it with port `9336` to match the in-app switch.
+Production automation attaches directly to a managed tab through `webContents.debugger` and `WebContentsDebuggerAdapter`. Do not open a TCP debugging port for ordinary app operation. External Chromium/CDP is retained for explicit harnesses and diagnostics.
 
 ## Architecture
 
 ### Process split (Electron)
 
-- `src/electron-main.ts` — actual Electron entrypoint, just imports `./main`.
+- `package.json` points to `dist/main.js`; `src/electron-main.ts` also imports `./main`.
 - `src/main.ts` — the real bootstrap: creates the `BrowserWindow`, manages a `Map<tabId, BrowserTab>` of Electron `BrowserView`s (the app is a multi-tab browser, not single-webview), wires all `ipcMain` handlers, owns the settings cache, and drives the chat/assistant pipeline (`handleChatInput`). This file is large and does a lot — when editing, search for the specific `ipcMain.handle(...)` or feature area rather than reading top to bottom.
 - `src/preload.ts` — contextBridge surface (`window.electronBrowser`) exposed to the renderer; every IPC channel used by the UI must have a matching handler in `main.ts` and a matching invoke in `preload.ts`.
 - `src/ui/*` — React renderer (esbuild-bundled standalone, not webpack/vite). `index.tsx` mounts `App.tsx`, which composes `TabBar`, `BookmarkBar`, `NativeBrowserView`, `ChatPanel`, `SettingsPanel`.
 
 ### Agent / browser-control layers
 
-Two parallel ways to drive the page exist and are both live:
+- `src/main/chat.ts` accepts chat IPC and calls `src/core/browser_task_runtime.ts`.
+- The task adapter observes the scoped tab, requests plans/effect/completion assessments and submits correlated results to Rust. Rust owns task state, action validation, recovery eligibility and permissions.
+- `src/agents/task_contracts.ts` contains stateless UI/executor contracts; `src/agents/command_executor.ts` performs browser I/O and operational checks. Operational dispatch is not proof of task completion.
+- `ActionAgent` and `ActionQueue` execute and serialize already authorized commands. No local/remote WebSocket action bridge exists.
+- `BrowserManager` uses the direct Electron debugger adapter for managed tabs and retains external CDP support for explicit harnesses.
 
-1. **CDP path** (`src/core/browser_manager.ts`): thin wrapper around `chrome-remote-interface`. Owns the single `Client`, reconnect/retry logic, and `evaluate()` for running JS in the page. Almost everything else depends on this.
-2. **Action execution** (`src/agents/action_agent.ts` + `src/agents/action_queue.ts`): `ActionAgent` executes typed `ActionCommand`s (`click`, `move`, `scroll`, `type`, `replaceText`, `navigate`, `goBack`, `toggleMode`, etc.) against `HumanInteraction`/`AIControl`, publishing status via a `statusPublisher` callback. `ActionQueue` sequences/serializes these.
-3. **Higher-level browser actions** (`src/agents/browser_agent.ts`): a different, higher-level `BrowserAction` vocabulary (`goto`, `waitFor`, `click` by selector, `type`, `scroll`, `pause`) used by the `agent-browser-run` IPC handler and `preload.ts`'s `runBrowserActions` — distinct from `ActionAgent`'s command set. Don't conflate the two action types.
+### Page observation and models
 
-### Visual perception (Set-of-Marks)
+DOM, accessibility and CDP layout are primary. `VisualPerceptionLayer` generates current observation-bound target IDs; ShowUI-2B grounds a screenshot only when necessary. Never reuse stale target IDs or coordinates.
 
-`src/ai/visual_perception.ts` (`VisualPerceptionLayer`) injects numbered visual markers over interactive DOM elements ("Set-of-Marks" grounding) so a vision/LLM model can refer to elements by ID rather than CSS selector. This is the current element-targeting strategy — selector-based `ResultSelector` clicking was removed in favor of it (see git history). `ActionCommand` has a `clickId`-style flow that consumes these marks; page analysis in `handleChatInput` (`main.ts`) includes marked-element IDs in the LLM prompt context.
+`EmbeddedModels` is an Electron-facing adapter for sidecar-managed Qwen2.5-0.5B and ShowUI. Laya/ONNX runs in Rust, remains resident for the browser lifetime when installed, and is independent of the agent panel. `HeuristicIntentRouter` is a separate keyword-based router, not Laya inference.
 
-### Model backends
+Ollama, Anthropic and Gemini adapters live in `crates/oyvyo-agent-sidecar/src/providers.rs`. The retired Node model clients, TypeScript orchestration/checklist and semantic/Qdrant cache are removed. `better-sqlite3` remains necessary for browser history; agent experiences are persisted and verified in Rust.
 
-Two swappable model backends, chosen per-request in `main.ts` via `settingsCache.useEmbeddedModels`:
-- `src/ai/ollama_client.ts` — talks to a local/remote Ollama server (`http://localhost:11434` by default, or `OYVYO_REMOTE_WS`/remote endpoints).
-- `src/ai/embedded_models.ts` — in-process models (web-llm) requiring no external server.
-- `src/ai/local_models.ts` (`LocalModels`) — page analysis / perception glue used regardless of backend (calls into `VisualPerceptionLayer` and the active model client).
+### Compatibility
 
-`src/ai/assistant_response.ts` builds the system prompt (`buildSystemPrompt`) and runs the full assistant turn (`runAssistantInteraction`), parsing the model's reply into a plan of `ActionCommand`s plus execution summaries — this is the bridge between "LLM text" and "things `ActionAgent` executes."
-
-### WebSocket bridge
-
-`src/ai/websocket_bridge.ts` (`WebSocketBridge`) is a dual-mode WS: server for UI/local clients and client for a remote model backend (`OYVYO_REMOTE_WS`, port `OYVYO_WS_PORT`/9424 default). Message types: `chat`, `action`, `status`, `settings`. Chat/settings/status handlers registered in `main.ts`'s `bootstrap()`.
+`OYVYO_ENABLE_LOCAL_WS`, `OYVYO_WS_PORT` and `OYVYO_REMOTE_WS` no longer activate a bridge. Use chat IPC and configured provider APIs. There is no legacy runtime environment switch. Roll back an application build as a unit rather than enabling an alternate executor.
 
 ### i18n
 
@@ -74,7 +65,7 @@ Two swappable model backends, chosen per-request in `main.ts` via `settingsCache
 
 ### Logging / consent
 
-Session logs (`appendSessionLog`) and AI-control consent records (`recordConsent`) are written under `/logs` (`session-*.json`, `consent-*.json`) at runtime — created lazily via `ensureLogDirectory()` in `main.ts`. These are intentionally excluded from richer telemetry; don't add sensitive DOM capture to them without reconsidering that design choice.
+Session logs (`appendSessionLog`) are written under `/logs` (`session-*.json`) at runtime — created lazily via `ensureLogDirectory()` in `main.ts`. OS-input consent is carried by the validated settings/IPC path; the removed WebSocket consent recorder is not an active logging path. These are intentionally excluded from richer telemetry; don't add sensitive DOM capture to them without reconsidering that design choice.
 
 ## TypeScript config notes
 

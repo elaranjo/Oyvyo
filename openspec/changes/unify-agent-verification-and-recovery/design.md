@@ -143,3 +143,11 @@ Testes determinísticos cobrem invariantes e corridas. Avaliações reais com na
 ## Migration Plan
 
 Adicionar os contratos de forma compatível e negociar cada capacidade antes de enviar novos campos ou imagens; sidecars antigos continuam no caminho anterior e não anunciam garantias de verificação que não oferecem. Integrar em etapas — estado e verificação no runtime, observação visual, roteamento de modelos, recuperação, intervenção e interface — mantendo a nova política desativada até que a trilha de produção e os cenários críticos estejam ligados e validados. Depois da aceitação determinística e das avaliações com modelos reais, ativar por padrão para componentes que anunciem a capacidade. O rollback desativa a capacidade integrada e retorna ao caminho compatível, preservando checkpoints e estado da tarefa; a change 9.10 documenta e verifica esse retorno.
+
+## Reconciliação de estado — 2026-10-29
+
+As descrições de lacunas no contexto acima representam o diagnóstico que motivou a mudança, não um inventário atualizado de ausência de implementação. A reconciliação em `tasks.md` identifica o que já existe, sua cobertura e os critérios ainda pendentes. Avaliação de efeito, reconciliação proativa, intervenção humana e partes da recuperação já estão no caminho `main/chat.ts` → `browser_task_runtime.ts` → sidecar Rust. A orquestração de I/O e chamadas de avaliação continua distribuída; Rust valida transições e detém o estado autoritativo.
+
+Decisões confirmadas pelo usuário: manter DOM/acessibilidade/CDP como fonte primária, com visão sob demanda devido à demora e aos erros observados no antigo vision-first; manter Laya residente durante a vida do navegador quando instalado, independente do painel. Instalação ausente e preparação não equivalem a serviço pronto.
+
+Aprovação de limpeza de legado está registrada nos itens reabertos 8.5–8.6 de `rust-agent-sidecar-architecture/tasks.md`. Não implica conclusão da limpeza, capacidade multimodal local adicional ou aceitação com modelos reais. O envio de screenshots pelo runtime ativo ainda precisa respeitar `allowRemoteScreenshotAnalysis`; transporte multimodal existente não comprova autorização de exposição.

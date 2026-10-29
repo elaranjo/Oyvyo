@@ -98,7 +98,6 @@ describe('UI Feedback and Agent Controls', () => {
 
     registerChatRuntime({
       getExtensions: () => mockExtensions,
-      getBridge: () => null,
       appendSessionLog: vi.fn(),
     });
 
@@ -188,7 +187,6 @@ describe('UI Feedback and Agent Controls', () => {
     const classifyInstruction = vi.fn(async () => 'direct_chat');
     registerChatRuntime({
       getExtensions: () => mockExtensions,
-      getBridge: () => null,
       appendSessionLog: vi.fn(),
       getSidecar: () => ({
         status: { state: 'ready', capabilities: ['agent.intent-routing'] },
@@ -226,7 +224,6 @@ describe('UI Feedback and Agent Controls', () => {
     const appendSessionLog = vi.fn();
     registerChatRuntime({
       getExtensions: () => mockExtensions,
-      getBridge: () => null,
       appendSessionLog,
       getSidecar: () => ({
         status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] },

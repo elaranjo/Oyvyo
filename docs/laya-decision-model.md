@@ -1,62 +1,27 @@
 # Laya decision model
 
-Laya is an optional, local decision layer for the browser agent. It complements
-the existing controller model and Qwen2-VL visual scouting; it does not replace
-either model, create browser commands, change permissions, or assert task
-success. The legacy agent path remains the fallback whenever Laya is disabled,
-uncertain, unavailable, or fails.
+## Decisão vigente
 
-## Runtime and lifecycle
+Laya é um serviço local permanente do navegador **quando instalado**. Após carregar, permanece residente durante a vida do navegador, independente da abertura ou fechamento do painel do agente. Permanente não significa que os pesos estejam instalados em todo ambiente.
 
-The pinned English ONNX bundle is downloaded only after an explicit preparation
-request and is cached under Electron's `userData/models/laya` directory. The
-runtime verifies every artifact's size and SHA-256 hash before atomic promotion
-from a temporary file. Lifecycle diagnostics are exposed through the preload
-APIs `getLayaStatus`, `prepareLaya`, and `unloadLaya`.
+Laya faz triagem estruturada. Não autoriza ações, altera risco ou confirma sozinho efeito visual ou conclusão. Qwen2.5-0.5B fornece reasoning local e ShowUI-2B faz grounding visual sob demanda. A observação primária é DOM/acessibilidade/CDP; vision-first foi abandonado pela demora e pelos erros frequentes relatados pelo usuário.
 
-The lifecycle states are `unavailable`, `downloading`, `verifying`, `loading`,
-`ready`, `unloading`, and `error`. Laya is loaded lazily and can be unloaded to
-release memory. The model is not downloaded or loaded when its mode is `off`.
+## Implementação e limites atuais
 
-## Modes and safety boundaries
+- `src/main.ts::initialiseAgents` constrói `RustLayaDecisionClient`, configura `DecisionGate` e chama `prepare()` em segundo plano. O serviço real de inferência pertence ao sidecar Rust.
+- O caminho atual de preparação pode baixar artefatos ausentes. A decisão “permanente, se instalado” não comprova nem introduz uma política de instalação; a distinção entre instalar, preparar e manter residente ainda deve ser conferida na implementação.
+- Artefatos ONNX são verificados por tamanho/hash antes da ativação. Estados de preparação, disponibilidade e erro são expostos à interface. O navegador deve permanecer utilizável durante preparação ou falha.
+- `DecisionGate` possui modos internos `off`, `shadow` e `active`, mas esses mecanismos não definem Laya como recurso opcional controlado pelo painel. A configuração normal mantém o serviço ativo e migra valores legados conforme a implementação atual.
+- A inferência aquecida é descrita no código como aproximadamente 0,9 s na máquina de referência; o timeout padrão é 2,5 s. Isso não representa uma garantia por hardware nem um ciclo agêntico abaixo de 50 ms.
+- Limiares de confiança não substituem calibração. A existência de `ACTIVE_PROMOTION_THRESHOLDS` não comprova um gate automático de promoção ou uma avaliação holdout aprovada.
+- `HeuristicIntentRouter`, em `oyvyo-core/src/router.rs`, classifica saudações/palavras-chave sem inferência. Seu nome distingue essa heurística do serviço real Laya/ONNX.
 
-- `off`: no Laya inference; the existing agent loop is unchanged.
-- `shadow`: Laya runs for telemetry, but the legacy branch always executes.
-- `active`: only validated, high-confidence branches may influence bounded
-  control flow; low confidence and failures fall back to the legacy path.
+## Segurança e diagnóstico
 
-Promotion to `active` is intentionally conservative: confidence must be at
-least 0.90, fallback rate must remain at or below 5%, and disagreement with
-the legacy path must remain at or below 10%. Tests fail closed to `defer` when
-these criteria are not met.
+Falha, baixa confiança ou indisponibilidade devem seguir o fallback explícito da capacidade, sem contornar autorização, fabricar análise visual ou declarar sucesso. Não se deve reativar um loop legado como fallback implícito.
 
-All operational instructions sent to the decision model use
-`instructionLanguage: 'en'`. User/browser state is a separate sanitized field.
-State sent to Laya excludes credentials, sensitive form values, raw screenshots,
-full page content, and unbounded history. Decision output cannot authorize an
-action, mutate an `ActionCommand`, alter risk, or claim success without the
-existing validation, permission, and evidence checks.
+Telemetria de decisão deve registrar gate, ramo, motivo, confiança, limiar, latência e identidade do modelo, preservando a privacidade de conteúdo e credenciais. O estado real de prontidão deve permanecer visível.
 
-## Configuration and rollback
+## Validação
 
-Settings are persisted in the `laya` object with `mode`, `checkpoint`, and
-per-gate thresholds (`preExecution`, `postObservation`, and `loopRecovery`).
-Existing profiles migrate with mode `off` by default. To roll back, set mode
-to `off` and unload the model; no controller or Qwen2-VL setting needs to be
-changed. Re-enabling requires an explicit prepare operation.
-
-## Diagnostics
-
-Decision telemetry records only gate, proposed/effective branch, confidence,
-threshold, latency, model variant, and fallback reason. It must not contain raw
-state, page text, screenshots, credentials, or user content. The cache and
-artifact integrity failures are reported through the Laya status API and do not
-block the legacy agent path.
-
-## Validation record
-
-The current supported development platform (macOS with the Node/Electron
-toolchain) passes typecheck, the full Vitest suite, production build, and strict
-OpenSpec validation. The smoke path confirms that the renderer bundle builds
-and the main-process TypeScript output compiles without loading Laya while its
-mode is `off`.
+Na auditoria de 2026-10-29 passaram 141 testes TypeScript e 123 testes Rust selecionados; um teste de inferência real do Laya foi ignorado por depender dos artefatos locais. Essa evidência não comprova calibração, desempenho fim a fim, build completo atual ou aceitação em todos os sistemas operacionais. As avaliações reais permanecem nas changes de verificação/recuperação e conclusão proativa.
