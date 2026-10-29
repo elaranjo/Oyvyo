@@ -186,48 +186,19 @@ export const App: React.FC = () => {
   }, []);
 
   // Left Sidebar Resize Drag Handling
-  const handleLeftSidebarResizeStart = (e: React.MouseEvent) => {
+  const handleLeftSidebarResizeStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
     e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
     setIsDraggingLeftSidebar(true);
-    window.electronBrowser?.setOverlayState?.('dragging-resizer', true);
-
-    const onMouseMove = (moveEvent: MouseEvent) => {
-      const newWidth = Math.min(Math.max(moveEvent.clientX, 180), 480);
-      setSidebarWidth(newWidth);
-    };
-
-    const onMouseUp = () => {
-      setIsDraggingLeftSidebar(false);
-      window.electronBrowser?.setOverlayState?.('dragging-resizer', false);
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
-    };
-
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
   };
 
   // Right Agent Panel Resize Drag Handling
-  const handleAgentPanelResizeStart = (e: React.MouseEvent) => {
+  const handleAgentPanelResizeStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
     e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
     setIsDraggingAgentPanel(true);
-    window.electronBrowser?.setOverlayState?.('dragging-resizer', true);
-
-    const onMouseMove = (moveEvent: MouseEvent) => {
-      const newWidth = Math.min(Math.max(window.innerWidth - moveEvent.clientX, 260), 650);
-      setAgentPanelWidth(newWidth);
-      syncLayout(true, newWidth);
-    };
-
-    const onMouseUp = () => {
-      setIsDraggingAgentPanel(false);
-      window.electronBrowser?.setOverlayState?.('dragging-resizer', false);
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
-    };
-
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
   };
 
   const toggleSidebar = useCallback(() => {
@@ -676,7 +647,7 @@ export const App: React.FC = () => {
         {/* 1. LEFT ARC-STYLE VERTICAL SIDEBAR                        */}
         {/* ========================================================= */}
         <aside
-          className={`sidebar ${isSidebarCollapsed ? 'collapsed' : ''}`}
+          className={`sidebar ${isSidebarCollapsed ? 'collapsed' : ''} ${isDraggingLeftSidebar ? 'resizing' : ''}`}
           style={{ width: isSidebarCollapsed ? 0 : sidebarWidth }}
         >
           {/* Real macOS Window Controls Alignment & Collapse Button */}
@@ -807,8 +778,14 @@ export const App: React.FC = () => {
         {!isSidebarCollapsed && (
           <div
             className={`resize-handle ${isDraggingLeftSidebar ? 'active' : ''}`}
-            onMouseDown={handleLeftSidebarResizeStart}
-            title="Arraste para redimensionar a barra lateral"
+            onPointerDown={handleLeftSidebarResizeStart}
+            onPointerMove={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                setSidebarWidth(Math.min(Math.max(e.clientX, 180), 480));
+              }
+            }}
+            onLostPointerCapture={() => setIsDraggingLeftSidebar(false)}
+            aria-label="Arraste para redimensionar a barra lateral"
           />
         )}
 
@@ -831,8 +808,16 @@ export const App: React.FC = () => {
         {isAgentPanelOpen && (
           <div
             className={`resize-handle ${isDraggingAgentPanel ? 'active' : ''}`}
-            onMouseDown={handleAgentPanelResizeStart}
-            title="Arraste para redimensionar o painel do agente Oyvyo"
+            onPointerDown={handleAgentPanelResizeStart}
+            onPointerMove={(e) => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                const width = Math.min(Math.max(window.innerWidth - e.clientX, 260), 650);
+                setAgentPanelWidth(width);
+                syncLayout(true, width);
+              }
+            }}
+            onLostPointerCapture={() => setIsDraggingAgentPanel(false)}
+            aria-label="Arraste para redimensionar o painel do agente Oyvyo"
           />
         )}
 
@@ -840,7 +825,7 @@ export const App: React.FC = () => {
         {/* 3. RIGHT OYVYO AGENT COPILOT PANEL                        */}
         {/* ========================================================= */}
         <aside
-          className={`agent-sidebar ${isAgentPanelOpen ? '' : 'hidden'}`}
+          className={`agent-sidebar ${isAgentPanelOpen ? '' : 'hidden'} ${isDraggingAgentPanel ? 'resizing' : ''}`}
           style={{ width: isAgentPanelOpen ? agentPanelWidth : 0 }}
         >
           {isAgentPanelOpen && (

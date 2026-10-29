@@ -171,7 +171,8 @@ body {
   position: relative;
   overflow: hidden;
   z-index: var(--z-sidebar);
-  transition: opacity var(--motion-base) var(--ease-standard),
+  transition: width var(--motion-base) var(--ease-standard),
+              opacity var(--motion-base) var(--ease-standard),
               transform var(--motion-base) var(--ease-standard);
   flex-shrink: 0;
 }
@@ -189,6 +190,7 @@ body {
 .resize-handle {
   width: 6px;
   cursor: col-resize;
+  touch-action: none;
   position: relative;
   z-index: var(--z-resizer);
   flex-shrink: 0;
@@ -994,7 +996,17 @@ body {
   z-index: var(--z-agent);
   flex-shrink: 0;
   overflow: hidden;
-  transition: opacity var(--motion-base) var(--ease-standard);
+  transition: width var(--motion-base) var(--ease-standard),
+              opacity var(--motion-base) var(--ease-standard);
+}
+
+.sidebar.resizing,
+.agent-sidebar.resizing {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar, .agent-sidebar { transition: none; }
 }
 
 .agent-sidebar.hidden {

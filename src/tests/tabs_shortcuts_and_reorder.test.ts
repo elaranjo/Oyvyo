@@ -693,6 +693,8 @@ describe('tabs reordering and shortcuts', () => {
 
       setOverlayState('tab-context-menu', true);
       expect(tab.view.setBounds).toHaveBeenLastCalledWith({ x: 0, y: 124, width: 0, height: 0 });
+      expect((tab.view.webContents as any).capturePage.mock.invocationCallOrder[0])
+        .toBeLessThan((tab.view.setBounds as any).mock.invocationCallOrder.at(-1));
 
       resolveCapture({ isEmpty: () => false, toDataURL: () => 'data:image/png;base64,ready' });
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -705,6 +707,35 @@ describe('tabs reordering and shortcuts', () => {
 
       setOverlayState('tab-context-menu', false);
       expect(tab.view.setBounds).toHaveBeenLastCalledWith({ x: 264, y: 124, width: 700, height: 676 });
+    });
+
+    it('keeps the native viewport dimensions while hiding and restoring an overlay', () => {
+      const tabId = createTab('https://example.com');
+      const tab = getBrowserTabs().get(tabId)!;
+      (tab.view as any).setVisible = vi.fn();
+      switchToTab(tabId);
+      setCanvasBounds({ x: 264, y: 124, width: 700, height: 676 });
+
+      setOverlayState('command-bar', true);
+      expect(tab.view.setBounds).toHaveBeenLastCalledWith({ x: 264, y: 124, width: 700, height: 676 });
+      expect(tab.view.setVisible).toHaveBeenLastCalledWith(false);
+
+      setOverlayState('command-bar', false);
+      expect(tab.view.setBounds).toHaveBeenLastCalledWith({ x: 264, y: 124, width: 700, height: 676 });
+      expect(tab.view.setVisible).toHaveBeenLastCalledWith(true);
+    });
+
+    it('does not change native visibility when only the canvas dimensions change', () => {
+      const tabId = createTab('https://example.com');
+      const tab = getBrowserTabs().get(tabId)!;
+      (tab.view as any).getVisible = vi.fn(() => true);
+      (tab.view as any).setVisible = vi.fn();
+      switchToTab(tabId);
+      setCanvasBounds({ x: 264, y: 124, width: 700, height: 676 });
+      setCanvasBounds({ x: 300, y: 124, width: 664, height: 676 });
+
+      expect(tab.view.setBounds).toHaveBeenLastCalledWith({ x: 300, y: 124, width: 664, height: 676 });
+      expect(tab.view.setVisible).not.toHaveBeenCalled();
     });
   });
 

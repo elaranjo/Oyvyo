@@ -1203,6 +1203,17 @@ export function setOverlayState(id: string, active: boolean, windowId = getTabWi
         updateAllTabsBounds();
       };
 
+      // Start the capture while the native surface still has its real bounds.
+      // Shrinking it first can produce an empty or incorrectly sized image.
+      let capture: ReturnType<typeof activeTab.view.webContents.capturePage> | undefined;
+      if (typeof activeTab.view.webContents.capturePage === 'function') {
+        try {
+          capture = activeTab.view.webContents.capturePage();
+        } catch (err) {
+          console.warn('[Tabs] Failed to start page capture for overlay:', err);
+        }
+      }
+
       // Hide the native surface synchronously because renderer overlays cannot
       // paint above a WebContentsView, regardless of their z-index. A cached
       // or fresh snapshot fills the canvas while the overlay is open.
@@ -1219,10 +1230,8 @@ export function setOverlayState(id: string, active: boolean, windowId = getTabWi
 
       // 2. Refresh the preview asynchronously. A failed/slow capture must not
       // make the native view reappear above the open overlay.
-      if (typeof activeTab.view.webContents.capturePage === 'function') {
-        try {
-          activeTab.view.webContents
-            .capturePage()
+      if (capture) {
+        capture
             .then((image) => {
               if (captureGeneration !== state.generation || state.active.size === 0 || getActiveTabIdForWindow(windowId) !== capturedTabId) return;
               if (image && typeof image.isEmpty === 'function' && !image.isEmpty()) {
@@ -1240,10 +1249,6 @@ export function setOverlayState(id: string, active: boolean, windowId = getTabWi
               console.warn('[Tabs] Failed to capture page for overlay:', err);
               hideWebContentsViews();
             });
-        } catch (err) {
-          console.warn('[Tabs] Failed to start page capture for overlay:', err);
-          hideWebContentsViews();
-        }
       } else {
         // Test doubles and older Electron builds may not expose capturePage;
         // keep the previous behaviour as a safe fallback.
@@ -1277,6 +1282,7 @@ export function isOverlayActive(windowId = getTabWindowId()): boolean {
 }
 
 const canvasBoundsByWindow = new Map<string, { x: number; y: number; width: number; height: number }>();
+const previewRefreshTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 export function setCanvasBounds(bounds: { x: number; y: number; width: number; height: number }, windowId = getTabWindowId()): boolean {
   if (![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite) || bounds.x < 0 || bounds.y < 0 || bounds.width <= 0 || bounds.height <= 0) {
@@ -1294,6 +1300,24 @@ export function setCanvasBounds(bounds: { x: number; y: number; width: number; h
     height: Math.round(bounds.height),
   });
   updateAllTabsBounds(windowId);
+  // Refresh the fallback after a resize settles, while the page is still
+  // visible. Overlay capture is asynchronous, so a current-sized fallback
+  // prevents a blank canvas while that capture is being prepared.
+  const previousTimer = previewRefreshTimers.get(windowId);
+  if (previousTimer) clearTimeout(previousTimer);
+  previewRefreshTimers.set(windowId, setTimeout(() => {
+    previewRefreshTimers.delete(windowId);
+    const tabId = getActiveTabIdForWindow(windowId);
+    const tab = tabId ? browserTabs.get(tabId) : null;
+    if (!tab || isOverlayActive(windowId) || tab.view.webContents.isDestroyed() ||
+        typeof tab.view.webContents.capturePage !== 'function') return;
+    const expectedBounds = canvasBoundsByWindow.get(windowId);
+    void tab.view.webContents.capturePage().then((image) => {
+      if (getActiveTabIdForWindow(windowId) !== tabId || isOverlayActive(windowId) ||
+          canvasBoundsByWindow.get(windowId) !== expectedBounds || tab.view.webContents.isDestroyed()) return;
+      if (image && !image.isEmpty()) tab.previewDataUrl = image.toDataURL();
+    }).catch(() => {});
+  }, 250));
   return true;
 }
 
@@ -1304,8 +1328,6 @@ export function updateAllTabsBounds(targetWindowId?: string): void {
   const getBounds = (owner: BrowserWindow): { x: number; y: number; width: number; height: number } => {
     const ownerWindowId = getTabWindowId(owner);
     const th = getToolbarHeight(ownerWindowId);
-    const overlayState = overlayStatesByWindow.get(ownerWindowId);
-    if (overlayState?.hidden && overlayState.active.size > 0) return { x: 0, y: th, width: 0, height: 0 };
     const canvas = canvasBoundsByWindow.get(ownerWindowId);
     if (canvas && canvas.width > 0 && canvas.height > 0) {
       return {
@@ -1333,7 +1355,20 @@ export function updateAllTabsBounds(targetWindowId?: string): void {
           bounds = getBounds(owner);
           boundsByWindow.set(owner.id, bounds);
         }
-        tab.view.setBounds(bounds);
+        const overlayState = overlayStatesByWindow.get(getTabWindowId(owner));
+        const hidden = Boolean(overlayState?.hidden && overlayState.active.size > 0);
+        // Keep the page viewport intact while a renderer overlay is shown.
+        // Setting zero bounds forces Chromium to reflow and can capture or
+        // briefly repaint a distorted page when the overlay is dismissed.
+        if (typeof tab.view.setVisible === 'function') {
+          tab.view.setBounds(bounds);
+          if (typeof tab.view.getVisible !== 'function' || tab.view.getVisible() !== !hidden) {
+            tab.view.setVisible(!hidden);
+          }
+        } else {
+          // Compatibility with older view implementations and test doubles.
+          tab.view.setBounds(hidden ? { x: 0, y: getToolbarHeight(getTabWindowId(owner)), width: 0, height: 0 } : bounds);
+        }
       }
     } catch (err) {
       console.warn('[Tabs] Failed to set bounds on tab:', tab.id, err);

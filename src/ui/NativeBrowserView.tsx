@@ -650,9 +650,6 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
             }}
           />
         )}
-        <div className="browser-view__overlay-message">
-          {t('browser.overlayMessage')}
-        </div>
         {activeTab?.rendererState && (
           <section
             role="alert"
