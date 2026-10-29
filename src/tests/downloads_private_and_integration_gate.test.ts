@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { EventEmitter } from 'node:events';
 import { DownloadCoordinator } from '../downloads/download_coordinator';
 import { DownloadStore, registerDownloadsStoreManifest } from '../downloads/download_store';
 import { ProfileStorageFactory } from '../profiles/storage_factory';
@@ -74,6 +75,58 @@ describe('End-to-End Download Gate and Private Lifecycle (Group 6 & Group 7)', (
       // Verify that no store exists or was created for the private profile
       const privateStore = await coordinator.getStoreForProfile(privateContext);
       expect(privateStore).toBeNull();
+    });
+
+    it('waits for the native download cancellation to reach done before releasing the private session', async () => {
+      const coordinator = new DownloadCoordinator({
+        storageFactory,
+        promptPrivateWindowCloseChoice: async () => 'cancel',
+      });
+      const item = new EventEmitter() as EventEmitter & { cancel: () => void };
+      const cancel = vi.fn(() => setTimeout(() => item.emit('done', {}, 'cancelled'), 5));
+      item.cancel = cancel;
+      const runtime = {
+        record: {
+          id: 'private-active-cancel',
+          profileId: privateContext.id,
+          partition: privateContext.partition,
+          isPrivate: true,
+          url: 'https://fixture.test/active.bin',
+          origin: 'https://fixture.test',
+          filename: 'active.bin',
+          savePath: path.join(tmpDir, 'active.bin'),
+          mimeType: 'application/octet-stream',
+          totalBytes: 1024,
+          receivedBytes: 1,
+          state: 'progressing',
+          dangerType: 'safe',
+          startTime: Date.now(),
+          paused: false,
+          canResume: false,
+        },
+        downloadItem: item,
+        context: privateContext,
+        lastBytes: 1,
+        lastTime: Date.now(),
+        speedSamples: [],
+      };
+      (coordinator as any).activeRuntimes.set(runtime.record.id, runtime);
+      const privateRecords = (coordinator as any).inMemoryPrivateDownloads as Map<string, unknown>;
+      privateRecords.set(runtime.record.id, runtime.record);
+
+      let settled = false;
+      const closing = coordinator.handleLastPrivateWindowClosing(privateContext.partition).then((value) => {
+        settled = true;
+        return value;
+      });
+
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(cancel).toHaveBeenCalledOnce();
+      expect(settled).toBe(false);
+
+      await expect(closing).resolves.toBe('cancelled');
+      expect(settled).toBe(true);
+      expect(privateRecords.has(runtime.record.id)).toBe(false);
     });
 
     it('keeps completed private files on disk while private metadata never enters persistent stores', async () => {

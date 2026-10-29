@@ -1,4 +1,4 @@
-import { BrowserWindow, type Session } from 'electron';
+import { BrowserWindow, type Session, type WebContents } from 'electron';
 import { SitePermissionStore } from '../../permissions/permission_store';
 import { createSecureBrowserWindowOptions } from '../web_content_config';
 
@@ -15,7 +15,8 @@ export interface PrivateDownloadItem {
 export interface PrivateCoordinatorOptions {
   permissionStore?: SitePermissionStore;
   onPromptDownloadClosure?: (activeCount: number, profileId: string) => Promise<DownloadClosureChoice>;
-  closePrivateTabs?: (profileId: string, partition: string) => Promise<void> | void;
+  closePrivateTabs?: (profileId: string, partition: string, windowId?: string) => Promise<boolean | void> | boolean | void;
+  getActivePrivateDownloadsCount?: (partition: string) => number;
   resolveSession?: (partition: string) => Session | undefined;
   unregisterSession?: (partition: string, browserSession: Session) => void;
 }
@@ -23,6 +24,7 @@ export interface PrivateCoordinatorOptions {
 interface PrivateProfileSession {
   sessionId: string;
   activeWindows: Set<BrowserWindow>;
+  pendingShellWebContents: Set<WebContents>;
   activeDownloads: Map<string, PrivateDownloadItem>;
   transientHost: boolean;
   closing: boolean;
@@ -34,14 +36,18 @@ export class PrivateWindowCoordinator {
   private windowProfiles = new Map<BrowserWindow, string>();
   private permissionStore?: SitePermissionStore;
   private onPromptDownloadClosure?: (activeCount: number, profileId: string) => Promise<DownloadClosureChoice>;
-  private closePrivateTabs?: (profileId: string, partition: string) => Promise<void> | void;
+  private closePrivateTabs?: (profileId: string, partition: string, windowId?: string) => Promise<boolean | void> | boolean | void;
+  private getActivePrivateDownloadsCount?: (partition: string) => number;
   private resolveSession?: (partition: string) => Session | undefined;
   private unregisterSession?: (partition: string, browserSession: Session) => void;
+  private readonly authorizedWindowCloses = new WeakSet<BrowserWindow>();
+  private readonly pendingWindowCloses = new WeakSet<BrowserWindow>();
 
   constructor(options: PrivateCoordinatorOptions = {}) {
     this.permissionStore = options.permissionStore;
     this.onPromptDownloadClosure = options.onPromptDownloadClosure;
     this.closePrivateTabs = options.closePrivateTabs;
+    this.getActivePrivateDownloadsCount = options.getActivePrivateDownloadsCount;
     this.resolveSession = options.resolveSession;
     this.unregisterSession = options.unregisterSession;
   }
@@ -54,8 +60,12 @@ export class PrivateWindowCoordinator {
     this.onPromptDownloadClosure = handler;
   }
 
-  public setPrivateTabsCleanupHandler(handler: (profileId: string, partition: string) => Promise<void> | void): void {
+  public setPrivateTabsCleanupHandler(handler: (profileId: string, partition: string, windowId?: string) => Promise<boolean | void> | boolean | void): void {
     this.closePrivateTabs = handler;
+  }
+
+  public setActivePrivateDownloadsCountProvider(provider: (partition: string) => number): void {
+    this.getActivePrivateDownloadsCount = provider;
   }
 
   public getProfileIdForPartition(partition: string): string | undefined {
@@ -67,7 +77,15 @@ export class PrivateWindowCoordinator {
 
   public finishTransientHost(profileId: string): void {
     const state = this.profileSessions.get(profileId);
-    if (state?.transientHost && state.activeWindows.size === 0) void this.teardownPrivateSession(profileId);
+    if (!state?.transientHost || state.activeWindows.size > 0 || state.pendingShellWebContents.size > 0) return;
+    const partition = `private:${state.sessionId}`;
+    const activeCount = Math.max(
+      this.getActivePrivateDownloadsCount?.(partition) ?? 0,
+      this.getActiveDownloadsCount(profileId),
+    );
+    if (activeCount > 0) return;
+    state.transientHost = false;
+    void this.teardownPrivateSession(profileId);
   }
 
   public setSessionRegistry(
@@ -100,6 +118,7 @@ export class PrivateWindowCoordinator {
       state = {
         sessionId: `session-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
         activeWindows: new Set(),
+        pendingShellWebContents: new Set(),
         activeDownloads: new Map(),
         transientHost: false,
         closing: false,
@@ -157,11 +176,24 @@ export class PrivateWindowCoordinator {
     this.windowProfiles.set(win, profileId);
 
     if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
-      win.on('close', () => console.info('[PrivateWindow] close event', { windowId }));
       shellWebContents.on('will-prevent-unload', () => {
         console.info('[PrivateWindow] shell unload was prevented', { windowId });
       });
     }
+
+    win.on('close', (event) => {
+      if (this.authorizedWindowCloses.has(win) || win.isDestroyed()) return;
+      event.preventDefault();
+      if (this.pendingWindowCloses.has(win)) return;
+      this.pendingWindowCloses.add(win);
+      void this.preparePrivateWindowClose(win, profileId, partition, `window-${windowId}`).catch((error) => {
+        console.error('[PrivateWindowCoordinator] Could not prepare private window close.', {
+          profileId,
+          message: error instanceof Error ? error.message : 'unknown error',
+        });
+        this.pendingWindowCloses.delete(win);
+      });
+    });
 
     win.on('closed', () => {
       if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
@@ -172,18 +204,88 @@ export class PrivateWindowCoordinator {
       }
       state.activeWindows.delete(win);
       this.windowProfiles.delete(win);
-      const cleanup = () => { void this.handleWindowClosed(profileId); };
+      const cleanup = () => {
+        if (state.activeWindows.size > 0 || state.closing) return;
+        const activeCount = Math.max(
+          this.getActivePrivateDownloadsCount?.(`private:${state.sessionId}`) ?? 0,
+          this.getActiveDownloadsCount(profileId),
+        );
+        if (state.transientHost && activeCount > 0) return;
+        // The download can finish while the native window is closing. In that
+        // case there may be no later finished callback, so re-check here.
+        state.transientHost = false;
+        void this.teardownPrivateSession(profileId).catch((error) => {
+          console.error('[PrivateWindowCoordinator] Private session cleanup failed; partition remains blocked.', {
+            profileId,
+            message: error instanceof Error ? error.message : 'unknown error',
+          });
+        });
+      };
       if (shellWebContents.isDestroyed()) {
         cleanup();
       } else {
         // A remote debugger or pending renderer teardown can keep the shell's
         // WebContents alive after the native window closes. Do not clear its
         // session storage until that final owner has actually been destroyed.
-        shellWebContents.once('destroyed', cleanup);
+        state.pendingShellWebContents.add(shellWebContents);
+        shellWebContents.once('destroyed', () => {
+          state.pendingShellWebContents.delete(shellWebContents);
+          cleanup();
+        });
       }
     });
 
     return win;
+  }
+
+  private async preparePrivateWindowClose(
+    win: BrowserWindow,
+    profileId: string,
+    partition: string,
+    windowId: string,
+  ): Promise<void> {
+    const state = this.profileSessions.get(profileId);
+    if (!state || !state.activeWindows.has(win)) {
+      this.pendingWindowCloses.delete(win);
+      return;
+    }
+
+    const tabsClosed = await this.closePrivateTabs?.(profileId, partition, windowId);
+    if (tabsClosed === false || win.isDestroyed()) {
+      this.pendingWindowCloses.delete(win);
+      return;
+    }
+
+    const isLastWindow = [...state.activeWindows].filter((candidate) => !candidate.isDestroyed()).length <= 1;
+    if (isLastWindow) {
+      // This close already drained the only private window's tabs. Remember
+      // that fact so the eventual session teardown does not race another
+      // close request against the same WebContents.
+      state.tabsClosed = true;
+      const activeCount = Math.max(
+        this.getActivePrivateDownloadsCount?.(partition) ?? 0,
+        this.getActiveDownloadsCount(profileId),
+      );
+      if (activeCount > 0) {
+        let choice: DownloadClosureChoice = 'cancel';
+        if (this.onPromptDownloadClosure) {
+          try {
+            choice = await this.onPromptDownloadClosure(activeCount, profileId);
+          } catch {
+            choice = 'cancel';
+          }
+        }
+        state.transientHost = choice === 'continue';
+      }
+    }
+
+    if (win.isDestroyed()) {
+      this.pendingWindowCloses.delete(win);
+      return;
+    }
+    this.pendingWindowCloses.delete(win);
+    this.authorizedWindowCloses.add(win);
+    win.close();
   }
 
   /**
@@ -237,7 +339,11 @@ export class PrivateWindowCoordinator {
       return; // Other private windows still open
     }
 
-    const activeCount = this.getActiveDownloadsCount(profileId);
+    const partition = `private:${state.sessionId}`;
+    const activeCount = Math.max(
+      this.getActivePrivateDownloadsCount?.(partition) ?? 0,
+      this.getActiveDownloadsCount(profileId),
+    );
     trace('active-download-count', { activeCount });
     if (activeCount === 0) {
       // No decision is needed when there are no active downloads. Avoid
@@ -266,6 +372,15 @@ export class PrivateWindowCoordinator {
     } else {
       // Continue in transient headless host
       state.transientHost = true;
+      const partition = `private:${state.sessionId}`;
+      const activeCount = Math.max(
+        this.getActivePrivateDownloadsCount?.(partition) ?? 0,
+        this.getActiveDownloadsCount(profileId),
+      );
+      if (activeCount === 0) {
+        state.transientHost = false;
+        await this.teardownPrivateSession(profileId);
+      }
     }
   }
 
@@ -291,31 +406,26 @@ export class PrivateWindowCoordinator {
   public async teardownPrivateSession(profileId = 'default'): Promise<void> {
     const state = this.profileSessions.get(profileId);
     if (!state || state.closing) return;
+    state.closing = true;
     if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') console.info('[PrivateWindow] cleanup stage', { stage: 'close-tabs-start' });
     const tabsClosed = await this.closeTabsForProfileSession(profileId, state);
     if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') console.info('[PrivateWindow] cleanup stage', { stage: 'close-tabs-finished', tabsClosed });
-    if (!tabsClosed) return;
-    state.closing = true;
-    const partition = `private:${state.sessionId}`;
-    if (partition) {
-      // Clear in-memory site permissions for this private partition
-      this.permissionStore?.clearPrivatePartition(partition);
-
-      // Clear session memory storage
-      let privateSession: Session | undefined;
-      try {
-        privateSession = this.resolveSession?.(partition);
-        if (privateSession && typeof privateSession.clearStorageData === 'function') {
-          if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') console.info('[PrivateWindow] cleanup stage', { stage: 'clear-storage-start' });
-          await privateSession.clearStorageData();
-          if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') console.info('[PrivateWindow] cleanup stage', { stage: 'clear-storage-finished' });
-        }
-      } catch {
-        // Clearing private storage is best effort during shutdown.
-      } finally {
-        if (privateSession) this.unregisterSession?.(partition, privateSession);
-      }
+    if (!tabsClosed) {
+      state.closing = false;
+      return;
     }
+    const partition = `private:${state.sessionId}`;
+    // Clear the ephemeral partition before releasing its handles. If Electron
+    // cannot confirm deletion, retain the closing state and block reuse rather
+    // than silently exposing data from the prior private session.
+    this.permissionStore?.clearPrivatePartition(partition);
+    const privateSession = this.resolveSession?.(partition);
+    if (privateSession && typeof privateSession.clearStorageData === 'function') {
+      if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') console.info('[PrivateWindow] cleanup stage', { stage: 'clear-storage-start' });
+      await privateSession.clearStorageData();
+      if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') console.info('[PrivateWindow] cleanup stage', { stage: 'clear-storage-finished' });
+    }
+    if (privateSession) this.unregisterSession?.(partition, privateSession);
 
     state.activeDownloads.clear();
     if (this.profileSessions.get(profileId) === state) this.profileSessions.delete(profileId);
@@ -325,13 +435,8 @@ export class PrivateWindowCoordinator {
     if (state.tabsClosed) return true;
     const partition = `private:${state.sessionId}`;
     try {
-      const cleanup = this.closePrivateTabs?.(profileId, partition);
-      // The main-process tab cleanup is synchronous. Avoid yielding from the
-      // native BrowserWindow `closed` callback unless a custom async handler
-      // explicitly returns a Promise.
-      if (cleanup && typeof (cleanup as Promise<void>).then === 'function') {
-        await cleanup;
-      }
+      const cleanup = await this.closePrivateTabs?.(profileId, partition);
+      if (cleanup === false) return false;
       state.tabsClosed = true;
       return true;
     } catch (error) {

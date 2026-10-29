@@ -41,7 +41,7 @@ export interface DownloadCoordinatorOptions {
   storageFactory?: ProfileStorageFactory;
   getDefaultDownloadDirectory?: (profileId: string) => { downloadDirectory?: string; askEveryTime: boolean };
   onDownloadEvent?: (event: DownloadProgressEvent) => void;
-  promptPrivateWindowCloseChoice?: (activeCount: number) => Promise<'cancel' | 'continue'>;
+  promptPrivateWindowCloseChoice?: (activeCount: number, partition: string) => Promise<'cancel' | 'continue'>;
   onPrivateDownloadsFinished?: (partition: string) => void;
 }
 
@@ -60,7 +60,7 @@ export class DownloadCoordinator {
   private storageFactory?: ProfileStorageFactory;
   private getDefaultDownloadDirectory?: (profileId: string) => { downloadDirectory?: string; askEveryTime: boolean };
   private onDownloadEventCallback?: (event: DownloadProgressEvent) => void;
-  private promptPrivateWindowCloseChoiceCallback?: (activeCount: number) => Promise<'cancel' | 'continue'>;
+  private promptPrivateWindowCloseChoiceCallback?: (activeCount: number, partition: string) => Promise<'cancel' | 'continue'>;
 
   private attachedSessions = new Map<Session, (event: Electron.Event, item: DownloadItem, webContents: WebContents) => void>();
   private stores: Map<string, DownloadStore> = new Map();
@@ -653,17 +653,17 @@ export class DownloadCoordinator {
       return 'cancelled';
     }
 
-    let choice: 'cancel' | 'continue' = 'continue';
+    let choice: 'cancel' | 'continue' = 'cancel';
     if (this.promptPrivateWindowCloseChoiceCallback) {
-      choice = await this.promptPrivateWindowCloseChoiceCallback(activePrivate.length);
+      try {
+        choice = await this.promptPrivateWindowCloseChoiceCallback(activePrivate.length, partition);
+      } catch {
+        choice = 'cancel';
+      }
     }
 
     if (choice === 'cancel') {
-      for (const runtime of activePrivate) {
-        if (runtime.downloadItem) {
-          runtime.downloadItem.cancel();
-        }
-      }
+      await Promise.all(activePrivate.map((runtime) => this.cancelPrivateDownloadAndWait(runtime)));
       for (const [id, record] of this.inMemoryPrivateDownloads) {
         if (record.partition === partition) this.inMemoryPrivateDownloads.delete(id);
       }
@@ -672,6 +672,45 @@ export class DownloadCoordinator {
       this.transientPrivateHosts.add(partition);
       return 'continued';
     }
+  }
+
+  private cancelPrivateDownloadAndWait(runtime: ActiveDownloadRuntime): Promise<void> {
+    const item = runtime.downloadItem;
+    if (!item || isTerminalDownloadState(runtime.record.state)) return Promise.resolve();
+
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (): void => {
+        if (settled) return;
+        settled = true;
+        item.removeListener('done', finish);
+        resolve();
+      };
+      item.once('done', finish);
+
+      // The download may have completed between the active snapshot above and
+      // installing this listener. In that case there is nothing left to cancel.
+      if (!this.activeRuntimes.has(runtime.record.id) || isTerminalDownloadState(runtime.record.state)) {
+        finish();
+        return;
+      }
+
+      try {
+        item.cancel();
+      } catch (error) {
+        if (!settled) {
+          settled = true;
+          item.removeListener('done', finish);
+          reject(error);
+        }
+      }
+    });
+  }
+
+  public getActivePrivateDownloadsCount(partition: string): number {
+    return Array.from(this.activeRuntimes.values()).filter(
+      (runtime) => runtime.record.isPrivate && runtime.record.partition === partition && !isTerminalDownloadState(runtime.record.state)
+    ).length;
   }
 
   private checkTransientHostTeardown(): void {

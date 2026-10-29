@@ -29,6 +29,7 @@ import {
   createTab,
   switchToTab,
   closeTab,
+  closeTabAndWait,
   getActiveTab,
   getBrowserTabs,
   getTabsForContext,
@@ -839,7 +840,33 @@ async function bootstrap(): Promise<void> {
       return profileSettingsService?.getDownloadSettingsSync(profileId) ?? { askEveryTime: true };
     },
     storageFactory,
+    promptPrivateWindowCloseChoice: async (activeCount, partition) => {
+      const privateOwner = windowContextRegistry.getAllBrowserWindows().find((candidate) => {
+        const context = windowContextRegistry.getContextForWindow(candidate);
+        return context?.partition === partition && !candidate.isDestroyed();
+      });
+      const options = {
+        type: 'warning' as const,
+        title: 'Downloads em andamento',
+        message: `${activeCount} download(s) privado(s) ainda estão em andamento.`,
+        detail: 'Você pode cancelar os downloads e fechar a janela, ou continuar os downloads em segundo plano. Os dados de navegação privada serão descartados ao final.',
+        buttons: ['Cancelar downloads e fechar', 'Continuar em segundo plano'],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true,
+      };
+      const result = privateOwner && !privateOwner.isDestroyed()
+        ? await dialog.showMessageBox(privateOwner, options)
+        : await dialog.showMessageBox(options);
+      if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
+        console.info('[PrivateWindow] download close choice', { choice: result.response === 1 ? 'continue' : 'cancel' });
+      }
+      return result.response === 1 ? 'continue' : 'cancel';
+    },
   });
+  privateWindowCoordinator.setActivePrivateDownloadsCountProvider((partition) =>
+    downloadCoordinator?.getActivePrivateDownloadsCount(partition) ?? 0
+  );
   privateWindowCoordinator.setDownloadClosureHandler(async (_activeCount, profileId) => {
     const partition = privateWindowCoordinator.getCurrentPartition(profileId);
     if (!partition || !downloadCoordinator) return 'cancel';
@@ -942,18 +969,17 @@ async function bootstrap(): Promise<void> {
     },
     (partition, browserSession) => browserSessionRegistry?.unregister(partition, browserSession),
   );
-  privateWindowCoordinator.setPrivateTabsCleanupHandler(async (profileId, partition) => {
-    const privateTabs = getTabsForContext(profileId, partition);
+  privateWindowCoordinator.setPrivateTabsCleanupHandler(async (profileId, partition, windowId) => {
+    const privateTabs = getTabsForContext(profileId, partition, windowId);
     if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
       console.info('[PrivateWindow] cleanup stage', { stage: 'close-tabs-listed', count: privateTabs.length });
     }
     for (const tab of privateTabs) {
-      const contents = tab.view.webContents;
       await detachTabDebugger(tab.id);
       if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
         console.info('[PrivateWindow] cleanup stage', { stage: 'close-tab-start', tabId: tab.id });
       }
-      const closed = closeTab(tab.id, {
+      const closed = await closeTabAndWait(tab.id, {
         includePinned: true,
         applyLastTabPolicy: false,
         confirmSensitive: true,
@@ -964,29 +990,9 @@ async function bootstrap(): Promise<void> {
       if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
         console.info('[PrivateWindow] cleanup stage', { stage: 'close-tab-finished', tabId: tab.id, closed });
       }
-      if (!closed) throw new Error(`Could not dispose private tab ${tab.id} before clearing its session.`);
-      if (!contents.isDestroyed()) {
-        if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
-          console.info('[PrivateWindow] cleanup stage', { stage: 'wait-tab-destroyed', tabId: tab.id });
-        }
-        await new Promise<void>((resolve, reject) => {
-          const onDestroyed = () => {
-            clearTimeout(timeout);
-            if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
-              console.info('[PrivateWindow] cleanup stage', { stage: 'tab-destroyed', tabId: tab.id });
-            }
-            resolve();
-          };
-          const timeout = setTimeout(() => {
-            contents.removeListener('destroyed', onDestroyed);
-            reject(new Error(`Private tab ${tab.id} renderer did not stop before partition cleanup.`));
-          }, 5000);
-          contents.once('destroyed', onDestroyed);
-          // Cover a destroy that completed while the listener was being set.
-          if (contents.isDestroyed()) onDestroyed();
-        });
-      }
+      if (!closed) return false;
     }
+    return true;
   });
 
   // Initialize omnibox suggestion service and navigation IPC

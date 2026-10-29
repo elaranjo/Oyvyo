@@ -9,11 +9,14 @@ import { DownloadCoordinator } from '../downloads/download_coordinator';
 
 vi.mock('electron', () => {
   class MockBrowserWindow {
+    private static nextId = 1;
+    public readonly id = MockBrowserWindow.nextId++;
     private readonly listeners = new Map<string, Array<(...args: unknown[]) => void>>();
     public readonly shellWebContents = new EventEmitter() as EventEmitter & { isDestroyed: () => boolean };
     public webContentsIsDestroyed = false;
     public rejectWebContentsAfterClosed = false;
     private closed = false;
+    private destroyed = false;
     public readonly options: unknown;
 
     public get webContents(): EventEmitter & { isDestroyed: () => boolean } {
@@ -36,6 +39,18 @@ vi.mock('electron', () => {
     public emit(event: string, ...args: unknown[]): void {
       if (event === 'closed') this.closed = true;
       for (const listener of this.listeners.get(event) ?? []) listener(...args);
+    }
+
+    public isDestroyed(): boolean { return this.destroyed; }
+
+    public close(): void {
+      const event = { defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+      for (const listener of this.listeners.get('close') ?? []) listener(event);
+      if (event.defaultPrevented) return;
+      this.destroyed = true;
+      this.emit('closed');
+      this.webContentsIsDestroyed = true;
+      this.shellWebContents.emit('destroyed');
     }
   }
 
@@ -170,6 +185,113 @@ describe('Private Partition Lifecycle & Security Isolation (Group 6)', () => {
       expect(resolveSession).toHaveBeenCalledWith(partition);
       expect(browserSession.clearStorageData).toHaveBeenCalledOnce();
       expect(unregisterSession).toHaveBeenCalledWith(partition, browserSession);
+    });
+
+    it('keeps the ephemeral session alive for an active private download when the user chooses continue', async () => {
+      const browserSession = { clearStorageData: vi.fn(async () => undefined) } as any;
+      const closeTabs = vi.fn(async () => true);
+      const prompt = vi.fn(async () => 'continue' as const);
+      let activeDownloads = 1;
+      const partition = coordinator.getOrCreatePrivatePartition();
+      coordinator.setSessionRegistry(() => browserSession);
+      coordinator.setPrivateTabsCleanupHandler(closeTabs);
+      coordinator.setActivePrivateDownloadsCountProvider(() => activeDownloads);
+      coordinator.setDownloadClosureHandler(prompt);
+      const win = coordinator.createPrivateWindow() as any;
+
+      win.close();
+      await vi.waitFor(() => expect(win.isDestroyed()).toBe(true));
+
+      expect(closeTabs).toHaveBeenCalledWith('default', partition, `window-${win.id}`);
+      expect(prompt).toHaveBeenCalledWith(1, 'default');
+      expect(coordinator.isTransientHostActive()).toBe(true);
+      expect(browserSession.clearStorageData).not.toHaveBeenCalled();
+      expect(coordinator.getCurrentPartition()).toBe(partition);
+
+      activeDownloads = 0;
+      coordinator.finishTransientHost('default');
+      await vi.waitFor(() => expect(coordinator.getCurrentPartition()).toBeNull());
+      expect(browserSession.clearStorageData).toHaveBeenCalledOnce();
+    });
+
+    it('tears down when the final private download finishes during the close decision', async () => {
+      const browserSession = { clearStorageData: vi.fn(async () => undefined) } as any;
+      const closeTabs = vi.fn(async () => true);
+      let activeDownloads = 1;
+      const prompt = vi.fn(async () => {
+        // Model a fast DownloadItem completion between the native choice and
+        // the private window's `closed` event.
+        activeDownloads = 0;
+        return 'continue' as const;
+      });
+      const partition = coordinator.getOrCreatePrivatePartition();
+      coordinator.setSessionRegistry(() => browserSession);
+      coordinator.setPrivateTabsCleanupHandler(closeTabs);
+      coordinator.setActivePrivateDownloadsCountProvider(() => activeDownloads);
+      coordinator.setDownloadClosureHandler(prompt);
+      const win = coordinator.createPrivateWindow() as any;
+
+      win.close();
+      await vi.waitFor(() => expect(coordinator.getCurrentPartition()).toBeNull());
+
+      expect(win.isDestroyed()).toBe(true);
+      expect(prompt).toHaveBeenCalledOnce();
+      expect(closeTabs).toHaveBeenCalledOnce();
+      expect(coordinator.isTransientHostActive()).toBe(false);
+      expect(browserSession.clearStorageData).toHaveBeenCalledOnce();
+      expect(coordinator.getCurrentPartition()).not.toBe(partition);
+    });
+
+    it('cancels active private downloads and clears the partition when the user chooses cancel', async () => {
+      const browserSession = { clearStorageData: vi.fn(async () => undefined) } as any;
+      const closeTabs = vi.fn(async () => true);
+      const prompt = vi.fn(async () => 'cancel' as const);
+      coordinator.setSessionRegistry(() => browserSession);
+      coordinator.setPrivateTabsCleanupHandler(closeTabs);
+      coordinator.setActivePrivateDownloadsCountProvider(() => 2);
+      coordinator.setDownloadClosureHandler(prompt);
+      const partition = coordinator.getOrCreatePrivatePartition();
+      const win = coordinator.createPrivateWindow() as any;
+
+      win.close();
+      await vi.waitFor(() => expect(coordinator.getCurrentPartition()).toBeNull());
+
+      expect(prompt).toHaveBeenCalledWith(2, 'default');
+      expect(coordinator.isTransientHostActive()).toBe(false);
+      expect(browserSession.clearStorageData).toHaveBeenCalledOnce();
+      expect(closeTabs).toHaveBeenCalledWith('default', partition, `window-${win.id}`);
+    });
+
+    it('keeps a private window open when one of its tabs cancels beforeunload', async () => {
+      const browserSession = { clearStorageData: vi.fn(async () => undefined) } as any;
+      const closeTabs = vi.fn(async () => false);
+      const prompt = vi.fn(async () => 'continue' as const);
+      coordinator.setSessionRegistry(() => browserSession);
+      coordinator.setPrivateTabsCleanupHandler(closeTabs);
+      coordinator.setActivePrivateDownloadsCountProvider(() => 1);
+      coordinator.setDownloadClosureHandler(prompt);
+      coordinator.getOrCreatePrivatePartition();
+      const win = coordinator.createPrivateWindow() as any;
+
+      win.close();
+      await vi.waitFor(() => expect(closeTabs).toHaveBeenCalledOnce());
+
+      expect(win.isDestroyed()).toBe(false);
+      expect(prompt).not.toHaveBeenCalled();
+      expect(coordinator.getActiveWindowCount()).toBe(1);
+    });
+
+    it('blocks partition reuse when Electron cannot confirm private storage cleanup', async () => {
+      const partition = coordinator.getOrCreatePrivatePartition();
+      const browserSession = { clearStorageData: vi.fn(async () => { throw new Error('clear failed'); }) } as any;
+      const unregisterSession = vi.fn();
+      coordinator.setSessionRegistry(() => browserSession, unregisterSession);
+
+      await expect(coordinator.teardownPrivateSession()).rejects.toThrow('clear failed');
+
+      expect(coordinator.getCurrentPartition()).toBe(partition);
+      expect(unregisterSession).not.toHaveBeenCalled();
+      expect(() => coordinator.getOrCreatePrivatePartition()).toThrow(/teardown is still in progress/);
     });
 
     it('tears down after closed without reading invalid BrowserWindow getters', async () => {
