@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T12:22:18.343957+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "tasks": [
+    "2.6",
+    "3.4"
+  ],
+  "taskStatus": "partial",
+  "sourceSha256": {
+    "src/agents/action_agent.ts": "416ddccf0e0aef6bca127afd29d87367092f612a5854175b6b8a4b02792d6af9",
+    "src/tests/action_agent.test.ts": "9a646edd3140f51aa7aa757a9bec5de7ac263d9282cf11dc551b8386c6688e68",
+    "src/tests/integration/harness_pipeline.test.ts": "4380be7ca5dea55c8bf00b1a6d041fa2d9b94fdc815c6f3c5446b2584d5f13b6",
+    "src/scripts/smoke_agent_world.cjs": "df53984f8ae3d7d3b07a4c7ef025b6c0970c1d1f02f523d49a664763eead7236"
+  },
+  "sidecarSha256": "89fb6fdec5efdfde4f0bb4135cda72241cc13587e9ab3d5c072e36c0cbdbda88",
+  "sameSidecarBinaryAsIsolatedInputReport": true,
+  "checks": {
+    "vitest": {
+      "files": 146,
+      "passed": 1070
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "build": "passed",
+    "nativeActionContextSmoke": "passed with real BrowserManager/ActionAgent/HumanInteraction/CDP",
+    "nativeBrowserSmoke": "passed with explicit release sidecar",
+    "openSpecStrict": "passed",
+    "rust": "not-rerun; unchanged Rust sources and sidecar hash"
+  },
+  "localLogs": {
+    "vitest": {
+      "path": "/tmp/agent-action-context-full-tests.log",
+      "sha256": "096d840b9bb42eac4ab770e900e394062cf36ea3efd8d33886329fcd6a240759"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-action-context-typecheck.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-action-context-lint.log",
+      "sha256": "1809c1edf2b870760a6db2f9e68084b2f4670d11d7fc28286bce9d06a7ffb948"
+    },
+    "build": {
+      "path": "/tmp/agent-action-context-build.log",
+      "sha256": "f8b062d6f239115ca991813c0bf9b534a2f77edb6346e4113e566c96828a4486"
+    },
+    "nativeActionContextSmoke": {
+      "path": "/tmp/agent-action-context-isolation-smoke.log",
+      "sha256": "5b4a2d8d262f5632eb3cf83072d6fdfd11905e2460b206b2929e2ada6c8747d6"
+    },
+    "nativeBrowserSmoke": {
+      "path": "/tmp/agent-action-context-browser-smoke.log",
+      "sha256": "a35162e58244b7d0806e72b0ce90d7136364ea557635c6e85a2edce65de15740"
+    }
+  },
+  "nativeEvidence": {
+    "newCases": [
+      "ActionAgent reads actual existing value despite main-world value getter and replaces before Enter",
+      "role textbox container is not treated as editable",
+      "descendant input remains unchanged and is not focused as fallback"
+    ],
+    "regressions": [
+      "isolated observation and input preparation",
+      "native input, readonly, duplicate select, rich editor and Shadow DOM",
+      "registry/prototype isolation and navigation invalidation",
+      "Qwen/ShowUI real paths, autocomplete/readonly calendar",
+      "destination and adversarial authority"
+    ],
+    "externalPlanner": "deterministic fixture",
+    "externalAssessor": "deterministic fixture",
+    "clipboard": "not accessed"
+  },
+  "unitEvidence": [
+    "isolated viewport missing/unavailable blocks pointer movement without main evaluation",
+    "unknown text length does not cause typing/submission",
+    "unsolicited clickTarget is not executed",
+    "coordinate focus query does not search another receiver"
+  ],
+  "fullCandidateAttested": false,
+  "remaining": [
+    "Executor operational readers and sanitization",
+    "Legacy coordinate snap and AX fallback paths",
+    "Scoped low-level dispatch and final race protection",
+    "Unified observation and full real-provider/native release acceptance"
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T13:10:26.276697+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "tasks": [
+    "1.2"
+  ],
+  "taskStatus": "partial-assessment-ack-correlation-only",
+  "capability": "agent.assessment-correlation.v1",
+  "sourceSha256": {
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "519cf33abb5b8b3c18b25d45b4373e47d32851cbc7b83cce4203e6961f5084f5",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "1e94b9090f5725fa8ec47c8ecc7a0f6b5a8582994279196eb29d7ca037748102",
+    "src/core/rust_sidecar_client.ts": "73daa576b8e37c61ceeb0524f6ef9a7ec2698f9c5648333a9e7adc79f38e8feb",
+    "src/core/browser_task_runtime.ts": "16fb24dcba02773750fb1847f6688b0e6104f3760dd4c1a2a9902e9c0fdb7bee",
+    "src/tests/rust_sidecar_client.test.ts": "5d0695a496b6987b67b133ce32cf66b1e2d60e3c4f8bb4ca36ccd328bc0ad8ed",
+    "src/tests/browser_task_runtime.test.ts": "8d2964457bdd1b5e5a999afd23346298cc2e13b26719a6691eccb5bb47bb500a",
+    "src/tests/chat_image_exposure.test.ts": "b960612a0c65f2b4a44f658ddcf2c264e7c9b1ff233b4d1b04776ba50ac04ba6",
+    "src/scripts/smoke_browser_runtime.cjs": "33374b6d9d29d027b6903e22c8046278b3ce7564e56fe833638665887d78033f",
+    "openspec/changes/complete-agent-architecture/assessment-correlation-contract.md": "0e52f86a1a07e3f7bd40f796718834a2906fb9365fafc0aa104a9584d00ad1b8",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "5dcf17ed2ba9be354ec3fe9ce234cb4754797ad1a9cd11fd8056f16ece442e14"
+  },
+  "sidecar": {
+    "path": "target/release/oyvyo-agent",
+    "sha256": "4f5ed49a1c7819538e5fcf5eaaf3e4b81ea97b6631855714d34b62457cef8c90"
+  },
+  "checks": {
+    "focused": {
+      "files": 3,
+      "passed": 156
+    },
+    "vitest": {
+      "files": 147,
+      "passed": 1128
+    },
+    "rust": {
+      "passed": 157,
+      "ignored": 1
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "build": "passed; completed normal terminal output and no live build process",
+    "release": "passed",
+    "nativeSmoke": "passed: Electron/CDP + real local Qwen/ShowUI; external planner/assessor are declared fixtures",
+    "openSpecStrict": "passed",
+    "baselineAudit": "passed:63 criteria,4 implemented/46 partial/13 unproved; freshness/link checks only"
+  },
+  "localLogs": {
+    "focused": {
+      "path": "/tmp/agent-assessment-ack-focused.log",
+      "sha256": "7fe33bcd6e9423a5b475dd64989121ce8646a9ff74b34b427805bf696067c081"
+    },
+    "vitest": {
+      "path": "/tmp/agent-assessment-ack-full-tests.log",
+      "sha256": "b7a77fccc2ade1d6e411bec753e371e3040b73fd9f3a3de8c6c10b236bc00403"
+    },
+    "rust": {
+      "path": "/tmp/agent-assessment-ack-rust.log",
+      "sha256": "8f99a93ecf11e81f6abdd1d04ffa2e49912b00fad66a9af649847b144d167789"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-assessment-ack-typecheck.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-assessment-ack-lint.log",
+      "sha256": "1809c1edf2b870760a6db2f9e68084b2f4670d11d7fc28286bce9d06a7ffb948"
+    },
+    "build": {
+      "path": "/tmp/agent-assessment-ack-build.log",
+      "sha256": "ba01abe5f9d3f1c41fd16afbb8490e00448d570f62102b8e443dcb6740b5a1cd"
+    },
+    "release": {
+      "path": "/tmp/agent-assessment-ack-release.log",
+      "sha256": "f18e8aa44b81e7d9d1663536017be739eb80ede7041400fe06bf4e1c755d3d59"
+    },
+    "nativeSmoke": {
+      "path": "/tmp/agent-assessment-ack-native.log",
+      "sha256": "74f4bc91aabc40fd2421b3d7082977c499575a8099a9d53396b4dab32dd83763"
+    },
+    "openSpec": {
+      "path": "/tmp/agent-assessment-ack-openspec.log",
+      "sha256": "d49d23739f63ddc1c0c3c003993d2d8998e584f2f33cebfc458ad79e137006e1"
+    }
+  },
+  "fullCandidateAttested": false,
+  "limitations": [
+    "No structured next requirement or uncertainty investigation contract yet; task 1.2 remains open.",
+    "Other protocol ACKs, generic recovery, journal, tools, real provider quality, and platform release gates remain pending.",
+    "Legacy client API remains compatible without correlation, but active browser automation requires the capability before starting a task.",
+    "No real external provider, OS clipboard operation, commit, publication, signing or installed-platform acceptance.",
+    "Earlier component reports remain tied to their recorded snapshots; this report does not retroactively attest them."
+  ]
+}

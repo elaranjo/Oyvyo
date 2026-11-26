@@ -1,0 +1,45 @@
+{
+  "findings": [
+    {
+      "evidence": "targeted-initial.log",
+      "accepted": false,
+      "reason": "Missing new catalog keys after initial edit; source fixed and repeated."
+    },
+    {
+      "evidence": "risk-shape-before.log",
+      "accepted": false,
+      "reason": "Malformed risk object caused coercion TypeError; typeof guard now passes unit/native renderer checks."
+    },
+    {
+      "evidence": "before-budget-localization",
+      "acceptedForCurrentCandidate": false,
+      "reason": "Earlier compiled bytes; PT UI negative success oracle used the wrong phrase; suspension body was still Portuguese under English settings."
+    },
+    {
+      "evidence": "before-cancellation-copy/cancel-1/result.png",
+      "producerDeclaredPassed": true,
+      "visualBodyAccepted": false,
+      "reason": "Native cancellation and metadata correct, but body generic operation failure; regression reproduced on old runtime, fixed and repeated."
+    },
+    {
+      "evidence": "before-help-geometry/help-checkpoint/help.png",
+      "producerDeclaredPassed": true,
+      "visualLegibilityAccepted": false,
+      "reason": "Checkpoint/help correct, but screenshot captured opening panel too narrow; final producer requires stable header >=300 and input >=180 before proof."
+    },
+    {
+      "evidence": "typescript-full.log",
+      "accepted": false,
+      "reason": "4470 passed,1 failed: audit test retained 18/32 classifications after legitimate promotion. Expected 20/30/13 updated; full suite repeated."
+    }
+  ],
+  "finalVisualInspection": [
+    "ui-en/approval.png",
+    "ui-pt-BR/approval.png",
+    "ui-pt-BR/suspended.png",
+    "budget-1/result.png",
+    "cancel-1/result.png",
+    "help-checkpoint/help.png"
+  ],
+  "scope": "Inspection of actual renderer captures; native browser view pixels and task/model decisions are independently scoped in each report."
+}

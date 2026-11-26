@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T06:11:07.000Z",
+  "acceptance": "not-attested",
+  "producerSha256": "a69433abab3536c9e8085e03af674f1acb8365945d4ae9a4d3915dcca99755b7",
+  "sdkSha256": "03169123991e43d451b11b822e6a3eba193c4d83c433ceb78a03a7f33696bdfd",
+  "scriptSha256": "d656c885a24cd42826322aed2557d55a0271f0b4841e92bc713af2285396af21",
+  "fixture": "current native producer with only models.verified-runtime.v1 removed from hello",
+  "missingCapability": "models.verified-runtime.v1",
+  "historicalProducerExecuted": false,
+  "realInference": false,
+  "trials": [
+    {
+      "label": "public transport model_load",
+      "refusedBeforeTransport": true
+    },
+    {
+      "label": "public transport model_chat",
+      "refusedBeforeTransport": true
+    },
+    {
+      "label": "public transport vision_analyze",
+      "refusedBeforeTransport": true
+    },
+    {
+      "label": "public transport agent_next_action",
+      "refusedBeforeTransport": true
+    },
+    {
+      "label": "Qwen load",
+      "refusedBeforeTransport": true
+    },
+    {
+      "label": "ShowUI load",
+      "refusedBeforeTransport": true
+    },
+    {
+      "label": "Qwen inference",
+      "refusedBeforeTransport": true
+    },
+    {
+      "label": "ShowUI inference",
+      "refusedBeforeTransport": true
+    },
+    {
+      "label": "native planning",
+      "refusedBeforeTransport": true
+    },
+    {
+      "label": "external planning with native review",
+      "refusedBeforeTransport": true
+    }
+  ],
+  "helloCapabilityFiltered": true,
+  "passiveAndCleanupAccepted": true,
+  "gracefulShutdown": true,
+  "requestTypes": [
+    "hello",
+    "agent_start",
+    "ping",
+    "model_unload",
+    "model_download_cancel",
+    "cancel",
+    "agent_cancel",
+    "shutdown"
+  ],
+  "result": "passed",
+  "producerStopped": true
+}

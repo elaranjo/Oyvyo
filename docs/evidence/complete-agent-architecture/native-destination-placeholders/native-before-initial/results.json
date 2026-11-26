@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "passed": false,
+  "actualSdkRustPolicy": true,
+  "syntheticLoopbackPlanner": true,
+  "realModel": false,
+  "browserActions": 0,
+  "modelDownloads": 0,
+  "acceptance": "not-attested",
+  "cases": [
+    {
+      "mode": "public",
+      "passed": true,
+      "permission": "allow",
+      "expected": "allow",
+      "state": "Executing",
+      "stepCount": 1,
+      "providerCalls": 1,
+      "syntheticPermissionGrant": true
+    }
+  ],
+  "frozenSha256": {
+    "src/scripts/verify_native_destination_placeholders.cjs": "d26d95378f452d44614e098db0819845f7965fd2d8f09d8b1ab8991907127020",
+    "target/release/oyvyo-agent": "0e99cdad19ff8677fb227b403223f615be4ae53fa08ee9b5b8a978e07c1b0cec",
+    "Cargo.lock": "4ce068806ab7e6f06ec1fa4eff52e5653ca8a5068bdbda394c9585a68d94adda",
+    "crates/oyvyo-core/src/action_destination.rs": "4c56be23e55242fb7ec1a854fab36ffaea3ac73b6e477398863eddcbde652ede",
+    "src/core/rust_sidecar_client.ts": "e00e42775d79b752747a05a595774c6041df50532730d33aaa666ae9959f668f",
+    "dist/core/rust_sidecar_client.js": "e71b706cc727ff381795be449bb3ed6d86258857ff4f318ead9b847e0e51c4d5"
+  },
+  "error": "Error: Rust sidecar returned an invalid task-start response\n    at RustSidecarClient.startTask (/Users/ernanelaranjo/Projects/Aether-Browser/dist/core/rust_sidecar_client.js:715:19)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async /Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/verify_native_destination_placeholders.cjs:16:3",
+  "sidecarStopped": true,
+  "temporaryDataRemoved": true
+}

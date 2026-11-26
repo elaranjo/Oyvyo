@@ -1,0 +1,17 @@
+/* Adversarial local fixtures, raw model_load via SDK, sentinel runtime that
+ * must never execute. Positive real Qwen/ShowUI is a separate regression. */
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const {RustSidecarClient}=require('../../dist/core/rust_sidecar_client');const binary=process.env.OYVYO_SIDECAR_PATH;assert.ok(binary);assert.ok(['darwin','linux'].includes(process.platform));
+const output=path.resolve(process.env.OYVYO_INTEGRITY_GATE_REPORT_DIR||'docs/evidence/complete-agent-architecture/native-model-integrity-gate');fs.mkdirSync(output,{recursive:true});assert.ok(!fs.existsSync(path.join(output,'frozen-before-run.json')),'Use a fresh report directory');
+const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const report={schemaVersion:1,createdAt:new Date().toISOString(),acceptance:'not-attested',scriptSha256:hash(__filename),candidateSha256:hash(binary),sdkSha256:hash('dist/core/rust_sidecar_client.js'),syntheticAdversarialArtifactsAndSentinelRuntime:true,noRealInferenceInNegativeProbe:true,criteria:['missing artifact/manifest rejected before runtime','matching catalog claim with same-size corrupted bytes rejected before runtime','symlink artifact rejected before runtime'],trials:[]};
+fs.writeFileSync(path.join(output,'frozen-before-run.json'),JSON.stringify(report,null,2)+'\n');const save=()=>fs.writeFileSync(path.join(output,'results.json'),JSON.stringify(report,null,2)+'\n');
+async function trial(kind){const root=fs.mkdtempSync(path.join(os.tmpdir(),'oyvyo-load-gate-')),models=path.join(root,'models');fs.mkdirSync(models);const runtime=path.join(root,'sentinel-runtime');fs.writeFileSync(runtime,'#!/bin/sh\necho started > "$0.spawned"\nexit 1\n',{mode:0o700});
+ const row={kind};report.trials.push(row);const artifact=path.join(models,'qwen2.5-0.5b-instruct-q4_k_m.gguf');
+ if(kind!=='missing'){const target=kind==='symlink'?path.join(root,'external-owned-fixture.gguf'):artifact;const fd=fs.openSync(target,'w');fs.ftruncateSync(fd,491400032);fs.closeSync(fd);if(kind==='symlink')fs.symlinkSync(target,artifact);fs.writeFileSync(path.join(models,'qwen2.5-0.5b.verified.json'),JSON.stringify({modelSha256:'74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db'}));}
+ const client=new RustSidecarClient({executablePath:path.resolve(binary),env:{...process.env,OYVYO_USER_DATA_DIR:path.join(root,'data'),OYVYO_MODELS_DIR:models,OYVYO_LLAMA_SERVER:runtime}});
+ try{assert.equal((await client.start()).state,'ready');assert.ok(client.status.capabilities.includes('models.verified-load.v1'));const native=client.child;
+ const outcome=await client.loadModel('qwen2.5-0.5b').then(()=>({loaded:true}),error=>({error:String(error.message)}));assert.ok(outcome.error?.includes('not verified'));assert.equal(fs.existsSync(runtime+'.spawned'),false);row.rejectedBeforeRuntime=true;row.noModelLoaded=true;
+ await client.stop(5000);assert.equal(native.exitCode,0);assert.equal(native.killed,false);row.gracefulExit=true;save();
+ }finally{await client.stop(5000).catch(()=>{});fs.rmSync(root,{recursive:true,force:true});}}
+(async()=>{try{for(const kind of ['missing','forged','symlink'])await trial(kind);report.completed=true;report.passed=true;save();console.log(JSON.stringify(report));}catch(error){report.passed=false;report.error=String(error.stack||error);save();console.error(error.message);process.exitCode=1;}})();

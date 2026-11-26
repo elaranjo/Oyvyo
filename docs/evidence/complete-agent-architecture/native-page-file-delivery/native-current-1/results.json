@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "passed": true,
+  "actualElectronCapture": true,
+  "actualSharedDispatcher": true,
+  "actualFilesystemReadback": true,
+  "saveDialogResultFixture": true,
+  "actualOsDialog": false,
+  "agentExport": false,
+  "modelInference": false,
+  "installedApp": false,
+  "acceptance": "not-attested",
+  "frozenSha256": {
+    "/usr/bin/python3": "b8763cf250e607a778bb4603cecb5b90338814d0a3dfcba0d57b1de242f610e9",
+    "src/tools/native_page_delivery.ts": "98bb1d6696992338712be966675e69aed2ed684329bb3064a8ec60c731ecd4bf",
+    "src/tools/page_tools_dispatcher.ts": "8be8806ddcb736295e5f91ef1902e3896b8cf198792adb469de2cc783008e0e3",
+    "src/tools/native_file_delivery.ts": "67e44d9a73eb8c85df18996032d1934b5e0e6e6ac624c278ddfdebd3a341eccb",
+    "src/main/tabs.ts": "cc8b8f26dad2d3c4aa82f27a3e21b365cc37f062368e48d815031750d558e8c2",
+    "dist/tools/native_page_delivery.js": "55766ce156dde2872b5f1ac69c1d17cd4a1992fc34aa977252201804c912ceaf",
+    "dist/tools/page_tools_dispatcher.js": "f561c7a0c7930bf53024cf91b503913903595f13e550e64a4ef03f6fea3d1f67",
+    "dist/tools/native_file_delivery.js": "e29b28978f678fa99d59c484c693a63962a98a95e63eeb0dabbea372182509a8",
+    "dist/main/tabs.js": "ea4e510fb7f1cdc43e5e3db355b8e1528aef2fbe0510a02576fe4557cd69d18f",
+    "src/scripts/verify_native_page_delivery.cjs": "e569807e59fd74fd0a70617de7ed18daf03d655679dfddf4fd38f79532bb0176"
+  },
+  "cases": [
+    {
+      "kind": "HTMLOnly",
+      "passed": true,
+      "receipt": {
+        "status": "delivered",
+        "schemaVersion": 1,
+        "format": "HTMLOnly",
+        "bytes": 192,
+        "sha256": "6305f9f122d884daa1309bd411fbf9c68c2a05056a702468a2df57c671235aaa",
+        "assetFiles": 0,
+        "assetBytes": 0,
+        "bundleSha256": "80d5e6207342bae6cc23c9a92a6e8ced6edb48c89aaa5e8a518852045a15d3b4"
+      },
+      "readback": {
+        "text": "Public page receipt 37",
+        "color": "rgb(0, 0, 0)",
+        "imageWidth": 0,
+        "httpRequestsBlocked": 0,
+        "offlineHttpDenied": true
+      }
+    },
+    {
+      "kind": "HTMLComplete",
+      "passed": true,
+      "receipt": {
+        "status": "delivered",
+        "schemaVersion": 1,
+        "format": "HTMLComplete",
+        "bytes": 424,
+        "sha256": "b514541653956e5f84e1b33c9c83b8f81dc4305f2a4ba69740c9c6e4475a8995",
+        "assetFiles": 2,
+        "assetBytes": 102,
+        "bundleSha256": "914d395a9344c8ec1b6e110317ce7a68d2c4abc2014cd29ca187b8a19c56afc1"
+      },
+      "readback": {
+        "text": "Public page receipt 37",
+        "color": "rgb(16, 96, 64)",
+        "imageWidth": 1,
+        "httpRequestsBlocked": 0,
+        "offlineHttpDenied": true
+      }
+    },
+    {
+      "kind": "MHTML",
+      "passed": true,
+      "receipt": {
+        "status": "delivered",
+        "schemaVersion": 1,
+        "format": "MHTML",
+        "bytes": 1502,
+        "sha256": "61f2dac3c2d220db92d984dbf0371d3f6f6255d4b01b3a586795aa1574687600",
+        "assetFiles": 0,
+        "assetBytes": 0,
+        "bundleSha256": "b555dfe8c70b8d95b74a03f272d78fd807ab9dbfe8ad36c3844c5562ff630531"
+      },
+      "readback": {
+        "mimeParsed": true,
+        "htmlTextPresent": true,
+        "cssPresent": true,
+        "imagePresent": true,
+        "parts": [
+          {
+            "type": "text/html",
+            "bytes": 303,
+            "sha256": "bd436c372847f5b73910daf85af6c2ccf9387675d9fb9ff7ee5b5b9adaba5711"
+          },
+          {
+            "type": "image/png",
+            "bytes": 70,
+            "sha256": "2640059609118b695c139804676372eca75c30d30e5906775902d13e44f5356c"
+          },
+          {
+            "type": "text/css",
+            "bytes": 53,
+            "sha256": "f948fa713fb0bc7daf82709a647a6cfa7db3e590c1d2ee41dd4cf6e17be779cf"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "picker-cancel-fixture",
+      "passed": true,
+      "noCapture": true
+    },
+    {
+      "kind": "same-url-reload-during-picker",
+      "passed": true,
+      "noDestinationWritten": true,
+      "noStagingRemaining": true
+    },
+    {
+      "kind": "same-url-reload-during-capture",
+      "passed": true,
+      "noDestinationWritten": true,
+      "noStagingRemaining": true
+    }
+  ],
+  "captureLayouts": [
+    {
+      "format": "HTMLOnly",
+      "names": [
+        "oyvyo-page-6d1dbb8b-8f38-43ec-8aa6-840e51c9f4f3.html"
+      ]
+    },
+    {
+      "format": "HTMLComplete",
+      "names": [
+        "oyvyo-page-f03238e7-b3cb-4bc5-a3c3-b1c38def30d3.html",
+        "oyvyo-page-f03238e7-b3cb-4bc5-a3c3-b1c38def30d3_files"
+      ]
+    },
+    {
+      "format": "MHTML",
+      "names": [
+        "oyvyo-page-c160761b-5310-4f9c-92f9-476c0e16c3a4.mhtml"
+      ]
+    },
+    {
+      "format": "HTMLComplete",
+      "names": [
+        "oyvyo-page-652ac9fa-d6e5-4772-be35-6164562582ae.html",
+        "oyvyo-page-652ac9fa-d6e5-4772-be35-6164562582ae_files"
+      ]
+    }
+  ],
+  "sourceGroundTruth": {
+    "text": "Public page receipt 37",
+    "color": "rgb(16, 96, 64)",
+    "imageWidth": 1,
+    "pixelSha256": "2640059609118b695c139804676372eca75c30d30e5906775902d13e44f5356c"
+  },
+  "agentPageExportDiscoveryStillDisabled": true,
+  "nativeCaptures": 4,
+  "dialogFixtureCalls": 6,
+  "ownerDestroyed": true,
+  "readerDestroyed": true
+}

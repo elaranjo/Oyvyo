@@ -1,0 +1,76 @@
+{
+  "scope": "isolated candidate gate enabled; real SDK/JSONL/Rust, fixture planner and observations; no browser actions",
+  "binarySha256": "943359962f4e02717f8ff1e9b36635192253c5e09c165a331927883b340fe758",
+  "sourceGateEnabled": false,
+  "actionsPhysicallyDispatched": 0,
+  "decision": {
+    "kind": "suspended",
+    "recovery": {
+      "failure_breakdown": {
+        "diagnostic_trace": {
+          "schema_version": 1,
+          "events": [
+            {
+              "sequence": 1,
+              "at_ms": 1794013567535,
+              "decision": "escalate",
+              "reason": "external_planning_requested"
+            },
+            {
+              "sequence": 2,
+              "at_ms": 1794013567546,
+              "decision": "suspend",
+              "reason": "unproven_human_dependency"
+            }
+          ],
+          "omitted": 0
+        },
+        "schema_version": 1,
+        "total_provider_failures": 0,
+        "round_provider_failures": 0,
+        "total_proposal_rejections": 5,
+        "round_proposal_rejections": 5
+      },
+      "schema_version": 1,
+      "task_id": "typed-jsonl",
+      "objective_revision": 1,
+      "observation_generation": 1,
+      "counter_scope": "action_planning",
+      "recovery_round": 0,
+      "round_local_failures": 4,
+      "round_external_attempts": 2,
+      "round_external_failures": 5,
+      "total_inference": {
+        "local_attempts": 4,
+        "local_failures": 4,
+        "external_attempts": 2,
+        "external_failures": 5,
+        "invalid_outputs": 5
+      },
+      "external_status": "provider_failed",
+      "last_inference_failure": "invalid_output",
+      "assistance_reason": null,
+      "requires_independent_recovery": false,
+      "repeated_without_progress": 9,
+      "execution_failures": 0,
+      "action_budget_used": 0,
+      "action_budget_limit": 40,
+      "help_eligible": false
+    },
+    "state": {
+      "task_id": "typed-jsonl",
+      "status": "Suspended",
+      "step_count": 0,
+      "active_url": "https://example.test/page",
+      "last_action": null,
+      "error_message": null,
+      "help_message": null,
+      "suspension_reason": "resource_unavailable"
+    }
+  },
+  "fixtureRequests": 2,
+  "passed": false,
+  "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ 'suspended'\n- 'action'\n\n    at /Users/ernanelaranjo/Projects/Aether-Browser/docs/evidence/complete-agent-architecture/typed-jsonl-isolated/probe.cjs:28:76\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)",
+  "exitCode": 0,
+  "signal": null
+}

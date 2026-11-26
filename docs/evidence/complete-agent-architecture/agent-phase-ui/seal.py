@@ -1,0 +1,23 @@
+from pathlib import Path
+import json,hashlib,datetime,re
+r=Path(__file__).resolve().parent;b=Path('openspec/changes/complete-agent-architecture');read=lambda p:json.loads(Path(p).read_text());sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
+f=read(r/'frozen-before.json');prior=Path(f['previousValidation']);old=read(prior);assert sha(prior)==f['previousValidationSha256']
+for p,h in old['evidenceSha256'].items():assert sha(p)==h,p
+changed=list(f['sourceSha256'])
+for p,h in old['sourceSha256'].items():assert sha(r/'before'/p if p in changed else p)==h,p
+compiled=read(r/'compiled-current.json');delta=read(r/'compiled-delta.json');assert set(delta['changed'])=={'dist/ui/bundle.js','dist/ui/i18n.js'}and delta['nativeBinaryUnchanged']and not delta['packageRenewed']
+for p,h in compiled.items():assert sha(p)==h,p
+for p,v in delta['changed'].items():assert sha(r/'before'/p)==v['before']and sha(p)==v['after']
+assert re.search(r'Tests\s+4371 passed',(r/'typescript-final.log').read_text())and re.search(r'Test Files\s+228 passed',(r/'typescript-final.log').read_text())
+assert 'Source snapshot changed: src/agents/task_contracts.ts'in(r/'typescript.log').read_text()and 'is not assignable'in(r/'typecheck.log').read_text()
+assert 'error TS'not in(r/'typecheck-final.log').read_text()and 'tsc --noEmit'in(r/'typecheck-final.log').read_text()
+assert all(not row['messages']for row in read(r/'lint-final.json'))and not(r/'lint-final-stderr.log').read_text().strip()
+assert not(r/'build.log').read_text().strip()and not(r/'diff.log').read_text().strip()
+n=read(r/'native-results.json');assert n['passed']and len(n['cases'])==5 and n['exit']=={'code':0,'signal':None}and n['temporaryRootRemoved']and not Path(n['temporaryRoot']).exists()and not n.get('forcedCleanup')
+assert not read(r/'initial-native/native-results.json')['passed']and read(r/'initial-native/native-results.json')['temporaryRootRemoved']
+assert read(r/'review.json')['visual']['verificationLabelVisible']and read(r/'review.json')['visual']['idleRestoresInput']
+assert read(r/'audit.log')['classifications']==old['sourceClassifications']and read(r/'matrix.log')=={'scenarios':124,'sourceTasks':63,'acceptance':'not-attested'}and 'is valid'in(r/'openspec.log').read_text()
+assert len(re.findall(r'^- \[x\]',(b/'tasks.md').read_text(),re.M))==32
+new=['src/ui/agent_activity.ts','src/tests/agent_activity.test.ts',str(b/'agent-phase-ui-contract.md')];sources=dict(old['sourceSha256']);sources.update({p:sha(p)for p in changed+new})
+v={'schemaVersion':1,'createdAt':datetime.datetime.now(datetime.timezone.utc).isoformat(),'gitRevision':old['gitRevision'],'worktreeDirty':True,'scope':'8.3 partial: render actual known progress phases with closed localized status labels; no runtime authority changes','previousValidation':str(prior),'previousValidationSha256':sha(prior),'progress':old['progress'],'completedThisIncrement':[],'sourceClassifications':old['sourceClassifications'],'acceptance':'not-attested','modelDecision':old['modelDecision'],'candidateSha256':old['candidateSha256'],'compiledSha256':compiled,'sourceSha256':sources,'checks':{'typescript':{'passed':4371,'files':228,'fresh':True,'newCases':7,'targetedCases':30},'rust':{'passed':580,'ignored':9,'fresh':False,'sourcesAndBinaryUnchanged':True},'typecheck':'passed','build':'passed','uiBuild':'passed','lint':{'files':7,'errors':0,'warnings':0},'audit':'passed','matrix':'passed','openSpecStrict':'passed','diff':'passed','native':{'processes':1,'renderedFixtureCases':5,'exitCode':0,'temporaryRootRemoved':True,'modelOrTaskOrPackageProof':False}},'limitations':['8.3 full criteria remain open;phase events gain no task correlation/authority here. UI status is not a verified delivery receipt.','Native test sends fixture progress from own real Electron main to actual React renderer;no actual task/model/authorization/recovery/full-lifecycle proof. First inspector-held shutdown failure preserved and fixed in producer.','Two compiled UI artifacts changed;81 tracked artifacts,native binary unchanged. Prior same-day package proof is historical and not renewed by these UI tests.','Full suite initial failure was stale audit snapshot;explicit audit refresh retains prior hashes and ordinal source anchors. Typecheck initial translation key error corrected with closed key return union.','No provider/model/download/cloud/signing/commit/publication.32/55,23open;18/32/13 andnot-attested preserved.'],'evidenceSha256':{str(p):sha(p)for p in r.rglob('*')if p.is_file()and p.name!='validation.json'}}
+(r/'validation.json').write_text(json.dumps(v,ensure_ascii=False,indent=2)+'\n');print(json.dumps({'sealed':True,'tests':4371,'files':228,'progress':v['progress'],'acceptance':'not-attested'}))

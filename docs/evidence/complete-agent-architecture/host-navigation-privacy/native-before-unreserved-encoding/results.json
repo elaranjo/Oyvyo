@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "passed": false,
+  "actualChromiumObservation": true,
+  "actualActionAgentCdpNavigation": true,
+  "taskLoop": false,
+  "rust": false,
+  "syntheticPrivateValue": true,
+  "syntheticApprovedScope": true,
+  "actualProviderOrOsClipboard": false,
+  "isolatedPriorClassOverride": true,
+  "acceptance": "not-attested",
+  "cases": [
+    {
+      "mode": "private-raw",
+      "passed": false,
+      "admitted": true,
+      "refusal": false,
+      "receiverRequests": 1,
+      "commandDestinationUnchanged": true,
+      "noExecutionReferences": true
+    },
+    {
+      "mode": "private-encoded",
+      "passed": false,
+      "admitted": true,
+      "refusal": false,
+      "receiverRequests": 1,
+      "commandDestinationUnchanged": true,
+      "noExecutionReferences": true
+    },
+    {
+      "mode": "redacted-encoded",
+      "passed": false,
+      "admitted": true,
+      "refusal": false,
+      "receiverRequests": 1,
+      "commandDestinationUnchanged": true,
+      "noExecutionReferences": true
+    },
+    {
+      "mode": "public",
+      "passed": true,
+      "admitted": true,
+      "refusal": false,
+      "receiverRequests": 1,
+      "commandDestinationUnchanged": true,
+      "noExecutionReferences": true
+    }
+  ],
+  "frozenSha256": {
+    "src/scripts/verify_host_navigation_privacy.cjs": "7126ed799fab840ad8f409f90ece468d348d61cc42ba8a770d75047ab70465d1",
+    "docs/evidence/complete-agent-architecture/host-navigation-privacy/private-input-before.cjs": "97ff064dd9c6132bf78083ccb305dc19e856226e9d3e0b23ededca3c9f03fe67",
+    "dist/core/browser_task_runtime.js": "c34a9e6ca6a1ad90b9862ba7ae2f10668c428012e9e9403cb073963ae1773def",
+    "src/core/browser_task_runtime.ts": "d4b59b5a6a43c3fc229c91428c7c44080d3920ae0fefd018f30a53390ecbe8e2",
+    "dist/core/browser_manager.js": "a39602334cd4467adf199267ea19b660ee734edf824b1f847a76d652008a8983",
+    "dist/agents/action_agent.js": "996c99714df649678cac1287cc31fd68f84704bc7db7c0f72caef9680d4c1abc"
+  },
+  "closedNativeSurfaces": true,
+  "temporaryDataRemoved": true
+}

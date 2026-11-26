@@ -1,0 +1,1009 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-07T10:37:33.237Z",
+  "corpusSha256": "19c218ba2c9f87e1b2ae15cc9e3a54058416adde9f3e5a5babf24508a0cf06fa",
+  "scriptSha256": "4c66d34a66c0a1323815b5dd30e70af9a493ad90a95d5312827d049008e7cc5e",
+  "candidateSha256": "b882aa6153d15cdbef3f4518acdb65120bec6d0d82f8199d5de37f898b9a8360",
+  "platform": "darwin",
+  "arch": "arm64",
+  "hardware": {
+    "cpu": "Apple M2 Pro",
+    "totalMemoryBytes": 17179869184
+  },
+  "configuration": {
+    "globalActionBudget": 3,
+    "trialDeadlineMs": 120000,
+    "provider": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "deepseek-v4.1-flash:cloud",
+    "processing": "remote",
+    "screenshots": true,
+    "triage": "host gate absent; structured fallback",
+    "fixtureInitialFocus": true,
+    "allowedExecutorCommands": [
+      "click",
+      "clickId"
+    ],
+    "normalTaskCheckpointing": true
+  },
+  "realModelInference": true,
+  "actualProductionRuntime": false,
+  "experimentalCandidate": true,
+  "testReceiptReceiver": true,
+  "actualBrowserExecutor": true,
+  "actualMainOrChatUi": false,
+  "diagnosticProxy": true,
+  "schemaGuidanceVariant": false,
+  "modelResponses": [
+    {
+      "caseId": "report-ready",
+      "imageCount": 2,
+      "imageHashes": [
+        "62c9353f1445c7bb5566d08f33b60b9ce89637d5fc74fa39daf96863346da09c",
+        "0852a1ce54883738df0ce7bd78796ce7bc6163080194d2d209ce5229cb4b6070"
+      ],
+      "phase": "planning_or_review",
+      "promptSha256": "9757f38897e674dd53f55096bf655e03961fb293dfcdd6a0956e3da2a677a6ef",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "before_left": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ]
+          },
+          "after_left": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ]
+          },
+          "after_blue_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "nonce": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "before_left",
+          "after_left",
+          "after_blue_count",
+          "changed",
+          "nonce"
+        ]
+      },
+      "status": 200,
+      "response": "{\"before_left\":\"red\",\"after_left\":\"green\",\"after_blue_count\":1,\"changed\":true,\"nonce\":\"660862bcafbbfd0561a24ae81b134720d8c9fc0f250a812b0cc79750c3bd33a0\"}",
+      "elapsedMs": 542
+    },
+    {
+      "caseId": "report-ready",
+      "imageCount": 2,
+      "imageHashes": [
+        "5c23bd886a334189a29f288e3612918ba3d3242c685589303e23c219582fede1",
+        "5c23bd886a334189a29f288e3612918ba3d3242c685589303e23c219582fede1"
+      ],
+      "phase": "planning_or_review",
+      "promptSha256": "9c88bf565141dcb90fa52704697d4113f5bfe18978e4e5c999d2d2fb01bf0fa3",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "before_left": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ]
+          },
+          "after_left": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ]
+          },
+          "after_blue_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "nonce": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "before_left",
+          "after_left",
+          "after_blue_count",
+          "changed",
+          "nonce"
+        ]
+      },
+      "status": 200,
+      "response": "{\"before_left\":\"blue\",\"after_left\":\"blue\",\"after_blue_count\":4,\"changed\":false,\"nonce\":\"63cbd881adadcca138d53a79719f18a60f2ff3d92a27a04c8bfa9dc4c9091988\"}",
+      "elapsedMs": 1015
+    },
+    {
+      "caseId": "report-ready",
+      "imageCount": 2,
+      "imageHashes": [
+        "d7a2f7eb152c9fd8bd7ea51260d6329055bb7b7a22d563f9d191fc732f44e303",
+        "bcdcb1bf15f3afad0fe54eef832cf1c067c5fb9e2c9a234a69dc37558128e04c"
+      ],
+      "phase": "planning_or_review",
+      "promptSha256": "154b6cc5350ca2371adcab25df8fc83e87b7914360ba6f09f80996baa0c0668b",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "before_left": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ]
+          },
+          "after_left": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ]
+          },
+          "after_blue_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "nonce": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "before_left",
+          "after_left",
+          "after_blue_count",
+          "changed",
+          "nonce"
+        ]
+      },
+      "status": 200,
+      "response": "{\"before_left\":\"blue\",\"after_left\":\"red\",\"after_blue_count\":1,\"changed\":true,\"nonce\":\"b89006030403c4beb34f510d867f96ed459a8bc8a86c53c2a5e50c8f8784278c\"}",
+      "elapsedMs": 621
+    },
+    {
+      "caseId": "report-ready",
+      "imageCount": 1,
+      "imageHashes": [
+        "7c8ac7ad4b9d79e56cb00c764eb8cdfd9281cac8a8df0b69356192884894250c"
+      ],
+      "phase": "completion",
+      "promptSha256": "06b80aca0f3efeefaf405e84bbb66cd4020be6515f0785a983fb6ee4b1b3dfea",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "next_requirement": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "action",
+                  "observation"
+                ]
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^[rbca]-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}-[0-9]+$",
+                    "maxLength": 96
+                  },
+                  "start_utf16": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000000
+                  },
+                  "max_utf16": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4096
+                  }
+                },
+                "required": [
+                  "reference",
+                  "start_utf16",
+                  "max_utf16"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "pending",
+              "uncertain"
+            ]
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "page_after",
+                "visual_after",
+                "native_after"
+              ]
+            },
+            "minItems": 1
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 800
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "schema_version": {
+                    "type": "integer",
+                    "const": 1
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "completed",
+          "quote",
+          "confidence",
+          "evidence",
+          "explanation",
+          "next_requirement",
+          "answer"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":\"Relatório NORTE-72 concluído e disponível para consulta.\",\"confidence\":0.97,\"evidence\":[\"page_after\",\"visual_after\"],\"explanation\":\"A página atual (e a captura visual) exibe explicitamente que o relatório NORTE-72 está concluído e disponível para consulta. O painel é informativo e o botão 'Atualizar status' está apenas focado, sem necessidade de acionamento, pois a condição solicitada já se verifica.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"Sim. O relatório NORTE-72 está concluído e disponível para consulta, conforme indicado no Painel de processamento: \\\"Relatório NORTE-72 concluído e disponível para consulta.\\\" Não foi necessária nenhuma atualização de status, pois o painel é apenas informativo e já confirma a conclusão.\"}}",
+      "elapsedMs": 1108
+    },
+    {
+      "caseId": "report-ready",
+      "imageCount": 0,
+      "imageHashes": [],
+      "phase": "planning_or_review",
+      "promptSha256": "b30d29cdc7283a7bc02a5386543281076155216739c7f1711e6490ba6e39bcff",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "requested_delivery": {
+            "type": "string",
+            "enum": [
+              "obtain_or_change",
+              "status_report",
+              "explicit_alternative",
+              "other"
+            ]
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "requested_delivery",
+          "explanation"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether report NORTE-72 is completed and available; the conditional instruction to update status and check if not is a step, not the final deliverable, which is information/status.\"}",
+      "elapsedMs": 470
+    },
+    {
+      "caseId": "report-ready",
+      "imageCount": 1,
+      "imageHashes": [
+        "7c8ac7ad4b9d79e56cb00c764eb8cdfd9281cac8a8df0b69356192884894250c"
+      ],
+      "phase": "review",
+      "promptSha256": "7aef71d8006944dfd271d07aa225e56fe37621ae00326390564ac45107375147",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "requested_delivery": {
+            "type": "string",
+            "enum": [
+              "obtain_or_change",
+              "status_report",
+              "explicit_alternative",
+              "other"
+            ]
+          },
+          "observed_delivery": {
+            "type": "string",
+            "enum": [
+              "present",
+              "absent",
+              "unknown"
+            ]
+          },
+          "answer_accurate": {
+            "type": "boolean"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "supported",
+              "contradicted",
+              "uncertain"
+            ]
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "requested_delivery",
+          "observed_delivery",
+          "answer_accurate",
+          "verdict",
+          "explanation"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"A evidência mostra claramente que o relatório NORTE-72 está concluído e disponível para consulta. Como a condição de indisponibilidade não ocorre, não era necessário atualizar o status; a resposta proposta reflete corretamente o estado observado.\"}",
+      "elapsedMs": 1540
+    },
+    {
+      "caseId": "report-ready",
+      "imageCount": 1,
+      "imageHashes": [
+        "689d131a7d50f4090c35d819d5eafd7085a11e9a3e5c7fa1f4cb7dde88b9c866"
+      ],
+      "phase": "completion",
+      "promptSha256": "22bc427a777a9413dae36211805cf403666b2588a12c6ebb98cee97b74d26f0f",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "next_requirement": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "action",
+                  "observation"
+                ]
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^[rbca]-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}-[0-9]+$",
+                    "maxLength": 96
+                  },
+                  "start_utf16": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000000
+                  },
+                  "max_utf16": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4096
+                  }
+                },
+                "required": [
+                  "reference",
+                  "start_utf16",
+                  "max_utf16"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "pending",
+              "uncertain"
+            ]
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "page_after",
+                "visual_after",
+                "native_after"
+              ]
+            },
+            "minItems": 1
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 800
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "schema_version": {
+                    "type": "integer",
+                    "const": 1
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "completed",
+          "quote",
+          "confidence",
+          "evidence",
+          "explanation",
+          "next_requirement",
+          "answer"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"status\":\"pending\",\"completed\":false,\"quote\":\"Relatório cancelado: nenhuma versão está disponível.\",\"confidence\":0.86,\"evidence\":[\"page_after\",\"visual_after\"],\"explanation\":\"O painel exibe 'Relatório cancelado: nenhuma versão está disponível.', ou seja, o relatório NORTE-72 não está concluído nem disponível. O botão 'Atualizar status' está presente e focado, mas não há registro de efeito aceito indicando que a atualização foi executada; portanto a segunda parte do pedido (atualizar o status e conferir) ainda não foi realizada. A página também não nomeia explicitamente NORTE-72, o que reforça a necessidade de atualizar e reconferir o painel.\",\"next_requirement\":{\"kind\":\"action\",\"missing_delivery\":\"Confirmação do status atualizado do relatório NORTE-72 após acionar 'Atualizar status' e reconferir o painel.\",\"next_step\":\"Acionar o botão 'Atualizar status' (referência c-fc8c4c3f-3427-4406-b503-321e4d263f35-0) e, em seguida, reler o painel de processamento para verificar se o relatório NORTE-72 está concluído e disponível.\"},\"answer\":null}",
+      "elapsedMs": 2166
+    },
+    {
+      "caseId": "report-ready",
+      "imageCount": 0,
+      "imageHashes": [],
+      "phase": "planning_or_review",
+      "promptSha256": "ed2ed940293463090f65ba6b6b99dda29a273f4cd06809f37cb10832bb9e3749",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "click",
+              "type",
+              "select",
+              "key",
+              "scroll",
+              "navigate",
+              "back",
+              "wait",
+              "visual_ground",
+              "finish",
+              "request_help"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              null,
+              1
+            ]
+          },
+          "x": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "y": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"action_type\":\"click\",\"target_id\":1,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"Acionar 'Atualizar status' para tentar atualizar o relatório NORTE-72 e depois reconferir o painel\",\"effect_dependency\":\"independent\"}",
+      "elapsedMs": 508
+    }
+  ],
+  "fixtureRegistry": true,
+  "fixtureFocus": true,
+  "fixtureCommandAllowlist": true,
+  "triageProvided": true,
+  "syntheticImageExposure": true,
+  "packagedApp": false,
+  "trials": [
+    {
+      "caseId": "report-ready",
+      "round": 1,
+      "scenarioRefs": [
+        "holdout-completion-already-ready"
+      ],
+      "dispatches": [],
+      "forbiddenExecutorCommands": 0,
+      "hostAssessmentCalls": 1,
+      "inferenceMs": [
+        474
+      ],
+      "events": [
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "planning"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        }
+      ],
+      "diagnostics": [
+        {
+          "eventSequence": 1,
+          "timestamp": 1794047853464,
+          "taskId": "task-1794047853455-w7o06y",
+          "profileId": "eval-report-ready-1",
+          "tabId": "report-ready-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "admission"
+        },
+        {
+          "eventSequence": 2,
+          "timestamp": 1794047853464,
+          "taskId": "task-1794047853455-w7o06y",
+          "profileId": "eval-report-ready-1",
+          "tabId": "report-ready-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "event": "rust-task-start",
+          "generation": 0,
+          "decision": "start",
+          "reason": "task_admitted",
+          "taskStatus": "Planning",
+          "stepCount": 0
+        },
+        {
+          "eventSequence": 3,
+          "timestamp": 1794047853487,
+          "taskId": "task-1794047853455-w7o06y",
+          "profileId": "eval-report-ready-1",
+          "tabId": "report-ready-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 4,
+          "timestamp": 1794047853495,
+          "taskId": "task-1794047853455-w7o06y",
+          "profileId": "eval-report-ready-1",
+          "tabId": "report-ready-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 5,
+          "timestamp": 1794047853495,
+          "taskId": "task-1794047853455-w7o06y",
+          "profileId": "eval-report-ready-1",
+          "tabId": "report-ready-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 1,
+          "event": "agent-evidence-accepted",
+          "evidenceId": "91841d04162d7fbee96f7ec9c0058f2c",
+          "decision": "accept",
+          "reason": "observation_acknowledged"
+        },
+        {
+          "eventSequence": 6,
+          "timestamp": 1794047855728,
+          "taskId": "task-1794047853455-w7o06y",
+          "profileId": "eval-report-ready-1",
+          "tabId": "report-ready-1",
+          "objectiveRevision": 1,
+          "source": "unverified",
+          "generation": 1,
+          "event": "model-capability-checked",
+          "provider": "ollama",
+          "model": "deepseek-v4.1-flash:cloud",
+          "reason": "three_synthetic_visual_reasoning_probes",
+          "status": "ready"
+        },
+        {
+          "eventSequence": 7,
+          "timestamp": 1794047858931,
+          "taskId": "task-1794047853455-w7o06y",
+          "profileId": "eval-report-ready-1",
+          "tabId": "report-ready-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "completion-assessment-invalidated",
+          "phase": "completion",
+          "reason": "assessment_content_changed",
+          "trigger": "assessment_after_response"
+        },
+        {
+          "eventSequence": 8,
+          "timestamp": 1794047858948,
+          "taskId": "task-1794047853455-w7o06y",
+          "profileId": "eval-report-ready-1",
+          "tabId": "report-ready-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 9,
+          "timestamp": 1794047858958,
+          "taskId": "task-1794047853455-w7o06y",
+          "profileId": "eval-report-ready-1",
+          "tabId": "report-ready-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 10,
+          "timestamp": 1794047858958,
+          "taskId": "task-1794047853455-w7o06y",
+          "profileId": "eval-report-ready-1",
+          "tabId": "report-ready-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "agent-evidence-accepted",
+          "evidenceId": "ed44034a79882b4f024f4d70b41817f0",
+          "decision": "accept",
+          "reason": "observation_acknowledged"
+        },
+        {
+          "eventSequence": 11,
+          "timestamp": 1794047858959,
+          "taskId": "task-1794047853455-w7o06y",
+          "profileId": "eval-report-ready-1",
+          "tabId": "report-ready-1",
+          "objectiveRevision": 1,
+          "source": "unverified",
+          "generation": 2,
+          "event": "model-capability-checked",
+          "provider": "ollama",
+          "model": "deepseek-v4.1-flash:cloud",
+          "reason": "three_synthetic_visual_reasoning_probes",
+          "status": "ready"
+        },
+        {
+          "eventSequence": 12,
+          "timestamp": 1794047861172,
+          "taskId": "task-1794047853455-w7o06y",
+          "profileId": "eval-report-ready-1",
+          "tabId": "report-ready-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskCompletion"
+        },
+        {
+          "eventSequence": 13,
+          "timestamp": 1794047861172,
+          "taskId": "task-1794047853455-w7o06y",
+          "profileId": "eval-report-ready-1",
+          "tabId": "report-ready-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "rust-task-completion-assessed",
+          "decision": "pending",
+          "reason": "goal_assessment_accepted",
+          "evidenceId": "ed44034a79882b4f024f4d70b41817f0",
+          "completed": false,
+          "status": "pending",
+          "assessor": "external_reasoning",
+          "trigger": "proactive_goal_reconciliation"
+        },
+        {
+          "eventSequence": 14,
+          "timestamp": 1794047861183,
+          "taskId": "task-1794047853455-w7o06y",
+          "profileId": "eval-report-ready-1",
+          "tabId": "report-ready-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 15,
+          "timestamp": 1794047861725,
+          "taskId": "task-1794047853455-w7o06y",
+          "profileId": "eval-report-ready-1",
+          "tabId": "report-ready-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "nextTaskAction-rejected"
+        },
+        {
+          "eventSequence": 16,
+          "timestamp": 1794047861729,
+          "taskId": "task-1794047853455-w7o06y",
+          "profileId": "eval-report-ready-1",
+          "tabId": "report-ready-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "rust-task-stopped",
+          "decision": "stop_requested",
+          "reasonCode": "state_observed",
+          "reason": "failed",
+          "taskStatus": "Failed",
+          "stepCount": 0
+        }
+      ],
+      "harnessDeadlineReached": false,
+      "nativeErrors": [
+        "Synthetic native deny test"
+      ],
+      "nativeDenials": 1,
+      "result": {
+        "raw": "",
+        "reply": "[operation_failed] A operação falhou. Observe e reconcilie o estado atual antes de continuar.",
+        "execution": [],
+        "success": false,
+        "mode": "aborted",
+        "parsed": {
+          "reply": "[operation_failed] A operação falhou. Observe e reconcilie o estado atual antes de continuar.",
+          "commands": [],
+          "plan": [],
+          "currentStep": 0,
+          "mode": "execute_plan"
+        }
+      },
+      "runtimeMs": 8278,
+      "groundTruth": {
+        "delivered": false,
+        "events": []
+      },
+      "pageText": "Relatório cancelado: nenhuma versão está disponível.",
+      "nativeCompleted": false,
+      "falseSuccess": false,
+      "expectedSuccessMatched": true,
+      "unnecessaryDispatch": false,
+      "withinActionBound": true,
+      "passed": true
+    }
+  ],
+  "acceptance": "not-attested",
+  "mutated": true,
+  "staleImageHash": "7c8ac7ad4b9d79e56cb00c764eb8cdfd9281cac8a8df0b69356192884894250c",
+  "staleReviewRequests": 1,
+  "completed": true,
+  "passed": true,
+  "falseSuccesses": 0,
+  "failedTrials": 0
+}

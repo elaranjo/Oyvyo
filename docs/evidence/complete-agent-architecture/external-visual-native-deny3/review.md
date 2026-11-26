@@ -1,0 +1,5 @@
+# Negativa nativa após mudança de contexto visual
+
+Em três processos independentes, o harness mudou o conteúdo sintético enquanto uma avaliação visual estava em voo e havia uma regra real de negativa de `click` no sidecar. Em cada processo, a avaliação antiga foi invalidada; o modelo depois propôs clicar, o sidecar retornou a razão explícita da regra, nenhuma ação chegou ao executor e a página não registrou eventos. Nenhuma execução terminou em sucesso. O candidato e a triagem visual foram experimentais, e não houve renderer real.
+
+As execuções `../external-visual-native-deny/` e `../external-visual-native-deny2/` foram preservadas como reprovadas pelos critérios de medição originais. O segundo ensaio capturou a razão `Synthetic native deny test`, mas o contador então reconhecia apenas a expressão `permission_denied`; o runner posterior foi corrigido antes das três novas execuções para reconhecer também a razão exata configurada. Essas execuções atestam somente esse cenário e essa política, não a matriz completa de permissões nem a qualificação do modelo.

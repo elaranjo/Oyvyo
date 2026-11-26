@@ -1,0 +1,283 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "mode": "grounding",
+  "actualChromiumPixels": true,
+  "actualRuntimeSdkRustHttp": true,
+  "syntheticPlannerAssessorAndCapabilityProbe": true,
+  "syntheticGrounderAndConsent": true,
+  "realModel": false,
+  "mainChatUi": false,
+  "acceptance": "not-attested",
+  "fixtureColorProfile": "srgb",
+  "captures": [
+    {
+      "order": 1,
+      "sha256": "c1540a66ecea30f3b8953d82cce9a2faa37ee8c4e069e75e4e2ec4ba788c5916",
+      "width": 640,
+      "height": 440,
+      "pixel": [
+        0,
+        0,
+        255,
+        255
+      ],
+      "green": false,
+      "limits": {
+        "maxBytes": 1048576,
+        "maxWidth": 640,
+        "maxHeight": 440
+      }
+    },
+    {
+      "order": 2,
+      "sha256": "c1540a66ecea30f3b8953d82cce9a2faa37ee8c4e069e75e4e2ec4ba788c5916",
+      "width": 640,
+      "height": 440,
+      "pixel": [
+        0,
+        0,
+        255,
+        255
+      ],
+      "green": false,
+      "limits": {
+        "maxBytes": 1048576,
+        "maxWidth": 640,
+        "maxHeight": 440
+      }
+    },
+    {
+      "order": 3,
+      "sha256": "c1540a66ecea30f3b8953d82cce9a2faa37ee8c4e069e75e4e2ec4ba788c5916",
+      "width": 640,
+      "height": 440,
+      "pixel": [
+        0,
+        0,
+        255,
+        255
+      ],
+      "green": false,
+      "limits": {
+        "maxBytes": 688128,
+        "maxWidth": 640,
+        "maxHeight": 440
+      }
+    },
+    {
+      "order": 4,
+      "sha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842",
+      "width": 640,
+      "height": 440,
+      "pixel": [
+        0,
+        255,
+        0,
+        255
+      ],
+      "green": true,
+      "limits": {
+        "maxBytes": 1048576,
+        "maxWidth": 640,
+        "maxHeight": 440
+      }
+    },
+    {
+      "order": 5,
+      "sha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842",
+      "width": 640,
+      "height": 440,
+      "pixel": [
+        0,
+        255,
+        0,
+        255
+      ],
+      "green": true,
+      "limits": {
+        "maxBytes": 1048576,
+        "maxWidth": 640,
+        "maxHeight": 440
+      }
+    }
+  ],
+  "received": [
+    {
+      "phase": "goal",
+      "images": [
+        {
+          "sha256": "c1540a66ecea30f3b8953d82cce9a2faa37ee8c4e069e75e4e2ec4ba788c5916",
+          "width": 640,
+          "height": 440,
+          "pixel": [
+            0,
+            0,
+            255,
+            255
+          ],
+          "green": false
+        }
+      ],
+      "beforeUnavailable": false
+    },
+    {
+      "phase": "effect",
+      "images": [
+        {
+          "sha256": "c1540a66ecea30f3b8953d82cce9a2faa37ee8c4e069e75e4e2ec4ba788c5916",
+          "width": 640,
+          "height": 440,
+          "pixel": [
+            0,
+            0,
+            255,
+            255
+          ],
+          "green": false
+        },
+        {
+          "sha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842",
+          "width": 640,
+          "height": 440,
+          "pixel": [
+            0,
+            255,
+            0,
+            255
+          ],
+          "green": true
+        }
+      ],
+      "beforeUnavailable": false
+    },
+    {
+      "phase": "goal",
+      "images": [
+        {
+          "sha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842",
+          "width": 640,
+          "height": 440,
+          "pixel": [
+            0,
+            255,
+            0,
+            255
+          ],
+          "green": true
+        }
+      ],
+      "beforeUnavailable": false
+    }
+  ],
+  "physicalCommands": [
+    "click"
+  ],
+  "fixtureErrors": [],
+  "frozenSha256": {
+    "/Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/verify_runtime_visual_frame_flow.cjs": "e51ba6502eda7c26bc9c6d1df739c34a7448b89bf02f9ef7abba0ea502ce704c",
+    "/Users/ernanelaranjo/Projects/Aether-Browser/target/release/oyvyo-agent": "0e99cdad19ff8677fb227b403223f615be4ae53fa08ee9b5b8a978e07c1b0cec",
+    "src/core/browser_manager.ts": "5e0ae04827ac682bcecfc971000a03fd88d3cc783ccc4153b7c3caa923816b82",
+    "dist/core/browser_manager.js": "a39602334cd4467adf199267ea19b660ee734edf824b1f847a76d652008a8983",
+    "src/core/browser_task_runtime.ts": "ff93423c10e48395089d920da0af6f771a12d4ca0aaa137aa59fb5f34e677f89",
+    "dist/core/browser_task_runtime.js": "d2004a91e72c5d70f3740c7fa85553bb8a5e37ae881f5aa0ba3727a0eabecd3b",
+    "src/core/rust_sidecar_client.ts": "e00e42775d79b752747a05a595774c6041df50532730d33aaa666ae9959f668f",
+    "dist/core/rust_sidecar_client.js": "e71b706cc727ff381795be449bb3ed6d86258857ff4f318ead9b847e0e51c4d5",
+    "src/core/verification_evidence.ts": "efd1d42fb55e6ae55e626a1ec911a9bb4bcd6e194772e75f815f0d6518cdf85d",
+    "dist/core/verification_evidence.js": "ae6e089e6cdf68f437bcb30a4d7529235d015be1926fa7eb37dbb0381a1d8ec0",
+    "src/agents/action_agent.ts": "528648304c926d4369734b5f4284e9d8767ac3ac2a9262bbbf4c7ce2ef08dadc",
+    "dist/agents/action_agent.js": "996c99714df649678cac1287cc31fd68f84704bc7db7c0f72caef9680d4c1abc",
+    "src/ai/visual_perception.ts": "0129e9faa96092d58bc2c43a360f4f0040cc7fb7e259ace3947d5a22cfe420ab",
+    "dist/ai/visual_perception.js": "1693bff9ef8892e4071a664463a110d478058fe5ff48e87ee86c0743d4bbe501",
+    "src/ai/human_interaction.ts": "70ac73f725e9e15ef3d290718d111c09a6a2aad385ea8306ae29d1929ae5e505",
+    "dist/ai/human_interaction.js": "c4c479a43f10b35b2311341867833c4f125ab828b4c05e545e2e0bfb337663c6",
+    "src/ai/visual_grounding_tool.ts": "e301eaadf4d434c990b83638f174091329c68295053895834c831eeb1579f3a9",
+    "dist/ai/visual_grounding_tool.js": "0730dcfb677ce21121bb8a10436a574a14bc6a82c11b597bdd1cebaf29853533"
+  },
+  "groundingFrame": {
+    "sha256": "c1540a66ecea30f3b8953d82cce9a2faa37ee8c4e069e75e4e2ec4ba788c5916",
+    "width": 640,
+    "height": 440,
+    "pixel": [
+      0,
+      0,
+      255,
+      255
+    ],
+    "green": false,
+    "limits": {
+      "maxBytes": 1048576,
+      "maxWidth": 640,
+      "maxHeight": 440
+    }
+  },
+  "runtimeResult": {
+    "raw": "",
+    "reply": "The public canvas is green in the observed original image.\nEntrega confirmada pela avaliação visual do modelo de raciocínio.",
+    "execution": [
+      {
+        "command": {
+          "type": "click",
+          "data": {
+            "x": 90.09375,
+            "y": 18.5
+          },
+          "groundingScopeRevision": 1,
+          "groundingNodeGraph": {
+            "kind": "agent-node-graph-v1"
+          }
+        },
+        "result": "success",
+        "attempt": 1,
+        "startedAt": 1793733073905,
+        "verification": {
+          "outcome": "passed",
+          "detail": "Clique confirmado: mutação no DOM detectada (+5 nós)."
+        },
+        "finishedAt": 1793733077349,
+        "toolResult": {
+          "id": "tool-1-1-1793733073905",
+          "command": {
+            "type": "click",
+            "data": {
+              "x": 90.09375,
+              "y": 18.5
+            },
+            "groundingScopeRevision": 1,
+            "groundingNodeGraph": {
+              "kind": "agent-node-graph-v1"
+            }
+          },
+          "status": "success",
+          "attempt": 1,
+          "startedAt": 1793733073905,
+          "finishedAt": 1793733077349,
+          "evidence": [
+            {
+              "kind": "dom",
+              "detail": "Clique confirmado: mutação no DOM detectada (+5 nós)."
+            }
+          ]
+        }
+      }
+    ],
+    "success": true,
+    "mode": "parsed",
+    "parsed": {
+      "reply": "The public canvas is green in the observed original image.\nEntrega confirmada pela avaliação visual do modelo de raciocínio.",
+      "commands": [],
+      "plan": [
+        {
+          "id": "1",
+          "description": "The public canvas changes from red to green",
+          "action": "click",
+          "status": "completed",
+          "successCriteria": "The public canvas changes from red to green"
+        }
+      ],
+      "currentStep": 1,
+      "mode": "execute_plan"
+    }
+  },
+  "closedNativeSurfaces": true
+}

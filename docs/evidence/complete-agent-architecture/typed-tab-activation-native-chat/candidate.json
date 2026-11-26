@@ -1,0 +1,29 @@
+{
+  "acceptance": "not-attested",
+  "scope": "Three separate Electron processes on macOS, five controlled activation cases per process; actual chat/runtime/SDK/Rust/native tabs, fixture planner/assessor/consent, product typed gate unchanged.",
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "candidate_sha256": "eabf306422b8b225eb618c1bc52e6376a1edf021c28a83d74ab6da0934e647de",
+  "runtime_js_sha256": "40e79f5931efee7974b78b828499ba7e5c48c9f49a717f32818cceb884a5c02f",
+  "dispatcher_js_sha256": "c58691147f3af063407689ff5e75c267f2bd6ed253bbc0890d9fcb186caab2f0",
+  "source_sha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "61dda9a26fb0c82ec0e00b2396f0c301a6eb5533c49bd6dd7ada3c0374c25df0",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "f747543bcc31926a971c0b5995bd988e0a2f8fba1ce5a6df61a51941e5c1bdfb",
+    "crates/oyvyo-agent-sidecar/src/page_content.rs": "7ea85bac7a236e4f22b56d0435fb64a6e268ed58849aba0a91f809792b6f0aa1",
+    "crates/oyvyo-agent-sidecar/src/typed_action_proposal.rs": "1dbf2dc7d71e8e1088a31510f81012aad662285a73f894de3da4111ad8b6d251",
+    "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "2f10e344b8a3514f3abfe206359f88de19be479dde4c0f047d2d51b37f7680a6",
+    "src/core/browser_task_runtime.ts": "c176010ec660824e58ae8ec7fc771df3453cbcc8cc5d585d04a8e3d78652f617",
+    "src/core/agent_page_content.ts": "c7f082219fe3c35b98710f322e6800672820092c1107645197e652400ca07785",
+    "src/tools/page_tools_dispatcher.ts": "538d608f35c05bced4b582a52d56bbcac2000e24b724bf3dadd79555e7a2df16"
+  },
+  "artifacts_sha256": {
+    "main.rs.diff": "c85a356fa2d08b2275529300b109a4ea6bcb44a2c617cbf81224a9d06bcbdbb4",
+    "probe.cjs": "85638254018727a75b2716b89780727073fe271a2773964db626e5646202031b",
+    "protocol.rs.diff": "3dbff5bf589ce48e30d753d8a7bf34ae905c8adf72de780297aeaecd78ead316",
+    "run-1.json": "b8c81aed73f24f18ec6ee6440ffa309951794ed8691e1450f8ed14f3b9828ff3",
+    "run-1.log": "b33275faa743907dd73e509e72410e0c4cde3b9c5e0f1948c9a9f48dad92217a",
+    "run-2.json": "b8c81aed73f24f18ec6ee6440ffa309951794ed8691e1450f8ed14f3b9828ff3",
+    "run-2.log": "500624be217fbf50365c6315342421b6f3699566246734abe7079ecfdfdab451",
+    "run-3.json": "b8c81aed73f24f18ec6ee6440ffa309951794ed8691e1450f8ed14f3b9828ff3",
+    "run-3.log": "3d2ec0ff3877b410974def408c10a2e9abab70a24ad89914195ff9f9a37cd4b4"
+  }
+}

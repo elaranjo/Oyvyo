@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "task": "8.4",
+  "decision": "implemented-diagnostic-behavior-only",
+  "sourceCriteria": [
+    "unify-agent-verification-and-recovery:8.4",
+    "agent-proactive-task-completion:6.1"
+  ],
+  "nativeProcesses": 3,
+  "nativeReports": [
+    "docs/evidence/complete-agent-architecture/diagnostic-recovery-chain/native-final-1/results.json",
+    "docs/evidence/complete-agent-architecture/diagnostic-recovery-chain/native-final-2/results.json",
+    "docs/evidence/complete-agent-architecture/diagnostic-recovery-chain/native-final-3/results.json"
+  ],
+  "fiveChecks": [
+    "objective/revision and goal assessment",
+    "opaque expected outcome before operation",
+    "acknowledged operational result",
+    "correlated effect and impact",
+    "goal delivery with accepted after evidence"
+  ],
+  "repetitionProof": "Rust generic repetition test:12 role/material combinations; rejection trace iff unchanged, before dispatch",
+  "contract": "openspec/changes/complete-agent-architecture/diagnostic-recovery-chain-contract.md",
+  "modelJudgments": "controlled fixtures; no real model quality claim",
+  "acceptance": "not-attested",
+  "limitations": [
+    "rendered panel not verified",
+    "real local/multimodal quality remains open",
+    "no installed/signed/cross-platform release proof",
+    "bounded volatile trace and explicit omissions; no log signature or monotonic wall-clock guarantee"
+  ]
+}

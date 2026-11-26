@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T13:18:05.286615+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "tasks": [
+    "1.2",
+    "5.3"
+  ],
+  "taskStatus": "partial-typed-advisory-next-requirement",
+  "capability": "agent.goal-reconciliation.v1",
+  "sourceSha256": {
+    "crates/oyvyo-core/src/types.rs": "f5327af9161eb137667e3afd41e09d6708f415ad5f52ec1e605419c1e47cc0ca",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "609c27bfd0b8c9b1a31c159a83f3187af78098f4c6aaeb22f17298c85e9b98f9",
+    "src/core/goal_reconciliation.ts": "284596c84e68823620750c5018545568d50310f878a9d9167ab19fd2405351f6",
+    "src/core/rust_sidecar_client.ts": "c6333ec5eabee6c9ea0c2179744a68018ffa9476236b06822fe2633a3dbffd49",
+    "src/core/browser_task_runtime.ts": "84a84d86b442f0eeb1e5925af0ebf8d020fbf3accfba705503449a2c50810a81",
+    "src/tests/goal_reconciliation.test.ts": "b300640d7d9fd90cc99a351d2822cf75dec5bfa495f34d0950650bb182dc1ae3",
+    "src/tests/rust_sidecar_client.test.ts": "2c39dc9f31ac363379571bc96afc007e44afd198b9cb6bd0975cb94da85468f1",
+    "src/tests/browser_task_runtime.test.ts": "808676bd422ee7957d2832ba92492cbeb425cf8604b4a076d3b465408a2dc13f",
+    "src/tests/chat_image_exposure.test.ts": "dd7a3c6bbc8217dd7406665528171fc550de835e73bbb7aad7614c52ca7d9404",
+    "src/scripts/smoke_browser_runtime.cjs": "cf548dce984487544d7c26da326ea4e74d9024cd0476e8670a4caf5b7ec6df69",
+    "openspec/changes/complete-agent-architecture/goal-reconciliation-contract.md": "ca29d9e437afd93784e6b4cc8f7f0b22c084207055a313fabef437feccf6771d",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "e33f62aa87e5378ef08f959b96f9b532f7db72b6e458a99962b09b271fe2bb34"
+  },
+  "sidecar": {
+    "path": "target/release/oyvyo-agent",
+    "sha256": "6d8d0a1a6b6626903d21aef58d36ac3f6c8ed147f71b05c53a8c4641268103f5"
+  },
+  "checks": {
+    "focused": {
+      "passed": 171,
+      "files": 4
+    },
+    "vitest": {
+      "passed": 1143,
+      "files": 148
+    },
+    "rust": {
+      "passed": 158,
+      "ignored": 1
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "build": "passed",
+    "release": "passed",
+    "nativeSmoke": "passed: real Electron/CDP/Qwen/ShowUI, declared fixture external planner/assessor",
+    "baselineAudit": "passed:63 criteria,4 implemented/46 partial/13 unproved,47 source snapshots; not acceptance",
+    "openSpecStrict": "passed"
+  },
+  "localLogs": {
+    "focused": {
+      "path": "/tmp/agent-next-requirement-focused-final.log",
+      "sha256": "760d1f95ec1c04a584b6a79cdbe4bfe6282636a164388bcb6029a2b5151a5a08"
+    },
+    "vitest": {
+      "path": "/tmp/agent-next-requirement-full-tests.log",
+      "sha256": "a59db68b4f16e4cdda00ce4784f2565f9bafa3499f0629ec0f81f24c70a54493"
+    },
+    "rust": {
+      "path": "/tmp/agent-next-requirement-rust-current.log",
+      "sha256": "2afcb349ceee965b3f2638ba6ec992b4509e057f4c599f2f1f3acb7e1c8f0587"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-next-requirement-typecheck-final.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-next-requirement-lint.log",
+      "sha256": "1809c1edf2b870760a6db2f9e68084b2f4670d11d7fc28286bce9d06a7ffb948"
+    },
+    "build": {
+      "path": "/tmp/agent-next-requirement-build.log",
+      "sha256": "2d24dd419beaa73e63830cdefec1df9afa9d99a1e784e4e0d3d9fc91d91bd264"
+    },
+    "release": {
+      "path": "/tmp/agent-next-requirement-release.log",
+      "sha256": "d08d84a1224854ba9b6c51e3955b4315ece37dafa523d2a160cd77815e984b53"
+    },
+    "nativeSmoke": {
+      "path": "/tmp/agent-next-requirement-native.log",
+      "sha256": "04fbf2d3376eb5466e0f2f51f7f8aca243f504a763d9ac847267416b3b4dbfe9"
+    },
+    "baselineAudit": {
+      "path": "/tmp/agent-next-requirement-audit.log",
+      "sha256": "cfb5b3d43cbeffbadd7ea1ee122420710930e6679b8a6587fdc659dde97a7dea"
+    },
+    "openSpec": {
+      "path": "/tmp/agent-next-requirement-openspec.log",
+      "sha256": "d49d23739f63ddc1c0c3c003993d2d8998e584f2f33cebfc458ad79e137006e1"
+    }
+  },
+  "fullCandidateAttested": false,
+  "limitations": [
+    "No completed 1.2/5.3 claim; other ACK contracts, material deduplication, recovery, answer delivery and acceptance remain pending.",
+    "Reconciliation is advisory session state, with prior-observation provenance; not current authorization or durable checkpoint.",
+    "Planner context still has existing bounded cuts; full contextual selection/truncation disclosure remains task 3.2.",
+    "Native smoke does not independently prove real provider judgment or every pending browser flow.",
+    "No real external provider, OS clipboard, commit, signing, publication or installed-platform acceptance."
+  ]
+}

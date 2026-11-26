@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "passed": false,
+  "actualChromiumCapture": true,
+  "eventLoopDelayFixture": true,
+  "nativeDriverHang": false,
+  "models": false,
+  "chatUi": false,
+  "acceptance": "not-attested",
+  "frozenSha256": {
+    "src/scripts/verify_capture_monotonic_deadline.cjs": "99996479acbba47559cd523160e6499745ee8e342c48162b1aa9db7486a89120",
+    "docs/evidence/complete-agent-architecture/capture-monotonic-deadline/bounded-capture-before.js": "f7bd58b823533c74b8f3aa929382e3b7d7a818792ed1837cc2f61e1dfb4350f0",
+    "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "src/core/bounded_capture.ts": "627b1bced875f878c6b345c2089847aa03736465bd81e0ad405857f847130306"
+  },
+  "nativePngBytes": 3172,
+  "timerObservedBeforeReturn": false,
+  "expiredFrameRejected": false,
+  "signalRetired": true,
+  "pendingAfterSettlement": false,
+  "error": "AssertionError [ERR_ASSERTION]: Expired native frame must not publish before delayed timer callback\n\nfalse !== true\n\n    at /Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/verify_capture_monotonic_deadline.cjs:44:9",
+  "closedNativeSurfaces": true
+}

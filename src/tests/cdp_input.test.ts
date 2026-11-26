@@ -3,6 +3,12 @@ import { CdpInputDispatcher } from '../ai/cdp_input';
 import type { AXNodeSnapshot } from '../ai/accessibility_tree';
 
 describe('CdpInputDispatcher', () => {
+  it.each([[NaN, 1], [1, Infinity], [-1, 5]])('rejects invalid coordinates %j before any native event', async (x, y) => {
+    const client = { Input: { dispatchMouseEvent: vi.fn() } };
+    await expect(new CdpInputDispatcher().clickAt(client, x, y)).rejects.toThrow('Invalid CSS point');
+    expect(client.Input.dispatchMouseEvent).not.toHaveBeenCalled();
+  });
+
   it('dispatches mouse move, press and release events via CDP Input domain', async () => {
     const mockClient = {
       Input: {
@@ -98,6 +104,8 @@ describe('CdpInputDispatcher', () => {
         type: 'keyDown',
         key: 'Enter',
         windowsVirtualKeyCode: 13,
+        text: '\r',
+        unmodifiedText: '\r',
       }),
     );
     expect(mockClient.Input.dispatchKeyEvent).toHaveBeenCalledWith(

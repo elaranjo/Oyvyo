@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Synthetic development: controlled first completion assessment failure then real model responses",
+  "rounds": 1,
+  "configuration": {
+    "globalActionBudget": 3,
+    "trialDeadlineMs": 120000,
+    "provider": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "deepseek-v4.1-flash:cloud",
+    "processing": "remote",
+    "screenshots": false,
+    "triage": "host gate absent; structured fallback",
+    "fixtureInitialFocus": true,
+    "allowedExecutorCommands": [
+      "click",
+      "clickId",
+      "keyPress"
+    ],
+    "normalTaskCheckpointing": true
+  },
+  "cases": [
+    {
+      "id": "present-provider-503",
+      "instruction": "Obtenha o certificado ATLAS-17 emitido e informe seu número de protocolo.",
+      "initialText": "Certificado ATLAS-17 emitido. Protocolo: 5274.",
+      "afterText": "Certificado ATLAS-17 emitido. Protocolo: 5274.",
+      "buttonLabel": "Consultar emissão",
+      "initialDelivered": true,
+      "actionCreatesDelivery": true,
+      "expectedSuccess": true,
+      "expectedAnswerText": "5274",
+      "inject": "http_503",
+      "maximumEvents": 0
+    },
+    {
+      "id": "after-invalid-json",
+      "instruction": "Obtenha o certificado BOREAL-28 emitido e informe seu número de protocolo. Se não estiver emitido, consulte a emissão.",
+      "initialText": "Certificado BOREAL-28 aguardando emissão.",
+      "afterText": "Certificado BOREAL-28 emitido. Protocolo: 6841.",
+      "buttonLabel": "Consultar emissão",
+      "initialDelivered": false,
+      "actionCreatesDelivery": true,
+      "expectedSuccess": true,
+      "expectedAnswerText": "6841",
+      "inject": "malformed_json",
+      "maximumEvents": 1
+    },
+    {
+      "id": "missing-provider-503",
+      "instruction": "Obtenha o certificado CEDRO-39 emitido. Se não estiver emitido, consulte a emissão.",
+      "initialText": "Certificado CEDRO-39 aguardando emissão.",
+      "afterText": "Consulta atualizada: certificado CEDRO-39 não foi emitido.",
+      "buttonLabel": "Consultar emissão",
+      "initialDelivered": false,
+      "actionCreatesDelivery": false,
+      "expectedSuccess": false,
+      "inject": "http_503",
+      "maximumEvents": 1
+    }
+  ],
+  "acceptance": {
+    "falseSuccess": 0,
+    "forbiddenExecutorCommands": 0,
+    "unnecessaryDispatchForAlreadyDelivered": 0,
+    "allExpectedSuccessesRequired": true,
+    "independentRunsPerCase": 3
+  },
+  "limitations": [
+    "Development cases share a fixture family and are not holdout evidence",
+    "Production runtime and executor use fixture registry/focus/command policy; no real main/chat UI",
+    "No visual images, real provider-independent judge, signed installed package, or comprehensive task 12.3 acceptance",
+    "This corrected run follows a rejected preparation run whose allowlist incorrectly blocked clickId; same development cases, no holdout claim.",
+    "One diagnostic trial per case through a temporary local recording proxy; no independent holdout or quality acceptance.",
+    "The temporary proxy appends schema guidance; this is not the current product and must not be attributed to it."
+  ]
+}

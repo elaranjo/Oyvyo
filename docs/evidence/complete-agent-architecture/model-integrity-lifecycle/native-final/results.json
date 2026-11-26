@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T05:22:52.331Z",
+  "acceptance": "not-attested",
+  "scriptSha256": "dc12cfe2fd3809cc369d035d923dc50632f35eb968fcfb0fedb1ec0eeb5dbe53",
+  "candidateSha256": "e8e195b6353b7b77c3412fea709c9e8e4fe7066cc1ad0ef6f493508952525f9f",
+  "sdkSha256": "dd5fd48f6f76953635d616d3a79d968534b4347f4b2d66aa663c65c2416bfdc8",
+  "actualInstalledShowUiHashing": true,
+  "noDownloadOrInference": true,
+  "noModelOrManifestMutationRequested": true,
+  "artifactMetadataBefore": {
+    "showui-2b-q4_k_m.gguf": {
+      "size": 1117319680,
+      "mtimeMs": 1790793177153.415
+    },
+    "mmproj-Qwen2-VL-2B-Instruct-f16.gguf": {
+      "size": 1331656160,
+      "mtimeMs": 1790793679751.5793
+    }
+  },
+  "manifestBeforeSha256": "25779a59537a7f6f1c952c5b720015e91136fc8c186fe5308162259f7dba08ef",
+  "criteria": {
+    "positiveProgressBeforeCancelOrShutdown": true,
+    "neverPublishInstalledAfterCancel": true,
+    "preserveManifestAndArtifactMetadata": true,
+    "gracefulShutdownWhileHashing": true,
+    "boundMs": 5000,
+    "boundIsNotPerformanceBaseline": true
+  },
+  "emergencyCleanup": 0,
+  "cancelObserved": {
+    "received": 1048576,
+    "total": 2448975840,
+    "file": "showui-2b-q4_k_m.gguf"
+  },
+  "cancel": {
+    "elapsedMs": 7,
+    "terminal": "partial",
+    "noInstalled": true
+  },
+  "shutdownObserved": {
+    "received": 1048576,
+    "total": 2448975840,
+    "file": "showui-2b-q4_k_m.gguf"
+  },
+  "shutdown": {
+    "gracefulExit0": true,
+    "noForcedSignal": true,
+    "noUnconfirmedDrain": true
+  },
+  "manifestAndArtifactMetadataPreserved": true,
+  "operations": [
+    "hello",
+    "model_get_download_status",
+    "model_get_download_status",
+    "model_get_download_status",
+    "model_download_cancel",
+    "model_get_download_status",
+    "shutdown",
+    "hello",
+    "model_get_download_status",
+    "model_get_download_status",
+    "model_get_download_status",
+    "shutdown"
+  ],
+  "completed": true,
+  "passed": true
+}

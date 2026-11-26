@@ -102,6 +102,36 @@ describe('Private Partition Lifecycle & Security Isolation (Group 6)', () => {
       expect(coordinator.getCurrentPartition()).toBeNull();
     });
 
+    it('waits for terminal journal release before clearing and unregistering the private session',async()=>{
+      const browserSession={clearStorageData:vi.fn(async()=>undefined)} as any,unregister=vi.fn();
+      coordinator.setSessionRegistry(()=>browserSession,unregister);const partition=coordinator.getOrCreatePrivatePartition();
+      let release!:()=>void;
+      coordinator.setBeforeSessionReleaseHandler(async(profileId,value)=>{expect(profileId).toBe('default');expect(value).toBe(partition);await new Promise<void>(resolve=>{release=resolve;});});
+      const cleanup=coordinator.teardownPrivateSession();await vi.waitFor(()=>expect(release).toBeTypeOf('function'));
+      expect(browserSession.clearStorageData).not.toHaveBeenCalled();expect(unregister).not.toHaveBeenCalled();expect(coordinator.getCurrentPartition()).toBe(partition);
+      release();await cleanup;expect(browserSession.clearStorageData).toHaveBeenCalledOnce();expect(unregister).toHaveBeenCalledOnce();
+    });
+    it('keeps the private partition blocked if journal cleanup cannot be confirmed',async()=>{
+      const browserSession={clearStorageData:vi.fn(async()=>undefined)} as any,unregister=vi.fn();
+      coordinator.setSessionRegistry(()=>browserSession,unregister);const partition=coordinator.getOrCreatePrivatePartition();
+      coordinator.setBeforeSessionReleaseHandler(async()=>{throw new Error('Controlled journal timeout');});
+      await expect(coordinator.teardownPrivateSession()).rejects.toThrow('Controlled');
+      expect(browserSession.clearStorageData).not.toHaveBeenCalled();expect(unregister).not.toHaveBeenCalled();expect(coordinator.getCurrentPartition()).toBe(partition);
+      expect(()=>coordinator.getOrCreatePrivatePartition()).toThrow();
+    });
+
+    it('shares concurrent private teardown and permits explicit retry while retaining the blocked partition',async()=>{
+      const browserSession={clearStorageData:vi.fn(async()=>undefined)} as any,closeTabs=vi.fn(async()=>true);
+      coordinator.setSessionRegistry(()=>browserSession);coordinator.setPrivateTabsCleanupHandler(closeTabs);const partition=coordinator.getOrCreatePrivatePartition();
+      let fail=true;let release!:()=>void;
+      coordinator.setBeforeSessionReleaseHandler(async()=>{await new Promise<void>(resolve=>{release=resolve;});if(fail)throw new Error('Controlled failure');});
+      const first=coordinator.teardownPrivateSession(),second=coordinator.teardownPrivateSession();expect(second).toBe(first);
+      await vi.waitFor(()=>expect(release).toBeTypeOf('function'));release();await expect(first).rejects.toThrow('Controlled');
+      expect(coordinator.getCurrentPartition()).toBe(partition);expect(()=>coordinator.getOrCreatePrivatePartition()).toThrow();
+      fail=false;coordinator.setBeforeSessionReleaseHandler(async()=>{});await coordinator.teardownPrivateSession();
+      expect(closeTabs).toHaveBeenCalledOnce();expect(browserSession.clearStorageData).toHaveBeenCalledOnce();expect(coordinator.getCurrentPartition()).toBeNull();
+    });
+
     it('detaches real session policies when the last private window closes', async () => {
       const webRequest = {
         onHeadersReceived: vi.fn(),
@@ -279,6 +309,35 @@ describe('Private Partition Lifecycle & Security Isolation (Group 6)', () => {
       expect(win.isDestroyed()).toBe(false);
       expect(prompt).not.toHaveBeenCalled();
       expect(coordinator.getActiveWindowCount()).toBe(1);
+    });
+
+    it('revokes task closure during the download choice without trapping the live window in transient mode', async () => {
+      const browserSession = { clearStorageData: vi.fn(async () => undefined) } as any;
+      let valid = true, activeDownloads = 1;
+      let choose!: (choice: 'continue') => void;
+      const task = { closeTab: vi.fn(async () => true), canCommit: () => valid, finish: vi.fn() };
+      const closeTabs = vi.fn(async () => true);
+      const prompt = vi.fn(() => new Promise<'continue'>(resolve => { choose = resolve; }));
+      coordinator.setSessionRegistry(() => browserSession);
+      coordinator.setPrivateTabsCleanupHandler(closeTabs);
+      coordinator.setTaskWindowCloseHandler(() => task);
+      coordinator.setActivePrivateDownloadsCountProvider(() => activeDownloads);
+      coordinator.setDownloadClosureHandler(prompt);
+      const partition = coordinator.getOrCreatePrivatePartition();
+      const win = coordinator.createPrivateWindow() as any;
+      win.close();
+      await vi.waitFor(() => expect(prompt).toHaveBeenCalledOnce());
+      valid = false; choose('continue');
+      await vi.waitFor(() => expect(task.finish).toHaveBeenCalledWith(false));
+      expect(closeTabs).toHaveBeenCalledWith('default', partition, `window-${win.id}`, task);
+      expect(win.isDestroyed()).toBe(false);
+      expect(coordinator.isTransientHostActive()).toBe(false);
+      expect(browserSession.clearStorageData).not.toHaveBeenCalled();
+      coordinator.setTaskWindowCloseHandler(() => undefined);
+      activeDownloads = 0;
+      win.close();
+      await vi.waitFor(() => expect(win.isDestroyed()).toBe(true));
+      expect(browserSession.clearStorageData).toHaveBeenCalledOnce();
     });
 
     it('blocks partition reuse when Electron cannot confirm private storage cleanup', async () => {

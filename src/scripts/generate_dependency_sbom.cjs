@@ -370,49 +370,9 @@ function addPackagedApplicationEvidence(target, npmData) {
   addDependency(appRef, [sidecarRef]);
 
   for (const runtimeName of ['llama', 'onnxruntime']) {
-    const runtimeRoot = path.join(binRoot, runtimeName);
-    const manifestPath = path.join(runtimeRoot, 'oyvyo-runtime-manifest.json');
-    if (!fs.existsSync(manifestPath)) throw new Error('Packaged runtime manifest is missing: ' + manifestPath);
-    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-    const targetMatches = manifest.platform === target.platform && manifest.arch === target.arch ||
-      manifest.target === target.platform + '-' + target.arch;
-    if (!targetMatches) {
-      throw new Error(runtimeName + ' manifest does not match the package target.');
+    if (fs.existsSync(path.join(binRoot, runtimeName))) {
+      throw new Error('Disabled model runtime is present in the packaged candidate: ' + runtimeName);
     }
-    const expectedFiles = Object.keys(manifest.files ?? {}).sort();
-    if (!expectedFiles.length) throw new Error(runtimeName + ' manifest contains no file inventory.');
-    const actualFiles = findFiles(runtimeRoot)
-      .map((file) => file.relativePath)
-      .filter((relative) => relative !== 'oyvyo-runtime-manifest.json')
-      .sort();
-    if (JSON.stringify(expectedFiles) !== JSON.stringify(actualFiles)) {
-      throw new Error(runtimeName + ' extraResources do not match the runtime manifest inventory.');
-    }
-    for (const relative of expectedFiles) {
-      const filePath = path.join(runtimeRoot, ...relative.split('/'));
-      const bytes = fs.readFileSync(filePath);
-      const expected = manifest.files[relative];
-      const digest = sha256(bytes);
-      if (bytes.length !== expected.sizeBytes || digest !== expected.sha256) {
-        throw new Error(runtimeName + ' packaged extraResource failed integrity verification: ' + relative);
-      }
-      const ref = 'pkg:generic/' + runtimeName + '/' + purlName(relative) + '@' +
-        encodeURIComponent(manifest.version ?? manifest.release) +
-        '?platform=' + target.platform + '&arch=' + target.arch;
-      component(ref, runtimeName + ': ' + relative, manifest.version ?? manifest.release, 'file', [
-        ['platform', target.platform],
-        ['architecture', target.arch],
-        ['extraResourcePath', path.relative(root, filePath)],
-      ], [{ alg: 'SHA-256', content: digest }]);
-      addDependency(appRef, [ref]);
-    }
-    const manifestBytes = fs.readFileSync(manifestPath);
-    const manifestRef = 'pkg:generic/' + runtimeName + '-runtime-manifest@1?platform=' +
-      target.platform + '&arch=' + target.arch;
-    component(manifestRef, runtimeName + ' runtime manifest', '1', 'data', [
-      ['path', path.relative(root, manifestPath)],
-    ], [{ alg: 'SHA-256', content: sha256(manifestBytes) }]);
-    addDependency(appRef, [manifestRef]);
   }
 
   return { appRef, resources, archivePath, directRuntime };

@@ -4,13 +4,16 @@ use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-const SCHEMA_VERSION: i64 = 3;
+const SCHEMA_VERSION: i64 = 4;
 
 pub struct SessionStorage {
     connection: Connection,
 }
 
 impl SessionStorage {
+    pub fn database_path(&self) -> Option<&str> {
+        self.connection.path().filter(|path| !path.is_empty())
+    }
     pub fn from_env() -> Result<Self, String> {
         let root = std::env::var_os("OYVYO_USER_DATA_DIR")
             .map(PathBuf::from)
@@ -77,7 +80,8 @@ impl SessionStorage {
             .unchecked_transaction()
             .map_err(|_| "profile database migration could not begin".to_string())?;
         tx.execute_batch(
-            "CREATE TABLE IF NOT EXISTS session_snapshots (
+            "CREATE TABLE IF NOT EXISTS retired_agent_profiles (profile_id TEXT PRIMARY KEY NOT NULL);
+            CREATE TABLE IF NOT EXISTS session_snapshots (
                 profile_id TEXT PRIMARY KEY NOT NULL,
                 schema_version INTEGER NOT NULL CHECK(schema_version > 0),
                 updated_at INTEGER NOT NULL,
@@ -114,6 +118,12 @@ impl SessionStorage {
             );",
         )
         .map_err(|_| "profile database schema migration failed".to_string())?;
+        for table in ["session_snapshots", "recently_closed", "browsing_history"] {
+            for operation in ["INSERT", "UPDATE"] {
+                tx.execute_batch(&format!("CREATE TRIGGER IF NOT EXISTS {table}_retired_{operation} BEFORE {operation} ON {table} WHEN EXISTS(SELECT 1 FROM retired_agent_profiles WHERE profile_id=NEW.profile_id) BEGIN SELECT RAISE(ABORT, 'profile retired'); END;"))
+                    .map_err(|_| "profile revocation guard migration failed".to_string())?;
+            }
+        }
         tx.pragma_update(None, "user_version", SCHEMA_VERSION)
             .map_err(|_| "profile database schema version could not be written".to_string())?;
         tx.commit()
@@ -296,8 +306,63 @@ impl SessionStorage {
             .map_err(|_| "legacy checklist migration could not commit".to_string())
     }
 
+    pub fn ensure_profile_available(&self, profile_id: &str) -> Result<(), String> {
+        let retired: bool = self
+            .connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM retired_agent_profiles WHERE profile_id=?1)",
+                [profile_id],
+                |r| r.get(0),
+            )
+            .map_err(|_| "profile revocation state unavailable".to_string())?;
+        if retired {
+            return Err("profile storage retired".into());
+        }
+        Ok(())
+    }
+
+    /// Exact-profile deletion only. Unattributed legacy imports/backups are not
+    /// guessed to belong to this profile and are deliberately preserved.
+    pub fn retire_profile(&mut self, profile_id: &str) -> Result<(), String> {
+        validate_scope(profile_id, "session")?;
+        let tx = self
+            .connection
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(|_| "profile retirement transaction unavailable".to_string())?;
+        tx.execute(
+            "INSERT OR IGNORE INTO retired_agent_profiles(profile_id) VALUES (?1)",
+            [profile_id],
+        )
+        .map_err(|_| "profile retirement revocation failed".to_string())?;
+        for table in [
+            "session_snapshots",
+            "recently_closed",
+            "browsing_history",
+            "session_checkpoints",
+            "verified_agent_experiences",
+        ] {
+            let exists: bool = tx
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?1)",
+                    [table],
+                    |r| r.get(0),
+                )
+                .map_err(|_| "profile retirement schema unavailable".to_string())?;
+            if exists {
+                tx.execute(
+                    &format!("DELETE FROM {table} WHERE profile_id=?1"),
+                    [profile_id],
+                )
+                .map_err(|_| "profile retirement deletion failed".to_string())?;
+            }
+        }
+        tx.commit()
+            .map_err(|_| "profile retirement commit failed".to_string())
+    }
+
     pub fn read(&self, profile_id: &str, kind: &str) -> Result<Option<(i64, Value)>, String> {
         validate_scope(profile_id, kind)?;
+        self.ensure_profile_available(profile_id)?;
         let table = table_for(kind);
         let sql = format!("SELECT schema_version, data_json FROM {table} WHERE profile_id = ?1");
         let row: Option<(i64, String)> = self
@@ -323,6 +388,7 @@ impl SessionStorage {
         data: &Value,
     ) -> Result<(), String> {
         validate_scope(profile_id, kind)?;
+        self.ensure_profile_available(profile_id)?;
         if schema_version <= 0 {
             return Err("profile data schema version must be positive".into());
         }
@@ -383,6 +449,109 @@ fn now_ms() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retirement_deletes_only_exact_profile_and_blocks_old_l2_and_profile_handles() {
+        let path = std::env::temp_dir().join(format!(
+            "oyvyo-retire-storage-{}-{}.sqlite3",
+            std::process::id(),
+            now_ms()
+        ));
+        let mut one = SessionStorage::open(&path).unwrap();
+        let mut other = SessionStorage::open(&path).unwrap();
+        let l2 = oyvyo_core::memory::SessionMemoryL2::open(path.to_str().unwrap()).unwrap();
+        for profile in ["profile-a", "profile-b", "legacy"] {
+            for kind in ["session", "recently_closed", "history"] {
+                one.write(profile, kind, 1, &serde_json::json!({"preserve":profile}))
+                    .unwrap();
+            }
+            l2.save_checkpoint(
+                profile,
+                "session",
+                "https://example.test",
+                "public",
+                "summary",
+            )
+            .unwrap();
+            one.connection.execute("INSERT INTO verified_agent_experiences(profile_id,objective_tokens,domain_hint,action_outcomes,evidence_sha256,source,confirmed) VALUES (?1,'[]','public','[]','fixture','fixture',1)",[profile]).unwrap();
+        }
+        one.retire_profile("profile-a").unwrap();
+        one.retire_profile("profile-a").unwrap();
+        assert!(other.read("profile-a", "session").is_err());
+        assert!(other
+            .write("profile-a", "session", 1, &serde_json::json!({}))
+            .is_err());
+        assert!(l2
+            .save_checkpoint(
+                "profile-a",
+                "late",
+                "https://example.test",
+                "public",
+                "summary"
+            )
+            .is_err());
+        assert!(l2
+            .get_checkpoints("profile-a", "session")
+            .unwrap()
+            .is_empty());
+        let remaining: i64 = one
+            .connection
+            .query_row(
+                "SELECT count(*) FROM verified_agent_experiences WHERE profile_id='profile-a'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(remaining, 0);
+        assert!(other.connection.execute("INSERT INTO verified_agent_experiences(profile_id,objective_tokens,domain_hint,action_outcomes,evidence_sha256,source,confirmed) VALUES ('profile-a','[]','public','[]','fixture','fixture',1)",[]).is_err());
+        let preserved:i64=one.connection.query_row("SELECT count(*) FROM verified_agent_experiences WHERE profile_id IN ('profile-b','legacy')",[],|r|r.get(0)).unwrap();
+        assert_eq!(preserved, 2);
+        for profile in ["profile-b", "legacy"] {
+            assert!(other.read(profile, "session").unwrap().is_some());
+            assert_eq!(l2.get_checkpoints(profile, "session").unwrap().len(), 1);
+        }
+        drop(one);
+        drop(other);
+        drop(l2);
+        let fresh = SessionStorage::open(&path).unwrap();
+        assert!(fresh.ensure_profile_available("profile-a").is_err());
+        let fresh_l2 = oyvyo_core::memory::SessionMemoryL2::open(path.to_str().unwrap()).unwrap();
+        assert!(fresh_l2
+            .save_checkpoint(
+                "profile-a",
+                "late",
+                "https://example.test",
+                "public",
+                "summary"
+            )
+            .is_err());
+        drop(fresh);
+        drop(fresh_l2);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn retirement_failure_rolls_back_rows_and_tombstone_and_v3_migration_preserves_data() {
+        let mut storage = SessionStorage::open(Path::new(":memory:")).unwrap();
+        storage
+            .write("profile-a", "session", 1, &serde_json::json!({"keep":true}))
+            .unwrap();
+        storage
+            .connection
+            .execute_batch("DROP TABLE retired_agent_profiles; PRAGMA user_version=3;")
+            .unwrap();
+        storage.migrate().unwrap();
+        assert!(storage.read("profile-a", "session").unwrap().is_some());
+        storage.connection.execute_batch("CREATE TRIGGER block_delete BEFORE DELETE ON session_snapshots BEGIN SELECT RAISE(ABORT, 'fixture error'); END;").unwrap();
+        assert!(storage.retire_profile("profile-a").is_err());
+        assert!(storage.ensure_profile_available("profile-a").is_ok());
+        assert!(storage.read("profile-a", "session").unwrap().is_some());
+        storage
+            .connection
+            .execute_batch("DROP TRIGGER block_delete")
+            .unwrap();
+        storage.retire_profile("profile-a").unwrap();
+    }
 
     #[test]
     fn sqlite_storage_is_versioned_transactional_and_profile_scoped() {

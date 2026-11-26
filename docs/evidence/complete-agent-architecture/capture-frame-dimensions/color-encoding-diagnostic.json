@@ -1,0 +1,196 @@
+{
+  "pngDecoderFixture": "Independent standard-library PNG unfilter/IDAT decoder; raw encoded values, without ICC conversion.",
+  "images": [
+    {
+      "name": "docs/evidence/complete-agent-architecture/capture-frame-dimensions/native-debug/cancel-fresh.png",
+      "width": 320,
+      "height": 220,
+      "depth": 8,
+      "color": 2,
+      "chunks": [
+        [
+          "IHDR",
+          13
+        ],
+        [
+          "iCCP",
+          278
+        ],
+        [
+          "IDAT",
+          4096
+        ],
+        [
+          "IDAT",
+          4096
+        ],
+        [
+          "IDAT",
+          1525
+        ],
+        [
+          "IDAT",
+          6
+        ],
+        [
+          "IEND",
+          0
+        ]
+      ],
+      "pixels": [
+        [
+          92,
+          251,
+          0
+        ],
+        [
+          237,
+          45,
+          255
+        ],
+        [
+          56,
+          56,
+          56
+        ]
+      ]
+    },
+    {
+      "name": "docs/evidence/complete-agent-architecture/capture-frame-dimensions/native-debug/presentation-visible.png",
+      "width": 640,
+      "height": 440,
+      "depth": 8,
+      "color": 2,
+      "chunks": [
+        [
+          "IHDR",
+          13
+        ],
+        [
+          "iCCP",
+          278
+        ],
+        [
+          "IDAT",
+          4096
+        ],
+        [
+          "IDAT",
+          4096
+        ],
+        [
+          "IDAT",
+          4096
+        ],
+        [
+          "IDAT",
+          4096
+        ],
+        [
+          "IDAT",
+          4096
+        ],
+        [
+          "IDAT",
+          246
+        ],
+        [
+          "IDAT",
+          6
+        ],
+        [
+          "IEND",
+          0
+        ]
+      ],
+      "pixels": [
+        [
+          92,
+          251,
+          0
+        ],
+        [
+          237,
+          45,
+          255
+        ],
+        [
+          56,
+          56,
+          56
+        ]
+      ]
+    }
+  ],
+  "nativeImageColorDiagnostic": {
+    "original": [
+      [
+        27,
+        255,
+        1,
+        255
+      ],
+      [
+        254,
+        0,
+        255,
+        255
+      ],
+      [
+        64,
+        64,
+        64,
+        255
+      ]
+    ],
+    "resized": [
+      [
+        27,
+        255,
+        1,
+        255
+      ],
+      [
+        254,
+        0,
+        255,
+        255
+      ],
+      [
+        64,
+        64,
+        64,
+        255
+      ]
+    ],
+    "encodedReload": [
+      [
+        27,
+        255,
+        1,
+        255
+      ],
+      [
+        254,
+        0,
+        255,
+        255
+      ],
+      [
+        64,
+        64,
+        64,
+        255
+      ]
+    ],
+    "canvasSource": [
+      0,
+      255,
+      0,
+      255
+    ]
+  },
+  "conclusion": "Deviation already exists in direct native capture, not introduced by BrowserManager or frame-bound check. ICC is present; cause not established. Original color assertion remains failed with unchanged tolerance.",
+  "srgbSwitchExperiment": "Adding force-color-profile=srgb to fixture did not change the observed values and was removed.",
+  "acceptance": "not-attested"
+}

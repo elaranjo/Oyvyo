@@ -1,0 +1,81 @@
+{
+  "proof": "native-sdk-contract-roundtrip",
+  "operations": {
+    "agent_start": [
+      "agent_started",
+      "agent_rejected"
+    ],
+    "agent_get_state": [
+      "agent_state"
+    ],
+    "agent_reconcile_planning_request": [
+      "agent_planning_reconciled"
+    ],
+    "agent_set_strategy": [
+      "agent_strategy_accepted"
+    ],
+    "agent_pause": [
+      "agent_action_result_accepted"
+    ],
+    "agent_intervention": [
+      "agent_action_result_accepted"
+    ],
+    "agent_update_objective": [
+      "agent_objective_updated"
+    ],
+    "agent_observe": [
+      "agent_observed"
+    ],
+    "agent_next_action": [
+      "agent_action",
+      "agent_suspended",
+      "agent_help_required"
+    ],
+    "agent_permission_resolve": [
+      "agent_permission_resolved"
+    ],
+    "agent_action_result": [
+      "agent_action_result_accepted"
+    ],
+    "agent_effect_assessment": [
+      "agent_effect_assessment_accepted",
+      "agent_rejected"
+    ],
+    "agent_completion_assessment": [
+      "agent_completion_assessed"
+    ],
+    "agent_resume": [
+      "agent_resumed"
+    ],
+    "agent_discard_action": [
+      "agent_action_discarded"
+    ],
+    "agent_cancel": [
+      "agent_action_result_accepted"
+    ],
+    "agent_request_help": [
+      "agent_help_required"
+    ]
+  },
+  "plannerCalls": 4,
+  "capabilityProvider": "embedded",
+  "execution": "synthetic receipts; no browser executor",
+  "qualityAcceptance": "not-attested",
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T23:58:18.120567+00:00",
+  "sourceSha256": {
+    "src/scripts/verify_agent_contract_roundtrip.cjs": "a4560a180436edd4fad98065d76aeec45800f6e24f333707a2dd94d2fe85ed27",
+    "src/core/rust_sidecar_client.ts": "edeac4dda63b609d4289ce8ff94c5944102fa4cfcfeb88a95d69f9b0c1cab5c0",
+    "src/core/browser_task_runtime.ts": "b99b8a45df5de85ab19f2be95fbfa583da578de46a8b0dc0515533a802c463bd",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "6381bba89fd9965603e06b4a2fbd6432034de6c7a2be00459468c58383ae8a84",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "2ce576264296b472c9802ba45d652ec7b564be33e8804fa8c2a0c09663084327",
+    "crates/oyvyo-core/src/types.rs": "33298de09cf7402c68495b80065da8f0ca86117a2939ea66ecaca230f33f79eb",
+    "openspec/changes/complete-agent-architecture/contracts-closure-review.md": "1c7dfd8b1b98db997079c04faaf7ee545e02889b61ea69732877a78365ba5ce7"
+  },
+  "compiledSdkSha256": "b53b8a6a89d6767e26974d644b0de00cb8f24166425703e33de1996fbab8baed",
+  "sidecarSha256": "4b22741cd09a110a6928e204404560c36017df2a7497da4a8c2a794d8ef95b95",
+  "logPath": "/tmp/agent-contract-roundtrip-native.log",
+  "logSha256": "eb0411a755f3a82d7f93bc5d0751558b4429b3ead51453992b642b8bc258ebb6",
+  "logPersistence": "session-local",
+  "scope": "Native protocol and SDK acceptance only; synthetic planner/observations/operation receipts; no browser executor or external provider."
+}

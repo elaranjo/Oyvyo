@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "valid": [
+    {
+      "tool": "tab_create",
+      "url": "https://example.test/"
+    },
+    {
+      "tool": "tab_activate",
+      "tab_id": "tab"
+    },
+    {
+      "tool": "tab_close",
+      "tab_id": "tab"
+    },
+    {
+      "tool": "find",
+      "text": "Public receipt",
+      "match_case": false
+    },
+    {
+      "tool": "find_next",
+      "forward": true
+    },
+    {
+      "tool": "find_stop",
+      "keep_selection": false
+    },
+    {
+      "tool": "zoom_get"
+    },
+    {
+      "tool": "zoom_set",
+      "factor": 1.25
+    },
+    {
+      "tool": "zoom_reset"
+    },
+    {
+      "tool": "save_page",
+      "format": "html_complete"
+    },
+    {
+      "tool": "save_pdf",
+      "landscape": false,
+      "print_background": true
+    },
+    {
+      "tool": "copy_url"
+    },
+    {
+      "tool": "share_page"
+    }
+  ],
+  "invalid": [
+    {
+      "tool": "save_pdf",
+      "landscape": false,
+      "print_background": true,
+      "file_path": "/tmp/private"
+    },
+    {
+      "tool": "share_page",
+      "url": "https://foreign.test"
+    },
+    {
+      "tool": "copy_url",
+      "approved": true
+    },
+    {
+      "tool": "find",
+      "text": "Public",
+      "match_case": false,
+      "sender_id": 1
+    },
+    {
+      "tool": "execute_javascript",
+      "code": "alert(1)"
+    },
+    {
+      "tool": "tab_create",
+      "url": "file:///private"
+    },
+    {
+      "tool": "tab_create",
+      "url": "https://user:private@example.test"
+    },
+    {
+      "tool": "zoom_set",
+      "factor": 5.01
+    },
+    {
+      "tool": "save_page",
+      "format": "HTMLComplete"
+    },
+    {
+      "tool": "find_next",
+      "forward": "true"
+    }
+  ],
+  "policy": [
+    {
+      "risk": "mutating",
+      "permission": "ask"
+    },
+    {
+      "risk": "mutating",
+      "permission": "ask"
+    },
+    {
+      "risk": "mutating",
+      "permission": "ask"
+    },
+    {
+      "risk": "read",
+      "permission": "allow"
+    },
+    {
+      "risk": "read",
+      "permission": "allow"
+    },
+    {
+      "risk": "read",
+      "permission": "allow"
+    },
+    {
+      "risk": "read",
+      "permission": "allow"
+    },
+    {
+      "risk": "reversible",
+      "permission": "allow"
+    },
+    {
+      "risk": "reversible",
+      "permission": "allow"
+    },
+    {
+      "risk": "sensitive",
+      "permission": "ask"
+    },
+    {
+      "risk": "sensitive",
+      "permission": "ask"
+    },
+    {
+      "risk": "sensitive",
+      "permission": "ask"
+    },
+    {
+      "risk": "sensitive",
+      "permission": "ask"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 {
+  "chat.task.suspended": "A tarefa está suspensa. O contexto e o orçamento acumulado foram preservados nesta sessão.",
   "app.title": "Oyvyo — Navegador Web com IA",
   "ui.bundle_missing.title": "Bundle da UI do Oyvyo ausente",
   "ui.bundle_missing.hint": "Execute: npm run build:ui",
@@ -63,5 +64,10 @@
   "embedded.models_not_initialized": "[EmbeddedModels] Modelos não inicializados",
   "ui.root_container_missing": "Container raiz #abytu-root não encontrado",
   "error.provider_not_configured": "Provedor \"{provider}\" não configurado. Adicione a chave de API nas Configurações.",
-  "error.model_not_selected": "Nenhum modelo selecionado para o provider \"{provider}\". Abra as Configurações e escolha um modelo."
+  "error.model_not_selected": "Nenhum modelo selecionado para o provider \"{provider}\". Abra as Configurações e escolha um modelo.",
+  "chat.interaction.task_tab_inactive": "Aguardando a aba da tarefa ficar ativa. Volte a ela para continuar.",
+  "chat.interaction.native_input_active": "Aguardando você terminar de interagir com a página.",
+  "chat.interaction.rechecking": "Reavaliando a página antes de continuar.",
+  "chat.task.suspended.actionBudget": "A tarefa foi suspensa no limite global de ações ({count}). O checkpoint permanece disponível nesta sessão; envie “continuar” para retomar do mesmo objetivo e orçamento acumulado.",
+  "chat.task.suspended.planningBudget": "A tarefa foi suspensa no limite acumulado de planejamento e revisão. O checkpoint permanece disponível nesta sessão; uma retomada explícita pode ampliar o limite, preservando o objetivo, o histórico e o orçamento já consumido."
 }

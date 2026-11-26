@@ -1,0 +1,37 @@
+--- before/crates/oyvyo-agent-sidecar/src/main.rs
++++ crates/oyvyo-agent-sidecar/src/main.rs
+@@ -1,3 +1,4 @@
++mod typed_expectation_host;
+ mod planning_activity;
+ mod effect_expectation;
+ mod worker_process;
+--- before/crates/oyvyo-core/src/action_destination.rs
++++ crates/oyvyo-core/src/action_destination.rs
+@@ -73,6 +73,12 @@
+         current = next.into_owned();
+     }
+     DestinationPrivacy::Opaque
++}
++
++/// Shared refusal policy for a public observable literal. This is not a
++/// private-value registry or permission grant; callers still bind host privacy.
++pub fn public_observable_literal(raw: &str) -> bool {
++    !private_value(raw) && destination_privacy(raw) == DestinationPrivacy::Public
+ }
+ 
+ pub struct AgentKeySpec {
+@@ -736,3 +742,14 @@
+         }
+     }
+ }
++
++#[cfg(test)]
++mod observable_literal_tests {
++    #[test]
++    fn shares_credential_and_multilayer_marker_refusals_without_execution_authority() {
++        for value in ["password=synthetic", "password%3Dsynthetic", "[redacted]", "%255Bredacted%255D", "[private-input:v1:untrusted]"] {
++            assert!(!super::public_observable_literal(value));
++        }
++        assert!(super::public_observable_literal("A public future result"));
++    }
++}

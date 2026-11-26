@@ -1,0 +1,26 @@
+{
+  "verifiedAt": "2026-11-04T15:55:41.124270+00:00",
+  "sources": [
+    {
+      "url": "https://cli.github.com/manual/gh_attestation_verify",
+      "facts": [
+        "repository, signer workflow, signer digest, source digest, issuer and predicate constraints",
+        "verification delegates cryptographic validation to gh; workflow fields alone are not truth"
+      ]
+    },
+    {
+      "url": "https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations",
+      "facts": [
+        "actions/attest@v4 subject-path",
+        "contents:read, id-token:write and attestations:write for emission"
+      ]
+    },
+    {
+      "url": "https://raw.githubusercontent.com/sigstore/fulcio/main/config/identity/config.yaml",
+      "facts": [
+        "build-signer-digest maps job_workflow_sha, source-repository-digest maps sha"
+      ]
+    }
+  ],
+  "noGitHubActionsExecutionOrAttestationIssued": true
+}

@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "scope": "macos-arm64-sdk-showui-component",
+  "baselineSealSha256": "6b611698c7cfdde13c58c4443f24224734d473c06b69cb37ffdaef35fd8bb98d",
+  "method": "p95+max(20%p95,3populationStddev,instrumentFloor); fixed before candidate comparison; provisional small-sample local guard",
+  "dimensions": {
+    "cold-worker.elapsedMs": {
+      "p50": 16005.728502649754,
+      "p95": 18250.657294649754,
+      "max": 18250.657294649754
+    },
+    "cold-worker.observedRssPeakMiB": {
+      "p50": 3554.9625,
+      "p95": 3614.85,
+      "max": 3614.85
+    },
+    "cold-worker.observedWorkerRssPeakMiB": {
+      "p50": 3234.95625,
+      "p95": 3345.31875,
+      "max": 3345.31875
+    },
+    "cold-worker.statusMs": {
+      "p50": 200.15770899999916,
+      "p95": 200.25633300000118,
+      "max": 228.06633299999885
+    },
+    "warm-worker.elapsedMs": {
+      "p50": 156.20145000000338,
+      "p95": 179.40975000000034,
+      "max": 179.40975000000034
+    },
+    "warm-worker.observedRssPeakMiB": {
+      "p50": 3325.2,
+      "p95": 3406.2375,
+      "max": 3406.2375
+    },
+    "warm-worker.observedWorkerRssPeakMiB": {
+      "p50": 3230.49375,
+      "p95": 3338.85,
+      "max": 3338.85
+    },
+    "warm-worker.statusMs": {
+      "p50": 200.1738750000004,
+      "p95": 223.4133750000001,
+      "max": 223.4133750000001
+    },
+    "warm-worker.cpuPercent": {
+      "p50": 62.94400933669546,
+      "p95": 72.76187121752723,
+      "max": 72.76187121752723
+    },
+    "release.elapsedMs": {
+      "p50": 230.52995900000315,
+      "p95": 234.75695899999846,
+      "max": 234.75695899999846
+    }
+  },
+  "releaseAcceptance": false
+}

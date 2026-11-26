@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "operator": "Codex via mcp__cua_repl",
+  "applicationBundle": "com.github.Electron",
+  "scope": "Isolated synthetic fixture, actual macOS native sheet, no user browser tabs or files modified",
+  "observedText": "Esta página pediu confirmação antes de fechar. Se fechar agora, alterações não salvas podem ser perdidas.",
+  "observedButtons": [
+    "Fechar aba",
+    "Ficar na página"
+  ],
+  "actions": [
+    {
+      "scenario": "uncertain",
+      "action": "click observed Ficar na página button",
+      "nativeDecisionMs": 13044
+    },
+    {
+      "scenario": "normal",
+      "action": "click observed Fechar aba button after deliberate hold",
+      "deliberateHoldMs": 12000,
+      "nativeDecisionMs": 18778
+    }
+  ],
+  "nativeScreenshotObservedInToolConversation": true,
+  "nativeScreenshotFilePersisted": false,
+  "scriptedDialogChoiceUsed": false,
+  "dialogImplementationReplaced": false,
+  "authoritativeOutcome": "flow.json and flow.log",
+  "fixtureCleanupConfirmedElectronNotRunning": true,
+  "limitations": [
+    "Native sheet interaction was performed through CUA; screenshot is in the tool conversation, not a binary artifact here.",
+    "Harness models/agent approval/delivery are fixtures; no real model, installed package or full main terminal shutdown acceptance."
+  ],
+  "acceptance": "not-attested"
+}

@@ -1,0 +1,26 @@
+{
+  "createdAt": "2026-11-06T12:22:53.973752+00:00",
+  "scope": "partial bounded typed control facts for internal planner",
+  "progress": {
+    "completed": 33,
+    "total": 55
+  },
+  "acceptance": "not-attested",
+  "rust": {
+    "sidecarPassed": 543,
+    "ignored": 10,
+    "corePassed": 140
+  },
+  "audit": "passed",
+  "openSpecStrict": "passed",
+  "gitDiffCheck": "passed",
+  "sourceSha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "ff1c7640eafd47b663a71004dbf7842a716ed9ada69aaeb50c1d8ed3f83584d1",
+    "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "f2d99cb061a6834f1e7226b5d62714691d8044f0d7a07d247da54da2fa01c309",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "aa7c737ca8fd79d3a4d66a9d4aae45eb43538ac0bc555b277780171363cbf1be"
+  },
+  "limitations": [
+    "Fixtures only; no real-model, browser, release or public capability proof.",
+    "Recovery, native resources, private references and SDK/runtime integration remain open."
+  ]
+}

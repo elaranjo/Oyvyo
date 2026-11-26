@@ -75,7 +75,7 @@ export class RustLayaDecisionClient implements DecisionClient {
     if (this.state !== 'ready') throw new Error(`Laya is ${this.state}`);
     const sidecar = this.getSidecar();
     if (!sidecar) throw new Error('Rust sidecar is not running');
-    const result = await sidecar.decideWithLaya(request.state, request.questions as Record<string, unknown>);
+    const result = await sidecar.decideWithLaya(request.state, request.questions as Record<string, unknown>, request.signal ? { signal: request.signal } : undefined);
     if (request.signal?.aborted) throw new Error('Laya decision was cancelled');
     const answers = Object.fromEntries(Object.entries(result.answers ?? {}).map(([key, answer]: [string, any]) => {
       const publicAnswer = { ...answer };

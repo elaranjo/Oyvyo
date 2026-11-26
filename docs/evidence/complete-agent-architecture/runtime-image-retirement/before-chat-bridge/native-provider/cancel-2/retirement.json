@@ -1,0 +1,99 @@
+{
+  "captureBackend": "native-provider",
+  "nativeOwnedControl": {
+    "trackedImages": 1,
+    "trackedBuffers": 1,
+    "liveImages": 1,
+    "liveBuffers": 1
+  },
+  "schemaVersion": 1,
+  "mode": "cancel",
+  "childFunctionalPassed": true,
+  "frozenInputsUnchanged": true,
+  "images": [
+    {
+      "name": "capture-2.png",
+      "imageSha256": "c1540a66ecea30f3b8953d82cce9a2faa37ee8c4e069e75e4e2ec4ba788c5916",
+      "prefixSha256": "64a84158c9aaa9e099badc266b0967541c98e714b93ad60b4cf681bf38695e5a",
+      "prefixCharacters": 1024
+    },
+    {
+      "name": "capture-3.png",
+      "imageSha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842",
+      "prefixSha256": "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f",
+      "prefixCharacters": 1024
+    }
+  ],
+  "snapshots": [
+    {
+      "name": "native-buffer-owned-positive",
+      "path": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-runtime-image-parent-ibbsjx0j/heaps/native-buffer-owned-positive.heapsnapshot",
+      "bytes": 48835260,
+      "sha256": "c56f7c73c79d1102a71efc443b0d028bbc25990512eff3d4ac7898beb352ca24",
+      "nativeWrappers": {
+        "trackedImages": 1,
+        "trackedBuffers": 1,
+        "liveImages": 1,
+        "liveBuffers": 1
+      },
+      "matchingStringsByPrefixSha256": {
+        "64a84158c9aaa9e099badc266b0967541c98e714b93ad60b4cf681bf38695e5a": 0,
+        "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f": 0
+      }
+    },
+    {
+      "name": "caller-owned-positive",
+      "path": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-runtime-image-parent-ibbsjx0j/heaps/caller-owned-positive.heapsnapshot",
+      "bytes": 48835404,
+      "sha256": "c219604a7e32117fe5bd152cafc0873ac769c27474867c3d4733889a3516222f",
+      "nativeWrappers": {
+        "trackedImages": 1,
+        "trackedBuffers": 1,
+        "liveImages": 0,
+        "liveBuffers": 0
+      },
+      "matchingStringsByPrefixSha256": {
+        "64a84158c9aaa9e099badc266b0967541c98e714b93ad60b4cf681bf38695e5a": 1,
+        "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f": 0
+      }
+    },
+    {
+      "name": "after-task",
+      "path": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-runtime-image-parent-ibbsjx0j/heaps/after-task.heapsnapshot",
+      "bytes": 49262651,
+      "sha256": "f4f3e27ef67aab93e759745928848020bfde772c7c8c6f45e6ed95d3908080d1",
+      "nativeWrappers": {
+        "trackedImages": 2,
+        "trackedBuffers": 2,
+        "liveImages": 0,
+        "liveBuffers": 0
+      },
+      "matchingStringsByPrefixSha256": {
+        "64a84158c9aaa9e099badc266b0967541c98e714b93ad60b4cf681bf38695e5a": 0,
+        "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f": 0
+      }
+    },
+    {
+      "name": "after-teardown",
+      "path": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-runtime-image-parent-ibbsjx0j/heaps/after-teardown.heapsnapshot",
+      "bytes": 49281845,
+      "sha256": "addc34d0da1cd6b8f38531a594909d6ca7b844c591d0106381655226415b6da3",
+      "nativeWrappers": {
+        "trackedImages": 2,
+        "trackedBuffers": 2,
+        "liveImages": 0,
+        "liveBuffers": 0
+      },
+      "matchingStringsByPrefixSha256": {
+        "64a84158c9aaa9e099badc266b0967541c98e714b93ad60b4cf681bf38695e5a": 0,
+        "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f": 0
+      }
+    }
+  ],
+  "positiveControlDetected": true,
+  "allRetiredPrefixesAbsent": true,
+  "rawHeapsRetained": false,
+  "persistentMatchingFiles": [],
+  "passed": true,
+  "temporaryParentRemovedAfterNativeExit": true
+}

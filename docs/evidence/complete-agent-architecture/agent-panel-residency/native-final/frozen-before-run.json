@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T04:28:12.418Z",
+  "acceptance": "not-attested",
+  "scriptSha256": "2a3b82f88e5b13482d15f04f47eb0a35c737658e975377ae7afe669963bed6f9",
+  "candidateSha256": "39c7093767823219f26d50a1f94c5556d9793f64118f69ae340e5da0a26f035a",
+  "actualElectronPreloadIpcRegistryModelManagerAndQwen": true,
+  "syntheticShellAndExtensionWiring": true,
+  "actualFullMainOrRenderedProductUi": false,
+  "noQualityOrResourceBaselineClaim": true,
+  "compiledSha256": {
+    "dist/main/agent_panel_residency.js": "ca9faa4974b0e1d76f3664baafd53d280a703f76ff376514d3ccbb62dc558e01",
+    "dist/main/ipc.js": "4f60b50e5a24f29ab07b86cc9b57d14a1f186c23307b954af8365c18ffb6900a",
+    "dist/main/chat.js": "43d50b58b748a8596c068035ec73e38951f5ee90d6e8ead238c2ca2e0e81732a",
+    "dist/ai/embedded_models.js": "c61c0d0d5f417bb31a5892cb6a34e926d18617666d792fc200a8f201f2fde046",
+    "dist/preload.js": "9725f15d2a05bdd5ae662e84ecd2adb79667da5457ff2b866f952fb6876a53ea",
+    "dist/core/rust_sidecar_client.js": "b04b51a39d038dd0ef4176c371e330be553ba0645f48f38149dc4be49d89b2ee"
+  },
+  "criteria": [
+    "closing one of normal/private windows preserves the other and actual Qwen without reload",
+    "unregistered or malformed IPC cannot close another panel",
+    "main frame navigation retires its owner",
+    "real renderer crash retires only its owner",
+    "physical last window destruction closes aggregate residence"
+  ]
+}

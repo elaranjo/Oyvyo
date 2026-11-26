@@ -1,0 +1,31 @@
+# Despacho nativo de uso único e serviços reais — 8.2 parcial
+
+## Admissão imediatamente anterior ao efeito
+
+A capacidade `agent.native-tool-dispatch.v1` acrescenta agent_begin_native_tool, a19ª operação com ACK em protocol.v2. O pedido fechado contém contexto do host, action_id e digest do comando; não carrega aprovação forjada, remetente IPC ou comando substituto. O produtor confere Executing, autorização vigente, tarefa não cancelada, pending_action nativa, geração atual, escopo completo, disponibilidade/abas reafirmadas pelo host e comando exato. Deny atual continua prioritário.
+
+A admissão consome uma flag na pending_action existente, sem criar outro controlador ou outra fila. Duas solicitações concorrentes não podem admitir o mesmo despacho. Recibo nativo v2 exige essa admissão e continua precisando reproduzir a ação autorizada; admitir não consome o recibo, confirma efeito ou libera planejamento dependente. Pedido inválido/cancelado antes da admissão não consome a flag. Novas propostas reiniciam a flag para seu próprio action_id; cancelamento/descarte/resultado encerram o uso do anterior. Essa proteção é em memória; o journal de7.3/7.4 deve registrar estágios de despacho/resultado incerto antes de alegar retomada durável.
+
+O SDK negocia o contrato, valida escopo/digest/ação/dispatch_authorized:true e ACK antes de promover metadados/eventos. Respostas obsoletas/adulteradas, familiares incompatíveis e capacidade ausente são recusadas. Abort/timeout enviam cancelamento de request; admissão em fila ainda cancelada é recusada pelo produtor. Se a resposta da admissão se perder, o host não executa o efeito nem repete a concessão automaticamente: a flag pode já ter sido consumida. Um recibo tardio não altera o contexto do cliente.
+
+A validação de permission_rules agora aceita o matcher nativo genérico e os13 nomes fechados prefixados; nomes arbitrários continuam recusados. Regras persistidas/de entrada continuam allow/deny, com Ask derivado da política e dos pisos. As provas anteriores de Ask interno ao core não autorizam enviar uma regra Ask arbitrária pelo protocolo.
+
+## Serviço compartilhado e capacidade executável
+
+PageToolsDispatcher separa descoberta de métodos de capacidade executável. O caminho novo resolve a aba/view/janela/perfil/partition/lifecycle reais, copia ação/contexto e reafirma os métodos efetivamente executáveis ao Rust. Não chama a entrada manual com um sender fabricado. A implementação privada do serviço é compartilhada pelas duas entradas; a entrada manual mantém seu bloqueio agentBusy. Nenhum booleano global de bypass é ativado.
+
+Este incremento executa find/find_next/find_stop e zoom_get/zoom_set/zoom_reset. Abas, arquivo/PDF, clipboard e share continuam indisponíveis na capacidade executável até completar suas guardas/resultado/transição de escopo; sua descoberta bruta e seus contratos de8.1 permanecem. Essa indisponibilidade parcial não fecha8.2 nem remove seus critérios.
+
+O host exige isCurrent antes da admissão e novamente depois do ACK, além de conferir a mesma view/URL e o registro vivo. O callback deve comparar observação, orientação e atividade humana da tarefa. A checagem tem prazo de3 segundos e é interrompível; cancelamento não fica preso num callback pendente. Mudança de contexto/capacidade/lifecycle após a admissão impede o efeito, sem reutilizar a concessão. Exceção após admitir conserva incerteza. A integração desse callback com a entrada real de runBrowserTask ainda falta: o driver de prova fornece o seu próprio testemunho.
+
+Find_next só opera sobre a sessão de busca pertencente à mesma tarefa e ao mesmo digest de query/matchCase. Outra tarefa ou busca manual diferente não herda a consulta. A associação usa WeakMap da view e hash, sem guardar o termo bruto nessa proteção. Find/find_next reportam somente dispatched com requestId, inclusive0 válido no Chromium; isso não é confirmação do efeito nem de ausência de resultados. Find_stop também reporta apenas a solicitação dispatched; a chamada sem exceção não é observação independente da seleção/UI do Chromium. Conserva incerteza se o método nativo falhar. Erros do serviço de find têm códigos fixos, sem refletir exceção/query. Zoom tem leitura concreta do fator aplicado, sem transformar esse resultado operacional em conclusão do objetivo.
+
+O resultado tipado contém escopo, ação, digest, ferramenta, estado operacional e metadados limitados de readback, sem termo find, caminho ou conteúdo de página. Ainda falta incorporá-lo a uma observação nativa correlacionada e à avaliação independente/entrega; não o inserir como se fosse uma citação de página.
+
+## Provas e retomada
+
+smoke_native_tool_execution.cjs usa Rust/SDK compilado e BrowserWindow/WebContentsView/WindowContextRegistry reais em userData temporário. O mapa de abas e o planner são fixtures. Confere6 serviços reais, zoom1.25/reset1, duas correspondências do Chromium em find/find_next, requestIds0/1, apenas um efeito em despachos concorrentes, replay recusado e bloqueio manual preservado. Cancelamento de tarefa, janela fechando e testemunho de observação inválido impedem novos efeitos. As avaliações de efeito são fixtures uncertain; não há aceite de objetivo nativo nem integração pelo chat. Nenhum arquivo/export, clipboard ou share é executado por esse driver.
+
+O harness de autorização repete13 contratos com preflight real e recibos sintéticos; o round-trip geral cobre19 operações. Testes Rust/SDK/dispatcher cobrem escopos/digests/ações adulterados, cancelamento em fila, ACK tardio, observação travada, cópias defensivas, mudanças físicas de view/partition e erro nativo sem falsa confirmação. O relatório deste incremento está em docs/evidence/complete-agent-architecture/native-tool-dispatch/validation.json.
+
+Retomar8.2 pelo contrato de observação/resultado de ferramenta e sua avaliação independente, e então ligar descoberta/planner/execução à entrada real chat/runtime e UI. Completar também abas/transição autorizada de escopo, arquivo/PDF/clipboard/share, diálogo/consentimento/destino e entrega verificável, com as guardas de2.6. Não enviar contexto de ferramentas pelo chat antes de o runtime consumir essas ações e verificar suas entregas.18/55 tarefas e10/40/13 origens preservados; aceite not-attested.

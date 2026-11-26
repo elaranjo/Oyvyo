@@ -1,0 +1,111 @@
+{
+  "passed": true,
+  "actualElectronReadback": true,
+  "actualRustAuthority": true,
+  "fixtureTabMap": true,
+  "fixturePlanner": true,
+  "fixtureAssessor": true,
+  "documentWitness": "TASK_OBSERVATION in Electron isolated world975",
+  "chatRuntimeIntegrated": false,
+  "realModelQualityAttested": false,
+  "platform": "darwin",
+  "arch": "arm64",
+  "results": [
+    {
+      "variant": "correct",
+      "tool": "zoom_set",
+      "currentState": {
+        "kind": "zoom",
+        "factor": 1.25,
+        "default_factor": 1
+      },
+      "fixtureCompletionAccepted": true
+    },
+    {
+      "variant": "changed-factor",
+      "tool": "zoom_set",
+      "currentState": {
+        "kind": "zoom",
+        "factor": 2,
+        "default_factor": 1
+      },
+      "fixtureCompletionAccepted": false
+    },
+    {
+      "variant": "document-replaced",
+      "tool": "zoom_set",
+      "currentState": {
+        "kind": "unavailable",
+        "reason": "context_changed"
+      },
+      "fixtureCompletionAccepted": false
+    },
+    {
+      "variant": "find",
+      "tool": "find",
+      "currentState": {
+        "kind": "find_result",
+        "request_id": 0,
+        "matches": 2,
+        "active_match_ordinal": 1,
+        "final_update": true
+      },
+      "fixtureCompletionAccepted": true
+    },
+    {
+      "variant": "find-zero",
+      "tool": "find",
+      "currentState": {
+        "kind": "find_result",
+        "request_id": 1,
+        "matches": 0,
+        "active_match_ordinal": 0,
+        "final_update": true
+      },
+      "fixtureCompletionAccepted": true
+    },
+    {
+      "variant": "find-mutated",
+      "tool": "find",
+      "currentState": {
+        "kind": "unavailable",
+        "reason": "context_changed"
+      },
+      "fixtureCompletionAccepted": false
+    },
+    {
+      "variant": "find-next",
+      "tool": "find_next",
+      "currentState": {
+        "kind": "find_result",
+        "request_id": 4,
+        "matches": 2,
+        "active_match_ordinal": 1,
+        "final_update": true
+      },
+      "fixtureCompletionAccepted": true
+    },
+    {
+      "variant": "find-session-replaced",
+      "tool": "find",
+      "currentState": {
+        "kind": "unavailable",
+        "reason": "context_changed"
+      },
+      "fixtureCompletionAccepted": false
+    },
+    {
+      "variant": "find-stop",
+      "tool": "find_stop",
+      "currentState": {
+        "kind": "unavailable",
+        "reason": "not_observable"
+      },
+      "fixtureCompletionAccepted": false
+    }
+  ],
+  "modelCalls": 10,
+  "clipboardWrites": 0,
+  "fileExports": 0,
+  "dialogs": 0
+}

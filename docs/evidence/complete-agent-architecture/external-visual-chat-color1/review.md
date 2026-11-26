@@ -1,0 +1,7 @@
+# Avaliação visual pela entrada de chat
+
+Três processos usaram `handleChatInput`, sidecar, página Chromium, ChatPanel e IPC de confirmação reais em shell de teste. A política de imagem do perfil sintético foi concedida programaticamente e a triagem visual foi forçada pela fixture. A página mostrou indicador verde coerente em um caso e vermelho contraditório no outro; apenas imagens e dados sintéticos foram enviados ao modelo `deepseek-v4.1-flash:cloud` pelo Ollama.
+
+Nos três processos, o caso coerente concluiu sem clique e teve recibo no ChatPanel; avaliação e revisão receberam a mesma captura, conforme hashes. O caso contraditório suspendeu sem falso sucesso, com uma reconsulta nos processos 1 e 3 e nenhuma no processo 2. Os seis casos passaram os critérios congelados, incluindo o recebimento de imagem na avaliação e, para sucesso, na revisão. O proxy observou 12, 10 e 13 requisições com imagens, incluindo sondagens de capacidade.
+
+A autorização não foi concedida na interface, a triagem foi forçada e o shell tem handlers ausentes registrados nos logs. A revisão do caso contraditório não foi acionada porque a avaliação inicial não propôs conclusão; o experimento com proposta injetada está registrado separadamente. O candidato habilita o gate experimental, a página é uma variante sintética conhecida e não há prova de aplicativo instalado, múltiplos perfis reais ou qualificação integral.

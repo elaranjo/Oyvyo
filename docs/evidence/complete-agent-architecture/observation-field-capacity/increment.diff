@@ -1,0 +1,56 @@
+--- before/src/core/browser_task_runtime.ts
++++ src/core/browser_task_runtime.ts
+@@ -88,11 +88,14 @@
+     }
+     witness.epoch=Math.min(Number.MAX_SAFE_INTEGER,witness.epoch+entry.observer.takeRecords().length);documentRoots.push(entry.id);
+   };
+-  const fields=[]; const exportMetadata=[];let exportMetadataComplete=true;const visited=new Set(); let inaccessibleFrames=0; let shadowRoots=0; let possibleVirtualization=false;
++  const fields=[];let fieldUnits=0;const maxFields=4096,maxFieldUnits=65536,maxTotalFieldUnits=131072;
++  const exportMetadata=[];let exportMetadataComplete=true;const visited=new Set(); let inaccessibleFrames=0; let shadowRoots=0; let possibleVirtualization=false;
+   const visible=el=>el.getClientRects().length>0&&getComputedStyle(el).visibility!=='hidden'&&getComputedStyle(el).display!=='none';
+   function collect(root,contextVisible=true) {
+     if(!root||visited.has(root))return; visited.add(root);watchRoot(root);
+-    for(const el of root.querySelectorAll('input,textarea,select,[role="combobox"],[role="textbox"],[contenteditable="true"]')) fields.push({
++    for(const el of root.querySelectorAll('input,textarea,select,[role="combobox"],[role="textbox"],[contenteditable="true"]')) {
++      if(fields.length>=maxFields)throw new Error('Agent field inspection capacity unavailable');
++      const field={
+       id:el.id||'',name:el.name||el.getAttribute('aria-label')||el.placeholder||'',placeholder:el.placeholder||'',
+       value:typeof el.value==='string'?el.value:String(el.textContent||''),
+       type:el.getAttribute('type')||el.tagName.toLowerCase(),role:el.getAttribute('role')||'',
+@@ -100,7 +103,11 @@
+       ariaExpanded:el.getAttribute('aria-expanded')||'',checked:Boolean(el.checked),disabled:Boolean(el.disabled),selected:Boolean(el.selected),readOnly:Boolean(el.readOnly||el.hasAttribute('readonly')),
+       active:root.activeElement===el,visible:contextVisible&&visible(el),
+       listId:el.getAttribute('list')||el.getAttribute('aria-controls')||''
+-    });
++      };
++      let units=0;for(const value of Object.values(field))if(typeof value==='string')units+=value.length;
++      if(units>maxFieldUnits||fieldUnits+units>maxTotalFieldUnits)throw new Error('Agent field inspection capacity unavailable');
++      fieldUnits+=units;fields.push(field);
++    }
+     for(const meta of root.querySelectorAll('meta')){
+       const name=meta.getAttribute('name')||meta.getAttribute('property')||meta.getAttribute('http-equiv')||'',value=meta.getAttribute('content')||'';
+       if(exportMetadata.length>=128||name.length>512||value.length>4096){exportMetadataComplete=false;continue;}
+--- before/src/tests/browser_task_runtime.test.ts
++++ src/tests/browser_task_runtime.test.ts
+@@ -3010,6 +3010,21 @@
+     expect(execute).not.toHaveBeenCalled();
+     expect(sidecar.observeTask).not.toHaveBeenCalled();
+   });
++  it.each(['rejected', 'unavailable'])('does not admit or act on a capacity-limited field inspection that is %s', async mode => {
++    const { sidecar, deps, execute } = setup([click]);
++    deps.requestApproval = vi.fn(async () => ({ approved: true }));
++    const manager = deps.browserManager as any, read = manager.evaluateAgent;
++    manager.evaluateAgent = async (expression: string) => {
++      if (expression !== TASK_OBSERVATION) return read(expression);
++      if (mode === 'rejected') throw new Error('Agent field inspection capacity unavailable');
++      return undefined;
++    };
++    const result = await runBrowserTask({ instruction: 'Read public receipt', browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, reasoning: testReasoning, deps, sidecar });
++    expect(result.success).toBe(false);
++    expect(sidecar.observeTask).not.toHaveBeenCalled(); expect(execute).not.toHaveBeenCalled();
++    expect(deps.requestApproval).not.toHaveBeenCalled(); expect(manager.captureScreenshot).not.toHaveBeenCalled();
++  });
++
+   it('redacts non-password fields and echoes before Rust/model context and withholds their original frames despite consent', async () => {
+     const { sidecar, deps, execute, setPage, setMarks, element } = setup([click, finish]);
+     const secret = 'SYNTHETIC_SENSITIVE_FIELD_VALUE_748923';

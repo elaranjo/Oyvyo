@@ -1,3 +1,6 @@
+import { reduceAgentActivity, type AgentActivity } from './agent_activity';
+import { observeAgentStatus, parseInteractionWaitProgress, reduceInteractionWait } from './interaction_wait';
+import type { InteractionWaitProgress } from '../agents/task_contracts';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ChatPanel, { AgentPermissionRequest, ChatMessage } from './ChatPanel';
 import SettingsPanel, { SettingsState } from './SettingsPanel';
@@ -26,6 +29,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   apiKey: undefined,
   anthropicApiKey: undefined,
   geminiApiKey: undefined,
+  openaiApiKey: undefined,
   aiControlConsentAt: undefined,
   allowRemoteScreenshotAnalysis: false,
   language: getDefaultLocale(),
@@ -44,38 +48,96 @@ const loadSettings = (): SettingsState => {
 
 export const App: React.FC = () => {
   const [settings, setSettings] = useState<SettingsState>(() => loadSettings());
+  const [settingsPersistenceError, setSettingsPersistenceError] = useState<string | null>(null);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const settingsRef = useRef(settings);
+  const settingsSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const settingsSaveSequenceRef = useRef(0);
 
   const handleSettingsChange = useCallback((nextSettings: SettingsState) => {
+    const previousSettings = settingsRef.current;
+    settingsRef.current = nextSettings;
     setSettings(nextSettings);
     try {
-      window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(nextSettings));
+      window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...nextSettings, openaiApiKey: undefined }));
     } catch {
       // Local settings will be synchronized with Electron on the next change.
     }
-    if (window.electronBrowser?.updateSettings) {
-      window.electronBrowser.updateSettings(nextSettings).catch((err: any) => {
+    const credentialFields = ['apiKey', 'anthropicApiKey', 'geminiApiKey', 'openaiApiKey'] as const;
+    const credentialsChanged = credentialFields.some((field) => previousSettings[field] !== nextSettings[field]);
+    const withoutCredentials = (value: SettingsState) => {
+      const { apiKey, anthropicApiKey, geminiApiKey, openaiApiKey, ...rest } = value;
+      void apiKey;
+      void anthropicApiKey;
+      void geminiApiKey;
+      void openaiApiKey;
+      return rest;
+    };
+    const onlyCredentialsChanged = credentialsChanged &&
+      JSON.stringify(withoutCredentials(previousSettings)) === JSON.stringify(withoutCredentials(nextSettings));
+
+    if (settingsSaveTimerRef.current) {
+      clearTimeout(settingsSaveTimerRef.current);
+      settingsSaveTimerRef.current = null;
+    }
+
+    const persistSettings = (snapshot: SettingsState) => {
+      if (!window.electronBrowser?.updateSettings) return;
+      const requestSequence = ++settingsSaveSequenceRef.current;
+      window.electronBrowser.updateSettings(snapshot).catch((err: any) => {
         console.warn('[App] Erro ao sincronizar configurações com o backend:', err);
+        if (requestSequence === settingsSaveSequenceRef.current) {
+          setSettingsPersistenceError('Não foi possível confirmar a gravação das configurações. Verifique o acesso ao armazenamento seguro do sistema.');
+        }
+      }).then((result: any) => {
+        if (requestSequence !== settingsSaveSequenceRef.current) return;
+        if (result?.success) setSettingsPersistenceError(null);
+        else if (result?.error === 'CREDENTIAL_STORAGE_UNAVAILABLE') {
+          setSettingsPersistenceError('O armazenamento seguro do sistema recusou a gravação. A chave funciona apenas nesta sessão e não foi gravada.');
+        } else if (result && !result.success) {
+          setSettingsPersistenceError('Não foi possível gravar as configurações. Tente novamente.');
+        }
       });
+    };
+
+    if (onlyCredentialsChanged) {
+      // Password inputs emit one update per keystroke. Wait until the user
+      // finishes typing so Keychain is asked to encrypt the completed key once.
+      settingsSaveTimerRef.current = setTimeout(() => {
+        settingsSaveTimerRef.current = null;
+        persistSettings(settingsRef.current);
+      }, 600);
+    } else {
+      persistSettings(nextSettings);
     }
   }, []);
 
   // Sincronizar configurações com o backend ao inicializar
   useEffect(() => {
     const api = window.electronBrowser;
-    if (!api?.getSettings) return;
+    if (!api?.getSettings) {
+      setSettingsLoaded(true);
+      return;
+    }
     api.getSettings().then((res: any) => {
       if (res?.success && res.settings) {
         setSettings((prev) => {
           const merged = { ...prev, ...res.settings };
+          settingsRef.current = merged;
           try {
-            window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged));
+            window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...merged, openaiApiKey: undefined }));
           } catch {
             // Settings remain usable if the renderer storage quota is full.
           }
           return merged;
         });
+        setSettingsPersistenceError(res.credentialStorageError === 'CREDENTIAL_STORAGE_UNAVAILABLE'
+          ? 'O macOS não autorizou a leitura da chave salva no Keychain. O arquivo criptografado foi preservado; a chave não está disponível para o agente nesta sessão.'
+          : null);
+      } else if (res?.error === 'CREDENTIAL_STORAGE_UNAVAILABLE') {
+        setSettingsPersistenceError('O armazenamento seguro do sistema está indisponível. Não foi possível recuperar a chave salva.');
       }
-    }).catch(() => {});
+    }).catch(() => {}).finally(() => setSettingsLoaded(true));
   }, []);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -83,7 +145,9 @@ export const App: React.FC = () => {
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'open' | 'closed' | 'error'>('connecting');
   const [agentBusy, setAgentBusy] = useState(false);
+  const [agentActivity, setAgentActivity] = useState<AgentActivity | null>(null);
   const [lastAgentAction, setLastAgentAction] = useState<string | null>(null);
+  const [interactionWait, setInteractionWait] = useState<InteractionWaitProgress | null>(null);
   const [lastThinking, setLastThinking] = useState<string | null>(null);
   const [isThinkingOpen, setIsThinkingOpen] = useState(false);
 
@@ -331,22 +395,21 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Listen to Agent Status, CDP status, and Messages from backend
+  // Status owns one subscription for the renderer lifetime. Message routing and
+  // panel resizing must not repeatedly query hydration or retire this listener.
   useEffect(() => {
     const api = window.electronBrowser;
     if (!api) return;
-
-    if (api.checkCDP) {
-      api.checkCDP().then(() => {
-        setConnectionStatus('open');
-      }).catch(() => {
-        setConnectionStatus('open');
-      });
-    } else {
-      setConnectionStatus('open');
-    }
-
-    const unsubAgent = api.onAgentStatus?.((data: any) => {
+    const unsubAgent = observeAgentStatus({ subscribe: callback => api.onAgentStatus?.(callback), read: () => api.getAgentStatus() }, (data: any) => {
+      setInteractionWait(current => reduceInteractionWait(current, data));
+      setAgentActivity(current => reduceAgentActivity(current, data));
+      if (data.busy === false) {
+        setAgentBusy(false); setLastAgentAction(null); setLastThinking(null); setConnectionStatus('open'); return;
+      }
+      if (data.busy === true && parseInteractionWaitProgress(data.progress)) {
+        setLastAgentAction(null);
+        setLastThinking(null);
+      }
       if (typeof data.busy === 'boolean') {
         setAgentBusy(data.busy);
       }
@@ -363,6 +426,24 @@ export const App: React.FC = () => {
       }
       setConnectionStatus('open');
     });
+
+    return unsubAgent;
+  }, []);
+
+  // Listen to Agent Status, CDP status, and Messages from backend
+  useEffect(() => {
+    const api = window.electronBrowser;
+    if (!api) return;
+
+    if (api.checkCDP) {
+      api.checkCDP().then(() => {
+        setConnectionStatus('open');
+      }).catch(() => {
+        setConnectionStatus('open');
+      });
+    } else {
+      setConnectionStatus('open');
+    }
 
     const unsubCdp = api.onCdpStatus?.(() => {
       setConnectionStatus('open');
@@ -407,7 +488,6 @@ export const App: React.FC = () => {
     });
 
     return () => {
-      unsubAgent?.();
       unsubCdp?.();
       unsubMsgs?.();
       unsubPermissionRequest?.();
@@ -830,12 +910,15 @@ export const App: React.FC = () => {
         >
           {isAgentPanelOpen && (
             <ChatPanel
+              profileKey={currentProfile?`${currentProfile.id}:${currentProfile.partition}`:null}
               messages={messages}
               onSendMessage={handleSendMessage}
               onAbortAgent={handleAbortAgent}
               connectionStatus={connectionStatus}
               agentBusy={agentBusy}
+              interactionWaitReason={interactionWait?.reason}
               lastAction={lastAgentAction}
+              activity={agentActivity}
               lastThinking={lastThinking}
               thinkingOpen={isThinkingOpen}
               onToggleThinking={() => setIsThinkingOpen((prev) => !prev)}
@@ -989,7 +1072,9 @@ export const App: React.FC = () => {
               <div className="settings-content-pane">
                 <SettingsPanel
                   settings={settings}
+                  settingsReady={settingsLoaded}
                   onSettingsChange={handleSettingsChange}
+                  settingsError={settingsPersistenceError}
                   onToggleAiControl={(en) => handleSettingsChange({ ...settings, aiControlEnabled: en })}
                   onToggleSimulateHuman={(en) => handleSettingsChange({ ...settings, simulateHuman: en })}
                   activeTab={settingsActiveTab}

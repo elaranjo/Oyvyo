@@ -1,0 +1,20 @@
+{
+  "source": "direct-color-diagnostic-current.cjs",
+  "sourceSha256": "f1760934d4498c42efc4192f0f11c89ccf61c11b8f2e3af6bc7ea1636cbcf459",
+  "sourceHashRecordedAfterRun": true,
+  "runs": [
+    {
+      "output": "direct-final-default",
+      "arguments": []
+    },
+    {
+      "output": "direct-final-srgb",
+      "arguments": [
+        "--force-color-profile=srgb"
+      ]
+    }
+  ],
+  "interpretation": "Only startup configuration differs in these final direct controls; normal and pinned CSS/canvas and both screenshot transports are reported. This is diagnostic evidence, not a pre-run frozen native acceptance series.",
+  "intermediateFailure": "The agent moved an initial output directory while its process was live; it then failed with ENOENT. Initial direct-default empty folder is not proof.",
+  "acceptance": "not-attested"
+}

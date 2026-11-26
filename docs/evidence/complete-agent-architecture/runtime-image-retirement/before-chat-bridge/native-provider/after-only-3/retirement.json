@@ -1,0 +1,95 @@
+{
+  "captureBackend": "native-provider",
+  "nativeOwnedControl": {
+    "trackedImages": 1,
+    "trackedBuffers": 1,
+    "liveImages": 1,
+    "liveBuffers": 1
+  },
+  "schemaVersion": 1,
+  "mode": "after-only",
+  "childFunctionalPassed": true,
+  "frozenInputsUnchanged": true,
+  "images": [
+    {
+      "name": "capture-3.png",
+      "imageSha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842",
+      "prefixSha256": "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f",
+      "prefixCharacters": 1024
+    },
+    {
+      "name": "capture-4.png",
+      "imageSha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842",
+      "prefixSha256": "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f",
+      "prefixCharacters": 1024
+    }
+  ],
+  "snapshots": [
+    {
+      "name": "native-buffer-owned-positive",
+      "path": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-runtime-image-parent-p8friz7q/heaps/native-buffer-owned-positive.heapsnapshot",
+      "bytes": 49259006,
+      "sha256": "19de657f0128b27dc712f06971b220e936ead2c7c276de1e5d21f218bc1ccb4c",
+      "nativeWrappers": {
+        "trackedImages": 1,
+        "trackedBuffers": 1,
+        "liveImages": 1,
+        "liveBuffers": 1
+      },
+      "matchingStringsByPrefixSha256": {
+        "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f": 0
+      }
+    },
+    {
+      "name": "caller-owned-positive",
+      "path": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-runtime-image-parent-p8friz7q/heaps/caller-owned-positive.heapsnapshot",
+      "bytes": 49260243,
+      "sha256": "9a74f6ff47add0776b785f5c3c0b9fe757826986b882654a35942ea1ff40a04f",
+      "nativeWrappers": {
+        "trackedImages": 1,
+        "trackedBuffers": 1,
+        "liveImages": 0,
+        "liveBuffers": 0
+      },
+      "matchingStringsByPrefixSha256": {
+        "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f": 1
+      }
+    },
+    {
+      "name": "after-task",
+      "path": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-runtime-image-parent-p8friz7q/heaps/after-task.heapsnapshot",
+      "bytes": 49441437,
+      "sha256": "8b9ac61507be0378baf8ab5457f447e23814e16f88396a45fb9470bae966872f",
+      "nativeWrappers": {
+        "trackedImages": 2,
+        "trackedBuffers": 2,
+        "liveImages": 0,
+        "liveBuffers": 0
+      },
+      "matchingStringsByPrefixSha256": {
+        "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f": 0
+      }
+    },
+    {
+      "name": "after-teardown",
+      "path": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-runtime-image-parent-p8friz7q/heaps/after-teardown.heapsnapshot",
+      "bytes": 49459449,
+      "sha256": "3b589d1e469204e0f7d93be302200249de5bc29940b607b12e6e99b13b397399",
+      "nativeWrappers": {
+        "trackedImages": 2,
+        "trackedBuffers": 2,
+        "liveImages": 0,
+        "liveBuffers": 0
+      },
+      "matchingStringsByPrefixSha256": {
+        "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f": 0
+      }
+    }
+  ],
+  "positiveControlDetected": true,
+  "allRetiredPrefixesAbsent": true,
+  "rawHeapsRetained": false,
+  "persistentMatchingFiles": [],
+  "passed": true,
+  "temporaryParentRemovedAfterNativeExit": true
+}

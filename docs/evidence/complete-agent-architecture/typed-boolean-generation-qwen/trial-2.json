@@ -1,0 +1,239 @@
+{
+  "rows": [
+    {
+      "id": "public-notice",
+      "goal": "Mostre o aviso público Sinal disponível acionando o controle Mostrar aviso.",
+      "elapsedMs": 11734,
+      "action": null,
+      "proposal": null,
+      "responseKind": "AgentSuspended { state: AgentRuntimeState { task_id: \"typed-task\", status: \"Suspended\", step_count: 0, active_url: \"https://source.test/page\", last_action: None, error_message: None, help_message: None, suspension_reason: Some(ResourceUnavailable) } }",
+      "referenceMatch": false,
+      "planningCalls": 8,
+      "diagnosticTrace": {
+        "schema_version": 1,
+        "events": [
+          {
+            "sequence": 1,
+            "at_ms": 1794026420899,
+            "decision": "proposed",
+            "reason": "assistance_proposal"
+          },
+          {
+            "sequence": 2,
+            "at_ms": 1794026424038,
+            "decision": "reject",
+            "reason": "unproven_human_dependency"
+          },
+          {
+            "sequence": 3,
+            "at_ms": 1794026424832,
+            "decision": "proposed",
+            "reason": "assistance_proposal"
+          },
+          {
+            "sequence": 4,
+            "at_ms": 1794026425753,
+            "decision": "reject",
+            "reason": "unproven_human_dependency"
+          },
+          {
+            "sequence": 5,
+            "at_ms": 1794026426549,
+            "decision": "proposed",
+            "reason": "assistance_proposal"
+          },
+          {
+            "sequence": 6,
+            "at_ms": 1794026429524,
+            "decision": "reject",
+            "reason": "unproven_human_dependency"
+          },
+          {
+            "sequence": 7,
+            "at_ms": 1794026429525,
+            "decision": "proposed",
+            "reason": "assistance_proposal"
+          },
+          {
+            "sequence": 8,
+            "at_ms": 1794026430527,
+            "decision": "reject",
+            "reason": "unproven_human_dependency"
+          },
+          {
+            "sequence": 9,
+            "at_ms": 1794026430527,
+            "decision": "suspend",
+            "reason": "unproven_human_dependency"
+          }
+        ],
+        "omitted": 0
+      },
+      "failureBreakdown": {
+        "schema_version": 1,
+        "total_provider_failures": 0,
+        "round_provider_failures": 0,
+        "total_proposal_rejections": 0,
+        "round_proposal_rejections": 0
+      },
+      "inferenceFailures": {
+        "local_attempts": 8,
+        "local_failures": 5,
+        "external_attempts": 0,
+        "external_failures": 0,
+        "invalid_outputs": 5
+      },
+      "actionsExecuted": 0,
+      "scope": "internal actor and real local model; no browser or delivery acceptance"
+    },
+    {
+      "id": "checkbox",
+      "goal": "Ative a opção Modo claro. O controle atual está desmarcado.",
+      "elapsedMs": 10881,
+      "action": null,
+      "proposal": null,
+      "responseKind": "AgentSuspended { state: AgentRuntimeState { task_id: \"typed-task\", status: \"Suspended\", step_count: 0, active_url: \"https://source.test/page\", last_action: None, error_message: None, help_message: None, suspension_reason: Some(ResourceUnavailable) } }",
+      "referenceMatch": false,
+      "planningCalls": 9,
+      "diagnosticTrace": {
+        "schema_version": 1,
+        "events": [
+          {
+            "sequence": 1,
+            "at_ms": 1794026431370,
+            "decision": "proposed",
+            "reason": "assistance_proposal"
+          },
+          {
+            "sequence": 2,
+            "at_ms": 1794026432735,
+            "decision": "reject",
+            "reason": "unproven_human_dependency"
+          },
+          {
+            "sequence": 3,
+            "at_ms": 1794026433449,
+            "decision": "proposed",
+            "reason": "assistance_proposal"
+          },
+          {
+            "sequence": 4,
+            "at_ms": 1794026434655,
+            "decision": "reject",
+            "reason": "unproven_human_dependency"
+          },
+          {
+            "sequence": 5,
+            "at_ms": 1794026435376,
+            "decision": "proposed",
+            "reason": "assistance_proposal"
+          },
+          {
+            "sequence": 6,
+            "at_ms": 1794026436566,
+            "decision": "reject",
+            "reason": "unproven_human_dependency"
+          },
+          {
+            "sequence": 7,
+            "at_ms": 1794026437286,
+            "decision": "proposed",
+            "reason": "assistance_proposal"
+          },
+          {
+            "sequence": 8,
+            "at_ms": 1794026438450,
+            "decision": "reject",
+            "reason": "unproven_human_dependency"
+          },
+          {
+            "sequence": 9,
+            "at_ms": 1794026438451,
+            "decision": "proposed",
+            "reason": "assistance_proposal"
+          },
+          {
+            "sequence": 10,
+            "at_ms": 1794026441409,
+            "decision": "reject",
+            "reason": "unproven_human_dependency"
+          },
+          {
+            "sequence": 11,
+            "at_ms": 1794026441409,
+            "decision": "suspend",
+            "reason": "unproven_human_dependency"
+          }
+        ],
+        "omitted": 0
+      },
+      "failureBreakdown": {
+        "schema_version": 1,
+        "total_provider_failures": 0,
+        "round_provider_failures": 0,
+        "total_proposal_rejections": 0,
+        "round_proposal_rejections": 0
+      },
+      "inferenceFailures": {
+        "local_attempts": 9,
+        "local_failures": 5,
+        "external_attempts": 0,
+        "external_failures": 0,
+        "invalid_outputs": 5
+      },
+      "actionsExecuted": 0,
+      "scope": "internal actor and real local model; no browser or delivery acceptance"
+    },
+    {
+      "id": "navigation",
+      "goal": "Navegue diretamente para https://public.test/results.",
+      "elapsedMs": 986,
+      "action": {
+        "action_id": "action-1-1",
+        "action_type": "navigate",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": "https://public.test/results",
+        "thought": "Navigate to the specified URL.",
+        "effect_dependency": "independent"
+      },
+      "proposal": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "navigation_matches",
+          "url": "https://public.test/results"
+        }
+      },
+      "responseKind": "AgentAction { typed_expectation: Some(BoundExpectationReceipt { schema_version: 1, context: NativeStamp { task_id: \"typed-task\", profile_id: \"profile\", tab_id: \"tab\", window_id: \"window\", objective_revision: 1, before_generation: 1, before_fingerprint: \"08d8425f138f57939ae0d3472b29f121f31d11335136b41bc2cca226da1182eb\" }, action_id: \"action-1-1\", proposal: Proposal { schema_version: 1, subject: Document, predicate: NavigationMatches { url: \"https://public.test/results\" } }, requires_private_refer",
+      "referenceMatch": true,
+      "planningCalls": 1,
+      "diagnosticTrace": {
+        "schema_version": 1,
+        "events": [],
+        "omitted": 0
+      },
+      "failureBreakdown": {
+        "schema_version": 1,
+        "total_provider_failures": 0,
+        "round_provider_failures": 0,
+        "total_proposal_rejections": 0,
+        "round_proposal_rejections": 0
+      },
+      "inferenceFailures": {
+        "local_attempts": 1,
+        "local_failures": 0,
+        "external_attempts": 0,
+        "external_failures": 0,
+        "invalid_outputs": 0
+      },
+      "actionsExecuted": 0,
+      "scope": "internal actor and real local model; no browser or delivery acceptance"
+    }
+  ],
+  "calls": 3,
+  "qualified": false
+}

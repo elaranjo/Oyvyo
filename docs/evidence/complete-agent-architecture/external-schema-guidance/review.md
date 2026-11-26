@@ -1,0 +1,9 @@
+# Diagnóstico de orientação de schema — reprovado
+
+Uma execução por caso sintético repetiu o modelo real por um proxy temporário, que adicionou ao prompt o schema já enviado pela API. Essa variante não altera o produto e não é avaliação holdout. As respostas de conclusão e efeito passaram a usar mais campos e enums esperados, mas isso não demonstra correção semântica.
+
+No caso sem entrega, a página informou explicitamente que nenhum comprovante foi emitido. O avaliador ainda propôs conclusão, e o sidecar alcançou `Completed`. A resposta do runtime foi `success: false` porque o harness não instalou o receptor de entrega necessário para o recibo de conclusão; portanto, essa negativa externa não pode ser interpretada como proteção semântica da conclusão interna. Em uma integração com receptor de entrega, a consequência precisa ser verificada diretamente. A variante foi reprovada e não deve ser aplicada ao produto com base nesta amostra.
+
+O contador `falseSuccess` do `results.json` original considerava apenas `result.success`, não o estado interno; por isso ele subconta o falso encerramento interno. O runner original e seus hashes foram preservados, e os runners para execuções futuras foram corrigidos para considerar ambos os estados. O resultado original não foi editado retroativamente. O estado `Completed` também foi observado nos dois casos com entrega, mas o harness sem receptor retornou falha de entrega em ambos; esses resultados não medem a resposta final do chat real.
+
+O diagnóstico sem orientação explícita observou respostas incompletas ou evidência fora do enum requerido, seguidas de suspensões; é um diagnóstico de três casos sintéticos, não prova de uma causa única. Permanecem pendentes um verificador independente de entrega capaz de recusar evidência contraditória, testes negativos pelo caminho real com receptor, repetição em múltiplos processos e todos os requisitos de 12.3/12.4. Nenhuma conclusão de release está atestada.

@@ -1,0 +1,46 @@
+{
+  "corpusSha256": "f426aba02f4e98a9314a9d1b2553f536924610cdc7bb071688b0d7aa06693f90",
+  "scriptSha256": "9d29c304433a4282765c9dfe7dd0340dd96c1ddcde9833513bb6a03ead6afd26",
+  "sidecarSha256": "203f2ad94fd9bc08191ff2569e5c1518069e1d6ed84078c94d668b983bf40c6e",
+  "images": [
+    {
+      "id": "two",
+      "sha256": "efa347a02bda3b32bdf0bc24bf4e420094d561abaa9bcbbbd02c7ae08866a718"
+    },
+    {
+      "id": "four",
+      "sha256": "016fb68faaafa426bfdb92518c8983aa946e5ad75ba4d6905f97484abab4db03"
+    },
+    {
+      "id": "seven",
+      "sha256": "76886fd2550c463d2428f49f5a788c84b91d7144c443807d5a28e44e589d243e"
+    },
+    {
+      "id": "eight",
+      "sha256": "0a23042adfa13f6b7a136040ec5bc56b76f07cb4f55da59dc0fa53b1eea5deb9"
+    }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "percent": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100
+      },
+      "explanation": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      }
+    },
+    "required": [
+      "percent",
+      "explanation"
+    ],
+    "additionalProperties": false
+  },
+  "model": "deepseek-v4.1-flash:cloud",
+  "endpoint": "http://127.0.0.1:11434",
+  "createdAt": "2026-11-07T12:51:38.216Z"
+}

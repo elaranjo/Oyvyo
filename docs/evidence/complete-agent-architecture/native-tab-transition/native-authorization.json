@@ -1,0 +1,194 @@
+{
+  "passed": true,
+  "proof": "native-tool-common-queue-authorization",
+  "commands": [
+    {
+      "tool": "tab_create",
+      "policy": {
+        "risk": "mutating",
+        "permission": "ask"
+      },
+      "staleWindowRejectedBeforeInference": true,
+      "authorizationRequired": true,
+      "singleUseDispatchAdmitted": true,
+      "exactReceiptRequired": true,
+      "legacyReceiptRejected": true,
+      "receiptConsumedOnce": true,
+      "effectBarrierPreserved": true
+    },
+    {
+      "tool": "tab_activate",
+      "policy": {
+        "risk": "mutating",
+        "permission": "ask"
+      },
+      "staleWindowRejectedBeforeInference": true,
+      "authorizationRequired": true,
+      "singleUseDispatchAdmitted": true,
+      "exactReceiptRequired": true,
+      "legacyReceiptRejected": true,
+      "receiptConsumedOnce": true,
+      "effectBarrierPreserved": true
+    },
+    {
+      "tool": "tab_close",
+      "policy": {
+        "risk": "mutating",
+        "permission": "ask"
+      },
+      "staleWindowRejectedBeforeInference": true,
+      "authorizationRequired": true,
+      "singleUseDispatchAdmitted": true,
+      "exactReceiptRequired": true,
+      "legacyReceiptRejected": true,
+      "receiptConsumedOnce": true,
+      "effectBarrierPreserved": true
+    },
+    {
+      "tool": "find",
+      "policy": {
+        "risk": "read",
+        "permission": "allow"
+      },
+      "staleWindowRejectedBeforeInference": true,
+      "authorizationRequired": false,
+      "singleUseDispatchAdmitted": true,
+      "exactReceiptRequired": true,
+      "legacyReceiptRejected": true,
+      "receiptConsumedOnce": true,
+      "effectBarrierPreserved": true
+    },
+    {
+      "tool": "find_next",
+      "policy": {
+        "risk": "read",
+        "permission": "allow"
+      },
+      "staleWindowRejectedBeforeInference": true,
+      "authorizationRequired": false,
+      "singleUseDispatchAdmitted": true,
+      "exactReceiptRequired": true,
+      "legacyReceiptRejected": true,
+      "receiptConsumedOnce": true,
+      "effectBarrierPreserved": true
+    },
+    {
+      "tool": "find_stop",
+      "policy": {
+        "risk": "read",
+        "permission": "allow"
+      },
+      "staleWindowRejectedBeforeInference": true,
+      "authorizationRequired": false,
+      "singleUseDispatchAdmitted": true,
+      "exactReceiptRequired": true,
+      "legacyReceiptRejected": true,
+      "receiptConsumedOnce": true,
+      "effectBarrierPreserved": true
+    },
+    {
+      "tool": "zoom_get",
+      "policy": {
+        "risk": "read",
+        "permission": "allow"
+      },
+      "staleWindowRejectedBeforeInference": true,
+      "authorizationRequired": false,
+      "singleUseDispatchAdmitted": true,
+      "exactReceiptRequired": true,
+      "legacyReceiptRejected": true,
+      "receiptConsumedOnce": true,
+      "effectBarrierPreserved": true
+    },
+    {
+      "tool": "zoom_set",
+      "policy": {
+        "risk": "reversible",
+        "permission": "allow"
+      },
+      "staleWindowRejectedBeforeInference": true,
+      "authorizationRequired": false,
+      "singleUseDispatchAdmitted": true,
+      "exactReceiptRequired": true,
+      "legacyReceiptRejected": true,
+      "receiptConsumedOnce": true,
+      "effectBarrierPreserved": true
+    },
+    {
+      "tool": "zoom_reset",
+      "policy": {
+        "risk": "reversible",
+        "permission": "allow"
+      },
+      "staleWindowRejectedBeforeInference": true,
+      "authorizationRequired": false,
+      "singleUseDispatchAdmitted": true,
+      "exactReceiptRequired": true,
+      "legacyReceiptRejected": true,
+      "receiptConsumedOnce": true,
+      "effectBarrierPreserved": true
+    },
+    {
+      "tool": "save_page",
+      "policy": {
+        "risk": "sensitive",
+        "permission": "ask"
+      },
+      "staleWindowRejectedBeforeInference": true,
+      "authorizationRequired": true,
+      "singleUseDispatchAdmitted": true,
+      "exactReceiptRequired": true,
+      "legacyReceiptRejected": true,
+      "receiptConsumedOnce": true,
+      "effectBarrierPreserved": true
+    },
+    {
+      "tool": "save_pdf",
+      "policy": {
+        "risk": "sensitive",
+        "permission": "ask"
+      },
+      "staleWindowRejectedBeforeInference": true,
+      "authorizationRequired": true,
+      "singleUseDispatchAdmitted": true,
+      "exactReceiptRequired": true,
+      "legacyReceiptRejected": true,
+      "receiptConsumedOnce": true,
+      "effectBarrierPreserved": true
+    },
+    {
+      "tool": "copy_url",
+      "policy": {
+        "risk": "sensitive",
+        "permission": "ask"
+      },
+      "staleWindowRejectedBeforeInference": true,
+      "authorizationRequired": true,
+      "singleUseDispatchAdmitted": true,
+      "exactReceiptRequired": true,
+      "legacyReceiptRejected": true,
+      "receiptConsumedOnce": true,
+      "effectBarrierPreserved": true
+    },
+    {
+      "tool": "share_page",
+      "policy": {
+        "risk": "sensitive",
+        "permission": "ask"
+      },
+      "staleWindowRejectedBeforeInference": true,
+      "authorizationRequired": true,
+      "singleUseDispatchAdmitted": true,
+      "exactReceiptRequired": true,
+      "legacyReceiptRejected": true,
+      "receiptConsumedOnce": true,
+      "effectBarrierPreserved": true
+    }
+  ],
+  "plannerCalls": 13,
+  "hostCapabilitiesAreFixtures": true,
+  "providerIsSynthetic": true,
+  "executionReceiptsAreSynthetic": true,
+  "actualToolExecution": false,
+  "qualityAcceptance": "not-attested"
+}

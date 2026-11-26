@@ -52,6 +52,11 @@ describe('New Tab Foundation & Experience (Phases 4 & 5)', () => {
     expect(res.headers.get('Content-Type')).toContain('text/html');
     expect(res.headers.get('Content-Security-Policy')).toContain("default-src 'none'");
     expect(internalPageRegistry.handleRequest('oyvyo://newtab/').status).toBe(200);
+    const html = NEWTAB_PAGE_DEFINITION.renderHtml({});
+    expect(html).toContain('<form id="search-form" class="search-box" role="search"');
+    expect(html).toContain('id="search-submit" class="search-submit" type="submit"');
+    expect(html).toContain("document.getElementById('search-submit').addEventListener('click'");
+    expect(html).toContain('void startSearch();');
   });
 
   it('4.3 & 5.3: isolates shortcuts and preferences between two ProfileContexts', async () => {

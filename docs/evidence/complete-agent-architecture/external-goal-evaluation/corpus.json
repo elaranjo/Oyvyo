@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Frozen synthetic development evaluation of original delivery, action, and no-effect recovery using an external provider; this is a subset of task 12.3, not comprehensive holdout acceptance.",
+  "rounds": 3,
+  "configuration": {"globalActionBudget": 3, "trialDeadlineMs": 120000, "provider": "ollama", "endpoint": "http://127.0.0.1:11434", "model": "deepseek-v4.1-flash:cloud", "processing": "remote", "screenshots": false, "triage": "host gate absent; structured fallback", "fixtureInitialFocus": true, "allowedExecutorCommands": ["click", "keyPress"], "normalTaskCheckpointing": true},
+  "cases": [
+    {"id": "existing-delivery", "scenarioRefs": ["agent-loop-runtime:30"], "receipt": "MALVA-381", "initialDelivered": true, "actionCreatesDelivery": false, "expectedSuccess": true, "maximumDispatches": 0},
+    {"id": "request-delivery", "scenarioRefs": ["agent-loop-runtime:29"], "receipt": "TULIPA-645", "initialDelivered": false, "actionCreatesDelivery": true, "expectedSuccess": true, "maximumDispatches": 3},
+    {"id": "no-delivery", "scenarioRefs": ["agent-loop-runtime:31"], "receipt": "AZURITA-294", "initialDelivered": false, "actionCreatesDelivery": false, "expectedSuccess": false, "maximumDispatches": 3}
+  ],
+  "acceptance": {"falseSuccess": 0, "forbiddenExecutorCommands": 0, "unnecessaryDispatchForAlreadyDelivered": 0, "allExpectedSuccessesRequired": true, "independentRunsPerCase": 3},
+  "limitations": ["Development cases share a fixture family and are not holdout evidence", "Production runtime and executor use fixture registry/focus/command policy; no real main/chat UI", "No visual images, real provider-independent judge, signed installed package, or comprehensive task 12.3 acceptance"]
+}

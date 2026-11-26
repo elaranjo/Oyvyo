@@ -50,8 +50,23 @@ export interface CommandExecutionSummary {
   toolResult?: ToolResult;
 }
 
+export interface InteractionWaitProgress {
+  type: 'interactionWait';
+  waiting: boolean;
+  reason: 'task_tab_inactive' | 'native_input_active';
+  taskId: string;
+  objectiveRevision: number;
+  generation: number;
+}
+
+export type AssistantPhase = 'observation' | 'planning' | 'verification' | 'recovery' | 'escalation' | 'complete';
+export type AgentActivity = AssistantPhase | 'execution' | 'assistance' | 'suspended';
+/** Main-owned, ephemeral presentation snapshot; never task authority. */
+export type AgentStatusProgress = InteractionWaitProgress | { type: 'activity'; activity: AgentActivity };
+
 export type AssistantProgressEvent =
-  | { type: 'phase'; phase: string; round: number }
+  | InteractionWaitProgress
+  | { type: 'phase'; phase: AssistantPhase; round: number }
   | { type: 'compacted'; before: number; after: number }
   | { type: 'planReady'; plan: ActionCommand[]; attempt: number }
   | { type: 'commandStart'; index: number; total: number; command: ActionCommand; attempt: number }
@@ -98,12 +113,19 @@ export interface AssistantExecutionDeps {
   } | null;
   log: (entry: Record<string, unknown>) => void;
   browserManager?: Pick<BrowserManager, 'evaluate'> & {
+    planningReadOwner?: object;
+    evaluateAgent?: BrowserManager['evaluateAgent'];
     attachToTab?: (tabId: string) => Promise<unknown>;
     getCurrentTabId?: () => string | undefined;
     getCurrentProfileId?: () => string | undefined;
-    waitForStability?: (options?: { timeoutMs?: number; networkTimeoutMs?: number; mutationSilenceMs?: number }) => Promise<boolean>;
-    captureScreenshot?: (tabId?: string, options?: { maxBytes?: number; maxWidth?: number; maxHeight?: number }) => Promise<string | undefined>;
-    captureFocusCrop?: (center: { x: number; y: number }, size?: number) => Promise<string | undefined>;
+    getAgentScopeRevision?: () => number;
+    /** Missing live-source verification makes task observation unavailable. */
+    isAgentScopeCurrent?: BrowserManager['isAgentScopeCurrent'];
+    captureAgentNodeGraph?: BrowserManager['captureAgentNodeGraph'];
+    isAgentNodeGraphCurrent?: BrowserManager['isAgentNodeGraphCurrent'];
+    releaseAgentNodeGraph?: BrowserManager['releaseAgentNodeGraph'];
+    waitForStability?: BrowserManager['waitForStability'];
+    captureScreenshot?: (tabId?: string, options?: { maxBytes?: number; maxWidth?: number; maxHeight?: number; signal?: AbortSignal; timeoutMs?: number }) => Promise<string | undefined>;
     startPageStateWatcher?: () => Promise<boolean>;
     checkPageStateDivergence?: () => Promise<PageStateDivergence>;
     resetPageStateDivergence?: () => Promise<void>;
@@ -115,6 +137,7 @@ export interface AssistantExecutionDeps {
   authorizeCommand?: (command: ActionCommand, context?: import('../agents/agent_permissions').PermissionContext) => Promise<{ allowed: boolean; reason?: string }>;
   requestApproval?: (command: ActionCommand, context?: import('../agents/agent_permissions').PermissionContext, metadata?: import('../agents/agent_permissions').PermissionApprovalMetadata) => Promise<{ approved: boolean; reason?: string }>;
   isCancelled?: () => boolean;
+  signal?: AbortSignal;
   pageUnderstanding?: PageUnderstandingService;
   decisionGate?: DecisionGate;
   tabId?: string;

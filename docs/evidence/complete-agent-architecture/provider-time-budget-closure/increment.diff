@@ -1,0 +1,196 @@
+--- before/src/security/guarded_image_request.ts
++++ src/security/guarded_image_request.ts
+@@ -6,18 +6,27 @@
+   request: (signal: AbortSignal) => Promise<T>;
+   timeoutMs: number;
+ }): Promise<T> {
++  if (!Number.isSafeInteger(options.timeoutMs) || options.timeoutMs < 1 || options.timeoutMs > 2_147_483_647) {
++    throw new DOMException('Image assessment time budget unavailable', 'AbortError');
++  }
++  const deadlineAt = performance.now() + options.timeoutMs;
+   const controller = new AbortController();
+   const abort = () => controller.abort();
+   options.signal.addEventListener('abort', abort, { once: true });
+   if (options.signal.aborted) abort();
+-  const deadline = setTimeout(abort, options.timeoutMs);
++  const deadline = setTimeout(abort, Math.max(0, deadlineAt - performance.now()));
+   let polling = false;
++  const checkDeadline = () => {
++    if (performance.now() >= deadlineAt) abort();
++  };
+   const check = async () => {
++    checkDeadline();
+     if (controller.signal.aborted) throw new DOMException('Image assessment invalidated', 'AbortError');
+     if (!await options.isCurrent()) {
+       abort();
+       throw new DOMException('Image assessment provenance changed', 'AbortError');
+     }
++    checkDeadline();
+     if (controller.signal.aborted) throw new DOMException('Image assessment invalidated', 'AbortError');
+   };
+   let rejectAbort: (() => void) | undefined;
+--- before/src/core/browser_task_runtime.ts
++++ src/core/browser_task_runtime.ts
+@@ -1545,13 +1545,13 @@
+             }
+           ) });
+           };
+-          const startedAt = Date.now();
++          const startedAt = performance.now();
+           const raw = await requestVisualAssessment(prompt, verificationLimits.inferenceTimeoutMs);
+           if (!imagePolicyAllows(exposure)) throw new Error("Image exposure authorization changed");
+           try {
+             decision = parse(raw, true);
+           } catch (firstParseError) {
+-            const remainingMs = verificationLimits.inferenceTimeoutMs - (Date.now() - startedAt);
++            const remainingMs = Math.floor(verificationLimits.inferenceTimeoutMs - (performance.now() - startedAt));
+             if (remainingMs < 1_000) throw firstParseError;
+             traceAgentEvent({ event: "visual-effect-output-repair", taskId: pending.taskId, objectiveRevision: pending.objectiveRevision, actionId: pending.actionId, generation: afterGeneration, reason: "invalid_effect_assessment_contract" });
+             const repairPrompt = [
+--- before/src/tests/guarded_image_request.test.ts
++++ src/tests/guarded_image_request.test.ts
+@@ -48,3 +48,12 @@
+     expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
+   });
+ });
++
++describe('monotonic image request time budget',()=>{
++ it.each(['admission','transport','final-check'])('rejects an expired %s even before the timer callback runs',async phase=>{
++  let now=0,checks=0;const clock=vi.spyOn(performance,'now').mockImplementation(()=>now),request=vi.fn(async()=>{if(phase==='transport')now=1001;return 'late';});
++  try{await expect(guardedImageRequest({signal:new AbortController().signal,timeoutMs:1000,isCurrent:async()=>{checks++;if(phase==='admission'||phase==='final-check'&&checks===2)now=1001;return true;},request})).rejects.toMatchObject({name:'AbortError'});expect(request).toHaveBeenCalledTimes(phase==='admission'?0:1);}finally{clock.mockRestore();}
++ });
++ it.each([0,-1,NaN,Infinity,1.5,2147483648])('refuses invalid timeout %s before provenance or dispatch',async timeoutMs=>{const request=vi.fn(async()=> 'invalid'),isCurrent=vi.fn(async()=>true);await expect(guardedImageRequest({signal:new AbortController().signal,timeoutMs,isCurrent,request})).rejects.toMatchObject({name:'AbortError'});expect(request).not.toHaveBeenCalled();expect(isCurrent).not.toHaveBeenCalled();});
++ it('preserves a response before the absolute deadline',async()=>{let now=0;const clock=vi.spyOn(performance,'now').mockImplementation(()=>now);try{expect(await guardedImageRequest({signal:new AbortController().signal,timeoutMs:1000,isCurrent:async()=>true,request:async()=>{now=999;return 'on-time';}})).toBe('on-time');}finally{clock.mockRestore();}});
++});
+--- before/src/tests/browser_task_runtime.test.ts
++++ src/tests/browser_task_runtime.test.ts
+@@ -796,6 +796,14 @@
+     expect(sidecar.requestTaskHelp).not.toHaveBeenCalled();
+   });
+ 
++  it.each(['ollama','anthropic','gemini'].flatMap(provider=>[-60000,60000].map(jump=>({provider,jump}))))('$provider: wall-clock repair budget ignores a $jump ms clock adjustment',async({provider,jump})=>{
++    const {sidecar,deps}=setup([click,finish]);(deps.browserManager as any).captureScreenshot=vi.fn(async()=>capturePngFixture('wall-clock-repair-frame'));
++    (deps.decisionGate!.evaluate as any).mockImplementation(async({gate,fallback}:any)=>({applied:true,effectiveBranch:gate==='effect-triage'?'visual_needed':fallback}));
++    const originalNow=Date.now.bind(Date);let clock:ReturnType<typeof vi.spyOn>|undefined;
++    (sidecar.assessWithProviderVision as any).mockImplementationOnce(async()=>{clock=vi.spyOn(Date,'now').mockImplementation(()=>originalNow()+jump);return JSON.stringify({effect:'confirmed',impact:'nonblocking',evidence:['after_page','visual_after'],uncertainty:null});}).mockImplementationOnce(async()=>{clock?.mockRestore();clock=undefined;return JSON.stringify({effect:'confirmed',impact:'nonblocking',evidence:['before_page','after_page','visual_after'],uncertainty:null});});
++    try{const result=await runBrowserTask({browserScope:{profileId:'profile-test',tabId:'tab-test'},instruction:'Open the requested flight results',reasoning:textGroundedReasoning,planner:{provider,...(provider==='ollama'?{endpoint:'http://127.0.0.1:11434'}:{})},actionPlannerModel:'vision-reasoning-fixture',deps,sidecar});expect(result.success,result.reply).toBe(true);expect(sidecar.assessWithProviderVision).toHaveBeenCalledTimes(2);const budget=(sidecar.assessWithProviderVision as any).mock.calls[1][5].timeoutMs;expect(budget).toBeGreaterThanOrEqual(1000);expect(budget).toBeLessThanOrEqual(30000);}finally{clock?.mockRestore();}
++  });
++
+   it("passes explicit deny and allow rules to the Rust task owner", async () => {
+     const { sidecar, deps } = setup([finish]);
+     const permissionRules = [
+--- before/src/tests/agent_baseline_audit.test.ts
++++ src/tests/agent_baseline_audit.test.ts
+@@ -10,7 +10,7 @@
+ 
+ describe('current agent baseline audit provenance', () => {
+   it('maps all original criteria to current owners, requirements, scenarios and scoped evidence', () => {
+-    expect(verifyAudit(current())).toMatchObject({ originalCriteria: 63, classifications: { implemented: 20, partial: 30, unproved: 13 }, acceptance: 'not-attested' });
++    expect(verifyAudit(current())).toMatchObject({ originalCriteria: 63, classifications: { implemented: 21, partial: 29, unproved: 13 }, acceptance: 'not-attested' });
+   });
+   it.each(['missing-source', 'missing-owner', 'wrong-scenario', 'stale-code', 'unsupported-promotion', 'source-only-proof'])('rejects %s rather than attesting a weakened inventory', mutation => {
+     const audit = current();
+--- before/crates/oyvyo-agent-sidecar/src/main.rs
++++ crates/oyvyo-agent-sidecar/src/main.rs
+@@ -6505,9 +6505,9 @@
+     let core_inbox = Arc::clone(&inbox);
+     let core_outbox = Arc::clone(&outbox);
+     let core_tasks = Arc::clone(&task_cancellations);
+-    let core_requests = Arc::clone(&request_cancellations);
++    let core_requests = Arc::clone(&request_cancellations); #[cfg(test)] let visual_fixture_context = visual_wire_fixture::snapshot();
+     let actor = std::thread::Builder::new().name("oyvyo-agent-actor".into()).spawn(move || {
+-        let inbox = core_inbox;
++        let inbox = core_inbox; #[cfg(test)] let _visual_fixture = visual_fixture_context.map(visual_wire_fixture::install_snapshot);
+         let outbox = core_outbox;
+         let _close = ipc_outbox::CloseOnDrop(Arc::clone(&outbox));
+         let task_cancellations = core_tasks;
+--- before/crates/oyvyo-agent-sidecar/src/visual_wire_fixture.rs
++++ crates/oyvyo-agent-sidecar/src/visual_wire_fixture.rs
+@@ -2,10 +2,22 @@
+ use std::{cell::RefCell, marker::PhantomData};
+ 
+ thread_local! { static ACTIVE: RefCell<Option<Fixture>> = const { RefCell::new(None) }; }
++#[derive(Clone)]
+ struct Fixture {
+     provider: &'static str,
+     endpoint: reqwest::Url,
+     key: Option<&'static str>,
++}
++pub(crate) struct Snapshot(Fixture);
++pub(crate) fn snapshot() -> Option<Snapshot> {
++    ACTIVE.with(|active| active.borrow().clone().map(Snapshot))
++}
++pub(crate) fn install_snapshot(snapshot: Snapshot) -> Guard {
++    let fixture = snapshot.0;
++    install(fixture.provider, fixture.endpoint.as_str(), fixture.key.is_some())
++}
++fn bridge_requires_scope() -> bool {
++    std::env::var_os("OYVYO_TEST_FIXED_PROVIDER").is_some()
+ }
+ pub(crate) struct Guard {
+     _thread: PhantomData<*mut ()>,
+@@ -43,6 +55,9 @@
+ }
+ 
+ pub(crate) fn credential(variable: &str) -> Option<String> {
++    credential_scoped(variable, bridge_requires_scope())
++}
++fn credential_scoped(variable: &str, required: bool) -> Option<String> {
+     ACTIVE.with(|active| {
+         active.borrow().as_ref().map(|fixture| {
+             let expected = if fixture.provider == "anthropic" {
+@@ -55,13 +70,16 @@
+             } else {
+                 String::new()
+             }
+-        })
++        }).or_else(|| required.then(String::new))
+     })
+ }
+ 
+ pub(crate) fn route(
+-    mut request: reqwest::blocking::Request,
++    request: reqwest::blocking::Request,
+ ) -> Result<reqwest::blocking::Request, String> {
++    route_scoped(request, bridge_requires_scope())
++}
++fn route_scoped(mut request: reqwest::blocking::Request, required: bool) -> Result<reqwest::blocking::Request, String> {
+     ACTIVE.with(|active| {
+         if let Some(fixture) = active.borrow().as_ref() {
+             let expected = if fixture.provider == "anthropic" {
+@@ -79,6 +97,8 @@
+             local.set_path(request.url().path());
+             local.set_query(request.url().query());
+             *request.url_mut() = local;
++        } else if required {
++            return Err("wire fixture scope unavailable".into());
+         }
+         Ok(request)
+     })
+@@ -110,3 +130,26 @@
+         "fixture changed the process credential environment"
+     );
+ }
++
++
++#[test]
++fn fixture_snapshot_explicitly_crosses_actor_boundary_and_stays_thread_owned() {
++    fn sendable<T: Send>() {}
++    sendable::<Snapshot>();
++    let _guard = install("anthropic", "http://127.0.0.1:9", true);
++    let context = snapshot().unwrap();
++    std::thread::spawn(move || {
++        assert!(!active());
++        { let _guard = install_snapshot(context); assert!(active()); assert_eq!(credential_scoped("OYVYO_ANTHROPIC_API_KEY", true).as_deref(), Some(KEY)); }
++        assert!(!active());
++    }).join().unwrap();
++    assert!(active());
++}
++
++#[test]
++fn required_bridge_scope_refuses_unscoped_credentials_and_network_before_io() {
++    assert!(!active());
++    assert_eq!(credential_scoped("OYVYO_ANTHROPIC_API_KEY", true).as_deref(), Some(""));
++    let request = reqwest::blocking::Client::new().post("https://api.anthropic.com/v1/messages").build().unwrap();
++    assert_eq!(route_scoped(request, true).unwrap_err(), "wire fixture scope unavailable");
++}

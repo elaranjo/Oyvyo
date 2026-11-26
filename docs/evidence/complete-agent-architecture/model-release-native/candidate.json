@@ -1,0 +1,30 @@
+{
+  "scope": "Three independent macOS arm64 processes: real local Qwen and ShowUI worker loads and native unload acknowledgments; host getter disconnection is synthetic. No transport crash, replacement sidecar, screenshot, browser UI, memory measurement, installed package or release acceptance.",
+  "acceptance": "not-attested",
+  "processes": 3,
+  "nativeSidecarSha256": "1086cad516b1ec5b17ca7d9fb3e1a887b658d1fbb9ee46ab93cd5fe0706dc4aa",
+  "runtimeSha256": "981b460a278e9a0c880cef32d6fab42785a119084456b16845304cf38c32cf69",
+  "modelSha256": {
+    "qwen2.5-0.5b-instruct-q4_k_m.gguf": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+    "showui-2b-q4_k_m.gguf": "b0b54bed46b8ff5aa242d5006fd38aec06adf262ac762f51f067e5526096e34c",
+    "mmproj-Qwen2-VL-2B-Instruct-f16.gguf": "ecb20cabcdd8dbc277de06bd6eb980aeb2adfaaba9f199a434e328d205675d03"
+  },
+  "sourceSha256": {
+    "src/ai/embedded_models.ts": "88524fddf55217fe37ad7339be20352e3304cbe6acffca013140abb735b6d720",
+    "src/core/rust_sidecar_client.ts": "d10bbd438a73fa2ec7301c44133c8c964264f5521842f33608cb1b407070bcb1",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "ac0f52ee92e24118a126080b4ed53ff03b750d74e1e9a3ecdedf21f561339749"
+  },
+  "compiledSha256": {
+    "ai/embedded_models.js": "0c51cccce3973f740fe8289404f0e760b96b415de3ebaee2b0634832db2fc2d1",
+    "core/rust_sidecar_client.js": "2ad992f238684f9a37c0f7fdc2c7240ce56c1c01b69f37d090a57fe8c2e5b03a"
+  },
+  "artifactSha256": {
+    "probe.cjs": "d3c5bab4196c74b8d7a722886cbd815d6c36eed118e4a1b539ad5833b99b3d50",
+    "run-2.json": "ac623e5bcff80d936e750ed172c435ce71119247708111869d5072d68fa90d5c",
+    "run-2.log": "df74e0bbad252a3d0bccd5a735a0b744db5f18cdbed79bf4385263df72089293",
+    "run-3.json": "ac623e5bcff80d936e750ed172c435ce71119247708111869d5072d68fa90d5c",
+    "run-3.log": "7eda3e0415afae3a71341699e0f0bfdf267ea911a5345cdda625456690f89f98",
+    "trial.json": "ac623e5bcff80d936e750ed172c435ce71119247708111869d5072d68fa90d5c",
+    "trial.log": "df74e0bbad252a3d0bccd5a735a0b744db5f18cdbed79bf4385263df72089293"
+  }
+}

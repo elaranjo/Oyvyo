@@ -1,0 +1,17 @@
+# Seleção contextual de campos — tarefa3.2 parcial
+
+## Falha e correção
+
+A observação sanitizada descartava todos os campos após os primeiros20 e a projeção de avaliação descartava todos após os primeiros12. Além disso, o resumo de valor ignorava o contexto e expunha só os primeiros80bytes. Um campo público relevante na posição30 e seu valor tardio podiam desaparecer de ambas as avaliações, mesmo disponíveis na leitura atual. O corte declarado não resolve essa perda de contexto.
+
+selectEvidenceFields agora ordena os campos já sanitizados pelo número de termos distintos da consulta presentes no nome/placeholder/tipo/valor permitido. Usa normalização de acentos/case, no máximo80termos, desempate pela ordem original e fallback prefix quando não há correspondência. A regra é genérica, não interpreta instruções de página e não gera seletor/autorização. Valores de campos sensíveis pela guarda preexistente não participam do ranking, mesmo se o chamador esquecer de redigi-los. O runtime mantém objetos/IDs atuais, seleção máxima20 após sanitização; a verificação ranqueia os recebidos e mantém máximo12. Nome/valor são selecionados contextualmente dentro dos limites128/80bytes já existentes, com Unicode válido.
+
+summaryCoverage.fields inclui selection e mantém index relativo à lista recebida pela projeção, além de recebidos/incluídos/omitidos e redação/cortes por item. Esse índice não é seletor ou índice global do DOM. O pacote de origem não é reescrito pela projeção; content.omitted_fields/fields_limit continuam descrevendo a omissão inicial. O ranking não promove evidência omitida a ausência, não transforma valor em citação válida nem altera critérios de conclusão/autorização Rust.
+
+## Provas e limites
+
+Três regressões novas falham antes da correção e passam depois: campo/valor tardios, valor sensível sem influência na ordem, seleção com acentos/fallback. O caso integrado de runBrowserTask usa30campos de fixture, campo29 com dado público tardio e apiToken na posição28: a observação enviada ao SDK inclui o campo relevante entre20, o avaliador recebe o valor relevante entre12, ambas as omissões permanecem declaradas e o segredo sintético não entra nos pedidos. Nenhuma ação de navegador é necessária. São modelo/sidecar/página de fixture, não qualidade real, chat/main/UI ou captura nativa desta revisão. O bloco completo de regressões do runtime/contexto/privacidade passou397testes em5arquivos; os controles de projeção/contexto passaram25em2. Os testes originais de cobertura/Unicode/redação permanecem.
+
+A seleção é lexical e limitada à leitura sanitizada disponível; não garante pertinência semântica universal ou recuperação de dados virtualizados/inacessíveis. Campos/valores não incluídos continuam indisponíveis para julgamento, com omissão explícita. A síntese do planner Rust continua com seus limites próprios; este incremento não alega fechar todas as projeções ou toda3.2. Contexto original integral, leituras além de limites, matrizes adversariais/holdout e outros critérios continuam obrigatórios.
+
+TypeScript e compilados pertinentes mudam; provas históricas não são reatribuídas ao candidato novo. Rust/binário/modelos permanecem iguais ao predecessor local-backend-sampling. Os ensaios semânticos reais negativos permanecem preservados.26/55tarefas,29abertas;14implementadas/36parciais/13sem prova;124cenários/63origens;not-attested. Nenhum checkbox/classificação, modelo, conta, download, commit ou publicação muda.

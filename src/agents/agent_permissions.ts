@@ -1,7 +1,9 @@
+import { browserToolPolicy } from '../tools/browser_task_contracts';
 import type { ActionCommand } from './action_agent';
 
 export type CommandRisk = 'read' | 'reversible' | 'mutating' | 'sensitive';
 export type PermissionDecision = 'deny' | 'allow' | 'ask';
+export type AgentTransferPurpose = 'navigation' | 'link' | 'form_input' | 'form_submission' | 'clipboard_paste' | 'clipboard_copy' | 'clipboard_cut' | 'file_export' | 'native_share';
 
 export interface ElementContextInfo {
   tagName?: string;
@@ -15,6 +17,8 @@ export interface ElementContextInfo {
 }
 
 export interface PermissionContext {
+  destinationOrigin?: string;
+  transferPurpose?: AgentTransferPurpose;
   targetElement?: ElementContextInfo;
   currentUrl?: string;
   /** Browser tab that owns the action requiring approval. */
@@ -29,6 +33,8 @@ export interface PermissionRule {
 }
 
 export interface PermissionRequest {
+  destinationOrigin?: string;
+  transferPurpose?: AgentTransferPurpose;
   id: string;
   command: ActionCommand;
   risk: CommandRisk;
@@ -127,6 +133,7 @@ export function classifyCommand(command: ActionCommand, context?: PermissionCont
   }
 
   switch (command.type) {
+    case 'nativeTool': return browserToolPolicy(command.data).risk;
     case 'checkCDP':
     case 'inspectScreen':
     case 'hover':
@@ -253,6 +260,8 @@ export class PermissionManager {
       pageGeneration: metadata.pageGeneration,
       actionId: metadata.actionId,
       currentUrl: context?.currentUrl,
+      destinationOrigin: context?.destinationOrigin,
+      transferPurpose: context?.transferPurpose,
       tabId: context?.tabId,
       target: context?.targetElement,
     };

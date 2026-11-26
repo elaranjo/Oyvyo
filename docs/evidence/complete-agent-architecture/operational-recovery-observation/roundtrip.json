@@ -1,0 +1,145 @@
+{
+  "proof": "native-sdk-contract-roundtrip",
+  "operations": {
+    "agent_start": [
+      "agent_started",
+      "agent_rejected"
+    ],
+    "agent_get_state": [
+      "agent_state"
+    ],
+    "agent_checkpoint": [
+      "agent_checkpoint_result"
+    ],
+    "agent_reconcile_planning_request": [
+      "agent_planning_reconciled"
+    ],
+    "agent_set_strategy": [
+      "agent_strategy_accepted",
+      "agent_rejected"
+    ],
+    "agent_pause": [
+      "agent_action_result_accepted",
+      "agent_rejected"
+    ],
+    "agent_intervention": [
+      "agent_action_result_accepted",
+      "agent_rejected"
+    ],
+    "agent_update_objective": [
+      "agent_objective_updated",
+      "agent_rejected"
+    ],
+    "agent_observe": [
+      "agent_observed",
+      "agent_rejected",
+      "agent_recovery_observed"
+    ],
+    "agent_review_browser_tool": [
+      "agent_browser_tool_reviewed"
+    ],
+    "agent_next_action": [
+      "agent_action",
+      "agent_suspended",
+      "agent_help_required",
+      "agent_rejected"
+    ],
+    "agent_permission_resolve": [
+      "agent_permission_resolved",
+      "agent_rejected"
+    ],
+    "agent_action_result": [
+      "agent_action_result_accepted",
+      "agent_rejected"
+    ],
+    "agent_effect_assessment": [
+      "agent_effect_assessment_accepted",
+      "agent_rejected"
+    ],
+    "agent_completion_assessment": [
+      "agent_completion_assessed"
+    ],
+    "agent_resume": [
+      "agent_resumed",
+      "agent_rejected"
+    ],
+    "agent_discard_action": [
+      "agent_action_discarded",
+      "agent_rejected"
+    ],
+    "agent_cancel": [
+      "agent_action_result_accepted"
+    ],
+    "agent_request_help": [
+      "agent_help_required"
+    ],
+    "agent_begin_native_tool": [
+      "agent_native_tool_dispatch_started",
+      "agent_rejected"
+    ],
+    "agent_transition_tab": [
+      "agent_rejected",
+      "agent_tab_transitioned"
+    ],
+    "agent_record_window_close": [
+      "agent_rejected",
+      "agent_window_close_recorded"
+    ],
+    "agent_assess_window_close": [
+      "agent_window_close_assessed",
+      "agent_rejected"
+    ],
+    "agent_recovery_admit": [
+      "agent_recovery_admitted"
+    ]
+  },
+  "plannerCalls": 12,
+  "operationalCheckpoint": {
+    "initialPlanningCommitted": true,
+    "waitingApprovalCommitted": true,
+    "executingCommitted": true,
+    "pendingActionAndBudgetsPreserved": true,
+    "defaultRuntimeHooks": false,
+    "actualRestore": false
+  },
+  "terminalWindow": {
+    "preparationAndObservedRecorded": true,
+    "closedAndUnclosedDistinguished": true,
+    "exactRetriesOnly": true,
+    "pendingActionPreserved": true,
+    "ordinaryOperationsBlocked": true,
+    "actualBrowserWindowClose": false,
+    "effectAndGoalUnassessed": false,
+    "operationalResultConsumedOnce": true,
+    "pendingAndUncertainSuspend": true,
+    "noAfterPage": true,
+    "explicitContinuation": true,
+    "freshObservationRequired": true,
+    "continuationBudgetPreserved": true,
+    "actualHostContinuation": false
+  },
+  "tabTransition": {
+    "sameTask": true,
+    "replayRejected": true,
+    "oldTabRejected": true,
+    "newObservationAccepted": true,
+    "effectBarrierPreserved": true,
+    "actualBrowserActivation": false
+  },
+  "tabCreation": {
+    "sameTask": true,
+    "exactlyOneNewIdentity": true,
+    "effectBarrierPreserved": true,
+    "actualBrowserCreation": false
+  },
+  "tabSelfClose": {
+    "sameTask": true,
+    "handoverBeforeResult": true,
+    "pendingActionBarrierPreserved": true,
+    "effectBarrierPreserved": true,
+    "actualBrowserSelfClose": false
+  },
+  "capabilityProvider": "embedded",
+  "execution": "synthetic receipts; no browser executor",
+  "qualityAcceptance": "not-attested"
+}

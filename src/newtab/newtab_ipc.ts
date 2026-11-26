@@ -1,5 +1,6 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
-import { resolveTrustedBrowserCaller } from '../security/trusted_browser_caller';
+import type { ProfileContext } from '../profiles/schemas';
+import { isInternalNewTabUrl } from './newtab_origin';
 import {
   validateNewTabPreferences,
   validateNewTabShortcut,
@@ -11,19 +12,21 @@ import type { NewTabPreferences } from './types';
 
 export interface NewTabIpcOptions {
   newTabService: NewTabService;
+  resolveTabContext: (sender: any) => ProfileContext | null;
   onSearch?: (query: string, sender: any) => Promise<void>;
   onFocusOmnibox?: (sender: any) => void;
 }
 
 export function registerNewTabIpcHandlers(options: NewTabIpcOptions): void {
-  const { newTabService, onSearch, onFocusOmnibox } = options;
+  const { newTabService, resolveTabContext, onSearch, onFocusOmnibox } = options;
 
   function getValidatedContext(event: IpcMainInvokeEvent) {
-    const caller = resolveTrustedBrowserCaller(event);
-    if (!caller) {
+    if (!isInternalNewTabUrl(event?.sender?.getURL?.())) {
       throw new Error('[NewTabIPC] Unauthorized or unregistered sender.');
     }
-    return caller.context;
+    const context = resolveTabContext(event.sender);
+    if (!context) throw new Error('[NewTabIPC] Unauthorized or unregistered sender.');
+    return context;
   }
 
   ipcMain.handle('newtab:get-data', async (event) => {

@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-04T18:49:14.975Z",
+  "candidateSha256": "354494bd9167a1f527964b0c9cf25ce51a12b8d9f242893df8d0757006d1ea55",
+  "scriptSha256": "bd1c2b6ad47acafe401fe81d1fad4fc14a48e82acce2ccec96adf2eaf47c2e21",
+  "baseline": true,
+  "acceptance": "not-attested",
+  "platform": "darwin",
+  "arch": "arm64",
+  "frozen": {
+    "positiveRoundsPerOperation": 3,
+    "controlBoundMs": 5000,
+    "baselineObservationMs": 1000,
+    "settlementBoundMs": 30000,
+    "coldLoadModel": "showui-2b",
+    "inferenceModel": "qwen2.5-0.5b",
+    "noBrowserQualityOrPerformanceAcceptance": true
+  },
+  "trials": [
+    {
+      "kind": "inference",
+      "round": 1,
+      "workers": [
+        61679
+      ],
+      "actualOperationPendingBeforeControls": true,
+      "controlsBlockedBeforeCancel": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "cancelledWithoutOutput": true,
+      "workersRetired": true,
+      "passed": true,
+      "repliesAtCleanup": [
+        {
+          "id": "hello",
+          "type": "hello"
+        },
+        {
+          "id": "load",
+          "type": "model_loaded"
+        },
+        {
+          "id": "active",
+          "type": "model_failed"
+        },
+        {
+          "id": "ordered",
+          "type": "agent_state_not_found"
+        },
+        {
+          "id": "ping",
+          "type": "pong"
+        },
+        {
+          "id": "status",
+          "type": "status"
+        },
+        {
+          "id": "route",
+          "type": "intent_classification"
+        },
+        {
+          "id": "cancel",
+          "type": "cancel_accepted"
+        },
+        {
+          "id": "shutdown",
+          "type": "shutdown_accepted"
+        }
+      ],
+      "lastStderr": "0.00.532.542 I slot get_availabl: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1\n0.00.532.634 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0\n",
+      "temporaryProfileRemoved": true
+    }
+  ],
+  "emergencyCleanup": 0,
+  "passed": true
+}

@@ -1,0 +1,28 @@
+{
+  "createdAt": "2026-11-06T12:16:23.431677+00:00",
+  "scope": "partial typed attempt history and recovery fixtures",
+  "progress": {
+    "completed": 33,
+    "total": 55
+  },
+  "acceptance": "not-attested",
+  "rust": {
+    "sidecarPassed": 539,
+    "sidecarIgnored": 10,
+    "corePassed": 140
+  },
+  "baselineAudit": "passed",
+  "openSpecStrict": "passed",
+  "gitDiffCheck": "passed",
+  "sourceSha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "2a9375103f40637b7ef550c5250c3113beb0093746a6851f9473802a73e16b5b",
+    "crates/oyvyo-agent-sidecar/src/typed_attempt_history.rs": "d0a5753cb5f016479024cddb1ef8f8a425ab75bf51e3d6ba4129e54fa164a7d0",
+    "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "ce08cf8424b4dd11c19057801be2598a50d0f27c99fa4771672dc8b904513cdb",
+    "crates/oyvyo-agent-sidecar/src/operational_task.rs": "480338028ace0c62dffb19b3690c39499e05ecaa6d0b538756a15e2ac168b424",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "7c23cdc95ab52ff59e40c1b73c953a2bc695746bdecb599625f27d8e648ab94d"
+  },
+  "limitations": [
+    "No rebuilt release, native browser or real model proof.",
+    "Typed reconciliation, private reference reentry, repetition integration, SDK/runtime and public activation remain open."
+  ]
+}

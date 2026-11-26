@@ -1,0 +1,8 @@
+{
+  "checkedAt": "2026-11-01T08:01:42.185162+00:00",
+  "sources": [
+    "https://github.com/apple-oss-distributions/xnu/blob/main/bsd/kern/kern_sig.c",
+    "https://github.com/apple-oss-distributions/xnu/blob/main/libsyscall/wrappers/libproc/libproc.c"
+  ],
+  "interpretation": "XNU group-signalling skips zombies and may return EPERM with no eligible process. libproc group wrapper returns PID count. Current upstream is supporting context, not assertion of host kernel revision. Native tests independently cover the observed host case."
+}

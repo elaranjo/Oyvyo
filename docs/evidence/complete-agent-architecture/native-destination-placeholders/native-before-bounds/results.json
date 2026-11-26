@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "passed": false,
+  "actualSdkRustPolicy": true,
+  "syntheticLoopbackPlanner": true,
+  "realModel": false,
+  "browserActions": 0,
+  "modelDownloads": 0,
+  "acceptance": "not-attested",
+  "cases": [
+    {
+      "mode": "public",
+      "passed": true,
+      "permission": "allow",
+      "expected": "allow",
+      "decisionKind": "action",
+      "legacySuspendedControl": false,
+      "state": "Executing",
+      "stepCount": 1,
+      "providerCalls": 1,
+      "syntheticPermissionGrant": true
+    },
+    {
+      "mode": "public-encoded",
+      "passed": true,
+      "permission": "allow",
+      "expected": "allow",
+      "decisionKind": "action",
+      "legacySuspendedControl": false,
+      "state": "Executing",
+      "stepCount": 1,
+      "providerCalls": 1,
+      "syntheticPermissionGrant": true
+    },
+    {
+      "mode": "literal-redacted",
+      "passed": true,
+      "permission": "deny",
+      "expected": "deny",
+      "decisionKind": "suspended",
+      "legacySuspendedControl": true,
+      "state": "Suspended",
+      "stepCount": 0,
+      "providerCalls": 3,
+      "syntheticPermissionGrant": true
+    },
+    {
+      "mode": "encoded-redacted",
+      "passed": false,
+      "permission": "allow",
+      "expected": "deny",
+      "decisionKind": "action",
+      "legacySuspendedControl": false,
+      "state": "Executing",
+      "stepCount": 1,
+      "providerCalls": 1,
+      "syntheticPermissionGrant": true
+    },
+    {
+      "mode": "malformed-redacted",
+      "passed": false,
+      "permission": "allow",
+      "expected": "deny",
+      "decisionKind": "action",
+      "legacySuspendedControl": false,
+      "state": "Executing",
+      "stepCount": 1,
+      "providerCalls": 1,
+      "syntheticPermissionGrant": true
+    },
+    {
+      "mode": "encoded-private-reference",
+      "passed": false,
+      "permission": "allow",
+      "expected": "deny",
+      "decisionKind": "action",
+      "legacySuspendedControl": false,
+      "state": "Executing",
+      "stepCount": 1,
+      "providerCalls": 1,
+      "syntheticPermissionGrant": true
+    },
+    {
+      "mode": "opaque",
+      "passed": false,
+      "permission": "allow",
+      "expected": "deny",
+      "decisionKind": "action",
+      "legacySuspendedControl": false,
+      "state": "Executing",
+      "stepCount": 1,
+      "providerCalls": 1,
+      "syntheticPermissionGrant": true
+    },
+    {
+      "mode": "encoded-link",
+      "passed": false,
+      "permission": "deny",
+      "expected": "ask",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'suspended'\n- 'action'\n",
+      "decisionKind": "suspended",
+      "legacySuspendedControl": false,
+      "state": "Suspended",
+      "stepCount": 0,
+      "providerCalls": 3,
+      "syntheticPermissionGrant": true
+    },
+    {
+      "mode": "reference-link",
+      "passed": false,
+      "permission": "deny",
+      "expected": "deny",
+      "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'suspended'\n- 'action'\n",
+      "decisionKind": "suspended",
+      "legacySuspendedControl": false,
+      "state": "Suspended",
+      "stepCount": 0,
+      "providerCalls": 3,
+      "syntheticPermissionGrant": true
+    }
+  ],
+  "frozenSha256": {
+    "src/scripts/verify_native_destination_placeholders.cjs": "9c5bfedfc786a2db3254caa4b88d81bcc8012f3a5c7aebee14b6f1d0ef4fc781",
+    "target/release/oyvyo-agent": "0e99cdad19ff8677fb227b403223f615be4ae53fa08ee9b5b8a978e07c1b0cec",
+    "Cargo.lock": "4ce068806ab7e6f06ec1fa4eff52e5653ca8a5068bdbda394c9585a68d94adda",
+    "crates/oyvyo-core/src/action_destination.rs": "b908b64aff193f0d3193c2a6521cbf8903c248bec0e25ad6a8ff0f4e618cbf0d",
+    "src/core/rust_sidecar_client.ts": "e00e42775d79b752747a05a595774c6041df50532730d33aaa666ae9959f668f",
+    "dist/core/rust_sidecar_client.js": "e71b706cc727ff381795be449bb3ed6d86258857ff4f318ead9b847e0e51c4d5"
+  },
+  "providerCalls": 15,
+  "sidecarStopped": true,
+  "temporaryDataRemoved": true
+}

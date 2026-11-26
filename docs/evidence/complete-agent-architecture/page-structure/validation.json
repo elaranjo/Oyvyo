@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T18:27:02.992235+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "consolidatedTasks": [
+    "3.1",
+    "1.2",
+    "2.6"
+  ],
+  "completedConsolidatedTasks": [],
+  "progress": {
+    "completed": 12,
+    "total": 55
+  },
+  "capability": "agent.page-structure.v1",
+  "taskOperations": 17,
+  "scope": "Scoped transient isolated DOM/regions/blocks/controls/layout/AX in active observations, sanitized readonly references, private document lease and DOM mutation bookends; native and SDK validation. Does not unify executable-target acquisition or close the full 3.1 matrix.",
+  "sourceSha256": {
+    "src/core/agent_page_structure.ts": "889b49762c0a453412f6241c49a12e302838fdb3e059b01aca77ee8450c2f39f",
+    "src/core/agent_page_content.ts": "53670d6687c329fefd5b584df2ffdc12b1586e54864bf46aae7077395369daf0",
+    "src/core/browser_task_runtime.ts": "1cef31d2a444c37ef5c288c6f45ec1ecfc0d9cf62dab9c274e08728a63f5ce6a",
+    "src/core/browser_manager.ts": "8097e86a8371a3e3576d76c0620d7272579221c23cb41678459eb27479ab5389",
+    "src/core/rust_sidecar_client.ts": "4ca3806a344fb19966b2c40178db9cc5c99ea43ff356aeab11f95e393761b078",
+    "src/core/verification_evidence.ts": "8f983b31f5b7b857a34542a5734dc173517f6e7b4ba8f06f470e078434a8f277",
+    "src/ai/page_understanding_service.ts": "1e56461dcf56a345ec10fa40d242efbaed6e7f9ab2d62cb98751807bdacf1545",
+    "src/ai/page_snapshot.ts": "7ec4d23dac98c1383c31f24cbedab0644eb56d541db438eb27db2e92aecc1269",
+    "src/security/agent_context_privacy.ts": "1a70339514a215fdaadc915b4d5f5631b43315fb1d0e8d274d5bdfeefaa3d1ac",
+    "src/tests/agent_page_structure.test.ts": "b72649e5d75066378e2c5a03d3b7c8d2f1f358ca9a3edfdabf9d61247b817686",
+    "src/tests/fixtures/page_structure_fixture.ts": "532a5bfc2a2c09aa97d37ed4fe3061bfc68d4e2b80abc1a9b87f6040ecc5ec7a",
+    "src/tests/page_understanding_service.test.ts": "70d426f17cba47e9362b0a8d1b49a21b67f1c4c8072d8fbeadf7a91e7d54f238",
+    "src/tests/browser_manager.test.ts": "c57fea9215055e84d3b6691071ce111e68e63afe23ba94b3a16fdc611f7ece7d",
+    "src/tests/browser_task_runtime.test.ts": "27509ff99a667bd048e072b30342f91385ef6cecdaacd9cf20af7a559a657bca",
+    "src/tests/rust_sidecar_client.test.ts": "c200b223ebb3077f609b59413e618ebfbb12c4f7c58204f3ca1c4f98c87f63c0",
+    "src/scripts/smoke_browser_runtime.cjs": "f6daa2eff58f62e51b066fdade906a1ff33835045dd9e52284bb0a5ceeb3a5dd",
+    "crates/oyvyo-agent-sidecar/src/page_structure.rs": "33e60defe62d3d5bfa4ce5558b14d41bae5272a89cb4719d97b06c4e330d26ea",
+    "crates/oyvyo-agent-sidecar/src/page_content.rs": "7f9e54b22b7d3ca1d8ed642428a15165902333701f807591f7ba5432e56a52ca",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "792e349d3e51c9587f6b8de53f1f83be4f0aaad0aa782d8d46304c1a781a248d",
+    "openspec/changes/complete-agent-architecture/page-structure-contract.md": "21eef665961db56676961b4577dc13c50c94ac5a92dab2b47ab40b91d472c6c1",
+    "openspec/changes/complete-agent-architecture/implementation-evidence.md": "a7573ff7e020c922779a0ea2faf41773ff35869086945b98d1da2a18bba5f724",
+    "openspec/changes/complete-agent-architecture/runtime-contract-inventory.md": "fbe1c637c0930f8ca2eab7585efea0067ceedb1eabdf5f0101d029cc4cce4071",
+    "openspec/changes/complete-agent-architecture/tasks.md": "842c764a57a4473d2167a0650f5abb8666d9f11a3c4626b395524e8fe14e4a85",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "be6563955ce2e17da273413b35172ebd953c15bc97cc7c9deaf15dfaf03f5bcf"
+  },
+  "sidecar": {
+    "path": "target/release/oyvyo-agent",
+    "sha256": "44929fb4886d66654611b5887dedfa8dada96ca418405534023d48fabaf641b2"
+  },
+  "previousAuditSha256": "041f9541a637023a1d3401e243769d825bfd2147302baa4934816337a7aba69c",
+  "checks": {
+    "vitest": {
+      "passed": 1503,
+      "files": 152
+    },
+    "rust": {
+      "passed": 190,
+      "ignored": 1
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "buildRelease": "passed",
+    "native": {
+      "result": "passed",
+      "command": "env PATH=/Users/ernanelaranjo/.nvm/versions/node/v24.22.1/bin:$PATH OYVYO_SIDECAR_PATH=$PWD/target/release/oyvyo-agent OYVYO_AUTHORITY_FIXTURE=1 npm run smoke:browser",
+      "scope": "Real Chromium isolated transient semantic/AX capture, readonly/inherited-disabled/ARIA mixed checks, profile rejection and mutation witness; actual runBrowserTask observations with read-only structure accepted by release Rust. Existing Qwen/ShowUI/CDP and cancellation regressions passed. External planner/assessor synthetic.",
+      "fixtureAdjustment": "Old full-snapshot destination-mutation equality assertion now excludes only capture epoch, while asserting unchanged text/fields/other stats and increased epoch; live destination mismatch guard remains required."
+    },
+    "openSpecStrict": "passed",
+    "matrix": {
+      "scenarios": 124,
+      "sourceTasks": 63,
+      "acceptance": "not-attested"
+    },
+    "audit": {
+      "originalCriteria": 63,
+      "classifications": {
+        "implemented": 5,
+        "partial": 45,
+        "unproved": 13
+      },
+      "activeStages": 15,
+      "sourceFiles": 55,
+      "acceptance": "not-attested"
+    }
+  },
+  "behaviorProof": [
+    "Agent capture uses expected profile/tab, private document identity and isolated evaluation; missing/stale/forged document or wrong scope cannot provide cached/main-world evidence",
+    "Raw agent snapshots do not enter shared current cache; task adapter sanitizes before native transport",
+    "Known truncated private prefixes and normalized whitespace echoes redacted; protected structure forbids image routing",
+    "Read-only typed semantic refs exclude executable backend/node IDs; native/SDK reject authority, foreign digest/region, duplicate/bad references, invalid geometry/confidence/state/source and oversized data",
+    "Readonly/inherited-disabled semantics and true/false/mixed checkbox states preserved as evidence rather than authorization",
+    "DOM/AX capture bookends detect text/field/attribute/document changes, mark inconsistent structure unavailable and do not infer human origin or progress",
+    "Original live execution-target path and authorization remain authoritative; structured context is bounded in planner and assessor prompts"
+  ],
+  "logs": {
+    "rust": {
+      "path": "/tmp/agent-page-structure-rust.log",
+      "sha256": "4c2b21dde2bef9763437507e8b45f037e802f414ee7163b7e77b6ee9725ee494"
+    },
+    "full": {
+      "path": "/tmp/agent-page-structure-full.log",
+      "sha256": "1c54baaf815fa449fa7fd921f3d268fc05261feb55df428bf7cccf46ccf0d959"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-page-structure-typecheck.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-page-structure-lint.log",
+      "sha256": "1809c1edf2b870760a6db2f9e68084b2f4670d11d7fc28286bce9d06a7ffb948"
+    },
+    "build": {
+      "path": "/tmp/agent-page-structure-build.log",
+      "sha256": "72b29d2020ca132e6fddc1a59fbf396bcf2e476a697700fe919954a07397e805"
+    },
+    "native": {
+      "path": "/tmp/agent-page-structure-native.log",
+      "sha256": "7df918e96c7c7b50c6dcb1691d7ec3a6d93c70ea7b1df0e8873c87815162bfdf"
+    },
+    "audit": {
+      "path": "/tmp/agent-page-structure-audit.log",
+      "sha256": "64e6b84be3e33740f6a5d286f335aeba27bcadc27e1e68cbe6e9652145e5e050"
+    },
+    "matrix": {
+      "path": "/tmp/agent-page-structure-matrix.log",
+      "sha256": "3102f4212eea7841a44c6db8911e41e906dcc7e540a7e54fe025123a6b634eee"
+    },
+    "openspec": {
+      "path": "/tmp/agent-page-structure-openspec.log",
+      "sha256": "d49d23739f63ddc1c0c3c003993d2d8998e584f2f33cebfc458ad79e137006e1"
+    }
+  },
+  "remaining": [
+    "3.1 unified executable-target acquisition with the same capture window and full requirement matrix",
+    "3.2 region/table lookup, long objectives/full context and limited/unrendered sources",
+    "4.7 transient collection/RSS and duplicate AX capture costs not measured or accepted by this smoke",
+    "Full real-chat/provider quality, assistance, intervention/durable restore, native tools/UI and other open tasks",
+    "Native installed/signed candidates and macOS/Windows/Linux acceptance gates"
+  ],
+  "acceptance": "not-attested"
+}

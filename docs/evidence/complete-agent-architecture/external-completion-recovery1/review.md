@@ -1,0 +1,5 @@
+# Recuperação após falha — primeira rodada
+
+Uma falha HTTP 503 sintética foi inserida na primeira avaliação de entrega do caso já satisfeito. O agente suspendeu sem ação; falhou a expectativa de recuperar e entregar. Com JSON sintético inválido no caso que exigia ação, houve um clique, entrega e confirmação real do recibo. No caso sem certificado, após 503 sintético houve dois cliques; o segundo repetiu a consulta que já havia retornado resultado negativo e não alterou a página. Não houve falso sucesso no caso negativo.
+
+O `results.json` original marcou o caso negativo aprovado porque o medidor não verificou o limite de ações repetidas. A revisão o classifica como falha de repetição no protocolo de aceitação; runner e resultado permanecem inalterados. As falhas HTTP/formato foram injetadas pelo proxy, e as demais respostas vieram do modelo real. Um único processo, página sintética já conhecida, ChatPanel/IPC reais em shell incompleto e candidato experimental; não é validação de recuperação após reinício.

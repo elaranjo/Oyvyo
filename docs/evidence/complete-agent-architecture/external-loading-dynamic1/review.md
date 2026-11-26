@@ -1,0 +1,7 @@
+# Carregamento assíncrono sintético
+
+Nos processos `external-loading-dynamic1` a `3`, a página sintética apresentou carregamento e revelou o código automaticamente após sete segundos. O agente não clicou, reconheceu a entrega e o ChatPanel confirmou o recibo nas três execuções. O estado da fixture, e não o texto da resposta do modelo, serviu de critério; um listener de captura contou todos os cliques.
+
+Com espera de 25 segundos, a primeira fixture (`external-loading-slow1`) estava inconsistente: o clique preenchia o texto final embora o estado independente permanecesse ausente. O resultado foi reprovado e não comprova falso sucesso em uma página coerente. O runner foi corrigido para permitir texto de clique separado do resultado automático, preservando o experimento anterior. Na execução corrigida (`external-loading-slow-corrected1`), o agente clicou desnecessariamente e suspendeu antes da entrega automática: o cenário falhou, sem conclusão de sucesso.
+
+Estes ensaios usam Ollama autorizado, estado sintético, ChatPanel/IPC em shell de teste e candidato com gate habilitado apenas em cópia temporária. Três passagens do intervalo curto não comprovam segurança em carregamentos mais longos. A sugestão de observação do modelo é orientativa, e uma solução que a transforme em autoridade ou bloqueie controles legítimos não foi adotada. A falha de carregamento prolongado e a tarefa 12.3 seguem abertas.

@@ -1,0 +1,55 @@
+{
+  "scriptSha256": "52f7d9a7ba280122515fa4d47102e9b25b1e322638628f12ad6f626a62cfc2f0",
+  "sidecarSha256": "17c02ad5cef85ed422a4f040addb9af19157c18d8fd77ebd6f0c31d0da6010c8",
+  "sourceSha256": {
+    "src/core/browser_manager.ts": "704586564e9e19aeed7f0bc03d7795ec0655024687e761aaa8af27ee8d8adc2f",
+    "src/core/browser_task_runtime.ts": "b66b1c8f67b4642454c2cee8932944cc5d17de84c436db75c9d0873db394140f",
+    "src/core/rust_sidecar_client.ts": "9734bff192c14777564f438a4668c9260317936092ad6bd39c17d9a6329ff09a",
+    "src/core/agent_page_structure.ts": "36d4c5d46733966d8a3dfe8ccf96a79c33ba9a44387046368330425bc5af9a02",
+    "src/core/structure_read.ts": "fe117145cbf4acb2ac6823436e575b8d25678ad4b20de1e77405d6c333330127",
+    "src/core/goal_reconciliation.ts": "ab72de9d7c34980ee6db9c68d33f8117c7fb4559c1f9c89edbb7b30f62e02bb3",
+    "src/ai/page_understanding_service.ts": "84df5368e4b3e13bed0b947b17481d58db5a4dd896d1fe9f55312de741af5005"
+  },
+  "compiledSha256": {
+    "dist/core/browser_manager.js": "4f310fe1dd4a2c039daf1a6c592bec47a02cc399e935981e6bd76a9a94dcc390",
+    "dist/core/browser_task_runtime.js": "acec44b620d2e5cbe78322f8da5893a17aa07ca5904bde8530fee041da5c92b3",
+    "dist/core/rust_sidecar_client.js": "248895a9fc5330346b24a81be1cfae0ba10943b32448d256d73b642a7c558163",
+    "dist/core/agent_page_structure.js": "b25d918b5373f8a368ecd3c97564d045808b4ddf175b73141b1e2b8a1eecbbce",
+    "dist/core/structure_read.js": "15736b1e4f5cb05e6242b25343278d3894e08c21ca799a9b8aa1e4cb797e248f",
+    "dist/core/goal_reconciliation.js": "07367184d1ee3133d0eddc8ecb3f4ebfcdc7a7f469aedef232caa30c7b967bea",
+    "dist/ai/page_understanding_service.js": "eb8fd2789c5711e489a904e1e025dcc928a41d3223c67c4ad790d75d574b9836"
+  },
+  "compiledRuntime": true,
+  "nativeElectronRuntimeSdkRust": true,
+  "realModelOrProvider": false,
+  "fullMainChatUi": false,
+  "acceptance": "not-attested",
+  "cases": [
+    {
+      "scenario": "stable",
+      "acceptedRequestAndReceipt": true,
+      "sameTaskOnlyWaitAndNoScreenshot": true,
+      "protectedEchoAbsent": true,
+      "cancelledBeforeDelivery": true,
+      "providerCalls": 1
+    },
+    {
+      "scenario": "scope-restored",
+      "acceptedRequestAndReceipt": true,
+      "sameTaskOnlyWaitAndNoScreenshot": true,
+      "protectedEchoAbsent": true,
+      "cancelledBeforeDelivery": true,
+      "providerCalls": 1
+    },
+    {
+      "scenario": "document-mutated",
+      "acceptedRequestAndReceipt": true,
+      "sameTaskOnlyWaitAndNoScreenshot": true,
+      "protectedEchoAbsent": true,
+      "cancelledBeforeDelivery": true,
+      "providerCalls": 1
+    }
+  ],
+  "stage": "document-mutated",
+  "passed": true
+}

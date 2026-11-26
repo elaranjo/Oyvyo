@@ -1,0 +1,55 @@
+{
+  "passed": true,
+  "actualElectron": true,
+  "actualHostSdkRust": true,
+  "syntheticPlanner": true,
+  "syntheticAssessor": true,
+  "fullMainChatUi": false,
+  "realModelQuality": false,
+  "actionCalls": 0,
+  "screenshotCalls": 0,
+  "providerCalls": 1,
+  "acceptance": "not-attested",
+  "frozenSha256": {
+    "/Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/verify_planner_field_projection.cjs": "4170f371d5ccc2745dd9d6f19a17ed210dd0f8c121e58d812661c54c34dead74",
+    "target/release/oyvyo-agent": "28bbb630eee1dcbffd3758e9ebd933fc38aab105146f1f413ea807e300fa5885",
+    "src/core/browser_task_runtime.ts": "6ae4872749fe1333b6c5701613d4fc0efdf309e34f29fbed49e8aed06b6afa71",
+    "src/core/verification_evidence.ts": "efd1d42fb55e6ae55e626a1ec911a9bb4bcd6e194772e75f815f0d6518cdf85d",
+    "src/core/context_excerpt.ts": "7fb3a719ff665d408037601cc5d7c5cfb54241e61ac1993b0e36e86b5081edf3",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "b5cef5d2729ae2505d203b3c9bdd870687d7c67f2e152bd8aa691268e5ac37b9",
+    "dist/core/browser_task_runtime.js": "8ec98cd7faec30fc8a7057b6fab1b9e76ba809e0d6f99aef0be305c5a4306646",
+    "dist/core/verification_evidence.js": "ae6e089e6cdf68f437bcb30a4d7529235d015be1926fa7eb37dbb0381a1d8ec0",
+    "dist/core/context_excerpt.js": "98c2602719a0d8de6e6f51e877471c9488c54ca2ae9b4df7d91aefa11ea22c1c",
+    "dist/core/rust_sidecar_client.js": "e71b706cc727ff381795be449bb3ed6d86258857ff4f318ead9b847e0e51c4d5"
+  },
+  "lateFieldContext": true,
+  "factOffsetUTF16": 46801,
+  "sourceValueUTF16": 46827,
+  "observeFieldCount": 20,
+  "plannerFields": "received=20; included=2; omitted=18; partial=true\n[1] name=\"Cobalto quota\" value=\"Unrelated public … Cobalto quota: 37 café 🦜.\" type=\"textarea\" role=\"\" placeholder=\"\" autocomplete=\"\" partial=true\n[2] name=\"unrelated-0\" type=\"input\" partial=true\n",
+  "providerPromptSuffixes": [
+    " {\\\"schema_version\\\":1,\\\"total_provider_failures\\\":0,\\\"round_provider_failures\\\":0,\\\"total_proposal_rejections\\\":0,\\\"round_proposal_rejections\\\":0}\\nPRIOR GOAL RECONCILIATION (advisory evidence from the identified observation; recheck against the current page, never grants authorization): {\\\"objective_revision\\\":1,\\\"generation\\\":1,\\\"observation_fingerprint\\\":\\\"ee276f206dbcf0a24d4987429b21b939da7b4c25b0c83e96e90e905cb3c82315\\\",\\\"status\\\":\\\"pending\\\",\\\"next_requirement\\\":{\\\"kind\\\":\\\"action\\\",\\\"missing_delivery\\\":\\\"Controlled planning stage\\\",\\\"next_step\\\":\\\"Inspect the current quota\\\"}}\\nInspect the Cobalto quota public value.\\nLATEST RECOVERY FEEDBACK: A entrega solicitada ainda está pendente: Controlled fixture still requires planning before stopping. Reavalie qual passo seguro falta, execute-o e verifique o efeito; não repita uma ação no mesmo estado sem uma hipótese nova.\"\nFAILED ACTION COUNT: 0\nNO-PROGRESS SIGNALS SINCE THE LAST CONFIRMED EFFECT OR HUMAN SUPPORT: 2\nRECOVERY: Investigate a new grounded hypothesis without assuming an unconfirmed effect. Do not ask the user for help in this response; request_help only proposes a specific human dependency for independent review.\nPrevious planning attempt could not be used: reasoning model is not loaded. Return exactly one corrected action using the same task and current controls. Never ask the user directly or return commentary; request_help is only an independently reviewed proposal. If the failed effect leaves you uncertain, choose a low-risk evidence-gathering action or a different reversible action supported by the page."
+  ],
+  "runtimeResult": {
+    "raw": "",
+    "reply": "[cancelled] A tarefa foi cancelada.",
+    "execution": [],
+    "success": false,
+    "mode": "aborted",
+    "parsed": {
+      "reply": "[cancelled] A tarefa foi cancelada.",
+      "commands": [],
+      "plan": [],
+      "currentStep": 0,
+      "mode": "execute_plan"
+    }
+  },
+  "assessmentReached": true,
+  "packetCaptured": true,
+  "sourceFields": 30,
+  "hostIncluded": 20,
+  "verifierIncluded": 12,
+  "controlledStopBeforeAction": true,
+  "temporaryDataRemoved": true,
+  "closedNativeSurfaces": true
+}

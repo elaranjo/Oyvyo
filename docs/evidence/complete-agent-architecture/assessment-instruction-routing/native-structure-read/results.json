@@ -1,0 +1,53 @@
+{
+  "scriptSha256": "37fa639cf342cbe1b5dc5a1049c87c6e04d462d933823c029eeae7ae548bbb15",
+  "sidecarSha256": "28bbb630eee1dcbffd3758e9ebd933fc38aab105146f1f413ea807e300fa5885",
+  "sourceSha256": {
+    "src/core/browser_manager.ts": "f43ed2b3c1e65532e880d3b23e623dc65fe030433890bb695483425625f77f11",
+    "src/core/browser_task_runtime.ts": "42789030d00a474d46968e2ee8abf5d255bfe48537ffe955ca0457bdfb9d3fac",
+    "src/core/rust_sidecar_client.ts": "e00e42775d79b752747a05a595774c6041df50532730d33aaa666ae9959f668f",
+    "src/core/agent_page_structure.ts": "54782c8abbe5a8222fc73b9a71ea4435544cbacc6f81591d23e83ed71a9019ef",
+    "src/core/structure_read.ts": "f6bb1cb70b23a0bcb4b5c3d19fb6b93de3375a2494e86dff5060193d83f99e25",
+    "src/core/goal_reconciliation.ts": "ab72de9d7c34980ee6db9c68d33f8117c7fb4559c1f9c89edbb7b30f62e02bb3",
+    "src/core/verification_evidence.ts": "efd1d42fb55e6ae55e626a1ec911a9bb4bcd6e194772e75f815f0d6518cdf85d",
+    "src/ai/page_understanding_service.ts": "97bdfd05eca9682dd41c82d77dfc680f1dd68f6d35c52b5c2e44a473f0ee4638",
+    "src/ai/page_snapshot.ts": "ca642990f2c0b4e61f772819db2423c7b8fb0a78108beec5b5d6dae0bc25878e",
+    "src/security/agent_context_privacy.ts": "f3516de105a2f6f78e7a8189566ab8cd1d3b58e7edec1d81a6f0f64f86ff5a6b",
+    "src/security/agent_private_input.ts": "6752f972e4c1f556d1377bd102e365f02eb37ab4763d49eb0cf0c19fac6d09e1"
+  },
+  "compiledSha256": {
+    "dist/core/browser_manager.js": "4551fbf819d05dd33ccc6309b0f122370b84e95eda77365ee47c113fff44eab3",
+    "dist/core/browser_task_runtime.js": "f76963db4fe46e48d4411942d183643550a8c5cce75c707eb4de649108153e7f",
+    "dist/core/rust_sidecar_client.js": "e71b706cc727ff381795be449bb3ed6d86258857ff4f318ead9b847e0e51c4d5",
+    "dist/core/agent_page_structure.js": "6ea7e665f02b0971e1d760030553c07b7160878b31e7ea73c1936a4c2d1885e7",
+    "dist/core/structure_read.js": "aa2f511e8bf35f9e043340c28860d042b479c3425917d92bf35bfea85f54b676",
+    "dist/core/goal_reconciliation.js": "07367184d1ee3133d0eddc8ecb3f4ebfcdc7a7f469aedef232caa30c7b967bea",
+    "dist/core/verification_evidence.js": "ae6e089e6cdf68f437bcb30a4d7529235d015be1926fa7eb37dbb0381a1d8ec0",
+    "dist/ai/page_understanding_service.js": "61734a5f478fd5ab11afa5cc6050943ff3fc6c307435e2cd92d76994aa6bcbc9",
+    "dist/ai/page_snapshot.js": "8391d3d8318002bce375e440c01c44be7ea9e886c44fd429a90eaf9d005da3f7",
+    "dist/security/agent_context_privacy.js": "597c41c113c6d477a34c60e15cdb3523c629b040f6d76ff9ea45931a1d45235a",
+    "dist/security/agent_private_input.js": "635247340a67c18d793be5c389d4b79141f8045a3a818ea97355283531dc4f3c"
+  },
+  "compiledRuntime": true,
+  "nativeElectronRuntimeSdkRust": true,
+  "realModelOrProvider": false,
+  "fullMainChatUi": false,
+  "acceptance": "not-attested",
+  "cases": [
+    {
+      "verifierProjectionChecked": true,
+      "acceptedEffectContextChecked": true,
+      "verificationContextChecked": true,
+      "scenario": "stable",
+      "acceptedRequestAndReceipt": true,
+      "sameTaskOnlyWaitAndNoScreenshot": true,
+      "protectedEchoAbsent": true,
+      "cancelledBeforeDelivery": false,
+      "completedFromCurrentRead": true,
+      "staleCitationRejected": false,
+      "providerCalls": 2,
+      "targetedBoundedExpansion": true
+    }
+  ],
+  "stage": "stable",
+  "passed": true
+}

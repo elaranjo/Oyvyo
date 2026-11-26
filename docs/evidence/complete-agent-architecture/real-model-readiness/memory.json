@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "metric": "sum of process-tree resident set size; shared pages may be counted more than once",
+  "samplingIntervalMs": 500,
+  "status": "passed",
+  "qwen": {
+    "samples": 5,
+    "peakTreeRssKb": 729920,
+    "peakCpuPercent": 94.4,
+    "peakProcessCount": 2,
+    "peakProcesses": [
+      {
+        "pid": 65190,
+        "rssKb": 11200,
+        "cpuPercent": 0.1
+      },
+      {
+        "pid": 65290,
+        "rssKb": 718720,
+        "cpuPercent": 58.4
+      }
+    ],
+    "loadMs": 2556,
+    "inferenceMs": 118
+  },
+  "showui": {
+    "samples": 31,
+    "peakTreeRssKb": 2908512,
+    "peakCpuPercent": 97.5,
+    "peakProcessCount": 2,
+    "peakProcesses": [
+      {
+        "pid": 65190,
+        "rssKb": 10240,
+        "cpuPercent": 0
+      },
+      {
+        "pid": 65796,
+        "rssKb": 2898272,
+        "cpuPercent": 1.6
+      }
+    ],
+    "loadMs": 11582,
+    "inferenceMs": 4123
+  }
+}

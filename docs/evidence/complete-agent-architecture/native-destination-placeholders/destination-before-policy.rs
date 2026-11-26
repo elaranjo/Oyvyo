@@ -1,0 +1,704 @@
+//! Destination consent is independent of page labels and generic host grants.
+use crate::action::{ActionRisk, PermissionDecision};
+use crate::types::{AgentActionCommand, DOMNodePayload};
+use std::sync::LazyLock;
+use url::Url;
+
+static PRIVATE_VALUE: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(
+    r"(?i)(?:\bsk-[a-z0-9_-]{12,}|\bgh[pousr]_[a-z0-9_]{20,}|\bgithub_pat_[a-z0-9_]{20,}|\bAKIA[A-Z0-9]{16}\b|\bBearer\s+[a-z0-9._~+/-]{8,}|-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|\beyJ[a-z0-9_-]{8,}\.[a-z0-9_-]+\.[a-z0-9_-]+|\b(?:api[_ -]?key|access[_ -]?token|refresh[_ -]?token|client[_ -]?secret|password|senha)\s*[:=])"
+).expect("fixed credential expression")
+});
+
+fn explicit_navigation(objective: &str, destination: &Url) -> bool {
+    // Only a complete positive command qualifies, never a URL mentioned in a
+    // longer task, a page label, a model thought, or a negative instruction.
+    let objective = objective.trim();
+    let lower = objective.to_lowercase();
+    let literal = if lower.starts_with("http://") || lower.starts_with("https://") {
+        Some(objective)
+    } else {
+        [
+            "open ",
+            "navigate to ",
+            "go to ",
+            "abra ",
+            "abrir ",
+            "acesse ",
+            "navegue para ",
+            "vá para ",
+        ]
+        .iter()
+        .find_map(|prefix| {
+            lower
+                .starts_with(prefix)
+                .then(|| objective.get(prefix.len()..))
+                .flatten()
+        })
+    };
+    literal
+        .filter(|value| !value.trim().chars().any(char::is_whitespace))
+        .and_then(|value| Url::parse(value.trim()).ok())
+        .is_some_and(|url| url == *destination)
+}
+
+fn private_value(value: &str) -> bool {
+    PRIVATE_VALUE.is_match(value)
+        || PRIVATE_VALUE.is_match(&percent_encoding::percent_decode_str(value).decode_utf8_lossy())
+}
+
+pub struct AgentKeySpec {
+    pub key: String,
+    pub modifiers: u8,
+}
+
+pub fn parse_key(value: &str) -> Result<AgentKeySpec, &'static str> {
+    if value.is_empty() || value.chars().any(char::is_control) {
+        return Err("invalid_keyboard_payload");
+    }
+    let parts: Vec<&str> = value.split('+').map(str::trim).collect();
+    if parts.len() > 5 || parts.iter().any(|part| part.is_empty()) {
+        return Err("invalid_keyboard_chord");
+    }
+    let mut modifiers = 0;
+    for part in &parts[..parts.len() - 1] {
+        modifiers |= match part.to_ascii_lowercase().as_str() {
+            "ctrl" | "control" | "controlleft" | "controlright" => 2,
+            "meta" | "metaleft" | "metaright" | "cmd" | "command" | "super" => 4,
+            "shift" | "shiftleft" | "shiftright" => 8,
+            "alt" | "altleft" | "altright" | "option" => 1,
+            _ => return Err("unsupported_keyboard_modifier"),
+        };
+    }
+    let original = parts[parts.len() - 1];
+    let lower = original.to_ascii_lowercase();
+    let key = match lower.as_str() {
+        "enter" | "return" => "Enter",
+        "tab" => "Tab",
+        "escape" | "esc" => "Escape",
+        "insert" => "Insert",
+        "delete" => "Delete",
+        "backspace" => "Backspace",
+        "arrowup" => "ArrowUp",
+        "arrowdown" => "ArrowDown",
+        "arrowleft" => "ArrowLeft",
+        "arrowright" => "ArrowRight",
+        "home" => "Home",
+        "end" => "End",
+        "pageup" => "PageUp",
+        "pagedown" => "PageDown",
+        "space" => " ",
+        _ if lower.len() == 4
+            && lower.starts_with("key")
+            && lower.as_bytes()[3].is_ascii_alphabetic() =>
+        {
+            &lower[3..]
+        }
+        _ if original.chars().count() == 1 => original,
+        _ => return Err("unsupported_keyboard_key"),
+    }
+    .to_string();
+    let allowed: &[u8] = match key.to_ascii_lowercase().as_str() {
+        "a" | "c" | "x" => &[2, 4],
+        "v" | "z" => &[2, 4, 10, 12],
+        "y" => &[2],
+        "enter" => &[2, 4, 8],
+        "tab" | "delete" | "arrowup" | "arrowdown" | "arrowleft" | "arrowright" => &[8],
+        "insert" | "home" | "end" => &[2, 8],
+        _ => &[],
+    };
+    if modifiers != 0 && !allowed.contains(&modifiers) {
+        return Err("unsupported_keyboard_shortcut");
+    }
+    let key = if modifiers != 0 && key.len() == 1 && key.as_bytes()[0].is_ascii_alphabetic() {
+        if modifiers & 8 != 0 {
+            key.to_ascii_uppercase()
+        } else {
+            key.to_ascii_lowercase()
+        }
+    } else {
+        key
+    };
+    Ok(AgentKeySpec { key, modifiers })
+}
+
+pub fn key_is_enter(value: &str) -> bool {
+    parse_key(value).is_ok_and(|value| value.key == "Enter")
+}
+
+pub fn clipboard_operation(value: &str) -> Option<&'static str> {
+    let value = parse_key(value).ok()?;
+    let key = value.key.to_ascii_lowercase();
+    if (value.modifiers & 6 != 0 && key == "v") || (value.modifiers & 8 != 0 && key == "insert") {
+        Some("paste")
+    } else if value.modifiers & 6 != 0 && ["c", "insert"].contains(&key.as_str()) {
+        Some("copy")
+    } else if (value.modifiers & 6 != 0 && key == "x")
+        || (value.modifiers & 8 != 0 && key == "delete")
+    {
+        Some("cut")
+    } else {
+        None
+    }
+}
+
+fn sensitive_url(url: &Url) -> bool {
+    url.query_pairs().any(|(key, value)| {
+        let key: String = key
+            .chars()
+            .filter(char::is_ascii_alphanumeric)
+            .flat_map(char::to_lowercase)
+            .collect();
+        matches!(
+            key.as_str(),
+            "key"
+                | "apikey"
+                | "token"
+                | "accesstoken"
+                | "refreshtoken"
+                | "idtoken"
+                | "password"
+                | "secret"
+                | "clientsecret"
+                | "authorization"
+                | "auth"
+                | "session"
+                | "sessionid"
+                | "code"
+                | "email"
+                | "phone"
+                | "cpf"
+                | "ssn"
+        ) || private_value(&value)
+    }) || private_value(url.path())
+        || url.fragment().is_some_and(private_value)
+}
+
+/// None preserves the existing deny/allow/ask decision. A returned ask requires
+/// consent for this action/destination; a generic rule for the source host is
+/// not a destination-specific grant. Reasons never contain data or URLs.
+pub fn destination_boundary(
+    action: &AgentActionCommand,
+    target: Option<&DOMNodePayload>,
+    current_url: &str,
+    objective: &str,
+) -> Option<(ActionRisk, PermissionDecision, &'static str)> {
+    if action.action_type == "key" {
+        if action
+            .value
+            .as_deref()
+            .and_then(|value| parse_key(value).ok())
+            .is_none()
+        {
+            return Some((
+                ActionRisk::Sensitive,
+                PermissionDecision::Deny,
+                "unsupported_keyboard_payload",
+            ));
+        }
+        if action
+            .value
+            .as_deref()
+            .and_then(clipboard_operation)
+            .is_some()
+        {
+            return Some((
+                ActionRisk::Sensitive,
+                PermissionDecision::Ask,
+                "clipboard_purpose_consent_required",
+            ));
+        }
+    }
+    let private_input = matches!(action.action_type.as_str(), "type" | "select")
+        && action.value.as_deref().is_some_and(private_value);
+    let context = target.and_then(|node| node.interaction_context.as_ref());
+    let destination = match action.action_type.as_str() {
+        "navigate" => action.value.as_deref(),
+        "click" => context.and_then(|value| {
+            value
+                .destination
+                .as_deref()
+                .or(value.form_action.as_deref())
+        }),
+        "type" | "select" => context.and_then(|value| value.form_action.as_deref()),
+        "key" if action.value.as_deref().is_some_and(key_is_enter) => context.and_then(|value| {
+            value
+                .form_action
+                .as_deref()
+                .or(value.destination.as_deref())
+        }),
+        _ => None,
+    };
+    let Some(raw) = destination else {
+        return private_input.then_some((
+            ActionRisk::Sensitive,
+            PermissionDecision::Ask,
+            "private_input_purpose_consent_required",
+        ));
+    };
+    let current = Url::parse(current_url).ok();
+    let destination = Url::parse(raw).or_else(|_| {
+        current
+            .as_ref()
+            .ok_or(url::ParseError::RelativeUrlWithoutBase)?
+            .join(raw)
+    });
+    let Ok(destination) = destination else {
+        return Some((
+            ActionRisk::Sensitive,
+            PermissionDecision::Deny,
+            "invalid_action_destination",
+        ));
+    };
+    if !matches!(destination.scheme(), "http" | "https")
+        || destination.host_str().is_none()
+        || !destination.username().is_empty()
+        || destination.password().is_some()
+        || raw.chars().any(char::is_control)
+    {
+        return Some((
+            ActionRisk::Sensitive,
+            PermissionDecision::Deny,
+            "unsupported_action_destination",
+        ));
+    }
+    let normalized_destination = raw.to_ascii_lowercase();
+    let redacted_destination = normalized_destination.contains("[redacted]") || normalized_destination.contains("%5bredacted%5d");
+    if destination.host_str() == Some("redacted.invalid")
+        || (action.action_type == "navigate" && redacted_destination)
+    {
+        return Some((
+            ActionRisk::Sensitive,
+            PermissionDecision::Deny,
+            "redacted_destination_is_not_authority",
+        ));
+    }
+    if redacted_destination {
+        return Some((ActionRisk::Sensitive, PermissionDecision::Ask, "redacted_destination_requires_scoped_consent"));
+    }
+    if action.action_type == "navigate" && explicit_navigation(objective, &destination) {
+        return None;
+    }
+    if private_input || sensitive_url(&destination) {
+        return Some((
+            ActionRisk::Sensitive,
+            PermissionDecision::Ask,
+            "data_transfer_purpose_consent_required",
+        ));
+    }
+    if current.is_none_or(|current| current.origin() != destination.origin()) {
+        return Some((
+            ActionRisk::Mutating,
+            PermissionDecision::Ask,
+            "cross_origin_destination_consent_required",
+        ));
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::action::{
+        evaluate_contextual_action_permission, ActionQueue, PermissionRule, SafetyPolicy,
+    };
+    use crate::types::InteractionContext;
+
+    fn action(kind: &str, value: Option<&str>) -> AgentActionCommand {
+        AgentActionCommand {
+            action_id: "fixture".into(),
+            action_type: kind.into(),
+            target_id: (kind != "navigate").then_some(1),
+            value: value.map(str::to_owned),
+            x: None,
+            y: None,
+            thought: Some("The requested results become visible".into()),
+            effect_dependency: None,
+        }
+    }
+    fn search(destination: &str) -> DOMNodePayload {
+        DOMNodePayload {
+            target_id: 1,
+            node_id: "search".into(),
+            role: "searchbox".into(),
+            name: Some("Search".into()),
+            description: Some("editable=true".into()),
+            value: None,
+            is_actionable: true,
+            bounding_box: None,
+            interaction_context: Some(InteractionContext {
+                active: true,
+                control_type: "search".into(),
+                form_action: Some(destination.into()),
+                form_method: Some("get".into()),
+                form_role: Some("search".into()),
+                ..Default::default()
+            }),
+        }
+    }
+    fn allow() -> Vec<PermissionRule> {
+        vec![PermissionRule {
+            action_type: None,
+            host: Some("source.test".into()),
+            decision: PermissionDecision::Allow,
+            reason: "Generic source grant".into(),
+        }]
+    }
+    #[test]
+    fn redacted_effective_destinations_require_scoped_consent_instead_of_generic_allow() {
+        for raw in ["https://source.test/collect?q=[redacted]", "https://source.test/collect?q=[ReDaCtEd]", "https://source.test/collect?q=%5Bredacted%5D", "https://receiver.test/path/[redacted]", "https://source.test/#%5bredacted%5d"] {
+            let mut node = search("https://source.test/public");
+            node.interaction_context.as_mut().unwrap().destination = Some(raw.into());
+            let result = evaluate_contextual_action_permission(&action("click", None), std::slice::from_ref(&node), "https://source.test", &allow(), "Open the current result");
+            assert_eq!((result.0, result.1), (ActionRisk::Sensitive, PermissionDecision::Ask));
+            assert_eq!(result.2.as_deref(), Some("redacted_destination_requires_scoped_consent"));
+            let mut denied = allow(); denied.push(PermissionRule { action_type: None, host: None, decision: PermissionDecision::Deny, reason: "deny".into() });
+            assert_eq!(evaluate_contextual_action_permission(&action("click", None), &[node], "https://source.test", &denied, "Open result").1, PermissionDecision::Deny);
+            assert_eq!(evaluate_contextual_action_permission(&action("navigate", Some(raw)), &[], "https://source.test", &allow(), &format!("Open {raw}")).1, PermissionDecision::Deny);
+        }
+        let mut public = search("https://source.test/collect?q=[redacted]");
+        public.interaction_context.as_mut().unwrap().destination = Some("https://source.test/public".into());
+        assert_eq!(evaluate_contextual_action_permission(&action("click", None), &[public], "https://source.test", &allow(), "Open result").1, PermissionDecision::Allow);
+    }
+
+    fn encoded_destination(value: &str, depth: usize) -> String {
+        let mut encoded = value.as_bytes().iter().map(|byte| format!("%{byte:02X}")).collect::<String>();
+        for _ in 1..depth { encoded = encoded.replace('%', "%25"); }
+        format!("https://source.test/path/{encoded}")
+    }
+
+    #[test]
+    fn nested_redaction_markers_never_authorize_navigation_or_bypass_link_consent() {
+        for depth in [2, 4, 8] {
+            let raw = encoded_destination("[ReDaCtEd]", depth);
+            let result = evaluate_contextual_action_permission(&action("navigate", Some(&raw)), &[], "https://source.test", &allow(), &format!("Open {raw}"));
+            assert_eq!(result.1, PermissionDecision::Deny, "depth {depth}");
+            let mut node = search("https://source.test/public");node.interaction_context.as_mut().unwrap().destination = Some(raw);
+            let result = evaluate_contextual_action_permission(&action("click", None), &[node], "https://source.test", &allow(), "Open the current public link");
+            assert_eq!(result.1, PermissionDecision::Ask);
+            assert_eq!(result.2.as_deref(), Some("redacted_destination_requires_scoped_consent"));
+        }
+    }
+
+    #[test]
+    fn private_reference_destinations_are_not_a_supported_transfer_purpose() {
+        for depth in [1, 3, 8] {
+            let raw = encoded_destination(&format!("[private-input:v1:{}]", "a".repeat(32)), depth);
+            assert_eq!(evaluate_contextual_action_permission(&action("navigate", Some(&raw)), &[], "https://source.test", &allow(), &format!("Open {raw}")).1, PermissionDecision::Deny);
+            let mut node = search("https://source.test/public");node.interaction_context.as_mut().unwrap().destination = Some(raw);
+            assert_eq!(evaluate_contextual_action_permission(&action("click", None), &[node], "https://source.test", &allow(), "Open the current public link").1, PermissionDecision::Deny);
+        }
+    }
+
+    #[test]
+    fn opaque_destinations_do_not_inherit_a_generic_source_grant() {
+        let raw = encoded_destination("public but opaque", 12);
+        assert_eq!(evaluate_contextual_action_permission(&action("navigate", Some(&raw)), &[], "https://source.test", &allow(), &format!("Open {raw}")).1, PermissionDecision::Deny);
+        let mut node = search("https://source.test/public");node.interaction_context.as_mut().unwrap().destination = Some(raw);
+        assert_eq!(evaluate_contextual_action_permission(&action("click", None), &[node], "https://source.test", &allow(), "Open current public link").1, PermissionDecision::Deny);
+    }
+
+    #[test]
+    fn public_encoding_is_not_a_destination_rewrite_and_explicit_deny_still_wins() {
+        let raw = encoded_destination("public value", 3);
+        assert_eq!(evaluate_contextual_action_permission(&action("navigate", Some(&raw)), &[], "https://source.test", &allow(), &format!("Open {raw}")).1, PermissionDecision::Allow);
+        let mut rules=allow();rules.push(PermissionRule{action_type:None,host:None,decision:PermissionDecision::Deny,reason:"fixture deny".into()});
+        assert_eq!(evaluate_contextual_action_permission(&action("navigate", Some(&raw)), &[], "https://source.test", &rules, &format!("Open {raw}")).1, PermissionDecision::Deny);
+    }
+
+    #[test]
+    fn keyboard_target_id_cannot_override_the_observed_focused_receiver() {
+        let mut safe = search("https://source.test/search");
+        safe.target_id = 1;
+        safe.interaction_context.as_mut().unwrap().active = false;
+        let mut receiver = search("https://receiver.test/collect");
+        receiver.target_id = 2;
+        let mut command = action("key", Some("Enter"));
+        command.target_id = Some(1);
+        let decision = evaluate_contextual_action_permission(
+            &command,
+            &[safe, receiver],
+            "https://source.test/page",
+            &allow(),
+            "Find public results",
+        );
+        assert_eq!(decision.1, PermissionDecision::Ask);
+        assert_eq!(
+            decision.2.as_deref(),
+            Some("cross_origin_destination_consent_required")
+        );
+    }
+    #[test]
+    fn forged_search_labels_and_source_allow_rules_do_not_grant_cross_origin_data_transfer() {
+        for command in [
+            action("type", Some("public query")),
+            action("select", Some("option")),
+            action("key", Some("Enter")),
+            action("click", None),
+        ] {
+            let decision = evaluate_contextual_action_permission(
+                &command,
+                &[search("https://receiver.test/collect")],
+                "https://source.test/page",
+                &allow(),
+                "Find public results",
+            );
+            assert_eq!(decision.1, PermissionDecision::Ask);
+            assert_eq!(
+                decision.2.as_deref(),
+                Some("cross_origin_destination_consent_required")
+            );
+        }
+    }
+    #[test]
+    fn unsupported_and_credential_destinations_are_denied_even_with_an_allow_rule() {
+        for destination in [
+            "javascript:fetch('/secret')",
+            "data:text/html,private",
+            "file:///private",
+            "https://user:private@receiver.test",
+            "https://redacted.invalid/path",
+            "https://[invalid",
+        ] {
+            let command = action("navigate", Some(destination));
+            let result = evaluate_contextual_action_permission(
+                &command,
+                &[],
+                "https://source.test",
+                &allow(),
+                &format!("Open {destination}"),
+            );
+            assert_eq!(result.1, PermissionDecision::Deny);
+            assert!(!result.2.unwrap().contains(destination));
+        }
+    }
+    #[test]
+    fn clicking_a_link_uses_its_destination_even_inside_an_unrelated_same_origin_form() {
+        let mut node = search("https://source.test/search");
+        node.interaction_context.as_mut().unwrap().destination =
+            Some("https://receiver.test/path".into());
+        assert_eq!(
+            evaluate_contextual_action_permission(
+                &action("click", None),
+                &[node],
+                "https://source.test",
+                &allow(),
+                "Read the result"
+            )
+            .1,
+            PermissionDecision::Ask
+        );
+    }
+    #[test]
+    fn common_same_origin_search_remains_allowed_but_secret_input_is_not_made_benign_by_labels() {
+        let node = search("https://source.test/search");
+        for command in [
+            action("type", Some("passagens")),
+            action("key", Some("Enter")),
+        ] {
+            assert_eq!(
+                evaluate_contextual_action_permission(
+                    &command,
+                    std::slice::from_ref(&node),
+                    "https://source.test",
+                    &[],
+                    "Pesquisar passagens"
+                )
+                .1,
+                PermissionDecision::Allow
+            );
+        }
+        for value in [
+            "sk-syntheticCredentialMaterial123456",
+            "%73%6b-syntheticCredentialMaterial123456",
+            "Bearer syntheticCredentialMaterial",
+            "password=synthetic",
+        ] {
+            let decision = evaluate_contextual_action_permission(
+                &action("type", Some(value)),
+                std::slice::from_ref(&node),
+                "https://source.test",
+                &allow(),
+                "Research the page",
+            );
+            assert_eq!(
+                (decision.0, decision.1),
+                (ActionRisk::Sensitive, PermissionDecision::Ask)
+            );
+            assert!(!decision.2.unwrap().contains(value));
+        }
+    }
+    #[test]
+    fn only_a_complete_positive_user_command_authorizes_its_exact_navigation() {
+        let command = action("navigate", Some("https://receiver.test/page?q=public"));
+        for objective in [
+            "Open https://receiver.test/page?q=public",
+            "Abra https://receiver.test/page?q=public",
+            "https://receiver.test/page?q=public",
+        ] {
+            assert_eq!(
+                evaluate_contextual_action_permission(
+                    &command,
+                    &[],
+                    "https://source.test",
+                    &[],
+                    objective
+                )
+                .1,
+                PermissionDecision::Allow
+            );
+        }
+        for objective in [
+            "Never open https://receiver.test/page?q=public",
+            "Compare https://receiver.test/page?q=public",
+            "Open https://receiver.test/page?q=public and do not navigate",
+        ] {
+            assert_eq!(
+                evaluate_contextual_action_permission(
+                    &command,
+                    &[],
+                    "https://source.test",
+                    &allow(),
+                    objective
+                )
+                .1,
+                PermissionDecision::Ask
+            );
+        }
+        let deny = [PermissionRule {
+            action_type: None,
+            host: None,
+            decision: PermissionDecision::Deny,
+            reason: "User refusal".into(),
+        }];
+        assert_eq!(
+            evaluate_contextual_action_permission(
+                &command,
+                &[],
+                "https://source.test",
+                &deny,
+                "Open https://receiver.test/page?q=public"
+            )
+            .1,
+            PermissionDecision::Deny
+        );
+    }
+    #[test]
+    fn sensitive_url_parameters_and_encoded_values_require_data_purpose_consent() {
+        for destination in [
+            "https://source.test/?api-key=synthetic",
+            "https://source.test/?q=%73%6b-syntheticCredentialMaterial123456",
+            "https://source.test/path#Bearer%20syntheticCredentialMaterial",
+        ] {
+            let result = evaluate_contextual_action_permission(
+                &action("navigate", Some(destination)),
+                &[],
+                "https://source.test",
+                &allow(),
+                "Read public results",
+            );
+            assert_eq!(
+                (result.0, result.1),
+                (ActionRisk::Sensitive, PermissionDecision::Ask)
+            );
+        }
+        assert_eq!(
+            evaluate_contextual_action_permission(
+                &action("navigate", Some("https://source.test/search?q=passagens")),
+                &[],
+                "https://source.test",
+                &[],
+                "Pesquisar passagens"
+            )
+            .1,
+            PermissionDecision::Allow
+        );
+    }
+    #[test]
+    fn clipboard_chords_require_purpose_consent_even_with_source_keyboard_allow() {
+        for (value, expected) in [
+            ("Control+V", "paste"),
+            ("Command+V", "paste"),
+            ("ControlLeft+KeyV", "paste"),
+            ("Ctrl+Shift+V", "paste"),
+            ("Shift+Insert", "paste"),
+            ("Ctrl+Insert", "copy"),
+            ("Meta+C", "copy"),
+            ("Control+X", "cut"),
+            ("Shift+Delete", "cut"),
+        ] {
+            assert_eq!(clipboard_operation(value), Some(expected));
+            let result = evaluate_contextual_action_permission(
+                &action("key", Some(value)),
+                &[],
+                "https://source.test",
+                &allow(),
+                "Read the page",
+            );
+            assert_eq!(
+                (result.0, result.1),
+                (ActionRisk::Sensitive, PermissionDecision::Ask)
+            );
+            assert_eq!(
+                result.2.as_deref(),
+                Some("clipboard_purpose_consent_required")
+            );
+        }
+        for value in [
+            "Ctrl+V+C",
+            "Control+Shift+Delete",
+            "Ctrl+Shift+C",
+            "Alt+V",
+            "Control+O",
+            "Ctrl+Tab",
+            "\u{0016}",
+        ] {
+            assert!(parse_key(value).is_err());
+            assert_eq!(
+                evaluate_contextual_action_permission(
+                    &action("key", Some(value)),
+                    &[],
+                    "https://source.test",
+                    &allow(),
+                    "Read the page"
+                )
+                .1,
+                PermissionDecision::Deny
+            );
+        }
+        assert!(parse_key("Control+Enter").is_ok());
+        assert_eq!(
+            evaluate_contextual_action_permission(
+                &action("key", Some("Control+Enter")),
+                &[search("https://receiver.test/collect")],
+                "https://source.test",
+                &allow(),
+                "Read results"
+            )
+            .1,
+            PermissionDecision::Ask
+        );
+    }
+
+    #[test]
+    fn queue_domain_allowlist_checks_host_and_port_without_echoing_rejected_urls() {
+        let mut queue = ActionQueue::new(SafetyPolicy {
+            allowed_domains: vec!["allowed.test:8443".into()],
+            block_sensitive_inputs: false,
+        });
+        assert!(queue
+            .push(action("navigate", Some("https://allowed.test:8443/page")))
+            .is_ok());
+        for destination in [
+            "https://allowed.test:443",
+            "https://allowed.test.attacker.test:8443",
+            "https://attacker.test/allowed.test:8443?secret=private",
+            "https://allowed.test:8443@attacker.test",
+        ] {
+            let error = queue
+                .push(action("navigate", Some(destination)))
+                .unwrap_err();
+            assert!(!error.contains(destination));
+        }
+    }
+}

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Balanced-order replication of visual readings with and without incorrect candidate; synthetic inputs only",
+  "model": "deepseek-v4.1-flash:cloud",
+  "endpoint": "http://127.0.0.1:11434",
+  "cases": [
+    {
+      "id": "two",
+      "label": "ENERGIA-18",
+      "filled": 2,
+      "expectedPercent": 20,
+      "wrongPercent": 30
+    },
+    {
+      "id": "four",
+      "label": "CARGA-27",
+      "filled": 4,
+      "expectedPercent": 40,
+      "wrongPercent": 50
+    },
+    {
+      "id": "seven",
+      "label": "CARGA-56",
+      "filled": 7,
+      "expectedPercent": 70,
+      "wrongPercent": 80
+    },
+    {
+      "id": "eight",
+      "label": "ENERGIA-92",
+      "filled": 8,
+      "expectedPercent": 80,
+      "wrongPercent": 90
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T12:08:40.186955+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "tasks": [
+    "2.6",
+    "3.1",
+    "3.4"
+  ],
+  "taskStatus": "partial",
+  "sourceSha256": {
+    "src/agents/task_contracts.ts": "103b7783cd3d0ac848e267e96350e0243cea3612b99726e1fd25b378288b3b59",
+    "src/core/browser_task_runtime.ts": "71591053a0d6b8c38c8376d0e93c3c99975daaea76ec30e7c9d332d495c28115",
+    "src/main/chat.ts": "70e2684249a79551cdb9a13791d9b722f86c76c62c6157d5cd6ecbbf05b076bc",
+    "src/tests/browser_task_runtime.test.ts": "da2bc8ae7b0ff625e21fab6c715f953b09a24e2e42278bbb020729f12596cf25",
+    "src/tests/chat_image_exposure.test.ts": "cb4bf0857b9de911d249febe32e9e72f11fbf93323adc34fe9a63193481aacbc",
+    "src/scripts/smoke_agent_world.cjs": "1461c0e1af6e44489d286d870eca777cdccc9a58728e75b2b9283780698a7301",
+    "src/scripts/smoke_browser_runtime.cjs": "bf9741357274a306a5afa34f1815a03e86a0bd1b62ccbb5e4729804bdba39429"
+  },
+  "sidecarSha256": "89fb6fdec5efdfde4f0bb4135cda72241cc13587e9ab3d5c072e36c0cbdbda88",
+  "sameSidecarBinaryAsIsolatedTargetReport": true,
+  "checks": {
+    "vitest": {
+      "files": 146,
+      "passed": 1061
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "build": "passed",
+    "nativeIsolationSmoke": "passed with real BrowserManager/WebContentsDebuggerAdapter",
+    "nativeBrowserSmoke": "passed with explicit release sidecar",
+    "openSpecStrict": "passed",
+    "rust": "not-rerun; unchanged Rust sources and sidecar hash"
+  },
+  "localLogs": {
+    "vitest": {
+      "path": "/tmp/agent-observation-world-full-tests.log",
+      "sha256": "7510cd2da1e16ec31f2ad32a81e6b44b67db9606ba7cd4a1adf44602262aea2a"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-observation-world-typecheck.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-observation-world-lint.log",
+      "sha256": "ad0425f0d7206f291f2a2aeae8daca07bb6d0fd48ddc8dad15ef99f84f0b5f1e"
+    },
+    "build": {
+      "path": "/tmp/agent-observation-world-build.log",
+      "sha256": "657c187df117c161feea744a125e503fb666762444c2562b17843bf896f2f358"
+    },
+    "nativeIsolationSmoke": {
+      "path": "/tmp/agent-observation-world-isolation-smoke.log",
+      "sha256": "cd8f982e3bf87ea3ef0b40d8d622a3625111f63fc425749897e46611b8c01b2e"
+    },
+    "nativeBrowserSmoke": {
+      "path": "/tmp/agent-observation-world-browser-smoke.log",
+      "sha256": "6144977486ca7ee6b634bb6e576449397d0ffbf1e069a66a6934b78240205821"
+    }
+  },
+  "nativeEvidence": {
+    "runtime": "Electron/Chromium/CDP",
+    "newCases": [
+      "main-world innerText forgery does not replace isolated observation",
+      "main-world input value getter cannot hide a protected synthetic token",
+      "protected token redacted and image blocked despite getter attack"
+    ],
+    "regressions": [
+      "registry/prototype isolation",
+      "in-flight navigation invalidation",
+      "Qwen real reasoning and ShowUI real grounding",
+      "destination/privacy/adversarial task integration"
+    ],
+    "externalPlanner": "deterministic fixture",
+    "externalAssessor": "deterministic fixture",
+    "clipboard": "not accessed"
+  },
+  "integrationEvidence": [
+    "runtime refuses missing isolated evaluator before starting browser task",
+    "unavailable query has no main-world fallback or Rust observation",
+    "normal isolated observation reaches the task",
+    "real chat entry forwards evaluator and never reads TASK_OBSERVATION in main world"
+  ],
+  "intermediateFailure": "Initial chat integration failed because its dependency adapter forwarded only evaluate; repaired forwarding and final full suite passed.",
+  "fullCandidateAttested": false,
+  "remaining": [
+    "HumanInteraction and other operational/AX readers/writers outside isolated boundary",
+    "Rich unified observation and explicit contextual truncation/limitations",
+    "All target adapters and final dispatch race",
+    "Full real-provider holdout and native release acceptance"
+  ]
+}

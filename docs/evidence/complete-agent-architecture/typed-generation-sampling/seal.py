@@ -1,0 +1,39 @@
+from pathlib import Path
+import json,hashlib,re,datetime,difflib
+r=Path(__file__).resolve().parent.relative_to(Path.cwd());c=Path('openspec/changes/complete-agent-architecture');read=lambda p:json.loads(Path(p).read_text())
+def sha(p):
+ h=hashlib.sha256()
+ with Path(p).open('rb')as stream:
+  for data in iter(lambda:stream.read(1048576),b''):h.update(data)
+ return h.hexdigest()
+f=read(r/'frozen-before.json');prev=read(f['previousValidation']);assert sha(f['previousValidation'])==f['previousValidationSha256'];assert all(sha(p)==h for p,h in prev['evidenceSha256'].items());assert len(f['compiledSha256'])==92 and all(sha(p)==h for p,h in f['compiledSha256'].items());assert read(r/'current-candidate.json')['compiledSha256']==f['compiledSha256']
+for p,h in f['sourceSha256'].items():assert sha(r/'before'/p)==h,p
+for group in ['modelSha256','runtimeSha256']:assert all(sha(p)==h for p,h in f[group].items())
+variants=[]
+for label,folder,matches in [('A',r/'variant-a-independent-fields',0),('B',r/'variant-b-coupled-predicates',3),('C',r,3)]:
+ receipts=read(folder/'receipts.json');assert len(receipts)==3
+ reports=[read(folder/f'trial-{n}.json')for n in range(1,4)]
+ assert all(v['exitCode']==101 and v['reportPresent']and v['calls']==3 and not v['qualified']and v['frozenInputsUnchanged']and not v['observedDescendantsStillPresent']for v in receipts)
+ count=sum(row['referenceMatch']for report in reports for row in report['rows']);assert count==matches
+ assert all(row['stepCount']==0 and row['actionsExecuted']==0 and row['notBrowserAcceptance']for report in reports for row in report['rows'])
+ pins=read(folder/'test-candidate.json')['sha256']
+ for p,h in pins.items():
+  path=Path(p)
+  if label!='C':
+   if '/target/debug/deps/'in p:path=folder/'test-executable'
+   elif p.endswith('typed_expectation_host.rs'):path=folder/'typed_expectation_host.rs'
+   elif p.endswith('typed_action_proposal.rs'):path=folder/'typed_action_proposal.rs'
+   elif p.endswith('run_sampling.py'):path=folder/'run_sampling.py'
+  assert sha(path)==h,(label,p)
+ variants.append({'variant':label,'processes':3,'actualQwen05Calls':9,'referenceMatches':count,'qualifiedProcesses':0,'samplingTestsPassed':False,'allInputsVerified':True,'observedDescendantsAbsentAfterTermination':True})
+a=read(c/'baseline-audit.json');old=read(r/'before'/c/'baseline-audit.json');assert len(a['sourceSnapshot'])==992 and all(sha(p)==h for p,h in a['sourceSnapshot'].items());assert a['counts']==old['counts']=={'implemented':21,'partial':29,'unproved':13};assert [(x['source'],x['assessment'])for x in a['items']]==[(x['source'],x['assessment'])for x in old['items']]
+rows=lambda s:re.findall(r'^- \[([ x])\] (\d+\.\d+) (.+)$',s,re.M);tasks=rows((c/'tasks.md').read_text());assert tasks==rows((r/'before'/c/'tasks.md').read_text())and len(tasks)==55 and sum(x[0]=='x'for x in tasks)==33
+rust=(r/'rust-full.log').read_text();assert '512 passed; 0 failed; 10 ignored'in rust and '140 passed; 0 failed'in rust;assert '8 passed (8)'in(r/'audit-tests.log').read_text();assert read(r/'audit.log')['sourceFiles']==992;assert read(r/'matrix.log')=={'scenarios':129,'sourceTasks':63,'acceptance':'not-attested'};assert 'is valid'in(r/'openspec.log').read_text();assert not(r/'diff.log').read_text().strip();schema=read(r/'schema-receipt.json');assert schema['validShapes']==17 and schema['rejectedShapes']==16 and schema['generationOnlyRejected']==1 and schema['schemaValid']and schema['fixtureSha256']==sha(r/'schema-fixture.json')
+for p,h in prev['sourceSha256'].items():
+ if p.startswith('src/')and p.endswith(('.ts','.tsx')):assert sha(p)==h,p
+patch=''
+for p,h in f['sourceSha256'].items():
+ if sha(p)!=h:patch+=''.join(difflib.unified_diff((r/'before'/p).read_text().splitlines(True),Path(p).read_text().splitlines(True),fromfile='before/'+p,tofile=p))
+(r/'increment.diff').write_text(patch)
+v={'schemaVersion':1,'createdAt':datetime.datetime.now(datetime.timezone.utc).isoformat(),'scope':'Partial5.1/9.4 real Qwen0.5B typed generation development sampling, generation-schema repairs; quality remains rejected, no planner activation','previousValidation':f['previousValidation'],'previousValidationSha256':f['previousValidationSha256'],'previousEvidenceImmutable':True,'progress':{'completed':33,'total':55,'remaining':22},'completedThisIncrement':[],'sourceClassifications':a['counts'],'scenarios':129,'originalCriteria':63,'acceptance':'not-attested','compiledSha256':f['compiledSha256'],'compiledDelta':[],'releaseRebuilt':True,'rebuiltReleaseIdentical':True,'sourceSha256':{**a['sourceSnapshot'],str(c/'baseline-audit.json'):sha(c/'baseline-audit.json')},'modelDecision':prev['modelDecision'],'planningDecision':{**prev['planningDecision'],'generationSchemaCouplesSubjectPredicateTypes':True,'domOnlySchemaRejectsInventedCoordinates':True,'usesExistingActionShapeGrammar':True,'actualModelSamplingQualified':False,'actorSdkRuntimeIntegrated':False,'capabilityAdvertised':False},'checks':{'typescript':{'passed':4832,'files':237,'fresh':False,'inheritedFrom':f['previousValidation'],'unchangedProductTypeScript':True},'currentBaselineAuditTests':{'passed':8,'fresh':True},'rust':{'passed':652,'sidecar':512,'core':140,'ignored':10,'newDefaultPassingTests':0,'newExplicitModelSamplingTest':1,'fresh':True,'execution':'serial'},'realModelSampling':{'actualQwen05Calls':27,'processes':9,'variants':variants,'finalReferenceMatches':3,'finalCalls':9,'qualified':False,'actionsExecuted':0,'holdoutAcceptance':False},'schema':schema,'audit':'passed','matrix':'passed','openSpecStrict':'passed','diff':'passed','nativeBrowserOrChatOrReleaseProof':False},'limitations':['Actual model sampling REJECTED: three cases unchanged, three independent processes per variant, no whole process qualified. Final C matches checkbox3/3 but rejects other6by native action preflight. Default passing suite ignores this model-dependent probe; explicit exit101 results remain failed, never counted as passed.','Nine-process27-call public known development corpus, not holdout9.4, browser/chat, goal/effect verification, installed package or full architecture acceptance. Binding is not goal relevance: A admitted structurally observable proposals that did not match reference, no action dispatched.','Schema changes prevent subject/predicate/property mismatches and unauthenticated coordinates in DOM-only generation; native parser retains grounded-coordinate paths. No type family/site rule/model replacement or weakened reference criteria. Native policies/after verification still required.','Stage preserves A/B sources/test executables/reports; current C test executable and all source pins verified. Models/verified manifests/runtime and92productionsubjects unchanged; release rebuilt identical. Observed descendants absent after termination, not universal inter-poll process proof.','Task5.1 still pending production planner selection/completion/help, native/private/window registries, pending attempt/runtime/after verification/history/recovery. Typed capability remains unadvertised. No full-task promotion.','No new TypeScript/full typecheck/lint claims: product TS unchanged,4832/237 inherited;current audit8fresh. Prior Clippy issue not addressed. Source modifications only intended two Rust owners plus audit/docs/producers.','No clipboard writes, download, alternate model, cloud/account/signing/install/publish/commit. Windows/Linux/authorized multimodal/distribution gates remain pending.']}
+v['evidenceSha256']={str(p):sha(p)for p in sorted(r.rglob('*'))if p.is_file()and p!=r/'validation.json'};assert not(r/'validation.json').exists();(r/'validation.json').write_text(json.dumps(v,ensure_ascii=False,indent=2)+'\n');print(json.dumps({'sealed':True,'rustPassed':652,'ignored':10,'realCalls':27,'finalReferenceMatches':'3/9','qualified':False,'progress':v['progress'],'acceptance':v['acceptance']}))

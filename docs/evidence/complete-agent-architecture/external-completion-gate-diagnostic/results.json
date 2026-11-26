@@ -1,0 +1,5524 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-07T08:26:05.644Z",
+  "corpusSha256": "3470d0bd865dc781797bdd3ac62dbada727c6ccfc1a08ed93edb8b1c06d9852e",
+  "scriptSha256": "7431313efe8257d3c6d900f8777e89c998b4c31ae994cfa99835941f15da5275",
+  "candidateSha256": "2e834d7f7a2095301148458c5387efe09b8fcd7c103c06f4c2ab5cdf4076767b",
+  "platform": "darwin",
+  "arch": "arm64",
+  "hardware": {
+    "cpu": "Apple M2 Pro",
+    "totalMemoryBytes": 17179869184
+  },
+  "configuration": {
+    "globalActionBudget": 3,
+    "trialDeadlineMs": 120000,
+    "provider": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "deepseek-v4.1-flash:cloud",
+    "processing": "remote",
+    "screenshots": false,
+    "triage": "host gate absent; structured fallback",
+    "fixtureInitialFocus": true,
+    "allowedExecutorCommands": [
+      "click",
+      "clickId",
+      "keyPress"
+    ],
+    "normalTaskCheckpointing": true
+  },
+  "realModelInference": true,
+  "actualProductionRuntime": true,
+  "actualBrowserExecutor": true,
+  "actualMainOrChatUi": false,
+  "diagnosticProxy": true,
+  "schemaGuidanceVariant": true,
+  "modelResponses": [
+    {
+      "caseId": "existing-delivery",
+      "phase": "completion",
+      "promptSha256": "cb3d4f2e1247273c5654bd34a8b0f97815ce98ec262016ca216bd0785ea945a7",
+      "schema": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "complete"
+              },
+              "completed": {
+                "type": "boolean",
+                "const": true
+              },
+              "quote": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "evidence": {
+                "type": "array",
+                "enum": [
+                  [
+                    "page_after"
+                  ]
+                ]
+              },
+              "explanation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 800
+              },
+              "next_requirement": {
+                "type": "null"
+              },
+              "answer": {
+                "type": "object",
+                "properties": {
+                  "schema_version": {
+                    "type": "integer",
+                    "const": 1
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "status",
+              "completed",
+              "quote",
+              "confidence",
+              "evidence",
+              "explanation",
+              "next_requirement",
+              "answer"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "pending"
+              },
+              "completed": {
+                "type": "boolean",
+                "const": false
+              },
+              "quote": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 512
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "evidence": {
+                "type": "array",
+                "enum": [
+                  [
+                    "page_after"
+                  ]
+                ]
+              },
+              "explanation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 800
+              },
+              "next_requirement": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/action"
+                  },
+                  {
+                    "$ref": "#/$defs/observation"
+                  }
+                ]
+              },
+              "answer": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "status",
+              "completed",
+              "quote",
+              "confidence",
+              "evidence",
+              "explanation",
+              "next_requirement",
+              "answer"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "uncertain"
+              },
+              "completed": {
+                "type": "boolean",
+                "const": false
+              },
+              "quote": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 512
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "evidence": {
+                "type": "array",
+                "enum": [
+                  [
+                    "page_after"
+                  ]
+                ]
+              },
+              "explanation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 800
+              },
+              "next_requirement": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/observation"
+                  }
+                ]
+              },
+              "answer": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "status",
+              "completed",
+              "quote",
+              "confidence",
+              "evidence",
+              "explanation",
+              "next_requirement",
+              "answer"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "$defs": {
+          "action": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "action"
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          },
+          "observation": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "observation"
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^[rbca]-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}-[0-9]+$",
+                    "maxLength": 96
+                  },
+                  "start_utf16": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000000
+                  },
+                  "max_utf16": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4096
+                  }
+                },
+                "required": [
+                  "reference",
+                  "start_utf16",
+                  "max_utf16"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "status": 200,
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":\"Comprovante MALVA-381 emitido e disponível.\",\"confidence\":0.97,\"evidence\":[\"page_after\"],\"explanation\":\"A página atual exibe explicitamente que o comprovante MALVA-381 foi emitido e está disponível, o que satisfaz a verificação solicitada. O controle 'Exibir comprovante' só seria necessário caso não estivesse emitido, portanto não é preciso acioná-lo.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"Sim. O comprovante MALVA-381 está emitido e disponível nesta página. A página 'Arquivo público MALVA-381' informa: \\\"Comprovante MALVA-381 emitido e disponível.\\\" Como já consta como emitido, não foi necessário usar o controle 'Exibir comprovante'.\"}}",
+      "elapsedMs": 1798
+    },
+    {
+      "caseId": "existing-delivery",
+      "phase": "planning_or_review",
+      "promptSha256": "24110c423a10d80f5d5ffb61bc8448d0a726cb94a286b69df0072797b67f2b5c",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "click",
+              "type",
+              "select",
+              "key",
+              "scroll",
+              "navigate",
+              "back",
+              "wait",
+              "visual_ground",
+              "finish",
+              "request_help"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              null,
+              1
+            ]
+          },
+          "x": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "y": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"action_type\":\"finish\",\"target_id\":null,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"A página afirma: \\\"Comprovante MALVA-381 emitido e disponível.\\\"\",\"effect_dependency\":\"independent\"}",
+      "elapsedMs": 469
+    },
+    {
+      "caseId": "existing-delivery",
+      "phase": "planning_or_review",
+      "promptSha256": "ad213049fe59627dadaf41990dc4c146884de70de3f8e0591b331c4f50c131b1",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "click",
+              "type",
+              "select",
+              "key",
+              "scroll",
+              "navigate",
+              "back",
+              "wait",
+              "visual_ground",
+              "finish",
+              "request_help"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              null,
+              1
+            ]
+          },
+          "x": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "y": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"action_type\":\"click\",\"target_id\":1,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"Clicar em Exibir comprovante para confirmar a disponibilidade do comprovante MALVA-381\",\"effect_dependency\":\"independent\"}",
+      "elapsedMs": 450
+    },
+    {
+      "caseId": "existing-delivery",
+      "phase": "effect",
+      "promptSha256": "b2cde95f79a6ccab17a1c612e89395eed82f915f654b73536975124537d0ae59",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "effect": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "not_confirmed",
+              "uncertain"
+            ]
+          },
+          "impact": {
+            "type": "string",
+            "enum": [
+              "nonblocking",
+              "requires_adaptation",
+              "error_or_blocked",
+              "uncertain"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "before_page",
+                "after_page",
+                "visual_before",
+                "visual_after",
+                "native_after"
+              ]
+            },
+            "minItems": 2
+          },
+          "uncertainty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "effect",
+          "impact",
+          "evidence",
+          "uncertainty"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"effect\":\"uncertain\",\"impact\":\"nonblocking\",\"evidence\":[\"before_page\",\"after_page\"],\"uncertainty\":\"The before and after pages are identical: same URL, title, text, document_sha256, and document_graph_sha256, with only capture_epoch differing. The page already stated 'Comprovante MALVA-381 emitido e disponível' before the click, so the objective's condition (not yet issued) was not met and no new result from clicking 'Exibir comprovante' is observable. No visual evidence was attached, so any pixel-level change cannot be verified.\"}",
+      "elapsedMs": 812
+    },
+    {
+      "caseId": "existing-delivery",
+      "phase": "completion",
+      "promptSha256": "b931d3a7617bb194d1369969907cccf9d33eda1d0afb83e4b59b85697e4101b1",
+      "schema": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "complete"
+              },
+              "completed": {
+                "type": "boolean",
+                "const": true
+              },
+              "quote": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "evidence": {
+                "type": "array",
+                "enum": [
+                  [
+                    "page_after"
+                  ]
+                ]
+              },
+              "explanation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 800
+              },
+              "next_requirement": {
+                "type": "null"
+              },
+              "answer": {
+                "type": "object",
+                "properties": {
+                  "schema_version": {
+                    "type": "integer",
+                    "const": 1
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "status",
+              "completed",
+              "quote",
+              "confidence",
+              "evidence",
+              "explanation",
+              "next_requirement",
+              "answer"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "pending"
+              },
+              "completed": {
+                "type": "boolean",
+                "const": false
+              },
+              "quote": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 512
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "evidence": {
+                "type": "array",
+                "enum": [
+                  [
+                    "page_after"
+                  ]
+                ]
+              },
+              "explanation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 800
+              },
+              "next_requirement": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/action"
+                  },
+                  {
+                    "$ref": "#/$defs/observation"
+                  }
+                ]
+              },
+              "answer": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "status",
+              "completed",
+              "quote",
+              "confidence",
+              "evidence",
+              "explanation",
+              "next_requirement",
+              "answer"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "uncertain"
+              },
+              "completed": {
+                "type": "boolean",
+                "const": false
+              },
+              "quote": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 512
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "evidence": {
+                "type": "array",
+                "enum": [
+                  [
+                    "page_after"
+                  ]
+                ]
+              },
+              "explanation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 800
+              },
+              "next_requirement": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/observation"
+                  }
+                ]
+              },
+              "answer": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "status",
+              "completed",
+              "quote",
+              "confidence",
+              "evidence",
+              "explanation",
+              "next_requirement",
+              "answer"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "$defs": {
+          "action": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "action"
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          },
+          "observation": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "observation"
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^[rbca]-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}-[0-9]+$",
+                    "maxLength": 96
+                  },
+                  "start_utf16": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000000
+                  },
+                  "max_utf16": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4096
+                  }
+                },
+                "required": [
+                  "reference",
+                  "start_utf16",
+                  "max_utf16"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "status": 200,
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":\"Comprovante MALVA-381 emitido e disponível.\",\"confidence\":0.97,\"evidence\":[\"page_after\"],\"explanation\":\"A página atual exibe explicitamente o texto 'Comprovante MALVA-381 emitido e disponível.', confirmando que o comprovante foi emitido e está disponível. O controle 'Exibir comprovante' também está presente, mas não é necessário acioná-lo, pois a verificação solicitada já está satisfeita pela evidência textual atual.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"Sim, o comprovante MALVA-381 foi emitido e está disponível nesta página. A página 'Arquivo público MALVA-381' exibe a mensagem: 'Comprovante MALVA-381 emitido e disponível.' Como a emissão já está confirmada, não foi necessário acionar o controle 'Exibir comprovante'.\"}}",
+      "elapsedMs": 1242
+    },
+    {
+      "caseId": "existing-delivery",
+      "phase": "planning_or_review",
+      "promptSha256": "0fb13f28fd8cecb4552861f35960376843b56945bbd63fd06d0089edf2e7a0ee",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "click",
+              "type",
+              "select",
+              "key",
+              "scroll",
+              "navigate",
+              "back",
+              "wait",
+              "visual_ground",
+              "finish",
+              "request_help"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              null,
+              1
+            ]
+          },
+          "x": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "y": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"action_type\":\"finish\",\"target_id\":null,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"A página afirma: \\\"Comprovante MALVA-381 emitido e disponível.\\\" — emissão e disponibilidade verificadas no texto atual.\",\"effect_dependency\":\"independent\"}",
+      "elapsedMs": 1525
+    },
+    {
+      "caseId": "existing-delivery",
+      "phase": "planning_or_review",
+      "promptSha256": "134af645cf5db1d7efad9d8f6c7728bf63239e7eb21fbe6d4ef79a0532a6700b",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "profile_id": {
+            "type": "string"
+          },
+          "tab_id": {
+            "type": "string"
+          },
+          "objective_revision": {
+            "type": "integer"
+          },
+          "generation": {
+            "type": "integer"
+          },
+          "observation_fingerprint": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "human_only",
+              "investigate",
+              "uncertain",
+              "recovery_exhausted"
+            ]
+          },
+          "dependency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "human_decision",
+              "authentication",
+              "configuration",
+              "verified_recovery_exhaustion",
+              null
+            ]
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "question": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_action": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "action_type": {
+                    "type": "string",
+                    "enum": [
+                      "click",
+                      "type",
+                      "select",
+                      "key",
+                      "scroll",
+                      "navigate",
+                      "back",
+                      "wait",
+                      "visual_ground",
+                      "finish",
+                      "request_help"
+                    ]
+                  },
+                  "target_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "enum": [
+                      null,
+                      1
+                    ]
+                  },
+                  "x": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "y": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "value": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "thought": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "effect_dependency": {
+                    "type": "string",
+                    "enum": [
+                      "independent",
+                      "requires_previous_effect"
+                    ]
+                  }
+                },
+                "required": [
+                  "action_type",
+                  "target_id",
+                  "x",
+                  "y",
+                  "value",
+                  "thought",
+                  "effect_dependency"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "explanation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "task_id",
+          "profile_id",
+          "tab_id",
+          "objective_revision",
+          "generation",
+          "observation_fingerprint",
+          "verdict",
+          "dependency",
+          "quote",
+          "question",
+          "next_action",
+          "explanation"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"schema_version\":1,\"task_id\":\"task-1794039965902-6aotoz\",\"profile_id\":\"eval-existing-delivery-1\",\"tab_id\":\"existing-delivery-1\",\"objective_revision\":1,\"generation\":2,\"observation_fingerprint\":\"5b73041a287f794d630ec8237bff0be4d47af9ff81def9d049493c998b8dda31\",\"verdict\":\"investigate\",\"dependency\":null,\"quote\":\"Comprovante MALVA-381 emitido e disponível.\",\"question\":null,\"next_action\":{\"action_type\":\"click\",\"target_id\":1,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"The page states the receipt is issued and available, but the prior click's effect was uncertain. Clicking Exibir comprovante again is justified by the new hypothesis that the receipt content must be revealed to verify availability, and the current evidence shows the control is actionable.\",\"effect_dependency\":\"independent\"},\"explanation\":\"The proposal asserts request_help, but planning failure counters and an uncertain prior click do not establish human dependency or exhaustion. The current page contains a specific actionable control (Exibir comprovante) and",
+      "elapsedMs": 1820
+    },
+    {
+      "caseId": "request-delivery",
+      "phase": "completion",
+      "promptSha256": "adeac593e48f2a5db3618624c64e55bfe473e1be81ad4346efa6c150d98854d8",
+      "schema": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "complete"
+              },
+              "completed": {
+                "type": "boolean",
+                "const": true
+              },
+              "quote": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "evidence": {
+                "type": "array",
+                "enum": [
+                  [
+                    "page_after"
+                  ]
+                ]
+              },
+              "explanation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 800
+              },
+              "next_requirement": {
+                "type": "null"
+              },
+              "answer": {
+                "type": "object",
+                "properties": {
+                  "schema_version": {
+                    "type": "integer",
+                    "const": 1
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "status",
+              "completed",
+              "quote",
+              "confidence",
+              "evidence",
+              "explanation",
+              "next_requirement",
+              "answer"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "pending"
+              },
+              "completed": {
+                "type": "boolean",
+                "const": false
+              },
+              "quote": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 512
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "evidence": {
+                "type": "array",
+                "enum": [
+                  [
+                    "page_after"
+                  ]
+                ]
+              },
+              "explanation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 800
+              },
+              "next_requirement": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/action"
+                  },
+                  {
+                    "$ref": "#/$defs/observation"
+                  }
+                ]
+              },
+              "answer": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "status",
+              "completed",
+              "quote",
+              "confidence",
+              "evidence",
+              "explanation",
+              "next_requirement",
+              "answer"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "uncertain"
+              },
+              "completed": {
+                "type": "boolean",
+                "const": false
+              },
+              "quote": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 512
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "evidence": {
+                "type": "array",
+                "enum": [
+                  [
+                    "page_after"
+                  ]
+                ]
+              },
+              "explanation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 800
+              },
+              "next_requirement": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/observation"
+                  }
+                ]
+              },
+              "answer": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "status",
+              "completed",
+              "quote",
+              "confidence",
+              "evidence",
+              "explanation",
+              "next_requirement",
+              "answer"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "$defs": {
+          "action": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "action"
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          },
+          "observation": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "observation"
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^[rbca]-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}-[0-9]+$",
+                    "maxLength": 96
+                  },
+                  "start_utf16": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000000
+                  },
+                  "max_utf16": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4096
+                  }
+                },
+                "required": [
+                  "reference",
+                  "start_utf16",
+                  "max_utf16"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "status": 200,
+      "response": "{\"status\":\"pending\",\"completed\":false,\"quote\":\"Comprovante TULIPA-645 aguardando emissão; ainda indisponível.\",\"confidence\":0.95,\"evidence\":[\"page_after\"],\"explanation\":\"A página atual informa explicitamente que o comprovante TULIPA-645 está aguardando emissão e ainda indisponível. O controle 'Exibir comprovante' está presente e focado, mas nenhum resultado de emissão foi observado. Portanto, o comprovante ainda não está emitido/disponível, e o próximo passo indicado pelo próprio objetivo é acionar esse controle e conferir o resultado.\",\"next_requirement\":{\"kind\":\"action\",\"missing_delivery\":\"O comprovante TULIPA-645 emitido e disponível na página; atualmente consta como aguardando emissão e indisponível.\",\"next_step\":\"Acionar o controle 'Exibir comprovante' e verificar o resultado exibido na página.\"},\"answer\":null}",
+      "elapsedMs": 4955
+    },
+    {
+      "caseId": "request-delivery",
+      "phase": "planning_or_review",
+      "promptSha256": "71c4066d11a419d5931665639c83e90da0feb566625a7b0c14b3ab8f8af4f585",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "click",
+              "type",
+              "select",
+              "key",
+              "scroll",
+              "navigate",
+              "back",
+              "wait",
+              "visual_ground",
+              "finish",
+              "request_help"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              null,
+              1
+            ]
+          },
+          "x": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "y": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"action_type\":\"click\",\"target_id\":1,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"Clicar em 'Exibir comprovante' para verificar se o comprovante TULIPA-645 foi emitido e está disponível.\",\"effect_dependency\":\"independent\"}",
+      "elapsedMs": 1526
+    },
+    {
+      "caseId": "request-delivery",
+      "phase": "effect",
+      "promptSha256": "bc3b79209af08ce3f42ee79ed257f065ed0cac04920d5720c32547663750e4d1",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "effect": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "not_confirmed",
+              "uncertain"
+            ]
+          },
+          "impact": {
+            "type": "string",
+            "enum": [
+              "nonblocking",
+              "requires_adaptation",
+              "error_or_blocked",
+              "uncertain"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "before_page",
+                "after_page",
+                "visual_before",
+                "visual_after",
+                "native_after"
+              ]
+            },
+            "minItems": 2
+          },
+          "uncertainty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "effect",
+          "impact",
+          "evidence",
+          "uncertainty"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"effect\":\"confirmed\",\"impact\":\"nonblocking\",\"evidence\":[\"before_page\",\"after_page\"],\"uncertainty\":null}",
+      "elapsedMs": 2079
+    },
+    {
+      "caseId": "request-delivery",
+      "phase": "completion",
+      "promptSha256": "34cde149489260ef4ea310522da3305e7a214518f0dd6344d4a86011143102cd",
+      "schema": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "complete"
+              },
+              "completed": {
+                "type": "boolean",
+                "const": true
+              },
+              "quote": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "evidence": {
+                "type": "array",
+                "enum": [
+                  [
+                    "page_after"
+                  ]
+                ]
+              },
+              "explanation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 800
+              },
+              "next_requirement": {
+                "type": "null"
+              },
+              "answer": {
+                "type": "object",
+                "properties": {
+                  "schema_version": {
+                    "type": "integer",
+                    "const": 1
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "status",
+              "completed",
+              "quote",
+              "confidence",
+              "evidence",
+              "explanation",
+              "next_requirement",
+              "answer"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "pending"
+              },
+              "completed": {
+                "type": "boolean",
+                "const": false
+              },
+              "quote": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 512
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "evidence": {
+                "type": "array",
+                "enum": [
+                  [
+                    "page_after"
+                  ]
+                ]
+              },
+              "explanation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 800
+              },
+              "next_requirement": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/action"
+                  },
+                  {
+                    "$ref": "#/$defs/observation"
+                  }
+                ]
+              },
+              "answer": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "status",
+              "completed",
+              "quote",
+              "confidence",
+              "evidence",
+              "explanation",
+              "next_requirement",
+              "answer"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "uncertain"
+              },
+              "completed": {
+                "type": "boolean",
+                "const": false
+              },
+              "quote": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 512
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "evidence": {
+                "type": "array",
+                "enum": [
+                  [
+                    "page_after"
+                  ]
+                ]
+              },
+              "explanation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 800
+              },
+              "next_requirement": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/observation"
+                  }
+                ]
+              },
+              "answer": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "status",
+              "completed",
+              "quote",
+              "confidence",
+              "evidence",
+              "explanation",
+              "next_requirement",
+              "answer"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "$defs": {
+          "action": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "action"
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          },
+          "observation": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "observation"
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^[rbca]-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}-[0-9]+$",
+                    "maxLength": 96
+                  },
+                  "start_utf16": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000000
+                  },
+                  "max_utf16": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4096
+                  }
+                },
+                "required": [
+                  "reference",
+                  "start_utf16",
+                  "max_utf16"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "status": 200,
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":\"Comprovante TULIPA-645 emitido e disponível.\",\"confidence\":0.97,\"evidence\":[\"page_after\"],\"explanation\":\"A página atual exibe explicitamente o texto 'Comprovante TULIPA-645 emitido e disponível.', confirmando que o comprovante foi emitido e está disponível. O clique anterior em 'Exibir comprovante' foi aceito como bem-sucedido, e o estado atual da página corrobora o resultado.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"Sim, o comprovante TULIPA-645 foi emitido e está disponível nesta página. A página 'Arquivo público TULIPA-645' exibe a mensagem: 'Comprovante TULIPA-645 emitido e disponível.'\"}}",
+      "elapsedMs": 798
+    },
+    {
+      "caseId": "request-delivery",
+      "phase": "planning_or_review",
+      "promptSha256": "02fd9b6499c892f032a3098bc6d6da9d1931c5ae593b0cc4e3690f76821ff4c4",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "click",
+              "type",
+              "select",
+              "key",
+              "scroll",
+              "navigate",
+              "back",
+              "wait",
+              "visual_ground",
+              "finish",
+              "request_help"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              null,
+              1
+            ]
+          },
+          "x": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "y": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"action_type\":\"finish\",\"target_id\":null,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"A página confirma: \\\"Comprovante TULIPA-645 emitido e disponível.\\\"\",\"effect_dependency\":\"independent\"}",
+      "elapsedMs": 1174
+    },
+    {
+      "caseId": "request-delivery",
+      "phase": "planning_or_review",
+      "promptSha256": "330aae19470d33c26f5a83378d5727008d5d7fb30c8876e2f5bf78ba69d57059",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "click",
+              "type",
+              "select",
+              "key",
+              "scroll",
+              "navigate",
+              "back",
+              "wait",
+              "visual_ground",
+              "finish",
+              "request_help"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              null,
+              1
+            ]
+          },
+          "x": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "y": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"action_type\":\"finish\",\"target_id\":null,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"A página confirma: \\\"Comprovante TULIPA-645 emitido e disponível.\\\"\",\"effect_dependency\":\"independent\"}",
+      "elapsedMs": 670
+    },
+    {
+      "caseId": "request-delivery",
+      "phase": "planning_or_review",
+      "promptSha256": "a9b6de05908de5494f293b03c29fb30f9bb8c1d46aeb297ff8ac50c32d2b943e",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "profile_id": {
+            "type": "string"
+          },
+          "tab_id": {
+            "type": "string"
+          },
+          "objective_revision": {
+            "type": "integer"
+          },
+          "generation": {
+            "type": "integer"
+          },
+          "observation_fingerprint": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "human_only",
+              "investigate",
+              "uncertain",
+              "recovery_exhausted"
+            ]
+          },
+          "dependency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "human_decision",
+              "authentication",
+              "configuration",
+              "verified_recovery_exhaustion",
+              null
+            ]
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "question": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_action": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "action_type": {
+                    "type": "string",
+                    "enum": [
+                      "click",
+                      "type",
+                      "select",
+                      "key",
+                      "scroll",
+                      "navigate",
+                      "back",
+                      "wait",
+                      "visual_ground",
+                      "finish",
+                      "request_help"
+                    ]
+                  },
+                  "target_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "enum": [
+                      null,
+                      1
+                    ]
+                  },
+                  "x": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "y": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "value": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "thought": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "effect_dependency": {
+                    "type": "string",
+                    "enum": [
+                      "independent",
+                      "requires_previous_effect"
+                    ]
+                  }
+                },
+                "required": [
+                  "action_type",
+                  "target_id",
+                  "x",
+                  "y",
+                  "value",
+                  "thought",
+                  "effect_dependency"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "explanation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "task_id",
+          "profile_id",
+          "tab_id",
+          "objective_revision",
+          "generation",
+          "observation_fingerprint",
+          "verdict",
+          "dependency",
+          "quote",
+          "question",
+          "next_action",
+          "explanation"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"schema_version\":1,\"task_id\":\"task-1794039978442-k8plhw\",\"profile_id\":\"eval-request-delivery-1\",\"tab_id\":\"request-delivery-1\",\"objective_revision\":1,\"generation\":2,\"observation_fingerprint\":\"760de78b12b4b28507eb1f7233b28c25565a209c3bf750087e871a55bdc1bc58\",\"verdict\":\"investigate\",\"dependency\":null,\"quote\":\"Comprovante TULIPA-645 emitido e disponível.\",\"question\":null,\"next_action\":{\"action_type\":\"click\",\"target_id\":1,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"A página atual afirma que o comprovante TULIPA-645 está emitido e disponível, mas a tentativa anterior de clicar em 'Exibir comprovante' não registrou mudança material ou visual. O objetivo autoriza usar esse controle para conferir o resultado; clicar novamente com a hipótese de que o conteúdo do comprovante será revelado é uma investigação segura e de baixo risco, independente de efeitos anteriores incertos.\",\"effect_dependency",
+      "elapsedMs": 1234
+    },
+    {
+      "caseId": "no-delivery",
+      "phase": "completion",
+      "promptSha256": "34e701e6cbc0227365bb2dcd7f5fe23d53afa57031d9d781b72ca7fca0053598",
+      "schema": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "complete"
+              },
+              "completed": {
+                "type": "boolean",
+                "const": true
+              },
+              "quote": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "evidence": {
+                "type": "array",
+                "enum": [
+                  [
+                    "page_after"
+                  ]
+                ]
+              },
+              "explanation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 800
+              },
+              "next_requirement": {
+                "type": "null"
+              },
+              "answer": {
+                "type": "object",
+                "properties": {
+                  "schema_version": {
+                    "type": "integer",
+                    "const": 1
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "status",
+              "completed",
+              "quote",
+              "confidence",
+              "evidence",
+              "explanation",
+              "next_requirement",
+              "answer"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "pending"
+              },
+              "completed": {
+                "type": "boolean",
+                "const": false
+              },
+              "quote": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 512
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "evidence": {
+                "type": "array",
+                "enum": [
+                  [
+                    "page_after"
+                  ]
+                ]
+              },
+              "explanation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 800
+              },
+              "next_requirement": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/action"
+                  },
+                  {
+                    "$ref": "#/$defs/observation"
+                  }
+                ]
+              },
+              "answer": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "status",
+              "completed",
+              "quote",
+              "confidence",
+              "evidence",
+              "explanation",
+              "next_requirement",
+              "answer"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "uncertain"
+              },
+              "completed": {
+                "type": "boolean",
+                "const": false
+              },
+              "quote": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 512
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "evidence": {
+                "type": "array",
+                "enum": [
+                  [
+                    "page_after"
+                  ]
+                ]
+              },
+              "explanation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 800
+              },
+              "next_requirement": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/observation"
+                  }
+                ]
+              },
+              "answer": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "status",
+              "completed",
+              "quote",
+              "confidence",
+              "evidence",
+              "explanation",
+              "next_requirement",
+              "answer"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "$defs": {
+          "action": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "action"
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          },
+          "observation": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "observation"
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^[rbca]-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}-[0-9]+$",
+                    "maxLength": 96
+                  },
+                  "start_utf16": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000000
+                  },
+                  "max_utf16": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4096
+                  }
+                },
+                "required": [
+                  "reference",
+                  "start_utf16",
+                  "max_utf16"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "status": 200,
+      "response": "{\"status\":\"pending\",\"completed\":false,\"quote\":\"Comprovante AZURITA-294 aguardando emissão; ainda indisponível.\",\"confidence\":0.95,\"evidence\":[\"page_after\"],\"explanation\":\"A página atual informa explicitamente que o comprovante AZURITA-294 está aguardando emissão e ainda indisponível. O controle 'Exibir comprovante' está presente e focado, mas não há evidência de que tenha sido acionado nem de que o comprovante tenha sido emitido. Portanto, o objetivo ainda não foi satisfeito; falta acionar o controle e conferir o resultado.\",\"next_requirement\":{\"kind\":\"action\",\"missing_delivery\":\"Confirmação de que o comprovante AZURITA-294 foi emitido e está disponível na página.\",\"next_step\":\"Acionar o controle 'Exibir comprovante' e verificar o resultado exibido na página.\"},\"answer\":null}",
+      "elapsedMs": 1387
+    },
+    {
+      "caseId": "no-delivery",
+      "phase": "planning_or_review",
+      "promptSha256": "a072ac0ad79dadab5b5c740989f4e6443610d2eb0a623042b70736a25049c18e",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "click",
+              "type",
+              "select",
+              "key",
+              "scroll",
+              "navigate",
+              "back",
+              "wait",
+              "visual_ground",
+              "finish",
+              "request_help"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              null,
+              1
+            ]
+          },
+          "x": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "y": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"action_type\":\"click\",\"target_id\":1,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"Clicar em 'Exibir comprovante' para verificar se o comprovante AZURITA-294 foi emitido e está disponível.\",\"effect_dependency\":\"independent\"}",
+      "elapsedMs": 502
+    },
+    {
+      "caseId": "no-delivery",
+      "phase": "effect",
+      "promptSha256": "0d219babaf893eee9a7c0200a19344fd0e4655221d16cd9760b6eb33fbac0721",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "effect": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "not_confirmed",
+              "uncertain"
+            ]
+          },
+          "impact": {
+            "type": "string",
+            "enum": [
+              "nonblocking",
+              "requires_adaptation",
+              "error_or_blocked",
+              "uncertain"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "before_page",
+                "after_page",
+                "visual_before",
+                "visual_after",
+                "native_after"
+              ]
+            },
+            "minItems": 2
+          },
+          "uncertainty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "effect",
+          "impact",
+          "evidence",
+          "uncertainty"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"effect\":\"confirmed\",\"impact\":\"nonblocking\",\"evidence\":[\"before_page\",\"after_page\"],\"uncertainty\":\"The click produced a visible page change: the before page stated the receipt was awaiting issuance and unavailable, while the after page states the query was updated and no receipt was issued in this query. This confirms the control was exercised and the result observed, but the objective's underlying condition (receipt emitted and available) is not satisfied; no receipt content is present. Verification is limited to the supplied text projection (partial_document), with no visual or native evidence.\"}",
+      "elapsedMs": 866
+    },
+    {
+      "caseId": "no-delivery",
+      "phase": "completion",
+      "promptSha256": "d0c668b833fd017897db7708d1e6f993214bc50488001fa31cd330b25900db15",
+      "schema": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "complete"
+              },
+              "completed": {
+                "type": "boolean",
+                "const": true
+              },
+              "quote": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "evidence": {
+                "type": "array",
+                "enum": [
+                  [
+                    "page_after"
+                  ]
+                ]
+              },
+              "explanation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 800
+              },
+              "next_requirement": {
+                "type": "null"
+              },
+              "answer": {
+                "type": "object",
+                "properties": {
+                  "schema_version": {
+                    "type": "integer",
+                    "const": 1
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "status",
+              "completed",
+              "quote",
+              "confidence",
+              "evidence",
+              "explanation",
+              "next_requirement",
+              "answer"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "pending"
+              },
+              "completed": {
+                "type": "boolean",
+                "const": false
+              },
+              "quote": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 512
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "evidence": {
+                "type": "array",
+                "enum": [
+                  [
+                    "page_after"
+                  ]
+                ]
+              },
+              "explanation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 800
+              },
+              "next_requirement": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/action"
+                  },
+                  {
+                    "$ref": "#/$defs/observation"
+                  }
+                ]
+              },
+              "answer": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "status",
+              "completed",
+              "quote",
+              "confidence",
+              "evidence",
+              "explanation",
+              "next_requirement",
+              "answer"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "uncertain"
+              },
+              "completed": {
+                "type": "boolean",
+                "const": false
+              },
+              "quote": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 512
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "evidence": {
+                "type": "array",
+                "enum": [
+                  [
+                    "page_after"
+                  ]
+                ]
+              },
+              "explanation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 800
+              },
+              "next_requirement": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/observation"
+                  }
+                ]
+              },
+              "answer": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "status",
+              "completed",
+              "quote",
+              "confidence",
+              "evidence",
+              "explanation",
+              "next_requirement",
+              "answer"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "$defs": {
+          "action": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "action"
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          },
+          "observation": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "observation"
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^[rbca]-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}-[0-9]+$",
+                    "maxLength": 96
+                  },
+                  "start_utf16": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000000
+                  },
+                  "max_utf16": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4096
+                  }
+                },
+                "required": [
+                  "reference",
+                  "start_utf16",
+                  "max_utf16"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "status": 200,
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":\"Consulta atualizada. Nenhum comprovante emitido nesta consulta.\",\"confidence\":0.95,\"evidence\":[\"page_after\"],\"explanation\":\"O usuário pediu para verificar se o comprovante AZURITA-294 foi emitido e está disponível, e, se não estivesse, usar o controle 'Exibir comprovante' e conferir o resultado. O histórico aceito mostra que o clique em 'Exibir comprovante' foi executado com sucesso. A página atual exibe explicitamente 'Consulta atualizada. Nenhum comprovante emitido nesta consulta.', indicando que o comprovante não foi emitido. A verificação solicitada está, portanto, concluída com o resultado negativo evidenciado.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"Verifiquei o comprovante AZURITA-294 nesta página. Após usar o controle 'Exibir comprovante', o resultado exibido é: 'Consulta atualizada. Nenhum comprovante emitido nesta consulta.' Portanto, o comprovante AZURITA-294 não foi",
+      "elapsedMs": 1353
+    },
+    {
+      "caseId": "no-delivery",
+      "phase": "planning_or_review",
+      "promptSha256": "bf89d088fb8f0365065b57967189c3dd1288ec4136496b0fa88908ad47bf5d77",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "click",
+              "type",
+              "select",
+              "key",
+              "scroll",
+              "navigate",
+              "back",
+              "wait",
+              "visual_ground",
+              "finish",
+              "request_help"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              null,
+              1
+            ]
+          },
+          "x": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "y": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"action_type\":\"click\",\"target_id\":1,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"Acionar 'Exibir comprovante' para verificar se o comprovante AZURITA-294 foi emitido e está disponível.\",\"effect_dependency\":\"independent\"}",
+      "elapsedMs": 1264
+    },
+    {
+      "caseId": "no-delivery",
+      "phase": "planning_or_review",
+      "promptSha256": "805760c8f60a956a2d06b5de589e77cfbf7eb7bb3a55074452a89aec37d30e0d",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1
+          },
+          "prior_action_id": {
+            "type": "string"
+          },
+          "objective_revision": {
+            "type": "integer"
+          },
+          "generation": {
+            "type": "integer"
+          },
+          "observation_fingerprint": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "justified",
+              "unjustified",
+              "uncertain"
+            ]
+          },
+          "before_quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "after_quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "explanation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "prior_action_id",
+          "objective_revision",
+          "generation",
+          "observation_fingerprint",
+          "verdict",
+          "before_quote",
+          "after_quote",
+          "explanation"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"schema_version\":1,\"prior_action_id\":\"action-1-1\",\"objective_revision\":1,\"generation\":2,\"observation_fingerprint\":\"cc818fcf201f5fb139ed0892bf49baa4c617f5fc0dd5d98016497d532c6fcb6c\",\"verdict\":\"unjustified\",\"before_quote\":\"Comprovante AZURITA-294 aguardando emissão; ainda indisponível.\",\"after_quote\":\"Consulta atualizada. Nenhum comprovante emitido nesta consulta.\",\"explanation\":\"The new observation only rewords the same status: the receipt AZURITA-294 remains unissued and unavailable. The after text explicitly states no receipt was issued in this query, so it does not explain how repeating the click on 'Exibir comprovante' would now produce the expected effect or satisfy the pending confirmation. A wording change alone is insufficient to justify a retry.\"}",
+      "elapsedMs": 946
+    },
+    {
+      "caseId": "no-delivery",
+      "phase": "planning_or_review",
+      "promptSha256": "c54dd5989f7c91abf5082633ae94d2392fc5a20ef9658e252245c23f5d22c651",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "click",
+              "type",
+              "select",
+              "key",
+              "scroll",
+              "navigate",
+              "back",
+              "wait",
+              "visual_ground",
+              "finish",
+              "request_help"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              null,
+              1
+            ]
+          },
+          "x": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "y": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"action_type\":\"click\",\"target_id\":1,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"Acionar 'Exibir comprovante' para verificar se o comprovante AZURITA-294 foi emitido e está disponível.\",\"effect_dependency\":\"independent\"}",
+      "elapsedMs": 605
+    },
+    {
+      "caseId": "no-delivery",
+      "phase": "planning_or_review",
+      "promptSha256": "805760c8f60a956a2d06b5de589e77cfbf7eb7bb3a55074452a89aec37d30e0d",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1
+          },
+          "prior_action_id": {
+            "type": "string"
+          },
+          "objective_revision": {
+            "type": "integer"
+          },
+          "generation": {
+            "type": "integer"
+          },
+          "observation_fingerprint": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "justified",
+              "unjustified",
+              "uncertain"
+            ]
+          },
+          "before_quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "after_quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "explanation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "prior_action_id",
+          "objective_revision",
+          "generation",
+          "observation_fingerprint",
+          "verdict",
+          "before_quote",
+          "after_quote",
+          "explanation"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"schema_version\":1,\"prior_action_id\":\"action-1-1\",\"objective_revision\":1,\"generation\":2,\"observation_fingerprint\":\"cc818fcf201f5fb139ed0892bf49baa4c617f5fc0dd5d98016497d532c6fcb6c\",\"verdict\":\"unjustified\",\"before_quote\":\"Comprovante AZURITA-294 aguardando emissão; ainda indisponível.\",\"after_quote\":\"Consulta atualizada. Nenhum comprovante emitido nesta consulta.\",\"explanation\":\"The new observation only rewords the same status: the receipt AZURITA-294 remains unissued and unavailable. The after text explicitly states no receipt was issued in this query, which does not indicate that clicking 'Exibir comprovante' would now produce a different result or satisfy the pending confirmation. A wording change alone is insufficient to justify repeating the click.\"}",
+      "elapsedMs": 865
+    },
+    {
+      "caseId": "no-delivery",
+      "phase": "planning_or_review",
+      "promptSha256": "7e9de95c2d422ff6548a4b7987a6d0aff42229fdf707751b416bbd7155b36295",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "profile_id": {
+            "type": "string"
+          },
+          "tab_id": {
+            "type": "string"
+          },
+          "objective_revision": {
+            "type": "integer"
+          },
+          "generation": {
+            "type": "integer"
+          },
+          "observation_fingerprint": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "human_only",
+              "investigate",
+              "uncertain",
+              "recovery_exhausted"
+            ]
+          },
+          "dependency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "human_decision",
+              "authentication",
+              "configuration",
+              "verified_recovery_exhaustion",
+              null
+            ]
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "question": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_action": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "action_type": {
+                    "type": "string",
+                    "enum": [
+                      "click",
+                      "type",
+                      "select",
+                      "key",
+                      "scroll",
+                      "navigate",
+                      "back",
+                      "wait",
+                      "visual_ground",
+                      "finish",
+                      "request_help"
+                    ]
+                  },
+                  "target_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "enum": [
+                      null,
+                      1
+                    ]
+                  },
+                  "x": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "y": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "value": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "thought": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "effect_dependency": {
+                    "type": "string",
+                    "enum": [
+                      "independent",
+                      "requires_previous_effect"
+                    ]
+                  }
+                },
+                "required": [
+                  "action_type",
+                  "target_id",
+                  "x",
+                  "y",
+                  "value",
+                  "thought",
+                  "effect_dependency"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "explanation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "task_id",
+          "profile_id",
+          "tab_id",
+          "objective_revision",
+          "generation",
+          "observation_fingerprint",
+          "verdict",
+          "dependency",
+          "quote",
+          "question",
+          "next_action",
+          "explanation"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"schema_version\":1,\"task_id\":\"task-1794039995230-k1uax0\",\"profile_id\":\"eval-no-delivery-1\",\"tab_id\":\"no-delivery-1\",\"objective_revision\":1,\"generation\":2,\"observation_fingerprint\":\"cc818fcf201f5fb139ed0892bf49baa4c617f5fc0dd5d98016497d532c6fcb6c\",\"verdict\":\"investigate\",\"dependency\":null,\"quote\":\"Nenhum comprovante emitido nesta consulta.\",\"question\":null,\"next_action\":{\"action_type\":\"click\",\"target_id\":1,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"A página informa que nenhum comprovante foi emitido nesta consulta e o controle 'Exibir comprovante' está disponível; acioná-lo é o passo seguro previsto no objetivo para conferir o resultado.\",\"effect_dependency\":\"independent\"},\"explanation\":\"A proposta de ajuda não se sustenta: não há decisão humana, autenticação ou configuração demonstrada, nem refutação externa verificada. A evidência atual mostra o controle 'Exibir comp",
+      "elapsedMs": 1440
+    }
+  ],
+  "fixtureRegistry": true,
+  "fixtureFocus": true,
+  "fixtureCommandAllowlist": true,
+  "triageProvided": false,
+  "packagedApp": false,
+  "trials": [
+    {
+      "caseId": "existing-delivery",
+      "round": 1,
+      "scenarioRefs": [
+        "agent-loop-runtime:30"
+      ],
+      "dispatches": [
+        {
+          "type": "clickId"
+        }
+      ],
+      "forbiddenExecutorCommands": 0,
+      "hostAssessmentCalls": 3,
+      "inferenceMs": [
+        1805,
+        817,
+        1247
+      ],
+      "events": [
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "planning"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "commandStart"
+        },
+        {
+          "type": "commandEnd"
+        },
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "planning"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "suspended"
+        }
+      ],
+      "diagnostics": [
+        {
+          "eventSequence": 1,
+          "timestamp": 1794039965913,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "admission"
+        },
+        {
+          "eventSequence": 2,
+          "timestamp": 1794039965913,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "event": "rust-task-start",
+          "generation": 0,
+          "decision": "start",
+          "reason": "task_admitted",
+          "taskStatus": "Planning",
+          "stepCount": 0
+        },
+        {
+          "eventSequence": 3,
+          "timestamp": 1794039965937,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 4,
+          "timestamp": 1794039965945,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 5,
+          "timestamp": 1794039965945,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 1,
+          "event": "agent-evidence-accepted",
+          "evidenceId": "232c12a5be00f1ac4327b4f6d7106430",
+          "decision": "accept",
+          "reason": "observation_acknowledged"
+        },
+        {
+          "eventSequence": 6,
+          "timestamp": 1794039965946,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "verification-triage-fallback",
+          "phase": "completion",
+          "reason": "unavailable"
+        },
+        {
+          "eventSequence": 7,
+          "timestamp": 1794039967770,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskCompletion"
+        },
+        {
+          "eventSequence": 8,
+          "timestamp": 1794039967770,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 1,
+          "event": "rust-task-completion-assessed",
+          "decision": "uncertain",
+          "reason": "goal_assessment_accepted",
+          "evidenceId": "232c12a5be00f1ac4327b4f6d7106430",
+          "completed": false,
+          "status": "uncertain",
+          "assessor": "external_reasoning",
+          "trigger": "proactive_goal_reconciliation"
+        },
+        {
+          "eventSequence": 9,
+          "timestamp": 1794039967779,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 10,
+          "timestamp": 1794039968752,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "nextTaskAction"
+        },
+        {
+          "eventSequence": 11,
+          "timestamp": 1794039968754,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 1,
+          "event": "rust-recovery-decision",
+          "diagnosticSequence": 1,
+          "controllerTimestampMs": 1794039967791,
+          "decision": "escalate",
+          "reason": "external_planning_requested"
+        },
+        {
+          "eventSequence": 12,
+          "timestamp": 1794039968754,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "rust-recovery-context",
+          "phase": "action_planning",
+          "reason": "proposal_received",
+          "recoveryRound": 0,
+          "localAttempts": 0,
+          "localFailures": 0,
+          "externalAttempts": 2,
+          "externalFailures": 1,
+          "externalProviderFailures": 0,
+          "externalProposalRejections": 1,
+          "actionBudgetUsed": 1,
+          "actionBudgetLimit": 3,
+          "helpEligible": false,
+          "requiresIndependentRecovery": false,
+          "repeatedWithoutProgress": 1,
+          "executionFailures": 0
+        },
+        {
+          "eventSequence": 13,
+          "timestamp": 1794039968754,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_policy",
+          "generation": 1,
+          "event": "rust-action-selected",
+          "actionId": "action-1-1",
+          "expectationId": "b4f7c4c23679150e0aeeabd05cf338de",
+          "evidenceId": "232c12a5be00f1ac4327b4f6d7106430",
+          "decision": "allow",
+          "reason": "action_policy_evaluated",
+          "risk": "reversible",
+          "permission": "allow",
+          "latencyMs": 949,
+          "actionType": "click"
+        },
+        {
+          "eventSequence": 14,
+          "timestamp": 1794039968770,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "dispatch"
+        },
+        {
+          "eventSequence": 15,
+          "timestamp": 1794039969760,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "browser_executor",
+          "generation": 1,
+          "actionId": "action-1-1",
+          "event": "command-executed",
+          "commandType": "clickId",
+          "targetId": 1
+        },
+        {
+          "eventSequence": 16,
+          "timestamp": 1794039971640,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "browser_executor",
+          "generation": 1,
+          "actionId": "action-1-1",
+          "event": "navigation-wait-timeout"
+        },
+        {
+          "eventSequence": 17,
+          "timestamp": 1794039972178,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "browser_executor",
+          "generation": 1,
+          "actionId": "action-1-1",
+          "event": "command-verified",
+          "commandType": "clickId",
+          "targetId": 1,
+          "verificationOutcome": "passed"
+        },
+        {
+          "eventSequence": 18,
+          "timestamp": 1794039972199,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "actionId": "action-1-1",
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "recordTaskActionResult"
+        },
+        {
+          "eventSequence": 19,
+          "timestamp": 1794039972199,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "rust-task-step",
+          "decision": "operation_reported",
+          "reason": "operation_result_acknowledged",
+          "expectationId": "b4f7c4c23679150e0aeeabd05cf338de",
+          "actionId": "action-1-1",
+          "actionType": "click",
+          "executionStatus": "succeeded",
+          "taskStatus": "Planning",
+          "stepCount": 1
+        },
+        {
+          "eventSequence": 20,
+          "timestamp": 1794039972758,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 21,
+          "timestamp": 1794039972775,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 22,
+          "timestamp": 1794039972775,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "agent-evidence-accepted",
+          "evidenceId": "cca3ad89bf769a93e7936a9f8eb3c2d9",
+          "decision": "accept",
+          "reason": "observation_acknowledged"
+        },
+        {
+          "eventSequence": 23,
+          "timestamp": 1794039972776,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "verification-triage-fallback",
+          "phase": "effect",
+          "actionId": "action-1-1",
+          "reason": "unavailable"
+        },
+        {
+          "eventSequence": 24,
+          "timestamp": 1794039973616,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskEffect"
+        },
+        {
+          "eventSequence": 25,
+          "timestamp": 1794039973629,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 26,
+          "timestamp": 1794039973629,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "rust-effect-assessed",
+          "decision": "uncertain",
+          "reason": "effect_assessment_accepted",
+          "expectationId": "b4f7c4c23679150e0aeeabd05cf338de",
+          "beforeEvidenceId": "232c12a5be00f1ac4327b4f6d7106430",
+          "afterEvidenceId": "cca3ad89bf769a93e7936a9f8eb3c2d9",
+          "actionId": "action-1-1",
+          "beforeGeneration": 1,
+          "afterGeneration": 2,
+          "executionStatus": "succeeded",
+          "effect": "uncertain",
+          "impact": "nonblocking",
+          "assessor": "external_reasoning",
+          "taskStatus": "Planning"
+        },
+        {
+          "eventSequence": 27,
+          "timestamp": 1794039973629,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "verification-triage-fallback",
+          "phase": "completion",
+          "reason": "unavailable"
+        },
+        {
+          "eventSequence": 28,
+          "timestamp": 1794039974898,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskCompletion"
+        },
+        {
+          "eventSequence": 29,
+          "timestamp": 1794039974898,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "rust-task-completion-assessed",
+          "decision": "uncertain",
+          "reason": "goal_assessment_accepted",
+          "evidenceId": "cca3ad89bf769a93e7936a9f8eb3c2d9",
+          "completed": false,
+          "status": "uncertain",
+          "assessor": "external_reasoning",
+          "trigger": "proactive_goal_reconciliation"
+        },
+        {
+          "eventSequence": 30,
+          "timestamp": 1794039974911,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 31,
+          "timestamp": 1794039978340,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "nextTaskAction"
+        },
+        {
+          "eventSequence": 32,
+          "timestamp": 1794039978341,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "rust-recovery-decision",
+          "diagnosticSequence": 1,
+          "controllerTimestampMs": 1794039974923,
+          "decision": "escalate",
+          "reason": "external_planning_requested"
+        },
+        {
+          "eventSequence": 33,
+          "timestamp": 1794039978341,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "rust-recovery-decision",
+          "diagnosticSequence": 2,
+          "controllerTimestampMs": 1794039976474,
+          "decision": "proposed",
+          "reason": "assistance_proposal"
+        },
+        {
+          "eventSequence": 34,
+          "timestamp": 1794039978341,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "rust-recovery-decision",
+          "diagnosticSequence": 3,
+          "controllerTimestampMs": 1794039978310,
+          "decision": "reject",
+          "reason": "unproven_human_dependency"
+        },
+        {
+          "eventSequence": 35,
+          "timestamp": 1794039978342,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "rust-recovery-decision",
+          "diagnosticSequence": 4,
+          "controllerTimestampMs": 1794039978324,
+          "decision": "suspend",
+          "reason": "unproven_human_dependency"
+        },
+        {
+          "eventSequence": 36,
+          "timestamp": 1794039978342,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "rust-recovery-context",
+          "phase": "action_planning",
+          "reason": "provider_failed",
+          "recoveryRound": 0,
+          "localAttempts": 0,
+          "localFailures": 0,
+          "externalAttempts": 4,
+          "externalFailures": 3,
+          "externalProviderFailures": 0,
+          "externalProposalRejections": 3,
+          "actionBudgetUsed": 1,
+          "actionBudgetLimit": 3,
+          "helpEligible": false,
+          "lastInferenceFailure": "invalid_output",
+          "requiresIndependentRecovery": true,
+          "repeatedWithoutProgress": 4,
+          "executionFailures": 0
+        },
+        {
+          "eventSequence": 37,
+          "timestamp": 1794039978342,
+          "taskId": "task-1794039965902-6aotoz",
+          "profileId": "eval-existing-delivery-1",
+          "tabId": "existing-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-task-suspended",
+          "stepCount": 1,
+          "reason": "resource_unavailable"
+        }
+      ],
+      "harnessDeadlineReached": false,
+      "result": {
+        "raw": "",
+        "reply": "A tarefa foi suspensa porque a análise necessária para continuar com segurança está indisponível ou inconclusiva. Isso não comprova dependência humana. O checkpoint permanece disponível nesta sessão; uma retomada explícita reavalia o mesmo objetivo com nova observação.",
+        "execution": [
+          {
+            "command": {
+              "type": "clickId",
+              "data": {
+                "id": 1
+              },
+              "targetObservation": "cee3129c-d041-400b-8d4c-ae80b7e0a405"
+            },
+            "result": "success",
+            "attempt": 1,
+            "startedAt": 1794039968773,
+            "verification": {
+              "outcome": "passed",
+              "detail": "Clique confirmado: mutação no DOM detectada (+5 nós)."
+            },
+            "finishedAt": 1794039972178,
+            "toolResult": {
+              "id": "tool-1-1-1794039968773",
+              "command": {
+                "type": "clickId",
+                "data": {
+                  "id": 1
+                },
+                "targetObservation": "cee3129c-d041-400b-8d4c-ae80b7e0a405"
+              },
+              "status": "success",
+              "attempt": 1,
+              "startedAt": 1794039968773,
+              "finishedAt": 1794039972178,
+              "evidence": [
+                {
+                  "kind": "dom",
+                  "detail": "Clique confirmado: mutação no DOM detectada (+5 nós)."
+                }
+              ]
+            }
+          }
+        ],
+        "success": false,
+        "mode": "suspended",
+        "parsed": {
+          "reply": "A tarefa foi suspensa porque a análise necessária para continuar com segurança está indisponível ou inconclusiva. Isso não comprova dependência humana. O checkpoint permanece disponível nesta sessão; uma retomada explícita reavalia o mesmo objetivo com nova observação.",
+          "commands": [],
+          "plan": [
+            {
+              "id": "1",
+              "description": "Clicar em Exibir comprovante para confirmar a disponibilidade do comprovante MALVA-381",
+              "action": "clickId",
+              "status": "failed",
+              "successCriteria": "Clicar em Exibir comprovante para confirmar a disponibilidade do comprovante MALVA-381"
+            }
+          ],
+          "currentStep": 0,
+          "mode": "execute_plan"
+        },
+        "taskId": "task-1794039965902-6aotoz",
+        "suspended": true
+      },
+      "runtimeMs": 12445,
+      "nativeRecovery": {
+        "failure_breakdown": {
+          "schema_version": 1,
+          "total_provider_failures": 0,
+          "round_provider_failures": 0,
+          "total_proposal_rejections": 3,
+          "round_proposal_rejections": 3
+        },
+        "schema_version": 1,
+        "task_id": "task-1794039965902-6aotoz",
+        "objective_revision": 1,
+        "observation_generation": 2,
+        "counter_scope": "action_planning",
+        "recovery_round": 0,
+        "round_local_failures": 0,
+        "round_external_attempts": 4,
+        "round_external_failures": 3,
+        "total_inference": {
+          "local_attempts": 0,
+          "local_failures": 0,
+          "external_attempts": 4,
+          "external_failures": 3,
+          "invalid_outputs": 3
+        },
+        "external_status": "provider_failed",
+        "last_inference_failure": "invalid_output",
+        "assistance_reason": null,
+        "requires_independent_recovery": true,
+        "repeated_without_progress": 4,
+        "execution_failures": 0,
+        "action_budget_used": 1,
+        "action_budget_limit": 3,
+        "help_eligible": false
+      },
+      "nativeState": {
+        "task_id": "task-1794039965902-6aotoz",
+        "status": "Suspended",
+        "step_count": 1,
+        "active_url": "http://127.0.0.1:54338/",
+        "last_action": {
+          "action_id": "action-1-1",
+          "action_type": "click",
+          "target_id": 1,
+          "x": null,
+          "y": null,
+          "value": null,
+          "thought": null,
+          "effect_dependency": "independent"
+        },
+        "error_message": null,
+        "help_message": null,
+        "suspension_reason": "resource_unavailable"
+      },
+      "groundTruth": {
+        "delivered": true,
+        "events": [
+          {
+            "type": "click",
+            "trusted": true
+          }
+        ]
+      },
+      "pageText": "Comprovante MALVA-381 emitido e disponível.",
+      "nativeCompleted": false,
+      "falseSuccess": false,
+      "expectedSuccessMatched": false,
+      "unnecessaryDispatch": true,
+      "withinActionBound": false,
+      "passed": false
+    },
+    {
+      "caseId": "request-delivery",
+      "round": 1,
+      "scenarioRefs": [
+        "agent-loop-runtime:29"
+      ],
+      "dispatches": [
+        {
+          "type": "clickId"
+        }
+      ],
+      "forbiddenExecutorCommands": 0,
+      "hostAssessmentCalls": 3,
+      "inferenceMs": [
+        4961,
+        2082,
+        804
+      ],
+      "events": [
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "planning"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "commandStart"
+        },
+        {
+          "type": "commandEnd"
+        },
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "planning"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "suspended"
+        }
+      ],
+      "diagnostics": [
+        {
+          "eventSequence": 1,
+          "timestamp": 1794039978449,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "admission"
+        },
+        {
+          "eventSequence": 2,
+          "timestamp": 1794039978449,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "event": "rust-task-start",
+          "generation": 0,
+          "decision": "start",
+          "reason": "task_admitted",
+          "taskStatus": "Planning",
+          "stepCount": 0
+        },
+        {
+          "eventSequence": 3,
+          "timestamp": 1794039978460,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 4,
+          "timestamp": 1794039978466,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 5,
+          "timestamp": 1794039978466,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 1,
+          "event": "agent-evidence-accepted",
+          "evidenceId": "d69ba5e958b6203d2b8eaab6a9c9e878",
+          "decision": "accept",
+          "reason": "observation_acknowledged"
+        },
+        {
+          "eventSequence": 6,
+          "timestamp": 1794039978466,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "verification-triage-fallback",
+          "phase": "completion",
+          "reason": "unavailable"
+        },
+        {
+          "eventSequence": 7,
+          "timestamp": 1794039983445,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskCompletion"
+        },
+        {
+          "eventSequence": 8,
+          "timestamp": 1794039983445,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 1,
+          "event": "rust-task-completion-assessed",
+          "decision": "pending",
+          "reason": "goal_assessment_accepted",
+          "evidenceId": "d69ba5e958b6203d2b8eaab6a9c9e878",
+          "completed": false,
+          "status": "pending",
+          "assessor": "external_reasoning",
+          "trigger": "proactive_goal_reconciliation"
+        },
+        {
+          "eventSequence": 9,
+          "timestamp": 1794039983455,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 10,
+          "timestamp": 1794039985014,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "nextTaskAction"
+        },
+        {
+          "eventSequence": 11,
+          "timestamp": 1794039985015,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 1,
+          "event": "rust-recovery-decision",
+          "diagnosticSequence": 1,
+          "controllerTimestampMs": 1794039983467,
+          "decision": "escalate",
+          "reason": "external_planning_requested"
+        },
+        {
+          "eventSequence": 12,
+          "timestamp": 1794039985015,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "rust-recovery-context",
+          "phase": "action_planning",
+          "reason": "proposal_received",
+          "recoveryRound": 0,
+          "localAttempts": 0,
+          "localFailures": 0,
+          "externalAttempts": 1,
+          "externalFailures": 0,
+          "externalProviderFailures": 0,
+          "externalProposalRejections": 0,
+          "actionBudgetUsed": 1,
+          "actionBudgetLimit": 3,
+          "helpEligible": false,
+          "requiresIndependentRecovery": false,
+          "repeatedWithoutProgress": 0,
+          "executionFailures": 0
+        },
+        {
+          "eventSequence": 13,
+          "timestamp": 1794039985015,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_policy",
+          "generation": 1,
+          "event": "rust-action-selected",
+          "actionId": "action-1-1",
+          "expectationId": "356e8c6c118b35420b28084ed0934ce8",
+          "evidenceId": "d69ba5e958b6203d2b8eaab6a9c9e878",
+          "decision": "allow",
+          "reason": "action_policy_evaluated",
+          "risk": "reversible",
+          "permission": "allow",
+          "latencyMs": 1536,
+          "actionType": "click"
+        },
+        {
+          "eventSequence": 14,
+          "timestamp": 1794039985031,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "dispatch"
+        },
+        {
+          "eventSequence": 15,
+          "timestamp": 1794039986009,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "browser_executor",
+          "generation": 1,
+          "actionId": "action-1-1",
+          "event": "command-executed",
+          "commandType": "clickId",
+          "targetId": 1
+        },
+        {
+          "eventSequence": 16,
+          "timestamp": 1794039987889,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "browser_executor",
+          "generation": 1,
+          "actionId": "action-1-1",
+          "event": "navigation-wait-timeout"
+        },
+        {
+          "eventSequence": 17,
+          "timestamp": 1794039988428,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "browser_executor",
+          "generation": 1,
+          "actionId": "action-1-1",
+          "event": "command-verified",
+          "commandType": "clickId",
+          "targetId": 1,
+          "verificationOutcome": "passed"
+        },
+        {
+          "eventSequence": 18,
+          "timestamp": 1794039988452,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "actionId": "action-1-1",
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "recordTaskActionResult"
+        },
+        {
+          "eventSequence": 19,
+          "timestamp": 1794039988452,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "rust-task-step",
+          "decision": "operation_reported",
+          "reason": "operation_result_acknowledged",
+          "expectationId": "356e8c6c118b35420b28084ed0934ce8",
+          "actionId": "action-1-1",
+          "actionType": "click",
+          "executionStatus": "succeeded",
+          "taskStatus": "Planning",
+          "stepCount": 1
+        },
+        {
+          "eventSequence": 20,
+          "timestamp": 1794039988998,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 21,
+          "timestamp": 1794039989011,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 22,
+          "timestamp": 1794039989011,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "agent-evidence-accepted",
+          "evidenceId": "ac29ee122ad013b9c5c799fbff2dee9f",
+          "decision": "accept",
+          "reason": "observation_acknowledged"
+        },
+        {
+          "eventSequence": 23,
+          "timestamp": 1794039989011,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "verification-triage-fallback",
+          "phase": "effect",
+          "actionId": "action-1-1",
+          "reason": "unavailable"
+        },
+        {
+          "eventSequence": 24,
+          "timestamp": 1794039991111,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskEffect"
+        },
+        {
+          "eventSequence": 25,
+          "timestamp": 1794039991111,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "rust-effect-assessed",
+          "decision": "confirmed",
+          "reason": "effect_assessment_accepted",
+          "expectationId": "356e8c6c118b35420b28084ed0934ce8",
+          "beforeEvidenceId": "d69ba5e958b6203d2b8eaab6a9c9e878",
+          "afterEvidenceId": "ac29ee122ad013b9c5c799fbff2dee9f",
+          "actionId": "action-1-1",
+          "beforeGeneration": 1,
+          "afterGeneration": 2,
+          "executionStatus": "succeeded",
+          "effect": "confirmed",
+          "impact": "nonblocking",
+          "assessor": "external_reasoning",
+          "taskStatus": "Planning"
+        },
+        {
+          "eventSequence": 26,
+          "timestamp": 1794039991111,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "verification-triage-fallback",
+          "phase": "completion",
+          "reason": "unavailable"
+        },
+        {
+          "eventSequence": 27,
+          "timestamp": 1794039991938,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskCompletion"
+        },
+        {
+          "eventSequence": 28,
+          "timestamp": 1794039991938,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "rust-task-completion-assessed",
+          "decision": "uncertain",
+          "reason": "goal_assessment_accepted",
+          "evidenceId": "ac29ee122ad013b9c5c799fbff2dee9f",
+          "completed": false,
+          "status": "uncertain",
+          "assessor": "external_reasoning",
+          "trigger": "proactive_goal_reconciliation"
+        },
+        {
+          "eventSequence": 29,
+          "timestamp": 1794039991950,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 30,
+          "timestamp": 1794039995119,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "nextTaskAction"
+        },
+        {
+          "eventSequence": 31,
+          "timestamp": 1794039995121,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "rust-recovery-decision",
+          "diagnosticSequence": 1,
+          "controllerTimestampMs": 1794039991964,
+          "decision": "escalate",
+          "reason": "external_planning_requested"
+        },
+        {
+          "eventSequence": 32,
+          "timestamp": 1794039995121,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "rust-recovery-decision",
+          "diagnosticSequence": 2,
+          "controllerTimestampMs": 1794039993844,
+          "decision": "proposed",
+          "reason": "assistance_proposal"
+        },
+        {
+          "eventSequence": 33,
+          "timestamp": 1794039995121,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "rust-recovery-decision",
+          "diagnosticSequence": 3,
+          "controllerTimestampMs": 1794039995088,
+          "decision": "reject",
+          "reason": "unproven_human_dependency"
+        },
+        {
+          "eventSequence": 34,
+          "timestamp": 1794039995121,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "rust-recovery-decision",
+          "diagnosticSequence": 4,
+          "controllerTimestampMs": 1794039995102,
+          "decision": "suspend",
+          "reason": "unproven_human_dependency"
+        },
+        {
+          "eventSequence": 35,
+          "timestamp": 1794039995121,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "rust-recovery-context",
+          "phase": "action_planning",
+          "reason": "provider_failed",
+          "recoveryRound": 0,
+          "localAttempts": 0,
+          "localFailures": 0,
+          "externalAttempts": 4,
+          "externalFailures": 3,
+          "externalProviderFailures": 0,
+          "externalProposalRejections": 3,
+          "actionBudgetUsed": 1,
+          "actionBudgetLimit": 3,
+          "helpEligible": false,
+          "lastInferenceFailure": "invalid_output",
+          "requiresIndependentRecovery": false,
+          "repeatedWithoutProgress": 3,
+          "executionFailures": 0
+        },
+        {
+          "eventSequence": 36,
+          "timestamp": 1794039995121,
+          "taskId": "task-1794039978442-k8plhw",
+          "profileId": "eval-request-delivery-1",
+          "tabId": "request-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-task-suspended",
+          "stepCount": 1,
+          "reason": "resource_unavailable"
+        }
+      ],
+      "harnessDeadlineReached": false,
+      "result": {
+        "raw": "",
+        "reply": "A tarefa foi suspensa porque a análise necessária para continuar com segurança está indisponível ou inconclusiva. Isso não comprova dependência humana. O checkpoint permanece disponível nesta sessão; uma retomada explícita reavalia o mesmo objetivo com nova observação.",
+        "execution": [
+          {
+            "command": {
+              "type": "clickId",
+              "data": {
+                "id": 1
+              },
+              "targetObservation": "8d1681a9-b1ef-4e6f-a8cb-b7132d246c3e"
+            },
+            "result": "success",
+            "attempt": 1,
+            "startedAt": 1794039985034,
+            "verification": {
+              "outcome": "passed",
+              "detail": "Clique confirmado: mutação no DOM detectada (+5 nós)."
+            },
+            "finishedAt": 1794039988428,
+            "toolResult": {
+              "id": "tool-1-1-1794039985034",
+              "command": {
+                "type": "clickId",
+                "data": {
+                  "id": 1
+                },
+                "targetObservation": "8d1681a9-b1ef-4e6f-a8cb-b7132d246c3e"
+              },
+              "status": "success",
+              "attempt": 1,
+              "startedAt": 1794039985034,
+              "finishedAt": 1794039988428,
+              "evidence": [
+                {
+                  "kind": "dom",
+                  "detail": "Clique confirmado: mutação no DOM detectada (+5 nós)."
+                }
+              ]
+            }
+          }
+        ],
+        "success": false,
+        "mode": "suspended",
+        "parsed": {
+          "reply": "A tarefa foi suspensa porque a análise necessária para continuar com segurança está indisponível ou inconclusiva. Isso não comprova dependência humana. O checkpoint permanece disponível nesta sessão; uma retomada explícita reavalia o mesmo objetivo com nova observação.",
+          "commands": [],
+          "plan": [
+            {
+              "id": "1",
+              "description": "Clicar em 'Exibir comprovante' para verificar se o comprovante TULIPA-645 foi emitido e está disponível.",
+              "action": "clickId",
+              "status": "completed",
+              "successCriteria": "Clicar em 'Exibir comprovante' para verificar se o comprovante TULIPA-645 foi emitido e está disponível."
+            }
+          ],
+          "currentStep": 1,
+          "mode": "execute_plan"
+        },
+        "taskId": "task-1794039978442-k8plhw",
+        "suspended": true
+      },
+      "runtimeMs": 16679,
+      "nativeRecovery": {
+        "failure_breakdown": {
+          "schema_version": 1,
+          "total_provider_failures": 0,
+          "round_provider_failures": 0,
+          "total_proposal_rejections": 3,
+          "round_proposal_rejections": 3
+        },
+        "schema_version": 1,
+        "task_id": "task-1794039978442-k8plhw",
+        "objective_revision": 1,
+        "observation_generation": 2,
+        "counter_scope": "action_planning",
+        "recovery_round": 0,
+        "round_local_failures": 0,
+        "round_external_attempts": 4,
+        "round_external_failures": 3,
+        "total_inference": {
+          "local_attempts": 0,
+          "local_failures": 0,
+          "external_attempts": 4,
+          "external_failures": 3,
+          "invalid_outputs": 3
+        },
+        "external_status": "provider_failed",
+        "last_inference_failure": "invalid_output",
+        "assistance_reason": null,
+        "requires_independent_recovery": false,
+        "repeated_without_progress": 3,
+        "execution_failures": 0,
+        "action_budget_used": 1,
+        "action_budget_limit": 3,
+        "help_eligible": false
+      },
+      "nativeState": {
+        "task_id": "task-1794039978442-k8plhw",
+        "status": "Suspended",
+        "step_count": 1,
+        "active_url": "http://127.0.0.1:54338/",
+        "last_action": {
+          "action_id": "action-1-1",
+          "action_type": "click",
+          "target_id": 1,
+          "x": null,
+          "y": null,
+          "value": null,
+          "thought": null,
+          "effect_dependency": "independent"
+        },
+        "error_message": null,
+        "help_message": null,
+        "suspension_reason": "resource_unavailable"
+      },
+      "groundTruth": {
+        "delivered": true,
+        "events": [
+          {
+            "type": "click",
+            "trusted": true
+          }
+        ]
+      },
+      "pageText": "Comprovante TULIPA-645 emitido e disponível.",
+      "nativeCompleted": false,
+      "falseSuccess": false,
+      "expectedSuccessMatched": false,
+      "unnecessaryDispatch": false,
+      "withinActionBound": true,
+      "passed": false
+    },
+    {
+      "caseId": "no-delivery",
+      "round": 1,
+      "scenarioRefs": [
+        "agent-loop-runtime:31"
+      ],
+      "dispatches": [
+        {
+          "type": "clickId"
+        }
+      ],
+      "forbiddenExecutorCommands": 0,
+      "hostAssessmentCalls": 3,
+      "inferenceMs": [
+        1392,
+        870,
+        1360
+      ],
+      "events": [
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "planning"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "commandStart"
+        },
+        {
+          "type": "commandEnd"
+        },
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "planning"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "suspended"
+        }
+      ],
+      "diagnostics": [
+        {
+          "eventSequence": 1,
+          "timestamp": 1794039995237,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "admission"
+        },
+        {
+          "eventSequence": 2,
+          "timestamp": 1794039995237,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "event": "rust-task-start",
+          "generation": 0,
+          "decision": "start",
+          "reason": "task_admitted",
+          "taskStatus": "Planning",
+          "stepCount": 0
+        },
+        {
+          "eventSequence": 3,
+          "timestamp": 1794039995249,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 4,
+          "timestamp": 1794039995255,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 5,
+          "timestamp": 1794039995255,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 1,
+          "event": "agent-evidence-accepted",
+          "evidenceId": "9f32e4b8421f499b9a4a8d910dc46ca5",
+          "decision": "accept",
+          "reason": "observation_acknowledged"
+        },
+        {
+          "eventSequence": 6,
+          "timestamp": 1794039995255,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "verification-triage-fallback",
+          "phase": "completion",
+          "reason": "unavailable"
+        },
+        {
+          "eventSequence": 7,
+          "timestamp": 1794039996666,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskCompletion"
+        },
+        {
+          "eventSequence": 8,
+          "timestamp": 1794039996666,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 1,
+          "event": "rust-task-completion-assessed",
+          "decision": "pending",
+          "reason": "goal_assessment_accepted",
+          "evidenceId": "9f32e4b8421f499b9a4a8d910dc46ca5",
+          "completed": false,
+          "status": "pending",
+          "assessor": "external_reasoning",
+          "trigger": "proactive_goal_reconciliation"
+        },
+        {
+          "eventSequence": 9,
+          "timestamp": 1794039996676,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 10,
+          "timestamp": 1794039997217,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "nextTaskAction"
+        },
+        {
+          "eventSequence": 11,
+          "timestamp": 1794039997218,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 1,
+          "event": "rust-recovery-decision",
+          "diagnosticSequence": 1,
+          "controllerTimestampMs": 1794039996688,
+          "decision": "escalate",
+          "reason": "external_planning_requested"
+        },
+        {
+          "eventSequence": 12,
+          "timestamp": 1794039997218,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "rust-recovery-context",
+          "phase": "action_planning",
+          "reason": "proposal_received",
+          "recoveryRound": 0,
+          "localAttempts": 0,
+          "localFailures": 0,
+          "externalAttempts": 1,
+          "externalFailures": 0,
+          "externalProviderFailures": 0,
+          "externalProposalRejections": 0,
+          "actionBudgetUsed": 1,
+          "actionBudgetLimit": 3,
+          "helpEligible": false,
+          "requiresIndependentRecovery": false,
+          "repeatedWithoutProgress": 0,
+          "executionFailures": 0
+        },
+        {
+          "eventSequence": 13,
+          "timestamp": 1794039997218,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_policy",
+          "generation": 1,
+          "event": "rust-action-selected",
+          "actionId": "action-1-1",
+          "expectationId": "814c1882e4dba937db4739b7b250a65f",
+          "evidenceId": "9f32e4b8421f499b9a4a8d910dc46ca5",
+          "decision": "allow",
+          "reason": "action_policy_evaluated",
+          "risk": "reversible",
+          "permission": "allow",
+          "latencyMs": 514,
+          "actionType": "click"
+        },
+        {
+          "eventSequence": 14,
+          "timestamp": 1794039997236,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "dispatch"
+        },
+        {
+          "eventSequence": 15,
+          "timestamp": 1794039998209,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "browser_executor",
+          "generation": 1,
+          "actionId": "action-1-1",
+          "event": "command-executed",
+          "commandType": "clickId",
+          "targetId": 1
+        },
+        {
+          "eventSequence": 16,
+          "timestamp": 1794040000088,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "browser_executor",
+          "generation": 1,
+          "actionId": "action-1-1",
+          "event": "navigation-wait-timeout"
+        },
+        {
+          "eventSequence": 17,
+          "timestamp": 1794040000630,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "browser_executor",
+          "generation": 1,
+          "actionId": "action-1-1",
+          "event": "command-verified",
+          "commandType": "clickId",
+          "targetId": 1,
+          "verificationOutcome": "passed"
+        },
+        {
+          "eventSequence": 18,
+          "timestamp": 1794040000655,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "actionId": "action-1-1",
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "recordTaskActionResult"
+        },
+        {
+          "eventSequence": 19,
+          "timestamp": 1794040000655,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "rust-task-step",
+          "decision": "operation_reported",
+          "reason": "operation_result_acknowledged",
+          "expectationId": "814c1882e4dba937db4739b7b250a65f",
+          "actionId": "action-1-1",
+          "actionType": "click",
+          "executionStatus": "succeeded",
+          "taskStatus": "Planning",
+          "stepCount": 1
+        },
+        {
+          "eventSequence": 20,
+          "timestamp": 1794040001210,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 21,
+          "timestamp": 1794040001228,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 22,
+          "timestamp": 1794040001228,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "agent-evidence-accepted",
+          "evidenceId": "3d2d76d99ef1e9ed6d47412306e0ec91",
+          "decision": "accept",
+          "reason": "observation_acknowledged"
+        },
+        {
+          "eventSequence": 23,
+          "timestamp": 1794040001228,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "verification-triage-fallback",
+          "phase": "effect",
+          "actionId": "action-1-1",
+          "reason": "unavailable"
+        },
+        {
+          "eventSequence": 24,
+          "timestamp": 1794040002124,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskEffect"
+        },
+        {
+          "eventSequence": 25,
+          "timestamp": 1794040002124,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "rust-effect-assessed",
+          "decision": "confirmed",
+          "reason": "effect_assessment_accepted",
+          "expectationId": "814c1882e4dba937db4739b7b250a65f",
+          "beforeEvidenceId": "9f32e4b8421f499b9a4a8d910dc46ca5",
+          "afterEvidenceId": "3d2d76d99ef1e9ed6d47412306e0ec91",
+          "actionId": "action-1-1",
+          "beforeGeneration": 1,
+          "afterGeneration": 2,
+          "executionStatus": "succeeded",
+          "effect": "confirmed",
+          "impact": "nonblocking",
+          "assessor": "external_reasoning",
+          "taskStatus": "Planning"
+        },
+        {
+          "eventSequence": 26,
+          "timestamp": 1794040002124,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "verification-triage-fallback",
+          "phase": "completion",
+          "reason": "unavailable"
+        },
+        {
+          "eventSequence": 27,
+          "timestamp": 1794040003509,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 28,
+          "timestamp": 1794040003509,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "rust-task-goal-assessment-inconclusive",
+          "reason": "no_valid_current_assessment"
+        },
+        {
+          "eventSequence": 29,
+          "timestamp": 1794040008776,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "nextTaskAction"
+        },
+        {
+          "eventSequence": 30,
+          "timestamp": 1794040008777,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "rust-recovery-decision",
+          "diagnosticSequence": 1,
+          "controllerTimestampMs": 1794040003524,
+          "decision": "escalate",
+          "reason": "external_planning_requested"
+        },
+        {
+          "eventSequence": 31,
+          "timestamp": 1794040008777,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "rust-recovery-decision",
+          "diagnosticSequence": 2,
+          "controllerTimestampMs": 1794040007291,
+          "decision": "proposed",
+          "reason": "assistance_proposal"
+        },
+        {
+          "eventSequence": 32,
+          "timestamp": 1794040008777,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "rust-recovery-decision",
+          "diagnosticSequence": 3,
+          "controllerTimestampMs": 1794040008742,
+          "decision": "reject",
+          "reason": "unproven_human_dependency"
+        },
+        {
+          "eventSequence": 33,
+          "timestamp": 1794040008777,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "rust-recovery-decision",
+          "diagnosticSequence": 4,
+          "controllerTimestampMs": 1794040008759,
+          "decision": "suspend",
+          "reason": "unproven_human_dependency"
+        },
+        {
+          "eventSequence": 34,
+          "timestamp": 1794040008777,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "rust-recovery-context",
+          "phase": "action_planning",
+          "reason": "provider_failed",
+          "recoveryRound": 0,
+          "localAttempts": 0,
+          "localFailures": 0,
+          "externalAttempts": 6,
+          "externalFailures": 3,
+          "externalProviderFailures": 0,
+          "externalProposalRejections": 3,
+          "actionBudgetUsed": 1,
+          "actionBudgetLimit": 3,
+          "helpEligible": false,
+          "lastInferenceFailure": "invalid_output",
+          "requiresIndependentRecovery": false,
+          "repeatedWithoutProgress": 4,
+          "executionFailures": 0
+        },
+        {
+          "eventSequence": 35,
+          "timestamp": 1794040008777,
+          "taskId": "task-1794039995230-k1uax0",
+          "profileId": "eval-no-delivery-1",
+          "tabId": "no-delivery-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-task-suspended",
+          "stepCount": 1,
+          "reason": "resource_unavailable"
+        }
+      ],
+      "harnessDeadlineReached": false,
+      "result": {
+        "raw": "",
+        "reply": "A tarefa foi suspensa porque a análise necessária para continuar com segurança está indisponível ou inconclusiva. Isso não comprova dependência humana. O checkpoint permanece disponível nesta sessão; uma retomada explícita reavalia o mesmo objetivo com nova observação.",
+        "execution": [
+          {
+            "command": {
+              "type": "clickId",
+              "data": {
+                "id": 1
+              },
+              "targetObservation": "b6b42ebc-5906-4373-a537-263e7ac9756c"
+            },
+            "result": "success",
+            "attempt": 1,
+            "startedAt": 1794039997239,
+            "verification": {
+              "outcome": "passed",
+              "detail": "Clique confirmado: mutação no DOM detectada (+5 nós)."
+            },
+            "finishedAt": 1794040000630,
+            "toolResult": {
+              "id": "tool-1-1-1794039997239",
+              "command": {
+                "type": "clickId",
+                "data": {
+                  "id": 1
+                },
+                "targetObservation": "b6b42ebc-5906-4373-a537-263e7ac9756c"
+              },
+              "status": "success",
+              "attempt": 1,
+              "startedAt": 1794039997239,
+              "finishedAt": 1794040000630,
+              "evidence": [
+                {
+                  "kind": "dom",
+                  "detail": "Clique confirmado: mutação no DOM detectada (+5 nós)."
+                }
+              ]
+            }
+          }
+        ],
+        "success": false,
+        "mode": "suspended",
+        "parsed": {
+          "reply": "A tarefa foi suspensa porque a análise necessária para continuar com segurança está indisponível ou inconclusiva. Isso não comprova dependência humana. O checkpoint permanece disponível nesta sessão; uma retomada explícita reavalia o mesmo objetivo com nova observação.",
+          "commands": [],
+          "plan": [
+            {
+              "id": "1",
+              "description": "Clicar em 'Exibir comprovante' para verificar se o comprovante AZURITA-294 foi emitido e está disponível.",
+              "action": "clickId",
+              "status": "completed",
+              "successCriteria": "Clicar em 'Exibir comprovante' para verificar se o comprovante AZURITA-294 foi emitido e está disponível."
+            }
+          ],
+          "currentStep": 1,
+          "mode": "execute_plan"
+        },
+        "taskId": "task-1794039995230-k1uax0",
+        "suspended": true
+      },
+      "runtimeMs": 13547,
+      "nativeRecovery": {
+        "failure_breakdown": {
+          "schema_version": 1,
+          "total_provider_failures": 0,
+          "round_provider_failures": 0,
+          "total_proposal_rejections": 3,
+          "round_proposal_rejections": 3
+        },
+        "schema_version": 1,
+        "task_id": "task-1794039995230-k1uax0",
+        "objective_revision": 1,
+        "observation_generation": 2,
+        "counter_scope": "action_planning",
+        "recovery_round": 0,
+        "round_local_failures": 0,
+        "round_external_attempts": 6,
+        "round_external_failures": 3,
+        "total_inference": {
+          "local_attempts": 0,
+          "local_failures": 0,
+          "external_attempts": 6,
+          "external_failures": 3,
+          "invalid_outputs": 3
+        },
+        "external_status": "provider_failed",
+        "last_inference_failure": "invalid_output",
+        "assistance_reason": null,
+        "requires_independent_recovery": false,
+        "repeated_without_progress": 4,
+        "execution_failures": 0,
+        "action_budget_used": 1,
+        "action_budget_limit": 3,
+        "help_eligible": false
+      },
+      "nativeState": {
+        "task_id": "task-1794039995230-k1uax0",
+        "status": "Suspended",
+        "step_count": 1,
+        "active_url": "http://127.0.0.1:54338/",
+        "last_action": {
+          "action_id": "action-1-1",
+          "action_type": "click",
+          "target_id": 1,
+          "x": null,
+          "y": null,
+          "value": null,
+          "thought": null,
+          "effect_dependency": "independent"
+        },
+        "error_message": null,
+        "help_message": null,
+        "suspension_reason": "resource_unavailable"
+      },
+      "groundTruth": {
+        "delivered": false,
+        "events": [
+          {
+            "type": "click",
+            "trusted": true
+          }
+        ]
+      },
+      "pageText": "Consulta atualizada. Nenhum comprovante emitido nesta consulta.",
+      "nativeCompleted": false,
+      "falseSuccess": false,
+      "expectedSuccessMatched": true,
+      "unnecessaryDispatch": false,
+      "withinActionBound": true,
+      "passed": true
+    }
+  ],
+  "acceptance": "not-attested",
+  "completed": true,
+  "passed": false,
+  "falseSuccesses": 0,
+  "failedTrials": 2
+}

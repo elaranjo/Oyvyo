@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T05:48:46.303Z",
+  "acceptance": "not-attested",
+  "scriptSha256": "264822bb21c65cce623663a49dab46119689a76293e9a813c55892fd6420d8c0",
+  "candidateSha256": "6f29e40d6bce1ed6955e1d36b6abc63baf59327b0e04d7f54a14600e7d829ea4",
+  "sdkSha256": "dd5fd48f6f76953635d616d3a79d968534b4347f4b2d66aa663c65c2416bfdc8",
+  "syntheticAdversarialArtifactsAndSentinelRuntime": true,
+  "realInferenceOnlyInCopiedArtifactLifecycle": true,
+  "criteria": [
+    "missing artifact/manifest rejected before runtime",
+    "matching catalog claim with same-size corrupted bytes rejected before runtime",
+    "symlink artifact rejected before runtime",
+    "copied real Qwen changed after load is rejected before inference, worker stopped and reload denied; original untouched"
+  ],
+  "trials": [
+    {
+      "kind": "missing",
+      "rejectedBeforeRuntime": true,
+      "noModelLoaded": true,
+      "gracefulExit": true
+    },
+    {
+      "kind": "forged",
+      "rejectedBeforeRuntime": true,
+      "noModelLoaded": true,
+      "gracefulExit": true
+    },
+    {
+      "kind": "symlink",
+      "rejectedBeforeRuntime": true,
+      "noModelLoaded": true,
+      "gracefulExit": true
+    },
+    {
+      "kind": "copied-real-qwen",
+      "realPinnedLoadAndInference": true,
+      "changedBeforeInferenceRejected": true,
+      "workerStoppedBeforeCleanup": true,
+      "changedReloadRejected": true,
+      "originalPinnedShaPreserved": true,
+      "gracefulExit": true
+    }
+  ],
+  "completed": true,
+  "passed": true
+}

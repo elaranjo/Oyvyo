@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'events';
 import { WindowContextRegistry } from '../profiles/window_context_registry';
 import { createProfileContext, validateProfileMetadata, CURRENT_PROFILE_SCHEMA_VERSION } from '../profiles/schemas';
@@ -184,5 +184,26 @@ describe('Profile Foundation - WindowContextRegistry (Tasks 2.1 & 2.2)', () => {
     expect(reg.getContextForWindow(win)).toBeUndefined();
     expect(reg.getContextForSender(win.webContents)).toBeUndefined();
     expect(reg.getWindowForSender(win.webContents)).toBeUndefined();
+  });
+});
+
+
+describe('registry invalidation observer isolation', () => {
+  it('publishes committed changes despite a failing observer and supports idempotent unsubscribe', () => {
+    const reg = new WindowContextRegistry(), window = makeMockWindow(8900);
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const bad = reg.subscribeChanges(() => { throw new Error('PRIVATE_OBSERVER_DETAIL'); });
+    const observed: Array<string | undefined> = [];
+    const off = reg.subscribeChanges(() => observed.push(reg.getWindowLifecycle(window)?.state));
+    const context = { id: 'public-fixture', partition: 'persist:public-fixture', status: 'active' } as any;
+    try {
+      reg.bindWindow(window, context); reg.activateWindow(window);
+      expect(observed.at(-1)).toBe('active');
+      reg.beginWindowClose(window); expect(observed.at(-1)).toBe('closing');
+      reg.cancelWindowClose(window); expect(observed.at(-1)).toBe('active');
+      reg.unbindWindow(window); expect(observed.at(-1)).toBe('closed');
+      expect(warning.mock.calls.every(args => !JSON.stringify(args).includes('PRIVATE_OBSERVER_DETAIL'))).toBe(true);
+      off(); off(); const count = observed.length; reg.clear(); expect(observed).toHaveLength(count);
+    } finally { off(); bad(); warning.mockRestore(); }
   });
 });

@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T12:04:30.424478+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "task": "3.4",
+  "taskStatus": "partial",
+  "sourceSha256": {
+    "src/core/agent_world.ts": "e53edaaf0a712ed9311244e1023ded929b304ee37cbce6c21409218e2e3dacda",
+    "src/core/browser_manager.ts": "10f6683bb669841d54f0e96d02042a1620b9eb094aa06e4e3caa80533d1022ae",
+    "src/ai/visual_perception.ts": "e9f1cb122f9b8f31ab4ffbd8114b6cbfc9c0dd3a67be534f812ed0dcea8cf7a7",
+    "src/tests/agent_world.test.ts": "5936084897d9288f427d0f03cacce754638e45e7f057192b0a42cca69197763b",
+    "src/tests/browser_manager.test.ts": "3b1f6a57add675c1d138cc261f9342fb8e53ff71b81a2acb4b43ac35f04ef792",
+    "src/tests/visual_perception.test.ts": "a978e01ebed63e8b2ac852855d05e9396926486a9429b326b4abeb274ecd1d71",
+    "src/tests/visual_perception_fixture.test.ts": "6427811f38af69a81ba2b92159e136eaadc26e54880331d4a3846625c31cc21c",
+    "src/scripts/smoke_agent_world.cjs": "e0d7a8a1e63e4f9cccdbfe2f1ecd3bf19e439d1a4afccec57c56759c47071f07",
+    "src/scripts/smoke_browser_runtime.cjs": "004ebf3d24eadc47af85ab0ffab44e396b80a8ae67a6fbb1850e777b3b127948"
+  },
+  "sidecarSha256": "89fb6fdec5efdfde4f0bb4135cda72241cc13587e9ab3d5c072e36c0cbdbda88",
+  "sameSidecarBinaryAsTargetGenerationReport": true,
+  "checks": {
+    "vitest": {
+      "files": 146,
+      "passed": 1058
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "build": "passed",
+    "nativeIsolationSmoke": "passed with real BrowserManager/WebContentsDebuggerAdapter",
+    "nativeBrowserSmoke": "passed with explicit release sidecar",
+    "openSpecStrict": "passed",
+    "rust": "not-rerun; unchanged Rust sources and sidecar hash"
+  },
+  "localLogs": {
+    "vitest": {
+      "path": "/tmp/agent-world-full-tests.log",
+      "sha256": "b2dee39fa89ea7992b4002fcd0171dd912968b527d2fe9227fc14ec1bde4880c"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-world-typecheck.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-world-lint.log",
+      "sha256": "ad0425f0d7206f291f2a2aeae8daca07bb6d0fd48ddc8dad15ef99f84f0b5f1e"
+    },
+    "build": {
+      "path": "/tmp/agent-world-build.log",
+      "sha256": "1ed88f0f3dcb22f17f6a431ffa340329e423d8f2a910fb65a474c6e99acffabc"
+    },
+    "nativeIsolationSmoke": {
+      "path": "/tmp/agent-world-isolation-smoke.log",
+      "sha256": "13e74bd16134ac3a168a673a16cccc951d1c384ec669f9786384fad359a8bc11"
+    },
+    "nativeBrowserSmoke": {
+      "path": "/tmp/agent-world-browser-smoke.log",
+      "sha256": "0b890b012e331cf20d70800e5cfcb87b8f8ff39bd9b23eea3658bf36859bc0ac"
+    }
+  },
+  "nativeEvidence": {
+    "runtime": "Electron/Chromium/CDP",
+    "isolationCases": [
+      "page world cannot access agent registry",
+      "forged registry pointing to decoy has no effect",
+      "page Map and Element geometry prototype traps have no effect",
+      "in-flight query invalidated by navigation after native CDP acknowledgement",
+      "old node rejected after document change",
+      "new document can be observed and acted on"
+    ],
+    "agentRegressions": [
+      "Qwen2.5-0.5B real reasoning",
+      "ShowUI-2B real grounding",
+      "DOM SPA click",
+      "autocomplete/calendar",
+      "destination and privacy guards",
+      "adversarial authority"
+    ],
+    "externalPlanner": "deterministic fixture",
+    "externalAssessor": "deterministic fixture",
+    "clipboard": "not accessed"
+  },
+  "unitEvidence": [
+    "isolated context ID explicit, universal access false",
+    "frame/loader changed",
+    "scope changed or detached/reattached to same identifiers",
+    "execution context reset",
+    "transport error/invalid context/exception",
+    "unsupported event transport cannot bypass initialization on next call",
+    "no main-world fallback or script retry"
+  ],
+  "fullCandidateAttested": false,
+  "remaining": [
+    "TASK_OBSERVATION and other readers/writers outside VisualPerception still need isolated integration",
+    "HumanInteraction/AX/coordinate paths and final dispatch race",
+    "Cross-frame/backend identity and all platform native gates",
+    "Full real-provider and holdout acceptance"
+  ]
+}

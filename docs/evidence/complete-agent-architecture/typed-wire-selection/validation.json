@@ -1,0 +1,30 @@
+{
+  "createdAt": "2026-11-07T01:01:54.799286+00:00",
+  "scope": "explicit typed wire selection under disabled shared readiness gate",
+  "progress": {
+    "completed": 33,
+    "total": 55
+  },
+  "acceptance": "not-attested",
+  "rust": {
+    "sidecarPassed": 551,
+    "ignored": 12,
+    "corePassed": 141
+  },
+  "typescriptClientPassed": 1014,
+  "typecheck": "passed",
+  "audit": "passed",
+  "openSpecStrict": "passed",
+  "gitDiffCheck": "passed",
+  "sha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "6836532bf27f686e563ac722a1e47d0c67f938506f813d2db2b52faac1222d03",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "5483bd2fa987e572a124ead97b31fadf190070836a8d96492fce3f5b746c733f",
+    "src/core/rust_sidecar_client.ts": "d10bbd438a73fa2ec7301c44133c8c964264f5521842f33608cb1b407070bcb1",
+    "src/tests/rust_sidecar_client.test.ts": "37e50df5f47ed5ec597cb2eadb3a8ed5e99458f507c22210f2a72e7db278f161",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "5344a9e5943b91a16df8a18bf0f0dbd4a8423c4f85cda02b1d8a4ec3354462b2"
+  },
+  "limitations": [
+    "Readiness gate remains false and capability is not advertised.",
+    "No positive real JSONL typed path, browser, model, private-resource or release acceptance."
+  ]
+}

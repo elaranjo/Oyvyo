@@ -4,7 +4,11 @@
 //! `@receptron/laya` 0.1.2 so we can compare both runtimes against the same
 //! verified bundle before moving lifecycle and downloads into this process.
 
-use ort::{environment::Environment, session::Session, value::Tensor};
+use ort::{
+    environment::Environment,
+    session::{RunOptions, Session},
+    value::Tensor,
+};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::{
@@ -12,7 +16,7 @@ use std::{
     io::{BufReader, Read, Write},
     path::{Path, PathBuf},
     sync::atomic::{AtomicBool, Ordering},
-    sync::OnceLock,
+    sync::{Arc, OnceLock},
     time::Instant,
 };
 use tokenizers::Tokenizer;
@@ -187,6 +191,9 @@ fn remove_stale_parts(destination: &Path) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(test)]
+thread_local! { static RUN_ENTERED: std::cell::RefCell<Option<std::sync::mpsc::Sender<()>>> = const { std::cell::RefCell::new(None) }; }
+
 static ORT_INIT: OnceLock<Result<(PathBuf, Environment), String>> = OnceLock::new();
 
 #[derive(Debug, Clone, Copy)]
@@ -284,7 +291,24 @@ impl LayaModel {
     }
 
     /// Runs multiple typed questions in a single ONNX inference, as Laya does.
+    #[cfg(test)]
     pub fn system_one(&mut self, state: &Value, questions: &Value) -> Result<Value, String> {
+        self.system_one_controlled(
+            state,
+            questions,
+            &Arc::new(crate::laya_request::RunControl::default()),
+        )
+    }
+
+    pub fn system_one_controlled(
+        &mut self,
+        state: &Value,
+        questions: &Value,
+        control: &Arc<crate::laya_request::RunControl>,
+    ) -> Result<Value, String> {
+        if control.is_retired() {
+            return Err("Laya decision cancelled".into());
+        }
         let question_map = questions
             .as_object()
             .ok_or_else(|| "Laya questions must be a JSON object".to_string())?;
@@ -359,16 +383,30 @@ impl LayaModel {
         let qtypes = Tensor::from_array(([batch], qtypes))
             .map_err(|error| format!("Unable to build Laya qtype tensor: {error}"))?;
 
+        let run_options =
+            Arc::new(RunOptions::new().map_err(|_| "Laya native run options are unavailable")?);
+        let terminate = Arc::clone(&run_options);
+        let _registration =
+            control.register(Arc::new(move || terminate.terminate().map_err(|_| ())))?;
+        #[cfg(test)]
+        RUN_ENTERED.with(|hook| {
+            if let Some(notify) = hook.borrow_mut().take() {
+                let _ = notify.send(());
+            }
+        });
         let started = Instant::now();
         let outputs = self
             .session
-            .run(ort::inputs! {
-                "input_ids" => input_ids,
-                "attention_mask" => attention,
-                "marker_pos" => marker_pos,
-                "marker_mask" => marker_mask,
-                "qtype" => qtypes,
-            })
+            .run_with_options(
+                ort::inputs! {
+                    "input_ids" => input_ids,
+                    "attention_mask" => attention,
+                    "marker_pos" => marker_pos,
+                    "marker_mask" => marker_mask,
+                    "qtype" => qtypes,
+                },
+                &*run_options,
+            )
             .map_err(|error| format!("Laya ONNX inference failed: {error}"))?;
         let (logit_shape, logits) = outputs
             .get("logits")
@@ -835,6 +873,57 @@ mod tests {
                 ("blocked".to_string(), Some("Cannot be used".to_string())),
             ]
         );
+    }
+
+    #[test]
+    #[ignore = "requires the pinned installed Laya bundle and staged native ONNX Runtime"]
+    fn native_run_termination_releases_the_call_and_reuses_the_same_session() {
+        let model_dir = std::env::var("OYVYO_LAYA_TEST_MODEL_DIR").unwrap();
+        let runtime = std::env::var("OYVYO_ONNXRUNTIME").unwrap();
+        let mut model = LayaModel::load(model_dir, runtime).unwrap();
+        let control = Arc::new(crate::laya_request::RunControl::default());
+        let (entered, received) = std::sync::mpsc::channel();
+        RUN_ENTERED.with(|hook| *hook.borrow_mut() = Some(entered));
+        let question = json!({"type":"choice","instructions":"Is this public observed control ready?","options":{"ready":"Visible and enabled public control","blocked":"Unavailable public control"}});
+        let questions = Value::Object(
+            (0..8)
+                .map(|i| (format!("public-{i}"), question.clone()))
+                .collect(),
+        );
+        let state = json!({"stage":"pre-execution","public_context":"Public interface observation. ".repeat(500),"targetRole":"button","visible":true});
+        let terminate = Arc::clone(&control);
+        let outcome = std::thread::scope(|scope| {
+            let requester = scope.spawn(move || {
+                received
+                    .recv_timeout(std::time::Duration::from_secs(10))
+                    .expect("Native run was not admitted");
+                std::thread::sleep(std::time::Duration::from_millis(25));
+                terminate
+                    .retire()
+                    .expect("Native termination request failed");
+            });
+            let outcome = model.system_one_controlled(&state, &questions, &control);
+            requester.join().unwrap();
+            outcome
+        });
+        let error = outcome.expect_err("An interrupted native graph cannot return a decision");
+        assert!(
+            error.starts_with("Laya ONNX inference failed:"),
+            "Expected a native ONNX error, got {error}"
+        );
+        assert!(
+            error.to_ascii_lowercase().contains("terminate"),
+            "Expected the native termination flag error, got {error}"
+        );
+        assert!(control.is_retired());
+        assert!(control.active_registration_absent());
+        // A fresh operation uses fresh RunOptions; no unterminate or session reload.
+        let fresh = Arc::new(crate::laya_request::RunControl::default());
+        let result=model.system_one_controlled(&json!({"stage":"pre-execution","targetName":"Continue","targetRole":"button"}),
+            &json!({"status":{"type":"choice","instructions":"Is the target element ready and unblocked for immediate interaction?","options":{"ready":"Target element exists, is visible, and ready for action.","blocked":"Target element is obscured, disabled, loading, or not ready."}}}),&fresh).unwrap();
+        assert_eq!(result["answers"]["status"]["choice"], "ready");
+        assert!(fresh.active_registration_absent());
+        eprintln!("Native ORT termination error observed; same-session fresh-run reuse passed");
     }
 
     #[test]

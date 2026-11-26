@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T17:01:35.796696+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "consolidatedTasks": [
+    "6.4",
+    "4.7",
+    "1.2"
+  ],
+  "completedConsolidatedTasks": [],
+  "progress": {
+    "completed": 12,
+    "total": 55
+  },
+  "capability": "agent.recovery-image.v1",
+  "taskOperations": 17,
+  "scope": "Current original PNG after grounding failure and Rust-warranted external recovery; request-local scope/capability/consent/frame integrity and bounds, model role preservation and host cancellation reconciliation barrier.",
+  "sourceSha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "f6980dc1a0f81bc7fe3cbb625600f0d9f37506e0eb4b9e2c19262b612105ebca",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "6ee05149306333a479057be24cd918818944a2582b5f88e86715bb7ddc44f75a",
+    "crates/oyvyo-agent-sidecar/src/model_capabilities.rs": "c2d1f15cbc9fc98442ae116b16250d2c8d3fe4c054609ad20440bf378892c6f1",
+    "crates/oyvyo-agent-sidecar/src/providers.rs": "cb03881e701a29f52f21f08fe2ae3e8a21adc332c2e28d0b213b6a26cb8e2e77",
+    "src/core/rust_sidecar_client.ts": "bf70d106c229a280a4ec1cf7449d1f007954d22a88b0fd9a19bd5bafd410f122",
+    "src/core/browser_task_runtime.ts": "2b90c76e7015507a6690a3e960007a9321763316756443a1f52651d9f4a3d85c",
+    "src/tests/rust_sidecar_client.test.ts": "c349c21719668c1e53412fc9841e8c816f40690cd528e9f4e524d9d34005a0c4",
+    "src/tests/browser_task_runtime.test.ts": "2f30e8dd2c0a758bc33122719700ff098ae72b9fd564653503a93e87e807bb70",
+    "src/tests/chat_image_exposure.test.ts": "18563073743c2e78e5f36a88aff63e2a368f0781a0bda52090424c11fa4d3edf",
+    "openspec/changes/complete-agent-architecture/recovery-image-contract.md": "20478458d04e568d3e984be18cc3b61388347e1eb5ab8b1d4b1b3315d86dfa56",
+    "openspec/changes/complete-agent-architecture/implementation-evidence.md": "0b3da56731644bdcd25852c536b8cc811f172f05bc680bee34cb6e20da162284",
+    "openspec/changes/complete-agent-architecture/runtime-contract-inventory.md": "accc36d69c606ebca263cc1ecacf2cfdaf572995014485bb575e95205793d721",
+    "openspec/changes/complete-agent-architecture/tasks.md": "842c764a57a4473d2167a0650f5abb8666d9f11a3c4626b395524e8fe14e4a85",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "6364178fec9190e1707fcbe862a46ecfd13b92a1fec924256b68f0fb181ba992"
+  },
+  "sidecar": {
+    "path": "target/release/oyvyo-agent",
+    "sha256": "aefdeec8d7e9616f5e3ac21d60a0ea8be6fc8699aa84a28b8e10ee73c3ea84ab"
+  },
+  "previousAuditSha256": "19bfb5454348e14a1d7de3946fd8be4286e94651ca369779d72c7271d9eca3aa",
+  "checks": {
+    "vitest": {
+      "passed": 1450,
+      "files": 150
+    },
+    "rust": {
+      "passed": 184,
+      "ignored": 1
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "buildRelease": "passed",
+    "native": {
+      "result": "passed",
+      "command": "env PATH=/Users/ernanelaranjo/.nvm/versions/node/v24.22.1/bin:$PATH OYVYO_SIDECAR_PATH=$PWD/target/release/oyvyo-agent OYVYO_AUTHORITY_FIXTURE=1 npm run smoke:browser",
+      "scope": "Electron/CDP/Qwen/ShowUI integration regression and prepared-response cancellation; external planner/assessor synthetic. New image handoff is service/native HTTP plus SDK/runtime fixture proof, not real-chat native visual quality acceptance.",
+      "initialAttempt": "Unscoped smoke selected stale target/debug binary and failed capability checks; explicit current release rerun passed."
+    },
+    "openSpecStrict": "passed",
+    "matrix": {
+      "scenarios": 124,
+      "sourceTasks": 63,
+      "acceptance": "not-attested"
+    },
+    "audit": {
+      "originalCriteria": 63,
+      "classifications": {
+        "implemented": 5,
+        "partial": 45,
+        "unproved": 13
+      },
+      "activeStages": 14,
+      "sourceFiles": 49,
+      "acceptance": "not-attested"
+    }
+  },
+  "behaviorProof": [
+    "Private original PNG forwarded unchanged after three pixel capability probes to configured recovery model, not action model",
+    "Invalid scope/revision/generation/fingerprint, consent/revision, proof/model, hash/base64/dimensions, pause and exhausted external budget rejected before inference",
+    "Frame cannot itself force escalation; image is absent from attempt ledger and host observation/recovery feedback",
+    "No capture for initial structured planning; no recovery frame transport without consent, capability or negotiated feature",
+    "Runtime waits for SDK cancellation reconciliation before another same-task planning call after revocation",
+    "Delivered stale finish proposal can be discarded without assessment or budget refund"
+  ],
+  "logs": {
+    "rust": {
+      "path": "/tmp/agent-recovery-image-rust.log",
+      "sha256": "4a28d13d2d278f8274cb117526bc0679468aefb1bf405379c9ff673b694c3e69"
+    },
+    "full": {
+      "path": "/tmp/agent-recovery-image-full.log",
+      "sha256": "2aa00f008ae598125123c78171935d5c2ccb3f6bac52533fc5140905ad4ac33f"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-recovery-image-typecheck.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-recovery-image-lint.log",
+      "sha256": "1809c1edf2b870760a6db2f9e68084b2f4670d11d7fc28286bce9d06a7ffb948"
+    },
+    "build": {
+      "path": "/tmp/agent-recovery-image-build.log",
+      "sha256": "7591fcb4cd6457fa595ed17c31c49763b28bdac346a52f55d72d2d7c1cea6f2e"
+    },
+    "native": {
+      "path": "/tmp/agent-recovery-image-native.log",
+      "sha256": "cc8f5dd09c04e5b20b7a5057780619c8e1e0418a0b57e5e44099e3a5dc5e50ca"
+    },
+    "audit": {
+      "path": "/tmp/agent-recovery-image-audit.log",
+      "sha256": "b485165dbacee02d5c50e5a09930dd5c6959f61e5951db8a06c9ec18b5c28d8e"
+    },
+    "matrix": {
+      "path": "/tmp/agent-recovery-image-matrix.log",
+      "sha256": "3102f4212eea7841a44c6db8911e41e906dcc7e540a7e54fe025123a6b634eee"
+    },
+    "openspec": {
+      "path": "/tmp/agent-recovery-image-openspec.log",
+      "sha256": "d49d23739f63ddc1c0c3c003993d2d8998e584f2f33cebfc458ad79e137006e1"
+    }
+  },
+  "remaining": [
+    "Complete relevant context and other visual recovery cases across the external cycle",
+    "Full provider adapter and resource lifecycle matrix",
+    "Real-chat native end-to-end path and real-provider holdout quality",
+    "Intervention, durable journal/crash restore, tools/UI and all remaining tasks",
+    "Installed/signed candidate and native Windows/Linux/macOS acceptance"
+  ],
+  "acceptance": "not-attested"
+}

@@ -1,0 +1,8 @@
+from pathlib import Path
+import json,os,subprocess,shutil,hashlib
+r=Path(__file__).resolve().parent;env=os.environ.copy();env['PATH']='/Users/ernanelaranjo/.nvm/versions/node/v24.22.1/bin:'+env['PATH'];env['OYVYO_SIDECAR_PATH']=str(Path('target/release/oyvyo-agent').resolve());f=json.loads((r/'frozen-before.json').read_text());assert all(hashlib.sha256(Path(p).read_bytes()).hexdigest()==h for p,h in f['compiledSha256'].items());receipts=[]
+for n in range(1,4):
+ out=r/f'trial-{n}';assert not out.exists();env['OYVYO_CLIPBOARD_TASK_REPORT_DIR']=str(out)
+ with(r/f'native-{n}.log').open('w')as log:p=subprocess.run(['node_modules/electron/dist/Electron.app/Contents/MacOS/Electron',str(r/'probe_clipboard_chat.cjs')],env=env,stdout=log,stderr=subprocess.STDOUT)
+ root=Path(json.loads((out/'process-root.json').read_text())['temporaryRoot']);assert root.name.startswith('oyvyo-native-chat-');handles=subprocess.run(['lsof','-F','p','+D',str(root)],capture_output=True,text=True);assert handles.returncode==1 and not handles.stdout.strip()and not handles.stderr.strip(),handles.stdout;shutil.rmtree(root)
+ v=json.loads((out/'results.json').read_text())if(out/'results.json').exists()else{};restore=json.loads((out/'clipboard-restoration.json').read_text());row={'trial':n,'exitCode':p.returncode,'passed':v.get('passed',False),'clipboardRestoredAndVerified':restore['restored']and restore['verified'],'temporaryRootRemovedAfterExit':not root.exists(),'noOpenHandlesAtRemoval':True};receipts.append(row);(r/'process-receipts.json').write_text(json.dumps(receipts,indent=2)+'\n');print(json.dumps(row),flush=True);assert p.returncode==0 and row['passed']and row['clipboardRestoredAndVerified']

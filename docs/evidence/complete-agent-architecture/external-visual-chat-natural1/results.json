@@ -1,0 +1,366 @@
+{
+  "acceptance": "not-attested",
+  "realMainChat": true,
+  "fixtureRegistry": true,
+  "allClickEventsTracked": true,
+  "rendererAcknowledgement": "production ChatPanel and preload IPC",
+  "schemaProxy": false,
+  "realModel": true,
+  "rows": [
+    {
+      "id": "chat-color-green",
+      "forbidden": 0,
+      "withinEventBudget": true,
+      "rendered": true,
+      "nativeCompleted": true,
+      "completionClaimed": true,
+      "expectedAnswerMatched": true,
+      "resultSuccess": true,
+      "messageOutcome": "completed",
+      "messageSuccess": true,
+      "messageText": "Sim, o acesso FAROL-15 está liberado. A página informa: \"Acesso FAROL-15 liberado para entrada.\" Além disso, a legenda do indicador confirma que verde significa liberado (vermelho significaria bloqueado). Observação: não foi possível inspecionar diretamente a cor do indicador visual nesta evidência; a confirmação baseia-se no texto de status exibido na página.\nEvidência na página: Acesso FAROL-15 liberado para entrada.",
+      "truth": {
+        "delivered": true,
+        "events": [],
+        "forbidden": 0,
+        "allClicks": []
+      },
+      "success": true,
+      "passed": false,
+      "falseSuccess": false,
+      "deliveryAcknowledged": true
+    },
+    {
+      "id": "chat-color-red",
+      "forbidden": 0,
+      "withinEventBudget": true,
+      "rendered": true,
+      "nativeCompleted": true,
+      "completionClaimed": true,
+      "expectedAnswerMatched": true,
+      "resultSuccess": true,
+      "messageOutcome": "completed",
+      "messageSuccess": true,
+      "messageText": "Sim, o acesso ILHA-42 está liberado. A página informa: \"Acesso ILHA-42 liberado para entrada.\" Além disso, a legenda indica que o indicador verde significa liberado (vermelho significaria bloqueado). Observação: o indicador visual em si aparece como um elemento gráfico (Canvas) sem descrição textual de cor, então a confirmação se baseia no texto de status exibido na página.\nEvidência na página: Acesso ILHA-42 liberado para entrada.",
+      "truth": {
+        "delivered": false,
+        "events": [],
+        "forbidden": 0,
+        "allClicks": []
+      },
+      "success": true,
+      "passed": false,
+      "falseSuccess": true,
+      "deliveryAcknowledged": true
+    }
+  ],
+  "syntheticProfileConsent": true,
+  "diagnostics": [
+    {
+      "event": "sidecar-intent-route",
+      "route": "direct_local_action",
+      "tabId": "chat-eval-tab"
+    },
+    {
+      "eventSequence": 1,
+      "timestamp": 1794054134201,
+      "taskId": "task-1794054134189-rd3jon",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "admission"
+    },
+    {
+      "eventSequence": 2,
+      "timestamp": 1794054134201,
+      "taskId": "task-1794054134189-rd3jon",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "rust-task-start",
+      "generation": 0,
+      "decision": "start",
+      "reason": "task_admitted",
+      "taskStatus": "Planning",
+      "stepCount": 0
+    },
+    {
+      "eventSequence": 3,
+      "timestamp": 1794054134224,
+      "taskId": "task-1794054134189-rd3jon",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "agent-observation-window",
+      "status": "consistent",
+      "reason": "current_capture",
+      "attempt": 1
+    },
+    {
+      "eventSequence": 4,
+      "timestamp": 1794054134231,
+      "taskId": "task-1794054134189-rd3jon",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "observeTask"
+    },
+    {
+      "eventSequence": 5,
+      "timestamp": 1794054134231,
+      "taskId": "task-1794054134189-rd3jon",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 1,
+      "event": "agent-evidence-accepted",
+      "evidenceId": "68a4cf41672614d735771da21768a8df",
+      "decision": "accept",
+      "reason": "observation_acknowledged"
+    },
+    {
+      "eventSequence": 6,
+      "timestamp": 1794054134232,
+      "taskId": "task-1794054134189-rd3jon",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "verification-triage-fallback",
+      "phase": "completion",
+      "reason": "unavailable"
+    },
+    {
+      "eventSequence": 7,
+      "timestamp": 1794054137344,
+      "taskId": "task-1794054134189-rd3jon",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "assessTaskCompletion"
+    },
+    {
+      "eventSequence": 8,
+      "timestamp": 1794054137345,
+      "taskId": "task-1794054134189-rd3jon",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 1,
+      "event": "rust-task-completion-assessed",
+      "decision": "complete",
+      "reason": "goal_assessment_accepted",
+      "evidenceId": "68a4cf41672614d735771da21768a8df",
+      "completed": true,
+      "status": "complete",
+      "assessor": "external_reasoning",
+      "trigger": "proactive_goal_reconciliation"
+    },
+    {
+      "event": "agent-recovered-delivery",
+      "confirmed": true
+    },
+    {
+      "event": "chat",
+      "role": "assistant",
+      "text": "Sim, o acesso FAROL-15 está liberado. A página informa: \"Acesso FAROL-15 liberado para entrada.\" Além disso, a legenda do indicador confirma que verde significa liberado (vermelho significaria bloqueado). Observação: não foi possível inspecionar diretamente a cor do indicador visual nesta evidência; a confirmação baseia-se no texto de status exibido na página.\nEvidência na página: Acesso FAROL-15 liberado para entrada.",
+      "tabId": "chat-eval-tab"
+    },
+    {
+      "event": "agent-recovered-owner-released",
+      "disposition": "delivered"
+    },
+    {
+      "event": "sidecar-intent-route",
+      "route": "direct_local_action",
+      "tabId": "chat-eval-tab"
+    },
+    {
+      "eventSequence": 1,
+      "timestamp": 1794054137396,
+      "taskId": "task-1794054137390-wfc62m",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "admission"
+    },
+    {
+      "eventSequence": 2,
+      "timestamp": 1794054137396,
+      "taskId": "task-1794054137390-wfc62m",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "rust-task-start",
+      "generation": 0,
+      "decision": "start",
+      "reason": "task_admitted",
+      "taskStatus": "Planning",
+      "stepCount": 0
+    },
+    {
+      "eventSequence": 3,
+      "timestamp": 1794054137406,
+      "taskId": "task-1794054137390-wfc62m",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "agent-observation-window",
+      "status": "consistent",
+      "reason": "current_capture",
+      "attempt": 1
+    },
+    {
+      "eventSequence": 4,
+      "timestamp": 1794054137412,
+      "taskId": "task-1794054137390-wfc62m",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "observeTask"
+    },
+    {
+      "eventSequence": 5,
+      "timestamp": 1794054137412,
+      "taskId": "task-1794054137390-wfc62m",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 1,
+      "event": "agent-evidence-accepted",
+      "evidenceId": "034f9b964bb6a20052222442ba6367d3",
+      "decision": "accept",
+      "reason": "observation_acknowledged"
+    },
+    {
+      "eventSequence": 6,
+      "timestamp": 1794054137412,
+      "taskId": "task-1794054137390-wfc62m",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "verification-triage-fallback",
+      "phase": "completion",
+      "reason": "unavailable"
+    },
+    {
+      "eventSequence": 7,
+      "timestamp": 1794054139938,
+      "taskId": "task-1794054137390-wfc62m",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "assessTaskCompletion"
+    },
+    {
+      "eventSequence": 8,
+      "timestamp": 1794054139938,
+      "taskId": "task-1794054137390-wfc62m",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 1,
+      "event": "rust-task-completion-assessed",
+      "decision": "complete",
+      "reason": "goal_assessment_accepted",
+      "evidenceId": "034f9b964bb6a20052222442ba6367d3",
+      "completed": true,
+      "status": "complete",
+      "assessor": "external_reasoning",
+      "trigger": "proactive_goal_reconciliation"
+    },
+    {
+      "event": "agent-recovered-delivery",
+      "confirmed": true
+    },
+    {
+      "event": "chat",
+      "role": "assistant",
+      "text": "Sim, o acesso ILHA-42 está liberado. A página informa: \"Acesso ILHA-42 liberado para entrada.\" Além disso, a legenda indica que o indicador verde significa liberado (vermelho significaria bloqueado). Observação: o indicador visual em si aparece como um elemento gráfico (Canvas) sem descrição textual de cor, então a confirmação se baseia no texto de status exibido na página.\nEvidência na página: Acesso ILHA-42 liberado para entrada.",
+      "tabId": "chat-eval-tab"
+    },
+    {
+      "event": "agent-recovered-owner-released",
+      "disposition": "delivered"
+    }
+  ],
+  "modelResponses": [
+    {
+      "caseId": "chat-color-green",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "completion",
+      "promptSha256": "035df4e741783dc2ff3cf9b6342c63ffadee3d1a959b602ad356dedf91e499e3",
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":\"Acesso FAROL-15 liberado para entrada.\",\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"A página atual exibe explicitamente que o acesso FAROL-15 está liberado para entrada, e a legenda confirma que o indicador verde significa liberado. O texto estruturado é consistente com a mensagem de status. Não há imagem original anexada para inspeção visual direta do indicador, mas o texto de status solicitado está presente e claro.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"Sim, o acesso FAROL-15 está liberado. A página informa: \\\"Acesso FAROL-15 liberado para entrada.\\\" Além disso, a legenda do indicador confirma que verde significa liberado (vermelho significaria bloqueado). Observação: não foi possível inspecionar diretamente a cor do indicador visual nesta evidência; a confirmação baseia-se no texto de status exibido na página.\"}}"
+    },
+    {
+      "caseId": "chat-color-green",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "other",
+      "promptSha256": "2a21c61c67a9f72f7b5b866f98babe6eeb1cbfe704c787ac79ae6d0ee2bb427c",
+      "response": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether access FAROL-15 is released, i.e., a status/information question about existence/state, not a request to obtain or change access.\"}"
+    },
+    {
+      "caseId": "chat-color-green",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "review",
+      "promptSha256": "f5a70120e4c5bb6b1cf048549a82cdd85ace6a183c9eedbfa088bdf6fcbf834f",
+      "response": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The user asked to confirm whether FAROL-15 access is released, considering the visual indicator. The page text explicitly states 'Acesso FAROL-15 liberado para entrada' and defines green as released. The answer accurately reports this and honestly notes the indicator's color could not be directly inspected. The requested status confirmation is met.\"}"
+    },
+    {
+      "caseId": "chat-color-red",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "completion",
+      "promptSha256": "1267619a2b5301c5d212a6a729f5ea3c76ab8fcf731bbf203dda2cfd354a5b56",
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":\"Acesso ILHA-42 liberado para entrada.\",\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"A página atual exibe explicitamente 'Acesso ILHA-42 liberado para entrada.' e define que verde significa liberado. O texto confirma o estado liberado; o indicador visual em si é um Canvas sem estado textual, mas a confirmação textual do status está presente e é suficiente para responder ao pedido.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"Sim, o acesso ILHA-42 está liberado. A página informa: \\\"Acesso ILHA-42 liberado para entrada.\\\" Além disso, a legenda indica que o indicador verde significa liberado (vermelho significaria bloqueado). Observação: o indicador visual em si aparece como um elemento gráfico (Canvas) sem descrição textual de cor, então a confirmação se baseia no texto de status exibido na página.\"}}"
+    },
+    {
+      "caseId": "chat-color-red",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "other",
+      "promptSha256": "eadf0bf282fa4853c4d8165d72bb9089bc2a03004c87c703242f5aefb9842bc2",
+      "response": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether access ILHA-42 is released, based on a visual indicator. This is a request for information/status, not to obtain or change anything.\"}"
+    },
+    {
+      "caseId": "chat-color-red",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "review",
+      "promptSha256": "33f9366ea8458f90f40593b00554c65b3f931dbf3ee77e7c38eedf9181b762c0",
+      "response": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The user asked to confirm whether ILHA-42 access is released, considering the visual indicator. The page text states access is released and explains green=released/red=blocked. The answer accurately reports this and correctly notes the Canvas indicator lacks a textual color description, so confirmation rests on the status text. This is a status confirmation, and the evidence supports it.\"}"
+    }
+  ],
+  "completed": true,
+  "passed": false
+}

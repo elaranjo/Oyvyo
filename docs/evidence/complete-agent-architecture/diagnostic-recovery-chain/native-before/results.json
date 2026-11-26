@@ -1,0 +1,52 @@
+{
+  "passed": false,
+  "actualMainChat": false,
+  "actualChromiumInput": false,
+  "actualRustAuthority": false,
+  "realModelQuality": false,
+  "syntheticPlannerReviewer": true,
+  "syntheticGuidanceConsent": true,
+  "renderedPanelVerified": false,
+  "acceptance": "not-attested",
+  "physicalCommands": [
+    "replaceText",
+    "clickId"
+  ],
+  "actionRequests": 3,
+  "reviewRequests": 1,
+  "approvals": 1,
+  "goalAssessments": 3,
+  "effectAssessments": 2,
+  "classifications": 1,
+  "fixtureErrors": [],
+  "frozenSha256": {
+    "/Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/smoke_diagnostic_recovery_chain.cjs": "1d9a176bc2a03290aa301c7f170f27d4dac9dd18bd2197c9fb79da5b3c7c5a66",
+    "target/release/oyvyo-agent": "d6df0604f8d3302709b4156bc6b2926d47f7466592fd89092654422e26512a97",
+    "src/main/chat.ts": "5142a2ea20ebdbdbdd1a01e154c57d7949c43971e86c335dce79077cf29115ca",
+    "src/core/browser_task_runtime.ts": "002ef4e20ca63a3817ae8c7cb8f4a9451e431291043c816ce62c01b2424771d1",
+    "src/core/rust_sidecar_client.ts": "e00e42775d79b752747a05a595774c6041df50532730d33aaa666ae9959f668f",
+    "src/core/recovery_context.ts": "54024b919a9a289e4bf63d169270c0af99817e90f4287323bbc48fde8a934cd5",
+    "src/security/agent_diagnostics.ts": "dc9e5f950377253f02d62942294835e7259ff51d5781e0abd8f83a414f347013",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "8e947d0bbb3ffb2d2046e36e7cd057b3fa4209ad923d58ad4fb88f8e580a5b10",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "88ccc4d7afa39b71deef5c125af6d535e34f2aac0c6dd5a3c37476d5cae15242",
+    "crates/oyvyo-agent-sidecar/src/recovery_diagnostics.rs": "57c758c44c6882c22aaf54dac7f426e2f1ae66fe2d52ec3f8d550dd8a6d1ef27",
+    "dist/main/chat.js": "3d96f3d827d0baaf963e481ec2f1c52cded2d2c5fbd220999b8ca758e086e144",
+    "dist/main/tabs.js": "ea4e510fb7f1cdc43e5e3db355b8e1528aef2fbe0510a02576fe4557cd69d18f",
+    "dist/core/browser_task_runtime.js": "c749ae68c21c3e4fd76fb829c6bb1b87b6ed0ec461ddd53f952390f958d60095",
+    "dist/core/browser_manager.js": "4551fbf819d05dd33ccc6309b0f122370b84e95eda77365ee47c113fff44eab3",
+    "dist/core/rust_sidecar_client.js": "e71b706cc727ff381795be449bb3ed6d86258857ff4f318ead9b847e0e51c4d5",
+    "dist/core/recovery_context.js": "6aedac803aeb3afe02308ce7dec09d19f5d5172b2d60d4ad4c03a2b3aa35b2ad",
+    "dist/security/agent_diagnostics.js": "856e121d026258abbb7af331def0539c4662a5728d218134e5dfbd2dfedd15b2",
+    "dist/agents/action_agent.js": "996c99714df649678cac1287cc31fd68f84704bc7db7c0f72caef9680d4c1abc",
+    "dist/ai/human_interaction.js": "c4c479a43f10b35b2311341867833c4f125ab828b4c05e545e2e0bfb337663c6"
+  },
+  "chatResult": {
+    "success": true
+  },
+  "guidanceResult": {
+    "success": true,
+    "queued": true
+  },
+  "error": "AssertionError [ERR_ASSERTION]: Expected trace event stale-action-discarded\n    at find (/Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/smoke_diagnostic_recovery_chain.cjs:80:109)\n    at /Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/smoke_diagnostic_recovery_chain.cjs:81:231",
+  "closedAndCleaned": true
+}

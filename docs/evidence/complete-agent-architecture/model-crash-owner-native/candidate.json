@@ -1,0 +1,30 @@
+{
+  "scope": "Three macOS arm64 forced terminations of fixture-owned sidecars with real Qwen; scoped recorded worker cleanup. Probe passed but product crash cleanup gate failed: all original Qwen workers survived. No browser, ShowUI, memory or packaged release claim.",
+  "acceptance": "not-attested",
+  "productCrashCleanupGate": "failed",
+  "processes": 3,
+  "survivingWorkers": 3,
+  "workersStoppedByHarness": 3,
+  "nativeSidecarSha256": "e8a9018fcb3dca5cf19ae573e77d2546e0ad597c6dab8202fd8aa25ba22c4d14",
+  "runtimeSha256": "981b460a278e9a0c880cef32d6fab42785a119084456b16845304cf38c32cf69",
+  "modelSha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+  "sourceSha256": {
+    "src/ai/embedded_models.ts": "520be400e971fda247e47770b3eda8b550b6ff815140aa71fc532cd08bbb7b93",
+    "src/core/rust_sidecar_client.ts": "c3b29fd575c119b4b8d6117733ab430a99f265586db30d0e7d139a22f93ff8f6",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "465f860a47b8f8dd7edcf2013ac6ef57aaf910ec931b15f5885b51dfd6032369",
+    "crates/oyvyo-agent-sidecar/src/worker_process.rs": "1c6ab1d1cc930924d14ec7bf4e7bbd3969426e50c0a8add56efacb54c854e5fa"
+  },
+  "compiledSha256": {
+    "ai/embedded_models.js": "8afb7729a0dbbb2ed7871e13d2ba28820ced0c9042f1e6d8c969f36098398f2a",
+    "core/rust_sidecar_client.js": "cf38932ab9217f7788654edb0f444db7689b5d8870f71a6565accb2ca4d3fa24"
+  },
+  "artifactSha256": {
+    "probe.cjs": "409544c6bde2605be33ee53cb7a3d99db4f75189a8a57989a79bdfcf65bdc074",
+    "run-1.json": "62ee938aeb513bd326f18ebff7c36e5618fa05e59027bcea8f55bf348536476c",
+    "run-1.log": "7d872f4e46b443630a043fd8ad407f1d294b1109e06af7d9dcc03d3787d20d44",
+    "run-2.json": "62ee938aeb513bd326f18ebff7c36e5618fa05e59027bcea8f55bf348536476c",
+    "run-2.log": "7d872f4e46b443630a043fd8ad407f1d294b1109e06af7d9dcc03d3787d20d44",
+    "run-3.json": "62ee938aeb513bd326f18ebff7c36e5618fa05e59027bcea8f55bf348536476c",
+    "run-3.log": "7d872f4e46b443630a043fd8ad407f1d294b1109e06af7d9dcc03d3787d20d44"
+  }
+}

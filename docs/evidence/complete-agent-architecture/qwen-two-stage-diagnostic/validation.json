@@ -1,0 +1,33 @@
+{
+  "createdAt": "2026-11-07T01:25:07.833569+00:00",
+  "scope": "two-stage real Qwen development diagnostic; no actor admission or action dispatch",
+  "progress": {
+    "completed": 33,
+    "total": 55
+  },
+  "acceptance": "not-attested",
+  "sampling": {
+    "processes": 3,
+    "scenarios": 3,
+    "modelCalls": 18,
+    "referenceMatches": 0,
+    "nativePrepared": 3,
+    "actionsDispatched": 0
+  },
+  "rust": {
+    "sidecarPassed": 553,
+    "ignored": 13,
+    "corePassed": 141
+  },
+  "audit": "passed",
+  "openSpecStrict": "passed",
+  "gitDiffCheck": "passed",
+  "sha256": {
+    "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "b8f4fa5fada3973e52612004ab34105ed94fd5359b36934b2f39cf93926dfecd",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "6faebd78afe5bc0c9adbd87206b156121e74cd813f7cb9120b3ce432ce871080"
+  },
+  "limitations": [
+    "Synthetic cases from familiar task families; not independent holdout.",
+    "No repairs, actor binding, browser, vision, privacy or release proof."
+  ]
+}

@@ -66,7 +66,9 @@ pub enum AssistanceReason {
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum SuspensionReason {
+    NativeScopeReconciliation,
     GlobalActionBudget,
+    GlobalPlanningBudget,
     ResourceUnavailable,
     UserRequested,
 }
@@ -172,6 +174,14 @@ impl EffectAssessment {
     /// Reject stale, ungrounded, or mismatched reports before they can mutate
     /// the authoritative task state.
     pub fn validate_for(&self, expectation: &ActionExpectation) -> Result<(), &'static str> {
+        self.validate_with_native_for(expectation, None)
+    }
+
+    pub fn validate_with_native_for(
+        &self,
+        expectation: &ActionExpectation,
+        native_fingerprint: Option<&str>,
+    ) -> Result<(), &'static str> {
         if self.task_id != expectation.task_id
             || self.objective_revision != expectation.objective_revision
             || self.action_id != expectation.action_id
@@ -187,7 +197,8 @@ impl EffectAssessment {
                 !matches!(
                     evidence.generation,
                     generation if generation == self.before_generation || generation == self.after_generation
-                ) || evidence.source.trim().is_empty()
+                ) || !(matches!(evidence.source.as_str(), "page_observation" | "visual_reasoning_model")
+                    || evidence.source == "native_tool_observation" && native_fingerprint == Some(evidence.fingerprint.as_str()) && evidence.generation == self.after_generation)
                     || evidence.fingerprint.len() != 64
                     || !evidence.fingerprint.bytes().all(|byte| byte.is_ascii_hexdigit())
             })
@@ -196,9 +207,15 @@ impl EffectAssessment {
         }
         if !self.evidence.iter().any(|evidence| {
             evidence.generation == self.before_generation
+                && evidence.source == "page_observation"
                 && evidence.fingerprint == expectation.observation_fingerprint
         }) {
             return Err("effect assessment does not reference its starting observation");
+        }
+        if !self.evidence.iter().any(|evidence| {
+            evidence.generation == self.after_generation && evidence.source == "page_observation"
+        }) {
+            return Err("effect assessment does not reference its current page observation");
         }
         if self.assessor.trim().is_empty() {
             return Err("effect assessment must identify its reasoning assessor");
@@ -223,6 +240,110 @@ pub enum TaskCompletionStatus {
     Uncertain,
 }
 
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum NextRequirementKind {
+    Action,
+    Observation,
+}
+
+/// Bounded read-only evidence request, never a selector or execution target.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct StructureReadRequest {
+    pub reference: String,
+    pub start_utf16: u32,
+    pub max_utf16: u32,
+}
+impl StructureReadRequest {
+    pub fn validate(&self) -> Result<(), &'static str> {
+        let pattern = regex::Regex::new(
+            r"^[rbca]-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}-[0-9]+$",
+        )
+        .unwrap();
+        if self.reference.len() > 96
+            || !pattern.is_match(&self.reference)
+            || self.start_utf16 > 2_000_000
+            || self.max_utf16 == 0
+            || self.max_utf16 > 4096
+        {
+            return Err("invalid structural evidence read");
+        }
+        Ok(())
+    }
+}
+
+/// Advisory missing delivery and grounded investigation/action; never execution authority.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct TaskNextRequirement {
+    pub kind: NextRequirementKind,
+    pub missing_delivery: String,
+    pub next_step: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read: Option<StructureReadRequest>,
+}
+
+impl TaskNextRequirement {
+    pub fn validate(&self) -> Result<(), &'static str> {
+        if let Some(read) = &self.read {
+            if self.kind != NextRequirementKind::Observation {
+                return Err("structural read requires observation");
+            }
+            read.validate()?;
+        }
+        if [&self.missing_delivery, &self.next_step]
+            .iter()
+            .any(|text| text.trim().is_empty() || text.chars().count() > 400 || text.contains('\0'))
+        {
+            return Err("next requirement needs bounded missing delivery and next step");
+        }
+        Ok(())
+    }
+}
+
+/// Host-owned pre-dispatch failure, never evidence of a browser effect.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ReportedRecoveryFailureKind {
+    CompletionUnavailable,
+    GroundingUnavailable,
+    IncompatibleTarget,
+    GoalAssessmentUnavailable,
+    TargetDeferred,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct RecoveryFailureReport {
+    pub kind: ReportedRecoveryFailureKind,
+    pub dispatched: bool,
+    pub action_id: Option<String>,
+    pub objective_revision: u64,
+    pub generation: u64,
+    pub observation_fingerprint: String,
+}
+
+/// User-facing answer, distinct from the verifier's internal explanation.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct TaskAnswer {
+    pub schema_version: u8,
+    pub text: String,
+}
+impl TaskAnswer {
+    pub fn validate(&self) -> Result<(), &'static str> {
+        if self.schema_version != 1
+            || self.text.trim().is_empty()
+            || self.text.chars().count() > 4000
+            || self.text.contains('\0')
+        {
+            return Err("invalid completion answer");
+        }
+        Ok(())
+    }
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct TaskCompletionAssessment {
@@ -235,10 +356,24 @@ pub struct TaskCompletionAssessment {
     pub completed: bool,
     #[serde(default)]
     pub status: Option<TaskCompletionStatus>,
+    #[serde(default)]
+    pub reconciliation_version: Option<u8>,
+    #[serde(default)]
+    pub next_requirement: Option<TaskNextRequirement>,
     pub assessor: String,
     pub evidence: Vec<EffectEvidence>,
     pub quote: Option<String>,
     pub explanation: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<TaskAnswer>,
+}
+
+pub struct CompletionObservationContext<'a> {
+    pub fingerprint: &'a str,
+    pub page_text: &'a str,
+    pub native_fingerprint: Option<&'a str>,
+    /// One current, independently admitted structural read; never concatenate sources.
+    pub structural_read_text: Option<&'a str>,
 }
 
 impl TaskCompletionAssessment {
@@ -251,6 +386,30 @@ impl TaskCompletionAssessment {
         observation_fingerprint: &str,
         page_text: &str,
     ) -> Result<(), &'static str> {
+        self.validate_with_native_for(
+            task_id,
+            objective_revision,
+            action_id,
+            generation,
+            CompletionObservationContext {
+                fingerprint: observation_fingerprint,
+                page_text,
+                native_fingerprint: None,
+                structural_read_text: None,
+            },
+        )
+    }
+
+    pub fn validate_with_native_for(
+        &self,
+        task_id: &str,
+        objective_revision: u64,
+        action_id: Option<&str>,
+        generation: u64,
+        context: CompletionObservationContext<'_>,
+    ) -> Result<(), &'static str> {
+        let observation_fingerprint = context.fingerprint;
+        let page_text = context.page_text;
         if self.task_id != task_id
             || self.objective_revision != objective_revision
             || self.action_id.as_deref() != action_id
@@ -266,6 +425,37 @@ impl TaskCompletionAssessment {
         {
             return Err("completion status disagrees with the completed flag");
         }
+        if self
+            .reconciliation_version
+            .is_some_and(|version| version != 1)
+        {
+            return Err("unsupported goal reconciliation version");
+        }
+        if let Some(answer) = &self.answer {
+            answer.validate()?;
+            if !self.completed {
+                return Err("incomplete assessment cannot deliver an answer");
+            }
+        }
+        if let Some(next) = &self.next_requirement {
+            next.validate()?;
+            if self.completed
+                || (self.status == Some(TaskCompletionStatus::Uncertain)
+                    && next.kind != NextRequirementKind::Observation)
+            {
+                return Err("next requirement contradicts the delivery status");
+            }
+        }
+        if self.reconciliation_version == Some(1)
+            && self.status.unwrap_or(if self.completed {
+                TaskCompletionStatus::Complete
+            } else {
+                TaskCompletionStatus::Pending
+            }) == TaskCompletionStatus::Pending
+            && self.next_requirement.is_none()
+        {
+            return Err("pending delivery requires an explicit next requirement");
+        }
         if !matches!(
             self.assessor.as_str(),
             "local_reasoning" | "external_reasoning"
@@ -279,6 +469,9 @@ impl TaskCompletionAssessment {
             evidence.generation != generation
                 || match evidence.source.as_str() {
                     "page_observation" => evidence.fingerprint != observation_fingerprint,
+                    "native_tool_observation" => {
+                        context.native_fingerprint != Some(evidence.fingerprint.as_str())
+                    }
                     "visual_reasoning_model" => {
                         evidence.fingerprint.len() != 64
                             || !evidence
@@ -301,15 +494,18 @@ impl TaskCompletionAssessment {
                 .filter(|quote| !quote.is_empty())
             {
                 if quote.chars().count() < 3
-                    || !page_text.to_lowercase().contains(&quote.to_lowercase())
+                    || !(page_text.to_lowercase().contains(&quote.to_lowercase())
+                        || context.structural_read_text.is_some_and(|text| {
+                            text.to_lowercase().contains(&quote.to_lowercase())
+                        }))
                 {
                     return Err("completion quote is not present in the current page text");
                 }
-            } else if !self
-                .evidence
-                .iter()
-                .any(|evidence| evidence.source == "visual_reasoning_model")
-            {
+            } else if !self.evidence.iter().any(|evidence| {
+                evidence.source == "visual_reasoning_model"
+                    || (evidence.source == "native_tool_observation"
+                        && context.native_fingerprint == Some(evidence.fingerprint.as_str()))
+            }) {
                 return Err(
                     "completed task requires a current page quote or direct visual evidence",
                 );
@@ -350,6 +546,20 @@ impl BoundingBox {
 }
 
 /// Nó do DOM / AXTree normalizado com ID numérico e coordenadas
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[serde(deny_unknown_fields)]
+pub struct InteractionContext {
+    pub document_origin: Option<String>,
+    pub active: bool,
+    pub control_type: String,
+    pub destination: Option<String>,
+    pub form_action: Option<String>,
+    pub form_method: Option<String>,
+    pub form_role: Option<String>,
+    pub form_name: Option<String>,
+    pub form_fields: Vec<String>,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct DOMNodePayload {
     pub target_id: u32,
@@ -359,6 +569,8 @@ pub struct DOMNodePayload {
     pub description: Option<String>,
     pub value: Option<String>,
     pub is_actionable: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interaction_context: Option<InteractionContext>,
     pub bounding_box: Option<BoundingBox>,
 }
 
@@ -416,7 +628,7 @@ mod tests {
             observation_generation: 4,
             observation_fingerprint: "b".repeat(64),
             expected_effect: "The requested result is visible".into(),
-            required_evidence: vec!["page_text".into()],
+            required_evidence: vec!["page_observation".into()],
         }
     }
 
@@ -432,12 +644,12 @@ mod tests {
             evidence: vec![
                 EffectEvidence {
                     generation: 4,
-                    source: "dom_snapshot".into(),
+                    source: "page_observation".into(),
                     fingerprint: "b".repeat(64),
                 },
                 EffectEvidence {
                     generation: 5,
-                    source: "dom_snapshot".into(),
+                    source: "page_observation".into(),
                     fingerprint: "a".repeat(64),
                 },
             ],
@@ -448,6 +660,7 @@ mod tests {
 
     fn completion_assessment() -> TaskCompletionAssessment {
         TaskCompletionAssessment {
+            answer: None,
             task_id: "task-1".into(),
             objective_revision: 2,
             action_id: Some("finish-1".into()),
@@ -455,6 +668,8 @@ mod tests {
             observation_fingerprint: "c".repeat(64),
             completed: true,
             status: Some(TaskCompletionStatus::Complete),
+            reconciliation_version: None,
+            next_requirement: None,
             assessor: "local_reasoning".into(),
             evidence: vec![EffectEvidence {
                 generation: 8,
@@ -463,6 +678,181 @@ mod tests {
             }],
             quote: Some("Expected delivery".into()),
             explanation: "The requested result is present.".into(),
+        }
+    }
+
+    #[test]
+    fn native_evidence_requires_an_explicit_verified_context_and_does_not_relax_legacy_callers() {
+        let expected = expectation();
+        let mut effect = assessment();
+        let native = "f".repeat(64);
+        effect.evidence.push(EffectEvidence {
+            generation: effect.after_generation,
+            source: "native_tool_observation".into(),
+            fingerprint: native.clone(),
+        });
+        assert!(effect.validate_for(&expected).is_err());
+        assert!(effect
+            .validate_with_native_for(&expected, Some(&native))
+            .is_ok());
+        assert!(effect
+            .validate_with_native_for(&expected, Some(&"e".repeat(64)))
+            .is_err());
+        let page = "b".repeat(64);
+        let goal: TaskCompletionAssessment = serde_json::from_value(serde_json::json!({"task_id":"native-task", "objective_revision":1,"generation":8,"observation_fingerprint":page,
+            "completed":true,"status":"complete","assessor":"local_reasoning","quote":null,"explanation":"Current native state is observed",
+            "evidence":[{"generation":8,"source":"page_observation","fingerprint":page},{"generation":8,"source":"native_tool_observation","fingerprint":native}]})).unwrap();
+        assert!(goal
+            .validate_for("native-task", 1, None, 8, &page, "Public")
+            .is_err());
+        assert!(goal
+            .validate_with_native_for(
+                "native-task",
+                1,
+                None,
+                8,
+                CompletionObservationContext {
+                    fingerprint: &page,
+                    page_text: "Public",
+                    native_fingerprint: Some(&native),
+                    structural_read_text: None
+                }
+            )
+            .is_ok());
+    }
+
+    #[test]
+    fn structural_quote_context_is_explicit_contiguous_and_still_correlated() {
+        let mut goal = completion_assessment();
+        goal.quote = Some("Cobalto 37 café".into());
+        let valid = |goal: &TaskCompletionAssessment, source: Option<&str>| {
+            goal.validate_with_native_for(
+                "task-1",
+                2,
+                Some("finish-1"),
+                8,
+                CompletionObservationContext {
+                    fingerprint: &"c".repeat(64),
+                    page_text: "Public index",
+                    native_fingerprint: None,
+                    structural_read_text: source,
+                },
+            )
+        };
+        assert!(valid(&goal, Some("Public row: Cobalto 37 café")).is_ok());
+        assert!(valid(&goal, None).is_err());
+        assert!(valid(&goal, Some("Cobalto 38 café")).is_err());
+        goal.generation += 1;
+        assert!(valid(&goal, Some("Cobalto 37 café")).is_err());
+        goal.generation -= 1;
+        goal.quote = Some("indexCobalto".into());
+        assert!(valid(&goal, Some("Cobalto 37 café")).is_err());
+    }
+
+    #[test]
+    fn goal_reconciliation_requires_bounded_advisory_next_requirement() {
+        let mut assessment = completion_assessment();
+        assessment.reconciliation_version = Some(1);
+        assessment.completed = false;
+        assessment.status = Some(TaskCompletionStatus::Pending);
+        let valid = |a: &TaskCompletionAssessment| {
+            a.validate_for(
+                "task-1",
+                2,
+                Some("finish-1"),
+                8,
+                &"c".repeat(64),
+                "Expected delivery",
+            )
+        };
+        assert!(valid(&assessment).is_err());
+        assessment.next_requirement = Some(TaskNextRequirement {
+            read: None,
+            kind: NextRequirementKind::Action,
+            missing_delivery: "Requested results are absent".into(),
+            next_step: "Submit the current query control".into(),
+        });
+        assert!(valid(&assessment).is_ok());
+        let wire = serde_json::to_value(&assessment).unwrap();
+        assert_eq!(
+            serde_json::from_value::<TaskCompletionAssessment>(wire).unwrap(),
+            assessment
+        );
+        let mut forged =
+            serde_json::to_value(assessment.next_requirement.as_ref().unwrap()).unwrap();
+        forged["permission"] = serde_json::json!("allow");
+        assert!(serde_json::from_value::<TaskNextRequirement>(forged).is_err());
+        assessment.status = Some(TaskCompletionStatus::Uncertain);
+        assert!(valid(&assessment).is_err());
+        assessment.next_requirement.as_mut().unwrap().kind = NextRequirementKind::Observation;
+        assert!(valid(&assessment).is_ok());
+        assessment.next_requirement.as_mut().unwrap().next_step = "😀".repeat(400);
+        assert!(valid(&assessment).is_ok());
+        assessment
+            .next_requirement
+            .as_mut()
+            .unwrap()
+            .next_step
+            .push('x');
+        assert!(valid(&assessment).is_err());
+        assessment.next_requirement = None;
+        assessment.reconciliation_version = Some(2);
+        assert!(valid(&assessment).is_err());
+        assessment.reconciliation_version = Some(1);
+        assessment.completed = true;
+        assessment.status = Some(TaskCompletionStatus::Complete);
+        assert!(valid(&assessment).is_ok());
+    }
+
+    #[test]
+    fn completion_answer_is_versioned_bounded_and_distinct_from_explanation() {
+        let mut assessment = completion_assessment();
+        let legacy = serde_json::to_value(&assessment).unwrap();
+        assert!(legacy.get("answer").is_none());
+        assessment.answer = Some(TaskAnswer {
+            schema_version: 1,
+            text: "A tarifa é 37 unidades. 🧭".into(),
+        });
+        let valid = |a: &TaskCompletionAssessment| {
+            a.validate_for(
+                "task-1",
+                2,
+                Some("finish-1"),
+                8,
+                &"c".repeat(64),
+                "Expected delivery",
+            )
+        };
+        assert!(valid(&assessment).is_ok());
+        let wire = serde_json::to_value(&assessment).unwrap();
+        assert_eq!(wire["answer"]["text"], "A tarifa é 37 unidades. 🧭");
+        assert_ne!(wire["answer"]["text"], wire["explanation"]);
+        assert_eq!(
+            serde_json::from_value::<TaskCompletionAssessment>(wire).unwrap(),
+            assessment
+        );
+        for text in ["".into(), " \n".into(), "a\0b".into(), "🧭".repeat(4001)] {
+            assessment.answer.as_mut().unwrap().text = text;
+            assert!(valid(&assessment).is_err());
+        }
+        assessment.answer.as_mut().unwrap().text = "🧭".repeat(4000);
+        assert!(valid(&assessment).is_ok());
+        assessment.answer.as_mut().unwrap().schema_version = 2;
+        assert!(valid(&assessment).is_err());
+        assessment.answer.as_mut().unwrap().schema_version = 1;
+        assessment.completed = false;
+        assessment.status = Some(TaskCompletionStatus::Uncertain);
+        assert!(valid(&assessment).is_err());
+    }
+
+    #[test]
+    fn completion_answer_rejects_unknown_authority_and_schema_types() {
+        for value in [
+            serde_json::json!({"schema_version":1,"text":"Public","permission":"allow"}),
+            serde_json::json!({"schema_version":1.5,"text":"Public"}),
+            serde_json::json!({"schema_version":1,"text":false}),
+        ] {
+            assert!(serde_json::from_value::<TaskAnswer>(value).is_err());
         }
     }
 
@@ -538,6 +928,20 @@ mod tests {
             stale.validate_for(&expected),
             Err("effect assessment does not match its pending expectation")
         );
+    }
+
+    #[test]
+    fn effect_contract_rejects_unknown_sources_and_visual_claims_as_structured_observation() {
+        let expected = expectation();
+        let mut unknown = assessment();
+        unknown.evidence[0].source = "permission_granted".into();
+        assert!(unknown.validate_for(&expected).is_err());
+        let mut forged_before = assessment();
+        forged_before.evidence[0].source = "visual_reasoning_model".into();
+        assert!(forged_before.validate_for(&expected).is_err());
+        let mut forged_after = assessment();
+        forged_after.evidence[1].source = "visual_reasoning_model".into();
+        assert!(forged_after.validate_for(&expected).is_err());
     }
 
     #[test]
@@ -629,5 +1033,35 @@ mod tests {
         let round_trip: EffectVerificationLimits =
             serde_json::from_str(&serde_json::to_string(&defaults).unwrap()).unwrap();
         assert_eq!(round_trip, defaults);
+    }
+}
+
+#[cfg(test)]
+mod structure_read_contract_tests {
+    use super::*;
+    #[test]
+    fn structural_read_is_bounded_typed_and_observation_only() {
+        let base = serde_json::json!({"kind":"observation","missing_delivery":"Public range","next_step":"Read current table", "read":{
+            "reference":"b-00000000-0000-4000-8000-000000000001-0","start_utf16":1400,"max_utf16":200}});
+        let valid: TaskNextRequirement = serde_json::from_value(base.clone()).unwrap();
+        assert!(valid.validate().is_ok());
+        for case in 0..8 {
+            let mut value = base.clone();
+            match case {
+                0 => value["kind"] = "action".into(),
+                1 => value["read"]["reference"] = "7".into(),
+                2 => value["read"]["start_utf16"] = (-1).into(),
+                3 => value["read"]["start_utf16"] = 2_000_001.into(),
+                4 => value["read"]["max_utf16"] = 0.into(),
+                5 => value["read"]["max_utf16"] = 4097.into(),
+                6 => value["read"]["selector"] = "#private".into(),
+                _ => value["read"]["start_utf16"] = 1.5.into(),
+            }
+            assert!(
+                serde_json::from_value::<TaskNextRequirement>(value)
+                    .map_or(true, |next| next.validate().is_err()),
+                "case {case}"
+            );
+        }
     }
 }

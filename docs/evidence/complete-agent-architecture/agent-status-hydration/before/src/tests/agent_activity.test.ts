@@ -1,0 +1,56 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { reduceAgentActivity, type AgentActivity } from '../ui/agent_activity';
+import { ChatPanel, type ChatPanelProps } from '../ui/ChatPanel';
+import { I18nProvider, type Locale } from '../ui/i18n';
+
+function header(activity: AgentActivity | null, locale: Locale = 'en', extra: Partial<ChatPanelProps> = {}) {
+  const props: ChatPanelProps = { messages: [], onSendMessage: () => {}, connectionStatus: 'open', agentBusy: true,
+    lastAction: 'oldAction SECRET_VALUE', lastThinking: null, thinkingOpen: false, onToggleThinking: () => {}, activity, ...extra };
+  const html = renderToStaticMarkup(React.createElement(I18nProvider, { locale, children: React.createElement(ChatPanel, props) }));
+  return html.match(/<div role="status"[^>]*>(.*?)<\/div>/s)?.[1];
+}
+beforeEach(() => vi.stubGlobal('window', { electronBrowser: { isMac: true } }));
+afterEach(() => vi.unstubAllGlobals());
+
+describe('agent activity presentation', () => {
+  it('replaces an old executing label with the actual verification and recovery phases in both locales', () => {
+    const verification = reduceAgentActivity('execution', { busy: true, progress: { type: 'phase', phase: 'verification', round: 2 } });
+    expect(header(verification)).toBe('Checking the result…');
+    expect(header(verification, 'pt-BR')).toBe('Verificando o resultado…');
+    const recovery = reduceAgentActivity(verification, { busy: true, progress: { type: 'phase', phase: 'recovery', round: 2 } });
+    expect(header(recovery)).toBe('Reassessing the approach…');
+    expect(header(recovery, 'pt-BR')).toBe('Reavaliando a estratégia…');
+  });
+  it('never presents the complete phase as verified task success', () => {
+    expect(header('complete')).toBe('Finalizing delivery…');
+    expect(header('complete', 'pt-BR')).toBe('Finalizando a entrega…');
+  });
+  it('prioritizes native interaction and inactive-tab waiting over an old phase or permission', () => {
+    expect(header('execution', 'en', { interactionWaitReason: 'native_input_active', permissionRequest: { id: 'a', command: { type: 'click' }, risk: 'mutating', description: 'Confirm', expiresAt: 100 } })).toBe('Waiting for your interaction');
+    expect(header('verification', 'pt-BR', { interactionWaitReason: 'task_tab_inactive' })).toBe('Aguardando a aba da tarefa');
+  });
+  it('distinguishes approval, human assistance and suspension without a success label', () => {
+    expect(header('planning', 'en', { permissionRequest: { id: 'a', command: { type: 'click' }, risk: 'mutating', description: 'Confirm', expiresAt: 100 } })).toBe('Waiting for your approval');
+    expect(header(reduceAgentActivity('planning', { busy: true, progress: { type: 'waitingForHelp', message: 'Need input' } }))).toBe('Waiting for your help');
+    expect(header(reduceAgentActivity('execution', { busy: true, progress: { type: 'suspended' } }), 'pt-BR')).toBe('Tarefa suspensa');
+  });
+  it('clears activity at busy=false and does not rehydrate it from a late idle phase', () => {
+    const idle = reduceAgentActivity('verification', { busy: false, progress: { type: 'phase', phase: 'complete', round: 1 } });
+    expect(idle).toBeNull();
+    expect(header(idle, 'en', { agentBusy: false })).toBe('Autonomous copilot');
+    expect(reduceAgentActivity(idle, { progress: { type: 'phase', phase: 'execution', round: 1 } })).toBeNull();
+  });
+  it('does not accept unknown phases, malformed rounds, arrays or unrelated events', () => {
+    for (const progress of [{ type: 'phase', phase: 'task_succeeded', round: 1 }, { type: 'phase', phase: 'verification', round: -1 }, { type: 'phase', phase: 'planning', round: '2' }, ['phase'], { type: 'unrelated' }]) {
+      expect(reduceAgentActivity('recovery', { busy: true, progress })).toBe('recovery');
+    }
+  });
+  it('rechecks after valid wait release and shows no raw previous action in the status', () => {
+    const activity = reduceAgentActivity('execution', { busy: true, progress: { type: 'interactionWait', waiting: false, reason: 'native_input_active', taskId: 'task', objectiveRevision: 1, generation: 3 } });
+    expect(header(activity)).toBe('Observing the page…');
+    expect(header(null)).toBe('Executing an action…');
+    expect(header(null)).not.toContain('SECRET_VALUE');
+  });
+});

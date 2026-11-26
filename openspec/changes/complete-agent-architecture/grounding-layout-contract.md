@@ -1,0 +1,11 @@
+# Layout vinculado ao grounding — 3.4 parcial
+
+O coletor isolado de AgentNodeGraphs agora inclui, além de identidade/pai, os retângulos numéricos de getClientRects por elemento e dimensões/scroll do documentElement de cada documento acessível. Mudança de geometria/viewport/scroll invalida o digest da mesma lease privada, nas verificações existentes entre captura, resposta de grounding e admissão do ponteiro. Nenhuma coordenada nova é escolhida como fallback.
+
+A referência pública permanece opaca e imutável. O host conserva digest e leitor autenticado, sem reter o array. Não coleta texto, valores, atributos, strings CSS, URLs ou pixels nesta leitura; geometria numérica transita temporariamente pelo CDP. O limite existente de20000 nós e o novo limite de64 retângulos por elemento recusam disponibilidade excessiva. A validação exige arrays numéricos finitos, com até256 coordenadas e agrupamento em quatro. Leitores internos antigos de pares identidade/pai continuam aceitos; o leitor de produção sempre emite o terceiro campo. Não há entrada de gráfico fornecida por modelo/página/IPC externo.
+
+Nove testes novos conferem geometria, viewport/scroll/fragmentos e recusa de formato, infinito, string e excesso. O harness físico preserva36 casos e acrescenta cinco: troca de posição entre dois controles já existentes em raiz/Shadow/frame, movimento do contêiner iframe e mudança durante admissão do hit. Exigem nenhuma pressão e nenhum clique, sem substituição silenciosa pelo decoy. O harness não contém modelos, Rust ou chat/UI; não prova qualidade semântica. O smoke amplo mantém seus limites de planner/avaliador/host de fixture.
+
+Não cobre mudanças de pixels/handlers, CSS que altere hit-testing sem mudar retângulos, conteúdo de canvas, Shadow fechado ou frames inacessíveis. Leitura geométrica não é snapshot atômico e pode causar cálculo de layout; custo/latência/recursos ainda precisam de medição. Não há garantia atômica entre última verificação e evento CDP. Identidade/layout iguais não comprovam imagem/semântica/efeito iguais. Não fecha3.4 nem substitui captura coerente3.3.
+
+24/55 tarefas concluídas,31 abertas;124 cenários/63 origens;13 implementadas/37 parciais/13 sem prova;not-attested. Specs, critérios, modelos, flags e orçamentos preservados. Sem conta, download, commit ou publicação.

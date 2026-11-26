@@ -1,0 +1,36 @@
+/* Real Chromium/CDP and local HTTP held/redirect requests. Timing fixture,
+ * no model or browser chat/release acceptance. */
+const {app,BrowserWindow,WebContentsView}=require('electron');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http'),crypto=require('node:crypto'),assert=require('node:assert/strict'),Module=require('node:module');
+assert.ok(process.env.OYVYO_NETWORK_REPORT_DIR);const out=path.resolve(process.env.OYVYO_NETWORK_REPORT_DIR);fs.mkdirSync(out,{recursive:true});assert.ok(!fs.existsSync(path.join(out,'results.json')));
+const managerPath=path.resolve(process.env.OYVYO_NETWORK_MANAGER_PATH||'dist/core/browser_manager.js');const loaded=new Module(path.resolve('dist/core/browser_manager.js'),module);loaded.filename=loaded.id;loaded.paths=Module._nodeModulePaths(path.dirname(loaded.filename));loaded._compile(fs.readFileSync(managerPath,'utf8'),loaded.filename);
+const {BrowserManager}=loaded.exports,{windowContextRegistry:registry}=require('../../dist/profiles/window_context_registry');
+const sha=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex'),files=[__filename,managerPath,process.execPath,'src/core/browser_manager.ts','src/core/network_idle.ts','src/core/bounded_capture.ts','dist/core/network_idle.js','dist/core/bounded_capture.js'];
+const report={schemaVersion:1,passed:false,actualChromiumCdp:true,actualHttpRequests:true,controlledTimingFixture:true,models:false,chatUi:false,acceptance:'not-attested',frozenSha256:Object.fromEntries(files.map(p=>[path.relative(process.cwd(),path.resolve(p)),sha(p)]))};
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'oyvyo-network-cleanup-'));app.setPath('userData',root);app.on('window-all-closed',()=>{});for(const flag of ['disable-backgrounding-occluded-windows','disable-renderer-backgrounding'])app.commandLine.appendSwitch(flag);
+let window,view,contents,manager,server,held,heldSeen=false;const sockets=new Set();
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));const wait=async check=>{const end=performance.now()+3000;while(performance.now()<end){if(check())return;await delay(5);}throw new Error('Fixture event deadline');};
+(async()=>{try{
+ await app.whenReady();server=http.createServer((req,res)=>{if(req.url==='/held'){held=res;heldSeen=true;return;}if(req.url==='/redirect'){res.writeHead(302,{location:'/released'});res.end();return;}res.setHeader('content-type','text/html');res.end('<title>Public network fixture</title><p>Public current page</p>');});server.on('connection',socket=>{sockets.add(socket);socket.on('close',()=>sockets.delete(socket));});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const endpoint='http://127.0.0.1:'+server.address().port;
+ const context={id:'network-cleanup',partition:'network-cleanup',status:'active',isDefault:true,name:'Public network fixture'};
+ window=new BrowserWindow({show:true,width:640,height:480,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});view=new WebContentsView({webPreferences:{partition:context.partition,sandbox:true,contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}});contents=view.webContents;window.contentView.addChildView(view);view.setBounds({x:0,y:0,width:640,height:440});await window.loadURL('data:text/html,<title>Fixture owner</title>');await contents.loadURL(endpoint);window.contentView.removeChildView(view);window.contentView.addChildView(view);view.setVisible(true);window.show();window.focus();contents.focus();registry.bindWindow(window,context);registry.bindWebContents(contents,context);registry.activateWindow(window,context);
+ manager=new BrowserManager();assert.ok(await manager.attachToWebContents(contents,'network-tab'));const client=manager.getClient();
+ const events=['Network.requestWillBeSent','Network.loadingFinished','Network.loadingFailed','disconnect','Page.frameNavigated','Page.frameDetached'];const counts=()=>Object.fromEntries(events.map(event=>[event,client.listenerCount(event)]));const baseline=counts();
+ const controller=new AbortController();let result='pending';const waiting=manager.waitForNetworkIdle({idleTimeMs:150,timeoutMs:2000,signal:controller.signal}).then(value=>{result=value;return value;});
+ await wait(()=>client.listenerCount('Network.requestWillBeSent')>baseline['Network.requestWillBeSent']);await contents.executeJavaScript('void fetch("/held").catch(()=>{});true');await wait(()=>heldSeen);await delay(200);assert.equal(result,'pending','A received unfinished request must prevent idle');
+ const abortedAt=performance.now();controller.abort();const received=await Promise.race([waiting,delay(250).then(()=>'not-settled')]);
+ report.cancel={received,elapsedMs:performance.now()-abortedAt,before:baseline,after:counts(),heldRequestObserved:heldSeen};
+ assert.equal(received,false,'Abort must settle the network waiter promptly');assert.deepEqual(report.cancel.after,baseline,'Only own network/scope listeners must be released');
+ held.end('Public held response released');await delay(20);
+ const network=client.Network,original=network.enable.bind(network);let releaseEnable,enableStarted=false;
+ client.Network={enable:async()=>{await original();enableStarted=true;await new Promise(resolve=>{releaseEnable=resolve;});}};
+ const second=new AbortController(),pendingEnable=manager.waitForNetworkIdle({timeoutMs:2000,signal:second.signal});await wait(()=>enableStarted);second.abort();assert.equal(await pendingEnable,false);assert.deepEqual(counts(),baseline);assert.equal(await manager.waitForNetworkIdle({timeoutMs:2000}),false);report.enableHeldOwnership=true;
+ releaseEnable();await delay(20);client.Network=network;
+ const packets=[];const track=event=>packets.push(event.requestId);client.on('Network.requestWillBeSent',track);
+ const redirected=manager.waitForNetworkIdle({idleTimeMs:100,timeoutMs:2000});await wait(()=>client.listenerCount('Network.requestWillBeSent')>baseline['Network.requestWillBeSent']+1);await contents.executeJavaScript('void fetch("/redirect").catch(()=>{});true');assert.equal(await redirected,true);client.off('Network.requestWillBeSent',track);assert.deepEqual(counts(),baseline);
+ report.redirect={requestEvents:packets.length,uniqueRequestIds:new Set(packets).size,sameRequestIdRepeated:packets.length>new Set(packets).size};assert.equal(report.redirect.sameRequestIdRepeated,true);
+ report.passed=true;
+}catch(error){report.error=String(error.stack||error);process.exitCode=1;}finally{
+ try{held?.end();await manager?.disconnect();if(contents&&!contents.isDestroyed()){const closed=new Promise(resolve=>contents.once('destroyed',resolve));contents.close();await Promise.race([closed,delay(2000)]);}if(window&&!window.isDestroyed())window.destroy();for(const socket of sockets)socket.destroy();if(server)await new Promise(resolve=>server.close(resolve));}catch(error){report.cleanupError=String(error.message);process.exitCode=1;}
+ report.closedNativeSurfaces=(!window||window.isDestroyed())&&(!contents||contents.isDestroyed());fs.rmSync(root,{recursive:true,force:true});fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({passed:report.passed,closedNativeSurfaces:report.closedNativeSurfaces,cancel:report.cancel}));app.exit(process.exitCode||0);
+}})();

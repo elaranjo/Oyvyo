@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "inspectedAt": "2026-10-29",
+  "gates": [
+    {
+      "change": "enforce-browser-context-isolation",
+      "owner": "isolamento de caller/perfil/privado",
+      "completed": 14,
+      "pending": [
+        "1.4",
+        "2.1",
+        "2.2",
+        "2.4",
+        "2.6",
+        "4.2",
+        "4.3",
+        "4.4",
+        "5.1",
+        "5.2"
+      ],
+      "source": "openspec/changes/enforce-browser-context-isolation/tasks.md",
+      "sourceSha256": "e7223f51943ab9f7df1000872dde2d6bef239ab21194f8884772168bc36ff203",
+      "status": "pending"
+    },
+    {
+      "change": "complete-browser-lifecycle-and-recovery",
+      "owner": "lifecycle e recuperação do browser",
+      "completed": 25,
+      "pending": [],
+      "source": "openspec/changes/complete-browser-lifecycle-and-recovery/tasks.md",
+      "sourceSha256": "af787cad4d070d36fa5395aecc29ac4663b21ae8e8d4b484fdefc800fbb0f423",
+      "status": "recorded-complete-requires-candidate-verification"
+    },
+    {
+      "change": "update-browser-dependencies",
+      "owner": "dependências e recursos nativos",
+      "completed": 17,
+      "pending": [
+        "1.5",
+        "2.1",
+        "2.9",
+        "3.2",
+        "3.5"
+      ],
+      "source": "openspec/changes/update-browser-dependencies/tasks.md",
+      "sourceSha256": "d044878b11122cdf6ad3acbaa98832f4a93bc1528d57f8831160cd1eadcf5e77",
+      "status": "pending"
+    },
+    {
+      "change": "optimize-browser-runtime-performance",
+      "owner": "baseline e budgets compartilhados",
+      "completed": 1,
+      "pending": [
+        "1.2",
+        "1.3",
+        "1.4",
+        "1.5",
+        "1.6",
+        "2.1",
+        "2.2",
+        "2.3",
+        "2.4",
+        "2.5",
+        "2.6",
+        "2.7",
+        "2.8",
+        "3.1",
+        "3.2",
+        "3.3",
+        "3.4"
+      ],
+      "source": "openspec/changes/optimize-browser-runtime-performance/tasks.md",
+      "sourceSha256": "466d55ad0889050ca20400014cea3d3093d4199648de222e300da69094f5e725",
+      "status": "pending"
+    },
+    {
+      "change": "validate-browser-production-release",
+      "owner": "assinatura, instaladores e gates de release",
+      "completed": 9,
+      "pending": [
+        "2.1",
+        "2.2",
+        "2.4",
+        "3.1",
+        "4.1",
+        "4.2",
+        "4.3",
+        "4.4",
+        "4.5",
+        "4.6",
+        "5.1",
+        "5.2",
+        "5.3",
+        "5.4",
+        "6.1",
+        "6.2",
+        "6.3",
+        "7.1",
+        "7.2",
+        "7.3",
+        "8.1",
+        "8.2",
+        "8.3",
+        "8.4",
+        "8.5",
+        "8.6"
+      ],
+      "source": "openspec/changes/validate-browser-production-release/tasks.md",
+      "sourceSha256": "e4a038a1da0f2e4d0ad0296f5d6ab33d4d7bb305c6374705b08e26fbeeeee787",
+      "status": "pending"
+    }
+  ],
+  "resources": {
+    "host": {
+      "os": "Darwin",
+      "architecture": "arm64"
+    },
+    "nativeTargets": {
+      "macos-arm64": true,
+      "windows-x64": false,
+      "linux-x64": false
+    },
+    "credentialsInEnvironment": {
+      "OYVYO_ANTHROPIC_API_KEY": false,
+      "OYVYO_GEMINI_API_KEY": false,
+      "OLLAMA_API_KEY": true,
+      "APPLE_API_KEY": false,
+      "APPLE_TEAM_ID": false,
+      "MAC_CSC_LINK": false,
+      "WIN_CSC_LINK": false,
+      "OYVYO_RELEASE_GPG_KEY": false
+    },
+    "githubCLI": true,
+    "githubAuthenticated": true,
+    "validCodeSigningIdentities": 0,
+    "note": "Only availability was inspected. No credentials were printed, providers called, jobs dispatched, artifacts signed or platforms declared accepted.",
+    "githubRepositorySecrets": {
+      "repository": "elaranjo/Aether-Browser",
+      "metadataQuery": "gh secret list --json name,updatedAt",
+      "count": 0,
+      "scope": "repository-only; organization/environment secrets not proven absent"
+    },
+    "releaseWorkflow": {
+      "path": ".github/workflows/release-validation.yml",
+      "sha256": "486887aed929b83011226a3eb96d5def2da0f3994938e96202335a523a6b5312",
+      "declaredRunners": [
+        "macos-15",
+        "windows-latest",
+        "ubuntu-latest"
+      ],
+      "recentRuns": [],
+      "acceptance": "No executions returned by the repository workflow query; declaration is not native runtime proof."
+    },
+    "localModelArtifacts": [
+      {
+        "file": "showui-2b-q4_k_m.gguf",
+        "sizeBytes": 1117319680,
+        "verification": "presence-only, no checksum or inference attested by this inventory"
+      },
+      {
+        "file": "mmproj-Qwen2-VL-2B-Instruct-f16.gguf",
+        "sizeBytes": 1331656160,
+        "verification": "presence-only, no checksum or inference attested by this inventory"
+      },
+      {
+        "file": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+        "sizeBytes": 491400032,
+        "verification": "presence-only, no checksum or inference attested by this inventory"
+      },
+      {
+        "file": "laya/laya-english/68f27dfe5a27a54fb2b1fefc432f43f972e90868/laya.onnx",
+        "sizeBytes": 3807291,
+        "verification": "presence-only, no checksum or inference attested by this inventory"
+      }
+    ],
+    "nativeRuntime": {
+      "llamaServerPresent": true,
+      "stagingOwner": "src/scripts/stage_vision_runtime.cjs",
+      "onnxOwner": "src/scripts/stage_onnx_runtime.cjs",
+      "validationOwner": "release-validation workflow and native verification scripts",
+      "status": "pending same-candidate package, signing, clean-install and runtime evidence"
+    },
+    "requiredMeans": {
+      "realLocalEvaluations": "Existing Qwen/ShowUI artifacts plus Laya bundle, native server, holdout pages and independent repeated runs; presence is not calibration.",
+      "realVisualEvaluations": "Configured reasoning-capable multimodal provider/model, endpoint capability proof and profile image consent; ShowUI grounding is not an assessor.",
+      "signedNativeAcceptance": "Native runners on all three targets, macOS signing/notarization, Windows Authenticode, Linux GPG, installed runtime and clean-install/upgrade/rollback evidence.",
+      "cloudBoundaries": "No provider calls, CI dispatch, cloud mutation, publication, credentials disclosure or certificate purchase performed for this inventory."
+    }
+  }
+}

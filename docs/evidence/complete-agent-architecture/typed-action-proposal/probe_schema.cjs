@@ -1,0 +1,14 @@
+const fs=require('node:fs');
+const path=require('node:path');
+const crypto=require('node:crypto');
+const assert=require('node:assert/strict');
+const Ajv=require('ajv');
+const file=path.join(__dirname,'schema-fixture.json');
+const bytes=fs.readFileSync(file),fixture=JSON.parse(bytes);
+const ajv=new Ajv({allErrors:true});assert(ajv.validateSchema(fixture.schema));
+const validate=ajv.compile(fixture.schema);
+for(const row of fixture.valid)assert.equal(validate(row),true,'Rust-valid shape must satisfy generation schema');
+for(const row of fixture.invalid)assert.equal(validate(row),false,'Rust-invalid closed shape must be rejected by generation schema');
+const receipt={fixtureSha256:crypto.createHash('sha256').update(bytes).digest('hex'),ajvVersion:require('ajv/package.json').version,validShapes:fixture.valid.length,rejectedShapes:fixture.invalid.length,schemaValid:true,scope:fixture.scope,modelCalled:false};
+fs.writeFileSync(path.join(__dirname,'schema-receipt.json'),JSON.stringify(receipt,null,2)+'\n');
+console.log(JSON.stringify(receipt));

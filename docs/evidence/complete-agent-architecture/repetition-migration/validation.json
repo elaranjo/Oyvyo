@@ -1,0 +1,28 @@
+{
+  "createdAt": "2026-11-06T12:30:52.882615+00:00",
+  "scope": "partial repetition comparison across typed and legacy checkpoint formats",
+  "progress": {
+    "completed": 33,
+    "total": 55
+  },
+  "acceptance": "not-attested",
+  "rust": {
+    "sidecarPassed": 547,
+    "ignored": 10,
+    "corePassed": 140
+  },
+  "audit": "passed",
+  "openSpecStrict": "passed",
+  "gitDiffCheck": "passed",
+  "sourceSha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "44e91264af9e37782e8cfd1482c524603fc20044b493734c3a3ea38a483b5cf2",
+    "crates/oyvyo-agent-sidecar/src/repetition_gate.rs": "01d7754356d01279ceedcad3f6d271661da27ea381c0c50b7a5bd884ea896131",
+    "crates/oyvyo-agent-sidecar/src/operational_task.rs": "cf3731d0b4dd3512ad34d980e8372e73623a816f3997a1e9ea2bf8e1c10ab26f",
+    "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "d252845a0d32823b1e1f6c7dd1cffc6bf883cacc3ef4da50bac067eac6be4b8b",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "10adc526e98313e8449bd05efb2a4bf271f22c2bdced9dea74d7a71b76a87c7f"
+  },
+  "limitations": [
+    "Experimental old typed entries without typed history cannot be identified; typed capability was not publicly advertised.",
+    "Fixture tests only; no browser/model/release acceptance."
+  ]
+}

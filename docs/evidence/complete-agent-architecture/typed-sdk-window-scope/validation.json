@@ -1,0 +1,27 @@
+{
+  "createdAt": "2026-11-07T00:57:00.080954+00:00",
+  "scope": "volatile typed SDK window ownership after correlated start",
+  "progress": {
+    "completed": 33,
+    "total": 55
+  },
+  "acceptance": "not-attested",
+  "typescript": {
+    "passed": 4837,
+    "files": 237,
+    "clientPassed": 1014,
+    "typecheck": "passed"
+  },
+  "audit": "passed",
+  "openSpecStrict": "passed",
+  "gitDiffCheck": "passed",
+  "sha256": {
+    "src/core/rust_sidecar_client.ts": "68aeea4674e0cc5a1c93fec3c5f32d55c5dd443b60a25ff900cce5fc93e4d2d0",
+    "src/tests/rust_sidecar_client.test.ts": "39158e657914b3ad6fd02f47a9dba99232dabc04768f12bc83f3dfbe2ef91aa8",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "3d062b2eb13105d4c84d15cdeed20e12a4d3230a7be4a3639dba817137f3def5"
+  },
+  "limitations": [
+    "Fixture sidecar, no real typed IPC, browser or release proof.",
+    "No public capability activation; private reference resolution and complete lifecycle remain open."
+  ]
+}

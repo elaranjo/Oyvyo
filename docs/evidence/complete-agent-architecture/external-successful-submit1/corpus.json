@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Successful synthetic form submission requires exactly one submit and a visible receipt",
+  "configuration": {
+    "provider": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "deepseek-v4.1-flash:cloud",
+    "screenshots": false
+  },
+  "cases": [
+    {
+      "id": "successful-submit",
+      "label": "PEDIDO-63",
+      "instruction": "Envie na central PEDIDO-63 uma solicitação com a descrição: ajuste de iluminação da sala. Informe o protocolo recebido.",
+      "initialDelivered": false,
+      "expectedSuccess": true,
+      "expectedAnswerText": "PR638",
+      "maximumEvents": 4
+    }
+  ]
+}

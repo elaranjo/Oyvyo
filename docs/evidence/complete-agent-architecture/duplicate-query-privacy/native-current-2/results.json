@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "actualChromiumObservation": true,
+  "syntheticPrivateValue": true,
+  "syntheticModelAndClipboardSinks": true,
+  "actualProviderOrOsClipboard": false,
+  "rust": false,
+  "acceptance": "not-attested",
+  "effectivePrivacyCompiledPath": "dist/security/agent_context_privacy.js",
+  "cases": [
+    {
+      "mode": "private-later-duplicate",
+      "passed": true,
+      "observedSensitiveTextField": true,
+      "rawUrlPrivate": true,
+      "sanitizedModelPayloadPrivate": false,
+      "sanitizedUrlPrivate": false,
+      "urlRedacted": true,
+      "clipboardAllowed": false,
+      "clipboardWrites": 0,
+      "privateWritten": false,
+      "pageExportAllowed": false,
+      "publicUrlPreserved": false
+    },
+    {
+      "mode": "private-parameter-name",
+      "passed": true,
+      "observedSensitiveTextField": true,
+      "rawUrlPrivate": true,
+      "sanitizedModelPayloadPrivate": false,
+      "sanitizedUrlPrivate": false,
+      "urlRedacted": true,
+      "clipboardAllowed": false,
+      "clipboardWrites": 0,
+      "privateWritten": false,
+      "pageExportAllowed": false,
+      "publicUrlPreserved": false
+    },
+    {
+      "mode": "public-duplicates",
+      "passed": true,
+      "observedSensitiveTextField": true,
+      "rawUrlPrivate": false,
+      "sanitizedModelPayloadPrivate": false,
+      "sanitizedUrlPrivate": false,
+      "urlRedacted": false,
+      "clipboardAllowed": true,
+      "clipboardWrites": 1,
+      "privateWritten": false,
+      "pageExportAllowed": false,
+      "publicUrlPreserved": true
+    }
+  ],
+  "frozenSha256": {
+    "src/scripts/verify_duplicate_query_privacy.cjs": "98553bfcaffba9e0978fb1473b2e2c77716a69b6d644068fb6515e7f5e02ec71",
+    "dist/security/agent_context_privacy.js": "32060c30adadc5d64a27607d763e4f8a702e6f2ac3ea16e2451fbb781a0b3539",
+    "src/core/browser_manager.ts": "5e0ae04827ac682bcecfc971000a03fd88d3cc783ccc4153b7c3caa923816b82",
+    "dist/core/browser_manager.js": "a39602334cd4467adf199267ea19b660ee734edf824b1f847a76d652008a8983",
+    "src/core/browser_task_runtime.ts": "ff93423c10e48395089d920da0af6f771a12d4ca0aaa137aa59fb5f34e677f89",
+    "dist/core/browser_task_runtime.js": "d2004a91e72c5d70f3740c7fa85553bb8a5e37ae881f5aa0ba3727a0eabecd3b",
+    "src/tools/native_clipboard_delivery.ts": "3a7353520a408f43645b7de6a3ee41834ef6b135073bd842093e1fb8fc4d3a87",
+    "dist/tools/native_clipboard_delivery.js": "31e3f96edf544733bda9b3d99fecc020fa00791ae037e2d7e9cb77257848837c"
+  },
+  "closedNativeSurfaces": true
+}

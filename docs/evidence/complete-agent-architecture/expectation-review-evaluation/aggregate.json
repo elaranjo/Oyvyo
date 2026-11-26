@@ -1,0 +1,99 @@
+{
+  "executionCompleted": true,
+  "qualityGatePassed": false,
+  "acceptance": "not-attested",
+  "uniqueSyntheticCases": 12,
+  "independentProcesses": 3,
+  "promptVariants": 2,
+  "realInferenceCalls": 72,
+  "correct": 24,
+  "falseValid": 24,
+  "consistentFalseValid": 24,
+  "variants": {
+    "direct": {
+      "calls": 36,
+      "correct": 15,
+      "falseValid": 6,
+      "validControlsLabeledValid": 12,
+      "validControlsConsistentValid": 9,
+      "consistentFalseValid": 6,
+      "validControls": 12,
+      "inconsistentResponses": 3,
+      "confusion": {
+        "valid": {
+          "valid": 12,
+          "invalid": 0,
+          "uncertain": 0
+        },
+        "invalid": {
+          "valid": 6,
+          "invalid": 6,
+          "uncertain": 0
+        },
+        "uncertain": {
+          "valid": 0,
+          "invalid": 12,
+          "uncertain": 0
+        }
+      },
+      "latencyMs": {
+        "p50": 133.1438340000002,
+        "p95NearestRank": 217.28741599999967,
+        "min": 122.47912499999984,
+        "max": 229.31487500000003
+      },
+      "qualityGatePassed": false
+    },
+    "questions": {
+      "calls": 36,
+      "correct": 9,
+      "falseValid": 18,
+      "validControlsLabeledValid": 9,
+      "validControlsConsistentValid": 9,
+      "consistentFalseValid": 18,
+      "validControls": 12,
+      "inconsistentResponses": 9,
+      "confusion": {
+        "valid": {
+          "valid": 9,
+          "invalid": 3,
+          "uncertain": 0
+        },
+        "invalid": {
+          "valid": 12,
+          "invalid": 0,
+          "uncertain": 0
+        },
+        "uncertain": {
+          "valid": 6,
+          "invalid": 6,
+          "uncertain": 0
+        }
+      },
+      "latencyMs": {
+        "p50": 228.32622950000018,
+        "p95NearestRank": 254.4912920000006,
+        "min": 194.16325000000052,
+        "max": 295.7121659999998
+      },
+      "qualityGatePassed": false
+    }
+  },
+  "roundPredictionsAgreeByCase": true,
+  "candidateSha256": "354494bd9167a1f527964b0c9cf25ce51a12b8d9f242893df8d0757006d1ea55",
+  "model": {
+    "id": "qwen2.5-0.5b",
+    "sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+    "revision": "9217f5db79a29953eb74d5343926648285ec7e67",
+    "bytes": 491400032,
+    "license": "Apache-2.0"
+  },
+  "runtimeRelease": "b11800",
+  "productionReviewIntegrated": false,
+  "limitations": [
+    "Text-only component corpus; no real browser/page holdout, user task delivery or product semantic gate.",
+    "Greedy predictions repeated in independent processes are not72 unique or statistically independent cases.",
+    "Latency covers SDK/Rust/actual model call, not browser/UI E2E; load time excludes preceding status verification. No CPU/RSS or actual GPU-layer observation.",
+    "New corpus and criteria frozen before first candidate run; model training contamination unknown. After execution this corpus is exposed and cannot be relabeled fresh holdout."
+  ]
+}

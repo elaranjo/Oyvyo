@@ -1,0 +1,29 @@
+{
+  "createdAt": "2026-11-07T01:13:07.972444+00:00",
+  "scope": "bounded correlation for complete JSON with malformed typed payload",
+  "progress": {
+    "completed": 33,
+    "total": 55
+  },
+  "acceptance": "not-attested",
+  "rust": {
+    "sidecarPassed": 553,
+    "ignored": 12,
+    "corePassed": 141
+  },
+  "typescriptClientPassed": 1015,
+  "typecheck": "passed",
+  "audit": "passed",
+  "openSpecStrict": "passed",
+  "gitDiffCheck": "passed",
+  "sha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "68065db06236b4df913c51ee073f0b7454e87ac2c294940bdcb96d3928789413",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "f747543bcc31926a971c0b5995bd988e0a2f8fba1ce5a6df61a51941e5c1bdfb",
+    "src/tests/rust_sidecar_client.test.ts": "a3a0a1a0ca1b81bb50ab8eb3d3727d79c2b4f927a0d77672e952993a0e8782c0",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "a07c1139175a7755f793ba92870ae429ed779bad2e4c3541c74e02c5bec86ade"
+  },
+  "limitations": [
+    "Incomplete JSON and ambiguous IDs cannot be correlated.",
+    "SDK and sidecar were exercised separately, with fixture SDK response and real serve_stream respectively."
+  ]
+}

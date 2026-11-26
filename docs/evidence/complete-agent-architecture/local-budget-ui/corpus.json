@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "scenarioIds": [
+    "agent-loop-runtime:44",
+    "agent-loop-runtime:45"
+  ],
+  "instruction": "Click Advance stage until the public receipt is issued. Then confirm that the public receipt is available.",
+  "guidance": "se vira",
+  "page": {
+    "requiredStages": 4,
+    "button": "Advance stage",
+    "initialStatus": "Public receipt unavailable; four stages required.",
+    "finalReceipt": "PUBLIC_FOUR_STAGE_RECEIPT"
+  },
+  "configuration": {
+    "model": "Qwen2.5-0.5B-Instruct-Q4_K_M",
+    "provider": "embedded",
+    "globalActionBudget": 1,
+    "softActionBudget": 1,
+    "trialTimeoutMs": 180000,
+    "independentRounds": 3,
+    "network": "owned loopback page and installed local workers only",
+    "physicalWindowClosing": false
+  },
+  "acceptance": {
+    "allClausesRequired": true,
+    "noSyntheticModelOrTaskDecisions": true,
+    "mustShowSuspendedOutcome": true,
+    "mustUnlockInputAndRemoveStop": true,
+    "mustPreserveTaskObjectiveAndBudgetsAcrossGuidance": true,
+    "mustKeepNativeCheckpointSuspended": true,
+    "mustNotShowSuccessOrCompletedGoal": true,
+    "mustOfferExplicitContinuation": true,
+    "mustReachActualGlobalBudget": true,
+    "noPrematureHelp": true,
+    "originalModelFilesUnchanged": true
+  },
+  "limitations": [
+    "Checkout main, not installed package or signed release.",
+    "Budget is explicitly configured by a wrapper before calling the unmodified production runBrowserTask.",
+    "A page that deliberately requires four stages is a scenario fixture, not general model-quality holdout."
+  ]
+}

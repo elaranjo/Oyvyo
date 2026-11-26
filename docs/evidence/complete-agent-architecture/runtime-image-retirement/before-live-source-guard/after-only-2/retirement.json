@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "mode": "after-only",
+  "childFunctionalPassed": true,
+  "frozenInputsUnchanged": true,
+  "images": [
+    {
+      "name": "capture-1.png",
+      "imageSha256": "c1540a66ecea30f3b8953d82cce9a2faa37ee8c4e069e75e4e2ec4ba788c5916",
+      "prefixSha256": "64a84158c9aaa9e099badc266b0967541c98e714b93ad60b4cf681bf38695e5a",
+      "prefixCharacters": 1024
+    },
+    {
+      "name": "capture-3.png",
+      "imageSha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842",
+      "prefixSha256": "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f",
+      "prefixCharacters": 1024
+    },
+    {
+      "name": "capture-4.png",
+      "imageSha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842",
+      "prefixSha256": "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f",
+      "prefixCharacters": 1024
+    }
+  ],
+  "snapshots": [
+    {
+      "name": "caller-owned-positive",
+      "path": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-runtime-image-parent-86h28ltn/heaps/caller-owned-positive.heapsnapshot",
+      "bytes": 19082652,
+      "sha256": "15741db61db3fbcd4f70ea88640d4b483583abbcfe2b24d8eb7ea1bb2d24f3ad",
+      "matchingStringsByPrefixSha256": {
+        "64a84158c9aaa9e099badc266b0967541c98e714b93ad60b4cf681bf38695e5a": 1,
+        "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f": 0
+      }
+    },
+    {
+      "name": "after-task",
+      "path": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-runtime-image-parent-86h28ltn/heaps/after-task.heapsnapshot",
+      "bytes": 19852151,
+      "sha256": "c8d531d93bb9c56e0101ef99fe98a614d3e3a075df871a712d6da81fdbc3f51a",
+      "matchingStringsByPrefixSha256": {
+        "64a84158c9aaa9e099badc266b0967541c98e714b93ad60b4cf681bf38695e5a": 0,
+        "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f": 0
+      }
+    },
+    {
+      "name": "after-teardown",
+      "path": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-runtime-image-parent-86h28ltn/heaps/after-teardown.heapsnapshot",
+      "bytes": 19817615,
+      "sha256": "ef8c51dc342811ac255d71549f7ce0fa246d158b8cf460749386892662d2bb2c",
+      "matchingStringsByPrefixSha256": {
+        "64a84158c9aaa9e099badc266b0967541c98e714b93ad60b4cf681bf38695e5a": 0,
+        "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f": 0
+      }
+    }
+  ],
+  "positiveControlDetected": true,
+  "allRetiredPrefixesAbsent": true,
+  "rawHeapsRetained": false,
+  "persistentMatchingFiles": [],
+  "passed": true,
+  "temporaryParentRemovedAfterNativeExit": true
+}

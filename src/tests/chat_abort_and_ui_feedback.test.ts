@@ -1,3 +1,5 @@
+import { beginAgentPointerInput } from '../core/agent_pointer_input';
+import { createAgentInputGuard } from '../core/agent_input_fence';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const {
@@ -6,10 +8,12 @@ const {
   mockSafeStorage,
   mockWebContentsViewCtor,
 } = vi.hoisted(() => {
-  const callbacks: Record<string, ((...args: any[]) => void)[]> = {};
+  let nextContentsId = 1;
 
   function createMockWebContents() {
+    const callbacks: Record<string, ((...args: any[]) => void)[]> = {};
     return {
+      id: nextContentsId++,
       send: vi.fn(),
       setWindowOpenHandler: vi.fn(),
       loadURL: vi.fn(async () => undefined),
@@ -33,12 +37,16 @@ const {
     };
   }
 
+  const windowCallbacks: Record<string, ((...args: any[]) => void)[]> = {};
+
   return {
     mockMainWindow: {
+      on: vi.fn((event: string, cb: (...args: any[]) => void) => {
+        (windowCallbacks[event] ??= []).push(cb);
+      }),
+      emit: (event: string) => { for (const cb of windowCallbacks[event] ?? []) cb(); },
       isDestroyed: vi.fn(() => false),
-      webContents: {
-        send: vi.fn(),
-      },
+      webContents: createMockWebContents(),
       contentView: { addChildView: vi.fn(), removeChildView: vi.fn() },
       getContentBounds: vi.fn(() => ({ width: 1000, height: 800 })),
     },
@@ -73,16 +81,38 @@ import {
   createTab,
   getBrowserTabs,
   getTabInteractionSnapshot,
+  pinTabDebugger,
+  releaseTabDebugger,
   registerTabsRuntime,
   switchToTab,
+  waitForTabCdpIdle,
 } from '../main/tabs';
 import { settingsCache } from '../main/settings';
+import { AgentPrivateInputs } from '../security/agent_private_input';
+import { agentShutdownBarrier } from '../main/agent_shutdown_barrier';
+import { windowContextRegistry } from '../profiles/window_context_registry';
 
 describe('UI Feedback and Agent Controls', () => {
   let mockExtensions: any;
+  let mockCdpCurrentTabId: string | undefined;
+  let mockCdpAdapter: any;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockCdpCurrentTabId = undefined;
+    mockCdpAdapter = {
+      getCurrentTabId: vi.fn(() => mockCdpCurrentTabId),
+      attachToTab: vi.fn(async (tabId: string) => {
+        mockCdpCurrentTabId = tabId;
+        return true;
+      }),
+      detachFromTab: vi.fn(async (tabId: string) => {
+        if (mockCdpCurrentTabId === tabId) mockCdpCurrentTabId = undefined;
+      }),
+    };
+    // Retire the previous test's physical holds. Event listeners belong to
+    // individual native surfaces, not one global emitter shared by every tab.
+    mockMainWindow.emit('blur');
     mockExtensions = {
       isBusy: false,
       aiControl: {
@@ -104,7 +134,7 @@ describe('UI Feedback and Agent Controls', () => {
     registerTabsRuntime({
       getMainWindow: () => mockMainWindow as any,
       isBusy: () => false,
-      getBrowserManager: () => null,
+      getBrowserManager: () => mockCdpAdapter,
     });
   });
 
@@ -146,7 +176,7 @@ describe('UI Feedback and Agent Controls', () => {
     });
   });
 
-  it('attaches automation only for the chat run and disconnects it on exit', async () => {
+  it('fails explicitly before page observation when intent routing is unavailable', async () => {
     const tabId = createTab('https://example.com');
     switchToTab(tabId);
     const browserManager = {
@@ -158,59 +188,512 @@ describe('UI Feedback and Agent Controls', () => {
       analyzePageContent: vi.fn(async () => ({ description: 'Example page', elements: [] })),
     };
 
-    const previousController = settingsCache.models.controller;
-    settingsCache.models.controller = '';
-    try {
-      await handleChatInput('Describe this page');
-    } finally {
-      settingsCache.models.controller = previousController;
-    }
-
-    expect(browserManager.attachToTab).toHaveBeenCalledTimes(1);
-    expect(browserManager.disconnect).toHaveBeenCalledTimes(1);
+    const result = await handleChatInput('Describe this page');
+    expect(result.success).toBe(false);
+    expect(getBrowserTabs().get(tabId)?.messages.at(-1)?.text).toContain('classificação de intenção está indisponível');
+    expect(browserManager.attachToTab).not.toHaveBeenCalled();
+    expect(browserManager.disconnect).not.toHaveBeenCalled();
   });
 
-  it('routes a direct conversation through Rust before attaching to or reading the page', async () => {
-    const tabId = createTab('https://example.com');
-    switchToTab(tabId);
-    const attachToTab = vi.fn(async () => ({}));
-    const embeddedModels = {
-      setChatOpen: vi.fn(),
-      pinActiveTask: vi.fn(),
-      unpinActiveTask: vi.fn(),
-      ensureReady: vi.fn(async () => true),
-      chat: vi.fn(async () => ({ response: 'Olá! Como posso ajudar?' })),
+  it('routes a direct conversation through the configured external provider without loading embedded models', async () => {
+    const tabId = createTab('https://example.com'); switchToTab(tabId);
+    const embedded = { setChatOpen: vi.fn(), ensureReady: vi.fn(), chat: vi.fn() };
+    const attachToTab = vi.fn(); const planWithProvider = vi.fn(async () => 'Olá!');
+    mockExtensions.browserManager = { attachToTab }; mockExtensions.embeddedModels = embedded;
+    const sidecar = {
+      status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, classifyInstruction: vi.fn(async () => 'direct_chat'), planWithProvider,
     };
-    mockExtensions.browserManager = { attachToTab };
-    mockExtensions.embeddedModels = embeddedModels;
-    mockExtensions.pageUnderstanding = { capture: vi.fn(async () => ({ fullText: 'page text' })) };
-    const classifyInstruction = vi.fn(async () => 'direct_chat');
-    registerChatRuntime({
-      getExtensions: () => mockExtensions,
-      appendSessionLog: vi.fn(),
-      getSidecar: () => ({
-        status: { state: 'ready', capabilities: ['agent.intent-routing'] },
-        classifyInstruction,
-      } as any),
-    });
-
-    const previousProvider = settingsCache.provider;
-    settingsCache.provider = 'embedded';
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog: vi.fn(), getSidecar: () => sidecar as any });
+    const previousProvider = settingsCache.provider; settingsCache.provider = 'ollama';
     try {
       const result = await handleChatInput('Oi');
-      expect(result.success).toBe(true);
-      expect(classifyInstruction).toHaveBeenCalledWith('Oi', false);
-      expect(attachToTab).not.toHaveBeenCalled();
-      expect(mockExtensions.pageUnderstanding.capture).not.toHaveBeenCalled();
-      expect(embeddedModels.chat).toHaveBeenCalled();
-      expect(embeddedModels.pinActiveTask).toHaveBeenCalledOnce();
-      expect(embeddedModels.unpinActiveTask).toHaveBeenCalledOnce();
-    } finally {
-      settingsCache.provider = previousProvider;
-    }
+      expect(result).toEqual({ success: true });
+      expect(planWithProvider).toHaveBeenCalledOnce(); expect(attachToTab).not.toHaveBeenCalled();
+      expect(embedded.ensureReady).not.toHaveBeenCalled(); expect(embedded.chat).not.toHaveBeenCalled();
+    } finally { settingsCache.provider = previousProvider; }
   });
 
-  it('falls back to local Qwen when the selected cloud provider is unavailable', async () => {
+  it('answers ordinary conversational messages with history and no page observation', async () => {
+    const tabId = createTab('https://example.com'); switchToTab(tabId);
+    const attachToTab = vi.fn();
+    const planWithProvider = vi.fn(async (_provider: string, _model: string, messages: Array<{ role: string; content: string }>, options?: { schema?: unknown }) => {
+      if (options?.schema) {
+        const objective = messages.at(-1)?.content ?? '';
+        return JSON.stringify({ schema_version: 1, objective, deliveries: ['conversation'], required_context: [], clarification: null });
+      }
+      return messages.at(-1)?.content.includes('Explique em termos simples')
+        ? 'É uma explicação simples.'
+        : 'O exemplo anterior se aplica porque estamos falando do mesmo conceito.';
+    });
+    mockExtensions.browserManager = { attachToTab: attachToTab };
+    const appendSessionLog = vi.fn();
+    const sidecar = {
+      status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] },
+      classifyInstruction: vi.fn(async () => 'direct_local_action'), planWithProvider,
+    };
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog, getSidecar: () => sidecar as any });
+    const previousProvider = settingsCache.provider; settingsCache.provider = 'openai';
+    try {
+      expect((await handleChatInput('Explique em termos simples o que é uma API.', tabId)).success).toBe(true);
+      expect((await handleChatInput('E por que isso ajuda no exemplo anterior?', tabId)).success).toBe(true);
+      const tab = getBrowserTabs().get(tabId)!;
+      expect(tab.messages.filter(message => message.role === 'assistant').map(message => message.text)).toEqual(expect.arrayContaining([
+        'É uma explicação simples.',
+        'O exemplo anterior se aplica porque estamos falando do mesmo conceito.',
+      ]));
+      const answerCalls = planWithProvider.mock.calls.filter((call: any[]) => !call[3]?.schema);
+      expect(answerCalls[1][2].some((message: any) => message.content === 'É uma explicação simples.')).toBe(true);
+      expect(attachToTab).not.toHaveBeenCalled();
+      expect(planWithProvider).toHaveBeenCalledTimes(4);
+      expect(appendSessionLog.mock.calls.filter(([entry]) => entry.event === 'chat-intent-assessment')).toHaveLength(2);
+    } finally { settingsCache.provider = previousProvider; }
+  });
+
+  it('asks for clarification before attaching to the page or running an action', async () => {
+    const tabId = createTab('https://example.com'); switchToTab(tabId);
+    const attachToTab = vi.fn();
+    const planWithProvider = vi.fn(async (_provider: string, _model: string, messages: Array<{ role: string; content: string }>) => {
+      const objective = messages.at(-1)?.content ?? '';
+      return JSON.stringify({ schema_version: 1, objective, deliveries: ['browser_action'],
+        required_context: ['current_page'], clarification: 'Qual página você quer que eu abra?' });
+    });
+    const sidecar = { status: { state: 'ready', capabilities: ['providers.macro-planning'] }, planWithProvider };
+    mockExtensions.browserManager = { attachToTab };
+    const action = vi.fn(); mockExtensions.actionAgent.execute = action;
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog: vi.fn(), getSidecar: () => sidecar as any });
+    const previousProvider = settingsCache.provider; settingsCache.provider = 'openai';
+    try {
+      const result = await handleChatInput('Abra a página correta.', tabId);
+      expect(result).toEqual({ success: true });
+      expect(getBrowserTabs().get(tabId)?.messages.at(-1)?.text).toBe('Qual página você quer que eu abra?');
+      expect(attachToTab).not.toHaveBeenCalled();
+      expect(action).not.toHaveBeenCalled();
+      expect(planWithProvider).toHaveBeenCalledOnce();
+    } finally { settingsCache.provider = previousProvider; }
+  });
+
+  it('rejects a duplicate delivery classification before attaching to the page', async () => {
+    const tabId = createTab('https://example.com'); switchToTab(tabId);
+    const attachToTab = vi.fn();
+    const planWithProvider = vi.fn(async (_provider: string, _model: string, messages: Array<{ role: string; content: string }>) => {
+      const objective = messages.at(-1)?.content ?? '';
+      return JSON.stringify({ schema_version: 1, objective,
+        deliveries: ['browser_action', 'browser_action'], required_context: ['current_page'], clarification: null });
+    });
+    const appendSessionLog = vi.fn();
+    const sidecar = { status: { state: 'ready', capabilities: ['providers.macro-planning'] }, planWithProvider };
+    mockExtensions.browserManager = { attachToTab };
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog, getSidecar: () => sidecar as any });
+    const previousProvider = settingsCache.provider; settingsCache.provider = 'openai';
+    try {
+      const result = await handleChatInput('Abra a página correta.', tabId);
+      expect(result.success).toBe(false);
+      expect(attachToTab).not.toHaveBeenCalled();
+      expect(planWithProvider).toHaveBeenCalledOnce();
+      expect(appendSessionLog.mock.calls.some(([event]) =>
+        event.event === 'chat-intent-assessment-failed' && event.reasonCode === 'duplicate_intent_delivery')).toBe(true);
+    } finally { settingsCache.provider = previousProvider; }
+  });
+
+  it('answers page-reading requests from one sanitized observation without running browser actions', async () => {
+    const tabId = createTab('https://example.com/article'); switchToTab(tabId);
+    const tab = getBrowserTabs().get(tabId)!;
+    if (!windowContextRegistry.getContextForSender(tab.view.webContents)) {
+      windowContextRegistry.bindWebContents(tab.view.webContents, { id: 'default01', name: 'Default', partition: 'persist:default', isDefault: true, status: 'active' });
+    }
+    const profileId = windowContextRegistry.getContextForSender(tab.view.webContents)?.id;
+    const pageText = 'A página explica que a fotossíntese transforma luz solar em energia química.';
+    const evaluateAgent = vi.fn(async () => ({
+      url: 'https://example.com/article', title: 'Fotossíntese', text: pageText, fields: [],
+      width: 1200, height: 800, scrollY: 0, scrollHeight: 800,
+      documentStats: { sourceTextUnits: pageText.length, inaccessibleFrames: 0, shadowRoots: 0, possibleVirtualization: false },
+    }));
+    const manager = {
+      attachToTab: vi.fn(async () => ({})), evaluateAgent, disconnect: vi.fn(async () => undefined),
+      getCurrentTabId: vi.fn(() => tabId), getCurrentProfileId: vi.fn(() => profileId),
+    };
+    mockExtensions.browserManager = manager;
+    const planWithProvider = vi.fn(async (_provider: string, _model: string, messages: Array<{ role: string; content: string }>, options?: { schema?: unknown }) => {
+      if (options?.schema) {
+        const objective = messages.at(-1)?.content ?? '';
+        return JSON.stringify({ schema_version: 1, objective, deliveries: ['read_current_page'], required_context: ['current_page'], clarification: null });
+      }
+      expect(messages.at(-1)?.content).toContain(pageText);
+      return 'A fotossíntese converte luz solar em energia química.';
+    });
+    const actionRun = vi.fn(); mockExtensions.actionAgent.execute = actionRun;
+    const sidecar = { status: { state: 'ready', capabilities: ['providers.macro-planning'] }, planWithProvider };
+    const appendSessionLog = vi.fn();
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog, getSidecar: () => sidecar as any });
+    const previousProvider = settingsCache.provider; settingsCache.provider = 'openai';
+    try {
+      const result = await handleChatInput('O que a página diz sobre fotossíntese?', tabId);
+      expect(result.success, tab.messages.at(-1)?.text).toBe(true);
+      expect(planWithProvider).toHaveBeenCalledTimes(2);
+      expect(manager.attachToTab).toHaveBeenCalledOnce();
+      expect(evaluateAgent).toHaveBeenCalledOnce();
+      expect(actionRun).not.toHaveBeenCalled();
+      expect(tab.messages.at(-1)?.text).toContain('A fotossíntese converte luz solar');
+      expect(tab.messages.at(-1)?.text).toContain('Fonte lida: Fotossíntese — https://example.com/article');
+      const phases = appendSessionLog.mock.calls.map(([event]) => event).filter((event: any) => event.event === 'chat-page-read-phase');
+      expect(phases.map((event: any) => `${event.phase}:${event.outcome}`)).toEqual([
+        'attach:started', 'attach:completed', 'observation:started', 'observation:completed', 'answer:started', 'answer:completed',
+      ]);
+      expect(phases.filter((event: any) => event.phase === 'observation' && event.outcome === 'started')).toHaveLength(1);
+    } finally { settingsCache.provider = previousProvider; }
+  });
+
+  it('reports inaccessible page text instead of inventing a page answer', async () => {
+    const tabId = createTab('https://example.com/embedded'); switchToTab(tabId);
+    const tab = getBrowserTabs().get(tabId)!;
+    if (!windowContextRegistry.getContextForSender(tab.view.webContents)) {
+      windowContextRegistry.bindWebContents(tab.view.webContents, { id: 'default01', name: 'Default', partition: 'persist:default', isDefault: true, status: 'active' });
+    }
+    const profileId = windowContextRegistry.getContextForSender(tab.view.webContents)?.id;
+    const evaluateAgent = vi.fn(async () => ({
+      url: 'https://example.com/embedded', title: 'Conteúdo incorporado', text: '', fields: [],
+      width: 1200, height: 800, scrollY: 0, scrollHeight: 800,
+      documentStats: { sourceTextUnits: 0, inaccessibleFrames: 1, shadowRoots: 0, possibleVirtualization: false },
+    }));
+    mockExtensions.browserManager = { attachToTab: vi.fn(async () => ({})), evaluateAgent, disconnect: vi.fn(async () => undefined),
+      getCurrentTabId: () => tabId, getCurrentProfileId: () => profileId };
+    const planWithProvider = vi.fn(async (_provider: string, _model: string, messages: Array<{ role: string; content: string }>) => {
+      const objective = messages.at(-1)?.content ?? '';
+      return JSON.stringify({ schema_version: 1, objective, deliveries: ['read_current_page'], required_context: ['current_page'], clarification: null });
+    });
+    const sidecar = { status: { state: 'ready', capabilities: ['providers.macro-planning'] }, planWithProvider };
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog: vi.fn(), getSidecar: () => sidecar as any });
+    const previousProvider = settingsCache.provider; settingsCache.provider = 'openai';
+    try {
+      const result = await handleChatInput('Resuma o conteúdo incorporado.', tabId);
+      expect(result.success).toBe(false);
+      expect(tab.messages.at(-1)?.text).toContain('frames inacessíveis');
+      expect(planWithProvider).toHaveBeenCalledOnce();
+      expect(evaluateAgent).toHaveBeenCalledOnce();
+    } finally { settingsCache.provider = previousProvider; }
+  });
+
+  it('interrupts a pending page answer on user cancellation without repeating the observation', async () => {
+    const tabId = createTab('https://example.com/article'); switchToTab(tabId);
+    const tab = getBrowserTabs().get(tabId)!;
+    if (!windowContextRegistry.getContextForSender(tab.view.webContents)) {
+      windowContextRegistry.bindWebContents(tab.view.webContents, { id: 'default01', name: 'Default', partition: 'persist:default', isDefault: true, status: 'active' });
+    }
+    const profileId = windowContextRegistry.getContextForSender(tab.view.webContents)?.id;
+    const evaluateAgent = vi.fn(async () => ({ url: tab.url, title: 'Artigo', text: 'Texto observado.', fields: [], width: 1200, height: 800,
+      scrollY: 0, scrollHeight: 800, documentStats: { sourceTextUnits: 16, inaccessibleFrames: 0, shadowRoots: 0, possibleVirtualization: false } }));
+    mockExtensions.browserManager = { attachToTab: vi.fn(async () => ({})), evaluateAgent, disconnect: vi.fn(async () => undefined),
+      getCurrentTabId: () => tabId, getCurrentProfileId: () => profileId };
+    const planWithProvider = vi.fn(async (_provider: string, _model: string, messages: Array<{ role: string; content: string }>, options?: { schema?: unknown; signal?: AbortSignal }) => {
+      if (options?.schema) {
+        const objective = messages.at(-1)?.content ?? '';
+        return JSON.stringify({ schema_version: 1, objective, deliveries: ['read_current_page'], required_context: ['current_page'], clarification: null });
+      }
+      return await new Promise<string>((_resolve, reject) => {
+        options?.signal?.addEventListener('abort', () => reject(new Error('provider interrupted')), { once: true });
+      });
+    });
+    const appendSessionLog = vi.fn();
+    const sidecar = { status: { state: 'ready', capabilities: ['providers.macro-planning'] }, planWithProvider };
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog, getSidecar: () => sidecar as any });
+    const previousProvider = settingsCache.provider; settingsCache.provider = 'openai';
+    try {
+      const pending = handleChatInput('Resuma esta página.', tabId);
+      await vi.waitFor(() => expect(planWithProvider).toHaveBeenCalledTimes(2));
+      expect(abortCurrentChat(tab.windowId!)).toBe(true);
+      expect((await pending).success).toBe(false);
+      expect(evaluateAgent).toHaveBeenCalledOnce();
+      expect(appendSessionLog.mock.calls.map(([event]) => event).some((event: any) => event.event === 'chat-page-read-phase' && event.outcome === 'cancelled')).toBe(true);
+      expect(tab.messages.at(-1)?.text).toContain('cancelada');
+    } finally { settingsCache.provider = previousProvider; }
+  });
+
+  it('discards a page answer when its tab changes while the provider is responding', async () => {
+    const tabId = createTab('https://example.com/article'); switchToTab(tabId);
+    const tab = getBrowserTabs().get(tabId)!;
+    if (!windowContextRegistry.getContextForSender(tab.view.webContents)) {
+      windowContextRegistry.bindWebContents(tab.view.webContents, { id: 'default01', name: 'Default', partition: 'persist:default', isDefault: true, status: 'active' });
+    }
+    const profileId = windowContextRegistry.getContextForSender(tab.view.webContents)?.id;
+    const evaluateAgent = vi.fn(async () => ({ url: tab.url, title: 'Artigo', text: 'Texto observado.', fields: [], width: 1200, height: 800,
+      scrollY: 0, scrollHeight: 800, documentStats: { sourceTextUnits: 16, inaccessibleFrames: 0, shadowRoots: 0, possibleVirtualization: false } }));
+    mockExtensions.browserManager = { attachToTab: vi.fn(async () => ({})), evaluateAgent, disconnect: vi.fn(async () => undefined),
+      getCurrentTabId: () => tabId, getCurrentProfileId: () => profileId };
+    let releaseAnswer!: (answer: string) => void;
+    const planWithProvider = vi.fn(async (_provider: string, _model: string, messages: Array<{ role: string; content: string }>, options?: { schema?: unknown }) => {
+      if (options?.schema) {
+        const objective = messages.at(-1)?.content ?? '';
+        return JSON.stringify({ schema_version: 1, objective, deliveries: ['read_current_page'], required_context: ['current_page'], clarification: null });
+      }
+      return await new Promise<string>(resolve => { releaseAnswer = resolve; });
+    });
+    const appendSessionLog = vi.fn();
+    const sidecar = { status: { state: 'ready', capabilities: ['providers.macro-planning'] }, planWithProvider };
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog, getSidecar: () => sidecar as any });
+    const previousProvider = settingsCache.provider; settingsCache.provider = 'openai';
+    try {
+      const pending = handleChatInput('Resuma esta página.', tabId);
+      await vi.waitFor(() => expect(planWithProvider).toHaveBeenCalledTimes(2));
+      tab.url = 'https://example.com/other';
+      releaseAnswer('Resposta velha');
+      expect((await pending).success).toBe(false);
+      expect(evaluateAgent).toHaveBeenCalledOnce();
+      expect(tab.messages.at(-1)?.text).toContain('mudou durante a resposta');
+      expect(appendSessionLog.mock.calls.map(([event]) => event).some((event: any) => event.event === 'chat-page-read-phase' && event.outcome === 'invalidated')).toBe(true);
+    } finally { settingsCache.provider = previousProvider; }
+  });
+
+  it('surfaces intent-provider failure without observing or manipulating the page', async () => {
+    const tabId = createTab('https://example.com'); switchToTab(tabId);
+    const attachToTab = vi.fn(); const analyzePageContent = vi.fn();
+    mockExtensions.browserManager = { attachToTab };
+    mockExtensions.localModels = { analyzePageContent };
+    const planWithProvider = vi.fn(async () => { throw new Error('provider request failed'); });
+    const sidecar = {
+      status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] },
+      classifyInstruction: vi.fn(async () => 'direct_local_action'), planWithProvider,
+    };
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog: vi.fn(), getSidecar: () => sidecar as any });
+    const previousProvider = settingsCache.provider; settingsCache.provider = 'openai';
+    try {
+      expect((await handleChatInput('Como posso organizar melhor minhas ideias?', tabId)).success).toBe(false);
+      expect(getBrowserTabs().get(tabId)?.messages.at(-1)?.text).toContain('[operation_failed]');
+      expect(planWithProvider).toHaveBeenCalledOnce();
+      expect(attachToTab).not.toHaveBeenCalled();
+      expect(analyzePageContent).not.toHaveBeenCalled();
+    } finally { settingsCache.provider = previousProvider; }
+  });
+
+  it('rejects a previously configured embedded provider without loading it', async () => {
+    const tabId = createTab('https://example.com'); switchToTab(tabId);
+    const embedded = { setChatOpen: vi.fn(), ensureReady: vi.fn(), chat: vi.fn() };
+    mockExtensions.embeddedModels = embedded;
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog: vi.fn() });
+    const previousProvider = settingsCache.provider; settingsCache.provider = 'embedded';
+    try {
+      expect((await handleChatInput('Oi')).success).toBe(false);
+      expect(getBrowserTabs().get(tabId)?.messages.at(-1)?.text).toContain('modelos embarcados estão desativados');
+      expect(embedded.ensureReady).not.toHaveBeenCalled(); expect(embedded.chat).not.toHaveBeenCalled();
+    } finally { settingsCache.provider = previousProvider; }
+  });
+
+  it('explicit cancellation interrupts only its owned terminal protection', async () => {
+    const tabId = createTab('https://example.com'); switchToTab(tabId);
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    const planWithProvider = vi.fn(async () => { await pending; return 'controlled'; });
+    mockExtensions.embeddedModels = { setChatOpen: vi.fn(), pinActiveTask: vi.fn(), unpinActiveTask: vi.fn(), ensureReady: vi.fn(), chat: vi.fn() };
+    const sidecar = { status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, classifyInstruction: vi.fn(async () => 'direct_chat'), planWithProvider };
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog: vi.fn(), getSidecar: () => sidecar as any });
+    const track = agentShutdownBarrier.track.bind(agentShutdownBarrier);
+    let lease: ReturnType<typeof track>;
+    const spy = vi.spyOn(agentShutdownBarrier, 'track').mockImplementation((cancel, owner) => { lease = track(cancel, owner); return lease; });
+    const previous = settingsCache.provider; settingsCache.provider = 'ollama';
+    try {
+      const chat = handleChatInput('Oi', tabId);
+      await vi.waitFor(() => expect(planWithProvider).toHaveBeenCalledOnce());
+      const protection = lease!.protectTerminal(1000)!;
+      expect(abortCurrentChat(getBrowserTabs().get(tabId)!.windowId!)).toBe(true); expect(protection.signal.aborted).toBe(true);
+      release(); expect((await chat).success).toBe(false); expect(mockExtensions.embeddedModels.chat).not.toHaveBeenCalled();
+    } finally { release(); spy.mockRestore(); settingsCache.provider = previous; }
+  });
+
+  it('does not admit a new chat or queue guidance while the previous cleanup is pending', async () => {
+    const tabId = createTab('https://example.com'); switchToTab(tabId);
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    mockExtensions.actionAgent.scheduleCursorDismissal = vi.fn(() => pending);
+    mockExtensions.embeddedModels = { setChatOpen: vi.fn(), pinActiveTask: vi.fn(), unpinActiveTask: vi.fn(), ensureReady: vi.fn(async () => true), chat: vi.fn(async () => ({ response: 'Controlled reply' })) };
+    const classifyInstruction = vi.fn(async () => 'direct_chat');
+    const planWithProvider = vi.fn(async () => 'Controlled reply');
+    const sidecar = { status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, classifyInstruction, planWithProvider };
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog: vi.fn(), getSidecar: () => sidecar as any });
+    const previous = settingsCache.provider; settingsCache.provider = 'ollama';
+    try {
+      const first = handleChatInput('Oi', tabId);
+      await vi.waitFor(() => expect(mockExtensions.actionAgent.scheduleCursorDismissal).toHaveBeenCalledOnce());
+      expect(mockExtensions.isBusy).toBe(true);
+      const second = await handleChatInput('Another request', tabId);
+      expect(second.success).toBe(false); expect(second.queued).toBeUndefined(); expect(classifyInstruction).toHaveBeenCalledOnce();
+      release(); expect((await first).success).toBe(true); expect(mockExtensions.isBusy).toBe(false);
+    } finally { release(); settingsCache.provider = previous; }
+  });
+
+  it('releases the shutdown lease even when a startup hook fails', async () => {
+    createTab('https://example.com');
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog: vi.fn(), lockWindow: () => { throw new Error('controlled startup failure'); } });
+    await handleChatInput('Oi');
+    const teardown = vi.fn(async () => {});
+    await agentShutdownBarrier.runAfterDrain(teardown, 50);
+    expect(teardown).toHaveBeenCalledOnce();
+    expect(mockExtensions.isBusy).toBe(false);
+  });
+
+  it.each(['routing', 'reply'] as const)('discards late direct-chat %s after shutdown cancellation', async stage => {
+    const tabId = createTab('https://example.com'); switchToTab(tabId);
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    const classifyInstruction = vi.fn(async () => { if (stage === 'routing') await pending; return 'direct_chat'; });
+    const planWithProvider = vi.fn(async () => { if (stage === 'reply') await pending; return 'LATE_CONTROLLED_RESPONSE'; });
+    const embedded = { setChatOpen: vi.fn(), ensureReady: vi.fn(), chat: vi.fn() };
+    mockExtensions.embeddedModels = embedded;
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog: vi.fn(), getSidecar: () => ({
+      status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, classifyInstruction, planWithProvider,
+    } as any) });
+    const previous = settingsCache.provider; settingsCache.provider = 'ollama';
+    try {
+      const chat = handleChatInput('Oi', tabId);
+      await vi.waitFor(() => expect(stage === 'reply' ? planWithProvider : classifyInstruction).toHaveBeenCalledOnce());
+      const teardown = vi.fn(async () => {}), drain = agentShutdownBarrier.runAfterDrain(teardown);
+      expect(teardown).not.toHaveBeenCalled(); release();
+      expect((await chat).success).toBe(false); await drain;
+      expect(teardown).toHaveBeenCalledOnce();
+      if (stage === 'routing') expect(planWithProvider).not.toHaveBeenCalled();
+      expect(embedded.ensureReady).not.toHaveBeenCalled(); expect(embedded.chat).not.toHaveBeenCalled();
+      expect(getBrowserTabs().get(tabId)!.messages.some(message => message.text.includes('LATE_CONTROLLED_RESPONSE'))).toBe(false);
+    } finally { release(); settingsCache.provider = previous; }
+  });
+
+  it('cancels external direct-chat text before scoped teardown without starting a local fallback', async () => {
+    const tabId=createTab('https://example.com');switchToTab(tabId);const tab=getBrowserTabs().get(tabId)!;let signal:AbortSignal|undefined;
+    const ensureReady=vi.fn(async()=>true);mockExtensions.embeddedModels={setChatOpen:vi.fn(),pinActiveTask:vi.fn(),unpinActiveTask:vi.fn(),ensureReady,chat:vi.fn()};
+    const planWithProvider=vi.fn((_provider,_model,_messages,options)=>{signal=options.signal;return new Promise((_resolve,reject)=>signal!.addEventListener('abort',()=>reject(new DOMException('Cancelled','AbortError')),{once:true}));});
+    const sidecar={status:{state:'ready',capabilities:['agent.intent-routing','providers.macro-planning']},classifyInstruction:vi.fn(async()=> 'direct_chat'),planWithProvider};
+    registerChatRuntime({getExtensions:()=>mockExtensions,appendSessionLog:vi.fn(),getSidecar:()=>sidecar as any});
+    const previous=settingsCache.provider;settingsCache.provider='ollama';
+    try{
+      const pending=handleChatInput('Oi',tabId);await vi.waitFor(()=>expect(planWithProvider).toHaveBeenCalledOnce());
+      const teardown=vi.fn(async()=>{expect(mockExtensions.isBusy).toBe(false);expect(signal?.aborted).toBe(true);});
+      const drain=agentShutdownBarrier.runAfterScopeDrain({profileId:tab.profileId!,partition:tab.partition!},teardown);
+      expect((await pending).success).toBe(false);await drain;expect(teardown).toHaveBeenCalledOnce();expect(ensureReady).not.toHaveBeenCalled();expect(mockExtensions.embeddedModels.chat).not.toHaveBeenCalled();
+    }finally{settingsCache.provider=previous;}
+  });
+
+  it('clears live private inputs before scoped teardown and does not retire another scope', async () => {
+    const tabId=createTab('https://example.com');switchToTab(tabId);const tab=getBrowserTabs().get(tabId)!;
+    let classify!:(value:string)=>void;const classifyInstruction=vi.fn(()=>new Promise<string>(resolve=>classify=resolve));
+    mockExtensions.embeddedModels={setChatOpen:vi.fn(),pinActiveTask:vi.fn(),unpinActiveTask:vi.fn(),ensureReady:vi.fn(async()=>true),chat:vi.fn()};
+    const sidecar={status:{state:'ready',capabilities:['agent.intent-routing','providers.macro-planning']},classifyInstruction,planWithProvider:vi.fn(async()=> 'controlled')};
+    registerChatRuntime({getExtensions:()=>mockExtensions,appendSessionLog:vi.fn(),getSidecar:()=>sidecar as any});
+    const original=AgentPrivateInputs.prototype.clear;let hadValue=false,cleared=false;
+    const clear=vi.spyOn(AgentPrivateInputs.prototype,'clear').mockImplementation(function(this:AgentPrivateInputs){hadValue ||= this.hasValues;original.call(this);cleared=!this.hasValues;});
+    const previous=settingsCache.provider;settingsCache.provider='ollama';
+    try{
+      const chat=handleChatInput('Oi senha="PRIVATE_SCOPE_UNIT_SENTINEL"',tabId);
+      await vi.waitFor(()=>expect(classifyInstruction).toHaveBeenCalledOnce());
+      const teardown=vi.fn(async()=>{expect(mockExtensions.isBusy).toBe(false);expect(hadValue).toBe(true);expect(cleared).toBe(true);});
+      const drain=agentShutdownBarrier.runAfterScopeDrain({profileId:tab.profileId!,partition:tab.partition!},teardown);
+      expect(teardown).not.toHaveBeenCalled();classify('direct_chat');await chat;await drain;
+      expect(clear).toHaveBeenCalled();expect(teardown).toHaveBeenCalledOnce();expect(mockExtensions.embeddedModels.chat).not.toHaveBeenCalled();
+    }finally{clear.mockRestore();settingsCache.provider=previous;}
+  });
+
+  it('drains an active production chat before teardown and rejects concurrent guidance', async () => {
+    const tabId = createTab('https://example.com'); switchToTab(tabId);
+    let classify!: (value: string) => void;
+    const classifyInstruction = vi.fn(() => new Promise<string>(resolve => { classify = resolve; }));
+    const unpinActiveTask = vi.fn();
+    mockExtensions.embeddedModels = { setChatOpen: vi.fn(), pinActiveTask: vi.fn(), unpinActiveTask,
+      ensureReady: vi.fn(async () => true), chat: vi.fn(async () => ({ response: 'controlled reply' })) };
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog: vi.fn(), getSidecar: () => ({
+      status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, classifyInstruction,
+    } as any) });
+    const previous = settingsCache.provider; settingsCache.provider = 'ollama';
+    try {
+      const chat = handleChatInput('Oi', tabId);
+      await vi.waitFor(() => expect(classifyInstruction).toHaveBeenCalledOnce());
+      const teardown = vi.fn(async () => {
+        expect(mockExtensions.isBusy).toBe(false);
+        expect(unpinActiveTask).not.toHaveBeenCalled();
+        expect(mockExtensions.embeddedModels.chat).not.toHaveBeenCalled();
+        expect(mockExtensions.embeddedModels.ensureReady).not.toHaveBeenCalled();
+        expect(agentShutdownBarrier.isDraining).toBe(true);
+      });
+      const draining = agentShutdownBarrier.runAfterDrain(teardown);
+      expect(teardown).not.toHaveBeenCalled();
+      expect((await handleChatInput('Continue', tabId)).success).toBe(false);
+      expect(classifyInstruction).toHaveBeenCalledOnce();
+      classify('direct_chat'); await chat; await draining;
+      expect(teardown).toHaveBeenCalledOnce();
+    } finally { settingsCache.provider = previous; }
+  });
+
+  it('does not store or display a reflected model exception in the chat error placeholder', async () => {
+    const tabId = createTab('https://example.com'); switchToTab(tabId);
+    const marker = 'PRIVATE_CHAT_FAILURE_123456'; const failure = new Error(`provider response ${marker}`); failure.name = marker;
+    mockExtensions.embeddedModels = { setChatOpen: vi.fn(), pinActiveTask: vi.fn(), unpinActiveTask: vi.fn(),
+      ensureReady: vi.fn(async () => true), chat: vi.fn(async () => { throw failure; }) };
+    const appendSessionLog = vi.fn();
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog, getSidecar: () => ({
+      status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, classifyInstruction: vi.fn(async () => 'direct_chat'),
+      planWithProvider: vi.fn(async () => { throw failure; }),
+    } as any) });
+    const previousProvider = settingsCache.provider; settingsCache.provider = 'ollama';
+    try {
+      expect((await handleChatInput('Oi')).success).toBe(false);
+      expect(getBrowserTabs().get(tabId)?.messages.at(-1)?.text).toContain('[operation_failed]');
+      expect(JSON.stringify(getBrowserTabs().get(tabId)?.messages)).not.toContain(marker);
+      expect(JSON.stringify(appendSessionLog.mock.calls)).not.toContain(marker);
+    } finally { settingsCache.provider = previousProvider; }
+  });
+
+  it('replaces user-supplied credentials before intent routing, model history, UI messages or diagnostics', async () => {
+    const tabId = createTab('https://example.com'); switchToTab(tabId);
+    const secret = 'PRIVATE_CHAT_INPUT_123456';
+    const embedded = { setChatOpen: vi.fn(), pinActiveTask: vi.fn(), unpinActiveTask: vi.fn(), ensureReady: vi.fn(async () => true),
+      chat: vi.fn(async () => ({ response: 'Conserve seus dados privados.' })) };
+    mockExtensions.embeddedModels = embedded;
+    const classifyInstruction = vi.fn(async (instruction: string) => { expect(instruction).not.toContain(secret); return 'direct_chat'; }), appendSessionLog = vi.fn();
+    const planWithProvider = vi.fn(async () => 'Conserve seus dados privados.');
+    const sidecar = {
+      status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, classifyInstruction, planWithProvider,
+    };
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog, getSidecar: () => sidecar as any });
+    const previousProvider = settingsCache.provider; settingsCache.provider = 'ollama';
+    try {
+      expect((await handleChatInput(`Minha senha é "${secret}". Como devo protegê-la?`)).success).toBe(true);
+      expect(classifyInstruction.mock.calls[0][0]).toContain('[private-input:v1:');
+      expect(JSON.stringify([classifyInstruction.mock.calls, planWithProvider.mock.calls, appendSessionLog.mock.calls,
+        getBrowserTabs().get(tabId)?.messages])).not.toContain(secret);
+      expect(getBrowserTabs().get(tabId)?.messages.find(message => message.role === 'user')?.text).toContain('[dado privado: senha #1]');
+    } finally { settingsCache.provider = previousProvider; }
+  });
+
+  it('attaches the physical redactor before preparing another chat after a private task ends', async () => {
+    const tabId = createTab('https://example.com'); switchToTab(tabId);
+    const tab = getBrowserTabs().get(tabId)!;
+    const profileId = windowContextRegistry.getContextForSender(tab.view.webContents)?.id ?? 'unresolved';
+    const secret = 'PRIVATE_PREVIOUS_TASK_847293';
+    const inputs = new AgentPrivateInputs({ profileId, tabId, url: tab.url });
+    inputs.watchDestruction(tab.view.webContents, () => inputs.clear());
+    const prepared = inputs.prepare(`senha="${secret}"`);
+    const reference = prepared.instruction.match(/\[private-input:v1:[a-f0-9]{32}\]/)![0];
+    inputs.bindTask('previous-private-task');
+    inputs.resolveCommand({ actionId: 'previous-action', actionType: 'type', targetId: 1, value: reference },
+      { type: 'replaceText', data: { id: 1, text: reference } },
+      { taskId: 'previous-private-task', profileId, tabId, url: tab.url, fieldOrigin: tab.url, destinationOrigin: tab.url, approved: true });
+    inputs.clear();
+    const embedded = { setChatOpen: vi.fn(), pinActiveTask: vi.fn(), unpinActiveTask: vi.fn(), ensureReady: vi.fn(async () => true),
+      chat: vi.fn(async () => ({ response: `A resposta também repete ${secret}` })) };
+    mockExtensions.embeddedModels = embedded;
+    const classifyInstruction = vi.fn(async (instruction: string) => { expect(instruction).not.toContain(secret); return 'direct_chat'; });
+    const appendSessionLog = vi.fn();
+    const planWithProvider = vi.fn(async () => `A resposta também repete ${secret}`);
+    const sidecar = {
+      status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, classifyInstruction, planWithProvider,
+    };
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog, getSidecar: () => sidecar as any });
+    const previousProvider = settingsCache.provider; settingsCache.provider = 'ollama';
+    try {
+      expect((await handleChatInput(`Explique como proteger ${secret}`)).success).toBe(true);
+      expect(classifyInstruction.mock.calls[0][0]).toContain('[redacted]');
+      expect(classifyInstruction.mock.calls[0][0]).not.toContain('[private-input:');
+      expect(JSON.stringify([classifyInstruction.mock.calls, planWithProvider.mock.calls, appendSessionLog.mock.calls, tab.messages])).not.toContain(secret);
+      expect(tab.messages.at(-1)?.text).toContain('[redacted]');
+    } finally { settingsCache.provider = previousProvider; }
+  });
+
+  it('reports provider failure without falling back to an embedded model', async () => {
     const tabId = createTab('https://example.com');
     switchToTab(tabId);
     const embeddedModels = {
@@ -235,10 +718,10 @@ describe('UI Feedback and Agent Controls', () => {
     settingsCache.provider = 'anthropic';
     try {
       const result = await handleChatInput('Oi');
-      expect(result.success).toBe(true);
-      expect(embeddedModels.chat).toHaveBeenCalledWith(expect.objectContaining({ model: 'qwen2.5-0.5b' }));
-      expect(getBrowserTabs().get(tabId)?.messages.at(-1)?.text).toContain('provider anthropic está indisponível');
-      expect(appendSessionLog).toHaveBeenCalledWith(expect.objectContaining({ event: 'provider-fallback-local', provider: 'anthropic', model: 'qwen2.5-0.5b' }));
+      expect(result.success).toBe(false);
+      expect(embeddedModels.ensureReady).not.toHaveBeenCalled();
+      expect(embeddedModels.chat).not.toHaveBeenCalled();
+      expect(appendSessionLog).not.toHaveBeenCalledWith(expect.objectContaining({ event: 'provider-fallback-local' }));
     } finally {
       settingsCache.provider = previousProvider;
     }
@@ -286,7 +769,49 @@ describe('UI Feedback and Agent Controls', () => {
     });
   });
 
-  it('tracks user keyboard and mouse activity while suppressing events during known agent actions', () => {
+  it('binds live input to native activity, document generation and the original action scope', () => {
+    const id=createTab('https://example.com'),tab=getBrowserTabs().get(id)!,c=tab.view.webContents as any;switchToTab(id);const baseline=getTabInteractionSnapshot(id).sequence;
+    const end=beginAgentTabAction(id),g=createAgentInputGuard(c);
+    expect(()=>g.before('Input.insertText',{text:'public'})).not.toThrow();
+    c.emit('before-input-event',{preventDefault:vi.fn()},{type:'keyDown',key:'x'});
+    expect(()=>g.before('Input.insertText',{text:'public'})).toThrow('interrupted');end();
+    const next=beginAgentTabAction(id),fresh=createAgentInputGuard(c);
+    expect(()=>g.before('Input.insertText',{text:'public'})).toThrow('interrupted');
+    expect(()=>fresh.before('Input.insertText',{text:'public'})).not.toThrow();
+    tab.documentGeneration=(tab.documentGeneration??0)+1;
+    expect(()=>fresh.before('Input.insertText',{text:'public'})).toThrow('interrupted');
+    expect(getTabInteractionSnapshot(id).sequence).toBe(baseline+1);next();
+  });
+  it('invalidates input on an external action cancellation without inventing human activity', () => {
+    const id=createTab('https://example.com'),c=getBrowserTabs().get(id)!.view.webContents;let current=true;
+    switchToTab(id);const baseline=getTabInteractionSnapshot(id).sequence;const end=beginAgentTabAction(id,()=>current),g=createAgentInputGuard(c);expect(()=>g.before('Input.insertText',{text:'public'})).not.toThrow();current=false;
+    expect(()=>g.before('Input.insertText',{text:'public'})).toThrow('interrupted');
+    expect(getTabInteractionSnapshot(id).sequence).toBe(baseline);end();
+  });
+  it('retains native keyboard activity while an agent action is in flight, including nested scopes', () => {
+    const id = createTab('https://example.com'); const contents = getBrowserTabs().get(id)!.view.webContents as any;
+    const outer = beginAgentTabAction(id), inner = beginAgentTabAction(id);
+    contents.emit('before-input-event', { preventDefault: vi.fn() }, { type: 'keyDown', key: 'x' });
+    expect(getTabInteractionSnapshot(id)).toMatchObject({ sequence: 1, origin: 'human' });
+    inner(); inner();
+    contents.emit('before-input-event', { preventDefault: vi.fn() }, { type: 'keyDown', key: 'y' });
+    expect(getTabInteractionSnapshot(id)).toMatchObject({ sequence: 2, origin: 'human' });
+    contents.emit('before-input-event', { preventDefault: vi.fn() }, { type: 'keyUp', key: 'y' });
+    expect(getTabInteractionSnapshot(id).sequence).toBe(2);
+    outer();
+  });
+  it('does not treat a held browser-chrome key as page input, but retains a held page key', () => {
+    const id=createTab('https://example.com');
+    const page=getBrowserTabs().get(id)!.view.webContents as any;
+    const chrome=mockMainWindow.webContents as any;
+    chrome.emit('before-input-event',{preventDefault:vi.fn()},{type:'keyDown',code:'Enter',key:'Enter'});
+    expect(getTabInteractionSnapshot(id).isInteracting).toBeUndefined();
+    page.emit('before-input-event',{preventDefault:vi.fn()},{type:'keyDown',code:'KeyA',key:'a'});
+    expect(getTabInteractionSnapshot(id).isInteracting).toBe(true);
+    page.emit('before-input-event',{preventDefault:vi.fn()},{type:'keyUp',code:'KeyA',key:'a'});
+    expect(getTabInteractionSnapshot(id).isInteracting).toBeUndefined();
+  });
+  it('tracks keyboard activity and preserves untagged mouse events during agent actions', () => {
     const tabId = createTab('https://example.com');
     const tab = getBrowserTabs().get(tabId);
     expect(getTabInteractionSnapshot(tabId)).toMatchObject({ sequence: 0, origin: 'unknown' });
@@ -297,9 +822,82 @@ describe('UI Feedback and Agent Controls', () => {
     const endAgentAction = beginAgentTabAction(tabId);
     (tab?.view.webContents as any).emit('before-mouse-event', {}, { type: 'mouseDown' });
     endAgentAction();
-    expect(getTabInteractionSnapshot(tabId)).toMatchObject({ sequence: 1, origin: 'human' });
+    expect(getTabInteractionSnapshot(tabId)).toMatchObject({ sequence: 2, origin: 'unknown' });
 
     (tab?.view.webContents as any).emit('before-mouse-event', {}, { type: 'mouseWheel' });
-    expect(getTabInteractionSnapshot(tabId)).toMatchObject({ sequence: 2, origin: 'human' });
+    expect(getTabInteractionSnapshot(tabId)).toMatchObject({ sequence: 3, origin: 'human' });
+  });
+it('keeps the task target and its input guard current while the user browses another tab',async()=>{
+  const first=createTab('https://example.com'),second=createTab('https://example.org');switchToTab(first);
+  await waitForTabCdpIdle();
+  expect(mockCdpCurrentTabId).toBe(first);
+  expect(pinTabDebugger(first)).toBe(true);
+  const before=getTabInteractionSnapshot(first),end=beginAgentTabAction(first),contents=getBrowserTabs().get(first)!.view.webContents as any;
+  const guard=createAgentInputGuard(contents);switchToTab(second);await waitForTabCdpIdle();
+  expect(mockCdpCurrentTabId).toBe(first);
+  expect(mockCdpAdapter.attachToTab).not.toHaveBeenCalledWith(second,expect.anything());
+  expect(getTabInteractionSnapshot(first).sequence).toBe(before.sequence);
+  expect(()=>guard.before('Input.insertText',{text:'background task input'})).not.toThrow();
+  const otherContents=getBrowserTabs().get(second)!.view.webContents as any;
+  otherContents.emit('before-input-event',{preventDefault:vi.fn()},{type:'keyDown',key:'x',code:'KeyX'});
+  expect(getTabInteractionSnapshot(first).sequence).toBe(before.sequence);
+  (mockMainWindow.webContents as any).emit('before-mouse-event',{}, {type:'mouseDown',button:'left'});
+  expect(getTabInteractionSnapshot(first).sequence).toBe(before.sequence);
+  switchToTab(first);await waitForTabCdpIdle();expect(getTabInteractionSnapshot(first).sequence).toBe(before.sequence);
+  expect(()=>guard.before('Input.insertText',{text:'still current'})).not.toThrow();
+  end();await releaseTabDebugger(first);await waitForTabCdpIdle();
+  expect(mockCdpCurrentTabId).toBe(first);
+});
+
+
+  it.each(['key','mouse'])('keeps a native %s held past the quiet window and timestamps its release',kind=>{
+    vi.useFakeTimers();try{
+      vi.setSystemTime(1000);const id=createTab('https://example.com'),c=getBrowserTabs().get(id)!.view.webContents as any;
+      const event=kind==='key'?'before-input-event':'before-mouse-event',down=kind==='key'?{type:'keyDown',key:'h',code:'KeyH'}:{type:'mouseDown',button:'left',x:2,y:3};
+      c.emit(event,{},down);const sequence=getTabInteractionSnapshot(id).sequence;
+      vi.advanceTimersByTime(2000);expect(getTabInteractionSnapshot(id)).toMatchObject({isInteracting:true,lastAt:1000});
+      c.emit(event,{}, {...down,type:kind==='key'?'keyUp':'mouseUp'});
+      expect(getTabInteractionSnapshot(id).isInteracting).toBeUndefined();expect(getTabInteractionSnapshot(id)).toMatchObject({sequence,lastAt:3000});
+    }finally{vi.useRealTimers();}
+  });
+  it('keeps multiple native keys until each release and treats repeat as one held key',()=>{
+    const id=createTab('https://example.com'),c=getBrowserTabs().get(id)!.view.webContents as any;
+    const emit=(type:string,key:string)=>c.emit('before-input-event',{}, {type,key,code:key});
+    emit('keyDown','H');emit('keyDown','H');emit('keyDown','J');emit('keyUp','H');expect(getTabInteractionSnapshot(id).isInteracting).toBe(true);
+    emit('keyUp','J');expect(getTabInteractionSnapshot(id).isInteracting).toBeUndefined();
+  });
+  it('keeps a page hold on surface blur and retires it as unknown on window blur',()=>{
+    const id=createTab('https://example.com'),c=getBrowserTabs().get(id)!.view.webContents as any;
+    c.emit('before-input-event',{}, {type:'keyDown',key:'h',code:'KeyH'});const before=getTabInteractionSnapshot(id);
+    c.emit('blur');expect(getTabInteractionSnapshot(id)).toMatchObject({sequence:before.sequence+1,origin:'unknown',isInteracting:true});
+    mockMainWindow.emit('blur');expect(getTabInteractionSnapshot(id).isInteracting).toBeUndefined();
+  });
+  it('does not let an expected agent release retire an actual native held button',()=>{
+    const id=createTab('https://example.com'),c=getBrowserTabs().get(id)!.view.webContents as any,end=beginAgentTabAction(id);
+    c.emit('before-mouse-event',{}, {type:'mouseDown',button:'left',x:20,y:30});
+    const done=beginAgentPointerInput(c,'Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',x:20,y:30});
+    c.emit('before-mouse-event',{}, {type:'mouseUp',button:'left',x:20,y:30});expect(getTabInteractionSnapshot(id).isInteracting).toBe(true);done();
+    c.emit('before-mouse-event',{}, {type:'mouseUp',button:'left',x:20,y:30});expect(getTabInteractionSnapshot(id).isInteracting).toBeUndefined();end();
+  });
+  it('handles native blur after the view has retired its webContents getter', () => {
+    const id = createTab('https://example.com'), view = getBrowserTabs().get(id)!.view as any, contents = view.webContents;
+    contents.emit('before-input-event', {}, { type: 'keyDown', code: 'KeyH', key: 'h' });
+    const before = getTabInteractionSnapshot(id);
+    view.webContents = undefined;
+    try {
+      expect(() => contents.emit('blur')).not.toThrow();
+      expect(getTabInteractionSnapshot(id)).toMatchObject({ sequence: before.sequence + 1, origin: 'unknown', isInteracting: true });
+    } finally {
+      view.webContents = contents;
+      contents.emit('before-input-event', {}, { type: 'keyUp', code: 'KeyH', key: 'h' });
+    }
+  });
+  it('fails closed on excessive held keys without exporting their identities',()=>{
+    const id=createTab('https://example.com'),c=getBrowserTabs().get(id)!.view.webContents as any;
+    for(let i=0;i<65;i++)c.emit('before-input-event',{}, {type:'keyDown',key:'h',code:'Fixture'+i});
+    for(let i=0;i<65;i++)c.emit('before-input-event',{}, {type:'keyUp',key:'h',code:'Fixture'+i});
+    const snapshot=getTabInteractionSnapshot(id);expect(snapshot.isInteracting).toBe(true);expect(JSON.stringify(snapshot)).not.toContain('Fixture');
+    c.emit('blur');expect(getTabInteractionSnapshot(id).isInteracting).toBe(true);
+    mockMainWindow.emit('blur');expect(getTabInteractionSnapshot(id).isInteracting).toBeUndefined();
   });
 });

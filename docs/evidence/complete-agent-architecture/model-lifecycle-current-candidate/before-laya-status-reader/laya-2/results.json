@@ -1,0 +1,153 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "actualInstalledLayaOnnx": true,
+  "actualSdkRust": true,
+  "syntheticPublicGolden": true,
+  "realStalledOnnxInjected": false,
+  "directOrtTerminationErrorObservedByThisSdkProbe": false,
+  "cooperativeTerminationCapability": true,
+  "acceptance": "not-attested",
+  "requests": [
+    {
+      "type": "hello"
+    },
+    {
+      "type": "laya_prepare"
+    },
+    {
+      "type": "laya_status"
+    },
+    {
+      "type": "laya_status"
+    },
+    {
+      "type": "laya_status"
+    },
+    {
+      "type": "laya_status"
+    },
+    {
+      "type": "laya_status"
+    },
+    {
+      "type": "laya_status"
+    },
+    {
+      "type": "laya_status"
+    },
+    {
+      "type": "laya_status"
+    },
+    {
+      "type": "laya_status"
+    },
+    {
+      "type": "laya_status"
+    },
+    {
+      "type": "laya_status"
+    },
+    {
+      "type": "laya_decide"
+    },
+    {
+      "type": "laya_decide"
+    },
+    {
+      "type": "cancel",
+      "targetRequestId": "electron-15"
+    },
+    {
+      "type": "laya_status"
+    },
+    {
+      "type": "laya_decide"
+    },
+    {
+      "type": "laya_decide"
+    },
+    {
+      "type": "laya_decide"
+    },
+    {
+      "type": "shutdown"
+    }
+  ],
+  "checks": [
+    "actual-known-golden-before-cancel",
+    "cancelled-wait-returns-without-late-answer",
+    "native-status-remains-usable",
+    "same-resident-service-reused-after-worker-return",
+    "shutdown-retires-active-caller-and-exits-normally"
+  ],
+  "outboundProxyRequests": 0,
+  "frozenSha256": {
+    "src/scripts/verify_laya_cooperative_termination.cjs": "5a9878d9613c883b869fc05533e9c1b6195add3bfd823c1d7a4a7eb8de785772",
+    "target/release/oyvyo-agent": "e73b0c5f057a36c7e3b91c773a22e2faab657f91f5f8b74315dd0c4a95d208c8",
+    "src/core/rust_sidecar_client.ts": "1fef6b80baeab4af0dd09c31b423bda10f8aeb2046ddda21c859b653954e5f2b",
+    "src/ai/rust_laya_client.ts": "baaf6ad4da588113e77cccf1fd7de82d552b901cd3344b51d5e35955178d9f39",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "aad04f1ac89ce2e25992db901e00855e134e0de8faf76ca8a3a5efd568e2626f",
+    "crates/oyvyo-agent-sidecar/src/laya_request.rs": "6ac3e5ebe7baf2efeb37285d60aa000cd3e883669529abd367dfe3db6110d4e2",
+    "dist/core/rust_sidecar_client.js": "017548f7af8d5f7dffb208e85405391ede46f2aa65fa9246c0ae2b7b97a0ab02",
+    "dist/ai/rust_laya_client.js": "13a894f956e83f0ff4e41305884a7799f8b33f51018c73d08069e05cfd13c87c"
+  },
+  "installedBefore": {
+    "artifacts": {
+      "laya.onnx": {
+        "bytes": 3807291,
+        "sha256": "a874eb254b58b0fcb1e7ad56fbb188c29d64e08c9a46b689433e1f52c66dba1e"
+      },
+      "laya.onnx.data": {
+        "bytes": 1685258240,
+        "sha256": "487746363a8da57bcadb4345352997d22a0fb90d70aa22c6856668d023242aba"
+      },
+      "laya_config.json": {
+        "bytes": 369,
+        "sha256": "5049005dc6ae3ca5e82cc7d85c421357d5c543817300c8e8c5281ddbc69bb561"
+      },
+      "tokenizer/tokenizer.json": {
+        "bytes": 3583228,
+        "sha256": "6c8aaa9a542084f2457eab775d4eeb51f92a70c0fd9de28d5edb0ddec3c08d30"
+      },
+      "tokenizer/tokenizer_config.json": {
+        "bytes": 308,
+        "sha256": "50044de60daaa73df97d262e15a40d4faf0160e7d742df64b377877a1320dd12"
+      }
+    },
+    "onnxruntimeSha256": "685d2be5dba1309c89d3a5324b7fd06a5c42f1a61bfea32d14c4cc28d072121d"
+  },
+  "cancelReturnMs": 6,
+  "busyRefusals": 1,
+  "immediateReuseAfterWorkerReturn": false,
+  "shutdownPendingRejected": true,
+  "normalShutdown": true,
+  "installedAfter": {
+    "artifacts": {
+      "laya.onnx": {
+        "bytes": 3807291,
+        "sha256": "a874eb254b58b0fcb1e7ad56fbb188c29d64e08c9a46b689433e1f52c66dba1e"
+      },
+      "laya.onnx.data": {
+        "bytes": 1685258240,
+        "sha256": "487746363a8da57bcadb4345352997d22a0fb90d70aa22c6856668d023242aba"
+      },
+      "laya_config.json": {
+        "bytes": 369,
+        "sha256": "5049005dc6ae3ca5e82cc7d85c421357d5c543817300c8e8c5281ddbc69bb561"
+      },
+      "tokenizer/tokenizer.json": {
+        "bytes": 3583228,
+        "sha256": "6c8aaa9a542084f2457eab775d4eeb51f92a70c0fd9de28d5edb0ddec3c08d30"
+      },
+      "tokenizer/tokenizer_config.json": {
+        "bytes": 308,
+        "sha256": "50044de60daaa73df97d262e15a40d4faf0160e7d742df64b377877a1320dd12"
+      }
+    },
+    "onnxruntimeSha256": "685d2be5dba1309c89d3a5324b7fd06a5c42f1a61bfea32d14c4cc28d072121d"
+  },
+  "modelDownloadRequests": 0,
+  "sidecarStopped": true,
+  "temporaryDataRemoved": true
+}

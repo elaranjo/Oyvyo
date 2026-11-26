@@ -81,6 +81,7 @@ describe('VisualPerceptionLayer Fixture & Grounding Tests', () => {
       }),
     } as unknown as BrowserManager;
 
+    fakeBrowserManager.evaluateAgent = fakeBrowserManager.evaluate.bind(fakeBrowserManager);
     const layer = new VisualPerceptionLayer(fakeBrowserManager);
     const marks = await layer.markInteractiveElements();
 

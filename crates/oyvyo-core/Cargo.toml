@@ -6,6 +6,9 @@ edition = "2021"
 [dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
-rusqlite = { version = "0.40.2", features = ["bundled"] }
+rusqlite = { version = "0.40.2", features = ["backup", "bundled"] }
+sha2 = "0.10.9"
 regex = "1.13.1"
 thiserror = "2.0.21"
+url = "=2.5.8"
+percent-encoding = "=2.3.2"

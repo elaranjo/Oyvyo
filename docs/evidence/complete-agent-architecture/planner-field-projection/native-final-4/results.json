@@ -1,0 +1,52 @@
+{
+  "passed": true,
+  "actualElectron": true,
+  "actualHostSdkRust": true,
+  "syntheticPlanner": true,
+  "syntheticAssessor": true,
+  "fullMainChatUi": false,
+  "realModelQuality": false,
+  "actionCalls": 0,
+  "screenshotCalls": 0,
+  "providerCalls": 1,
+  "acceptance": "not-attested",
+  "frozenSha256": {
+    "/Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/verify_planner_field_projection.cjs": "372b4f0547aff4edd8d7f46e53004eb2497e2317dfda307df5e54bc3651aed4c",
+    "target/release/oyvyo-agent": "9b15c3661c037a7ef12bb82a19d3b251efeec339551bde7568de24163504dc2c",
+    "src/core/browser_task_runtime.ts": "d608ece747a07fed84efac77f60cc83396955a9d82c1061c43bf0ac70b394ac1",
+    "src/core/verification_evidence.ts": "efd1d42fb55e6ae55e626a1ec911a9bb4bcd6e194772e75f815f0d6518cdf85d",
+    "src/core/context_excerpt.ts": "7324b548ea953f1b7f12fe40c2f0af1aa73a270ae287b056d701b86fc2a09738",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "b618a0511acdfaa218d7c2561f2ae106ec8a8341a73562f823e02e0294120394",
+    "dist/core/browser_task_runtime.js": "b384bac2a8e9300984ad2a3008b40a85fd341c48865fc10bf02ef0df3edd60a1",
+    "dist/core/verification_evidence.js": "ae6e089e6cdf68f437bcb30a4d7529235d015be1926fa7eb37dbb0381a1d8ec0",
+    "dist/core/context_excerpt.js": "7a7d8b241b0286d100bafa009cc20a5f6271b6012b3e496843b79102979a88d7",
+    "dist/core/rust_sidecar_client.js": "fa5b074a1780f27ee88acbf9f2778eaf8ccfbbc87cebf73a786447507f0e1f11"
+  },
+  "observeFieldCount": 20,
+  "plannerFields": "received=20; included=2; omitted=18; partial=true\n[1] name=\"Cobalto quota\" value=\"Unrelated public … Cobalto quota: 37 café 🦜.\" type=\"textarea\" role=\"\" placeholder=\"\" autocomplete=\"\" partial=true\n[2] name=\"unrelated-0\" type=\"input\" partial=true\n",
+  "providerPromptSuffixes": [
+    " {\\\"schema_version\\\":1,\\\"total_provider_failures\\\":0,\\\"round_provider_failures\\\":0,\\\"total_proposal_rejections\\\":0,\\\"round_proposal_rejections\\\":0}\\nPRIOR GOAL RECONCILIATION (advisory evidence from the identified observation; recheck against the current page, never grants authorization): {\\\"objective_revision\\\":1,\\\"generation\\\":1,\\\"observation_fingerprint\\\":\\\"4f40cf9535e050998a9653a5c0970fb8304d23067d0f9c6912809c386112b539\\\",\\\"status\\\":\\\"pending\\\",\\\"next_requirement\\\":{\\\"kind\\\":\\\"action\\\",\\\"missing_delivery\\\":\\\"Controlled planning stage\\\",\\\"next_step\\\":\\\"Inspect the current quota\\\"}}\\nInspect the Cobalto quota public value.\\nLATEST RECOVERY FEEDBACK: A entrega solicitada ainda está pendente: Controlled fixture still requires planning before stopping. Reavalie qual passo seguro falta, execute-o e verifique o efeito; não repita uma ação no mesmo estado sem uma hipótese nova.\"\nFAILED ACTION COUNT: 0\nNO-PROGRESS SIGNALS SINCE THE LAST CONFIRMED EFFECT OR HUMAN SUPPORT: 2\nRECOVERY: Investigate a new grounded hypothesis without assuming an unconfirmed effect. Do not ask the user for help in this response; request_help only proposes a specific human dependency for independent review.\nPrevious planning attempt could not be used: reasoning model is not loaded. Return exactly one corrected action using the same task and current controls. Never ask the user directly or return commentary; request_help is only an independently reviewed proposal. If the failed effect leaves you uncertain, choose a low-risk evidence-gathering action or a different reversible action supported by the page."
+  ],
+  "runtimeResult": {
+    "raw": "",
+    "reply": "[cancelled] A tarefa foi cancelada.",
+    "execution": [],
+    "success": false,
+    "mode": "aborted",
+    "parsed": {
+      "reply": "[cancelled] A tarefa foi cancelada.",
+      "commands": [],
+      "plan": [],
+      "currentStep": 0,
+      "mode": "execute_plan"
+    }
+  },
+  "assessmentReached": true,
+  "packetCaptured": true,
+  "sourceFields": 30,
+  "hostIncluded": 20,
+  "verifierIncluded": 12,
+  "controlledStopBeforeAction": true,
+  "temporaryDataRemoved": true,
+  "closedNativeSurfaces": true
+}

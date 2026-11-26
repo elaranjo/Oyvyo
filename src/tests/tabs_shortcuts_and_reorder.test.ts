@@ -58,7 +58,7 @@ const {
       decryptStringAsync: vi.fn(async () => ({ result: 'cipher', shouldReEncrypt: false })),
       setUsePlainTextEncryption: vi.fn(),
     },
-    mockWebContentsViewCtor: vi.fn(function MockWebContentsView() { return createMockWebContentsView(); }),
+    mockWebContentsViewCtor: vi.fn(function MockWebContentsView(options: any) { void options; return createMockWebContentsView(); }),
   };
 });
 
@@ -119,6 +119,15 @@ describe('tabs reordering and shortcuts', () => {
       partition: 'persist:profile-a',
     } as any)).toThrow(/registered browser-session factory/);
     expect(mockWebContentsViewCtor).not.toHaveBeenCalled();
+  });
+
+  it('loads the origin-guarded New Tab preload into browser tabs', () => {
+    createTab('oyvyo://newtab/');
+    const options = mockWebContentsViewCtor.mock.calls.at(-1)?.[0] as any;
+    expect(options.webPreferences.preload).toMatch(/newtab[\\/]newtab_preload\.js$/);
+    expect(options.webPreferences.contextIsolation).toBe(true);
+    expect(options.webPreferences.nodeIntegration).toBe(false);
+    expect(options.webPreferences.sandbox).toBe(true);
   });
 
   it('resolves permission-prompt owners without falling back to another window', () => {

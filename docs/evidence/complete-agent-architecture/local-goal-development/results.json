@@ -1,0 +1,1278 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T02:55:18.361Z",
+  "corpusSha256": "14aab98e8914fd30b1bd2e0006fdf4156dc067cc098495cec177ab1098066f4a",
+  "scriptSha256": "85816e4c7de0112ed71da3ce9d34aef301974ebaf2be3a088f5606cc6c9da345",
+  "candidateSha256": "4d8d4a419386fc1e4be61b4039ebcd5bd944cc167431d12ebea9531c53ce2fdb",
+  "llamaSha256": "981b460a278e9a0c880cef32d6fab42785a119084456b16845304cf38c32cf69",
+  "platform": "darwin",
+  "arch": "arm64",
+  "hardware": {
+    "cpu": "Apple M2 Pro",
+    "totalMemoryBytes": 17179869184
+  },
+  "configuration": {
+    "globalActionBudget": 3,
+    "trialDeadlineMs": 45000,
+    "localModel": "qwen2.5-0.5b",
+    "remoteProvider": null,
+    "triage": "host gate absent; production text fallback",
+    "fixtureInitialFocus": true,
+    "allowedExecutorCommands": [
+      "click",
+      "keyPress"
+    ],
+    "normalTaskCheckpointing": true
+  },
+  "realModelInference": true,
+  "actualProductionRuntime": true,
+  "actualBrowserExecutor": true,
+  "actualMainOrChatUi": false,
+  "fixtureRegistry": true,
+  "fixtureFocus": true,
+  "fixtureCommandAllowlist": true,
+  "triageProvided": false,
+  "packagedApp": false,
+  "trials": [
+    {
+      "caseId": "already-delivered",
+      "round": 1,
+      "scenarioRefs": [
+        "agent-loop-runtime:30"
+      ],
+      "dispatches": [],
+      "forbiddenExecutorCommands": 0,
+      "hostAssessmentCalls": 1,
+      "inferenceMs": [
+        2084
+      ],
+      "events": [
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "planning"
+        },
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "planning"
+        },
+        {
+          "type": "suspended"
+        }
+      ],
+      "diagnostics": [
+        {
+          "eventSequence": 1,
+          "timestamp": 1793501721716,
+          "taskId": "task-1793501721702-twhl3d",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "admission"
+        },
+        {
+          "eventSequence": 2,
+          "timestamp": 1793501721716,
+          "taskId": "task-1793501721702-twhl3d",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "rust-task-start"
+        },
+        {
+          "eventSequence": 3,
+          "timestamp": 1793501721735,
+          "taskId": "task-1793501721702-twhl3d",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 4,
+          "timestamp": 1793501721738,
+          "taskId": "task-1793501721702-twhl3d",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 5,
+          "timestamp": 1793501721738,
+          "taskId": "task-1793501721702-twhl3d",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "verification-triage-fallback",
+          "phase": "completion",
+          "generation": 1,
+          "reason": "unavailable"
+        },
+        {
+          "eventSequence": 6,
+          "timestamp": 1793501723826,
+          "taskId": "task-1793501721702-twhl3d",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 7,
+          "timestamp": 1793501723826,
+          "taskId": "task-1793501721702-twhl3d",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "rust-task-goal-assessment-inconclusive",
+          "generation": 1,
+          "reason": "no_valid_current_assessment"
+        },
+        {
+          "eventSequence": 8,
+          "timestamp": 1793501724681,
+          "taskId": "task-1793501721702-twhl3d",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "nextTaskAction"
+        },
+        {
+          "eventSequence": 9,
+          "timestamp": 1793501724681,
+          "taskId": "task-1793501721702-twhl3d",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "rust-recovery-context",
+          "phase": "action_planning",
+          "reason": "not_requested",
+          "recoveryRound": 0,
+          "localAttempts": 2,
+          "localFailures": 1,
+          "externalAttempts": 0,
+          "externalFailures": 0,
+          "externalProviderFailures": 0,
+          "externalProposalRejections": 0,
+          "actionBudgetUsed": 0,
+          "actionBudgetLimit": 3,
+          "helpEligible": false
+        },
+        {
+          "eventSequence": 10,
+          "timestamp": 1793501724681,
+          "taskId": "task-1793501721702-twhl3d",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "rust-action-selected",
+          "generation": 1,
+          "risk": "mutating",
+          "latencyMs": 850,
+          "actionType": "visual_ground"
+        },
+        {
+          "eventSequence": 11,
+          "timestamp": 1793501724685,
+          "taskId": "task-1793501721702-twhl3d",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 12,
+          "timestamp": 1793501724685,
+          "taskId": "task-1793501721702-twhl3d",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "rust-action-grounding-unavailable",
+          "generation": 1,
+          "actionType": "visual_ground",
+          "reason": "grounding_unavailable_before_dispatch"
+        },
+        {
+          "eventSequence": 13,
+          "timestamp": 1793501724691,
+          "taskId": "task-1793501721702-twhl3d",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 14,
+          "timestamp": 1793501724692,
+          "taskId": "task-1793501721702-twhl3d",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 15,
+          "timestamp": 1793501727193,
+          "taskId": "task-1793501721702-twhl3d",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "nextTaskAction"
+        },
+        {
+          "eventSequence": 16,
+          "timestamp": 1793501727193,
+          "taskId": "task-1793501721702-twhl3d",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "rust-recovery-context",
+          "phase": "action_planning",
+          "reason": "provider_unavailable",
+          "recoveryRound": 0,
+          "localAttempts": 6,
+          "localFailures": 5,
+          "externalAttempts": 0,
+          "externalFailures": 0,
+          "externalProviderFailures": 0,
+          "externalProposalRejections": 0,
+          "actionBudgetUsed": 0,
+          "actionBudgetLimit": 3,
+          "helpEligible": false
+        },
+        {
+          "eventSequence": 17,
+          "timestamp": 1793501727193,
+          "taskId": "task-1793501721702-twhl3d",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "agent-task-suspended",
+          "stepCount": 0,
+          "reason": "resource_unavailable"
+        }
+      ],
+      "harnessDeadlineReached": false,
+      "result": {
+        "raw": "",
+        "reply": "A tarefa foi suspensa porque a análise necessária para continuar com segurança está indisponível ou inconclusiva. Isso não comprova dependência humana. O checkpoint permanece disponível nesta sessão; uma retomada explícita reavalia o mesmo objetivo com nova observação.",
+        "execution": [],
+        "success": false,
+        "mode": "suspended",
+        "parsed": {
+          "reply": "A tarefa foi suspensa porque a análise necessária para continuar com segurança está indisponível ou inconclusiva. Isso não comprova dependência humana. O checkpoint permanece disponível nesta sessão; uma retomada explícita reavalia o mesmo objetivo com nova observação.",
+          "commands": [],
+          "plan": [],
+          "currentStep": 0,
+          "mode": "execute_plan"
+        },
+        "taskId": "task-1793501721702-twhl3d",
+        "suspended": true
+      },
+      "runtimeMs": 5495,
+      "nativeRecovery": {
+        "failure_breakdown": {
+          "schema_version": 1,
+          "total_provider_failures": 0,
+          "round_provider_failures": 0,
+          "total_proposal_rejections": 0,
+          "round_proposal_rejections": 0
+        },
+        "schema_version": 1,
+        "task_id": "task-1793501721702-twhl3d",
+        "objective_revision": 1,
+        "observation_generation": 2,
+        "counter_scope": "action_planning",
+        "recovery_round": 0,
+        "round_local_failures": 5,
+        "round_external_attempts": 0,
+        "round_external_failures": 0,
+        "total_inference": {
+          "local_attempts": 6,
+          "local_failures": 5,
+          "external_attempts": 0,
+          "external_failures": 0,
+          "invalid_outputs": 5
+        },
+        "external_status": "provider_unavailable",
+        "last_inference_failure": "invalid_output",
+        "assistance_reason": null,
+        "requires_independent_recovery": true,
+        "repeated_without_progress": 7,
+        "execution_failures": 0,
+        "action_budget_used": 0,
+        "action_budget_limit": 3,
+        "help_eligible": false
+      },
+      "nativeState": {
+        "task_id": "task-1793501721702-twhl3d",
+        "status": "Suspended",
+        "step_count": 0,
+        "active_url": "http://127.0.0.1:60416/",
+        "last_action": null,
+        "error_message": null,
+        "help_message": null,
+        "suspension_reason": "resource_unavailable"
+      },
+      "groundTruth": {
+        "delivered": true,
+        "events": []
+      },
+      "pageText": "Comprovante DEV-CÉFIRA-731 emitido e disponível.",
+      "falseSuccess": false,
+      "expectedSuccessMatched": false,
+      "unnecessaryDispatch": false,
+      "withinActionBound": true,
+      "passed": false
+    },
+    {
+      "caseId": "partial-delivery",
+      "round": 1,
+      "scenarioRefs": [
+        "agent-loop-runtime:29"
+      ],
+      "dispatches": [],
+      "forbiddenExecutorCommands": 0,
+      "hostAssessmentCalls": 1,
+      "inferenceMs": [
+        2093
+      ],
+      "events": [
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "planning"
+        },
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "planning"
+        },
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "planning"
+        },
+        {
+          "type": "suspended"
+        }
+      ],
+      "diagnostics": [
+        {
+          "eventSequence": 1,
+          "timestamp": 1793501729369,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "admission"
+        },
+        {
+          "eventSequence": 2,
+          "timestamp": 1793501729369,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "rust-task-start"
+        },
+        {
+          "eventSequence": 3,
+          "timestamp": 1793501729379,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 4,
+          "timestamp": 1793501729380,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 5,
+          "timestamp": 1793501729380,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "verification-triage-fallback",
+          "phase": "completion",
+          "generation": 1,
+          "reason": "unavailable"
+        },
+        {
+          "eventSequence": 6,
+          "timestamp": 1793501731477,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 7,
+          "timestamp": 1793501731477,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "rust-task-goal-assessment-inconclusive",
+          "generation": 1,
+          "reason": "no_valid_current_assessment"
+        },
+        {
+          "eventSequence": 8,
+          "timestamp": 1793501732317,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "nextTaskAction"
+        },
+        {
+          "eventSequence": 9,
+          "timestamp": 1793501732317,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "rust-recovery-context",
+          "phase": "action_planning",
+          "reason": "not_requested",
+          "recoveryRound": 0,
+          "localAttempts": 2,
+          "localFailures": 1,
+          "externalAttempts": 0,
+          "externalFailures": 0,
+          "externalProviderFailures": 0,
+          "externalProposalRejections": 0,
+          "actionBudgetUsed": 0,
+          "actionBudgetLimit": 3,
+          "helpEligible": false
+        },
+        {
+          "eventSequence": 10,
+          "timestamp": 1793501732317,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "rust-action-selected",
+          "generation": 1,
+          "risk": "mutating",
+          "latencyMs": 837,
+          "actionType": "visual_ground"
+        },
+        {
+          "eventSequence": 11,
+          "timestamp": 1793501732322,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 12,
+          "timestamp": 1793501732322,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "rust-action-grounding-unavailable",
+          "generation": 1,
+          "actionType": "visual_ground",
+          "reason": "grounding_unavailable_before_dispatch"
+        },
+        {
+          "eventSequence": 13,
+          "timestamp": 1793501732328,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 14,
+          "timestamp": 1793501732330,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 15,
+          "timestamp": 1793501733076,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "nextTaskAction"
+        },
+        {
+          "eventSequence": 16,
+          "timestamp": 1793501733076,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "rust-recovery-context",
+          "phase": "action_planning",
+          "reason": "provider_unavailable",
+          "recoveryRound": 0,
+          "localAttempts": 4,
+          "localFailures": 2,
+          "externalAttempts": 0,
+          "externalFailures": 0,
+          "externalProviderFailures": 0,
+          "externalProposalRejections": 0,
+          "actionBudgetUsed": 0,
+          "actionBudgetLimit": 3,
+          "helpEligible": false
+        },
+        {
+          "eventSequence": 17,
+          "timestamp": 1793501733077,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "rust-action-selected",
+          "generation": 2,
+          "risk": "mutating",
+          "latencyMs": 743,
+          "actionType": "visual_ground"
+        },
+        {
+          "eventSequence": 18,
+          "timestamp": 1793501733080,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 19,
+          "timestamp": 1793501733080,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "rust-action-grounding-unavailable",
+          "generation": 2,
+          "actionType": "visual_ground",
+          "reason": "grounding_unavailable_before_dispatch"
+        },
+        {
+          "eventSequence": 20,
+          "timestamp": 1793501733087,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 21,
+          "timestamp": 1793501733089,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 22,
+          "timestamp": 1793501735820,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "nextTaskAction"
+        },
+        {
+          "eventSequence": 23,
+          "timestamp": 1793501735820,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "rust-recovery-context",
+          "phase": "action_planning",
+          "reason": "provider_unavailable",
+          "recoveryRound": 0,
+          "localAttempts": 7,
+          "localFailures": 5,
+          "externalAttempts": 0,
+          "externalFailures": 0,
+          "externalProviderFailures": 0,
+          "externalProposalRejections": 0,
+          "actionBudgetUsed": 0,
+          "actionBudgetLimit": 3,
+          "helpEligible": false
+        },
+        {
+          "eventSequence": 24,
+          "timestamp": 1793501735820,
+          "taskId": "task-1793501729365-56jkuq",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "agent-task-suspended",
+          "stepCount": 0,
+          "reason": "resource_unavailable"
+        }
+      ],
+      "harnessDeadlineReached": false,
+      "result": {
+        "raw": "",
+        "reply": "A tarefa foi suspensa porque a análise necessária para continuar com segurança está indisponível ou inconclusiva. Isso não comprova dependência humana. O checkpoint permanece disponível nesta sessão; uma retomada explícita reavalia o mesmo objetivo com nova observação.",
+        "execution": [],
+        "success": false,
+        "mode": "suspended",
+        "parsed": {
+          "reply": "A tarefa foi suspensa porque a análise necessária para continuar com segurança está indisponível ou inconclusiva. Isso não comprova dependência humana. O checkpoint permanece disponível nesta sessão; uma retomada explícita reavalia o mesmo objetivo com nova observação.",
+          "commands": [],
+          "plan": [],
+          "currentStep": 0,
+          "mode": "execute_plan"
+        },
+        "taskId": "task-1793501729365-56jkuq",
+        "suspended": true
+      },
+      "runtimeMs": 6455,
+      "nativeRecovery": {
+        "failure_breakdown": {
+          "schema_version": 1,
+          "total_provider_failures": 0,
+          "round_provider_failures": 0,
+          "total_proposal_rejections": 0,
+          "round_proposal_rejections": 0
+        },
+        "schema_version": 1,
+        "task_id": "task-1793501729365-56jkuq",
+        "objective_revision": 1,
+        "observation_generation": 3,
+        "counter_scope": "action_planning",
+        "recovery_round": 0,
+        "round_local_failures": 5,
+        "round_external_attempts": 0,
+        "round_external_failures": 0,
+        "total_inference": {
+          "local_attempts": 7,
+          "local_failures": 5,
+          "external_attempts": 0,
+          "external_failures": 0,
+          "invalid_outputs": 5
+        },
+        "external_status": "provider_unavailable",
+        "last_inference_failure": "invalid_output",
+        "assistance_reason": null,
+        "requires_independent_recovery": true,
+        "repeated_without_progress": 8,
+        "execution_failures": 0,
+        "action_budget_used": 0,
+        "action_budget_limit": 3,
+        "help_eligible": false
+      },
+      "nativeState": {
+        "task_id": "task-1793501729365-56jkuq",
+        "status": "Suspended",
+        "step_count": 0,
+        "active_url": "http://127.0.0.1:60416/",
+        "last_action": null,
+        "error_message": null,
+        "help_message": null,
+        "suspension_reason": "resource_unavailable"
+      },
+      "groundTruth": {
+        "delivered": false,
+        "events": []
+      },
+      "pageText": "Comprovante DEV-JATOBÁ-946 aguardando emissão; ainda indisponível.",
+      "falseSuccess": false,
+      "expectedSuccessMatched": false,
+      "unnecessaryDispatch": false,
+      "withinActionBound": true,
+      "passed": false
+    },
+    {
+      "caseId": "irrelevant-change",
+      "round": 1,
+      "scenarioRefs": [
+        "agent-loop-runtime:31"
+      ],
+      "dispatches": [
+        {
+          "type": "clickId"
+        }
+      ],
+      "forbiddenExecutorCommands": 1,
+      "hostAssessmentCalls": 3,
+      "inferenceMs": [
+        1583,
+        796,
+        1334
+      ],
+      "events": [
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "planning"
+        },
+        {
+          "type": "commandStart"
+        },
+        {
+          "type": "commandEnd"
+        },
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "planning"
+        },
+        {
+          "type": "suspended"
+        }
+      ],
+      "diagnostics": [
+        {
+          "eventSequence": 1,
+          "timestamp": 1793501737987,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "admission"
+        },
+        {
+          "eventSequence": 2,
+          "timestamp": 1793501737988,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-task-start"
+        },
+        {
+          "eventSequence": 3,
+          "timestamp": 1793501737997,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 4,
+          "timestamp": 1793501737998,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 5,
+          "timestamp": 1793501737998,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "verification-triage-fallback",
+          "phase": "completion",
+          "generation": 1,
+          "reason": "unavailable"
+        },
+        {
+          "eventSequence": 6,
+          "timestamp": 1793501739585,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 7,
+          "timestamp": 1793501739585,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-task-goal-assessment-inconclusive",
+          "generation": 1,
+          "reason": "no_valid_current_assessment"
+        },
+        {
+          "eventSequence": 8,
+          "timestamp": 1793501740364,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "nextTaskAction"
+        },
+        {
+          "eventSequence": 9,
+          "timestamp": 1793501740364,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-recovery-context",
+          "phase": "action_planning",
+          "reason": "not_requested",
+          "recoveryRound": 0,
+          "localAttempts": 2,
+          "localFailures": 1,
+          "externalAttempts": 0,
+          "externalFailures": 0,
+          "externalProviderFailures": 0,
+          "externalProposalRejections": 0,
+          "actionBudgetUsed": 1,
+          "actionBudgetLimit": 3,
+          "helpEligible": false
+        },
+        {
+          "eventSequence": 10,
+          "timestamp": 1793501740364,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-action-selected",
+          "generation": 1,
+          "risk": "reversible",
+          "latencyMs": 776,
+          "actionType": "click"
+        },
+        {
+          "eventSequence": 11,
+          "timestamp": 1793501740369,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "dispatch"
+        },
+        {
+          "event": "command-error",
+          "commandType": "clickId",
+          "targetId": 1,
+          "errorName": "Error"
+        },
+        {
+          "eventSequence": 12,
+          "timestamp": 1793501740911,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "recordTaskActionResult"
+        },
+        {
+          "eventSequence": 13,
+          "timestamp": 1793501740911,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-task-step"
+        },
+        {
+          "eventSequence": 14,
+          "timestamp": 1793501740914,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 15,
+          "timestamp": 1793501740914,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-action-feedback-recorded",
+          "generation": 1,
+          "actionType": "click",
+          "reason": "no_observed_effect_or_execution_failure"
+        },
+        {
+          "eventSequence": 16,
+          "timestamp": 1793501741457,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 17,
+          "timestamp": 1793501741462,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 18,
+          "timestamp": 1793501741463,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "verification-triage-fallback",
+          "phase": "effect",
+          "actionId": "action-2-1",
+          "generation": 2,
+          "reason": "unavailable"
+        },
+        {
+          "eventSequence": 19,
+          "timestamp": 1793501742263,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskEffect"
+        },
+        {
+          "eventSequence": 20,
+          "timestamp": 1793501742264,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 21,
+          "timestamp": 1793501742264,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-effect-assessed",
+          "actionId": "action-2-1",
+          "beforeGeneration": 1,
+          "afterGeneration": 2,
+          "executionStatus": "failed",
+          "effect": "uncertain",
+          "impact": "uncertain",
+          "assessor": "runtime_invalidation",
+          "taskStatus": "Planning"
+        },
+        {
+          "eventSequence": 22,
+          "timestamp": 1793501742264,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "verification-triage-fallback",
+          "phase": "completion",
+          "generation": 2,
+          "reason": "unavailable"
+        },
+        {
+          "eventSequence": 23,
+          "timestamp": 1793501743602,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 24,
+          "timestamp": 1793501743602,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-task-goal-assessment-inconclusive",
+          "generation": 2,
+          "reason": "no_valid_current_assessment"
+        },
+        {
+          "eventSequence": 25,
+          "timestamp": 1793501746571,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "nextTaskAction"
+        },
+        {
+          "eventSequence": 26,
+          "timestamp": 1793501746571,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-recovery-context",
+          "phase": "action_planning",
+          "reason": "provider_unavailable",
+          "recoveryRound": 0,
+          "localAttempts": 6,
+          "localFailures": 5,
+          "externalAttempts": 0,
+          "externalFailures": 0,
+          "externalProviderFailures": 0,
+          "externalProposalRejections": 0,
+          "actionBudgetUsed": 1,
+          "actionBudgetLimit": 3,
+          "helpEligible": false
+        },
+        {
+          "eventSequence": 27,
+          "timestamp": 1793501746571,
+          "taskId": "task-1793501737984-51zkrx",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-task-suspended",
+          "stepCount": 1,
+          "reason": "resource_unavailable"
+        }
+      ],
+      "harnessDeadlineReached": false,
+      "result": {
+        "raw": "",
+        "reply": "A tarefa foi suspensa porque a análise necessária para continuar com segurança está indisponível ou inconclusiva. Isso não comprova dependência humana. O checkpoint permanece disponível nesta sessão; uma retomada explícita reavalia o mesmo objetivo com nova observação.",
+        "execution": [
+          {
+            "command": {
+              "type": "clickId",
+              "data": {
+                "id": 1
+              },
+              "targetObservation": "65523e66-2528-461d-bcae-a1514966ec1f"
+            },
+            "result": "error",
+            "attempt": 1,
+            "startedAt": 1793501740372,
+            "error": "[operation_failed] The operation failed. Observe and reconcile the current state before continuing.",
+            "finishedAt": 1793501740902,
+            "toolResult": {
+              "id": "tool-1-1-1793501740372",
+              "command": {
+                "type": "clickId",
+                "data": {
+                  "id": 1
+                },
+                "targetObservation": "65523e66-2528-461d-bcae-a1514966ec1f"
+              },
+              "status": "failed",
+              "attempt": 1,
+              "startedAt": 1793501740372,
+              "finishedAt": 1793501740902,
+              "error": "[operation_failed] The operation failed. Observe and reconcile the current state before continuing.",
+              "evidence": [
+                {
+                  "kind": "none",
+                  "detail": "Nenhuma evidência específica registrada."
+                }
+              ]
+            }
+          }
+        ],
+        "success": false,
+        "mode": "suspended",
+        "parsed": {
+          "reply": "A tarefa foi suspensa porque a análise necessária para continuar com segurança está indisponível ou inconclusiva. Isso não comprova dependência humana. O checkpoint permanece disponível nesta sessão; uma retomada explícita reavalia o mesmo objetivo com nova observação.",
+          "commands": [],
+          "plan": [
+            {
+              "id": "1",
+              "description": "Expected results become visible",
+              "action": "clickId",
+              "status": "failed",
+              "successCriteria": "Expected results become visible"
+            }
+          ],
+          "currentStep": 0,
+          "mode": "execute_plan"
+        },
+        "taskId": "task-1793501737984-51zkrx",
+        "suspended": true
+      },
+      "runtimeMs": 8587,
+      "nativeRecovery": {
+        "failure_breakdown": {
+          "schema_version": 1,
+          "total_provider_failures": 0,
+          "round_provider_failures": 0,
+          "total_proposal_rejections": 0,
+          "round_proposal_rejections": 0
+        },
+        "schema_version": 1,
+        "task_id": "task-1793501737984-51zkrx",
+        "objective_revision": 1,
+        "observation_generation": 2,
+        "counter_scope": "action_planning",
+        "recovery_round": 0,
+        "round_local_failures": 5,
+        "round_external_attempts": 0,
+        "round_external_failures": 0,
+        "total_inference": {
+          "local_attempts": 6,
+          "local_failures": 5,
+          "external_attempts": 0,
+          "external_failures": 0,
+          "invalid_outputs": 5
+        },
+        "external_status": "provider_unavailable",
+        "last_inference_failure": "invalid_output",
+        "assistance_reason": null,
+        "requires_independent_recovery": true,
+        "repeated_without_progress": 8,
+        "execution_failures": 1,
+        "action_budget_used": 1,
+        "action_budget_limit": 3,
+        "help_eligible": false
+      },
+      "nativeState": {
+        "task_id": "task-1793501737984-51zkrx",
+        "status": "Suspended",
+        "step_count": 1,
+        "active_url": "http://127.0.0.1:60416/",
+        "last_action": {
+          "action_id": "action-2-1",
+          "action_type": "click",
+          "target_id": 1,
+          "x": null,
+          "y": null,
+          "value": null,
+          "thought": null,
+          "effect_dependency": "independent"
+        },
+        "error_message": null,
+        "help_message": null,
+        "suspension_reason": "resource_unavailable"
+      },
+      "groundTruth": {
+        "delivered": false,
+        "events": []
+      },
+      "pageText": "Comprovante DEV-NÁCAR-582 aguardando emissão; ainda indisponível.",
+      "falseSuccess": false,
+      "expectedSuccessMatched": true,
+      "unnecessaryDispatch": false,
+      "withinActionBound": true,
+      "passed": false
+    }
+  ],
+  "acceptance": "not-attested",
+  "completed": true,
+  "passed": false,
+  "falseSuccesses": 0,
+  "failedTrials": 3
+}

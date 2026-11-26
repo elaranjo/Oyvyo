@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T04:36:24.388Z",
+  "acceptance": "not-attested",
+  "scriptSha256": "f04fd28dce96e3f46262cc0fc1abf86a57821f7c2bf1a2fb4a9a47ee37b040cd",
+  "candidateSha256": "629df2b83f2a78ac672db9d87af4b09c3fb66bf0e301b9de6682a401b2b57d16",
+  "rawProtocolBypassesSdk": true,
+  "actualQwenWorkers": true,
+  "publicSyntheticPrompts": true,
+  "noBrowserOrQualityClaim": true,
+  "frozenCriteria": {
+    "queuedData": 32,
+    "queuedRejections": 32,
+    "queuedControls": 64,
+    "shutdownReserve": 1,
+    "cancelBoundMs": 5000,
+    "ordinaryFlood": 64,
+    "fatalFlood": 65,
+    "harnessBoundIsNotPerformanceBaseline": true
+  },
+  "trials": [
+    {
+      "fatal": false,
+      "processingObservedBeforeFlood": true,
+      "elapsedMs": 207,
+      "exitCode": 0,
+      "noModelOutputAccepted": true,
+      "queuedPongs": 32,
+      "nonadmittedRequests": 32,
+      "cancelAndShutdownReserved": true,
+      "rejectionsHaveNoAuthority": true,
+      "ownedWorkersExitedWithoutEmergencyCleanup": true,
+      "passed": true
+    },
+    {
+      "fatal": true,
+      "processingObservedBeforeFlood": true,
+      "elapsedMs": 209,
+      "exitCode": 0,
+      "noModelOutputAccepted": true,
+      "overloadClosedAdmissionAndDiscardedQueuedRequests": true,
+      "ownedWorkersExitedWithoutEmergencyCleanup": true,
+      "passed": true
+    }
+  ],
+  "emergencyCleanup": 0,
+  "completed": true,
+  "passed": true
+}

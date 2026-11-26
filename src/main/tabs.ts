@@ -1,5 +1,13 @@
+import type { HumanActivitySnapshot } from '../core/human_quiet';
+import path from 'node:path';
+import { WindowInputActivity } from './window_input_activity';
+import { beginAgentInputFence } from '../core/agent_input_fence';
+import { consumeAgentPointerInput, hasAgentPointerInput, clearAgentPointerInput } from '../core/agent_pointer_input';
+import type { TerminalWindowCloseReceipt } from '../core/rust_sidecar_client';
+import { terminalWindowCloseDigest, isTerminalWindowCloseEvidence, type TerminalWindowCloseEvidence } from '../tools/terminal_window_close';
+import { isBrowserToolDispatchReceipt, isBrowserTabTransitionReceipt, isBrowserToolScope, browserToolCommandDigest, type BrowserToolScope, type BrowserToolDispatchReceipt } from '../tools/browser_task_contracts';
 import { app, WebContentsView, dialog, session, type Session } from 'electron';
-import type { BrowserWindow } from 'electron';
+import type { BrowserWindow, WebContents } from 'electron';
 import { t } from '../i18n/i18n';
 import { settingsCache } from './settings';
 import {
@@ -40,6 +48,8 @@ import { diffTabSnapshots } from './tab_projector';
 import { BeforeUnloadCoordinator } from './tab_close_coordinator';
 
 export interface ChatMessage {
+  taskOutcome?: import('../agents/chat_outcome').ChatTaskOutcome;
+  recoveredDelivery?: import('../tools/recovered_task_delivery').RecoveredTaskDeliveryReference;
   id: string;
   role: 'user' | 'assistant';
   text: string;
@@ -343,8 +353,14 @@ let activeTabId: string | null = null;
 const pendingCloseFinalizers = new Map<string, () => void>();
 interface PendingCloseWaiter {
   resolve: (closed: boolean) => void;
+  pauseForNativeDecision: () => void;
+  resumeAfterNativeDecision: () => void;
 }
 const pendingCloseWaiters = new Map<string, Set<PendingCloseWaiter>>();
+interface NativeCloseDecisionObserver { start: () => void; finish: () => void }
+// Scoped to the original physical contents; these observers only pause completion
+// clocks during the native modal, never task/permission/shutdown authority.
+const nativeCloseDecisionObservers = new WeakMap<WebContents, Set<NativeCloseDecisionObserver>>();
 let currentPanelWidth = 0;
 const panelWidthByWindow = new Map<string, number>();
 const lastPublishedDomainSnapshots = new Map<string, TabDomainSnapshot>();
@@ -360,8 +376,36 @@ export function waitForTabCdpIdle(): Promise<void> {
   return tabCdpCoordinator.whenIdle();
 }
 
+export function pinTabDebugger(tabId: string): boolean {
+  const manager = tabsRuntime.getBrowserManager?.();
+  if (manager?.pinTaskTarget && !manager.pinTaskTarget(tabId)) return false;
+  if (tabCdpCoordinator.pin(tabId)) return true;
+  manager?.releaseTaskTarget?.(tabId);
+  return false;
+}
+
+export function releaseTabDebugger(tabId: string): Promise<unknown> {
+  const manager = tabsRuntime.getBrowserManager?.();
+  manager?.releaseTaskTarget?.(tabId);
+  return tabCdpCoordinator.release(manager, tabId);
+}
+
+export async function transferTabDebuggerPin(fromTabId: string, targetTabId: string): Promise<boolean> {
+  const target = browserTabs.get(targetTabId);
+  if (!target || target.closing || target.view.webContents.isDestroyed()) return false;
+  const manager = tabsRuntime.getBrowserManager?.();
+  if (manager?.transferTaskTarget && !manager.transferTaskTarget(fromTabId, targetTabId)) return false;
+  const transferred = await tabCdpCoordinator.transfer(manager, fromTabId, {
+    tabId: target.id, webContents: target.view.webContents, url: target.url, title: target.title,
+  });
+  if (!transferred) manager?.transferTaskTarget?.(targetTabId, fromTabId);
+  return transferred;
+}
+
 export function detachTabDebugger(tabId: string): Promise<void> {
-  return tabCdpCoordinator.detach(tabsRuntime.getBrowserManager?.(), tabId);
+  const manager = tabsRuntime.getBrowserManager?.();
+  manager?.releaseTaskTarget?.(tabId);
+  return tabCdpCoordinator.detach(manager, tabId);
 }
 
 export interface TabPreferences {
@@ -516,6 +560,8 @@ export function transferTabToWindow(tabId: string, targetWindowId: string, expec
     if (targetWindow.isDestroyed()) throw new Error('Target window closed during transfer.');
     targetWindow.contentView.addChildView(tab.view);
     tab.windowId = targetWindowId;
+    tabWindowInput.get(tab)?.retire(tab.view.webContents.id);
+    tabWindowInput.set(tab, ensureWindowInput(targetWindow));
     tab.profileId = targetContext.id;
     tab.partition = targetContext.partition;
     windowContextRegistry.bindWebContents(tab.view.webContents, targetContext);
@@ -539,6 +585,8 @@ export function transferTabToWindow(tabId: string, targetWindowId: string, expec
     tab.windowId = sourceWindowId;
     tab.profileId = sourceContext.id;
     tab.partition = sourceContext.partition;
+    tabWindowInput.get(tab)?.retire(tab.view.webContents.id);
+    tabWindowInput.set(tab, ensureWindowInput(sourceWindow));
     windowContextRegistry.bindWebContents(tab.view.webContents, sourceContext);
     console.warn('[Tabs] WebContentsView transfer failed; ownership restored:', error);
     return false;
@@ -568,40 +616,75 @@ export async function openTabInNewWindow(tabId: string): Promise<boolean> {
 }
 
 export type TabInteractionOrigin = 'human' | 'unknown';
-export interface TabInteractionSnapshot {
-  sequence: number;
-  lastAt: number;
-  origin: TabInteractionOrigin;
-}
+export type TabInteractionSnapshot = HumanActivitySnapshot;
+
 interface TrackedTabInteraction extends TabInteractionSnapshot {
   agentActionDepth: number;
+  lastAtMonotonic?: number;
 }
 const tabInteractions = new Map<string, TrackedTabInteraction>();
+const windowInput = new WeakMap<WebContents, WindowInputActivity>();
+const tabWindowInput = new WeakMap<BrowserTab, WindowInputActivity>();
+const tabInputSourceId = new WeakMap<BrowserTab, number>();
 
-function recordTabInteraction(tabId: string, origin: TabInteractionOrigin): void {
+function ensureWindowInput(owner: BrowserWindow): WindowInputActivity {
+  const contents = owner.webContents;
+  const existing = windowInput.get(contents);
+  if (existing) return existing;
+  const state = new WindowInputActivity(); windowInput.set(contents, state);
+  // Track native holds across chrome/page WebContents so releases can be
+  // matched, but keep chrome activity out of every page's task signal.
+  contents.on?.('before-input-event', (_event, input) => { state.key(contents.id, input); });
+  contents.on?.('before-mouse-event', (_event, input) => { state.mouse(contents.id, input); });
+  contents.on?.('render-process-gone', () => { state.retire(contents.id); });
+  contents.on?.('destroyed', () => { state.reset(); windowInput.delete(contents); });
+  owner.on?.('blur', () => { state.reset(); });
+  return state;
+}
+
+function recordTabInteraction(tabId: string, origin: TabInteractionOrigin, nativeInput = false): void {
   const tracked = tabInteractions.get(tabId);
   if (!tracked) return;
-  if (tracked.agentActionDepth > 0) return;
+  // CDP keyboard dispatch bypasses before-input-event; native keyboard input
+  // still belongs to the user while a longer agent action is in flight.
+  // Mouse input is checked against one exact host-dispatch expectation below;
+  // the action-wide guard only remains for navigation provenance.
+  if (tracked.agentActionDepth > 0 && !nativeInput) return;
   tracked.sequence += 1;
   tracked.lastAt = Date.now();
+  tracked.lastAtMonotonic = performance.now();
   tracked.origin = origin;
 }
 
 export function getTabInteractionSnapshot(tabId: string): TabInteractionSnapshot {
   const tracked = tabInteractions.get(tabId);
+  const tab = browserTabs.get(tabId), sourceId = tab ? tabInputSourceId.get(tab) : undefined;
+  const native = tab && sourceId !== undefined ? tabWindowInput.get(tab)?.snapshotFor(sourceId) : undefined;
+  const idle = tracked?.lastAtMonotonic === undefined ? undefined : Math.max(0, performance.now() - tracked.lastAtMonotonic);
+  const useNative = native?.idleForMs !== undefined && (idle === undefined || native.idleForMs < idle);
   return tracked
-    ? { sequence: tracked.sequence, lastAt: tracked.lastAt, origin: tracked.origin }
+    ? { sequence: tracked.sequence, lastAt: useNative ? native.lastAt! : tracked.lastAt, origin: tracked.origin,
+        ...(useNative ? { idleForMs: native.idleForMs } : idle === undefined ? {} : { idleForMs: idle }),
+        ...(native?.isInteracting ? { isInteracting: true } : {}) }
     : { sequence: 0, lastAt: 0, origin: 'unknown' };
 }
 
-export function beginAgentTabAction(tabId: string): () => void {
+export function beginAgentTabAction(tabId: string, isCurrent: () => boolean = () => true): () => void {
   const tracked = tabInteractions.get(tabId);
   if (!tracked) return () => {};
-  tracked.agentActionDepth += 1;
+  const tab = browserTabs.get(tabId), contents = tab?.view.webContents;
+  const sequence = tracked.sequence, profile = tab?.profileId, partition = tab?.partition,
+    windowId = tab?.windowId, generation = tab?.documentGeneration;
   let ended = false;
+  const release = contents ? beginAgentInputFence(contents, () => !ended && isCurrent() &&
+    tabInteractions.get(tabId) === tracked && tracked.sequence === sequence && browserTabs.get(tabId) === tab &&
+    tab!.view.webContents === contents && !contents.isDestroyed() && !tab!.closing &&
+    tab!.profileId === profile && tab!.partition === partition && tab!.windowId === windowId &&
+    tab!.documentGeneration === generation) : () => {};
+  tracked.agentActionDepth += 1;
   return () => {
     if (ended) return;
-    ended = true;
+    ended = true; release();
     tracked.agentActionDepth = Math.max(0, tracked.agentActionDepth - 1);
   };
 }
@@ -1677,7 +1760,10 @@ export function createTab(
 
   const view = new WebContentsView(
     createSecureWebContentsViewOptions('browser_tab', {
-      webPreferences: partition ? { partition } : {},
+      webPreferences: {
+        ...(partition ? { partition } : {}),
+        preload: path.resolve(__dirname, '../newtab/newtab_preload.js'),
+      },
     })
   );
   if (options.muted && typeof (view.webContents as any).setAudioMuted === 'function') {
@@ -1715,6 +1801,10 @@ export function createTab(
   browserTabs.set(tabId, tab);
   syncTabDomain(tab);
   tabInteractions.set(tabId, { sequence: 0, lastAt: 0, origin: 'unknown', agentActionDepth: 0 });
+  tabWindowInput.set(tab, ensureWindowInput(targetWindow));
+  const inputContents = view.webContents;
+  const inputSourceId = inputContents.id;
+  tabInputSourceId.set(tab, inputSourceId);
   targetWindow.contentView.addChildView(view);
   pageToolsDispatcher.attachTabEventListeners(tab, context?.id || 'default');
 
@@ -1863,6 +1953,7 @@ export function createTab(
   // Listen for navigation start
   view.webContents.on('did-start-navigation', (_event, navUrl, _isInPlace, isMainFrame) => {
     if (isMainFrame !== false) {
+      clearAgentPointerInput(view.webContents);
       recordTabInteraction(tabId, 'unknown');
       const media = tabDomain.markNavigation(tabId);
       if (media.success) {
@@ -1886,18 +1977,30 @@ export function createTab(
 
   // Intercept keyboard shortcuts even when focus is inside the web content
   view.webContents.on('before-input-event', (event, input) => {
-    if (input.type === 'keyDown') recordTabInteraction(tabId, 'human');
-    if (handleTabKeyboardShortcut(input, tab.windowId)) {
+    const browserShortcut = handleTabKeyboardShortcut(input, tab.windowId);
+    if (browserShortcut) {
       event.preventDefault();
+      return;
     }
+    if (tabWindowInput.get(tab)?.key(inputSourceId, input) === 'activity') recordTabInteraction(tabId, 'human', true);
   });
   view.webContents.on('before-mouse-event', (_event, input) => {
-    if (input.type === 'mouseDown' || input.type === 'mouseWheel' || input.type === 'contextMenu') {
-      recordTabInteraction(tabId, 'human');
+    const tracked = tabInteractions.get(tabId);
+    if (!consumeAgentPointerInput(inputContents, input)) {
+      if (tabWindowInput.get(tab)?.mouse(inputSourceId, input) === 'activity') {
+        const uncertain = (tracked?.agentActionDepth ?? 0) > 0 || hasAgentPointerInput(inputContents);
+        recordTabInteraction(tabId, uncertain ? 'unknown' : 'human', true);
+      }
     }
     if (input.type === 'mouseDown') {
       if (!targetWindow.isDestroyed()) targetWindow.webContents.send('browser:close-command-bar');
     }
+  });
+
+  view.webContents.on('blur', () => {
+    // Moving focus within this window does not release a physical key/button.
+    // Its matching release may arrive in the chrome or a different page view.
+    if (tabWindowInput.get(tab)?.ownsInput(inputSourceId)) recordTabInteraction(tabId, 'unknown', true);
   });
 
   // Electron may dispatch this after close({ waitForBeforeUnload:true }) returns.
@@ -1972,20 +2075,31 @@ export function createTab(
 
     const smokeChoice = smokeBeforeUnloadChoices[smokeBeforeUnloadChoiceIndex++];
     let response: number;
-    if (smokeChoice === 'close' || smokeChoice === 'stay') {
-      if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
-        console.info('[Tab] beforeunload smoke choice', { tabId, choice: smokeChoice });
+    // This synchronous native modal blocks Electron's event loop. A queued close
+    // timeout must not win over the subsequent destroyed event merely because
+    // the user spent time deciding. Task/permission deadlines remain independent.
+    const decisionStartedAt = performance.now();
+    for (const waiter of pendingCloseWaiters.get(tabId) ?? []) waiter.pauseForNativeDecision();
+    for (const observer of nativeCloseDecisionObservers.get(view.webContents) ?? []) observer.start();
+    try {
+      if (smokeChoice === 'close' || smokeChoice === 'stay') {
+        if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') console.info('[Tab] beforeunload smoke choice', { tabId, choice: smokeChoice });
+        response = smokeChoice === 'close' ? 0 : 1;
+      } else {
+        response = dialog.showMessageBoxSync(targetWindow!, promptOptions);
       }
-      response = smokeChoice === 'close' ? 0 : 1;
-    } else {
-      // Electron documents this event as a synchronous decision: preventDefault
-      // ignores the page veto and allows unload. Keeping the decision on the
-      // event stack avoids a second close attempt against a still-live renderer.
-      response = dialog.showMessageBoxSync(targetWindow!, promptOptions);
+    } catch {
+      // An unavailable decision cannot grant close or leave a live page closing.
+      settleStay();
+      console.warn('[Tab] Native close decision unavailable; page preserved.');
+      return;
+    } finally {
+      tab.beforeUnloadPromptPending = false;
+      for (const waiter of pendingCloseWaiters.get(tabId) ?? []) waiter.resumeAfterNativeDecision();
+      for (const observer of nativeCloseDecisionObservers.get(view.webContents) ?? []) observer.finish();
     }
-    tab.beforeUnloadPromptPending = false;
     if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
-      console.info('[Tab] beforeunload decision', { tabId, leave: response === 0, response, explicitConfirmation: false });
+      console.info('[Tab] beforeunload decision', { tabId, leave: response === 0, response, explicitConfirmation: false, decisionDurationMs: Math.round(performance.now()-decisionStartedAt) });
     }
     if (response === 0) {
       if (event && typeof event.preventDefault === 'function') event.preventDefault();
@@ -2046,6 +2160,7 @@ export function createTab(
   });
 
   view.webContents.on('render-process-gone', (_event, details) => {
+    tabWindowInput.get(tab)?.retire(inputSourceId);
     if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
       console.info('[Tab] render-process-gone event', { tabId, reason: details?.reason, exitCode: details?.exitCode });
     }
@@ -2075,6 +2190,7 @@ export function createTab(
   });
 
   view.webContents.on('destroyed', () => {
+    tabWindowInput.get(tab)?.retire(inputSourceId);
     if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') console.info('[Tab] WebContents destroyed', { tabId });
     if (!browserTabs.has(tabId)) return;
     if (tab.closing) {
@@ -2328,7 +2444,13 @@ export function createTab(
 
 }
 
+const taskClosePermitKey: unique symbol = Symbol('task-tab-close');
+interface TaskClosePermit { scope: BrowserToolScope; targetId: string; used: boolean; signal?: AbortSignal; terminalCurrent?: () => boolean }
+const taskClosePermits = new WeakMap<object, TaskClosePermit>();
+const usedTaskCloseReceipts = new WeakMap<object, Set<string>>();
+
 export interface TabMutationOptions {
+  [taskClosePermitKey]?: object;
   includePinned?: boolean;
   expectedRevision?: number;
   applyLastTabPolicy?: boolean;
@@ -2661,6 +2783,8 @@ export function switchToTab(tabId: string): boolean {
   owningWindow.contentView.addChildView(tab.view);
   activeTabId = tabId;
   const activation = tabDomain.activateTab(tabId);
+  // Selection changes the chrome's active view, not the document bound to an
+  // in-flight task. The task coordinator keeps its own CDP target pinned.
   if (activation.success && activation.value) {
     tab.lastAccessed = activation.value.lastAccessed;
   }
@@ -2720,6 +2844,283 @@ export function switchToTab(tabId: string): boolean {
   return true;
 }
 
+function taskCloseScopeIsLive(scope: BrowserToolScope, targetId: string): boolean {
+  const source = browserTabs.get(scope.tab_id), target = browserTabs.get(targetId);
+  if (!source || !target || source === target || source.profileId !== scope.profile_id || target.profileId !== scope.profile_id ||
+      source.windowId !== scope.window_id || target.windowId !== scope.window_id || source.partition !== target.partition ||
+      !source.view?.webContents || !target.view?.webContents || source.view.webContents.isDestroyed() || target.view.webContents.isDestroyed() ||
+      isProtectedAuthUrl(source.view.webContents.getURL()) || isProtectedAuthUrl(target.view.webContents.getURL()) ||
+      getActiveTabIdForWindow(scope.window_id) !== scope.tab_id) return false;
+  const owner = getWindowRefForTab(source.id), targetOwner = getWindowRefForTab(targetId);
+  if (!owner || owner !== targetOwner || owner.isDestroyed()) return false;
+  const profile = windowContextRegistry.getContextForSender(source.view.webContents), destination = windowContextRegistry.getContextForSender(target.view.webContents);
+  const ownerProfile = windowContextRegistry.getContextForWindow(owner), lifecycle = windowContextRegistry.getWindowLifecycle(owner);
+  return profile?.id === scope.profile_id && destination?.id === scope.profile_id && ownerProfile?.id === scope.profile_id &&
+    profile.partition === source.partition && destination.partition === source.partition && ownerProfile.partition === source.partition &&
+    profile.status === 'active' && destination.status === 'active' && ownerProfile.status === 'active' && lifecycle?.state === 'active' &&
+    lifecycle.ownerProfileId === scope.profile_id && lifecycle.partition === source.partition;
+}
+
+function consumeTaskClosePermit(permit: object | undefined, targetId: string): boolean {
+  const entry = permit && taskClosePermits.get(permit);
+  if (!entry || entry.used || entry.signal?.aborted || entry.targetId !== targetId || !(entry.terminalCurrent ? entry.terminalCurrent() : taskCloseScopeIsLive(entry.scope, targetId))) return false;
+  entry.used = true;
+  return true;
+}
+
+/** Main-process task service; no renderer can serialize the private permit.
+ * The caller must already hold Rust's exact single-use dispatch receipt. */
+/** Resolve the nearest eligible survivor in manual close order; no selection or mutation. */
+export function getTaskSelfCloseSurvivor(scope: BrowserToolScope): string | undefined {
+  const source = browserTabs.get(scope.tab_id), window = tabDomain.getWindow(scope.window_id);
+  if (!source || source.isPinned || source.closing || source.pendingSensitiveAction || source.beforeUnloadPending || !window) return undefined;
+  const index = window.orderedTabIds.indexOf(scope.tab_id);
+  if (index < 0) return undefined;
+  return [...window.orderedTabIds.slice(index + 1), ...window.orderedTabIds.slice(0, index).reverse()].find(id => {
+    const target = browserTabs.get(id);
+    return target && !target.closing && !target.pendingSensitiveAction && !target.beforeUnloadPending && taskCloseScopeIsLive(scope, id);
+  });
+}
+
+/** Read-only plan for the sole live tab, using the same policy as manual closing. */
+export function getTaskLastTabClosePolicy(scope: BrowserToolScope): { policy: TabClosingPolicy; revision: number } | undefined {
+  const source = browserTabs.get(scope.tab_id), window = tabDomain.getWindow(scope.window_id), owner = source && getWindowRefForTab(scope.tab_id);
+  const contents = source?.view?.webContents;
+  if (!source || !window || !contents || contents.isDestroyed() || !owner || owner.isDestroyed() || source.closing || source.isPinned ||
+      source.pendingSensitiveAction || source.beforeUnloadPending || isProtectedAuthUrl(contents.getURL()) || source.profileId !== scope.profile_id || source.windowId !== scope.window_id ||
+      getActiveTabIdForWindow(scope.window_id) !== scope.tab_id || window.orderedTabIds.length !== 1 || window.orderedTabIds[0] !== scope.tab_id ||
+      [...browserTabs.values()].filter(tab => tab.windowId === scope.window_id).length !== 1) return undefined;
+  const profile = windowContextRegistry.getContextForSender(contents), ownerProfile = windowContextRegistry.getContextForWindow(owner), lifecycle = windowContextRegistry.getWindowLifecycle(owner);
+  if (profile?.id !== scope.profile_id || profile.partition !== source.partition || profile.status !== 'active' || ownerProfile?.id !== scope.profile_id ||
+      ownerProfile.partition !== source.partition || ownerProfile.status !== 'active' || lifecycle?.state !== 'active' || lifecycle.ownerProfileId !== scope.profile_id || lifecycle.partition !== source.partition) return undefined;
+  return { policy: window.closingPolicy, revision: window.revision };
+}
+
+const usedTaskLastTabReplacementReceipts = new WeakMap<object, Set<string>>();
+/** Preserve manual new-tab policy under the one admitted close action; never changes close-window policy. */
+export async function closeLastTabWithReplacementForTask(scope: BrowserToolScope, receipt: BrowserToolDispatchReceipt,
+  isCurrent: () => boolean | Promise<boolean>, prepare: (id: string) => void | Promise<void>,
+  commit: (packet: import('../tools/native_tool_observation').NativeToolObservation) => Promise<import('../tools/browser_task_execution').BrowserSelfCloseHandover>,
+  signal?: AbortSignal): Promise<'denied' | 'dispatched' | 'unknown'> {
+  scope = { ...scope }; receipt = structuredClone(receipt);
+  const initial = getTaskLastTabClosePolicy(scope), source = browserTabs.get(scope.tab_id), contents = source?.view?.webContents;
+  const digest = browserToolCommandDigest({ tool: 'tab_close', tab_id: scope.tab_id });
+  if (!initial || initial.policy !== 'new-tab' || !source || !contents || !receipt || signal?.aborted ||
+      !isBrowserToolDispatchReceipt(receipt, { scope, actionId: receipt.action_id, digest }) || !await isCurrent() || signal?.aborted ||
+      getTaskLastTabClosePolicy(scope)?.revision !== initial.revision) return 'denied';
+  const used = usedTaskLastTabReplacementReceipts.get(contents) ?? new Set<string>(), key = JSON.stringify([scope.task_id, receipt.action_id, scope.generation, digest]);
+  if (used.has(key) || used.size >= 2048) return 'denied';
+  used.add(key); usedTaskLastTabReplacementReceipts.set(contents, used);
+  let replacementId: string | undefined, creationAttempted = false;
+  let boundContents: Electron.WebContents | undefined, navigationAuthorized = false, unexpectedNavigation = false;
+  const isNewTab = (value: string) => value === 'oyvyo://newtab' || value === 'oyvyo://newtab/';
+  const onNavigation = (_event: unknown, destination: string, _inPlace: boolean, isMainFrame: boolean) => {
+    if (isMainFrame !== false && destination !== 'about:blank' && (!navigationAuthorized || !isNewTab(destination))) unexpectedNavigation = true;
+  };
+  try {
+    creationAttempted = true;
+    replacementId = createTab('about:blank', windowContextRegistry.getContextForSender(contents), { openerTabId: scope.tab_id, targetWindowId: scope.window_id, activation: 'background' });
+    const replacement = replacementId && browserTabs.get(replacementId), replacementContents = replacement && replacement.view.webContents;
+    if (!replacementId || !replacement || !replacementContents) return 'unknown';
+    boundContents = replacementContents; replacementContents.on('did-start-navigation', onNavigation);
+    const current = async () => !signal?.aborted && !unexpectedNavigation && browserTabs.get(scope.tab_id) === source && source.view?.webContents === contents && !contents.isDestroyed() &&
+      browserTabs.get(replacementId!) === replacement && replacement.view?.webContents === replacementContents && !replacementContents.isDestroyed() &&
+      tabDomain.getWindow(scope.window_id)?.closingPolicy === 'new-tab' && [...browserTabs.values()].filter(tab => tab.windowId === scope.window_id).length === 2 &&
+      await isCurrent();
+    // Finish the initial blank load before starting a second navigation. Concurrent loadURL
+    // promises can settle while getURL still describes the superseded document.
+    if (replacementContents.isLoading()) {
+      await new Promise<void>((resolve, reject) => {
+        const stopped = () => { cleanup(); resolve(); };
+        const cancelled = () => { cleanup(); reject(new Error('Last-tab blank preparation cancelled')); };
+        const timeout = setTimeout(cancelled, 3000);
+        const cleanup = () => { clearTimeout(timeout); replacementContents.removeListener('did-stop-loading', stopped); signal?.removeEventListener('abort', cancelled); };
+        replacementContents.once('did-stop-loading', stopped);
+        signal?.addEventListener('abort', cancelled, { once: true });
+        if (signal?.aborted) cancelled();
+        else if (!replacementContents.isLoading()) stopped();
+      });
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([Promise.resolve().then(() => prepare(replacementId!)), new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error('Last-tab preparation expired')), 3000); })]);
+    } finally { if (timer) clearTimeout(timer); }
+    if (!await current() || !['', 'about:blank'].includes(replacementContents.getURL())) return 'unknown';
+    let loaded: { success: boolean };
+    navigationAuthorized = true;
+    try {
+      loaded = await Promise.race([navigateTab(replacementId, 'oyvyo://newtab'), new Promise<{ success: false }>(resolve => { timer = setTimeout(() => resolve({ success: false }), 3000); })]);
+    } finally { if (timer) clearTimeout(timer); }
+    if (!loaded.success || !await current() || !isNewTab(replacementContents.getURL())) return 'unknown';
+    const status = await selfCloseTabForTask(scope, replacementId, receipt, current, () => {}, async packet => {
+      if (tabDomain.getWindow(scope.window_id)?.closingPolicy !== 'new-tab' || browserTabs.get(replacementId!) !== replacement) throw new Error('Last-tab replacement policy changed');
+      const handover = await commit(packet);
+      return { ...handover, isCurrent: async () => tabDomain.getWindow(scope.window_id)?.closingPolicy === 'new-tab' && await handover.isCurrent() };
+    }, signal);
+    return status === 'denied' ? 'unknown' : status;
+  } catch { return creationAttempted ? 'unknown' : 'denied'; }
+  finally { boundContents?.removeListener('did-start-navigation', onNavigation); }
+}
+
+const usedTaskSelfCloseReceipts = new WeakMap<object, Set<string>>();
+/** One admitted close action: protect/activate survivor, accept Rust handover, then close origin. */
+export async function selfCloseTabForTask(scope: BrowserToolScope, survivorId: string, receipt: BrowserToolDispatchReceipt,
+  isCurrent: () => boolean | Promise<boolean>, prepare: (id: string) => void | Promise<void>,
+  commit: (packet: import('../tools/native_tool_observation').NativeToolObservation) => Promise<import('../tools/browser_task_execution').BrowserSelfCloseHandover>,
+  signal?: AbortSignal): Promise<'denied' | 'dispatched' | 'unknown'> {
+  scope = { ...scope }; receipt = structuredClone(receipt);
+  const digest = browserToolCommandDigest({ tool: 'tab_close', tab_id: scope.tab_id });
+  if (!receipt || !isBrowserToolDispatchReceipt(receipt, { scope, actionId: receipt.action_id, digest }) || signal?.aborted ||
+      getTaskSelfCloseSurvivor(scope) !== survivorId || !await isCurrent() || signal?.aborted || getTaskSelfCloseSurvivor(scope) !== survivorId) return 'denied';
+  const source = browserTabs.get(scope.tab_id)!, survivor = browserTabs.get(survivorId)!;
+  const sourceContents = source.view.webContents, survivorContents = survivor.view.webContents;
+  const sourceUrl = sourceContents.getURL(), survivorUrl = survivorContents.getURL();
+  const inventory = () => {
+    const tabs = [...browserTabs.values()].filter(tab => tab.windowId === scope.window_id);
+    if (tabs.length > 128 || tabs.some(tab => {
+      const wc = tab.view?.webContents, context = wc && windowContextRegistry.getContextForSender(wc);
+      return !wc || wc.isDestroyed() || tab.profileId !== scope.profile_id || tab.partition !== source.partition ||
+        getWindowRefForTab(tab.id) !== getWindowRefForTab(survivorId) || context?.id !== scope.profile_id || context.partition !== source.partition || context.status !== 'active';
+    })) return undefined;
+    return tabs.map(tab => tab.id);
+  };
+  const live = (activated: boolean) => !signal?.aborted && browserTabs.get(scope.tab_id) === source && browserTabs.get(survivorId) === survivor &&
+    source.view?.webContents === sourceContents && survivor.view?.webContents === survivorContents && !sourceContents.isDestroyed() && !survivorContents.isDestroyed() &&
+    sourceContents.getURL() === sourceUrl && survivorContents.getURL() === survivorUrl && !source.closing && !source.isPinned && !source.pendingSensitiveAction && !source.beforeUnloadPending &&
+    !survivor.closing && !survivor.pendingSensitiveAction && !survivor.beforeUnloadPending &&
+    taskCloseScopeIsLive(activated ? { ...scope, tab_id: survivorId } : scope, activated ? scope.tab_id : survivorId) && Boolean(inventory());
+  if (!live(false)) return 'denied';
+  const used = usedTaskSelfCloseReceipts.get(sourceContents) ?? new Set<string>(), key = JSON.stringify([scope.task_id, receipt.action_id, scope.generation, digest]);
+  if (used.has(key) || used.size >= 2048) return 'denied';
+  used.add(key); usedTaskSelfCloseReceipts.set(sourceContents, used);
+  let activated = false;
+  try {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([Promise.resolve().then(() => prepare(survivorId)), new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error('Self-close privacy preparation expired')), 3000); })]);
+    } finally { if (timer) clearTimeout(timer); }
+    if (!live(false) || !await isCurrent() || !live(false) || getTaskSelfCloseSurvivor(scope) !== survivorId) return 'denied';
+    activated = switchToTab(survivorId);
+    if (!activated || !live(true)) return 'unknown';
+    const ids = inventory()!;
+    const handover = await commit({ schema_version: 1, before: { ...scope }, action_id: receipt.action_id, command_sha256: digest,
+      state: { kind: 'tab_close_handover', tab_ids: ids, active_tab_id: survivorId, closing_tab_id: scope.tab_id } });
+    if (!handover || !isBrowserTabTransitionReceipt(handover.receipt, { before: scope, actionId: receipt.action_id, digest, targetTabId: survivorId }) ||
+        !live(true) || !await handover.isCurrent() || !live(true)) return 'unknown';
+    const permit = Object.freeze({});
+    taskClosePermits.set(permit, { scope: { ...scope, tab_id: survivorId }, targetId: scope.tab_id, used: false, signal });
+    try {
+      const closed = await closeTabAndWait(scope.tab_id, { [taskClosePermitKey]: permit, applyLastTabPolicy: false });
+      return closed ? 'dispatched' : 'unknown';
+    } finally { taskClosePermits.delete(permit); }
+  } catch { return activated ? 'unknown' : 'denied'; }
+}
+
+const usedTaskActivationReceipts = new WeakMap<object, Set<string>>();
+const usedTaskCreationReceipts = new WeakMap<object, Set<string>>();
+/** New views begin blank. No requested navigation or focus change precedes privacy preparation. */
+export async function createTabForTask(scope: BrowserToolScope, url: string, receipt: BrowserToolDispatchReceipt,
+  isCurrent: () => boolean | Promise<boolean>, prepare: (id: string) => void | Promise<void>, signal?: AbortSignal):
+  Promise<{ status: 'denied' | 'dispatched' | 'unknown'; tabId?: string; previousTabs?: Map<string, Electron.WebContents> }> {
+  scope = { ...scope }; receipt = structuredClone(receipt);
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return { status: 'denied' }; }
+  if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname || parsed.username || parsed.password ||
+      isProtectedAuthUrl(url) || /\[redacted\]|%5bredacted%5d|%5bprivate-input|\[private-input|aether-private-input|oyvyo-private-input/i.test(url)) return { status: 'denied' };
+  let digest: string;
+  try { digest = browserToolCommandDigest({ tool: 'tab_create', url }); } catch { return { status: 'denied' }; }
+  const source = browserTabs.get(scope.tab_id), contents = source?.view?.webContents;
+  const owner = source && getWindowRefForTab(source.id);
+  const inventory = () => {
+    if (!source || !contents || !owner || owner.isDestroyed() || contents.isDestroyed() || browserTabs.get(scope.tab_id) !== source ||
+        source.view.webContents !== contents || source.profileId !== scope.profile_id || source.windowId !== scope.window_id || source.closing ||
+        source.pendingSensitiveAction || source.beforeUnloadPending || isProtectedAuthUrl(contents.getURL()) || getActiveTabIdForWindow(scope.window_id) !== scope.tab_id) return undefined;
+    const lifecycle = windowContextRegistry.getWindowLifecycle(owner), profile = windowContextRegistry.getContextForWindow(owner);
+    if (lifecycle?.state !== 'active' || lifecycle.ownerProfileId !== scope.profile_id || lifecycle.partition !== source.partition ||
+        profile?.id !== scope.profile_id || profile.partition !== source.partition || profile.status !== 'active') return undefined;
+    const tabs = [...browserTabs.values()].filter(tab => tab.windowId === scope.window_id);
+    if (tabs.length > 128 || tabs.some(tab => {
+      const wc = tab.view?.webContents, context = wc && windowContextRegistry.getContextForSender(wc);
+      return !wc || wc.isDestroyed() || getWindowRefForTab(tab.id) !== owner || tab.profileId !== scope.profile_id || tab.partition !== source.partition ||
+        context?.id !== scope.profile_id || context.partition !== source.partition || context.status !== 'active';
+    })) return undefined;
+    return new Map(tabs.map(tab => [tab.id, tab.view.webContents]));
+  };
+  const previousTabs = inventory();
+  if (!contents || !previousTabs || previousTabs.size >= 128 || !receipt ||
+      !isBrowserToolDispatchReceipt(receipt, { scope, actionId: receipt.action_id, digest }) || signal?.aborted || !await isCurrent() || signal?.aborted) return { status: 'denied' };
+  let createdContents: Electron.WebContents | undefined, unexpectedNavigation = false;
+  const unchanged = (created?: string) => {
+    const now = inventory(), target = created && browserTabs.get(created);
+    return Boolean(now && now.size === previousTabs.size + (created ? 1 : 0) && [...previousTabs].every(([id, wc]) => now.get(id) === wc) && (!created || (now.get(created) === createdContents && !unexpectedNavigation && target && !target.closing && !target.pendingSensitiveAction && !target.beforeUnloadPending && ['', 'about:blank'].includes(createdContents?.getURL() ?? 'invalid'))));
+  };
+  if (!unchanged()) return { status: 'denied' };
+  const used = usedTaskCreationReceipts.get(contents) ?? new Set<string>(), key = JSON.stringify([scope.task_id, receipt.action_id, scope.generation, digest]);
+  if (used.has(key) || used.size >= 2048) return { status: 'denied' };
+  used.add(key); usedTaskCreationReceipts.set(contents, used);
+  let tabId: string | undefined;
+  const onNavigation = (_event: unknown, destination: string, _inPlace: boolean, isMainFrame: boolean) => { if (isMainFrame !== false && destination !== 'about:blank') unexpectedNavigation = true; };
+  try {
+    const profile = windowContextRegistry.getContextForSender(contents)!;
+    tabId = createTab('about:blank', profile, { openerTabId: scope.tab_id, targetWindowId: scope.window_id, activation: 'background' });
+    if (!tabId) return { status: 'unknown' };
+    createdContents = browserTabs.get(tabId)?.view?.webContents;
+    if (!createdContents || createdContents.isDestroyed()) return { status: 'unknown', tabId, previousTabs };
+    createdContents.on('did-start-navigation', onNavigation);
+    let timer: ReturnType<typeof setTimeout> | undefined, onAbort: (() => void) | undefined;
+    try {
+      const invalidated = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('Native creation preparation expired')), 3000);
+        onAbort = () => reject(new Error('Native creation preparation cancelled')); signal?.addEventListener('abort', onAbort, { once: true }); if (signal?.aborted) onAbort();
+      });
+      await Promise.race([Promise.resolve().then(() => prepare(tabId!)), invalidated]);
+    } finally { if (timer) clearTimeout(timer); if (onAbort) signal?.removeEventListener('abort', onAbort); }
+    if (signal?.aborted || !unchanged(tabId) || !await isCurrent() || signal?.aborted || !unchanged(tabId)) return { status: 'unknown', tabId, previousTabs };
+    // Shared navigation starts only after preparation. Its promise is not evidence of delivery.
+    void navigateTab(tabId, url).catch(() => undefined);
+    return { status: switchToTab(tabId) ? 'dispatched' : 'unknown', tabId, previousTabs };
+  } catch { return { status: 'unknown', ...(tabId ? { tabId, previousTabs } : {}) }; }
+  finally { createdContents?.removeListener('did-start-navigation', onNavigation); }
+}
+/** Shared physical activation after Rust admission; does not transfer task authority. */
+export async function activateTabForTask(scope: BrowserToolScope, targetId: string, receipt: BrowserToolDispatchReceipt,
+  isCurrent: () => boolean | Promise<boolean>, signal?: AbortSignal): Promise<'denied' | 'dispatched'> {
+  if (!receipt || typeof receipt.action_id !== 'string' || !receipt.action_id.trim()) return 'denied';
+  scope = { ...scope }; receipt = structuredClone(receipt);
+  const digest = browserToolCommandDigest({ tool: 'tab_activate', tab_id: targetId });
+  if (!isBrowserToolDispatchReceipt(receipt, { scope, actionId: receipt.action_id, digest }) || signal?.aborted ||
+      !taskCloseScopeIsLive(scope, targetId) || !await isCurrent() || signal?.aborted || !taskCloseScopeIsLive(scope, targetId)) return 'denied';
+  const source = browserTabs.get(scope.tab_id)!, target = browserTabs.get(targetId)!;
+  if (target.closing || target.pendingSensitiveAction || target.beforeUnloadPending) return 'denied';
+  const used = usedTaskActivationReceipts.get(source.view.webContents) ?? new Set<string>();
+  const key = JSON.stringify([scope.task_id, receipt.action_id, scope.generation, digest]);
+  if (used.has(key) || used.size >= 2048) return 'denied';
+  used.add(key); usedTaskActivationReceipts.set(source.view.webContents, used);
+  return switchToTab(targetId) ? 'dispatched' : 'denied';
+}
+
+export async function closeTabForTask(scope: BrowserToolScope, targetId: string, receipt: BrowserToolDispatchReceipt,
+  isCurrent: () => boolean | Promise<boolean>, signal?: AbortSignal): Promise<'denied' | 'dispatched'> {
+  if (!receipt || typeof receipt.action_id !== 'string' || !receipt.action_id.trim()) return 'denied';
+  scope = { ...scope }; receipt = structuredClone(receipt);
+  const command = { tool: 'tab_close' as const, tab_id: targetId }, digest = browserToolCommandDigest(command);
+  if (!isBrowserToolDispatchReceipt(receipt, { scope, actionId: receipt.action_id, digest }) || signal?.aborted ||
+      !taskCloseScopeIsLive(scope, targetId) || !await isCurrent() || signal?.aborted || !taskCloseScopeIsLive(scope, targetId)) return 'denied';
+  const source = browserTabs.get(scope.tab_id)!, target = browserTabs.get(targetId)!;
+  if (target.closing || target.isPinned || target.pendingSensitiveAction || target.beforeUnloadPending) return 'denied';
+  const used = usedTaskCloseReceipts.get(source.view.webContents) ?? new Set<string>();
+  const key = JSON.stringify([scope.task_id, receipt.action_id, scope.generation, digest]);
+  if (used.has(key) || used.size >= 2048) return 'denied';
+  used.add(key); usedTaskCloseReceipts.set(source.view.webContents, used);
+  const permit = Object.freeze({});
+  taskClosePermits.set(permit, { scope: { ...scope }, targetId, used: false, signal });
+  try {
+    // Preserve beforeunload/native decisions and pinned/sensitive/last-tab policy.
+    await closeTabAndWait(targetId, { [taskClosePermitKey]: permit, applyLastTabPolicy: false });
+    return 'dispatched';
+  } finally { taskClosePermits.delete(permit); }
+}
+
 export function closeTab(tabId: string, options: TabMutationOptions & { skipDomain?: boolean } = {}): boolean {
   const tab = browserTabs.get(tabId);
   if (!tab || tab.closing) return false;
@@ -2727,7 +3128,8 @@ export function closeTab(tabId: string, options: TabMutationOptions & { skipDoma
   // batch, and keyboard commands opt into the resolved last-tab policy
   // explicitly so recovery code cannot create a surprise replacement.
   const shouldApplyLastTabPolicy = options.applyLastTabPolicy ?? false;
-  if (rejectMutationWhileAgentBusy(tabId, 'fechar a aba')) return false;
+  const taskAuthorized = consumeTaskClosePermit(options[taskClosePermitKey], tabId);
+  if (!taskAuthorized && rejectMutationWhileAgentBusy(tabId, 'fechar a aba')) return false;
   if (tab.isPinned && !options.includePinned) return false;
   if (tab.pendingSensitiveAction && !options.confirmSensitive) {
     sendTabOperationError(tabId, {
@@ -2851,17 +3253,19 @@ export function closeTab(tabId: string, options: TabMutationOptions & { skipDoma
     tab.popups.clear();
   }
 
+  // Keep the physical contents reference: Electron can release the view getter during close().
+  const closingContents = tab.view?.webContents;
   // Destroy the view
   try {
-    if (!tab.view.webContents.isDestroyed()) {
+    if (closingContents && !closingContents.isDestroyed()) {
       // The owning BrowserWindow is already gone, so no page confirmation can
       // be presented to the user. Close the orphaned WebContents without
       // waiting for beforeunload; close() with the default option can enter a
       // native modal with no live owner.
       if (options.forceCloseForClosedOwner) {
-        tab.view.webContents.close({ waitForBeforeUnload: false });
-      } else if (typeof (tab.view.webContents as any).close === 'function') {
-        tab.view.webContents.close({ waitForBeforeUnload: true });
+        closingContents.close({ waitForBeforeUnload: false });
+      } else if (typeof closingContents.close === 'function') {
+        closingContents.close({ waitForBeforeUnload: true });
       }
     }
   } catch (error) {
@@ -2880,7 +3284,7 @@ export function closeTab(tabId: string, options: TabMutationOptions & { skipDoma
     return false;
   }
 
-  if (tab.view.webContents.isDestroyed()) {
+  if (closingContents?.isDestroyed()) {
     pendingCloseFinalizers.delete(tabId);
     finalizeClose();
   }
@@ -2906,7 +3310,18 @@ export async function closeTabAndWait(
   pendingCloseWaiters.set(tabId, waiters);
   let settled = false;
   let timeout: ReturnType<typeof setTimeout> | undefined;
+  const closingTab = browserTabs.get(tabId);
   const onClosed: PendingCloseWaiter = {
+    pauseForNativeDecision: () => { if (!settled) clearTimeout(timeout); },
+    resumeAfterNativeDecision: () => {
+      if (settled || !pendingCloseWaiters.get(tabId)?.has(onClosed)) return;
+      clearTimeout(timeout);
+      if (browserTabs.get(tabId) !== closingTab) {
+        waiters.delete(onClosed);if (!waiters.size && pendingCloseWaiters.get(tabId) === waiters) pendingCloseWaiters.delete(tabId);
+        onClosed.resolve(false);return;
+      }
+      timeout = setTimeout(onTimeout, timeoutMs);
+    },
     resolve: (closed) => {
       if (settled) return;
       settled = true;
@@ -2925,7 +3340,8 @@ export async function closeTabAndWait(
     waiters.delete(onClosed);
     if (waiters.size === 0) pendingCloseWaiters.delete(tabId);
     const tab = browserTabs.get(tabId);
-    if (tab?.closing && !tab.view.webContents.isDestroyed()) {
+    const contents = tab?.view?.webContents;
+    if (tab === closingTab && tab?.closing && contents && !contents.isDestroyed()) {
       pendingCloseFinalizers.delete(tabId);
       tab.closing = false;
     }
@@ -2942,4 +3358,160 @@ export async function closeTabAndWait(
   }
   if (!browserTabs.has(tabId)) onClosed.resolve(true);
   return closeResult;
+}
+
+/** Read-only physical witness. Does not close, transfer, persist or grant a task exemption. */
+export function captureTerminalWindowClose(scope: BrowserToolScope, dispatch: BrowserToolDispatchReceipt):
+  { readonly preparation: TerminalWindowCloseEvidence; readback: () => TerminalWindowCloseEvidence | undefined; dispose: () => void } | undefined {
+  scope = { ...scope }; dispatch = structuredClone(dispatch);
+  const policy = getTaskLastTabClosePolicy(scope), source = getBrowserTabs().get(scope.tab_id), owner = source && getMainWindowRef(source.id), contents = source?.view?.webContents;
+  const digest = browserToolCommandDigest({ tool: 'tab_close', tab_id: scope.tab_id });
+  if (!policy || policy.policy !== 'close-window' || !source || !owner || !contents ||
+      !isBrowserToolDispatchReceipt(dispatch, { scope, actionId: dispatch.action_id, digest })) return undefined;
+  const preparation: TerminalWindowCloseEvidence = { schema_version: 1, before: scope, action_id: dispatch.action_id, command_sha256: digest,
+    state: { kind: 'window_close_prepared', tab_ids: [scope.tab_id], active_tab_id: scope.tab_id } };
+  if (!isTerminalWindowCloseEvidence(preparation)) return undefined;
+  let disposed = false, navigated = false, invalidated = false;
+  const reject = () => { invalidated = true; return undefined; };
+  const navigation = (_event: unknown, _url: string, _inPlace: boolean, mainFrame: boolean) => { if (mainFrame !== false) navigated = true; };
+  contents.on('did-start-navigation', navigation);
+  const dispose = () => { if (disposed) return; disposed = true; contents.removeListener('did-start-navigation', navigation); };
+  return { get preparation() { return structuredClone(preparation); }, dispose, readback: () => {
+    try {
+    if (disposed || navigated || invalidated) return undefined;
+    const registered = getBrowserTabs().get(scope.tab_id);
+    if (registered && (registered !== source || registered.view?.webContents !== contents)) return reject();
+    if (!owner.isDestroyed() && tabDomain.getWindow(scope.window_id)?.closingPolicy !== 'close-window') return reject();
+    if (!owner.isDestroyed()) {
+      const ownerProfile = windowContextRegistry.getContextForWindow(owner);
+      if (ownerProfile?.id !== scope.profile_id || ownerProfile.partition !== source.partition || ownerProfile.status !== 'active') return reject();
+    }
+    const tabs = [...getBrowserTabs().values()].filter(tab => tab.windowId === scope.window_id);
+    if (tabs.length > 128 || tabs.some(tab => {
+      const wc = tab.view?.webContents, context = wc && windowContextRegistry.getContextForSender(wc);
+      return !wc || wc.isDestroyed() || tab.profileId !== scope.profile_id || tab.partition !== source.partition || getMainWindowRef(tab.id) !== owner ||
+        context?.id !== scope.profile_id || context.partition !== source.partition || context.status !== 'active';
+    })) return reject();
+    const packet: TerminalWindowCloseEvidence = { ...structuredClone(preparation), state: { kind: 'window_close_observed', tab_ids: tabs.map(tab => tab.id),
+      active_tab_id: getActiveTabIdForWindow(scope.window_id) ?? null, window_destroyed: owner.isDestroyed(), closing_tab_destroyed: contents.isDestroyed() } };
+    return isTerminalWindowCloseEvidence(packet) ? packet : undefined;
+    } catch { return reject(); }
+  } };
+}
+
+
+export interface TaskWindowCloseCoordinator {
+  closeTab: (tabId: string) => Promise<boolean>;
+  canCommit: () => boolean;
+  finish: (committed?: boolean) => void;
+}
+const taskWindowCloseCoordinators = new WeakMap<BrowserWindow, { claimed: boolean; coordinator: TaskWindowCloseCoordinator }>();
+const usedTaskWindowCloseReceipts = new WeakMap<object, Set<string>>();
+/** Only the existing normal/private close listener may claim this main-process capability. */
+export function claimTaskWindowCloseCoordinator(owner: BrowserWindow): TaskWindowCloseCoordinator | undefined {
+  const entry = taskWindowCloseCoordinators.get(owner);
+  if (!entry || entry.claimed) return undefined;
+  entry.claimed = true;
+  return entry.coordinator;
+}
+
+/** Physical own-window close under the admitted action. Does not assess effect/goal or grant shutdown protection. */
+export async function closeLastWindowForTask(scope: BrowserToolScope, receipt: BrowserToolDispatchReceipt,
+  isCurrent: () => boolean | Promise<boolean>, prepare: (packet: TerminalWindowCloseEvidence) => Promise<TerminalWindowCloseReceipt>, signal?: AbortSignal):
+  Promise<{ status: 'denied' | 'dispatched' | 'unknown'; evidence?: TerminalWindowCloseEvidence }> {
+  scope = { ...scope }; receipt = structuredClone(receipt);
+  const policy = getTaskLastTabClosePolicy(scope), source = browserTabs.get(scope.tab_id), contents = source?.view?.webContents;
+  const owner = source && getWindowRefForTab(source.id);
+  if (!policy || policy.policy !== 'close-window' || !source || !contents || !owner || signal?.aborted || taskWindowCloseCoordinators.has(owner)) return { status: 'denied' };
+  const witness = captureTerminalWindowClose(scope, receipt);
+  if (!witness) return { status: 'denied' };
+  const key = JSON.stringify([scope.task_id, receipt.action_id, scope.generation, receipt.command_sha256]);
+  const used = usedTaskWindowCloseReceipts.get(contents) ?? new Set<string>();
+  if (used.has(key) || used.size >= 2048) { witness.dispose(); return { status: 'denied' }; }
+  let revoked = false, closeAttempted = false, preparationAttempted = false, finished = false;
+  let resolve!: () => void;
+  const done = new Promise<void>(settle => { resolve = settle; });
+  const liveOwner = () => {
+    if (revoked || signal?.aborted || owner.isDestroyed()) return false;
+    const context = windowContextRegistry.getContextForWindow(owner), lifecycle = windowContextRegistry.getWindowLifecycle(owner);
+    return context?.id === scope.profile_id && context.partition === source.partition && context.status === 'active' &&
+      lifecycle?.ownerProfileId === scope.profile_id && lifecycle.partition === source.partition && ['active', 'closing'].includes(lifecycle.state) &&
+      tabDomain.getWindow(scope.window_id)?.closingPolicy === 'close-window' && Boolean(witness.readback());
+  };
+  const beforeTabClose = () => liveOwner() && browserTabs.get(scope.tab_id) === source && source.view?.webContents === contents && !contents.isDestroyed() &&
+    !source.closing && !source.isPinned && !source.pendingSensitiveAction && !source.beforeUnloadPending && !source.beforeUnloadPromptPending && !isProtectedAuthUrl(contents.getURL()) &&
+    tabDomain.getWindow(scope.window_id)?.revision === policy.revision && getActiveTabIdForWindow(scope.window_id) === scope.tab_id &&
+    [...browserTabs.values()].filter(tab => tab.windowId === scope.window_id).length === 1;
+  const coordinator: TaskWindowCloseCoordinator = {
+    closeTab: async tabId => {
+      if (tabId !== scope.tab_id || !beforeTabClose() || !await current() || !beforeTabClose()) return false;
+      const permit = Object.freeze({});
+      taskClosePermits.set(permit, { scope, targetId: scope.tab_id, used: false, signal, terminalCurrent: beforeTabClose });
+      try { return await closeTabAndWait(tabId, { [taskClosePermitKey]: permit, applyLastTabPolicy: false }); }
+      finally { taskClosePermits.delete(permit); }
+    },
+    canCommit: () => liveOwner() && contents.isDestroyed() && !browserTabs.has(scope.tab_id) &&
+      ![...browserTabs.values()].some(tab => tab.windowId === scope.window_id) && !getActiveTabIdForWindow(scope.window_id),
+    finish: (committed = false) => { if (!committed && !finished) { finished = true; resolve(); } },
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let waitingForPhysicalClose = false;
+  let nativeDecisionPending = false;
+  let settlePhysicalTimeout!: () => void;
+  const physicalTimeout = new Promise<void>(settle => { settlePhysicalTimeout = settle; });
+  const armPhysicalTimeout = () => {
+    clearTimeout(timer);
+    if (waitingForPhysicalClose && !nativeDecisionPending && !revoked && !finished) timer = setTimeout(() => { revoked = true; settlePhysicalTimeout(); }, 5000);
+  };
+  const decisionObserver: NativeCloseDecisionObserver = {
+    start: () => { nativeDecisionPending = true;clearTimeout(timer); },
+    finish: () => { nativeDecisionPending = false;armPhysicalTimeout(); },
+  };
+  const interrupt = () => { revoked = true; resolve(); };
+  const onWindowClosed = () => coordinator.finish();
+  // Context checks are host callbacks too: a lost reply must not retain the capability indefinitely.
+  const current = async () => {
+    let currentTimer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([Promise.resolve().then(isCurrent), done.then(() => false),
+        new Promise<false>(settle => { currentTimer = setTimeout(() => settle(false), 3000); })]);
+    } finally { if (currentTimer) clearTimeout(currentTimer); }
+  };
+  try {
+    signal?.addEventListener('abort', interrupt, { once: true });
+    if (signal?.aborted) return { status: 'denied' };
+    if (!await current() || !beforeTabClose()) return { status: 'denied' };
+    // Reserve before invoking asynchronous preparation: an uncertain accepted ACK must not permit replay.
+    used.add(key); usedTaskWindowCloseReceipts.set(contents, used);
+    preparationAttempted = true;
+    let preparationTimer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const prepared = await Promise.race([prepare(witness.preparation), done.then(() => { throw new Error('Terminal preparation cancelled'); }),
+        new Promise<never>((_resolve, reject) => { preparationTimer = setTimeout(() => reject(new Error('Terminal preparation expired')), 5000); })]);
+      if (!prepared || prepared.schema_version !== 1 || prepared.stage !== 'prepared' || prepared.closed !== false ||
+          !isBrowserToolScope(prepared.scope) || Object.keys(scope).some(key => scope[key as keyof BrowserToolScope] !== prepared.scope[key as keyof BrowserToolScope]) ||
+          prepared.action_id !== receipt.action_id || prepared.command_sha256 !== receipt.command_sha256 ||
+          prepared.evidence_sha256 !== terminalWindowCloseDigest(witness.preparation) || prepared.state?.task_id !== scope.task_id || prepared.state.status !== 'Executing') {
+        return { status: 'unknown', evidence: witness.readback() };
+      }
+    } finally { if (preparationTimer) clearTimeout(preparationTimer); }
+    if (!await current() || !beforeTabClose() || taskWindowCloseCoordinators.has(owner)) return { status: 'unknown', evidence: witness.readback() };
+    taskWindowCloseCoordinators.set(owner, { claimed: false, coordinator });
+    if (signal?.aborted) return { status: 'unknown', evidence: witness.readback() };
+    owner.once('closed', onWindowClosed);
+    const decisions = nativeCloseDecisionObservers.get(contents) ?? new Set<NativeCloseDecisionObserver>();
+    decisions.add(decisionObserver);nativeCloseDecisionObservers.set(contents,decisions);
+    waitingForPhysicalClose = true;armPhysicalTimeout();
+    closeAttempted = true; owner.close();
+    await Promise.race([done, physicalTimeout]);
+    const evidence = witness.readback();
+    return { status: evidence?.state.kind === 'window_close_observed' && evidence.state.window_destroyed && evidence.state.closing_tab_destroyed && evidence.state.tab_ids.length === 0 ? 'dispatched' : 'unknown', evidence };
+  } catch { return { status: closeAttempted || preparationAttempted ? 'unknown' : 'denied', evidence: preparationAttempted ? witness.readback() : undefined }; }
+  finally {
+    revoked = true;waitingForPhysicalClose = false;if (timer) clearTimeout(timer);signal?.removeEventListener('abort', interrupt);owner.removeListener('closed', onWindowClosed);
+    const decisions = nativeCloseDecisionObservers.get(contents);decisions?.delete(decisionObserver);if (decisions?.size===0) nativeCloseDecisionObservers.delete(contents);
+    // A coordinator holding this object still sees revoked=true after timeout/cancel.
+    if (taskWindowCloseCoordinators.get(owner)?.coordinator === coordinator) taskWindowCloseCoordinators.delete(owner);
+    witness.dispose();
+  }
 }

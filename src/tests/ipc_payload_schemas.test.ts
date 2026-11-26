@@ -192,6 +192,9 @@ describe('privileged IPC payload schemas', () => {
     expect(validateAgentSettingsPayload(agentSettings)).toBe(true);
     expect(validateAgentSettingsPayload({ ...agentSettings, arbitrary: 'value' })).toBe(false);
     expect(validateModelProvider('gemini')).toBe(true);
+    expect(validateModelProvider('openai')).toBe(true);
+    expect(validateAgentSettingsPayload({ ...agentSettings, provider: 'openai', openaiApiKey: 'synthetic-key' })).toBe(true);
+    expect(validateAgentSettingsPayload({ ...agentSettings, provider: 'openai', openaiApiKey: 10 })).toBe(false);
     expect(validateModelProvider('unknown')).toBe(false);
     expect(validateEmbeddedModelId('showui-2b')).toBe(true);
     expect(validateEmbeddedModelId('../outside')).toBe(false);

@@ -1,0 +1,121 @@
+{
+  "passed": false,
+  "acceptance": "not-attested",
+  "actualSdkRust": true,
+  "syntheticPlanner": true,
+  "modelInference": false,
+  "browserDispatches": 0,
+  "cases": [
+    {
+      "mode": "truncated-only-effect",
+      "passed": false,
+      "allowed": false,
+      "admitted": true,
+      "responseType": "agent_action",
+      "state": "Executing",
+      "stepCount": 1,
+      "providerCalls": 1,
+      "inputScalars": 232,
+      "expectedScalars": 160,
+      "actionAndExpectedIdentical": false
+    },
+    {
+      "mode": "redacted-only-effect",
+      "passed": false,
+      "allowed": false,
+      "admitted": true,
+      "responseType": "agent_action",
+      "state": "Executing",
+      "stepCount": 1,
+      "providerCalls": 1,
+      "inputScalars": 36,
+      "expectedScalars": 21,
+      "actionAndExpectedIdentical": false
+    },
+    {
+      "mode": "expanded-redaction",
+      "passed": false,
+      "allowed": false,
+      "admitted": true,
+      "responseType": "agent_action",
+      "state": "Executing",
+      "stepCount": 1,
+      "providerCalls": 1,
+      "inputScalars": 122,
+      "expectedScalars": 160,
+      "actionAndExpectedIdentical": false
+    },
+    {
+      "mode": "duplicated-evidence-term",
+      "passed": false,
+      "allowed": false,
+      "admitted": true,
+      "responseType": "agent_action",
+      "state": "Executing",
+      "stepCount": 1,
+      "providerCalls": 1,
+      "inputScalars": 13,
+      "expectedScalars": 13,
+      "actionAndExpectedIdentical": true
+    },
+    {
+      "mode": "limit-exceeded",
+      "passed": false,
+      "allowed": false,
+      "admitted": true,
+      "responseType": "agent_action",
+      "state": "Executing",
+      "stepCount": 1,
+      "providerCalls": 1,
+      "inputScalars": 161,
+      "expectedScalars": 160,
+      "actionAndExpectedIdentical": false
+    },
+    {
+      "mode": "public",
+      "passed": true,
+      "allowed": true,
+      "admitted": true,
+      "responseType": "agent_action",
+      "state": "Executing",
+      "stepCount": 1,
+      "providerCalls": 1,
+      "inputScalars": 39,
+      "expectedScalars": 39,
+      "actionAndExpectedIdentical": true
+    },
+    {
+      "mode": "redacted-public",
+      "passed": false,
+      "allowed": true,
+      "admitted": true,
+      "responseType": "agent_action",
+      "state": "Executing",
+      "stepCount": 1,
+      "providerCalls": 1,
+      "inputScalars": 44,
+      "expectedScalars": 38,
+      "actionAndExpectedIdentical": false
+    },
+    {
+      "mode": "unicode-limit",
+      "passed": true,
+      "allowed": true,
+      "admitted": true,
+      "responseType": "agent_action",
+      "state": "Executing",
+      "stepCount": 1,
+      "providerCalls": 1,
+      "inputScalars": 160,
+      "expectedScalars": 160,
+      "actionAndExpectedIdentical": true
+    }
+  ],
+  "frozenSha256": {
+    "src/scripts/verify_bounded_effect_expectation.cjs": "0a19aed406dc859fe0a2cf7426974bf9a6d1eb47b576ee79faf7331347d4fa53",
+    "target/release/oyvyo-agent": "5f27a94f2e231ae98181ef724ee13ffe4c77023c6f86381b9bb4a7094b1a0225",
+    "dist/core/rust_sidecar_client.js": "532e900ea22c3ec93e480324fd653f5b8b869a76de1e68063e847eae1ced27f8"
+  },
+  "normalShutdown": true,
+  "temporaryDataRemoved": true
+}

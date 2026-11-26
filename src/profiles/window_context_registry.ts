@@ -20,6 +20,21 @@ export class WindowContextRegistry {
   private windowWebContentsMap = new WeakMap<BrowserWindow, { id: number; webContents: WebContents }>();
   private windowContextMap = new WeakMap<BrowserWindow, ProfileContext>();
   private windowLifecycleMap = new WeakMap<BrowserWindow, WindowLifecycleSnapshot>();
+  private changeListeners = new Set<() => void>();
+
+  /** Read-only invalidation observers; never a source of caller authority. */
+  public subscribeChanges(listener: () => void): () => void {
+    this.changeListeners.add(listener);
+    return () => { this.changeListeners.delete(listener); };
+  }
+
+  private notifyChanges(): void {
+    for (const listener of [...this.changeListeners]) {
+      try { listener(); }
+      catch { console.warn('[WindowContextRegistry] Invalidation observer failed'); }
+    }
+  }
+
 
   /**
    * Binds a BrowserWindow and its main WebContents to a specific ProfileContext.
@@ -48,6 +63,7 @@ export class WindowContextRegistry {
         });
       }
     }
+    this.notifyChanges();
   }
 
   /**
@@ -67,6 +83,7 @@ export class WindowContextRegistry {
         this.webContentsContextMap.delete(id);
       });
     }
+    this.notifyChanges();
   }
 
   /**
@@ -179,6 +196,7 @@ export class WindowContextRegistry {
       this.windowWebContentsMap.delete(window);
     }
     this.windowContextMap.delete(window);
+    this.notifyChanges();
   }
 
   public getWindowLifecycle(window: BrowserWindow | null | undefined): WindowLifecycleSnapshot | undefined {
@@ -194,6 +212,7 @@ export class WindowContextRegistry {
     if (!context || (expectedContext && (context.id !== expectedContext.id || context.partition !== expectedContext.partition))) return false;
     if (lifecycle.state === 'opening') {
       this.windowLifecycleMap.set(window, { ...lifecycle, state: 'active', revision: lifecycle.revision + 1 });
+      this.notifyChanges();
     }
     return true;
   }
@@ -203,6 +222,7 @@ export class WindowContextRegistry {
     if (!lifecycle || lifecycle.state === 'closed') return false;
     if (lifecycle.state !== 'closing') {
       this.windowLifecycleMap.set(window, { ...lifecycle, state: 'closing', revision: lifecycle.revision + 1 });
+      this.notifyChanges();
     }
     return true;
   }
@@ -211,6 +231,7 @@ export class WindowContextRegistry {
     const lifecycle = this.windowLifecycleMap.get(window);
     if (!lifecycle || lifecycle.state !== 'closing') return false;
     this.windowLifecycleMap.set(window, { ...lifecycle, state: 'active', revision: lifecycle.revision + 1 });
+    this.notifyChanges();
     return true;
   }
 
@@ -220,6 +241,7 @@ export class WindowContextRegistry {
   public unbindWebContents(webContents: WebContents): void {
     if (!webContents) return;
     this.webContentsContextMap.delete(webContents.id);
+    this.notifyChanges();
   }
 
   /**
@@ -238,6 +260,7 @@ export class WindowContextRegistry {
     this.windowWebContentsMap = new WeakMap<BrowserWindow, { id: number; webContents: WebContents }>();
     this.windowContextMap = new WeakMap<BrowserWindow, ProfileContext>();
     this.windowLifecycleMap = new WeakMap<BrowserWindow, WindowLifecycleSnapshot>();
+    this.notifyChanges();
   }
 }
 

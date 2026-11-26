@@ -1,0 +1,134 @@
+--- before/src/core/browser_manager.ts
++++ src/core/browser_manager.ts
+@@ -764,8 +764,19 @@
+     lease.assertCurrent();
+     if (this.rendererWaitTransitionRevision === this.agentScopeRevision) return undefined;
+     const revision = this.agentScopeRevision, profile = this.currentProfileContext?.id, target = this.currentTargetId;
++    const styleEmitter = client as unknown as { on(event:string,listener:()=>void):unknown; off(event:string,listener:()=>void):unknown } | undefined;
++    const styleEvents = ['CSS.styleSheetChanged', 'CSS.styleSheetAdded', 'CSS.styleSheetRemoved', 'CSS.fontsUpdated'];
++    let styleListeners = false, styleMonitoring = false, styleChanged = false;
++    const onStyleChange = () => { if (styleMonitoring) styleChanged = true; };
++    const releaseStyleMonitoring = async () => {
++      if (!styleListeners || !styleEmitter) return;
++      styleListeners = false; styleMonitoring = false;
++      for (const event of styleEvents) styleEmitter.off(event, onStyleChange);
++    };
++    lease.onRetire(releaseStyleMonitoring);
+     const assertCurrent = () => {
+       lease.assertCurrent();
++      if (styleChanged) throw new Error('Capture CSS changed');
+       if (revision !== this.agentScopeRevision || this.client !== client || this.currentTabId !== targetTabId ||
+           this.currentProfileContext?.id !== profile || this.currentTargetId !== target) throw new Error('Capture scope changed');
+     };
+@@ -789,7 +800,12 @@
+     lease.onRetire(restore);
+     const collect = async (): Promise<string | undefined> => {
+       try {
+-        if (!client) return undefined;
++        if (!client || typeof client.CSS?.enable !== 'function' || typeof client.DOM?.enable !== 'function' ||
++            typeof styleEmitter?.on !== 'function' || typeof styleEmitter.off !== 'function') return undefined;
++        styleListeners = true;
++        for (const event of styleEvents) styleEmitter.on(event, onStyleChange);
++        await client.DOM.enable(); await client.CSS.enable();
++        assertCurrent();
+         const hidden = await this.agentWorld.withContext(client, async (contextId, document) => {
+           overlayDocument = document;
+           overlaysHidden = true;
+@@ -799,6 +815,10 @@
+         }, () => { try { assertCurrent(); return true; } catch { return false; } });
+         if (!Number.isInteger(hidden) || Number(hidden) < 0 || Number(hidden) > 192) return undefined;
+         if (lease.signal.aborted) { await restore(); return undefined; }
++        // Initial CSS.enable enumeration and owned overlay setup are complete.
++        // Retire on any later event, even if CSS returns to its original text.
++        // CSS remains enabled for this transport; do not disable another reader.
++        styleMonitoring = true;
+         if (this.screenshotProvider) {
+           try {
+             const data = await this.screenshotProvider(targetTabId, { ...options, signal: lease.signal });
+@@ -857,7 +877,7 @@
+     let image: string | undefined;
+     let restored: unknown;
+     try { image = await collect(); }
+-    finally { restored = await restore(); }
++    finally { try { restored = await restore(); } finally { await releaseStyleMonitoring(); } }
+     if (restored !== true) return undefined;
+     assertCurrent();
+     return image;
+--- before/src/core/debugger_adapter.ts
++++ src/core/debugger_adapter.ts
+@@ -29,6 +29,7 @@
+   public readonly Runtime: CdpDomainProxy;
+   public readonly Page: CdpDomainProxy;
+   public readonly DOM: CdpDomainProxy;
++  public readonly CSS: CdpDomainProxy;
+   public readonly DOMSnapshot: CdpDomainProxy;
+   public readonly Input: CdpDomainProxy;
+   public readonly Accessibility: CdpDomainProxy;
+@@ -44,6 +45,7 @@
+     this.Runtime = this.createDomainProxy('Runtime');
+     this.Page = this.createDomainProxy('Page');
+     this.DOM = this.createDomainProxy('DOM');
++    this.CSS = this.createDomainProxy('CSS');
+     this.DOMSnapshot = this.createDomainProxy('DOMSnapshot');
+     this.Input = this.createDomainProxy('Input');
+     this.Accessibility = this.createDomainProxy('Accessibility');
+--- before/src/tests/browser_manager.test.ts
++++ src/tests/browser_manager.test.ts
+@@ -35,6 +35,8 @@
+ 
+ type FakeClient = {
+   on: ReturnType<typeof vi.fn>;
++  off: ReturnType<typeof vi.fn>;
++  CSS?: Record<string, ReturnType<typeof vi.fn>>;
+   Runtime: { evaluate: ReturnType<typeof vi.fn>; [key: string]: ReturnType<typeof vi.fn> };
+   DOM: Record<string, ReturnType<typeof vi.fn>>;
+   Accessibility: Record<string, ReturnType<typeof vi.fn>>;
+@@ -70,6 +72,7 @@
+ }
+ 
+ function captureWorld(client: FakeClient): void {
++ client.CSS??={enable:vi.fn(async()=>undefined)};client.DOM.enable??=vi.fn(async()=>undefined);
+  const evaluate=client.Runtime.evaluate.getMockImplementation() as (request: { expression: string }) => Promise<unknown>;
+  client.Runtime.evaluate.mockImplementation(async request=>{
+   if(request.expression.includes('.beginCapture('))return {result:{value:0}};
+@@ -593,3 +596,29 @@
+     expect(client.Runtime.evaluate.mock.calls[0][0].contextId).toBe(71);
+   });
+ });
++
++
++describe('CSS mutation capture retirement',()=>{
++ const events=['CSS.styleSheetChanged','CSS.styleSheetAdded','CSS.styleSheetRemoved','CSS.mediaQueryResultChanged','CSS.fontsUpdated'];
++ async function setupCapture(){const client=makeClient();captureWorld(client);listMock.mockResolvedValue([pageTarget2]);connectMock.mockResolvedValue(client);const manager=new BrowserManager({maxConnectAttempts:1});await manager.attachToTab('tab-2',{url:pageTarget2.url});return {client,manager};}
++ it.each(['native-provider','cdp'].flatMap(transport=>events.map(event=>({transport,event}))))('handles $event during $transport capture without trusting restored CSS',async({transport,event})=>{
++  const {client,manager}=await setupCapture();const frame=fakePngBase64(320,200);let release!:()=>void;
++  if(transport==='native-provider')manager.setScreenshotProvider(()=>new Promise<string>(resolve=>{release=()=>resolve(frame);}));
++  else client.Page.captureScreenshot=vi.fn(()=>new Promise(resolve=>{release=()=>resolve({data:frame});}));
++  const pending=manager.captureScreenshot('tab-2');await vi.waitFor(()=>expect(release).toBeTypeOf('function'));
++  const listener=client.on.mock.calls.find(([name])=>name===event)?.[1];listener?.({});listener?.({});release();if(event==='CSS.mediaQueryResultChanged'){expect(await pending).toBe(frame);expect(listener).toBeUndefined();return;}expect(await pending).toBeUndefined();
++  expect(client.off.mock.calls.some(([name,handler])=>name===event&&handler===listener)).toBe(true);
++ });
++ it.each(['missing','rejected'])('fails closed before capture when CSS monitoring is %s',async mode=>{
++  const {client,manager}=await setupCapture();if(mode==='missing')client.CSS=undefined;else client.CSS!.enable.mockRejectedValue(new Error('CSS unavailable'));
++  const provider=vi.fn(async()=>fakePngBase64(320,200));manager.setScreenshotProvider(provider);expect(await manager.captureScreenshot('tab-2')).toBeUndefined();expect(provider).not.toHaveBeenCalled();
++ });
++ it('arms after initial stylesheet enumeration and preserves an unchanged public frame',async()=>{
++  const {client,manager}=await setupCapture(),frame=fakePngBase64(320,200);client.CSS!.enable.mockImplementation(async()=>{for(const [name,handler]of client.on.mock.calls)if(name==='CSS.styleSheetAdded')handler({header:{styleSheetId:'initial'}});});manager.setScreenshotProvider(async()=>frame);
++  expect(await manager.captureScreenshot('tab-2')).toBe(frame);expect(client.CSS!.enable).toHaveBeenCalledTimes(1);expect(client.off.mock.calls.filter(([name])=>events.includes(name))).toHaveLength(4);
++ });
++ it('removes listeners on cancellation while keeping replacement blocked until native settlement',async()=>{
++  const {client,manager}=await setupCapture();const controller=new AbortController();let release!:(frame:string)=>void;const provider=vi.fn(()=>new Promise<string>(resolve=>{release=resolve;}));manager.setScreenshotProvider(provider);
++  const pending=manager.captureScreenshot('tab-2',{signal:controller.signal});await vi.waitFor(()=>expect(release).toBeTypeOf('function'));controller.abort();expect(await pending).toBeUndefined();await vi.waitFor(()=>expect(client.off.mock.calls.filter(([name])=>events.includes(name))).toHaveLength(4));expect(await manager.captureScreenshot('tab-2')).toBeUndefined();expect(provider).toHaveBeenCalledTimes(1);release(fakePngBase64(320,200));await(manager as any).screenshotCapture.whenIdle();
++ });
++});
+--- before/src/tests/debugger_adapter.test.ts
++++ src/tests/debugger_adapter.test.ts
+@@ -40,6 +40,8 @@
+     adapter = new WebContentsDebuggerAdapter();
+   });
+ 
++  it('forwards the CSS capture monitor through the owned native debugger', async()=>{await adapter.attach(mockWebContents,'tab-1');await adapter.CSS.enable();expect(mockDebugger.sendCommand).toHaveBeenCalledWith('CSS.enable',undefined);});
++
+   describe('Attachment and Target Ownership', () => {
+     it('attaches directly to webContents.debugger for a managed tab', async () => {
+       const ok = await adapter.attach(mockWebContents, 'tab-1');

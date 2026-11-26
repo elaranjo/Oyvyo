@@ -1,0 +1,30 @@
+{
+  "scope": "Qwen0.5B real, three internal actor processes with known public development scenarios; no browser dispatch or release acceptance.",
+  "acceptance": "not-attested",
+  "processes": 3,
+  "planningCalls": 66,
+  "referenceMatches": 0,
+  "suspendedScenarios": 9,
+  "parserErrors": 0,
+  "serverExceptions": 0,
+  "actionsExecuted": 0,
+  "initialSetupFailure": "First launch omitted OYVYO_MODELS_DIR and did not start model; retained in missing-model-config.log.",
+  "modelSha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+  "runnerSha256": "981b460a278e9a0c880cef32d6fab42785a119084456b16845304cf38c32cf69",
+  "testBinarySha256": "e82000498166e7761edcf5104d5fc43a774a38dbb331c4e2e8d88f0365673c81",
+  "sourceSha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "d76274de1c38e656fb4656ad3de367e2d0b73c00f29ff5441988c3b8c17ccd20",
+    "crates/oyvyo-agent-sidecar/src/assistance_review.rs": "779f2b94ddf82e23b460c212313cae5e21388f334d2932ab3d309917d7c15959",
+    "crates/oyvyo-agent-sidecar/src/typed_action_proposal.rs": "d0b75507536d7a8b8a3b100fd373c7022867c257648be7ec0056fba58339d39d",
+    "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "a3e261ea3ba0349575ad35dc376aaacaecc9590afbb9000df3c13b0fc54f9012"
+  },
+  "artifactSha256": {
+    "missing-model-config.log": "88e351e8a95d2a085cbfc8793bc87cbfb76aeb9c1c5e374836baec97f262d21f",
+    "trial-1.json": "9554f706efcd42857c1e8ca1ab305d9ca5dc1ebba3ff2c29876f8c01d2e751d0",
+    "trial-1.log": "c09e0fecd5e339ef99e16fc76d12c716437d6de09bccf73e7a11563ad5a93049",
+    "trial-2.json": "f848b5d278dd63ffd3495d6691e8145e17ea0d08e244a8ff32e8f2662b594f57",
+    "trial-2.log": "c3a52e5cce06c398c2de6e5c7baf391139fe6623c3d35eb25c89917d3d233774",
+    "trial-3.json": "9dea94356bdca830b7e8773de51caf53f9b55bd75e5e7109f7c9fe38ad813db6",
+    "trial-3.log": "bca362df321279092ac0634bd7c536809dce66db81932d4ab82814419f99f055"
+  }
+}

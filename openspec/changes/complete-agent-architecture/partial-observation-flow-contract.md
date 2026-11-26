@@ -1,0 +1,29 @@
+# Contexto adicional e observação parcial — fechamento comportamental de3.2
+
+## Auditoria do critério completo
+
+closure-review.json mapeia cada cláusula de3.2 para código/testes e prova nativa atuais. O fechamento é da implementação de contexto/consulta, sob limites declarados; não substitui as configurações de modelo real da matriz nem o aceite do produto. As nove specs,124cenários,63origens e ground truths ficam preservados,not-attested.
+
+Objetivo/restrições são mantidos no planejamento/reparo/revisão de assistência e avaliações independentes/triagem. Contexto irreduzível que não cabe suspende antes de inferência, preservando a tarefa. Expectativa atual e resultados recentes aceitos pelo Rust entram no histórico consultivo completo dentro de sua janela declarada de4, com omissões/revisão e ausência de histórico restaurado explícitas. O modelo continua responsável por raciocinar; string fornecida não prova retenção pelo tokenizer nem acerto semântico.
+
+Seleção de texto/campos/estrutura acontece depois da sanitização. A consulta por requisito aceito reobtém documento/fragmento atual, expande só o campo autorizado, valida documento/escopo/época/prefixo e devolve recibo/parcialidade/indisponibilidade explícitos. Referência somente de leitura não é seletor, permissão ou replay. Campos tardios e continuação após o teto geral estão cobertos, sem scroll para texto já renderizado. Informação não capturada/virtualizada/inacessível permanece desconhecida.
+
+## Lacunas corrigidas nesta auditoria
+
+A primeira execução com iframe inacessível já preservava duas avaliações incertas e uma leitura adicional, mas após o ACK da estratégia/cancelamento chamava a entrada SDK de planejamento. Nenhum input ocorreu. Dois testes TS reproduziram cancelamento durante post-observation e descoberta nativa. Agora o runtime revalida cancelamento antes de anunciar/preparar planejamento e imediatamente antes de nextTaskAction, após eventuais callbacks/awaits. Não depende do próximo tick do watchdog e não altera a reconciliação de chamadas já em voo. A cobertura de7.1 avança, mas sua tarefa inteira permanece aberta.
+
+O passe final Rust também podia cortar os campos depois de calcular included/omitted/partial, mantendo um cabeçalho incompleto ou contagem anterior. Um sweep de budgets reproduz a falha. quoted_action_fields recalcula seleção/atributos/metadados no orçamento escapado efetivo e omite completamente a seção se nem um cabeçalho válido cabe. Demais candidatos encurtados usam marcador TRUNCATED explícito e UTF8/JSON íntegros; orçamento insuficiente para marcador produz seção vazia, sob aviso global de omissão/não ausência. Os controles preservam linhas inteiras, contagens e detalhes_bounded=true, sem alegar texto integral de cada atributo. Objetivo, regras nativas e7000bytes ficam intactos.
+
+## Prova nativa atual
+
+smoke_partial_observation.cjs executa Chromium/CDP/percepção, runtime compilado, política DecisionGate, SDK e Rust reais. Backend Laya e avaliador semântico são fixtures explícitas. São nove processos finais:3de iframe sandbox inacessível,3de virtualização real com somente4de100linhas no DOM e3de texto acima do teto480000. Cada processo fornece objetivo completo, limitações e resumo de cobertura ao gate/avaliador; score1de structured_sufficient continua consultivo. O Rust aceita duas avaliações uncertain/completed=false, uma leitura requested_evidence e a recusa da mesma leitura repetida. O cancelamento controlado após o ACK seguinte termina em Cancelled/step0, sem nova entrada de planejamento, input, scroll, screenshot ou sucesso. Não afirma que a tarefa foi resolvida ou que a fonte ausente não existe.
+
+structure-regression-final renova dez variantes de consulta/citação: estável, shadow, iframe acessível, fonte ainda cortada, limite configurado, além do teto geral, troca/restauração de escopo, documento mutado e duas citações obsoletas. late-field-final renova o transporte do fato no offset46801do campo já capturado, sem token protegido. Três long-main-final renovam preenchimento→recuperação→orientação→submissão→verificação com objetivo2248bytes, conjunto nativo original, projeções corretas e<=7000bytes; exatamente duas operações físicas e uma submissão por sessão. Modelos/consentimento permanecem simulados; não são inferência real nem painel renderizado.
+
+Os conjuntos atuais são os sufixos current e final declarados no selo. inaccessible-1 e testes-before/fields-before são negativos preservados. Os primeiros nove casos *-final-* e structure-regression-current/long-main-current foram executados com os guardas novos e o binário anterior à projeção explícita; não são promovidos ao candidato final. Snapshots anteriores de runtime/harness/main preservam seus hashes. Não houve substituição do requisito por um teste menor.
+
+## Fechamento e gates restantes
+
+3.2 e a origem unify-agent-verification-and-recovery:4.1 ficam implementadas quanto ao contrato/comportamento. A janela de histórico e os limites de captura/leitura/modelo continuam declarados: não prometem documentos arbitrários completos, interpretação universal ou objetivos de16KB dentro de7KB. Modelos reais podem errar, permanecer indisponíveis ou rejeitar capacidade:9.4–9.6 continuam obrigatórias e as reprovações locais anteriores permanecem válidas.3.3/3.4/4.7,5,7.1,8.3,9.3e todos os gates de release/recursos/plataforma preservam o próprio escopo.
+
+Estado após fechamento:28/55tarefas,27abertas;17origens implementadas/33parciais/13sem prova. Checkboxes de origem e specs principais só serão reconciliados em11.1, sem confundir transferência ou este fechamento com release. Qwen0.5B mantido; sem pesos alternativos/download, conta, commit/publicação ou fechamento físico padrão. TypeScript e binário Rust mudam; rehash não renova provas históricas. O selo registra os checks/hashes finais sem antecipar aceitação real.

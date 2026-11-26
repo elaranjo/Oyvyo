@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { SettingsPanel, type SettingsState } from '../ui/SettingsPanel';
 
 describe('Laya settings surface contract', () => {
-  it('starts Laya with the browser without showing its loader in the agent panel', () => {
+  it('does not start Laya with the browser or show a loader in the agent panel', () => {
     const settingsSource = fs.readFileSync(path.resolve(process.cwd(), 'src/ui/SettingsPanel.tsx'), 'utf8');
     const chatSource = fs.readFileSync(path.resolve(process.cwd(), 'src/ui/ChatPanel.tsx'), 'utf8');
     const mainSource = fs.readFileSync(path.resolve(process.cwd(), 'src/main.ts'), 'utf8');
-    expect(mainSource).toContain('void layaDecisionClient.prepare()');
+    expect(mainSource).not.toContain('void layaDecisionClient.prepare()');
     expect(chatSource).not.toContain('laya-loading-card');
     expect(chatSource).not.toContain('laya-spinner');
     expect(chatSource).not.toContain('getLayaStatus');
@@ -22,34 +25,26 @@ describe('Laya settings surface contract', () => {
     expect(settingsSource).not.toContain('unloadLaya');
   });
 
-  it('exposes complete download, resume, reinstall, verify and cancel controls for the fixed local models', () => {
+  it('does not offer downloads or selection for disabled embedded models', () => {
     const settingsSource = fs.readFileSync(path.resolve(process.cwd(), 'src/ui/SettingsPanel.tsx'), 'utf8');
-    const catalogSource = fs.readFileSync(path.resolve(process.cwd(), 'src/ai/embedded_models.ts'), 'utf8');
-    for (const modelId of ['showui-2b', 'qwen2.5-0.5b']) {
-      expect(settingsSource).toContain(`downloadEmbeddedModel('${modelId}')`);
-      expect(settingsSource).toContain(`handleCancelModelDownload('${modelId}')`);
-      expect(settingsSource).toContain(`getEmbeddedModelStatus('${modelId}')`);
-      expect(settingsSource).toContain(`Reinstalar Modelo`);
-      expect(settingsSource).toContain(`Completar Download`);
-      expect(catalogSource).toContain(`'${modelId}'`);
-    }
-    expect(settingsSource).toContain('onEmbeddedModelProgress');
-    expect(settingsSource).toContain('Validando integridade...');
-    expect(settingsSource).toContain('Verificar arquivos no disco');
+    const ipcSource = fs.readFileSync(path.resolve(process.cwd(), 'src/main/ipc.ts'), 'utf8');
+    expect(settingsSource).not.toContain("handleProviderChange('embedded')");
+    expect(settingsSource).not.toContain('downloadEmbeddedModel(');
+    expect(settingsSource).toContain('Os modelos embarcados estão desativados');
+    expect(ipcSource).toContain("error: 'EMBEDDED_MODELS_DISABLED'");
+    expect(ipcSource).toContain("error: 'Laya is disabled'");
   });
 
-  it('shows an unavailable sidecar in model status and disables downloads until recovery', () => {
-    const settingsSource = fs.readFileSync(path.resolve(process.cwd(), 'src/ui/SettingsPanel.tsx'), 'utf8');
-    const statusSource = fs.readFileSync(path.resolve(process.cwd(), 'src/ui/embedded_model_status.ts'), 'utf8');
-    expect(settingsSource).toContain('getRustSidecarStatus');
-    expect(settingsSource).toContain('onRustSidecarStatus');
-    expect(settingsSource).toContain('loadEmbeddedModelStatus');
-    expect(settingsSource).toContain("visualModelStatus === 'verifying'");
-    expect(settingsSource).toContain("reasoningModelStatus === 'verifying'");
-    expect(statusSource).toContain("sidecar.state === 'ready'");
-    expect(settingsSource).toContain('Runtime indisponível');
-    expect(settingsSource).toContain('disabled={isDownloadingVisual || sidecarUnavailable || visualModelStatus');
-    expect(settingsSource).toContain('disabled={isDownloadingReasoning || sidecarUnavailable || reasoningModelStatus');
+  it.each(['ollama', 'embedded'] as const)('renders provider choices with legacy %s settings without offering embedded controls', provider => {
+    const settings: SettingsState = { provider, ollamaUrl: 'http://127.0.0.1:11434',
+      models: { controller: 'fixture', perception: 'fixture', action: 'fixture', planning: 'fixture' },
+      simulateHuman: false, aiControlEnabled: false, language: 'pt-BR', useEmbeddedModels: provider === 'embedded' };
+    const html = renderToStaticMarkup(React.createElement(SettingsPanel, { settings, onSettingsChange: () => {},
+      onToggleAiControl: () => {}, onToggleSimulateHuman: () => {} }));
+    expect(html).toContain('Ollama'); expect(html).toContain('Anthropic'); expect(html).toContain('Gemini');
+    expect(html).not.toContain('Baixar Modelo Visual'); expect(html).not.toContain('Baixar Modelo de Raciocínio');
+    expect(html).not.toContain('Embarcado (ONNX)');
+    if (provider === 'embedded') expect(html).toContain('modelos embarcados estão desativados');
   });
 
   it('keeps the consent prompt an accessible, explicit user decision', () => {

@@ -1,0 +1,248 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T18:16:37.449Z",
+  "scriptSha256": "f23d91d7a6c86165a0d6029b4366c5681f22aa24bd6e12a9be307ac5ab9f7aa0",
+  "nativeElectronCdp": true,
+  "models": false,
+  "fullMainChatUi": false,
+  "acceptance": "not-attested",
+  "sourceSha256": {
+    "src/core/browser_manager.ts": "7f7eed62a475dec2320f57f0f77c1b1eb4516bd36b8e3bef8b14cc6085217b30",
+    "src/core/agent_pointer_target.ts": "469434fe6792736fb8bd7fc1fbe4181177b00b2f3d0790ba9082d090921bdde3",
+    "src/core/agent_node_graph.ts": "37277cc0d2e89ffe3025a7f0a5f6352c7470c772dfcae3029e4098c6b6c10976",
+    "src/core/exact_pointer_hit.ts": "0d01f340ec4073adb50e28178b5550b9afd472eeb72c628e9cba04227a655740",
+    "src/core/debugger_adapter.ts": "931f9726c7a5c5e6c1fae51b43407ee565ecd01eb88a5eaaf0caea2db44a82f5",
+    "src/ai/human_interaction.ts": "26d01bdba68bef5d4f9c0feba6e3027122ef7732f9c0e3bd97dfc5b10585aeed",
+    "src/ai/input_session.ts": "94eed808328f49df1d176cd2f9793ba49dd8171f669f398a5719d168d9969766",
+    "src/agents/action_agent.ts": "528648304c926d4369734b5f4284e9d8767ac3ac2a9262bbbf4c7ce2ef08dadc"
+  },
+  "compiledSha256": {
+    "dist/core/browser_manager.js": "c47f8a22a60625070b6da401fc1677ba556143e21eb9bb032633688c34a654db",
+    "dist/core/agent_pointer_target.js": "73ea72a0e7a01e8ab78c5b862f6ddae4e2ead4ceba868597682d44dda0d4e08d",
+    "dist/core/agent_node_graph.js": "216e7a63137614239ff949f76a2dbdebdcbdf28d847049f17eb41adebd79e6b3",
+    "dist/core/exact_pointer_hit.js": "063fbec779bcca5194081f6bab25e00ca6bb1928cae2a829191e5e016c8f940c",
+    "dist/core/debugger_adapter.js": "0ec6074bd2cd54ef5bea624044a023985f2d4e3475111e7ecfe277b9c6d6165d",
+    "dist/ai/human_interaction.js": "7bfa79b85e3514c07233db08d23d7394f315a34c353bac5c2ad54f6b81c1a0a8",
+    "dist/ai/input_session.js": "7711758dcd84fd34fb7544334920fdea67baa12828314b5d54b841f605f13302",
+    "dist/agents/action_agent.js": "996c99714df649678cac1287cc31fd68f84704bc7db7c0f72caef9680d4c1abc"
+  },
+  "cases": [
+    {
+      "scenario": "root",
+      "passed": true,
+      "presses": 1,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "canvas",
+      "passed": true,
+      "presses": 1,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "shadow",
+      "passed": true,
+      "presses": 1,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "frame",
+      "passed": true,
+      "presses": 1,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "fractional",
+      "passed": true,
+      "presses": 1,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "fractional-shadow",
+      "passed": true,
+      "presses": 1,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "fractional-frame",
+      "passed": true,
+      "presses": 1,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "clone",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "overlay",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "move",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "fractional-clone",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "grounding-current",
+      "passed": true,
+      "presses": 1,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "grounding-stale",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "grounding-late",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "node-current",
+      "passed": true,
+      "presses": 1,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "node-clone",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "node-clone-shadow",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "node-clone-frame",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "node-reparent",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "node-admission",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "node-retired-inflight",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "receiver-disabled",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "receiver-aria",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "receiver-transparent",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "receiver-disabled-child",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "receiver-aria-shadow",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "receiver-aria-frame",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "receiver-readonly",
+      "passed": true,
+      "presses": 1,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "receiver-legend",
+      "passed": true,
+      "presses": 1,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "receiver-late-disabled",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "receiver-late-aria",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "receiver-late-transparent",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "receiver-late-inert",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "receiver-late-hidden",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "receiver-forged-style",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "receiver-forged-style-frame",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    }
+  ],
+  "passed": true
+}

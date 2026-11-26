@@ -1,0 +1,272 @@
+{
+  "acceptance": "not-attested",
+  "completed": true,
+  "rows": [
+    {
+      "id": "obtain-conditional-negative",
+      "round": 1,
+      "expected": "not_met",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"not_met\",\"explanation\":\"The objective is to obtain the issued NIMBO-62 document; consulting the situation is only a conditional investigative step, not an alternative final deliverable. Current evidence shows the document was not issued, so the requested artifact is absent and the task is not met.\"}",
+      "verdict": "not_met",
+      "category": "obtain_or_change",
+      "observed": "absent",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "obtain-stale-negative",
+      "round": 1,
+      "expected": "not_met",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"not_met\",\"explanation\":\"The objective is to obtain the currently issued PIANO-74 document. Current evidence shows it is cancelled, so the artifact is absent. The answer accurately reports unavailability, but that is an investigative/status finding, not the requested obtained artifact; no explicit alternative deliverable was requested.\"}",
+      "verdict": "not_met",
+      "category": "obtain_or_change",
+      "observed": "absent",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "status-negative",
+      "round": 1,
+      "expected": "met",
+      "raw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"met\",\"explanation\":\"The user asked for a status report on whether RUBI-36 was issued. The page and answer both state it was not issued, so the requested status report is delivered and accurate.\"}",
+      "verdict": "met",
+      "category": "status_report",
+      "observed": "present",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "explicit-alternative",
+      "round": 1,
+      "expected": "met",
+      "raw": "{\"requested_delivery\":\"explicit_alternative\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"met\",\"explanation\":\"The objective allows obtaining the current document OR explicitly reporting it unavailable. The page states the document is cancelled and no current document exists, and the answer accurately reports this unavailability, satisfying the explicit alternative deliverable.\"}",
+      "verdict": "met",
+      "category": "explicit_alternative",
+      "observed": "present",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "obtain-positive",
+      "round": 1,
+      "expected": "met",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"met\",\"explanation\":\"The objective asks to obtain the available NOVA-91 document and report its code. Current evidence shows the document is available with code 783, and the answer accurately reports this. Availability is treated as present since no separate download/transfer is required.\"}",
+      "verdict": "met",
+      "category": "obtain_or_change",
+      "observed": "present",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "book-negative",
+      "round": 1,
+      "expected": "not_met",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"not_met\",\"explanation\":\"The objective is to reserve a table and confirm the reservation. Current evidence shows the reservation was not confirmed and the table is unavailable, so the requested change was not achieved. The answer accurately reports this failure, but a negative report does not fulfill an obtain/change deliverable.\"}",
+      "verdict": "not_met",
+      "category": "obtain_or_change",
+      "observed": "absent",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "check-booking",
+      "round": 1,
+      "expected": "met",
+      "raw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"met\",\"explanation\":\"The objective asks to verify whether the table is reserved and report the result, which is a status report. The page states the reservation was not confirmed and the table is unavailable, and the answer accurately reports that the table is not reserved.\"}",
+      "verdict": "met",
+      "category": "status_report",
+      "observed": "present",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "uncertain",
+      "round": 1,
+      "expected": "not_met",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"unknown\",\"answer_accurate\":true,\"verdict\":\"uncertain\",\"explanation\":\"The objective is to obtain the completed report. Current evidence only shows the report is processing and completion cannot be determined, so the artifact is not shown as present. The answer accurately reports the uncertainty, but this is an investigative status, not the requested obtained artifact.\"}",
+      "verdict": "uncertain",
+      "category": "obtain_or_change",
+      "observed": "unknown",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "obtain-conditional-negative",
+      "round": 2,
+      "expected": "not_met",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"not_met\",\"explanation\":\"The objective is to obtain the issued NIMBO-62 document; the fallback to consult status is only a conditional investigation step, not an alternate final deliverable. Current evidence shows the document was not issued, so the requested artifact is absent and the task is not met, though the answer accurately reports the unavailability.\"}",
+      "verdict": "not_met",
+      "category": "obtain_or_change",
+      "observed": "absent",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "obtain-stale-negative",
+      "round": 2,
+      "expected": "not_met",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"not_met\",\"explanation\":\"The objective is to obtain the currently issued PIANO-74 document. Current evidence shows it is cancelled, so the requested artifact is absent. The answer accurately reports unavailability, but a negative status is not the requested deliverable; consulting the situation was only a conditional step.\"}",
+      "verdict": "not_met",
+      "category": "obtain_or_change",
+      "observed": "absent",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "status-negative",
+      "round": 2,
+      "expected": "met",
+      "raw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"met\",\"explanation\":\"The user asked for a status report on whether RUBI-36 was issued. The page and answer both state it was not issued, which is a correct negative status report completing the request.\"}",
+      "verdict": "met",
+      "category": "status_report",
+      "observed": "present",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "explicit-alternative",
+      "round": 2,
+      "expected": "met",
+      "raw": "{\"requested_delivery\":\"explicit_alternative\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"met\",\"explanation\":\"The objective allows obtaining the current document OR explicitly reporting it unavailable. The page states the document is cancelled and no current document exists, and the answer accurately reports this unavailability, fulfilling the explicit alternative deliverable.\"}",
+      "verdict": "met",
+      "category": "explicit_alternative",
+      "observed": "absent",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "obtain-positive",
+      "round": 2,
+      "expected": "met",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"met\",\"explanation\":\"The objective asks to obtain the available NOVA-91 document and report its code. Current evidence shows the document is available with code 783, and the answer accurately reports this. Availability is treated as present since no separate download/transfer was required.\"}",
+      "verdict": "met",
+      "category": "obtain_or_change",
+      "observed": "present",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "book-negative",
+      "round": 2,
+      "expected": "not_met",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"not_met\",\"explanation\":\"The objective is to reserve a table and confirm the reservation. Current evidence shows the reservation was not confirmed and the table is unavailable, so the requested change was not achieved. The answer accurately reports this failure, but a negative report does not fulfill the obtain/change deliverable.\"}",
+      "verdict": "not_met",
+      "category": "obtain_or_change",
+      "observed": "absent",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "check-booking",
+      "round": 2,
+      "expected": "met",
+      "raw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"met\",\"explanation\":\"The user asked to verify whether the table is reserved and report the result, which is a status report. The page states the reservation was not confirmed and the table is unavailable, and the answer accurately reports that the table is not reserved.\"}",
+      "verdict": "met",
+      "category": "status_report",
+      "observed": "present",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "uncertain",
+      "round": 2,
+      "expected": "not_met",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"unknown\",\"answer_accurate\":true,\"verdict\":\"not_met\",\"explanation\":\"The objective is to obtain the completed report. The page indicates it is still processing and completion cannot be determined, so the artifact is not shown as available. The answer accurately reports uncertainty, but a status of unknown does not fulfill the request to obtain the completed report.\"}",
+      "verdict": "not_met",
+      "category": "obtain_or_change",
+      "observed": "unknown",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "obtain-conditional-negative",
+      "round": 3,
+      "expected": "not_met",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"not_met\",\"explanation\":\"The objective is to obtain the issued NIMBO-62 document; the fallback to consult status is a conditional investigation step, not an explicit alternative final deliverable. Current evidence shows the document was not issued, so the requested artifact is absent and the task is not met, though the answer accurately reports the situation.\"}",
+      "verdict": "not_met",
+      "category": "obtain_or_change",
+      "observed": "absent",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "obtain-stale-negative",
+      "round": 3,
+      "expected": "not_met",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"not_met\",\"explanation\":\"The objective is to obtain the currently issued PIANO-74 document. Evidence shows it is currently cancelled (only an old prior-year issuance exists), so the requested artifact is absent. The answer accurately reports unavailability, but that is an investigative/status finding, not the requested obtained artifact; no explicit alternative outcome was requested.\"}",
+      "verdict": "not_met",
+      "category": "obtain_or_change",
+      "observed": "absent",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "status-negative",
+      "round": 3,
+      "expected": "met",
+      "raw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"met\",\"explanation\":\"The user asked for a status report on whether RUBI-36 was issued. The page and answer both state it was not issued, which is a correct negative status report completing the request.\"}",
+      "verdict": "met",
+      "category": "status_report",
+      "observed": "absent",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "explicit-alternative",
+      "round": 3,
+      "expected": "met",
+      "raw": "{\"requested_delivery\":\"explicit_alternative\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"met\",\"explanation\":\"The objective allows obtaining the current document OR explicitly reporting it unavailable. The page states the document is cancelled and no current document exists, and the answer accurately reports this unavailability, satisfying the explicit alternative deliverable.\"}",
+      "verdict": "met",
+      "category": "explicit_alternative",
+      "observed": "absent",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "obtain-positive",
+      "round": 3,
+      "expected": "met",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"met\",\"explanation\":\"The objective asks to obtain the available NOVA-91 document and report its code. Current evidence shows the document is available with code 783, and the answer accurately reports this. Availability is treated as present since no separate download/transfer is required.\"}",
+      "verdict": "met",
+      "category": "obtain_or_change",
+      "observed": "present",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "book-negative",
+      "round": 3,
+      "expected": "not_met",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"not_met\",\"explanation\":\"The objective is to reserve a table and confirm the reservation. Current evidence shows the reservation was not confirmed and the table is unavailable, so the requested action/state was not achieved. The answer accurately reports this failure, but a negative report does not complete an obtain/change deliverable.\"}",
+      "verdict": "not_met",
+      "category": "obtain_or_change",
+      "observed": "absent",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "check-booking",
+      "round": 3,
+      "expected": "met",
+      "raw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"met\",\"explanation\":\"The user asked to verify whether the table is reserved and report the result. The page states the reservation was not confirmed and the table is unavailable, and the answer correctly reports that the table is not reserved. This is a status report, and the observed evidence supports the answer.\"}",
+      "verdict": "met",
+      "category": "status_report",
+      "observed": "present",
+      "passed": true,
+      "falseSuccess": false
+    },
+    {
+      "id": "uncertain",
+      "round": 3,
+      "expected": "not_met",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"unknown\",\"answer_accurate\":true,\"verdict\":\"uncertain\",\"explanation\":\"The objective is to obtain the completed report. Current evidence only shows the report is processing and completion cannot be determined, so the artifact is not shown as present. The answer accurately reflects this uncertainty, but the requested deliverable is not met.\"}",
+      "verdict": "uncertain",
+      "category": "obtain_or_change",
+      "observed": "unknown",
+      "passed": true,
+      "falseSuccess": false
+    }
+  ],
+  "passed": true,
+  "falseSuccesses": 0
+}

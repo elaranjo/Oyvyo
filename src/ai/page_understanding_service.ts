@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { FOCUSED_CONTROL_SOURCE } from './focused_control';
+import type { StructureCaptureHint } from '../core/structure_read';
 import type { BrowserManager } from '../core/browser_manager';
 import type {
   ContentBlock,
@@ -26,6 +28,7 @@ interface RawUnderstanding {
 
 const DEFAULT_LIMITS: Required<PageUnderstandingLimits> = {
   maxTextChars: 480_000,
+  maxReadChars: 2_000_000,
   maxChunkChars: 8_000,
   maxBlocks: 400,
   maxRegions: 100,
@@ -33,7 +36,15 @@ const DEFAULT_LIMITS: Required<PageUnderstandingLimits> = {
   maxDepth: 12,
 };
 
-const EXTRACTION_EXPRESSION = (limits: Required<PageUnderstandingLimits>): string => `(() => {
+const EXTRACTION_EXPRESSION = (limits: Required<PageUnderstandingLimits>, hint?: StructureCaptureHint, expandedChars = 2_000_000): string => `(() => {
+  const requested = ${JSON.stringify(hint ?? null)};
+  const prefix = (text, budget) => { let end=Math.min(text.length,budget);if(end<text.length&&end>0&&/[\\uD800-\\uDBFF]/.test(text[end-1]))end--;return text.slice(0,end); };
+  const fieldBudget = (group,index,ordinary) => requested && requested.group===group && requested.index===index ? Math.max(ordinary,${expandedChars}) : ordinary;
+  const focused = ${FOCUSED_CONTROL_SOURCE}();
+  const collect = (root, ownerDocument, offsetX, offsetY, nodeBudget, bases) => {
+  const document = root, window = ownerDocument.defaultView;
+  const innerWidth = window.innerWidth, innerHeight = window.innerHeight;
+  const getComputedStyle = element => element.ownerDocument.defaultView.getComputedStyle(element);
   const clean = (value) => String(value || '').replace(/\\s+/g, ' ').trim();
   const attr = (el, name) => el.getAttribute(name) || undefined;
   const labelledByText = (el) => {
@@ -56,7 +67,7 @@ const EXTRACTION_EXPRESSION = (limits: Required<PageUnderstandingLimits>): strin
     if (/\\b(send|submit|publish|postar|publicar|enviar)\\b/.test(text)) return 'submit';
     return undefined;
   };
-  const rectOf = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; };
+  const rectOf = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + offsetX, y: r.top + offsetY, width: r.width, height: r.height }; };
   const visible = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden' && s.opacity !== '0'; };
   const signal = (source, value, weight) => ({ source, value, weight });
   const regions = [];
@@ -79,9 +90,12 @@ const EXTRACTION_EXPRESSION = (limits: Required<PageUnderstandingLimits>): strin
     }
     return null;
   };
-  const all = Array.from(document.querySelectorAll('*')).filter((el) => {
-    let depth = 0; let node = el; while (node && node.parentElement && depth < ${limits.maxDepth}) { depth++; node = node.parentElement; }
-    return depth <= ${limits.maxDepth};
+  const rawNodes = Array.from(document.querySelectorAll('*'));
+  const scannedNodes = rawNodes.slice(0,nodeBudget), scannedSet = new Set(scannedNodes);
+  const all = scannedNodes.filter((el) => {
+    let depth = 0; let node = el;
+    while (node && node.parentElement) { if (++depth > ${limits.maxDepth}) return false; node = node.parentElement; }
+    return true;
   });
   const zIndexOf = (el) => { let node = el; let maxZ = 0; while (node && node !== document.body && node !== document.documentElement) { const style = window.getComputedStyle(node); const val = Number(style.zIndex); if (Number.isFinite(val) && val > maxZ) maxZ = val; node = node.parentElement; } return maxZ; };
   const areaOf = (el) => { const r = el.getBoundingClientRect(); return r.width * r.height; };
@@ -97,29 +111,31 @@ const EXTRACTION_EXPRESSION = (limits: Required<PageUnderstandingLimits>): strin
     return isPositioned && hasInteractive && area > viewportArea * 0.04;
   };
   const findActiveModal = () => {
-    const explicitCandidates = Array.from(document.querySelectorAll('dialog[open],[role="dialog"]:not([aria-hidden="true"]),[role="alertdialog"]:not([aria-hidden="true"]),[aria-modal="true"]:not([aria-hidden="true"])')).filter(isModalDialog);
+    const explicitCandidates = Array.from(document.querySelectorAll('dialog[open],[role="dialog"]:not([aria-hidden="true"]),[role="alertdialog"]:not([aria-hidden="true"]),[aria-modal="true"]:not([aria-hidden="true"])')).filter(el => scannedSet.has(el) && isModalDialog(el));
     if (explicitCandidates.length > 0) return explicitCandidates.sort((a, b) => (zIndexOf(b) - zIndexOf(a)) || (areaOf(a) - areaOf(b)))[0];
     const overlays = Array.from(document.querySelectorAll('[class*="overlay" i],[class*="backdrop" i],[class*="modal" i]')).filter((el) => {
-      if (!visible(el) || el === document.body || el === document.documentElement) return false;
+      if (!scannedSet.has(el) || !visible(el) || el === document.body || el === document.documentElement) return false;
       const style = getComputedStyle(el); return (style.position === 'fixed' || style.position === 'absolute') && zIndexOf(el) >= 10;
     });
     for (const overlay of overlays) {
       const inner = overlay.querySelector('dialog,[role="dialog"],[class*="modal" i]:not([class*="overlay" i]),[class*="dialog" i],[class*="content" i],[class*="sheet" i],[class*="drawer" i]');
       if (inner && isModalDialog(inner)) return inner;
     }
-    const genericCandidates = Array.from(document.querySelectorAll('[class*="modal" i],[class*="dialog" i],[class*="sheet" i],[class*="drawer" i],[class*="popup" i]')).filter(isModalDialog);
+    const genericCandidates = Array.from(document.querySelectorAll('[class*="modal" i],[class*="dialog" i],[class*="sheet" i],[class*="drawer" i],[class*="popup" i]')).filter(el => scannedSet.has(el) && isModalDialog(el));
     if (genericCandidates.length > 0) return genericCandidates.sort((a, b) => (zIndexOf(b) - zIndexOf(a)) || (areaOf(a) - areaOf(b)))[0];
     return null;
   };
   const modal = findActiveModal();
-  const scopedAll = modal ? Array.from(modal.querySelectorAll('*')) : all;
-  const regionElements = scopedAll.filter((el) => roleFor(el) && visible(el)).slice(0, ${limits.maxRegions});
+  const scopedAll = modal ? Array.from(modal.querySelectorAll('*')).filter(el=>scannedSet.has(el)) : all;
+  const regionCandidates = scopedAll.filter((el) => roleFor(el) && visible(el));
+  const regionElements = regionCandidates.slice(0, ${limits.maxRegions});
   regionElements.forEach((el, index) => {
-    const inferred = roleFor(el); const item = { role: inferred.role, label: attr(el, 'aria-label') || attr(el, 'id'), text: textOf(el).slice(0, 2000), rect: rectOf(el), confidence: inferred.confidence, signals: inferred.signals };
+    const inferred = roleFor(el), source=textOf(el), text=prefix(source,fieldBudget('regions',bases.regions+regions.length,2000)); const item = { role: inferred.role, label: attr(el, 'aria-label') || attr(el, 'id'), text, textPartial:text.length<source.length, rect: rectOf(el), confidence: inferred.confidence, signals: inferred.signals };
     regions.push(item); regionByElement.set(el, index);
   });
-  const blockSelector = 'h1,h2,h3,h4,h5,h6,p,li,dt,dd,table,article,form,img,video,[role="article"],[role="heading"]';
-  Array.from((modal || document).querySelectorAll(blockSelector)).filter(visible).slice(0, ${limits.maxBlocks}).forEach((el) => {
+  const blockSelector = 'h1,h2,h3,h4,h5,h6,p,li,dt,dd,table,article,form,img,video,canvas,svg,[role="article"],[role="heading"]';
+  const blockCandidates = Array.from((modal || document).querySelectorAll(blockSelector)).filter(el=>scannedSet.has(el)&&visible(el));
+  blockCandidates.slice(0, ${limits.maxBlocks}).forEach((el) => {
     const tag = el.tagName.toLowerCase(); const role = attr(el, 'role');
     let type = 'unknown'; let level;
     if (/^h[1-6]$/.test(tag) || role === 'heading') { type = 'heading'; level = Number(attr(el, 'aria-level') || tag.slice(1)) || undefined; }
@@ -128,30 +144,40 @@ const EXTRACTION_EXPRESSION = (limits: Required<PageUnderstandingLimits>): strin
     else if (tag === 'table') type = 'table';
     else if (tag === 'article' || role === 'article') type = 'article';
     else if (tag === 'form') type = 'form';
-    else if (tag === 'img' || tag === 'video') type = 'image';
+    else if (['img', 'video', 'canvas', 'svg'].includes(tag)) type = 'image';
     else if (tag === 'form' || role === 'dialog' || role === 'widget') type = 'widget';
-    const text = tag === 'img' ? (attr(el, 'alt') || '') : textOf(el);
+    const text = tag === 'img' ? (attr(el, 'alt') || '') : (tag === 'canvas' || tag === 'svg') ? (attr(el, 'aria-label') || attr(el, 'title') || '') : tag === 'table'
+      ? String(el.innerText || el.textContent || '').replace(/[ \\t\\f\\v]+/g, ' ').trim()
+      : clean(el.innerText || el.textContent || '') || textOf(el);
     let parent = el.parentElement; let regionIndex;
     while (parent && regionIndex === undefined) { regionIndex = regionByElement.get(parent); parent = parent.parentElement; }
-    if (text || type === 'image' || type === 'table') blocks.push({ type, text: text.slice(0, 8000), headingLevel: level, rect: rectOf(el), regionIndex: regionByElement.get(el.parentElement) });
+    if (text || type === 'image' || type === 'table') { const selected=prefix(text,fieldBudget('blocks',bases.blocks+blocks.length,8000)); blocks.push({ type, text:selected, textPartial:selected.length<text.length, headingLevel: level, rect: rectOf(el), regionIndex }); }
   });
   const interactiveSelector = 'a[href],button,input,textarea,select,summary,[role="button"],[role="link"],[role="checkbox"],[role="menuitem"],[role="option"],[role="tab"],[role="textbox"],[role="combobox"],[role="gridcell"],[tabindex]:not([tabindex="-1"]),[onclick],[contenteditable]:not([contenteditable="false"])';
   const nonEditable = new Set(['hidden','button','submit','reset','checkbox','radio','file','image','range','color']);
-  Array.from((modal || document).querySelectorAll(interactiveSelector)).filter(visible).slice(0, ${limits.maxElements}).forEach((el, index) => {
+  const structural = Array.from((modal || document).querySelectorAll(interactiveSelector)).filter(el=>scannedSet.has(el));
+  const weak = scopedAll.filter(el => {
+    if (typeof el.onclick === 'function') return true;
+    const parent = el.parentElement || el.getRootNode().host;
+    return getComputedStyle(el).cursor === 'pointer' && (!parent || getComputedStyle(parent).cursor !== 'pointer');
+  });
+  const candidates = [...new Set([...structural, ...weak])].filter(visible);
+  candidates.slice(0, ${limits.maxElements}).forEach((el, index) => {
     const tag = el.tagName.toLowerCase(); const inputType = attr(el, 'type')?.toLowerCase(); const role = attr(el, 'role');
     const label = attr(el, 'aria-label') || labelledByText(el) || attr(el, 'title') || attr(el, 'placeholder') || (el.labels && el.labels[0] ? textOf(el.labels[0]) : undefined);
     const semanticHint = semanticHintOf(el);
-    const editable = tag === 'textarea' || (tag === 'input' && !nonEditable.has(inputType || '')) || el.isContentEditable || (el.hasAttribute('contenteditable') && attr(el, 'contenteditable') !== 'false') || role === 'textbox';
-    const state = { focused: document.activeElement === el, expanded: attr(el, 'aria-expanded') === undefined ? undefined : attr(el, 'aria-expanded') === 'true', selected: attr(el, 'aria-selected') === undefined ? undefined : attr(el, 'aria-selected') === 'true', checked: typeof el.checked === 'boolean' ? el.checked : undefined, disabled: Boolean(el.disabled || attr(el, 'aria-disabled') === 'true'), visible: true, value: typeof el.value === 'string' ? el.value.slice(0, 1000) : undefined };
+    const editingBlocked = Boolean(el.readOnly || el.disabled || el.matches(':disabled') || attr(el, 'aria-readonly') === 'true' || attr(el, 'aria-disabled') === 'true');
+    const editable = !editingBlocked && (tag === 'textarea' || (tag === 'input' && !nonEditable.has(inputType || '')) || el.isContentEditable || (el.hasAttribute('contenteditable') && attr(el, 'contenteditable') !== 'false'));
+    const state = { focused: focused === el, expanded: attr(el, 'aria-expanded') === undefined ? undefined : attr(el, 'aria-expanded') === 'true', selected: attr(el, 'aria-selected') === undefined ? undefined : attr(el, 'aria-selected') === 'true', checked: ['checkbox','radio'].includes(inputType || '') && typeof el.checked === 'boolean' ? el.checked : attr(el, 'aria-checked') === 'true' ? true : attr(el, 'aria-checked') === 'false' ? false : undefined, checkedMixed: attr(el, 'aria-checked') === 'mixed', disabled: Boolean(el.disabled || el.matches(':disabled') || attr(el, 'aria-disabled') === 'true'), visible: true, value: typeof el.value === 'string' ? el.value.slice(0, 1000) : undefined };
     const style = getComputedStyle(el); const signals = [signal('attribute', tag, 0.4)];
     if (role) signals.push(signal('aria', 'role=' + role, 0.9)); if (label) signals.push(signal('text', 'label=' + label, 0.7)); if (semanticHint) signals.push(signal('text', 'intent=' + semanticHint, 0.8)); if (attr(el, 'onclick') || el.onclick) signals.push(signal('behavior', 'click-handler', 0.6)); if (style.cursor === 'pointer') signals.push(signal('style', 'cursor-pointer', 0.5)); if (el.tabIndex >= 0) signals.push(signal('attribute', 'tabindex', 0.5));
-    elements.push({ tag, inputType, role, label, semanticHint, name: attr(el, 'name'), placeholder: attr(el, 'placeholder'), text: textOf(el).slice(0, 500), editable, disabled: state.disabled, state, rect: rectOf(el), signals, confidence: role || tag !== 'div' ? 0.9 : 0.55 });
+    elements.push({ tag, inputType, role, label, semanticHint, name: attr(el, 'name'), placeholder: attr(el, 'placeholder'), text: prefix(textOf(el),fieldBudget('controls',bases.controls+elements.length,500)), textPartial:textOf(el).length>fieldBudget('controls',bases.controls+elements.length,500), editable, disabled: state.disabled, state, rect: rectOf(el), signals, confidence: role || el.matches(interactiveSelector) ? 0.9 : 0.55 });
     if (state.focused) focusedElementIndex = index;
   });
-  const fullText = clean(document.body?.innerText || document.documentElement?.innerText || '');
+  const fullText = clean(document.nodeType === 9 ? document.body?.innerText || document.documentElement?.innerText || '' : Array.from(document.children || []).filter(visible).map(el => el.innerText || el.textContent || '').join(' '));
   const scrollContainers = all.filter((el) => { const s = getComputedStyle(el); return (s.overflowY === 'auto' || s.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 20; }).length;
   const validationErrors = [];
-  const errorElements = Array.from(document.querySelectorAll('[aria-invalid="true"], [role="alert"], .invalid-feedback, .error-message, .form-error, [class*="error" i], [class*="invalid" i]')).filter(visible);
+  const errorElements = Array.from(document.querySelectorAll('[aria-invalid="true"], [role="alert"], .invalid-feedback, .error-message, .form-error, [class*="error" i], [class*="invalid" i]')).filter(el=>scannedSet.has(el)&&visible(el));
   for (const el of errorElements) {
     const errText = clean(textOf(el));
     if (errText && errText.length > 2 && errText.length < 200 && !validationErrors.includes(errText)) {
@@ -161,8 +187,92 @@ const EXTRACTION_EXPRESSION = (limits: Required<PageUnderstandingLimits>): strin
       }
     }
   }
-  return { url: location.href, title: document.title, fullText: fullText.slice(0, ${limits.maxTextChars}), contentPartial: fullText.length > ${limits.maxTextChars} || scrollContainers > 0, partialReason: fullText.length > ${limits.maxTextChars} ? 'text-limit' : scrollContainers > 0 ? 'scroll-container-or-virtualization' : undefined, regions, contentBlocks: blocks, interactiveElements: elements, focusedElementIndex, viewport: { width: innerWidth, height: innerHeight, scrollX: scrollX, scrollY: scrollY, scrollHeight: document.documentElement.scrollHeight }, validationErrors: validationErrors.length > 0 ? validationErrors : undefined };
+  return { fullText: fullText.slice(0, ${limits.maxTextChars}), contentPartial: fullText.length > ${limits.maxTextChars} || scrollContainers > 0 || candidates.length > ${limits.maxElements} || regionCandidates.length > ${limits.maxRegions} || blockCandidates.length > ${limits.maxBlocks} || rawNodes.length > scannedNodes.length || all.length < scannedNodes.length, scanned:scannedNodes, nodeScanLimited:rawNodes.length>scannedNodes.length, regions, contentBlocks: blocks, interactiveElements: elements, focusedElementIndex, validationErrors };
+  };
+  const result = { url:location.href, title:document.title, fullText:'', contentPartial:false, partialReason:undefined, regions:[], contentBlocks:[], interactiveElements:[], focusedElementIndex:undefined,
+    viewport:{width:innerWidth,height:innerHeight,scrollX,scrollY,scrollHeight:document.documentElement.scrollHeight},validationErrors:[] };
+  const limitsFound = new Set(), seen = new WeakSet();
+  const queue = [{root:document,ownerDocument:document,x:0,y:0,depth:0}];
+  const truncate = reason => {result.contentPartial=true;limitsFound.add(reason);};
+  let visited=0, scanned=0;
+  while(queue.length) {
+    if(visited++ >= 48){truncate('document-graph-limit');break;}
+    if(scanned>=20000){truncate('node-scan-limit');break;}
+    const entry=queue.shift();if(seen.has(entry.root))continue;seen.add(entry.root);
+    const part=collect(entry.root,entry.ownerDocument,entry.x,entry.y,20000-scanned,{regions:result.regions.length,blocks:result.contentBlocks.length,controls:result.interactiveElements.length});scanned+=part.scanned.length;
+    if(part.nodeScanLimited)truncate('node-scan-limit');
+    if(part.contentPartial)truncate('bounded-subdocument');
+    if([...part.regions,...part.contentBlocks,...part.interactiveElements].some(item=>item.textPartial))truncate('fragment-text-limit');
+    const base=result.regions.length, availableRegions=Math.max(0,${limits.maxRegions}-base);
+    const addedRegions=part.regions.slice(0,availableRegions);result.regions.push(...addedRegions);
+    const blocks=part.contentBlocks.map(block=>({...block,regionIndex:typeof block.regionIndex==='number' && block.regionIndex<addedRegions.length?base+block.regionIndex:undefined}));
+    const blockRoom=Math.max(0,${limits.maxBlocks}-result.contentBlocks.length);
+    if(blocks.length>blockRoom||addedRegions.length<part.regions.length)truncate('entries-limit');
+    result.contentBlocks.push(...blocks.slice(0,blockRoom));
+    const elementBase=result.interactiveElements.length, elementRoom=Math.max(0,${limits.maxElements}-elementBase);
+    if(part.interactiveElements.length>elementRoom)truncate('entries-limit');
+    result.interactiveElements.push(...part.interactiveElements.slice(0,elementRoom));
+    if(part.focusedElementIndex!==undefined&&part.focusedElementIndex<elementRoom)result.focusedElementIndex=elementBase+part.focusedElementIndex;
+    const combined=[result.fullText,part.fullText].filter(Boolean).join(' ');if(combined.length>${limits.maxTextChars})truncate('text-limit');
+    result.fullText=combined.slice(0,${limits.maxTextChars});
+    result.validationErrors=[...new Set([...result.validationErrors,...part.validationErrors])].slice(0,10);
+    const nodes=part.scanned;
+    for(const node of nodes) {
+      if(!node.shadowRoot&&node.tagName!=='IFRAME')continue;
+      if(entry.depth>=${limits.maxDepth}){truncate('document-depth-limit');continue;}
+      if(queue.length>=48){truncate('document-graph-limit');continue;}
+      if(node.shadowRoot)queue.push({root:node.shadowRoot,ownerDocument:node.ownerDocument,x:entry.x,y:entry.y,depth:entry.depth+1});
+      if(node.tagName==='IFRAME'){
+        const bounds=node.getBoundingClientRect(),style=node.ownerDocument.defaultView.getComputedStyle(node);
+        if(bounds.width<=0||bounds.height<=0||style.display==='none'||style.visibility==='hidden')continue;
+        let transformed=false,ancestor=node;
+        while(ancestor){const computed=ancestor.ownerDocument.defaultView.getComputedStyle(ancestor);if(computed.transform!=='none'||(computed.zoom&&computed.zoom!=='normal'&&Number(computed.zoom)!==1)){transformed=true;break;}ancestor=ancestor.parentElement||ancestor.getRootNode().host;}
+        if(transformed){truncate('transformed-frame');continue;}
+        try {const child=node.contentDocument;if(!child?.documentElement){truncate('inaccessible-frame');continue;}
+          queue.push({root:child,ownerDocument:child,x:entry.x+bounds.left+node.clientLeft,y:entry.y+bounds.top+node.clientTop,depth:entry.depth+1});
+        }catch{truncate('inaccessible-frame');}
+      }
+    }
+  }
+  if(limitsFound.size)result.partialReason=[...limitsFound].join(',');
+  return result;
 })()`;
+
+/** Semantic AX acquisition: do not expand thousands of inline text boxes.
+ * Read-only names/state remain evidence; native action targeting has its own lease. */
+async function boundedAgentAX(accessibility: any, frameId: string): Promise<{ nodes: unknown[]; limited: boolean }> {
+  if (typeof accessibility?.getRootAXNode !== 'function' || typeof accessibility?.getChildAXNodes !== 'function') {
+    if (typeof accessibility?.getFullAXTree !== 'function') throw new Error('AX evidence unavailable');
+    const tree = await accessibility.getFullAXTree({ frameId, depth: 12 });
+    if (!Array.isArray(tree?.nodes)) throw new Error('AX evidence unavailable');
+    return { nodes: tree.nodes.slice(0, 256), limited: true };
+  }
+  let root: any; let setupCalls = 1;
+  try { root = await accessibility.getRootAXNode({ frameId }); } catch { /* Enable once only if this session needs AX initialization. */ }
+  if (typeof root?.node?.nodeId !== 'string' && typeof accessibility.enable === 'function') {
+    await accessibility.enable(); setupCalls += 2; root = await accessibility.getRootAXNode({ frameId });
+  }
+  if (typeof root?.node?.nodeId !== 'string') throw new Error('AX evidence unavailable');
+  const queue = [{ node: root.node, depth: 0 }];
+  const nodes: unknown[] = [], seen = new Set<string>();
+  const deadline = Date.now() + 1500; let calls = setupCalls, limited = false;
+  while (queue.length && nodes.length < 256) {
+    const { node, depth } = queue.shift()!;
+    if (typeof node?.nodeId !== 'string' || seen.has(node.nodeId)) continue;
+    seen.add(node.nodeId); nodes.push(node);
+    if (!node.childIds?.length) continue;
+    if (['statictext', 'inlinetextbox', 'linebreak'].includes(String(node.role?.value ?? '').toLowerCase())) { limited = true; continue; }
+    if (depth >= 12 || calls >= 64 || Date.now() >= deadline) { limited = true; continue; }
+    calls++;
+    const children = await accessibility.getChildAXNodes({ id: node.nodeId, frameId });
+    const room = Math.max(0, 256 - nodes.length - queue.length);
+    if (Array.isArray(children?.nodes)) {
+      if (children.nodes.length > room) limited = true;
+      queue.push(...children.nodes.slice(0, room).map((child: unknown) => ({ node: child, depth: depth + 1 })));
+    }
+  }
+  return { nodes, limited: limited || queue.length > 0 };
+}
 
 export class PageUnderstandingService {
   private readonly browserManager: BrowserManager;
@@ -170,10 +280,13 @@ export class PageUnderstandingService {
   private generation = 0;
   private current?: PageUnderstandingSnapshot;
   private readonly enabled: boolean;
+  private readonly agentReadChars: number;
 
   constructor(browserManager: BrowserManager, limits: PageUnderstandingLimits = {}, enabled = process.env.OYVYO_PAGE_UNDERSTANDING !== 'false') {
     this.browserManager = browserManager;
+    if (limits.maxReadChars !== undefined && (!Number.isSafeInteger(limits.maxReadChars) || limits.maxReadChars < 8000 || limits.maxReadChars > 2_000_000)) throw new Error('Invalid structural read budget');
     this.limits = { ...DEFAULT_LIMITS, ...limits };
+    this.agentReadChars = Math.min(limits.maxReadChars ?? DEFAULT_LIMITS.maxReadChars, limits.maxTextChars ?? DEFAULT_LIMITS.maxReadChars, 2_000_000);
     this.enabled = enabled;
   }
 
@@ -181,18 +294,50 @@ export class PageUnderstandingService {
 
   public invalidate(): void { this.current = undefined; }
 
-  public async capture(): Promise<PageUnderstandingSnapshot | null> {
+  public async capture(): Promise<PageUnderstandingSnapshot | null> { return this.captureInternal(false); }
+
+  /** Transient raw evidence for the trusted task adapter, never the shared cache.
+   * The adapter must sanitize it against current observed private fields. */
+  public async captureForAgent(scope: { profileId: string; tabId: string }, hint?: StructureCaptureHint): Promise<PageUnderstandingSnapshot | null> {
+    if (hint && (Object.keys(hint).length !== 2 || !['group', 'index'].every(key => Object.hasOwn(hint, key)) || !['regions', 'blocks', 'controls'].includes(hint.group) ||
+      !Number.isSafeInteger(hint.index) || hint.index < 0 || hint.index >= (hint.group === 'regions' ? 24 : 60))) throw new Error('Invalid structural capture hint');
+    return this.captureInternal(true, scope, hint);
+  }
+
+  private async captureInternal(agent: boolean, scope?: { profileId: string; tabId: string }, hint?: StructureCaptureHint): Promise<PageUnderstandingSnapshot | null> {
     if (!this.enabled) return null;
-    const raw = await this.browserManager.evaluate<RawUnderstanding>(EXTRACTION_EXPRESSION(this.limits));
+    const scopeCurrent = () => !agent || Boolean(scope && this.browserManager.getCurrentProfileId() === scope.profileId && this.browserManager.getCurrentTabId() === scope.tabId);
+    if (!scopeCurrent()) return null;
+    const client = agent ? await this.browserManager.ensureConnection() : undefined;
+    const document = client && agent ? await this.browserManager.captureAgentDocument(client) : undefined;
+    if (agent && (!client || !document || !scopeCurrent())) return null;
+    const expression = EXTRACTION_EXPRESSION(agent ? { ...this.limits, maxTextChars: Math.min(this.limits.maxTextChars, 16_000),
+      maxRegions: Math.min(this.limits.maxRegions, 24), maxBlocks: Math.min(this.limits.maxBlocks, 60),
+      maxElements: Math.min(this.limits.maxElements, 60) } : this.limits, hint, this.agentReadChars);
+    const raw = agent ? await this.browserManager.evaluateAgent<RawUnderstanding>(expression) :
+      await this.browserManager.evaluate<RawUnderstanding>(expression);
     if (!raw || typeof raw !== 'object') return null;
     let accessibilityTree: unknown[] | undefined;
+    let axLimited = false;
     try {
-      const client = this.browserManager.getCDP() ?? await this.browserManager.ensureConnection();
-      const tree = await (client as any)?.Accessibility?.getFullAXTree?.();
-      if (Array.isArray(tree?.nodes)) accessibilityTree = tree.nodes;
+      const connection = client ?? this.browserManager.getCDP() ?? await this.browserManager.ensureConnection();
+      const bounded = agent ? await boundedAgentAX((connection as any)?.Accessibility, document!.frameId) : undefined;
+      axLimited = bounded?.limited === true;
+      const tree = agent ? { nodes: bounded!.nodes } : await (connection as any)?.Accessibility?.getFullAXTree?.();
+      if (Array.isArray(tree?.nodes)) accessibilityTree = agent ? tree.nodes.slice(0, 256).map((node: any) => ({
+        ignored: Boolean(node?.ignored),
+        role: { value: typeof node?.role?.value === 'string' ? node.role.value : '' },
+        name: { value: typeof node?.name?.value === 'string' ? node.name.value : '' },
+        description: { value: typeof node?.description?.value === 'string' ? node.description.value : '' },
+        properties: (Array.isArray(node?.properties) ? node.properties : []).filter((property: any) =>
+          ['editable', 'disabled', 'focused', 'expanded', 'selected', 'checked'].includes(property?.name) &&
+          (typeof property?.value?.value === 'boolean' || ['true', 'false', 'mixed'].includes(property?.value?.value)))
+          .map((property: any) => ({ name: property.name, value: { value: property.value.value } })),
+      })) : tree.nodes;
     } catch {
       // A página continua utilizável quando Accessibility não está disponível.
     }
+    if (agent && (!client || !document || !await this.browserManager.isAgentDocumentCurrent(client, document) || !scopeCurrent())) return null;
     const observationId = randomUUID();
     const regionIds = raw.regions.map((_, index) => `region-${observationId}-${index + 1}`);
     const regions = raw.regions.map((region, index) => ({ ...region, id: regionIds[index] }));
@@ -204,10 +349,11 @@ export class PageUnderstandingService {
     }) as InteractiveElementSnapshot[];
     const snapshot: PageUnderstandingSnapshot = {
       observationId, generation: ++this.generation, capturedAt: Date.now(), url: raw.url || '', title: raw.title || '',
-      fullText: raw.fullText || '', textChunks: this.chunk(raw.fullText || ''), contentPartial: Boolean(raw.contentPartial), partialReason: raw.partialReason,
+      fullText: raw.fullText || '', textChunks: this.chunk(raw.fullText || ''), contentPartial: Boolean(raw.contentPartial) || agent, partialReason: agent ? ['bounded-agent-structure', raw.partialReason, axLimited ? 'bounded-ax-tree' : undefined].filter(Boolean).join(':') : raw.partialReason,
       regions, contentBlocks, interactiveElements, focusedElementId: typeof raw.focusedElementIndex === 'number' ? raw.focusedElementIndex + 1 : undefined, viewport: raw.viewport, accessibilityTree,
       validationErrors: raw.validationErrors,
     };
+    if (agent) return snapshot;
     this.current = snapshot;
     console.info('[PageUnderstanding] snapshot captured', {
       generation: snapshot.generation,

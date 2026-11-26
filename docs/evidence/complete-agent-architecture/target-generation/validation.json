@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T11:55:29.105644+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "task": "3.4",
+  "taskStatus": "partial",
+  "sourceSha256": {
+    "src/ai/visual_perception.ts": "5519cfd5a3a3c38287c840da29056f6714afe73690a28c714d1368cd1f42b443",
+    "src/agents/action_agent.ts": "9fa1db787baf8806a56609fbc0be03528c4faaf327274230381206b8ba120071",
+    "src/agents/command_executor.ts": "36b611cbe89e937f82039c34888c22360b6b6c9cca15ed38d85d8301aa2917fd",
+    "src/core/browser_task_runtime.ts": "2dcb5e35dca5b2c08a57a897448f9178ea2e60834c31097a93f4310b05b4b4e4",
+    "src/tests/visual_perception.test.ts": "f1cd810d8dce4cef985b2ecf248687b2a7013cc19ba50a63a5c3d106b31a300c",
+    "src/tests/action_agent.test.ts": "0a2c6f635d524dc6f0d2a2e6387df99a00ca218810f0282d1ce1feff4ea9af16",
+    "src/tests/browser_task_runtime.test.ts": "c2774b6ddcc866d3f0eabd7cffb6bf8710cd878012634084365c02dc07fffe91",
+    "src/scripts/smoke_browser_runtime.cjs": "3f22053d224d1cbb6bef9d139bb96e433865bfd2ec916f38a7afcf49c7e0d736"
+  },
+  "sidecarSha256": "89fb6fdec5efdfde4f0bb4135cda72241cc13587e9ab3d5c072e36c0cbdbda88",
+  "sameSidecarBinaryAsActionabilityReport": true,
+  "checks": {
+    "vitest": {
+      "files": 145,
+      "passed": 1047
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "build": "passed",
+    "nativeSmoke": "passed",
+    "openSpecStrict": "passed",
+    "rust": "not-rerun; unchanged Rust sources and sidecar hash"
+  },
+  "localLogs": {
+    "vitest": {
+      "path": "/tmp/agent-generation-full-tests.log",
+      "sha256": "a9f6aa7868c38c1e2c97149b7eec3693e130b51030f1c9b59ef69a1de304db13"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-generation-typecheck.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-generation-lint.log",
+      "sha256": "ad0425f0d7206f291f2a2aeae8daca07bb6d0fd48ddc8dad15ef99f84f0b5f1e"
+    },
+    "build": {
+      "path": "/tmp/agent-generation-build.log",
+      "sha256": "22d9d2377583ca31c66e1c596d26e1730c24c8d5b85b3ea9bc2d40041ce4b3d6"
+    },
+    "nativeSmoke": {
+      "path": "/tmp/agent-generation-browser-smoke.log",
+      "sha256": "f1c2543ae7858e40880af15a3f44e392464ed6c8465307fed3131296b2fcc7b6"
+    }
+  },
+  "nativeEvidence": {
+    "runtime": "Electron/Chromium/CDP",
+    "models": [
+      "real Qwen2.5-0.5B",
+      "real ShowUI-2B"
+    ],
+    "externalPlanner": "deterministic fixture",
+    "externalAssessor": "deterministic fixture",
+    "newCases": [
+      "numeric target ID reuse after clone/recollection",
+      "new observation accepted",
+      "old observation rejected for actionability and interaction context"
+    ],
+    "regressions": [
+      "actual queued action dispatch",
+      "text/autocomplete/readonly calendar",
+      "destination and observation privacy",
+      "adversarial authority and real ShowUI grounding"
+    ]
+  },
+  "unitEvidence": [
+    "old consent invalidated by new target collection",
+    "queued stale click rejected before pointer movement",
+    "stale keyboard observation rejected",
+    "delayed collection cannot replace latest host cache",
+    "failed collection clears cache",
+    "in-flight target probe discarded after invalidation"
+  ],
+  "fullCandidateAttested": false,
+  "remaining": [
+    "Trusted backend/isolated-world target references",
+    "Document/frame/CDP scope identity across all adapters",
+    "Coordinate/AX paths without substitution fallback",
+    "Final input dispatch race protection",
+    "Native coverage on all declared platforms"
+  ]
+}

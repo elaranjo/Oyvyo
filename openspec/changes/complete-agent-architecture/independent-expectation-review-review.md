@@ -1,0 +1,17 @@
+# Revisão semântica de expectativa reprovada na qualificação real
+
+5.1 permanece aberta. O incremento produziu implementação experimental e evidência negativa que muda a próxima decisão; nenhum dos candidatos foi habilitado no produto.
+
+A validação lexical atual exige termos públicos distintos do comando/entrada, mas admite, por exemplo, “Wait for asynchronous results”. Foi implementada uma segunda chamada independente antes de alocar ID/expectativa de ação e antes do pedido de permissão. O protótipo vinculou resposta por hash ao contexto nativo exato, incluiu objetivo completo e evidência limitada, consumiu o orçamento durável existente e voltou ao planejamento em recusa, resposta malformada, outro vínculo ou julgamento não afirmativo. Preparação, autorização, efeito/impacto e consumo da expectativa continuaram no ator.
+
+O protótipo passou com 601 testes Rust (dez ignorados, incluindo o novo ensaio real opcional) e três processos de SDK/ator com modelos de loopback explicitamente simulados. Estes seis casos por processo cobriram recusa, vínculo errado, parsing inválido, julgamento não afirmativo, revisão positiva e cancelamento com retomada da mesma tarefa sem reset. Nenhuma ação de navegador foi executada. Esses resultados demonstram o mecanismo, sem provar a qualidade do julgador.
+
+O mesmo conjunto de seis casos públicos em inglês/português, congelado antes da primeira execução, foi julgado em três rodadas por versão com Qwen0.5B real: 54 chamadas no total, sem downloads, outro modelo ou dados reais. As duas versões de saída categórica recusaram os nove positivos. A versão binária aceitou também os nove negativos. As três execuções reprovaram com nove divergências cada. As saídas de desenvolvimento são sintéticas e os logs de stderr podem intercalar trechos; o resultado de cada teste registra as divergências. Não são o holdout geral de aceitação do navegador.
+
+Fontes, executáveis e resultados dos candidatos reprovados foram preservados em `docs/evidence/complete-agent-architecture/independent-expectation-review`. O main, as fixtures alteradas e os 88 sujeitos compilados do produto anterior foram restaurados exatamente, conferidos contra o selo `local-worker-response-framing/validation.json`. O módulo e o produtor experimentais ficam somente nos arquivos de evidência. A suíte restaurada e o selo deste incremento discriminam os números atuais dos resultados experimentais.
+
+O próximo desenho proposto está em `typed-expectation-proposal.md` na pasta de evidências: expectativa declarativa tipada com vínculo nativo, predicados observáveis fechados e ausência de conversão automática de texto livre em autoridade. Continua necessário avaliar relevância para o objetivo, efeito/impacto e entrega; o contrato não promete resolver julgamento semântico geral. O rascunho aguarda decisão do usuário e não substitui os artefatos aprovados nem reduz as 55 tarefas.
+
+A skill `openspec-apply-change` orienta: “Implementation reveals a design issue → suggest updating artifacts”. Isso se aplica porque o contrato de texto livre e o modelo fixado não sustentaram a nova autoridade semântica nos ensaios realizados. A escolha proposta altera o contrato privado e a migração; por isso foi preparada para revisão antes de implementação.
+
+Progresso mantido: 33/55, 22 abertas; 20/30/13 critérios classificados; 124 cenários/63 origens; `not-attested`. As frentes independentes da decisão podem continuar no Mac. Não houve commit, publicação, uso de conta externa ou mudança de modelo.

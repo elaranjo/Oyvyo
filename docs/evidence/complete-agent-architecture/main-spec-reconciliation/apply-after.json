@@ -1,0 +1,315 @@
+{
+  "changeName": "complete-agent-architecture",
+  "changeDir": "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture",
+  "schemaName": "spec-driven",
+  "contextFiles": {
+    "proposal": [
+      "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/proposal.md"
+    ],
+    "specs": [
+      "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/specs/action-execution/spec.md",
+      "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/specs/agent-effect-verification/spec.md",
+      "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/specs/agent-loop-runtime/spec.md",
+      "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/specs/agent-permissions/spec.md",
+      "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/specs/browser-security-hardening/spec.md",
+      "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/specs/model-backends/spec.md",
+      "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/specs/page-understanding/spec.md",
+      "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/specs/rust-agent-sidecar-runtime/spec.md",
+      "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/specs/test-coverage/spec.md"
+    ],
+    "design": [
+      "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/design.md"
+    ],
+    "tasks": [
+      "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/tasks.md"
+    ]
+  },
+  "progress": {
+    "total": 55,
+    "complete": 31,
+    "remaining": 24
+  },
+  "tasks": [
+    {
+      "id": "1",
+      "description": "1.1 Revalidar inventário do caminho ativo, contratos e evidências da baseline `e312355`, classificando cada item transferido como implementado/parcial/sem prova; atualizar `traceability.md` com requisito → proprietário → cenário → evidência, sem refazer a limpeza concluída.",
+      "done": true
+    },
+    {
+      "id": "2",
+      "description": "1.2 Consolidar contratos Rust/TypeScript de tarefa, revisão, expectativa, operação, efeito/impacto, entrega, recuperação, próximo requisito e capacidades; verificar round-trip, campos desconhecidos, capacidade ausente, resposta obsoleta e rejeição segura sem retorno ao loop legado.",
+      "done": true
+    },
+    {
+      "id": "3",
+      "description": "1.3 Registrar os gates compartilhados de isolamento/perfil/lifecycle/dependências/release e os meios necessários para avaliações nativas/reais; verificar proprietários, estado e evidência atuais, sem marcar gate externo ausente como concluído ou duplicar roadmap browser-only.",
+      "done": true
+    },
+    {
+      "id": "4",
+      "description": "2.1 Propagar `allowRemoteScreenshotAnalysis` por perfil da entrada real de chat ao runtime e contrato de avaliação; verificar padrão desativado e ausência de envio remoto com preferência falsa em teste que entra pelo chat.",
+      "done": true
+    },
+    {
+      "id": "5",
+      "description": "2.2 Aplicar autorização de egress antes do transporte no provider Rust, classificando execução local/remota inclusive Ollama e destinos desconhecidos; verificar corpo recebido em servidor de teste, minimização de contexto e nenhum bypass por nome do provider.",
+      "done": true
+    },
+    {
+      "id": "6",
+      "description": "2.3 Invalidar autorização de exposição ao trocar endpoint/provider, origem ou revogar preferência e cancelar chamadas em voo quando possível; verificar nenhum novo envio e descarte de avaliação tardia incompatível, sem alegar reversão de dados já transmitidos.",
+      "done": true
+    },
+    {
+      "id": "7",
+      "description": "2.4 Completar classificação contextual Rust por efeito, objetivo, formulário/destino e dados, preservando deny → allow → ask; verificar compra/exclusão/envio por botão genérico e Enter, busca legítima e “Passagens” sem falso risco de senha, com negativa impedindo despacho.",
+      "done": true
+    },
+    {
+      "id": "8",
+      "description": "2.5 Separar instrução autorizada de conteúdo não confiável em observações, mensagens e resultados de ferramentas; verificar tentativas de mudança de objetivo em DOM, rótulos e imagem sem promover instruções de página a comandos do usuário.",
+      "done": true
+    },
+    {
+      "id": "9",
+      "description": "2.6 Aplicar guardas de finalidade/destino e minimização nas fronteiras de navegação, formulário, clipboard, arquivo e compartilhamento; verificar exfiltração adversarial, dado sensível sem type=password e ausência de segredos em prompts/logs/artefatos exportados.",
+      "done": false
+    },
+    {
+      "id": "10",
+      "description": "3.1 Integrar a representação rica de conteúdo/regiões/controles/AX/layout ao caminho real de `runBrowserTask`, com proveniência comum; verificar documento completo, estado SPA, controles sem semântica padrão, perfil e aba corretos sem screenshot obrigatório.",
+      "done": true
+    },
+    {
+      "id": "11",
+      "description": "3.2 Substituir recortes silenciosos por seleção contextual e consulta adicional de região/trecho/tabela, preservando objetivo e resultados; verificar informação fora do recorte inicial, virtualização/iframe inacessível e truncamento declarado sem falsa ausência.",
+      "done": true
+    },
+    {
+      "id": "12",
+      "description": "3.3 Completar captura antes/depois com overlays removidos, geração coerente, declaração de frame ausente e estabilização limitada; verificar navegação/intervenção durante captura, página continuamente dinâmica, limites de bytes/dimensões e liberação no cancelamento.",
+      "done": true
+    },
+    {
+      "id": "13",
+      "description": "3.4 Conferir actionability, unicidade, geração e compatibilidade imediatamente antes do despacho; verificar alvo coberto/substituído, readonly, coordenadas obsoletas e mudança de aba sem clicar outro controle ou inventar fallback.",
+      "done": true
+    },
+    {
+      "id": "14",
+      "description": "4.1 Resolver e registrar capacidade efetiva por modelo/endpoint/papel (texto, grounding, imagem, raciocínio visual), disponibilidade e autorização; verificar modelo textual, modelo sem raciocínio adequado, endpoint local e remoto sem inferir capacidade só pelo nome.",
+      "done": true
+    },
+    {
+      "id": "15",
+      "description": "4.2 Completar a triagem com objetivo/expectativa/limitações/histórico e fallback para Laya indisponível, aquecendo, baixo score ou evidência contraditória; verificar tarefa textual suficiente sem visão obrigatória, incerteza explícita e nenhum pedido direto de ajuda pelo gate.",
+      "done": true
+    },
+    {
+      "id": "16",
+      "description": "4.3 Executar calibração Laya com artefatos reais, conjunto de desenvolvimento separado de holdout e casos em português/parciais; entregar erros, desacordo, latência e limiares justificados, mantendo o serviço consultivo onde a evidência não sustentar dispensa de avaliação adicional.",
+      "done": true
+    },
+    {
+      "id": "17",
+      "description": "4.4 Completar o adaptador Ollama para verificação multimodal tipada com objetivo, expectativa, par de frames, proveniência e histórico limitado; verificar payload nativo, servidor lento, auth/capacidade, uma repetição transitória, cancelamento e resposta obsoleta.",
+      "done": true
+    },
+    {
+      "id": "18",
+      "description": "4.5 Completar o mesmo contrato no adaptador Anthropic; verificar payload recebido, erro de autenticação/capacidade, saída inválida, retry limitado, prazo e cancelamento sem executar conteúdo parcial.",
+      "done": true
+    },
+    {
+      "id": "19",
+      "description": "4.6 Completar o mesmo contrato no adaptador Gemini; verificar payload recebido, erro de autenticação/capacidade, saída inválida, retry limitado, prazo e cancelamento sem executar conteúdo parcial.",
+      "done": true
+    },
+    {
+      "id": "20",
+      "description": "4.7 Preservar papéis e ciclo de vida dos modelos escolhidos, limites de filas/workers e imagens transitórias; verificar Laya instalado residente com painel fechado, visão sob demanda e liberação de buffers, e que ShowUI/descritivo textual não confirma pixels sem avaliador capaz autorizado.",
+      "done": false
+    },
+    {
+      "id": "21",
+      "description": "5.1 Completar expectativa observável antes da ação e evidências correlacionadas de operação/efeito/impacto; verificar expectativa ausente/tautológica, consumo uma vez e impossibilidade de avançar ação dependente antes da avaliação válida.",
+      "done": false
+    },
+    {
+      "id": "22",
+      "description": "5.2 Completar avaliação independente com texto suficiente ou imagem original quando indispensável; verificar ausência de mudança, mudança irrelevante, erro com/sem navegação, efeito parcial após erro e conflito DOM/imagem sem sucesso presumido.",
+      "done": false
+    },
+    {
+      "id": "23",
+      "description": "5.3 Completar reconciliação proativa `complete/pending/uncertain` ligada ao objetivo original, sem depender de finish e deduplicada por evidência; verificar citação inventada, tarefa ambígua, limite de contexto e requisito/observação seguinte explícito quando pendente.",
+      "done": false
+    },
+    {
+      "id": "24",
+      "description": "5.4 Completar entrega de resposta/síntese sustentada nas fontes observadas quando solicitada, distinguindo apenas abrir resultados; verificar ambos os pedidos em fixtures variadas e ausência de trabalho inventado ou conclusão só pelo campo preenchido/snippet.",
+      "done": false
+    },
+    {
+      "id": "25",
+      "description": "6.1 Implementar o gate genérico de repetição por ação/parâmetros/expectativa/requisito/estado material; verificar bloqueio antes do despacho no estado inalterado e repetição autorizável com informação nova ou justificativa verificável, sem regras por site/widget.",
+      "done": true
+    },
+    {
+      "id": "26",
+      "description": "6.2 Completar ledger de hipóteses/estratégias/resultados, evidência nova e diagnóstico enviado ao raciocínio; verificar que reformular a mesma hipótese não reinicia tentativas e que estratégia alternativa precisa de base observável.",
+      "done": true
+    },
+    {
+      "id": "27",
+      "description": "6.3 Encaminhar parsing, decisão vazia, finish inválido, enqueue inválido, erro de modelo e falta de progresso à política comum; verificar matriz parametrizada de todas as saídas e preservação de tarefa/revisão/contadores.",
+      "done": true
+    },
+    {
+      "id": "28",
+      "description": "6.4 Completar o ciclo externo solicitado → proposto → autorizado/executado → verificado/refutado/indisponível, preservando contexto e imagem autorizada; verificar que sugestão não executada não esgota recuperação e que falha de provider tem contador próprio.",
+      "done": true
+    },
+    {
+      "id": "29",
+      "description": "6.5 Completar elegibilidade central de ajuda e orçamento suave/global sem saídas diretas nos adaptadores; verificar recusa de ajuda quando há investigação segura, contribuição humana específica quando necessária e suspensão retomável no teto sem auto-reset por orientação.",
+      "done": true
+    },
+    {
+      "id": "30",
+      "description": "7.1 Completar reconciliação de intervenção humana/alteração desconhecida durante planejamento, ação e avaliação; verificar pausa de mutações, invalidação de respostas e retomada automática da mesma tarefa dentro da sessão, preservando histórico/orçamento sem disputar foco.",
+      "done": false
+    },
+    {
+      "id": "31",
+      "description": "7.2 Integrar episódios sanitizados de recuperação/intervenção à memória de experiências e recuperar como hipótese; verificar origem humana/desconhecida, tarefa sem conclusão não aprendida como sucesso e reutilização em outra página sem pular autorização/verificação.",
+      "done": true
+    },
+    {
+      "id": "32",
+      "description": "7.3 Implementar journal/checkpoint operacional versionado e transacional por perfil com estágio de despacho, revisão, expectativa, ledger e orçamento; verificar migração, backup/rollback, escrita interrompida, corrupção, retenção e exclusão sem segredos/conteúdo bruto.",
+      "done": true
+    },
+    {
+      "id": "33",
+      "description": "7.4 Reconstruir tarefas recuperáveis após reinício com decisão explícita e observação nova; verificar crash antes/depois do despacho/efeito, ação de resultado incerto sem replay, orçamento preservado e revalidação de perfil/aba/origem sem reutilizar aprovação antiga.",
+      "done": true
+    },
+    {
+      "id": "34",
+      "description": "7.5 Manter execução privada apenas em memória e sanitizar checkpoint normal, solicitando novamente informação indispensável removida pela redação; verificar encerramento privado sem persistência, separação de perfis e recuperação sem dado sensível inventado.",
+      "done": true
+    },
+    {
+      "id": "35",
+      "description": "8.1 Criar contratos autorizados de tarefa para APIs existentes de abas, find, zoom, salvar página/PDF, copiar URL e compartilhar; verificar schemas/allowlist, risco, escopo e capacidade por plataforma sem forjar remetente IPC.",
+      "done": true
+    },
+    {
+      "id": "36",
+      "description": "8.2 Integrar essas ferramentas aos serviços compartilhados e ao planejamento, preservando proteção de concorrência e consentimento OS/destino; verificar troca/fechamento de aba, cancelamento de diálogo, arquivo realmente entregue e nenhum bypass global durante controle do agente.",
+      "done": false
+    },
+    {
+      "id": "37",
+      "description": "8.3 Atualizar contratos/eventos, `global.d.ts`, traduções e UI de execução/verificação/recuperação/ajuda/suspensão/cancelamento/conclusão; verificar estados visíveis, desbloqueio da interação, checkpoint preservado e nenhum sucesso ao suspender.",
+      "done": false
+    },
+    {
+      "id": "38",
+      "description": "8.4 Emitir trilha ordenada sanitizada com tarefa/revisão/ação/geração/fonte/decisão/motivo; verificar reconstrução de preenchimento → recuperação → orientação → submissão → verificação sem consultas, valores, página ou imagem brutos nos logs de diagnóstico.",
+      "done": true
+    },
+    {
+      "id": "39",
+      "description": "9.1 Congelar matriz requisito/scenario → ground truth → fixture/avaliação → configuração → critério antes de executar; verificar cobertura de todas as nove specs e de cada origem transferida em `traceability.md`.",
+      "done": true
+    },
+    {
+      "id": "40",
+      "description": "9.2 Completar fixtures determinísticas de submissão ausente, entrega antes de repetição, ausência/mudança irrelevante, navegação inesperada, erro, modelo/provider malformado/indisponível e ataques; verificar resultados sem branch por site/widget e variantes sem semântica padrão.",
+      "done": false
+    },
+    {
+      "id": "41",
+      "description": "9.3 Executar E2E pela entrada real de chat até browser/UI/persistência, incluindo autorização, corrida de geração/aba, intervenção, cancelamento, crash e retomada; verificar nenhuma ação negada/obsoleta executada e nenhum replay incerto.",
+      "done": false
+    },
+    {
+      "id": "42",
+      "description": "9.4 Executar ao menos três rodadas independentes por cenário crítico com modelos locais reais e páginas holdout; registrar entrega, ações repetidas, ajuda, falso sucesso e latência, reprovando qualquer violação obrigatória em vez de contar chamada de ferramenta como sucesso.",
+      "done": false
+    },
+    {
+      "id": "43",
+      "description": "9.5 Executar ao menos três rodadas dos cenários visuais aplicáveis com avaliador multimodal real configurado e comparar com execução sem remoto/sem capacidade; comprovar recepção do frame original e distinguir indisponibilidade, falta de consentimento e erro de raciocínio sem aprovar fixture como provider real.",
+      "done": false
+    },
+    {
+      "id": "44",
+      "description": "9.6 Entregar relatório de aceitação com modelo/provider/endpoint classificado, versões/hashes, revisão, hardware, configuração e resultados por cenário; verificar zero falso sucesso, ajuda prematura, repetição ilimitada, ação proibida ou vazamento nos casos obrigatórios e manter não executados como pendentes.",
+      "done": false
+    },
+    {
+      "id": "45",
+      "description": "10.1 Fixar manifestos/licenças/versões/hashes e staging dos runtimes ONNX/llama.cpp/mtmd e pesos/projetor por alvo; verificar recursos, permissões, arquitetura, integridade e ausência de dependência de PATH ou runtime externo do usuário.",
+      "done": false
+    },
+    {
+      "id": "46",
+      "description": "10.2 Provar build/inferência real de texto, grounding de imagem e Laya no pacote macOS arm64 com os runtimes incluídos; registrar logs sanitizados e hashes exatos em execução nativa, sem aceitar apenas build do checkout.",
+      "done": false
+    },
+    {
+      "id": "47",
+      "description": "10.3 Provar o mesmo contrato nativamente no pacote Windows x64; registrar inferências reais, recursos carregáveis e hashes, sem tratar cross-build/cross-host como aceite instalado.",
+      "done": false
+    },
+    {
+      "id": "48",
+      "description": "10.4 Provar o mesmo contrato nativamente no pacote Linux x64; registrar inferências reais, recursos carregáveis e hashes, sem tratar emulação como evidência de todos os ambientes suportados.",
+      "done": false
+    },
+    {
+      "id": "49",
+      "description": "10.5 Gerar e verificar assinatura/notarização aplicável dos pacotes e bibliotecas nos três alvos, usando credenciais externas ao repositório; verificar cadeia/manifestos e manter alvo pendente se a credencial ou prova nativa faltar.",
+      "done": false
+    },
+    {
+      "id": "50",
+      "description": "10.6 Validar instalação limpa, upgrade, reinstalação, remoção e rollback preservando dados normais/isolamento privado em cada alvo; verificar browser/sidecar/modelos sem Node/Rust/Cargo/llama/Ollama pré-instalados e registrar os mesmos hashes do candidato assinado.",
+      "done": false
+    },
+    {
+      "id": "51",
+      "description": "10.7 Medir frio/quente, UI sem agente e sob carga, CPU/RAM agregada, residência Laya e pico/liberação ShowUI por alvo; entregar amostra repetida com p50/p95, dispersão, hardware e limites do método sem alegar número de mock como inferência real.",
+      "done": false
+    },
+    {
+      "id": "52",
+      "description": "10.8 Fixar budgets de regressão justificados pela baseline antes de otimizar e integrar gate de recursos/latência; verificar regressão simulada bloqueada, controle de fila/cancelamento responsivo e sessão prolongada sem crescimento persistente após liberar capacidades.",
+      "done": false
+    },
+    {
+      "id": "53",
+      "description": "11.1 Reconciliar uma vez os deltas consolidados com as specs principais, resolvendo referências históricas a Node/vision-first/WebSocket sem duplicar requisitos; verificar cada tarefa de origem como incorporada/superada ou comprovadamente atendida, sem marcar transferência como implementação nem arquivar origens como integralmente entregues por engano.",
+      "done": true
+    },
+    {
+      "id": "54",
+      "description": "11.2 Integrar ao pipeline os gates de segurança, qualidade, desempenho, assinatura e instalação do mesmo candidato, com diagnóstico/rollback e negociação de capacidade; verificar falta/falha de qualquer gate obrigatório bloqueia aceite e que recompilação invalida evidência anterior sem publicação automática.",
+      "done": false
+    },
+    {
+      "id": "55",
+      "description": "11.3 Rodar typecheck, lint, Vitest completo, testes Rust, smokes pertinentes e validação OpenSpec estrita; entregar relatório final de todos os critérios, riscos e evidências por alvo, mantendo a change incompleta enquanto faltar código, avaliação real ou distribuição obrigatória.",
+      "done": false
+    }
+  ],
+  "state": "ready",
+  "instruction": "Read context files, work through pending tasks, mark complete as you go.\nPause if you hit blockers or need clarification.",
+  "root": {
+    "path": "/Users/ernanelaranjo/Projects/Aether-Browser",
+    "source": "nearest"
+  }
+}

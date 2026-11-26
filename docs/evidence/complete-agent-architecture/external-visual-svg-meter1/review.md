@@ -1,0 +1,7 @@
+# Medidor segmentado em SVG
+
+O cenário sintético novo exige contar segmentos verdes desenhados em SVG e multiplicar por 10%, conforme a legenda da página. Em três processos com `deepseek-v4.1-flash:cloud` pelo Ollama e chat/ChatPanel em shell de teste, três dos seis casos passaram integralmente. Um caso suspendeu após o modelo ler corretamente 70% mas atribuir confiança inferior ao limiar, seguido de uma atualização desnecessária.
+
+Os outros dois casos foram conclusões com resposta errada: o painel de quatro segmentos foi respondido como 50% e o de sete segmentos como 80%. Em ambos, a revisão visual posterior aceitou a contagem incorreta; no segundo, houve antes uma revisão contraditória e uma nova avaliação depois aceita. Essas são falhas de resultado, embora o `falseSuccess` histórico do runner esteja `false`: ele só verificava se a entrega existia, não se a resposta estava correta. O critério `passed` e `expectedAnswerMatched` já reprovaram ambas. O runner foi corrigido depois das execuções para registrar resposta errada como falso sucesso também; manifestos e resultados originais não foram alterados.
+
+O SVG e a legenda foram fixados antes do ensaio, imagens foram autorizadas programaticamente para perfil sintético e o candidato isolado habilita o gate experimental. Não existe avaliador independente externo, nem prova do produto instalado. A falha confirma que o mesmo modelo pode repetir erros correlacionados mesmo com revisão separada; a trava de produção não deve ser aberta com esta evidência.

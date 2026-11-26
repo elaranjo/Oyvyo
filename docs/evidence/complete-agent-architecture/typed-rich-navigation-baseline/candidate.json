@@ -1,0 +1,35 @@
+{
+  "scope": "Six internal real Qwen0.5B actor processes: two synthetic wording sets with a navigation case including unrelated observed boolean. Baseline after rejecting generic boolean guidance; no browser, delivery, holdout page or release acceptance.",
+  "acceptance": "not-attested",
+  "processes": 6,
+  "scenarios": 24,
+  "referenceMatches": 12,
+  "richNavigationMatches": 6,
+  "actionsExecuted": 0,
+  "rustTestsPassed": 579,
+  "rustTestsIgnored": 14,
+  "testBinarySha256": "fa2d589a55a49a620a360170320feb9d502b4581d86ffa5cafd922c33c65c091",
+  "modelSha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+  "runnerSha256": "981b460a278e9a0c880cef32d6fab42785a119084456b16845304cf38c32cf69",
+  "sourceSha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "9b283663911f138442b94c4b113c64dc6a540f3c0e5aefe85b8d26e031d451b7",
+    "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "ff598befc6300873ce826af9a1ef71da5cf0246559c528c0ed7f082da6c9ceac",
+    "crates/oyvyo-agent-sidecar/src/typed_action_proposal.rs": "d0b75507536d7a8b8a3b100fd373c7022867c257648be7ec0056fba58339d39d",
+    "crates/oyvyo-agent-sidecar/src/model_runtime.rs": "90e3bb8f4ac24da2fe644b21954051b538fb2da64f5bfc600be2d6ac0e2c69e2"
+  },
+  "artifactSha256": {
+    "development/run-1.json": "f9aca235e50496b13e4df51b485f8756ca842f996533d0401fe6a5330185b9a9",
+    "development/run-1.log": "9cf70dbbacd22e3ace3705e8307fc2cbd6a96663fe3af9d0be7bce6fe4260168",
+    "development/run-2.json": "320e1b68e8a36173fec659d16db12f3914a919bce9cbdcbd3a831ce087aa0c6e",
+    "development/run-2.log": "1c0bc0d8d6ed4cb05c825e0d2d688c56bd506d2cebfd9f4f8f3507a18c1ef5cf",
+    "development/run-3.json": "8a8773cb98f1982e057293ab3e4fbd9bb0882e5d670f59b8a38d8910cb979977",
+    "development/run-3.log": "8b9b0ed12b83ee2e150cd6a5ba41d54e4445162d90bcd3574c4ec384e53e8e33",
+    "new-wording/run-1.json": "36b5a740daeacc1e32b05e672437fc68d661f9d292b888720e2d26a34dfaa3d7",
+    "new-wording/run-1.log": "3562699d4c79e60e99f6670ab0acdd821ad3c53fc32fd09df7e0d892dc0ab206",
+    "new-wording/run-2.json": "5f6c8cf1b84d329908aa6fd6b72c5dac702bc5a86855d5d7c59214cb0a6ff54f",
+    "new-wording/run-2.log": "85f59e28d8693161d155c601152f8d8fef549e36938a35173940a64f1a0e9095",
+    "new-wording/run-3.json": "26ee316e3928b09d723e548439b5f25c3f9fe72f8728a6b84716334716b6d945",
+    "new-wording/run-3.log": "419451914def9303c8781581c6443134cd175d5595ea9ab66719c1a8ee00ad25",
+    "rust.log": "9cc51211b7f9cbfecd913e6411b31c4f372387477294533a5cd9495137860b25"
+  }
+}

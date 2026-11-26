@@ -1,0 +1,87 @@
+--- before/src/tools/native_page_share.ts
++++ src/tools/native_page_share.ts
+@@ -8,9 +8,13 @@
+ }
+ /** The OS menu only acknowledges closure, never destination or delivery. This
+  * service cannot issue a delivery receipt, even after an apparently normal close. */
+-export async function openNativePageShare<Owner extends object>(url:string,owner:Owner,create:(url:string)=>NativePageShareMenu<Owner>,lease:NativeExportLease):Promise<NativePageShareResult>{
++export async function openNativePageShare<Owner extends object>(url:string,owner:Owner,create:(url:string)=>NativePageShareMenu<Owner>,lease:NativeExportLease,assertBeforeDispatch?:()=>void):Promise<NativePageShareResult>{
+   const result=(state:NativePageShareResult['state'],menuOpened=false,menuClosed=false):NativePageShareResult=>({state,menuOpened,menuClosed,deliveryConfirmed:false});
+   if(!validUrl(url)||!owner||!await lease.current())return result('context_changed');
++  // Keep the last guard in this continuation: returning true through another
++  // async helper would introduce a fresh microtask gap before native dispatch.
++  const assertLive=()=>{lease.assertCurrent();if(lease.signal.aborted)throw new Error('Native share retired');assertBeforeDispatch?.();};
++  try{assertLive();}catch{return result('context_changed');}
+   let menu:NativePageShareMenu<Owner>;
+   try{menu=create(url);if(typeof menu?.popup!=='function'||typeof menu?.closePopup!=='function')return result('unavailable');}catch{return result('unavailable');}
+   let shown=false,closed=false,closeRequested=false,resolveClosed!:()=>void;
+@@ -18,6 +22,7 @@
+   const close=()=>{if(shown&&!closed&&!closeRequested){closeRequested=true;menu.closePopup(owner);}};
+   lease.onRetire(async()=>{try{close();}catch{/* The native callback still owns settlement. */}});
+   if(!await lease.current())return result('context_changed');
++  try{assertLive();}catch{return result('context_changed');}
+   let popupFailed=false;shown=true;
+   try{menu.popup({window:owner,callback:()=>{closed=true;resolveClosed();}});}
+   catch{
+@@ -28,5 +33,6 @@
+   }
+   await closure;
+   if(!await lease.current())return result('context_changed',shown,closed);
++  try{assertLive();}catch{return result('context_changed',shown,closed);}
+   return result(popupFailed?'unavailable':'closed_unconfirmed',shown,closed);
+ }
+--- before/src/tools/page_tools_dispatcher.ts
++++ src/tools/page_tools_dispatcher.ts
+@@ -896,7 +896,8 @@
+ 
+       case 'share-page': {
+         if(!ownerWindow||ownerWindow.isDestroyed()||!nativeExport)return {status:'error',error:'A janela de compartilhamento não está disponível.',tabId:tab.id};
+-        const shared=await openNativePageShare(webContents.getURL(),ownerWindow,url=>new nativeElectron.ShareMenu({urls:[url]}),nativeExport);
++        const source=fileTaskCurrent?this.captureNativeExportSource(requestContents,tab,webContents,ownerWindow,profileId,requestPartition):this.captureManualExportSource(requestContents,tab,webContents,ownerWindow,profileId,requestPartition);
++        const shared=await openNativePageShare(webContents.getURL(),ownerWindow,url=>new nativeElectron.ShareMenu({urls:[url]}),nativeExport,()=>{if(exportSignal?.aborted||!source())throw new Error('Share source retired before native dispatch');});
+         return {status:'error',error:shared.state==='closed_unconfirmed'?'O menu de compartilhamento foi fechado. O sistema não informou se houve entrega.':'Não foi possível confirmar o resultado do compartilhamento.',data:shared as any,tabId:tab.id};
+       }
+ 
+--- before/src/tests/native_page_share.test.ts
++++ src/tests/native_page_share.test.ts
+@@ -51,3 +51,18 @@
+ it('rejects malformed adapters before opening any popup',async()=>{
+  const f=setup();expect(await f.capture.run(f.target,scope,lease=>openNativePageShare(url,owner,()=>({popup:()=>{}}as unknown as NativePageShareMenu),lease),()=>true)).toMatchObject({status:'completed',value:{state:'unavailable',deliveryConfirmed:false}});
+ });
++it.each(['construct','popup','receipt'] as const)('rechecks native share %s after the asynchronous source read yields',async phase=>{
++ for(const reason of ['retired','aborted','source']as const){
++  let reads=0,retired=false,source=true;const abort=new AbortController(),boundary={construct:1,popup:2,receipt:3}[phase];
++  const assertBeforeDispatch=()=>{if(!source)throw new Error('PRIVATE SOURCE CHANGED');};
++  const lease={signal:abort.signal,current:async()=>{if(++reads===boundary)queueMicrotask(()=>{if(reason==='retired')retired=true;if(reason==='aborted')abort.abort();if(reason==='source')source=false;});return true;},assertCurrent:()=>{if(retired)throw new Error('PRIVATE LEASE RETIRED');},onRetire:vi.fn(),beginNative:vi.fn()};
++  const menu={popup:vi.fn((o:{callback:()=>void})=>o.callback()),closePopup:vi.fn()},create=vi.fn(()=>menu);
++  const observed=await openNativePageShare(url,owner,create,lease,assertBeforeDispatch);
++  expect(observed).toEqual({state:'context_changed',menuOpened:phase==='receipt',menuClosed:phase==='receipt',deliveryConfirmed:false});
++  expect(create).toHaveBeenCalledTimes(phase==='construct'?0:1);expect(menu.popup).toHaveBeenCalledTimes(phase==='receipt'?1:0);expect(menu.closePopup).not.toHaveBeenCalled();
++ }
++});
++it('preserves exact public source and normal closure through synchronous dispatch guards',async()=>{
++ const abort=new AbortController(),guard=vi.fn(),assertCurrent=vi.fn();const lease={signal:abort.signal,current:async()=>true,assertCurrent,onRetire:vi.fn(),beginNative:vi.fn()};const create=vi.fn(()=>({popup:(o:{callback:()=>void})=>o.callback(),closePopup:vi.fn()}));
++ expect(await openNativePageShare(url,owner,create,lease,guard)).toEqual({state:'closed_unconfirmed',menuOpened:true,menuClosed:true,deliveryConfirmed:false});expect(create).toHaveBeenCalledExactlyOnceWith(url);expect(guard).toHaveBeenCalledTimes(3);expect(assertCurrent).toHaveBeenCalledTimes(3);
++});
+--- before/src/tests/native_page_share_dispatcher.test.ts
++++ src/tests/native_page_share_dispatcher.test.ts
+@@ -1,6 +1,7 @@
+ import {beforeEach,expect,it,vi} from 'vitest';
+ const mock=vi.hoisted(()=>({menus:[]as Array<{item:unknown;options?:{callback:()=>void};popup:ReturnType<typeof vi.fn>;closePopup:ReturnType<typeof vi.fn>}>}));
+ vi.mock('electron',()=>({ShareMenu:class{record;constructor(item:unknown){this.record={item,popup:vi.fn((options:{callback:()=>void})=>{this.record.options=options;}),closePopup:vi.fn(),options:undefined as {callback:()=>void}|undefined};mock.menus.push(this.record);}popup(options:{callback:()=>void}){this.record.popup(options);}closePopup(window:unknown){this.record.closePopup(window);}},clipboard:{writeText:vi.fn(),readText:vi.fn()},dialog:{showSaveDialog:vi.fn()},app:{getPath:()=>'/tmp/unused-share-data',isReady:()=>true},safeStorage:{isAsyncEncryptionAvailable:async()=>false}}));
++import {NativeExportCapture} from '../tools/native_export_capture';
+ import {PageToolsDispatcher} from '../tools/page_tools_dispatcher';
+ import * as tabs from '../main/tabs';
+ import {windowContextRegistry as registry} from '../profiles/window_context_registry';
+@@ -32,3 +33,11 @@
+  try{f.tab.documentGeneration++;await vi.waitFor(()=>expect(menu.closePopup).toHaveBeenCalledOnce());expect(await pending).toMatchObject({status:'error',data:{deliveryUncertain:true,nativeExportPending:true}});expect((await f.dispatcher.executeCommand('share-page',f.contents as any)).status).toBe('error');expect(mock.menus).toHaveLength(1);}
+  finally{menu.options!.callback();await f.dispatcher.waitForNativeShareIdle();}
+ });
++it.each([1,2])('rechecks physical document synchronously at native share boundary %s',async boundary=>{
++ const f=source();let reads=0;const run=NativeExportCapture.prototype.run;
++ vi.spyOn(NativeExportCapture.prototype,'run').mockImplementation(function(this:InstanceType<typeof NativeExportCapture>,target,owner,operation,current,signal,timeout){
++  return run.call(this,target,owner,lease=>operation({...lease,current:async()=>{const valid=await lease.current();if(++reads===boundary)queueMicrotask(()=>{f.tab.documentGeneration++;});return valid;}}),current,signal,timeout)as ReturnType<typeof run>;
++ });
++ const pending=f.dispatcher.executeCommand('share-page',f.contents as any);const result=await pending;
++ expect(result).toMatchObject({status:'error',data:{state:'context_changed',menuOpened:false,menuClosed:false,deliveryConfirmed:false}});expect(mock.menus).toHaveLength(boundary===1?0:1);if(mock.menus.length)expect(mock.menus[0].popup).not.toHaveBeenCalled();await f.dispatcher.waitForNativeShareIdle();
++});

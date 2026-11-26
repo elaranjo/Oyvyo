@@ -1,0 +1,1070 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "action": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "action_type": {
+                "type": "string",
+                "enum": [
+                  "click"
+                ]
+              },
+              "target_id": {
+                "$ref": "#/$defs/current_target"
+              },
+              "x": {
+                "type": "null"
+              },
+              "y": {
+                "type": "null"
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "thought": {
+                "type": "string",
+                "minLength": 1
+              },
+              "effect_dependency": {
+                "type": "string",
+                "enum": [
+                  "independent",
+                  "requires_previous_effect"
+                ]
+              }
+            },
+            "required": [
+              "action_type",
+              "target_id",
+              "x",
+              "y",
+              "value",
+              "thought",
+              "effect_dependency"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action_type": {
+                "type": "string",
+                "enum": [
+                  "type"
+                ]
+              },
+              "target_id": {
+                "type": "integer",
+                "enum": [
+                  3,
+                  4,
+                  5
+                ]
+              },
+              "x": {
+                "type": "null"
+              },
+              "y": {
+                "type": "null"
+              },
+              "value": {
+                "type": "string",
+                "minLength": 1
+              },
+              "thought": {
+                "type": "string",
+                "minLength": 1
+              },
+              "effect_dependency": {
+                "type": "string",
+                "enum": [
+                  "independent",
+                  "requires_previous_effect"
+                ]
+              }
+            },
+            "required": [
+              "action_type",
+              "target_id",
+              "x",
+              "y",
+              "value",
+              "thought",
+              "effect_dependency"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action_type": {
+                "type": "string",
+                "enum": [
+                  "select"
+                ]
+              },
+              "target_id": {
+                "type": "integer",
+                "enum": [
+                  2,
+                  4,
+                  5
+                ]
+              },
+              "x": {
+                "type": "null"
+              },
+              "y": {
+                "type": "null"
+              },
+              "value": {
+                "type": "string",
+                "minLength": 1
+              },
+              "thought": {
+                "type": "string",
+                "minLength": 1
+              },
+              "effect_dependency": {
+                "type": "string",
+                "enum": [
+                  "independent",
+                  "requires_previous_effect"
+                ]
+              }
+            },
+            "required": [
+              "action_type",
+              "target_id",
+              "x",
+              "y",
+              "value",
+              "thought",
+              "effect_dependency"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action_type": {
+                "type": "string",
+                "enum": [
+                  "key",
+                  "navigate",
+                  "visual_ground"
+                ]
+              },
+              "target_id": {
+                "$ref": "#/$defs/optional_target"
+              },
+              "x": {
+                "type": "null"
+              },
+              "y": {
+                "type": "null"
+              },
+              "value": {
+                "type": "string",
+                "minLength": 1
+              },
+              "thought": {
+                "type": "string",
+                "minLength": 1
+              },
+              "effect_dependency": {
+                "type": "string",
+                "enum": [
+                  "independent",
+                  "requires_previous_effect"
+                ]
+              }
+            },
+            "required": [
+              "action_type",
+              "target_id",
+              "x",
+              "y",
+              "value",
+              "thought",
+              "effect_dependency"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action_type": {
+                "type": "string",
+                "enum": [
+                  "scroll",
+                  "back",
+                  "wait"
+                ]
+              },
+              "target_id": {
+                "$ref": "#/$defs/optional_target"
+              },
+              "x": {
+                "type": "null"
+              },
+              "y": {
+                "type": "null"
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "thought": {
+                "type": "string",
+                "minLength": 1
+              },
+              "effect_dependency": {
+                "type": "string",
+                "enum": [
+                  "independent",
+                  "requires_previous_effect"
+                ]
+              }
+            },
+            "required": [
+              "action_type",
+              "target_id",
+              "x",
+              "y",
+              "value",
+              "thought",
+              "effect_dependency"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action_type": {
+                "type": "string",
+                "enum": [
+                  "native_tool"
+                ]
+              },
+              "target_id": {
+                "type": "null"
+              },
+              "x": {
+                "type": "null"
+              },
+              "y": {
+                "type": "null"
+              },
+              "value": {
+                "type": "string",
+                "minLength": 1
+              },
+              "thought": {
+                "type": "string",
+                "minLength": 1
+              },
+              "effect_dependency": {
+                "type": "string",
+                "enum": [
+                  "independent",
+                  "requires_previous_effect"
+                ]
+              }
+            },
+            "required": [
+              "action_type",
+              "target_id",
+              "x",
+              "y",
+              "value",
+              "thought",
+              "effect_dependency"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "expectation": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "schema_version": {
+                "const": 1
+              },
+              "subject": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "document"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              "predicate": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "text_appears"
+                      },
+                      "value": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "public"
+                              },
+                              "text": {
+                                "type": "string",
+                                "maxLength": 240
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "text"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "protected_reference"
+                              },
+                              "reference_id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 160,
+                                "pattern": "^(?:[A-Za-z0-9_.:-]+|\\[private-input:v1:[a-f0-9]{32}\\])$"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "reference_id"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "navigation_matches"
+                      },
+                      "url": {
+                        "type": "string",
+                        "maxLength": 2048
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "url"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": [
+              "schema_version",
+              "subject",
+              "predicate"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "schema_version": {
+                "const": 1
+              },
+              "subject": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "control"
+                  },
+                  "target_id": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4294967295
+                  }
+                },
+                "required": [
+                  "kind",
+                  "target_id"
+                ],
+                "additionalProperties": false
+              },
+              "predicate": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "control_property_equals"
+                      },
+                      "property": {
+                        "type": "string",
+                        "enum": [
+                          "visible",
+                          "enabled",
+                          "expanded",
+                          "checked",
+                          "selected"
+                        ]
+                      },
+                      "value": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "boolean"
+                          },
+                          "value": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "property",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "control_property_equals"
+                      },
+                      "property": {
+                        "type": "string",
+                        "enum": [
+                          "value",
+                          "text"
+                        ]
+                      },
+                      "value": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "text"
+                          },
+                          "value": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "public"
+                                  },
+                                  "text": {
+                                    "type": "string",
+                                    "maxLength": 240
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "text"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "protected_reference"
+                                  },
+                                  "reference_id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160,
+                                    "pattern": "^(?:[A-Za-z0-9_.:-]+|\\[private-input:v1:[a-f0-9]{32}\\])$"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "reference_id"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "property",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": [
+              "schema_version",
+              "subject",
+              "predicate"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "schema_version": {
+                "const": 1
+              },
+              "subject": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "native_resource"
+                  },
+                  "resource_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160,
+                    "pattern": "^[A-Za-z0-9_.:-]+$"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "resource_id"
+                ],
+                "additionalProperties": false
+              },
+              "predicate": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "native_state"
+                  },
+                  "state": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "clipboard_matches"
+                          },
+                          "matches": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "matches"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "file_delivered"
+                          },
+                          "delivered": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "delivered"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "zoom_equals"
+                          },
+                          "factor": {
+                            "type": "number",
+                            "minimum": 0.25,
+                            "maximum": 5
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "factor"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "find_matches"
+                          },
+                          "minimum": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 1000000
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "minimum"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "active_match"
+                          },
+                          "ordinal": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 1000000
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "ordinal"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "tab_present"
+                          },
+                          "tab_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
+                            "pattern": "^[A-Za-z0-9_.:-]+$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "tab_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "tab_active"
+                          },
+                          "tab_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
+                            "pattern": "^[A-Za-z0-9_.:-]+$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "tab_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "tab_absent"
+                          },
+                          "tab_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
+                            "pattern": "^[A-Za-z0-9_.:-]+$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "tab_id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "state"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "schema_version",
+              "subject",
+              "predicate"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "required": [
+      "action",
+      "expectation"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+      "optional_target": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "enum": [
+          null,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "current_target": {
+        "type": "integer",
+        "enum": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      }
+    }
+  },
+  "valid": [
+    {
+      "action": {
+        "action_type": "type",
+        "target_id": 3,
+        "x": null,
+        "y": null,
+        "value": "public",
+        "thought": "Update control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "Result"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "select",
+        "target_id": 2,
+        "x": null,
+        "y": null,
+        "value": "public",
+        "thought": "Update control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "Result"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "type",
+        "target_id": 4,
+        "x": null,
+        "y": null,
+        "value": "public",
+        "thought": "Update control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "Result"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "select",
+        "target_id": 4,
+        "x": null,
+        "y": null,
+        "value": "public",
+        "thought": "Update control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "Result"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "type",
+        "target_id": 5,
+        "x": null,
+        "y": null,
+        "value": "public",
+        "thought": "Update control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "Result"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "select",
+        "target_id": 5,
+        "x": null,
+        "y": null,
+        "value": "public",
+        "thought": "Update control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "Result"
+          }
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "action": {
+        "action_type": "type",
+        "target_id": 1,
+        "x": null,
+        "y": null,
+        "value": "public",
+        "thought": "Update control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "Result"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "select",
+        "target_id": 1,
+        "x": null,
+        "y": null,
+        "value": "public",
+        "thought": "Update control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "Result"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "type",
+        "target_id": 2,
+        "x": null,
+        "y": null,
+        "value": "public",
+        "thought": "Update control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "Result"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "select",
+        "target_id": 3,
+        "x": null,
+        "y": null,
+        "value": "public",
+        "thought": "Update control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "Result"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "type",
+        "target_id": 6,
+        "x": null,
+        "y": null,
+        "value": "public",
+        "thought": "Update control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "Result"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "select",
+        "target_id": 6,
+        "x": null,
+        "y": null,
+        "value": "public",
+        "thought": "Update control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "Result"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -4,7 +4,7 @@
  * nunca de um provider concreto.
  */
 
-export type ModelProvider = 'ollama' | 'anthropic' | 'gemini' | 'embedded';
+export type ModelProvider = 'ollama' | 'anthropic' | 'gemini' | 'openai' | 'embedded';
 
 export interface ModelChatMessage {
   role: 'user' | 'assistant' | 'system';
@@ -12,6 +12,7 @@ export interface ModelChatMessage {
 }
 
 export interface ModelChatRequest {
+  signal?: AbortSignal;
   messages: ModelChatMessage[];
   model?: string;
   /** 'json' pede saída JSON estruturada quando o provider suportar. */
@@ -24,6 +25,7 @@ export interface ModelChatRequest {
 }
 
 export interface ModelGenerateRequest {
+  signal?: AbortSignal;
   prompt: string;
   model?: string;
   format?: string;
@@ -54,5 +56,5 @@ export interface ModelClient {
    * Análise de imagem (screenshot base64 PNG) quando o provider tem visão nativa.
    * Ausente = provider sem suporte a visão por este caminho.
    */
-  analyzeImage?(base64Png: string, prompt: string, model?: string): Promise<ModelResult>;
+  analyzeImage?(base64Png: string, prompt: string, model?: string, options?: { signal?: AbortSignal }): Promise<ModelResult>;
 }

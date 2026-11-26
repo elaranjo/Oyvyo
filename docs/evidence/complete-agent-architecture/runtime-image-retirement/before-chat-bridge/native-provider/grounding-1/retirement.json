@@ -1,0 +1,111 @@
+{
+  "captureBackend": "native-provider",
+  "nativeOwnedControl": {
+    "trackedImages": 1,
+    "trackedBuffers": 1,
+    "liveImages": 1,
+    "liveBuffers": 1
+  },
+  "schemaVersion": 1,
+  "mode": "grounding",
+  "childFunctionalPassed": true,
+  "frozenInputsUnchanged": true,
+  "images": [
+    {
+      "name": "capture-2.png",
+      "imageSha256": "c1540a66ecea30f3b8953d82cce9a2faa37ee8c4e069e75e4e2ec4ba788c5916",
+      "prefixSha256": "64a84158c9aaa9e099badc266b0967541c98e714b93ad60b4cf681bf38695e5a",
+      "prefixCharacters": 1024
+    },
+    {
+      "name": "capture-3.png",
+      "imageSha256": "c1540a66ecea30f3b8953d82cce9a2faa37ee8c4e069e75e4e2ec4ba788c5916",
+      "prefixSha256": "64a84158c9aaa9e099badc266b0967541c98e714b93ad60b4cf681bf38695e5a",
+      "prefixCharacters": 1024
+    },
+    {
+      "name": "capture-4.png",
+      "imageSha256": "b125bb124ec7039a02fd056cb4c4d4877b160c55a6a482f3098707ff1b33d410",
+      "prefixSha256": "f8e19c6a90c4c10e3278d008518251958ce7a788de6def414e0ac12d9a4482d1",
+      "prefixCharacters": 1024
+    },
+    {
+      "name": "capture-5.png",
+      "imageSha256": "b125bb124ec7039a02fd056cb4c4d4877b160c55a6a482f3098707ff1b33d410",
+      "prefixSha256": "f8e19c6a90c4c10e3278d008518251958ce7a788de6def414e0ac12d9a4482d1",
+      "prefixCharacters": 1024
+    }
+  ],
+  "snapshots": [
+    {
+      "name": "native-buffer-owned-positive",
+      "path": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-runtime-image-parent-bejm8rmj/heaps/native-buffer-owned-positive.heapsnapshot",
+      "bytes": 48911882,
+      "sha256": "9950902fe129ed0dcbac2a1e55e8c460387080b02a59f506d64e07fc2946bcf2",
+      "nativeWrappers": {
+        "trackedImages": 1,
+        "trackedBuffers": 1,
+        "liveImages": 1,
+        "liveBuffers": 1
+      },
+      "matchingStringsByPrefixSha256": {
+        "64a84158c9aaa9e099badc266b0967541c98e714b93ad60b4cf681bf38695e5a": 0,
+        "f8e19c6a90c4c10e3278d008518251958ce7a788de6def414e0ac12d9a4482d1": 0
+      }
+    },
+    {
+      "name": "caller-owned-positive",
+      "path": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-runtime-image-parent-bejm8rmj/heaps/caller-owned-positive.heapsnapshot",
+      "bytes": 48908184,
+      "sha256": "1cac03370342a2ea1a9058631685109f3906af10d924faec0e1df92e1ad0f5f8",
+      "nativeWrappers": {
+        "trackedImages": 1,
+        "trackedBuffers": 1,
+        "liveImages": 0,
+        "liveBuffers": 0
+      },
+      "matchingStringsByPrefixSha256": {
+        "64a84158c9aaa9e099badc266b0967541c98e714b93ad60b4cf681bf38695e5a": 1,
+        "f8e19c6a90c4c10e3278d008518251958ce7a788de6def414e0ac12d9a4482d1": 0
+      }
+    },
+    {
+      "name": "after-task",
+      "path": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-runtime-image-parent-bejm8rmj/heaps/after-task.heapsnapshot",
+      "bytes": 49507696,
+      "sha256": "408c02171f5dbe633e4808bdf7841c4806b61817a4d16d846ed60c8d48d3bc99",
+      "nativeWrappers": {
+        "trackedImages": 4,
+        "trackedBuffers": 4,
+        "liveImages": 0,
+        "liveBuffers": 0
+      },
+      "matchingStringsByPrefixSha256": {
+        "64a84158c9aaa9e099badc266b0967541c98e714b93ad60b4cf681bf38695e5a": 0,
+        "f8e19c6a90c4c10e3278d008518251958ce7a788de6def414e0ac12d9a4482d1": 0
+      }
+    },
+    {
+      "name": "after-teardown",
+      "path": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-runtime-image-parent-bejm8rmj/heaps/after-teardown.heapsnapshot",
+      "bytes": 49455550,
+      "sha256": "3dea169214a5207b05bb345feeff6c70aa6d8377ec3cf6336f14a6145c4fbed4",
+      "nativeWrappers": {
+        "trackedImages": 4,
+        "trackedBuffers": 4,
+        "liveImages": 0,
+        "liveBuffers": 0
+      },
+      "matchingStringsByPrefixSha256": {
+        "64a84158c9aaa9e099badc266b0967541c98e714b93ad60b4cf681bf38695e5a": 0,
+        "f8e19c6a90c4c10e3278d008518251958ce7a788de6def414e0ac12d9a4482d1": 0
+      }
+    }
+  ],
+  "positiveControlDetected": true,
+  "allRetiredPrefixesAbsent": true,
+  "rawHeapsRetained": false,
+  "persistentMatchingFiles": [],
+  "passed": true,
+  "temporaryParentRemovedAfterNativeExit": true
+}

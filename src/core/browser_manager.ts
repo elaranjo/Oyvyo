@@ -1,6 +1,21 @@
+import {inspectCapturePng,capturePngFitsLimits} from './capture_png';
+import { LAYOUT_STABILITY_SOURCE } from './layout_stability';
+import { observeNetworkIdle, type NetworkIdleClient } from './network_idle';
+import { DOM_STABILITY_SOURCE } from './dom_stability';
+import { AGENT_PRESENTATION_SOURCE } from '../ai/agent_presentation';
+import { BoundedCapture, type CaptureLease } from './bounded_capture';
+import { AgentNodeGraphs, AGENT_NODE_GRAPH_SOURCE, type AgentNodeGraphReference } from './agent_node_graph';
+import { FOCUSED_CONTROL_SOURCE } from '../ai/focused_control';
+import { ACTIONABILITY_SOURCE, type TargetOperation } from '../ai/actionability';
+import type { AXNodeSnapshot } from '../ai/accessibility_tree';
+import { randomUUID } from 'node:crypto';
+import { AgentWorld, type AgentDocumentIdentity } from './agent_world';
+import { AgentPointerTargets, type AgentPointerReference } from './agent_pointer_target';
+import { readExactPointerHit } from './exact_pointer_hit';
 import CDP, { type Client } from 'chrome-remote-interface';
 import { t } from '../i18n/i18n';
 import { WebContentsDebuggerAdapter } from './debugger_adapter';
+import { AgentInputInterruptedError, isAgentInputFenceCurrent } from './agent_input_fence';
 import type { ProfileContext } from '../profiles/schemas';
 import { windowContextRegistry } from '../profiles/window_context_registry';
 import { isProtectedAuthUrl } from '../security/protected_auth';
@@ -8,6 +23,8 @@ import { isProtectedAuthUrl } from '../security/protected_auth';
 export type TargetDescriptor = Awaited<ReturnType<typeof CDP.List>> extends (infer U)[]
   ? U
   : never;
+
+export type AgentDocumentReference = Readonly<AgentDocumentIdentity>;
 
 export interface BrowserManagerOptions {
   host?: string;
@@ -25,41 +42,27 @@ export interface TargetHint {
 
 export type TabInfoProvider = (tabId?: string) => { webContents: any; tabId: string } | undefined;
 export interface ScreenshotCaptureOptions {
+  signal?: AbortSignal;
+  timeoutMs?: number;
   maxBytes?: number;
   maxWidth?: number;
   maxHeight?: number;
 }
 
-const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+export interface StabilityOptions {
+  timeoutMs?: number;
+  networkTimeoutMs?: number;
+  mutationSilenceMs?: number;
+  signal?: AbortSignal;
+}
+
 
 function isValidScreenshotLimit(value: number | undefined): boolean {
   return value === undefined || (Number.isSafeInteger(value) && value > 0);
 }
 
-function inspectPngBase64(data: string): { bytes: number; width: number; height: number } | undefined {
-  if (!data || data.length % 4 !== 0 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(data)) {
-    return undefined;
-  }
-  const png = Buffer.from(data, 'base64');
-  if (png.length < 24 || !png.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) return undefined;
-  return { bytes: png.length, width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
-}
-
-function screenshotFitsLimits(
-  data: string,
-  options?: ScreenshotCaptureOptions,
-): boolean {
-  const dimensions = inspectPngBase64(data);
-  return Boolean(
-    dimensions &&
-    (!options?.maxBytes || dimensions.bytes <= options.maxBytes) &&
-    (!options?.maxWidth || dimensions.width <= options.maxWidth) &&
-    (!options?.maxHeight || dimensions.height <= options.maxHeight)
-  );
-}
 
 export type ScreenshotProvider = (tabId?: string, options?: ScreenshotCaptureOptions) => Promise<string | undefined>;
-export type FocusCropProvider = (center: { x: number; y: number }, size?: number, tabId?: string) => Promise<string | undefined>;
 
 export interface PageStateDivergence {
   diverged: boolean;
@@ -75,8 +78,16 @@ export interface PageStateDivergence {
  */
 export class BrowserManager {
   private client?: Client;
+  private readonly agentWorld = new AgentWorld();
+  private readonly agentPointerTargets = new AgentPointerTargets();
+  private readonly agentNodeGraphs = new AgentNodeGraphs();
+  private agentScopeRevision = 0;
+  private rendererWaitTransitionRevision?: number;
+  private readonly rendererWaitRetirements = new Set<() => Promise<boolean>>();
+  private readonly agentDocuments = new WeakMap<AgentDocumentReference, { client: Client; current: () => boolean }>();
   private debuggerAdapter: WebContentsDebuggerAdapter = new WebContentsDebuggerAdapter();
   private currentTabId?: string;
+  private pinnedTaskTabId?: string;
   private currentTargetId?: string;
   private currentProfileContext?: ProfileContext;
   private screenshotProvider?: ScreenshotProvider;
@@ -106,6 +117,40 @@ export class BrowserManager {
 
   public getCurrentTabId(): string | undefined {
     return this.currentTabId;
+  }
+
+  /** Keep every CDP attach path bound to the tab owned by the running task. */
+  public pinTaskTarget(tabId: string): boolean {
+    if (!tabId || (this.pinnedTaskTabId && this.pinnedTaskTabId !== tabId)) return false;
+    this.pinnedTaskTabId = tabId;
+    return true;
+  }
+
+  public transferTaskTarget(fromTabId: string, toTabId: string): boolean {
+    if (!toTabId || this.pinnedTaskTabId !== fromTabId) return false;
+    this.pinnedTaskTabId = toTabId;
+    return true;
+  }
+
+  public releaseTaskTarget(tabId: string): void {
+    if (this.pinnedTaskTabId === tabId) this.pinnedTaskTabId = undefined;
+  }
+
+  public getAgentScopeRevision(): number { return this.agentScopeRevision; }
+
+  /** Remembered IDs select a destination; they do not prove that its physical
+   * transport still exists. This check never reconnects or grants input. */
+  public isAgentScopeCurrent(scope: { profileId: string; tabId: string }): boolean {
+    try {
+      if (this.currentTabId !== scope.tabId || this.currentProfileContext?.id !== scope.profileId ||
+          !this.client || this.rendererWaitTransitionRevision !== undefined) return false;
+      if (this.client === (this.debuggerAdapter as unknown as Client)) {
+        const contents = this.debuggerAdapter.getAttachedWebContents();
+        return Boolean(contents && !contents.isDestroyed() && this.debuggerAdapter.isAttached() &&
+          this.debuggerAdapter.getAttachedTabId() === scope.tabId);
+      }
+      return Boolean(this.currentTargetId);
+    } catch { return false; }
   }
 
   public getCurrentProfileId(): string | undefined {
@@ -169,6 +214,9 @@ export class BrowserManager {
         });
         return this.client;
       } catch (err) {
+        // An invalidated action fence prevents the ping; it does not mean the
+        // debugger disconnected. Preserve the client until the action unwinds.
+        if (err instanceof AgentInputInterruptedError) return undefined;
         console.warn('[BrowserManager] Existing client unresponsive, reconnecting...', err);
         this.client = undefined;
       }
@@ -243,6 +291,17 @@ export class BrowserManager {
   }
 
   public setProfileContext(context?: ProfileContext): void {
+    // A detour through another profile retires existing document leases even
+    // if the caller restores the original context before an awaited reply.
+    if (context !== this.currentProfileContext) {
+      const revision = ++this.agentScopeRevision;
+      if (this.rendererWaitRetirements.size) {
+        this.rendererWaitTransitionRevision = revision;
+        void Promise.allSettled([...this.rendererWaitRetirements].map(retire => Promise.resolve().then(retire))).finally(() => {
+          if (this.rendererWaitTransitionRevision === revision) this.rendererWaitTransitionRevision = undefined;
+        });
+      }
+    }
     this.currentProfileContext = context;
   }
 
@@ -250,23 +309,40 @@ export class BrowserManager {
    * Attaches debugger directly to a WebContents for in-process CDP automation.
    */
   public async attachToWebContents(webContents: any, tabId: string, hintedUrl?: string): Promise<Client | undefined> {
+    if (this.pinnedTaskTabId && this.pinnedTaskTabId !== tabId) return undefined;
+    const revision = ++this.agentScopeRevision;
+    this.rendererWaitTransitionRevision = revision;
+    try {
     const currentUrl = typeof webContents?.getURL === 'function' ? webContents.getURL() : undefined;
     if (isProtectedAuthUrl(hintedUrl) || isProtectedAuthUrl(currentUrl)) {
       await this.disconnect();
       return undefined;
     }
+    if (this.client) await this.retirePresentationBeforeDetach(revision);
+    if (revision !== this.agentScopeRevision) return undefined;
     this.currentTabId = tabId;
     this.currentProfileContext = webContents
       ? windowContextRegistry.getContextForSender(webContents)
       : undefined;
     const ok = await this.debuggerAdapter.attach(webContents, tabId);
+    if (revision !== this.agentScopeRevision) return undefined;
     if (ok) {
       this.client = this.debuggerAdapter as any;
       await this.immunizePageAgainstResizing();
-      return this.client;
+      // A returned document can still contain a hidden presentation lease from
+      // an earlier attachment. Only retire older revisions in this manager's
+      // isolated world; concurrent captures from the new revision remain owned.
+      await this.agentWorld.evaluate(this.client!,
+        `${AGENT_PRESENTATION_SOURCE}.retireCapturesBefore(${revision})`,
+        () => revision === this.agentScopeRevision && this.client === (this.debuggerAdapter as unknown as Client) &&
+          this.currentTabId === tabId && this.debuggerAdapter.getAttachedWebContents() === webContents);
+      return revision === this.agentScopeRevision ? this.client : undefined;
     }
     this.client = undefined;
     return undefined;
+    } finally {
+      if (this.rendererWaitTransitionRevision === revision) this.rendererWaitTransitionRevision = undefined;
+    }
   }
 
   /**
@@ -276,6 +352,10 @@ export class BrowserManager {
     tabId: string,
     hint?: TargetHint | TargetDescriptor,
   ): Promise<Client | undefined> {
+    if (this.pinnedTaskTabId && this.pinnedTaskTabId !== tabId) return undefined;
+    const revision = ++this.agentScopeRevision;
+    this.rendererWaitTransitionRevision = revision;
+    try {
     const hintedUrl = hint && typeof (hint as any).webSocketDebuggerUrl !== 'string'
       ? (hint as TargetHint).url
       : (hint as TargetDescriptor | undefined)?.url;
@@ -365,6 +445,8 @@ export class BrowserManager {
     }
 
     if (this.client) {
+      await this.retirePresentationBeforeDetach(revision);
+      if (revision !== this.agentScopeRevision) return undefined;
       try {
         await this.client.close();
       } catch (err) {
@@ -393,6 +475,9 @@ export class BrowserManager {
       console.error(`[BrowserManager] Failed to attach to tab ${tabId}:`, error);
       this.client = undefined;
       return undefined;
+    }
+    } finally {
+      if (this.rendererWaitTransitionRevision === revision) this.rendererWaitTransitionRevision = undefined;
     }
   }
 
@@ -483,7 +568,8 @@ export class BrowserManager {
   public async evaluate<T = unknown>(expression: string): Promise<T | undefined> {
     const client = await this.ensureConnection();
     if (!client) {
-      console.warn(t('browserManager.evaluate_no_connection'));
+      const contents = this.debuggerAdapter.getAttachedWebContents();
+      if (!contents || isAgentInputFenceCurrent(contents)) console.warn(t('browserManager.evaluate_no_connection'));
       return undefined;
     }
     try {
@@ -497,6 +583,109 @@ export class BrowserManager {
       console.error('[BrowserManager] evaluate failed:', error);
       return undefined;
     }
+  }
+
+  public async evaluateAgent<T = unknown>(expression: string, options?: { isCurrent: () => boolean; timeoutMs: number }): Promise<T | undefined> {
+    const readIsCurrent = () => { try { return options?.isCurrent() !== false; } catch { return false; } };
+    if (!readIsCurrent()) return undefined;
+    const client = await this.ensureConnection();
+    if (!client || !readIsCurrent()) return undefined;
+    const revision = this.agentScopeRevision;
+    const tabId = this.currentTabId;
+    const profileId = this.currentProfileContext?.id;
+    const targetId = this.currentTargetId;
+    return this.agentWorld.evaluate<T>(client, expression, () =>
+      readIsCurrent() && this.agentScopeRevision === revision && this.client === client && this.currentTabId === tabId && this.currentProfileContext?.id === profileId && this.currentTargetId === targetId, options);
+  }
+
+  public async captureAgentDocument(client: Client): Promise<AgentDocumentReference | undefined> {
+    const revision = this.agentScopeRevision, tab = this.currentTabId, profile = this.currentProfileContext?.id, target = this.currentTargetId;
+    const current = () => this.agentScopeRevision === revision && this.client === client && this.currentTabId === tab && this.currentProfileContext?.id === profile && this.currentTargetId === target;
+    const identity = await this.agentWorld.withContext(client, async (_contextId, document) => document, current);
+    if (!identity || !current()) return undefined;
+    const reference = Object.freeze({ ...identity });
+    this.agentDocuments.set(reference, { client, current });
+    return reference;
+  }
+
+  /** Read-only evidence uses the same private document lease as AX targeting. */
+  public async isAgentDocumentCurrent(client: Client, document: AgentDocumentReference): Promise<boolean> {
+    const lease = this.agentDocuments.get(document);
+    if (!lease || lease.client !== client || !lease.current()) return false;
+    const current = await this.agentWorld.withContext(client, async (_contextId, actual) =>
+      actual.frameId === document.frameId && actual.loaderId === document.loaderId && actual.epoch === document.epoch, lease.current);
+    return current === true && lease.current();
+  }
+
+  public async captureAgentNodeGraph(): Promise<AgentNodeGraphReference | undefined> {
+    const client = this.client;
+    const document = client && await this.captureAgentDocument(client);
+    if (!client || !document) return undefined;
+    return this.agentNodeGraphs.capture(client, () => this.isAgentDocumentCurrent(client, document),
+      () => this.evaluateInAgentDocument(client, document, AGENT_NODE_GRAPH_SOURCE));
+  }
+
+  public releaseAgentNodeGraph(reference: AgentNodeGraphReference): void { this.agentNodeGraphs.retire(reference); }
+
+  public async isAgentNodeGraphCurrent(reference: AgentNodeGraphReference): Promise<boolean> {
+    return Boolean(this.client && await this.agentNodeGraphs.isCurrent(this.client, reference));
+  }
+
+  public async captureAgentPointer(client: Client, document: AgentDocumentReference, point: { x: number; y: number }): Promise<AgentPointerReference | undefined> {
+    const lease = this.agentDocuments.get(document);
+    if (!lease || lease.client !== client || !lease.current()) return undefined;
+    return this.agentPointerTargets.capture(client, point, () => this.isAgentDocumentCurrent(client, document), currentPoint =>
+      this.agentWorld.withContext(client, async (contextId, actual) => {
+        if (actual.frameId !== document.frameId || actual.loaderId !== document.loaderId || actual.epoch !== document.epoch) return undefined;
+        return readExactPointerHit(client, contextId, actual.frameId, currentPoint);
+      }, lease.current));
+  }
+
+  public async isAgentPointerCurrent(client: Client, reference: AgentPointerReference): Promise<boolean> {
+    return this.agentPointerTargets.isCurrent(client, reference);
+  }
+
+  /** Mutations must use the admitted private document, without reconnect or replay. */
+  public async evaluateInAgentDocument<T = unknown>(client: Client, document: AgentDocumentReference, expression: string): Promise<T | undefined> {
+    const lease = this.agentDocuments.get(document);
+    if (!lease || lease.client !== client || !lease.current()) return undefined;
+    return this.agentWorld.withContext(client, async (contextId, actual) => {
+      if (!lease.current() || actual.frameId !== document.frameId || actual.loaderId !== document.loaderId || actual.epoch !== document.epoch) return undefined;
+      const result = await client.Runtime.evaluate({ expression, contextId, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) return undefined;
+      return result.result.value as T;
+    }, lease.current);
+  }
+
+  public async isAxTargetCurrent(client: Client, node: AXNodeSnapshot, document: AgentDocumentReference, operation: TargetOperation = 'click'): Promise<boolean> {
+    return this.checkAxTarget(client, node, document, operation, false, false);
+  }
+
+  public async isAxTextTargetFocused(client: Client, node: AXNodeSnapshot, document: AgentDocumentReference, afterOwnMutation = false): Promise<boolean> {
+    return this.checkAxTarget(client, node, document, 'text', true, afterOwnMutation);
+  }
+
+  private async checkAxTarget(client: Client, node: AXNodeSnapshot, document: AgentDocumentReference, operation: TargetOperation, requireFocus: boolean, afterOwnMutation: boolean): Promise<boolean> {
+    const lease = this.agentDocuments.get(document);
+    if (!lease || lease.client !== client || !lease.current() || !node.isActionable || node.disabled || !Number.isSafeInteger(node.backendDOMNodeId) || node.backendDOMNodeId! <= 0 || !node.bounds || !node.center) return false;
+    const objectGroup = `oyvyo-ax-${randomUUID()}`;
+    const valid = await this.agentWorld.withContext(client, async (contextId, actual) => {
+      if (actual.frameId !== document.frameId || actual.loaderId !== document.loaderId || actual.epoch !== document.epoch) return false;
+      const tree = await client.Accessibility.getPartialAXTree({ backendNodeId: node.backendDOMNodeId, fetchRelatives: false });
+      const matches = tree.nodes.filter(candidate => candidate.backendDOMNodeId === node.backendDOMNodeId && !candidate.ignored);
+      const candidate = matches[0];
+      if (matches.length !== 1 || candidate.role?.value?.toLowerCase() !== node.role.toLowerCase() || (typeof candidate.name?.value === 'string' ? candidate.name.value.trim() : undefined) !== node.name || (!afterOwnMutation && candidate.value?.value !== node.value) || candidate.properties?.some(property => property.name === 'disabled' && property.value.value === true)) return false;
+      const resolved = await client.DOM.resolveNode({ backendNodeId: node.backendDOMNodeId, executionContextId: contextId, objectGroup });
+      if (!resolved.object.objectId || !lease.current()) return false;
+      const result = await client.Runtime.callFunctionOn({ objectId: resolved.object.objectId,
+        functionDeclaration: `function(point, bounds, operation, requireFocus) {
+          if (!this.isConnected || typeof this.getBoundingClientRect !== 'function' || (requireFocus && ${FOCUSED_CONTROL_SOURCE}() !== this)) return false;
+          const rect = this.getBoundingClientRect();
+          return ${ACTIONABILITY_SOURCE}({ el: this, rect: { x: rect.x, y: rect.y, width: bounds.width, height: bounds.height }, text: this.innerText, value: this.value }, point, operation);
+        }`, arguments: [{ value: node.center }, { value: node.bounds }, { value: operation }, { value: requireFocus }], returnByValue: true });
+      return !result.exceptionDetails && result.result.value === true;
+    }, lease.current).finally(async () => { try { await client.Runtime.releaseObjectGroup({ objectGroup }); } catch { /* Best-effort release after context destruction. */ } });
+    return valid === true && lease.current() && this.agentWorld.isCurrentDocument(client, document);
   }
 
   public async resolveSelector(selector: string): Promise<{ x: number; y: number } | undefined> {
@@ -574,62 +763,19 @@ export class BrowserManager {
     }
   }
 
-  private focusCropProvider?: FocusCropProvider;
 
   public setScreenshotProvider(provider: ScreenshotProvider): void {
     this.screenshotProvider = provider;
   }
 
-  public setFocusCropProvider(provider: FocusCropProvider): void {
-    this.focusCropProvider = provider;
-  }
-
-  /**
-   * Captures a high-resolution zoomed/cropped region around the specified coordinates (Lupa Visual).
-   * Useful for pinpointing cursor offsets and micro-adjustments on small UI controls.
-   */
-  public async captureFocusCrop(center: { x: number; y: number }, size = 320): Promise<string | undefined> {
-    const targetTabId = this.currentTabId;
-    if (this.focusCropProvider) {
-      try {
-        const data = await this.focusCropProvider(center, size, targetTabId);
-        if (data && data.length > 0) {
-          return data;
-        }
-      } catch (err) {
-        console.warn('[BrowserManager] focusCropProvider falhou; tentando fallback CDP:', err);
-      }
-    }
-
-    const client = await this.ensureConnection();
-    if (!client) {
-      return undefined;
-    }
-    try {
-      if (typeof client.Page?.enable === 'function') {
-        await client.Page.enable().catch(() => {});
-      }
-      const half = Math.round(size / 2);
-      const clipX = Math.max(0, Math.round(center.x - half));
-      const clipY = Math.max(0, Math.round(center.y - half));
-      const { data } = await client.Page.captureScreenshot({
-        format: 'png',
-        clip: {
-          x: clipX,
-          y: clipY,
-          width: size,
-          height: size,
-          scale: 1,
-        },
-      });
-      return data;
-    } catch (error) {
-      console.error('[BrowserManager] captureFocusCrop failed:', error);
-      return undefined;
-    }
-  }
+  private readonly screenshotCapture = new BoundedCapture();
 
   public async captureScreenshot(tabId?: string, options?: ScreenshotCaptureOptions): Promise<string | undefined> {
+    if (this.rendererWaitTransitionRevision === this.agentScopeRevision) return undefined;
+    return this.screenshotCapture.run(lease => this.captureScreenshotCurrent(lease, tabId, options), options?.signal, options?.timeoutMs);
+  }
+
+  private async captureScreenshotCurrent(lease: CaptureLease, tabId?: string, options?: ScreenshotCaptureOptions): Promise<string | undefined> {
     if (!isValidScreenshotLimit(options?.maxBytes) ||
         !isValidScreenshotLimit(options?.maxWidth) ||
         !isValidScreenshotLimit(options?.maxHeight)) return undefined;
@@ -638,291 +784,264 @@ export class BrowserManager {
       const attached = await this.attachToTab(targetTabId);
       if (!attached) return undefined;
     }
+    lease.assertCurrent();
     const client = await this.ensureConnection();
+    lease.assertCurrent();
+    if (this.rendererWaitTransitionRevision === this.agentScopeRevision) return undefined;
+    const revision = this.agentScopeRevision, profile = this.currentProfileContext?.id, target = this.currentTargetId;
+    const styleEmitter = client as unknown as { on(event:string,listener:()=>void):unknown; off(event:string,listener:()=>void):unknown } | undefined;
+    const styleEvents = ['CSS.styleSheetChanged', 'CSS.styleSheetAdded', 'CSS.styleSheetRemoved', 'CSS.fontsUpdated'];
+    let styleListeners = false, styleMonitoring = false, styleChanged = false;
+    const onStyleChange = () => { if (styleMonitoring) styleChanged = true; };
+    const releaseStyleMonitoring = async () => {
+      if (!styleListeners || !styleEmitter) return;
+      styleListeners = false; styleMonitoring = false;
+      for (const event of styleEvents) styleEmitter.off(event, onStyleChange);
+    };
+    lease.onRetire(releaseStyleMonitoring);
+    const assertCurrent = () => {
+      lease.assertCurrent();
+      if (styleChanged) throw new Error('Capture CSS changed');
+      if (revision !== this.agentScopeRevision || this.client !== client || this.currentTabId !== targetTabId ||
+          this.currentProfileContext?.id !== profile || this.currentTargetId !== target) throw new Error('Capture scope changed');
+    };
     const overlayToken = `capture-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     let overlaysHidden = false;
-    try {
-      // Exclude only the agent's own presentation markers. Site dialogs and
-      // overlays remain visible because they are part of the page being assessed.
-      if (client?.Runtime?.evaluate) {
-        const expression = `(() => {
-          const token = ${JSON.stringify(overlayToken)};
-          const stores = window.__oyvyoCaptureOverlayStates || (window.__oyvyoCaptureOverlayStates = new Map());
-          const nodes = Array.from(document.querySelectorAll('[id^="oyvyo-som-container"], #oyvyo-virtual-cursor'));
-          stores.set(token, nodes.map(node => ({ node, value: node.style.getPropertyValue('visibility'), priority: node.style.getPropertyPriority('visibility') })));
-          for (const { node } of stores.get(token)) node.style.setProperty('visibility', 'hidden', 'important');
-          return nodes.length;
-        })()`;
-        const result = await client.Runtime.evaluate({ expression, returnByValue: true, awaitPromise: false });
-        overlaysHidden = !result?.exceptionDetails;
-      }
-      if (this.screenshotProvider) {
-        try {
-          const data = await this.screenshotProvider(targetTabId, options);
-          // The configured provider is scoped to the Electron tab and knows
-          // how to resize before encoding. If it fails or violates the
-          // requested limits, do not fall back to an unbounded CDP capture.
-          return data && screenshotFitsLimits(data, options) ? data : undefined;
-        } catch (err) {
-          console.warn('[BrowserManager] screenshotProvider falhou:', err);
-          return undefined;
-        }
-      }
-      if (!client) return undefined;
-      if (typeof client.Page?.enable === 'function') await client.Page.enable().catch(() => {});
-      if (!options) {
-        const { data } = await client.Page.captureScreenshot({ format: 'png' });
-        return data && screenshotFitsLimits(data) ? data : undefined;
-      }
-      const viewport = await client.Runtime.evaluate({
-        expression: '({ width: Math.ceil(window.innerWidth), height: Math.ceil(window.innerHeight) })',
-        returnByValue: true,
-        awaitPromise: false,
-      });
-      const width = Number(viewport?.result?.value?.width);
-      const height = Number(viewport?.result?.value?.height);
-      if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1) return undefined;
-      const initialScale = Math.min(
-        1,
-        (options.maxWidth ?? width) / width,
-        (options.maxHeight ?? height) / height,
-      );
-      let scale = initialScale;
-      for (let attempt = 0; attempt < 10; attempt += 1) {
-        const { data } = await client.Page.captureScreenshot({
-          format: 'png',
-          captureBeyondViewport: false,
-          clip: { x: 0, y: 0, width, height, scale },
-        });
-        const dimensions = data ? inspectPngBase64(data) : undefined;
-        if (!dimensions) return undefined;
-        if (screenshotFitsLimits(data, options)) return data;
-        scale *= 0.8;
-        if (scale < 0.01) break;
-      }
-      return undefined;
-    } catch (error) {
-      console.error('[BrowserManager] captureScreenshot failed:', error);
-      return undefined;
-    } finally {
-      if (overlaysHidden && client?.Runtime?.evaluate) {
-        const expression = `(() => {
-          const token = ${JSON.stringify(overlayToken)};
-          const stores = window.__oyvyoCaptureOverlayStates;
-          const states = stores?.get(token) || [];
-          for (const { node, value, priority } of states) {
-            if (!node?.isConnected) continue;
-            if (value) node.style.setProperty('visibility', value, priority);
-            else node.style.removeProperty('visibility');
+    let overlayDocument: AgentDocumentIdentity | undefined;
+    const physicalCurrent = () => this.client === client && this.currentTabId === targetTabId && this.currentTargetId === target;
+    let restoring: Promise<unknown> | undefined;
+    const restore = () => {
+      if (restoring) return restoring;
+      if (!overlaysHidden || !client?.Runtime?.evaluate) return Promise.resolve();
+      overlaysHidden = false;
+      const expression = `${AGENT_PRESENTATION_SOURCE}.restoreCapture(${JSON.stringify(overlayToken)})`;
+      restoring = this.agentWorld.withContext(client, async (contextId, document) => {
+        if (!overlayDocument || document.frameId !== overlayDocument.frameId || document.loaderId !== overlayDocument.loaderId) return false;
+        const result = await client.Runtime.evaluate({ expression, contextId, returnByValue: true, awaitPromise: true });
+        return !result.exceptionDetails && result.result.value === true;
+      }, physicalCurrent);
+      return restoring!;
+    };
+    lease.onRetire(restore);
+    const collect = async (): Promise<string | undefined> => {
+      try {
+        if (!client || typeof client.CSS?.enable !== 'function' || typeof client.DOM?.enable !== 'function' ||
+            typeof styleEmitter?.on !== 'function' || typeof styleEmitter.off !== 'function') return undefined;
+        styleListeners = true;
+        for (const event of styleEvents) styleEmitter.on(event, onStyleChange);
+        await client.DOM.enable(); await client.CSS.enable();
+        assertCurrent();
+        const hidden = await this.agentWorld.withContext(client, async (contextId, document) => {
+          overlayDocument = document;
+          overlaysHidden = true;
+          const result = await client.Runtime.evaluate({ expression: `(() => { const presentation = ${AGENT_PRESENTATION_SOURCE}; presentation.retireCapturesBefore(${revision}); return presentation.beginCapture(${JSON.stringify(overlayToken)}, ${revision}); })()`, contextId, returnByValue: true, awaitPromise: true });
+          if (result.exceptionDetails) return undefined;
+          return result.result.value;
+        }, () => { try { assertCurrent(); return true; } catch { return false; } });
+        if (!Number.isInteger(hidden) || Number(hidden) < 0 || Number(hidden) > 192) return undefined;
+        if (lease.signal.aborted) { await restore(); return undefined; }
+        // Initial CSS.enable enumeration and owned overlay setup are complete.
+        // Retire on any later event, even if CSS returns to its original text.
+        // CSS remains enabled for this transport; do not disable another reader.
+        styleMonitoring = true;
+        if (this.screenshotProvider) {
+          try {
+            const data = await this.screenshotProvider(targetTabId, { ...options, signal: lease.signal });
+            assertCurrent();
+            // The configured provider is scoped to the Electron tab and knows
+            // how to resize before encoding. If it fails or violates the
+            // requested limits, do not fall back to an unbounded CDP capture.
+            return data && capturePngFitsLimits(data, options) ? data : undefined;
+          } catch (err) {
+            console.warn('[BrowserManager] screenshotProvider falhou:', err);
+            return undefined;
           }
-          stores?.delete(token);
-          if (stores?.size === 0) delete window.__oyvyoCaptureOverlayStates;
-          return true;
-        })()`;
-        await client.Runtime.evaluate({ expression, returnByValue: true, awaitPromise: false }).catch(() => undefined);
+        }
+        assertCurrent();
+        if (!client) return undefined;
+        if (typeof client.Page?.enable === 'function') await client.Page.enable().catch(() => {});
+        assertCurrent();
+        if (!options) {
+          const { data } = await client.Page.captureScreenshot({ format: 'png' });
+          assertCurrent();
+          return data && capturePngFitsLimits(data) ? data : undefined;
+        }
+        const viewport = await this.agentWorld.evaluate<{ width: number; height: number }>(client,
+          '({ width: Math.ceil(window.innerWidth), height: Math.ceil(window.innerHeight) })',
+          () => { try { assertCurrent(); return true; } catch { return false; } });
+        assertCurrent();
+        const width = Number(viewport?.width);
+        const height = Number(viewport?.height);
+        if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1) return undefined;
+        const initialScale = Math.min(
+          1,
+          (options.maxWidth ?? width) / width,
+          (options.maxHeight ?? height) / height,
+        );
+        let scale = initialScale;
+        for (let attempt = 0; attempt < 10; attempt += 1) {
+          assertCurrent();
+          const { data } = await client.Page.captureScreenshot({
+            format: 'png',
+            captureBeyondViewport: false,
+            clip: { x: 0, y: 0, width, height, scale },
+          });
+          assertCurrent();
+          const dimensions = data ? inspectCapturePng(data) : undefined;
+          if (!dimensions) return undefined;
+          if (capturePngFitsLimits(data, options)) return data;
+          scale *= 0.8;
+          if (scale < 0.01) break;
+        }
+        return undefined;
+      } catch (error) {
+        console.error('[BrowserManager] captureScreenshot failed:', error);
+        return undefined;
       }
-    }
+    };
+    let image: string | undefined;
+    let restored: unknown;
+    try { image = await collect(); }
+    finally { try { restored = await restore(); } finally { await releaseStyleMonitoring(); } }
+    if (restored !== true) return undefined;
+    assertCurrent();
+    return image;
   }
 
   /**
    * Waits until pending network requests remain at 0 for idleTimeMs, or timeout occurs.
    */
+  private readonly networkIdleCapture = new BoundedCapture();
   public async waitForNetworkIdle(
-    options: { idleTimeMs?: number; timeoutMs?: number } = {},
+    options: { idleTimeMs?: number; timeoutMs?: number; signal?: AbortSignal } = {},
   ): Promise<boolean> {
-    const client = await this.ensureConnection();
-    if (!client) return false;
-
-    const idleTimeMs = options.idleTimeMs ?? 500;
-    const timeoutMs = options.timeoutMs ?? 4000;
-
-    try {
-      await client.Network.enable();
-    } catch {
-      // Network domain may already be enabled
-    }
-
-    return new Promise<boolean>((resolve) => {
-      let pendingRequests = 0;
-      let idleTimer: NodeJS.Timeout | null = null;
-      let settled = false;
-
-      const onRequest = () => {
-        if (settled) return;
-        pendingRequests += 1;
-        checkIdle();
-      };
-
-      const onFinished = () => {
-        if (settled) return;
-        pendingRequests = Math.max(0, pendingRequests - 1);
-        checkIdle();
-      };
-
-      const cleanup = () => {
-        if (idleTimer) clearTimeout(idleTimer);
-        settled = true;
-        if (this.debuggerAdapter && typeof (this.debuggerAdapter as any).off === 'function') {
-          (this.debuggerAdapter as any).off('Network.requestWillBeSent', onRequest);
-          (this.debuggerAdapter as any).off('Network.loadingFinished', onFinished);
-          (this.debuggerAdapter as any).off('Network.loadingFailed', onFinished);
-        }
-      };
-
-      const overallTimeout = setTimeout(() => {
-        cleanup();
-        resolve(false);
-      }, timeoutMs);
-
-      const checkIdle = () => {
-        if (settled) return;
-        if (pendingRequests === 0) {
-          if (idleTimer) clearTimeout(idleTimer);
-          idleTimer = setTimeout(() => {
-            cleanup();
-            clearTimeout(overallTimeout);
-            resolve(true);
-          }, idleTimeMs);
-        } else {
-          if (idleTimer) {
-            clearTimeout(idleTimer);
-            idleTimer = null;
-          }
-        }
-      };
-
-      if (this.debuggerAdapter && typeof (this.debuggerAdapter as any).on === 'function') {
-        (this.debuggerAdapter as any).on('Network.requestWillBeSent', onRequest);
-        (this.debuggerAdapter as any).on('Network.loadingFinished', onFinished);
-        (this.debuggerAdapter as any).on('Network.loadingFailed', onFinished);
-      } else if (client.Network?.requestWillBeSent && typeof client.Network.requestWillBeSent === 'function') {
-        try {
-          client.Network.requestWillBeSent(onRequest);
-          client.Network.loadingFinished?.(onFinished);
-          client.Network.loadingFailed?.(onFinished);
-        } catch {
-          // ignore proxy sendCommand errors
-        }
-      }
-
-      checkIdle();
-    });
+    const idleTimeMs = options.idleTimeMs ?? 500, timeoutMs = options.timeoutMs ?? 4000;
+    if (!Number.isSafeInteger(idleTimeMs) || idleTimeMs < 1 || idleTimeMs > 30000 ||
+        !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30000) return false;
+    const revision = this.agentScopeRevision;
+    return await this.networkIdleCapture.run(async lease => {
+      const client = await this.ensureConnection();
+      lease.assertCurrent();
+      if (!client || revision !== this.agentScopeRevision) return false;
+      return observeNetworkIdle(client as unknown as NetworkIdleClient, idleTimeMs, lease, () => {
+        try { lease.assertCurrent(); return this.client === client && this.agentScopeRevision === revision; }
+        catch { return false; }
+      });
+    }, options.signal, timeoutMs) === true;
   }
 
   /**
    * Observes DOM mutations and waits for a period of silence (e.g. 200ms) without mutations.
    */
+  private readonly domStabilityCapture = new BoundedCapture();
+  private domStabilityGeneration = 0;
   public async waitForDomMutations(
-    options: { silenceMs?: number; timeoutMs?: number } = {},
+    options: { silenceMs?: number; timeoutMs?: number; signal?: AbortSignal } = {},
   ): Promise<boolean> {
-    const client = await this.ensureConnection();
-    if (!client) return false;
+    const silenceMs = options.silenceMs ?? 200, timeoutMs = options.timeoutMs ?? 3000;
+    if (!Number.isSafeInteger(silenceMs) || silenceMs < 1 || silenceMs > 30000 ||
+        !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30000) return false;
+    return this.waitInAgentDocument(this.domStabilityCapture, () => ++this.domStabilityGeneration,
+      DOM_STABILITY_SOURCE, [silenceMs, timeoutMs], timeoutMs, options.signal);
+  }
 
-    const silenceMs = options.silenceMs ?? 200;
-    const timeoutMs = options.timeoutMs ?? 3000;
-
-    try {
-      const evaluation = await client.Runtime.evaluate({
-        expression: `
-          new Promise((resolve) => {
-            let timer = null;
-            const timeout = setTimeout(() => {
-              if (observer) observer.disconnect();
-              resolve(false);
-            }, ${timeoutMs});
-
-            const resetTimer = () => {
-              if (timer) clearTimeout(timer);
-              timer = setTimeout(() => {
-                clearTimeout(timeout);
-                if (observer) observer.disconnect();
-                resolve(true);
-              }, ${silenceMs});
-            };
-
-            const observer = new MutationObserver(() => {
-              resetTimer();
-            });
-
-            observer.observe(document.documentElement || document.body, {
-              childList: true,
-              subtree: true,
-              attributes: true,
-              characterData: true,
-            });
-
-            resetTimer();
-          })
-        `,
-        awaitPromise: true,
-        returnByValue: true,
-      });
-
-      return Boolean(evaluation?.result?.value);
-    } catch {
-      return false;
-    }
+  /** Shared ownership/cleanup protocol for private DOM and layout waiters. */
+  private async waitInAgentDocument(capture: BoundedCapture, nextGeneration: () => number,
+    source: string, parameters: number[], timeoutMs: number, signal?: AbortSignal): Promise<boolean> {
+    const revision = this.agentScopeRevision;
+    if (this.rendererWaitTransitionRevision === revision) return false;
+    return await capture.run(async lease => {
+      const generation = nextGeneration();
+      if (!Number.isSafeInteger(generation)) return false;
+      const client = await this.ensureConnection();
+      lease.assertCurrent();
+      if (!client || revision !== this.agentScopeRevision) return false;
+      let owner: { contextId: number; document: AgentDocumentIdentity } | undefined;
+      let retirement: Promise<boolean> | undefined;
+      const retire = (): Promise<boolean> => {
+        if (retirement) return retirement;
+        if (!owner || this.client !== client || !this.agentWorld.isCurrentDocument(client, owner.document)) return Promise.resolve(false);
+        // Never reacquire a context for cleanup. Only the original private
+        // document may retire its own generation; late begin stays retired.
+        retirement = client.Runtime.evaluate({ contextId: owner.contextId,
+          expression: `${source}.retire(${generation})`, awaitPromise: true, returnByValue: true,
+        }).then(result => !result.exceptionDetails && result.result.value === true).catch(() => false);
+        return retirement;
+      };
+      lease.onRetire(retire);
+      this.rendererWaitRetirements.add(retire);
+      let result: boolean | undefined, cleaned = false;
+      try {
+        result = await this.agentWorld.withContext(client, async (contextId, document) => {
+          lease.assertCurrent(); owner = { contextId, document };
+          const receipt = await client.Runtime.evaluate({ contextId,
+            expression: `${source}.begin(${generation},${parameters.join(',')})`,
+            awaitPromise: true, returnByValue: true });
+          return !receipt.exceptionDetails && receipt.result.value === true;
+        }, () => {
+          try { lease.assertCurrent(); return this.client === client && this.agentScopeRevision === revision; }
+          catch { return false; }
+        });
+      } finally {
+        try { cleaned = await retire(); }
+        finally { this.rendererWaitRetirements.delete(retire); }
+      }
+      lease.assertCurrent();
+      return result === true && cleaned && this.agentScopeRevision === revision;
+    }, signal, timeoutMs) === true;
   }
 
   /**
    * Waits for layout and scroll position stability across consecutive animation frames.
    */
-  public async waitForLayoutStability(timeoutMs = 1000): Promise<boolean> {
-    const client = await this.ensureConnection();
-    if (!client) return false;
-
-    try {
-      const result = await client.Runtime.evaluate({
-        expression: `
-          new Promise((resolve) => {
-            let frames = 0;
-            const check = () => {
-              frames++;
-              if (frames >= 3) {
-                resolve(true);
-                return;
-              }
-              requestAnimationFrame(check);
-            };
-            requestAnimationFrame(check);
-            setTimeout(() => resolve(false), ${timeoutMs});
-          })
-        `,
-        awaitPromise: true,
-        returnByValue: true,
-      });
-      return Boolean(result?.result?.value);
-    } catch {
-      return false;
-    }
+  private readonly layoutCapture = new BoundedCapture();
+  private layoutStabilityGeneration = 0;
+  public async waitForLayoutStability(timeoutMs = 1000, signal?: AbortSignal): Promise<boolean> {
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30000) return false;
+    return this.waitInAgentDocument(this.layoutCapture, () => ++this.layoutStabilityGeneration,
+      LAYOUT_STABILITY_SOURCE, [timeoutMs], timeoutMs, signal);
   }
 
   /**
    * Composite stabilization waiter for SPAs.
    */
   public async waitForStability(
-    options: { timeoutMs?: number; networkTimeoutMs?: number; mutationSilenceMs?: number } = {},
+    options: StabilityOptions = {},
   ): Promise<boolean> {
-    const timeoutMs = Math.max(0, options.timeoutMs ?? 3300);
-    if (timeoutMs === 0) return false;
+    const timeoutMs = options.timeoutMs ?? 3300;
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30000 || options.signal?.aborted) return false;
     let timeout: NodeJS.Timeout | undefined;
     let completed = false;
+    let closed = false;
+    const revision = this.agentScopeRevision;
+    const deadline = performance.now() + timeoutMs;
+    let abort: (() => void) | undefined;
     try {
       await Promise.race([
         (async () => {
-          await Promise.all([
-            this.waitForNetworkIdle({ timeoutMs: Math.min(options.networkTimeoutMs ?? 2500, timeoutMs) }),
-            this.waitForDomMutations({ silenceMs: Math.min(options.mutationSilenceMs ?? 200, timeoutMs) }),
+          const settled = await Promise.all([
+            this.waitForNetworkIdle({ timeoutMs: Math.min(options.networkTimeoutMs ?? 2500, timeoutMs), signal: options.signal }),
+            this.waitForDomMutations({ silenceMs: Math.min(options.mutationSilenceMs ?? 200, timeoutMs), timeoutMs, signal: options.signal }),
           ]);
-          await this.waitForLayoutStability(Math.min(800, timeoutMs));
-          completed = true;
+          // A timed-out waiter must not reconnect CDP after its task detached.
+          if (closed || options.signal?.aborted || this.agentScopeRevision !== revision || performance.now() >= deadline) return;
+          const remaining = Math.floor(deadline - performance.now());
+          if (remaining < 1) return;
+          const layout = await this.waitForLayoutStability(Math.min(800, remaining), options.signal);
+          completed = !closed && !options.signal?.aborted && performance.now() < deadline &&
+            this.agentScopeRevision === revision && settled.every(Boolean) && layout;
         })(),
         new Promise<void>((resolve) => {
           timeout = setTimeout(resolve, timeoutMs);
+          abort = resolve;
+          options.signal?.addEventListener('abort', abort, { once: true });
+          if (options.signal?.aborted) resolve();
         }),
       ]);
     } finally {
+      closed = true;
       if (timeout) clearTimeout(timeout);
+      if (abort) options.signal?.removeEventListener('abort', abort);
     }
     return completed;
   }
@@ -1098,9 +1217,39 @@ export class BrowserManager {
     }
   }
 
+  /** Best-effort release while the original transport is still attached. The
+   * revision floor also rejects a delayed hide from the retired scope. A lost
+   * transport must not hold a user tab transition indefinitely. */
+  private async retirePresentationBeforeDetach(revision: number): Promise<void> {
+    const client = this.client;
+    if (!client) return;
+    const tab = this.currentTabId, target = this.currentTargetId;
+    const contents = this.debuggerAdapter.getAttachedWebContents();
+    if (contents && (contents.isDestroyed() || isProtectedAuthUrl(contents.getURL?.()))) return;
+    const current = () => revision === this.agentScopeRevision && this.client === client &&
+      this.currentTabId === tab && this.currentTargetId === target &&
+      this.debuggerAdapter.getAttachedWebContents() === contents;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        Promise.allSettled([
+          this.agentWorld.evaluate(client, `${AGENT_PRESENTATION_SOURCE}.retireCapturesBefore(${revision})`, current),
+          ...[...this.rendererWaitRetirements].map(retire => Promise.resolve().then(retire)),
+        ]),
+        new Promise<void>(resolve => { timer = setTimeout(resolve, 250); }),
+      ]);
+    } finally { if (timer) clearTimeout(timer); }
+  }
+
   public async disconnect(): Promise<void> {
+    const revision = ++this.agentScopeRevision;
+    this.rendererWaitTransitionRevision = revision;
+    try {
     const disconnectedTabId = this.currentTabId;
+    if (this.client) await this.retirePresentationBeforeDetach(revision);
+    if (revision !== this.agentScopeRevision) return;
     await this.debuggerAdapter.detach();
+    if (revision !== this.agentScopeRevision) return;
     if (this.client && typeof (this.client as any).close === 'function') {
       try {
         await (this.client as any).close();
@@ -1108,10 +1257,14 @@ export class BrowserManager {
         // The connection is already detached; cleanup is best effort.
       }
     }
+    if (revision !== this.agentScopeRevision) return;
     this.client = undefined;
     this.currentTabId = undefined;
     this.currentTargetId = undefined;
     if (disconnectedTabId) this.targetLifecycleHandler?.({ type: 'disconnected', tabId: disconnectedTabId });
+    } finally {
+      if (this.rendererWaitTransitionRevision === revision) this.rendererWaitTransitionRevision = undefined;
+    }
   }
 
   public async detachFromTab(tabId: string): Promise<void> {

@@ -94,6 +94,7 @@ vi.mock('electron', () => {
 import {
   registerTabsRuntime,
   createTab,
+  navigateTab,
   switchToTab,
   getTabNavigationState,
   goToTabHistoryIndex,
@@ -171,6 +172,22 @@ describe('Tabs Navigation State & History Navigation', () => {
         activeIndex: 1,
       })
     );
+  });
+
+  it('navigates the task tab without selecting it over another foreground tab', async () => {
+    const foregroundTabId = createTab('https://example.com/current');
+    switchToTab(foregroundTabId);
+    const taskTabId = createTab('oyvyo://newtab/');
+    const taskTab = getBrowserTabs().get(taskTabId)!;
+    const searchUrl = 'https://www.google.com/search?q=Artemis%20II';
+    vi.clearAllMocks();
+
+    const result = await navigateTab(taskTabId, searchUrl);
+
+    expect(result).toEqual({ success: true });
+    expect(taskTab.view.webContents.loadURL).toHaveBeenCalledWith(searchUrl);
+    expect(getActiveTab()?.id).toBe(foregroundTabId);
+    expect(mockMainWindow.focus).not.toHaveBeenCalled();
   });
 
   it('notifies renderer with navigation-state-changed on notifyNavigationState', () => {
@@ -303,6 +320,56 @@ describe('Tabs Navigation State & History Navigation', () => {
     expect(getActiveTab()?.id).toBe(tabId);
     expect(tab.closing).toBe(false);
     expect(tab.beforeUnloadPending).toBe(true);
+  });
+
+  it.each(['close','stay','stalled','error'])('separates native decision time from the bounded destruction wait: %s',async choice=>{
+    vi.useFakeTimers();
+    try{
+      const id=createTab('https://example.com/native-decision');switchToTab(id);const tab=getBrowserTabs().get(id)!,contents=tab.view.webContents as any;
+      const listener=contents.on.mock.calls.find(([name]:[string])=>name==='will-prevent-unload')?.[1];
+      vi.mocked(dialog.showMessageBoxSync).mockImplementationOnce(()=>{
+        vi.advanceTimersByTime(1000); // Simulate modal elapsed time beyond the 20ms close wait.
+        if(choice==='error')throw new Error('Unavailable native decision');
+        return choice==='stay'?1:0;
+      });
+      vi.spyOn(contents,'close').mockImplementation(()=>{
+        const event={preventDefault:vi.fn()};listener(event);
+        if(event.preventDefault.mock.calls.length&&choice!=='stalled')setTimeout(()=>contents.destroy(),5);
+      });
+      const settled=vi.fn();const closing=closeTabAndWait(id,{},20).then(value=>{settled(value);return value;});
+      if(choice==='stay'||choice==='error'){
+        await expect(closing).resolves.toBe(false);expect(getBrowserTabs().get(id)).toBe(tab);expect(tab.closing).toBe(false);
+      }else{
+        expect(settled).not.toHaveBeenCalled();expect(tab.closing).toBe(true);
+        await vi.advanceTimersByTimeAsync(choice==='stalled'?20:5);
+        await expect(closing).resolves.toBe(choice==='close');
+        expect(getBrowserTabs().has(id)).toBe(choice==='stalled');
+      }
+      expect(contents.close).toHaveBeenCalledOnce();
+    }finally{vi.useRealTimers();}
+  });
+
+  it('keeps the closing contents reference when Electron releases its view getter synchronously', async () => {
+    const tabId = createTab('https://example.com/released-during-close');
+    const tab = getBrowserTabs().get(tabId)!, contents = tab.view.webContents as any;
+    vi.spyOn(contents, 'close').mockImplementation(() => {
+      Object.defineProperty(tab.view, 'webContents', { configurable: true, value: undefined });
+      contents.destroy();
+    });
+    await expect(closeTabAndWait(tabId, {}, 20)).resolves.toBe(true);
+    expect(getBrowserTabs().has(tabId)).toBe(false);
+  });
+
+  it('settles a timed-out close without dereferencing a released WebContentsView', async () => {
+    const tabId = createTab('https://example.com/released-view');
+    const tab = getBrowserTabs().get(tabId)!;
+    const contents = tab.view.webContents as any;
+    vi.spyOn(contents, 'close').mockImplementation(() => {});
+    const closing = closeTabAndWait(tabId, {}, 5);
+    Object.defineProperty(tab.view, 'webContents', { configurable: true, value: undefined });
+    await expect(closing).resolves.toBe(false);
+    expect(getBrowserTabs().get(tabId)).toBe(tab);
+    Object.defineProperty(tab.view, 'webContents', { configurable: true, value: contents });
   });
 
   it('does not publish a tab close until Electron emits destroyed', async () => {

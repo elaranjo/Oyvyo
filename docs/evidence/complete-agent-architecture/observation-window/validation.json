@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T19:15:56.826648+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "consolidatedTasks": [
+    "3.1",
+    "1.2",
+    "3.4"
+  ],
+  "completedConsolidatedTasks": [],
+  "progress": {
+    "completed": 12,
+    "total": 55
+  },
+  "capability": "agent.observation-window.v1",
+  "taskOperations": 17,
+  "scope": "Bounded common acquisition of rendered body, executable targets and rich structure; accessible root witness, current-cache fencing, composed hit-test and native correlated target count. Full observation matrix remains open.",
+  "sourceSha256": {
+    "src/core/agent_page_structure.ts": "889b49762c0a453412f6241c49a12e302838fdb3e059b01aca77ee8450c2f39f",
+    "src/core/agent_page_content.ts": "8819f7c5b0e4410692d683766ba42ad172ede63bd379bf71d20aeb56d288489c",
+    "src/core/browser_task_runtime.ts": "a70c5f7255f1d7aaea35d6c6410ac281bdac68eaca174f55c004c7d59ee5ea2a",
+    "src/core/browser_manager.ts": "8097e86a8371a3e3576d76c0620d7272579221c23cb41678459eb27479ab5389",
+    "src/core/rust_sidecar_client.ts": "750fb172eada2fbc859cd4b8000a46d75da95dbf8471662588a0197fa16a5453",
+    "src/core/verification_evidence.ts": "8f983b31f5b7b857a34542a5734dc173517f6e7b4ba8f06f470e078434a8f277",
+    "src/ai/page_understanding_service.ts": "1e56461dcf56a345ec10fa40d242efbaed6e7f9ab2d62cb98751807bdacf1545",
+    "src/ai/page_snapshot.ts": "7ec4d23dac98c1383c31f24cbedab0644eb56d541db438eb27db2e92aecc1269",
+    "src/security/agent_context_privacy.ts": "1a70339514a215fdaadc915b4d5f5631b43315fb1d0e8d274d5bdfeefaa3d1ac",
+    "src/tests/agent_page_structure.test.ts": "b72649e5d75066378e2c5a03d3b7c8d2f1f358ca9a3edfdabf9d61247b817686",
+    "src/tests/fixtures/page_structure_fixture.ts": "532a5bfc2a2c09aa97d37ed4fe3061bfc68d4e2b80abc1a9b87f6040ecc5ec7a",
+    "src/tests/page_understanding_service.test.ts": "70d426f17cba47e9362b0a8d1b49a21b67f1c4c8072d8fbeadf7a91e7d54f238",
+    "src/tests/browser_manager.test.ts": "c57fea9215055e84d3b6691071ce111e68e63afe23ba94b3a16fdc611f7ece7d",
+    "src/tests/browser_task_runtime.test.ts": "038839621521b741355bf6df4bcdd58173df794cff3f0d297d5344f94c95172a",
+    "src/tests/rust_sidecar_client.test.ts": "7fc309d887c70ed3a3d63c0cd3be8bf068cbbf47abeaaa97301481d5536a5106",
+    "src/scripts/smoke_browser_runtime.cjs": "0138dfc58e55bd1d21fd35a0ca18ca3c0f89abb5399c35705c5f63318a7fc1b9",
+    "crates/oyvyo-agent-sidecar/src/page_structure.rs": "33e60defe62d3d5bfa4ce5558b14d41bae5272a89cb4719d97b06c4e330d26ea",
+    "crates/oyvyo-agent-sidecar/src/page_content.rs": "1745ed9e8471e31332f9ae6846705b3c08eb6a39230b3c361e2af89c42a466b5",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "aba9a0d636bcc667280698e453c6c6a910f3fd3158fda4766b5efcac7db66534",
+    "openspec/changes/complete-agent-architecture/page-structure-contract.md": "ff4c8f384f805247971b6792ae8ceae3ea9b53db029d7d393035e385efc11e49",
+    "openspec/changes/complete-agent-architecture/implementation-evidence.md": "783c5fe6341812cc996d590913198aeb948e3736971478e3b872723fe2ff634d",
+    "openspec/changes/complete-agent-architecture/runtime-contract-inventory.md": "d1339688c3979763eea71fd8d4dce93c885aa0a9e1b5e466daa698aa03085ca8",
+    "openspec/changes/complete-agent-architecture/tasks.md": "842c764a57a4473d2167a0650f5abb8666d9f11a3c4626b395524e8fe14e4a85",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "fd9ba914b3b1e1dc5661c8c302e5e795a98b5c89364653238274833bbc0ac35a",
+    "src/core/agent_observation_window.ts": "5b64d986b986e5cccbc64041f90a214e0b21b5574e222de3eadf2d4d43361e7b",
+    "src/ai/visual_perception.ts": "d10c0a9db204a27ab6418a87d825df5c4d9fab1d3787325b528564974ba50f8a",
+    "src/tests/visual_perception.test.ts": "9c52c7feec6587b4d289aa3e05230bfe13502082921a143e81eebba74ffa1279",
+    "src/tests/chat_image_exposure.test.ts": "b4d2f6316147189ee67572555d81896eab0d7ade2ff868e46a85e08a5c1592ae",
+    "src/tests/agent_observation_window.test.ts": "031f016b993cb07ee10b2ca715afdb7f2edd87c0f016a66bc1ef64b1d6f3074b",
+    "crates/oyvyo-agent-sidecar/src/observation_window.rs": "8f11abfc5f4eacb52634a85520d4d0c9d60acfc64c1f51a31336315593067282",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "78a0574aea0f736c4e5af1c7720f05918825bb603fe98a1db403b93416864e0f",
+    "openspec/changes/complete-agent-architecture/observation-window-contract.md": "5bf3af25547b243da5b9761850c793cef284dad67d17fa77bc16d205051de3ca",
+    "openspec/changes/complete-agent-architecture/design.md": "8ae4937789945cd577d669f1dc036a83ec454bc27a2b5fd70efc2d9623aa9bc7"
+  },
+  "sidecar": {
+    "path": "target/release/oyvyo-agent",
+    "sha256": "ec1e9a9bb28616f8a781b960d8bccf2b1873135b83141ba1850f161ec46eac54"
+  },
+  "previousAuditSha256": "be6563955ce2e17da273413b35172ebd953c15bc97cc7c9deaf15dfaf03f5bcf",
+  "checks": {
+    "vitest": {
+      "passed": 1526,
+      "files": 153
+    },
+    "rust": {
+      "passed": 193,
+      "ignored": 1
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "buildRelease": "passed",
+    "native": {
+      "result": "passed",
+      "command": "env PATH=/Users/ernanelaranjo/.nvm/versions/node/v24.22.1/bin:$PATH OYVYO_SIDECAR_PATH=$PWD/target/release/oyvyo-agent OYVYO_AUTHORITY_FIXTURE=1 npm run smoke:browser",
+      "scope": "Actual Chromium shadow/frame attribute changes force discarded acquisition and retry; controls individually present and absent under cover. Actual active task acquires again after forced mutation and release Rust accepts correlated target count. Existing local Qwen/ShowUI/CDP flows passed; external planner/assessor synthetic.",
+      "fixtureAdjustment": "Placed synthetic controls explicitly in viewport. Initial native test exposed top-document-only hit-test; fixed composed-root hit-testing and strengthened per-context/cover assertions."
+    },
+    "openSpecStrict": "passed",
+    "matrix": {
+      "scenarios": 124,
+      "sourceTasks": 63,
+      "acceptance": "not-attested"
+    },
+    "audit": {
+      "originalCriteria": 63,
+      "classifications": {
+        "implemented": 5,
+        "partial": 45,
+        "unproved": 13
+      },
+      "activeStages": 15,
+      "sourceFiles": 57,
+      "acceptance": "not-attested"
+    }
+  },
+  "logs": {
+    "full": {
+      "path": "/tmp/agent-window-full.log",
+      "sha256": "7bf642f64750e9572e96c23fe2043c05d4fd69d58f6095466512122fff84938a"
+    },
+    "rust": {
+      "path": "/tmp/agent-window-rust.log",
+      "sha256": "812ed271b4235c98ff884f6c2216138310802b655ce520d43f1f04b11d1ff9ca"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-window-typecheck.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-window-lint.log",
+      "sha256": "1809c1edf2b870760a6db2f9e68084b2f4670d11d7fc28286bce9d06a7ffb948"
+    },
+    "build": {
+      "path": "/tmp/agent-window-build.log",
+      "sha256": "435ce3c0541989c8101f618323a26224cd2d9ad8f04aaffdd2adbadd72746895"
+    },
+    "native": {
+      "path": "/tmp/agent-window-native.log",
+      "sha256": "167db345c833d3c7d848617d82b18562415cdcc2b23a4b278675c01a77814662"
+    },
+    "audit": {
+      "path": "/tmp/agent-window-audit.log",
+      "sha256": "7a6d345f6f65e1c2196508c6c35b9ecd22b30e668bdcaaf8b13ac4c952f9627d"
+    },
+    "matrix": {
+      "path": "/tmp/agent-window-matrix.log",
+      "sha256": "3102f4212eea7841a44c6db8911e41e906dcc7e540a7e54fe025123a6b634eee"
+    },
+    "openspec": {
+      "path": "/tmp/agent-window-openspec.log",
+      "sha256": "d49d23739f63ddc1c0c3c003993d2d8998e584f2f33cebfc458ad79e137006e1"
+    }
+  },
+  "remaining": [
+    "3.1 full observation matrix; no universal atomicity for inaccessible/closed/canvas states",
+    "3.2 region/table lookup, full long-goal context, bounded or virtualized sources",
+    "4.7/10.7/10.8 transient AX/collection RSS, cancellation transport and budgets",
+    "Full real-chat/provider quality, assistance, intervention/durable restore, native tools/UI",
+    "Installed/signed native acceptance on macOS arm64, Windows x64 and Linux x64"
+  ],
+  "acceptance": "not-attested"
+}

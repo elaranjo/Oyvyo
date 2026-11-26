@@ -250,3 +250,18 @@ describe('typed decision contract', () => {
     expect(gate.isCircuitOpen()).toBe(false);
   });
 });
+
+describe('empirically unqualified verification triage', () => {
+  it.each(['effect-triage', 'completion-triage'] as const)('keeps %s advisory even with a perfect score and a threshold override', async name => {
+    const client = { model: 'laya', version: '68f27dfe5a27a54fb2b1fefc432f43f972e90868',
+      decide: async () => ({ answers: { verificationPath: { type: 'choice' as const, choice: 'structured_sufficient',
+        probabilities: { structured_sufficient: 1, visual_needed: 0, uncertain: 0 }, confidence: 1 } },
+      model: 'laya', version: '68f27dfe5a27a54fb2b1fefc432f43f972e90868', latencyMs: 1 }) };
+    const gate = new DecisionGate(client, { mode: 'active', thresholds: { [name]: 0 } });
+    const result = await gate.evaluate({ gate: name, state: { objective: 'Verify actual pixels' },
+      questions: { verificationPath: { type: 'choice', instructions: 'Choose evidence path',
+        options: { structured_sufficient: 'Text is sufficient', visual_needed: 'Need original image', uncertain: 'Need investigation' } } },
+      fallback: 'uncertain', allowedBranches: ['structured_sufficient', 'visual_needed', 'uncertain'] });
+    expect(result).toMatchObject({ applied: false, effectiveBranch: 'uncertain', proposedBranch: 'structured_sufficient', reason: 'advisory' });
+  });
+});

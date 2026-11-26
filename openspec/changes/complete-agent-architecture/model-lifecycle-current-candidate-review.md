@@ -1,0 +1,17 @@
+# Filas e ciclo de vida no candidato macOS
+
+Incremento parcial da tarefa 4.7. A change mantém 33/55 tarefas, 20 critérios implementados, 30 parciais e 13 sem prova suficiente; aceitação `not-attested`.
+
+O ensaio combinado usa os gerenciadores e o SDK de produção com os pesos instalados de Qwen0.5B, ShowUI e Laya. O conjunto de 88 sujeitos compilados está congelado em `docs/evidence/complete-agent-architecture/model-lifecycle-current-candidate/current-candidate.json`. Não baixa modelos nem troca a escolha aprovada.
+
+O painel textual não carrega ShowUI. O ensaio admite 32 leases de tarefa e recusa o 33º; admite oito solicitações de raciocínio e recusa a nona. Cancela sete antes de RPC e uma durante processamento Qwen observado no processo nativo. Uma nova chamada real continua funcionando na mesma conexão. A fase visual admite quatro solicitações, recusa a quinta e força sua aposentadoria durante processamento ShowUI: nenhuma saída é aceita, contadores/controladores são liberados e os dois workers deixam de existir antes do shutdown. Laya permanece pronto e responde ao golden conhecido após a liberação dos LLMs.
+
+A consulta `laya_status` antes passava pela fila do ator e aguardava inferência visual. Agora lê somente o snapshot publicado pelo worker, pela fila de controle já limitada. O reader não possui sender, não prepara modelo, não executa inferência e não acessa autoridade de tarefa. `try_lock` evita espera; publicação ocupada, mutex envenenado ou serviço aposentado retornam indisponibilidade, sem expor conteúdo de pânico nem reutilizar prontidão antiga. A consulta rejeita flags de ACK/contexto/diagnóstico de tarefa. Preparação, decisões Laya e mutações continuam ordenadas pelo ator.
+
+Cinco novos testes Rust cobrem esses limites. A suíte completa tem 591 resultados positivos e nove ignorados; os nove testes ignorados não foram executados por esta suíte. O release foi recompilado. Três processos combinados atuais passaram; as amostras de RSS/CPU são diagnósticas, incluem overhead do produtor e não estabelecem orçamento de desempenho ou memória do produto. O produtor também mantém o cooldown normal ao liberar seu último lease; seu tempo total não mede apenas inferência.
+
+Os resultados anteriores à correção permanecem em `before-laya-status-reader`. A primeira execução do leitor atual fica em `before-cleanup-order-fix`: as asserções de fila/cancelamento passaram, mas a limpeza do produtor tentou descarregar depois de parar o sidecar e classificou corretamente o processo como falho. O produtor passou a descarregar na limpeza apenas enquanto o processo nativo está vivo. Nenhuma dessas falhas é apresentada como uma saída obsoleta aceita pelo produto.
+
+O replay do leitor anterior e as nove repetições atuais dos produtores de cancelamento de inferência, carga e término cooperativo Laya têm relatórios próprios. O selo final discrimina os resultados realmente terminados e os hashes de cada época; relatórios antigos não são promovidos ao binário atual.
+
+Ainda faltam os demais critérios de 4.7: prova integral de liberação dos buffers/imagens e recursos ao longo de sessões prolongadas e de todas as plataformas; o conjunto completo de combinações de provedores; confirmação de pixels por avaliador multimodal capaz e autorizado. ShowUI continua grounding, o golden textual não mede qualidade geral e Laya continua consultivo. Não há novo pacote instalado, assinatura, Windows/Linux ou avaliação multimodal real neste incremento.

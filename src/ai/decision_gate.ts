@@ -7,6 +7,7 @@ import type {
   DecisionResponse,
 } from './decision_client';
 import { DecisionNotReadyError, DecisionValidationError, validateDecisionResponse } from './decision_client';
+import { isVerificationTriage, LAYA_VERIFICATION_POLICY } from './laya_verification_policy';
 
 export type DecisionGateName =
   | 'pre-execution'
@@ -54,7 +55,7 @@ export interface DecisionGateEvent {
   model?: string;
   version?: string;
   applied: boolean;
-  reason: 'off' | 'shadow' | 'applied' | 'defer' | 'invalid' | 'timeout' | 'not-ready' | 'error' | 'circuit-open';
+  reason: 'off' | 'shadow' | 'advisory' | 'applied' | 'defer' | 'invalid' | 'timeout' | 'not-ready' | 'error' | 'circuit-open';
 }
 
 export interface DecisionGateResult {
@@ -102,8 +103,8 @@ export class DecisionGate {
     this.thresholds = {
       'pre-execution': options.thresholds?.['pre-execution'] ?? 0.8,
       'post-observation': options.thresholds?.['post-observation'] ?? 0.85,
-      'effect-triage': options.thresholds?.['effect-triage'] ?? 0.95,
-      'completion-triage': options.thresholds?.['completion-triage'] ?? 0.95,
+      'effect-triage': options.thresholds?.['effect-triage'] ?? LAYA_VERIFICATION_POLICY.scoreThreshold,
+      'completion-triage': options.thresholds?.['completion-triage'] ?? LAYA_VERIFICATION_POLICY.scoreThreshold,
       'loop-recovery': options.thresholds?.['loop-recovery'] ?? 0.9,
       'intent-route': options.thresholds?.['intent-route'] ?? 0.8,
       'obstacle-check': options.thresholds?.['obstacle-check'] ?? 0.85,
@@ -292,6 +293,7 @@ export class DecisionGate {
       this.failures = 0;
       if (!valid) return this.finish(request, threshold, request.fallback, false, 'defer', response, extracted.branch, extracted.confidence, Date.now() - started);
       if (this.mode === 'shadow') return this.finish(request, threshold, request.fallback, false, 'shadow', response, extracted.branch, extracted.confidence, Date.now() - started);
+      if (isVerificationTriage(request.gate)) return this.finish(request, threshold, request.fallback, false, 'advisory', response, extracted.branch, extracted.confidence, Date.now() - started);
       return this.finish(request, threshold, extracted.branch!, true, 'applied', response, extracted.branch, extracted.confidence, Date.now() - started);
     } catch (error) {
       const notReady = error instanceof DecisionNotReadyError;

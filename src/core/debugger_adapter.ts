@@ -1,4 +1,6 @@
+import { assertAgentActionCommandCurrent, createAgentInputGuard } from './agent_input_fence';
 import { EventEmitter } from 'events';
+import { beginAgentPointerInput, clearAgentPointerInput } from './agent_pointer_input';
 import type { WebContents } from 'electron';
 
 export interface DebuggerAdapterOptions {
@@ -18,11 +20,16 @@ export class WebContentsDebuggerAdapter extends EventEmitter {
   private activeWebContents?: WebContents;
   private activeTabId?: string;
   private attached = false;
+  private sessionEpoch = 0;
+  private inputDocumentEpoch = 0;
+  private directInputGuard?: ReturnType<typeof createAgentInputGuard>;
+  private removeSessionListeners?: () => void;
   private readonly protocolVersion: string;
 
   public readonly Runtime: CdpDomainProxy;
   public readonly Page: CdpDomainProxy;
   public readonly DOM: CdpDomainProxy;
+  public readonly CSS: CdpDomainProxy;
   public readonly DOMSnapshot: CdpDomainProxy;
   public readonly Input: CdpDomainProxy;
   public readonly Accessibility: CdpDomainProxy;
@@ -38,6 +45,7 @@ export class WebContentsDebuggerAdapter extends EventEmitter {
     this.Runtime = this.createDomainProxy('Runtime');
     this.Page = this.createDomainProxy('Page');
     this.DOM = this.createDomainProxy('DOM');
+    this.CSS = this.createDomainProxy('CSS');
     this.DOMSnapshot = this.createDomainProxy('DOMSnapshot');
     this.Input = this.createDomainProxy('Input');
     this.Accessibility = this.createDomainProxy('Accessibility');
@@ -62,6 +70,7 @@ export class WebContentsDebuggerAdapter extends EventEmitter {
   public isAttached(): boolean {
     if (!this.activeWebContents || this.activeWebContents.isDestroyed()) {
       this.attached = false;
+    this.directInputGuard = undefined;
       return false;
     }
     return this.attached && (this.activeWebContents.debugger.isAttached?.() ?? false);
@@ -86,12 +95,14 @@ export class WebContentsDebuggerAdapter extends EventEmitter {
     }
 
     if (this.activeWebContents === webContents && this.isAttached()) {
+      if (this.activeTabId !== tabId) { ++this.inputDocumentEpoch; this.directInputGuard = createAgentInputGuard(webContents, false); }
       this.activeTabId = tabId;
       return true;
     }
 
-    // Detach current session if any
-    await this.detach();
+    const epoch = ++this.sessionEpoch;
+    await this.detachCurrent();
+    if (epoch !== this.sessionEpoch || webContents.isDestroyed()) return false;
 
     try {
       if (!webContents.debugger.isAttached()) {
@@ -99,23 +110,28 @@ export class WebContentsDebuggerAdapter extends EventEmitter {
       }
 
       this.activeWebContents = webContents;
+      this.directInputGuard = createAgentInputGuard(webContents, false);
       this.activeTabId = tabId;
       this.attached = true;
 
-      // Listen for CDP events
-      webContents.debugger.on('message', (_event, method, params) => {
-        this.emit(method, params);
-        this.emit('message', { method, params });
-      });
-
-      webContents.debugger.on('detach', (_event, reason) => {
+      const debuggerTarget = webContents.debugger;
+      const current = () => this.sessionEpoch === epoch && this.activeWebContents === webContents;
+      const onMessage = (_event: unknown, method: string, params: Record<string, unknown>) => {
+        if (!current()) return;
+        if (['Page.frameNavigated', 'Page.frameDetached', 'Runtime.executionContextsCleared'].includes(method)) { ++this.inputDocumentEpoch; clearAgentPointerInput(webContents); this.directInputGuard = createAgentInputGuard(webContents, false); }
+        this.emit(method, params); this.emit('message', { method, params });
+      };
+      const onDetach = (_event: unknown, reason: string) => {
+        if (!current()) return;
         console.warn(`[DebuggerAdapter] Debugger detached for tab ${this.activeTabId}: ${reason}`);
-        this.handleDetach();
-      });
-
-      webContents.once('destroyed', () => {
-        this.handleDetach();
-      });
+        ++this.sessionEpoch; this.handleDetach();
+      };
+      const onDestroyed = () => { if (current()) { ++this.sessionEpoch; this.handleDetach(); } };
+      this.removeSessionListeners = () => {
+        debuggerTarget.removeListener?.('message', onMessage); debuggerTarget.removeListener?.('detach', onDetach);
+        webContents.removeListener?.('destroyed', onDestroyed);
+      };
+      debuggerTarget.on('message', onMessage); debuggerTarget.on('detach', onDetach); webContents.once('destroyed', onDestroyed);
 
       // Enable required basic domains
       await Promise.allSettled([
@@ -124,10 +140,10 @@ export class WebContentsDebuggerAdapter extends EventEmitter {
         this.sendCommand('DOM.enable').catch(() => {}),
       ]);
 
-      return true;
+      return epoch === this.sessionEpoch && this.activeWebContents === webContents && this.isAttached();
     } catch (error) {
       console.warn(`[DebuggerAdapter] Failed to attach debugger to tab ${tabId}:`, error);
-      this.handleDetach();
+      if (epoch === this.sessionEpoch) this.handleDetach();
       return false;
     }
   }
@@ -140,21 +156,58 @@ export class WebContentsDebuggerAdapter extends EventEmitter {
       throw new Error(`[DebuggerAdapter] Cannot execute command '${method}': No active or alive debugger attached.`);
     }
 
+    const contents = this.activeWebContents, epoch = this.sessionEpoch, documentEpoch = this.inputDocumentEpoch;
     try {
-      return await this.activeWebContents.debugger.sendCommand(method, params);
+      assertAgentActionCommandCurrent(contents, method);
+      const inputGuard = this.directInputGuard;
+      inputGuard?.before(method, params);
+      const release = beginAgentPointerInput(contents, method, params);
+      let result: unknown;
+      try { result = await contents.debugger.sendCommand(method, params); } finally { release(); }
+      if (epoch !== this.sessionEpoch || this.activeWebContents !== contents || (method.startsWith('Input.') && this.inputDocumentEpoch !== documentEpoch)) throw new Error('CDP scope changed before the command result');
+      inputGuard?.confirmed(method, params);
+      return result;
     } catch (error) {
-      // Check if detached during command
-      if (!this.activeWebContents.debugger.isAttached()) {
-        this.handleDetach();
+      if (epoch === this.sessionEpoch && this.activeWebContents === contents && (contents.isDestroyed() || !contents.debugger.isAttached())) {
+        ++this.sessionEpoch; this.handleDetach();
       }
       throw error;
     }
   }
 
+  /** Bound input never follows this adapter to a new tab or document. A command
+   * already sent can have effects even when its late result is rejected. */
+  public captureInputSession(): CdpDomainProxy {
+    if (!this.isAttached()) throw new Error('[DebuggerAdapter] Input session unavailable');
+    const contents = this.activeWebContents!;
+    const epoch = this.sessionEpoch, documentEpoch = this.inputDocumentEpoch;
+    const inputGuard = createAgentInputGuard(contents);
+    const current = () => this.sessionEpoch === epoch && this.inputDocumentEpoch === documentEpoch &&
+      this.activeWebContents === contents && !contents.isDestroyed() && this.isAttached();
+    return new Proxy({}, {
+      get: (_target, method: string) => {
+        if (typeof method !== 'string') return undefined;
+        return async (params?: Record<string, unknown>) => {
+          if (!current()) throw new Error('[DebuggerAdapter] Input session changed before dispatch');
+          inputGuard.before(`Input.${method}`, params);
+          const release = beginAgentPointerInput(contents, `Input.${method}`, params);
+          let result: unknown;
+          try { result = await contents.debugger.sendCommand(`Input.${method}`, params); } finally { release(); }
+          if (!current()) throw new Error('[DebuggerAdapter] Input session changed after dispatch');
+          inputGuard.confirmed(`Input.${method}`, params);
+          return result;
+        };
+      },
+    });
+  }
+
   /**
    * Detaches from current target cleanly.
    */
-  public async detach(): Promise<void> {
+  public async detach(): Promise<void> { ++this.sessionEpoch; await this.detachCurrent(); }
+
+  private async detachCurrent(): Promise<void> {
+    this.removeSessionListeners?.(); this.removeSessionListeners = undefined;
     if (this.activeWebContents && !this.activeWebContents.isDestroyed()) {
       try {
         if (this.activeWebContents.debugger.isAttached()) {
@@ -168,8 +221,11 @@ export class WebContentsDebuggerAdapter extends EventEmitter {
   }
 
   private handleDetach(): void {
+    if (this.activeWebContents) clearAgentPointerInput(this.activeWebContents);
+    this.removeSessionListeners?.(); this.removeSessionListeners = undefined;
     const previousTabId = this.activeTabId;
     this.attached = false;
+    this.directInputGuard = undefined;
     this.activeWebContents = undefined;
     this.activeTabId = undefined;
     if (previousTabId) {

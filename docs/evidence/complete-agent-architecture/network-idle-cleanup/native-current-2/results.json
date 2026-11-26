@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "actualChromiumCdp": true,
+  "actualHttpRequests": true,
+  "controlledTimingFixture": true,
+  "models": false,
+  "chatUi": false,
+  "acceptance": "not-attested",
+  "frozenSha256": {
+    "src/scripts/verify_network_idle_cleanup.cjs": "cefc8088be83dd7666012e7181dc8ae6dba3ed55ca206b08e48c629f8e3bf2a0",
+    "dist/core/browser_manager.js": "b78ff742ea47c90e82cd78531a5f93bd242fca6d07ee5f3575b89ee1b1d52d29",
+    "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "src/core/browser_manager.ts": "16fe57100ebec690887857558b5b5c52f6d611d18ac43ca439f976948bb9937c",
+    "src/core/network_idle.ts": "d7af9ccfd90c7d938f11c0a3dd31bf3f2d7f06a4891fc87107017eb8bc94492e",
+    "src/core/bounded_capture.ts": "627b1bced875f878c6b345c2089847aa03736465bd81e0ad405857f847130306",
+    "dist/core/network_idle.js": "8d721fa29858d3740fccd0137c0e8c4b2e9192600c2419d2b6303ad4c2adc1ae",
+    "dist/core/bounded_capture.js": "47df09f143a6899b03d5f8040c421d9b8cf5bc14fccf47acb6c52e92414bc7d0"
+  },
+  "cancel": {
+    "received": false,
+    "elapsedMs": 0.9979999999999336,
+    "before": {
+      "Network.requestWillBeSent": 0,
+      "Network.loadingFinished": 0,
+      "Network.loadingFailed": 0,
+      "disconnect": 1,
+      "Page.frameNavigated": 1,
+      "Page.frameDetached": 1
+    },
+    "after": {
+      "Network.requestWillBeSent": 0,
+      "Network.loadingFinished": 0,
+      "Network.loadingFailed": 0,
+      "disconnect": 1,
+      "Page.frameNavigated": 1,
+      "Page.frameDetached": 1
+    },
+    "heldRequestObserved": true
+  },
+  "enableHeldOwnership": true,
+  "redirect": {
+    "requestEvents": 2,
+    "uniqueRequestIds": 1,
+    "sameRequestIdRepeated": true
+  },
+  "closedNativeSurfaces": true
+}

@@ -2,12 +2,32 @@ name: Signed release validation
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Build a signed candidate or assemble already attested gate reports
+        type: choice
+        required: true
+        default: build
+        options:
+          - build
+          - assemble-evidence
+      candidate_run_id:
+        description: Signed validation run for evidence assembly (same source revision)
+        type: string
+        required: false
+      gate_report_run_id:
+        description: Run containing individually attested native gate reports
+        type: string
+        required: false
 
 permissions:
   contents: read
+  id-token: write
+  attestations: write
 
 jobs:
   macos-arm64:
+    if: inputs.mode != 'assemble-evidence'
     name: Signed and notarized macOS arm64
     runs-on: macos-15
     steps:
@@ -29,13 +49,22 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           GH_TOKEN: ${{ github.token }}
+      - name: Generate packaged dependency SBOM
+        run: npm run dependency:sbom -- --output release/dependency-sbom.cdx.json
+      - name: Freeze the exact signed distributable candidate
+        run: node src/scripts/agent_candidate_gate.cjs prepare release release-candidate darwin-arm64
+      - name: Attest the frozen candidate manifest
+        uses: actions/attest@v4
+        with:
+          subject-path: release-candidate/manifest.json
       - uses: actions/upload-artifact@v4
         with:
           name: signed-release-macos-arm64
-          path: release/*
+          path: release-candidate/
           if-no-files-found: error
 
   windows-x64:
+    if: inputs.mode != 'assemble-evidence'
     name: Authenticode Windows x64
     runs-on: windows-latest
     steps:
@@ -52,13 +81,22 @@ jobs:
         env:
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+      - name: Generate packaged dependency SBOM
+        run: npm run dependency:sbom -- --output release/dependency-sbom.cdx.json
+      - name: Freeze the exact signed distributable candidate
+        run: node src/scripts/agent_candidate_gate.cjs prepare release release-candidate win32-x64
+      - name: Attest the frozen candidate manifest
+        uses: actions/attest@v4
+        with:
+          subject-path: release-candidate/manifest.json
       - uses: actions/upload-artifact@v4
         with:
           name: signed-release-windows-x64
-          path: release/*
+          path: release-candidate/
           if-no-files-found: error
 
   linux-x64:
+    if: inputs.mode != 'assemble-evidence'
     name: GPG-signed Linux x64
     runs-on: ubuntu-latest
     steps:
@@ -81,8 +119,80 @@ jobs:
         env:
           OYVYO_RELEASE_GPG_KEY: ${{ secrets.LINUX_GPG_KEY_ID }}
           OYVYO_RELEASE_GPG_PASSPHRASE: ${{ secrets.LINUX_GPG_PASSPHRASE }}
+      - name: Generate packaged dependency SBOM
+        run: npm run dependency:sbom -- --output release/dependency-sbom.cdx.json
+      - name: Freeze the exact signed distributable candidate
+        run: node src/scripts/agent_candidate_gate.cjs prepare release release-candidate linux-x64
+      - name: Attest the frozen candidate manifest
+        uses: actions/attest@v4
+        with:
+          subject-path: release-candidate/manifest.json
       - uses: actions/upload-artifact@v4
         with:
           name: signed-release-linux-x64
-          path: release/*
+          path: release-candidate/
           if-no-files-found: error
+
+  assemble-evidence:
+    name: Assemble attested agent gates (${{ matrix.target }})
+    if: inputs.mode == 'assemble-evidence'
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: darwin-arm64
+            os: macos-15
+            candidate: signed-release-macos-arm64
+          - target: win32-x64
+            os: windows-latest
+            candidate: signed-release-windows-x64
+          - target: linux-x64
+            os: ubuntu-latest
+            candidate: signed-release-linux-x64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Download the immutable signed candidate without rebuilding
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.candidate }}
+          run-id: ${{ inputs.candidate_run_id }}
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Download individually attested gate reports and witnesses
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-gate-reports-${{ matrix.target }}
+          run-id: ${{ inputs.gate_report_run_id }}
+          github-token: ${{ github.token }}
+          path: gate-reports
+      - name: Verify all report producers and assemble exact referenced evidence
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node src/scripts/candidate_evidence_bundle.cjs candidate/artifacts candidate/manifest.json gate-reports candidate-gates assembly.json
+      - name: Attest only the successfully assembled bundle
+        uses: actions/attest@v4
+        with:
+          subject-path: candidate-gates/bundle.json
+      - name: Supply the exact artifact consumed by candidate admission
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-gates-${{ matrix.target }}
+          path: candidate-gates/
+          if-no-files-found: error
+      - name: Preserve assembly diagnostic
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-gate-assembly-${{ matrix.target }}
+          path: assembly.json
+          if-no-files-found: warn

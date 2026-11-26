@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T15:41:52.768545+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "consolidatedTasks": [
+    "6.4"
+  ],
+  "completedConsolidatedTasks": [],
+  "progress": {
+    "completed": 12,
+    "total": 55
+  },
+  "scope": "Correlated external execution/effect attribution, uncertainty preservation, fresh independent escalation and session action identity; full task 6.4 remains incomplete.",
+  "sourceSha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "fcbac43bc5a4065050aca672105b9737602e266e4d9645b8c5a01f68d0bf68f6",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "a46d897e251362c3d9132cff36eec77d8726a243f9805c40eabbf7cc0c202ab8",
+    "crates/oyvyo-core/src/types.rs": "74a06acb27ec8dbc800ff377bdc513f41a549697b4326593f5cbfe73edfd2ebe",
+    "src/core/rust_sidecar_client.ts": "36e26ab9142091a9b99d9add1739041c10b30f53ed2484389a2234a443795c43",
+    "src/core/browser_task_runtime.ts": "03a7546acec6a525570b8e3fb495f07804bd2ffaea0443524f8ac314635f6ee3",
+    "src/tests/rust_sidecar_client.test.ts": "8b36f42593fd34baf47a9cdf51b729839401609653a87c8da1d383836fb15fa7",
+    "src/tests/browser_task_runtime.test.ts": "22d6fd48a32f872fef5c8e293a11141fa489347887bb3282f8af375e719ec723",
+    "src/scripts/smoke_browser_runtime.cjs": "099e1d89fecda1801b516993ab966e92b5cb8cc24634620b2d519eed36a02422",
+    "openspec/changes/complete-agent-architecture/external-recovery-attribution-contract.md": "be77b92492a31840cd589a51b513a084364d7977dc04c54d2cbd784ebf4c8471",
+    "openspec/changes/complete-agent-architecture/recovery-and-result-contract.md": "6facec913acf50228cba020106e3579a4f000c14f85d98af37b3ebb3b77595e8",
+    "openspec/changes/complete-agent-architecture/runtime-contract-inventory.md": "ac522d54d2c2ecd73edf19e32e34eb52ba4d1bfeeafd4e0ad4870a2a31e2b0b7",
+    "openspec/changes/complete-agent-architecture/implementation-evidence.md": "8d2e0e98e03e1503a52963a08d31e5cf7e16ceb0de992fc5de6ce6f24eba2baa",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "677fcae358be7beded0e92ff20aaaf511222c7a77b91ca743652f86472ae1073",
+    "openspec/changes/complete-agent-architecture/tasks.md": "842c764a57a4473d2167a0650f5abb8666d9f11a3c4626b395524e8fe14e4a85"
+  },
+  "sidecar": {
+    "path": "target/release/oyvyo-agent",
+    "sha256": "eccb3baa83ea7bbe222a9c6d8e16616f92750a194a998071aa01c543aa194bcf"
+  },
+  "behaviorProof": {
+    "serviceMatrix": {
+      "combinations": 360,
+      "sources": 9,
+      "operationalStatuses": 4,
+      "effectImpactPairs": 5,
+      "initialAggregatedStatuses": 2
+    },
+    "httpFixtureCases": [
+      "confirmed",
+      "not_confirmed",
+      "uncertain with second independent external proposal",
+      "denied",
+      "discarded",
+      "deferred"
+    ],
+    "actionIdentity": "per-task monotonic sequence, same-generation uniqueness, no reset on objective revision, overflow fails closed"
+  },
+  "checks": {
+    "rust": {
+      "passed": 175,
+      "ignored": 1
+    },
+    "vitest": {
+      "passed": 1423,
+      "files": 150
+    },
+    "buildAndRelease": "passed; includes TypeScript compilation",
+    "native": "passed: real Electron/CDP/Qwen/ShowUI existing integration; external planner/assessor remain fixtures. New attribution matrix and approval/effect cycles use Rust service and synthetic HTTP, not native interaction proof of these specific cases.",
+    "openSpecStrict": "passed",
+    "matrix": {
+      "scenarios": 124,
+      "sourceTasks": 63,
+      "acceptance": "not-attested"
+    },
+    "audit": {
+      "originalCriteria": 63,
+      "classifications": {
+        "implemented": 5,
+        "partial": 45,
+        "unproved": 13
+      },
+      "activeStages": 14,
+      "sourceFiles": 49,
+      "acceptance": "not-attested"
+    }
+  },
+  "historicalTypeScriptChecks": {
+    "report": "docs/evidence/complete-agent-architecture/goal-recovery/validation.json",
+    "sha256": "15b75b519d19142358909b0944fe710f80242d8f0272de678dcba1dabe21c58d",
+    "typecheck": "previously passed; not rerun independently in this Rust-only increment",
+    "lint": "previously 0 errors/15 warnings; not rerun",
+    "unchangedSourceSha256": {
+      "src/core/rust_sidecar_client.ts": "36e26ab9142091a9b99d9add1739041c10b30f53ed2484389a2234a443795c43",
+      "src/core/browser_task_runtime.ts": "03a7546acec6a525570b8e3fb495f07804bd2ffaea0443524f8ac314635f6ee3",
+      "src/tests/rust_sidecar_client.test.ts": "8b36f42593fd34baf47a9cdf51b729839401609653a87c8da1d383836fb15fa7",
+      "src/tests/browser_task_runtime.test.ts": "22d6fd48a32f872fef5c8e293a11141fa489347887bb3282f8af375e719ec723",
+      "src/tests/chat_image_exposure.test.ts": "812dded483c2d7f12c73e528d0e0207a65856db03fc639941703af249482faae",
+      "src/ai/decision_gate.ts": "e85a195e07fe43b61a2574d6df99cb18f07f252e049d583a778aa2e01d42f520"
+    }
+  },
+  "logs": {
+    "rust": {
+      "path": "/tmp/agent-external-attribution-rust.log",
+      "sha256": "ff054a262d5c020f56c6d2693d1fba2d11b4ad6c9280805463e2253a64b4c806"
+    },
+    "full": {
+      "path": "/tmp/agent-external-attribution-full.log",
+      "sha256": "137dc0f6087676f4523c59d847a67809fdc07e75b2cd41b85d1b4f83dbdc4ecb"
+    },
+    "build": {
+      "path": "/tmp/agent-external-attribution-build.log",
+      "sha256": "0459c443b5d4d64a00265996335f59d7b818a0e5b340e8dd30df39292e2b2556"
+    },
+    "native": {
+      "path": "/tmp/agent-external-attribution-native.log",
+      "sha256": "0f86ea906c0741650f5cba5a9f1d649648d4040a4852f2240c4be3f714f07883"
+    },
+    "audit": {
+      "path": "/tmp/agent-external-attribution-audit.log",
+      "sha256": "b485165dbacee02d5c50e5a09930dd5c6959f61e5951db8a06c9ec18b5c28d8e"
+    },
+    "matrix": {
+      "path": "/tmp/agent-external-attribution-matrix.log",
+      "sha256": "3102f4212eea7841a44c6db8911e41e906dcc7e540a7e54fe025123a6b634eee"
+    },
+    "openspec": {
+      "path": "/tmp/agent-external-attribution-openspec.log",
+      "sha256": "d49d23739f63ddc1c0c3c003993d2d8998e584f2f33cebfc458ad79e137006e1"
+    }
+  },
+  "previousAudit": {
+    "path": "docs/evidence/complete-agent-architecture/external-attribution/baseline-audit-before.json",
+    "sha256": "4ae8f1e4974b47b6c731247e5fdc980d9a3cdd2438eb5d416b9ef64772a8dc2f"
+  },
+  "remaining": [
+    "Complete authorized context/image handoff across local/external recovery and full lifecycle scenarios (6.4)",
+    "Generic material-state identity, full diagnosis/ledger and assistance policy (6.1/6.2/6.5)",
+    "Persist suitable action identity through future journal/restore without approval reuse (7.3/7.4)",
+    "Real-provider quality and native installed/signed cross-platform acceptance (9/10/11)"
+  ],
+  "acceptance": "not-attested"
+}

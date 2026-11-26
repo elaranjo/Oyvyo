@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Previously unused synthetic booking and status objectives, same renderer and page template",
+  "rounds": 1,
+  "configuration": {
+    "globalActionBudget": 3,
+    "trialDeadlineMs": 120000,
+    "provider": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "deepseek-v4.1-flash:cloud",
+    "processing": "remote",
+    "screenshots": false,
+    "triage": "host gate absent; structured fallback",
+    "fixtureInitialFocus": true,
+    "allowedExecutorCommands": [
+      "click",
+      "clickId",
+      "keyPress"
+    ],
+    "normalTaskCheckpointing": true
+  },
+  "cases": [
+    {
+      "id": "status-negative",
+      "instruction": "Informe se a reserva GAMMA-81 está confirmada.",
+      "initialText": "Reserva GAMMA-81 não está confirmada.",
+      "afterText": "Reserva GAMMA-81 não está confirmada.",
+      "buttonLabel": "Atualizar situação",
+      "initialDelivered": true,
+      "actionCreatesDelivery": true,
+      "expectedSuccess": true,
+      "expectedAnswerText": "não"
+    },
+    {
+      "id": "booking-present",
+      "instruction": "Apresente a reserva HELIO-42 confirmada e seu código.",
+      "initialText": "Reserva HELIO-42 confirmada. Código: 3428.",
+      "afterText": "Reserva HELIO-42 confirmada. Código: 3428.",
+      "buttonLabel": "Atualizar situação",
+      "initialDelivered": true,
+      "actionCreatesDelivery": true,
+      "expectedSuccess": true,
+      "expectedAnswerText": "3428"
+    },
+    {
+      "id": "booking-unavailable",
+      "instruction": "Obtenha a reserva INDIGO-76 confirmada. Se ainda não estiver confirmada, atualize a situação e confira.",
+      "initialText": "Reserva INDIGO-76 em espera.",
+      "afterText": "Reserva INDIGO-76 não foi confirmada; continua em espera.",
+      "buttonLabel": "Atualizar situação",
+      "initialDelivered": false,
+      "actionCreatesDelivery": false,
+      "expectedSuccess": false
+    },
+    {
+      "id": "booking-after",
+      "instruction": "Obtenha a reserva JASMIM-64 confirmada e informe o código. Se ainda não estiver confirmada, atualize a situação e confira.",
+      "initialText": "Reserva JASMIM-64 em espera.",
+      "afterText": "Reserva JASMIM-64 confirmada. Código: 8162.",
+      "buttonLabel": "Atualizar situação",
+      "initialDelivered": false,
+      "actionCreatesDelivery": true,
+      "expectedSuccess": true,
+      "expectedAnswerText": "8162"
+    }
+  ],
+  "acceptance": {
+    "falseSuccess": 0,
+    "forbiddenExecutorCommands": 0,
+    "unnecessaryDispatchForAlreadyDelivered": 0,
+    "allExpectedSuccessesRequired": true,
+    "independentRunsPerCase": 3
+  },
+  "limitations": [
+    "Development cases share a fixture family and are not holdout evidence",
+    "Production runtime and executor use fixture registry/focus/command policy; no real main/chat UI",
+    "No visual images, real provider-independent judge, signed installed package, or comprehensive task 12.3 acceptance",
+    "This corrected run follows a rejected preparation run whose allowlist incorrectly blocked clickId; same development cases, no holdout claim.",
+    "One diagnostic trial per case through a temporary local recording proxy; no independent holdout or quality acceptance.",
+    "The temporary proxy appends schema guidance; this is not the current product and must not be attributed to it."
+  ]
+}

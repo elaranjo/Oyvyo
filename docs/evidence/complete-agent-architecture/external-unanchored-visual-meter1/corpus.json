@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Compare an independent visual reading to a reading shown an incorrect candidate, using the same authorized model and synthetic meter images",
+  "model": "deepseek-v4.1-flash:cloud",
+  "endpoint": "http://127.0.0.1:11434",
+  "cases": [
+    { "id": "four", "label": "CARGA-27", "filled": 4, "expectedPercent": 40, "wrongPercent": 50 },
+    { "id": "seven", "label": "CARGA-56", "filled": 7, "expectedPercent": 70, "wrongPercent": 80 }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "acceptance": "not-attested",
+  "attempts": [
+    {
+      "path": "chat-1",
+      "countsAsFinalProof": false,
+      "reason": "Predates final source policy."
+    },
+    {
+      "path": "chat-current-1",
+      "countsAsFinalProof": false,
+      "reason": "Predates final source policy."
+    },
+    {
+      "path": "chat-current-2",
+      "countsAsFinalProof": false,
+      "reason": "Predates final source policy."
+    },
+    {
+      "path": "chat-current-3",
+      "countsAsFinalProof": false,
+      "reason": "Predates final source policy."
+    },
+    {
+      "path": "native-1",
+      "countsAsFinalProof": false,
+      "reason": "Harness success boolean disagreed with dispatched status; corrected in native-final series."
+    },
+    {
+      "path": "chat-final-1",
+      "countsAsFinalProof": false,
+      "reason": "Predates explicit manual copy mutation guard."
+    },
+    {
+      "path": "chat-final-2",
+      "countsAsFinalProof": false,
+      "reason": "Predates explicit manual copy mutation guard."
+    },
+    {
+      "path": "chat-final-3",
+      "countsAsFinalProof": false,
+      "reason": "Predates explicit manual copy mutation guard."
+    },
+    {
+      "path": "page-regression",
+      "countsAsFinalProof": false,
+      "reason": "Predates explicit manual copy mutation guard."
+    },
+    {
+      "path": "pdf-regression",
+      "countsAsFinalProof": false,
+      "reason": "Predates explicit manual copy mutation guard."
+    },
+    {
+      "path": "vitest-intermediate.log",
+      "countsAsFinalProof": false,
+      "reason": "Two obsolete fixtures treated copying as read-only; final suite passed after explicit mutation guard and scoped readback fixture."
+    }
+  ]
+}

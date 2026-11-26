@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "scriptSha256": "a1b29d383948296c0ec8081c8b66dccfd2bf78473cbc2474444f5d5c942fafdb",
+  "binarySha256": "08f06fa189e3a6131ffe91152d9b0166e7fc3bff5cd92e5d97307e8f21462350",
+  "sourceSha256": {
+    "src/main/chat.ts": "ec202df59375d6a07648b8f0cff5318b6bf8b3a3ecea7db0c2d9f78ffd8d84da",
+    "src/main/tabs.ts": "17461d3bb2af6cdfa7999cad33b5801aa6698fe1d70589cfc56487f5f5b16fa7",
+    "src/main/operational_recovery_ipc.ts": "b0b2beddac40ae8eee42f04b95484aa7e7d336502ef246b5fdddf1b7f7accc0d",
+    "src/main/operational_recovery_destination.ts": "c463ace320aa3067b7adf972acdf8ed70a79bdd35c9a864b10a694003f90b2e7",
+    "src/core/browser_task_runtime.ts": "9cebabba031439a2f359195bbe3a1c6797db1d96d7b08eec78c822b3110d7194",
+    "src/core/rust_sidecar_client.ts": "dbc222e68e6beb3a862863d0f8578a38f08ca85b2c8fe5e968cdcb26834ed5fa",
+    "src/security/agent_private_input.ts": "0757d7618360dec775a140cd41a0b9d191c6b5d94c234cac796a8fc12918a2fb",
+    "src/core/operational_recovery.ts": "736e1c6aa72a6c3d762cc0c14501dc6179d17162321364a84bbe97abf61e15cc",
+    "src/core/operational_recovery_assessment.ts": "a99e69220f1247f2de3a79d4ea0345e86a12e33cd3e523ad2127d64d8ddcea66"
+  },
+  "compiledSha256": {
+    "dist/main/chat.js": "6269659eaa1f2b62ff2304b9e732a4bdc49f7d28b291546d0cd439e47072e21c",
+    "dist/main/tabs.js": "d568b0c26e669a29eaab342fc4f085268dbd615ad66f48c140bc8b3e8b2608d9",
+    "dist/main/operational_recovery_ipc.js": "1141239c2ed70b33c4897bf291b48f2f5e82b983cac4bf30f946005d0da63c41",
+    "dist/main/operational_recovery_destination.js": "9cfb3e43163c4e75932cab612acc22581dbade5927e9862115d8830ce21daf3a",
+    "dist/core/browser_task_runtime.js": "2ade527b2d9b155b2766a3ff7f97bd65a2d3a13d6ef695df4a7bbda2682b4d4f",
+    "dist/core/rust_sidecar_client.js": "6de57b432f8b20871d0373882d37991ecacb7b068d11ee3f7ed27a5f88421355",
+    "dist/security/agent_private_input.js": "44907b91655d573a8d8cfa123dc250b6b382e4ec86a5c9e84fabff47b93e26f1",
+    "dist/core/operational_recovery.js": "dab0e306fa677b09ce0e683d3a844426a4f05a43eeabf1358f78fd62b3a5a6e1",
+    "dist/core/operational_recovery_assessment.js": "aef6fd62f314f5ac189382c803a28d7d95873a9221ee9a8f16d08703f4678b35",
+    "dist/preload.js": "241fd96345ea31c03ed2e4be6aa09a16de8ebb253c9174f9859ca2ad1a86305d"
+  },
+  "actualPreloadIpcLeaseChatRuntimeRustDomSqlite": true,
+  "fixtureReadinessAssessorPlanningStop": true,
+  "actualInference": false,
+  "fullAppChatPanel": false,
+  "acceptance": "not-attested",
+  "modelCalls": 1,
+  "plannerCalls": 1,
+  "dispatches": 0,
+  "reply": {
+    "success": true
+  },
+  "runCalls": 1,
+  "events": [
+    "rust-task-start",
+    "agent-observation-window",
+    "verification-triage-fallback",
+    "agent-operational-checkpoint-committed",
+    "agent-operational-checkpoint-committed",
+    "agent-task-suspended",
+    "agent-task-suspended",
+    "chat"
+  ],
+  "assistant": [
+    {
+      "text": "A tarefa foi suspensa porque a análise necessária para continuar com segurança está indisponível ou inconclusiva. Isso não comprova dependência humana. O checkpoint permanece disponível nesta sessão; uma retomada explícita reavalia o mesmo objetivo com nova observação."
+    }
+  ],
+  "passed": true,
+  "proof": {
+    "nonzeroPlanningBudgetPreserved": true,
+    "checkpointMinimized": true,
+    "viewDestructionClearsPrivateStore": true,
+    "sidecarRestartRequiresInput": true,
+    "noHistoricalReplay": true,
+    "requestNotTaskCompletion": false
+  }
+}

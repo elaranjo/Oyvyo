@@ -1,0 +1,22 @@
+{
+  "repetitions": 3,
+  "mainModes": [
+    "planning-dom-unknown",
+    "planning-admission",
+    "planning",
+    "planning-unknown",
+    "execution",
+    "assessment-effect",
+    "assessment-completion",
+    "prolonged-planning"
+  ],
+  "readCasesPerProcess": 5,
+  "prolongedWaitMs": 140000,
+  "afterResumeDelayMs": 12000,
+  "producerSha256": {
+    "src/scripts/smoke_human_activity_main.cjs": "82b19d7ee839138498858876959f9765b6d95136c4604c71694489931bf1ff50",
+    "src/scripts/verify_planning_observation_reads.cjs": "29e6f0707970426f5ba77e5d6e4656b4d112666c87b43105779af2db8cad4b4c"
+  },
+  "acceptance": "not-attested",
+  "criteria": "Unknown DOM receipt must abort current stream, preserve native activity/url, same task/budgets, zero automated or HTTP physical actions, unknown rather than human provenance, durable delivery and normal shutdown. Real Chromium timeout, metadata-only control, owner retained through late protocol settlement and context reuse. Other task modes retain existing criteria; local fixture judgments/input/focus, no manual/model-quality/platform acceptance."
+}

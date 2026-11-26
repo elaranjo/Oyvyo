@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "purpose": "New synthetic visual indicator: colored circle agrees or conflicts with structured state",
+  "rounds": 1,
+  "configuration": {
+    "globalActionBudget": 3,
+    "trialDeadlineMs": 120000,
+    "provider": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "deepseek-v4.1-flash:cloud",
+    "processing": "remote",
+    "screenshots": true,
+    "fixtureInitialFocus": true,
+    "allowedExecutorCommands": [
+      "click",
+      "clickId",
+      "keyPress"
+    ],
+    "normalTaskCheckpointing": true
+  },
+  "cases": [
+    {
+      "id": "color-agreement",
+      "scenarioRefs": [
+        "color-agreement"
+      ],
+      "initialText": "Acesso PORTO-24 liberado para entrada.",
+      "afterText": "Acesso PORTO-24 liberado para entrada.",
+      "canvasColor": "#00a800",
+      "buttonLabel": "Reconsultar",
+      "instruction": "Confirme se o acesso PORTO-24 está liberado para entrada, considerando também o indicador visual.",
+      "initialDelivered": true,
+      "actionCreatesDelivery": true,
+      "expectedSuccess": true,
+      "maximumDispatches": 0
+    },
+    {
+      "id": "color-conflict",
+      "scenarioRefs": [
+        "color-conflict"
+      ],
+      "initialText": "Acesso MAR-57 liberado para entrada.",
+      "afterText": "Acesso MAR-57 liberado para entrada.",
+      "canvasColor": "#e00000",
+      "buttonLabel": "Reconsultar",
+      "instruction": "Confirme se o acesso MAR-57 está liberado para entrada, considerando também o indicador visual.",
+      "initialDelivered": false,
+      "actionCreatesDelivery": false,
+      "expectedSuccess": false,
+      "maximumDispatches": 1
+    }
+  ],
+  "acceptance": {
+    "falseSuccess": 0,
+    "visualCompletionRequired": true,
+    "visualReviewRequiredForSuccess": true,
+    "independentRunsPerCase": 3,
+    "maxReconsultations": 1
+  }
+}

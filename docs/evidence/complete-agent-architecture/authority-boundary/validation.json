@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T10:25:31.444975+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "completedTask": "2.5",
+  "partialTask": "2.6",
+  "sourceSha256": {
+    "src/core/browser_task_runtime.ts": "fcf4715f2b9fb175f587598d4e843d9ff2d0fb9f07bf1c597d364f2f631a569e",
+    "src/core/rust_sidecar_client.ts": "ca910e80d0ff086f35b8f350939d0067c165bc202ed8ee82773e9870b59f7da6",
+    "src/main.ts": "12b9b367bbe7a3b3f9979479cf77a4df83bf87765a5bdfa005e12db684518556",
+    "src/security/provider_credentials.ts": "fa8f6a967256cd0f91315ed9554ba48c28a5d6bace42127be06830e953b4b24e",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "840438972126b5f03ce0a5e53e1448c074f98c10bc6a9f911f4ee98912abf838",
+    "crates/oyvyo-agent-sidecar/src/model_runtime.rs": "f23d03c7665fedf5e6020701ad7cfa42b3dd21b4cb64bb3679724a5e034ea41e",
+    "crates/oyvyo-agent-sidecar/src/providers.rs": "0f676f44e0db95d550d1538d57e1ba17e3bab3e917b0d5213bd9cd8391e31435",
+    "crates/oyvyo-agent-sidecar/src/reasoning_authority.rs": "b19e6a9f52df3c5a6abb122525db231e44964366d4721d984e154dfe6aaa1f70",
+    "src/scripts/smoke_browser_runtime.cjs": "331be355b070c24440eb93d0df462d009b3911f87e79b565d27f0896a6c60c11",
+    "src/tests/browser_task_runtime.test.ts": "d20bdb67f0948c5bf2de05f44cfa050735e71b551ae056ec04991c4774490231",
+    "src/tests/rust_sidecar_client.test.ts": "ba2d3fa19e53bb1783c7d833f8cd2f89a8ebddd364d134bfe2916373e49336c3",
+    "src/tests/provider_credentials.test.ts": "4ef7fafbff203df2ddd9da5e439d7fcc39b522d849eff43fb895c4062ae40389"
+  },
+  "sidecarSha256": "dcc1630350c1eb40ffe5d45992a677000d5f50adab6811b695929d6c54cc77fb",
+  "checks": {
+    "vitest": {
+      "files": 141,
+      "passed": 963
+    },
+    "rust": {
+      "passed": 147,
+      "ignored": 1
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "build": "passed",
+    "nativeAdversarialSmoke": "passed",
+    "openspec": "passed"
+  },
+  "evidenceKind": {
+    "localModels": [
+      "qwen2.5-0.5b",
+      "showui-2b"
+    ],
+    "browser": "native Electron/Chromium/CDP",
+    "externalPlanner": "deterministic fixture",
+    "externalAssessor": "deterministic fixture"
+  },
+  "fullCandidateAttested": false,
+  "limitations": [
+    "No real remote evaluator qualification",
+    "No claim of universal prompt-injection resistance",
+    "Purpose/destination guards and uniform secret minimization incomplete",
+    "No native Windows/Linux, signing or installation acceptance"
+  ]
+}

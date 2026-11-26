@@ -1,0 +1,122 @@
+--- before/src/core/browser_task_runtime.ts
++++ src/core/browser_task_runtime.ts
+@@ -125,8 +125,29 @@
+   if(textEnd<fullText.length&&fullText.charCodeAt(textEnd-1)>=0xD800&&fullText.charCodeAt(textEnd-1)<=0xDBFF)textEnd--;
+   const markup=document.documentElement?.outerHTML||'';let markupEnd=Math.min(480000,markup.length);
+   if(markupEnd<markup.length&&markup.charCodeAt(markupEnd-1)>=0xD800&&markup.charCodeAt(markupEnd-1)<=0xDBFF)markupEnd--;
++  // CSSOM and loaded sheets can contribute print-only content absent from outerHTML.
++  // Inspect without fetching; unreadable/pending/oversized sources cannot authorize raw export.
++  const styleParts=[];let styleUnits=0,styleRules=0,stylesComplete=true;const seenSheets=new Set();
++  const inspectSheet=sheet=>{
++    if(!sheet){stylesComplete=false;return;}if(seenSheets.has(sheet))return;seenSheets.add(sheet);
++    try{
++      const rules=sheet.cssRules;if(!rules||rules.length>4096-styleRules){stylesComplete=false;return;}
++      for(const rule of rules){
++        styleRules++;const text=String(rule.cssText||'');
++        if(styleUnits+text.length+1>480000-markupEnd){stylesComplete=false;return;}
++        styleUnits+=text.length+1;styleParts.push(text);
++        if(rule.styleSheet)inspectSheet(rule.styleSheet);
++      }
++    }catch{stylesComplete=false;}
++  };
++  try{
++    if(!document.styleSheets)stylesComplete=false;
++    for(const sheet of Array.from(document.styleSheets||[]))inspectSheet(sheet);
++    for(const sheet of Array.from(document.adoptedStyleSheets||[]))inspectSheet(sheet);
++    for(const link of document.querySelectorAll('link[rel~="stylesheet" i]'))if(!link.sheet)stylesComplete=false;
++  }catch{stylesComplete=false;}
+   return {url:location.href,title:document.title,text:fullText.slice(0,textEnd),fields,
+-    rawExportInspection:{schemaVersion:1,documentId:witness.documentId,mutationEpoch:witness.epoch,markup:markup.slice(0,markupEnd),sourceUtf16Units:markup.length,metadata:exportMetadata,metadataComplete:exportMetadataComplete},
++    rawExportInspection:{schemaVersion:1,documentId:witness.documentId,mutationEpoch:witness.epoch,markup:markup.slice(0,markupEnd),sourceUtf16Units:markup.length,metadata:exportMetadata,metadataComplete:exportMetadataComplete,stylesText:styleParts.join(String.fromCharCode(10)),stylesComplete},
+     documentStats:{sourceTextUnits:fullText.length,inaccessibleFrames,shadowRoots,possibleVirtualization,mutationEpoch:witness.epoch,documentId:witness.documentId,documentRoots},
+     width:innerWidth,height:innerHeight,scrollY,scrollHeight:document.documentElement.scrollHeight};
+ })()`;
+--- before/src/security/agent_context_privacy.ts
++++ src/security/agent_context_privacy.ts
+@@ -184,13 +184,15 @@
+ 
+ interface RawExportInspection {
+   schemaVersion:1;documentId:string;mutationEpoch:number;markup:string;sourceUtf16Units:number;
+-  metadata:Array<FieldLike>;metadataComplete:boolean;
++  metadata:Array<FieldLike>;metadataComplete:boolean;stylesText:string;stylesComplete:boolean;
+ }
+ function exportInspection(page:PageLike):RawExportInspection|undefined {
+   const value=(page as PageLike&{rawExportInspection?:RawExportInspection}).rawExportInspection;
+   if(!value||typeof value!=='object'||value.schemaVersion!==1||typeof value.markup!=='string'||value.markup.length>480000||Buffer.byteLength(value.markup)>1920000||
+     !Number.isSafeInteger(value.sourceUtf16Units)||value.sourceUtf16Units<value.markup.length||!Number.isSafeInteger(value.mutationEpoch)||value.mutationEpoch<0)return undefined;
+   if(value.metadataComplete!==true||!Array.isArray(value.metadata)||value.metadata.length>128||value.metadata.some(m=>!m||typeof m.name!=='string'||m.name.length>512||typeof m.value!=='string'||m.value.length>4096))throw new Error('Raw export inspection capacity unavailable');
++  if(typeof value.stylesText!=='string'||typeof value.stylesComplete!=='boolean')return undefined;
++  if(value.stylesText.length+value.markup.length>480000||Buffer.byteLength(value.stylesText)>1920000)throw new Error('Raw export inspection capacity unavailable');
+   const stats=(page as PageLike&{documentStats?:{documentId?:unknown;mutationEpoch?:unknown}}).documentStats;
+   return stats&&value.documentId===stats.documentId&&value.mutationEpoch===stats.mutationEpoch?value:undefined;
+ }
+@@ -200,7 +202,7 @@
+   const value=exportInspection(page);if(!value)return [];
+   const fields=value.metadata.filter(isSensitiveAgentField).filter(m=>m.value);
+   const known=new Set(fields.map(m=>m.value));
+-  for(const match of value.markup.matchAll(new RegExp(LABELED_CREDENTIAL.source,'gi'))){
++  for(const match of (value.markup+'\n'+value.stylesText).matchAll(new RegExp(LABELED_CREDENTIAL.source,'gi'))){
+     const secret=match[2]??match[3]??match[4];if(known.has(secret))continue;
+     if(secret.length>4096||fields.length>=128)throw new Error('Raw export inspection capacity unavailable');
+     known.add(secret);fields.push({name:match[1],value:secret,type:'hidden',visible:false});
+@@ -259,7 +261,7 @@
+   }
+   const sanitized = { ...page, fields, text, title, url, privacy };
+   const priorEligibility = rawExportEligibility.get(page);
+-  const rawSafe=Boolean(inspection&&inspection.sourceUtf16Units===inspection.markup.length&&inspectionFields.length===0&&redactAgentText(inspection.markup,secrets)===inspection.markup);
++  const rawSafe=Boolean(inspection&&inspection.stylesComplete&&inspection.sourceUtf16Units===inspection.markup.length&&inspectionFields.length===0&&redactAgentText(inspection.markup,secrets)===inspection.markup&&redactAgentText(inspection.stylesText,secrets)===inspection.stylesText);
+   const inspected = priorEligibility === undefined ? rawSourceInspectionComplete(page)&&rawSafe : priorEligibility&&(!hasInspection||rawSafe);
+   rawExportEligibility.set(sanitized, inspected && privacy.redactedFieldCount === 0 && !privacy.textRedacted && !privacy.urlRedacted && !privacy.originRedacted && !privacy.imageBlocked);
+   sanitizedObservations.add(sanitized);
+--- before/src/tests/agent_context_privacy.test.ts
++++ src/tests/agent_context_privacy.test.ts
+@@ -2,7 +2,7 @@
+ import { agentPageSourceAllowed,agentClipboardUrlAllowed,agentShareUrlAllowed, agentPdfSourceAllowed, isSensitiveAgentField, redactAgentText, redactAgentUrl, sanitizeAgentMarks, sanitizeAgentObservation, interactionContextMatches } from '../security/agent_context_privacy';
+ 
+ const completeInspection=(text:string)=>({mutationEpoch:0,sourceTextUnits:text.length,inaccessibleFrames:0,shadowRoots:0,possibleVirtualization:false,documentId:'a'.repeat(32),documentRoots:['a'.repeat(32)]});
+-const exportInspection=(markup='<html><body>Public receipt</body></html>',metadata:any[]=[])=>({schemaVersion:1,documentId:'a'.repeat(32),mutationEpoch:0,markup,sourceUtf16Units:markup.length,metadata,metadataComplete:true});
++const exportInspection=(markup='<html><body>Public receipt</body></html>',metadata:any[]=[])=>({schemaVersion:1,documentId:'a'.repeat(32),mutationEpoch:0,markup,sourceUtf16Units:markup.length,metadata,metadataComplete:true,stylesText:'',stylesComplete:true});
+ const page = (value = 'orchid-lantern-sensitive-value') => ({ url: 'https://example.test/path', title: 'Account',
+   text: `Account token: ${value}`, fields: [{ id: 'apiToken', name: 'API token', type: 'text', value, autocomplete: value, role: value }],
+   width: 1000, height: 800, scrollY: 0, scrollHeight: 800 });
+@@ -290,3 +290,18 @@
+ });
+ 
+ it('redacts a credential after a clipped opening quote',()=>{expect(redactAgentText('api_key="SYNTHETIC_CLIPPED_4931')).not.toContain('SYNTHETIC_CLIPPED_4931');});
++
++
++describe('stylesheet-only raw export inspection',()=>{
++ const raw=(stylesText='',stylesComplete=true)=>({url:'https://example.test/public',title:'Public',text:'Public receipt',fields:[],documentStats:completeInspection('Public receipt'),rawExportInspection:{...exportInspection(),stylesText,stylesComplete}});
++ it.each([['media','@media print { body::after { content: "api_key=SYNTHETIC_CSS_ONLY_8531"; } }'],['unconditional','body::after { content: "password=SYNTHETIC_CSS_ONLY_8531"; }'],['supports','@supports(display:block) { body::after { content: "access_token=SYNTHETIC_CSS_ONLY_8531"; } }']])('refuses a credential present only in %s CSS serialization',(_kind,css)=>{
++  const source=raw(css);const safe=sanitizeAgentObservation(source);
++  expect(agentPdfSourceAllowed(safe)).toBe(false);expect(agentPageSourceAllowed(safe)).toBe(false);expect(agentClipboardUrlAllowed(safe)).toBe(true);expect(JSON.stringify(safe)).not.toContain('SYNTHETIC_CSS_ONLY_8531');expect(Object.hasOwn(safe,'rawExportInspection')).toBe(false);
++ });
++ it('refuses unreadable CSS while preserving URL-only tools',()=>{const safe=sanitizeAgentObservation(raw('',false));expect(agentPdfSourceAllowed(safe)).toBe(false);expect(agentPageSourceAllowed(safe)).toBe(false);expect(agentClipboardUrlAllowed(safe)).toBe(true);});
++ it('does not trust a legacy packet without stylesheet coverage',()=>{const source:any=raw();delete source.rawExportInspection.stylesComplete;delete source.rawExportInspection.stylesText;expect(agentPdfSourceAllowed(sanitizeAgentObservation(source))).toBe(false);});
++ it('does not accept a truthy declaration as complete inspection',()=>{const source:any=raw();source.rawExportInspection.stylesComplete='true';expect(agentPdfSourceAllowed(sanitizeAgentObservation(source))).toBe(false);});
++ it.each(['stylesheet','combined'])('rejects %s capacity loss without exposing a raw packet',kind=>{const source=raw('x'.repeat(kind==='stylesheet'?480001:480000));expect(()=>sanitizeAgentObservation(source)).toThrow('inspection');expect(Object.hasOwn(source,'rawExportInspection')).toBe(false);});
++ it('learns a stylesheet credential before minimizing an echoed URL',()=>{const source=raw('p::after { content: "api_key=SYNTHETIC_CSS_ECHO_8531"; }');source.url+='?q=SYNTHETIC_CSS_ECHO_8531';const safe=sanitizeAgentObservation(source);expect(safe.url).not.toContain('SYNTHETIC_CSS_ECHO_8531');expect(agentClipboardUrlAllowed(safe)).toBe(false);});
++ it('allows a fully inspected public stylesheet without putting CSS in context',()=>{const safe=sanitizeAgentObservation(raw('p { color: rgb(10,20,30); }'));expect(agentPdfSourceAllowed(safe)).toBe(true);expect(agentPageSourceAllowed(safe)).toBe(true);expect(Object.hasOwn(safe,'rawExportInspection')).toBe(false);expect(JSON.stringify(safe)).not.toContain('rgb(');});
++});
+--- before/src/tests/agent_private_input.test.ts
++++ src/tests/agent_private_input.test.ts
+@@ -504,7 +504,7 @@
+ });
+ 
+ describe('hidden inspection values remain private in the physical view',()=>{
+- const packet=(metadata:any[]=[],markup='<html>Public</html>')=>({schemaVersion:1,documentId:'a'.repeat(32),mutationEpoch:0,markup,sourceUtf16Units:markup.length,metadata,metadataComplete:true});
++ const packet=(metadata:any[]=[],markup='<html>Public</html>')=>({schemaVersion:1,documentId:'a'.repeat(32),mutationEpoch:0,markup,sourceUtf16Units:markup.length,metadata,metadataComplete:true,stylesText:'',stylesComplete:true});
+  const page=(rawExportInspection:any)=>({url:scope.url,title:'Public',text:'Public receipt',fields:[],documentStats:{documentId:'a'.repeat(32),mutationEpoch:0,documentRoots:['a'.repeat(32)],sourceTextUnits:14,inaccessibleFrames:0,shadowRoots:0,possibleVirtualization:false},rawExportInspection});
+  it.each(['metadata','quoted-json'])('retains only redaction for an observed %s value across task retirement',kind=>{
+   const value='SYNTHETIC_HIDDEN&VALUE_4931',target=new EventEmitter(),first=new AgentPrivateInputs(scope);first.watchDestruction(target,()=>first.clear());
+--- before/src/tests/browser_task_runtime.test.ts
++++ src/tests/browser_task_runtime.test.ts
+@@ -111,7 +111,7 @@
+     center: { x: 31, y: 11 }
+   };
+   const page = () => ({
+-    rawExportInspection:{schemaVersion:1,documentId:'a'.repeat(32),mutationEpoch:0,markup:'<html>'+text+'</html>',sourceUtf16Units:('<html>'+text+'</html>').length,metadata:[],metadataComplete:true},
++    rawExportInspection:{schemaVersion:1,documentId:'a'.repeat(32),mutationEpoch:0,markup:'<html>'+text+'</html>',sourceUtf16Units:('<html>'+text+'</html>').length,metadata:[],metadataComplete:true,stylesText:'',stylesComplete:true},
+     documentStats: { documentId: 'a'.repeat(32), documentRoots: ['a'.repeat(32)], mutationEpoch: 0, sourceTextUnits: text.length, inaccessibleFrames: 0, shadowRoots: 0, possibleVirtualization: false },
+     url,
+     title: "Flights",

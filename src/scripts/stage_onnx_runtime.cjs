@@ -1,7 +1,9 @@
-/* eslint-disable @typescript-eslint/no-var-requires */
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+
+const { assertRuntimeArchitecture } = require('./runtime_binary_preflight.cjs');
+const { withRuntimeStaging } = require('./runtime_staging_transaction.cjs');
 
 const TARGETS = {
   'darwin-arm64': {
@@ -26,7 +28,7 @@ const LICENSES = {
 };
 
 async function main() {
-  const [platform, arch] = process.argv.slice(2);
+  const [platform, arch, resourcesParent] = process.argv.slice(2);
   const target = `${platform}-${arch}`;
   const artifact = TARGETS[target];
   if (!artifact) throw new Error(`Unsupported ONNX Runtime target: ${target}`);
@@ -39,36 +41,34 @@ async function main() {
   const digest = crypto.createHash('sha256').update(bytes).digest('hex');
   if (digest !== artifact.sha256) throw new Error(`ONNX Runtime binary SHA-256 mismatch for ${target}`);
 
-  const outputDir = path.join(root, 'build-resources/onnxruntime');
-  const stageDir = `${outputDir}.stage-${process.pid}`;
-  fs.rmSync(stageDir, { recursive: true, force: true });
-  fs.mkdirSync(stageDir, { recursive: true });
-  fs.writeFileSync(path.join(stageDir, artifact.output), bytes, { mode: platform === 'win32' ? 0o644 : 0o755 });
-  for (const [name, expected] of Object.entries(LICENSES)) {
-    const response = await fetch(`https://raw.githubusercontent.com/microsoft/onnxruntime/v1.30.0/${name}`);
-    if (!response.ok) throw new Error(`Could not retrieve ONNX Runtime ${name} (${response.status})`);
-    const license = Buffer.from(await response.arrayBuffer());
-    if (crypto.createHash('sha256').update(license).digest('hex') !== expected) throw new Error(`ONNX Runtime ${name} SHA-256 mismatch`);
-    fs.writeFileSync(path.join(stageDir, name), license);
-  }
-  const files = {};
-  for (const name of [artifact.output, ...Object.keys(LICENSES)]) {
-    const filePath = path.join(stageDir, name);
-    files[name] = {
-      sizeBytes: fs.statSync(filePath).size,
-      sha256: crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex'),
-    };
-  }
-  fs.writeFileSync(path.join(stageDir, 'oyvyo-runtime-manifest.json'), `${JSON.stringify({
-    runtime: 'onnxruntime', version: declaredVersion, target,
-    binary: artifact.output, binarySizeBytes: bytes.length, binarySha256: digest,
-    sourcePackage: 'onnxruntime-node@1.30.0 (native runtime library only)',
-    licenseSha256: LICENSES.LICENSE,
-    thirdPartyNoticesSha256: LICENSES['ThirdPartyNotices.txt'],
-    files,
-  }, null, 2)}\n`);
-  fs.rmSync(outputDir, { recursive: true, force: true });
-  fs.renameSync(stageDir, outputDir);
+  assertRuntimeArchitecture(source, platform, arch);
+  const outputDir = path.join(resourcesParent === undefined ? path.join(root, 'build-resources') : path.resolve(resourcesParent), 'onnxruntime');
+  await withRuntimeStaging(outputDir, async (stageDir) => {
+    fs.writeFileSync(path.join(stageDir, artifact.output), bytes, { mode: platform === 'win32' ? 0o644 : 0o755 });
+    for (const [name, expected] of Object.entries(LICENSES)) {
+      const response = await fetch(`https://raw.githubusercontent.com/microsoft/onnxruntime/v1.30.0/${name}`);
+      if (!response.ok) throw new Error(`Could not retrieve ONNX Runtime ${name} (${response.status})`);
+      const license = Buffer.from(await response.arrayBuffer());
+      if (crypto.createHash('sha256').update(license).digest('hex') !== expected) throw new Error(`ONNX Runtime ${name} SHA-256 mismatch`);
+      fs.writeFileSync(path.join(stageDir, name), license);
+    }
+    const files = {};
+    for (const name of [artifact.output, ...Object.keys(LICENSES)]) {
+      const filePath = path.join(stageDir, name);
+      files[name] = {
+        sizeBytes: fs.statSync(filePath).size,
+        sha256: crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex'),
+      };
+    }
+    fs.writeFileSync(path.join(stageDir, 'oyvyo-runtime-manifest.json'), `${JSON.stringify({
+      runtime: 'onnxruntime', version: declaredVersion, target,
+      binary: artifact.output, binarySizeBytes: bytes.length, binarySha256: digest,
+      sourcePackage: 'onnxruntime-node@1.30.0 (native runtime library only)',
+      licenseSha256: LICENSES.LICENSE,
+      thirdPartyNoticesSha256: LICENSES['ThirdPartyNotices.txt'],
+      files,
+    }, null, 2)}\n`);
+  });
   console.log(`Verified ONNX Runtime 1.30.0 staged for ${target}.`);
 }
 

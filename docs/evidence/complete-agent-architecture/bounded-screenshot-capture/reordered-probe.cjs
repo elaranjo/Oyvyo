@@ -1,0 +1,59 @@
+/* Actual Electron capturePage/CDP/BrowserManager; held provider response is an
+ * explicit timing fixture. No models, task decisions or rendered app UI. */
+const {app,BrowserWindow,WebContentsView}=require('electron');
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const {BrowserManager}=require('../../dist/core/browser_manager');
+const {windowContextRegistry:registry}=require('../../dist/profiles/window_context_registry');
+const out=path.resolve(process.env.OYVYO_CAPTURE_REPORT_DIR),root=fs.mkdtempSync(path.join(os.tmpdir(),'oyvyo-bounded-capture-'));
+assert.ok(process.env.OYVYO_CAPTURE_REPORT_DIR);fs.mkdirSync(out,{recursive:true});assert.ok(!fs.existsSync(path.join(out,'frozen-before-run.json')));
+const files=['src/core/bounded_capture.ts','src/core/browser_manager.ts','src/core/browser_task_runtime.ts','src/agents/task_contracts.ts','src/main.ts','dist/core/bounded_capture.js','dist/core/browser_manager.js','dist/core/browser_task_runtime.js','dist/main.js',__filename];
+const sha=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const report={schemaVersion:1,passed:false,actualElectronNativeCapture:true,actualCdp:true,actualBrowserManager:true,providerResponseHeldFixture:true,actualNativeDriverHang:false,actualMainChatUi:false,fixtureWindowShown:true,fixtureFocus:true,models:false,acceptance:'not-attested',frozenSha256:Object.fromEntries(files.map(p=>[path.isAbsolute(p)?path.relative(process.cwd(),p):p,sha(p)])),cases:[]};
+fs.writeFileSync(path.join(out,'frozen-before-run.json'),JSON.stringify(report,null,2)+'\n');
+app.setPath('userData',root);app.on('window-all-closed',()=>{});let window,view,manager,ownedContents;
+const wait=async check=>{const end=Date.now()+5000;while(Date.now()<end){if(await check())return;await new Promise(r=>setTimeout(r,10));}throw new Error('Fixture observation deadline');};
+(async()=>{try{
+ await app.whenReady();const context={id:'bounded-capture',partition:'persist:bounded-capture',status:'active',isDefault:true,name:'Public fixture'};
+ window=new BrowserWindow({show:true,width:640,height:480,webPreferences:{partition:context.partition,sandbox:true,contextIsolation:true,nodeIntegration:false}});
+ view=new WebContentsView({webPreferences:{partition:context.partition,sandbox:true,contextIsolation:true,nodeIntegration:false}});ownedContents=view.webContents;window.contentView.addChildView(view);view.setBounds({x:0,y:0,width:640,height:440});
+ await window.loadURL('data:text/html,<title>Capture fixture owner</title>');window.contentView.removeChildView(view);window.contentView.addChildView(view);view.setVisible(true);window.show();window.focus();app.focus({steal:true});
+ registry.bindWindow(window,context);registry.bindWebContents(view.webContents,context);assert.ok(registry.activateWindow(window,context));
+ await view.webContents.loadURL('data:text/html,'+encodeURIComponent('<!doctype html><title>Public capture fixture</title><div id="oyvyo-som-container-fixture" style="visibility:visible!important;background:red">Fixture presentation marker</div><dialog open id="site-dialog">Public site dialog remains visible</dialog><p>Public current document</p>'));
+ const surface={pid:process.pid,windowVisible:window.isVisible(),viewVisible:view.getVisible(),viewBounds:view.getBounds(),windowBounds:window.getContentBounds(),page:await view.webContents.executeJavaScript('({width:innerWidth,height:innerHeight,ready:document.readyState,text:document.body.innerText})')};
+ fs.writeFileSync(path.join(out,'surface-diagnostic.json'),JSON.stringify(surface,null,2)+'\n');
+ if(process.env.OYVYO_CAPTURE_INSPECT_SURFACE==='1'){
+  const until=Date.now()+60000;while(!fs.existsSync(path.join(out,'surface-observed.json'))&&Date.now()<until)await new Promise(resolve=>setTimeout(resolve,50));
+ }
+ await wait(async()=>{try{const image=await view.webContents.capturePage();return !image.isEmpty()&&image.getSize().width>0;}catch{return false;}});
+ manager=new BrowserManager();manager.setActiveTabProvider(()=>({tabId:'capture-tab',webContents:view.webContents}));assert.ok(await manager.attachToTab('capture-tab'));
+ const readStyles=()=>view.webContents.executeJavaScript("({marker:document.querySelector('#oyvyo-som-container-fixture').style.visibility,priority:document.querySelector('#oyvyo-som-container-fixture').style.getPropertyPriority('visibility'),site:getComputedStyle(document.querySelector('#site-dialog')).visibility})");
+ for(const mode of ['cancel','deadline','scope']){
+  let release,heldSignal,calls=0,held=false;
+  manager.setScreenshotProvider(async(_tab,options)=>{
+   calls++;heldSignal=options.signal;const styles=await readStyles();assert.equal(styles.marker,'hidden');assert.equal(styles.site,'visible');
+   const image=await view.webContents.capturePage(),frame=image.resize({width:320,height:220}).toPNG().toString('base64');
+   if(calls===1){held=true;return new Promise(resolve=>{release=()=>resolve(frame);});}return frame;
+  });
+  const controller=new AbortController(),started=Date.now();
+  const capture=manager.captureScreenshot('capture-tab',{signal:controller.signal,timeoutMs:mode==='deadline'?250:3000,maxWidth:320,maxHeight:220,maxBytes:1024*1024});
+  await wait(()=>held);
+  if(mode==='cancel')controller.abort();
+  if(mode==='scope')manager.setProfileContext({...context,id:'changed-profile'});
+  if(mode==='scope')release();
+  const result=await capture;assert.equal(result,undefined);
+  await wait(async()=>(await readStyles()).marker==='visible');const styles=await readStyles();assert.equal(styles.priority,'important');assert.equal(styles.site,'visible');
+  if(mode!=='scope'){
+   assert.equal(heldSignal.aborted,true);assert.equal(await manager.captureScreenshot('capture-tab'),undefined);assert.equal(calls,1);release();
+  }
+  manager.setProfileContext(context);
+  // The native/provider receipt must settle before a replacement is admitted.
+  let fresh;await wait(async()=>{fresh=await manager.captureScreenshot('capture-tab',{maxWidth:320,maxHeight:220,maxBytes:1024*1024});return Boolean(fresh);});
+  const png=Buffer.from(fresh,'base64');assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a');const dimensions={width:png.readUInt32BE(16),height:png.readUInt32BE(20),bytes:png.length};assert.ok(dimensions&&dimensions.width===320&&dimensions.height===220&&dimensions.bytes<=1024*1024);
+  fs.writeFileSync(path.join(out,mode+'-fresh.png'),Buffer.from(fresh,'base64'));
+  report.cases.push({mode,passed:true,lateFrameNotReturned:true,overlayRestored:true,siteDialogPreserved:true,replacementBlockedUntilReceipt:mode!=='scope',nativeFrames:calls,elapsedMs:Date.now()-started,dimensions});
+ }
+ report.passed=true;
+}catch(error){report.error=String(error.stack||error);process.exitCode=1;}finally{
+ try{await manager?.disconnect();if(ownedContents&&!ownedContents.isDestroyed()){const closed=new Promise(resolve=>ownedContents.once('destroyed',resolve));ownedContents.close();await Promise.race([closed,new Promise(resolve=>setTimeout(resolve,2000))]);}if(window&&!window.isDestroyed())window.destroy();}catch(error){report.cleanupError=String(error.message);process.exitCode=1;}
+ report.closedNativeSurfaces=(!ownedContents||ownedContents.isDestroyed())&&(!window||window.isDestroyed());fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(report,null,2)+'\n');fs.rmSync(root,{recursive:true,force:true});console.log(JSON.stringify({passed:report.passed,cases:report.cases.length,error:report.error,acceptance:report.acceptance}));app.exit(process.exitCode||0);
+}})();

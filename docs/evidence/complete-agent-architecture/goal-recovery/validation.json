@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T15:24:08.055646+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "completedConsolidatedTasks": [
+    "6.3"
+  ],
+  "progress": {
+    "completed": 12,
+    "total": 55
+  },
+  "capabilities": [
+    "agent.common-recovery.v1",
+    "agent.common-recovery.v2"
+  ],
+  "scope": "Common recovery routing for planning/rejection/no-progress and adapter assessment/pre-dispatch failures; preserves task, objective, revisions, budgets and origin-specific counters. Does not complete generic diagnosis, external execution lifecycle, help policy, provider quality or installed release.",
+  "reportKinds": [
+    "completion_unavailable",
+    "grounding_unavailable",
+    "incompatible_target",
+    "target_deferred",
+    "goal_assessment_unavailable"
+  ],
+  "sourceSha256": {
+    "crates/oyvyo-core/src/types.rs": "74a06acb27ec8dbc800ff377bdc513f41a549697b4326593f5cbfe73edfd2ebe",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "8e407bb48bd78d905f9150691c2d26e2ae474583df3dd94ee494c1e4c5c7e9ba",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "a46d897e251362c3d9132cff36eec77d8726a243f9805c40eabbf7cc0c202ab8",
+    "src/core/rust_sidecar_client.ts": "36e26ab9142091a9b99d9add1739041c10b30f53ed2484389a2234a443795c43",
+    "src/core/browser_task_runtime.ts": "03a7546acec6a525570b8e3fb495f07804bd2ffaea0443524f8ac314635f6ee3",
+    "src/tests/rust_sidecar_client.test.ts": "8b36f42593fd34baf47a9cdf51b729839401609653a87c8da1d383836fb15fa7",
+    "src/tests/browser_task_runtime.test.ts": "22d6fd48a32f872fef5c8e293a11141fa489347887bb3282f8af375e719ec723",
+    "src/tests/chat_image_exposure.test.ts": "812dded483c2d7f12c73e528d0e0207a65856db03fc639941703af249482faae",
+    "src/scripts/smoke_browser_runtime.cjs": "099e1d89fecda1801b516993ab966e92b5cb8cc24634620b2d519eed36a02422",
+    "src/ai/decision_gate.ts": "e85a195e07fe43b61a2574d6df99cb18f07f252e049d583a778aa2e01d42f520",
+    "openspec/changes/complete-agent-architecture/recovery-exit-review.md": "2900b584980f7ef56d13db531cbd07e1da0444fe27a80ab0be68390c5cdaec73",
+    "openspec/changes/complete-agent-architecture/recovery-and-result-contract.md": "2f26371d67e2b3a4f24c32e9f6f5f78a8c21e78bc22bd9bcffae9f0f1494f6fe",
+    "openspec/changes/complete-agent-architecture/runtime-contract-inventory.md": "d5b05ccc2aa77bfa256a127aba4fc8518bdd3422a9d53989c6af8213bcf30247",
+    "openspec/changes/complete-agent-architecture/tasks.md": "842c764a57a4473d2167a0650f5abb8666d9f11a3c4626b395524e8fe14e4a85",
+    "openspec/changes/complete-agent-architecture/design.md": "030177ef4f618beb14b7b6ffb1e9505c892ce0dc3d3683337940dbefa62c2817",
+    "openspec/changes/complete-agent-architecture/traceability.md": "2f19285c3b08f5ff835089a793a177a4bfd8aabad21688f565883d9a074de942",
+    "openspec/changes/complete-agent-architecture/implementation-evidence.md": "cc19bc355b6cc52413f3fa160c23d270cb2d2d90f9e70934b3e9c1f0277dab91",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "4ae8f1e4974b47b6c731247e5fdc980d9a3cdd2438eb5d416b9ef64772a8dc2f"
+  },
+  "sidecar": {
+    "path": "target/release/oyvyo-agent",
+    "sha256": "ac9cc50ee3cd7f04daa42175e17bf21da0c99e14ab117923d8fa6fdea5a65f92"
+  },
+  "checks": {
+    "focused": {
+      "passed": 401,
+      "files": 3
+    },
+    "vitest": {
+      "passed": 1423,
+      "files": 150
+    },
+    "rust": {
+      "passed": 172,
+      "ignored": 1
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "buildAndRelease": "passed",
+    "native": "passed: real Electron/CDP/Qwen/ShowUI existing integration paths; external planner/assessor remain fixtures; no native attestation of the newly added failure branches",
+    "openSpecStrict": "passed",
+    "matrix": {
+      "scenarios": 124,
+      "sourceTasks": 63,
+      "acceptance": "not-attested"
+    },
+    "audit": {
+      "originalCriteria": 63,
+      "classifications": {
+        "implemented": 5,
+        "partial": 45,
+        "unproved": 13
+      },
+      "activeStages": 14,
+      "sourceFiles": 49,
+      "acceptance": "not-attested"
+    }
+  },
+  "logs": {
+    "focused": {
+      "path": "/tmp/agent-goal-recovery-focused.log",
+      "sha256": "68dabacd0bf124d11550a7ea048b41f7ecdcc5614a2cc566087d5b208c565801"
+    },
+    "full": {
+      "path": "/tmp/agent-goal-recovery-full.log",
+      "sha256": "f6e80f77475980b3548cdb4a47781bff6f70ed3f08061d7a890d9f14aa9faceb"
+    },
+    "rust": {
+      "path": "/tmp/agent-goal-recovery-rust.log",
+      "sha256": "02fa79e76ca0f0265e68dafe4c9fb622d8f2994b698e0bc3f49c8a93f5af4eb0"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-goal-recovery-typecheck.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-goal-recovery-lint.log",
+      "sha256": "1809c1edf2b870760a6db2f9e68084b2f4670d11d7fc28286bce9d06a7ffb948"
+    },
+    "build": {
+      "path": "/tmp/agent-goal-recovery-build.log",
+      "sha256": "e778f3b423e5d4e4c8af34125c313ba4d654a82e3c6c7b0b5ea504b7e281d7f2"
+    },
+    "native": {
+      "path": "/tmp/agent-goal-recovery-native.log",
+      "sha256": "5059a22ca72202b3a26eb7994099858502f71faa00e7ebdfea0f7250d0d21800"
+    },
+    "audit": {
+      "path": "/tmp/agent-goal-recovery-audit.log",
+      "sha256": "b485165dbacee02d5c50e5a09930dd5c6959f61e5951db8a06c9ec18b5c28d8e"
+    },
+    "matrix": {
+      "path": "/tmp/agent-goal-recovery-matrix.log",
+      "sha256": "3102f4212eea7841a44c6db8911e41e906dcc7e540a7e54fe025123a6b634eee"
+    },
+    "openspec": {
+      "path": "/tmp/agent-goal-recovery-openspec.log",
+      "sha256": "d49d23739f63ddc1c0c3c003993d2d8998e584f2f33cebfc458ad79e137006e1"
+    }
+  },
+  "previousAudit": {
+    "path": "docs/evidence/complete-agent-architecture/goal-recovery/baseline-audit-before.json",
+    "sha256": "7dbfe481189740d2119ca43e252fd215459e540b879ca87fff911d2bca4d0392"
+  },
+  "originalCriteria": "unchanged 5 implemented / 45 partial / 13 unproved; original unify 6.3 includes wider 6.4 integration proof and remains partial",
+  "nextVerifiedGap": "External status must be tied to the actual external attempt/action; a later local action must not promote or verify an unexecuted external proposal.",
+  "acceptance": "not-attested"
+}

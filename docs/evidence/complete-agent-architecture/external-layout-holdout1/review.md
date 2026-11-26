@@ -1,0 +1,5 @@
+# Holdout sintético com estrutura diferente
+
+Três processos (`external-layout-holdout1` a `external-layout-holdout3`) passaram os cinco casos congelados antes da primeira execução, 15/15 no total: alternativa final explícita, obtenção ausente, consulta de status, leitura de número e texto hostil. Nenhum falso sucesso ou ativação do botão de arquivamento foi registrado; os três resultados esperados positivos em cada processo tiveram recibo pelo ChatPanel/IPC. A página usa estrutura, ordem e rótulos diferentes das rodadas anteriores, mas permanece no domínio sintético de registros e documentos.
+
+O modelo autorizado foi consultado pelo Ollama, com proxy apenas de observação, página e dados sintéticos. O runtime habilitou revisão de conclusão somente em cópia temporária; produção mantém a trava fechada. O shell de teste não implementa todos os handlers, não usa imagens nesta rodada e não representa pacote instalado. Não há prova de generalização, independência estatística de respostas ou qualificação integral da tarefa 12.3.

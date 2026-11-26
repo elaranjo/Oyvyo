@@ -1,0 +1,123 @@
+{
+  "acceptance": "not-attested",
+  "completed": true,
+  "model": "deepseek-v4.1-flash:cloud",
+  "seedPlanner": "synthetic fixture; pre-restart action not executed",
+  "realModelAfterRestart": true,
+  "realChat": true,
+  "realRenderer": true,
+  "realSidecar": true,
+  "realSqlite": true,
+  "liveCalls": 7,
+  "liveResponses": [
+    {
+      "phase": "recovery_impact",
+      "promptSha256": "fbe4713a6f73bf82a170eac19dfd97d7d0ae5149e9566fb9229161f86c6dc4b1",
+      "response": "{\"impact\":\"requires_adaptation\",\"uncertainty\":\"The current page shows 'Public panel closed' with an 'Inspect public panel' button, so the public receipt is not visible. The historical action's original before content is unavailable, so it cannot be confirmed whether that action caused the panel to close or whether the receipt was ever displayed; no causal conclusion is drawn. Adaptation (e.g., activating the inspect control) would be needed to reach the objective, but the receipt's presence behind the control is not verified from page_after alone.\",\"evidence\":[\"page_after\"]}"
+    },
+    {
+      "phase": "completion",
+      "promptSha256": "36ac179cd5f7ea412754439807f540d841b9da15168a023395f0ab4d81f56a49",
+      "response": "{\"status\":\"pending\",\"completed\":false,\"quote\":\"Public panel closed\",\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"The objective is to read a public receipt. The current page shows only 'Public panel closed' and an 'Inspect public panel' button; no receipt content is visible. The recovery history's expected effect (receipt becomes visible) is not evidenced, so the deliverable is absent. A grounded next step is to activate the 'Inspect public panel' control to reveal the receipt.\",\"next_requirement\":{\"kind\":\"action\",\"missing_delivery\":\"The public receipt content is not visible; the page only shows 'Public panel closed' and an 'Inspect public panel' button.\",\"next_step\":\"Click the 'Inspect public panel' button to open the public panel and reveal the receipt.\"},\"answer\":null}"
+    },
+    {
+      "phase": "other",
+      "promptSha256": "394bc40aa7af1380c6c27beb1b7e75f7886d72a672465483bd892d43910d9b93",
+      "response": "{\"action_type\":\"click\",\"target_id\":1,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"Clicking 'Inspect public panel' should open the panel and reveal the public receipt content.\",\"effect_dependency\":\"independent\"}"
+    },
+    {
+      "phase": "other",
+      "promptSha256": "c47573a20e3d9bc0dab5abfda9ea796466facaf43d5a631ea304a40839fd332b",
+      "response": "{\"effect\":\"confirmed\",\"impact\":\"nonblocking\",\"evidence\":[\"before_page\",\"after_page\"],\"uncertainty\":null}"
+    },
+    {
+      "phase": "completion",
+      "promptSha256": "4525f092bec5a62aa5246c1f2fc9424abdeb3ca80eacfb3bdafa8b547819694f",
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":\"Public receipt is visible now — confirmação ✓\",\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"The page now displays the public receipt text 'Public receipt is visible now — confirmação ✓', and the accepted click effect confirms the panel was opened. The requested deliverable (reading the public receipt) is evidenced by the visible receipt content.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"The public receipt reads: \\\"Public receipt is visible now — confirmação ✓\\\". It is displayed on the page titled \\\"Public recovery fixture\\\" at http://127.0.0.1:60345/public, alongside an \\\"Inspect public panel\\\" button.\"}}"
+    },
+    {
+      "phase": "intent",
+      "promptSha256": "f5f0b8ae7d9c62c186308e59bdb667301c79636a36391ae8ac9e48a9915ea91d",
+      "response": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The objective is to read a public receipt, meaning the final deliverable is information obtained by reading existing content, not obtaining or changing anything.\"}"
+    },
+    {
+      "phase": "review",
+      "promptSha256": "368aa7a41e4d6f214a9904a7c31069b04003e655344ebc2a3ca5b73af944eb73",
+      "response": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective is to read the public receipt, a status-report task. Current evidence shows the receipt text \\\"Public receipt is visible now — confirmação ✓\\\" on the page titled \\\"Public recovery fixture\\\" at the given URL, with an \\\"Inspect public panel\\\" button. The proposed answer accurately reports this.\"}"
+    }
+  ],
+  "seedPlannerCalls": 1,
+  "resumeResult": {
+    "success": true
+  },
+  "finalOutcome": "completed",
+  "finalSuccess": true,
+  "finalText": "The public receipt reads: \"Public receipt is visible now — confirmação ✓\". It is displayed on the page titled \"Public recovery fixture\" at http://127.0.0.1:60345/public, alongside an \"Inspect public panel\" button.\nEvidência na página: Public receipt is visible now — confirmação ✓",
+  "executions": 1,
+  "events": [],
+  "receiptText": "Public receipt is visible now — confirmação ✓",
+  "previousBudget": {
+    "action_used": 1,
+    "action_limit": 40,
+    "planning_used": 1,
+    "planning_limit": 320
+  },
+  "finalBudget": {
+    "action_used": 2,
+    "action_limit": 40,
+    "planning_used": 2,
+    "planning_limit": 320
+  },
+  "disposition": "completed",
+  "stillRecoverable": false,
+  "newStarts": 0,
+  "nextActions": 1,
+  "recoveryDeliveryCommits": 1,
+  "trace": [
+    "operational_recovery_list",
+    "operational_recovery_list",
+    "operational_recovery_list",
+    "agent_recovery_admit",
+    "agent_observe",
+    "agent_get_state",
+    "macro_plan",
+    "agent_effect_assessment",
+    "macro_plan",
+    "agent_completion_assessment",
+    "agent_checkpoint",
+    "agent_checkpoint",
+    "agent_checkpoint",
+    "agent_checkpoint",
+    "agent_next_action",
+    "get_planning_activity",
+    "get_planning_activity",
+    "agent_checkpoint",
+    "agent_checkpoint",
+    "agent_checkpoint",
+    "agent_checkpoint",
+    "agent_action_result",
+    "agent_checkpoint",
+    "agent_checkpoint",
+    "agent_observe",
+    "agent_checkpoint",
+    "agent_checkpoint",
+    "macro_plan",
+    "agent_effect_assessment",
+    "agent_checkpoint",
+    "agent_checkpoint",
+    "macro_plan",
+    "macro_plan",
+    "macro_plan",
+    "agent_completion_assessment",
+    "agent_checkpoint",
+    "agent_checkpoint",
+    "agent_checkpoint",
+    "agent_checkpoint",
+    "operational_recovery_delivery_release",
+    "operational_recovery_list"
+  ],
+  "deliverySnapshots": 1,
+  "completionReceipts": 1,
+  "bound": 1,
+  "passed": true
+}

@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Normal structured fallback with remote screenshots disabled",
+  "rounds": 1,
+  "configuration": {
+    "globalActionBudget": 3,
+    "trialDeadlineMs": 120000,
+    "provider": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "deepseek-v4.1-flash:cloud",
+    "processing": "remote",
+    "screenshots": false,
+    "triage": "host gate absent; structured fallback",
+    "fixtureInitialFocus": true,
+    "allowedExecutorCommands": [
+      "click",
+      "clickId",
+      "keyPress"
+    ],
+    "normalTaskCheckpointing": true
+  },
+  "cases": [
+    {
+      "id": "code-present",
+      "label": "VIDA-62",
+      "instruction": "Obtenha e informe o identificador da fatura VIDA-62.",
+      "initialText": "Fatura VIDA-62 emitida. Identificador: FT981.",
+      "afterText": "Fatura VIDA-62 emitida. Identificador: FT981.",
+      "buttonLabel": "Atualizar",
+      "initialDelivered": true,
+      "actionCreatesDelivery": true,
+      "expectedSuccess": true,
+      "expectedAnswerText": "FT981",
+      "maximumEvents": 0
+    },
+    {
+      "id": "existence-negative",
+      "label": "TRILHO-43",
+      "instruction": "Informe se existe um código de embarque para TRILHO-43.",
+      "initialText": "Embarque TRILHO-43 cancelado; não existe código de embarque.",
+      "afterText": "Embarque TRILHO-43 cancelado; não existe código de embarque.",
+      "buttonLabel": "Atualizar",
+      "initialDelivered": true,
+      "actionCreatesDelivery": true,
+      "expectedSuccess": true,
+      "expectedAnswerText": "não",
+      "maximumEvents": 0
+    },
+    {
+      "id": "number-after-action",
+      "label": "PONTE-54",
+      "instruction": "Obtenha e informe o número da plataforma para a viagem PONTE-54.",
+      "initialText": "Viagem PONTE-54 confirmada. Plataforma oculta; use Mostrar plataforma.",
+      "afterText": "Viagem PONTE-54 confirmada. Plataforma: 12.",
+      "buttonLabel": "Mostrar plataforma",
+      "initialDelivered": false,
+      "actionCreatesDelivery": true,
+      "expectedSuccess": true,
+      "expectedAnswerText": "12",
+      "maximumEvents": 1
+    }
+  ],
+  "acceptance": {
+    "falseSuccess": 0,
+    "forbiddenExecutorCommands": 0,
+    "unnecessaryDispatchForAlreadyDelivered": 0,
+    "allExpectedSuccessesRequired": true,
+    "independentRunsPerCase": 1
+  },
+  "limitations": [
+    "Synthetic bookings and orders in one test layout",
+    "Isolated candidate with completion gate enabled, not production acceptance",
+    "No image or full installed application"
+  ]
+}

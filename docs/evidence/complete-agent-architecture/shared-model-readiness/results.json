@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T05:04:17.905Z",
+  "acceptance": "not-attested",
+  "scriptSha256": "32330240ce5942aa56bf0fee051455ba0f3c089e77632ddb4bf78ce1024d5461",
+  "candidateSha256": "4b805e9decc3f93f6cee43d2298a516571e32bbdbc29e02b7eb0caa3255c5fd2",
+  "compiledSha256": {
+    "dist/ai/embedded_models.js": "8cf14795983f859bdb1fd552255f300be8a2e84f1dad0558c2ed78caec0f1d2b",
+    "dist/main/chat.js": "de76b1530596f97363787f04362805d2fd48be3046f1061b9e133deedc746c77",
+    "dist/core/rust_sidecar_client.js": "dd5fd48f6f76953635d616d3a79d968534b4347f4b2d66aa663c65c2416bfdc8"
+  },
+  "actualProductionChatElectronScopeAndQwen": true,
+  "intentAndShellRegistrationFixture": true,
+  "noReplyOrLoadBarrier": true,
+  "noRenderedProductUiOrQualityClaim": true,
+  "criteria": [
+    "shared startup: cancelled chat settles and unpins while another caller and actual worker remain",
+    "remaining caller gets ready and Qwen infers without reload",
+    "last chat caller cancellation waits for worker exit before scoped teardown",
+    "no cancelled chat output or false readiness"
+  ],
+  "emergencyCleanup": 0,
+  "shared": {
+    "actualWorkerBeforeCancellation": true,
+    "cancelledChatSettledBeforeRemainingStartup": true,
+    "otherCallerAndWorkerPreserved": true,
+    "oneNativeLoad": true,
+    "remainingOwnerRealInference": true,
+    "noCancelledChatOutput": true
+  },
+  "last": {
+    "actualWorkerBeforeCancellation": true,
+    "cancelledChatFalse": true,
+    "workerAbsentBeforeScopedTeardown": true,
+    "readinessFalse": true,
+    "noCancelledChatOutput": true
+  },
+  "operations": [
+    "hello",
+    "model_get_download_status",
+    "model_get_download_status",
+    "model_get_download_status",
+    "model_get_download_status",
+    "model_get_download_status",
+    "model_get_download_status",
+    "model_get_download_status",
+    "model_load",
+    "model_chat",
+    "model_unload",
+    "model_unload",
+    "model_get_download_status",
+    "model_load",
+    "cancel",
+    "model_unload",
+    "model_unload",
+    "shutdown",
+    "model_unload",
+    "model_unload",
+    "model_unload"
+  ],
+  "completed": true,
+  "passed": true
+}

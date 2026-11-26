@@ -1,0 +1,108 @@
+--- before/crates/oyvyo-agent-sidecar/src/main.rs
++++ candidate/crates/oyvyo-agent-sidecar/src/main.rs
+@@ -4835,7 +4835,7 @@
+             Ok(prompt) => prompt,
+             Err(_) => return suspend_planning_context(task, &mut self.operational_checkpoints),
+         };
+-        let mut schema = if typed_contract { typed_action_proposal::decision_schema(task.core.current_nodes()) } else { action_proposal_schema(task.core.current_nodes()) };
++        let mut schema = if typed_contract { typed_action_proposal::observable_decision_schema(task) } else { action_proposal_schema(task.core.current_nodes()) };
+         if !typed_contract && native_tools
+             .as_ref()
+             .is_some_and(|context| !context.available_tools.is_empty())
+--- before/crates/oyvyo-agent-sidecar/src/typed_action_proposal.rs
++++ candidate/crates/oyvyo-agent-sidecar/src/typed_action_proposal.rs
+@@ -367,6 +367,59 @@
+     json!({"anyOf":branches,"$defs":definitions})
+ }
+ 
++/// Refine generation only using native host observability. The parser, binding,
++/// current observation and policy remain the authority. Group IDs by property
++/// and desired boolean to keep the schema bounded rather than duplicating it
++/// per node. Missing facts cannot become model-proposed current state.
++pub fn observable_decision_schema(task: &AgentTask) -> serde_json::Value {
++    use oyvyo_core::observable_expectation::{ControlProperty as P, ControlValue, Predicate, Subject, TextValue};
++    use serde_json::json;
++    let mut result=decision_schema(task.core.current_nodes());
++    let variants=&mut result["anyOf"][0]["properties"]["expectation"]["anyOf"];
++    let original=variants.as_array().expect("closed expectation schema").clone();
++    let control=&original[1];
++    let facts=task.observation.as_ref().and_then(|o|o.content.as_ref()).and_then(|c|c.control_facts.as_ref());
++    let mut selected=vec![original[0].clone(),original[2].clone()];
++    let properties=[("visible",P::Visible),("enabled",P::Enabled),("expanded",P::Expanded),
++        ("checked",P::Checked),("selected",P::Selected)];
++    for (name,property) in properties {
++        for desired in [false,true] {
++            let ids:Vec<_>=facts.into_iter().flat_map(|facts|facts.controls.iter()).filter_map(|fact|{
++                let proposal=Proposal{schema_version:1,subject:Subject::Control{target_id:fact.target_id},
++                    predicate:Predicate::ControlPropertyEquals{property,value:ControlValue::Boolean{value:desired}}};
++                proposal.validate(task).is_ok().then_some(fact.target_id)
++            }).collect();
++            if ids.is_empty(){continue;}
++            let mut branch=control.clone();
++            branch["properties"]["subject"]["properties"]["target_id"]=json!({"type":"integer","enum":ids});
++            let mut predicate=branch["properties"]["predicate"]["anyOf"][0].clone();
++            predicate["properties"]["property"]=json!({"const":name});
++            predicate["properties"]["value"]["properties"]["value"]=json!({"const":desired});
++            branch["properties"]["predicate"]=predicate;
++            selected.push(branch);
++        }
++    }
++    for (name,property) in [("value",P::Value),("text",P::Text)] {
++        let ids:Vec<_>=facts.into_iter().flat_map(|facts|facts.controls.iter()).filter_map(|fact|{
++            ["","different public value"].iter().any(|text|Proposal{
++                schema_version:1,subject:Subject::Control{target_id:fact.target_id},
++                predicate:Predicate::ControlPropertyEquals{property,value:ControlValue::Text{value:TextValue::Public{text:(*text).into()}}}
++            }.validate(task).is_ok()).then_some(fact.target_id)
++        }).collect();
++        if ids.is_empty(){continue;}
++        let mut branch=control.clone();
++        branch["properties"]["subject"]["properties"]["target_id"]=json!({"type":"integer","enum":ids});
++        let mut predicate=branch["properties"]["predicate"]["anyOf"][1].clone();
++        predicate["properties"]["property"]=json!({"const":name});
++        let public=predicate["properties"]["value"]["properties"]["value"]["anyOf"][0].clone();
++        predicate["properties"]["value"]["properties"]["value"]=public;
++        branch["properties"]["predicate"]=predicate;
++        selected.push(branch);
++    }
++    *variants=json!(selected);
++    result
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+--- before/crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs
++++ candidate/crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs
+@@ -1237,6 +1237,32 @@
+         }
+     }
+     #[test]
++    fn observable_schema_only_offers_current_verifiable_control_properties() {
++        let mut first=node(7,None);let mut second=node(8,None);
++        first.node_id=format!("agent-element-v1:{}:{}","a".repeat(32),"b".repeat(32));
++        second.node_id=format!("agent-element-v1:{}:{}","a".repeat(32),"c".repeat(32));
++        let mut service=observed("Public",vec![first,second]);
++        let task=&service.tasks["typed-task"];let o=task.observation.clone().unwrap();let nodes=task.core.current_nodes().to_vec();let mut content=o.content.unwrap();
++        content.control_facts.as_mut().unwrap().controls[0].checked=Some(false);
++        content.control_facts.as_mut().unwrap().controls[1].enabled=Some(true);
++        assert!(matches!(service.observe_with_content("typed-task".into(),"profile".into(),"tab".into(),2,o.url,o.title,o.page_text,vec![],nodes,Some(content)),Response::AgentObserved{..}));
++        let task=&service.tasks["typed-task"];
++        let schema=crate::typed_action_proposal::observable_decision_schema(task);
++        let mut good=typed_decision();
++        good["expectation"]["subject"]=serde_json::json!({"kind":"control","target_id":7});
++        good["expectation"]["predicate"]=serde_json::json!({"kind":"control_property_equals","property":"checked","value":{"kind":"boolean","value":true}});
++        let mut wrong_property=good.clone();wrong_property["expectation"]["predicate"]["property"]="enabled".into();
++        let mut already=good.clone();already["expectation"]["predicate"]["value"]["value"]=false.into();
++        let mut wrong_id=good.clone();wrong_id["expectation"]["subject"]["target_id"]=8.into();
++        assert!(crate::typed_action_proposal::prepare_decision(task,&good.to_string(),true,&decision_signal()).is_ok());
++        for row in [&wrong_property,&already,&wrong_id] {assert!(crate::typed_action_proposal::prepare_decision(task,&row.to_string(),true,&decision_signal()).is_err());}
++        if let Some(dir)=std::env::var_os("OYVYO_OBSERVABLE_SCHEMA_DIR") {
++            let file=std::fs::OpenOptions::new().write(true).create_new(true).open(std::path::Path::new(&dir).join("schema-fixture.json")).unwrap();
++            serde_json::to_writer_pretty(file,&serde_json::json!({"schema":schema,"valid":[good,typed_decision()],"invalid":[wrong_property,already,wrong_id]})).unwrap();
++        }
++    }
++
++    #[test]
+     fn typed_bounded_facts_keep_whole_records_counts_and_full_objective() {
+         let nodes:Vec<_>=(1..=100).map(|id| {
+             let mut n=node(id,None);

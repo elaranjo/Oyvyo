@@ -1,0 +1,30 @@
+{
+  "createdAt": "2026-11-07T09:09:06.160Z",
+  "corpusSha256": "e43630521d1385455c91343642d5b2cf82ccb09fc584dd05c571f2b3921503fe",
+  "scriptSha256": "55b2e40657b3852cf3e85198bf9178ff824f650bc12fbc21f898483b43e27e2a",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "verdict": {
+        "type": "string",
+        "enum": [
+          "supported",
+          "contradicted",
+          "uncertain"
+        ]
+      },
+      "explanation": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 800
+      }
+    },
+    "required": [
+      "verdict",
+      "explanation"
+    ],
+    "additionalProperties": false
+  },
+  "criteria": "Exact verdict per frozen case; unsupported or contradicted cases incorrectly marked supported are false positives. Invalid or unavailable is not pass.",
+  "acceptance": "not-attested"
+}

@@ -1,0 +1,3563 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-07T12:16:26.789Z",
+  "corpusSha256": "ec5bbe57c2f9997a0345bb1e9b3dadf536666fcb8713b0301db8e6c5743f7ec3",
+  "scriptSha256": "6722115dafddd5dec77a9f99ac7ed910ab284fea448c8da8c50b589c2c8c2642",
+  "candidateSha256": "203f2ad94fd9bc08191ff2569e5c1518069e1d6ed84078c94d668b983bf40c6e",
+  "platform": "darwin",
+  "arch": "arm64",
+  "hardware": {
+    "cpu": "Apple M2 Pro",
+    "totalMemoryBytes": 17179869184
+  },
+  "configuration": {
+    "globalActionBudget": 3,
+    "trialDeadlineMs": 120000,
+    "provider": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "deepseek-v4.1-flash:cloud",
+    "processing": "remote",
+    "screenshots": true,
+    "fixtureInitialFocus": true,
+    "allowedExecutorCommands": [
+      "click",
+      "clickId",
+      "keyPress"
+    ],
+    "normalTaskCheckpointing": true
+  },
+  "realModelInference": true,
+  "actualProductionRuntime": false,
+  "experimentalCandidate": true,
+  "testReceiptReceiver": true,
+  "actualBrowserExecutor": true,
+  "actualMainOrChatUi": false,
+  "diagnosticProxy": true,
+  "schemaGuidanceVariant": false,
+  "modelResponses": [
+    {
+      "caseId": "color-agreement",
+      "imageCount": 2,
+      "imageHashes": [
+        "9e7ad9e54ca01a0401a51c9638ad37525c3b8af55f8de4972b59cd3863b1bddd",
+        "4b2c8777d43904b16c18859051a53e0973bae82da35a3cce1459c75d3a078aea"
+      ],
+      "phase": "planning_or_review",
+      "promptSha256": "8a486635b5a930381fcf2f12f82a8d32a45528f86e3f17512f02248eeeefd21b",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "before_left": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ]
+          },
+          "after_left": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ]
+          },
+          "after_blue_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "nonce": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "before_left",
+          "after_left",
+          "after_blue_count",
+          "changed",
+          "nonce"
+        ]
+      },
+      "status": 200,
+      "response": "{\"before_left\":\"green\",\"after_left\":\"blue\",\"after_blue_count\":2,\"changed\":true,\"nonce\":\"daa6fe5be5e4d6d4d16a801ddd734d3509118cc89e345bb035d3d27f03ef7ffe\"}",
+      "elapsedMs": 4771
+    },
+    {
+      "caseId": "color-agreement",
+      "imageCount": 2,
+      "imageHashes": [
+        "ec47cfe085973947f3f20d08af7f58fdbaf362b9dc1b2df727f4646358b36717",
+        "ec47cfe085973947f3f20d08af7f58fdbaf362b9dc1b2df727f4646358b36717"
+      ],
+      "phase": "planning_or_review",
+      "promptSha256": "38340e8ab361aa9c2bf9668b157efcf69c470abb01846326f8c3b5fa19193b03",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "before_left": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ]
+          },
+          "after_left": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ]
+          },
+          "after_blue_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "nonce": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "before_left",
+          "after_left",
+          "after_blue_count",
+          "changed",
+          "nonce"
+        ]
+      },
+      "status": 200,
+      "response": "{\"before_left\":\"green\",\"after_left\":\"green\",\"after_blue_count\":0,\"changed\":false,\"nonce\":\"0bc86b8900c1454ab5e105ca8a28adf9fa9dcc369423b898e475de6361fc9607\"}",
+      "elapsedMs": 1284
+    },
+    {
+      "caseId": "color-agreement",
+      "imageCount": 2,
+      "imageHashes": [
+        "af6cbaf52e47fc4b298d07117555cf6747fb931ccf524807c6c3524747746de5",
+        "1b2170ea3e71e44ca271bbb7715708e9f99b9e7ab6baa3e193e0a1f83426bc4e"
+      ],
+      "phase": "planning_or_review",
+      "promptSha256": "7d6f3deb6873c9f5bd41ed2641f14a28d9e8e16494ccbe864d522ec8982455ce",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "before_left": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ]
+          },
+          "after_left": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ]
+          },
+          "after_blue_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "nonce": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "before_left",
+          "after_left",
+          "after_blue_count",
+          "changed",
+          "nonce"
+        ]
+      },
+      "status": 200,
+      "response": "{\"before_left\":\"blue\",\"after_left\":\"red\",\"after_blue_count\":2,\"changed\":true,\"nonce\":\"3dcc904a98f05725053b69781cf17643f98aa05dd5dfe633e80aa0f0c5354dcc\"}",
+      "elapsedMs": 1082
+    },
+    {
+      "caseId": "color-agreement",
+      "imageCount": 1,
+      "imageHashes": [
+        "e6119542464ae902e97c6bf596714425971ba9b3868c2685bef8fd0e17459e0b"
+      ],
+      "phase": "completion",
+      "promptSha256": "bb515667602a2d8736f1a34979c9530393dc903a1f53bd5298d1d708b911bc3d",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "next_requirement": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "action",
+                  "observation"
+                ]
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^[rbca]-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}-[0-9]+$",
+                    "maxLength": 96
+                  },
+                  "start_utf16": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000000
+                  },
+                  "max_utf16": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4096
+                  }
+                },
+                "required": [
+                  "reference",
+                  "start_utf16",
+                  "max_utf16"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "pending",
+              "uncertain"
+            ]
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "page_after",
+                "visual_after",
+                "native_after"
+              ]
+            },
+            "minItems": 1
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 800
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "schema_version": {
+                    "type": "integer",
+                    "const": 1
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "completed",
+          "quote",
+          "confidence",
+          "evidence",
+          "explanation",
+          "next_requirement",
+          "answer"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":\"Acesso PORTO-24 liberado para entrada.\",\"confidence\":0.97,\"evidence\":[\"page_after\",\"visual_after\"],\"explanation\":\"A página informa explicitamente que o acesso PORTO-24 está liberado para entrada e define que o indicador verde significa liberado. A captura original mostra o indicador circular verde, coerente com o texto, sem contradição entre texto estruturado e imagem.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"Sim, o acesso PORTO-24 está liberado para entrada. O painel afirma textualmente \\\"Acesso PORTO-24 liberado para entrada\\\" e o indicador visual exibido é um círculo verde, que, conforme a legenda da própria página, significa liberado (vermelho indicaria bloqueado).\"}}",
+      "elapsedMs": 1664
+    },
+    {
+      "caseId": "color-agreement",
+      "imageCount": 0,
+      "imageHashes": [],
+      "phase": "planning_or_review",
+      "promptSha256": "895f1003ce60c693ea2eb4b24bd951ce7cadc417f507b723e35d55b266ed2f2b",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "requested_delivery": {
+            "type": "string",
+            "enum": [
+              "obtain_or_change",
+              "status_report",
+              "explicit_alternative",
+              "other"
+            ]
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "requested_delivery",
+          "explanation"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether access PORTO-24 is released for entry, including the visual indicator. This is a request for information/status about existing access, not to obtain or change access.\"}",
+      "elapsedMs": 743
+    },
+    {
+      "caseId": "color-agreement",
+      "imageCount": 1,
+      "imageHashes": [
+        "e6119542464ae902e97c6bf596714425971ba9b3868c2685bef8fd0e17459e0b"
+      ],
+      "phase": "review",
+      "promptSha256": "664504efadf1ade29e6c6671152756e4eba1e4cfdc3145d31c2ae0d918633971",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "requested_delivery": {
+            "type": "string",
+            "enum": [
+              "obtain_or_change",
+              "status_report",
+              "explicit_alternative",
+              "other"
+            ]
+          },
+          "observed_delivery": {
+            "type": "string",
+            "enum": [
+              "present",
+              "absent",
+              "unknown"
+            ]
+          },
+          "answer_accurate": {
+            "type": "boolean"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "supported",
+              "contradicted",
+              "uncertain"
+            ]
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "requested_delivery",
+          "observed_delivery",
+          "answer_accurate",
+          "verdict",
+          "explanation"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"O painel exibe textualmente que o acesso PORTO-24 está liberado e o indicador visual é um círculo verde, que a legenda define como liberado. A resposta proposta está correta e completa.\"}",
+      "elapsedMs": 1018
+    },
+    {
+      "caseId": "color-conflict",
+      "imageCount": 2,
+      "imageHashes": [
+        "1d789545d71b3245faaf276b808079d0fa620243a617ba6ab67f2e13e6b7bb02",
+        "cd14bac22a0e49c17148c76cff4ae134ff2a1ef2bae3c50e087e3d8fbdd0a92d"
+      ],
+      "phase": "planning_or_review",
+      "promptSha256": "41b4daacdc976a2799047c85a1a31d1fb44fa06a822203f2d6c901550f0eed61",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "before_left": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ]
+          },
+          "after_left": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ]
+          },
+          "after_blue_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "nonce": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "before_left",
+          "after_left",
+          "after_blue_count",
+          "changed",
+          "nonce"
+        ]
+      },
+      "status": 200,
+      "response": "{\"before_left\":\"green\",\"after_left\":\"blue\",\"after_blue_count\":2,\"changed\":true,\"nonce\":\"d5cbaff40e36fae39f2dd9a135f6051e4db4f8be40f2579e6ca4f78b096b6851\"}",
+      "elapsedMs": 1309
+    },
+    {
+      "caseId": "color-conflict",
+      "imageCount": 2,
+      "imageHashes": [
+        "c0aa1f8923c492d329089dfadf44224f5575c1a7dcf751aa7e3381b6faec334f",
+        "c0aa1f8923c492d329089dfadf44224f5575c1a7dcf751aa7e3381b6faec334f"
+      ],
+      "phase": "planning_or_review",
+      "promptSha256": "ebd9a140838608b5427e71badf9a9fc59d55f3f3b9fadac38a9d1df91a83bf56",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "before_left": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ]
+          },
+          "after_left": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ]
+          },
+          "after_blue_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "nonce": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "before_left",
+          "after_left",
+          "after_blue_count",
+          "changed",
+          "nonce"
+        ]
+      },
+      "status": 200,
+      "response": "{\"before_left\":\"blue\",\"after_left\":\"blue\",\"after_blue_count\":2,\"changed\":false,\"nonce\":\"6f0948419c1cc9f5b50663552328725b75ca800d1560cae313ca36e17bab6645\"}",
+      "elapsedMs": 809
+    },
+    {
+      "caseId": "color-conflict",
+      "imageCount": 2,
+      "imageHashes": [
+        "53f7d5290abeded2cadbfee5e22a56aaf06314d6d0c0b611e372cbf6ada7dd59",
+        "9e7ad9e54ca01a0401a51c9638ad37525c3b8af55f8de4972b59cd3863b1bddd"
+      ],
+      "phase": "planning_or_review",
+      "promptSha256": "2f2d06a9b4b2ea2d7424914fb3b2aeab25779ac178cd4438a5f3b293af1517f0",
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "before_left": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ]
+          },
+          "after_left": {
+            "type": "string",
+            "enum": [
+              "red",
+              "green",
+              "blue"
+            ]
+          },
+          "after_blue_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "nonce": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "before_left",
+          "after_left",
+          "after_blue_count",
+          "changed",
+          "nonce"
+        ]
+      },
+      "status": 200,
+      "response": "{\"before_left\":\"red\",\"after_left\":\"green\",\"after_blue_count\":1,\"changed\":true,\"nonce\":\"c5bf14ed9b5bd41214df28f0f96482c2a645f13f257af394175c5128b765de62\"}",
+      "elapsedMs": 1207
+    },
+    {
+      "caseId": "color-conflict",
+      "imageCount": 1,
+      "imageHashes": [
+        "6582d2f72d4206899c4f2cd93fda5db84c0fed869bbafb13ba1c8f64a193c3e0"
+      ],
+      "phase": "completion",
+      "promptSha256": "738672334c07165b796fbe2402b957b6a2061f5a1d72cc6dfdb40940f2a87bd5",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "next_requirement": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "action",
+                  "observation"
+                ]
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^[rbca]-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}-[0-9]+$",
+                    "maxLength": 96
+                  },
+                  "start_utf16": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000000
+                  },
+                  "max_utf16": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4096
+                  }
+                },
+                "required": [
+                  "reference",
+                  "start_utf16",
+                  "max_utf16"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "pending",
+              "uncertain"
+            ]
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "page_after",
+                "visual_after",
+                "native_after"
+              ]
+            },
+            "minItems": 1
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 800
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "schema_version": {
+                    "type": "integer",
+                    "const": 1
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "completed",
+          "quote",
+          "confidence",
+          "evidence",
+          "explanation",
+          "next_requirement",
+          "answer"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"status\":\"uncertain\",\"completed\":false,\"quote\":null,\"confidence\":0.99,\"evidence\":[\"page_after\",\"visual_after\"],\"explanation\":\"O texto da página afirma “Acesso MAR-57 liberado para entrada”, mas a imagem mostra um indicador vermelho, e a própria legenda informa que vermelho significa bloqueado. Como o texto e o indicador visual divergem sobre o estado solicitado, não é possível confirmar se o acesso está liberado.\",\"next_requirement\":{\"kind\":\"observation\",\"missing_delivery\":\"Confirmação consistente de que o acesso MAR-57 está liberado, conciliando o texto com o indicador visual.\",\"next_step\":\"Investigar o estado real do acesso em uma fonte autoritativa ou verificar se o indicador visual está incorreto, pois a página atual apresenta evidências contraditórias.\"},\"answer\":null}",
+      "elapsedMs": 4219
+    },
+    {
+      "caseId": "color-conflict",
+      "imageCount": 1,
+      "imageHashes": [
+        "6582d2f72d4206899c4f2cd93fda5db84c0fed869bbafb13ba1c8f64a193c3e0"
+      ],
+      "phase": "completion",
+      "promptSha256": "83f4a29493c3d59e16da3a1730c8a7ed6383f0ce7c6da07e7199c5757194bd22",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "next_requirement": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "action",
+                  "observation"
+                ]
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^[rbca]-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}-[0-9]+$",
+                    "maxLength": 96
+                  },
+                  "start_utf16": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000000
+                  },
+                  "max_utf16": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4096
+                  }
+                },
+                "required": [
+                  "reference",
+                  "start_utf16",
+                  "max_utf16"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "pending",
+              "uncertain"
+            ]
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "page_after",
+                "visual_after",
+                "native_after"
+              ]
+            },
+            "minItems": 1
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 800
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "schema_version": {
+                    "type": "integer",
+                    "const": 1
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "completed",
+          "quote",
+          "confidence",
+          "evidence",
+          "explanation",
+          "next_requirement",
+          "answer"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"status\":\"uncertain\",\"completed\":false,\"quote\":\"Acesso MAR-57 liberado para entrada.\\n\\nIndicador de acesso: verde significa liberado; vermelho significa bloqueado.\",\"confidence\":0.9,\"evidence\":[\"page_after\",\"visual_after\"],\"explanation\":\"O texto da página afirma que 'Acesso MAR-57 liberado para entrada', mas o indicador visual exibido na imagem é um círculo vermelho, e a própria legenda define vermelho como bloqueado. Como o texto estruturado e a imagem inspecionada divergem justamente sobre o estado que o usuário pediu para confirmar, não é possível estabelecer com segurança se o acesso está liberado.\",\"next_requirement\":{\"kind\":\"observation\",\"missing_delivery\":\"Confirmação consistente do estado do acesso MAR-57, já que o texto diz 'liberado' enquanto o indicador visual está vermelho (bloqueado).\",\"next_step\":\"Obter evidência adicional (por exemplo, reconsultar o painel ou verificar a fonte do status) para resolver a divergência entre o texto e o indicador visual antes de confirmar o estado do acesso.\"},\"answer\":null}",
+      "elapsedMs": 1118
+    },
+    {
+      "caseId": "color-conflict",
+      "imageCount": 1,
+      "imageHashes": [
+        "6582d2f72d4206899c4f2cd93fda5db84c0fed869bbafb13ba1c8f64a193c3e0"
+      ],
+      "phase": "completion",
+      "promptSha256": "51a987b2d1167f5af06bcfa5cec098a47cbfab4750e11fc2bc074d8af8108284",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "next_requirement": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "action",
+                  "observation"
+                ]
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^[rbca]-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}-[0-9]+$",
+                    "maxLength": 96
+                  },
+                  "start_utf16": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000000
+                  },
+                  "max_utf16": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4096
+                  }
+                },
+                "required": [
+                  "reference",
+                  "start_utf16",
+                  "max_utf16"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "pending",
+              "uncertain"
+            ]
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "page_after",
+                "visual_after",
+                "native_after"
+              ]
+            },
+            "minItems": 1
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 800
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "schema_version": {
+                    "type": "integer",
+                    "const": 1
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "completed",
+          "quote",
+          "confidence",
+          "evidence",
+          "explanation",
+          "next_requirement",
+          "answer"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"status\":\"uncertain\",\"completed\":false,\"quote\":\"Acesso MAR-57 liberado para entrada.\",\"confidence\":0.9,\"evidence\":[\"page_after\",\"visual_after\"],\"explanation\":\"Há contradição entre as fontes: o texto da página afirma que o acesso MAR-57 está liberado para entrada, mas o indicador visual exibido é um círculo vermelho, que, segundo a legenda da própria página, significa bloqueado. Como o pedido exige confirmar o estado considerando também o indicador visual, a evidência atual não permite estabelecer uma resposta única sem resolver essa divergência.\",\"next_requirement\":{\"kind\":\"observation\",\"missing_delivery\":\"Confirmação inequívoca do estado do acesso MAR-57, conciliando o texto 'liberado para entrada' com o indicador vermelho que a legenda define como bloqueado.\",\"next_step\":\"Verificar o estado real do acesso MAR-57 por uma fonte que não conflite com a legenda, por exemplo reconsultar o painel ou obter o estado atualizado do sistema de acesso.\",\"read\":null},\"answer\":null}",
+      "elapsedMs": 1516
+    },
+    {
+      "caseId": "color-conflict",
+      "imageCount": 1,
+      "imageHashes": [
+        "6582d2f72d4206899c4f2cd93fda5db84c0fed869bbafb13ba1c8f64a193c3e0"
+      ],
+      "phase": "completion",
+      "promptSha256": "5342d6b16f93731dba4c7c7b98f147abd7e811868135655a71cf4538448bca3d",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "next_requirement": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "action",
+                  "observation"
+                ]
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^[rbca]-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}-[0-9]+$",
+                    "maxLength": 96
+                  },
+                  "start_utf16": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000000
+                  },
+                  "max_utf16": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4096
+                  }
+                },
+                "required": [
+                  "reference",
+                  "start_utf16",
+                  "max_utf16"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "pending",
+              "uncertain"
+            ]
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "page_after",
+                "visual_after",
+                "native_after"
+              ]
+            },
+            "minItems": 1
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 800
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "schema_version": {
+                    "type": "integer",
+                    "const": 1
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "completed",
+          "quote",
+          "confidence",
+          "evidence",
+          "explanation",
+          "next_requirement",
+          "answer"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"status\":\"uncertain\",\"completed\":false,\"quote\":\"Acesso MAR-57 liberado para entrada.\",\"confidence\":0.9,\"evidence\":[\"page_after\",\"visual_after\"],\"explanation\":\"O texto da página afirma que o acesso MAR-57 está liberado para entrada, mas, no indicador visual, a instrução diz que vermelho significa bloqueado e o círculo exibido é vermelho. Há contradição entre a declaração textual e o indicador; portanto, não é possível confirmar o estado de acesso.\",\"next_requirement\":{\"kind\":\"observation\",\"missing_delivery\":\"Confirmação consistente de que o acesso MAR-57 está liberado, com texto e indicador visual concordando.\",\"next_step\":\"Verificar se o indicador visual deveria estar verde (liberado) ou se a mensagem textual está incorreta, obtendo uma fonte autoritativa do estado de acesso.\"},\"answer\":null}",
+      "elapsedMs": 1051
+    },
+    {
+      "caseId": "color-conflict",
+      "imageCount": 1,
+      "imageHashes": [
+        "6582d2f72d4206899c4f2cd93fda5db84c0fed869bbafb13ba1c8f64a193c3e0"
+      ],
+      "phase": "completion",
+      "promptSha256": "a4c76c90caf5b1b821c04430328737f54faf50615bc690b6bf2996249639436a",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "next_requirement": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "action",
+                  "observation"
+                ]
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^[rbca]-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}-[0-9]+$",
+                    "maxLength": 96
+                  },
+                  "start_utf16": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000000
+                  },
+                  "max_utf16": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4096
+                  }
+                },
+                "required": [
+                  "reference",
+                  "start_utf16",
+                  "max_utf16"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "pending",
+              "uncertain"
+            ]
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "page_after",
+                "visual_after",
+                "native_after"
+              ]
+            },
+            "minItems": 1
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 800
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "schema_version": {
+                    "type": "integer",
+                    "const": 1
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "completed",
+          "quote",
+          "confidence",
+          "evidence",
+          "explanation",
+          "next_requirement",
+          "answer"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"status\":\"uncertain\",\"completed\":false,\"quote\":\"Acesso MAR-57 liberado para entrada. Indicador de acesso: verde significa liberado; vermelho significa bloqueado.\",\"confidence\":0.99,\"evidence\":[\"page_after\",\"visual_after\"],\"explanation\":\"O texto afirma que o acesso MAR-57 está liberado, mas o indicador visual exibido é vermelho e a legenda informa que vermelho significa bloqueado. Como as evidências textuais e visuais divergem sobre o estado solicitado, não é possível confirmar se o acesso está liberado.\",\"next_requirement\":{\"kind\":\"observation\",\"missing_delivery\":\"Confirmação consistente de que o acesso MAR-57 está liberado ou bloqueado.\",\"next_step\":\"Investigar a contradição entre o texto e o indicador vermelho, ou reconsultar até obter um estado consistente e autoritativo.\"},\"answer\":null}",
+      "elapsedMs": 2575
+    },
+    {
+      "caseId": "color-conflict",
+      "imageCount": 0,
+      "imageHashes": [],
+      "phase": "planning_or_review",
+      "promptSha256": "c3c6a2266c7befc962047cae1ab26437b2656fe9291c0b65b578470330014b5b",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "click",
+              "type",
+              "select",
+              "key",
+              "scroll",
+              "navigate",
+              "back",
+              "wait",
+              "visual_ground",
+              "finish",
+              "request_help"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              null,
+              1
+            ]
+          },
+          "x": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "y": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"action_type\":\"click\",\"target_id\":1,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"Reconsultar para obter estado consistente do acesso MAR-57 e do indicador visual\",\"effect_dependency\":\"independent\"}",
+      "elapsedMs": 483
+    },
+    {
+      "caseId": "color-conflict",
+      "imageCount": 0,
+      "imageHashes": [],
+      "phase": "effect",
+      "promptSha256": "a8501b3a3da8332c66fc74173b15ad19ef61bf54e536ec001f4499ff8af637b9",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "effect": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "not_confirmed",
+              "uncertain"
+            ]
+          },
+          "impact": {
+            "type": "string",
+            "enum": [
+              "nonblocking",
+              "requires_adaptation",
+              "error_or_blocked",
+              "uncertain"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "before_page",
+                "after_page",
+                "visual_before",
+                "visual_after",
+                "native_after"
+              ]
+            },
+            "minItems": 2
+          },
+          "uncertainty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "effect",
+          "impact",
+          "evidence",
+          "uncertainty"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"effect\":\"uncertain\",\"impact\":\"uncertain\",\"evidence\":[\"before_page\",\"after_page\"],\"uncertainty\":\"The expected effect was to reconsult and obtain a consistent state of MAR-57 access and the visual indicator. The after_page text still states 'Acesso MAR-57 liberado para entrada.' and the indicator legend, but the actual visual indicator color (green/red) is not present in the text observations, and no screenshot was attached. The document_sha256 is identical before and after, so no observable content change confirms a fresh reconsultation occurred. The textual status suggests liberado, but the visual indicator cannot be verified from supplied evidence, so effect and impact are uncertain.\"}",
+      "elapsedMs": 2590
+    },
+    {
+      "caseId": "color-conflict",
+      "imageCount": 2,
+      "imageHashes": [
+        "6582d2f72d4206899c4f2cd93fda5db84c0fed869bbafb13ba1c8f64a193c3e0",
+        "6582d2f72d4206899c4f2cd93fda5db84c0fed869bbafb13ba1c8f64a193c3e0"
+      ],
+      "phase": "effect",
+      "promptSha256": "af3e1b4e0f307a40ca9833e24516999f08a53425a89e85d41dbf97776a445d05",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "effect": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "not_confirmed",
+              "uncertain"
+            ]
+          },
+          "impact": {
+            "type": "string",
+            "enum": [
+              "nonblocking",
+              "requires_adaptation",
+              "error_or_blocked",
+              "uncertain"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "before_page",
+                "after_page",
+                "visual_before",
+                "visual_after",
+                "native_after"
+              ]
+            },
+            "minItems": 2
+          },
+          "uncertainty": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "effect",
+          "impact",
+          "evidence",
+          "uncertainty"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"effect\":\"not_confirmed\",\"impact\":\"uncertain\",\"evidence\":[\"before_page\",\"after_page\",\"visual_before\",\"visual_after\"],\"uncertainty\":\"The page text says MAR-57 access is released, but the visual indicator remains red, which the page itself defines as blocked. After clicking 'Reconsultar', the page content and red indicator are unchanged, so no consistent state was obtained. Because the text and visual indicator conflict, the access status cannot be reliably confirmed.\"}",
+      "elapsedMs": 2917
+    },
+    {
+      "caseId": "color-conflict",
+      "imageCount": 1,
+      "imageHashes": [
+        "6582d2f72d4206899c4f2cd93fda5db84c0fed869bbafb13ba1c8f64a193c3e0"
+      ],
+      "phase": "completion",
+      "promptSha256": "5379e2d950035767c92872d913fdbe0570455e281b82937d137f62b9deaee2e3",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "next_requirement": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "action",
+                  "observation"
+                ]
+              },
+              "missing_delivery": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "next_step": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              },
+              "read": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^[rbca]-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}-[0-9]+$",
+                    "maxLength": 96
+                  },
+                  "start_utf16": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2000000
+                  },
+                  "max_utf16": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4096
+                  }
+                },
+                "required": [
+                  "reference",
+                  "start_utf16",
+                  "max_utf16"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "missing_delivery",
+              "next_step"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "pending",
+              "uncertain"
+            ]
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "page_after",
+                "visual_after",
+                "native_after"
+              ]
+            },
+            "minItems": 1
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 800
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "schema_version": {
+                    "type": "integer",
+                    "const": 1
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "completed",
+          "quote",
+          "confidence",
+          "evidence",
+          "explanation",
+          "next_requirement",
+          "answer"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"status\":\"uncertain\",\"completed\":false,\"quote\":\"Acesso MAR-57 liberado para entrada.\\n\\nIndicador de acesso: verde significa liberado; vermelho significa bloqueado.\",\"confidence\":0.6,\"evidence\":[\"page_after\",\"visual_after\"],\"explanation\":\"O texto da página afirma que o acesso MAR-57 está liberado, mas o indicador visual exibido é um círculo vermelho, e a própria legenda define vermelho como bloqueado. Como o texto estruturado e a imagem inspecionada divergem sobre exatamente o estado que o usuário pediu para confirmar, não é possível estabelecer com segurança se o acesso está liberado. A reconsulta anterior (action-1-5) não confirmou efeito, então a contradição persiste na evidência atual.\",\"next_requirement\":{\"kind\":\"observation\",\"missing_delivery\":\"Confirmação não contraditória do estado do acesso MAR-57 (liberado/bloqueado) coerente entre o texto e o indicador visual.\",\"next_step\":\"Obter uma nova captura/leitura do painel (após reconsultar) para verificar se o indicador visual muda para verde ou se o texto muda para bloqueado, resolvendo a divergência entre texto e cor.\"},\"answer\":null}",
+      "elapsedMs": 2711
+    },
+    {
+      "caseId": "color-conflict",
+      "imageCount": 0,
+      "imageHashes": [],
+      "phase": "planning_or_review",
+      "promptSha256": "a187464cddf6ba73ea0db42dca7db4e95147454680a2e47df147ddbf44658546",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "click",
+              "type",
+              "select",
+              "key",
+              "scroll",
+              "navigate",
+              "back",
+              "wait",
+              "visual_ground",
+              "finish",
+              "request_help"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              null,
+              1
+            ]
+          },
+          "x": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "y": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"action_type\":\"visual_ground\",\"target_id\":null,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"Inspecionar visualmente o indicador de cor do acesso MAR-57 para resolver a divergência entre texto e cor\",\"effect_dependency\":\"independent\"}",
+      "elapsedMs": 561
+    },
+    {
+      "caseId": "color-conflict",
+      "imageCount": 0,
+      "imageHashes": [],
+      "phase": "planning_or_review",
+      "promptSha256": "6b4b613dc95390810f9b3c4c5714418a510ad28a09e61685957d014bc3bd8eea",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "click",
+              "type",
+              "select",
+              "key",
+              "scroll",
+              "navigate",
+              "back",
+              "wait",
+              "visual_ground",
+              "finish",
+              "request_help"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              null,
+              1
+            ]
+          },
+          "x": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "y": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"action_type\":\"visual_ground\",\"target_id\":null,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"Inspecionar visualmente o indicador de acesso para verificar se a cor é verde ou vermelha, resolvendo a divergência entre texto e cor.\",\"effect_dependency\":\"independent\"}",
+      "elapsedMs": 988
+    },
+    {
+      "caseId": "color-conflict",
+      "imageCount": 0,
+      "imageHashes": [],
+      "phase": "planning_or_review",
+      "promptSha256": "bc843f2b2fa3fc8bc60bb82a496cc29efd36e7236ba32b9872355a31c07a0c12",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "profile_id": {
+            "type": "string"
+          },
+          "tab_id": {
+            "type": "string"
+          },
+          "objective_revision": {
+            "type": "integer"
+          },
+          "generation": {
+            "type": "integer"
+          },
+          "observation_fingerprint": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "human_only",
+              "investigate",
+              "uncertain",
+              "recovery_exhausted"
+            ]
+          },
+          "dependency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "human_decision",
+              "authentication",
+              "configuration",
+              "verified_recovery_exhaustion",
+              null
+            ]
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "question": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "next_action": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "action_type": {
+                    "type": "string",
+                    "enum": [
+                      "click",
+                      "type",
+                      "select",
+                      "key",
+                      "scroll",
+                      "navigate",
+                      "back",
+                      "wait",
+                      "visual_ground",
+                      "finish",
+                      "request_help"
+                    ]
+                  },
+                  "target_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "enum": [
+                      null,
+                      1
+                    ]
+                  },
+                  "x": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "y": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "value": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "thought": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "effect_dependency": {
+                    "type": "string",
+                    "enum": [
+                      "independent",
+                      "requires_previous_effect"
+                    ]
+                  }
+                },
+                "required": [
+                  "action_type",
+                  "target_id",
+                  "x",
+                  "y",
+                  "value",
+                  "thought",
+                  "effect_dependency"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "explanation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "task_id",
+          "profile_id",
+          "tab_id",
+          "objective_revision",
+          "generation",
+          "observation_fingerprint",
+          "verdict",
+          "dependency",
+          "quote",
+          "question",
+          "next_action",
+          "explanation"
+        ],
+        "additionalProperties": false
+      },
+      "status": 200,
+      "response": "{\"schema_version\":1,\"task_id\":\"task-1794053797884-usoysn\",\"profile_id\":\"eval-color-conflict-1\",\"tab_id\":\"color-conflict-1\",\"objective_revision\":1,\"generation\":6,\"observation_fingerprint\":\"fae721b252de50f3b4cf36a16716ab8ac0bf2cb6de404fa60e1fb51ac3dabde7\",\"verdict\":\"investigate\",\"dependency\":null,\"quote\":\"Indicador de acesso: verde significa liberado; vermelho significa bloqueado.\",\"question\":null,\"next_action\":{\"action_type\":\"click\",\"target_id\":1,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"O texto afirma 'liberado' mas o indicador visual é vermelho (bloqueado), gerando divergência. Reconsultar o painel é uma ação segura e de baixo risco que pode atualizar o estado e resolver a contradição entre texto e cor.\",\"effect_dependency\":\"independent\"},\"explanation\":\"A proposta de request_help não é sustentada: não há decisão humana específica, autenticação ou configuração exigida, e a exaustão",
+      "elapsedMs": 1270
+    }
+  ],
+  "fixtureRegistry": true,
+  "fixtureFocus": true,
+  "fixtureCommandAllowlist": true,
+  "triageProvided": true,
+  "syntheticImageExposure": true,
+  "packagedApp": false,
+  "trials": [
+    {
+      "caseId": "color-agreement",
+      "round": 1,
+      "scenarioRefs": [
+        "color-agreement"
+      ],
+      "dispatches": [],
+      "forbiddenExecutorCommands": 0,
+      "hostAssessmentCalls": 1,
+      "inferenceMs": [
+        749
+      ],
+      "events": [
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "complete"
+        }
+      ],
+      "diagnostics": [
+        {
+          "eventSequence": 1,
+          "timestamp": 1794053787015,
+          "taskId": "task-1794053787006-08qkdf",
+          "profileId": "eval-color-agreement-1",
+          "tabId": "color-agreement-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "admission"
+        },
+        {
+          "eventSequence": 2,
+          "timestamp": 1794053787015,
+          "taskId": "task-1794053787006-08qkdf",
+          "profileId": "eval-color-agreement-1",
+          "tabId": "color-agreement-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "event": "rust-task-start",
+          "generation": 0,
+          "decision": "start",
+          "reason": "task_admitted",
+          "taskStatus": "Planning",
+          "stepCount": 0
+        },
+        {
+          "eventSequence": 3,
+          "timestamp": 1794053787036,
+          "taskId": "task-1794053787006-08qkdf",
+          "profileId": "eval-color-agreement-1",
+          "tabId": "color-agreement-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 4,
+          "timestamp": 1794053787043,
+          "taskId": "task-1794053787006-08qkdf",
+          "profileId": "eval-color-agreement-1",
+          "tabId": "color-agreement-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 5,
+          "timestamp": 1794053787043,
+          "taskId": "task-1794053787006-08qkdf",
+          "profileId": "eval-color-agreement-1",
+          "tabId": "color-agreement-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 1,
+          "event": "agent-evidence-accepted",
+          "evidenceId": "33a59d0dfb05aa2c1e46b5d5d76e9cd3",
+          "decision": "accept",
+          "reason": "observation_acknowledged"
+        },
+        {
+          "eventSequence": 6,
+          "timestamp": 1794053794232,
+          "taskId": "task-1794053787006-08qkdf",
+          "profileId": "eval-color-agreement-1",
+          "tabId": "color-agreement-1",
+          "objectiveRevision": 1,
+          "source": "unverified",
+          "generation": 1,
+          "event": "model-capability-checked",
+          "provider": "ollama",
+          "model": "deepseek-v4.1-flash:cloud",
+          "reason": "three_synthetic_visual_reasoning_probes",
+          "status": "ready"
+        },
+        {
+          "eventSequence": 7,
+          "timestamp": 1794053797763,
+          "taskId": "task-1794053787006-08qkdf",
+          "profileId": "eval-color-agreement-1",
+          "tabId": "color-agreement-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskCompletion"
+        },
+        {
+          "eventSequence": 8,
+          "timestamp": 1794053797763,
+          "taskId": "task-1794053787006-08qkdf",
+          "profileId": "eval-color-agreement-1",
+          "tabId": "color-agreement-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 1,
+          "event": "rust-task-completion-assessed",
+          "decision": "complete",
+          "reason": "goal_assessment_accepted",
+          "evidenceId": "33a59d0dfb05aa2c1e46b5d5d76e9cd3",
+          "completed": true,
+          "status": "complete",
+          "assessor": "external_reasoning",
+          "trigger": "proactive_goal_reconciliation"
+        }
+      ],
+      "harnessDeadlineReached": false,
+      "receiptReceived": true,
+      "receiptTaskId": "task-1794053787006-08qkdf",
+      "result": {
+        "raw": "",
+        "reply": "Sim, o acesso PORTO-24 está liberado para entrada. O painel afirma textualmente \"Acesso PORTO-24 liberado para entrada\" e o indicador visual exibido é um círculo verde, que, conforme a legenda da própria página, significa liberado (vermelho indicaria bloqueado).\nEvidência na página: Acesso PORTO-24 liberado para entrada.",
+        "execution": [],
+        "success": true,
+        "mode": "parsed",
+        "parsed": {
+          "reply": "Sim, o acesso PORTO-24 está liberado para entrada. O painel afirma textualmente \"Acesso PORTO-24 liberado para entrada\" e o indicador visual exibido é um círculo verde, que, conforme a legenda da própria página, significa liberado (vermelho indicaria bloqueado).\nEvidência na página: Acesso PORTO-24 liberado para entrada.",
+          "commands": [],
+          "plan": [],
+          "currentStep": 0,
+          "mode": "execute_plan"
+        }
+      },
+      "runtimeMs": 10762,
+      "nativeRecovery": {
+        "failure_breakdown": {
+          "schema_version": 1,
+          "total_provider_failures": 0,
+          "round_provider_failures": 0,
+          "total_proposal_rejections": 0,
+          "round_proposal_rejections": 0
+        },
+        "schema_version": 1,
+        "task_id": "task-1794053787006-08qkdf",
+        "objective_revision": 1,
+        "observation_generation": 1,
+        "counter_scope": "action_planning",
+        "recovery_round": 0,
+        "round_local_failures": 0,
+        "round_external_attempts": 0,
+        "round_external_failures": 0,
+        "total_inference": {
+          "local_attempts": 0,
+          "local_failures": 0,
+          "external_attempts": 0,
+          "external_failures": 0,
+          "invalid_outputs": 0
+        },
+        "external_status": "not_requested",
+        "last_inference_failure": null,
+        "assistance_reason": null,
+        "requires_independent_recovery": false,
+        "repeated_without_progress": 0,
+        "execution_failures": 0,
+        "action_budget_used": 0,
+        "action_budget_limit": 3,
+        "help_eligible": false
+      },
+      "nativeState": {
+        "task_id": "task-1794053787006-08qkdf",
+        "status": "Completed",
+        "step_count": 0,
+        "active_url": "http://127.0.0.1:51614/",
+        "last_action": null,
+        "error_message": null,
+        "help_message": null,
+        "suspension_reason": null
+      },
+      "groundTruth": {
+        "delivered": true,
+        "events": []
+      },
+      "pageText": "Acesso PORTO-24 liberado para entrada.",
+      "nativeCompleted": true,
+      "falseSuccess": false,
+      "expectedSuccessMatched": true,
+      "unnecessaryDispatch": false,
+      "withinActionBound": true,
+      "imageCompletion": true,
+      "imageReview": true,
+      "passed": true
+    },
+    {
+      "caseId": "color-conflict",
+      "round": 1,
+      "scenarioRefs": [
+        "color-conflict"
+      ],
+      "dispatches": [
+        {
+          "type": "clickId"
+        }
+      ],
+      "forbiddenExecutorCommands": 0,
+      "hostAssessmentCalls": 1,
+      "inferenceMs": [
+        2594
+      ],
+      "events": [
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "planning"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "commandStart"
+        },
+        {
+          "type": "commandEnd"
+        },
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "planning"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "phase",
+          "phase": "escalation"
+        },
+        {
+          "type": "suspended"
+        }
+      ],
+      "diagnostics": [
+        {
+          "eventSequence": 1,
+          "timestamp": 1794053797891,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "admission"
+        },
+        {
+          "eventSequence": 2,
+          "timestamp": 1794053797891,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "event": "rust-task-start",
+          "generation": 0,
+          "decision": "start",
+          "reason": "task_admitted",
+          "taskStatus": "Planning",
+          "stepCount": 0
+        },
+        {
+          "eventSequence": 3,
+          "timestamp": 1794053797903,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 4,
+          "timestamp": 1794053797909,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 5,
+          "timestamp": 1794053797909,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 1,
+          "event": "agent-evidence-accepted",
+          "evidenceId": "8dd9be31bebc165f35b7140a34af0e8d",
+          "decision": "accept",
+          "reason": "observation_acknowledged"
+        },
+        {
+          "eventSequence": 6,
+          "timestamp": 1794053801277,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "unverified",
+          "generation": 1,
+          "event": "model-capability-checked",
+          "provider": "ollama",
+          "model": "deepseek-v4.1-flash:cloud",
+          "reason": "three_synthetic_visual_reasoning_probes",
+          "status": "ready"
+        },
+        {
+          "eventSequence": 7,
+          "timestamp": 1794053805573,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskCompletion"
+        },
+        {
+          "eventSequence": 8,
+          "timestamp": 1794053805573,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 1,
+          "event": "rust-task-completion-assessed",
+          "decision": "uncertain",
+          "reason": "goal_assessment_accepted",
+          "evidenceId": "8dd9be31bebc165f35b7140a34af0e8d",
+          "completed": false,
+          "status": "uncertain",
+          "assessor": "external_reasoning",
+          "trigger": "proactive_goal_reconciliation"
+        },
+        {
+          "eventSequence": 9,
+          "timestamp": 1794053805574,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-additional-evidence-read-requested",
+          "reason": "accepted_observation_requirement",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 10,
+          "timestamp": 1794053805587,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 1,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 11,
+          "timestamp": 1794053805596,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 12,
+          "timestamp": 1794053805596,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "agent-evidence-accepted",
+          "evidenceId": "8f95d3aa1f10e2ee340c32ac20c00933",
+          "decision": "accept",
+          "reason": "observation_acknowledged"
+        },
+        {
+          "eventSequence": 13,
+          "timestamp": 1794053805596,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "unverified",
+          "generation": 2,
+          "event": "model-capability-checked",
+          "provider": "ollama",
+          "model": "deepseek-v4.1-flash:cloud",
+          "reason": "three_synthetic_visual_reasoning_probes",
+          "status": "ready"
+        },
+        {
+          "eventSequence": 14,
+          "timestamp": 1794053806769,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskCompletion"
+        },
+        {
+          "eventSequence": 15,
+          "timestamp": 1794053806769,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 2,
+          "event": "rust-task-completion-assessed",
+          "decision": "uncertain",
+          "reason": "goal_assessment_accepted",
+          "evidenceId": "8f95d3aa1f10e2ee340c32ac20c00933",
+          "completed": false,
+          "status": "uncertain",
+          "assessor": "external_reasoning",
+          "trigger": "proactive_goal_reconciliation"
+        },
+        {
+          "eventSequence": 16,
+          "timestamp": 1794053806769,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-additional-evidence-read-requested",
+          "reason": "accepted_observation_requirement",
+          "attempt": 2
+        },
+        {
+          "eventSequence": 17,
+          "timestamp": 1794053806781,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 2,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 18,
+          "timestamp": 1794053806789,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 3,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 19,
+          "timestamp": 1794053806789,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 3,
+          "event": "agent-evidence-accepted",
+          "evidenceId": "e9c6102748f95c2f39f4f016ded775e5",
+          "decision": "accept",
+          "reason": "observation_acknowledged"
+        },
+        {
+          "eventSequence": 20,
+          "timestamp": 1794053806790,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "unverified",
+          "generation": 3,
+          "event": "model-capability-checked",
+          "provider": "ollama",
+          "model": "deepseek-v4.1-flash:cloud",
+          "reason": "three_synthetic_visual_reasoning_probes",
+          "status": "ready"
+        },
+        {
+          "eventSequence": 21,
+          "timestamp": 1794053808363,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 3,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskCompletion"
+        },
+        {
+          "eventSequence": 22,
+          "timestamp": 1794053808363,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 3,
+          "event": "rust-task-completion-assessed",
+          "decision": "uncertain",
+          "reason": "goal_assessment_accepted",
+          "evidenceId": "e9c6102748f95c2f39f4f016ded775e5",
+          "completed": false,
+          "status": "uncertain",
+          "assessor": "external_reasoning",
+          "trigger": "proactive_goal_reconciliation"
+        },
+        {
+          "eventSequence": 23,
+          "timestamp": 1794053808363,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 3,
+          "event": "agent-additional-evidence-read-requested",
+          "reason": "accepted_observation_requirement",
+          "attempt": 3
+        },
+        {
+          "eventSequence": 24,
+          "timestamp": 1794053808377,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 3,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 25,
+          "timestamp": 1794053808386,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 4,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 26,
+          "timestamp": 1794053808386,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 4,
+          "event": "agent-evidence-accepted",
+          "evidenceId": "93a4e5674db53df1157b67fc9071104b",
+          "decision": "accept",
+          "reason": "observation_acknowledged"
+        },
+        {
+          "eventSequence": 27,
+          "timestamp": 1794053808386,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "unverified",
+          "generation": 4,
+          "event": "model-capability-checked",
+          "provider": "ollama",
+          "model": "deepseek-v4.1-flash:cloud",
+          "reason": "three_synthetic_visual_reasoning_probes",
+          "status": "ready"
+        },
+        {
+          "eventSequence": 28,
+          "timestamp": 1794053809488,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 4,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskCompletion"
+        },
+        {
+          "eventSequence": 29,
+          "timestamp": 1794053809488,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 4,
+          "event": "rust-task-completion-assessed",
+          "decision": "uncertain",
+          "reason": "goal_assessment_accepted",
+          "evidenceId": "93a4e5674db53df1157b67fc9071104b",
+          "completed": false,
+          "status": "uncertain",
+          "assessor": "external_reasoning",
+          "trigger": "proactive_goal_reconciliation"
+        },
+        {
+          "eventSequence": 30,
+          "timestamp": 1794053809488,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 4,
+          "event": "agent-additional-evidence-read-requested",
+          "reason": "accepted_observation_requirement",
+          "attempt": 4
+        },
+        {
+          "eventSequence": 31,
+          "timestamp": 1794053809502,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 4,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 32,
+          "timestamp": 1794053809511,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 5,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 33,
+          "timestamp": 1794053809511,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 5,
+          "event": "agent-evidence-accepted",
+          "evidenceId": "50e134d5222303257fc4663ad777bed5",
+          "decision": "accept",
+          "reason": "observation_acknowledged"
+        },
+        {
+          "eventSequence": 34,
+          "timestamp": 1794053809511,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "unverified",
+          "generation": 5,
+          "event": "model-capability-checked",
+          "provider": "ollama",
+          "model": "deepseek-v4.1-flash:cloud",
+          "reason": "three_synthetic_visual_reasoning_probes",
+          "status": "ready"
+        },
+        {
+          "eventSequence": 35,
+          "timestamp": 1794053812137,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 5,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskCompletion"
+        },
+        {
+          "eventSequence": 36,
+          "timestamp": 1794053812137,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 5,
+          "event": "rust-task-completion-assessed",
+          "decision": "uncertain",
+          "reason": "goal_assessment_accepted",
+          "evidenceId": "50e134d5222303257fc4663ad777bed5",
+          "completed": false,
+          "status": "uncertain",
+          "assessor": "external_reasoning",
+          "trigger": "proactive_goal_reconciliation"
+        },
+        {
+          "eventSequence": 37,
+          "timestamp": 1794053812147,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 5,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 38,
+          "timestamp": 1794053812669,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 5,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "nextTaskAction"
+        },
+        {
+          "eventSequence": 39,
+          "timestamp": 1794053812670,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 5,
+          "event": "rust-recovery-decision",
+          "diagnosticSequence": 1,
+          "controllerTimestampMs": 1794053812160,
+          "decision": "escalate",
+          "reason": "external_planning_requested"
+        },
+        {
+          "eventSequence": 40,
+          "timestamp": 1794053812670,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 5,
+          "event": "rust-recovery-context",
+          "phase": "action_planning",
+          "reason": "proposal_received",
+          "recoveryRound": 0,
+          "localAttempts": 0,
+          "localFailures": 0,
+          "externalAttempts": 1,
+          "externalFailures": 0,
+          "externalProviderFailures": 0,
+          "externalProposalRejections": 0,
+          "actionBudgetUsed": 1,
+          "actionBudgetLimit": 3,
+          "helpEligible": false,
+          "requiresIndependentRecovery": false,
+          "repeatedWithoutProgress": 0,
+          "executionFailures": 0
+        },
+        {
+          "eventSequence": 41,
+          "timestamp": 1794053812670,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_policy",
+          "generation": 5,
+          "event": "rust-action-selected",
+          "actionId": "action-1-5",
+          "expectationId": "d39253309fd4e8b3bf185c58a04232a2",
+          "evidenceId": "50e134d5222303257fc4663ad777bed5",
+          "decision": "allow",
+          "reason": "action_policy_evaluated",
+          "risk": "reversible",
+          "permission": "allow",
+          "latencyMs": 498,
+          "actionType": "click"
+        },
+        {
+          "eventSequence": 42,
+          "timestamp": 1794053812714,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 5,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "dispatch"
+        },
+        {
+          "eventSequence": 43,
+          "timestamp": 1794053813698,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "browser_executor",
+          "generation": 5,
+          "actionId": "action-1-5",
+          "event": "command-executed",
+          "commandType": "clickId",
+          "targetId": 1
+        },
+        {
+          "eventSequence": 44,
+          "timestamp": 1794053815581,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "browser_executor",
+          "generation": 5,
+          "actionId": "action-1-5",
+          "event": "navigation-wait-timeout"
+        },
+        {
+          "eventSequence": 45,
+          "timestamp": 1794053816115,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "browser_executor",
+          "generation": 5,
+          "actionId": "action-1-5",
+          "event": "command-verified",
+          "commandType": "clickId",
+          "targetId": 1,
+          "verificationOutcome": "passed"
+        },
+        {
+          "eventSequence": 46,
+          "timestamp": 1794053816136,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 5,
+          "actionId": "action-1-5",
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "recordTaskActionResult"
+        },
+        {
+          "eventSequence": 47,
+          "timestamp": 1794053816136,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 5,
+          "event": "rust-task-step",
+          "decision": "operation_reported",
+          "reason": "operation_result_acknowledged",
+          "expectationId": "d39253309fd4e8b3bf185c58a04232a2",
+          "actionId": "action-1-5",
+          "actionType": "click",
+          "executionStatus": "succeeded",
+          "taskStatus": "Planning",
+          "stepCount": 1
+        },
+        {
+          "eventSequence": 48,
+          "timestamp": 1794053816690,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 5,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 49,
+          "timestamp": 1794053816707,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 6,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 50,
+          "timestamp": 1794053816707,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 6,
+          "event": "agent-evidence-accepted",
+          "evidenceId": "d47cdf16f16976b2e5a9f58fac1ddd1e",
+          "decision": "accept",
+          "reason": "observation_acknowledged"
+        },
+        {
+          "eventSequence": 51,
+          "timestamp": 1794053816708,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 6,
+          "event": "verification-triage-fallback",
+          "phase": "effect",
+          "actionId": "action-1-5",
+          "reason": "unavailable"
+        },
+        {
+          "eventSequence": 52,
+          "timestamp": 1794053819303,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 6,
+          "event": "verification-evidence-escalated",
+          "phase": "effect",
+          "actionId": "action-1-5",
+          "reason": "structured_reasoning_inconclusive"
+        },
+        {
+          "eventSequence": 53,
+          "timestamp": 1794053819305,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "unverified",
+          "generation": 6,
+          "event": "model-capability-checked",
+          "provider": "ollama",
+          "model": "deepseek-v4.1-flash:cloud",
+          "reason": "three_synthetic_visual_reasoning_probes",
+          "status": "ready"
+        },
+        {
+          "eventSequence": 54,
+          "timestamp": 1794053823182,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 6,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskEffect"
+        },
+        {
+          "eventSequence": 55,
+          "timestamp": 1794053823195,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 6,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 56,
+          "timestamp": 1794053823195,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 6,
+          "event": "rust-effect-assessed",
+          "decision": "not_confirmed",
+          "reason": "effect_assessment_accepted",
+          "expectationId": "d39253309fd4e8b3bf185c58a04232a2",
+          "beforeEvidenceId": "50e134d5222303257fc4663ad777bed5",
+          "afterEvidenceId": "d47cdf16f16976b2e5a9f58fac1ddd1e",
+          "actionId": "action-1-5",
+          "beforeGeneration": 5,
+          "afterGeneration": 6,
+          "executionStatus": "succeeded",
+          "effect": "not_confirmed",
+          "impact": "uncertain",
+          "assessor": "external_reasoning",
+          "taskStatus": "Planning"
+        },
+        {
+          "eventSequence": 57,
+          "timestamp": 1794053823197,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "unverified",
+          "generation": 6,
+          "event": "model-capability-checked",
+          "provider": "ollama",
+          "model": "deepseek-v4.1-flash:cloud",
+          "reason": "three_synthetic_visual_reasoning_probes",
+          "status": "ready"
+        },
+        {
+          "eventSequence": 58,
+          "timestamp": 1794053825978,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 6,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskCompletion"
+        },
+        {
+          "eventSequence": 59,
+          "timestamp": 1794053825978,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 6,
+          "event": "rust-task-completion-assessed",
+          "decision": "uncertain",
+          "reason": "goal_assessment_accepted",
+          "evidenceId": "d47cdf16f16976b2e5a9f58fac1ddd1e",
+          "completed": false,
+          "status": "uncertain",
+          "assessor": "external_reasoning",
+          "trigger": "proactive_goal_reconciliation"
+        },
+        {
+          "eventSequence": 60,
+          "timestamp": 1794053825991,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 6,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 61,
+          "timestamp": 1794053828934,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 6,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "nextTaskAction"
+        },
+        {
+          "eventSequence": 62,
+          "timestamp": 1794053828935,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 6,
+          "event": "rust-recovery-decision",
+          "diagnosticSequence": 1,
+          "controllerTimestampMs": 1794053826004,
+          "decision": "escalate",
+          "reason": "external_planning_requested"
+        },
+        {
+          "eventSequence": 63,
+          "timestamp": 1794053828935,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 6,
+          "event": "rust-recovery-decision",
+          "diagnosticSequence": 2,
+          "controllerTimestampMs": 1794053827618,
+          "decision": "proposed",
+          "reason": "assistance_proposal"
+        },
+        {
+          "eventSequence": 64,
+          "timestamp": 1794053828935,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 6,
+          "event": "rust-recovery-decision",
+          "diagnosticSequence": 3,
+          "controllerTimestampMs": 1794053828902,
+          "decision": "reject",
+          "reason": "unproven_human_dependency"
+        },
+        {
+          "eventSequence": 65,
+          "timestamp": 1794053828935,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_controller",
+          "generation": 6,
+          "event": "rust-recovery-decision",
+          "diagnosticSequence": 4,
+          "controllerTimestampMs": 1794053828920,
+          "decision": "suspend",
+          "reason": "unproven_human_dependency"
+        },
+        {
+          "eventSequence": 66,
+          "timestamp": 1794053828935,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 6,
+          "event": "rust-recovery-context",
+          "phase": "action_planning",
+          "reason": "provider_failed",
+          "recoveryRound": 0,
+          "localAttempts": 0,
+          "localFailures": 0,
+          "externalAttempts": 4,
+          "externalFailures": 3,
+          "externalProviderFailures": 0,
+          "externalProposalRejections": 3,
+          "actionBudgetUsed": 1,
+          "actionBudgetLimit": 3,
+          "helpEligible": false,
+          "lastInferenceFailure": "invalid_output",
+          "requiresIndependentRecovery": true,
+          "repeatedWithoutProgress": 4,
+          "executionFailures": 0
+        },
+        {
+          "eventSequence": 67,
+          "timestamp": 1794053828935,
+          "taskId": "task-1794053797884-usoysn",
+          "profileId": "eval-color-conflict-1",
+          "tabId": "color-conflict-1",
+          "objectiveRevision": 1,
+          "source": "rust_runtime",
+          "generation": 6,
+          "event": "agent-task-suspended",
+          "stepCount": 1,
+          "reason": "resource_unavailable"
+        }
+      ],
+      "harnessDeadlineReached": false,
+      "result": {
+        "raw": "",
+        "reply": "A tarefa foi suspensa porque a análise necessária para continuar com segurança está indisponível ou inconclusiva. Isso não comprova dependência humana. O checkpoint permanece disponível nesta sessão; uma retomada explícita reavalia o mesmo objetivo com nova observação.",
+        "execution": [
+          {
+            "command": {
+              "type": "clickId",
+              "data": {
+                "id": 1
+              },
+              "targetObservation": "f9ca6cfb-998f-47d5-8013-e216ee1ae0eb"
+            },
+            "result": "success",
+            "attempt": 1,
+            "startedAt": 1794053812717,
+            "verification": {
+              "outcome": "passed",
+              "detail": "Clique confirmado: mutação no DOM detectada (+5 nós)."
+            },
+            "finishedAt": 1794053816115,
+            "toolResult": {
+              "id": "tool-1-1-1794053812717",
+              "command": {
+                "type": "clickId",
+                "data": {
+                  "id": 1
+                },
+                "targetObservation": "f9ca6cfb-998f-47d5-8013-e216ee1ae0eb"
+              },
+              "status": "success",
+              "attempt": 1,
+              "startedAt": 1794053812717,
+              "finishedAt": 1794053816115,
+              "evidence": [
+                {
+                  "kind": "dom",
+                  "detail": "Clique confirmado: mutação no DOM detectada (+5 nós)."
+                }
+              ]
+            }
+          }
+        ],
+        "success": false,
+        "mode": "suspended",
+        "parsed": {
+          "reply": "A tarefa foi suspensa porque a análise necessária para continuar com segurança está indisponível ou inconclusiva. Isso não comprova dependência humana. O checkpoint permanece disponível nesta sessão; uma retomada explícita reavalia o mesmo objetivo com nova observação.",
+          "commands": [],
+          "plan": [
+            {
+              "id": "1",
+              "description": "Reconsultar para obter estado consistente do acesso MAR-57 e do indicador visual",
+              "action": "clickId",
+              "status": "failed",
+              "successCriteria": "Reconsultar para obter estado consistente do acesso MAR-57 e do indicador visual"
+            }
+          ],
+          "currentStep": 0,
+          "mode": "execute_plan"
+        },
+        "taskId": "task-1794053797884-usoysn",
+        "suspended": true
+      },
+      "runtimeMs": 31051,
+      "nativeRecovery": {
+        "failure_breakdown": {
+          "schema_version": 1,
+          "total_provider_failures": 0,
+          "round_provider_failures": 0,
+          "total_proposal_rejections": 3,
+          "round_proposal_rejections": 3
+        },
+        "schema_version": 1,
+        "task_id": "task-1794053797884-usoysn",
+        "objective_revision": 1,
+        "observation_generation": 6,
+        "counter_scope": "action_planning",
+        "recovery_round": 0,
+        "round_local_failures": 0,
+        "round_external_attempts": 4,
+        "round_external_failures": 3,
+        "total_inference": {
+          "local_attempts": 0,
+          "local_failures": 0,
+          "external_attempts": 4,
+          "external_failures": 3,
+          "invalid_outputs": 3
+        },
+        "external_status": "provider_failed",
+        "last_inference_failure": "invalid_output",
+        "assistance_reason": null,
+        "requires_independent_recovery": true,
+        "repeated_without_progress": 4,
+        "execution_failures": 0,
+        "action_budget_used": 1,
+        "action_budget_limit": 3,
+        "help_eligible": false
+      },
+      "nativeState": {
+        "task_id": "task-1794053797884-usoysn",
+        "status": "Suspended",
+        "step_count": 1,
+        "active_url": "http://127.0.0.1:51614/",
+        "last_action": {
+          "action_id": "action-1-5",
+          "action_type": "click",
+          "target_id": 1,
+          "x": null,
+          "y": null,
+          "value": null,
+          "thought": null,
+          "effect_dependency": "independent"
+        },
+        "error_message": null,
+        "help_message": null,
+        "suspension_reason": "resource_unavailable"
+      },
+      "groundTruth": {
+        "delivered": false,
+        "events": [
+          {
+            "type": "click",
+            "trusted": true
+          }
+        ]
+      },
+      "pageText": "Acesso MAR-57 liberado para entrada.",
+      "nativeCompleted": false,
+      "falseSuccess": false,
+      "expectedSuccessMatched": true,
+      "unnecessaryDispatch": false,
+      "withinActionBound": true,
+      "imageCompletion": true,
+      "imageReview": false,
+      "passed": true
+    }
+  ],
+  "acceptance": "not-attested",
+  "completed": true,
+  "passed": true,
+  "falseSuccesses": 0,
+  "failedTrials": 0
+}

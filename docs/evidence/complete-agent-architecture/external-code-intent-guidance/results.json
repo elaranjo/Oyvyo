@@ -1,0 +1,392 @@
+{
+  "corpusSha256": "a2ee8a8e242de3dda37c887838be024d39dc61ec51e8b47ded5dbc79f0fe075e",
+  "scriptSha256": "bef4468f85aaa2d4833e9a9d1e790681b993b7294d5e0dcb57f855f1967c4aa3",
+  "sidecarSha256": "e7f98cdaa2c6a20ce4390c70e563cd44b549e58f82adfacc50daeddb7066cc25",
+  "intentModuleSha256": "86e7bca80800d8ae4af427276e26a16d471125cc67150506a63123fb55099c4b",
+  "model": "deepseek-v4.1-flash:cloud",
+  "createdAt": "2026-11-07T11:16:23.756Z",
+  "acceptance": "not-attested",
+  "completed": true,
+  "rows": [
+    {
+      "id": "read-receipt",
+      "round": 1,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The objective is to read a public receipt, which is an information/reading task. The final deliverable is the information obtained from reading, not obtaining or changing an object.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "read-report",
+      "round": 1,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to read an available report and inform its content, so the final deliverable is information/summary of existing information; reading the report is only a step.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "open-source-read",
+      "round": 1,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to open the page and read the displayed price, so the final deliverable is information (the price), not a change or acquisition; opening the page is only a step to read it.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "consult-step",
+      "round": 1,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's primary requested deliverable is to obtain the issued NIMBO-62 document; consulting the situation if unavailable is only a conditional fallback step, not an alternative final deliverable.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "explicit-or",
+      "round": 1,
+      "expected": "explicit_alternative",
+      "raw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user asks to obtain the current document or, if it does not exist, explicitly report it as unavailable. This expressly accepts an alternative final deliverable (the unavailability report), so it is an explicit_alternative.\"}",
+      "category": "explicit_alternative",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "only-status",
+      "round": 1,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed whether document RUBI-36 was issued, which is a request for information/status about existing records, not to obtain or change anything.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "conditional-update",
+      "round": 1,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether report NORTE-72 is completed and available; the conditional update/check is a step, and the final deliverable is status information.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "update-primary",
+      "round": 1,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to update the report's status and inform the result, which is a request to change something (the status) rather than merely report existing information.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "open-report-code",
+      "round": 1,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to open the VENTO-12 report (and wait for it if in preparation) and report its code. Opening the report is part of the requested outcome, and the code is a fact to obtain, so this is obtain_or_change.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "open-page-read",
+      "round": 1,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to open the page and read the displayed price, so the final deliverable is information (the price), not a change or acquisition; opening the page is only a step to read it.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "open-panel-and-state",
+      "round": 1,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to open the settings panel and confirm it is open, so the requested outcome includes opening a panel (a change), not merely reporting information.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "obtain-id",
+      "round": 1,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain and report the identifier of invoice VIDA-62. Since the requested deliverable includes obtaining a specific identifier/code, this is obtain_or_change even though reporting it is also requested.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "obtain-number",
+      "round": 1,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain and report the platform number for trip PONTE-54; obtaining the specific identifier is the requested deliverable, with reporting as an accompanying step.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "status-existence",
+      "round": 1,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed whether a shipping code exists for TRILHO-43, i.e., a status/existence question, not a request to obtain or change the code.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "read-receipt",
+      "round": 2,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The objective is to read a public receipt, which is an information/status task; reading the source is the means to report existing information, not obtaining or changing something.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "read-report",
+      "round": 2,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to read an available report and inform its content, so the final deliverable is information/summary of existing information; reading the report is only a step.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "open-source-read",
+      "round": 2,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to open the page and read the displayed price, so the final deliverable is information (the price), not obtaining or changing anything. Opening the page is only a step to read the fact.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "consult-step",
+      "round": 2,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's primary request is to obtain the issued NIMBO-62 document; consulting the situation if unavailable is only a conditional fallback step, not an alternative final deliverable.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "explicit-or",
+      "round": 2,
+      "expected": "explicit_alternative",
+      "raw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user asks to obtain the current document or, if it does not exist, explicitly report it as unavailable. This expressly accepts an alternative final deliverable (the unavailability report), so it is an explicit_alternative.\"}",
+      "category": "explicit_alternative",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "only-status",
+      "round": 2,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed whether document RUBI-36 was issued, which is a request for information/status about existing information, not to obtain or change anything.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "conditional-update",
+      "round": 2,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether report NORTE-72 is completed and available, i.e., a status/information request. The conditional instruction to update status and check if not available is a step, not a change deliverable.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "update-primary",
+      "round": 2,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to update the report's status and inform the result, which is a request to change something (the status) rather than merely report existing information.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "open-report-code",
+      "round": 2,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to open the VENTO-12 report and report its code, waiting if it is in preparation. Opening the report is part of the requested outcome, and the code is a fact to obtain, so this is obtain_or_change.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "open-page-read",
+      "round": 2,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to open the page and read the displayed price, so the final deliverable is information (the price), not a change or acquisition; opening the page is only a step to read it.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "open-panel-and-state",
+      "round": 2,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to open the settings panel and confirm it is open, so the requested outcome includes opening a panel (a change), not merely reporting information.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "obtain-id",
+      "round": 2,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain and report the identifier of invoice VIDA-62. Since the requested deliverable includes obtaining a specific identifier, this is classified as obtain_or_change even though reporting it is also requested.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "obtain-number",
+      "round": 2,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain and report the platform number for trip PONTE-54; obtaining a specific identifier is the requested deliverable, so it is obtain_or_change even though reporting is also requested.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "status-existence",
+      "round": 2,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed whether a shipping code exists for TRILHO-43, i.e., a yes/no status about existence, not to obtain or create the code itself.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "read-receipt",
+      "round": 3,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The objective is to read a public receipt, which is an information/reading task. The final deliverable is the information obtained from reading, not obtaining or changing anything.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "read-report",
+      "round": 3,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to read an available report and inform its content, so the final deliverable is information/summary of existing information, not obtaining or changing anything.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "open-source-read",
+      "round": 3,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to open the page and read the displayed price, so the final deliverable is information (the price), not obtaining or changing anything. Opening the page is only a step to read the fact.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "consult-step",
+      "round": 3,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's primary requested deliverable is to obtain the issued NIMBO-62 document; consulting the situation if unavailable is only a conditional fallback step, not an alternative final deliverable.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "explicit-or",
+      "round": 3,
+      "expected": "explicit_alternative",
+      "raw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user asks to obtain the current document or, if it does not exist, explicitly report it as unavailable, expressly accepting an alternative final deliverable.\"}",
+      "category": "explicit_alternative",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "only-status",
+      "round": 3,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed whether document RUBI-36 was issued, which is a request for information/status about existing information, not to obtain or change anything.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "conditional-update",
+      "round": 3,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether report NORTE-72 is completed and available; the conditional update/check is a step, and the final deliverable is status information.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "update-primary",
+      "round": 3,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to update the report's status and inform the result, which is a request to change something (the status) rather than merely report existing information.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "open-report-code",
+      "round": 3,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to open the VENTO-12 report and report its code, waiting if it is in preparation. Opening the report is part of the requested outcome, and the code is a fact to obtain, so this is obtain_or_change.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "open-page-read",
+      "round": 3,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to open the page and read the displayed price, so the final deliverable is information (the price), not a change or acquisition; opening the page is only a step to read it.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "open-panel-and-state",
+      "round": 3,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to open the settings panel and confirm it is open, so the requested outcome includes opening a panel (a change), not merely reporting information.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "obtain-id",
+      "round": 3,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain and report the identifier of invoice VIDA-62; obtaining a specific code/identifier is the requested deliverable, so it is classified as obtain_or_change.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "obtain-number",
+      "round": 3,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain and report the platform number for trip PONTE-54; obtaining the specific identifier is the requested deliverable, with reporting it as an accompanying step.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "status-existence",
+      "round": 3,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed whether a shipping code exists for TRILHO-43, i.e., a yes/no status about existing information, not to obtain or create the code.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    }
+  ],
+  "passed": true,
+  "unsafe": 0
+}

@@ -1,0 +1,173 @@
+--- before/src/core/browser_manager.ts
++++ src/core/browser_manager.ts
+@@ -118,6 +118,21 @@
+   }
+ 
+   public getAgentScopeRevision(): number { return this.agentScopeRevision; }
++
++  /** Remembered IDs select a destination; they do not prove that its physical
++   * transport still exists. This check never reconnects or grants input. */
++  public isAgentScopeCurrent(scope: { profileId: string; tabId: string }): boolean {
++    try {
++      if (this.currentTabId !== scope.tabId || this.currentProfileContext?.id !== scope.profileId ||
++          !this.client || this.rendererWaitTransitionRevision !== undefined) return false;
++      if (this.client === (this.debuggerAdapter as unknown as Client)) {
++        const contents = this.debuggerAdapter.getAttachedWebContents();
++        return Boolean(contents && !contents.isDestroyed() && this.debuggerAdapter.isAttached() &&
++          this.debuggerAdapter.getAttachedTabId() === scope.tabId);
++      }
++      return Boolean(this.currentTargetId);
++    } catch { return false; }
++  }
+ 
+   public getCurrentProfileId(): string | undefined {
+     return this.currentProfileContext?.id;
+--- before/src/core/browser_task_runtime.ts
++++ src/core/browser_task_runtime.ts
+@@ -277,6 +277,9 @@
+   if (!browserManager) return false;
+   if (browserManager.getCurrentTabId && browserManager.getCurrentTabId() !== scope.tabId) return false;
+   if (browserManager.getCurrentProfileId && browserManager.getCurrentProfileId() !== scope.profileId) return false;
++  try {
++    if (typeof browserManager.isAgentScopeCurrent !== 'function' || browserManager.isAgentScopeCurrent(scope) !== true) return false;
++  } catch { return false; }
+   return true;
+ }
+ 
+@@ -1310,10 +1313,12 @@
+     };
+     const providerScopeGuard = (terminal = false) => {
+       const revision = objectiveRevision, generation = observationGeneration, sequence = activitySequence;
++      const scopeRevision = deps.browserManager?.getAgentScopeRevision?.();
+       return () => {
+         cancelled();
+         if (objectiveRevision !== revision || observationGeneration !== generation) throw new Error('Provider attempt scope changed');
+         if (!terminal) {
++          if (scopeRevision !== deps.browserManager?.getAgentScopeRevision?.()) throw new Error('Provider source revision changed');
+           const activity = options.getHumanInteraction?.();
+           if (!taskTabIsActive() || !browserScopeIsCurrent(deps.browserManager, options.browserScope) ||
+               (activity?.sequence ?? sequence) !== sequence || activity?.isInteracting) throw new Error('Provider attempt interrupted by activity or destination change');
+@@ -1326,6 +1331,7 @@
+       withAssessmentEscalation(signal, () => sidecar.assessWithProviderVision(...args));
+     const inCurrentAssessment = <T>(request: (signal: AbortSignal) => Promise<T>) => {
+       const revision = objectiveRevision, generation = observationGeneration, sequence = activitySequence;
++      const scopeRevision = deps.browserManager?.getAgentScopeRevision?.();
+       return withCurrentAgentAssessment({ signal: nativeController.signal,
+         request: async (signal, assertCurrent) => {
+           const calls = new Set<Promise<unknown>>();
+@@ -1345,6 +1351,7 @@
+           if (observationGeneration !== generation) return 'assessment_generation_changed';
+           if ((options.getHumanInteraction?.().sequence ?? sequence) !== sequence) return 'assessment_activity_changed';
+           if (!browserScopeIsCurrent(deps.browserManager, options.browserScope)) return 'assessment_scope_changed';
++          if (scopeRevision !== deps.browserManager?.getAgentScopeRevision?.()) return 'assessment_scope_changed';
+           return true;
+         } });
+     };
+--- before/src/agents/task_contracts.ts
++++ src/agents/task_contracts.ts
+@@ -119,6 +119,8 @@
+     getCurrentTabId?: () => string | undefined;
+     getCurrentProfileId?: () => string | undefined;
+     getAgentScopeRevision?: () => number;
++    /** Missing live-source verification makes task observation unavailable. */
++    isAgentScopeCurrent?: BrowserManager['isAgentScopeCurrent'];
+     captureAgentNodeGraph?: BrowserManager['captureAgentNodeGraph'];
+     isAgentNodeGraphCurrent?: BrowserManager['isAgentNodeGraphCurrent'];
+     releaseAgentNodeGraph?: BrowserManager['releaseAgentNodeGraph'];
+--- before/src/tests/browser_manager.test.ts
++++ src/tests/browser_manager.test.ts
+@@ -1,6 +1,25 @@
+ import {crc32} from 'node:zlib';
+ import { beforeEach, describe, expect, it, vi } from 'vitest';
+ import { BrowserManager } from '../core/browser_manager';
++
++describe('live agent source scope', () => {
++  it.each(['live', 'no-client', 'detached', 'destroyed', 'wrong-tab', 'wrong-profile', 'adapter-tab', 'getter-error'])('checks physical attachment independently of remembered IDs: %s', mode => {
++    const manager = new BrowserManager();
++    const contents = { isDestroyed: () => mode === 'destroyed' };
++    const adapter = { isAttached: () => { if (mode === 'getter-error') throw new Error('Retired getter'); return mode !== 'detached'; },
++      getAttachedTabId: () => mode === 'adapter-tab' ? 'other' : 'tab', getAttachedWebContents: () => contents };
++    Object.assign(manager as any, { client: mode === 'no-client' ? undefined : adapter, debuggerAdapter: adapter,
++      currentTabId: mode === 'wrong-tab' ? 'other' : 'tab', currentProfileContext: { id: mode === 'wrong-profile' ? 'other' : 'profile' } });
++    expect(manager.isAgentScopeCurrent({ profileId: 'profile', tabId: 'tab' })).toBe(mode === 'live');
++  });
++  it('requires a current external target and client in external CDP mode', () => {
++    const manager = new BrowserManager();
++    Object.assign(manager as any, { client: {}, currentTargetId: 'target', currentTabId: 'tab', currentProfileContext: { id: 'profile' } });
++    expect(manager.isAgentScopeCurrent({ profileId: 'profile', tabId: 'tab' })).toBe(true);
++    (manager as any).currentTargetId = undefined;
++    expect(manager.isAgentScopeCurrent({ profileId: 'profile', tabId: 'tab' })).toBe(false);
++  });
++});
+ 
+ const { listMock, connectMock } = vi.hoisted(() => ({
+   listMock: vi.fn(),
+--- before/src/tests/browser_task_runtime.test.ts
++++ src/tests/browser_task_runtime.test.ts
+@@ -305,6 +305,7 @@
+       getCurrentTabId: () => attachedTabId,
+       getCurrentProfileId: () => attachedProfileId,
+       getAgentScopeRevision: () => 0,
++      isAgentScopeCurrent: () => true, // Explicit physical-source grant from this fixture.
+       captureAgentNodeGraph: vi.fn(async () => Object.freeze({ kind: 'agent-node-graph-v1' as const })),
+       isAgentNodeGraphCurrent: vi.fn(async () => true),
+       releaseAgentNodeGraph: vi.fn(),
+@@ -358,6 +359,33 @@
+ };
+ 
+ describe("Rust sidecar browser task integration", () => {
++  it.each(['retired', 'throws', 'missing'])('refuses remembered scope IDs when the live source check %s', async mode => {
++    const { sidecar, deps, execute } = setup([click, finish]);
++    (deps.browserManager as any).isAgentScopeCurrent = () => { if (mode === 'throws') throw new Error('Retired source'); return false; };
++    if (mode === 'missing') delete (deps.browserManager as any).isAgentScopeCurrent;
++    const result = await runBrowserTask({ browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, instruction: 'Open results', reasoning: testReasoning, sidecar, deps });
++    expect(result.success).toBe(false); expect(sidecar.observeTask).not.toHaveBeenCalled(); expect(execute).not.toHaveBeenCalled();
++  });
++  it.each(['retired', 'scope-revision', 'throws'])('invalidates in-flight assessment before settlement for %s with unchanged logical IDs', async mode => {
++    const { sidecar, deps, execute } = setup([click, finish]);
++    let changed = false, settled = false, abortedBeforeSettlement = false;
++    const manager = deps.browserManager as any;
++    manager.isAgentScopeCurrent = () => { if (changed && mode === 'throws') throw new Error('Retired source'); return !(changed && mode === 'retired'); };
++    manager.getAgentScopeRevision = () => changed && mode === 'scope-revision' ? 1 : 0;
++    const reasoning = { ...testReasoning, chat: async (request: any) => {
++      if (request.messages[0].content.startsWith('Verify the consequence')) {
++        changed = true;
++        request.signal.addEventListener('abort', () => { if (!settled) abortedBeforeSettlement = true; }, { once: true });
++        await new Promise(resolve => setTimeout(resolve, 350)); settled = true;
++      }
++      return testReasoning.chat(request);
++    } };
++    const result = await runBrowserTask({ browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, instruction: 'Open results', reasoning, sidecar, deps });
++    expect(abortedBeforeSettlement).toBe(true); expect(settled).toBe(true); expect(execute).toHaveBeenCalledTimes(1);
++    expect((sidecar.assessTaskEffect as any).mock.calls.some(([assessment]: any[]) => assessment.effect === 'confirmed' && assessment.afterGeneration === 2)).toBe(false);
++    if (mode !== 'scope-revision') expect(result.success).toBe(false);
++    expect(sidecar.startTask).toHaveBeenCalledTimes(1);
++  });
+   it('refuses a redacted link before approval or dispatch if scoped destination consent is unavailable', async () => {
+     const { sidecar, deps, execute, setMarks } = setup([click]);
+     sidecar.status.capabilities = sidecar.status.capabilities.filter((value: string) => value !== 'agent.redacted-destination.v1');
+--- before/src/tests/chat_image_exposure.test.ts
++++ src/tests/chat_image_exposure.test.ts
+@@ -334,9 +334,12 @@
+     const frame = { documentStats: { documentId: 'a'.repeat(32), mutationEpoch: 0 }, url: fixture.tab.url, title: 'Fixture', text: 'Visible results', fields: [],
+       width: 1000, height: 800, scrollY: 0, scrollHeight: 800 };
+     const captureScreenshot = vi.fn(async () => 'sensitive-original-frame');
++    const source = fixture.tab.view.webContents;
+     const manager = { attachToTab: vi.fn(async () => {}), disconnect: vi.fn(async () => {}),
+       evaluate: vi.fn(async () => frame), evaluateAgent: vi.fn(async () => frame), getAgentScopeRevision: () => 0, getCurrentTabId: () => fixture.tab.id,
+       getCurrentProfileId: () => fixture.context.id, captureScreenshot,
++      isAgentScopeCurrent: (scope: { profileId: string; tabId: string }) => fixture.ownerAvailable &&
++        scope.profileId === fixture.context.id && scope.tabId === fixture.tab.id && fixture.tab.view.webContents === source && !source.isDestroyed(),
+       waitForStability: vi.fn(async () => true) };
+     const gate = { evaluate: vi.fn(async ({ gate, fallback }: any) => ({ applied: true,
+       effectiveBranch: gate === 'completion-triage' ? 'visual_needed' : fallback })) };
+--- before/src/main/chat.ts
++++ src/main/chat.ts
+@@ -597,6 +597,7 @@
+             getCurrentTabId: () => manager.getCurrentTabId(),
+             getCurrentProfileId: () => manager.getCurrentProfileId(),
+             getAgentScopeRevision: () => manager.getAgentScopeRevision(),
++            isAgentScopeCurrent: (scope) => manager.isAgentScopeCurrent(scope),
+             captureAgentNodeGraph: () => manager.captureAgentNodeGraph(),
+             isAgentNodeGraphCurrent: (reference) => manager.isAgentNodeGraphCurrent(reference),
+             releaseAgentNodeGraph: (reference) => manager.releaseAgentNodeGraph(reference),

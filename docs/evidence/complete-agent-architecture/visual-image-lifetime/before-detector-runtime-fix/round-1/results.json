@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "acceptance": "not-attested",
+  "platform": "darwin",
+  "arch": "arm64",
+  "actualBrowserMain": false,
+  "actualSdkShowui": true,
+  "publicImageOnly": true,
+  "isolatedEnvironment": true,
+  "childExitCode": 1,
+  "childSignal": null,
+  "metadataFixture": {
+    "cancelledBeforeMetadataReply": true,
+    "noLateLoadOrImageRpc": true,
+    "controllersAndCapacityReleased": true
+  },
+  "native": {},
+  "snapshots": [
+    {
+      "name": "caller-owned-positive",
+      "sha256": "e139474d7447becf9734e62c1d0a5d9e0153300c98bdf3ae73bef80992f02c65",
+      "bytes": 5940200,
+      "matchingStrings": 0
+    },
+    {
+      "name": "metadata-held-positive",
+      "sha256": "72e5e15656a89ff4ff0a948ee3782bff234cc4f5626af694c1d7f30a00bdf98c",
+      "bytes": 5962220,
+      "matchingStrings": 0
+    },
+    {
+      "name": "cancelled-before-late-metadata",
+      "sha256": "ac3421d31113ce10e9396704bd4906814277e5352cf748d364987fa53965cfb1",
+      "bytes": 5990382,
+      "matchingStrings": 0
+    },
+    {
+      "name": "metadata-retired",
+      "sha256": "8e138b0df23f210e00702e7f4c8bc849dcb1dd93f7c8e2be7de86f9a31687da6",
+      "bytes": 6008706,
+      "matchingStrings": 0
+    }
+  ],
+  "passed": false,
+  "error": "Error: bundled llama.cpp executable is not configured\n    at RustSidecarClient.loadModel (/Users/ernanelaranjo/Projects/Aether-Browser/dist/core/rust_sidecar_client.js:2226:19)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async EmbeddedModels.ensureVisionReady (/Users/ernanelaranjo/Projects/Aether-Browser/dist/ai/embedded_models.js:386:9)\n    at async EmbeddedModels.analyzeImage (/Users/ernanelaranjo/Projects/Aether-Browser/dist/ai/embedded_models.js:616:13)\n    at async bound (/Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/verify_visual_image_lifetime.cjs:16:52)\n    at async child (/Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/verify_visual_image_lifetime.cjs:23:179)",
+  "remainingWorkerPids": [],
+  "frozen": {
+    "producerSha256": "e28be3dac665e5fcd9ff689d7267054624d8d911a8d448a5d195ebd139c38327",
+    "sdkSha256": "017548f7af8d5f7dffb208e85405391ede46f2aa65fa9246c0ae2b7b97a0ab02",
+    "embeddedSha256": "ed3b3af26180913045615340d4274bb367556b275a698d53e326678acc805ef9",
+    "nativeSha256": "3c0c2fde3ecf2a599744a7cc1cf3c70b0ab7e0844c47caccdb0fbd006f46c376",
+    "publicPngSha256": "bc97a777481ac8f22e1d7b4174d73767f4fa3904367cb5741c31c7fd3542ba0d"
+  },
+  "frozenUnchanged": true,
+  "rawHeapsRetained": false,
+  "temporaryRootRemoved": true
+}

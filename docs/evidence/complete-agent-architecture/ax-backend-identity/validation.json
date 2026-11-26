@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T12:41:13.007455+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "task": "3.4",
+  "taskStatus": "partial",
+  "sourceSha256": {
+    "src/core/agent_world.ts": "8edcd7c3d69db19fe4cf93a9c1a9e171e5381b33a3d4ab1bf0b5e2bf7151cc9f",
+    "src/core/browser_manager.ts": "3ba698abfab690742aa49708198d514c6ee6595810f5214c4465a4372a3f100b",
+    "src/ai/accessibility_tree.ts": "8b570bbbde74d1d53ddc672b358f2e5b4fc296fbd00ef1b26177d17bb7a904f4",
+    "src/ai/cdp_input.ts": "83a9ce6fb985ae2655c467695aebd7edfe825a36d5b71f8da9be01cd09696b37",
+    "src/agents/action_agent.ts": "1975ec188e2c4ebb2d12d587c8e9c3251f4a5fdb438ea11028a052c47442153a",
+    "src/tests/browser_manager.test.ts": "9d6c09220c3428abc75bc5c7f2f0eedd508faf65ea55ab2c5f5de5bdee0261fa",
+    "src/tests/accessibility_tree.test.ts": "9a9b9e5617a666438eb84f057f7c75c7b65a36a39f0cbd737baf081efab8cba2",
+    "src/tests/action_agent.test.ts": "66f418d38c9b40471dfd736fef3b8e9d5f3742a2563e6034273a877e546c0ac2",
+    "src/scripts/smoke_agent_world.cjs": "0bc42df575f70d7cc231ffb45e95a2f6ac21815fefba8e09926b7a5da981fc97"
+  },
+  "sidecarSha256": "89fb6fdec5efdfde4f0bb4135cda72241cc13587e9ab3d5c072e36c0cbdbda88",
+  "sameSidecarBinaryAsPriorReport": true,
+  "checks": {
+    "vitest": {
+      "files": 146,
+      "passed": 1094
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "build": "passed",
+    "nativeBackendSmoke": "passed with real BrowserManager/ActionAgent/backend DOM/CDP",
+    "nativeBrowserSmoke": "passed with explicit release sidecar",
+    "openSpecStrict": "passed",
+    "rust": "not-rerun; unchanged Rust sources and sidecar hash"
+  },
+  "localLogs": {
+    "vitest": {
+      "path": "/tmp/agent-ax-identity-full-tests.log",
+      "sha256": "dc123e5877190badc05f0aef4f230168d0b24e8e9662f237b14397734c4c823f"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-ax-identity-typecheck.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-ax-identity-lint.log",
+      "sha256": "1809c1edf2b870760a6db2f9e68084b2f4670d11d7fc28286bce9d06a7ffb948"
+    },
+    "build": {
+      "path": "/tmp/agent-ax-identity-build.log",
+      "sha256": "e2a850afaf68c4e4a7828038b11cca81b6e4c712aaedf9eeb2a0c5b3a503380b"
+    },
+    "nativeBackendSmoke": {
+      "path": "/tmp/agent-ax-identity-isolation-smoke.log",
+      "sha256": "9913364ffb040789127b1d80fe50eb099edd773a5d601ee3aacae071037adc64"
+    },
+    "nativeBrowserSmoke": {
+      "path": "/tmp/agent-ax-identity-browser-smoke.log",
+      "sha256": "f23872b9ee3ff56aa59f33bc93aebc3640234a5e8f2b8792dac0d14910f99a61"
+    }
+  },
+  "nativeEvidence": {
+    "newCases": [
+      "valid AX backend still clickable",
+      "mouseover creates overlay: no press/fallback click",
+      "mouseover replaces node with clone: no press/fallback click",
+      "readonly AX text target rejected before focus press"
+    ],
+    "regressions": [
+      "exact CSS target and duplicate AX-name rejection",
+      "isolated observation/input/action context and navigation invalidation",
+      "real Qwen/ShowUI and autocomplete/readonly calendar",
+      "destination/privacy/adversarial authority"
+    ],
+    "externalPlanner": "deterministic fixture",
+    "externalAssessor": "deterministic fixture",
+    "clipboard": "not accessed"
+  },
+  "unitEvidence": [
+    "opaque host document reference rejects copied fields",
+    "frame/loader/epoch and connection scope checked",
+    "partial native AX semantics/value and disabled state checked",
+    "backend resolved into explicit isolated context",
+    "DOM object group released on success/failure",
+    "reset during release invalidates positive result",
+    "beforePress rejects after move with no pressed event",
+    "border quad rather than content quad and exact value whitespace"
+  ],
+  "intermediateFinding": "First native validation rejected a padded button because prior extraction used content quad; corrected to native border quad before final passing run.",
+  "fullCandidateAttested": false,
+  "remaining": [
+    "Visual point layout/frame identity",
+    "All low-level dispatcher scope and final validation-to-input race",
+    "Cross-origin/OOPIF and transformed-frame qualification",
+    "Executor operational readers and full data minimization",
+    "Durable recovery, real-provider holdout and all native release gates"
+  ]
+}

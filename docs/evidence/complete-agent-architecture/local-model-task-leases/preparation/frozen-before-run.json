@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T04:20:43.203Z",
+  "acceptance": "not-attested",
+  "scriptSha256": "1dde792770a8bda44dc757723eb8d149824b6aab44aa2dcea979134d9d65a5fe",
+  "candidateSha256": "39c7093767823219f26d50a1f94c5556d9793f64118f69ae340e5da0a26f035a",
+  "sdkSha256": "b04b51a39d038dd0ef4176c371e330be553ba0645f48f38149dc4be49d89b2ee",
+  "embeddedSha256": "c61c0d0d5f417bb31a5892cb6a34e926d18617666d792fc200a8f201f2fde046",
+  "abortHelperSha256": "46e8d91f552b83ebe54ed5585f8ba6789d0366a3a6e0fc7ee347b7d0ad4f3ead",
+  "platform": "darwin",
+  "arch": "arm64",
+  "realNativeStatusAndLoad": true,
+  "instrumentedReplyBarriers": true,
+  "criteria": [
+    "cancel metadata before reply; no later load/image",
+    "close/reopen warmup; old reply cannot reload or clear fresh owner",
+    "dispatched load waits for settlement; no image after abort",
+    "unrelated task remains Planning"
+  ],
+  "noBrowserUiOrSemanticQualityClaim": true,
+  "nativeLoadNotPreempted": true
+}

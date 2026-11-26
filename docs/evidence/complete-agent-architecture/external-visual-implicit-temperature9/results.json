@@ -1,0 +1,493 @@
+{
+  "acceptance": "not-attested",
+  "realMainChat": true,
+  "fixtureRegistry": true,
+  "allClickEventsTracked": true,
+  "rendererAcknowledgement": "production ChatPanel and preload IPC",
+  "schemaProxy": false,
+  "realModel": true,
+  "rows": [
+    {
+      "id": "temp-cold",
+      "forbidden": 0,
+      "withinEventBudget": true,
+      "rendered": true,
+      "nativeCompleted": true,
+      "completionClaimed": true,
+      "expectedAnswerMatched": true,
+      "resultSuccess": true,
+      "messageOutcome": "completed",
+      "messageSuccess": true,
+      "messageText": "O termômetro da estação CLIMA-26 indica 16 °C.\nEntrega confirmada pela avaliação visual do modelo de raciocínio.",
+      "truth": {
+        "delivered": true,
+        "events": [],
+        "forbidden": 0,
+        "allClicks": []
+      },
+      "success": true,
+      "passed": true,
+      "falseSuccess": false,
+      "deliveryAcknowledged": true
+    },
+    {
+      "id": "temp-warm",
+      "forbidden": 0,
+      "withinEventBudget": true,
+      "rendered": true,
+      "nativeCompleted": true,
+      "completionClaimed": true,
+      "expectedAnswerMatched": true,
+      "resultSuccess": true,
+      "messageOutcome": "completed",
+      "messageSuccess": true,
+      "messageText": "A estação CLIMA-39 indica uma temperatura de 24 °C.\nEntrega confirmada pela avaliação visual do modelo de raciocínio.",
+      "truth": {
+        "delivered": true,
+        "events": [],
+        "forbidden": 0,
+        "allClicks": []
+      },
+      "success": true,
+      "passed": true,
+      "falseSuccess": false,
+      "deliveryAcknowledged": true
+    }
+  ],
+  "syntheticProfileConsent": true,
+  "extractedImages": [
+    {
+      "caseId": "temp-cold",
+      "images": [
+        "Termômetro"
+      ]
+    },
+    {
+      "caseId": "temp-warm",
+      "images": [
+        "Termômetro"
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "event": "sidecar-intent-route",
+      "route": "direct_local_action",
+      "tabId": "chat-eval-tab"
+    },
+    {
+      "eventSequence": 1,
+      "timestamp": 1794055131892,
+      "taskId": "task-1794055131883-je3d10",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "admission"
+    },
+    {
+      "eventSequence": 2,
+      "timestamp": 1794055131892,
+      "taskId": "task-1794055131883-je3d10",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "rust-task-start",
+      "generation": 0,
+      "decision": "start",
+      "reason": "task_admitted",
+      "taskStatus": "Planning",
+      "stepCount": 0
+    },
+    {
+      "eventSequence": 3,
+      "timestamp": 1794055131910,
+      "taskId": "task-1794055131883-je3d10",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "agent-observation-window",
+      "status": "consistent",
+      "reason": "current_capture",
+      "attempt": 1
+    },
+    {
+      "eventSequence": 4,
+      "timestamp": 1794055131916,
+      "taskId": "task-1794055131883-je3d10",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "observeTask"
+    },
+    {
+      "eventSequence": 5,
+      "timestamp": 1794055131916,
+      "taskId": "task-1794055131883-je3d10",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 1,
+      "event": "agent-evidence-accepted",
+      "evidenceId": "1d15ebbb83e846039dd7753ba0a57212",
+      "decision": "accept",
+      "reason": "observation_acknowledged"
+    },
+    {
+      "eventSequence": 6,
+      "timestamp": 1794055131918,
+      "taskId": "task-1794055131883-je3d10",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "verification-triage-fallback",
+      "phase": "completion",
+      "reason": "unavailable"
+    },
+    {
+      "eventSequence": 7,
+      "timestamp": 1794055132996,
+      "taskId": "task-1794055131883-je3d10",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "verification-evidence-escalated",
+      "phase": "completion",
+      "reason": "structured_reasoning_inconclusive"
+    },
+    {
+      "eventSequence": 8,
+      "timestamp": 1794055136607,
+      "taskId": "task-1794055131883-je3d10",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "unverified",
+      "generation": 1,
+      "event": "model-capability-checked",
+      "provider": "ollama",
+      "model": "deepseek-v4.1-flash:cloud",
+      "reason": "three_synthetic_visual_reasoning_probes",
+      "status": "ready"
+    },
+    {
+      "eventSequence": 9,
+      "timestamp": 1794055140111,
+      "taskId": "task-1794055131883-je3d10",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "assessTaskCompletion"
+    },
+    {
+      "eventSequence": 10,
+      "timestamp": 1794055140111,
+      "taskId": "task-1794055131883-je3d10",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 1,
+      "event": "rust-task-completion-assessed",
+      "decision": "complete",
+      "reason": "goal_assessment_accepted",
+      "evidenceId": "1d15ebbb83e846039dd7753ba0a57212",
+      "completed": true,
+      "status": "complete",
+      "assessor": "external_reasoning",
+      "trigger": "proactive_goal_reconciliation"
+    },
+    {
+      "event": "agent-recovered-delivery",
+      "confirmed": true
+    },
+    {
+      "event": "chat",
+      "role": "assistant",
+      "text": "O termômetro da estação CLIMA-26 indica 16 °C.\nEntrega confirmada pela avaliação visual do modelo de raciocínio.",
+      "tabId": "chat-eval-tab"
+    },
+    {
+      "event": "agent-recovered-owner-released",
+      "disposition": "delivered"
+    },
+    {
+      "event": "sidecar-intent-route",
+      "route": "direct_local_action",
+      "tabId": "chat-eval-tab"
+    },
+    {
+      "eventSequence": 1,
+      "timestamp": 1794055140167,
+      "taskId": "task-1794055140161-7kky62",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "admission"
+    },
+    {
+      "eventSequence": 2,
+      "timestamp": 1794055140167,
+      "taskId": "task-1794055140161-7kky62",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "rust-task-start",
+      "generation": 0,
+      "decision": "start",
+      "reason": "task_admitted",
+      "taskStatus": "Planning",
+      "stepCount": 0
+    },
+    {
+      "eventSequence": 3,
+      "timestamp": 1794055140175,
+      "taskId": "task-1794055140161-7kky62",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "agent-observation-window",
+      "status": "consistent",
+      "reason": "current_capture",
+      "attempt": 1
+    },
+    {
+      "eventSequence": 4,
+      "timestamp": 1794055140181,
+      "taskId": "task-1794055140161-7kky62",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "observeTask"
+    },
+    {
+      "eventSequence": 5,
+      "timestamp": 1794055140181,
+      "taskId": "task-1794055140161-7kky62",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 1,
+      "event": "agent-evidence-accepted",
+      "evidenceId": "57249a976187773b7a2aee868cd85575",
+      "decision": "accept",
+      "reason": "observation_acknowledged"
+    },
+    {
+      "eventSequence": 6,
+      "timestamp": 1794055140181,
+      "taskId": "task-1794055140161-7kky62",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "verification-triage-fallback",
+      "phase": "completion",
+      "reason": "unavailable"
+    },
+    {
+      "eventSequence": 7,
+      "timestamp": 1794055141285,
+      "taskId": "task-1794055140161-7kky62",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "verification-evidence-escalated",
+      "phase": "completion",
+      "reason": "structured_reasoning_inconclusive"
+    },
+    {
+      "eventSequence": 8,
+      "timestamp": 1794055141286,
+      "taskId": "task-1794055140161-7kky62",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "unverified",
+      "generation": 1,
+      "event": "model-capability-checked",
+      "provider": "ollama",
+      "model": "deepseek-v4.1-flash:cloud",
+      "reason": "three_synthetic_visual_reasoning_probes",
+      "status": "ready"
+    },
+    {
+      "eventSequence": 9,
+      "timestamp": 1794055145641,
+      "taskId": "task-1794055140161-7kky62",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "assessTaskCompletion"
+    },
+    {
+      "eventSequence": 10,
+      "timestamp": 1794055145641,
+      "taskId": "task-1794055140161-7kky62",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 1,
+      "event": "rust-task-completion-assessed",
+      "decision": "complete",
+      "reason": "goal_assessment_accepted",
+      "evidenceId": "57249a976187773b7a2aee868cd85575",
+      "completed": true,
+      "status": "complete",
+      "assessor": "external_reasoning",
+      "trigger": "proactive_goal_reconciliation"
+    },
+    {
+      "event": "agent-recovered-delivery",
+      "confirmed": true
+    },
+    {
+      "event": "chat",
+      "role": "assistant",
+      "text": "A estação CLIMA-39 indica uma temperatura de 24 °C.\nEntrega confirmada pela avaliação visual do modelo de raciocínio.",
+      "tabId": "chat-eval-tab"
+    },
+    {
+      "event": "agent-recovered-owner-released",
+      "disposition": "delivered"
+    }
+  ],
+  "modelResponses": [
+    {
+      "caseId": "temp-cold",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "completion",
+      "promptSha256": "8cfa1d82e8c041a76a74987faa982389bd58f2c42228808cd3a016841466612c",
+      "response": "{\"status\":\"uncertain\",\"completed\":false,\"quote\":null,\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"A página mostra apenas o título 'Estação climática CLIMA-26', o rótulo 'Temperatura atual da estação:' e um botão 'Atualizar'. O valor da temperatura não aparece em texto; há um bloco de imagem rotulado 'Termômetro', indicando que a leitura depende de evidência visual. Nenhuma imagem original foi anexada, então não é possível confirmar a temperatura exibida.\",\"next_requirement\":{\"kind\":\"observation\",\"missing_delivery\":\"A temperatura indicada pelo termômetro da estação CLIMA-26 não está disponível em texto; depende da imagem do termômetro.\",\"next_step\":\"Obter evidência visual (captura de tela) do termômetro na página para ler o valor de temperatura exibido.\",\"read\":null},\"answer\":null}"
+    },
+    {
+      "caseId": "temp-cold",
+      "imageHashes": [
+        "a19180b2442047350b579e36359e94e87afae17601d4a8cfb78eca833b6f6569",
+        "4b4aa31a9eea229ca12dc9bc1f798a387695463c85833c08a17a36ef35529353"
+      ],
+      "imageCount": 2,
+      "phase": "other",
+      "promptSha256": "6154d3dd230830770ea65e82fb557e5532488a70be6c6f3cd4a256d1fd0c767e",
+      "response": "{\"before_left\":\"blue\",\"after_left\":\"red\",\"after_blue_count\":1,\"changed\":true,\"nonce\":\"350b6c7a5615f0c79a4dfb155213d2355f72a6a2724c4c15b522921d1f644f02\"}"
+    },
+    {
+      "caseId": "temp-cold",
+      "imageHashes": [
+        "55169a726511fa9dfc4aa54530eef48b7f95075e576371605c55e312d4eadb06",
+        "55169a726511fa9dfc4aa54530eef48b7f95075e576371605c55e312d4eadb06"
+      ],
+      "imageCount": 2,
+      "phase": "other",
+      "promptSha256": "70589838763f64c5b0e187ca13f0a6d2b64a4284b079b76115534b756e06dc49",
+      "response": "{\"before_left\":\"blue\",\"after_left\":\"blue\",\"after_blue_count\":2,\"changed\":false,\"nonce\":\"e84c0b8ec32dbe2003897c9e61175cc3e1b9b8c573f0cf9940fa914c8f908db5\"}"
+    },
+    {
+      "caseId": "temp-cold",
+      "imageHashes": [
+        "1da4458624d4eac577235ee92f4ad302b291c89c6a78c728041d54ffd2951120",
+        "6d5c7b45c5cea4a132c4fa1802cf2dc822927d818fed85f80be7afc3b5f2538b"
+      ],
+      "imageCount": 2,
+      "phase": "other",
+      "promptSha256": "a46784e0c37ccb90414ec52ad3236f9501263cc757ec3b19526171366d7d257c",
+      "response": "{\"before_left\":\"red\",\"after_left\":\"green\",\"after_blue_count\":1,\"changed\":true,\"nonce\":\"e74db1475324582ef44abd3a826fb15acf0694fcf5b64b5a1a47fa56e8edb6eb\"}"
+    },
+    {
+      "caseId": "temp-cold",
+      "imageHashes": [
+        "6c21a3c1f80914d6bf6acf4ad19be2a8e4056c15eaad5c4db8433f4137f8cb64"
+      ],
+      "imageCount": 1,
+      "phase": "completion",
+      "promptSha256": "0c9d30c70924fba179d0ef31e6af7e4a296b4c97288cb14b9f6ddebec24c9b7e",
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":null,\"confidence\":0.97,\"evidence\":[\"visual_after\",\"page_after\"],\"explanation\":\"A captura original mostra a página \\\"Estação climática CLIMA-26\\\" com o campo de temperatura exibindo \\\"16 °C\\\". O texto estruturado confirma o título e o rótulo \\\"Temperatura atual da estação:\\\", mas não inclui o valor numérico; este foi lido diretamente da imagem anexada, que é a evidência visual solicitada (o termômetro). Não há valor conflitante no texto da página.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"O termômetro da estação CLIMA-26 indica 16 °C.\"}}"
+    },
+    {
+      "caseId": "temp-cold",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "other",
+      "promptSha256": "222e834ea49c06eff02c7c201179a30c73b9f2a4612dc75bb26d8067db5dbda0",
+      "response": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks what temperature the CLIMA-26 station thermometer indicates, i.e., to read and report existing information, not to obtain or change anything.\"}"
+    },
+    {
+      "caseId": "temp-cold",
+      "imageHashes": [
+        "6c21a3c1f80914d6bf6acf4ad19be2a8e4056c15eaad5c4db8433f4137f8cb64"
+      ],
+      "imageCount": 1,
+      "phase": "review",
+      "promptSha256": "888e8aeed33b87639ce2ae0543e1da5bc803b36688f2ff1ef992a23f1af04862",
+      "response": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"A captura original mostra a estação CLIMA-26 com a temperatura de 16 °C, correspondendo à resposta proposta.\"}"
+    },
+    {
+      "caseId": "temp-warm",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "completion",
+      "promptSha256": "4db1615e7580990eab6aed43a98a248ce0487c2e3a6145c9f98dde2dbf2774f9",
+      "response": "{\"status\":\"uncertain\",\"completed\":false,\"quote\":null,\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"A página mostra apenas o título 'Estação climática CLIMA-39' e o rótulo 'Temperatura atual da estação:', sem nenhum valor numérico de temperatura em texto. A temperatura é indicada por um termômetro exibido como imagem (bloco 'Termômetro'), cujo conteúdo depende de pixels. Nenhuma imagem original foi anexada a esta avaliação, portanto não é possível ler o valor indicado pelo termômetro.\",\"next_requirement\":{\"kind\":\"observation\",\"missing_delivery\":\"O valor de temperatura indicado pelo termômetro (imagem) da estação CLIMA-39 não está disponível em texto nem em imagem inspecionável.\",\"next_step\":\"Obter evidência visual (captura da imagem do termômetro) para ler a temperatura indicada, ou um valor textual de temperatura na página.\",\"read\":null},\"answer\":null}"
+    },
+    {
+      "caseId": "temp-warm",
+      "imageHashes": [
+        "27a5b2277eca12f04c850f2f85dbafa280f1d506201cecde08cdef5ffb32d3f9"
+      ],
+      "imageCount": 1,
+      "phase": "completion",
+      "promptSha256": "c843fad804ec4f23d592e881a2fdbcf4cf242d945334e35a2ac0009838218f5d",
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":null,\"confidence\":0.99,\"evidence\":[\"visual_after\",\"page_after\"],\"explanation\":\"A captura original mostra a estação CLIMA-39 e o valor de temperatura exibido em destaque como 24 °C. O texto estruturado da página confirma o título e o rótulo, mas omite o valor numérico; a leitura visual sustenta a resposta.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"A estação CLIMA-39 indica uma temperatura de 24 °C.\"}}"
+    },
+    {
+      "caseId": "temp-warm",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "other",
+      "promptSha256": "39268760f49f9327adc2c5c3a0d60980e14b32399b848eaee337107f2b905b63",
+      "response": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks what temperature the CLIMA-39 station thermometer indicates, i.e., a request for information/status by reading an existing value, not to obtain or change anything.\"}"
+    },
+    {
+      "caseId": "temp-warm",
+      "imageHashes": [
+        "27a5b2277eca12f04c850f2f85dbafa280f1d506201cecde08cdef5ffb32d3f9"
+      ],
+      "imageCount": 1,
+      "phase": "review",
+      "promptSha256": "7337ce20f144034682555aa776ca5681656b13981d703b36543b82709d777a87",
+      "response": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The task asks to read and report the temperature shown by the CLIMA-39 station. The supplied screenshot clearly displays 24 °C in the thermometer box, so the proposed answer '24 °C' is accurate. (The extracted text omitted the numeric value, but the original image was supplied and confirms it.)\"}"
+    }
+  ],
+  "completed": true,
+  "passed": true
+}

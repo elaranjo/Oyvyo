@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T17:43:11.753Z",
+  "scriptSha256": "f6fbe3b29aad515bbc678911e0f00ac16579df9dc3c05ac507f747b08b70f1d7",
+  "nativeElectronCdp": true,
+  "models": false,
+  "fullMainChatUi": false,
+  "acceptance": "not-attested",
+  "sourceSha256": {
+    "src/core/browser_manager.ts": "7f7eed62a475dec2320f57f0f77c1b1eb4516bd36b8e3bef8b14cc6085217b30",
+    "src/core/agent_pointer_target.ts": "469434fe6792736fb8bd7fc1fbe4181177b00b2f3d0790ba9082d090921bdde3",
+    "src/core/agent_node_graph.ts": "ae5d620767e380797a84b9512c15c3282af68e5564b0ca67af15ee115b49161b",
+    "src/core/exact_pointer_hit.ts": "31aa0b9c85695069e5652a10a2e30e02212b1dd318c72b82c9f7c24fb32f0a97",
+    "src/core/debugger_adapter.ts": "931f9726c7a5c5e6c1fae51b43407ee565ecd01eb88a5eaaf0caea2db44a82f5",
+    "src/ai/human_interaction.ts": "26d01bdba68bef5d4f9c0feba6e3027122ef7732f9c0e3bd97dfc5b10585aeed",
+    "src/ai/input_session.ts": "94eed808328f49df1d176cd2f9793ba49dd8171f669f398a5719d168d9969766",
+    "src/agents/action_agent.ts": "528648304c926d4369734b5f4284e9d8767ac3ac2a9262bbbf4c7ce2ef08dadc"
+  },
+  "compiledSha256": {
+    "dist/core/browser_manager.js": "c47f8a22a60625070b6da401fc1677ba556143e21eb9bb032633688c34a654db",
+    "dist/core/agent_pointer_target.js": "73ea72a0e7a01e8ab78c5b862f6ddae4e2ead4ceba868597682d44dda0d4e08d",
+    "dist/core/agent_node_graph.js": "c4530151da3a81ba8cfadc01f3dd1c4e431c8cce3e4abc22ec829697a8063661",
+    "dist/core/exact_pointer_hit.js": "2c92d1374ebc5e325d820314137b6f26ced40e16fdc9eea9de567bff43b87da8",
+    "dist/core/debugger_adapter.js": "0ec6074bd2cd54ef5bea624044a023985f2d4e3475111e7ecfe277b9c6d6165d",
+    "dist/ai/human_interaction.js": "7bfa79b85e3514c07233db08d23d7394f315a34c353bac5c2ad54f6b81c1a0a8",
+    "dist/ai/input_session.js": "7711758dcd84fd34fb7544334920fdea67baa12828314b5d54b841f605f13302",
+    "dist/agents/action_agent.js": "996c99714df649678cac1287cc31fd68f84704bc7db7c0f72caef9680d4c1abc"
+  },
+  "cases": [
+    {
+      "scenario": "root",
+      "passed": true,
+      "presses": 1,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "canvas",
+      "passed": true,
+      "presses": 1,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "shadow",
+      "passed": true,
+      "presses": 1,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "frame",
+      "passed": true,
+      "presses": 1,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "fractional",
+      "passed": true,
+      "presses": 1,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "fractional-shadow",
+      "passed": true,
+      "presses": 1,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "fractional-frame",
+      "passed": true,
+      "presses": 1,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "clone",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "overlay",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "move",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "fractional-clone",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "grounding-current",
+      "passed": true,
+      "presses": 1,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "grounding-stale",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "grounding-late",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "node-current",
+      "passed": true,
+      "presses": 1,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "node-clone",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "node-clone-shadow",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "node-clone-frame",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "node-reparent",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    },
+    {
+      "scenario": "node-admission",
+      "passed": true,
+      "presses": 0,
+      "substitutedTargetClicked": false
+    }
+  ],
+  "passed": true
+}

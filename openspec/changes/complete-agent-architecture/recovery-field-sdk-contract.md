@@ -1,0 +1,15 @@
+# SDK de restauração completa por campo — 7.4/7.5 parcial
+
+O SDK tipado admite `RecoveryReentryReferences.fields` com o conjunto completo e ordenado de IDs/textos. A capacidade `agent.recovery-input-fields.v1` é anunciada pelo sidecar e exigida antes de enviar essa variante. A entrada v1 continua exigindo sua capacidade própria, sem adquirir autoridade para campos completos.
+
+Antes de preparar uma tentativa ou admitir diretamente, o SDK exige um catálogo sanitizado lido para o mesmo perfil/tarefa/revisões/hash. Campos públicos permanecem idênticos; cada slot removido recebe somente referência opaca válida, sem valor bruto. Objetivo público com estratégia privada é válido. Ordem, completude, limites, campos desconhecidos e referências malformadas são recusados. O catálogo é copiado, limitado a32 fontes e invalidado por conexão/lifecycle/release do perfil. Uma leitura que chega após troca de processo/época/capacidade é descartada. O cache não contém valores privados.
+
+A tentativa copia fonte e entrada antes de qualquer espera. Recibos de admissão, retry, abandono e liberação são comparados pelo conjunto inteiro de campos, além das identidades anteriores. Evicção posterior do catálogo não substitui o recibo congelado; o Rust continua conferindo a fonte por CAS. O contexto de avaliação devolve `restored_fields` apenas na variante completa; o SDK confere equivalência exata com a admissão aceita. A expectativa histórica precisa corresponder ao campo aceito, além de seu digest. Textos respeitam o limite nativo de16KiB. A variante v1 mantém ausência do novo campo.
+
+## Verificação e limites
+
+`recovery_field_sdk.test.ts` cobre preparação isolada,32 fontes/invalidação por perfil, respostas tardias, negociação, campos inválidos, substituições de recibo/liberação, slots adjacentes/Unicode e contexto histórico. O teste Rust adicional confere a presença exata de `restored_fields` em campos completos e sua ausência em v1.
+
+`verify_recovery_field_sdk.cjs` usa somente métodos tipados do SDK com Rust/SQLite reais. Referências, minimizador e avaliador são fixtures. O ensaio cobre objetivo público/estratégia privada, recusas antes de claim, cópias isoladas, recibo/contexto exatos, observação nova, avaliação pendente, commit sanitizado, orçamento, retirada exata e reinício. O primeiro ensaio revelou anúncio ausente da capacidade e foi preservado como falha; o anúncio foi corrigido antes da nova execução. Relatórios e hashes próprios ficam em `docs/evidence/complete-agent-architecture/recovery-field-sdk`.
+
+Esta integração não prova posse do valor pelo registro privado do host, ligação dos campos ao prompt/avaliador do runtime, IPC/preload/formulário completos, inferência ou ação real. Essas integrações e a matriz integral de7.4/7.5 continuam necessárias. Mantidos24/55 concluídas,31 abertas,124 cenários/63 origens e13 implementadas/37 parciais/13 sem prova; aceite `not-attested`. Sem mudança de planejamento/checkmarks/specs/modelos/budgets/flags, conta, download, commit ou publicação.

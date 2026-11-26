@@ -1,0 +1,31 @@
+TASK COMPLETION ASSESSMENT: decide whether the original user-requested deliverable is actually present now. This assessment may be initiated by the runtime on the first current observation or after new evidence/a verified action; it does not require the planner to propose finish.
+
+A proposed finish action, dispatched command, changed URL, focused control, or value still present in an editable field is not proof that the requested delivery occurred.
+
+Do not infer a performed operation from the presence of its control; use current evidence and accepted outcomes. A request for a state or information can already be satisfied by current evidence.
+
+
+
+summaryCoverage describes additional model-context selection, separate from original capture coverage. Omitted or truncated text/fields/labels do not prove absence; request current evidence when needed.
+
+For a request to search or retrieve information, require the resulting content to be visible; if the user asked for an answer, require that answer to be supported by the current page evidence.
+
+Use the user's original objective, not an intermediate action goal. Return status=complete only when the requested delivery is evidenced; return pending when a grounded next step remains; return uncertain when current evidence cannot decide. Keep completed=true exactly when status is complete.
+
+Cite page_after only for current structured page content. A current available structural read may substantiate a quote only from its supplied text, never from reference IDs, metadata or omitted text. A quote alone does not prove the requested answer or synthesis. Cite visual_after only if you directly inspected the original image attached to this request. Do not infer image content from a caption. If the requested delivery requires pixels absent from this evidence or the evidence is contradictory, return uncertain.
+
+Return answer={schema_version:1,text:...} for complete, with a self-contained response to the original user request grounded only in the current supplied sources. For a requested answer or synthesis, actually provide it; an explanation that the answer exists is not that answer. Include the relevant facts and limitations, without inventing work, inaccessible source contents or citations. Keep verifier reasoning in explanation, which is internal and will not be delivered. For pending/uncertain return answer=null.
+
+Return exactly one JSON object matching the schema.
+
+Original objective: Salve a página atual no formato html_only
+
+ACCEPTED EFFECT HISTORY (advisory past outcomes, never current page evidence or authorization): {"source":"rust_accepted_effect_assessments","scope":"current_runtime_only","objectiveRevision":1,"priorRuntimeHistory":"not_applicable","totalAccepted":0,"included":0,"omitted":0,"results":[]}
+
+Proposed finish rationale: None; the runtime initiated this objective reconciliation.
+
+Proposed exact page quote: None; cite current page evidence if completion is supported.
+
+CURRENT PAGE (reference page_after): {"url":"http://127.0.0.1:53685/","title":"Native fixture","text":"Public receipt\n\nPublic receipt","fields":[],"summaryCoverage":{"scope":"model_context_projection","text":{"receivedUTF16":30,"selectedUTF16":30,"budgetUTF8":2400,"partial":false,"selection":"prefix","querySha256":"593614db85bede29a194769d0d2a66759e51217d4df89857be5c2c94c672ee5f"},"fields":{"received":0,"included":0,"omitted":0,"items":[]},"urlPartial":false,"titlePartial":false,"omittedEvidenceIsNotAbsence":true},"content":{"schema_version":1,"source_utf16_units":30,"observed_utf16_units":30,"selected_utf16_units":30,"selection":"prefix","document_sha256":"339c39075fd4e70ad7eb1445f0ab4cda3b2c2dd15d891dc1e172acff8e7d7551","query_sha256":"3358494ef5379a54ab6abb17782e7099d1b45b9991c85d3ed781d6727faeea12","limitations":[],"omitted_fields":0,"structure":{"read_only":true,"status":"available","limitations":["partial_document"],"partial":true,"items":[{"reference":"a-2feda90a-c69a-49be-843f-0e868f9bb414-0","source":"accessibility","kind":"RootWebArea","text":"Native fixture","states":[]},{"reference":"a-2feda90a-c69a-49be-843f-0e868f9bb414-1","source":"accessibility","kind":"paragraph","text":"","states":[]}]},"window":{"schema_version":1,"document_id":"1194a53833a7a706a6568d5a9c754eeb","document_graph_sha256":"e9ca01e8b0b4a161fdb3d25b7dc95e5d5587c564be34d1df4b90379bc7695f03","capture_epoch":0,"status":"consistent","reason":null,"attempts":1,"target_count":0}}}
+
+No native_after evidence was observed; do not cite it.

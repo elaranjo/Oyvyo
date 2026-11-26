@@ -1,0 +1,70 @@
+{
+  "passed": true,
+  "acceptance": "not-attested",
+  "actualElectronCollector": true,
+  "actualAgentFence": true,
+  "inputAndFocusFixtures": true,
+  "actualBrowserTaskOrModels": false,
+  "manualOsUser": false,
+  "frozenSha256": {
+    "src/scripts/verify_window_chrome_intervention.cjs": "b3c53b64d643c90217ccff2b710e268960e7652b00b019ac11c3c3a0cd120f9e",
+    "src/main/tabs.ts": "7269945fb4b2aa36ebe08c52eb2512e0632b354fe5d43b522a420a9a8248f471",
+    "dist/main/tabs.js": "71a57ff979dda4a4c1d0bc0978a4f84fadedb0ac23ae663ecfc9a10d301a9f04",
+    "src/core/agent_input_fence.ts": "5b05f779d7b6e46e197fee3b9df52d4b547d9d548fb1dbb4e2d20a756a34abe3",
+    "dist/core/agent_input_fence.js": "6152d8bd1bf31f099930f71d70d440a4ffc5ec8f219d4af24ede061328cd1076",
+    "src/core/agent_pointer_input.ts": "744202344ee6a1b1d2260c7cdb2c9c7af5025cb5e27d0f29ca3ba9cc0d9df3cb",
+    "dist/core/agent_pointer_input.js": "c77373e47c05424125295285a9eb0930596ad02f07a95b93add06520349713df",
+    "src/main/window_input_activity.ts": "4ffdf07b6bba3550950d4e6fbb48e4f8be013396551b2ea123766984429adc77",
+    "dist/main/window_input_activity.js": "ed0194988a99aa49eda2dadff81d678b48dfa637c17186700017c456f2f406c6"
+  },
+  "cases": [
+    {
+      "name": "shell-key-revokes-and-holds",
+      "passed": true,
+      "sequenceDelta": 1,
+      "held": true,
+      "fenceCurrent": false
+    },
+    {
+      "name": "private-window-isolation",
+      "passed": true
+    },
+    {
+      "name": "one-owner-listener-for-two-tabs",
+      "passed": true,
+      "ownerKeyboardListeners": 1
+    },
+    {
+      "name": "shell-release-starts-quiet",
+      "passed": true,
+      "idleForMs": 21.238542000000052
+    },
+    {
+      "name": "page-down-shell-up",
+      "passed": true,
+      "heldAcrossSurface": true,
+      "released": true
+    },
+    {
+      "name": "shell-down-page-up",
+      "passed": true
+    },
+    {
+      "name": "shell-pointer-revokes-and-releases",
+      "passed": true
+    },
+    {
+      "name": "own-page-pointer-not-shell-intervention",
+      "passed": true,
+      "sequenceDelta": 0
+    }
+  ],
+  "temporaryRoot": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-window-input-loFPLV",
+  "fixtureHiddenRendererFlags": [
+    "--disable-backgrounding-occluded-windows",
+    "--disable-renderer-backgrounding",
+    "--disable-background-timer-throttling"
+  ],
+  "temporaryDataRemoved": true,
+  "frozenInputsUnchanged": true
+}

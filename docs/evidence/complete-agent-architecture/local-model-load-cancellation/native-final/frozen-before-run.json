@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T04:52:58.654Z",
+  "acceptance": "not-attested",
+  "scriptSha256": "f394a0dcc310cab40310ce3e0b152c766d139995d1defd69c71f8b2caf656c0b",
+  "candidateSha256": "4b805e9decc3f93f6cee43d2298a516571e32bbdbc29e02b7eb0caa3255c5fd2",
+  "sdkSha256": "dd5fd48f6f76953635d616d3a79d968534b4347f4b2d66aa663c65c2416bfdc8",
+  "embeddedSha256": "1fdd3ae5304a58fcf6ecbb03998cd350932122f5c1313126492780e6fa86cce2",
+  "actualColdWorkers": true,
+  "noReplyBarriersOrFakeModels": true,
+  "noBrowserUiOrQualityClaim": true,
+  "criteria": {
+    "observeBornWorkerBeforeAbort": true,
+    "loadStillInFlightAtAbort": true,
+    "rejectLoad": true,
+    "workerAbsentBeforeCleanup": true,
+    "noReadinessAfterAbort": true,
+    "sameConnectionReloadAndInference": true,
+    "forcedInitializationRelease": true,
+    "shutdownWithoutCallerAbort": true,
+    "boundMs": 5000,
+    "boundIsNotPerformanceBaseline": true
+  },
+  "trials": [],
+  "emergencyCleanup": 0
+}

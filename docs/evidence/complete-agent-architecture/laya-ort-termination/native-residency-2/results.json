@@ -1,0 +1,196 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-03T21:47:57.407Z",
+  "acceptance": "not-attested",
+  "scriptSha256": "b0d13fdb289e742506496fa34ac52d03b08ecc9f75c92c3e890ab4c9c035523f",
+  "candidateSha256": "a35cc12f8f5404d032a428ad1616ede17665ef91c08fcd87f6f5256bd8a96b19",
+  "actualElectronPreloadIpcRegistryModelManagerAndQwen": true,
+  "actualLayaOnnx": true,
+  "layaResidencyChecks": [
+    {
+      "stage": "ready-before-any-panel",
+      "nativePid": 14544,
+      "state": "ready",
+      "actualOnnxDecision": true,
+      "statusChoice": "ready",
+      "obstacleChoice": "none",
+      "latencyMs": 1019.739333,
+      "knownGoldenNotHoldout": true
+    },
+    {
+      "stage": "normal-closed-private-panel-remains",
+      "nativePid": 14544,
+      "state": "ready",
+      "actualOnnxDecision": true,
+      "statusChoice": "ready",
+      "obstacleChoice": "none",
+      "latencyMs": 994.6666250000001,
+      "knownGoldenNotHoldout": true
+    },
+    {
+      "stage": "renderer-crash-and-last-panel-owner-destroyed",
+      "nativePid": 14544,
+      "state": "ready",
+      "actualOnnxDecision": true,
+      "statusChoice": "ready",
+      "obstacleChoice": "none",
+      "latencyMs": 971.0733329999999,
+      "knownGoldenNotHoldout": true
+    },
+    {
+      "stage": "registry-retirement-and-forced-embedded-and-laya-api-unload",
+      "nativePid": 14544,
+      "state": "ready",
+      "actualOnnxDecision": true,
+      "statusChoice": "ready",
+      "obstacleChoice": "none",
+      "latencyMs": 898.237917,
+      "knownGoldenNotHoldout": true
+    }
+  ],
+  "outboundProxyRequests": 0,
+  "modelDownloads": 0,
+  "syntheticShellAndExtensionWiring": true,
+  "actualFullMainOrRenderedProductUi": false,
+  "noQualityOrResourceBaselineClaim": true,
+  "compiledSha256": {
+    "dist/profiles/window_context_registry.js": "9709ea1d78f817ed0a3afedf5da88b23189a1c2b4a67bd81e49be0110c863370",
+    "dist/main/agent_panel_residency.js": "8072353bcc470a8fc4803822715bf041f73cc7ab624a750d2b76d6ab29aae957",
+    "dist/main/ipc.js": "733263df7ca1ed0b9cd744e497752dce5c5cbe6de204f4d93da862450eee205b",
+    "dist/main/chat.js": "3d96f3d827d0baaf963e481ec2f1c52cded2d2c5fbd220999b8ca758e086e144",
+    "dist/ai/embedded_models.js": "cd0dbccb9915261784b9e814ccd4a11e08dbda5b6e5ebde9f26adcee59e5a790",
+    "dist/preload.js": "f058f752ddc03acbb9e9ea2550011bae80cba2776899625754eaec83154fdc1e",
+    "dist/core/rust_sidecar_client.js": "532e900ea22c3ec93e480324fd653f5b8b869a76de1e68063e847eae1ced27f8",
+    "dist/ai/rust_laya_client.js": "13a894f956e83f0ff4e41305884a7799f8b33f51018c73d08069e05cfd13c87c"
+  },
+  "criteria": [
+    "closing one of normal/private windows preserves the other and actual Qwen without reload",
+    "unregistered or malformed IPC cannot close another panel",
+    "main frame navigation retires its owner",
+    "real renderer crash retires only its owner",
+    "physical last window destruction closes aggregate residence"
+  ],
+  "installedBefore": {
+    "artifacts": {
+      "laya.onnx": {
+        "bytes": 3807291,
+        "sha256": "a874eb254b58b0fcb1e7ad56fbb188c29d64e08c9a46b689433e1f52c66dba1e"
+      },
+      "laya.onnx.data": {
+        "bytes": 1685258240,
+        "sha256": "487746363a8da57bcadb4345352997d22a0fb90d70aa22c6856668d023242aba"
+      },
+      "laya_config.json": {
+        "bytes": 369,
+        "sha256": "5049005dc6ae3ca5e82cc7d85c421357d5c543817300c8e8c5281ddbc69bb561"
+      },
+      "tokenizer/tokenizer.json": {
+        "bytes": 3583228,
+        "sha256": "6c8aaa9a542084f2457eab775d4eeb51f92a70c0fd9de28d5edb0ddec3c08d30"
+      },
+      "tokenizer/tokenizer_config.json": {
+        "bytes": 308,
+        "sha256": "50044de60daaa73df97d262e15a40d4faf0160e7d742df64b377877a1320dd12"
+      }
+    },
+    "onnxruntimeSha256": "685d2be5dba1309c89d3a5324b7fd06a5c42f1a61bfea32d14c4cc28d072121d"
+  },
+  "llamaRuntimeSha256": "981b460a278e9a0c880cef32d6fab42785a119084456b16845304cf38c32cf69",
+  "onnxRuntimeManifestSha256": "7d2f18d113c3e6a6dc4138a11a7c7864314ff7c86c42b07cfa3de657e41a5ff9",
+  "normalClosePreservedPrivatePanelAndActualQwenWithoutReload": true,
+  "invalidCallersDidNotCloseOtherPanel": true,
+  "navigationRetiredOnlyRemainingOwner": true,
+  "rendererCrashPreservedOtherPanel": true,
+  "lastPhysicalOwnerDestroyed": true,
+  "registryInvalidation": {
+    "immediateLastOwnerReleaseWithoutRendererMessage": true,
+    "otherPrivateOwnerPreserved": true,
+    "reversibleCloseVetoPreserved": true,
+    "rendererStillAliveAfterUnbind": true,
+    "staleCallerRefused": true,
+    "reactivationRequiresFreshOpen": true,
+    "senderProfileInactivationRetiresOwner": true
+  },
+  "installedAfter": {
+    "artifacts": {
+      "laya.onnx": {
+        "bytes": 3807291,
+        "sha256": "a874eb254b58b0fcb1e7ad56fbb188c29d64e08c9a46b689433e1f52c66dba1e"
+      },
+      "laya.onnx.data": {
+        "bytes": 1685258240,
+        "sha256": "487746363a8da57bcadb4345352997d22a0fb90d70aa22c6856668d023242aba"
+      },
+      "laya_config.json": {
+        "bytes": 369,
+        "sha256": "5049005dc6ae3ca5e82cc7d85c421357d5c543817300c8e8c5281ddbc69bb561"
+      },
+      "tokenizer/tokenizer.json": {
+        "bytes": 3583228,
+        "sha256": "6c8aaa9a542084f2457eab775d4eeb51f92a70c0fd9de28d5edb0ddec3c08d30"
+      },
+      "tokenizer/tokenizer_config.json": {
+        "bytes": 308,
+        "sha256": "50044de60daaa73df97d262e15a40d4faf0160e7d742df64b377877a1320dd12"
+      }
+    },
+    "onnxruntimeSha256": "685d2be5dba1309c89d3a5324b7fd06a5c42f1a61bfea32d14c4cc28d072121d"
+  },
+  "modelDownloadRequests": 0,
+  "sidecarStopped": true,
+  "panelStates": [
+    true,
+    false,
+    true,
+    false,
+    true,
+    false,
+    true,
+    false
+  ],
+  "operations": [
+    "hello",
+    "laya_prepare",
+    "laya_status",
+    "laya_status",
+    "laya_status",
+    "laya_status",
+    "laya_status",
+    "laya_status",
+    "laya_status",
+    "laya_status",
+    "laya_status",
+    "laya_status",
+    "laya_status",
+    "laya_status",
+    "laya_decide",
+    "model_get_download_status",
+    "model_get_download_status",
+    "model_get_download_status",
+    "model_get_download_status",
+    "model_get_download_status",
+    "model_get_download_status",
+    "model_get_download_status",
+    "model_load",
+    "model_chat",
+    "laya_status",
+    "laya_decide",
+    "model_unload",
+    "model_unload",
+    "laya_status",
+    "laya_decide",
+    "model_unload",
+    "model_unload",
+    "model_unload",
+    "model_unload",
+    "laya_status",
+    "laya_decide",
+    "shutdown",
+    "model_unload",
+    "model_unload"
+  ],
+  "completed": true,
+  "passed": true,
+  "closedNativeWindows": true,
+  "temporaryDataRemoved": true
+}

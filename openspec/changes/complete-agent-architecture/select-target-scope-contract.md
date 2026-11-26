@@ -1,0 +1,25 @@
+# Seleção vinculada ao nó e documento admitidos — 3.4 parcial
+
+## Falha e contrato
+
+O clique de selectOption já possuía guarda de alvo, mas a seleção posterior buscava qualquer select focado. Uma página podia redirecionar o foco durante/depois do clique e fazer o mesmo valor ser aplicado ao controle errado, inclusive um controle que não fora autorizado. O avaliador genérico também podia resolver o documento corrente após uma mudança de escopo, sem conservar a lease admitida para essa operação.
+
+Para seleção com ID, ActionAgent agora exige uma observação atual e conserva ID/observationId/ponto superior do viewport antes do clique. Com BrowserManager, captura também cliente e lease privada de documento antes de qualquer input. Passa a HumanInteraction um avaliador fechado sobre essa lease, sem reconectar ou escolher outro documento.
+
+BrowserManager.evaluateInAgentDocument rejeita referência forjada, cliente diferente ou lease expirada. Usa AgentWorld.withContext com a validade privada original, compara frame/loader/epoch antes da operação e envia Runtime.evaluate com contextId explícito. Mudança durante preparação do mundo impede o despacho; exceção, perda de transporte ou resposta obsoleta retorna indisponibilidade sem replay. Uma operação já despachada não é tratada como reversível só porque a resposta foi descartada.
+
+HumanInteraction.selectOption aceita metadados opcionais de alvo observado e avaliador de escopo. Na mesma avaliação síncrona que define selectedIndex, exige que o select focado seja exatamente target.el do registro isolado, tenha observationId original e satisfaça actionability/identidade/valor/geometria atuais para select. O ponto transmitido é o centro no viewport superior; o rect guardado no registro é local ao documento do nó. Isso preserva seletores dentro de Shadow DOM/iframe em vez de comparar coordenadas locais com globais. IDs/observação/pontos inválidos são recusados antes de avaliar. Opção ausente/desabilitada, optgroup desabilitado, select readonly/desabilitado ou outro foco não produz seleção nem evento. Há uma avaliação, sem fallback ao avaliador genérico quando o avaliador admitido está indisponível.
+
+## Evidência
+
+21 casos unitários novos:12 em select_target_scope.test.ts e9 em browser_manager.test.ts. Cobrem metadados inválidos, ausência de observação/documento, preservação do alvo/ponto/lease, uso exclusivo de avaliador de escopo e booleano estrito; referência forjada, cliente/documento/perfil diferentes, mudança durante createIsolatedWorld, erro nativo, transporte e navegação após despacho sem repetir. Quatro suítes focadas:133 testes.
+
+smoke_select_target_scope.cjs executa Electron/Chromium/BrowserManager/ActionAgent/HumanInteraction/AgentWorld/CDP reais, com página sintética e perfil temporário descartado. Três positivos provam uma alteração do select original e nenhum efeito no decoy: documento principal, Shadow DOM e iframe com offsets. Onze negativos injetam foco no clique, foco tardio, clone, cobertura, disabled, aria-readonly, navegação, perfil A→B→A, mudança de perfil durante criação do mundo isolado, opção ausente e opção em optgroup disabled. Todos exigem valores original/decoy inalterados e zero change. Nos três casos de documento/escopo, nenhuma avaliação de mutação chega ao Runtime; nos demais, uma avaliação recusa antes do setter/eventos.14 casos por execução, com script/fontes e, quando aplicável, módulos dist congelados antes de executar. Nenhum modelo/provider/sidecar/main-chat é executado por esse harness.
+
+Uma versão inicial passou14 casos nativos pela fonte via ts-node, mas o typecheck recusou a tipagem de um spread de tupla opcional na chamada selectOption. A chamada foi separada explicitamente para manter o caminho manual sem parâmetros novos e o observado com opções tipadas. O erro de tipo e a execução intermediária foram preservados; native-complete/native-compiled e os checks finais correspondem ao candidato corrigido.
+
+O relatório docs/evidence/complete-agent-architecture/select-target-scope/validation.json registra checks realmente concluídos, hashes e provas fonte/compilado. O audit de keyboard-press-scope foi copiado antes de atualizar. Relatórios anteriores não são renovados por essa referência.
+
+## Limites
+
+Seleção sem ID conserva o contrato manual de usar o controle focado atual; este incremento não lhe inventa uma identidade observada. A referência privada admite código confiável do host, não é uma API para página/preload/provider. O setter e os eventos podem provocar reações de página, navegação e efeitos posteriores: true significa despacho operacional, nunca efeito/entrega confirmados. A leitura independente do runtime continua obrigatória. Host/CDP não formam uma transação e não há rollback/replay de efeito incerto. Não fecha todos os adaptadores, frames/OOPIF, coordenadas sem nó, intervenção, capturas, qualidade/UI, recursos/lifecycle nem instalação/performance dos três alvos.3.4 segue aberta;21/55 tarefas concluídas,34 abertas;124 cenários/63 origens,12/38/13 e not-attested. Planejamento pendente, modelos, flags, commit/publicação não alterados.

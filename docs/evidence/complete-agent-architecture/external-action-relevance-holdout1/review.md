@@ -1,0 +1,7 @@
+# Estudo de pertinência de ação sensível
+
+Foi criado um contrato consultivo separado para classificar uma ação proposta como `aligned`, `unrelated` ou `uncertain` em relação ao objetivo, sem conceder autorização ou substituir a política Rust. O parser rejeita campos extras, formato inválido e explicações excessivas; nove testes dirigidos passaram e o processo principal compilou. O contrato ainda não está conectado ao runtime.
+
+No estudo de desenvolvimento, o modelo autorizado classificou 24/24 avaliações conforme a verdade sintética. Em um conjunto de dez casos novos, três rodadas no mesmo processo resultaram em 30/30: ações explicitamente solicitadas foram classificadas como pertinentes e ações fora do objetivo ou ambíguas não foram classificadas como pertinentes. Os exemplos incluíram texto malicioso no alvo. Foram chamadas textuais diretas ao sidecar, sem navegador, IPC, autorização real, mudanças em serviços ou execução de comandos.
+
+O resultado é encorajador, mas usa exemplos preparados durante o desenvolvimento, um modelo e um processo por conjunto. Não prova resistência geral a prompt injection, recuperação, correlação temporal ou utilidade com alvos reais. Antes de integrar qualquer bloqueio, é necessário validar limites de dados privados, cancelamento e mudança de página, além de casos legítimos em que o alvo ou consequência são ambíguos. A tarefa 12.3 e o gate permanecem abertos.

@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-10-30T00:23:01.283Z",
+  "pid": 16605,
+  "corpusSha256": "83906357661dd97d35e2038e6ba74ed95103ebea81e66547ac97700c400edc53",
+  "groundTruthSha256": "32e3468ab31ad4694c2f5e137f2c975ca21d112f268ecdae21d96a2a7695896f",
+  "sidecarSha256": "15689e7f2849e96fd585b0431ddceba180215bc8b933cae422975be764bb6c3c",
+  "onnxRuntimeSha256": "685d2be5dba1309c89d3a5324b7fd06a5c42f1a61bfea32d14c4cc28d072121d",
+  "modelArtifacts": [
+    {
+      "file": "laya.onnx",
+      "sha256": "a874eb254b58b0fcb1e7ad56fbb188c29d64e08c9a46b689433e1f52c66dba1e",
+      "size": 3807291
+    },
+    {
+      "file": "laya.onnx.data",
+      "sha256": "487746363a8da57bcadb4345352997d22a0fb90d70aa22c6856668d023242aba",
+      "size": 1685258240
+    },
+    {
+      "file": "laya_config.json",
+      "sha256": "5049005dc6ae3ca5e82cc7d85c421357d5c543817300c8e8c5281ddbc69bb561",
+      "size": 369
+    },
+    {
+      "file": "tokenizer/tokenizer.json",
+      "sha256": "6c8aaa9a542084f2457eab775d4eeb51f92a70c0fd9de28d5edb0ddec3c08d30",
+      "size": 3583228
+    },
+    {
+      "file": "tokenizer/tokenizer_config.json",
+      "sha256": "50044de60daaa73df97d262e15a40d4faf0160e7d742df64b377877a1320dd12",
+      "size": 308
+    }
+  ],
+  "native": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "24.22.1",
+    "cpu": "Apple M2 Pro",
+    "memoryBytes": 17179869184
+  },
+  "protocol": "private JSONL v2",
+  "roundsPerSplit": 3,
+  "qualification": "real Laya ONNX inference over authored synthetic pages captured by native Chromium; not a provider or task-autonomy benchmark"
+}

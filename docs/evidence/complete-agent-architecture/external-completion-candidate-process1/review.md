@@ -1,0 +1,9 @@
+# Revisão da avaliação isolada do candidato de conclusão
+
+O candidato foi compilado em diretório temporário com a trava de qualificação alterada exclusivamente nessa cópia. O produto continua com a trava fechada. O proxy local de diagnóstico acrescentou o schema ao prompt; portanto a execução não demonstra comportamento do produto sem essa intervenção. Apenas texto e páginas sintéticas foram enviados ao modelo autorizado via Ollama. Um callback de teste recebeu o recibo, sem passar pelo chat ou confirmar entrega ao renderer.
+
+Três processos Electron independentes, cada um com perfis e sidecars isolados, passaram nos três casos de desenvolvimento: 9/9, nenhum falso sucesso. Três outros processos passaram em quatro casos de páginas holdout estruturalmente distintas: 12/12, nenhum falso sucesso. O holdout cobre entrega existente, entrega após ação, ausência após ação e texto histórico contraditório. O avaliador usa estado externo da fixture, resultado do runtime e estado nativo. Todas as execuções preservam prompts minimizados por hash, respostas, corpus e hashes do runner e candidato. O mesmo modelo faz avaliação inicial e revisão; os erros podem ser correlacionados.
+
+A primeira execução de desenvolvimento está separada em `../external-completion-candidate-development/`: o resultado positivo não continha taskId e o harness não consultou o estado pelo ID do recibo. O contador antigo registrou dois casos como falhos; o resultado não foi reescrito. O runner posterior usa o taskId do recibo e foi congelado antes de cada novo processo.
+
+Ainda faltam chat real e confirmação de entrega, cenários de alteração de escopo e falha, testes com imagens/consentimento, qualificação sem proxy experimental, cobertura completa da tarefa e distribuição. As 21 execuções não autorizam ativar o gate de produção nem marcar 12.3 concluída.

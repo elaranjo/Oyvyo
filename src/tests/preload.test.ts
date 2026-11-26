@@ -203,3 +203,13 @@ describe('preload', () => {
     expect(invokeMock).toHaveBeenCalledWith('agent-permission-resolve', { requestId: 'permission-1', approved: false, reason: 'Declined by user.' });
   });
 });
+
+it('copies complete-field recovery selection and nested values through the dedicated shell bridge', async () => {
+  const invoke=vi.fn(async(channel:string,payload?:unknown)=>{expect(channel).toMatch(/^agent-operational-recovery-/);expect(payload).toBeDefined();return{success:true};});
+  const api=createPreloadApi({invoke,on:vi.fn(),removeListener:vi.fn()} as unknown as Parameters<typeof createPreloadApi>[0]);
+  const reference={taskId:'task',revision:2,recordSha256:'a'.repeat(64)},request={...reference,values:[],fields:[{id:'strategy',values:['PRELOAD_PRIVATE_VALUE']}],destination:{profile_id:'profile',window_id:'window',tab_id:'tab',origin:'https://example.test'}};
+  await api.getOperationalRecoveryInputs(reference);expect(invoke).toHaveBeenCalledWith('agent-operational-recovery-inputs',reference);
+  const pending=api.reenterOperationalRecoveryTask(request),payload=invoke.mock.calls.at(-1)![1] as typeof request;
+  request.fields[0].values.fill('');request.destination.origin='https://other.test';
+  expect(payload.fields[0].values).toEqual(['PRELOAD_PRIVATE_VALUE']);expect(payload.destination.origin).toBe('https://example.test');expect(await pending).toEqual({success:true});
+});

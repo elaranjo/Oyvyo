@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "passed": false,
+  "actualChromiumGeometry": true,
+  "actualBrowserManager": true,
+  "scriptedAnimationFixture": true,
+  "models": false,
+  "chatUi": false,
+  "acceptance": "not-attested",
+  "frozenSha256": {
+    "src/scripts/verify_layout_stability.cjs": "232b3c3d75172d8eac1ca593d407c374c31ec0cb4b9b87b5ab66fd468652931b",
+    "docs/evidence/complete-agent-architecture/layout-stability-measurement/browser-manager-before.js": "4551fbf819d05dd33ccc6309b0f122370b84e95eda77365ee47c113fff44eab3",
+    "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "src/core/browser_manager.ts": "bdccfdef4fda4a6b14feeb55dc0bfa7cf2ebb4076471e4cc562cda4e67d24f1b",
+    "src/core/layout_stability.ts": "8e03b667ccdf1d2dff47b5ad242854c776bbc4808d34c5e7d9cc8c2832c4626c",
+    "src/core/bounded_capture.ts": "627b1bced875f878c6b345c2089847aa03736465bd81e0ad405857f847130306",
+    "src/core/agent_world.ts": "8edcd7c3d69db19fe4cf93a9c1a9e171e5381b33a3d4ab1bf0b5e2bf7151cc9f",
+    "dist/core/bounded_capture.js": "47df09f143a6899b03d5f8040c421d9b8cf5bc14fccf47acb6c52e92414bc7d0",
+    "dist/core/agent_world.js": "4bdd041dd7d8541a2d586ea454a5e7e3b140fd2afaedde447e2b33acb513cb11"
+  },
+  "cases": [
+    {
+      "mode": "stable",
+      "stable": false,
+      "expected": true,
+      "elapsedMs": 652.7423749999999,
+      "passed": false,
+      "setup": {
+        "mode": "stable"
+      }
+    }
+  ],
+  "error": "AssertionError [ERR_ASSERTION]: stable: frame count must not substitute for measured geometry\n\nfalse !== true\n\n    at /Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/verify_layout_stability.cjs:43:10",
+  "closedNativeSurfaces": false
+}

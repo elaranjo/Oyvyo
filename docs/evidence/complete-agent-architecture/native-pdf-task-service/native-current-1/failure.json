@@ -1,0 +1,147 @@
+{
+  "error": "ReferenceError: Cannot access 'finalTask' before initialization\n    at Object.appendSessionLog (/Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/smoke_native_pdf_task_chat.cjs:102:331)\n    at handleChatInput (/Users/ernanelaranjo/Projects/Aether-Browser/dist/main/chat.js:880:25)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async /Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/smoke_native_pdf_task_chat.cjs:110:97",
+  "modelCalls": 0,
+  "dialogs": 0,
+  "fileExports": 0,
+  "approvalRequests": 0,
+  "debug": {
+    "diagnostics": [
+      {
+        "event": "sidecar-intent-route",
+        "route": "direct_local_action",
+        "tabId": "execution-tab"
+      },
+      {
+        "eventSequence": 1,
+        "timestamp": 1793662175544,
+        "taskId": "task-1793662175538-odv79v",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "agent-operational-checkpoint-committed",
+        "phase": "admission"
+      },
+      {
+        "event": "agent-task-suspended",
+        "taskId": "task-1793662175538-odv79v",
+        "stepCount": 0,
+        "reason": "operational_checkpoint_unavailable",
+        "tabId": "execution-tab"
+      },
+      {
+        "event": "chat-error",
+        "detail": "[operation_failed] A operação falhou. Observe e reconcilie o estado atual antes de continuar.",
+        "tabId": "execution-tab"
+      }
+    ],
+    "outgoing": [
+      {
+        "channel": "tab-messages-updated",
+        "payload": {
+          "tabId": "execution-tab",
+          "messages": [
+            {
+              "id": "user-1793662175532-0",
+              "role": "user",
+              "text": "Salve a página atual como PDF"
+            }
+          ]
+        }
+      },
+      {
+        "channel": "tab-messages-updated",
+        "payload": {
+          "tabId": "execution-tab",
+          "messages": [
+            {
+              "id": "user-1793662175532-0",
+              "role": "user",
+              "text": "Salve a página atual como PDF"
+            },
+            {
+              "id": "assistant-1793662175533-1",
+              "role": "assistant",
+              "text": "Analyzing the page...",
+              "plan": [],
+              "execution": []
+            }
+          ]
+        }
+      },
+      {
+        "channel": "tab-messages-updated",
+        "payload": {
+          "tabId": "execution-tab",
+          "messages": [
+            {
+              "id": "user-1793662175532-0",
+              "role": "user",
+              "text": "Salve a página atual como PDF"
+            },
+            {
+              "id": "assistant-1793662175533-1",
+              "role": "assistant",
+              "text": "Generating action plan...",
+              "plan": [],
+              "execution": []
+            }
+          ]
+        }
+      },
+      {
+        "channel": "tab-messages-updated",
+        "payload": {
+          "tabId": "execution-tab",
+          "messages": [
+            {
+              "id": "user-1793662175532-0",
+              "role": "user",
+              "text": "Salve a página atual como PDF"
+            },
+            {
+              "id": "assistant-1793662175533-1",
+              "role": "assistant",
+              "text": "A tarefa foi suspensa com segurança ao atingir o limite global de ações. O estado e o orçamento foram preservados nesta sessão. Envie “continuar” para retomar do mesmo ponto.",
+              "plan": [],
+              "execution": []
+            }
+          ]
+        }
+      },
+      {
+        "channel": "tab-messages-updated",
+        "payload": {
+          "tabId": "execution-tab",
+          "messages": [
+            {
+              "id": "user-1793662175532-0",
+              "role": "user",
+              "text": "Salve a página atual como PDF"
+            },
+            {
+              "id": "assistant-1793662175533-1",
+              "role": "assistant",
+              "text": "A tarefa foi suspensa com segurança ao atingir o limite global de ações. O estado e o orçamento foram preservados nesta sessão. Envie “continuar” para retomar do mesmo ponto.",
+              "plan": [],
+              "execution": []
+            },
+            {
+              "id": "assistant-1793662175545-2",
+              "role": "assistant",
+              "text": "[operation_failed] A operação falhou. Observe e reconcilie o estado atual antes de continuar."
+            }
+          ]
+        }
+      },
+      {
+        "channel": "agent-status",
+        "payload": {
+          "busy": false,
+          "lastAction": "idle"
+        }
+      }
+    ],
+    "evaluations": [],
+    "executions": []
+  }
+}

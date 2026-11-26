@@ -1,0 +1,560 @@
+[
+  {
+    "timestamp": "2026-11-01T23:57:00.031Z",
+    "schemaVersion": 1,
+    "event": "session-start"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:00.032Z",
+    "schemaVersion": 1,
+    "event": "status",
+    "modeId": "d58dd0d9305de97651195d2f538aa358",
+    "busy": false
+  },
+  {
+    "timestamp": "2026-11-01T23:57:00.032Z",
+    "schemaVersion": 1,
+    "event": "laya-lifecycle",
+    "state": "warming"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:00.135Z",
+    "schemaVersion": 1,
+    "event": "laya-lifecycle",
+    "state": "verifying"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:00.325Z",
+    "schemaVersion": 1,
+    "event": "sidecar-intent-route",
+    "route": "direct_local_action",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:00.329Z",
+    "schemaVersion": 1,
+    "event": "laya-decision",
+    "latencyMs": 0,
+    "reasonId": "974e00fe400115b955b2532cbc00bd24"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:00.335Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 1,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "phaseId": "689632b4db57469fed8b41e559afa4cf"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:00.335Z",
+    "schemaVersion": 1,
+    "event": "rust-task-start",
+    "eventSequence": 2,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1
+  },
+  {
+    "timestamp": "2026-11-01T23:57:00.355Z",
+    "schemaVersion": 1,
+    "event": "agent-observation-window",
+    "eventSequence": 3,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "statusId": "d8af4338938da9371d11ba8cbc1a237a",
+    "reasonId": "9bbad3d9adb19b25dfff1bb728cb37d7",
+    "attempt": 1
+  },
+  {
+    "timestamp": "2026-11-01T23:57:00.359Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 4,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "phaseId": "453adb403fc107bb84ea8561c9dfa111"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:00.360Z",
+    "schemaVersion": 1,
+    "event": "laya-decision",
+    "latencyMs": 0,
+    "reasonId": "974e00fe400115b955b2532cbc00bd24"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:00.360Z",
+    "schemaVersion": 1,
+    "event": "verification-triage-fallback",
+    "eventSequence": 5,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "phase": "completion",
+    "generation": 1,
+    "reasonId": "974e00fe400115b955b2532cbc00bd24"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:00.366Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 6,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "phaseId": "3ebf93ccc0597319df320b6eaff2afa7"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:00.366Z",
+    "schemaVersion": 1,
+    "event": "rust-task-completion-assessed",
+    "eventSequence": 7,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "generation": 1,
+    "completed": false,
+    "status": "pending",
+    "assessor": "external_reasoning",
+    "triggerId": "7869adc798cb091a9427fd101c537ea6"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:00.367Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 8,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "phaseId": "c717a6a5f3184771f294016c42ebcf13"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:00.368Z",
+    "schemaVersion": 1,
+    "event": "laya-decision",
+    "latencyMs": 0,
+    "reasonId": "974e00fe400115b955b2532cbc00bd24"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:00.375Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 9,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "phaseId": "dda273c9652ffc0b38ec0a399370b5ae"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:00.375Z",
+    "schemaVersion": 1,
+    "event": "rust-recovery-context",
+    "eventSequence": 10,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "phaseId": "9263c5e981f25c9a06314c36f0dbda72",
+    "reasonId": "8fe340a0db1ae5e8f957a771ea020d7b",
+    "recoveryRound": 0,
+    "localAttempts": 1,
+    "localFailures": 1,
+    "externalAttempts": 1,
+    "externalFailures": 0,
+    "externalProviderFailures": 0,
+    "externalProposalRejections": 0,
+    "actionBudgetUsed": 1,
+    "actionBudgetLimit": 1000,
+    "helpEligible": false
+  },
+  {
+    "timestamp": "2026-11-01T23:57:00.375Z",
+    "schemaVersion": 1,
+    "event": "rust-action-selected",
+    "eventSequence": 11,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "generation": 1,
+    "risk": "reversible",
+    "latencyMs": 3,
+    "actionType": "click"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:00.377Z",
+    "schemaVersion": 1,
+    "event": "laya-decision",
+    "latencyMs": 0,
+    "reasonId": "974e00fe400115b955b2532cbc00bd24"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:00.380Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 12,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "phaseId": "c12bd08ceadf5c245ec1b980dda6ea71"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:01.192Z",
+    "schemaVersion": 1,
+    "event": "status",
+    "modeId": "d58dd0d9305de97651195d2f538aa358",
+    "busy": true
+  },
+  {
+    "timestamp": "2026-11-01T23:57:01.632Z",
+    "schemaVersion": 1,
+    "event": "status",
+    "modeId": "d58dd0d9305de97651195d2f538aa358",
+    "lastActionId": "e9b3a57809dc3830e19086d60c445c3f",
+    "busy": true
+  },
+  {
+    "timestamp": "2026-11-01T23:57:01.633Z",
+    "schemaVersion": 1,
+    "event": "status",
+    "modeId": "d58dd0d9305de97651195d2f538aa358",
+    "lastActionId": "e9b3a57809dc3830e19086d60c445c3f",
+    "busy": false
+  },
+  {
+    "timestamp": "2026-11-01T23:57:01.633Z",
+    "schemaVersion": 1,
+    "event": "command-executed",
+    "commandType": "clickId",
+    "targetId": 1
+  },
+  {
+    "timestamp": "2026-11-01T23:57:03.511Z",
+    "schemaVersion": 1,
+    "event": "navigation-wait-timeout",
+    "timeoutMs": 1500
+  },
+  {
+    "timestamp": "2026-11-01T23:57:04.031Z",
+    "schemaVersion": 1,
+    "event": "command-verified",
+    "commandType": "clickId",
+    "targetId": 1
+  },
+  {
+    "timestamp": "2026-11-01T23:57:04.039Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 13,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "phaseId": "57dfb348a28ddc2fcbdf805227985f3e"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:04.039Z",
+    "schemaVersion": 1,
+    "event": "rust-task-step",
+    "eventSequence": 14,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1
+  },
+  {
+    "timestamp": "2026-11-01T23:57:04.572Z",
+    "schemaVersion": 1,
+    "event": "agent-observation-window",
+    "eventSequence": 15,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "statusId": "d8af4338938da9371d11ba8cbc1a237a",
+    "reasonId": "9bbad3d9adb19b25dfff1bb728cb37d7",
+    "attempt": 1
+  },
+  {
+    "timestamp": "2026-11-01T23:57:04.576Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 16,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "phaseId": "453adb403fc107bb84ea8561c9dfa111"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:04.577Z",
+    "schemaVersion": 1,
+    "event": "laya-decision",
+    "latencyMs": 0,
+    "reasonId": "974e00fe400115b955b2532cbc00bd24"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:04.577Z",
+    "schemaVersion": 1,
+    "event": "verification-triage-fallback",
+    "eventSequence": 17,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "phase": "effect",
+    "actionId": "fdf09c6e4355b3ecefb9bcfd32b2ab58",
+    "generation": 2,
+    "reasonId": "974e00fe400115b955b2532cbc00bd24"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:04.578Z",
+    "schemaVersion": 1,
+    "event": "effect-assessment-escalated",
+    "eventSequence": 18,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "actionId": "fdf09c6e4355b3ecefb9bcfd32b2ab58",
+    "generation": 2,
+    "reasonId": "05835096064e03ee5e51375078cbafc8"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:04.690Z",
+    "schemaVersion": 1,
+    "event": "external-effect-assessment-failed",
+    "eventSequence": 19,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "actionId": "fdf09c6e4355b3ecefb9bcfd32b2ab58",
+    "generation": 2,
+    "reason": "AbortError"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:04.691Z",
+    "schemaVersion": 1,
+    "event": "effect-assessment-invalidated",
+    "eventSequence": 20,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "actionId": "fdf09c6e4355b3ecefb9bcfd32b2ab58",
+    "generation": 2,
+    "reasonId": "a38f3f55f09b9257237053db225385cf"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:04.693Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 21,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "phaseId": "511e0cdc251e69604bf6b7f2fb0c940a"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:06.132Z",
+    "schemaVersion": 1,
+    "event": "agent-observation-window",
+    "eventSequence": 22,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "statusId": "d8af4338938da9371d11ba8cbc1a237a",
+    "reasonId": "9bbad3d9adb19b25dfff1bb728cb37d7",
+    "attempt": 1
+  },
+  {
+    "timestamp": "2026-11-01T23:57:06.134Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 23,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "phaseId": "453adb403fc107bb84ea8561c9dfa111"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:06.137Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 24,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "phaseId": "e788539dce6a4dd7b17a60e53501cfcb"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:06.138Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 25,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "phaseId": "c717a6a5f3184771f294016c42ebcf13"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:06.139Z",
+    "schemaVersion": 1,
+    "event": "laya-decision",
+    "latencyMs": 0,
+    "reasonId": "974e00fe400115b955b2532cbc00bd24"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:06.139Z",
+    "schemaVersion": 1,
+    "event": "verification-triage-fallback",
+    "eventSequence": 26,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "phase": "effect",
+    "actionId": "fdf09c6e4355b3ecefb9bcfd32b2ab58",
+    "generation": 3,
+    "reasonId": "974e00fe400115b955b2532cbc00bd24"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:06.139Z",
+    "schemaVersion": 1,
+    "event": "effect-assessment-escalated",
+    "eventSequence": 27,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "actionId": "fdf09c6e4355b3ecefb9bcfd32b2ab58",
+    "generation": 3,
+    "reasonId": "05835096064e03ee5e51375078cbafc8"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:06.143Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 28,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "phaseId": "aa46a9774a36dd9e5101d4e4b61590db"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:06.145Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 29,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "phaseId": "c717a6a5f3184771f294016c42ebcf13"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:06.145Z",
+    "schemaVersion": 1,
+    "event": "rust-effect-assessed",
+    "eventSequence": 30,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "actionId": "fdf09c6e4355b3ecefb9bcfd32b2ab58",
+    "beforeGeneration": 1,
+    "afterGeneration": 3,
+    "executionStatus": "succeeded",
+    "assessor": "external_reasoning"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:06.146Z",
+    "schemaVersion": 1,
+    "event": "laya-decision",
+    "latencyMs": 0,
+    "reasonId": "974e00fe400115b955b2532cbc00bd24"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:06.146Z",
+    "schemaVersion": 1,
+    "event": "verification-triage-fallback",
+    "eventSequence": 31,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "phase": "completion",
+    "generation": 3,
+    "reasonId": "974e00fe400115b955b2532cbc00bd24"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:06.149Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 32,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "phaseId": "3ebf93ccc0597319df320b6eaff2afa7"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:06.150Z",
+    "schemaVersion": 1,
+    "event": "rust-task-completion-assessed",
+    "eventSequence": 33,
+    "taskId": "15321684dadacac3e17f8380226146cf",
+    "profileId": "e17e4e3bae5f108518fdf09b6712bde9",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67",
+    "objectiveRevision": 1,
+    "generation": 3,
+    "completed": true,
+    "status": "complete",
+    "assessor": "external_reasoning",
+    "triggerId": "7869adc798cb091a9427fd101c537ea6"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:06.166Z",
+    "schemaVersion": 1,
+    "event": "diagnostic-event",
+    "eventId": "dea88c400091b901f66cc855046dd57a"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:06.166Z",
+    "schemaVersion": 1,
+    "event": "chat",
+    "role": "assistant",
+    "tabId": "058ea6e916a9cb7449908ed914f20a67"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:06.167Z",
+    "schemaVersion": 1,
+    "event": "diagnostic-event",
+    "eventId": "de4b6aa147a63c6906c8a6afd221e224"
+  },
+  {
+    "timestamp": "2026-11-01T23:57:06.525Z",
+    "schemaVersion": 1,
+    "event": "session-end"
+  }
+]

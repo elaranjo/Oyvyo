@@ -1,3 +1,4 @@
+import { AGENT_PRESENTATION_SOURCE } from './agent_presentation';
 /**
  * Visual Perception Layer
  * Implements "Set-of-Marks" (SoM) visual grounding for the agent.
@@ -5,10 +6,20 @@
  * Supports recursive Shadow DOM traversal, iframes, and anti-collision tag positioning.
  */
 
+import { safeAgentFailure } from '../security/agent_failure';
+import { randomUUID } from 'node:crypto';
 import type { BrowserManager } from '../core/browser_manager';
+import { sanitizeAgentMarks } from '../security/agent_context_privacy';
+import { ACTIONABILITY_SOURCE, type TargetOperation } from './actionability';
+import { INTERACTION_CONTEXT_SOURCE } from './interaction_context';
+import { FOCUSED_CONTROL_SOURCE } from './focused_control';
 
 export interface MarkedElement {
   id: number;
+  observable?: { visible?: boolean; enabled?: boolean; expanded?: boolean; checked?: boolean; selected?: boolean;
+    text?: string; text_complete?: boolean; value_status: 'complete' | 'empty' | 'partial' | 'unavailable' | 'protected' };
+  observationId?: string;
+  targetIdentity?: string;
   tagName: string;
   inputType?: string;
   role?: string;
@@ -18,9 +29,14 @@ export interface MarkedElement {
   ariaHasPopup?: string;
   autocomplete?: string;
   semanticHint?: string;
+  interactionContext?: { document_origin?: string | null; active: boolean; control_type: string; destination: string | null;
+    form_action: string | null; form_method: string | null; form_role: string | null;
+    form_name: string | null; form_fields: string[] };
   name?: string;
   placeholder?: string;
   value?: string;
+  valueRedacted?: boolean;
+  contextRedacted?: boolean;
   disabled?: boolean;
   editable?: boolean;
   readOnly?: boolean;
@@ -32,16 +48,32 @@ export interface MarkedElement {
 
 export interface MarkInteractiveElementsOptions {
   renderMarkers?: boolean;
+  suppressCursorRestore?: boolean;
+  requireCurrent?: boolean;
 }
 
 export class VisualPerceptionLayer {
   private browserManager: BrowserManager;
   private currentMarks: Map<number, MarkedElement> = new Map();
   private nextMarkId = 1;
+  private observationEpoch = 0;
+  private markScopeRevision?: number;
+  private markScopeKnown = false;
   private lastCursorPosition?: { x: number; y: number; action: 'move' | 'click' | 'type' | 'loading' };
 
   constructor(browserManager: BrowserManager) {
     this.browserManager = browserManager;
+  }
+
+  private scopeRevisionIsCurrent(revision: number | undefined): boolean {
+    const read = this.browserManager.getAgentScopeRevision;
+    if (typeof read !== 'function') return revision === undefined;
+    const current = read.call(this.browserManager);
+    return Number.isSafeInteger(current) && current >= 0 && revision === current;
+  }
+
+  private marksAreCurrent(): boolean {
+    return this.markScopeKnown && this.scopeRevisionIsCurrent(this.markScopeRevision);
   }
 
   /**
@@ -49,25 +81,38 @@ export class VisualPerceptionLayer {
    * Traverses open Shadow DOM and accessible iframes.
    */
   public async markInteractiveElements(options: MarkInteractiveElementsOptions = {}): Promise<MarkedElement[]> {
+    const unavailable = (): MarkedElement[] => {
+      if (options.requireCurrent) throw new Error('Target observation is unavailable or superseded');
+      return [];
+    };
+    const epoch = ++this.observationEpoch;
+    const scopeRevision = this.browserManager.getAgentScopeRevision?.();
+    const current = () => epoch === this.observationEpoch && this.scopeRevisionIsCurrent(scopeRevision);
+    const observationId = randomUUID();
+    this.markScopeKnown = false;
+    this.currentMarks.clear();
     try {
-      // Clean up previous marks first
-      await this.unmarkElements();
+      // Clear presentation without invalidating this collection's own epoch.
+      await this.clearMarkers();
+      if (!current()) return unavailable();
       // IDs belong to one observation only. Never carry the numeric namespace
       // across navigation, scroll, or re-analysis generations.
       this.nextMarkId = 1;
 
       const renderMarkers = options.renderMarkers ?? true;
-      let markedElements = await this.browserManager.evaluate<MarkedElement[]>(`(() => {
+      let markedElements = await this.browserManager.evaluateAgent<MarkedElement[]>(`(() => {
+        const overlays = ${AGENT_PRESENTATION_SOURCE};
         const RENDER_MARKERS = ${renderMarkers ? 'true' : 'false'};
         const MARKER_CONTAINER_ID = 'oyvyo-som-container';
         const Z_INDEX = 2147483647;
 
         // Remove existing containers from previous observations.
-        document.querySelectorAll('[id^="' + MARKER_CONTAINER_ID + '"]').forEach((node) => node.remove());
+        overlays.clear('markers');
 
         const container = RENDER_MARKERS ? (() => {
           const host = document.createElement('div');
-          host.id = MARKER_CONTAINER_ID;
+          host.id = MARKER_CONTAINER_ID + '-' + ${JSON.stringify(observationId)};
+          overlays.register('markers',host);
           host.style.position = 'fixed';
           host.style.top = '0';
           host.style.left = '0';
@@ -153,7 +198,8 @@ export class VisualPerceptionLayer {
         const modal = findActiveModal();
         const modalContainer = modal && RENDER_MARKERS ? (() => {
           const host = document.createElement('div');
-          host.id = MARKER_CONTAINER_ID + '-modal';
+          host.id = MARKER_CONTAINER_ID + '-modal-' + ${JSON.stringify(observationId)};
+          overlays.register('markers',host);
           host.style.position = 'fixed'; host.style.inset = '0';
           host.style.width = '100vw'; host.style.height = '100vh';
           host.style.pointerEvents = 'none'; host.style.zIndex = Z_INDEX.toString();
@@ -183,7 +229,7 @@ export class VisualPerceptionLayer {
           '[tabindex]:not([tabindex="-1"])',
           '[onclick]', '[contenteditable]:not([contenteditable="false"])', '.btn', '.button',
           '[data-placeholder]', '[data-action]', '[data-testid*="btn" i]', '[data-testid*="button" i]',
-          '[data-testid*="card" i]', '[class*="card" i]', '[class*="clickable" i]', '[class*="btn" i]',
+          '[class*="clickable" i]', '[class*="btn" i]',
           '[aria-label*="mês" i]', '[aria-label*="mes" i]', '[aria-label*="next" i]', '[aria-label*="prev" i]',
           '[aria-label*="seguinte" i]', '[aria-label*="anterior" i]', '[aria-label*="avançar" i]', '[aria-label*="retroceder" i]',
           '[class*="arrow" i]', '[class*="chevron" i]', '[class*="next" i]', '[class*="prev" i]', '[class*="calendar" i]',
@@ -231,18 +277,29 @@ export class VisualPerceptionLayer {
           return undefined;
         }
 
-        function isTopmost(el, offsetX = 0, offsetY = 0) {
-          if (modal && (modal === el || modal.contains(el))) {
-            return true;
-          }
-          if (typeof document.elementFromPoint !== 'function') return true;
+        function isTopmost(el) {
           const r = el.getBoundingClientRect();
-          const cx = Math.max(0, Math.min(window.innerWidth - 1, r.left + offsetX + Math.min(r.width / 2, 40)));
-          const cy = Math.max(0, Math.min(window.innerHeight - 1, r.top + offsetY + Math.min(r.height / 2, 28)));
-          const hit = document.elementFromPoint(cx, cy);
-          if (!hit) return false;
-          if (hit.id && hit.id.startsWith('oyvyo-')) return true;
-          return Boolean(hit === el || el.contains(hit) || hit.contains(el) || el.parentElement?.contains(hit));
+          let x = r.left + r.width / 2, y = r.top + r.height / 2;
+          let node = el, view = el.ownerDocument.defaultView;
+          while (view) {
+            if (x < 0 || y < 0 || x >= view.innerWidth || y >= view.innerHeight) return false;
+            let root = node.getRootNode();
+            while (true) {
+              if (typeof root.elementFromPoint !== 'function') return false;
+              const hit = root.elementFromPoint(x, y);
+              if (!hit || (hit !== node && !node.contains(hit))) return false;
+              if (root.nodeType === 9) break;
+              if (!root.host) return false;
+              node = root.host; root = node.getRootNode();
+            }
+            if (view === view.top) return true;
+            const frame = view.frameElement;
+            if (!frame?.isConnected || frame.ownerDocument.defaultView.getComputedStyle(frame).transform !== 'none') return false;
+            const bounds = frame.getBoundingClientRect();
+            x += bounds.left + frame.clientLeft; y += bounds.top + frame.clientTop;
+            node = frame; view = frame.ownerDocument.defaultView;
+          }
+          return false;
         }
 
         // Recursive collection traversing Shadow DOM and accessible iframes
@@ -309,7 +366,7 @@ export class VisualPerceptionLayer {
                   const frameDoc = node.contentDocument || node.contentWindow?.document;
                   if (frameDoc) {
                     const fr = node.getBoundingClientRect();
-                    items.push(...collectInteractive(frameDoc, offsetX + fr.left, offsetY + fr.top));
+                    items.push(...collectInteractive(frameDoc, offsetX + fr.left + node.clientLeft, offsetY + fr.top + node.clientTop));
                   }
                 } catch {
                   // Ignore cross-origin frame access errors
@@ -362,9 +419,14 @@ export class VisualPerceptionLayer {
         }
 
         window.__oyvyoTargets = new Map();
+        const identityKey=Symbol.for('oyvyo.agent.target-identities.v1');
+        if(!globalThis[identityKey])globalThis[identityKey]=new WeakMap();
+        const identities=globalThis[identityKey];
         effectiveItems.forEach(({ el, rect }) => {
+          let targetIdentity=identities.get(el);
+          if(!targetIdentity){const nonce=new Uint32Array(4);crypto.getRandomValues(nonce);targetIdentity=Array.from(nonce,n=>n.toString(16).padStart(8,'0')).join('');identities.set(el,targetIdentity);}
           const localRect = el.getBoundingClientRect();
-          window.__oyvyoTargets.set(counter, { el, rect: { x: localRect.x, y: localRect.y, width: localRect.width, height: localRect.height }, text: el.innerText, value: el.value });
+          window.__oyvyoTargets.set(counter, { el, observationId: ${JSON.stringify(observationId)}, rect: { x: localRect.x, y: localRect.y, width: localRect.width, height: localRect.height }, text: el.innerText, value: el.value });
           const centerX = rect.x + rect.width / 2;
           const centerY = rect.y + rect.height / 2;
 
@@ -391,8 +453,25 @@ export class VisualPerceptionLayer {
             (inModal && modalContainer ? modalContainer : container).appendChild(tag);
           }
 
+          const rawValue = typeof el.value === 'string' ? el.value : undefined;
+          const projectedValue = rawValue && rawValue.trim() ? rawValue.trim().slice(0,80) : undefined;
+          const rawText = typeof el.innerText === 'string' ? el.innerText : undefined;
+          const explicitBoolean = name => { const value = el.getAttribute && el.getAttribute(name); return value === 'true' ? true : value === 'false' ? false : undefined; };
+          const tag = (el.tagName || '').toLowerCase(), inputType = (el.getAttribute && el.getAttribute('type') || '').toLowerCase();
+          const nativeEnabled = typeof el.matches === 'function' && el.matches(':enabled,:disabled') ? el.matches(':enabled') : undefined;
+          const ariaDisabled = explicitBoolean('aria-disabled');
+          const observable = { visible:typeof el.checkVisibility === 'function' ? el.checkVisibility({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true}) && isVisible(el,rect.x-localRect.left,rect.y-localRect.top) : undefined,
+            enabled:nativeEnabled === false || ariaDisabled === true ? false : nativeEnabled === true || ariaDisabled === false ? true : undefined,
+            expanded:explicitBoolean('aria-expanded'),
+            checked:tag === 'input' && ['checkbox','radio'].includes(inputType) && typeof el.checked === 'boolean' ? el.checked : explicitBoolean('aria-checked'),
+            selected:tag === 'option' && typeof el.selected === 'boolean' ? el.selected : explicitBoolean('aria-selected'),
+            text:rawText === undefined ? undefined : rawText.slice(0,80),text_complete:rawText === undefined ? undefined : rawText.length <= 80,
+            value_status:rawValue === undefined ? 'unavailable' : rawValue === '' ? 'empty' : rawValue === projectedValue ? 'complete' : 'partial' };
+          const interactionContext = ${INTERACTION_CONTEXT_SOURCE}(el);
           marked.push({
             id: counter,
+            targetIdentity,
+            observable,
             tagName: el.tagName ? el.tagName.toLowerCase() : 'element',
             inputType: el.getAttribute && el.getAttribute('type') ? el.getAttribute('type').toLowerCase() : undefined,
             role: el.getAttribute ? el.getAttribute('role') || undefined : undefined,
@@ -402,6 +481,7 @@ export class VisualPerceptionLayer {
             ariaHasPopup: el.getAttribute ? el.getAttribute('aria-haspopup') || undefined : undefined,
             autocomplete: el.getAttribute ? el.getAttribute('autocomplete') || undefined : undefined,
             semanticHint: semanticHintOf(el),
+            interactionContext,
             name: el.getAttribute ? el.getAttribute('name') || undefined : undefined,
             placeholder: el.getAttribute ? el.getAttribute('placeholder') || undefined : undefined,
             value: typeof el.value === 'string' && el.value.trim() ? el.value.trim().slice(0, 80) : undefined,
@@ -434,39 +514,54 @@ export class VisualPerceptionLayer {
         return marked;
       })()`);
 
+      if (!current()) return unavailable();
       if (Array.isArray(markedElements)) {
-        markedElements = markedElements.map((mark, index) => ({ ...mark, id: index + 1 }));
+        if(options.requireCurrent && (markedElements.some(mark=>!/^[a-f\d]{32}$/.test(mark.targetIdentity ?? '')) ||
+            new Set(markedElements.map(mark=>mark.targetIdentity)).size!==markedElements.length)) return unavailable();
+        markedElements = sanitizeAgentMarks(markedElements.map((mark, index) => ({ ...mark, id: index + 1, observationId })));
         this.currentMarks.clear();
         markedElements.forEach((m) => this.currentMarks.set(m.id, m));
+        this.markScopeRevision = scopeRevision;
+        this.markScopeKnown = true;
         this.nextMarkId = markedElements.length + 1;
         // A full navigation replaces the document and removes injected DOM. Recreate
         // the cursor at its last position after every fresh page observation.
-        if (this.lastCursorPosition) {
+        if (this.lastCursorPosition && !options.suppressCursorRestore) {
           await this.updateVirtualCursor(
             this.lastCursorPosition.x,
             this.lastCursorPosition.y,
             this.lastCursorPosition.action,
           );
         }
+        if (!current()) return unavailable();
         console.log(`[VisualPerception] Marked ${markedElements.length} elements with IDs:`, markedElements.map((m) => m.id));
         return markedElements;
       }
-      return [];
+      return unavailable();
     } catch (error) {
-      console.error('[VisualPerception] Failed to mark elements:', error);
-      return [];
+      if (options.requireCurrent) throw new Error('Target observation is unavailable or superseded');
+      console.error('[VisualPerception] Failed to mark elements:', safeAgentFailure(error));
+      return unavailable();
     }
   }
 
   /**
    * Removes all visual markers from the page.
    */
+  public invalidateObservation(): void { ++this.observationEpoch; this.currentMarks.clear(); this.markScopeKnown = false; }
+
   public async unmarkElements(): Promise<void> {
+    this.invalidateObservation();
+    await this.clearMarkers();
+  }
+
+  private async clearMarkers(): Promise<void> {
     try {
-      await this.browserManager.evaluate<void>(`(() => {
-        document.querySelectorAll('[id^="oyvyo-som-container"]').forEach((node) => node.remove());
+      await this.browserManager.evaluateAgent<void>(`(() => {
+        const overlays = ${AGENT_PRESENTATION_SOURCE};
+        overlays.clear('markers');
+        window.__oyvyoTargets?.clear();
       })()`);
-      this.currentMarks.clear();
     } catch {
       // Ignore errors during cleanup
     }
@@ -476,31 +571,53 @@ export class VisualPerceptionLayer {
    * Retrieves a marked element by its ID.
    */
   /** Validate DOM identity and geometry after inference/permission latency. */
-  public async isElementCurrent(id: number): Promise<boolean> {
-    return Boolean(await this.browserManager.evaluate<boolean>(`(() => {
-      const target = window.__oyvyoTargets?.get(${JSON.stringify(id)});
-      if (!target || !target.el.isConnected || target.el.disabled) return false;
-      const rect = target.el.getBoundingClientRect();
-      return ['x','y','width','height'].every(k => Math.abs(rect[k] - target.rect[k]) < 2)
-        && target.el.innerText === target.text && target.el.value === target.value;
-    })()`));
+  public async isElementCurrent(id: number, operation: TargetOperation = 'click', observationId?: string): Promise<boolean> {
+    if (!this.marksAreCurrent()) return false;
+    const mark = this.currentMarks.get(id);
+    if (!Number.isSafeInteger(id) || !mark || (observationId !== undefined && observationId !== mark.observationId)) return false;
+    try {
+      const current = await this.browserManager.evaluateAgent<boolean>(`(() => {
+        const target = window.__oyvyoTargets?.get(${id});
+        return target?.observationId === ${JSON.stringify(mark.observationId)} && ${ACTIONABILITY_SOURCE}(target, ${JSON.stringify(mark.center)}, ${JSON.stringify(operation)});
+      })()`);
+      return current === true && this.currentMarks.get(id) === mark && this.marksAreCurrent();
+    } catch { return false; }
   }
 
   public getElementById(id: number): MarkedElement | undefined {
-    return this.currentMarks.get(id);
+    return this.marksAreCurrent() ? this.currentMarks.get(id) : undefined;
+  }
+
+  /** Keep the exact observed receiver after our own value mutation; never refocus. */
+  public async isTextTargetFocused(id: number, observationId: string, afterOwnMutation = false,
+    evaluateAgent?: <T = unknown>(expression: string) => Promise<T | undefined>): Promise<boolean> {
+    if (!this.marksAreCurrent()) return false;
+    const mark = this.currentMarks.get(id);
+    if (!Number.isSafeInteger(id) || id < 1 || !mark || mark.observationId !== observationId) return false;
+    try {
+      const evaluate = evaluateAgent ?? this.browserManager.evaluateAgent.bind(this.browserManager);
+      const current = await evaluate<boolean>(`(() => {
+        const target = window.__oyvyoTargets?.get(${id});
+        if (target?.observationId !== ${JSON.stringify(observationId)} || target.el !== ${FOCUSED_CONTROL_SOURCE}()) return false;
+        const candidate = ${afterOwnMutation ? '{...target, value:target.el.value, text:target.el.innerText}' : 'target'};
+        return ${ACTIONABILITY_SOURCE}(candidate, ${JSON.stringify(mark.center)}, 'text');
+      })()`);
+      return current === true && this.currentMarks.get(id) === mark && this.marksAreCurrent();
+    } catch { return false; }
   }
 
   /**
    * Retrieves all currently marked interactive elements.
    */
   public getAllElements(): MarkedElement[] {
-    return Array.from(this.currentMarks.values());
+    return this.marksAreCurrent() ? Array.from(this.currentMarks.values()) : [];
   }
 
   /**
    * Finds an interactive element containing or nearest to the specified coordinates.
    */
   public findElementNear(x: number, y: number, maxDistance = 48): MarkedElement | undefined {
+    if (!this.marksAreCurrent()) return undefined;
     // 1. Prioridade: ponto exatamente dentro da caixa delimitadora do elemento
     for (const el of this.currentMarks.values()) {
       if (el.rect && x >= el.rect.x && x <= el.rect.x + el.rect.width && y >= el.rect.y && y <= el.rect.y + el.rect.height) {
@@ -520,6 +637,22 @@ export class VisualPerceptionLayer {
       }
     }
     return bestEl;
+  }
+
+  /** Fresh destination metadata; raw values remain in the trusted host only. */
+  public async readLiveInteractionContext(id: number, observationId?: string): Promise<MarkedElement['interactionContext']> {
+    if (!this.marksAreCurrent()) return undefined;
+    const mark = this.currentMarks.get(id);
+    if (!Number.isSafeInteger(id) || id < 1 || !mark || (observationId !== undefined && observationId !== mark.observationId)) return undefined;
+    try {
+      const context = await this.browserManager.evaluateAgent<MarkedElement['interactionContext']>(`(() => {
+        const target = window.__oyvyoTargets?.get(${id});
+        const element = target?.el;
+        if (target?.observationId !== ${JSON.stringify(mark.observationId)} || !element?.isConnected) return undefined;
+        return ${INTERACTION_CONTEXT_SOURCE}(element);
+      })()`);
+      return this.currentMarks.get(id) === mark && this.marksAreCurrent() ? context : undefined;
+    } catch { return undefined; }
   }
 
   /**
@@ -556,9 +689,10 @@ ${elements.map((e) => {
   public async updateVirtualCursor(x: number, y: number, action: 'move' | 'click' | 'type' | 'loading' = 'move'): Promise<void> {
     this.lastCursorPosition = { x, y, action };
     try {
-      await this.browserManager.evaluate(`(() => {
+      await this.browserManager.evaluateAgent(`(() => {
+        const overlays = ${AGENT_PRESENTATION_SOURCE};
         const CURSOR_ID = 'oyvyo-virtual-cursor';
-        let cursor = document.getElementById(CURSOR_ID);
+        let cursor = overlays.get('cursor');
 
         // Cancel any pending dismissal timer
         if (window.__oyvyoCursorRemoveTimer) {
@@ -568,7 +702,8 @@ ${elements.map((e) => {
 
         if (!cursor) {
           cursor = document.createElement('div');
-          cursor.id = CURSOR_ID;
+          cursor.id = CURSOR_ID + '-' + ${JSON.stringify(randomUUID())};
+          overlays.register('cursor',cursor);
           cursor.style.position = 'fixed';
           cursor.style.left = '0';
           cursor.style.top = '0';
@@ -627,12 +762,12 @@ ${elements.map((e) => {
 
         // Remove spinner on normal physical interaction
         if ('${action}' !== 'loading') {
-          const spinner = document.getElementById('oyvyo-cursor-spinner');
-          if (spinner) spinner.remove();
+          overlays.clear('spinner');
         }
 
         if ('${action}' === 'click') {
           const ripple = document.createElement('div');
+          overlays.register('ripple',ripple);
           ripple.style.position = 'fixed';
           ripple.style.left = '${x}px';
           ripple.style.top = '${y}px';
@@ -656,7 +791,7 @@ ${elements.map((e) => {
         }
       })()`);
     } catch (error) {
-      console.warn('[VisualPerception] Failed to update virtual cursor:', error);
+      console.warn('[VisualPerception] Failed to update virtual cursor:', safeAgentFailure(error));
     }
   }
 
@@ -665,9 +800,10 @@ ${elements.map((e) => {
    */
   public async setCursorLoading(loading: boolean, x?: number, y?: number): Promise<void> {
     try {
-      await this.browserManager.evaluate(`(() => {
+      await this.browserManager.evaluateAgent(`(() => {
+        const overlays = ${AGENT_PRESENTATION_SOURCE};
         const CURSOR_ID = 'oyvyo-virtual-cursor';
-        let cursor = document.getElementById(CURSOR_ID);
+        let cursor = overlays.get('cursor');
 
         // Cancel any pending dismissal
         if (window.__oyvyoCursorRemoveTimer) {
@@ -679,7 +815,8 @@ ${elements.map((e) => {
           const posX = typeof ${x} === 'number' && !isNaN(${x}) ? ${x} : Math.round(window.innerWidth / 2);
           const posY = typeof ${y} === 'number' && !isNaN(${y}) ? ${y} : Math.round(window.innerHeight / 3);
           cursor = document.createElement('div');
-          cursor.id = CURSOR_ID;
+          cursor.id = CURSOR_ID + '-' + ${JSON.stringify(randomUUID())};
+          overlays.register('cursor',cursor);
           cursor.style.position = 'fixed';
           cursor.style.left = '0';
           cursor.style.top = '0';
@@ -736,51 +873,34 @@ ${elements.map((e) => {
 
         // Inject keyframes if not present
         const STYLE_ID = 'oyvyo-cursor-styles';
-        if (!document.getElementById(STYLE_ID)) {
-          const style = document.createElement('style');
-          style.id = STYLE_ID;
-          style.textContent = \`
-            @keyframes oyvyo-spin {
-              0% { transform: rotate(0deg); }
-              100% { transform: rotate(360deg); }
-            }
-            .oyvyo-cursor-spinner {
-              position: absolute;
-              top: -8px;
-              left: -8px;
-              width: 22px;
-              height: 22px;
-              border: 2.5px solid rgba(56, 189, 248, 0.25);
-              border-top-color: #38BDF8;
-              border-right-color: #60A5FA;
-              border-radius: 50%;
-              animation: oyvyo-spin 0.75s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-              box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
-              pointer-events: none;
-              user-select: none;
-              z-index: 2147483647;
-            }
-          \`;
+        let style = overlays.get('styles');
+        if (!style) {
+          style = document.createElement('style');
+          style.id = STYLE_ID + '-' + ${JSON.stringify(randomUUID())};
+          overlays.register('styles',style);
+          style.textContent = '@keyframes '+style.id+'-spin {0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}';
           (document.head || document.documentElement).appendChild(style);
         }
 
-        let spinner = document.getElementById('oyvyo-cursor-spinner');
+        let spinner = overlays.get('spinner');
         if (${loading}) {
           if (!spinner) {
             spinner = document.createElement('div');
-            spinner.id = 'oyvyo-cursor-spinner';
+            spinner.id = style.id + '-spinner';
+            overlays.register('spinner',spinner);
+            spinner.style.cssText = 'position:absolute;top:-8px;left:-8px;width:22px;height:22px;border:2.5px solid rgba(56,189,248,0.25);border-top-color:#38BDF8;border-right-color:#60A5FA;border-radius:50%;animation:'+style.id+'-spin 0.75s cubic-bezier(0.4,0,0.2,1) infinite;box-shadow:0 0 10px rgba(56,189,248,0.65);pointer-events:none;user-select:none;z-index:2147483647';
             spinner.className = 'oyvyo-cursor-spinner';
             const pointer = cursor.querySelector('div') || cursor;
             pointer.appendChild(spinner);
           }
         } else {
           if (spinner) {
-            spinner.remove();
+            overlays.clear('spinner');
           }
         }
       })()`);
     } catch (error) {
-      console.warn('[VisualPerception] Failed to update cursor loading state:', error);
+      console.warn('[VisualPerception] Failed to update cursor loading state:', safeAgentFailure(error));
     }
   }
 
@@ -790,14 +910,14 @@ ${elements.map((e) => {
   public async scheduleCursorDismissal(delayMs = 5000): Promise<void> {
     this.lastCursorPosition = undefined;
     try {
-      await this.browserManager.evaluate(`(() => {
+      await this.browserManager.evaluateAgent(`(() => {
+        const overlays = ${AGENT_PRESENTATION_SOURCE};
         const CURSOR_ID = 'oyvyo-virtual-cursor';
-        const cursor = document.getElementById(CURSOR_ID);
+        const cursor = overlays.get('cursor');
         if (!cursor) return;
 
         // Remove active spinner when scheduled for dismissal
-        const spinner = document.getElementById('oyvyo-cursor-spinner');
-        if (spinner) spinner.remove();
+        overlays.clear('spinner');
 
         if (window.__oyvyoCursorRemoveTimer) {
           clearTimeout(window.__oyvyoCursorRemoveTimer);
@@ -815,7 +935,7 @@ ${elements.map((e) => {
         }, ${delayMs});
       })()`);
     } catch (error) {
-      console.warn('[VisualPerception] Failed to schedule cursor dismissal:', error);
+      console.warn('[VisualPerception] Failed to schedule cursor dismissal:', safeAgentFailure(error));
     }
   }
 

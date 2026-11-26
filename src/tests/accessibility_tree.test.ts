@@ -2,6 +2,27 @@ import { describe, it, expect, vi } from 'vitest';
 import { AccessibilityTreeExtractor, ACTIONABLE_ROLES } from '../ai/accessibility_tree';
 
 describe('AccessibilityTreeExtractor', () => {
+  it('preserves exact input whitespace for later backend identity checks', async () => {
+    const client = { Accessibility: { enable: vi.fn(async () => {}), getFullAXTree: vi.fn(async () => ({ nodes: [{ nodeId: 'one', role: { value: 'textbox' }, value: { value: '  public text  ' }, backendDOMNodeId: 7 }] })) } };
+    expect((await new AccessibilityTreeExtractor().extractTree(client, { resolveBounds: false }))[0].value).toBe('  public text  ');
+  });
+
+  it('uses the native border quad for the clickable DOM rect rather than content-only dimensions', async () => {
+    const client = { Accessibility: { enable: vi.fn(async () => {}), getFullAXTree: vi.fn(async () => ({ nodes: [{ nodeId: 'one', role: { value: 'button' }, backendDOMNodeId: 7 }] })) },
+      DOM: { enable: vi.fn(async () => {}), getBoxModel: vi.fn(async () => ({ model: { border: [0,0,100,0,100,40,0,40], content: [10,10,90,10,90,30,10,30] } })) } };
+    const [node] = await new AccessibilityTreeExtractor().extractTree(client);
+    expect(node.bounds).toEqual({ x: 0, y: 0, width: 100, height: 40 });
+    expect(node.center).toEqual({ x: 50, y: 20 });
+  });
+
+  it('does not replace native AX evidence with a page-world DOM result', async () => {
+    const client = { Accessibility: { enable: vi.fn(async () => {}), getFullAXTree: vi.fn(async () => ({ nodes: [{ nodeId: 'real', role: { value: 'button' }, name: { value: 'Actual' }, backendDOMNodeId: 7 }] })) },
+      Runtime: { evaluate: vi.fn(async () => ({ result: { value: { nodes: [{ node_id: 'forged', role: 'button', name: 'Forged' }] } } })) } };
+    const tree = await new AccessibilityTreeExtractor().extractTree(client, { resolveBounds: false });
+    expect(tree[0]).toMatchObject({ nodeId: 'real', name: 'Actual', backendDOMNodeId: 7 });
+    expect(client.Runtime.evaluate).not.toHaveBeenCalled();
+  });
+
   it('identifies actionable roles correctly', () => {
     expect(ACTIONABLE_ROLES.has('button')).toBe(true);
     expect(ACTIONABLE_ROLES.has('link')).toBe(true);

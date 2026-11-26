@@ -90,44 +90,6 @@ export class AccessibilityTreeExtractor {
       depth: options.maxDepth ?? -1,
     });
 
-    // Tenta extração via JS nativo em < 5ms se o Runtime estiver disponível
-    if (client.Runtime?.evaluate) {
-      try {
-        const { EXTRACT_DOM_SNAPSHOT_JS } = await import('../scripts/extract_dom_snapshot.js');
-        const evalResult = await client.Runtime.evaluate({
-          expression: EXTRACT_DOM_SNAPSHOT_JS,
-          returnByValue: true,
-        });
-
-        if (evalResult?.result?.value?.nodes) {
-          const fastResult = evalResult.result.value.nodes.map((n: any) => ({
-            nodeId: n.node_id,
-            role: n.role,
-            name: n.name,
-            description: n.description,
-            value: n.value,
-            isActionable: true,
-            bounds: n.bounding_box ? {
-              x: n.bounding_box.x,
-              y: n.bounding_box.y,
-              width: n.bounding_box.width,
-              height: n.bounding_box.height,
-            } : undefined,
-            center: n.bounding_box ? {
-              x: n.bounding_box.center_x,
-              y: n.bounding_box.center_y,
-            } : undefined,
-          }));
-
-          if (fastResult.length > 0) {
-            return fastResult;
-          }
-        }
-      } catch (err) {
-        console.warn('[AccessibilityTreeExtractor] Fast DOM eval fallback for CDP:', err);
-      }
-    }
-
     const rawNodes = (axData && axData.nodes) || [];
     if (!Array.isArray(rawNodes) || rawNodes.length === 0) {
       return [];
@@ -167,7 +129,7 @@ export class AccessibilityTreeExtractor {
         role,
         name: typeof name === 'string' ? name.trim() : undefined,
         description: typeof description === 'string' ? description.trim() : undefined,
-        value: typeof value === 'string' ? value.trim() : undefined,
+        value: typeof value === 'string' ? value : undefined,
         backendDOMNodeId: typeof backendDOMNodeId === 'number' ? backendDOMNodeId : undefined,
         disabled,
         focused,
@@ -187,8 +149,9 @@ export class AccessibilityTreeExtractor {
         if (snapshot.isActionable && snapshot.backendDOMNodeId) {
           try {
             const box = await client.DOM.getBoxModel({ backendNodeId: snapshot.backendDOMNodeId });
-            if (box?.model?.content && Array.isArray(box.model.content) && box.model.content.length >= 8) {
-              const [x1, y1, x2, y2, x3, y3, x4, y4] = box.model.content;
+            const quad = box?.model?.border ?? box?.model?.content;
+            if (Array.isArray(quad) && quad.length >= 8 && quad.slice(0, 8).every(Number.isFinite)) {
+              const [x1, y1, x2, y2, x3, y3, x4, y4] = quad;
               const minX = Math.min(x1, x2, x3, x4);
               const minY = Math.min(y1, y2, y3, y4);
               const maxX = Math.max(x1, x2, x3, x4);

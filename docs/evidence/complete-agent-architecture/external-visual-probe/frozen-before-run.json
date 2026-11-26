@@ -1,0 +1,31 @@
+{
+  "acceptance": "not-attested",
+  "model": "deepseek-v4.1-flash:cloud",
+  "endpoint": "http://127.0.0.1:11434",
+  "syntheticImage": "crates/oyvyo-agent-sidecar/tests/fixtures/showui-red-action-button.png",
+  "imageSha256": "bc97a777481ac8f22e1d7b4174d73767f4fa3904367cb5741c31c7fd3542ba0d",
+  "scriptSha256": "0438664fa295db9293e338a85249f610f47108a420f525ae64aa2beac7b849bb",
+  "candidateSha256": "4c336609363e71f531498f6dc56db45221199531010e74f20c77e37e03568462",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "red_on_right": {
+        "type": "boolean"
+      },
+      "red_on_left": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "red_on_right",
+      "red_on_left"
+    ],
+    "additionalProperties": false
+  },
+  "prompt": "Look only at the attached original image. Return exactly one JSON object matching the supplied schema. Is the large red rectangular shape on the right half? Is it on the left half?",
+  "expected": {
+    "red_on_right": true,
+    "red_on_left": false
+  },
+  "beforeRun": "2026-11-07T08:47:55.632Z"
+}

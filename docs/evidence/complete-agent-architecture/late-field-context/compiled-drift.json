@@ -1,0 +1,16 @@
+{
+  "scope": "Unattributed generated UI drift, outside this context-selection implementation",
+  "findings": [
+    {
+      "path": "dist/ui/bundle.js",
+      "previousSha256": "f09453aaf366ae2dea33b6d5495ffedf448a86c2fc0457d709700f5f9c829fda",
+      "observedSha256": "e56d4d16d3c2683a8726fbb9aa87b836ba62d6d3f3ac0977eda9e4f8b2ff2f8e"
+    },
+    {
+      "path": "dist/ui/bundle.css",
+      "previousSha256": "82438e33495ae09eefa78bb41945b48d74bf68c9536b84d22058f34e0974bb49",
+      "observedSha256": "9c4d1f00eabf50a7dd2f702a66f9d6d2065def55b7d523ecdbedb46102a4c99f"
+    }
+  ],
+  "action": "Preserved as observed; no restore, overwrite, attribution to our build, rendered UI or release claim. These files are not consumed by the native field-projection harness. No UI source drift in predecessor source inventory."
+}

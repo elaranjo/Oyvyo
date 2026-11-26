@@ -2,7 +2,8 @@ import fs from 'fs';
 import type { ProfileRegistry } from './profile_registry';
 import type { ProfileStorageFactory } from './storage_factory';
 import type { WindowContextRegistry } from './window_context_registry';
-import { isValidProfileId } from './schemas';
+import { isValidProfileId, type ProfileContext } from './schemas';
+export type BeforeProfileStorageRemoval = (context: ProfileContext) => Promise<void>;
 
 export interface ProfileDeletionResult {
   success: boolean;
@@ -22,13 +23,21 @@ export interface ProfileDeletionResult {
  * 5. Failure retention: if cleanup fails, profile remains in 'pending-deletion' state for retry.
  */
 export class ProfileDeletionCoordinator {
+  private pending = new Map<string, Promise<ProfileDeletionResult>>();
   constructor(
     private registry: ProfileRegistry,
     private storageFactory: ProfileStorageFactory,
-    private windowRegistry: WindowContextRegistry
+    private windowRegistry: WindowContextRegistry,
+    private beforeStorageRemoval?: BeforeProfileStorageRemoval
   ) {}
 
-  public async deleteProfile(profileId: string): Promise<ProfileDeletionResult> {
+  public deleteProfile(profileId: string): Promise<ProfileDeletionResult> {
+    const pending=this.pending.get(profileId);if(pending)return pending;
+    const operation=this.performDeletion(profileId).finally(()=>this.pending.delete(profileId));
+    this.pending.set(profileId,operation);return operation;
+  }
+
+  private async performDeletion(profileId: string): Promise<ProfileDeletionResult> {
     if (!isValidProfileId(profileId)) {
       return {
         success: false,
@@ -80,6 +89,18 @@ export class ProfileDeletionCoordinator {
         code: 'CLEANUP_FAILED',
         error: `Failed to transition profile to pending-deletion: ${err?.message || err}`,
       };
+    }
+
+    // Revoke and drain asynchronous writers before any directory/handle removal.
+    if(this.beforeStorageRemoval){
+      try{
+        const context=this.registry.getProfileContext(profileId);
+        if(!context||context.status!=='pending-deletion')throw new Error();
+        await this.beforeStorageRemoval(context);
+        if(this.registry.getProfile(profileId)?.status!=='pending-deletion'||this.windowRegistry.getWindowsForProfile(profileId).length>0)throw new Error();
+      }catch{
+        return {success:false,profileId,code:'CLEANUP_FAILED',error:'Profile writer cleanup was not confirmed. Storage was retained for retry.'};
+      }
     }
 
     // 3. Close all open storage handles for this profile

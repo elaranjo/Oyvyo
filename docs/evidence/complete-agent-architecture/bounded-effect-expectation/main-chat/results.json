@@ -1,0 +1,98 @@
+{
+  "passed": false,
+  "actualMainChat": false,
+  "actualChromiumInput": false,
+  "actualRustAuthority": false,
+  "realModelQuality": false,
+  "syntheticPlannerReviewer": true,
+  "syntheticGuidanceConsent": true,
+  "renderedPanelVerified": false,
+  "acceptance": "not-attested",
+  "physicalCommands": [
+    "replaceText"
+  ],
+  "actionRequests": 6,
+  "reviewRequests": 4,
+  "approvals": 0,
+  "goalAssessments": 2,
+  "effectAssessments": 1,
+  "classifications": 1,
+  "fixtureErrors": [
+    {
+      "phase": "assessor",
+      "name": "AssertionError",
+      "message": "The expression evaluated to a falsy value:\n\n  assert.ok(after.fields.some(value=>value.includes(query))||after.text.includes(receipt))\n"
+    },
+    {
+      "phase": "provider",
+      "name": "AssertionError",
+      "message": "The expression evaluated to a falsy value:\n\n  assert.ok(Buffer.byteLength(prompt)<=7000)\n"
+    },
+    {
+      "phase": "provider",
+      "name": "AssertionError",
+      "message": "The expression evaluated to a falsy value:\n\n  assert.ok(applied&&filled&&!submitted)\n"
+    },
+    {
+      "phase": "provider",
+      "name": "Error",
+      "message": "Unexpected extra action planning"
+    },
+    {
+      "phase": "provider",
+      "name": "Error",
+      "message": "Unexpected extra action planning"
+    },
+    {
+      "phase": "provider",
+      "name": "Error",
+      "message": "Unexpected extra action planning"
+    }
+  ],
+  "frozenSha256": {
+    "/Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/smoke_diagnostic_recovery_chain.cjs": "ab14f3c62abb6cd1e7b0e69b34d0bfbd2378fb7a300423280589aadffe3810ff",
+    "/Users/ernanelaranjo/Projects/Aether-Browser/target/release/oyvyo-agent": "354494bd9167a1f527964b0c9cf25ce51a12b8d9f242893df8d0757006d1ea55",
+    "src/main/chat.ts": "5142a2ea20ebdbdbdd1a01e154c57d7949c43971e86c335dce79077cf29115ca",
+    "src/core/browser_task_runtime.ts": "d4b59b5a6a43c3fc229c91428c7c44080d3920ae0fefd018f30a53390ecbe8e2",
+    "src/core/rust_sidecar_client.ts": "2343847b3ee7d378a71811ef4a6f7d7f9aae67307393438e4f2960e95284631e",
+    "src/core/recovery_context.ts": "968981a2386b706445fdf0faab260cfc76aa84c333426bc9d3d0aa94e43f8770",
+    "src/security/agent_diagnostics.ts": "589a515a15960693913d85449942c6d47a0ae96852ad57002bc9505ff8198db4",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "ce3089ef60a375dd71f5c2a95628113f45d1f55dfe426dedc150457b91131f5f",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "88ccc4d7afa39b71deef5c125af6d535e34f2aac0c6dd5a3c37476d5cae15242",
+    "crates/oyvyo-agent-sidecar/src/recovery_diagnostics.rs": "b530e6d24e00f9f9b8bcd2c2fa726840572efd34d12a48e9b819b17abe0063bb",
+    "dist/main/chat.js": "3d96f3d827d0baaf963e481ec2f1c52cded2d2c5fbd220999b8ca758e086e144",
+    "dist/main/tabs.js": "ea4e510fb7f1cdc43e5e3db355b8e1528aef2fbe0510a02576fe4557cd69d18f",
+    "dist/core/browser_task_runtime.js": "c34a9e6ca6a1ad90b9862ba7ae2f10668c428012e9e9403cb073963ae1773def",
+    "dist/core/browser_manager.js": "a39602334cd4467adf199267ea19b660ee734edf824b1f847a76d652008a8983",
+    "dist/core/rust_sidecar_client.js": "532e900ea22c3ec93e480324fd653f5b8b869a76de1e68063e847eae1ced27f8",
+    "dist/core/recovery_context.js": "74613d4c2ec32d3c89e30d4eb0d9a2dad4a6b657f09c0e1f0e5c674dc64a97b8",
+    "dist/security/agent_diagnostics.js": "2eb31473bacf0f9aab44b4d4c067b8bb7f133cf0b8ce54f4a03a3574024bb604",
+    "dist/agents/action_agent.js": "996c99714df649678cac1287cc31fd68f84704bc7db7c0f72caef9680d4c1abc",
+    "dist/ai/human_interaction.js": "c4c479a43f10b35b2311341867833c4f125ab828b4c05e545e2e0bfb337663c6"
+  },
+  "longAuthorizedGoalContext": false,
+  "partialPageCoverage": false,
+  "goalUtf8Bytes": 105,
+  "goalJsonBytes": 109,
+  "syntheticExecutionErrors": [
+    {
+      "commandType": "replaceText",
+      "name": "Error",
+      "message": "[ActionAgent] Observed text target lost focus or document before input",
+      "initialScope": 4,
+      "currentScope": 4,
+      "markScope": 4,
+      "markScopeKnown": true,
+      "queryFocused": false
+    }
+  ],
+  "chatResult": {
+    "success": true
+  },
+  "guidanceResult": {
+    "success": true,
+    "queued": true
+  },
+  "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ [\n+   {\n+     message: 'The expression evaluated to a falsy value:\\n' +\n+       '\\n' +\n+       '  assert.ok(after.fields.some(value=>value.includes(query))||after.text.includes(receipt))\\n',\n+     name: 'AssertionError',\n+     phase: 'assessor'\n+   },\n+   {\n+     message: 'The expression evaluated to a falsy value:\\n' +\n+       '\\n' +\n+       '  assert.ok(Buffer.byteLength(prompt)<=7000)\\n',\n+     name: 'AssertionError',\n+     phase: 'provider'\n+   },\n+   {\n+     message: 'The expression evaluated to a falsy value:\\n' +\n+       '\\n' +\n+       '  assert.ok(applied&&filled&&!submitted)\\n',\n+     name: 'AssertionError',\n+     phase: 'provider'\n+   },\n+   {\n+     message: 'Unexpected extra action planning',\n+     name: 'Error',\n+     phase: 'provider'\n+   },\n+   {\n+     message: 'Unexpected extra action planning',\n+     name: 'Error',\n+     phase: 'provider'\n+   },\n+   {\n+     message: 'Unexpected extra action planning',\n+     name: 'Error',\n+     phase: 'provider'\n+   }\n+ ]\n- []\n\n    at /Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/smoke_diagnostic_recovery_chain.cjs:84:114",
+  "closedAndCleaned": true
+}

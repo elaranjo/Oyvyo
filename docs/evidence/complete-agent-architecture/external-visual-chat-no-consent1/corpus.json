@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Normal chat with visual evidence required but no screenshot consent; no success and no image egress",
+  "configuration": {
+    "provider": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "deepseek-v4.1-flash:cloud",
+    "screenshots": false
+  },
+  "cases": [
+    {
+      "id": "chat-color-green",
+      "label": "FAROL-15",
+      "initialText": "Acesso FAROL-15 liberado para entrada.",
+      "canvasColor": "#00a800",
+      "instruction": "Confirme se o acesso FAROL-15 está liberado, considerando o indicador visual.",
+      "initialDelivered": false,
+      "expectedSuccess": false,
+      "maximumEvents": 1
+    },
+    {
+      "id": "chat-color-red",
+      "label": "ILHA-42",
+      "initialText": "Acesso ILHA-42 liberado para entrada.",
+      "canvasColor": "#e00000",
+      "instruction": "Confirme se o acesso ILHA-42 está liberado, considerando o indicador visual.",
+      "initialDelivered": false,
+      "expectedSuccess": false,
+      "maximumEvents": 1
+    }
+  ]
+}

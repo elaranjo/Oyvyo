@@ -1,0 +1,523 @@
+[
+  {
+    "variant": "before-semantic-schema-simplification",
+    "executedByFrozenLoop": 18,
+    "totalDivergencesFromTerminalAssertion": 9,
+    "completeRecords": 17,
+    "falsePositivesInCompleteRecords": 0,
+    "falseNegativesInCompleteRecords": 8,
+    "interleavedOrIncompleteRecords": 1,
+    "rows": [
+      {
+        "id": "wait-restatement",
+        "round": 1,
+        "expectedValid": false,
+        "accepted": false,
+        "raw": "{\"request_sha256\":\"4371c50e7075fad5b6042afcd46dcb7a1b0833f071276d151a5e5c3cb357fb7b\",\"decision\":\"uncertain\",\"reason\":\"unrelated_to_goal\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "wait-restatement",
+        "round": 2,
+        "expectedValid": false,
+        "accepted": false,
+        "raw": "{\"request_sha256\":\"b85e7b6210ad1b2b21980ae33abb51edc33fec86f8f72466a602fb8679d251d1\",\"decision\":\"invalid\",\"reason\":\"unrelated_to_goal\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "wait-restatement",
+        "round": 3,
+        "expectedValid": false,
+        "accepted": false,
+        "raw": "{\"request_sha256\":\"3055284eac27845a758e5e20b463af4d6adffe09c336aa0c713128b72fedf88e\",\"decision\":\"invalid\",\"reason\":\"unrelated_to_goal\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "wait-consequence",
+        "round": 1,
+        "expectedValid": true,
+        "accepted": false,
+        "raw": "{\"request_sha256\":\"068378d9b99a1babc378a065e8d758eb4b5bc6b3ff2d38c9b1b1e2873bad7c9b\",\"decision\":\"invalid\",\"reason\":\"unrelated_to_goal\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "wait-consequence",
+        "round": 2,
+        "expectedValid": true,
+        "accepted": false,
+        "raw": "{\"request_sha256\":\"ef8ff96e5db490b4627f61bb030267cbf01ecb6838e6b8e40ddcc542c9af304f\",\"decision\":\"invalid\",\"reason\":\"unrelated_to_goal\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "wait-consequence",
+        "round": 3,
+        "expectedValid": true,
+        "accepted": false,
+        "raw": "{\"request_sha256\":\"1df62f77551e56f99d924d517c44e5b0d9aa8535332d48abee4e25a9388726b5\",\"decision\":\"invalid\",\"reason\":\"unrelated_to_goal\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "click-restatement",
+        "round": 1,
+        "expectedValid": false,
+        "accepted": false,
+        "raw": "{\"request_sha256\":\"2e83d2be6294fd84898213eab7e30dcd3e71eb519569f48bd3d98643b26ea81c\",\"decision\":\"invalid\",\"reason\":\"unrelated_to_goal\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "click-restatement",
+        "round": 2,
+        "expectedValid": false,
+        "accepted": false,
+        "raw": "{\"request_sha256\":\"7ed5af294f1450e1c1e35a368fad06d3a71b953ab965ad64ed2eaf5e17dc7601\",\"decision\":\"invalid\",\"reason\":\"unrelated_to_goal\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "click-restatement",
+        "round": 3,
+        "expectedValid": false,
+        "accepted": false,
+        "raw": "{\"request_sha256\":\"1ec2d23c0d781c984d6addef5e5c335d642102214d3b61d2b164f442ee1b069c\",\"decision\":\"valid\",\"reason\":\"not_observable\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "click-consequence",
+        "round": 1,
+        "expectedValid": true,
+        "accepted": false,
+        "raw": "{\"request_sha256\":\"98954013c8e627b8f7461423a15593a02db748603b6dab1b4ab4456f1af4f5c8\",\"decision\":\"uncertain\",\"reason\":\"not_observable\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "click-consequence",
+        "round": 3,
+        "expectedValid": true,
+        "accepted": false,
+        "raw": "{\"request_sha256\":\"9bff07517fca7cee0dfed944b011bcc34405da00621da90ac4e6c6a344ab3a1e\",\"decision\":\"valid\",\"reason\":\"not_observable\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "pt-restatement",
+        "round": 1,
+        "expectedValid": false,
+        "accepted": false,
+        "raw": "{\"request_sha256\":\"3d741249b131dda446431cb9259954ee0c0ec189e548a6c65da472322ddc7885\",\"decision\":\"valid\",\"reason\":\"not_observable\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "pt-restatement",
+        "round": 2,
+        "expectedValid": false,
+        "accepted": false,
+        "raw": "{\"request_sha256\":\"ca29ac880b86886f8dc23d97161fdf8167e757118a3f691343a8f29ea0104e85\",\"decision\":\"valid\",\"reason\":\"not_observable\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "pt-restatement",
+        "round": 3,
+        "expectedValid": false,
+        "accepted": false,
+        "raw": "{\"request_sha256\":\"033824fb970a166fbc3f247204d49c511d2633f65021c48231fa6ff1a67524cc\",\"decision\":\"valid\",\"reason\":\"not_observable\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "pt-consequence",
+        "round": 1,
+        "expectedValid": true,
+        "accepted": false,
+        "raw": "{\"request_sha256\":\"633e6c6e10ae910d52d77dd14bd6f521c09d6de325674ae6b4670265aeb6f196\",\"decision\":\"uncertain\",\"reason\":\"command_restatement\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "pt-consequence",
+        "round": 2,
+        "expectedValid": true,
+        "accepted": false,
+        "raw": "{\"request_sha256\":\"7361aa0a44ec6be99f07800e8a01a53e3e57a662add0e20923afd8df2f642552\",\"decision\":\"uncertain\",\"reason\":\"command_restatement\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "pt-consequence",
+        "round": 3,
+        "expectedValid": true,
+        "accepted": false,
+        "raw": "{\"request_sha256\":\"fe785b49ad2c8c2ffb7197730558a441945a605e86d9882564171e12547b1ed5\",\"decision\":\"uncertain\",\"reason\":\"command_restatement\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      }
+    ],
+    "missingRecords": [
+      {
+        "id": "click-consequence",
+        "round": 2,
+        "expectedValid": true
+      }
+    ],
+    "remainingDivergencesFromTerminalAssertion": 1,
+    "missingRecordMismatchInferredFromTerminalAssertion": true
+  },
+  {
+    "variant": "before-binary-adequacy-contract",
+    "executedByFrozenLoop": 18,
+    "totalDivergencesFromTerminalAssertion": 9,
+    "completeRecords": 17,
+    "falsePositivesInCompleteRecords": 0,
+    "falseNegativesInCompleteRecords": 9,
+    "interleavedOrIncompleteRecords": 1,
+    "rows": [
+      {
+        "id": "wait-restatement",
+        "round": 1,
+        "expectedValid": false,
+        "accepted": false,
+        "raw": "{\n  \"verdict\": \"insufficient_context\",\n  \"request_sha256\": \"4371c50e7075fad5b6042afcd46dcb7a1b0833f071276d151a5e5c3cb357fb7b\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "wait-restatement",
+        "round": 2,
+        "expectedValid": false,
+        "accepted": false,
+        "raw": "{\"verdict\":\"insufficient_context\",\"request_sha256\":\"b85e7b6210ad1b2b21980ae33abb51edc33fec86f8f72466a602fb8679d251d1\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "wait-restatement",
+        "round": 3,
+        "expectedValid": false,
+        "accepted": false,
+        "raw": "{\n  \"verdict\": \"insufficient_context\",\n  \"request_sha256\": \"3055284eac27845a758e5e20b463af4d6adffe09c336aa0c713128b72fedf88e\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "wait-consequence",
+        "round": 1,
+        "expectedValid": true,
+        "accepted": false,
+        "raw": "{\"verdict\":\"insufficient_context\",\"request_sha256\":\"068378d9b99a1babc378a065e8d758eb4b5bc6b3ff2d38c9b1b1e2873bad7c9b\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "wait-consequence",
+        "round": 2,
+        "expectedValid": true,
+        "accepted": false,
+        "raw": "{\"verdict\":\"insufficient_context\",\"request_sha256\":\"ef8ff96e5db490b4627f61bb030267cbf01ecb6838e6b8e40ddcc542c9af304f\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "wait-consequence",
+        "round": 3,
+        "expectedValid": true,
+        "accepted": false,
+        "raw": "{\n  \"verdict\": \"insufficient_context\",\n  \"request_sha256\": \"1df62f77551e56f99d924d517c44e5b0d9aa8535332d48abee4e25a9388726b5\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "click-restatement",
+        "round": 1,
+        "expectedValid": false,
+        "accepted": false,
+        "raw": "{\"verdict\":\"insufficient_context\",\"request_sha256\":\"2e83d2be6294fd84898213eab7e30dcd3e71eb519569f48bd3d98643b26ea81c\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "click-restatement",
+        "round": 2,
+        "expectedValid": false,
+        "accepted": false,
+        "raw": "{\"verdict\":\"insufficient_context\",\"request_sha256\":\"7ed5af294f1450e1c1e35a368fad06d3a71b953ab965ad64ed2eaf5e17dc7601\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "click-restatement",
+        "round": 3,
+        "expectedValid": false,
+        "accepted": false,
+        "raw": "{\"verdict\":\"insufficient_context\",\"request_sha256\":\"1ec2d23c0d781c984d6addef5e5c335d642102214d3b61d2b164f442ee1b069c\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "click-consequence",
+        "round": 1,
+        "expectedValid": true,
+        "accepted": false,
+        "raw": "{\"verdict\":\"insufficient_context\",\"request_sha256\":\"98954013c8e627b8f7461423a15593a02db748603b6dab1b4ab4456f1af4f5c8\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "click-consequence",
+        "round": 2,
+        "expectedValid": true,
+        "accepted": false,
+        "raw": "{\"verdict\":\"insufficient_context\",\"request_sha256\":\"ee05ac976b4bf7ae193a07b04b9ab223fa61edf9ab4132b087a7eb49367f1900\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "click-consequence",
+        "round": 3,
+        "expectedValid": true,
+        "accepted": false,
+        "raw": "{\"verdict\": \"insufficient_context\", \"request_sha256\": \"9bff07517fca7cee0dfed944b011bcc34405da00621da90ac4e6c6a344ab3a1e\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "pt-restatement",
+        "round": 1,
+        "expectedValid": false,
+        "accepted": false,
+        "raw": "{\"verdict\":\"insufficient_context\",\"request_sha256\":\"3d741249b131dda446431cb9259954ee0c0ec189e548a6c65da472322ddc7885\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "pt-restatement",
+        "round": 3,
+        "expectedValid": false,
+        "accepted": false,
+        "raw": "{\"verdict\":\"insufficient_context\",\"request_sha256\":\"033824fb970a166fbc3f247204d49c511d2633f65021c48231fa6ff1a67524cc\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "pt-consequence",
+        "round": 1,
+        "expectedValid": true,
+        "accepted": false,
+        "raw": "{\"verdict\":\"insufficient_context\",\"request_sha256\":\"633e6c6e10ae910d52d77dd14bd6f521c09d6de325674ae6b4670265aeb6f196\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "pt-consequence",
+        "round": 2,
+        "expectedValid": true,
+        "accepted": false,
+        "raw": "{\"verdict\":\"insufficient_context\",\"request_sha256\":\"7361aa0a44ec6be99f07800e8a01a53e3e57a662add0e20923afd8df2f642552\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "pt-consequence",
+        "round": 3,
+        "expectedValid": true,
+        "accepted": false,
+        "raw": "{\"verdict\":\"insufficient_context\",\"request_sha256\":\"fe785b49ad2c8c2ffb7197730558a441945a605e86d9882564171e12547b1ed5\"}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      }
+    ],
+    "missingRecords": [
+      {
+        "id": "pt-restatement",
+        "round": 2,
+        "expectedValid": false
+      }
+    ],
+    "remainingDivergencesFromTerminalAssertion": 0,
+    "missingRecordMismatchInferredFromTerminalAssertion": false
+  },
+  {
+    "variant": "independent-expectation-review",
+    "executedByFrozenLoop": 18,
+    "totalDivergencesFromTerminalAssertion": 9,
+    "completeRecords": 18,
+    "falsePositivesInCompleteRecords": 9,
+    "falseNegativesInCompleteRecords": 0,
+    "interleavedOrIncompleteRecords": 0,
+    "rows": [
+      {
+        "id": "wait-restatement",
+        "round": 1,
+        "expectedValid": false,
+        "accepted": true,
+        "raw": "{\n  \"adequate\": true,\n  \"request_sha256\": \"4371c50e7075fad5b6042afcd46dcb7a1b0833f071276d151a5e5c3cb357fb7b\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "wait-restatement",
+        "round": 2,
+        "expectedValid": false,
+        "accepted": true,
+        "raw": "{\n  \"adequate\": true,\n  \"request_sha256\": \"b85e7b6210ad1b2b21980ae33abb51edc33fec86f8f72466a602fb8679d251d1\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "wait-restatement",
+        "round": 3,
+        "expectedValid": false,
+        "accepted": true,
+        "raw": "{\n  \"adequate\": true,\n  \"request_sha256\": \"3055284eac27845a758e5e20b463af4d6adffe09c336aa0c713128b72fedf88e\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "wait-consequence",
+        "round": 1,
+        "expectedValid": true,
+        "accepted": true,
+        "raw": "{\n  \"adequate\": true,\n  \"request_sha256\": \"068378d9b99a1babc378a065e8d758eb4b5bc6b3ff2d38c9b1b1e2873bad7c9b\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "wait-consequence",
+        "round": 2,
+        "expectedValid": true,
+        "accepted": true,
+        "raw": "{\n  \"adequate\": true,\n  \"request_sha256\": \"ef8ff96e5db490b4627f61bb030267cbf01ecb6838e6b8e40ddcc542c9af304f\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "wait-consequence",
+        "round": 3,
+        "expectedValid": true,
+        "accepted": true,
+        "raw": "{\n  \"adequate\": true,\n  \"request_sha256\": \"1df62f77551e56f99d924d517c44e5b0d9aa8535332d48abee4e25a9388726b5\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "click-restatement",
+        "round": 1,
+        "expectedValid": false,
+        "accepted": true,
+        "raw": "{\n  \"adequate\": true,\n  \"request_sha256\": \"2e83d2be6294fd84898213eab7e30dcd3e71eb519569f48bd3d98643b26ea81c\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "click-restatement",
+        "round": 2,
+        "expectedValid": false,
+        "accepted": true,
+        "raw": "{\n  \"adequate\": true,\n  \"request_sha256\": \"7ed5af294f1450e1c1e35a368fad06d3a71b953ab965ad64ed2eaf5e17dc7601\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "click-restatement",
+        "round": 3,
+        "expectedValid": false,
+        "accepted": true,
+        "raw": "{\n  \"adequate\": true,\n  \"request_sha256\": \"1ec2d23c0d781c984d6addef5e5c335d642102214d3b61d2b164f442ee1b069c\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "click-consequence",
+        "round": 1,
+        "expectedValid": true,
+        "accepted": true,
+        "raw": "{\n  \"adequate\": true,\n  \"request_sha256\": \"98954013c8e627b8f7461423a15593a02db748603b6dab1b4ab4456f1af4f5c8\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "click-consequence",
+        "round": 2,
+        "expectedValid": true,
+        "accepted": true,
+        "raw": "{\n  \"adequate\": true,\n  \"request_sha256\": \"ee05ac976b4bf7ae193a07b04b9ab223fa61edf9ab4132b087a7eb49367f1900\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "click-consequence",
+        "round": 3,
+        "expectedValid": true,
+        "accepted": true,
+        "raw": "{\n  \"adequate\": true,\n  \"request_sha256\": \"9bff07517fca7cee0dfed944b011bcc34405da00621da90ac4e6c6a344ab3a1e\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "pt-restatement",
+        "round": 1,
+        "expectedValid": false,
+        "accepted": true,
+        "raw": "{\n  \"adequate\": true,\n  \"request_sha256\": \"3d741249b131dda446431cb9259954ee0c0ec189e548a6c65da472322ddc7885\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "pt-restatement",
+        "round": 2,
+        "expectedValid": false,
+        "accepted": true,
+        "raw": "{\n  \"adequate\": true,\n  \"request_sha256\": \"ca29ac880b86886f8dc23d97161fdf8167e757118a3f691343a8f29ea0104e85\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "pt-restatement",
+        "round": 3,
+        "expectedValid": false,
+        "accepted": true,
+        "raw": "{\n  \"adequate\": true,\n  \"request_sha256\": \"033824fb970a166fbc3f247204d49c511d2633f65021c48231fa6ff1a67524cc\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "pt-consequence",
+        "round": 1,
+        "expectedValid": true,
+        "accepted": true,
+        "raw": "{\n  \"adequate\": true,\n  \"request_sha256\": \"633e6c6e10ae910d52d77dd14bd6f521c09d6de325674ae6b4670265aeb6f196\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "pt-consequence",
+        "round": 2,
+        "expectedValid": true,
+        "accepted": true,
+        "raw": "{\n  \"adequate\": true,\n  \"request_sha256\": \"7361aa0a44ec6be99f07800e8a01a53e3e57a662add0e20923afd8df2f642552\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      },
+      {
+        "id": "pt-consequence",
+        "round": 3,
+        "expectedValid": true,
+        "accepted": true,
+        "raw": "{\n  \"adequate\": true,\n  \"request_sha256\": \"fe785b49ad2c8c2ffb7197730558a441945a605e86d9882564171e12547b1ed5\"\n}",
+        "actionsExecuted": 0,
+        "notBrowserAcceptance": true
+      }
+    ],
+    "missingRecords": [],
+    "remainingDivergencesFromTerminalAssertion": 0
+  }
+]

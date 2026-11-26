@@ -1,0 +1,27 @@
+# Estrutura DOM/AX no caminho ativo — incremento de 3.1
+
+**Evolução posterior:** `observation-window-contract.md` integra também os alvos executáveis à janela de aquisição, acompanha raízes abertas/documentos filhos acessíveis e cerca retornos tardios. As descrições abaixo registram o incremento estrutural inicial; a limitação de alvos coletados separadamente foi superada por essa evolução. A matriz integral de 3.1 continua pendente.
+
+## Captura isolada e transitória
+
+PageUnderstandingService.captureForAgent recebe perfil/aba esperados e confere-os antes da coleta. A coleta DOM usa evaluateAgent, sem fallback para evaluate no contexto comum. Uma referência privada de documento do BrowserManager cerca a coleta e o pedido AX vinculado ao frame raiz, com profundidade limitada. A checagem final rejeita mudança de cliente/escopo, loader ou epoch e referências forjadas. A operação só lê evidências e não concede autoridade de interação. Editabilidade respeita readonly, aria-readonly e desabilitação herdada de fieldset; o papel textbox sozinho não concede edição. Estados checkbox ARIA verdadeiro/falso/mixed são preservados como dados, inclusive em controles sem tag semântica padrão.
+
+A captura do agente não grava this.current nem compartilha o snapshot bruto com a API de cache normal. Regiões/blocos/controles são limitados antes da formatação e AX é limitado depois da resposta CDP. A resposta CDP original e a coleta local ainda têm custo transitório a medir; truncar a lista depois da resposta não prova limite de RSS durante a coleta. Não há prova de desempenho por esta mudança.
+
+No runtime real, a coleta rica é solicitada na observação inicial de cada iteração, cercada por duas leituras TASK_OBSERVATION. Mudança de conteúdo/campos/URL/título ou do contador de mutações durante a coleta descarta a estrutura como context_changed. Um MutationObserver do contexto isolado acompanha atributos/texto/filhos do documento raiz, sem cache de segredos; não representa todo estado de canvas, shadow roots fechados ou propriedades não observáveis. Valores de campos também são comparados. O contador serve à coerência da coleta; não é progresso, intervenção humana ou motivo isolado para invalidar uma ação no host.
+
+## Sanitização, referências e transporte
+
+O host sanitiza regiões, blocos, rótulos, estados e AX contra os campos protegidos das duas leituras, além das regras de padrões de credenciais existentes, antes de selecionar/transportar. Ecos protegidos são redigidos, incluindo sufixos que correspondem a prefixos conhecidos de pelo menos oito caracteres quando o valor foi cortado, e variantes com whitespace normalizado na estrutura; a limitação protected_data_redacted bloqueia imagem pelo runtime e informa contexto incompleto ao raciocínio. Isso não é uma garantia universal de detecção de segredo derivado/transformado. Objetos brutos ficam transitórios e não são entregues ao sidecar nem ao cache compartilhado.
+
+agent.page-structure.v1 negocia content.structure opcional em agent_observe. O contrato fechado contém schema_version, capture_epoch, document_sha256, read_only=true, status, limitations e listas de regiões, blocos, controles e acessibilidade. Cada fragmento possui reference, region_reference nullable, kind, text, rect nullable, states, sources e confidence. UUIDs r-/b-/c-/a- são referências de leitura; target_id, backendDOMNodeId, nodeId, visualId e autorizações de execução não fazem parte desse contrato. As fontes/confianças descrevem evidência semântica, não confirmação de pixels, efeito ou entrega.
+
+Node e Rust rejeitam autoridade de execução, documento divergente, referências repetidas/malformadas, associação de região estrangeira, geometria não finita/inválida, confiança fora dos limites, estados/fontes/limitações desconhecidos, campos adicionais e payload excessivo. Há limites por lista e 8 KiB após serialização. O fingerprint da observação inclui a estrutura sanitizada; a assinatura de mudança da página no host exclui referências efêmeras e a epoch de captura. Campos do documento e texto capturado continuam sustentando as checagens materiais existentes.
+
+O planner Rust recebe um recorte citado como dados não confiáveis e explicitamente não acionáveis, dentro do orçamento de 7.000 bytes. Avaliadores de efeito/entrega recebem resumo também limitado. A autoridade para executar continua na proposta Rust e nos alvos vivos da percepção/CDP; referências da estrutura nunca substituem esses alvos nem aprovação. Imagem continua sob demanda e consentimento, sem uso de visão para fabricar regiões ou AX ausentes.
+
+## Estado e critérios ainda abertos
+
+Este incremento liga o serviço já existente a runBrowserTask e ao sidecar. Captura ausente, desativada, fora de escopo, obsoleta ou inválida é declarada indisponível; não se fabrica um snapshot vazio completo. Referências novas não são usadas para atribuir uma alteração à pessoa.
+
+3.1 permanece aberta para comprovar a matriz integral e unificar também a aquisição dos alvos executáveis com a mesma janela de observação. Eles ainda vêm da percepção separada e são conferidos novamente antes do despacho. A captura estrutural é limitada e não prova documento completo, todo iframe/shadow root/virtualização ou estado continuamente dinâmico. 3.2 continua com lookup por região/tabela, objetivos longos e contexto integral pendentes. Chat completo, qualidade real, persistência, recursos e distribuição conservam seus gates originais. Nenhum cenário congelado nem checkbox amplo é fechado somente pela existência deste contrato.

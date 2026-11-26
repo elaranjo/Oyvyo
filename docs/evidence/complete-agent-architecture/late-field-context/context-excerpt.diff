@@ -1,0 +1,28 @@
+--- docs/evidence/complete-agent-architecture/late-field-context/context-excerpt-before.ts	2026-11-03 11:41:05
++++ src/core/context_excerpt.ts	2026-11-03 11:42:47
+@@ -17,9 +17,10 @@
+   const normalize = (value: string): string => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+   const words = new Set((normalize(query).match(/[\p{L}\p{N}]{3,}/gu) ?? []).slice(0, 80));
+   if (!words.size || budget < 64) return fit(text, budget);
+-  // Source fields are already bounded by capture. Defend against oversized AX
+-  // metadata too; callers retain text_limit when any original value is omitted.
+-  const source = text.slice(0, text.length > 16_000 && /[\uD800-\uDBFF]/.test(text[15_999]) ? 15_999 : 16_000);
++  // Selection scans the already captured, sanitized source. A second prefix
++  // would hide relevant evidence even when capture already contains it. The
++  // output budget still applies to every candidate and the returned excerpt.
++  const source = text;
+   const lines = source.split(/\r?\n/);
+   const marker = '\n…\n';
+   const header = fit(lines.find(line => line.trim()) ?? '', Math.min(120, Math.floor(budget / 4)));
+@@ -44,7 +45,10 @@
+     else {
+       for (let start = 0; start < lines[index].length; start += Math.max(16, Math.floor(room / 8))) {
+         if (/[\uDC00-\uDFFF]/.test(lines[index][start])) continue;
+-        consider(lines[index].slice(start, start + room));
++        const window = lines[index].slice(start, start + room);
++        // Prefer an equally relevant suffix that reaches the source line end
++        // intact over an earlier window that cuts off the fact's final value.
++        consider(window, start + room >= lines[index].length && Buffer.byteLength(window) <= room);
+       }
+     }
+   }

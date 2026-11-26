@@ -1,4 +1,5 @@
 {
+  "chat.task.suspended": "The task is suspended. Its context and accumulated budget are preserved in this session.",
   "app.title": "Oyvyo — AI-Powered Web Browser",
   "ui.bundle_missing.title": "Oyvyo UI bundle missing",
   "ui.bundle_missing.hint": "Run npm run build:ui",
@@ -63,5 +64,10 @@
   "embedded.models_not_initialized": "[EmbeddedModels] Models not initialized",
   "ui.root_container_missing": "Root container #abytu-root not found",
   "error.provider_not_configured": "Provider \"{provider}\" is not configured. Add its API key in Settings.",
-  "error.model_not_selected": "No model selected for provider \"{provider}\". Open Settings and pick a model."
+  "error.model_not_selected": "No model selected for provider \"{provider}\". Open Settings and pick a model.",
+  "chat.interaction.task_tab_inactive": "Waiting for the task tab to become active. Return to it to continue.",
+  "chat.interaction.native_input_active": "Waiting for you to finish interacting with the page.",
+  "chat.interaction.rechecking": "Rechecking the page before continuing.",
+  "chat.task.suspended.actionBudget": "The task was suspended at the global action limit ({count}). Its checkpoint is preserved in this session; send “continue” to resume the same objective and accumulated budget.",
+  "chat.task.suspended.planningBudget": "The task was suspended at its accumulated planning and review limit. Its checkpoint is preserved in this session; an explicit continuation can extend the limit while preserving the objective, history and budget already used."
 }

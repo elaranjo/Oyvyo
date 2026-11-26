@@ -1,0 +1,481 @@
+{
+  "schemaVersion": 1,
+  "mode": "assessment-effect",
+  "scenario": "assessment-effect",
+  "chromeInput": false,
+  "prolongedMode": false,
+  "prolongedWaitMs": 140000,
+  "prolongedAfterResumeMs": 12000,
+  "plannerStreams": [
+    {
+      "sequence": 1,
+      "requestedAt": 1793794577487,
+      "closedAt": 1793794577487
+    }
+  ],
+  "temporaryRoot": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-human-activity-6jtNJS",
+  "frozenSha256": {
+    "src/main/ipc.ts": "a8c2f95374bd39f507ed4a4b490af22514c911d846df714409a85bd56d1a9b6c",
+    "dist/main/ipc.js": "733263df7ca1ed0b9cd744e497752dce5c5cbe6de204f4d93da862450eee205b",
+    "src/core/agent_observation_window.ts": "7be724de6ccccdfeca2073428b4dcc0961e819f4c1376ed713bc3e005dc78223",
+    "dist/core/agent_observation_window.js": "5d77068ddf2cf1081a3fb843140e380a7f3eea913cb88c40cf13e67e8dced215",
+    "src/ui/interaction_wait.ts": "26ae79e2814ea1142039b5a674eecf230564aa632878ed14ad66ceea60dfc159",
+    "src/ui/App.tsx": "968aa8b29b9db8ff843b26ddc9b602b35c0c01347ece79f581b6c5624f8f8a9c",
+    "src/ui/ChatPanel.tsx": "302112a8fb17ac4d040e303bb09df15a0772f3d7def9a9fc4a91f219fec2cba7",
+    "src/ui/i18n.tsx": "f266e8e3d4a8492f4fa2d1c9434c78c8b00a716adb0b87ed285eb6ccdcbabddb",
+    "src/agents/task_contracts.ts": "70271d1aefd3f18af402a49653951fcd9e9ec0fd058fa73aa8e70c74a069cd44",
+    "src/global.d.ts": "a5ad3f99795e4024a7da5234d4b60e5461b23a4d81a314a7678b128262608fcf",
+    "src/i18n/en.json": "374852b8f9203960e249020ef0ec12b41658b3672c2feb72274f2902342fc523",
+    "src/i18n/pt-BR.json": "16bfe413c9ad4340c71f07a3fbcd1c57ac876436f474bcb4e055ea09845ef7c9",
+    "src/main/tabs.ts": "bc23f6dc9b2daff553c652fc319d07041f246e22254c81230110f88ed6c823bc",
+    "src/main/chat.ts": "5142a2ea20ebdbdbdd1a01e154c57d7949c43971e86c335dce79077cf29115ca",
+    "src/core/browser_task_runtime.ts": "72ef2b5abec0df5859eac163e40af3987d3b822604262552ad43f021bc5a95a0",
+    "src/core/rust_sidecar_client.ts": "2343847b3ee7d378a71811ef4a6f7d7f9aae67307393438e4f2960e95284631e",
+    "src/core/debugger_adapter.ts": "3e58796fc932f404222248a370427f8fcbeaad2926cbc41de6a0dac79f155aa6",
+    "src/core/agent_pointer_input.ts": "744202344ee6a1b1d2260c7cdb2c9c7af5025cb5e27d0f29ca3ba9cc0d9df3cb",
+    "src/core/agent_input_fence.ts": "5b05f779d7b6e46e197fee3b9df52d4b547d9d548fb1dbb4e2d20a756a34abe3",
+    "src/core/agent_assessment_scope.ts": "84562897b507fc2510616583bbfcc91a7ac1ec7f257b315ea0aa043c229c92fe",
+    "src/ai/human_interaction.ts": "70ac73f725e9e15ef3d290718d111c09a6a2aad385ea8306ae29d1929ae5e505",
+    "src/core/agent_world.ts": "8edcd7c3d69db19fe4cf93a9c1a9e171e5381b33a3d4ab1bf0b5e2bf7151cc9f",
+    "dist/core/agent_world.js": "4bdd041dd7d8541a2d586ea454a5e7e3b140fd2afaedde447e2b33acb513cb11",
+    "dist/ai/human_interaction.js": "c4c479a43f10b35b2311341867833c4f125ab828b4c05e545e2e0bfb337663c6",
+    "dist/core/debugger_adapter.js": "6b75db6deb19e233a83abd6d3316740112142bbee5988d5466896a4bc9f7c878",
+    "dist/electron-main.js": "797f36e1cfe0b03bb794b435e991b40a23c6bf67df4aa932f928e010b5caaddc",
+    "dist/main.js": "42e1624271c4f16a74843ea170844d733133a2d0c2c0f989280a3101f4b030cf",
+    "dist/main/tabs.js": "cf4001e5613dd35ed651ca358e165a3104fc3d7605177de53e59e7e8ffb591d1",
+    "dist/main/chat.js": "3d96f3d827d0baaf963e481ec2f1c52cded2d2c5fbd220999b8ca758e086e144",
+    "dist/core/browser_task_runtime.js": "a00ac63740b4f17159776b7a0b1310c5a7a1af67e5b6de688af569d13febc1db",
+    "dist/core/rust_sidecar_client.js": "532e900ea22c3ec93e480324fd653f5b8b869a76de1e68063e847eae1ced27f8",
+    "dist/preload.js": "f058f752ddc03acbb9e9ea2550011bae80cba2776899625754eaec83154fdc1e",
+    "dist/ui/bundle.js": "e56d4d16d3c2683a8726fbb9aa87b836ba62d6d3f3ac0977eda9e4f8b2ff2f8e",
+    "target/release/oyvyo-agent": "354494bd9167a1f527964b0c9cf25ce51a12b8d9f242893df8d0757006d1ea55",
+    "src/scripts/smoke_human_activity_main.cjs": "fbb547f77776be87a46caeb72ad24382c30dc5fb65c6142f27bfac6dda58d197",
+    "dist/core/agent_assessment_scope.js": "851fab00d355fda13294be612f080dfdfc9092bd8980b0078457ac4dd008da74",
+    "dist/core/agent_input_fence.js": "6152d8bd1bf31f099930f71d70d440a4ffc5ec8f219d4af24ede061328cd1076",
+    "dist/core/agent_pointer_input.js": "c77373e47c05424125295285a9eb0930596ad02f07a95b93add06520349713df",
+    "src/main/window_input_activity.ts": "4ffdf07b6bba3550950d4e6fbb48e4f8be013396551b2ea123766984429adc77",
+    "dist/main/window_input_activity.js": "ed0194988a99aa49eda2dadff81d678b48dfa637c17186700017c456f2f406c6",
+    "src/core/human_quiet.ts": "ede3c41da4430df2db3ee70dde74e367e6134e0323f737a53cd651b2409a7d00",
+    "dist/core/human_quiet.js": "8bd0ff884cb4d387bb9eef418a2cc4a970658d476a8aa00348764191985379f9"
+  },
+  "nativeComputerUseInput": false,
+  "fixtureNativeKeyboard": true,
+  "fixtureUnknownNavigation": false,
+  "fixtureNativePointer": false,
+  "manualOsUser": false,
+  "fixturePlannerAndAssessors": true,
+  "fixtureConsent": true,
+  "debuggerTimingControlled": false,
+  "fixtureNativeFocusAndOcclusionFlags": true,
+  "probeUncaughtExceptionExitCode": 87,
+  "actualMainTask": true,
+  "knownAgentActionScopesAreFixture": false,
+  "modelInference": false,
+  "packagedApp": false,
+  "acceptance": "not-attested",
+  "passed": true,
+  "before": {
+    "taskId": "task-1793794577442-w663wv",
+    "revision": 11,
+    "payload": {
+      "schema_version": 1,
+      "objective_input_coverage": true,
+      "input_requirements": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "state": {
+        "schema_version": 1,
+        "profile_id": "prof_519db7aaf729bfa509ecc1c68b1c2301",
+        "task_id": "task-1793794577442-w663wv",
+        "objective_revision": 1,
+        "disposition": "active",
+        "objective": {
+          "text": "Abra Open panel e confirme o recibo público.",
+          "needs_user_input": false
+        },
+        "strategy": {
+          "text": "Abra Open panel e confirme o recibo público.\nLATEST RECOVERY FEEDBACK: A entrega solicitada ainda está pendente: Fixture independently checks current receipt Reavalie qual passo seguro falta, execute-o e verifique o efeito; não repita uma ação no mesmo estado sem uma hipótese nova.",
+          "needs_user_input": false
+        },
+        "budget": {
+          "action_used": 1,
+          "action_limit": 1000,
+          "planning_used": 2,
+          "planning_limit": 8000
+        },
+        "action_sequence": 1,
+        "stage": "operation_reported",
+        "pending_action_id": "action-1-1",
+        "pending_expectation": {
+          "text": "The public panel and receipt become visible",
+          "needs_user_input": false
+        },
+        "counters": {
+          "inference": {
+            "local_attempts": 1,
+            "local_failures": 1,
+            "external_attempts": 1,
+            "external_failures": 0,
+            "invalid_outputs": 0
+          },
+          "recovery_round": 0,
+          "round_local_failures": 1,
+          "round_external_attempts": 1,
+          "round_external_failures": 0,
+          "total_provider_failures": 0,
+          "round_provider_failures": 0,
+          "total_proposal_rejections": 0,
+          "round_proposal_rejections": 0,
+          "signal_sequence": 1,
+          "external_status": "strategy_executed"
+        },
+        "attempts": [],
+        "last_delivery": "pending"
+      },
+      "history": {
+        "storage_scope": {
+          "kind": "normal",
+          "profile_id": "prof_519db7aaf729bfa509ecc1c68b1c2301"
+        },
+        "tab_id": "tab-1793794577222-m3qe0qz2b",
+        "window_id": "window-1",
+        "observation_generation": 2,
+        "observation_fingerprint": "9101cd7974443d79562e73512b6fcfbf9126557e53065fcec4f052941935360a",
+        "verification_limits": {
+          "max_capture_bytes": 3145728,
+          "max_payload_bytes": 5242880,
+          "max_capture_width": 1920,
+          "max_capture_height": 1200,
+          "inference_timeout_ms": 30000,
+          "stabilization_window_ms": 800
+        },
+        "failures": 0,
+        "repeated_without_progress": 2,
+        "last_effect_changed": true,
+        "last_effect_oscillated": false,
+        "last_inference_failure": null,
+        "requires_independent_recovery": false,
+        "user_assisted": false,
+        "recent_observations": [
+          "26ec211e0009ba6a15650e6f620fc2c1876c607789c12aaf3b377c9cf2ea5ca5",
+          "9101cd7974443d79562e73512b6fcfbf9126557e53065fcec4f052941935360a"
+        ],
+        "attempts": [
+          {
+            "evidence": {
+              "operation_sha256": "6a5cc9a1a43118d98ad80fb59df1f1439975b64b3b561ced5550c9532b09f17c",
+              "material_state_sha256": "877a2784307bcbde31121100263f0ae6298c41c4d10aa1981fe216b0ce0eb4df",
+              "prior_action_id": null,
+              "material_changed": null,
+              "visual_changed": null,
+              "basis": null
+            },
+            "action_id": "action-1-1",
+            "objective_revision": 1,
+            "profile_id": "prof_519db7aaf729bfa509ecc1c68b1c2301",
+            "tab_id": "tab-1793794577222-m3qe0qz2b",
+            "observation_generation": 1,
+            "observation_fingerprint": "26ec211e0009ba6a15650e6f620fc2c1876c607789c12aaf3b377c9cf2ea5ca5",
+            "hypothesis": "The public panel and receipt become visible",
+            "action_type": "click",
+            "target_id": null,
+            "expected_effect": "The public panel and receipt become visible",
+            "strategy": "external_recovery",
+            "prior_failure_code": "previous_attempt_unresolved",
+            "proposed_at_ms": 1793794577487,
+            "operational_status": "succeeded",
+            "result_at_ms": 1793794581171,
+            "result_generation": null,
+            "result_observation_fingerprint": null,
+            "effect": null,
+            "impact": null,
+            "completion_status": null,
+            "assessed_at_ms": null,
+            "close_reason": "awaiting_correlated_effect_assessment"
+          }
+        ],
+        "repetition": [
+          {
+            "action_id": "action-1-1",
+            "revision": 1,
+            "state": "877a2784307bcbde31121100263f0ae6298c41c4d10aa1981fe216b0ce0eb4df",
+            "action": "6a5cc9a1a43118d98ad80fb59df1f1439975b64b3b561ced5550c9532b09f17c",
+            "stable_action": "63f21900d2d261d65a234c434d52e07b72d94d53677b291ccd79b676166bf33e",
+            "expectation": "2ce9ffe4d8f5966fbcd24637893fa53e9919d06ec86c435ccc19a88e6a61a121",
+            "requirement": "8cdc853472f2fe8433b6b5c1ebe91c755dfcc0c0301973d408bf8f785cd40532",
+            "visual_pixels_sha256": null
+          }
+        ],
+        "signals": [
+          {
+            "sequence": 1,
+            "objective_revision": 1,
+            "generation": 1,
+            "observation_fingerprint": "26ec211e0009ba6a15650e6f620fc2c1876c607789c12aaf3b377c9cf2ea5ca5",
+            "kind": "ModelError",
+            "route": "local",
+            "operation_sha256": null,
+            "expectation_sha256": null
+          }
+        ],
+        "goal": {
+          "objective_revision": 1,
+          "generation": 1,
+          "observation_fingerprint": "26ec211e0009ba6a15650e6f620fc2c1876c607789c12aaf3b377c9cf2ea5ca5",
+          "status": "pending",
+          "next_requirement": {
+            "kind": "action",
+            "missing_delivery": "Public receipt absent",
+            "next_step": "Open panel"
+          }
+        },
+        "pending_expectation": {
+          "task_id": "task-1793794577442-w663wv",
+          "objective_revision": 1,
+          "action_id": "action-1-1",
+          "observation_generation": 1,
+          "observation_fingerprint": "26ec211e0009ba6a15650e6f620fc2c1876c607789c12aaf3b377c9cf2ea5ca5",
+          "expected_effect": "The public panel and receipt become visible",
+          "required_evidence": [
+            "page_observation"
+          ]
+        },
+        "experience_outcomes": [
+          {
+            "action_type": "click",
+            "effect": "changed",
+            "source": "agent"
+          }
+        ]
+      }
+    },
+    "checksum": "75a1ffa9553c15ce37d2ab8dea665b36dedfbe7518de985f87f3a5b778212e2a"
+  },
+  "heldAssessmentPhase": "effect",
+  "injectedActivity": {
+    "sequence": 3,
+    "lastAt": 1793794581842,
+    "origin": "human",
+    "idleForMs": 0.04012500000044383
+  },
+  "beforeActivity": {
+    "sequence": 2,
+    "lastAt": 1793794577353,
+    "origin": "unknown",
+    "idleForMs": 80.22416600000003
+  },
+  "afterActivity": {
+    "sequence": 3,
+    "lastAt": 1793794581842,
+    "origin": "human",
+    "idleForMs": 3.5617920000004233
+  },
+  "assessmentStreamClosed": true,
+  "finalActivity": {
+    "sequence": 3,
+    "lastAt": 1793794581842,
+    "origin": "human",
+    "idleForMs": 1657.7580830000006
+  },
+  "ownPhysicalPointerNotIntervention": true,
+  "after": {
+    "taskId": "task-1793794577442-w663wv",
+    "revision": 19,
+    "payload": {
+      "schema_version": 1,
+      "objective_input_coverage": true,
+      "input_requirements": [
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "state": {
+        "schema_version": 1,
+        "profile_id": "prof_519db7aaf729bfa509ecc1c68b1c2301",
+        "task_id": "task-1793794577442-w663wv",
+        "objective_revision": 1,
+        "disposition": "completed",
+        "objective": {
+          "text": "Abra Open panel e confirme o recibo público.",
+          "needs_user_input": false
+        },
+        "strategy": {
+          "text": "Abra Open panel e confirme o recibo público.\nLATEST RECOVERY FEEDBACK: A entrega solicitada ainda está pendente: Fixture independently checks current receipt Reavalie qual passo seguro falta, execute-o e verifique o efeito; não repita uma ação no mesmo estado sem uma hipótese nova.\nA intervenção humana ocorreu antes da observação atual. Efeito observado: unchanged. Preserve o estado atual, compare-o ao objetivo original e decida pela evidência disponível.\nLATEST RECOVERY FEEDBACK: The click command succeeded, but its expected effect was uncertain and task impact was nonblocking. Use the verified before/after evidence to identify what was wrong, learn a new testable hypothesis, and continue the original objective. Do not repeat the same action unless new evidence justifies it.",
+          "needs_user_input": false
+        },
+        "budget": {
+          "action_used": 1,
+          "action_limit": 1000,
+          "planning_used": 2,
+          "planning_limit": 8000
+        },
+        "action_sequence": 1,
+        "stage": "effect_assessed",
+        "pending_action_id": "action-1-1",
+        "pending_expectation": null,
+        "counters": {
+          "inference": {
+            "local_attempts": 1,
+            "local_failures": 1,
+            "external_attempts": 1,
+            "external_failures": 0,
+            "invalid_outputs": 0
+          },
+          "recovery_round": 1,
+          "round_local_failures": 0,
+          "round_external_attempts": 0,
+          "round_external_failures": 0,
+          "total_provider_failures": 0,
+          "round_provider_failures": 0,
+          "total_proposal_rejections": 0,
+          "round_proposal_rejections": 0,
+          "signal_sequence": 2,
+          "external_status": "not_requested"
+        },
+        "attempts": [],
+        "last_delivery": null
+      },
+      "history": {
+        "storage_scope": {
+          "kind": "normal",
+          "profile_id": "prof_519db7aaf729bfa509ecc1c68b1c2301"
+        },
+        "tab_id": "tab-1793794577222-m3qe0qz2b",
+        "window_id": "window-1",
+        "observation_generation": 3,
+        "observation_fingerprint": "42fbf8dee068f07f3e73e612e0e515573a0302df9a5a9042a6bf250183a7c646",
+        "verification_limits": {
+          "max_capture_bytes": 3145728,
+          "max_payload_bytes": 5242880,
+          "max_capture_width": 1920,
+          "max_capture_height": 1200,
+          "inference_timeout_ms": 30000,
+          "stabilization_window_ms": 800
+        },
+        "failures": 0,
+        "repeated_without_progress": 3,
+        "last_effect_changed": true,
+        "last_effect_oscillated": false,
+        "last_inference_failure": null,
+        "requires_independent_recovery": true,
+        "user_assisted": true,
+        "recent_observations": [
+          "26ec211e0009ba6a15650e6f620fc2c1876c607789c12aaf3b377c9cf2ea5ca5",
+          "9101cd7974443d79562e73512b6fcfbf9126557e53065fcec4f052941935360a",
+          "42fbf8dee068f07f3e73e612e0e515573a0302df9a5a9042a6bf250183a7c646"
+        ],
+        "attempts": [
+          {
+            "evidence": {
+              "operation_sha256": "6a5cc9a1a43118d98ad80fb59df1f1439975b64b3b561ced5550c9532b09f17c",
+              "material_state_sha256": "877a2784307bcbde31121100263f0ae6298c41c4d10aa1981fe216b0ce0eb4df",
+              "prior_action_id": null,
+              "material_changed": null,
+              "visual_changed": null,
+              "basis": null
+            },
+            "action_id": "action-1-1",
+            "objective_revision": 1,
+            "profile_id": "prof_519db7aaf729bfa509ecc1c68b1c2301",
+            "tab_id": "tab-1793794577222-m3qe0qz2b",
+            "observation_generation": 1,
+            "observation_fingerprint": "26ec211e0009ba6a15650e6f620fc2c1876c607789c12aaf3b377c9cf2ea5ca5",
+            "hypothesis": "The public panel and receipt become visible",
+            "action_type": "click",
+            "target_id": null,
+            "expected_effect": "The public panel and receipt become visible",
+            "strategy": "external_recovery",
+            "prior_failure_code": "previous_attempt_unresolved",
+            "proposed_at_ms": 1793794577487,
+            "operational_status": "succeeded",
+            "result_at_ms": 1793794581171,
+            "result_generation": 3,
+            "result_observation_fingerprint": "42fbf8dee068f07f3e73e612e0e515573a0302df9a5a9042a6bf250183a7c646",
+            "effect": "uncertain",
+            "impact": "nonblocking",
+            "completion_status": null,
+            "assessed_at_ms": 1793794583348,
+            "close_reason": "effect_uncertain"
+          }
+        ],
+        "repetition": [
+          {
+            "action_id": "action-1-1",
+            "revision": 1,
+            "state": "877a2784307bcbde31121100263f0ae6298c41c4d10aa1981fe216b0ce0eb4df",
+            "action": "6a5cc9a1a43118d98ad80fb59df1f1439975b64b3b561ced5550c9532b09f17c",
+            "stable_action": "63f21900d2d261d65a234c434d52e07b72d94d53677b291ccd79b676166bf33e",
+            "expectation": "2ce9ffe4d8f5966fbcd24637893fa53e9919d06ec86c435ccc19a88e6a61a121",
+            "requirement": "8cdc853472f2fe8433b6b5c1ebe91c755dfcc0c0301973d408bf8f785cd40532",
+            "visual_pixels_sha256": null
+          }
+        ],
+        "signals": [
+          {
+            "sequence": 1,
+            "objective_revision": 1,
+            "generation": 1,
+            "observation_fingerprint": "26ec211e0009ba6a15650e6f620fc2c1876c607789c12aaf3b377c9cf2ea5ca5",
+            "kind": "ModelError",
+            "route": "local",
+            "operation_sha256": null,
+            "expectation_sha256": null
+          },
+          {
+            "sequence": 2,
+            "objective_revision": 1,
+            "generation": 3,
+            "observation_fingerprint": "42fbf8dee068f07f3e73e612e0e515573a0302df9a5a9042a6bf250183a7c646",
+            "kind": "EffectUnconfirmed",
+            "route": "local",
+            "operation_sha256": null,
+            "expectation_sha256": null
+          }
+        ],
+        "goal": null,
+        "pending_expectation": null,
+        "experience_outcomes": [
+          {
+            "action_type": "click",
+            "effect": "uncertain",
+            "source": "agent"
+          },
+          {
+            "action_type": "human_intervention",
+            "effect": "unchanged",
+            "source": "human"
+          }
+        ]
+      }
+    },
+    "checksum": "d4456ee5f4b96281bf9d56a9f6bc3be421e326df00ddf06e22e3cee9fc4b2712"
+  },
+  "sameTaskAutomaticResume": true,
+  "assessmentCancelledBeforeReobservation": true,
+  "noAdditionalActionAfterIntervention": true,
+  "budgetNeverReset": true,
+  "durableRendererDelivery": true,
+  "cleanShutdown": true,
+  "frozenInputsUnchanged": true,
+  "presses": [
+    "open"
+  ],
+  "effectControls": [
+    "open"
+  ],
+  "physicalEffects": 1,
+  "plannerRequests": 1,
+  "plannerTimes": [
+    1793794577487
+  ],
+  "plannerStreamClosed": true
+}

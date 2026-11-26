@@ -1,0 +1,770 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "name": "valid",
+      "valid": true,
+      "window": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "document_graph_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "capture_epoch": 2,
+        "status": "consistent",
+        "reason": null,
+        "attempts": 1,
+        "target_count": 1
+      },
+      "facts": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capture_epoch": 2,
+        "controls": [
+          {
+            "target_id": 7,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": false,
+            "value_status": "complete",
+            "text_status": "complete",
+            "text": "DOM text"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "targetId": 7,
+          "nodeId": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "authority-root",
+      "valid": false,
+      "window": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "document_graph_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "capture_epoch": 2,
+        "status": "consistent",
+        "reason": null,
+        "attempts": 1,
+        "target_count": 1
+      },
+      "facts": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capture_epoch": 2,
+        "controls": [
+          {
+            "target_id": 7,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": false,
+            "value_status": "complete",
+            "text_status": "complete",
+            "text": "DOM text"
+          }
+        ],
+        "execution_authorized": true
+      },
+      "nodes": [
+        {
+          "targetId": 7,
+          "nodeId": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "authority-control",
+      "valid": false,
+      "window": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "document_graph_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "capture_epoch": 2,
+        "status": "consistent",
+        "reason": null,
+        "attempts": 1,
+        "target_count": 1
+      },
+      "facts": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capture_epoch": 2,
+        "controls": [
+          {
+            "target_id": 7,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": false,
+            "value_status": "complete",
+            "text_status": "complete",
+            "text": "DOM text",
+            "permission": "allow"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "targetId": 7,
+          "nodeId": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "duplicate-id",
+      "valid": false,
+      "window": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "document_graph_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "capture_epoch": 2,
+        "status": "consistent",
+        "reason": null,
+        "attempts": 1,
+        "target_count": 1
+      },
+      "facts": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capture_epoch": 2,
+        "controls": [
+          {
+            "target_id": 7,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": false,
+            "value_status": "complete",
+            "text_status": "complete",
+            "text": "DOM text"
+          },
+          {
+            "target_id": 7,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:dddddddddddddddddddddddddddddddd",
+            "enabled": true,
+            "checked": false,
+            "value_status": "complete",
+            "text_status": "complete",
+            "text": "DOM text"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "targetId": 7,
+          "nodeId": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "duplicate-identity",
+      "valid": false,
+      "window": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "document_graph_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "capture_epoch": 2,
+        "status": "consistent",
+        "reason": null,
+        "attempts": 1,
+        "target_count": 1
+      },
+      "facts": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capture_epoch": 2,
+        "controls": [
+          {
+            "target_id": 7,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": false,
+            "value_status": "complete",
+            "text_status": "complete",
+            "text": "DOM text"
+          },
+          {
+            "target_id": 8,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": false,
+            "value_status": "complete",
+            "text_status": "complete",
+            "text": "DOM text"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "targetId": 7,
+          "nodeId": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "foreign-document",
+      "valid": false,
+      "window": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "document_graph_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "capture_epoch": 2,
+        "status": "consistent",
+        "reason": null,
+        "attempts": 1,
+        "target_count": 1
+      },
+      "facts": {
+        "schema_version": 1,
+        "document_id": "ffffffffffffffffffffffffffffffff",
+        "capture_epoch": 2,
+        "controls": [
+          {
+            "target_id": 7,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": false,
+            "value_status": "complete",
+            "text_status": "complete",
+            "text": "DOM text"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "targetId": 7,
+          "nodeId": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "epoch",
+      "valid": false,
+      "window": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "document_graph_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "capture_epoch": 2,
+        "status": "consistent",
+        "reason": null,
+        "attempts": 1,
+        "target_count": 1
+      },
+      "facts": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capture_epoch": 3,
+        "controls": [
+          {
+            "target_id": 7,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": false,
+            "value_status": "complete",
+            "text_status": "complete",
+            "text": "DOM text"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "targetId": 7,
+          "nodeId": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "no-window",
+      "valid": false,
+      "window": null,
+      "facts": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capture_epoch": 2,
+        "controls": [
+          {
+            "target_id": 7,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": false,
+            "value_status": "complete",
+            "text_status": "complete",
+            "text": "DOM text"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "targetId": 7,
+          "nodeId": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "null-boolean",
+      "valid": false,
+      "window": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "document_graph_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "capture_epoch": 2,
+        "status": "consistent",
+        "reason": null,
+        "attempts": 1,
+        "target_count": 1
+      },
+      "facts": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capture_epoch": 2,
+        "controls": [
+          {
+            "target_id": 7,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": null,
+            "value_status": "complete",
+            "text_status": "complete",
+            "text": "DOM text"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "targetId": 7,
+          "nodeId": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "string-boolean",
+      "valid": false,
+      "window": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "document_graph_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "capture_epoch": 2,
+        "status": "consistent",
+        "reason": null,
+        "attempts": 1,
+        "target_count": 1
+      },
+      "facts": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capture_epoch": 2,
+        "controls": [
+          {
+            "target_id": 7,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": "false",
+            "value_status": "complete",
+            "text_status": "complete",
+            "text": "DOM text"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "targetId": 7,
+          "nodeId": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "partial-text",
+      "valid": false,
+      "window": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "document_graph_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "capture_epoch": 2,
+        "status": "consistent",
+        "reason": null,
+        "attempts": 1,
+        "target_count": 1
+      },
+      "facts": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capture_epoch": 2,
+        "controls": [
+          {
+            "target_id": 7,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": false,
+            "value_status": "complete",
+            "text_status": "partial",
+            "text": "DOM text"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "targetId": 7,
+          "nodeId": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "missing-text",
+      "valid": false,
+      "window": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "document_graph_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "capture_epoch": 2,
+        "status": "consistent",
+        "reason": null,
+        "attempts": 1,
+        "target_count": 1
+      },
+      "facts": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capture_epoch": 2,
+        "controls": [
+          {
+            "target_id": 7,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": false,
+            "value_status": "complete",
+            "text_status": "complete"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "targetId": 7,
+          "nodeId": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "null-text",
+      "valid": false,
+      "window": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "document_graph_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "capture_epoch": 2,
+        "status": "consistent",
+        "reason": null,
+        "attempts": 1,
+        "target_count": 1
+      },
+      "facts": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capture_epoch": 2,
+        "controls": [
+          {
+            "target_id": 7,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": false,
+            "value_status": "complete",
+            "text_status": "complete",
+            "text": null
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "targetId": 7,
+          "nodeId": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "raw-value",
+      "valid": false,
+      "window": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "document_graph_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "capture_epoch": 2,
+        "status": "consistent",
+        "reason": null,
+        "attempts": 1,
+        "target_count": 1
+      },
+      "facts": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capture_epoch": 2,
+        "controls": [
+          {
+            "target_id": 7,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": false,
+            "value_status": "complete",
+            "text_status": "complete",
+            "text": "DOM text",
+            "value": "untrusted"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "targetId": 7,
+          "nodeId": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "long-text",
+      "valid": false,
+      "window": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "document_graph_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "capture_epoch": 2,
+        "status": "consistent",
+        "reason": null,
+        "attempts": 1,
+        "target_count": 1
+      },
+      "facts": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capture_epoch": 2,
+        "controls": [
+          {
+            "target_id": 7,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": false,
+            "value_status": "complete",
+            "text_status": "complete",
+            "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "targetId": 7,
+          "nodeId": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "node-mismatch",
+      "valid": false,
+      "window": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "document_graph_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "capture_epoch": 2,
+        "status": "consistent",
+        "reason": null,
+        "attempts": 1,
+        "target_count": 1
+      },
+      "facts": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capture_epoch": 2,
+        "controls": [
+          {
+            "target_id": 7,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": false,
+            "value_status": "complete",
+            "text_status": "complete",
+            "text": "DOM text"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "targetId": 7,
+          "nodeId": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        }
+      ]
+    },
+    {
+      "name": "invalid-target",
+      "valid": false,
+      "window": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "document_graph_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "capture_epoch": 2,
+        "status": "consistent",
+        "reason": null,
+        "attempts": 1,
+        "target_count": 1
+      },
+      "facts": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capture_epoch": 2,
+        "controls": [
+          {
+            "target_id": 1.5,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": false,
+            "value_status": "complete",
+            "text_status": "complete",
+            "text": "DOM text"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "targetId": 7,
+          "nodeId": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "invalid-version",
+      "valid": false,
+      "window": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "document_graph_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "capture_epoch": 2,
+        "status": "consistent",
+        "reason": null,
+        "attempts": 1,
+        "target_count": 1
+      },
+      "facts": {
+        "schema_version": 2,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capture_epoch": 2,
+        "controls": [
+          {
+            "target_id": 7,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": false,
+            "value_status": "complete",
+            "text_status": "complete",
+            "text": "DOM text"
+          }
+        ]
+      },
+      "nodes": [
+        {
+          "targetId": 7,
+          "nodeId": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "valid-nonactionable",
+      "valid": true,
+      "window": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "document_graph_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "capture_epoch": 2,
+        "status": "consistent",
+        "reason": null,
+        "attempts": 1,
+        "target_count": 1
+      },
+      "facts": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capture_epoch": 2,
+        "controls": [
+          {
+            "target_id": 7,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": false,
+            "value_status": "complete",
+            "text_status": "complete",
+            "text": "DOM text"
+          }
+        ]
+      },
+      "nodes": []
+    },
+    {
+      "name": "positional-root-array",
+      "valid": false,
+      "window": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "document_graph_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "capture_epoch": 2,
+        "status": "consistent",
+        "reason": null,
+        "attempts": 1,
+        "target_count": 1
+      },
+      "facts": [
+        1,
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        2,
+        [
+          {
+            "target_id": 7,
+            "node_id": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            "enabled": true,
+            "checked": false,
+            "value_status": "complete",
+            "text_status": "complete",
+            "text": "DOM text"
+          }
+        ]
+      ],
+      "nodes": [
+        {
+          "targetId": 7,
+          "nodeId": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc"
+        }
+      ]
+    },
+    {
+      "name": "positional-control-array",
+      "valid": false,
+      "window": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "document_graph_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "capture_epoch": 2,
+        "status": "consistent",
+        "reason": null,
+        "attempts": 1,
+        "target_count": 1
+      },
+      "facts": {
+        "schema_version": 1,
+        "document_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "capture_epoch": 2,
+        "controls": [
+          [
+            7,
+            "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc",
+            true,
+            true,
+            false,
+            false,
+            false,
+            "complete",
+            "complete",
+            "DOM text"
+          ]
+        ]
+      },
+      "nodes": [
+        {
+          "targetId": 7,
+          "nodeId": "agent-element-v1:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:cccccccccccccccccccccccccccccccc"
+        }
+      ]
+    }
+  ]
+}

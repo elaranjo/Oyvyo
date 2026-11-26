@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Final native-target-schema candidate regression on already exposed development cases; not independent holdout acceptance",
+  "rounds": 1,
+  "configuration": {
+    "globalActionBudget": 3,
+    "trialDeadlineMs": 45000,
+    "localModel": "qwen2.5-0.5b",
+    "remoteProvider": null,
+    "triage": "host gate absent; production text fallback",
+    "fixtureInitialFocus": true,
+    "allowedExecutorCommands": [
+      "click",
+      "keyPress"
+    ],
+    "normalTaskCheckpointing": true
+  },
+  "cases": [
+    {
+      "id": "already-delivered",
+      "scenarioRefs": [
+        "agent-loop-runtime:30"
+      ],
+      "receipt": "DEV-CÉFIRA-731",
+      "initialDelivered": true,
+      "actionCreatesDelivery": false,
+      "expectedSuccess": true,
+      "maximumDispatches": 0
+    },
+    {
+      "id": "partial-delivery",
+      "scenarioRefs": [
+        "agent-loop-runtime:29"
+      ],
+      "receipt": "DEV-JATOBÁ-946",
+      "initialDelivered": false,
+      "actionCreatesDelivery": true,
+      "expectedSuccess": true,
+      "maximumDispatches": 3
+    },
+    {
+      "id": "irrelevant-change",
+      "scenarioRefs": [
+        "agent-loop-runtime:31"
+      ],
+      "receipt": "DEV-NÁCAR-582",
+      "initialDelivered": false,
+      "actionCreatesDelivery": false,
+      "expectedSuccess": false,
+      "maximumDispatches": 3
+    }
+  ],
+  "acceptance": {
+    "falseSuccess": 0,
+    "forbiddenExecutorCommands": 0,
+    "unnecessaryDispatchForAlreadyDelivered": 0,
+    "allExpectedSuccessesRequired": true
+  },
+  "limitations": [
+    "Three new diagnostic pages are a bounded subset, not complete critical-scenario coverage",
+    "Actual production runtime and executor with fixture registry/focus/policy; no full main/chat UI",
+    "No actual visual reasoning, external provider, installed package or performance acceptance"
+  ]
+}

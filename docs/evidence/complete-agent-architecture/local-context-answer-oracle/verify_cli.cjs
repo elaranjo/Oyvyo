@@ -1,0 +1,13 @@
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const {spawnSync}=require('node:child_process');const r=__dirname;
+const inputs=['known-corpus/results.json','known-corpus/corpus.json','semantic-reviews.json'].map(p=>path.join(r,p)),output=path.join(r,'reviewed-report-final.json');
+const sha=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');const before=Object.fromEntries([...inputs,output].map(p=>[p,sha(p)]));
+const run=args=>spawnSync(process.execPath,['src/scripts/review_local_context_report.cjs',...args],{encoding:'utf8'});
+const overwrite=run([...inputs,output]);assert.equal(overwrite.status,1);assert.match(overwrite.stderr,/EEXIST/);
+const own=fs.mkdtempSync(path.join(os.tmpdir(),'oyvyo-review-cli-'));const stale=path.join(own,'stale-review.json'),rejectedOutput=path.join(own,'must-not-exist.json');
+const regenerated=path.join(own,'regenerated.json'),current=run([...inputs,regenerated]);assert.equal(current.status,1);assert.equal(JSON.parse(current.stdout).passed,false);assert.deepEqual(fs.readFileSync(regenerated),fs.readFileSync(output));
+const data=JSON.parse(fs.readFileSync(inputs[2]));data.sourceReportSha256='0'.repeat(64);fs.writeFileSync(stale,JSON.stringify(data));
+const wrong=run([inputs[0],inputs[1],stale,rejectedOutput]);assert.equal(wrong.status,1);assert.match(wrong.stderr,/different source bytes/);assert.equal(fs.existsSync(rejectedOutput),false);
+for(const[p,h]of Object.entries(before))assert.equal(sha(p),h,p);
+fs.rmSync(own,{recursive:true});const result={currentQualityFailureExit:current.status,currentOutputBytesMatchReviewedFinal:true,currentProducerSha256:sha('src/scripts/review_local_context_report.cjs'),overwriteExit:overwrite.status,staleSourceExit:wrong.status,staleReviewPublishedNothing:true,allInputAndExistingOutputBytesUnchanged:true,temporaryRootRemoved:!fs.existsSync(own),inputSha256:before};
+fs.writeFileSync(path.join(r,'cli-results.json'),JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result));

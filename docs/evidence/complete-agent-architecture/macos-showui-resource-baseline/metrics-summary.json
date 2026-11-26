@@ -1,0 +1,181 @@
+{
+  "method": "nearest-rank descriptive p50/p95, population stddev; first call absent worker vs same-worker repeated public identical PNG/query, uncontrolled OS cache/background apps;200ms ps instrumentation included;no browser/UI/quality/performance-budget attestation",
+  "host": {
+    "node": "v24.22.1",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMiB": 16384,
+    "backgroundAppsUncontrolled": true
+  },
+  "phases": {
+    "cold-worker": {
+      "elapsedMs": {
+        "n": 3,
+        "p50": 12808.641749999999,
+        "p95": 15053.570542,
+        "min": 12777.458499999999,
+        "max": 15053.570542,
+        "mean": 13546.556930666666,
+        "stddev": 1065.695584216585
+      },
+      "observedRssPeakMiB": {
+        "n": 3,
+        "p50": 2962.46875,
+        "p95": 3012.375,
+        "min": 2857.46875,
+        "max": 3012.375,
+        "mean": 2944.1041666666665,
+        "stddev": 64.55968821187017
+      },
+      "observedWorkerRssPeakMiB": {
+        "n": 3,
+        "p50": 2695.796875,
+        "p95": 2787.765625,
+        "min": 2694.390625,
+        "max": 2787.765625,
+        "mean": 2725.984375,
+        "stddev": 43.68971292678632
+      },
+      "endpointCpuPercent": {
+        "n": 3,
+        "p50": 58.822051413199766,
+        "p95": 58.97163774360672,
+        "min": 50.46070925941749,
+        "max": 58.97163774360672,
+        "mean": 56.08479947207466,
+        "stddev": 3.977301183603505
+      },
+      "unmatchedCpuEndpoints": 3,
+      "counterRegressions": 0,
+      "statusProbes": 394,
+      "fullyPendingStatusProbes": 394,
+      "straddledStatusProbes": 0,
+      "fullyPendingStatusMs": {
+        "n": 394,
+        "p50": 0.15770899999915855,
+        "p95": 0.2563330000011774,
+        "min": 0.059542000000874395,
+        "max": 28.06633299999885,
+        "mean": 0.38837740862948933,
+        "stddev": 2.296299621834007
+      },
+      "allStatusMs": {
+        "n": 394,
+        "p50": 0.15770899999915855,
+        "p95": 0.2563330000011774,
+        "min": 0.059542000000874395,
+        "max": 28.06633299999885,
+        "mean": 0.38837740862948933,
+        "stddev": 2.296299621834007
+      }
+    },
+    "warm-worker": {
+      "elapsedMs": {
+        "n": 6,
+        "p50": 130.16787500000282,
+        "p95": 149.5081250000003,
+        "min": 126.76391700000022,
+        "max": 149.5081250000003,
+        "mean": 133.78859033333356,
+        "stddev": 7.726483548900862
+      },
+      "observedRssPeakMiB": {
+        "n": 6,
+        "p50": 2771,
+        "p95": 2838.53125,
+        "min": 2746.5625,
+        "max": 2838.53125,
+        "mean": 2786.1119791666665,
+        "stddev": 38.21276337245792
+      },
+      "observedWorkerRssPeakMiB": {
+        "n": 6,
+        "p50": 2692.078125,
+        "p95": 2782.375,
+        "min": 2670.671875,
+        "max": 2782.375,
+        "mean": 2715.515625,
+        "stddev": 48.028295018622444
+      },
+      "endpointCpuPercent": {
+        "n": 6,
+        "p50": 52.453341113912884,
+        "p95": 60.63489268127269,
+        "min": 51.47362290815063,
+        "max": 60.63489268127269,
+        "mean": 54.39571358528079,
+        "stddev": 3.4530221339511153
+      },
+      "unmatchedCpuEndpoints": 0,
+      "counterRegressions": 0,
+      "statusProbes": 12,
+      "fullyPendingStatusProbes": 12,
+      "straddledStatusProbes": 0,
+      "fullyPendingStatusMs": {
+        "n": 12,
+        "p50": 0.17387500000040745,
+        "p95": 23.413375000000087,
+        "min": 0.08933299999989686,
+        "max": 23.413375000000087,
+        "mean": 2.1520972500002244,
+        "stddev": 6.411827855129728
+      },
+      "allStatusMs": {
+        "n": 12,
+        "p50": 0.17387500000040745,
+        "p95": 23.413375000000087,
+        "min": 0.08933299999989686,
+        "max": 23.413375000000087,
+        "mean": 2.1520972500002244,
+        "stddev": 6.411827855129728
+      }
+    }
+  },
+  "releaseMs": {
+    "n": 3,
+    "p50": 30.529959000003146,
+    "p95": 34.75695899999846,
+    "min": 29.858625000000757,
+    "max": 34.75695899999846,
+    "mean": 31.715181000000786,
+    "stddev": 2.168253119578398
+  },
+  "beforeRssMiB": {
+    "n": 3,
+    "p50": 1712.984375,
+    "p95": 1716.21875,
+    "min": 1712.90625,
+    "max": 1716.21875,
+    "mean": 1714.0364583333333,
+    "stddev": 1.5434428113168157
+  },
+  "postReleaseRssMiB": {
+    "n": 9,
+    "p50": 1530.96875,
+    "p95": 1531.640625,
+    "min": 1513.375,
+    "max": 1531.640625,
+    "mean": 1525.21875,
+    "stddev": 8.373782042449186
+  },
+  "beforeNativeRssMiB": {
+    "n": 3,
+    "p50": 1553.015625,
+    "p95": 1553.140625,
+    "min": 1551.96875,
+    "max": 1553.140625,
+    "mean": 1552.7083333333333,
+    "stddev": 0.5254483039642329
+  },
+  "postReleaseNativeRssMiB": {
+    "n": 9,
+    "p50": 1486.265625,
+    "p95": 1486.890625,
+    "min": 1471.953125,
+    "max": 1486.890625,
+    "mean": 1481.609375,
+    "stddev": 6.841870936861252
+  }
+}

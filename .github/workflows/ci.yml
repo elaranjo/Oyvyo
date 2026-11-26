@@ -153,8 +153,8 @@ jobs:
         run: npm run dependency:sbom -- --output release/dependency-sbom.cdx.json
       - name: Verify packaged sidecar protocol
         run: node src/scripts/smoke_sidecar_protocol.cjs "${{ matrix.sidecar }}"
-      - name: Execute the packaged llama.cpp worker
-        run: node src/scripts/smoke_packaged_llama.cjs ${{ matrix.platform }} ${{ matrix.arch }}
+      - name: Verify disabled embedded runtimes are absent from the package
+        run: node src/scripts/verify_packaged_resources.cjs ${{ matrix.platform }} ${{ matrix.arch }}
       - uses: actions/upload-artifact@v4
         with:
           name: dependency-sbom-${{ matrix.platform }}-${{ matrix.arch }}

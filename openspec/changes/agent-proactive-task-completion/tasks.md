@@ -1,3 +1,5 @@
+> **Fila restante incorporada em 2026-10-29:** executar `complete-agent-architecture` como plano único. Os itens abertos abaixo são histórico de critérios pendentes/parciais, mapeados individualmente em [traceability.md](../complete-agent-architecture/traceability.md); transferência não significa conclusão. Não implementar ou arquivar estes deltas em paralelo.
+
 ## 1. Contratos e propriedade do loop
 
 - [ ] 1.1 Mapear os contratos e transições de `unify-agent-verification-and-recovery` que esta mudança consome; entregar uma tabela objetivo → expectativa → execução → efeito/impacto → reconciliação → decisão e verificar que só o runtime Rust decide progresso, conclusão e assistência.

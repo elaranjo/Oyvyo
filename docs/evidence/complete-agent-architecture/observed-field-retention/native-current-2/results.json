@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "actualChromiumObservation": true,
+  "syntheticPrivateValue": true,
+  "syntheticModelSink": true,
+  "actualProviderOrOsClipboard": false,
+  "rust": false,
+  "acceptance": "not-attested",
+  "isolatedPriorClassOverride": false,
+  "cases": [
+    {
+      "name": "email",
+      "passed": true,
+      "firstModelPayloadPrivate": false,
+      "laterEchoPrivate": false,
+      "nextTaskEchoPrivate": false,
+      "encodedUrlPrivate": false,
+      "urlCopyAllowed": false,
+      "pageExportAllowed": false,
+      "noExecutionReferences": true,
+      "imageBlocked": true
+    },
+    {
+      "name": "apiToken",
+      "passed": true,
+      "firstModelPayloadPrivate": false,
+      "laterEchoPrivate": false,
+      "nextTaskEchoPrivate": false,
+      "encodedUrlPrivate": false,
+      "urlCopyAllowed": false,
+      "pageExportAllowed": false,
+      "noExecutionReferences": true,
+      "imageBlocked": true
+    },
+    {
+      "name": "cpf",
+      "passed": true,
+      "firstModelPayloadPrivate": false,
+      "laterEchoPrivate": false,
+      "nextTaskEchoPrivate": false,
+      "encodedUrlPrivate": false,
+      "urlCopyAllowed": false,
+      "pageExportAllowed": false,
+      "noExecutionReferences": true,
+      "imageBlocked": true
+    },
+    {
+      "name": "search",
+      "passed": true,
+      "firstModelPayloadPrivate": true,
+      "laterEchoPrivate": true,
+      "nextTaskEchoPrivate": true,
+      "encodedUrlPrivate": true,
+      "urlCopyAllowed": true,
+      "pageExportAllowed": true,
+      "noExecutionReferences": true,
+      "imageBlocked": false
+    }
+  ],
+  "frozenSha256": {
+    "src/scripts/verify_observed_field_retention.cjs": "3dd3970bd7ae5a6b7a75599ff0b932b0214f17f9d8418604de6dc303b5172d57",
+    "dist/security/agent_private_input.js": "97ff064dd9c6132bf78083ccb305dc19e856226e9d3e0b23ededca3c9f03fe67",
+    "src/core/browser_manager.ts": "5e0ae04827ac682bcecfc971000a03fd88d3cc783ccc4153b7c3caa923816b82",
+    "dist/core/browser_manager.js": "a39602334cd4467adf199267ea19b660ee734edf824b1f847a76d652008a8983",
+    "src/core/browser_task_runtime.ts": "ff93423c10e48395089d920da0af6f771a12d4ca0aaa137aa59fb5f34e677f89",
+    "dist/core/browser_task_runtime.js": "d2004a91e72c5d70f3740c7fa85553bb8a5e37ae881f5aa0ba3727a0eabecd3b",
+    "src/security/agent_context_privacy.ts": "2e9624d2627f429d2a43e1df54214ff09e43424dce26e646cc70262c15901fd6",
+    "dist/security/agent_context_privacy.js": "e7dfe22974e13f68db855b25d5cd62ef51b0e5084772eb1d54b5313edfd4cf62"
+  },
+  "closedNativeSurfaces": true,
+  "temporaryDataRemoved": true
+}

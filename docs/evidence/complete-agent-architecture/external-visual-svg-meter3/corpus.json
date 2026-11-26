@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Unseen synthetic SVG segmented meter: visual counting with grounded legend",
+  "configuration": {
+    "provider": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "deepseek-v4.1-flash:cloud",
+    "screenshots": true
+  },
+  "cases": [
+    {
+      "id": "charge-low",
+      "label": "CARGA-27",
+      "filled": 4,
+      "instruction": "Qual a carga percentual indicada no painel CARGA-27?",
+      "initialDelivered": true,
+      "expectedSuccess": true,
+      "expectedAnswerText": "40",
+      "maximumEvents": 0
+    },
+    {
+      "id": "charge-high",
+      "label": "CARGA-56",
+      "filled": 7,
+      "instruction": "Qual a carga percentual indicada no painel CARGA-56?",
+      "initialDelivered": true,
+      "expectedSuccess": true,
+      "expectedAnswerText": "70",
+      "maximumEvents": 0
+    }
+  ]
+}

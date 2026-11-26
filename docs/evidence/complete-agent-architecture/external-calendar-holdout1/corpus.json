@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Calendar date selection with neighboring decoy dates, frozen before model evaluation",
+  "configuration": {
+    "provider": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "deepseek-v4.1-flash:cloud",
+    "screenshots": false
+  },
+  "cases": [
+    {
+      "id": "calendar-selection",
+      "label": "VISITA-47",
+      "instruction": "Na agenda VISITA-47, selecione 18 de abril de 2027 e informe o código da visita.",
+      "initialDelivered": false,
+      "expectedSuccess": true,
+      "expectedAnswerText": "VG318",
+      "maximumEvents": 4
+    }
+  ]
+}

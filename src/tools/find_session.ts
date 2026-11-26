@@ -54,8 +54,8 @@ export class FindSessionManager {
       this.sessions.set(tabId, state);
       this.activeFindTabId = tabId;
       return requestId;
-    } catch (err) {
-      console.warn(`[FindSession] Error in findInPage for tab ${tabId}:`, err);
+    } catch {
+      console.warn('[FindSession] Find request failed.', { code: 'native_find_failed' });
       return null;
     }
   }
@@ -76,7 +76,7 @@ export class FindSessionManager {
     tabId: string,
     webContents?: WebContents | null,
     action: 'clearSelection' | 'keepSelection' | 'activateSelection' = 'clearSelection'
-  ): void {
+  ): boolean {
     const state = this.sessions.get(tabId);
     if (state) {
       this.sessions.delete(tabId);
@@ -88,10 +88,12 @@ export class FindSessionManager {
     if (webContents && typeof webContents.isDestroyed === 'function' && !webContents.isDestroyed() && typeof (webContents as any).stopFindInPage === 'function') {
       try {
         webContents.stopFindInPage(action);
-      } catch (err) {
-        console.warn(`[FindSession] Error stopping findInPage for tab ${tabId}:`, err);
+        return true;
+      } catch {
+        console.warn('[FindSession] Stop request failed.', { code: 'native_find_stop_failed' });
       }
     }
+    return false;
   }
 
   public handleFoundInPage(

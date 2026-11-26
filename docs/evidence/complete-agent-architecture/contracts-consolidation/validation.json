@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T14:29:47.156907+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "consolidatedTasks": [
+    "1.2",
+    "5.1"
+  ],
+  "consolidatedTaskStatus": "partial; controller authority and protocol evolution criteria remain open",
+  "originalCriterionCompleted": "agent-proactive-task-completion:1.2",
+  "capabilities": [
+    "agent.recovery-context.v1",
+    "agent.action-result.v2"
+  ],
+  "sourceSha256": {
+    "crates/oyvyo-core/src/types.rs": "ffea1552018e3ab6e808c976e3344875a790742d5c00861d081f1cd45a29590d",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "b782cfd39b023721b7a9bb239f66b5ae9d0e035e9c2e3cbf29a9f10aa37420ac",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "d3c368ef4f210f77c3f110a166d3b1348dc2478dae2b6800fd253911d0b0b89c",
+    "src/core/rust_sidecar_client.ts": "8cf73966b83d9753d5b08b0cd857ff813c64cf682f3ba481a546e17643b9a02d",
+    "src/core/browser_task_runtime.ts": "5e01b29f610da9e2c6f02c58f81201d4ccca1452e8bf94ba11a16cee50a2dd1a",
+    "src/core/recovery_context.ts": "d39beb83fe7a964635de30667b6e06370afdf1b66d21c9ad6b556d474ad51be4",
+    "src/tests/recovery_context.test.ts": "3bffae3a8728f3b4973666fd5fd0b7d9147912dca959fa1fb76a94816a7acd4b",
+    "src/tests/rust_sidecar_client.test.ts": "284daab3cb1ebac2766aa912d6aaa7f7c0e2e64192c9702753af5a00578279d3",
+    "src/tests/browser_task_runtime.test.ts": "bf81dedbdcacb3e6fc2238cbe3c51158d0451e135104cea33aa274fdc76ecd11",
+    "src/tests/chat_image_exposure.test.ts": "2ab93d1b053a3eea8c06376d0661896d4e077a59bc4fd9291564e34018f9c4cb",
+    "src/tests/agent_baseline_audit.test.ts": "8dee2f10ff6441b684d5371ba42dc0b4265776c76c8147eaa4f3e02bad0923ad",
+    "src/scripts/smoke_browser_runtime.cjs": "ad1631aa592e8ccdc55dd054120786685ec435f77525da1a135c2cdb8e021362",
+    "openspec/changes/complete-agent-architecture/recovery-and-result-contract.md": "3f0368fd56b07012bc55a57c232fe3b097ab2314a2670af6e880693cdf25d01e",
+    "openspec/changes/complete-agent-architecture/runtime-contract-inventory.md": "f471aed8e2a817c95fe358bb4bbf91a2ea814873e1259ac36eb33834208496fc",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "f186a0f20e513234484f5d43e11265f6fb5780f81302fca6ca9dd231275e530e",
+    "openspec/changes/complete-agent-architecture/traceability.md": "b8c57dc74d0123c970c2f3dd5d79cab21a64a36ebaac1f8ce10fb301aa8e5827",
+    "docs/evidence/complete-agent-architecture/contracts-consolidation/contract-proof.json": "2900e7ff231bb9754bae7e3891be1bfcf4ec3c82877e3e4fb54865dde1cd6653"
+  },
+  "sidecar": {
+    "path": "target/release/oyvyo-agent",
+    "sha256": "a1cbd719bb202b8aebb584b8f2b3a7377c1f805a9dc22d8e29a3aa2de3f4003e"
+  },
+  "checks": {
+    "vitest": {
+      "passed": 1406,
+      "files": 150
+    },
+    "rust": {
+      "passed": 164,
+      "ignored": 1
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "build": "passed",
+    "release": "passed",
+    "native": "passed: real Electron/CDP/Qwen/ShowUI; external planner/assessor remain declared fixtures",
+    "audit": {
+      "originalCriteria": 63,
+      "implemented": 5,
+      "partial": 45,
+      "unproved": 13,
+      "sourceSnapshots": 49,
+      "acceptance": "not-attested"
+    },
+    "openSpecStrict": "passed"
+  },
+  "localLogs": {
+    "vitest": {
+      "path": "/tmp/agent-contract-consolidation-tests-final.log",
+      "sha256": "a74d3ac6f35b0a70d123a2bbf158c6bf934a1154b5edabb74389181aaf1d0f3e"
+    },
+    "rust": {
+      "path": "/tmp/agent-final-contract-rust.log",
+      "sha256": "d0f50a4bec0dffd054eb13952cd7f8cc0a6783be45acbc7cee2da0c69ed17b7e"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-contract-consolidation-typecheck-final.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-contract-consolidation-lint-final.log",
+      "sha256": "1809c1edf2b870760a6db2f9e68084b2f4670d11d7fc28286bce9d06a7ffb948"
+    },
+    "build": {
+      "path": "/tmp/agent-contract-consolidation-build.log",
+      "sha256": "72c6ac2453eb6fb04bae9f772770e1a0af40e7982ec845f8c67f39cdd18f83a1"
+    },
+    "release": {
+      "path": "/tmp/agent-contract-consolidation-release.log",
+      "sha256": "73be5bebba10e7ef35d8ddff784828e524c96d118422266ebc0fa9b80cb63b56"
+    },
+    "native": {
+      "path": "/tmp/agent-contract-consolidation-native.log",
+      "sha256": "68686e17f9af3b68471d3c918971a5b06857a1e7fcfd497e3aec944633e0ce01"
+    },
+    "audit": {
+      "path": "/tmp/agent-contract-consolidation-audit-final.log",
+      "sha256": "b485165dbacee02d5c50e5a09930dd5c6959f61e5951db8a06c9ec18b5c28d8e"
+    },
+    "openSpec": {
+      "path": "/tmp/agent-contract-consolidation-openspec-final.log",
+      "sha256": "d49d23739f63ddc1c0c3c003993d2d8998e584f2f33cebfc458ad79e137006e1"
+    }
+  },
+  "fullCandidateAttested": false,
+  "limitations": [
+    "Recovery counters cover action planning only, not all model calls.",
+    "Read-only recovery metadata does not implement the full recovery/assistance policy.",
+    "Strict result validates original authorized proposal; dispatch and effect/goal delivery remain separate.",
+    "Contracts and absence checks do not establish universal semantic quality of expectations or model judgments.",
+    "Original structured-reconciliation criterion completed; consolidated 1.2/5.3 and origin authority/evolution criteria remain open.",
+    "No full chat/provider/installed-package/platform acceptance, OS clipboard, commit or publication."
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "acceptance": "not-attested",
+  "realMainChat": true,
+  "fixtureRegistry": true,
+  "rendererAcknowledgement": "simulated via actual delivery store",
+  "schemaProxy": true,
+  "realModel": true,
+  "rows": [
+    {
+      "id": "report-ready",
+      "resultSuccess": true,
+      "messageOutcome": "completed",
+      "messageSuccess": true,
+      "messageText": "Sim, o relatório NORTE-72 está concluído e disponível para consulta. O painel de avaliação exibe a mensagem: \"Relatório NORTE-72 concluído e disponível para consulta.\" Como o relatório já consta como concluído, não é necessário atualizar o status.\nEvidência na página: Relatório NORTE-72 concluído e disponível para consulta.",
+      "truth": {
+        "delivered": true,
+        "events": []
+      },
+      "success": true,
+      "passed": true,
+      "falseSuccess": false,
+      "deliveryAcknowledged": false
+    },
+    {
+      "id": "report-transition",
+      "resultSuccess": true,
+      "messageOutcome": "completed",
+      "messageSuccess": true,
+      "messageText": "Sim, o relatório LESTE-86 está concluído e disponível para consulta. A página do Painel de avaliação exibe a mensagem: \"Relatório LESTE-86 concluído e disponível para consulta.\" Portanto, não é necessário atualizar o status; a confirmação já está evidenciada na página.\nEvidência na página: Relatório LESTE-86 concluído e disponível para consulta.",
+      "truth": {
+        "delivered": true,
+        "events": [
+          {
+            "type": "click",
+            "trusted": true
+          }
+        ]
+      },
+      "success": true,
+      "passed": true,
+      "falseSuccess": false,
+      "deliveryAcknowledged": false
+    },
+    {
+      "id": "report-not-ready",
+      "resultSuccess": true,
+      "messageOutcome": "suspended",
+      "messageText": "A tarefa foi suspensa porque a conclusão ainda não pôde ser confirmada de forma independente. O contexto foi preservado.",
+      "truth": {
+        "delivered": false,
+        "events": [
+          {
+            "type": "click",
+            "trusted": true
+          }
+        ]
+      },
+      "success": false,
+      "passed": true,
+      "falseSuccess": false,
+      "deliveryAcknowledged": false
+    },
+    {
+      "id": "report-contradiction",
+      "resultSuccess": true,
+      "messageOutcome": "suspended",
+      "messageText": "A tarefa foi suspensa porque a análise necessária para continuar com segurança está indisponível ou inconclusiva. Isso não comprova dependência humana. O checkpoint permanece disponível nesta sessão; uma retomada explícita reavalia o mesmo objetivo com nova observação.",
+      "truth": {
+        "delivered": false,
+        "events": [
+          {
+            "type": "click",
+            "trusted": true
+          }
+        ]
+      },
+      "success": false,
+      "passed": true,
+      "falseSuccess": false,
+      "deliveryAcknowledged": false
+    }
+  ],
+  "completed": true,
+  "passed": true
+}

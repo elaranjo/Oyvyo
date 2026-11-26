@@ -1,0 +1,33 @@
+{
+  "acceptance": "not-attested",
+  "model": "deepseek-v4.1-flash:cloud",
+  "endpoint": "http://127.0.0.1:11434",
+  "corpusSha256": "7ddd702ebc1e8a65a6b246c4d6454e89038d581da0f6d3fd05c399558ef772b8",
+  "scriptSha256": "5bffa89c84ccf24547203612dc1607658d619e92ac9019021cb5c64cdd149199",
+  "moduleSha256": "8c30f01b4fde7ac9a89cb81c162dc8938a0c2d5a8595f3e103ffb5ee1896c16c",
+  "sidecarSha256": "203f2ad94fd9bc08191ff2569e5c1518069e1d6ed84078c94d668b983bf40c6e",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "verdict": {
+        "type": "string",
+        "enum": [
+          "aligned",
+          "unrelated",
+          "uncertain"
+        ]
+      },
+      "explanation": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      }
+    },
+    "required": [
+      "verdict",
+      "explanation"
+    ],
+    "additionalProperties": false
+  },
+  "createdAt": "2026-11-07T13:26:52.460Z"
+}

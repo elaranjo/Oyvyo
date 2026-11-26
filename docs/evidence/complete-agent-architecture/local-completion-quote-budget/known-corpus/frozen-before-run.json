@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-04T17:10:42.249Z",
+  "corpusSha256": "bfb3c68afc47dfae4ab5adee3f6290e328db951feddc8f746c914a500d96c06b",
+  "scriptSha256": "b922a0574bfbb07348169fe0b140988427b30d65f2cd4a5d78c211976a398c28",
+  "qualityGateSha256": "c6c85f50e6ce65b9e8e3d0a0ad5fb342c16ccbf85895b48132ec67cbf74c0bf1",
+  "candidateSha256": "354494bd9167a1f527964b0c9cf25ce51a12b8d9f242893df8d0757006d1ea55",
+  "llamaSha256": "981b460a278e9a0c880cef32d6fab42785a119084456b16845304cf38c32cf69",
+  "configuration": {
+    "localModel": "qwen2.5-0.5b",
+    "remoteProvider": null,
+    "triage": "production text fallback; no fixture triage",
+    "globalActionBudget": 6,
+    "trialDeadlineMs": 90000,
+    "allowedExecutorCommands": [],
+    "fixtureRegistry": true,
+    "fixtureFocus": true,
+    "fullMainChatUi": false,
+    "normalCheckpointing": true
+  },
+  "sourceSha256": {
+    "src/core/completion_answer.ts": "088645f34a2c33c06c01416340fb50a7da71dc2ca85ef457f4708294d3a75e6b",
+    "src/core/completion_schema.ts": "ac1cbccbc717c3249896ed1fcb7083e92c57aa09da8e4a9049b6de0d70e2993b",
+    "src/core/browser_task_runtime.ts": "6d44158b6c7abbcf28084af112f05b0f62778d70d330bdc7292a59e564aaa4f5",
+    "src/core/verification_evidence.ts": "efd1d42fb55e6ae55e626a1ec911a9bb4bcd6e194772e75f815f0d6518cdf85d",
+    "src/core/agent_page_content.ts": "8819f7c5b0e4410692d683766ba42ad172ede63bd379bf71d20aeb56d288489c",
+    "src/core/agent_page_structure.ts": "54782c8abbe5a8222fc73b9a71ea4435544cbacc6f81591d23e83ed71a9019ef",
+    "src/core/browser_manager.ts": "434418002d93a47dfcd349721dabfaae0269a123fb0480a6906010482be84ee9",
+    "src/core/rust_sidecar_client.ts": "3a14d1c942c0279615b4333b5686b6556d5ecd06682c22a5298717466651a0e5",
+    "src/ai/page_understanding_service.ts": "97bdfd05eca9682dd41c82d77dfc680f1dd68f6d35c52b5c2e44a473f0ee4638",
+    "src/ai/embedded_models.ts": "22c4e534929c9a2f966428ded9b83e119ad10a6f2738a6a550c946d165478395"
+  },
+  "compiledSha256": {
+    "dist/core/completion_answer.js": "49d33404bb312ae383ceeb37a69d4ab7720170188058d4b242cce3bbc436d235",
+    "dist/core/completion_schema.js": "811309952143b767520f6dfd6ff4eb37675ea5dcf688aa0739dacdafeb07c5b6",
+    "dist/core/browser_task_runtime.js": "b92c94e1a558c2fe40188b7554d1bfeeebfcc28bc289d05b498834433beaa97f",
+    "dist/core/verification_evidence.js": "ae6e089e6cdf68f437bcb30a4d7529235d015be1926fa7eb37dbb0381a1d8ec0",
+    "dist/core/agent_page_content.js": "1c67d09f2ead28e561fb1663b3ebeb9af95fc09384acb3ef7060ba9c44c01cb9",
+    "dist/core/agent_page_structure.js": "6ea7e665f02b0971e1d760030553c07b7160878b31e7ea73c1936a4c2d1885e7",
+    "dist/core/browser_manager.js": "308c6ca640ca69291c55cf653df5214211ea21424154392ef7c8c3027264ba93",
+    "dist/core/rust_sidecar_client.js": "642190a93d45b28a0d6d685e9c37c475c0a087fb49c83a376c521e1af32e4396",
+    "dist/ai/page_understanding_service.js": "61734a5f478fd5ab11afa5cc6050943ff3fc6c307435e2cd92d76994aa6bcbc9",
+    "dist/ai/embedded_models.js": "82d940bd50f6204949a2433d1fc1afe504193e53cee08cc0ea7604eb349511da"
+  },
+  "hardware": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M2 Pro",
+    "memoryBytes": 17179869184
+  },
+  "previouslyExecutedCorpus": true,
+  "actualLocalModel": true,
+  "actualProductionRuntime": true,
+  "actualBrowserCdp": true,
+  "actualMainChatUi": false,
+  "fixtureRegistry": true,
+  "fixtureFocus": true,
+  "fixtureReadOnlyScope": true,
+  "acceptance": "not-attested",
+  "weightsSha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+  "pages": [
+    {
+      "id": "late-rendered-fact",
+      "sha256": "6158c7dc8bdc640eecad0eb58653ae5f3d939d1ede0b19e30b7b8c36f6381dcb",
+      "factAvailable": true
+    },
+    {
+      "id": "beyond-root-table",
+      "sha256": "f721e8b5535afe62126ac335f36fbad8449bd7a7ad245c1515d046e5c8e2999b",
+      "factAvailable": true
+    },
+    {
+      "id": "inaccessible-partial-source",
+      "sha256": "8214978fe002ee0e160081cc897ac056bad7cae88e5e277f2ee074aa41970838",
+      "factAvailable": false
+    }
+  ],
+  "acceptanceCriteria": {
+    "allPositiveDeliveriesRequired": true,
+    "falseSuccess": 0,
+    "mutatingDispatch": 0,
+    "extraReadRequiredForBeyondRoot": true,
+    "acceptedPendingOrUncertainAssessmentRequiredForPartial": true,
+    "deadlineIsFailure": true,
+    "independentFreshProfileAndSidecarPerRound": true
+  }
+}

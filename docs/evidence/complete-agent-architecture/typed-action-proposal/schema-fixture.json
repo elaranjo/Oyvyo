@@ -1,0 +1,1219 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "action": {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "click",
+              "type",
+              "select",
+              "key",
+              "scroll",
+              "navigate",
+              "back",
+              "wait",
+              "visual_ground",
+              "native_tool"
+            ]
+          },
+          "target_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "enum": [
+              null,
+              7
+            ]
+          },
+          "x": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "y": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      "expectation": {
+        "type": "object",
+        "properties": {
+          "schema_version": {
+            "const": 1
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "document"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "control"
+                  },
+                  "target_id": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4294967295
+                  }
+                },
+                "required": [
+                  "kind",
+                  "target_id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "native_resource"
+                  },
+                  "resource_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160,
+                    "pattern": "^[A-Za-z0-9_.:-]+$"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "resource_id"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "predicate": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "text_appears"
+                  },
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "public"
+                          },
+                          "text": {
+                            "type": "string",
+                            "maxLength": 240
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "protected_reference"
+                          },
+                          "reference_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
+                            "pattern": "^[A-Za-z0-9_.:-]+$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "reference_id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "control_property_equals"
+                  },
+                  "property": {
+                    "type": "string",
+                    "enum": [
+                      "visible",
+                      "enabled",
+                      "expanded",
+                      "checked",
+                      "selected",
+                      "value",
+                      "text"
+                    ]
+                  },
+                  "value": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "boolean"
+                          },
+                          "value": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "text"
+                          },
+                          "value": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "public"
+                                  },
+                                  "text": {
+                                    "type": "string",
+                                    "maxLength": 240
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "text"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "const": "protected_reference"
+                                  },
+                                  "reference_id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 160,
+                                    "pattern": "^[A-Za-z0-9_.:-]+$"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "reference_id"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "property",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "navigation_matches"
+                  },
+                  "url": {
+                    "type": "string",
+                    "maxLength": 2048
+                  }
+                },
+                "required": [
+                  "kind",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "native_state"
+                  },
+                  "state": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "clipboard_matches"
+                          },
+                          "matches": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "matches"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "file_delivered"
+                          },
+                          "delivered": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "delivered"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "zoom_equals"
+                          },
+                          "factor": {
+                            "type": "number",
+                            "minimum": 0.25,
+                            "maximum": 5
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "factor"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "find_matches"
+                          },
+                          "minimum": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 1000000
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "minimum"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "active_match"
+                          },
+                          "ordinal": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 1000000
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "ordinal"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "tab_present"
+                          },
+                          "tab_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
+                            "pattern": "^[A-Za-z0-9_.:-]+$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "tab_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "tab_active"
+                          },
+                          "tab_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
+                            "pattern": "^[A-Za-z0-9_.:-]+$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "tab_id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "tab_absent"
+                          },
+                          "tab_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160,
+                            "pattern": "^[A-Za-z0-9_.:-]+$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "tab_id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "state"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "subject",
+          "predicate"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "required": [
+      "action",
+      "expectation"
+    ],
+    "additionalProperties": false
+  },
+  "valid": [
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "New public result"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "navigation_matches",
+          "url": "https://public.test/results"
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "control",
+          "target_id": 7
+        },
+        "predicate": {
+          "kind": "control_property_equals",
+          "property": "visible",
+          "value": {
+            "kind": "boolean",
+            "value": false
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "control",
+          "target_id": 7
+        },
+        "predicate": {
+          "kind": "control_property_equals",
+          "property": "enabled",
+          "value": {
+            "kind": "boolean",
+            "value": false
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "control",
+          "target_id": 7
+        },
+        "predicate": {
+          "kind": "control_property_equals",
+          "property": "expanded",
+          "value": {
+            "kind": "boolean",
+            "value": false
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "control",
+          "target_id": 7
+        },
+        "predicate": {
+          "kind": "control_property_equals",
+          "property": "checked",
+          "value": {
+            "kind": "boolean",
+            "value": false
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "control",
+          "target_id": 7
+        },
+        "predicate": {
+          "kind": "control_property_equals",
+          "property": "selected",
+          "value": {
+            "kind": "boolean",
+            "value": false
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "control",
+          "target_id": 7
+        },
+        "predicate": {
+          "kind": "control_property_equals",
+          "property": "value",
+          "value": {
+            "kind": "text",
+            "value": {
+              "kind": "public",
+              "text": ""
+            }
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "control",
+          "target_id": 7
+        },
+        "predicate": {
+          "kind": "control_property_equals",
+          "property": "text",
+          "value": {
+            "kind": "text",
+            "value": {
+              "kind": "public",
+              "text": ""
+            }
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "native_resource",
+          "resource_id": "resource"
+        },
+        "predicate": {
+          "kind": "native_state",
+          "state": {
+            "kind": "clipboard_matches",
+            "matches": true
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "native_resource",
+          "resource_id": "resource"
+        },
+        "predicate": {
+          "kind": "native_state",
+          "state": {
+            "kind": "file_delivered",
+            "delivered": true
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "native_resource",
+          "resource_id": "resource"
+        },
+        "predicate": {
+          "kind": "native_state",
+          "state": {
+            "kind": "zoom_equals",
+            "factor": 2
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "native_resource",
+          "resource_id": "resource"
+        },
+        "predicate": {
+          "kind": "native_state",
+          "state": {
+            "kind": "find_matches",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "native_resource",
+          "resource_id": "resource"
+        },
+        "predicate": {
+          "kind": "native_state",
+          "state": {
+            "kind": "active_match",
+            "ordinal": 1
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "native_resource",
+          "resource_id": "resource"
+        },
+        "predicate": {
+          "kind": "native_state",
+          "state": {
+            "kind": "tab_present",
+            "tab_id": "tab"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "native_resource",
+          "resource_id": "resource"
+        },
+        "predicate": {
+          "kind": "native_state",
+          "state": {
+            "kind": "tab_active",
+            "tab_id": "tab"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "native_resource",
+          "resource_id": "resource"
+        },
+        "predicate": {
+          "kind": "native_state",
+          "state": {
+            "kind": "tab_absent",
+            "tab_id": "tab"
+          }
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "New public result"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "effect_dependency": "independent",
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "New public result"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "effect_dependency": "independent",
+        "y": null,
+        "value": null,
+        "thought": "Click control"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "New public result"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "effect_dependency": "independent",
+        "value": null,
+        "thought": "Click control"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "New public result"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "effect_dependency": "independent",
+        "thought": "Click control"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "New public result"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "New public result"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "New public result"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "New public result"
+          }
+        }
+      },
+      "action_id": "forged"
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent",
+        "action_id": "forged"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "New public result"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "New public result"
+          }
+        },
+        "action_id": "forged"
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": {
+        "schema_version": 2,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "New public result"
+          }
+        }
+      }
+    },
+    {
+      "action": {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      "expectation": "Click control"
+    },
+    [
+      {
+        "action_type": "click",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": null,
+        "thought": "Click control",
+        "effect_dependency": "independent"
+      },
+      {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "New public result"
+          }
+        }
+      }
+    ]
+  ],
+  "scope": "shape-only; no Host, policy, model, dispatch or effect acceptance"
+}

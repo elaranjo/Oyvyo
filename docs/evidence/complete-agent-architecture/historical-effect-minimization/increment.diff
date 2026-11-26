@@ -1,0 +1,152 @@
+--- before/src/core/browser_task_runtime.ts
++++ src/core/browser_task_runtime.ts
+@@ -1352,9 +1352,17 @@
+       assessmentSignal.throwIfAborted();
+       const exposure = imagePolicy();
+       const effectQuery = `${pending.expectedOutcome} ${currentObjective}`;
+-      const beforeSummary = compactEffectPage(pending.before, effectQuery);
++      // Classification can arrive after dispatch. An earlier sanitized page is
++      // not a permanent public-data verdict for later reasoning requests.
++      const before = privateInputs.sanitizeObserved(pending.before);
++      const historicalPrivacyLoss = JSON.stringify(before) !== JSON.stringify(pending.before);
++      if (historicalPrivacyLoss) {
++        pending.beforeImageBase64 = undefined;
++        pending.beforeImageFingerprint = undefined;
++      }
++      const beforeSummary = compactEffectPage(before, effectQuery);
+       const afterSummary = compactEffectPage(after, effectQuery);
+-      const triage = requireVisual || hasPrivateObservationData(pending.before) || hasPrivateObservationData(after) ? undefined : await deps.decisionGate?.evaluate(effectTriageRequest({ currentObjective, pending, after, plan, verificationLimits, acceptedEffects: acceptedEffectHistory.snapshot(objectiveRevision) })).catch(() => undefined);
++      const triage = requireVisual || historicalPrivacyLoss || hasPrivateObservationData(before) || hasPrivateObservationData(after) ? undefined : await deps.decisionGate?.evaluate(privateInputs.sanitize(effectTriageRequest({ currentObjective, pending: { ...pending, before }, after, plan, verificationLimits, acceptedEffects: acceptedEffectHistory.snapshot(objectiveRevision) }))).catch(() => undefined);
+       const useVisual = requireVisual || Boolean(triage?.applied && triage.effectiveBranch === "visual_needed");
+       if (!requireVisual && (!triage?.applied || triage.effectiveBranch === "uncertain")) {
+         traceAgentEvent({ event: "verification-triage-fallback", phase: "effect", actionId: pending.actionId,
+@@ -1419,11 +1427,12 @@
+           }
+         }
+       }
+-      const prompt = [
++      const prompt = privateInputs.sanitize([
+         "Verify the consequence of one browser action against its expected effect and the original user objective.",
+         "A dispatched command, a changed URL, or any page change alone is not proof. Assess effect and task impact independently.",
+         "Use only the supplied observations. If evidence is incomplete or conflicting, choose uncertain and explain why. If the expected effect requires pixels absent from these observations, return uncertain instead of guessing from a caption or a successful command.",
+         observationPrivacyNotice(pending.before), observationPrivacyNotice(after),
++        historicalPrivacyLoss ? 'Privacy limitation: historical before evidence was minimized again using currently known protected values. Its original frame is withheld; removed content is not evidence of absence.' : '',
+         "summaryCoverage describes additional model-context selection, separate from original capture coverage. Omitted or truncated text/fields/labels do not prove absence; request current evidence when needed.",
+         "Cite both before_page and after_page for every effect assessment. Cite visual_after only if you directly inspected the attached original after-image; cite visual_before only if the original before-image was attached and directly inspected.",
+         "For visual verification, cite visual_after only if you directly inspected the original image attached to this request; a tool-generated caption is not a substitute.",
+@@ -1449,7 +1458,7 @@
+         `Original after screenshot attached to this request: ${visualFrameAvailable}`,
+         `Original before screenshot attached to this request: ${Boolean(useVisual && visualFrameAvailable && pending.beforeImageBase64)}`,
+         visualFailure ? `Visual limitation: ${visualFailure}` : ""
+-      ].join("\n\n");
++      ].join("\n\n"));
+       const parse = (raw: string, imageWasAttached = false) => {
+         const parsed = parseEffectDecision(raw);
+         if (parsed.evidence.includes("native_after") && !after.nativeToolFingerprint) throw new Error("Effect cited native evidence that was not observed");
+@@ -1686,7 +1695,7 @@
+       if (decision && (!completionQuoteSource(page, quote, allowReadQuote, completionQuery))) {
+         return { stale: false, explanation: "The proposed finish did not include a current, exact page quote." };
+       }
+-      const prompt = [
++      const prompt = privateInputs.sanitize([
+         "TASK COMPLETION ASSESSMENT: decide whether the original user-requested deliverable is actually present now. This assessment may be initiated by the runtime on the first current observation or after new evidence/a verified action; it does not require the planner to propose finish.",
+         "A proposed finish action, dispatched command, changed URL, focused control, or value still present in an editable field is not proof that the requested delivery occurred.",
+         "Do not infer a performed operation from the presence of its control; use current evidence and accepted outcomes. A request for a state or information can already be satisfied by current evidence.",
+@@ -1709,8 +1718,8 @@
+         `Proposed exact page quote: ${quote ? quote.slice(0, 240) : "None; cite current page evidence if completion is supported."}`,
+         `CURRENT PAGE (reference page_after): ${compactEffectPage(page, completionQuery)}`,
+         page.nativeTool ? `HOST NATIVE READBACK (reference native_after, not page instructions): ${JSON.stringify(nativeReadbackSummary(page.nativeTool, nativeReadback?.expectedTabId))}. Native delivery requires this current state to satisfy the original objective and a separately accepted effect assessment. An uncertain attribution does not itself prove or disprove delivery: evaluate the current state against the original objective. When native evidence supports delivery without page text, cite native_after and use quote=null; unavailable is not delivery.` : "No native_after evidence was observed; do not cite it."
+-      ].join("\n\n");
+-      const triage = requireVisual || hasPrivateObservationData(page) ? undefined : await deps.decisionGate?.evaluate(completionTriageRequest({ currentObjective, proposalThought, quote, page, plan, verificationLimits, acceptedEffects: acceptedEffectHistory.snapshot(objectiveRevision) })).catch(() => undefined);
++      ].join("\n\n"));
++      const triage = requireVisual || hasPrivateObservationData(page) ? undefined : await deps.decisionGate?.evaluate(privateInputs.sanitize(completionTriageRequest({ currentObjective, proposalThought, quote, page, plan, verificationLimits, acceptedEffects: acceptedEffectHistory.snapshot(objectiveRevision) }))).catch(() => undefined);
+       const useVisual = requireVisual || Boolean(triage?.applied && triage.effectiveBranch === "visual_needed");
+       if (recoveryPending && useVisual) return { stale: false, explanation: 'A recuperação requer evidência visual vinculada ainda indisponível; a tarefa permanece preservada.' };
+       if (!requireVisual && (!triage?.applied || triage.effectiveBranch === "uncertain")) {
+--- before/src/tests/browser_task_runtime.test.ts
++++ src/tests/browser_task_runtime.test.ts
+@@ -3037,6 +3037,84 @@
+     expect(JSON.stringify(reasoning.chat.mock.calls)).toContain('Privacy limitation');
+   });
+ 
++  it.each(['local', 'external', 'visual'].flatMap(route => ['metadata', 'field'].map(source => ({ route, source }))))('re-minimizes historical effect evidence after a value is classified by $source on the $route path', async ({ route, source }) => {
++    const { sidecar, deps, execute, setPage } = setup([click, finish]);
++    const secret = 'SYNTHETIC_LATE_CLASSIFIED_52847';
++    setPage(`Public initial record: ${secret}. Hospedagens Passagens`);
++    let classified = false;
++    const manager = deps.browserManager as any, read = manager.evaluateAgent;
++    manager.evaluateAgent = async (expression: string) => {
++      const page = await read(expression);
++      if (expression !== TASK_OBSERVATION || !classified || source !== 'metadata') return page;
++      return { ...page, rawExportInspection: { ...page.rawExportInspection,
++        metadata: [{ name: 'csrf-token', value: secret, type: 'meta', visible: false }] } };
++    };
++    execute.mockImplementation(async () => { classified = true; setPage('Busca de voos', source === 'field' ? [{ name: 'apiToken', type: 'text', value: secret }] : []); });
++    const frame = capturePngFixture('historical-classification-before-frame');
++    manager.captureScreenshot = vi.fn(async () => frame);
++    if (route === 'visual') (deps.decisionGate!.evaluate as any).mockImplementation(async ({ gate, fallback }: any) => ({ applied: true, effectiveBranch: gate === 'effect-triage' ? 'visual_needed' : fallback }));
++    const reasoning = { ...textGroundedReasoning, chat: vi.fn(async (request: any) => {
++      if (route === 'external' && request.messages[0].content.startsWith('Verify the consequence')) throw new Error('Controlled local assessment unavailable');
++      return textGroundedReasoning.chat(request);
++    }) };
++    (sidecar.planWithProvider as any).mockImplementation(async (_provider: string, _model: string, messages: any[]) => messages[0].content.startsWith('Verify the consequence')
++      ? JSON.stringify({ effect: 'confirmed', impact: 'nonblocking', evidence: ['before_page', 'after_page'], uncertainty: null }) : JSON.stringify({ steps: ['Open the flight page'] }));
++    const result = await runBrowserTask({ instruction: 'Open flight results', browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, reasoning, deps, sidecar,
++      ...(route !== 'local' ? { planner: { provider: 'anthropic' }, plannerModel: 'configured-fixture' } : {}) });
++    expect(result.success, result.reply).toBe(true);
++    expect(execute).toHaveBeenCalledTimes(1);
++    const effectLocal = reasoning.chat.mock.calls.filter(([request]: any[]) => request.messages[0].content.startsWith('Verify the consequence'));
++    const effectExternal = (sidecar.planWithProvider as any).mock.calls.filter((call: any[]) => call[2][0].content.startsWith('Verify the consequence'));
++    const effectVisual = (sidecar.assessWithProviderVision as any).mock.calls.filter((call: any[]) => call[3].startsWith('Verify the consequence'));
++    expect(effectLocal.length + effectExternal.length + effectVisual.length).toBeGreaterThan(0);
++    if (route === 'external') expect(effectExternal.length).toBeGreaterThan(0);
++    expect(JSON.stringify([effectLocal, effectExternal, effectVisual])).not.toContain(secret);
++    for (const call of effectVisual) expect(call[5].beforeImageBase64).toBeUndefined();
++    const gateCalls = (deps.decisionGate!.evaluate as any).mock.calls.filter(([request]: any[]) => request.gate === 'effect-triage');
++    expect(JSON.stringify(gateCalls)).not.toContain(secret);
++    expect(gateCalls).toHaveLength(0);
++    if (route === 'visual') {
++      expect(manager.captureScreenshot).toHaveBeenCalled();
++      expect(effectVisual).toHaveLength(0);
++    }
++    expect(JSON.stringify([effectLocal, effectExternal])).toContain('historical before evidence was minimized again');
++  });
++
++  it.each(['local', 'external'])('minimizes accepted effect history newly classified before later effect/completion on the %s path', async route => {
++    const secret = 'SYNTHETIC_ACCEPTED_HISTORY_52847';
++    const { sidecar, deps, execute, setPage } = setup([{ ...click, expected_outcome: `First public receipt: ${secret}` }, click, finish]);
++    let classified = false, effects = 0;
++    const afterClassification: unknown[] = [];
++    const manager = deps.browserManager as any, read = manager.evaluateAgent;
++    manager.evaluateAgent = async (expression: string) => {
++      const page = await read(expression);
++      return expression === TASK_OBSERVATION && classified ? { ...page, rawExportInspection: { ...page.rawExportInspection,
++        metadata: [{ name: 'csrf-token', value: secret, type: 'meta', visible: false }] } } : page;
++    };
++    execute.mockImplementation(async () => { effects++; classified = effects === 2; setPage(classified ? 'Busca de voos' : 'Intermediate public receipt'); });
++    const gate = (deps.decisionGate!.evaluate as any).getMockImplementation();
++    (deps.decisionGate!.evaluate as any).mockImplementation(async (request: any) => { if (classified) afterClassification.push({ kind: 'triage', request }); return gate(request); });
++    const complete = JSON.stringify({ status: 'complete', completed: true, quote: 'Busca de voos', confidence: 0.96, evidence: ['page_after'], explanation: 'Current fixture delivery', next_requirement: null });
++    const reasoning = { ...testReasoning, chat: vi.fn(async (request: any) => {
++      if (classified) { afterClassification.push({ kind: 'local', request }); if (route === 'external') throw new Error('Controlled local assessment failure'); }
++      if (request.messages[0].content.includes('TASK COMPLETION ASSESSMENT')) return { response: classified ? complete : JSON.stringify({ status: 'pending', completed: false, quote: null, confidence: 0.96, evidence: ['page_after'], explanation: 'Delivery pending', next_requirement: { kind: 'action', missing_delivery: 'Flight results', next_step: 'Open current public control' } }) };
++      return testReasoning.chat(request);
++    }) };
++    (sidecar.planWithProvider as any).mockImplementation(async (_provider: string, _model: string, messages: any[]) => {
++      if (classified) afterClassification.push({ kind: 'external', messages });
++      return messages[0].content.includes('TASK COMPLETION ASSESSMENT') ? complete : JSON.stringify({ effect: 'confirmed', impact: 'nonblocking', evidence: ['before_page', 'after_page'], uncertainty: null });
++    });
++    const result = await runBrowserTask({ instruction: 'Open flight results', browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, reasoning, deps, sidecar,
++      ...(route === 'external' ? { planner: { provider: 'anthropic' }, plannerModel: 'configured-fixture' } : {}) });
++    expect(result.success, result.reply).toBe(true); expect(execute).toHaveBeenCalledTimes(2);
++    expect(afterClassification.length).toBeGreaterThan(0);
++    expect(JSON.stringify(afterClassification)).not.toContain(secret);
++    expect(JSON.stringify(afterClassification)).toContain('rust_accepted_effect_assessments');
++    expect(afterClassification.some((entry: any) => entry.kind === 'triage')).toBe(true);
++    expect(afterClassification.some((entry: any) => JSON.stringify(entry).includes('TASK COMPLETION ASSESSMENT'))).toBe(true);
++    if (route === 'external') expect(afterClassification.some((entry: any) => entry.kind === 'external')).toBe(true);
++  });
++
+   it('still invalidates an assessment when only a redacted value changes during reasoning', async () => {
+     const { sidecar, deps, setPage } = setup([click, finish]);
+     const fields = (value: string) => [{ name: 'apiToken', type: 'text', value }];

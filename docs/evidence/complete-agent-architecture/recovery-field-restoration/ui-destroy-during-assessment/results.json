@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "scenario": "destroy-during-assessment",
+  "goalAssessments": 0,
+  "finalizations": 0,
+  "scriptSha256": "0d321a2cfe3ba954af4498392c154668ec9057c03ceaac3cfe9a64a9ee7eba9f",
+  "binarySha256": "8a78f8e6a7bc77a929c919d16c9ffeaaf9df36749600fa911d96eece78069d84",
+  "sourceSha256": {
+    "src/main/chat.ts": "50ee17c08ea69d9af37eaeced332233b49704f550c9a9a8fe7d077100a117778",
+    "src/main/tabs.ts": "17461d3bb2af6cdfa7999cad33b5801aa6698fe1d70589cfc56487f5f5b16fa7",
+    "src/main/operational_recovery_ipc.ts": "b0b2beddac40ae8eee42f04b95484aa7e7d336502ef246b5fdddf1b7f7accc0d",
+    "src/main/operational_recovery_destination.ts": "c463ace320aa3067b7adf972acdf8ed70a79bdd35c9a864b10a694003f90b2e7",
+    "src/core/browser_task_runtime.ts": "9cebabba031439a2f359195bbe3a1c6797db1d96d7b08eec78c822b3110d7194",
+    "src/core/rust_sidecar_client.ts": "3fe9b9e9d7aed5316fc7d515e491fbade4751a6935decc05614be15594c0ffdc",
+    "src/security/agent_private_input.ts": "0757d7618360dec775a140cd41a0b9d191c6b5d94c234cac796a8fc12918a2fb",
+    "src/core/operational_recovery.ts": "736e1c6aa72a6c3d762cc0c14501dc6179d17162321364a84bbe97abf61e15cc",
+    "src/core/operational_recovery_assessment.ts": "a99e69220f1247f2de3a79d4ea0345e86a12e33cd3e523ad2127d64d8ddcea66",
+    "src/ui/ChatPanel.tsx": "a776210aaaaa1824772646817bc756b0a6725ad7e0de48431564506d7a03d208",
+    "src/ui/OperationalRecovery.tsx": "ea8f8fb84a3f23ba8270ccdbc8e47c162b44abd3b95659789f8b87828af34953",
+    "src/ui/TerminalResults.tsx": "4b4e0aca44aa97bd26bd45a0de891ebedad0d39e1fd4682c019b03c6acac0b95",
+    "src/ui/RecoveredMessageBody.tsx": "81f89930b43a1b47650f808e8bded4a6a5ef40a1417175dea60d11a0d39477d9",
+    "src/ui/i18n.tsx": "e8e8a3bfa12cb25d203758c401b172a853992a5aea74d3fba38ac4dfc0a694b5",
+    "src/preload_api.ts": "ec297dd1aa2ef006147b823b48777611ede5c1a4b4286ae569a8992b364cf5c8"
+  },
+  "compiledSha256": {
+    "dist/main/chat.js": "9a677058b5c4ba4ede435cc2c4c4fc7488418e6d885f887123567b1c0758e7d2",
+    "dist/main/tabs.js": "d568b0c26e669a29eaab342fc4f085268dbd615ad66f48c140bc8b3e8b2608d9",
+    "dist/main/operational_recovery_ipc.js": "1141239c2ed70b33c4897bf291b48f2f5e82b983cac4bf30f946005d0da63c41",
+    "dist/main/operational_recovery_destination.js": "9cfb3e43163c4e75932cab612acc22581dbade5927e9862115d8830ce21daf3a",
+    "dist/core/browser_task_runtime.js": "2ade527b2d9b155b2766a3ff7f97bd65a2d3a13d6ef695df4a7bbda2682b4d4f",
+    "dist/core/rust_sidecar_client.js": "9e628cbc124d6b43a99ece278c1e75f8d5db90490c8bc06dc5cd31297e423c0e",
+    "dist/security/agent_private_input.js": "44907b91655d573a8d8cfa123dc250b6b382e4ec86a5c9e84fabff47b93e26f1",
+    "dist/core/operational_recovery.js": "dab0e306fa677b09ce0e683d3a844426a4f05a43eeabf1358f78fd62b3a5a6e1",
+    "dist/core/operational_recovery_assessment.js": "aef6fd62f314f5ac189382c803a28d7d95873a9221ee9a8f16d08703f4678b35",
+    "dist/preload.js": "241fd96345ea31c03ed2e4be6aa09a16de8ebb253c9174f9859ca2ad1a86305d"
+  },
+  "actualPreloadIpcLeaseChatRuntimeRustDomSqlite": true,
+  "fixtureReadinessAssessorPlanningStop": true,
+  "actualInference": false,
+  "fullApp": false,
+  "sourceChatPanel": true,
+  "fixtureShellStateAdapter": true,
+  "acceptance": "not-attested",
+  "modelCalls": 1,
+  "plannerCalls": 0,
+  "dispatches": 0,
+  "fixtureBundleSha256": "518e02bb490ab02f6dc9b82360415febfd64aec2adafed24af658442d671d33e",
+  "physicalViewDestroyed": true,
+  "reply": {
+    "success": true
+  },
+  "visibleSuspension": true,
+  "cancelWithoutAdmission": true,
+  "maskedFieldsCleared": true,
+  "interactionUnlocked": true,
+  "requestAcceptanceNotCompletion": true,
+  "runCalls": 1,
+  "events": [
+    "rust-task-start",
+    "agent-observation-window",
+    "verification-triage-fallback",
+    "chat"
+  ],
+  "assistant": [
+    {
+      "text": "A retomada não foi confirmada. O checkpoint foi preservado para reconciliação explícita; nenhuma ação histórica foi repetida."
+    }
+  ],
+  "staleCompletionRejected": true,
+  "exactAttemptRetired": true,
+  "passed": true,
+  "proof": {
+    "nonzeroPlanningBudgetPreserved": true,
+    "checkpointMinimized": true,
+    "privateStoreCleared": true,
+    "sidecarRestartRequiresInput": true,
+    "noHistoricalReplay": true,
+    "requestNotTaskCompletion": true
+  }
+}

@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "actualChromiumGeometry": true,
+  "actualBrowserManager": true,
+  "scriptedAnimationFixture": true,
+  "fixtureCompositorPump": true,
+  "models": false,
+  "chatUi": false,
+  "acceptance": "not-attested",
+  "frozenSha256": {
+    "src/scripts/verify_layout_stability.cjs": "97acf40025f855d933473782c21562c9301cb357f0386f4b1f345f3763596472",
+    "dist/core/browser_manager.js": "45b7663dda81e27fc5dffe26dd1ef8d91f54c488e296b352b33937e9fd21d2de",
+    "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "src/core/browser_manager.ts": "bdccfdef4fda4a6b14feeb55dc0bfa7cf2ebb4076471e4cc562cda4e67d24f1b",
+    "src/core/layout_stability.ts": "8e03b667ccdf1d2dff47b5ad242854c776bbc4808d34c5e7d9cc8c2832c4626c",
+    "src/core/bounded_capture.ts": "627b1bced875f878c6b345c2089847aa03736465bd81e0ad405857f847130306",
+    "src/core/agent_world.ts": "8edcd7c3d69db19fe4cf93a9c1a9e171e5381b33a3d4ab1bf0b5e2bf7151cc9f",
+    "dist/core/bounded_capture.js": "47df09f143a6899b03d5f8040c421d9b8cf5bc14fccf47acb6c52e92414bc7d0",
+    "dist/core/agent_world.js": "4bdd041dd7d8541a2d586ea454a5e7e3b140fd2afaedde447e2b33acb513cb11",
+    "dist/core/layout_stability.js": "b3cb674b165bb1b0df1577d0d2e9804d749ff9902e02ccbec5bdaef5d274a40d"
+  },
+  "cases": [
+    {
+      "mode": "stable",
+      "stable": true,
+      "expected": true,
+      "elapsedMs": 52.67175000000003,
+      "passed": true,
+      "setup": {
+        "mode": "stable"
+      },
+      "diagnostic": {
+        "frames": 4,
+        "age": 52.900000005960464,
+        "visibility": "visible",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 40,
+          "height": 40
+        }
+      },
+      "pumpedFrames": 1
+    },
+    {
+      "mode": "continuous-transform",
+      "stable": false,
+      "expected": false,
+      "elapsedMs": 652.537959,
+      "passed": true,
+      "setup": {
+        "mode": "continuous-transform"
+      },
+      "diagnostic": {
+        "frames": 39,
+        "age": 652.8000000119209,
+        "visibility": "visible",
+        "rect": {
+          "x": 39,
+          "y": 0,
+          "width": 40,
+          "height": 40
+        }
+      },
+      "pumpedFrames": 23
+    },
+    {
+      "mode": "finite-transform",
+      "stable": true,
+      "expected": true,
+      "elapsedMs": 344.8006250000001,
+      "passed": true,
+      "setup": {
+        "mode": "finite-transform"
+      },
+      "diagnostic": {
+        "frames": 21,
+        "age": 345,
+        "visibility": "visible",
+        "rect": {
+          "x": 18,
+          "y": 0,
+          "width": 40,
+          "height": 40
+        }
+      },
+      "pumpedFrames": 12
+    },
+    {
+      "mode": "scrolling",
+      "stable": false,
+      "expected": false,
+      "elapsedMs": 659.1052080000002,
+      "passed": true,
+      "setup": {
+        "mode": "scrolling"
+      },
+      "diagnostic": {
+        "frames": 40,
+        "age": 659.4000000059605,
+        "visibility": "visible",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 40,
+          "height": 40
+        }
+      },
+      "pumpedFrames": 24
+    },
+    {
+      "mode": "node-replacement",
+      "stable": false,
+      "expected": false,
+      "elapsedMs": 656.9247089999999,
+      "passed": true,
+      "setup": {
+        "mode": "node-replacement"
+      },
+      "diagnostic": {
+        "frames": 40,
+        "age": 657.6000000238419,
+        "visibility": "visible",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 40,
+          "height": 40
+        }
+      },
+      "pumpedFrames": 24
+    },
+    {
+      "mode": "sample-limit",
+      "stable": false,
+      "expected": false,
+      "elapsedMs": 15.523583000000144,
+      "passed": true,
+      "setup": {
+        "mode": "sample-limit"
+      },
+      "diagnostic": {
+        "frames": 1,
+        "age": 16.599999994039536,
+        "visibility": "visible",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 40,
+          "height": 40
+        }
+      },
+      "pumpedFrames": 0
+    },
+    {
+      "mode": "page-spoof",
+      "stable": true,
+      "expected": true,
+      "elapsedMs": 63.507082999999966,
+      "passed": true,
+      "setup": {
+        "mode": "page-spoof"
+      },
+      "diagnostic": {
+        "frames": 0,
+        "age": 63.70000001788139,
+        "visibility": "visible",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        }
+      },
+      "pumpedFrames": 2
+    }
+  ],
+  "closedNativeSurfaces": true
+}

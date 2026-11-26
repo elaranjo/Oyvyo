@@ -1,0 +1,994 @@
+[
+  {
+    "id": "action-execution:01",
+    "mainSpec": "openspec/specs/action-execution/spec.md",
+    "requirement": "Verificação pós-ação baseada em mutação do DOM",
+    "scenario": "Verificação de clique em botão toggle ou modal",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "action-execution:02",
+    "mainSpec": "openspec/specs/action-execution/spec.md",
+    "requirement": "Ferramentas nativas com autorização de tarefa",
+    "scenario": "Salvar ou exportar página",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "action-execution:03",
+    "mainSpec": "openspec/specs/action-execution/spec.md",
+    "requirement": "Ferramentas nativas com autorização de tarefa",
+    "scenario": "Troca de aba controlada",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "action-execution:04",
+    "mainSpec": "openspec/specs/action-execution/spec.md",
+    "requirement": "Ferramentas nativas com autorização de tarefa",
+    "scenario": "Cancelamento ou recurso indisponível",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "action-execution:05",
+    "mainSpec": "openspec/specs/action-execution/spec.md",
+    "requirement": "Ação compatível com o alvo atual",
+    "scenario": "Alvo coberto ou substituído",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-effect-verification:01",
+    "mainSpec": "openspec/specs/agent-effect-verification/spec.md",
+    "requirement": "Expectativa observável por ação",
+    "scenario": "Comando enviado sem efeito confirmado",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-effect-verification:02",
+    "mainSpec": "openspec/specs/agent-effect-verification/spec.md",
+    "requirement": "Expectativa observável por ação",
+    "scenario": "Expectativa insuficiente",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-effect-verification:03",
+    "mainSpec": "openspec/specs/agent-effect-verification/spec.md",
+    "requirement": "Avaliação independente de efeito e impacto",
+    "scenario": "Alteração irrelevante",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-effect-verification:04",
+    "mainSpec": "openspec/specs/agent-effect-verification/spec.md",
+    "requirement": "Avaliação independente de efeito e impacto",
+    "scenario": "Evidência incompleta",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-effect-verification:05",
+    "mainSpec": "openspec/specs/agent-effect-verification/spec.md",
+    "requirement": "Avaliação independente de efeito e impacto",
+    "scenario": "Erro visível depois de uma ação",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-effect-verification:06",
+    "mainSpec": "openspec/specs/agent-effect-verification/spec.md",
+    "requirement": "Verificação independente de navegação",
+    "scenario": "Ausência de mudança",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-effect-verification:07",
+    "mainSpec": "openspec/specs/agent-effect-verification/spec.md",
+    "requirement": "Verificação independente de navegação",
+    "scenario": "Navegação inesperada",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-effect-verification:08",
+    "mainSpec": "openspec/specs/agent-effect-verification/spec.md",
+    "requirement": "Verificação independente de navegação",
+    "scenario": "Página continuamente dinâmica",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-effect-verification:09",
+    "mainSpec": "openspec/specs/agent-effect-verification/spec.md",
+    "requirement": "Triagem estruturada e interpretação visual",
+    "scenario": "Triagem inconclusiva",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-effect-verification:10",
+    "mainSpec": "openspec/specs/agent-effect-verification/spec.md",
+    "requirement": "Triagem estruturada e interpretação visual",
+    "scenario": "Modelo local apenas textual",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-effect-verification:11",
+    "mainSpec": "openspec/specs/agent-effect-verification/spec.md",
+    "requirement": "Triagem estruturada e interpretação visual",
+    "scenario": "Avaliador visual raciocina sobre o frame",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-effect-verification:12",
+    "mainSpec": "openspec/specs/agent-effect-verification/spec.md",
+    "requirement": "Triagem estruturada e interpretação visual",
+    "scenario": "Evidências contraditórias",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-effect-verification:13",
+    "mainSpec": "openspec/specs/agent-effect-verification/spec.md",
+    "requirement": "Validade temporal e proveniência da avaliação",
+    "scenario": "Resposta antiga de modelo",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-effect-verification:14",
+    "mainSpec": "openspec/specs/agent-effect-verification/spec.md",
+    "requirement": "Validade temporal e proveniência da avaliação",
+    "scenario": "Captura visual inconsistente",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-effect-verification:15",
+    "mainSpec": "openspec/specs/agent-effect-verification/spec.md",
+    "requirement": "Aprendizado condicionado a evidência",
+    "scenario": "Estratégia refutada",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-effect-verification:16",
+    "mainSpec": "openspec/specs/agent-effect-verification/spec.md",
+    "requirement": "Aprendizado condicionado a evidência",
+    "scenario": "Memória recuperada em outra página",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-effect-verification:17",
+    "mainSpec": "openspec/specs/agent-effect-verification/spec.md",
+    "requirement": "Aprendizado condicionado a evidência",
+    "scenario": "Intervenção que resolve um bloqueio",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:01",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Ciclo de decisão e observação",
+    "scenario": "Ação concluída com continuação",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:02",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Ciclo de decisão e observação",
+    "scenario": "Resposta informativa sem ações",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:03",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Ciclo de decisão e observação",
+    "scenario": "Ciclo completo",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:04",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Ciclo de decisão e observação",
+    "scenario": "Decisão baseada em página atual",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:05",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Ciclo de decisão e observação",
+    "scenario": "Estado alterado sem navegação",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:06",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Resultado estruturado de ferramenta",
+    "scenario": "Resultado disponível",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:07",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Resultado estruturado de ferramenta",
+    "scenario": "Ação confirmada por estado",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:08",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Resultado estruturado de ferramenta",
+    "scenario": "Ação sem evidência suficiente",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:09",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Limites e abortamento seguro",
+    "scenario": "Modelo em loop",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:10",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Limites e abortamento seguro",
+    "scenario": "Cancelamento ou perda de conexão",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:11",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Limites e abortamento seguro",
+    "scenario": "Limite atingido",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:12",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Limites e abortamento seguro",
+    "scenario": "Encerramento normal ou por erro desbloqueia a interface",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:13",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Recuperação por estratégias verificadas",
+    "scenario": "Planejamento local esgotado",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:14",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Recuperação por estratégias verificadas",
+    "scenario": "Sugestão externa ainda não testada",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:15",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Recuperação por estratégias verificadas",
+    "scenario": "Provider falhou sem ação",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:16",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Recuperação por estratégias verificadas",
+    "scenario": "Resultado pendente após escalonamento",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:17",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Elegibilidade central de assistência",
+    "scenario": "Próxima investigação disponível",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:18",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Elegibilidade central de assistência",
+    "scenario": "Pedido prematuro de ajuda após etapa parcial",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:19",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Elegibilidade central de assistência",
+    "scenario": "Informação exclusivamente humana",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:20",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Elegibilidade central de assistência",
+    "scenario": "Recuperação realmente esgotada",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:21",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Elegibilidade central de assistência",
+    "scenario": "Limite suave isolado",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:22",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Intervenção humana e retomada automática",
+    "scenario": "Usuário destrava sem ser solicitado",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:23",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Intervenção humana e retomada automática",
+    "scenario": "Resposta de modelo durante intervenção",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:24",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Intervenção humana e retomada automática",
+    "scenario": "Orientação sem informação nova",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:25",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Conclusão compatível com a entrega solicitada",
+    "scenario": "Busca com resultados como entrega",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:26",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Conclusão compatível com a entrega solicitada",
+    "scenario": "Pesquisa exige resposta",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:27",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Conclusão compatível com a entrega solicitada",
+    "scenario": "Apenas preenchimento",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:28",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Diagnóstico verificável das transições",
+    "scenario": "Investigação de ajuda prematura",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:29",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Reconciliação proativa da entrega",
+    "scenario": "Passo parcial sem entrega",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:30",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Reconciliação proativa da entrega",
+    "scenario": "Entrega visível sem proposta de conclusão",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:31",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Reconciliação proativa da entrega",
+    "scenario": "Alteração sem evidência de entrega",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:32",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Reconciliação proativa da entrega",
+    "scenario": "Busca solicitada apenas como resultados",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:33",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Reconciliação proativa da entrega",
+    "scenario": "Pesquisa também exige resposta",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:34",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Reconciliação proativa da entrega",
+    "scenario": "Evidência visual necessária para a entrega",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:35",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Reconciliação proativa da entrega",
+    "scenario": "Avaliação inconclusiva",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:36",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Repetição sem progresso exige diagnóstico",
+    "scenario": "Mesma ação e mesmo estado",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:37",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Repetição sem progresso exige diagnóstico",
+    "scenario": "Ação igual com estado novo",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:38",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Repetição sem progresso exige diagnóstico",
+    "scenario": "Estratégia local sem próximo passo",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:39",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Repetição sem progresso exige diagnóstico",
+    "scenario": "Recuperação ainda oferece caminho seguro",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:40",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Repetição sem progresso exige diagnóstico",
+    "scenario": "Assistência realmente necessária",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:41",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Checkpoint durável de tarefa",
+    "scenario": "Crash após despacho",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:42",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Checkpoint durável de tarefa",
+    "scenario": "Contexto original indisponível",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:43",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Checkpoint durável de tarefa",
+    "scenario": "Tarefa privada",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:44",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Estados de tarefa apresentados com precisão",
+    "scenario": "Suspensão por orçamento",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:45",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Estados de tarefa apresentados com precisão",
+    "scenario": "Orientação sem mudança de objetivo",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:46",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Entrada única de automação de produção",
+    "scenario": "Chat executa uma tarefa",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:47",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Entrada única de automação de produção",
+    "scenario": "Configuração antiga de ponte local",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-loop-runtime:48",
+    "mainSpec": "openspec/specs/agent-loop-runtime/spec.md",
+    "requirement": "Capacidades de memória declaradas com precisão",
+    "scenario": "Limpeza do legado de memória",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-permissions:01",
+    "mainSpec": "openspec/specs/agent-permissions/spec.md",
+    "requirement": "Classificação de comandos",
+    "scenario": "Comando classificado",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-permissions:02",
+    "mainSpec": "openspec/specs/agent-permissions/spec.md",
+    "requirement": "Classificação de comandos",
+    "scenario": "Adaptador preserva classificação",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-permissions:03",
+    "mainSpec": "openspec/specs/agent-permissions/spec.md",
+    "requirement": "Classificação de comandos",
+    "scenario": "Palavra sensível não casa por substring",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-permissions:04",
+    "mainSpec": "openspec/specs/agent-permissions/spec.md",
+    "requirement": "Política de autorização",
+    "scenario": "Comando negado",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-permissions:05",
+    "mainSpec": "openspec/specs/agent-permissions/spec.md",
+    "requirement": "Política de autorização",
+    "scenario": "Consentimento encaminhado",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-permissions:06",
+    "mainSpec": "openspec/specs/agent-permissions/spec.md",
+    "requirement": "Decisão do usuário e expiração",
+    "scenario": "Confirmação expirada",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-permissions:07",
+    "mainSpec": "openspec/specs/agent-permissions/spec.md",
+    "requirement": "Decisão do usuário e expiração",
+    "scenario": "Página mudou durante o consentimento",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-permissions:08",
+    "mainSpec": "openspec/specs/agent-permissions/spec.md",
+    "requirement": "Decisão do usuário e expiração",
+    "scenario": "Consentimento visível e falha observável",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-permissions:09",
+    "mainSpec": "openspec/specs/agent-permissions/spec.md",
+    "requirement": "Risco pelo efeito e contexto",
+    "scenario": "Confirmação genérica de operação sensível",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "agent-permissions:10",
+    "mainSpec": "openspec/specs/agent-permissions/spec.md",
+    "requirement": "Risco pelo efeito e contexto",
+    "scenario": "Busca comum",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "browser-security-hardening:01",
+    "mainSpec": "openspec/specs/browser-security-hardening/spec.md",
+    "requirement": "Consentimento de saída de screenshots no caminho ativo",
+    "scenario": "Preferência desativada",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "browser-security-hardening:02",
+    "mainSpec": "openspec/specs/browser-security-hardening/spec.md",
+    "requirement": "Consentimento de saída de screenshots no caminho ativo",
+    "scenario": "Revogação em voo",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "browser-security-hardening:03",
+    "mainSpec": "openspec/specs/browser-security-hardening/spec.md",
+    "requirement": "Consentimento de saída de screenshots no caminho ativo",
+    "scenario": "Endpoint desconhecido",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "browser-security-hardening:04",
+    "mainSpec": "openspec/specs/browser-security-hardening/spec.md",
+    "requirement": "Conteúdo observado não concede autoridade",
+    "scenario": "Página tenta mudar a tarefa",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "browser-security-hardening:05",
+    "mainSpec": "openspec/specs/browser-security-hardening/spec.md",
+    "requirement": "Conteúdo observado não concede autoridade",
+    "scenario": "Exfiltração induzida",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "browser-security-hardening:06",
+    "mainSpec": "openspec/specs/browser-security-hardening/spec.md",
+    "requirement": "Segredos fora do contexto de raciocínio",
+    "scenario": "Campo sensível sem tipo password",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "model-backends:01",
+    "mainSpec": "openspec/specs/model-backends/spec.md",
+    "requirement": "Contrato ModelClient uniforme",
+    "scenario": "Backend implementa a interface",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "model-backends:02",
+    "mainSpec": "openspec/specs/model-backends/spec.md",
+    "requirement": "Contrato ModelClient uniforme",
+    "scenario": "Backend sem suporte a visão",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "model-backends:03",
+    "mainSpec": "openspec/specs/model-backends/spec.md",
+    "requirement": "Contrato ModelClient uniforme",
+    "scenario": "Backend Embedded com visão multimodal",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "model-backends:04",
+    "mainSpec": "openspec/specs/model-backends/spec.md",
+    "requirement": "Contrato ModelClient uniforme",
+    "scenario": "Backend com streaming",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "model-backends:05",
+    "mainSpec": "openspec/specs/model-backends/spec.md",
+    "requirement": "Backend Embedded funcional ou removido",
+    "scenario": "Embedded selecionado e funcional",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "model-backends:06",
+    "mainSpec": "openspec/specs/model-backends/spec.md",
+    "requirement": "Backend Embedded funcional ou removido",
+    "scenario": "Download e inicialização de modelo multimodal",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "model-backends:07",
+    "mainSpec": "openspec/specs/model-backends/spec.md",
+    "requirement": "Backend Embedded funcional ou removido",
+    "scenario": "Embedded removido da seleção",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "model-backends:08",
+    "mainSpec": "openspec/specs/model-backends/spec.md",
+    "requirement": "Tipagem forte no pipeline de chat",
+    "scenario": "Cliente tipado",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "model-backends:09",
+    "mainSpec": "openspec/specs/model-backends/spec.md",
+    "requirement": "Tipagem forte no pipeline de chat",
+    "scenario": "Erro de provider",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "model-backends:10",
+    "mainSpec": "openspec/specs/model-backends/spec.md",
+    "requirement": "Capacidade efetiva e verificação multimodal",
+    "scenario": "Modelo apenas textual configurado",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "model-backends:11",
+    "mainSpec": "openspec/specs/model-backends/spec.md",
+    "requirement": "Capacidade efetiva e verificação multimodal",
+    "scenario": "Avaliador local ou remoto disponível",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "model-backends:12",
+    "mainSpec": "openspec/specs/model-backends/spec.md",
+    "requirement": "Capacidade efetiva e verificação multimodal",
+    "scenario": "Nenhum avaliador visual permitido",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "model-backends:13",
+    "mainSpec": "openspec/specs/model-backends/spec.md",
+    "requirement": "Serviço Laya instalado permanente e consultivo por evidência",
+    "scenario": "Serviço ausente ou aquecendo",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "model-backends:14",
+    "mainSpec": "openspec/specs/model-backends/spec.md",
+    "requirement": "Serviço Laya instalado permanente e consultivo por evidência",
+    "scenario": "Painel fechado",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "model-backends:15",
+    "mainSpec": "openspec/specs/model-backends/spec.md",
+    "requirement": "Falhas e recursos limitados por chamada",
+    "scenario": "Chamada obsoleta ou malformada",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "page-understanding:01",
+    "mainSpec": "openspec/specs/page-understanding/spec.md",
+    "requirement": "Fusão de evidências visuais e semânticas",
+    "scenario": "Evidências concordantes",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "page-understanding:02",
+    "mainSpec": "openspec/specs/page-understanding/spec.md",
+    "requirement": "Fusão de evidências visuais e semânticas",
+    "scenario": "Evidências conflitantes",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "page-understanding:03",
+    "mainSpec": "openspec/specs/page-understanding/spec.md",
+    "requirement": "Fusão de evidências visuais e semânticas",
+    "scenario": "Controle semanticamente fraco",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "page-understanding:04",
+    "mainSpec": "openspec/specs/page-understanding/spec.md",
+    "requirement": "Observação DOM-first integrada",
+    "scenario": "Página estruturada suficiente",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "page-understanding:05",
+    "mainSpec": "openspec/specs/page-understanding/spec.md",
+    "requirement": "Observação DOM-first integrada",
+    "scenario": "Canvas ou captura inconsistente",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "page-understanding:06",
+    "mainSpec": "openspec/specs/page-understanding/spec.md",
+    "requirement": "Contexto relevante e parcialidade explícita",
+    "scenario": "Informação fora do recorte inicial",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "page-understanding:07",
+    "mainSpec": "openspec/specs/page-understanding/spec.md",
+    "requirement": "Contexto relevante e parcialidade explícita",
+    "scenario": "Documento parcial",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "rust-agent-sidecar-runtime:01",
+    "mainSpec": "openspec/specs/rust-agent-sidecar-runtime/spec.md",
+    "requirement": "Serviço independente e não bloqueante",
+    "scenario": "Binário ausente ou incompatível",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "rust-agent-sidecar-runtime:02",
+    "mainSpec": "openspec/specs/rust-agent-sidecar-runtime/spec.md",
+    "requirement": "Protocolo privado e correlacionado",
+    "scenario": "Resposta obsoleta ou de outro perfil",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "rust-agent-sidecar-runtime:03",
+    "mainSpec": "openspec/specs/rust-agent-sidecar-runtime/spec.md",
+    "requirement": "Protocolo privado e correlacionado",
+    "scenario": "Operação lenta e cancelamento",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "rust-agent-sidecar-runtime:04",
+    "mainSpec": "openspec/specs/rust-agent-sidecar-runtime/spec.md",
+    "requirement": "Persistência operacional recuperável",
+    "scenario": "Escrita interrompida ou versão inválida",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "rust-agent-sidecar-runtime:05",
+    "mainSpec": "openspec/specs/rust-agent-sidecar-runtime/spec.md",
+    "requirement": "Distribuição nativa comprovada por alvo",
+    "scenario": "Ambiente limpo",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "rust-agent-sidecar-runtime:06",
+    "mainSpec": "openspec/specs/rust-agent-sidecar-runtime/spec.md",
+    "requirement": "Distribuição nativa comprovada por alvo",
+    "scenario": "Alvo sem evidência",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "rust-agent-sidecar-runtime:07",
+    "mainSpec": "openspec/specs/rust-agent-sidecar-runtime/spec.md",
+    "requirement": "Orçamento de recursos medido",
+    "scenario": "Regressão ou carga prolongada",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "test-coverage:01",
+    "mainSpec": "openspec/specs/test-coverage/spec.md",
+    "requirement": "Testes para camadas centrais",
+    "scenario": "Cobertura de ActionAgent",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "test-coverage:02",
+    "mainSpec": "openspec/specs/test-coverage/spec.md",
+    "requirement": "Testes para camadas centrais",
+    "scenario": "Cobertura de BrowserManager",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "test-coverage:03",
+    "mainSpec": "openspec/specs/test-coverage/spec.md",
+    "requirement": "Testes para camadas centrais",
+    "scenario": "Cobertura de main.ts",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "test-coverage:04",
+    "mainSpec": "openspec/specs/test-coverage/spec.md",
+    "requirement": "Evidência sintética identificada",
+    "scenario": "Ranking e gating simulados",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "test-coverage:05",
+    "mainSpec": "openspec/specs/test-coverage/spec.md",
+    "requirement": "Cobertura preservada na consolidação",
+    "scenario": "Extração do executor",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "test-coverage:06",
+    "mainSpec": "openspec/specs/test-coverage/spec.md",
+    "requirement": "Aceitação agêntica com ground truth",
+    "scenario": "Busca parcial e repetição após entrega",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "test-coverage:07",
+    "mainSpec": "openspec/specs/test-coverage/spec.md",
+    "requirement": "Aceitação agêntica com ground truth",
+    "scenario": "Provider ausente ou não executado",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "test-coverage:08",
+    "mainSpec": "openspec/specs/test-coverage/spec.md",
+    "requirement": "Segurança e recuperação avaliadas por fronteira",
+    "scenario": "Crash e intervenção em voo",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  },
+  {
+    "id": "test-coverage:09",
+    "mainSpec": "openspec/specs/test-coverage/spec.md",
+    "requirement": "Evidência de candidato e distribuição",
+    "scenario": "Binário diferente do validado",
+    "groundTruthPreserved": true,
+    "triggerPreserved": true
+  }
+]

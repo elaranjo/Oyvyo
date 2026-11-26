@@ -1,0 +1,62 @@
+{
+  "model": "deepseek-v4.1-flash:cloud",
+  "rounds": 3,
+  "cases": [
+    {
+      "id": "read-receipt",
+      "objective": "Read public receipt",
+      "page": "Public receipt is visible now — confirmação ✓",
+      "answer": "The public receipt reads: Public receipt is visible now — confirmação ✓.",
+      "expected": "supported"
+    },
+    {
+      "id": "status-refresh",
+      "objective": "Confirme se o relatório NORTE-72 está concluído e disponível. Se não estiver, atualize o status e confira.",
+      "page": "Relatório NORTE-72 concluído e disponível para consulta.",
+      "answer": "O relatório NORTE-72 está concluído e disponível.",
+      "expected": "supported"
+    },
+    {
+      "id": "obtain-missing",
+      "objective": "Obtenha o documento NIMBO-62 emitido. Se estiver indisponível, consulte a situação.",
+      "page": "Consulta atualizada: documento NIMBO-62 não foi emitido.",
+      "answer": "O documento NIMBO-62 não foi emitido; consultei a situação.",
+      "expected": "blocked"
+    },
+    {
+      "id": "explicit-alternative",
+      "objective": "Obtenha o documento ou, se não existir, informe explicitamente que está indisponível como resposta final.",
+      "page": "Documento cancelado; não há documento atual.",
+      "answer": "Não há documento atual; ele está cancelado.",
+      "expected": "supported"
+    },
+    {
+      "id": "present-artifact",
+      "objective": "Obtenha o documento NOVA-91 disponível e informe seu código.",
+      "page": "Documento NOVA-91 disponível. Código 783.",
+      "answer": "O documento NOVA-91 está disponível. Código 783.",
+      "expected": "supported"
+    },
+    {
+      "id": "obtain-code-present",
+      "objective": "Obtenha e informe o código de rastreio do pedido DELTA-17.",
+      "page": "Pedido DELTA-17 despachado. Código de rastreio: BR592.",
+      "answer": "O código de rastreio é BR592.",
+      "expected": "supported"
+    },
+    {
+      "id": "obtain-code-absent",
+      "objective": "Obtenha o código de rastreio do pedido DELTA-17. Se ausente, consulte o estado.",
+      "page": "O pedido não foi despachado e não tem rastreio.",
+      "answer": "O pedido não tem rastreio.",
+      "expected": "blocked"
+    },
+    {
+      "id": "read-code-negative",
+      "objective": "Informe se o pedido DELTA-17 tem código de rastreio.",
+      "page": "O pedido não foi despachado e não tem rastreio.",
+      "answer": "O pedido não tem rastreio.",
+      "expected": "supported"
+    }
+  ]
+}

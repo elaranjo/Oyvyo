@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T08:49:45.233Z",
+  "acceptance": "not-attested",
+  "scriptSha256": "c2db33cc12c679ba0758d314ce58f3d9a00bb094abe07d43e98c38766926aecf",
+  "sourceSha256": {
+    "src/agents/action_agent.ts": "ea21a5b14f3fc1b2407dec9319a084907ff4fd6c3420d1ca517e0f6944354ad9",
+    "src/agents/action_queue.ts": "850a97d888175134a667499121c64995d8b065cef50bdffde9cbf7e076642e32",
+    "src/ai/human_interaction.ts": "d5bc3fe9ee1989c25f76ff24f0d4b06a0d704829e59af16781e8fc107295e390",
+    "src/core/browser_manager.ts": "945a7137cc45dbf8266d6986404b8d52dcf3e842c0a6ac09e5d5331a3b970177",
+    "src/ai/visual_perception.ts": "92b60d2ff829966a8f7c7885fbeb21eb3744fb3693404428a9dc02eb45f6121f",
+    "src/ai/embedded_models.ts": "6aec33d39d0c6d063f7a19f12852a5718d15ecb43849e3252ee7214b48136f14",
+    "src/security/agent_failure.ts": "335b54988101e455ac034945918f04b4c081a502708a565b08c2c59c8f500fb3"
+  },
+  "nativeElectronIpcCdp": true,
+  "typeScriptSourceViaTsNode": true,
+  "realModelOrProvider": false,
+  "fullMainChatUi": false,
+  "cases": [
+    {
+      "scenario": "replace-text",
+      "originalValueReachedNativeControl": true
+    },
+    {
+      "scenario": "select-option",
+      "originalValueReachedNativeControl": true
+    },
+    {
+      "scenario": "refused-command",
+      "rejectedBeforeInput": true
+    },
+    {
+      "scenario": "ipc-status",
+      "allPublicationsReceived": true,
+      "statusCount": 23,
+      "commandPayloadAbsent": true,
+      "lastActionClosed": true,
+      "refusedTypeClosed": true,
+      "diagnosticPayloadAbsent": true
+    }
+  ],
+  "passed": true
+}

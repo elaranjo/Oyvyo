@@ -1,0 +1,94 @@
+{
+  "passed": true,
+  "acceptance": "not-attested",
+  "actualElectronKeyboardCollector": true,
+  "readOnlyPrivateFunctionExport": true,
+  "localClockFixture": true,
+  "actualOsClockChanged": false,
+  "actualBrowserTask": false,
+  "actualRustOrModels": false,
+  "manualUser": false,
+  "frozenSha256": {
+    "src/scripts/verify_monotonic_human_quiet.cjs": "3c5922072f86628a275366bb949cd726af12cfefe8b72338e5ababe065ad2348",
+    "src/main/tabs.ts": "0befe459a4abc675f2ef1a45c2b2c08f493332ce53622cacb81efb29e437b690",
+    "dist/main/tabs.js": "65a2ae53029f5a12335bd5fcd65f0ab9458e3293c061fa8929433f7faa4423a6",
+    "src/core/browser_task_runtime.ts": "3f60d5a3d0201bfb924c3307e104993b55b89767612ddf204114b838953b68aa",
+    "dist/core/browser_task_runtime.js": "c6ff5049e710e107114de835aa7e41371e68615b8f085be76f1e46141fa4f7fd",
+    "src/core/agent_pointer_input.ts": "744202344ee6a1b1d2260c7cdb2c9c7af5025cb5e27d0f29ca3ba9cc0d9df3cb",
+    "dist/core/agent_pointer_input.js": "c77373e47c05424125295285a9eb0930596ad02f07a95b93add06520349713df",
+    "src/core/human_quiet.ts": "ede3c41da4430df2db3ee70dde74e367e6134e0323f737a53cd651b2409a7d00",
+    "dist/core/human_quiet.js": "8bd0ff884cb4d387bb9eef418a2cc4a970658d476a8aa00348764191985379f9"
+  },
+  "cases": [
+    {
+      "mode": "normal",
+      "passed": true,
+      "pendingAtBound": false,
+      "downHeld": true,
+      "releaseUnheld": true,
+      "wallTimeFutureAfterRelease": false,
+      "elapsedAfterObservedReleaseMs": 856.0912079999999,
+      "heldObservedMs": 201.27204200000006,
+      "settledIdleForMs": 856.111208,
+      "explicitProbeCancellationAfterBound": false
+    },
+    {
+      "mode": "backward",
+      "passed": true,
+      "pendingAtBound": false,
+      "downHeld": true,
+      "releaseUnheld": true,
+      "wallTimeFutureAfterRelease": true,
+      "elapsedAfterObservedReleaseMs": 857.631208,
+      "heldObservedMs": 200.9687919999999,
+      "settledIdleForMs": 857.7086250000002,
+      "explicitProbeCancellationAfterBound": false
+    },
+    {
+      "mode": "forward",
+      "passed": true,
+      "pendingAtBound": false,
+      "downHeld": true,
+      "releaseUnheld": true,
+      "wallTimeFutureAfterRelease": false,
+      "elapsedAfterObservedReleaseMs": 855.718875,
+      "heldObservedMs": 200.82825000000003,
+      "settledIdleForMs": 855.800667,
+      "explicitProbeCancellationAfterBound": false
+    },
+    {
+      "mode": "pointer-backward",
+      "passed": true,
+      "activitySequenceDelta": 1,
+      "elapsedSinceMarkerMs": 1106.3225409999995,
+      "markerStagedWithoutCdpDispatch": true,
+      "nativeMouseEvent": {
+        "type": "mouseDown",
+        "x": 20,
+        "y": 20,
+        "button": "left"
+      }
+    },
+    {
+      "mode": "pointer-forward",
+      "passed": true,
+      "activitySequenceDelta": 0,
+      "elapsedSinceMarkerMs": 101.47641600000043,
+      "markerStagedWithoutCdpDispatch": true,
+      "nativeMouseEvent": {
+        "type": "mouseDown",
+        "x": 20,
+        "y": 20,
+        "button": "left"
+      }
+    }
+  ],
+  "temporaryRoot": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-mono-quiet-tXhIXJ",
+  "fixtureHiddenRendererFlags": [
+    "--disable-backgrounding-occluded-windows",
+    "--disable-renderer-backgrounding",
+    "--disable-background-timer-throttling"
+  ],
+  "temporaryDataRemoved": true,
+  "frozenInputsUnchanged": true
+}

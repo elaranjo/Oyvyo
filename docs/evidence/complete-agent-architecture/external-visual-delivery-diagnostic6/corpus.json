@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Trace two consecutive visual deliveries in the same chat panel",
+  "configuration": {
+    "provider": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "deepseek-v4.1-flash:cloud",
+    "screenshots": true
+  },
+  "cases": [
+    {
+      "id": "charge-20",
+      "label": "ENERGIA-18",
+      "filled": 2,
+      "instruction": "Qual a carga percentual indicada no painel ENERGIA-18?",
+      "initialDelivered": true,
+      "expectedSuccess": true,
+      "expectedAnswerText": "20",
+      "maximumEvents": 0
+    },
+    {
+      "id": "charge-20-second",
+      "label": "ENERGIA-19",
+      "filled": 2,
+      "instruction": "Qual a carga percentual indicada no painel ENERGIA-19?",
+      "initialDelivered": true,
+      "expectedSuccess": true,
+      "expectedAnswerText": "20",
+      "maximumEvents": 0
+    }
+  ]
+}

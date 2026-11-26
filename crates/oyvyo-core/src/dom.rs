@@ -91,6 +91,7 @@ mod tests {
                 description: None,
                 value: None,
                 is_actionable: true,
+                interaction_context: None,
                 bounding_box: Some(BoundingBox::new(10.0, 10.0, 100.0, 30.0)),
             },
             DOMNodePayload {
@@ -101,6 +102,7 @@ mod tests {
                 description: None,
                 value: None,
                 is_actionable: false,
+                interaction_context: None,
                 bounding_box: Some(BoundingBox::new(0.0, 0.0, 0.0, 0.0)), // Invisible
             },
         ];
@@ -122,6 +124,7 @@ mod tests {
                 description: None,
                 value: None,
                 is_actionable: true,
+                interaction_context: None,
                 bounding_box: Some(BoundingBox::new(10.0, 10.0, 100.0, 30.0)),
             },
             DOMNodePayload {
@@ -132,6 +135,7 @@ mod tests {
                 description: None,
                 value: None,
                 is_actionable: true,
+                interaction_context: None,
                 bounding_box: Some(BoundingBox::new(10.0, 50.0, 100.0, 30.0)),
             },
         ];

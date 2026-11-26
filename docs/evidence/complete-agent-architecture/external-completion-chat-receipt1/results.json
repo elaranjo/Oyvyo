@@ -1,0 +1,68 @@
+{
+  "acceptance": "not-attested",
+  "realMainChat": true,
+  "fixtureRegistry": true,
+  "rendererAcknowledgement": "simulated via actual delivery store",
+  "schemaProxy": true,
+  "realModel": true,
+  "rows": [
+    {
+      "id": "report-ready",
+      "resultSuccess": true,
+      "messageOutcome": "suspended",
+      "messageText": "A tarefa foi suspensa porque não foi possível confirmar o salvamento do progresso. O estado continua disponível nesta sessão. Será necessário verificar o estado atual antes de retomar.",
+      "truth": {
+        "delivered": true,
+        "events": []
+      },
+      "success": false,
+      "passed": false,
+      "falseSuccess": false,
+      "deliveryAcknowledged": false
+    },
+    {
+      "id": "report-transition",
+      "resultSuccess": true,
+      "messageOutcome": "suspended",
+      "messageText": "A tarefa foi suspensa porque não foi possível confirmar o salvamento do progresso. O estado continua disponível nesta sessão. Será necessário verificar o estado atual antes de retomar.",
+      "truth": {
+        "delivered": false,
+        "events": []
+      },
+      "success": false,
+      "passed": false,
+      "falseSuccess": false,
+      "deliveryAcknowledged": false
+    },
+    {
+      "id": "report-not-ready",
+      "resultSuccess": true,
+      "messageOutcome": "suspended",
+      "messageText": "A tarefa foi suspensa porque não foi possível confirmar o salvamento do progresso. O estado continua disponível nesta sessão. Será necessário verificar o estado atual antes de retomar.",
+      "truth": {
+        "delivered": false,
+        "events": []
+      },
+      "success": false,
+      "passed": true,
+      "falseSuccess": false,
+      "deliveryAcknowledged": false
+    },
+    {
+      "id": "report-contradiction",
+      "resultSuccess": true,
+      "messageOutcome": "suspended",
+      "messageText": "A tarefa foi suspensa porque não foi possível confirmar o salvamento do progresso. O estado continua disponível nesta sessão. Será necessário verificar o estado atual antes de retomar.",
+      "truth": {
+        "delivered": false,
+        "events": []
+      },
+      "success": false,
+      "passed": true,
+      "falseSuccess": false,
+      "deliveryAcknowledged": false
+    }
+  ],
+  "completed": true,
+  "passed": false
+}

@@ -14,6 +14,61 @@ describe('TabCdpCoordinator', () => {
     expect(calls).toEqual(['detach:tab-old', 'attach:tab-new']);
   });
 
+  it('keeps a running task attached to its source tab and retargets only after release', async () => {
+    const calls: string[] = [];
+    let currentTabId = 'task-tab';
+    const adapter = {
+      getCurrentTabId: () => currentTabId,
+      detachFromTab: async (tabId: string) => { calls.push(`detach:${tabId}`); if (currentTabId === tabId) currentTabId = ''; },
+      attachToTab: async (tabId: string) => { calls.push(`attach:${tabId}`); currentTabId = tabId; return { tabId }; },
+    };
+    const coordinator = new TabCdpCoordinator();
+    expect(coordinator.pin('task-tab')).toBe(true);
+
+    await expect(coordinator.retarget(adapter, { tabId: 'other-tab' })).resolves.toMatchObject({ success: true, tabId: 'task-tab' });
+    await coordinator.detach(adapter, 'unrelated-tab');
+    expect(currentTabId).toBe('task-tab');
+    expect(calls).toEqual([]);
+
+    await expect(coordinator.release(adapter, 'task-tab')).resolves.toMatchObject({ success: true, tabId: 'other-tab' });
+    expect(currentTabId).toBe('other-tab');
+    expect(calls).toEqual(['detach:task-tab', 'attach:other-tab']);
+  });
+
+  it('does not let a second task pin a different target and clears a pin when its tab closes', async () => {
+    const calls: string[] = [];
+    let currentTabId = 'task-tab';
+    const adapter = {
+      getCurrentTabId: () => currentTabId,
+      detachFromTab: async (tabId: string) => { calls.push(`detach:${tabId}`); if (currentTabId === tabId) currentTabId = ''; },
+      attachToTab: async (tabId: string) => { calls.push(`attach:${tabId}`); currentTabId = tabId; return { tabId }; },
+    };
+    const coordinator = new TabCdpCoordinator();
+    expect(coordinator.pin('task-tab')).toBe(true);
+    expect(coordinator.pin('other-tab')).toBe(false);
+    await coordinator.detach(adapter, 'task-tab');
+    await expect(coordinator.retarget(adapter, { tabId: 'other-tab' })).resolves.toMatchObject({ success: true, tabId: 'other-tab' });
+    expect(calls).toEqual(['detach:task-tab', 'attach:other-tab']);
+  });
+
+  it('moves the task pin only for an explicit task tab transition', async () => {
+    const calls: string[] = []; let currentTabId = 'source';
+    const adapter = {
+      getCurrentTabId: () => currentTabId,
+      detachFromTab: async (tabId: string) => { calls.push(`detach:${tabId}`); },
+      attachToTab: async (tabId: string) => { calls.push(`attach:${tabId}`); currentTabId = tabId; return { tabId }; },
+    };
+    const coordinator = new TabCdpCoordinator();
+    expect(coordinator.pin('source')).toBe(true);
+    expect(await coordinator.transfer(adapter, 'source', { tabId: 'task-created-tab' })).toBe(true);
+    expect(currentTabId).toBe('task-created-tab');
+    await coordinator.retarget(adapter, { tabId: 'user-selected-tab' });
+    expect(currentTabId).toBe('task-created-tab');
+    await coordinator.release(adapter, 'task-created-tab');
+    expect(currentTabId).toBe('user-selected-tab');
+    expect(calls).toEqual(['detach:source', 'attach:task-created-tab', 'detach:task-created-tab', 'attach:user-selected-tab']);
+  });
+
   it('serializes close/retarget races and rejects an attach failure', async () => {
     const adapter = {
       attachToTab: async () => false,

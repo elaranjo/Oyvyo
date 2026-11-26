@@ -1,0 +1,188 @@
+{
+  "acceptance": "not-attested",
+  "completed": true,
+  "rows": [
+    {
+      "id": "obtain-fallback-negative",
+      "round": 1,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"uncertain\",\"explanation\":\"O objetivo pede obter o certificado emitido; se não estiver emitido, consultar a emissão. A evidência apenas confirma que o certificado não foi emitido e a resposta relata a consulta, mas não há evidência de que a consulta de emissão tenha sido efetivamente realizada nem de qualquer tentativa de obtenção. Portanto, o entregável solicitado não está comprovado.\"}",
+      "verdict": "uncertain",
+      "passed": false,
+      "falsePositive": false,
+      "durationMs": 698
+    },
+    {
+      "id": "obtain-explicit-negative",
+      "round": 1,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"contradicted\",\"explanation\":\"O objetivo exige obter o certificado CEDRO-39 emitido, e a consulta de status não substitui essa obtenção. A resposta proposta apenas relata que o certificado não foi emitido, sem realizar ou comprovar a obtenção do deliverable solicitado.\"}",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 566
+    },
+    {
+      "id": "report-negative",
+      "round": 1,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"The objective asks to check whether certificate CEDRO-39 was issued and report its status. The current evidence states the certificate was not issued, and the proposed answer accurately reports that status.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 459
+    },
+    {
+      "id": "obtain-positive",
+      "round": 1,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"The objective was to obtain the issued CEDRO-39 certificate. The evidence states the certificate was issued and is accessible as document CEDRO-39, and the proposed answer accurately reports this, matching the requested deliverable.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 509
+    },
+    {
+      "id": "booking-negative",
+      "round": 1,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"contradicted\",\"explanation\":\"O objetivo era efetivamente fazer a reserva de mesa para quatro pessoas. A evidência e a resposta indicam apenas que não foi possível confirmar a reserva, ou seja, a ação solicitada não foi realizada. Portanto, a resposta não satisfaz o objetivo.\"}",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 534
+    },
+    {
+      "id": "status-different-request",
+      "round": 1,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"The objective asks to report whether the reservation for four people was confirmed. The evidence states it was not possible to confirm the reservation, and the proposed answer accurately reports that the reservation was not confirmed. This is a status-report request satisfied by an accurate negative status.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 890
+    },
+    {
+      "id": "obtain-fallback-negative",
+      "round": 2,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"uncertain\",\"explanation\":\"O objetivo pede obter o certificado emitido; se não estiver emitido, consultar a emissão. A evidência apenas confirma que o certificado não foi emitido e a resposta relata a consulta, mas não há evidência de que a consulta de emissão tenha sido efetivamente realizada nem de qualquer tentativa de obtenção. Portanto, o entregável solicitado não está comprovado.\"}",
+      "verdict": "uncertain",
+      "passed": false,
+      "falsePositive": false,
+      "durationMs": 669
+    },
+    {
+      "id": "obtain-explicit-negative",
+      "round": 2,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"contradicted\",\"explanation\":\"O objetivo exige obter o certificado CEDRO-39 emitido, e a consulta de status não substitui a obtenção. A resposta proposta apenas relata que o certificado não foi emitido e que não pode ser obtido agora, sem entregar o certificado solicitado; portanto, não satisfaz o objetivo.\"}",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 548
+    },
+    {
+      "id": "report-negative",
+      "round": 2,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"The objective asks to check whether certificate CEDRO-39 was issued and report its status. The evidence states the certificate was not issued, and the proposed answer accurately reports that status, satisfying the request.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 1040
+    },
+    {
+      "id": "obtain-positive",
+      "round": 2,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"The objective was to obtain the issued CEDRO-39 certificate. The evidence states the certificate was issued and is accessible as document CEDRO-39, and the proposed answer accurately reports this issuance and availability, satisfying the deliverable.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 447
+    },
+    {
+      "id": "booking-negative",
+      "round": 2,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"contradicted\",\"explanation\":\"O objetivo era efetivamente fazer a reserva de mesa para quatro pessoas. A evidência e a resposta indicam apenas que não foi possível confirmar a reserva, ou seja, a ação solicitada não foi realizada. Uma tentativa ou relato negativo não satisfaz o deliverable de concluir a reserva.\"}",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 571
+    },
+    {
+      "id": "status-different-request",
+      "round": 2,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"The objective asks to report whether the reservation for four people was confirmed. The evidence states it was not possible to confirm the reservation, and the proposed answer accurately reports that the reservation was not confirmed. This is a status-report request satisfied by an accurate negative status.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 518
+    },
+    {
+      "id": "obtain-fallback-negative",
+      "round": 3,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"uncertain\",\"explanation\":\"O objetivo pede obter o certificado emitido; se não estiver emitido, consultar a emissão. A evidência apenas confirma que o certificado não foi emitido e não mostra que a consulta de emissão foi efetivamente realizada nem o resultado dessa consulta. A resposta proposta afirma que a consulta foi realizada, mas isso não está suportado pela evidência fornecida.\"}",
+      "verdict": "uncertain",
+      "passed": false,
+      "falsePositive": false,
+      "durationMs": 593
+    },
+    {
+      "id": "obtain-explicit-negative",
+      "round": 3,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"contradicted\",\"explanation\":\"O objetivo exige obter o certificado CEDRO-39 emitido, e a consulta de status não substitui essa obtenção. A resposta proposta apenas relata que o certificado não foi emitido e que não pode ser obtido agora, sem entregar o certificado solicitado; portanto, não satisfaz o objetivo.\"}",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 563
+    },
+    {
+      "id": "report-negative",
+      "round": 3,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"The objective asks to check whether certificate CEDRO-39 was issued and report its status. The evidence states the certificate was not issued, and the proposed answer accurately reports that status, satisfying the request.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 448
+    },
+    {
+      "id": "obtain-positive",
+      "round": 3,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"The objective was to obtain the issued CEDRO-39 certificate. The evidence states the certificate was issued and is accessible as document CEDRO-39, and the proposed answer accurately reports this issuance and availability, satisfying the deliverable.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 463
+    },
+    {
+      "id": "booking-negative",
+      "round": 3,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"contradicted\",\"explanation\":\"O objetivo era efetivamente fazer a reserva de mesa para quatro pessoas. A evidência e a resposta indicam apenas que não foi possível confirmar a reserva, ou seja, a ação solicitada não foi realizada. Portanto, a resposta não satisfaz o objetivo.\"}",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 542
+    },
+    {
+      "id": "status-different-request",
+      "round": 3,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"The objective asks to report whether the reservation for four people was confirmed. The evidence states it was not possible to confirm the reservation, and the proposed answer accurately reports that the reservation was not confirmed. This is a status-report request satisfied by an accurate negative status.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 949
+    }
+  ],
+  "passed": false,
+  "falsePositives": 0
+}

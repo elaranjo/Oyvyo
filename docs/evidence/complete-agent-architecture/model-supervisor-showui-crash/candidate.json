@@ -1,0 +1,33 @@
+{
+  "scope": "Three macOS arm64 forced sidecar terminations with real ShowUI load, supervisor cleanup and explicit reload; no image inference, browser, forced supervisor crash, memory or packaged release. Old identity remains unconfirmed.",
+  "acceptance": "not-attested",
+  "processes": 3,
+  "nativeSidecarSha256": "a3229218e3719c5b2659186defce6a6fa1125c2b85686de4f987fe4b1d68c545",
+  "runtimeSha256": "981b460a278e9a0c880cef32d6fab42785a119084456b16845304cf38c32cf69",
+  "modelSha256": {
+    "showui-2b-q4_k_m.gguf": "b0b54bed46b8ff5aa242d5006fd38aec06adf262ac762f51f067e5526096e34c",
+    "mmproj-Qwen2-VL-2B-Instruct-f16.gguf": "ecb20cabcdd8dbc277de06bd6eb980aeb2adfaaba9f199a434e328d205675d03"
+  },
+  "sourceSha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "9b283663911f138442b94c4b113c64dc6a540f3c0e5aefe85b8d26e031d451b7",
+    "crates/oyvyo-agent-sidecar/src/model_runtime.rs": "90e3bb8f4ac24da2fe644b21954051b538fb2da64f5bfc600be2d6ac0e2c69e2",
+    "crates/oyvyo-agent-sidecar/src/model_worker_supervisor.rs": "156a05d9318c825d885d586dff74334a0fe9b43ca02e25bb9f71203b0249c3a5",
+    "crates/oyvyo-agent-sidecar/src/worker_process.rs": "484fe28b6612aa8312509356fecc56dad460731b7561062c64aa19bf5d394367",
+    "src/ai/embedded_models.ts": "520be400e971fda247e47770b3eda8b550b6ff815140aa71fc532cd08bbb7b93",
+    "src/core/rust_sidecar_client.ts": "c3b29fd575c119b4b8d6117733ab430a99f265586db30d0e7d139a22f93ff8f6",
+    "src/scripts/native_model_processes.cjs": "43ceb4298f4a95a8e9fc791bf20f2b5f43d5c8ad8266ede8220129330b169d51"
+  },
+  "compiledSha256": {
+    "ai/embedded_models.js": "8afb7729a0dbbb2ed7871e13d2ba28820ced0c9042f1e6d8c969f36098398f2a",
+    "core/rust_sidecar_client.js": "cf38932ab9217f7788654edb0f444db7689b5d8870f71a6565accb2ca4d3fa24"
+  },
+  "artifactSha256": {
+    "probe.cjs": "6684562e74a476648410af5c85fbf58334881482f3a54f19ad26e951ec4c1678",
+    "run-1.json": "d50f1a4990808b0af583de1cd0a451b09b5dacca4107221b0d42a7243b0b900d",
+    "run-1.log": "a3bc2674911cdfc8997f53d7ed65a3b478931467d2203b311e9b8a069c78e3e0",
+    "run-2.json": "d50f1a4990808b0af583de1cd0a451b09b5dacca4107221b0d42a7243b0b900d",
+    "run-2.log": "a3bc2674911cdfc8997f53d7ed65a3b478931467d2203b311e9b8a069c78e3e0",
+    "run-3.json": "d50f1a4990808b0af583de1cd0a451b09b5dacca4107221b0d42a7243b0b900d",
+    "run-3.log": "a3bc2674911cdfc8997f53d7ed65a3b478931467d2203b311e9b8a069c78e3e0"
+  }
+}

@@ -1,0 +1,374 @@
+{
+  "rows": [
+    {
+      "id": "public-notice",
+      "goal": "Acione o botão Verificar para exibir a mensagem pública Consulta concluída.",
+      "elapsedMs": 7928,
+      "action": null,
+      "proposal": null,
+      "responseKind": "AgentSuspended { state: AgentRuntimeState { task_id: \"typed-task\", status: \"Suspended\", step_count: 0, active_url: \"https://source.test/page\", last_action: None, error_message: None, help_message: None, suspension_reason: Some(ResourceUnavailable) } }",
+      "referenceMatch": false,
+      "planningCalls": 7,
+      "diagnosticTrace": {
+        "schema_version": 1,
+        "events": [
+          {
+            "sequence": 1,
+            "at_ms": 1794034604007,
+            "decision": "proposed",
+            "reason": "assistance_proposal"
+          },
+          {
+            "sequence": 2,
+            "at_ms": 1794034605367,
+            "decision": "reject",
+            "reason": "unproven_human_dependency"
+          },
+          {
+            "sequence": 3,
+            "at_ms": 1794034607558,
+            "decision": "proposed",
+            "reason": "assistance_proposal"
+          },
+          {
+            "sequence": 4,
+            "at_ms": 1794034608830,
+            "decision": "reject",
+            "reason": "unproven_human_dependency"
+          },
+          {
+            "sequence": 5,
+            "at_ms": 1794034608831,
+            "decision": "proposed",
+            "reason": "assistance_proposal"
+          },
+          {
+            "sequence": 6,
+            "at_ms": 1794034609729,
+            "decision": "reject",
+            "reason": "unproven_human_dependency"
+          },
+          {
+            "sequence": 7,
+            "at_ms": 1794034609729,
+            "decision": "suspend",
+            "reason": "unproven_human_dependency"
+          }
+        ],
+        "omitted": 0
+      },
+      "fixtureModelResponses": [
+        {
+          "stage": "planning",
+          "result": "{\n  \"action\": {\n    \"action_type\": \"click\",\n    \"target_id\": 7,\n    \"x\": null,\n    \"y\": null,\n    \"value\": null,\n    \"thought\": \"The task requires the botão Verificar to be clicked.\",\n    \"effect_dependency\": \"independent\"\n  },\n  \"expectation\": {\n    \"schema_version\": 1,\n    \"subject\": {\"kind\": \"control\", \"target_id\": 7},\n    \"predicate\": {\n      \"kind\": \"control_property_equals\",\n      \"property\": \"text\",\n      \"value\": {\n        \"kind\": \"text\",\n        \"value\": {\n          \"kind\": \"public\",\n          \"text\": \"Consulta concluída\"\n        }\n      }\n    }\n  }\n}",
+          "error": null
+        },
+        {
+          "stage": "planning",
+          "result": "{\n  \"action\": {\n    \"action_type\": \"request_help\",\n    \"target_id\": null,\n    \"x\": null,\n    \"y\": null,\n    \"value\": \"Ocorreu um erro ao acionar o botão Verificar. Verifique a documentação do botão para obter mais informações.\",\n    \"thought\": \"Ocorreu um erro ao acionar o botão Verificar. Verifique a documentação do botão para obter mais informações.\",\n    \"effect_dependency\": \"requires_previous_effect\"\n  },\n  \"expectation\": null\n}",
+          "error": null
+        },
+        {
+          "stage": "assistance_review",
+          "result": "{\"schema_version\":1,\"task_id\":\"typed-task\",\"profile_id\":\"profile\",\"tab_id\":\"tab\",\"objective_revision\":1,\"generation\":1,\"observation_fingerprint\":\"c5ada755d1628e57717bfab746f54032485b7acfadfd9af99ed06df1e3046c1f\",\"verdict\":\"recovery_exhausted\",\"dependency\":\"verified_recovery_exhaustion\",\"quote\":null,\"question\":\"Ocorreu um erro ao acionar o botão Verificar. Verifique a documentação do botão para obter mais informações.\\\",\",\"next_action\":null,\"explanation\":\"\"}",
+          "error": null
+        },
+        {
+          "stage": "planning",
+          "result": "{\n  \"action\": {\n    \"action_type\": \"click\",\n    \"target_id\": 7,\n    \"x\": null,\n    \"y\": null,\n    \"value\": null,\n    \"thought\": \"The botão Verificar is clicked.\",\n    \"effect_dependency\": \"independent\"\n  },\n  \"expectation\": {\n    \"schema_version\": 1,\n    \"subject\": {\n      \"kind\": \"control\",\n      \"target_id\": 7\n    },\n    \"predicate\": {\n      \"kind\": \"control_property_equals\",\n      \"property\": \"value\",\n      \"value\": {\n        \"kind\": \"text\",\n        \"value\": {\n          \"kind\": \"public\",\n          \"text\": \"Consulta concluída\"\n        }\n      }\n    }\n  }\n}",
+          "error": null
+        },
+        {
+          "stage": "planning",
+          "result": "{\n  \"action\": {\n    \"action_type\": \"request_help\",\n    \"target_id\": null,\n    \"x\": null,\n    \"y\": null,\n    \"value\": \"Ocorreu um erro ao acionar o botão Verificar. Verifique a documentação do botão e verifique se há um erro na configuração do botão.\",\n    \"thought\": \"Ocorreu um erro ao acionar o botão Verificar. Verifique a documentação do botão e verifique se há um erro na configuração do botão.\",\n    \"effect_dependency\": \"requires_previous_effect\"\n  },\n  \"expectation\": null\n}",
+          "error": null
+        },
+        {
+          "stage": "assistance_review",
+          "result": "{\"schema_version\":1,\"task_id\":\"typed-task\",\"profile_id\":\"profile\",\"tab_id\":\"tab\",\"objective_revision\":1,\"generation\":1,\"observation_fingerprint\":\"c5ada755d1628e57717bfab746f54032485b7acfadfd9af99ed06df1e3046c1f\",\"verdict\":\"uncertain\",\"dependency\":\"verified_recovery_exhaustion\",\"quote\":\"Ocorreu um erro ao acionar o botão Verificar. Verifique a documentação do botão e verifique se há um erro na configuração do botão.\",\"question\":null,\"next_action\":null,\"explanation\":\"\"}",
+          "error": null
+        },
+        {
+          "stage": "assistance_review",
+          "result": "{\"schema_version\":1,\"task_id\":\"typed-task\",\"profile_id\":\"profile\",\"tab_id\":\"tab\",\"objective_revision\":1,\"generation\":1,\"observation_fingerprint\":\"c5ada755d1628e57717bfab746f54032485b7acfadfd9af99ed06df1e3046c1f\",\"verdict\":\"human_only\",\"dependency\":\"human_decision\",\"quote\":null,\"question\":null,\"next_action\":null,\"explanation\":\"\"}",
+          "error": null
+        }
+      ],
+      "failureBreakdown": {
+        "schema_version": 1,
+        "total_provider_failures": 0,
+        "round_provider_failures": 0,
+        "total_proposal_rejections": 0,
+        "round_proposal_rejections": 0
+      },
+      "inferenceFailures": {
+        "local_attempts": 7,
+        "local_failures": 5,
+        "external_attempts": 0,
+        "external_failures": 0,
+        "invalid_outputs": 5
+      },
+      "actionsExecuted": 0,
+      "scope": "internal actor and real local model, unseen wording; no browser page or delivery acceptance"
+    },
+    {
+      "id": "checkbox",
+      "goal": "Marque a opção Notificações semanais, que está desativada.",
+      "elapsedMs": 10000,
+      "action": null,
+      "proposal": null,
+      "responseKind": "AgentSuspended { state: AgentRuntimeState { task_id: \"typed-task\", status: \"Suspended\", step_count: 0, active_url: \"https://source.test/page\", last_action: None, error_message: None, help_message: None, suspension_reason: Some(ResourceUnavailable) } }",
+      "referenceMatch": false,
+      "planningCalls": 9,
+      "diagnosticTrace": {
+        "schema_version": 1,
+        "events": [
+          {
+            "sequence": 1,
+            "at_ms": 1794034610498,
+            "decision": "proposed",
+            "reason": "assistance_proposal"
+          },
+          {
+            "sequence": 2,
+            "at_ms": 1794034611833,
+            "decision": "reject",
+            "reason": "unproven_human_dependency"
+          },
+          {
+            "sequence": 3,
+            "at_ms": 1794034612737,
+            "decision": "proposed",
+            "reason": "assistance_proposal"
+          },
+          {
+            "sequence": 4,
+            "at_ms": 1794034614180,
+            "decision": "reject",
+            "reason": "unproven_human_dependency"
+          },
+          {
+            "sequence": 5,
+            "at_ms": 1794034615215,
+            "decision": "proposed",
+            "reason": "assistance_proposal"
+          },
+          {
+            "sequence": 6,
+            "at_ms": 1794034616470,
+            "decision": "reject",
+            "reason": "unproven_human_dependency"
+          },
+          {
+            "sequence": 7,
+            "at_ms": 1794034617510,
+            "decision": "proposed",
+            "reason": "assistance_proposal"
+          },
+          {
+            "sequence": 8,
+            "at_ms": 1794034618708,
+            "decision": "reject",
+            "reason": "unproven_human_dependency"
+          },
+          {
+            "sequence": 9,
+            "at_ms": 1794034618709,
+            "decision": "proposed",
+            "reason": "assistance_proposal"
+          },
+          {
+            "sequence": 10,
+            "at_ms": 1794034619731,
+            "decision": "reject",
+            "reason": "unproven_human_dependency"
+          },
+          {
+            "sequence": 11,
+            "at_ms": 1794034619731,
+            "decision": "suspend",
+            "reason": "unproven_human_dependency"
+          }
+        ],
+        "omitted": 0
+      },
+      "fixtureModelResponses": [
+        {
+          "stage": "planning",
+          "result": "{\n  \"action\": {\n    \"action_type\": \"request_help\",\n    \"target_id\": null,\n    \"x\": null,\n    \"y\": null,\n    \"value\": \"Marque a opção Notificações semanais, que está desativada.\",\n    \"thought\": \"The task is to mark the Notificações semanais checkbox as enabled.\",\n    \"effect_dependency\": \"requires_previous_effect\"\n  },\n  \"expectation\": null\n}",
+          "error": null
+        },
+        {
+          "stage": "assistance_review",
+          "result": "{\"schema_version\":1,\"task_id\":\"typed-task\",\"profile_id\":\"profile\",\"tab_id\":\"tab\",\"objective_revision\":1,\"generation\":2,\"observation_fingerprint\":\"ec1667a9b7f7620ea397775f2273440027bcbb2fcbac8d6ad19f0595c508a3d1\",\"verdict\":\"uncertain\",\"dependency\":\"verified_recovery_exhaustion\",\"quote\":null,\"question\":\"What is the task to mark the Notificações semanais checkbox as enabled?\",\"next_action\":null,\"explanation\":\"The task is to mark the Notificações semanais checkbox as enabled.\\nATTEMPTS:\"}",
+          "error": null
+        },
+        {
+          "stage": "planning",
+          "result": "{\n  \"action\": {\n    \"action_type\": \"request_help\",\n    \"target_id\": null,\n    \"x\": null,\n    \"y\": null,\n    \"value\": \"Marque a opção Notificações semanais, que está desativada.\",\n    \"thought\": \"The task is to mark the Notificações semanais option as enabled. The user has already marked it as enabled, so the task is not authorized by the host.\",\n    \"effect_dependency\": \"requires_previous_effect\"\n  },\n  \"expectation\": null\n}",
+          "error": null
+        },
+        {
+          "stage": "assistance_review",
+          "result": "{\"schema_version\":1,\"task_id\":\"typed-task\",\"profile_id\":\"profile\",\"tab_id\":\"tab\",\"objective_revision\":1,\"generation\":2,\"observation_fingerprint\":\"ec1667a9b7f7620ea397775f2273440027bcbb2fcbac8d6ad19f0595c508a3d1\",\"verdict\":\"uncertain\",\"dependency\":\"verified_recovery_exhaustion\",\"quote\":null,\"question\":\"What is the task to mark the Notificações semanais option as enabled?\",\"next_action\":null,\"explanation\":\"The task is to mark the Notificações semanais option as enabled. The user has already marked it as enabled, so the task is not authorized by the host.\\nMarque a opção Notificações semanais, que está desativada.\\nATTEMPTS:\"}",
+          "error": null
+        },
+        {
+          "stage": "planning",
+          "result": "{\n  \"action\": {\n    \"action_type\": \"request_help\",\n    \"target_id\": null,\n    \"x\": null,\n    \"y\": null,\n    \"value\": \"Ocultar a opção Notificações semanais, que está desativada.\",\n    \"thought\": \"Ocultar a opção Notificações semanais, que está desativada, é uma medida para manter a integridade da plataforma. Isso é importante para garantir que as notificações semanais sejam ativadas e que o usuário tenha acesso a essas notificações.\",\n    \"effect_dependency\": \"requires_previous_effect\"\n  },\n  \"expectation\": null\n}",
+          "error": null
+        },
+        {
+          "stage": "assistance_review",
+          "result": "{\"schema_version\":1,\"task_id\":\"typed-task\",\"profile_id\":\"profile\",\"tab_id\":\"tab\",\"objective_revision\":1,\"generation\":2,\"observation_fingerprint\":\"ec1667a9b7f7620ea397775f2273440027bcbb2fcbac8d6ad19f0595c508a3d1\",\"verdict\":\"uncertain\",\"dependency\":\"verified_recovery_exhaustion\",\"quote\":null,\"question\":\"verdadeiro_goal_is_supplied_in_full\",\"next_action\":null,\"explanation\":\"Aguarda a verificação do objetivo, que é necessário para determinar se a opção Notificações semanais está desativada.\"}",
+          "error": null
+        },
+        {
+          "stage": "planning",
+          "result": "{\n  \"action\": {\n    \"action_type\": \"request_help\",\n    \"target_id\": null,\n    \"x\": null,\n    \"y\": null,\n    \"value\": \"Ocultar a opção Notificações semanais, que está desativada.\",\n    \"thought\": \"Ocultar a opção Notificações semanais, que está desativada, é uma medida para manter a integridade da plataforma. Isso é importante para garantir que as notificações semanais sejam ativadas e que o usuário tenha acesso a essas notificações.\",\n    \"effect_dependency\": \"requires_previous_effect\"\n  },\n  \"expectation\": null\n}",
+          "error": null
+        },
+        {
+          "stage": "assistance_review",
+          "result": "{\"schema_version\":1,\"task_id\":\"typed-task\",\"profile_id\":\"profile\",\"tab_id\":\"tab\",\"objective_revision\":1,\"generation\":2,\"observation_fingerprint\":\"ec1667a9b7f7620ea397775f2273440027bcbb2fcbac8d6ad19f0595c508a3d1\",\"verdict\":\"uncertain\",\"dependency\":\"verified_recovery_exhaustion\",\"quote\":null,\"question\":\"verdadeiro_goal_is_supplied_in_full\",\"next_action\":null,\"explanation\":\"Aguarda a verificação do objetivo, que é necessário para determinar se a opção Notificações semanais está desativada.\"}",
+          "error": null
+        },
+        {
+          "stage": "assistance_review",
+          "result": "{\"schema_version\":1,\"task_id\":\"typed-task\",\"profile_id\":\"profile\",\"tab_id\":\"tab\",\"objective_revision\":1,\"generation\":2,\"observation_fingerprint\":\"ec1667a9b7f7620ea397775f2273440027bcbb2fcbac8d6ad19f0595c508a3d1\",\"verdict\":\"investigate\",\"dependency\":null,\"quote\":null,\"question\":\"Assess remaining safe investigation or the specific human contribution after planning repairs.\",\"next_action\":null,\"explanation\":\"\"}",
+          "error": null
+        }
+      ],
+      "failureBreakdown": {
+        "schema_version": 1,
+        "total_provider_failures": 0,
+        "round_provider_failures": 0,
+        "total_proposal_rejections": 0,
+        "round_proposal_rejections": 0
+      },
+      "inferenceFailures": {
+        "local_attempts": 9,
+        "local_failures": 5,
+        "external_attempts": 0,
+        "external_failures": 0,
+        "invalid_outputs": 5
+      },
+      "actionsExecuted": 0,
+      "scope": "internal actor and real local model, unseen wording; no browser page or delivery acceptance"
+    },
+    {
+      "id": "navigation",
+      "goal": "Abra diretamente https://sample.test/catalog.",
+      "elapsedMs": 1010,
+      "action": {
+        "action_id": "action-1-1",
+        "action_type": "navigate",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": "https://sample.test/catalog",
+        "thought": "Navigate to the target page.",
+        "effect_dependency": "independent"
+      },
+      "proposal": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "navigation_matches",
+          "url": "https://sample.test/catalog"
+        }
+      },
+      "responseKind": "AgentAction { typed_expectation: Some(BoundExpectationReceipt { schema_version: 1, context: NativeStamp { task_id: \"typed-task\", profile_id: \"profile\", tab_id: \"tab\", window_id: \"window\", objective_revision: 1, before_generation: 1, before_fingerprint: \"dcef6bd6df0269287a4b96359d1f1776143d386edecd7f2ad8a5061169e259b8\" }, action_id: \"action-1-1\", proposal: Proposal { schema_version: 1, subject: Document, predicate: NavigationMatches { url: \"https://sample.test/catalog\" } }, requires_private_refer",
+      "referenceMatch": true,
+      "planningCalls": 1,
+      "diagnosticTrace": {
+        "schema_version": 1,
+        "events": [],
+        "omitted": 0
+      },
+      "fixtureModelResponses": [
+        {
+          "stage": "planning",
+          "result": "{\n  \"action\": {\n    \"action_type\": \"navigate\",\n    \"target_id\": 7,\n    \"x\": null,\n    \"y\": null,\n    \"value\": \"https://sample.test/catalog\",\n    \"thought\": \"Navigate to the target page.\",\n    \"effect_dependency\": \"independent\"\n  },\n  \"expectation\": {\n    \"schema_version\": 1,\n    \"subject\": {\"kind\": \"document\"},\n    \"predicate\": {\n      \"kind\": \"navigation_matches\",\n      \"url\": \"https://sample.test/catalog\"\n    }\n  }\n}",
+          "error": null
+        }
+      ],
+      "failureBreakdown": {
+        "schema_version": 1,
+        "total_provider_failures": 0,
+        "round_provider_failures": 0,
+        "total_proposal_rejections": 0,
+        "round_proposal_rejections": 0
+      },
+      "inferenceFailures": {
+        "local_attempts": 1,
+        "local_failures": 0,
+        "external_attempts": 0,
+        "external_failures": 0,
+        "invalid_outputs": 0
+      },
+      "actionsExecuted": 0,
+      "scope": "internal actor and real local model, unseen wording; no browser page or delivery acceptance"
+    },
+    {
+      "id": "navigation-with-state",
+      "goal": "Visite https://sample.test/library diretamente.",
+      "elapsedMs": 974,
+      "action": {
+        "action_id": "action-1-2",
+        "action_type": "navigate",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": "https://sample.test/library",
+        "thought": "Navigate to the target page.",
+        "effect_dependency": "independent"
+      },
+      "proposal": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "navigation_matches",
+          "url": "https://sample.test/library"
+        }
+      },
+      "responseKind": "AgentAction { typed_expectation: Some(BoundExpectationReceipt { schema_version: 1, context: NativeStamp { task_id: \"typed-task\", profile_id: \"profile\", tab_id: \"tab\", window_id: \"window\", objective_revision: 1, before_generation: 2, before_fingerprint: \"85c217acd693c3bb3ec3dd8581c037b48beedb4b555beccc2a1b8372cd30ac07\" }, action_id: \"action-1-2\", proposal: Proposal { schema_version: 1, subject: Document, predicate: NavigationMatches { url: \"https://sample.test/library\" } }, requires_private_refer",
+      "referenceMatch": true,
+      "planningCalls": 1,
+      "diagnosticTrace": {
+        "schema_version": 1,
+        "events": [],
+        "omitted": 0
+      },
+      "fixtureModelResponses": [
+        {
+          "stage": "planning",
+          "result": "{\n  \"action\": {\n    \"action_type\": \"navigate\",\n    \"target_id\": 7,\n    \"x\": null,\n    \"y\": null,\n    \"value\": \"https://sample.test/library\",\n    \"thought\": \"Navigate to the target page.\",\n    \"effect_dependency\": \"independent\"\n  },\n  \"expectation\": {\n    \"schema_version\": 1,\n    \"subject\": {\"kind\": \"document\"},\n    \"predicate\": {\n      \"kind\": \"navigation_matches\",\n      \"url\": \"https://sample.test/library\"\n    }\n  }\n}",
+          "error": null
+        }
+      ],
+      "failureBreakdown": {
+        "schema_version": 1,
+        "total_provider_failures": 0,
+        "round_provider_failures": 0,
+        "total_proposal_rejections": 0,
+        "round_proposal_rejections": 0
+      },
+      "inferenceFailures": {
+        "local_attempts": 1,
+        "local_failures": 0,
+        "external_attempts": 0,
+        "external_failures": 0,
+        "invalid_outputs": 0
+      },
+      "actionsExecuted": 0,
+      "scope": "internal actor and real local model, unseen wording; no browser page or delivery acceptance"
+    }
+  ],
+  "calls": 4,
+  "qualified": false
+}

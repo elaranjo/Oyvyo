@@ -1,10 +1,22 @@
 import type { ActionCommand } from './action_agent';
+import { safeAgentFailure } from '../security/agent_failure';
+
+export type ActionCommandKind = ActionCommand['type'] | 'unknown';
+const commandKinds = new Set<string>([
+  'nativeTool', 'click', 'move', 'hover', 'selectOption', 'keyPress', 'scroll',
+  'replaceText', 'type', 'toggleMode', 'navigate', 'goBack', 'goForward', 'reload',
+  'checkCDP', 'clickId', 'inspectScreen', 'macroAction',
+]);
+/** Status is a closed vocabulary, never an echo of a caller-supplied command. */
+export function actionCommandKind(command: Pick<ActionCommand, 'type'>): ActionCommandKind {
+  return commandKinds.has(command.type) ? command.type : 'unknown';
+}
 
 export type QueueTaskStatus = 'pending' | 'running' | 'success' | 'failed';
 
 export interface QueueTaskSnapshot {
   id: string;
-  command: ActionCommand;
+  command: { type: ActionCommandKind };
   attempts: number;
   maxAttempts: number;
   status: QueueTaskStatus;
@@ -20,7 +32,8 @@ export interface ActionQueueSnapshot {
   completed: QueueTaskSnapshot[];
 }
 
-interface InternalQueueTask extends QueueTaskSnapshot {
+interface InternalQueueTask extends Omit<QueueTaskSnapshot, 'command'> {
+  command: ActionCommand;
   resolve: () => void;
   reject: (error: unknown) => void;
 }
@@ -53,11 +66,19 @@ export class ActionQueue {
 
   public enqueue(command: ActionCommand, options?: EnqueueOptions): Promise<void> {
     return new Promise((resolve, reject) => {
+      const requested = options?.maxAttempts ?? 1;
+      if (!Number.isSafeInteger(requested) || requested < 1 || requested > 3) {
+        reject(new Error('Invalid queue attempt budget'));
+        return;
+      }
+      // Any input may already have changed the page when dispatch fails.
+      // Only the read-only connection probe is eligible for local retries.
+      const maxAttempts = command.type === 'checkCDP' ? requested : 1;
       const task: InternalQueueTask = {
         id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
         command,
         attempts: 0,
-        maxAttempts: Math.max(1, options?.maxAttempts ?? 2),
+        maxAttempts,
         status: 'pending',
         resolve,
         reject,
@@ -72,9 +93,9 @@ export class ActionQueue {
   public snapshot(): ActionQueueSnapshot {
     return {
       isProcessing: this.current !== null,
-      current: this.current ? { ...this.stripHandlers(this.current) } : undefined,
-      pending: this.queue.map((task) => this.stripHandlers(task)),
-      completed: [...this.completed],
+      current: this.current ? this.makeSnapshot(this.current) : undefined,
+      pending: this.queue.map((task) => this.makeSnapshot(task)),
+      completed: this.completed.map((task) => ({ ...task, command: { ...task.command } })),
     };
   }
 
@@ -105,7 +126,7 @@ export class ActionQueue {
       task.resolve();
     } catch (error) {
       this.current.status = 'failed';
-      this.current.error = error instanceof Error ? error.message : String(error);
+      this.current.error = safeAgentFailure(error).code;
       this.current.finishedAt = Date.now();
 
       if (this.current.attempts < this.current.maxAttempts) {
@@ -151,14 +172,16 @@ export class ActionQueue {
     if (!task) {
       throw new Error('Cannot snapshot empty task');
     }
-    return this.stripHandlers(task);
-  }
-
-  private stripHandlers(task: InternalQueueTask): QueueTaskSnapshot {
-    const { resolve: _resolve, reject: _reject, ...rest } = task;
-    void _resolve;
-    void _reject;
-    return { ...rest };
+    return {
+      id: task.id,
+      command: { type: actionCommandKind(task.command) },
+      attempts: task.attempts,
+      maxAttempts: task.maxAttempts,
+      status: task.status,
+      ...(task.error ? { error: task.error } : {}),
+      ...(task.startedAt !== undefined ? { startedAt: task.startedAt } : {}),
+      ...(task.finishedAt !== undefined ? { finishedAt: task.finishedAt } : {}),
+    };
   }
 }
 

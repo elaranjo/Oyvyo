@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T11:50:23.526448+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "task": "3.4",
+  "taskStatus": "partial",
+  "sourceSha256": {
+    "src/ai/actionability.ts": "402e4f92572ad52223baf8706b240405cd961356bc123a702883d4a6010fdd88",
+    "src/ai/visual_perception.ts": "9020a09309173f73ad086cc7a8e32c0950f5ece7f74e246859223f26953e83b8",
+    "src/ai/human_interaction.ts": "841136f98be434da9c82e105fdaec18bfb9642900b1156da8df18b7b0cb5545e",
+    "src/agents/action_agent.ts": "3c67a4641d7812dba5600a2719802fb1167b6050d69d9361da5c58c2638f4d30",
+    "src/agents/command_executor.ts": "315ef0eab13ac4f89e64b35a61e04dd26b05f2fb8327fae8b2843d769350d5d7",
+    "src/tests/actionability.test.ts": "dcacff457d488ff01d8c9f46fe013439b318c591676a5679868b42282ea41921",
+    "src/tests/action_agent.test.ts": "9b1b983915df54cb174e0241ff10f7e4e076f0ae86a00ddd0178578a6e78cad9",
+    "src/tests/human_interaction.test.ts": "fdacc527196e4735a28722b02627d24b7a794723d8d77a0ee610a2d0d02fec94",
+    "src/scripts/smoke_browser_runtime.cjs": "0bbc6c8ee37b999f30d10093790fa7f54a33563b9ca8ca1bb1463258f0434f64"
+  },
+  "sidecarSha256": "89fb6fdec5efdfde4f0bb4135cda72241cc13587e9ab3d5c072e36c0cbdbda88",
+  "sameSidecarBinaryAsDestinationReport": true,
+  "checks": {
+    "vitest": {
+      "files": 145,
+      "passed": 1040
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "build": "passed",
+    "nativeSmoke": "passed",
+    "openSpecStrict": "passed",
+    "rust": "not-rerun-for-this-Node-increment; prior 156 passed/1 ignored, unchanged Rust source"
+  },
+  "localLogs": {
+    "vitest": {
+      "path": "/tmp/agent-actionability-full-tests.log",
+      "sha256": "3647fb3dc2a9843941ddba7dc69422897e7db9cbfafc994d6c150c44be1ba57a"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-actionability-typecheck.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-actionability-lint.log",
+      "sha256": "ad0425f0d7206f291f2a2aeae8daca07bb6d0fd48ddc8dad15ef99f84f0b5f1e"
+    },
+    "build": {
+      "path": "/tmp/agent-actionability-build.log",
+      "sha256": "7601e357ed258ba9fb492e40e64e8c5883f2a03ff028b58464948dbcb57ce5ce"
+    },
+    "nativeSmoke": {
+      "path": "/tmp/agent-actionability-browser-smoke.log",
+      "sha256": "eab4571191866c9798fddfa4731108760af1ce8b1ed71e8fc10ce66f8585a12f"
+    }
+  },
+  "nativeEvidence": {
+    "runtime": "Electron/Chromium/CDP",
+    "models": [
+      "real Qwen2.5-0.5B",
+      "real ShowUI-2B"
+    ],
+    "externalPlanner": "deterministic fixture",
+    "externalAssessor": "deterministic fixture",
+    "newCases": [
+      "current reachable click/text target",
+      "sibling overlay rejects click",
+      "post-observation readonly rejects text but allows calendar click",
+      "identical node replacement rejects stale reference"
+    ],
+    "regressions": [
+      "actual text insertion",
+      "autocomplete confirmation",
+      "readonly calendar flow",
+      "destination overrides",
+      "observation privacy",
+      "adversarial authority"
+    ]
+  },
+  "discardedAttempt": "Intermediate smoke rejected missing editable-state metadata; corrected Runtime.evaluate returnByValue before final passing run.",
+  "fullCandidateAttested": false,
+  "remaining": [
+    "Trusted target references across isolated world/CDP",
+    "End-to-end generation/document/frame identity",
+    "Coordinate and AX paths without fallback to another target",
+    "Final dispatch race protection",
+    "Native frame/shadow and all supported platform coverage"
+  ]
+}

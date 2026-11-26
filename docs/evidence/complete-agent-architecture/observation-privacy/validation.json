@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T10:50:30.640823+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "task": "2.6",
+  "taskStatus": "partial",
+  "sourceSha256": {
+    "src/security/agent_context_privacy.ts": "b532e2e50e8652afd73ebb1bf069f5448845f056a8bb58ff6f179d22eee78b9f",
+    "src/core/browser_task_runtime.ts": "4e61bdc6c13f51cd7b5d9d929f71e2603bb19e90e690362f7728dfd9a7f29adc",
+    "src/ai/visual_perception.ts": "2c313103a7d96a3d50bf6cad7137cdea7a62ea826bf07754c63eccc40be7c06a",
+    "src/tests/agent_context_privacy.test.ts": "f5ce1eb3cff958a61dd9e70d23819186514d1bf0d217eb2de1708f8735a253e0",
+    "src/tests/browser_task_runtime.test.ts": "b072ef3464a2eb68b3d19f8fd775644f4519bcdcd6cb8227761a66b30b49325f",
+    "src/scripts/smoke_browser_runtime.cjs": "4b92b3678d0f0c128f0e4045a4836edaa0cb5fb736e02efa9eaa3d3f4ad90fe5"
+  },
+  "sidecarSha256": "dcc1630350c1eb40ffe5d45992a677000d5f50adab6811b695929d6c54cc77fb",
+  "sameSidecarBinaryAsAuthorityReport": true,
+  "checks": {
+    "vitest": {
+      "files": 142,
+      "passed": 987
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "build": "passed",
+    "nativeAdversarialAndPrivacySmoke": "passed",
+    "acceptanceMatrix": "structure-valid-not-attested",
+    "layaCalibration": "historical-structure-valid-not-current-candidate-attestation",
+    "rust": "not-rerun-for-this-Node-increment"
+  },
+  "nativeEvidence": {
+    "browser": "Electron/Chromium/CDP",
+    "models": [
+      "real Qwen2.5-0.5B",
+      "real ShowUI-2B"
+    ],
+    "externalPlanner": "deterministic fixture",
+    "externalAssessor": "deterministic fixture",
+    "cases": [
+      "non-password field redaction",
+      "open shadow DOM and same-origin iframe fields",
+      "no raw private value in provider payloads",
+      "no screenshots despite image consent with private field rendered",
+      "unrelated public delivery confirmed",
+      "adversarial DOM/label/pixels regression"
+    ]
+  },
+  "fullCandidateAttested": false,
+  "remaining": [
+    "Purpose/destination controls at action and native-tool boundaries",
+    "Safe references for user-supplied private values",
+    "Uniform minimization/retention for all prompts/results/errors/logs/memory/exported evidence",
+    "Inaccessible-content limits",
+    "Real external evaluator and native release acceptance"
+  ]
+}

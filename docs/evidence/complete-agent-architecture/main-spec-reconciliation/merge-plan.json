@@ -1,0 +1,314 @@
+[
+  {
+    "capability": "action-execution",
+    "delta": "openspec/changes/complete-agent-architecture/specs/action-execution/spec.md",
+    "main": "openspec/specs/action-execution/spec.md",
+    "existed": true,
+    "beforeSha256": "f6218aeb8a31ee0b8cf474b81ac0e603f339a3d8188b5e9cde37c4a042ef34b5",
+    "deltaSha256": "d1fc790e8c77e6620230953851bfe7bec123951d17cc3e6240faf1a037b4325a",
+    "proposedSha256": "3b4375a930792b83e07da9690f7706b9f1a3d2e9080d3c9ce2d28daf0f32b0b0",
+    "changes": [
+      {
+        "operation": "modified",
+        "requirement": "Verificação pós-ação baseada em mutação do DOM"
+      },
+      {
+        "operation": "added",
+        "requirement": "Ferramentas nativas com autorização de tarefa"
+      },
+      {
+        "operation": "added",
+        "requirement": "Ação compatível com o alvo atual"
+      }
+    ],
+    "idempotent": true
+  },
+  {
+    "capability": "agent-effect-verification",
+    "delta": "openspec/changes/complete-agent-architecture/specs/agent-effect-verification/spec.md",
+    "main": "openspec/specs/agent-effect-verification/spec.md",
+    "existed": false,
+    "beforeSha256": null,
+    "deltaSha256": "e84ba81913e06c625301449d6d2ebd64ea27b3023c91a8128df1cc6bd1954a45",
+    "proposedSha256": "22cedcf92bc5953f170049fad2ce6953a3f116eb4c2e1b90edccc0ba89c97977",
+    "changes": [
+      {
+        "operation": "added",
+        "requirement": "Expectativa observável por ação"
+      },
+      {
+        "operation": "added",
+        "requirement": "Avaliação independente de efeito e impacto"
+      },
+      {
+        "operation": "added",
+        "requirement": "Verificação independente de navegação"
+      },
+      {
+        "operation": "added",
+        "requirement": "Triagem estruturada e interpretação visual"
+      },
+      {
+        "operation": "added",
+        "requirement": "Validade temporal e proveniência da avaliação"
+      },
+      {
+        "operation": "added",
+        "requirement": "Aprendizado condicionado a evidência"
+      }
+    ],
+    "idempotent": true
+  },
+  {
+    "capability": "agent-loop-runtime",
+    "delta": "openspec/changes/complete-agent-architecture/specs/agent-loop-runtime/spec.md",
+    "main": "openspec/specs/agent-loop-runtime/spec.md",
+    "existed": true,
+    "beforeSha256": "9e20b1f53c7b720d25d0917f4e49a4d0773db9824b364d437041d008248dd7b0",
+    "deltaSha256": "07ec1e5ac988dfdab3fa706085c57c893dd4b4c9ca18d781e1232772b8c712d3",
+    "proposedSha256": "f85bfac08a2f157de21f020d371adf6ffd5a1b8b1fed889b210c7877bb83bb85",
+    "changes": [
+      {
+        "operation": "modified",
+        "requirement": "Ciclo de decisão e observação"
+      },
+      {
+        "operation": "modified",
+        "requirement": "Resultado estruturado de ferramenta"
+      },
+      {
+        "operation": "modified",
+        "requirement": "Limites e abortamento seguro"
+      },
+      {
+        "operation": "added",
+        "requirement": "Recuperação por estratégias verificadas"
+      },
+      {
+        "operation": "added",
+        "requirement": "Elegibilidade central de assistência"
+      },
+      {
+        "operation": "added",
+        "requirement": "Intervenção humana e retomada automática"
+      },
+      {
+        "operation": "added",
+        "requirement": "Conclusão compatível com a entrega solicitada"
+      },
+      {
+        "operation": "added",
+        "requirement": "Diagnóstico verificável das transições"
+      },
+      {
+        "operation": "added",
+        "requirement": "Reconciliação proativa da entrega"
+      },
+      {
+        "operation": "added",
+        "requirement": "Repetição sem progresso exige diagnóstico"
+      },
+      {
+        "operation": "added",
+        "requirement": "Checkpoint durável de tarefa"
+      },
+      {
+        "operation": "added",
+        "requirement": "Estados de tarefa apresentados com precisão"
+      },
+      {
+        "operation": "added",
+        "requirement": "Entrada única de automação de produção"
+      },
+      {
+        "operation": "added",
+        "requirement": "Capacidades de memória declaradas com precisão"
+      }
+    ],
+    "idempotent": true
+  },
+  {
+    "capability": "agent-permissions",
+    "delta": "openspec/changes/complete-agent-architecture/specs/agent-permissions/spec.md",
+    "main": "openspec/specs/agent-permissions/spec.md",
+    "existed": true,
+    "beforeSha256": "d4a52f2d27b4efcc7cb6b82b2fe6f6b9a0aec760679e6498da879ba8c3052ca0",
+    "deltaSha256": "f473cad94dd3ab70730d0a5fc96ce3c14c2664be325082387c889efb75afdfd7",
+    "proposedSha256": "5da30ee244d94d93aa7e28f9d8dcfdd815db0abd87585f98e76a0713f25985f5",
+    "changes": [
+      {
+        "operation": "modified",
+        "requirement": "Classificação de comandos"
+      },
+      {
+        "operation": "modified",
+        "requirement": "Política de autorização"
+      },
+      {
+        "operation": "modified",
+        "requirement": "Decisão do usuário e expiração"
+      },
+      {
+        "operation": "added",
+        "requirement": "Risco pelo efeito e contexto"
+      }
+    ],
+    "idempotent": true
+  },
+  {
+    "capability": "browser-security-hardening",
+    "delta": "openspec/changes/complete-agent-architecture/specs/browser-security-hardening/spec.md",
+    "main": "openspec/specs/browser-security-hardening/spec.md",
+    "existed": true,
+    "beforeSha256": "deaacb5e170bf43d72fad5f2ebb206622f63702affe0a953f7820a9c66402025",
+    "deltaSha256": "8a4528a612ce071e7b0b26748eaf451575e4a6b28ee3dcc2d69861dd9dd1f145",
+    "proposedSha256": "31333ecf3999f4f81ddb55ba71446d6bd7e7c221dddd20cc05c5feb6cad65ea8",
+    "changes": [
+      {
+        "operation": "added",
+        "requirement": "Consentimento de saída de screenshots no caminho ativo"
+      },
+      {
+        "operation": "added",
+        "requirement": "Conteúdo observado não concede autoridade"
+      },
+      {
+        "operation": "added",
+        "requirement": "Segredos fora do contexto de raciocínio"
+      }
+    ],
+    "idempotent": true
+  },
+  {
+    "capability": "model-backends",
+    "delta": "openspec/changes/complete-agent-architecture/specs/model-backends/spec.md",
+    "main": "openspec/specs/model-backends/spec.md",
+    "existed": true,
+    "beforeSha256": "da69714dc77e412be4a719175354335ad21ec9fb937323e09c8887751d1e9948",
+    "deltaSha256": "7898a9f578184d4baf2286443c93476e8e8c9486c64186f4ed0d9492a8fe8e6a",
+    "proposedSha256": "7795400c701edd254a34bfaed38eb2ed5f224b9e20c0a3079d2da92fa86e851f",
+    "changes": [
+      {
+        "operation": "modified",
+        "requirement": "Contrato ModelClient uniforme"
+      },
+      {
+        "operation": "modified",
+        "requirement": "Backend Embedded funcional ou removido"
+      },
+      {
+        "operation": "modified",
+        "requirement": "Tipagem forte no pipeline de chat"
+      },
+      {
+        "operation": "added",
+        "requirement": "Capacidade efetiva e verificação multimodal"
+      },
+      {
+        "operation": "added",
+        "requirement": "Serviço Laya instalado permanente e consultivo por evidência"
+      },
+      {
+        "operation": "added",
+        "requirement": "Falhas e recursos limitados por chamada"
+      }
+    ],
+    "idempotent": true
+  },
+  {
+    "capability": "page-understanding",
+    "delta": "openspec/changes/complete-agent-architecture/specs/page-understanding/spec.md",
+    "main": "openspec/specs/page-understanding/spec.md",
+    "existed": true,
+    "beforeSha256": "ff60ad37e465c4614362b97bdf705673199df6e844c57aca4063fde60bc79e25",
+    "deltaSha256": "2ebb0bf07a2423c164a4e2a2b683715ba14a4326821148ccdcae30464b9c7c70",
+    "proposedSha256": "466fb6262f9c44f09e267b3bdce0ba446563490d590e2947ba4fa9e4ca1e72b6",
+    "changes": [
+      {
+        "operation": "modified",
+        "requirement": "Fusão de evidências visuais e semânticas"
+      },
+      {
+        "operation": "added",
+        "requirement": "Observação DOM-first integrada"
+      },
+      {
+        "operation": "added",
+        "requirement": "Contexto relevante e parcialidade explícita"
+      },
+      {
+        "operation": "removed",
+        "requirement": "Entendimento visual como primeira evidência"
+      }
+    ],
+    "idempotent": true
+  },
+  {
+    "capability": "rust-agent-sidecar-runtime",
+    "delta": "openspec/changes/complete-agent-architecture/specs/rust-agent-sidecar-runtime/spec.md",
+    "main": "openspec/specs/rust-agent-sidecar-runtime/spec.md",
+    "existed": false,
+    "beforeSha256": null,
+    "deltaSha256": "44498e67d08ba7ec38e2a9b36f726e8fa1ab2bcd03fc2a9accfab86ae91c8464",
+    "proposedSha256": "8df901708718fd638594bf8bbde5fc1db629920ac292523ce31693b902c80574",
+    "changes": [
+      {
+        "operation": "added",
+        "requirement": "Serviço independente e não bloqueante"
+      },
+      {
+        "operation": "added",
+        "requirement": "Protocolo privado e correlacionado"
+      },
+      {
+        "operation": "added",
+        "requirement": "Persistência operacional recuperável"
+      },
+      {
+        "operation": "added",
+        "requirement": "Distribuição nativa comprovada por alvo"
+      },
+      {
+        "operation": "added",
+        "requirement": "Orçamento de recursos medido"
+      }
+    ],
+    "idempotent": true
+  },
+  {
+    "capability": "test-coverage",
+    "delta": "openspec/changes/complete-agent-architecture/specs/test-coverage/spec.md",
+    "main": "openspec/specs/test-coverage/spec.md",
+    "existed": true,
+    "beforeSha256": "2af012501b7eac8067fdd9639fda8c2d48466aff68623f70c402d1b7c09d6e2d",
+    "deltaSha256": "c7baed2ae27a96917f004e4caac1525bcdc16a85ff7e3f8dfedfb4cf1dc2ff69",
+    "proposedSha256": "db0f4742fbeae616af3b308d17cb4e5490cbaa6d81ecb1bbe9ae9946d93968cb",
+    "changes": [
+      {
+        "operation": "modified",
+        "requirement": "Testes para camadas centrais"
+      },
+      {
+        "operation": "added",
+        "requirement": "Evidência sintética identificada"
+      },
+      {
+        "operation": "added",
+        "requirement": "Cobertura preservada na consolidação"
+      },
+      {
+        "operation": "added",
+        "requirement": "Aceitação agêntica com ground truth"
+      },
+      {
+        "operation": "added",
+        "requirement": "Segurança e recuperação avaliadas por fronteira"
+      },
+      {
+        "operation": "added",
+        "requirement": "Evidência de candidato e distribuição"
+      }
+    ],
+    "idempotent": true
+  }
+]

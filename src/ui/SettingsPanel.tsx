@@ -1,8 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { BookmarkManager } from './BookmarkManager';
 import type { Locale } from './i18n';
 import type { ProfileMetadata } from '../profiles/schemas';
-import { loadEmbeddedModelStatus } from './embedded_model_status';
 
 export interface AgentModelConfig {
   controller: string;
@@ -21,7 +20,7 @@ export interface LayaSettings {
   };
 }
 
-export type ModelProvider = 'ollama' | 'anthropic' | 'gemini' | 'embedded';
+export type ModelProvider = 'ollama' | 'anthropic' | 'gemini' | 'openai' | 'embedded';
 
 export interface SettingsState {
   provider: ModelProvider;
@@ -33,6 +32,7 @@ export interface SettingsState {
   apiKey?: string;
   anthropicApiKey?: string;
   geminiApiKey?: string;
+  openaiApiKey?: string;
   aiControlConsentAt?: string;
   useEmbeddedModels?: boolean;
   allowRemoteScreenshotAnalysis?: boolean;
@@ -41,6 +41,8 @@ export interface SettingsState {
 
 export interface SettingsPanelProps {
   settings: SettingsState;
+  settingsReady: boolean;
+  settingsError?: string | null;
   onSettingsChange: (settings: SettingsState) => void;
   onToggleAiControl: (enabled: boolean) => void;
   onToggleSimulateHuman: (enabled: boolean) => void;
@@ -49,6 +51,8 @@ export interface SettingsPanelProps {
 
 export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   settings,
+  settingsReady,
+  settingsError,
   onSettingsChange,
   onToggleAiControl,
   onToggleSimulateHuman,
@@ -145,219 +149,34 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const [isLoadingModels, setIsLoadingModels] = useState<boolean>(false);
   const [modelFetchError, setModelFetchError] = useState<string | null>(null);
   const [customModelMode, setCustomModelMode] = useState<Record<string, boolean>>({});
+  const modelRequestGeneration = useRef(0);
 
   const fetchAvailableModels = useCallback(async () => {
     const api = (window as any).electronBrowser;
     if (!api?.listProviderModels) return;
+    const generation = ++modelRequestGeneration.current;
+    setDetectedModels([]);
     setIsLoadingModels(true);
     setModelFetchError(null);
     try {
       const res = await api.listProviderModels(settings.provider);
+      if (generation !== modelRequestGeneration.current) return;
       if (res?.success && Array.isArray(res.models)) {
         setDetectedModels(res.models);
       } else if (res?.error) {
         setModelFetchError(res.error);
       }
     } catch (err: any) {
-      setModelFetchError(err?.message || 'Falha ao buscar modelos');
+      if (generation === modelRequestGeneration.current) setModelFetchError(err?.message || 'Falha ao buscar modelos');
     } finally {
-      setIsLoadingModels(false);
+      if (generation === modelRequestGeneration.current) setIsLoadingModels(false);
     }
   }, [settings.provider]);
 
   useEffect(() => {
+    if (!settingsReady) return;
     fetchAvailableModels();
-  }, [fetchAvailableModels]);
-
-  const [visualModelStatus, setVisualModelStatus] = useState<'ready' | 'missing' | 'partial' | 'downloading' | 'verifying' | 'error' | 'loading'>('loading');
-  const [visualDownloadProgress, setVisualDownloadProgress] = useState<number | null>(null);
-  const [isDownloadingVisual, setIsDownloadingVisual] = useState<boolean>(false);
-
-  const [reasoningModelStatus, setReasoningModelStatus] = useState<'ready' | 'missing' | 'partial' | 'downloading' | 'verifying' | 'error' | 'loading'>('loading');
-  const [reasoningDownloadProgress, setReasoningDownloadProgress] = useState<number | null>(null);
-  const [isDownloadingReasoning, setIsDownloadingReasoning] = useState<boolean>(false);
-  const [sidecarUnavailable, setSidecarUnavailable] = useState(false);
-
-  // Load visual & reasoning model status and progress listener
-  useEffect(() => {
-    const api = (window as any).electronBrowser;
-    let disposed = false;
-    const checkingModels = new Set<string>();
-    const applyModelStatus = (
-      modelId: 'showui-2b' | 'qwen2.5-0.5b',
-      result: any,
-    ) => {
-      if (disposed) return;
-      const setStatus = modelId === 'showui-2b' ? setVisualModelStatus : setReasoningModelStatus;
-      const setProgress = modelId === 'showui-2b' ? setVisualDownloadProgress : setReasoningDownloadProgress;
-      const setDownloading = modelId === 'showui-2b' ? setIsDownloadingVisual : setIsDownloadingReasoning;
-      if (result?.status) setStatus(result.status === 'installed' ? 'ready' : result.status);
-      setDownloading(result?.status === 'downloading');
-      if (result?.progress) {
-        const pct = result.progress.percentage ?? result.progress.percent;
-        if (pct !== undefined) setProgress(Math.round(pct));
-      }
-    };
-    const refreshModelStatus = (modelId: 'showui-2b' | 'qwen2.5-0.5b') => {
-      if (disposed || checkingModels.has(modelId)) return;
-      checkingModels.add(modelId);
-      void loadEmbeddedModelStatus(api, modelId, { shouldContinue: () => !disposed })
-        .then(result => applyModelStatus(modelId, result))
-        .catch(() => applyModelStatus(modelId, { status: 'error' }))
-        .finally(() => checkingModels.delete(modelId));
-    };
-    const updateSidecarAvailability = (status: any) => {
-      if (disposed) return;
-      const unavailable = !status || ['error', 'stopped', 'stopping'].includes(status.state);
-      setSidecarUnavailable(unavailable);
-      if (unavailable) {
-        setVisualModelStatus('error');
-        setReasoningModelStatus('error');
-        setIsDownloadingVisual(false);
-        setIsDownloadingReasoning(false);
-      } else if (status.state === 'ready') {
-        refreshModelStatus('showui-2b');
-        refreshModelStatus('qwen2.5-0.5b');
-      } else {
-        setVisualModelStatus('loading');
-        setReasoningModelStatus('loading');
-        setIsDownloadingVisual(false);
-        setIsDownloadingReasoning(false);
-      }
-    };
-    if (!api?.getRustSidecarStatus || !api?.getEmbeddedModelStatus) {
-      updateSidecarAvailability(null);
-      return;
-    }
-
-    const unsubscribeSidecar = api.onRustSidecarStatus?.(updateSidecarAvailability);
-    api.getRustSidecarStatus().then(updateSidecarAvailability).catch(() => updateSidecarAvailability(null));
-    refreshModelStatus('showui-2b');
-    refreshModelStatus('qwen2.5-0.5b');
-
-    const unsub = api.onEmbeddedModelProgress?.((data: any) => {
-      const pct = data?.percentage ?? data?.percent;
-      const modelId = data?.modelId || 'showui-2b';
-      if (modelId === 'qwen2.5-0.5b') {
-        if (pct !== undefined) {
-          setReasoningDownloadProgress(Math.round(pct));
-          if (data.status === 'downloading' || pct < 100) {
-            setReasoningModelStatus('downloading');
-            setIsDownloadingReasoning(true);
-          }
-          if (data.status === 'error') {
-            setReasoningModelStatus('error');
-            setIsDownloadingReasoning(false);
-          }
-        }
-      } else {
-        if (pct !== undefined) {
-          setVisualDownloadProgress(Math.round(pct));
-          if (data.status === 'downloading' || pct < 100) {
-            setVisualModelStatus('downloading');
-            setIsDownloadingVisual(true);
-          }
-          if (data.status === 'error') {
-            setVisualModelStatus('error');
-            setIsDownloadingVisual(false);
-          }
-        }
-      }
-    });
-    return () => {
-      disposed = true;
-      unsub?.();
-      unsubscribeSidecar?.();
-    };
-  }, []);
-
-  const handleDownloadVisualModel = async () => {
-    const api = (window as any).electronBrowser;
-    if (!api?.downloadEmbeddedModel || isDownloadingVisual) return;
-    setIsDownloadingVisual(true);
-    setVisualModelStatus('downloading');
-    setVisualDownloadProgress(0);
-    try {
-      const res = await api.downloadEmbeddedModel('showui-2b');
-      if (res?.success) {
-        const status = await api.getEmbeddedModelStatus('showui-2b');
-        setVisualModelStatus(status?.status === 'installed' ? 'ready' : status?.status ?? 'error');
-      } else {
-        setVisualModelStatus(res?.status === 'partial' ? 'partial' : 'error');
-      }
-    } catch {
-      setVisualModelStatus('error');
-    } finally {
-      setIsDownloadingVisual(false);
-    }
-  };
-
-  const handleDownloadReasoningModel = async () => {
-    const api = (window as any).electronBrowser;
-    if (!api?.downloadEmbeddedModel || isDownloadingReasoning) return;
-    setIsDownloadingReasoning(true);
-    setReasoningModelStatus('downloading');
-    setReasoningDownloadProgress(0);
-    try {
-      const res = await api.downloadEmbeddedModel('qwen2.5-0.5b');
-      if (res?.success) {
-        const status = await api.getEmbeddedModelStatus('qwen2.5-0.5b');
-        setReasoningModelStatus(status?.status === 'installed' ? 'ready' : status?.status ?? 'error');
-      } else {
-        setReasoningModelStatus(res?.status === 'partial' ? 'partial' : 'error');
-      }
-    } catch {
-      setReasoningModelStatus('error');
-    } finally {
-      setIsDownloadingReasoning(false);
-    }
-  };
-
-  const handleCancelModelDownload = async (modelId: 'showui-2b' | 'qwen2.5-0.5b') => {
-    const api = (window as any).electronBrowser;
-    if (!api?.cancelEmbeddedModelDownload) return;
-    try {
-      const res = await api.cancelEmbeddedModelDownload(modelId);
-      const status = res?.status === 'partial' ? 'partial'
-        : res?.status === 'installed' ? 'ready'
-          : res?.status === 'downloading' ? 'downloading' : 'missing';
-      if (modelId === 'showui-2b') {
-        setVisualModelStatus(status);
-        setIsDownloadingVisual(status === 'downloading');
-      } else {
-        setReasoningModelStatus(status);
-        setIsDownloadingReasoning(status === 'downloading');
-      }
-    } catch {
-      // The download request will surface any cancellation failure in its result.
-    }
-  };
-
-  const handleCheckVisualStatus = async () => {
-    const api = (window as any).electronBrowser;
-    if (!api?.getEmbeddedModelStatus) return;
-    try {
-      const res = await api.getEmbeddedModelStatus('showui-2b');
-      if (res?.status) {
-        setVisualModelStatus(res.status === 'installed' ? 'ready' : res.status);
-      }
-    } catch {
-      setVisualModelStatus('missing');
-    }
-  };
-
-  const handleCheckReasoningStatus = async () => {
-    const api = (window as any).electronBrowser;
-    if (!api?.getEmbeddedModelStatus) return;
-    try {
-      const res = await api.getEmbeddedModelStatus('qwen2.5-0.5b');
-      if (res?.status) {
-        setReasoningModelStatus(res.status === 'installed' ? 'ready' : res.status);
-      }
-    } catch {
-      setReasoningModelStatus('missing');
-    }
-  };
+  }, [fetchAvailableModels, settingsReady]);
 
   const handleImport = async () => {
     if (!selectedBrowser || importing) return;
@@ -390,6 +209,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       {/* ========================================================= */}
       {activeTab === 'tab-ai-models' && (
         <>
+          {settingsError && <p role="alert" style={{ color: 'var(--danger, #c0392b)' }}>{settingsError}</p>}
           <div className="settings-section-head">
             <h2>Agente Oyvyo & Modelos de IA</h2>
             <p>Configure provedores neurais, orquestração por papéis e limites do Decision Gate.</p>
@@ -422,18 +242,19 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               </button>
               <button
                 type="button"
+                className={`segmented-btn ${settings.provider === 'openai' ? 'active' : ''}`}
+                onClick={() => handleProviderChange('openai')}
+              >OpenAI</button>
+              <button
+                type="button"
                 className={`segmented-btn ${settings.provider === 'gemini' ? 'active' : ''}`}
                 onClick={() => handleProviderChange('gemini')}
               >
                 Google Gemini
               </button>
-              <button
-                type="button"
-                className={`segmented-btn ${settings.provider === 'embedded' ? 'active' : ''}`}
-                onClick={() => handleProviderChange('embedded')}
-              >
-                Embarcado (ONNX)
-              </button>
+              {settings.provider === 'embedded' && (
+                <p role="status">Os modelos embarcados estão desativados. Selecione um provedor acima.</p>
+              )}
             </div>
 
             {settings.provider === 'ollama' && (
@@ -474,6 +295,16 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   onChange={(e) => onSettingsChange({ ...settings, anthropicApiKey: e.target.value.trim() || undefined })}
                   placeholder="sk-ant-..."
                 />
+              </div>
+            )}
+
+            {settings.provider === 'openai' && (
+              <div className="form-group">
+                <label className="form-label" htmlFor="openai-api-key">Chave de API OpenAI</label>
+                <input id="openai-api-key" type="password" className="form-input" autoComplete="off"
+                  value={settings.openaiApiKey ?? ''}
+                  onChange={(e) => { setModelFetchError(null); onSettingsChange({ ...settings, openaiApiKey: e.target.value.trim() || undefined }); }}
+                  placeholder="sk-..." />
               </div>
             )}
 
@@ -600,137 +431,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   </div>
                 );
               })}
-            </div>
-          </div>
-
-          {/* Gestão do Modelo Visual & Percepção Multimodal */}
-          <div className="settings-card">
-            <div className="settings-card-title">
-              <span>Percepção Visual & OCR (Scout Multimodal)</span>
-              <span className={`status-badge ${visualModelStatus === 'ready' ? 'online' : visualModelStatus === 'downloading' || visualModelStatus === 'verifying' ? 'info' : visualModelStatus === 'partial' ? 'warning' : 'warning'}`}>
-                {sidecarUnavailable
-                  ? 'Runtime indisponível'
-                  : visualModelStatus === 'error'
-                    ? 'Falha ao verificar'
-                  : visualModelStatus === 'ready'
-                  ? 'Pronto'
-                  : visualModelStatus === 'downloading'
-                    ? `Baixando (${visualDownloadProgress || 0}%)`
-                    : visualModelStatus === 'verifying'
-                      ? 'Validando integridade...'
-                    : visualModelStatus === 'partial'
-                      ? 'Download Incompleto'
-                      : visualModelStatus === 'loading'
-                        ? 'Verificando...'
-                        : 'Não Instalado'}
-              </span>
-            </div>
-            <p className="settings-card-desc">
-              Melhora a percepção visual de sites complexos, imagens e elementos não textuais. Requer cerca de 2,28 GiB para ShowUI-2B e seu projetor visual.
-            </p>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: 'rgba(255, 255, 255, 0.7)', borderRadius: 10, border: '1px solid var(--border)' }}>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={handleDownloadVisualModel}
-                    disabled={isDownloadingVisual || sidecarUnavailable || visualModelStatus === 'loading' || visualModelStatus === 'verifying'}
-                  >
-                    {visualModelStatus === 'loading' ? 'Verificando runtime...' : visualModelStatus === 'verifying' ? 'Validando integridade...' : visualModelStatus === 'ready' ? 'Reinstalar Modelo' : visualModelStatus === 'partial' ? 'Completar Download' : isDownloadingVisual ? 'Baixando...' : 'Baixar Modelo Visual'}
-                  </button>
-                  {isDownloadingVisual && <button type="button" className="btn btn-secondary" onClick={() => void handleCancelModelDownload('showui-2b')}>Cancelar</button>}
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={handleCheckVisualStatus}
-                    title="Verificar arquivos no disco"
-                  >
-                    Verificar
-                  </button>
-                </div>
-              </div>
-
-              {visualModelStatus === 'downloading' && visualDownloadProgress !== null && (
-                <div style={{ width: '100%', background: 'rgba(0,0,0,0.06)', borderRadius: 8, overflow: 'hidden', height: 8 }}>
-                  <div
-                    style={{
-                      width: `${visualDownloadProgress}%`,
-                      height: '100%',
-                      background: 'var(--accent)',
-                      transition: 'width 0.3s ease',
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Gestão do Modelo de Raciocínio Local (Qwen2.5 0.5B) */}
-          <div className="settings-card">
-            <div className="settings-card-title">
-              <span>Raciocínio Local & Decisão Rápida (Fast Decision)</span>
-              <span className={`status-badge ${reasoningModelStatus === 'ready' ? 'online' : reasoningModelStatus === 'downloading' || reasoningModelStatus === 'verifying' ? 'info' : reasoningModelStatus === 'partial' ? 'warning' : 'warning'}`}>
-                {sidecarUnavailable
-                  ? 'Runtime indisponível'
-                  : reasoningModelStatus === 'error'
-                    ? 'Falha ao verificar'
-                  : reasoningModelStatus === 'ready'
-                  ? 'Pronto'
-                  : reasoningModelStatus === 'downloading'
-                    ? `Baixando (${reasoningDownloadProgress || 0}%)`
-                    : reasoningModelStatus === 'verifying'
-                      ? 'Validando integridade...'
-                    : reasoningModelStatus === 'partial'
-                      ? 'Download Incompleto'
-                      : reasoningModelStatus === 'loading'
-                        ? 'Verificando...'
-                        : 'Não Instalado'}
-              </span>
-            </div>
-            <p className="settings-card-desc">
-              Modelo ultraleve e veloz para decomposição ágil de passos, validação de inputs e raciocínio de reflexão local sem latência de nuvem.
-            </p>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: 'rgba(255, 255, 255, 0.7)', borderRadius: 10, border: '1px solid var(--border)' }}>
-                <div>
-                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>Tamanho: ~469 MiB • Raciocínio local embarcado de alta velocidade</div>
-                </div>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={handleDownloadReasoningModel}
-                    disabled={isDownloadingReasoning || sidecarUnavailable || reasoningModelStatus === 'loading' || reasoningModelStatus === 'verifying'}
-                  >
-                    {reasoningModelStatus === 'loading' ? 'Verificando runtime...' : reasoningModelStatus === 'verifying' ? 'Validando integridade...' : reasoningModelStatus === 'ready' ? 'Reinstalar Modelo' : reasoningModelStatus === 'partial' ? 'Completar Download' : isDownloadingReasoning ? 'Baixando...' : 'Baixar Modelo de Raciocínio'}
-                  </button>
-                  {isDownloadingReasoning && <button type="button" className="btn btn-secondary" onClick={() => void handleCancelModelDownload('qwen2.5-0.5b')}>Cancelar</button>}
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={handleCheckReasoningStatus}
-                    title="Verificar arquivos no disco"
-                  >
-                    Verificar
-                  </button>
-                </div>
-              </div>
-
-              {reasoningModelStatus === 'downloading' && reasoningDownloadProgress !== null && (
-                <div style={{ width: '100%', background: 'rgba(0,0,0,0.06)', borderRadius: 8, overflow: 'hidden', height: 8 }}>
-                  <div
-                    style={{
-                      width: `${reasoningDownloadProgress}%`,
-                      height: '100%',
-                      background: 'var(--accent)',
-                      transition: 'width 0.3s ease',
-                    }}
-                  />
-                </div>
-              )}
             </div>
           </div>
 

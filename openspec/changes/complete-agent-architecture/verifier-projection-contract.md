@@ -1,0 +1,19 @@
+# Seleção contextual e cobertura do resumo de verificação — 3.2 parcial
+
+## Comportamento
+
+compactEffectPage cortava silenciosamente o prefixo de2400 unidades UTF-16 e mantinha content com a contagem maior do pacote original. A projeção agora aplica selectPageContent ao texto já sanitizado e limitado da observação, com orçamento2400 bytes UTF-8 e query de expectativa/objetivo para efeito, quote/objetivo para conclusão e objetivo para impacto de recuperação. Não captura mais conteúdo, não executa scroll e não interpreta a query como código ou seletor. A seleção lexical é limitada e não garante tradução semântica ou achar toda informação.
+
+summaryCoverage descreve explicitamente esta camada model_context_projection: unidades recebidas/selecionadas, orçamento UTF-8, parcialidade, modo de seleção e hash de query, campos recebidos/incluídos/omitidos, corte de nome/valor por campo e redação conhecida, além de corte de URL/título. content mantém os metadados originais sem reescrever source/observed/selected da captura. O avaliador recebe instrução de distinguir as camadas e não tratar omissão como ausência. Contagens referem-se ao texto e campos já recebidos por esta projeção, não a todo DOM.
+
+Campos continuam no máximo12; nomes128, valores80, URL500 e título240 bytes UTF-8, com bordas Unicode preservadas e corte declarado. Campos reconhecidos como sensíveis permanecem redigidos, e marcador de redação preexistente é declarado conservadoramente sem expor comprimento privado. Essa metadata não é nova classificação universal de dados sensíveis. A captura original/fields_limit e o resumo podem declarar omissões distintas e cumulativas.
+
+A triagem usa a mesma query de seus pedidos independentes e mede cortes em bytes UTF-8. O host passa a exigir que uma quote de page_text exista contiguamente tanto na observação atual quanto no texto fornecido no resumo. Não se aceita quote escondida fora da projeção, inventada a partir da query ou criada apenas pela união de trechos selecionados. A query da conclusão é fixada antes da avaliação; não é recalculada a partir da quote inventada pelo avaliador. O suporte negociado de citação estrutural, seu recibo e guardas de época/escopo permanecem separados e inalterados.
+
+## Verificação e limites
+
+Cinco testes de projeção cobrem fato tardio, conteúdo/proveniência original preservados, orçamento/cobertura próprios, quote oculta/inventada, campos omitidos e redação, nome/valor/URL/título multibyte, triagem em bytes e query sem resultado sem inferir ausência. Um teste do runtime exige que o fato tardio chegue na projeção real do pedido e conclui com quote verificada, sem executar comando. O smoke de leitura/citação também verifica a camada summaryCoverage recebida pelos avaliadores, preservação da contagem maior do pacote, orçamento e omissão explícita. Conferir relatórios fonte/compilado do candidato; planejador/avaliadores são fixtures, sem atestar qualidade semântica ou UI/main completa.
+
+A mudança fornece evidência contextual e limita a validação textual ao que foi apresentado. Não demonstra correção semântica da resposta livre, interpretação universal de ausência, suporte ilimitado de tokens/modelo, nem completude de fonte acima dos limites, virtualizada ou inacessível. Esses estados continuam declarados e sujeitos a investigação/incerteza. A auditoria integral de3.2 e as obrigações5/7/9/distribuição permanecem próprias; nenhum checkbox ou origem é promovido por esta nota.
+
+22/55 concluídas,33 abertas;124 cenários/63 origens;12 implementadas/38 parciais/13 sem prova;aceite not-attested. Planejamento já aplicado por aprovação explícita no incremento anterior; modelos/flags/gates preservados. Sem download, conta externa, commit ou publicação. Evidências em docs/evidence/complete-agent-architecture/verifier-projection/validation.json.

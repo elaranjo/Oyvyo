@@ -1,0 +1,29 @@
+from pathlib import Path
+import json,hashlib,datetime,difflib
+r=Path(__file__).resolve().parent.relative_to(Path.cwd());c=Path('openspec/changes/complete-agent-architecture');sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest();read=lambda p:json.loads(Path(p).read_text());f=read(r/'frozen-before.json');previous=read(f['previousValidation']);assert sha(f['previousValidation'])==f['previousValidationSha256']
+for p,h in previous['evidenceSha256'].items():assert sha(p)==h,p
+compiled=read(r/'current-candidate.json')['compiledSha256'];assert len(compiled)==91
+for p,h in compiled.items():assert sha(p)==h,p
+old=f['compiledSha256'];changed=[p for p,h in old.items()if compiled[p]!=h];assert changed==read(r/'compiled-delta.json')['changedPreviouslyBound'];assert sum(compiled[p]==h for p,h in old.items())==85
+for p,h in old.items():assert sha(r/'before'/p)==h,p
+receipts=read(r/'native-receipts.json');assert len(receipts)==3
+for n,row in enumerate(receipts,1):
+ assert row['passed']and row['exitCode']==0 and row['temporaryRootRemovedAfterExit']and row['frozenInputsUnchanged']and row['noOpenHandlesAtRemoval']
+ v=read(r/f'native-{n}'/'frozen-before-run.json');assert all(v['frozenSha256'].get(p)==h for p,h in compiled.items());assert v['frozenSha256'][str((Path.cwd()/r/'probe_native.cjs').resolve())]==sha(r/'probe_native.cjs')
+assert '4783 passed (4783)'in(r/'ts-full.log').read_text()and '236 passed (236)'in(r/'ts-full.log').read_text()
+rust=(r/'rust-full-object-visitor.log').read_text();assert '500 passed; 0 failed; 9 ignored'in rust and '138 passed; 0 failed; 0 ignored'in rust
+assert 'error'not in(r/'typecheck-current.log').read_text().lower()
+assert '0 errors, 15 warnings'in(r/'lint-current.log').read_text()
+assert 'is valid'in(r/'openspec.log').read_text();assert not(r/'diff.log').read_text().strip();audit=read(c/'baseline-audit.json');assert len(audit['sourceSnapshot'])==980
+for p,h in audit['sourceSnapshot'].items():assert sha(p)==h,p
+# Preserve every original task line, including all 33 checked states.
+old_tasks=[line for line in(r/'before'/c/'tasks.md').read_text().splitlines()if line.startswith('- [')];new_tasks=[line for line in(c/'tasks.md').read_text().splitlines()if line.startswith('- [')];assert old_tasks==new_tasks and len(new_tasks)==55 and sum(line.startswith('- [x]')for line in new_tasks)==33
+patch=''
+for p in f['sourceSha256']:
+ before=r/'before'/p
+ if before.is_file():
+  try:patch+=''.join(difflib.unified_diff(before.read_text().splitlines(True),Path(p).read_text().splitlines(True),fromfile='before/'+p,tofile=p))
+  except UnicodeError:pass
+(r/'increment.diff').write_text(patch)
+v={'schemaVersion':1,'createdAt':datetime.datetime.now(datetime.timezone.utc).isoformat(),'scope':'Partial5.1 typed control observation collector/SDK/actor Host; no typed expectation planning/dispatch migration','previousValidation':f['previousValidation'],'previousValidationSha256':f['previousValidationSha256'],'previousEvidenceImmutable':True,'progress':{'completed':33,'total':55,'remaining':22},'completedThisIncrement':[],'sourceClassifications':audit['counts'],'scenarios':129,'originalCriteria':63,'acceptance':'not-attested','compiledSha256':compiled,'compiledDelta':read(r/'compiled-delta.json'),'releaseRebuilt':True,'sourceSha256':{**audit['sourceSnapshot'],str(c/'baseline-audit.json'):sha(c/'baseline-audit.json')},'modelDecision':previous['modelDecision'],'planningDecision':{**previous['planningDecision'],'typedControlObservationCapabilityAdvertised':True,'controlCollectorSdkActorHostIntegrated':True,'actorSdkRuntimeIntegrated':False,'capabilityAdvertised':False},'checks':{'typescript':{'passed':4783,'files':236,'newTests':37,'fresh':True},'rust':{'passed':638,'sidecar':500,'core':138,'ignored':9,'newTests':10,'fresh':True,'execution':'serial','parallelAttempt':'499 passed/1 fixture missing-file failure/9 ignored; preserved; root cause unproved'},'typecheck':'passed','lint':'passed with15warnings/0errors','audit':'passed','matrix':'passed','openSpecStrict':'passed','diff':'passed','nativeCollectorSdkSidecar':{'trials':3,'phasesEach':2,'allPassed':True,'actionsExecuted':0,'modelsCalled':0,'fixtureOnly':True},'chatEndToEndOrModelAcceptance':False},'limitations':['5.1 remains open: expectation planning/parser/dispatch/SDK/runtime, private registry and native-resource verification integration still pending; typed-effect capability not advertised. Read-only facts grant no execution targets.','CSS conditions are not occlusion/pixel proof. Native fixture is not chat/planner/model/installed-package acceptance. Three current processes use the final 91-subject candidate; all prior variants/failures retained and excluded.','Inventory extended89to91: previous agent_page_content.js compiled bytes were not captured. Source historical match is not retrospective binary proof.','cargo fmt --all incidentally reformatted33additionalexisting sources. Prior hashes known but before bytes not captured here; no exact restoration claimed. Current audit anchors/source hashes reconciled; no behavioral credit for formatting.','Parallel Rust run hit missing temporary file in runtime_bundle fixture; serial suite passed638/9ignored. Root cause unproved, not dismissed as resolved race. Prior Clippy lint failure not claimed fixed.','No clipboard writes, model/weights change/download, cloud/account/signing/install/publish/commit. Windows/Linux/authorized multimodal/distribution gates remain pending.']}
+v['evidenceSha256']={str(p):sha(p)for p in sorted(r.rglob('*'))if p.is_file()and p.name!='validation.json'};(r/'validation.json').write_text(json.dumps(v,ensure_ascii=False,indent=2)+'\n');print(json.dumps({'compiled':len(compiled),'sourceFiles':len(audit['sourceSnapshot']),'typescript':4783,'rust':638,'nativeTrials':3,'progress':v['progress'],'acceptance':v['acceptance']}))

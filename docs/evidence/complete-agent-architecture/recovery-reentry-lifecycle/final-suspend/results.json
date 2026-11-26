@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "scenario": "suspend",
+  "goalAssessments": 1,
+  "finalizations": 1,
+  "scriptSha256": "0d321a2cfe3ba954af4498392c154668ec9057c03ceaac3cfe9a64a9ee7eba9f",
+  "binarySha256": "08f06fa189e3a6131ffe91152d9b0166e7fc3bff5cd92e5d97307e8f21462350",
+  "sourceSha256": {
+    "src/main/chat.ts": "50ee17c08ea69d9af37eaeced332233b49704f550c9a9a8fe7d077100a117778",
+    "src/main/tabs.ts": "17461d3bb2af6cdfa7999cad33b5801aa6698fe1d70589cfc56487f5f5b16fa7",
+    "src/main/operational_recovery_ipc.ts": "b0b2beddac40ae8eee42f04b95484aa7e7d336502ef246b5fdddf1b7f7accc0d",
+    "src/main/operational_recovery_destination.ts": "c463ace320aa3067b7adf972acdf8ed70a79bdd35c9a864b10a694003f90b2e7",
+    "src/core/browser_task_runtime.ts": "9cebabba031439a2f359195bbe3a1c6797db1d96d7b08eec78c822b3110d7194",
+    "src/core/rust_sidecar_client.ts": "dbc222e68e6beb3a862863d0f8578a38f08ca85b2c8fe5e968cdcb26834ed5fa",
+    "src/security/agent_private_input.ts": "0757d7618360dec775a140cd41a0b9d191c6b5d94c234cac796a8fc12918a2fb",
+    "src/core/operational_recovery.ts": "736e1c6aa72a6c3d762cc0c14501dc6179d17162321364a84bbe97abf61e15cc",
+    "src/core/operational_recovery_assessment.ts": "a99e69220f1247f2de3a79d4ea0345e86a12e33cd3e523ad2127d64d8ddcea66",
+    "src/ui/ChatPanel.tsx": "a776210aaaaa1824772646817bc756b0a6725ad7e0de48431564506d7a03d208",
+    "src/ui/OperationalRecovery.tsx": "ea8f8fb84a3f23ba8270ccdbc8e47c162b44abd3b95659789f8b87828af34953",
+    "src/ui/TerminalResults.tsx": "4b4e0aca44aa97bd26bd45a0de891ebedad0d39e1fd4682c019b03c6acac0b95",
+    "src/ui/RecoveredMessageBody.tsx": "81f89930b43a1b47650f808e8bded4a6a5ef40a1417175dea60d11a0d39477d9",
+    "src/ui/i18n.tsx": "e8e8a3bfa12cb25d203758c401b172a853992a5aea74d3fba38ac4dfc0a694b5",
+    "src/preload_api.ts": "ec297dd1aa2ef006147b823b48777611ede5c1a4b4286ae569a8992b364cf5c8"
+  },
+  "compiledSha256": {
+    "dist/main/chat.js": "9a677058b5c4ba4ede435cc2c4c4fc7488418e6d885f887123567b1c0758e7d2",
+    "dist/main/tabs.js": "d568b0c26e669a29eaab342fc4f085268dbd615ad66f48c140bc8b3e8b2608d9",
+    "dist/main/operational_recovery_ipc.js": "1141239c2ed70b33c4897bf291b48f2f5e82b983cac4bf30f946005d0da63c41",
+    "dist/main/operational_recovery_destination.js": "9cfb3e43163c4e75932cab612acc22581dbade5927e9862115d8830ce21daf3a",
+    "dist/core/browser_task_runtime.js": "2ade527b2d9b155b2766a3ff7f97bd65a2d3a13d6ef695df4a7bbda2682b4d4f",
+    "dist/core/rust_sidecar_client.js": "6de57b432f8b20871d0373882d37991ecacb7b068d11ee3f7ed27a5f88421355",
+    "dist/security/agent_private_input.js": "44907b91655d573a8d8cfa123dc250b6b382e4ec86a5c9e84fabff47b93e26f1",
+    "dist/core/operational_recovery.js": "dab0e306fa677b09ce0e683d3a844426a4f05a43eeabf1358f78fd62b3a5a6e1",
+    "dist/core/operational_recovery_assessment.js": "aef6fd62f314f5ac189382c803a28d7d95873a9221ee9a8f16d08703f4678b35",
+    "dist/preload.js": "241fd96345ea31c03ed2e4be6aa09a16de8ebb253c9174f9859ca2ad1a86305d"
+  },
+  "actualPreloadIpcLeaseChatRuntimeRustDomSqlite": true,
+  "fixtureReadinessAssessorPlanningStop": true,
+  "actualInference": false,
+  "fullApp": false,
+  "sourceChatPanel": true,
+  "fixtureShellStateAdapter": true,
+  "acceptance": "not-attested",
+  "modelCalls": 1,
+  "plannerCalls": 1,
+  "dispatches": 0,
+  "fixtureBundleSha256": "518e02bb490ab02f6dc9b82360415febfd64aec2adafed24af658442d671d33e",
+  "reply": {
+    "success": true
+  },
+  "visibleSuspension": true,
+  "cancelWithoutAdmission": true,
+  "maskedFieldsCleared": true,
+  "interactionUnlocked": true,
+  "requestAcceptanceNotCompletion": true,
+  "runCalls": 1,
+  "events": [
+    "rust-task-start",
+    "agent-observation-window",
+    "verification-triage-fallback",
+    "agent-operational-checkpoint-committed",
+    "agent-operational-checkpoint-committed",
+    "agent-task-suspended",
+    "agent-task-suspended",
+    "chat"
+  ],
+  "assistant": [
+    {
+      "text": "A tarefa foi suspensa porque a análise necessária para continuar com segurança está indisponível ou inconclusiva. Isso não comprova dependência humana. O checkpoint permanece disponível nesta sessão; uma retomada explícita reavalia o mesmo objetivo com nova observação."
+    }
+  ],
+  "passed": true,
+  "proof": {
+    "nonzeroPlanningBudgetPreserved": true,
+    "checkpointMinimized": true,
+    "privateStoreCleared": true,
+    "sidecarRestartRequiresInput": true,
+    "noHistoricalReplay": true,
+    "requestNotTaskCompletion": true
+  }
+}

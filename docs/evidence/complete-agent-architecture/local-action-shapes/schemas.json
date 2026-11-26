@@ -1,0 +1,1450 @@
+{
+  "noTargets": {
+    "type": "object",
+    "anyOf": [
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "click"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/optional_target"
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "type",
+              "select"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/optional_target"
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "key",
+              "navigate",
+              "visual_ground"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/optional_target"
+          },
+          "x": {
+            "type": "null"
+          },
+          "y": {
+            "type": "null"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "key",
+              "navigate",
+              "visual_ground"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/optional_target"
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "scroll",
+              "back",
+              "wait"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/optional_target"
+          },
+          "x": {
+            "type": "null"
+          },
+          "y": {
+            "type": "null"
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "scroll",
+              "back",
+              "wait"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/optional_target"
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "finish"
+            ]
+          },
+          "target_id": {
+            "type": "null"
+          },
+          "x": {
+            "type": "null"
+          },
+          "y": {
+            "type": "null"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 3
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "request_help"
+            ]
+          },
+          "target_id": {
+            "type": "null"
+          },
+          "x": {
+            "type": "null"
+          },
+          "y": {
+            "type": "null"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 400
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 400
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      }
+    ],
+    "$defs": {
+      "optional_target": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "enum": [
+          null
+        ]
+      }
+    }
+  },
+  "target7": {
+    "type": "object",
+    "anyOf": [
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "click"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/current_target"
+          },
+          "x": {
+            "type": "null"
+          },
+          "y": {
+            "type": "null"
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "click"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/optional_target"
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "type",
+              "select"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/current_target"
+          },
+          "x": {
+            "type": "null"
+          },
+          "y": {
+            "type": "null"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "type",
+              "select"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/optional_target"
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "key",
+              "navigate",
+              "visual_ground"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/optional_target"
+          },
+          "x": {
+            "type": "null"
+          },
+          "y": {
+            "type": "null"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "key",
+              "navigate",
+              "visual_ground"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/optional_target"
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "scroll",
+              "back",
+              "wait"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/optional_target"
+          },
+          "x": {
+            "type": "null"
+          },
+          "y": {
+            "type": "null"
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "scroll",
+              "back",
+              "wait"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/optional_target"
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "finish"
+            ]
+          },
+          "target_id": {
+            "type": "null"
+          },
+          "x": {
+            "type": "null"
+          },
+          "y": {
+            "type": "null"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 3
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "request_help"
+            ]
+          },
+          "target_id": {
+            "type": "null"
+          },
+          "x": {
+            "type": "null"
+          },
+          "y": {
+            "type": "null"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 400
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 400
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      }
+    ],
+    "$defs": {
+      "optional_target": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "enum": [
+          null,
+          7
+        ]
+      },
+      "current_target": {
+        "type": "integer",
+        "enum": [
+          7
+        ]
+      }
+    }
+  },
+  "native": {
+    "type": "object",
+    "anyOf": [
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "click"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/current_target"
+          },
+          "x": {
+            "type": "null"
+          },
+          "y": {
+            "type": "null"
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "click"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/optional_target"
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "type",
+              "select"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/current_target"
+          },
+          "x": {
+            "type": "null"
+          },
+          "y": {
+            "type": "null"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "type",
+              "select"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/optional_target"
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "key",
+              "navigate",
+              "visual_ground"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/optional_target"
+          },
+          "x": {
+            "type": "null"
+          },
+          "y": {
+            "type": "null"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "key",
+              "navigate",
+              "visual_ground"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/optional_target"
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "scroll",
+              "back",
+              "wait"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/optional_target"
+          },
+          "x": {
+            "type": "null"
+          },
+          "y": {
+            "type": "null"
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "scroll",
+              "back",
+              "wait"
+            ]
+          },
+          "target_id": {
+            "$ref": "#/$defs/optional_target"
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "finish"
+            ]
+          },
+          "target_id": {
+            "type": "null"
+          },
+          "x": {
+            "type": "null"
+          },
+          "y": {
+            "type": "null"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 3
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "request_help"
+            ]
+          },
+          "target_id": {
+            "type": "null"
+          },
+          "x": {
+            "type": "null"
+          },
+          "y": {
+            "type": "null"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 400
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 400
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "native_tool"
+            ]
+          },
+          "target_id": {
+            "type": "null"
+          },
+          "x": {
+            "type": "null"
+          },
+          "y": {
+            "type": "null"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "thought": {
+            "type": "string",
+            "minLength": 1
+          },
+          "effect_dependency": {
+            "type": "string",
+            "enum": [
+              "independent",
+              "requires_previous_effect"
+            ]
+          }
+        },
+        "required": [
+          "action_type",
+          "target_id",
+          "x",
+          "y",
+          "value",
+          "thought",
+          "effect_dependency"
+        ],
+        "additionalProperties": false
+      }
+    ],
+    "$defs": {
+      "optional_target": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "enum": [
+          null,
+          7
+        ]
+      },
+      "current_target": {
+        "type": "integer",
+        "enum": [
+          7
+        ]
+      }
+    }
+  }
+}

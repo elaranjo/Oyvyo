@@ -1,0 +1,35 @@
+# Projeção nativa e reconstituição de AgentTask — 7.3–7.5 parciais
+
+## Representação e fronteira de autoridade
+
+`operational_task.rs` produz um envelope fechado `NativeCheckpoint` a partir do AgentTask Rust: objetivo/estratégia/revisão, orçamento acumulado de ações/planejamento, sequência, disposição/estágio, expectativa histórica, contadores, ledger completo limitado a32, até4096 entradas independentes do gate de repetição, sinais/observações recentes, reconciliação histórica da entrega e outcomes de experiências. O ledger compacto sozinho não preserva o gate; todas as entradas do gate são conservadas como hashes, sem contexto DOM/retry, testemunho visual, política ou capacidade antiga.
+
+O minimizador é uma dependência explícita do produtor, chamado para TODO texto livre preservado (objetivo, estratégia, expectativa, hipótese, estratégia de tentativa e requisito/observação seguintes). Ele deve ser fornecido pelo host com o registro privado vivo. O produtor valida tamanho, NUL e ausência de referência private-input, propaga perda de informação indispensável para a barreira do core e aborta sem registro parcial se o minimizador falhar. Não existe detector universal de segredos. O minimizador usado pelas provas é fixture de valores sintéticos; a ligação ao registro real de privacidade ainda é obrigatória.
+
+Alvos são retirados do ledger; comandos/valores pendentes, regras/aprovações, recibos de planejamento, página/imagem/URL, prova de retry e autoridade nativa/visual não entram no envelope. Perfil/aba/geração/fingerprint originais ficam como proveniência histórica, separados do destino escolhido para a recuperação. Ação pendente sem entrada correlacionada no ledger impede projeção. Contextos Idle/desconhecidos não são inventados como execução recuperável.
+
+O estágio distingue proposta, autorização, reserva nativa de despacho, operação reportada, efeito e entrega avaliados. A autorização de uma ação de página ainda não possui uma reserva durável de despacho na rota atual: a reconstrução trata Authorized conservadoramente como resultado potencialmente incerto, sem replay. Não usar a classificação do snapshot como substituta de persistência anterior ao efeito físico.
+
+`reconstruct` reconstitui uma estrutura AgentTask suspensa e devolve separadamente piso de geração, estágio anterior e expectativa histórica. Preserva orçamentos, ledger, sinalização, gate e diagnóstico; não registra automaticamente a tarefa no serviço nem reutiliza dados de execução. Observação, fila, ação/riscos/permissões, regras antigas, testemunhos humanos, autoridade nativa, disponibilidade de provider e correlações antigas são retirados. Resultado desconhecido mantém recuperação independente necessária. A disponibilidade/configuração e as políticas atuais devem ser conferidas novamente.
+
+A barreira existente do core exige decisão explícita e observação nova. A extensão de orçamento também é recusada enquanto essa barreira estiver fechada: `AgentService::resume_task` não consegue ampliar limites antes de falhar ao tentar Planejar. O teste de serviço em memória recusa permissão/resultado antigos, estratégia, planejamento e resume comum, preservando os contadores. Isso não é admissão segura completa no produto: o proprietário ainda precisa instalar atomicamente identidade/posse/cancelamento, validar destino e piso da observação e reconciliar o resultado incerto antes de abrir Planning.
+
+## Journal tipado e migração
+
+O mesmo mecanismo transacional/CAS agora aceita tipos Rust fechados via `CheckpointRecord`, conservando aliases do checkpoint de core anterior. O schema de armazenamento v2 vincula o arquivo a `operational-core-v1` ou `native-agent-task-v1`; não permite misturar tipos nem reinterpretar um checkpoint de core como AgentTask completo. Payloads core e nativo continuam versionados separadamente; versão futura externa ou do core embutido é recusada antes de tentar backup.
+
+O registro core conserva128KiB. O envelope nativo aceita até4MiB, necessário para preservar até4096 comparações além do ledger curto; não há truncamento silencioso do gate para caber em128KiB. Ambos mantêm até32 tarefas/uma cópia anterior por registro, sem expulsar tarefas pendentes. Essa capacidade é um limite defensivo do componente, sem alegação de orçamento de desempenho medido.
+
+Bases reconhecidas v1 do core podem migrar para v2 mantendo seus registros, revisões e cópias anteriores. Antes do DDL, o código valida escopo/dados, produz backup SQLite consistente com0600 e fsync, confere integridade e snapshot lógico, e detecta mudança concorrente na origem. A cópia tem prazo limitado. Versão e coluna são alteradas na mesma transação; falha reverte ambas e conserva o backup. Reabertura é idempotente; backup inválido/diferente não é sobrescrito e a migração fica indisponível para resolução explícita. O fluxo privado novo cria v2 em memória e não tem caminho de backup em disco.
+
+A migração não converte o antigo recibo terminal, checklist ou checkpoint apenas de core num estado nativo completo: faltaria proveniência/ledger e isso não pode ser inventado. A integração de perfis deve drenar writers, escolher explicitamente normal/privado e tratar exclusão/backup/restauração por proprietário antes da remoção física.
+
+## Provas e continuação obrigatória
+
+Dez testes nativos de componente: tarefa Rust montada pelo serviço/observação/ledger reais com ação sintética; roundtrip SQLite em disco; preservação das4096 entradas; descarte de contexto/autoridade visual; estágios; minimização/perda/falha; envelope/escopo; privado/CAS; tipos incompatíveis; operações antigas recusadas sem ampliar orçamento; core embutido futuro recusado. Três testes adicionais do core cobrem backup/migração, rollback após DDL e cópia inválida preservada. A suíte anterior de perda de processo antes/depois de COMMIT permanece.
+
+Não foram adicionadas operações, capacidade de restauração ou superfícies de UI ao protocolo. Os pontos de entrada ainda não instalados usam expectativas de dead-code restritas e justificadas, para que a ligação futura torne sua revisão explícita; não há fallback ou disponibilidade anunciada ao produto. Não houve implementação de um segundo executor.
+
+Próximo trabalho: instalar o journal/produtor no AgentService com minimização do host e identidade normal/privada, gravar antes/depois das fronteiras reais de despacho/avaliação, preservar reserva/resultado incerto através de crash, e implementar admissão/decisão/política/observação/IPC/UI/lifecycle completos. Não ligar uma gravação contendo texto livre antes dessa fronteira de minimização. Continuam obrigatórios todos os critérios das tarefas7.3–7.5 e os demais37 itens abertos; main mantém `terminalWindowCloseEnabled:false`.
+
+Evidências em `docs/evidence/complete-agent-architecture/operational-task-projection/`. Mantidos18/55,124 cenários/63 origens,10 implementadas/40 parciais/13 sem prova e aceite `not-attested`. Nenhum checkbox foi promovido; o diff de revisão de proposal/design/tasks permanece separado.

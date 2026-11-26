@@ -267,18 +267,89 @@ describe('provider credential storage', () => {
     mockSafeStorage.getSelectedStorageBackend.mockReturnValue('gnome_libsecret');
     mockSafeStorage.encryptStringAsync.mockResolvedValue(Buffer.from('encrypted-sentinel'));
     const priorKey = getSettingsCache().apiKey;
+    const priorOpenaiKey = getSettingsCache().openaiApiKey;
     getSettingsCache().apiKey = 'plaintext-sentinel';
+    getSettingsCache().openaiApiKey = 'openai-plaintext-sentinel';
     try {
       await saveApiKeys();
       const serialized = fs.readFileSync(file, 'utf8');
       expect(serialized).toContain(Buffer.from('encrypted-sentinel').toString('base64'));
       expect(serialized).not.toContain('plaintext-sentinel');
+      expect(JSON.parse(serialized).openaiApiKey).toBe(Buffer.from('encrypted-sentinel').toString('base64'));
+      saveMainSettings();
+      expect(fs.readFileSync(path.join(directory, 'settings.json'), 'utf8')).not.toContain('openai-plaintext-sentinel');
       expect(fs.statSync(file).mode & 0o777).toBe(0o600);
       expect(fs.existsSync(temp)).toBe(false);
     } finally {
       getSettingsCache().apiKey = priorKey;
+      getSettingsCache().openaiApiKey = priorOpenaiKey;
       mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(false);
       mockSafeStorage.getSelectedStorageBackend.mockReturnValue('basic_text');
+      mockApp.getPath.mockReturnValue('/tmp/fake-user-data');
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('waits for an in-flight credential restore before writing, so startup cannot erase the saved key', async () => {
+    const directory = fs.mkdtempSync(path.join('/tmp', 'oyvyo-credentials-race-'));
+    mockApp.getPath.mockReturnValue(directory);
+    const file = path.join(directory, 'api-keys.json');
+    const priorKey = getSettingsCache().openaiApiKey;
+    getSettingsCache().openaiApiKey = undefined;
+    fs.writeFileSync(file, JSON.stringify({ openaiApiKey: Buffer.from('existing-ciphertext').toString('base64') }));
+    mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(true);
+    mockSafeStorage.getSelectedStorageBackend.mockReturnValue('gnome_libsecret');
+    mockSafeStorage.encryptStringAsync.mockResolvedValue(Buffer.from('saved-ciphertext'));
+    let finishDecrypt!: (value: { result: string; shouldReEncrypt: boolean }) => void;
+    mockSafeStorage.decryptStringAsync.mockReturnValue(new Promise((resolve) => { finishDecrypt = resolve; }));
+
+    try {
+      const loading = loadApiKeys();
+      const saving = saveApiKeys();
+      await Promise.resolve();
+      expect(fs.readFileSync(file, 'utf8')).toContain(Buffer.from('existing-ciphertext').toString('base64'));
+      finishDecrypt({ result: 'restored-openai-key', shouldReEncrypt: false });
+      expect(await loading).toBe(true);
+      await saving;
+      const stored = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, string>;
+      expect(stored.openaiApiKey).toBe(Buffer.from('saved-ciphertext').toString('base64'));
+      expect(fs.readFileSync(file, 'utf8')).not.toContain('restored-openai-key');
+    } finally {
+      getSettingsCache().openaiApiKey = priorKey;
+      mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(false);
+      mockSafeStorage.getSelectedStorageBackend.mockReturnValue('basic_text');
+      mockSafeStorage.decryptStringAsync.mockResolvedValue({ result: 'cipher', shouldReEncrypt: false });
+      mockApp.getPath.mockReturnValue('/tmp/fake-user-data');
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('preserves ciphertext after Keychain denial and can replace it with a newly entered key', async () => {
+    const directory = fs.mkdtempSync(path.join('/tmp', 'oyvyo-credentials-denied-'));
+    mockApp.getPath.mockReturnValue(directory);
+    const file = path.join(directory, 'api-keys.json');
+    const oldCiphertext = Buffer.from('keychain-protected-ciphertext').toString('base64');
+    const priorKey = getSettingsCache().openaiApiKey;
+    getSettingsCache().openaiApiKey = undefined;
+    fs.writeFileSync(file, JSON.stringify({ openaiApiKey: oldCiphertext }));
+    mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(true);
+    mockSafeStorage.getSelectedStorageBackend.mockReturnValue('gnome_libsecret');
+    mockSafeStorage.decryptStringAsync.mockRejectedValue(new Error('temporarily unavailable'));
+    mockSafeStorage.encryptStringAsync.mockResolvedValue(Buffer.from('new-protected-ciphertext'));
+
+    try {
+      expect(await loadApiKeys()).toBe(false);
+      expect(JSON.parse(fs.readFileSync(file, 'utf8')).openaiApiKey).toBe(oldCiphertext);
+      getSettingsCache().openaiApiKey = 'new-synthetic-key';
+      await saveApiKeys();
+      const stored = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, string>;
+      expect(stored.openaiApiKey).toBe(Buffer.from('new-protected-ciphertext').toString('base64'));
+      expect(fs.readFileSync(file, 'utf8')).not.toContain('new-synthetic-key');
+    } finally {
+      getSettingsCache().openaiApiKey = priorKey;
+      mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(false);
+      mockSafeStorage.getSelectedStorageBackend.mockReturnValue('basic_text');
+      mockSafeStorage.decryptStringAsync.mockResolvedValue({ result: 'cipher', shouldReEncrypt: false });
       mockApp.getPath.mockReturnValue('/tmp/fake-user-data');
       fs.rmSync(directory, { recursive: true, force: true });
     }

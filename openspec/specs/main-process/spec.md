@@ -19,7 +19,7 @@ Canais IPC expostos no preload mas nunca usados pela UI SHALL ser removidos ou e
 - **THEN** cada método exposto tem um caller real na UI ou é removido
 
 ### Requirement: Transporte de chat/settings consistente
-O transporte de chat e settings SHALL ser consistente (via WebSocket ou via IPC), sem canais enviados mas nunca ouvidos.
+O transporte interno de chat e settings SHALL usar os canais IPC permitidos e validados da ponte do navegador, sem servidor WebSocket de automação ou canais enviados mas nunca ouvidos. A consistência SHALL preservar os limites de remetente, payload e ciclo de vida definidos para o processo principal.
 
 #### Scenario: Canais sem listener removidos
 - **WHEN** `update-plan`/`chat-response` são enviados pelo main

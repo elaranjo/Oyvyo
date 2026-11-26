@@ -1,0 +1,7 @@
+# Espera limitada por mudança de página
+
+A ação `wait` antes durava 500 ms e o planejamento podia propor um clique enquanto o carregamento seguia em andamento. Agora o runtime observa a página em intervalos de 500 ms por até 30 segundos, encerrando a espera ao detectar mudança de estado, intervenção, orientação, cancelamento ou mudança de escopo. Cada leitura solicita limite de um segundo e verificação de atualidade ao contexto isolado; espera por si só não é progresso e efeito continua sujeito à verificação independente.
+
+O cenário sintético corrigido que entrega o código após 25 segundos passou em três processos (`external-loading-bounded1` a `3`): nenhum clique, código entregue e recibo pelo ChatPanel/IPC. Usa o modelo Ollama autorizado e gate habilitado apenas em candidato temporário. O carregamento estático e o ensaio lento anteriormente reprovados permanecem preservados. Testes de relógio controlado verificam ausência de progresso sem efeito, cancelamento e orientação durante a espera; a suíte de runtime, revisão e percepção passou 510 testes.
+
+O limite aumenta a latência máxima de uma espera sem mudança para 30 segundos e deve entrar na avaliação de desempenho. A verificação de prazo é aplicada à leitura isolada; não se mede aqui indisponibilidade de conexão/CDP que anteceda a leitura, intervenção nativa real, múltiplas abas ou timeout prolongado em páginas reais. São necessárias regressões e holdout da configuração final. Isto não conclui a 12.3 nem habilita o gate do produto.

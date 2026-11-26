@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "passed": true,
+  "actualElectronPdf": true,
+  "actualSharedDispatcher": true,
+  "actualFilesystemReadback": true,
+  "saveDialogResultFixture": true,
+  "actualOsDialog": false,
+  "agentExport": false,
+  "modelInference": false,
+  "mainChat": false,
+  "installedApp": false,
+  "acceptance": "not-attested",
+  "frozenSha256": {
+    "/opt/homebrew/bin/pdfinfo": "fb3efce3511f41cdaba07b433676d3603d80a10e35d61c99830e1a2d1a44bb66",
+    "/opt/homebrew/bin/pdftotext": "81aa90ed17f1da12588ea396971f999a8aa352a228b76e9d53cadf9da47ae66c",
+    "src/tools/native_file_delivery.ts": "2c3436f33631bc632b39d248a6aa78eb3b45236246c861b10fcc946ccc09e40e",
+    "src/tools/page_tools_dispatcher.ts": "99177e6b19cfbb6defae333b74aabb403bf53eae20c8020901cc261528684de3",
+    "src/main/tabs.ts": "cc8b8f26dad2d3c4aa82f27a3e21b365cc37f062368e48d815031750d558e8c2",
+    "dist/tools/native_file_delivery.js": "164019f1bb3b18513e686222b4eb84a3d2b2ba12ebb67f3e0ce2ccabae6d1610",
+    "dist/tools/page_tools_dispatcher.js": "5ccc95fa8852181bbf5d19c63a9d6eeb59d08f5a8dabc3e1395344b60e536eee",
+    "dist/main/tabs.js": "ea4e510fb7f1cdc43e5e3db355b8e1528aef2fbe0510a02576fe4557cd69d18f",
+    "src/scripts/verify_native_pdf_delivery.cjs": "9d1da59e40054fb441e3854d1598302423abcf0f62b5a8a2e36d431fbb714006"
+  },
+  "cases": [
+    {
+      "kind": "delivered",
+      "passed": true,
+      "bytes": 18946,
+      "sha256": "dd97dd182de796d67d4d8f24ac2eb65e63b6059ca3cea5eab33393acce59baa4",
+      "pdfParsed": true,
+      "sourceTextPresent": true,
+      "noStagingRemaining": true
+    },
+    {
+      "kind": "picker-cancel-fixture",
+      "passed": true,
+      "noCapture": true
+    },
+    {
+      "kind": "source-closed-after-native-capture",
+      "passed": true,
+      "noDestinationWritten": true,
+      "noStagingRemaining": true
+    }
+  ],
+  "agentExportDiscoveryStillDisabled": true,
+  "nativePdfCaptures": 2,
+  "dialogFixtureCalls": 3,
+  "ownerDestroyed": true
+}

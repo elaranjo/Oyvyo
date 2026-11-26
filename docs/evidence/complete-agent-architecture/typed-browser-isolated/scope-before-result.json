@@ -1,0 +1,49 @@
+{
+  "scope": "isolated typed gate/routing candidate, real Electron/CDP/runtime/SDK/JSONL/Rust, fixture planner and assessors",
+  "acceptance": "not-attested",
+  "modelInference": false,
+  "userData": "temporary",
+  "result": {
+    "raw": "",
+    "reply": "[operation_failed] A operação falhou. Observe e reconcilie o estado atual antes de continuar.",
+    "execution": [],
+    "success": false,
+    "mode": "aborted",
+    "parsed": {
+      "reply": "[operation_failed] A operação falhou. Observe e reconcilie o estado atual antes de continuar.",
+      "commands": [],
+      "plan": [],
+      "currentStep": 0,
+      "mode": "execute_plan"
+    }
+  },
+  "events": [
+    {
+      "eventSequence": 1,
+      "timestamp": 1794014185946,
+      "taskId": "task-1794014185944",
+      "profileId": "fixture-profile",
+      "tabId": "fixture-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "rust-task-stopped",
+      "decision": "stop_requested",
+      "reasonCode": "state_unavailable",
+      "reason": "failed"
+    }
+  ],
+  "browserActions": 0,
+  "publicReceipt": "Awaiting action",
+  "plannerCalls": 0,
+  "wire": [
+    {
+      "type": "shutdown"
+    }
+  ],
+  "decisionKinds": [],
+  "passed": false,
+  "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n0 !== 1\n\n    at /Users/ernanelaranjo/Projects/Aether-Browser/docs/evidence/complete-agent-architecture/typed-browser-isolated/probe.cjs:56:10",
+  "sidecarExit": 0,
+  "sidecarSignal": null,
+  "temporaryUserDataRemoved": true
+}

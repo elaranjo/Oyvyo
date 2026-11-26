@@ -1,0 +1,11 @@
+--- crates/oyvyo-agent-sidecar/src/protocol.rs
++++ isolated/crates/oyvyo-agent-sidecar/src/protocol.rs
+@@ -9,7 +9,7 @@
+ pub const PROTOCOL_VERSION: u16 = 2;
+ // Keep false until typed runtime, private/native resources, recovery and real
+ // acceptance gates are complete. The same gate controls advertisement and use.
+-pub const TYPED_EFFECT_WIRE_READY: bool = false;
++pub const TYPED_EFFECT_WIRE_READY: bool = true;
+ pub const MAX_LINE_BYTES: usize = 8 * 1024 * 1024;
+ pub const MAX_REQUEST_ID_BYTES: usize = 128;
+ const MAX_PROVIDER_VISION_PAYLOAD_BYTES: usize = 6 * 1024 * 1024;

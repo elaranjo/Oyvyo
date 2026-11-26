@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T13:48:29.170751+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "tasks": [
+    "1.2"
+  ],
+  "taskStatus": "partial-complete-current-operation-ack-identity-not-full-contract-inventory",
+  "capability": "agent.operation-ack.v1",
+  "requestOptIn": "include_task_acknowledgement=true",
+  "sourceSha256": {
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "141bb73cd81ba47bcbdf4df8e13ceae3f89d9a8c012f969a1b26807d81706e40",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "80a4f8464d2973674dbe0e24aa5655fbff4fa3d6d19922b30a2e1065eb5eceb6",
+    "src/core/task_acknowledgement.ts": "521cf826de9df7383eb22087541e9d91c6eb3d6c2b287b3d791188ecb9a1d941",
+    "src/core/rust_sidecar_client.ts": "bc157abfd87a6a34c01a06221f085626b97cf95b476e9662c068cd789733068b",
+    "src/core/browser_task_runtime.ts": "f0be7bd511d82d77327aef1d6dabc1642476c3f234a448c6018a728d7eca9513",
+    "src/tests/task_acknowledgement.test.ts": "d4660eff716b5778aec11dc2cce4cf35be17efc7127a95c994e6ca77cc10d89a",
+    "src/tests/rust_sidecar_client.test.ts": "17e5699cac9a1d46f1146b60e6bd929f6d468b15a1a8c121b4856356df75aa18",
+    "src/tests/browser_task_runtime.test.ts": "8804d2f5ea80d0746d328d31a2af01b91bbcfd8879908d40f35290bb62b31c66",
+    "src/tests/chat_image_exposure.test.ts": "3ba48ae03dd648b9a84e5fb8c14c016fc42dc71c0b09c4f7aaf67a0d7c07c940",
+    "src/scripts/smoke_browser_runtime.cjs": "c6d8eaa36661fd4511dae750fc4b3e6bd003ec24c7bb851612437933f5b78e28",
+    "openspec/changes/complete-agent-architecture/operation-acknowledgement-contract.md": "f564e059010ae890ae1b9f39421656603f97df079f16eb7fa4c76423caf3bcc2",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "67dec1dfc2d26955384f54db4e6672cafe13f217044f08f539a3c13ef17b8438"
+  },
+  "sidecar": {
+    "path": "target/release/oyvyo-agent",
+    "sha256": "72a89b95572545f8d3446203296b6eb7e7c3dc15ec71dfe9305547ca27668981"
+  },
+  "checks": {
+    "focused": {
+      "passed": 376,
+      "files": 4
+    },
+    "vitest": {
+      "passed": 1361,
+      "files": 149
+    },
+    "rust": {
+      "passed": 161,
+      "ignored": 1
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "build": "passed",
+    "release": "passed",
+    "nativeSmoke": "passed: real Electron/CDP/Qwen/ShowUI; external planner/assessor remain declared fixtures",
+    "audit": "passed:63 criteria,4 implemented/46 partial/13 unproved,48 source snapshots; not acceptance",
+    "openSpecStrict": "passed"
+  },
+  "localLogs": {
+    "focused": {
+      "path": "/tmp/agent-operation-ack-focused-final.log",
+      "sha256": "3909181114174185b912051bb3e7869b73700b3aa116c774a5537db1f7f6fe1f"
+    },
+    "vitest": {
+      "path": "/tmp/agent-operation-ack-full-tests.log",
+      "sha256": "5ae8ec4b7bd4acca5aee77a7087ca8038b63bc776e46ea25d289269a9fe978b3"
+    },
+    "rust": {
+      "path": "/tmp/agent-operation-ack-rust-current.log",
+      "sha256": "608c8e78ac3a1e77086795c026223813bba4fe1c280d3f7e127f94d8a9173ec0"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-operation-ack-typecheck-complete.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-operation-ack-lint.log",
+      "sha256": "1809c1edf2b870760a6db2f9e68084b2f4670d11d7fc28286bce9d06a7ffb948"
+    },
+    "build": {
+      "path": "/tmp/agent-operation-ack-build.log",
+      "sha256": "1257e80e7e44ef58c9471f7790ee086b776d862f77c7be8729c1a04c43f64408"
+    },
+    "release": {
+      "path": "/tmp/agent-operation-ack-release.log",
+      "sha256": "6ec007ac0e83acf91b25dcd8ee6c0c65c4fdbcdc19171a3f23d4816679fe8c20"
+    },
+    "nativeSmoke": {
+      "path": "/tmp/agent-operation-ack-native.log",
+      "sha256": "3933e64ce29f0a94944947ae31a3a7c2089652dd85ae1d861f7f80c7106430b1"
+    },
+    "audit": {
+      "path": "/tmp/agent-operation-ack-audit.log",
+      "sha256": "33f4f81b7527402f048e2c53c69671380b9e3d08087bcaaaa970316d4b86ecce"
+    },
+    "openSpec": {
+      "path": "/tmp/agent-operation-ack-openspec.log",
+      "sha256": "d49d23739f63ddc1c0c3c003993d2d8998e584f2f33cebfc458ad79e137006e1"
+    }
+  },
+  "fullCandidateAttested": false,
+  "limitations": [
+    "Task 1.2 remains open for full recovery contract and execution/expectation contract inventory and tests.",
+    "Acknowledgement attests accepted operation identity, not effect, delivery, model correctness or consent.",
+    "Session context in the client is not a durable journal; querying state does not adopt ownership.",
+    "Legacy protocol requests omit opt-in and new context; active automation requires the negotiated capability.",
+    "No real external provider, installed release, platform signing, OS clipboard, commit or publication."
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "passed": true,
+  "kind": "text-limit",
+  "actualChromiumRuntimeSdkRust": true,
+  "actualDecisionGatePolicy": true,
+  "syntheticLayaAndAssessor": true,
+  "realModelInference": false,
+  "mainChatUi": false,
+  "acceptance": "not-attested",
+  "assessments": [
+    {
+      "generation": 1,
+      "status": "uncertain",
+      "completed": false
+    },
+    {
+      "generation": 2,
+      "status": "uncertain",
+      "completed": false
+    }
+  ],
+  "observations": [
+    {
+      "generation": 1,
+      "selection": "task_relevance",
+      "documentSha256": "c56790172a248232965ed9ea2742c0fea673d3d459be5b9bd5cbb7e4483f1c1f",
+      "limitations": [
+        "text_limit",
+        "selection_limit"
+      ],
+      "omittedFields": 0
+    },
+    {
+      "generation": 2,
+      "selection": "requested_evidence",
+      "documentSha256": "c56790172a248232965ed9ea2742c0fea673d3d459be5b9bd5cbb7e4483f1c1f",
+      "limitations": [
+        "text_limit",
+        "selection_limit"
+      ],
+      "omittedFields": 0
+    }
+  ],
+  "triage": [
+    {
+      "gate": "intent-route",
+      "applied": true,
+      "reason": "applied",
+      "proposedBranch": "DirectLocalAction",
+      "effectiveBranch": "DirectLocalAction"
+    },
+    {
+      "gate": "completion-triage",
+      "applied": false,
+      "reason": "advisory",
+      "proposedBranch": "structured_sufficient",
+      "effectiveBranch": "structured_sufficient"
+    },
+    {
+      "gate": "completion-triage",
+      "applied": false,
+      "reason": "advisory",
+      "proposedBranch": "structured_sufficient",
+      "effectiveBranch": "structured_sufficient"
+    },
+    {
+      "gate": "post-observation",
+      "applied": true,
+      "reason": "applied",
+      "proposedBranch": "continue",
+      "effectiveBranch": "continue"
+    }
+  ],
+  "planningCalls": 0,
+  "inputCalls": 0,
+  "screenshotCalls": 0,
+  "strategyAfterDuplicateRead": true,
+  "fixtureErrors": [],
+  "frozenSha256": {
+    "/Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/smoke_partial_observation.cjs": "d65ce5802532207f3c61cb4f4254505055e085a08c76b63e9aa2548cbfd14229",
+    "target/release/oyvyo-agent": "0e99cdad19ff8677fb227b403223f615be4ae53fa08ee9b5b8a978e07c1b0cec",
+    "src/core/browser_manager.ts": "f43ed2b3c1e65532e880d3b23e623dc65fe030433890bb695483425625f77f11",
+    "dist/core/browser_manager.js": "4551fbf819d05dd33ccc6309b0f122370b84e95eda77365ee47c113fff44eab3",
+    "src/core/browser_task_runtime.ts": "684d2700ec68611cfc57a1d205822da5511b77da88bd11cb0ce46f7d6adb7d1e",
+    "dist/core/browser_task_runtime.js": "7f18410d661b39ad426124a6ccfd4664e70185b62505f4a3c200dad92a1f7575",
+    "src/core/rust_sidecar_client.ts": "e00e42775d79b752747a05a595774c6041df50532730d33aaa666ae9959f668f",
+    "dist/core/rust_sidecar_client.js": "e71b706cc727ff381795be449bb3ed6d86258857ff4f318ead9b847e0e51c4d5",
+    "src/core/verification_evidence.ts": "efd1d42fb55e6ae55e626a1ec911a9bb4bcd6e194772e75f815f0d6518cdf85d",
+    "dist/core/verification_evidence.js": "ae6e089e6cdf68f437bcb30a4d7529235d015be1926fa7eb37dbb0381a1d8ec0",
+    "src/core/agent_page_content.ts": "8819f7c5b0e4410692d683766ba42ad172ede63bd379bf71d20aeb56d288489c",
+    "dist/core/agent_page_content.js": "1c67d09f2ead28e561fb1663b3ebeb9af95fc09384acb3ef7060ba9c44c01cb9",
+    "src/ai/page_understanding_service.ts": "97bdfd05eca9682dd41c82d77dfc680f1dd68f6d35c52b5c2e44a473f0ee4638",
+    "dist/ai/page_understanding_service.js": "61734a5f478fd5ab11afa5cc6050943ff3fc6c307435e2cd92d76994aa6bcbc9",
+    "src/ai/decision_gate.ts": "e85a195e07fe43b61a2574d6df99cb18f07f252e049d583a778aa2e01d42f520",
+    "dist/ai/decision_gate.js": "a7c0b3f53b7d5bde26949ab8942bd2914b1f28df1c52ad1d0a3f74eed28b7585",
+    "src/security/agent_diagnostics.ts": "589a515a15960693913d85449942c6d47a0ae96852ad57002bc9505ff8198db4",
+    "dist/security/agent_diagnostics.js": "2eb31473bacf0f9aab44b4d4c067b8bb7f133cf0b8ce54f4a03a3574024bb604",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "d7128628dd9aae401ce8fcf327772b7ec444a4aefb5c9088c6b0accd8fb5daba"
+  },
+  "runtimeResult": {
+    "raw": "",
+    "reply": "[cancelled] A tarefa foi cancelada.",
+    "execution": [],
+    "success": false,
+    "mode": "aborted",
+    "parsed": {
+      "reply": "[cancelled] A tarefa foi cancelada.",
+      "commands": [],
+      "plan": [],
+      "currentStep": 0,
+      "mode": "execute_plan"
+    }
+  },
+  "inputEvents": [],
+  "finalScrollY": 0,
+  "finalTaskState": {
+    "status": "Cancelled",
+    "stepCount": 0
+  },
+  "closedAndCleaned": true
+}

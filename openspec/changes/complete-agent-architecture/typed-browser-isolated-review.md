@@ -1,0 +1,7 @@
+# Fluxo tipado em navegador local — parcial de 5.1/9.3
+
+Três processos Electron independentes percorreram BrowserManager/CDP, runtime de tarefa, SDK, JSONL e ator Rust em página HTTP loopback temporária. A cópia de teste do sidecar tinha apenas duas alterações: gate tipado habilitado e roteamento forçado ao planejador loopback de fixture. Cada processo admitiu um recibo tipado, executou um clique real no botão da página de teste, observou PUBLIC_ACTION_DELIVERED, aceitou avaliação independente de efeito e concluiu a avaliação do objetivo. Nenhuma clipboard, conta ou página do usuário foi acessada.
+
+O planejador, avaliadores, autorização e objetivo são fixtures; a janela Electron é própria do ensaio e não percorre o main/chat do produto. Não houve inferência de modelo real, teste holdout, crash, referências privadas, recursos nativos ou aceite de release. A capacidade na fonte do produto permanece desativada. Os 216 arquivos JS do SDK/runtime usado coincidiram com recompilação limpa da fonte atual.
+
+Falhas iniciais foram preservadas: uma dependência não resolvia na cópia temporária; a primeira fixture não vinculou o contexto físico de perfil; uma fixture do avaliador omitiu o campo answer e o fluxo corretamente ficou inconclusivo após o clique. A fixture foi corrigida e as três rodadas finais passaram. Um log temporário no catch do runtime foi removido antes das rodadas finais; a recompilação independente confirmou os arquivos finais. Diffs do candidato, logs e resultados estão em docs/evidence/complete-agent-architecture/typed-browser-isolated/.

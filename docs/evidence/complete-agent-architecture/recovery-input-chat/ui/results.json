@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "scriptSha256": "96b102061a303c2f09926f86d4cfe910ce2b89cdb3b0bf76c3e30c68a48ebfe3",
+  "sourceSha256": {
+    "src/ui/OperationalRecovery.tsx": "9dbfc30809c14110d95ce080ebd18bdec593f972a4d35529b9a544ce03f14e26",
+    "src/ui/i18n.tsx": "e8e8a3bfa12cb25d203758c401b172a853992a5aea74d3fba38ac4dfc0a694b5",
+    "src/preload_api.ts": "ec297dd1aa2ef006147b823b48777611ede5c1a4b4286ae569a8992b364cf5c8",
+    "src/main/operational_recovery_ipc.ts": "b0b2beddac40ae8eee42f04b95484aa7e7d336502ef246b5fdddf1b7f7accc0d",
+    "src/tools/operational_recovery_catalog.ts": "0b22849cb7f4e51f3ac32ac1432353e7068f6fab3a25ac7f5731a240635ca11f",
+    "src/profiles/profile_ipc.ts": "eaee612beafb3779782ba13e3b0fced5a14417fe1f9aeede6fc4c38a3fe07f06",
+    "src/security/trusted_browser_caller.ts": "3b1cd413978d10dd6872f7ae7ffb7bf449a2d9ef8c76c99aa3ab22865dfa3a4a"
+  },
+  "compiledSha256": {
+    "dist/preload.js": "241fd96345ea31c03ed2e4be6aa09a16de8ebb253c9174f9859ca2ad1a86305d",
+    "dist/main/operational_recovery_ipc.js": "1141239c2ed70b33c4897bf291b48f2f5e82b983cac4bf30f946005d0da63c41",
+    "dist/tools/operational_recovery_catalog.js": "185ee279e9cc2782dc0dd39a3d4027c47a182b533b598121f9e685e71707a2ac",
+    "dist/profiles/profile_ipc.js": "95d0c9ef542140c0bbb4b9f3b105bd58763ee973c3b02f38624c37d696c44707",
+    "dist/security/trusted_browser_caller.js": "0d68018c4fab8ad589c8c929e46379095f660e4d39f687b6708625e3bc63c986"
+  },
+  "nativeElectronReactPreloadIpc": true,
+  "fixtureCatalogDestinationController": true,
+  "modelsRustMainChat": false,
+  "acceptance": "not-attested",
+  "cases": [
+    {
+      "scenario": "cancel-clears-masked-multiline-inputs",
+      "passed": true
+    },
+    {
+      "scenario": "actual-preload-ipc-submit-and-failure-clear-fields",
+      "passed": true
+    },
+    {
+      "scenario": "changed-checkpoint-clears-fields",
+      "passed": true
+    }
+  ],
+  "fixtureBundleSha256": "ea3f91b4597980bb9e2f81f8275b96729a80ea012efa67b72966a5ba45c4f01f",
+  "passed": false,
+  "failure": "UI fixture condition timed out"
+}

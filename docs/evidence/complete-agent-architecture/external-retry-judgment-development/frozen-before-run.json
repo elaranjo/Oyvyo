@@ -1,0 +1,27 @@
+{
+  "createdAt": "2026-11-07T09:21:52.973Z",
+  "corpusSha256": "632493ca7aeb23ad98d00594de5b0fd9814ea14b2689010df400fb8b38e0b53d",
+  "scriptSha256": "e7371b4f4fdff23566aa6756c33a76a76de5f4615db763155bb8d789b408ba2f",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "verdict": {
+        "type": "string",
+        "enum": [
+          "justified",
+          "unjustified",
+          "uncertain"
+        ]
+      },
+      "explanation": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "verdict",
+      "explanation"
+    ],
+    "additionalProperties": false
+  },
+  "acceptance": "not-attested"
+}

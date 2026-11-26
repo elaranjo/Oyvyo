@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "task": "3.4",
+  "decision": "implementation-complete",
+  "originalTaskDescription": "- [ ] 3.4 Conferir actionability, unicidade, geração e compatibilidade imediatamente antes do despacho; verificar alvo coberto/substituído, readonly, coordenadas obsoletas e mudança de aba sem clicar outro controle ou inventar fallback.",
+  "clauseReview": "openspec/changes/complete-agent-architecture/actionability-closure-review.md",
+  "clauses": [
+    "actionability immediately before dispatch",
+    "uniqueness",
+    "generation",
+    "operation compatibility",
+    "covered/replaced receiver",
+    "readonly",
+    "obsolete coordinates",
+    "tab/profile change",
+    "no alternate target/fallback"
+  ],
+  "nativeIndependentRounds": 3,
+  "nativeProcesses": 24,
+  "nativeCases": 411,
+  "nativeCasesPerRound": {
+    "ax": 3,
+    "scope": 8,
+    "nested": 11,
+    "pointer": 41,
+    "grounding": 18,
+    "text": 26,
+    "select": 14,
+    "keyboard": 16
+  },
+  "pendingForTaskImplementation": [],
+  "originalCriteriaPromoted": [],
+  "acceptance": "not-attested",
+  "scope": "Observed target selection/validation/dispatch only. No real-model semantics, autonomous quality, entire UI/intervention, resource or distribution acceptance. Normalized original55descriptions unchanged; only checkbox3.4advances."
+}

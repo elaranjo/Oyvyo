@@ -1,3 +1,16 @@
+import { agentRuntimePaths } from './main/agent_runtime_paths';
+import { RecoveredTaskDeliveryStore, registerRecoveredTaskDeliveryIpc } from './main/recovered_task_delivery';
+import { registerOperationalRecoveryIpc } from './main/operational_recovery_ipc';
+import { claimRecoveryDestination } from './main/operational_recovery_destination';
+import { TerminalContinuationStore } from './main/terminal_continuation_store';
+import { TerminalResultInbox } from './main/terminal_result_inbox';
+import { registerTerminalResultIpc } from './main/terminal_result_ipc';
+import { AsyncTerminalTaskJournal } from './main/async_terminal_task_journal';
+import { attachNormalWindowCloseCoordinator } from './main/window_close_coordinator';
+import { agentShutdownBarrier } from './main/agent_shutdown_barrier';
+import { appendSanitizedDiagnostic } from './security/agent_diagnostics';
+import { configureAgentDataPolicies } from './security/agent_data_policy';
+import { providerCredentialEnvironment } from './security/provider_credentials';
 import fs from 'fs';
 import path from 'path';
 import { app, BrowserWindow, Menu, session, desktopCapturer, dialog, webContents } from 'electron';
@@ -27,11 +40,13 @@ import {
   switchToTab,
   closeTab,
   closeTabAndWait,
+  claimTaskWindowCloseCoordinator,
   getActiveTab,
   getBrowserTabs,
   getTabsForContext,
   getWindowRefForTab,
   getActiveTabIdForWindow,
+  getTabInteractionSnapshot,
   getTabWindowIdForWebContents,
   getTabPreferences,
   updateAllTabsBounds,
@@ -46,9 +61,10 @@ import {
   detachTabDebugger,
 } from './main/tabs';
 export { suspendInactiveTabs };
-import { registerChatRuntime } from './main/chat';
+import { handleTerminalChatContinuation, handleOperationalChatRecovery, registerChatRuntime } from './main/chat';
 import { registerIpcHandlers } from './main/ipc';
 import { migrateLegacyUserData } from './main/user_data_migration';
+import { resolveSessionLogDirectory } from './main/session_log_directory';
 
 import { internalPageRegistry } from './security/internal_page_registry';
 import {
@@ -113,7 +129,6 @@ const REMOTE_DEBUG_PORT = 9336;
 let LOG_DIR = '';
 let SESSION_LOG = '';
 
-type SessionLogEntry = Record<string, unknown> & { timestamp: string };
 
 export interface AgentExtensions {
   actionAgent: ActionAgent;
@@ -134,6 +149,7 @@ let rustSidecar: RustSidecarClient | null = null;
 let providerCredentialFingerprint = '';
 let pendingProviderCredentialEnv: Record<string, string | undefined> | undefined;
 let providerCredentialRestartTimer: NodeJS.Timeout | undefined;
+let providerCredentialSyncQueue: Promise<void> = Promise.resolve();
 
 const browserManager = new BrowserManager({
   host: '127.0.0.1',
@@ -158,10 +174,12 @@ browserManager.setTargetLifecycleHandler((event) => {
   }
 });
 browserManager.setScreenshotProvider(async (tabId, captureOptions) => {
+  if (captureOptions?.signal?.aborted) return undefined;
   const tab = tabId ? getBrowserTabs().get(tabId) : getActiveTab();
   if (tab?.view?.webContents && !tab.view.webContents.isDestroyed()) {
     try {
       const image = await tab.view.webContents.capturePage();
+      if (captureOptions?.signal?.aborted) return undefined;
       const bounds = tab.view.getBounds();
       const originalSize = image.getSize();
       if (originalSize.width <= 0 || originalSize.height <= 0) return undefined;
@@ -194,40 +212,17 @@ browserManager.setScreenshotProvider(async (tabId, captureOptions) => {
   return undefined;
 });
 
-browserManager.setFocusCropProvider(async (center: { x: number; y: number }, size = 320, tabId) => {
-  const tab = tabId ? getBrowserTabs().get(tabId) : getActiveTab();
-  if (tab?.view?.webContents && !tab.view.webContents.isDestroyed()) {
-    try {
-      const bounds = tab.view.getBounds();
-      const half = Math.round(size / 2);
-      const clipX = Math.max(0, Math.min(Math.round(center.x - half), Math.max(0, bounds.width - size)));
-      const clipY = Math.max(0, Math.min(Math.round(center.y - half), Math.max(0, bounds.height - size)));
-      const cropWidth = Math.min(size, bounds.width);
-      const cropHeight = Math.min(size, bounds.height);
 
-      const image = await tab.view.webContents.capturePage({
-        x: clipX,
-        y: clipY,
-        width: cropWidth,
-        height: cropHeight,
-      });
-      const resized = image.resize({ width: cropWidth, height: cropHeight, quality: 'best' });
-      const png = resized.toPNG();
-      if (png && png.length > 0) {
-        return png.toString('base64');
-      }
-    } catch (err) {
-      console.warn('[BrowserManager] Native focusCrop failed:', err);
-    }
-  }
-  return undefined;
-});
 const aiControl = new AIControl();
 
 
 function ensureLogDirectory(): void {
   if (!LOG_DIR) {
-    LOG_DIR = path.resolve(process.cwd(), 'logs');
+    LOG_DIR = resolveSessionLogDirectory({
+      isPackaged: app.isPackaged,
+      cwd: process.cwd(),
+      userDataPath: app.getPath('userData'),
+    });
   }
   if (!SESSION_LOG) {
     SESSION_LOG = path.join(
@@ -236,17 +231,13 @@ function ensureLogDirectory(): void {
     );
   }
   if (!fs.existsSync(LOG_DIR)) {
-    fs.mkdirSync(LOG_DIR, { recursive: true });
+    fs.mkdirSync(LOG_DIR, { recursive: true, mode: 0o700 });
   }
 }
 
 function appendSessionLog(entry: Record<string, unknown>): void {
   ensureLogDirectory();
-  const payload: SessionLogEntry = {
-    timestamp: new Date().toISOString(),
-    ...entry,
-  };
-  fs.appendFileSync(SESSION_LOG, `${JSON.stringify(payload)}\n`, 'utf-8');
+  appendSanitizedDiagnostic(SESSION_LOG, entry);
 }
 
 let agentWindowBounds: Electron.Rectangle | null = null;
@@ -314,55 +305,30 @@ function attachWindowCloseCoordinator(ownerWindow: BrowserWindow, context: Profi
   // ephemeral-session cleanup for private windows. A second close listener
   // would issue the same tab close requests concurrently.
   if (context.partition.startsWith('private:')) return;
-  const state = { handling: false, allowClose: false };
-  windowCloseState.set(ownerWindow, state);
-  ownerWindow.on('close', (event) => {
-    if (state.allowClose || ownerWindow.isDestroyed()) return;
-    event.preventDefault();
-    if (state.handling) return;
-    windowContextRegistry.beginWindowClose(ownerWindow);
-    state.handling = true;
-
-    const windowId = `window-${ownerWindow.id}`;
-    const originalSnapshot = getWindowSessionInput(ownerWindow, context);
-    const tabIds = originalSnapshot.tabs.map((tab) => tab.id);
-    void (async () => {
-      for (const tabId of tabIds) {
-        if (!(await closeTabAndWait(tabId, { includePinned: true, applyLastTabPolicy: false }))) {
-          state.handling = false;
-          windowContextRegistry.cancelWindowClose(ownerWindow);
-          await sessionCoordinator?.flushPendingSaves();
-          return;
-        }
-      }
-
-      if (!shutdownCoordinator.completed && !context.partition.startsWith('private:') && sessionCoordinator) {
+  const state = attachNormalWindowCloseCoordinator(ownerWindow, {
+    capture: () => {
+      const originalSnapshot = getWindowSessionInput(ownerWindow, context);
+      return { tabIds: originalSnapshot.tabs.map(tab => tab.id), persist: async () => {
+        if (shutdownCoordinator.completed || !sessionCoordinator) return;
         const profileWindows: WindowInput[] = windowContextRegistry.getBrowserWindowsForProfile(context.id)
-          .filter((candidate) => candidate !== ownerWindow && !candidate.isDestroyed())
-          .map((candidate) => {
+          .filter(candidate => candidate !== ownerWindow && !candidate.isDestroyed())
+          .map(candidate => {
             const ownerContext = windowContextRegistry.getContextForWindow(candidate);
             return ownerContext ? getWindowSessionInput(candidate, ownerContext) : null;
-          })
-          .filter((window): window is WindowInput => Boolean(window));
+          }).filter((window): window is WindowInput => Boolean(window));
         profileWindows.push(originalSnapshot);
         await sessionCoordinator.saveSnapshotNow(context, profileWindows);
-      }
-
-      state.allowClose = true;
-      state.handling = false;
-      ownerWindow.close();
-    })().catch((error) => {
-      state.handling = false;
-      windowContextRegistry.cancelWindowClose(ownerWindow);
-      if (!ownerWindow.isDestroyed()) {
-        ownerWindow.webContents.send('tab-operation-error', {
-          code: 'WINDOW_CLOSE_PERSISTENCE_FAILED',
-          message: 'Não foi possível salvar a sessão; a janela permanece aberta.',
-        });
-      }
-      console.warn(`[Main] Could not complete close for ${windowId}:`, error instanceof Error ? error.message : 'unknown error');
-    });
+      } };
+    },
+    onRefused: async () => { await sessionCoordinator?.flushPendingSaves(); },
+    onError: error => {
+      if (!ownerWindow.isDestroyed()) ownerWindow.webContents.send('tab-operation-error', {
+        code: 'WINDOW_CLOSE_PERSISTENCE_FAILED', message: 'Não foi possível salvar a sessão; a janela permanece aberta.',
+      });
+      console.warn(`[Main] Could not complete close for window-${ownerWindow.id}:`, error instanceof Error ? error.message : 'unknown error');
+    },
   });
+  windowCloseState.set(ownerWindow, state);
 }
 
 async function createMainWindow(): Promise<void> {
@@ -513,6 +479,7 @@ async function initialiseAgents(): Promise<void> {
     // Nunca reutilizar o cliente capturado no boot: após navegação/reconexão
     // ele pode apontar para o BrowserWindow ou para um execution context morto.
     getClient: () => browserManager.getCDP(),
+    evaluateAgent: expression => browserManager.evaluateAgent(expression),
   });
 
   let lastStatus: { mode: 'AI' | 'USER'; lastAction?: string; busy?: boolean } | undefined;
@@ -611,15 +578,13 @@ async function initialiseAgents(): Promise<void> {
     }
   }, 1000);
 
-  // Start downloading/loading the permanent browser decision service during
-  // startup. Do not tie this to opening the agent panel or to a delayed timer.
-  void layaDecisionClient.prepare().then((result) => {
-    if (!result.success) {
-      console.warn('[LayaStartup] Não foi possível preparar o Laya:', result.error);
-    }
-  });
+
 }
 
+let terminalJournal: AsyncTerminalTaskJournal | undefined;
+let terminalResultInbox:TerminalResultInbox|undefined;
+let terminalContinuations:TerminalContinuationStore|undefined;
+const recoveredTaskDeliveries = new RecoveredTaskDeliveryStore();
 let profileRegistry: ProfileRegistry;
 let defaultProfileContext: ProfileContext;
 let storageFactory: ProfileStorageFactory;
@@ -650,27 +615,16 @@ async function bootstrap(): Promise<void> {
   // locked. Start the read in the background so vault availability cannot
   // prevent the browser window from opening. Values stay out of JSONL requests.
   loadMainSettings();
-  providerCredentialFingerprint = JSON.stringify([
-    settingsCache.apiKey,
-    settingsCache.anthropicApiKey,
-    settingsCache.geminiApiKey,
-  ]);
+  providerCredentialFingerprint = JSON.stringify(Object.values(providerCredentialEnvironment(settingsCache)));
   const storedApiKeysLoaded = loadApiKeys();
 
   // Start the independently packaged Rust process without tying browser startup
   // to model readiness or sidecar availability.
-  const sidecarPath = process.env.OYVYO_AGENT_BIN || (app.isPackaged
-    ? path.join(process.resourcesPath, 'bin', process.platform === 'win32' ? 'oyvyo-agent.exe' : 'oyvyo-agent')
-    : path.resolve(process.cwd(), 'target/release', process.platform === 'win32' ? 'oyvyo-agent.exe' : 'oyvyo-agent'));
-  console.info('[RustSidecar] Executable selected:', path.resolve(sidecarPath));
-  const bundledLlamaServer = app.isPackaged
-    ? path.join(process.resourcesPath, 'bin', 'llama', process.platform === 'win32' ? 'llama-server.exe' : 'llama-server')
-    : path.resolve(process.cwd(), 'build-resources/llama-runtime', process.platform === 'win32' ? 'llama-server.exe' : 'llama-server');
+  const runtimePaths = agentRuntimePaths({ packaged: app.isPackaged, platform: process.platform,
+    resourcesPath: process.resourcesPath, cwd: process.cwd(), environment: process.env });
+  const sidecarPath = runtimePaths.sidecar;
+  console.info('[RustSidecar] Executable selected:', sidecarPath);
   const layaRevision = '68f27dfe5a27a54fb2b1fefc432f43f972e90868';
-  const onnxRuntimeName = process.platform === 'win32' ? 'onnxruntime.dll' : process.platform === 'darwin' ? 'libonnxruntime.1.30.0.dylib' : 'libonnxruntime.so.1';
-  const onnxRuntimePath = process.env.OYVYO_ONNXRUNTIME || (app.isPackaged
-    ? path.join(process.resourcesPath, 'bin', 'onnxruntime', onnxRuntimeName)
-    : path.resolve(process.cwd(), 'build-resources/onnxruntime', onnxRuntimeName));
   rustSidecar = new RustSidecarClient({
     executablePath: sidecarPath,
     env: {
@@ -683,14 +637,13 @@ async function bootstrap(): Promise<void> {
       SystemRoot: process.env.SystemRoot,
       OYVYO_MODELS_DIR: path.join(app.getPath('userData'), 'models'),
       OYVYO_USER_DATA_DIR: app.getPath('userData'),
-      OYVYO_LLAMA_SERVER: process.env.OYVYO_LLAMA_SERVER || bundledLlamaServer,
+      OYVYO_LLAMA_SERVER: runtimePaths.llama,
       OYVYO_LAYA_MODEL_DIR: path.join(app.getPath('userData'), 'models', 'laya', 'laya-english', layaRevision),
-      OYVYO_ONNXRUNTIME: onnxRuntimePath,
-      OYVYO_OLLAMA_API_KEY: settingsCache.apiKey || process.env.OLLAMA_API_KEY,
-      OYVYO_ANTHROPIC_API_KEY: settingsCache.anthropicApiKey,
-      OYVYO_GEMINI_API_KEY: settingsCache.geminiApiKey,
+      OYVYO_ONNXRUNTIME: runtimePaths.onnx,
+      ...providerCredentialEnvironment(settingsCache),
     },
     onStatus: (status) => {
+      if (['starting','stopping','stopped','error'].includes(status.state)) { terminalContinuations?.clear(); recoveredTaskDeliveries.clear(); }
       if (status.state === 'error') console.warn('[RustSidecar] Agente Rust indisponível:', status.error);
       if (status.state === 'ready' || status.state === 'warming') {
         console.info('[RustSidecar] Handshake:', {
@@ -716,6 +669,10 @@ async function bootstrap(): Promise<void> {
   registerBookmarksStoreManifest();
   registerNewTabStoreManifest();
 
+  if (!storeManifestRegistry.hasStore('agent-data-policy')) {
+    storeManifestRegistry.registerStore({ kind: 'agent-data-policy', version: 1, description: 'Profile agent image exposure consent', validate: (data: unknown) => Boolean(data && typeof data === 'object' && typeof (data as { allowRemoteScreenshots?: unknown }).allowRemoteScreenshots === 'boolean') });
+  }
+
   if (!storeManifestRegistry.hasStore('settings')) {
     storeManifestRegistry.registerStore({ kind: 'settings', version: 1, description: 'Application settings' });
     storeManifestRegistry.registerStore({ kind: 'permissions', version: 1, description: 'Site permissions' });
@@ -727,9 +684,61 @@ async function bootstrap(): Promise<void> {
   defaultProfileContext = profileRegistry.getDefaultProfileContext();
 
   storageFactory = new ProfileStorageFactory();
+  configureAgentDataPolicies(storageFactory);
+  const terminalJournalRoot=path.dirname(storageFactory.getProfileDirectory(defaultProfileContext.id));
+  await fs.promises.mkdir(terminalJournalRoot,{recursive:true,mode:0o700});
+  terminalJournal=new AsyncTerminalTaskJournal(terminalJournalRoot);
+  const isTerminalContextCurrent=(context:ProfileContext)=>{
+    if(profileRegistry.getProfile(context.id)?.status!=='active')return false;
+    return context.partition.startsWith('private:')?privateWindowCoordinator.getProfileIdForPartition(context.partition)===context.id:profileRegistry.getProfileContext(context.id)?.partition===context.partition;
+  };
+  const notifyTerminalResults=(context:ProfileContext)=>{
+    for(const owner of windowContextRegistry.getAllBrowserWindows()){
+      if(owner.isDestroyed())continue;
+      const target=windowContextRegistry.getContextForWindow(owner);
+      if(target?.id===context.id&&target.partition===context.partition&&windowContextRegistry.getWindowLifecycle(owner)?.state==='active'){
+        try{owner.webContents.send('agent-terminal-results-changed');}catch{/* A closed renderer fetches on its next eligible mount. */}
+      }
+    }
+  };
+  terminalResultInbox=new TerminalResultInbox(terminalJournal,isTerminalContextCurrent,notifyTerminalResults);
+  terminalContinuations=new TerminalContinuationStore(isTerminalContextCurrent,notifyTerminalResults);
+  registerTerminalResultIpc(terminalResultInbox,{continuations:terminalContinuations,continueTask:handleTerminalChatContinuation});
+  registerRecoveredTaskDeliveryIpc(recoveredTaskDeliveries);
+  registerOperationalRecoveryIpc(()=>rustSidecar,(context,owner,current)=>{
+    const lease=claimRecoveryDestination(context,owner,current,{tabs:getBrowserTabs,activeTab:id=>getActiveTabIdForWindow(id)??undefined,owner:id=>getWindowRefForTab(id)??null,registry:windowContextRegistry,
+      partitionOwned:(contents,partition)=>contents.session===session.fromPartition(partition),interactionSequence:id=>getTabInteractionSnapshot(id).sequence});
+    try{return {...lease.target,origin:lease.origin};}finally{lease.release();}
+  },async(context,entry,owner,current,reentry)=>{
+    const lease=claimRecoveryDestination(context,owner,current,{tabs:getBrowserTabs,activeTab:id=>getActiveTabIdForWindow(id)??undefined,owner:id=>getWindowRefForTab(id)??null,registry:windowContextRegistry,
+      partitionOwned:(contents,partition)=>contents.session===session.fromPartition(partition),interactionSequence:id=>getTabInteractionSnapshot(id).sequence});
+    try{return await handleOperationalChatRecovery(context,entry,lease,reentry);}finally{lease.release();}
+  });
+  privateWindowCoordinator.setBeforeSessionReleaseHandler(async(profileId,partition)=>{
+    await agentShutdownBarrier.runAfterScopeDrain({profileId,partition},async()=>{
+      if(!terminalJournal)throw new Error('Terminal journal is unavailable');
+      const context=profileRegistry.getProfileContext(profileId)??{id:profileId,name:'',partition,isDefault:false,status:'deleted' as const};
+      await terminalJournal.releasePrivatePartition({...context,partition},30000);
+      if(!rustSidecar)throw new Error('Operational storage service is unavailable');
+      await rustSidecar.releaseOperationalStorage({kind:'private',profile_id:profileId,partition});
+      terminalResultInbox?.discardPrivate({...context,partition});
+      terminalContinuations?.discardPrivate({...context,partition});
+    });
+  });
 
   // Initialize canonical browser default settings and profile administration IPC
   profileSettingsService = initializeBrowserProfilesDefaultSettings(profileRegistry, storageFactory, {
+    beforeProfileStorageRemoval: async(context)=>{
+      await agentShutdownBarrier.runAfterScopeDrain({profileId:context.id},async()=>{
+        if(!terminalJournal)throw new Error('Terminal journal is unavailable');
+        terminalResultInbox?.discardProfile(context.id);
+        terminalContinuations?.discardProfile(context.id);
+        recoveredTaskDeliveries.clear(context.id);
+        await terminalJournal.retireProfile(context);
+        if(!rustSidecar)throw new Error('Operational storage service is unavailable');
+        await rustSidecar.releaseOperationalStorage({kind:'normal',profile_id:context.id});
+      });
+    },
     onPrivacySettingsChanged: (context, privacySettings) => {
       cookiePolicyService.setBlockThirdParty(privacySettings.blockThirdPartyCookies, context.partition);
     },
@@ -863,6 +872,10 @@ async function bootstrap(): Promise<void> {
   });
   registerNewTabIpcHandlers({
     newTabService,
+    resolveTabContext: (sender) => {
+      const ownsTab = Array.from(getBrowserTabs().values()).some((tab) => tab.view?.webContents === sender);
+      return ownsTab ? windowContextRegistry.getContextForSender(sender) ?? null : null;
+    },
     onSearch: async (query, sender) => {
       const tabs = getBrowserTabs();
       const senderWindowId = getTabWindowIdForWebContents(sender) ?? undefined;
@@ -870,7 +883,7 @@ async function bootstrap(): Promise<void> {
       const targetTab = Array.from(tabs.values()).find((t) => t.view?.webContents?.id === sender.id) ||
         (activeForSender ? tabs.get(activeForSender) : undefined) ||
         (getActiveTab() ?? undefined);
-      if (!targetTab) return;
+      if (!targetTab) throw new Error('NO_ACTIVE_SEARCH_TAB');
 
       const context = windowContextRegistry.getContextForSender(sender) || defaultProfileContext;
       let effectiveSearch;
@@ -883,8 +896,9 @@ async function bootstrap(): Promise<void> {
 
       const resolution = resolveOmniboxInput(query, effectiveSearch);
       const targetUrl = getNavigableUrl(resolution);
-      if (!targetUrl) return;
-      void navigateTab(targetTab.id, targetUrl);
+      if (!targetUrl) throw new Error('INVALID_SEARCH_DESTINATION');
+      const navigation = await navigateTab(targetTab.id, targetUrl);
+      if (!navigation.success) throw new Error(navigation.error || 'SEARCH_NAVIGATION_FAILED');
     },
     onFocusOmnibox: () => {
       if (mainWindow && !mainWindow.isDestroyed()) {
@@ -1027,7 +1041,9 @@ async function bootstrap(): Promise<void> {
     },
     (partition, browserSession) => browserSessionRegistry?.unregister(partition, browserSession),
   );
-  privateWindowCoordinator.setPrivateTabsCleanupHandler(async (profileId, partition, windowId) => {
+  privateWindowCoordinator.setTaskWindowCloseHandler(claimTaskWindowCloseCoordinator);
+  privateWindowCoordinator.setPrivateTabsCleanupHandler(async (profileId, partition, windowId, taskClose) => {
+    const closeOwnedTabs = async () => {
     const privateTabs = getTabsForContext(profileId, partition, windowId);
     if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
       console.info('[PrivateWindow] cleanup stage', { stage: 'close-tabs-listed', count: privateTabs.length });
@@ -1037,7 +1053,7 @@ async function bootstrap(): Promise<void> {
       if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') {
         console.info('[PrivateWindow] cleanup stage', { stage: 'close-tab-start', tabId: tab.id });
       }
-      const closed = await closeTabAndWait(tab.id, {
+      const closed = taskClose ? await taskClose.closeTab(tab.id) : await closeTabAndWait(tab.id, {
         includePinned: true,
         applyLastTabPolicy: false,
         confirmSensitive: true,
@@ -1051,6 +1067,11 @@ async function bootstrap(): Promise<void> {
       if (!closed) return false;
     }
     return true;
+    };
+    // A manual close retires only this window's chat before tab guards run.
+    // An admitted terminal close must retain its existing lease until physical
+    // closure/reconciliation; session release drains that lease afterward.
+    return taskClose ? closeOwnedTabs() : agentShutdownBarrier.runAfterScopeDrain({profileId,partition,...(windowId ? {windowId} : {})},closeOwnedTabs);
   });
 
   // Initialize omnibox suggestion service and navigation IPC
@@ -1146,33 +1167,34 @@ async function bootstrap(): Promise<void> {
 
   // Register settings runtime deps (extensions accessor) so the
   // settings module can reach main.ts-owned state without a circular import.
-  const onProviderCredentialsChanged = () => {
-    const keys = {
-      OYVYO_OLLAMA_API_KEY: settingsCache.apiKey || process.env.OLLAMA_API_KEY,
-      OYVYO_ANTHROPIC_API_KEY: settingsCache.anthropicApiKey,
-      OYVYO_GEMINI_API_KEY: settingsCache.geminiApiKey,
-    };
+  const onProviderCredentialsChanged = (): Promise<void> => {
+    const keys = providerCredentialEnvironment(settingsCache);
     const fingerprint = JSON.stringify(Object.values(keys));
-    if (fingerprint === providerCredentialFingerprint) return;
+    if (fingerprint === providerCredentialFingerprint) return providerCredentialSyncQueue;
     providerCredentialFingerprint = fingerprint;
     pendingProviderCredentialEnv = keys;
-    if (providerCredentialRestartTimer) return;
-    const restartWhenIdle = () => {
-      if (extensions?.isBusy) {
-        providerCredentialRestartTimer = setTimeout(restartWhenIdle, 500);
-        providerCredentialRestartTimer.unref?.();
-        return;
-      }
-      providerCredentialRestartTimer = undefined;
-      const latestCredentials = pendingProviderCredentialEnv;
-      pendingProviderCredentialEnv = undefined;
-      if (latestCredentials) {
-        void rustSidecar?.restartWithEnvironment(latestCredentials).catch((error: unknown) => {
+    providerCredentialSyncQueue = providerCredentialSyncQueue.catch(() => {}).then(async () => {
+      while (pendingProviderCredentialEnv) {
+        if (extensions?.isBusy) {
+          await new Promise<void>((resolve) => {
+            providerCredentialRestartTimer = setTimeout(() => {
+              providerCredentialRestartTimer = undefined;
+              resolve();
+            }, 500);
+            providerCredentialRestartTimer.unref?.();
+          });
+          continue;
+        }
+        const latestCredentials = pendingProviderCredentialEnv;
+        pendingProviderCredentialEnv = undefined;
+        try {
+          await rustSidecar?.restartWithEnvironment(latestCredentials);
+        } catch (error: unknown) {
           console.warn('[RustSidecar] Provider credentials refresh failed:', error instanceof Error ? error.name : 'unknown');
-        });
+        }
       }
-    };
-    restartWhenIdle();
+    });
+    return providerCredentialSyncQueue;
   };
 
   registerSettingsRuntime({
@@ -1368,6 +1390,20 @@ async function bootstrap(): Promise<void> {
     }
   });
   registerChatRuntime({
+    operationalCheckpointsEnabled: true,
+    recoveredTaskDeliveries,
+    terminalJournal,
+    terminalContinuations,
+    // Physical-close discovery stays gated until operational restoration and full lifecycle acceptance.
+    terminalWindowCloseEnabled: false,
+    deliverTerminalResult: async(context,receipt,signal) => {
+      if (!terminalResultInbox) throw new Error('Terminal result inbox unavailable');
+      await terminalResultInbox.publish(context,receipt,signal);
+    },
+    assertTerminalResultCapacity: context => {
+      if (!terminalResultInbox) throw new Error('Terminal result inbox unavailable');
+      terminalResultInbox.assertCapacity(context);
+    },
     getExtensions: () => extensions,
     appendSessionLog,
     getSidecar: () => rustSidecar,
@@ -1385,6 +1421,7 @@ async function bootstrap(): Promise<void> {
     getBrowserManager: () => browserManager,
     getHistoryService: () => historyService,
     getSidecar: () => rustSidecar,
+    waitForProviderCredentials: () => providerCredentialSyncQueue,
     openPrivateWindow: async (sourceContext) => {
       if (extensions?.isBusy) return false;
       let win: BrowserWindow | null = null;
@@ -1568,7 +1605,12 @@ let finalQuitInProgress = false;
 let quitWasRequested = false;
 
 export async function shutdown(): Promise<void> {
-  return shutdownCoordinator.run(async () => {
+  return shutdownCoordinator.run(() => agentShutdownBarrier.runAfterDrain(() =>
+    terminalJournal ? terminalJournal.runAfterDrain(shutdownResources) : shutdownResources()
+  ));
+}
+
+async function shutdownResources(): Promise<void> {
   await extensions?.embeddedModels?.unload(true);
   appendSessionLog({ event: 'session-end' });
 
@@ -1633,7 +1675,10 @@ export async function shutdown(): Promise<void> {
   await rustSidecar?.stop().catch((error) => {
     console.warn('[RustSidecar] Falha ao encerrar sidecar:', error);
   });
-  });
+  await terminalJournal?.close();
+  terminalResultInbox?.close();
+  terminalContinuations?.close();
+  recoveredTaskDeliveries.clear();
 }
 
 

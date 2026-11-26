@@ -103,13 +103,22 @@ declare global {
             onTabMediaState?: (callback: (data: { tabId: string; documentGeneration: number; revision: number; audible: boolean; muted: boolean }) => void) => () => void;
             onTabOperationError?: (callback: (data: { code: string; tabId?: string; message: string }) => void) => () => void;
             onNavigationStateChanged?: (callback: (state: NavigationState) => void) => () => void;
+            continueTerminalTaskResult?:(reference:import('./tools/terminal_task_results').TerminalResultAcknowledgement)=>Promise<{success:boolean;error?:string}>;
+            getOperationalRecoveryInputs?:(reference:import('./tools/operational_recovery_catalog').OperationalRecoveryReference)=>Promise<import('./tools/operational_recovery_catalog').OperationalRecoveryInputsResponse>;
+            listOperationalRecoveryTasks?:()=>Promise<import('./tools/operational_recovery_catalog').OperationalRecoveryListResponse>;
+            resumeOperationalRecoveryTask?:(reference:import('./tools/operational_recovery_catalog').OperationalRecoveryReference)=>Promise<import('./tools/operational_recovery_catalog').OperationalRecoveryResumeResponse>;
+            reenterOperationalRecoveryTask?:(request:import('./tools/operational_recovery_catalog').OperationalRecoveryReentryRequest)=>Promise<import('./tools/operational_recovery_catalog').OperationalRecoveryResumeResponse>;
+            confirmRecoveredTaskDelivery?:(reference:import('./tools/recovered_task_delivery').RecoveredTaskDeliveryReference)=>Promise<{success:boolean}>;
+            getTerminalTaskResults?:()=>Promise<import('./tools/terminal_task_results').TerminalResultsResponse>;
+            acknowledgeTerminalTaskResult?:(reference:import('./tools/terminal_task_results').TerminalResultAcknowledgement)=>Promise<{success:boolean;error?:string}>;
+            onTerminalTaskResultsChanged?:(callback:()=>void)=>()=>void;
             sendChat: (text: string) => Promise<{ success: boolean; error?: string; queued?: boolean }>;
             abortAgent: () => Promise<{ success: boolean }>;
             checkCDP: () => Promise<{ connected: boolean }>;
-            getAgentStatus: () => Promise<{ busy: boolean; mode: string }>;
-            onAgentStatus: (callback: (data: { busy?: boolean; mode?: string; lastAction?: string; progress?: { type?: string; phase?: string; taskId?: string; reason?: string; stepCount?: number; objectiveRevision?: number } }) => void) => () => void;
+            getAgentStatus: () => Promise<{ busy: boolean; mode: string; progress?: import('./agents/task_contracts').AgentStatusProgress }>;
+            onAgentStatus: (callback: (data: { busy?: boolean; mode?: string; lastAction?: string; progress?: { type?: string; phase?: import('./agents/task_contracts').AssistantPhase; activity?: import('./agents/task_contracts').AgentActivity; round?: number; taskId?: string; reason?: string; stepCount?: number; objectiveRevision?: number; generation?: number; waiting?: boolean } }) => void) => () => void;
             onCdpStatus: (callback: (data: { connected: boolean }) => void) => () => void;
-            onPermissionRequest: (callback: (data: any) => void) => () => void;
+            onPermissionRequest: (callback: (data: import('./agents/agent_permissions').PermissionRequest) => void) => () => void;
             onPermissionSettled: (callback: (data: { requestId: string; approved: boolean; reason?: string }) => void) => () => void;
             resolvePermission: (requestId: string, approved: boolean, reason?: string) => Promise<{ success: boolean }>;
 

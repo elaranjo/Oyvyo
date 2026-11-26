@@ -1,4 +1,4 @@
-name: Native model runtime validation
+name: Native external-provider runtime validation
 
 on:
   workflow_dispatch:
@@ -7,8 +7,8 @@ permissions:
   contents: read
 
 jobs:
-  packaged-models:
-    name: Packaged models (${{ matrix.name }})
+  packaged-agent:
+    name: Packaged agent (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -20,30 +20,26 @@ jobs:
             arch: arm64
             package_script: package:dir:mac
             sidecar: release/mac-arm64/Oyvyo.app/Contents/Resources/bin/oyvyo-agent
-            llama_server: release/mac-arm64/Oyvyo.app/Contents/Resources/bin/llama/llama-server
           - name: Windows x64
             os: windows-latest
             platform: win32
             arch: x64
             package_script: package:dir:win
             sidecar: release/win-unpacked/resources/bin/oyvyo-agent.exe
-            llama_server: release/win-unpacked/resources/bin/llama/llama-server.exe
           - name: Linux x64
             os: ubuntu-latest
             platform: linux
             arch: x64
             package_script: package:dir:linux
             sidecar: release/linux-unpacked/resources/bin/oyvyo-agent
-            llama_server: release/linux-unpacked/resources/bin/llama/llama-server
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-      - name: Configure isolated app and model directories
+      - name: Configure isolated application directory
         run: |
           printf 'OYVYO_USER_DATA_DIR=%s/oyvyo-app-data\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
-          printf 'OYVYO_MODELS_DIR=%s/oyvyo-app-data/models\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -54,7 +50,7 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libx11-dev libxtst-dev libpng++-dev xvfb
       - run: npm ci
-      - name: Build package with bundled native runtimes
+      - name: Build package without embedded model runtimes
         run: npm run ${{ matrix.package_script }}
       - name: Build unsigned macOS disk image for clean installation smoke
         if: runner.os == 'macOS'
@@ -69,31 +65,16 @@ jobs:
         run: |
           node src/scripts/verify_packaged_resources.cjs "${{ matrix.platform }}" "${{ matrix.arch }}"
           node src/scripts/smoke_sidecar_protocol.cjs "${{ matrix.sidecar }}"
-          node src/scripts/smoke_packaged_llama.cjs "${{ matrix.platform }}" "${{ matrix.arch }}"
-      - name: Download and infer with the selected Qwen and ShowUI models
-        env:
-          OYVYO_MEMORY_REPORT_PATH: ${{ runner.temp }}/oyvyo-model-memory.json
-          # GitHub macOS runners expose a paravirtual Metal GPU that can return
-          # malformed multimodal output; exercise the supported CPU fallback.
-          LLAMA_ARG_N_GPU_LAYERS: ${{ matrix.platform == 'darwin' && '0' || 'auto' }}
-          MTMD_BACKEND_DEVICE: ${{ matrix.platform == 'darwin' && 'none' || 'cpu' }}
-        run: node src/scripts/smoke_showui_sidecar.cjs "${{ matrix.sidecar }}" "$OYVYO_MODELS_DIR" "${{ matrix.llama_server }}"
-      - name: Prepare Laya with the packaged ONNX runtime
-        env:
-          OYVYO_LAYA_REPORT_PATH: ${{ runner.temp }}/oyvyo-laya-memory.json
-        run: node src/scripts/benchmark_laya_startup.cjs "${{ matrix.sidecar }}"
-      - name: Replay browser actions with packaged models and worker
+      - name: Exercise browser and native tools through a controlled external provider
         env:
           OYVYO_SIDECAR_PATH: ${{ matrix.sidecar }}
-          OYVYO_TEST_MODELS_DIR: ${{ runner.temp }}/oyvyo-app-data/models
-          OYVYO_LLAMA_SERVER: ${{ matrix.llama_server }}
         run: |
           if [ "${{ runner.os }}" = "Linux" ]; then
-            xvfb-run -a ./node_modules/.bin/electron --no-sandbox src/scripts/smoke_browser_runtime.cjs
+            xvfb-run -a ./node_modules/.bin/electron --no-sandbox src/scripts/smoke_external_native_tool_chat.cjs
           else
-            npm run smoke:browser
+            ./node_modules/.bin/electron src/scripts/smoke_external_native_tool_chat.cjs
           fi
-      - name: Install native artifact and smoke browser, models, and Laya without external runtimes
+      - name: Install native artifact and verify browser with embedded models disabled
         env:
           OYVYO_SMOKE_REPORT_PATH: ${{ runner.temp }}/oyvyo-packaged-app-smoke.json
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node src/scripts/install_smoke_packaged_app.cjs "${{ matrix.platform }}" release "$OYVYO_USER_DATA_DIR"
@@ -104,6 +85,4 @@ jobs:
           name: runtime-validation-${{ matrix.platform }}-${{ matrix.arch }}
           path: |
             ${{ runner.temp }}/oyvyo-packaged-app-smoke.json
-            ${{ runner.temp }}/oyvyo-model-memory.json
-            ${{ runner.temp }}/oyvyo-laya-memory.json
           if-no-files-found: warn

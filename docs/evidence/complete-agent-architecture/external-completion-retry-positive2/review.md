@@ -1,0 +1,7 @@
+# Repetição com novo pré-requisito
+
+A primeira execução `...positive1` reprovou: o modelo julgou a nova condição suficiente, mas sua explicação tinha 511 caracteres e o validador nativo permite até 500. O schema fornecido não anunciava esse limite. A evidência original foi preservada; não há prova de que o comprimento tenha sido a única causa da suspensão.
+
+O schema e o prompt agora informam os limites já exigidos pelo validador (sem aumentá-los). Em três processos posteriores `...positive2` a `...positive4`, dois retornos de conclusão inválidos foram injetados após a primeira ação, a página sintética exibiu pré-requisito novo, o revisor respondeu `justified`, o segundo clique ocorreu e o relatório/código foram entregues com confirmação real via ChatPanel/preload/IPC. Três processos `...after-action-failure5` a `...failure7` repetiram o controle negativo com o mesmo sidecar: o revisor recusou a repetição e houve um clique por execução, sem falso sucesso.
+
+Os dados e página são sintéticos e conhecidos, a triagem usa modelo real em candidato isolado e o shell de teste não cobre todos os handlers. A amostra não prova generalização, recuperação após reinício, todos os cenários adversariais, visão ou release. O gate de produto continua fechado. A suíte sidecar passou com 581 testes e 14 ignorados; a suíte dirigida do runtime passou com 471 testes. A execução inicial completa do sidecar encontrou teste que assumia JSON no fim do prompt, corrigido para aceitar a orientação de schema acrescentada pelo adaptador; ambas as execuções permanecem no histórico.

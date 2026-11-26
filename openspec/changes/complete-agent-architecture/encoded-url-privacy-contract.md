@@ -1,0 +1,21 @@
+# Inspeção limitada de URLs codificadas — 2.6 parcial
+
+O sanitizador anterior inspecionava uma camada de percent-encoding em pathname/hash e a camada já decodificada por URLSearchParams. Valores privados conhecidos podiam permanecer recuperáveis em query, nomes de parâmetro, caminho ou fragmento após duas ou mais camadas. Uma sequência malformada próxima também impedia decodeURIComponent de inspecionar todo o caminho. URLs HTTP com esquema em maiúsculas no texto não passavam pelo extrator de URLs.
+
+`redactUrlComponent` verifica o conteúdo original e até oito camadas de percent-encoding, procurando valores privados conhecidos e os padrões credenciais existentes em cada nível. Não deixa a decodificação de um valor privado que contém percentuais literais apagar a correspondência intermediária. Grupos válidos de octetos são inspecionados mesmo próximos de sintaxe malformada; UTF8 é lido pelo Buffer do host. Query também considera espaços de form-encoding. Nomes credenciais são classificados através das mesmas camadas, preservando a lista de nomes anterior. O extrator de URLs em texto passa a aceitar maiúsculas/minúsculas de esquema.
+
+A visão decodificada serve somente à análise. URLs públicas que não exigem redação são devolvidas byte a byte como entraram, sem normalização de destino. Quando uma camada revela conteúdo privado, o componente codificado é redigido; isso invalida a elegibilidade da URL para cópia/exportação automática. Se ainda houver camada percent-encoded além do teto de oito, o componente é redigido por opacidade, sem afirmar que um segredo foi identificado. URL inteira inválida também recebe essa análise limitada no fallback. Nenhuma análise transforma a URL decodificada em destino de navegação.
+
+## Provas
+
+Dezesseis novos casos cobrem query/nome/caminho/fragmento em duas/quatro camadas, chave credencial codificada sem dicionário, escapes malformados, grafia pública exata, teto de inspeção, HTTP em maiúsculas, espaços de formulário, percentuais literais privados e URL inteira inválida. Quinze falhavam antes; o controle público já era válido. A suite direcionada de privacidade/private-input/clipboard passa em135casos.
+
+O harness nativo anterior foi ampliado, preservando seu snapshot. Agora detecta recuperabilidade por percent-encoding nos booleanos dos destinos simulados, em vez de conferir apenas presença literal. Ele lê a observação real de Chromium, com campo type=text sensível, no servidor loopback próprio. A reprodução seleciona explicitamente o compilado anterior do sanitizador; não retrocede toda a aplicação. Cinco novos negativos vazavam valor recuperável no payload sanitizado e no destino de clipboard simulado: query/nome/caminho/fragmento e caminho com escape malformado. Os casos de parâmetros repetidos da correção anterior permanecem na matriz.
+
+Três execuções finais têm nove casos cada: sete fontes privadas sem elegibilidade/escrita e dois controles públicos copiáveis e byte a byte preservados. Os destinos de modelo/clipboard ficam em memória; não há provider real nem clipboard OS nesse harness. Seus relatórios registram booleanos/hashes, não URLs/payloads/valores brutos. Fixtures e testes negativos usam constantes sintéticas explícitas. A regressão de chat utiliza planner/reviewer/consentimento controlados e flags de agendamento da fixture oculta, conservando seu escopo próprio.
+
+## Limites
+
+O teto de inspeção é uma recusa de disponibilidade por opacidade, não uma baseline medida de latência/memória total. URLSearchParams já aplica a decodificação normal de formulário antes do helper; o limite de oito é adicional por componente analisado. Não se promete reconhecer toda transformação arbitrária, base64/cifra, segredo sem fonte ou padrão reconhecível, nem impedir toda rede/handler da página. Finalidade/destino, demais fontes e todas as fronteiras de navegação/formulário/arquivo/share da2.6 continuam obrigatórios e pendentes de conferência integral. Nada concede autorização nova ou afrouxa consentimento Rust.
+
+Sem promoção de tarefa/origem:30/55,25 abertas;18 implementadas/32 parciais/13 sem prova;aceite `not-attested`. Somente Qwen0.5B, sem download alternativo, conta/cloud, commit, publicação ou mudança do fechamento físico padrão.

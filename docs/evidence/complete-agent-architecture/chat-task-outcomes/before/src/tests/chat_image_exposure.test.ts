@@ -1,0 +1,309 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const fixture = vi.hoisted(() => {
+  const context = { id: 'profile-one', partition: 'persist:profile-profile-one', name: 'One', status: 'active', isDefault: true };
+  const tab = { id: 'tab-one', profileId: context.id, partition: context.partition, windowId: 'window-one', url: 'https://example.test', title: 'Fixture', messages: [] as any[], view: { webContents: { once: vi.fn(), isDestroyed: () => false } } };
+  return { context, tab, ownerAvailable:true, lifecycleRevision:1, lifecycleState:'active', run: vi.fn(), window: { isDestroyed: () => false, webContents: { send: vi.fn() } } };
+});
+vi.mock('../core/browser_task_runtime', () => ({ runBrowserTask: fixture.run }));
+vi.mock('../main/ipc', () => ({ syncAgentChatOpenState: vi.fn() }));
+vi.mock('../main/settings', () => ({ settingsCache: {
+  provider: 'anthropic', models: { controller: 'configured-model', action: 'configured-model' }, language: 'en',
+  // A legacy/global grant must not become a grant for this profile.
+  allowRemoteScreenshotAnalysis: true,
+} }));
+vi.mock('../profiles/window_context_registry', () => ({ windowContextRegistry: { getContextForSender: () => fixture.context, getWindowLifecycle: () => ({ revision:fixture.lifecycleRevision,state: fixture.lifecycleState, ownerProfileId: fixture.context.id, partition: fixture.context.partition }) } }));
+vi.mock('../main/tabs', () => ({
+  getActiveTabIdForWindow: () => fixture.tab.id, getActiveTab: () => fixture.tab, getBrowserTabs: () => new Map([[fixture.tab.id, fixture.tab]]),
+  getMainWindowRef: () => fixture.ownerAvailable?fixture.window:null, pushTabMessage: vi.fn(), suspendInactiveTabs: vi.fn(), updateOverlayState: vi.fn(),
+  getTabInteractionSnapshot: () => ({ sequence: 0, lastAt: 0, origin: 'unknown' }), beginAgentTabAction: () => () => {},
+}));
+
+import { handleChatInput, handleOperationalChatRecovery, registerChatRuntime, getChatStatusProgress, getChatInteractionWait, abortCurrentChat } from '../main/chat';
+import { agentShutdownBarrier } from '../main/agent_shutdown_barrier';
+import { configureAgentDataPolicies, getAgentDataPolicies } from '../security/agent_data_policy';
+
+describe('chat image exposure boundary', () => {
+  beforeEach(() => {
+    fixture.run.mockReset().mockResolvedValue({ reply: 'Pending', mode: 'parsed', execution: [], success: false, parsed: null });
+    fixture.tab.messages = [];delete (fixture.tab as any).closing;fixture.ownerAvailable=true;fixture.lifecycleRevision=1;fixture.lifecycleState='active';fixture.context.status='active';fixture.window.webContents.send.mockClear();
+    fixture.context.partition = 'persist:profile-profile-one';
+    fixture.tab.partition = fixture.context.partition;
+    configureAgentDataPolicies({ openStore: async () => ({ read: async () => null, write: async () => {} }) } as any);
+    registerChatRuntime({ getExtensions: () => ({
+      isBusy: false,
+      aiControl: { getMode: () => 'AI' },
+      actionAgent: { visualPerception: { invalidateObservation: vi.fn(), unmarkElements: async () => {} } },
+      embeddedModels: { pinActiveTask: () => {}, unpinActiveTask: () => {} },
+    }) as any, appendSessionLog: () => {} });
+  });
+
+  it.each(['other-window','lifecycle','partition','closing','cancel','resume'])('keeps wait snapshots scoped and ephemeral: %s', async scenario => {
+    const wait = {type:'interactionWait',waiting:true,reason:'native_input_active',taskId:'fixture-task',objectiveRevision:1,generation:2};
+    fixture.run.mockImplementationOnce(async options => {
+      options.deps.progress(wait);
+      expect(getChatInteractionWait(fixture.window as any)).toEqual(wait);
+      const copy=getChatInteractionWait(fixture.window as any)!;copy.waiting=false;
+      expect(getChatInteractionWait(fixture.window as any)?.waiting).toBe(true);
+      if(scenario==='other-window') expect(getChatInteractionWait({isDestroyed:()=>false} as any)).toBeUndefined();
+      if(scenario==='lifecycle')fixture.lifecycleRevision++;
+      if(scenario==='partition')fixture.tab.partition='persist:another-profile';
+      if(scenario==='closing')(fixture.tab as any).closing=true;
+      if(scenario==='cancel')abortCurrentChat(fixture.tab.windowId);
+      if(scenario==='resume')options.deps.progress({...wait,waiting:false});
+      if(scenario!=='other-window')expect(getChatInteractionWait(fixture.window as any)).toBeUndefined();
+      return {reply:'Pending',mode:'parsed',execution:[],success:false,parsed:null};
+    });
+    await handleChatInput('Inspect current public results',fixture.tab.id);
+    expect(getChatInteractionWait(fixture.window as any)).toBeUndefined();
+  });
+
+  it.each(['other-window','lifecycle','partition','closing','cancel','finished'])(
+    'hydrates activity only for its live owner: %s', async scenario => {
+      fixture.run.mockImplementationOnce(async options => {
+        options.deps.progress({ type: 'phase', phase: 'verification', round: 2, raw: 'PRIVATE_TARGET' });
+        expect(getChatStatusProgress(fixture.window as any)).toEqual({ type: 'activity', activity: 'verification' });
+        const snapshot = getChatStatusProgress(fixture.window as any)!;
+        (snapshot as any).activity = 'execution';
+        expect(getChatStatusProgress(fixture.window as any)).toEqual({ type: 'activity', activity: 'verification' });
+        expect(getChatInteractionWait(fixture.window as any)).toBeUndefined();
+        if (scenario === 'other-window') expect(getChatStatusProgress({ isDestroyed: () => false } as any)).toBeUndefined();
+        if (scenario === 'lifecycle') fixture.lifecycleRevision++;
+        if (scenario === 'partition') fixture.tab.partition = 'persist:another-profile';
+        if (scenario === 'closing') (fixture.tab as any).closing = true;
+        if (scenario === 'cancel') abortCurrentChat(fixture.tab.windowId);
+        if (!['other-window', 'finished'].includes(scenario)) expect(getChatStatusProgress(fixture.window as any)).toBeUndefined();
+        return { reply: 'Pending', mode: 'parsed', execution: [], success: false, parsed: null };
+      });
+      await handleChatInput('Inspect current public results', fixture.tab.id);
+      expect(getChatStatusProgress(fixture.window as any)).toBeUndefined();
+    });
+
+  it('prioritizes wait snapshots, then rechecks instead of restoring stale execution or help', async () => {
+    fixture.run.mockImplementationOnce(async options => {
+      const send = options.deps.progress;
+      send({ type: 'commandStart', command: { type: 'click', data: 'PRIVATE_TARGET' }, index: 0, total: 1, attempt: 1 });
+      expect(getChatStatusProgress(fixture.window as any)).toEqual({ type: 'activity', activity: 'execution' });
+      const wait = { type: 'interactionWait', waiting: true, reason: 'native_input_active', taskId: 'task', objectiveRevision: 1, generation: 2 };
+      send(wait);send({ type: 'phase', phase: 'planning', round: 2 });
+      expect(getChatStatusProgress(fixture.window as any)).toEqual(wait);
+      send({ ...wait, waiting: false });
+      expect(getChatStatusProgress(fixture.window as any)).toEqual({ type: 'activity', activity: 'observation' });
+      send({ type: 'waitingForHelp', message: 'PRIVATE_HELP' });
+      expect(getChatStatusProgress(fixture.window as any)).toEqual({ type: 'activity', activity: 'assistance' });
+      return { reply: 'Pending', mode: 'parsed', execution: [], success: false, parsed: null };
+    });
+    await handleChatInput('Inspect current public results', fixture.tab.id);
+  });
+
+  it.each(['surviving-shell','changed-profile','changed-lifecycle','closing-window','inactive-profile'])(
+    'uses retained shell ownership only for scoped final unlock after lost tab mapping: %s',async scenario=>{
+      fixture.run.mockImplementationOnce(async()=>{
+        // The original view was destroyed or removed from the tab registry.
+        fixture.ownerAvailable=false;fixture.window.webContents.send.mockClear();
+        if(scenario==='changed-profile')fixture.context.partition='persist:profile-foreign';
+        if(scenario==='changed-lifecycle')fixture.lifecycleRevision++;
+        if(scenario==='closing-window')fixture.lifecycleState='closing';
+        if(scenario==='inactive-profile')fixture.context.status='closing';
+        return {reply:'Recovery preserved',mode:'suspended',suspended:true,execution:[],success:false,parsed:null};
+      });
+      await handleChatInput('Inspect current public results',fixture.tab.id);
+      const unlocks=fixture.window.webContents.send.mock.calls.filter(([channel,data])=>channel==='agent-status'&&data.busy===false);
+      expect(unlocks).toHaveLength(scenario==='surviving-shell'?1:0);
+      // A changed profile/lifecycle must receive neither content nor an old unlock.
+      if(scenario!=='surviving-shell')expect(fixture.window.webContents.send).not.toHaveBeenCalled();
+    }
+  );
+
+  it('forwards live scope and private node-graph leases from the real chat entry with their manager receiver', async () => {
+    const reference = Object.freeze({ kind: 'agent-node-graph-v1' as const });
+    const manager = { revision: 4, released: 0, disconnect: vi.fn(async () => {}),
+      getCurrentTabId: () => fixture.tab.id, getCurrentProfileId: () => fixture.context.id,
+      getAgentScopeRevision() { expect(this).toBe(manager); return this.revision; },
+      async captureAgentNodeGraph() { expect(this).toBe(manager); return reference; },
+      async isAgentNodeGraphCurrent(value: unknown) { expect(this).toBe(manager); expect(value).toBe(reference); return true; },
+      releaseAgentNodeGraph(value: unknown) { expect(this).toBe(manager); expect(value).toBe(reference); this.released++; },
+    };
+    registerChatRuntime({ getExtensions: () => ({ isBusy: false, aiControl: { getMode: () => 'AI' }, browserManager: manager,
+      actionAgent: { visualPerception: { unmarkElements: async () => {} }, scheduleCursorDismissal: async () => {} },
+      embeddedModels: { pinActiveTask: () => {}, unpinActiveTask: () => {} } }) as any, appendSessionLog: () => {} });
+    fixture.run.mockImplementationOnce(async options => {
+      const adapter = options.deps.browserManager;
+      expect(adapter.getAgentScopeRevision()).toBe(4); manager.revision = 6; expect(adapter.getAgentScopeRevision()).toBe(6);
+      const captured = await adapter.captureAgentNodeGraph(); expect(captured).toBe(reference);
+      expect(await adapter.isAgentNodeGraphCurrent(captured)).toBe(true); adapter.releaseAgentNodeGraph(captured);
+      return { reply: 'Pending', mode: 'parsed', execution: [], success: false, parsed: null };
+    });
+    await handleChatInput('Inspect current public results', fixture.tab.id);
+    expect(fixture.run).toHaveBeenCalledOnce(); expect(manager.released).toBe(1);
+  });
+
+  it('discards suspended private inputs on scoped cancellation before teardown or another continuation', async () => {
+    fixture.context.partition='private:cancelled-session';fixture.tab.partition=fixture.context.partition;
+    let release!:()=>void;let options:any;
+    fixture.run.mockImplementation(async value=>{options=value;await new Promise<void>(resolve=>release=resolve);return {reply:'Cancelled',mode:'aborted',execution:[],success:false,parsed:null};});
+    const chat=handleChatInput('Preencha senha="PRIVATE_CANCELLED_CHECKPOINT_VALUE"',fixture.tab.id);
+    await vi.waitFor(()=>expect(options).toBeDefined());
+    const suspended={type:'suspended',taskId:'old-task',objective:'Inspect',strategy:'Observe',objectiveRevision:1,stepCount:1,reason:'global_action_budget'};
+    options.deps.progress(suspended);expect(options.privateInputs.hasValues).toBe(true);
+    const teardown=vi.fn(async()=>{expect(options.privateInputs.hasValues).toBe(false);expect(()=>options.privateInputs.prepare('continue')).toThrow();});
+    const drain=agentShutdownBarrier.runAfterScopeDrain({profileId:fixture.context.id,partition:fixture.context.partition},teardown);
+    options.deps.progress(suspended);release();await chat;await drain;expect(teardown).toHaveBeenCalledOnce();
+    fixture.run.mockResolvedValue({reply:'Pending',mode:'parsed',execution:[],success:false,parsed:null});
+    await handleChatInput('continuar',fixture.tab.id);
+    expect(fixture.run.mock.calls[1][0].resumeTaskId).toBeUndefined();
+    expect(JSON.stringify(fixture.tab.messages)).not.toContain('PRIVATE_CANCELLED_CHECKPOINT_VALUE');
+  });
+
+  it.each([
+    {enabled:undefined,finalize:true,deliver:true,available:false},
+    {enabled:false,finalize:true,deliver:true,available:false},
+    {enabled:true,finalize:false,deliver:true,available:false},
+    {enabled:true,finalize:true,deliver:false,available:false},
+    {enabled:true,finalize:true,deliver:true,available:true},
+  ])('requires explicit physical-close capability independently of installed delivery: %j',async config=>{
+    registerChatRuntime({terminalWindowCloseEnabled:config.enabled,getExtensions:()=>({isBusy:false,
+      actionAgent:{visualPerception:{unmarkElements:async()=>{}}},embeddedModels:{pinActiveTask:()=>{},unpinActiveTask:()=>{}}}) as any,
+      terminalJournal:{prepare:async()=>{},forgetPrivateRecord:()=>{},...(config.finalize?{finalize:async()=>{}}:{})},
+      ...(config.deliver?{deliverTerminalResult:async()=>{}}:{}),appendSessionLog:()=>{}});
+    await handleChatInput('Inspect the current page',fixture.tab.id);
+    expect(fixture.run).toHaveBeenCalledOnce();
+    expect(typeof fixture.run.mock.calls[0][0].onTerminalWindowReconciled==='function').toBe(config.available);
+  });
+
+  it.each(['persist:profile-profile-one', 'private:session'])('passes trusted storage mode from chat partition %s', async partition => {
+    fixture.context.partition = partition;
+    try {
+      await handleChatInput('Inspect the current page', fixture.tab.id);
+      expect(fixture.run).toHaveBeenCalledOnce();
+      expect(fixture.run.mock.calls[0][0].taskStorage).toEqual(partition.startsWith('private:')
+        ? { kind: 'private', profile_id: fixture.context.id, partition }
+        : { kind: 'normal', profile_id: fixture.context.id });
+    } finally { fixture.context.partition = 'persist:profile-profile-one'; }
+  });
+
+  it('requires the live original view/profile/task and retires the checkpoint guard after chat cleanup', async () => {
+    let guard: any; const scope = { taskId: 'main-task', profileId: fixture.context.id, tabId: fixture.tab.id, phase: 'capture' };
+    fixture.run.mockImplementation(async options => {
+      guard = options.operationalCheckpoints.isCurrent;
+      expect(guard(scope)).toBe(true);
+      expect(guard({ ...scope, phase: 'dispatch' })).toBe(true);
+      for (const key of ['taskId', 'profileId', 'tabId']) expect(guard({ ...scope, [key]: 'foreign' })).toBe(false);
+      const original = fixture.tab.view.webContents;
+      fixture.tab.view.webContents = { ...original, isDestroyed: () => false };
+      expect(guard(scope)).toBe(false); fixture.tab.view.webContents = original;
+      return { reply: 'Pending', mode: 'parsed', execution: [], success: false, parsed: null };
+    });
+    registerChatRuntime({ operationalCheckpointsEnabled: true, getExtensions: () => ({ isBusy: false, embeddedModels: { pinActiveTask: () => {}, unpinActiveTask: () => {} }, actionAgent: { visualPerception: { unmarkElements: async () => {} } } }) as any, appendSessionLog: () => {} });
+    await handleChatInput('Inspect the current page', fixture.tab.id);
+    expect(fixture.run).toHaveBeenCalledOnce(); expect(guard).toBeTypeOf('function'); expect(guard(scope)).toBe(false);
+  });
+
+  it('passes the profile denial through the real chat entry despite a global legacy grant', async () => {
+    await handleChatInput('Inspect the current page', fixture.tab.id);
+    expect(fixture.run).toHaveBeenCalledTimes(1);
+    expect(fixture.run.mock.calls[0][0].getImageExposurePolicy()).toMatchObject({ profileId: fixture.context.id, allowRemoteScreenshots: false });
+  });
+
+  it('enters the actual runtime through chat and never captures or transmits a denied frame', async () => {
+    const actual = await vi.importActual<typeof import('../core/browser_task_runtime')>('../core/browser_task_runtime');
+    const frame = { documentStats: { documentId: 'a'.repeat(32), mutationEpoch: 0 }, url: fixture.tab.url, title: 'Fixture', text: 'Visible results', fields: [],
+      width: 1000, height: 800, scrollY: 0, scrollHeight: 800 };
+    const captureScreenshot = vi.fn(async () => 'sensitive-original-frame');
+    const manager = { attachToTab: vi.fn(async () => {}), disconnect: vi.fn(async () => {}),
+      evaluate: vi.fn(async () => frame), evaluateAgent: vi.fn(async () => frame), getAgentScopeRevision: () => 0, getCurrentTabId: () => fixture.tab.id,
+      getCurrentProfileId: () => fixture.context.id, captureScreenshot,
+      waitForStability: vi.fn(async () => true) };
+    const gate = { evaluate: vi.fn(async ({ gate, fallback }: any) => ({ applied: true,
+      effectiveBranch: gate === 'completion-triage' ? 'visual_needed' : fallback })) };
+    const state = { task_id: 'fixture-task', status: 'Planning', step_count: 0 };
+    const sidecar = { status: { state: 'ready', capabilities: ['agent.action-loop', 'agent.contextual-permissions.v1', 'agent.destination-authorization.v1', 'agent.reasoning-authority.v1', 'agent.assessment-correlation.v1', 'agent.goal-reconciliation.v1', 'agent.task-scope.v1', 'agent.operation-ack.v1', 'agent.action-result.v2', 'agent.recovery-context.v1', 'agent.observation-window.v1', 'agent.target-identity.v1', 'agent.common-recovery.v1', 'agent.common-recovery.v2', 'agent.assistance-policy.v1', 'models.effective-capabilities.v1', 'agent.objective-revision.v1',
+      'agent.completion-assessment.v1', 'agent.completion-assessment.v2', 'agent.task-suspension.v1',
+      'providers.action-planning', 'providers.vision-assessment.v2', 'providers.image-exposure.v1'] },
+      classifyInstruction: vi.fn(async () => 'direct_local_action'), startTask: vi.fn(async () => ({ state })),
+      setTaskStrategy: vi.fn(async () => {}), getTaskState: vi.fn(async () => state), cancelTask: vi.fn(async () => state),
+      observeTask: vi.fn(async (_id, observation) => ({ generation: observation.generation, observationFingerprint: 'a'.repeat(64), acceptedNodes: 0, observedAtMs: Date.now() })),
+      getTaskRecoveryContext: vi.fn(() => undefined),
+      nextTaskAction: vi.fn().mockResolvedValueOnce({ kind: 'action', action: { actionId: 'finish', actionType: 'finish',
+        value: 'Visible results', thought: 'Inspect current evidence', effectDependency: 'independent' },
+        profileId: fixture.context.id, tabId: fixture.tab.id, pageOrigin: 'https://example.test',
+        observedAtMs: Date.now(), observationFingerprint: 'a'.repeat(64), generation: 1, objectiveRevision: 1,
+        expectedOutcome: 'Results are verified', risk: 'reversible', permission: 'allow' })
+        .mockRejectedValue(new Error('Fixture complete; no further action')),
+      assessWithProviderVision: vi.fn(), assessTaskCompletion: vi.fn() };
+    registerChatRuntime({ getExtensions: () => ({ isBusy: false, aiControl: { getMode: () => 'AI' },
+      browserManager: manager, decisionGate: gate,
+      actionAgent: { visualPerception: { invalidateObservation: vi.fn(), markInteractiveElements: async () => [], unmarkElements: async () => {} }, scheduleCursorDismissal: async () => {} },
+      embeddedModels: { pinActiveTask: () => {}, unpinActiveTask: () => {}, chat: async () => ({ response: '{}' }) },
+    }) as any, getSidecar: () => sidecar as any, appendSessionLog: () => {} });
+    fixture.run.mockImplementation(options => actual.runBrowserTask(options));
+    await handleChatInput('Inspect the visible results', fixture.tab.id);
+    expect(sidecar.observeTask).toHaveBeenCalled();
+    expect(manager.evaluateAgent).toHaveBeenCalledWith(actual.TASK_OBSERVATION);
+    expect(manager.evaluate).not.toHaveBeenCalledWith(actual.TASK_OBSERVATION);
+    expect(gate.evaluate).toHaveBeenCalledWith(expect.objectContaining({ gate: 'completion-triage' }));
+    expect(captureScreenshot).not.toHaveBeenCalled();
+    expect(sidecar.assessWithProviderVision).not.toHaveBeenCalled();
+    expect(sidecar.assessTaskCompletion).not.toHaveBeenCalled();
+  });
+
+  it('passes a live policy getter so revocation and another profile cannot reuse the grant', async () => {
+    await getAgentDataPolicies().set(fixture.context as any, true);
+    await handleChatInput('Inspect the current page', fixture.tab.id);
+    const options = fixture.run.mock.calls[0][0];
+    const grant = options.getImageExposurePolicy();
+    expect(grant.allowRemoteScreenshots).toBe(true);
+    await getAgentDataPolicies().set(fixture.context as any, false);
+    expect(options.getImageExposurePolicy()).toMatchObject({ allowRemoteScreenshots: false });
+    expect(options.getImageExposurePolicy().revision).not.toBe(grant.revision);
+    expect((await getAgentDataPolicies().get({ ...fixture.context, id: 'profile-two', partition: 'persist:profile-profile-two' } as any)).allowRemoteScreenshots).toBe(false);
+  });
+  function privateReentryChat() {
+    const logs: unknown[] = [], secret = 'CHAT_PRIVATE_RECOVERY_VALUE';
+    const caps = ['agent.recovery-input-reference.v1','agent.private-input.v1','profile.recovered-delivery-release.v1','profile.operational-recovery-abandon.v1','agent.operational-recovery-attempt-id.v1'];
+    const sidecar = { status: { state: 'ready', capabilities: caps } };
+    const extensions = { isBusy: false, aiControl: { getMode: () => 'AI' },
+      actionAgent: { visualPerception: { unmarkElements: async () => {} }, scheduleCursorDismissal: async () => {} },
+      embeddedModels: { pinActiveTask: () => {}, unpinActiveTask: () => {} } };
+    registerChatRuntime({ operationalCheckpointsEnabled: true, getExtensions: () => extensions as any, getSidecar: () => sidecar as any, appendSessionLog: value => { logs.push(value); } });
+    const entry = { task_id: 'recovered', objective_revision: 2, revision: 4, record_sha256: 'a'.repeat(64), objective: 'Read [redacted]', needs_user_input: true,
+      stage: 'planning' as const, disposition: 'suspended' as const, budget: { action_used: 1, action_limit: 4, planning_used: 3, planning_limit: 32 }, active_owner: false };
+    const target = { profile_id: fixture.context.id, tab_id: fixture.tab.id, window_id: fixture.tab.windowId };
+    const lease = { target, origin: 'https://example.test', signal: new AbortController().signal, current: vi.fn(() => true), release: vi.fn() };
+    const input = { values: [secret], destination: { ...target, origin: lease.origin } };
+    return { logs, secret, sidecar, extensions, entry, lease, input };
+  }
+  it('prepares re-entry only in the volatile registry and never records the raw values as chat text', async () => {
+    const f = privateReentryChat(); let inputs: any;
+    fixture.run.mockImplementationOnce(async options => {
+      inputs = options.privateInputs;
+      const restored = inputs.readRecoveryInput(options.recoverOperational.privateInput, f.entry, options.browserScope);
+      expect(restored.objective).toMatch(/^Read \[private-input:v1:[a-f0-9]{32}\]$/);
+      expect(f.input.values).toEqual(['']);
+      expect(JSON.stringify(fixture.tab.messages)).not.toContain(f.secret);
+      return { reply: 'Suspended fixture', mode: 'parsed', success: false, execution: [], parsed: null };
+    });
+    await handleOperationalChatRecovery(fixture.context as any, f.entry, f.lease, f.input);
+    expect(fixture.run).toHaveBeenCalledOnce();expect(fixture.run.mock.calls[0][0].recoverOperational.entry).toEqual(f.entry);
+    expect(JSON.stringify([fixture.tab.messages, f.logs])).not.toContain(f.secret);expect(f.input.values).toEqual(['']);expect(inputs.hasValues).toBe(false);
+  });
+  it.each(['origin','tab','capability','busy','private','lease','slots'])('rejects %s re-entry before creating a conversation and clears transit values', async mode => {
+    const f = privateReentryChat();
+    if(mode==='origin')f.input.destination.origin='https://foreign.test';
+    if(mode==='tab')f.input.destination.tab_id='other-tab';
+    if(mode==='capability')f.sidecar.status.capabilities=[];
+    if(mode==='busy')f.extensions.isBusy=true;
+    if(mode==='private')fixture.context.partition='private:session';
+    if(mode==='lease')f.lease.current.mockReturnValue(false);
+    if(mode==='slots')f.input.values.push(f.secret);
+    const result=await handleOperationalChatRecovery(fixture.context as any,f.entry,f.lease,f.input);
+    expect(result.success).toBe(false);expect(fixture.run).not.toHaveBeenCalled();expect(fixture.tab.messages).toEqual([]);expect(f.input.values.every(v=>v==='')).toBe(true);
+  });
+  it('clears the new private registry and transit values when the runtime fails after preparation', async () => {
+    const f=privateReentryChat();let inputs:any;
+    fixture.run.mockImplementationOnce(async options=>{inputs=options.privateInputs;throw new Error(f.secret);});
+    await handleOperationalChatRecovery(fixture.context as any,f.entry,f.lease,f.input);
+    expect(fixture.run).toHaveBeenCalledOnce();expect(inputs.hasValues).toBe(false);expect(f.input.values).toEqual(['']);expect(JSON.stringify([fixture.tab.messages,f.logs])).not.toContain(f.secret);
+  });
+
+});

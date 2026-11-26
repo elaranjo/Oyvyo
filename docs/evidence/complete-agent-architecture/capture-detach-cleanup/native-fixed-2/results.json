@@ -1,0 +1,411 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "actualElectronNativeCapture": true,
+  "actualCdp": true,
+  "actualBrowserManager": true,
+  "providerResponseHeldFixture": true,
+  "actualNativeDriverHang": false,
+  "actualMainChatUi": false,
+  "fixtureWindowShown": true,
+  "fixtureFocus": true,
+  "models": false,
+  "acceptance": "not-attested",
+  "frozenSha256": {
+    "src/ai/agent_presentation.ts": "02e4ff9caeb76c2d7091a3f2a1a871832c380a4dc8672e17bc9094054e6e5425",
+    "src/ai/visual_perception.ts": "0129e9faa96092d58bc2c43a360f4f0040cc7fb7e259ace3947d5a22cfe420ab",
+    "src/ai/visual_grounding_tool.ts": "d85cb9cf85c91fe44938711950f57107ec4c5ceec044d9e512ff14a02f3da579",
+    "dist/ai/agent_presentation.js": "dea7ac44b56b5091bb06662fda9c82accf6331152439791ce5c7cece161f42ed",
+    "dist/ai/visual_perception.js": "1693bff9ef8892e4071a664463a110d478058fe5ff48e87ee86c0743d4bbe501",
+    "dist/ai/visual_grounding_tool.js": "d26cdfb209a370cdfb2d66ce7037142deb71590e186a0df00c6baeb3404859d9",
+    "src/core/bounded_capture.ts": "3cbaa8ceccca5651080a0dfda76b264b5d71aaa63a1ab746fa8f4fef6f1ba5e7",
+    "src/core/browser_manager.ts": "2cc9a636767ccd56e2cc2e8320b034b073edeb4f09a04afc642014c0da6e05b5",
+    "src/core/browser_task_runtime.ts": "5d3d4607c8a36cbcee50cebf4eef4f96a2a8882f80b0af7dd4b78d2bc545c3f9",
+    "src/agents/task_contracts.ts": "95cc4c0409bebe241fc8d14b327250188c6a09da84fcea845e414cc597a869eb",
+    "src/main.ts": "28d3742cfa803b1e39418e48a80b29caa001917950e6ed2ea0d4042f69bd92d5",
+    "dist/core/bounded_capture.js": "37031147762102d0a656021ce30dfce17b6122fe21e16cd129db05ec546a8523",
+    "dist/core/browser_manager.js": "e65b6ee6bba6b8bdb7f59f281fa0b498930d2ca2fb725a3ca90d5e91a132d530",
+    "dist/core/browser_task_runtime.js": "894b93df792ef99c327804eca4ab371bc006f45122a8ba3501e45e17d3ca7087",
+    "dist/main.js": "42e1624271c4f16a74843ea170844d733133a2d0c2c0f989280a3101f4b030cf",
+    "src/scripts/verify_bounded_screenshot_capture.cjs": "b3c5f87cdc7b3de977d6ad6e351fefabb0be31218767c93547dbb12fc7d0af98"
+  },
+  "cases": [
+    {
+      "mode": "cancel",
+      "passed": true,
+      "lateFrameNotReturned": true,
+      "overlayRestored": true,
+      "siteDialogPreserved": true,
+      "replacementBlockedUntilReceipt": true,
+      "nativeFrames": 2,
+      "elapsedMs": 58,
+      "dimensions": {
+        "width": 320,
+        "height": 220,
+        "bytes": 11916
+      }
+    },
+    {
+      "mode": "deadline",
+      "passed": true,
+      "lateFrameNotReturned": true,
+      "overlayRestored": true,
+      "siteDialogPreserved": true,
+      "replacementBlockedUntilReceipt": true,
+      "nativeFrames": 2,
+      "elapsedMs": 299,
+      "dimensions": {
+        "width": 320,
+        "height": 220,
+        "bytes": 11785
+      }
+    },
+    {
+      "mode": "scope",
+      "passed": true,
+      "lateFrameNotReturned": true,
+      "overlayRestored": true,
+      "siteDialogPreserved": true,
+      "replacementBlockedUntilReceipt": false,
+      "nativeFrames": 2,
+      "elapsedMs": 29,
+      "dimensions": {
+        "width": 320,
+        "height": 220,
+        "bytes": 10188
+      }
+    }
+  ],
+  "detachedDocument": {
+    "passed": true,
+    "ownVisibilityWithoutReattach": "visible",
+    "oldFrameNotReturned": true,
+    "pageIdsPreserved": true,
+    "reattachCaptureValid": true
+  },
+  "retiredInactiveDocumentRestored": true,
+  "returnedDocument": {
+    "passed": true,
+    "lateFrameNotReturned": true,
+    "otherPagePreserved": true,
+    "returnedOwnVisibility": "visible",
+    "retiredPresentationRestored": true,
+    "freshFrameAccepted": true
+  },
+  "pagePixelMatrix": {
+    "passed": true,
+    "canvas": true,
+    "closedShadow": true,
+    "iframe": true,
+    "continuousAnimation": true,
+    "beforeDynamic": 8,
+    "afterDynamic": 156,
+    "pixelEvidence": [
+      {
+        "mode": "cancel",
+        "samples": [
+          {
+            "kind": "canvas",
+            "x": 220,
+            "y": 90,
+            "rgba": [
+              0,
+              255,
+              0,
+              255
+            ],
+            "actual": [
+              0,
+              255,
+              2,
+              255
+            ],
+            "channelTolerance": 3
+          },
+          {
+            "kind": "closed-shadow",
+            "x": 220,
+            "y": 125,
+            "rgba": [
+              255,
+              0,
+              255,
+              255
+            ],
+            "actual": [
+              255,
+              0,
+              255,
+              255
+            ],
+            "channelTolerance": 3
+          },
+          {
+            "kind": "iframe",
+            "x": 220,
+            "y": 167,
+            "rgba": [
+              64,
+              64,
+              64,
+              255
+            ],
+            "actual": [
+              64,
+              64,
+              64,
+              255
+            ],
+            "channelTolerance": 3
+          }
+        ]
+      },
+      {
+        "mode": "deadline",
+        "samples": [
+          {
+            "kind": "canvas",
+            "x": 220,
+            "y": 90,
+            "rgba": [
+              0,
+              255,
+              0,
+              255
+            ],
+            "actual": [
+              0,
+              255,
+              2,
+              255
+            ],
+            "channelTolerance": 3
+          },
+          {
+            "kind": "closed-shadow",
+            "x": 220,
+            "y": 125,
+            "rgba": [
+              255,
+              0,
+              255,
+              255
+            ],
+            "actual": [
+              255,
+              0,
+              255,
+              255
+            ],
+            "channelTolerance": 3
+          },
+          {
+            "kind": "iframe",
+            "x": 220,
+            "y": 167,
+            "rgba": [
+              64,
+              64,
+              64,
+              255
+            ],
+            "actual": [
+              64,
+              64,
+              64,
+              255
+            ],
+            "channelTolerance": 3
+          }
+        ]
+      },
+      {
+        "mode": "scope",
+        "samples": [
+          {
+            "kind": "canvas",
+            "x": 220,
+            "y": 90,
+            "rgba": [
+              0,
+              255,
+              0,
+              255
+            ],
+            "actual": [
+              0,
+              255,
+              2,
+              255
+            ],
+            "channelTolerance": 3
+          },
+          {
+            "kind": "closed-shadow",
+            "x": 220,
+            "y": 125,
+            "rgba": [
+              255,
+              0,
+              255,
+              255
+            ],
+            "actual": [
+              255,
+              0,
+              255,
+              255
+            ],
+            "channelTolerance": 3
+          },
+          {
+            "kind": "iframe",
+            "x": 220,
+            "y": 167,
+            "rgba": [
+              64,
+              64,
+              64,
+              255
+            ],
+            "actual": [
+              64,
+              64,
+              64,
+              255
+            ],
+            "channelTolerance": 3
+          }
+        ]
+      },
+      {
+        "mode": "after-detach",
+        "samples": [
+          {
+            "kind": "canvas",
+            "x": 220,
+            "y": 90,
+            "rgba": [
+              0,
+              255,
+              0,
+              255
+            ],
+            "actual": [
+              0,
+              255,
+              2,
+              255
+            ],
+            "channelTolerance": 3
+          },
+          {
+            "kind": "closed-shadow",
+            "x": 220,
+            "y": 125,
+            "rgba": [
+              255,
+              0,
+              255,
+              255
+            ],
+            "actual": [
+              255,
+              0,
+              255,
+              255
+            ],
+            "channelTolerance": 3
+          },
+          {
+            "kind": "iframe",
+            "x": 220,
+            "y": 167,
+            "rgba": [
+              64,
+              64,
+              64,
+              255
+            ],
+            "actual": [
+              64,
+              64,
+              64,
+              255
+            ],
+            "channelTolerance": 3
+          }
+        ]
+      },
+      {
+        "mode": "returned-document",
+        "samples": [
+          {
+            "kind": "canvas",
+            "x": 220,
+            "y": 90,
+            "rgba": [
+              0,
+              255,
+              0,
+              255
+            ],
+            "actual": [
+              0,
+              255,
+              2,
+              255
+            ],
+            "channelTolerance": 3
+          },
+          {
+            "kind": "closed-shadow",
+            "x": 220,
+            "y": 125,
+            "rgba": [
+              255,
+              0,
+              255,
+              255
+            ],
+            "actual": [
+              255,
+              0,
+              255,
+              255
+            ],
+            "channelTolerance": 3
+          },
+          {
+            "kind": "iframe",
+            "x": 220,
+            "y": 167,
+            "rgba": [
+              64,
+              64,
+              64,
+              255
+            ],
+            "actual": [
+              64,
+              64,
+              64,
+              255
+            ],
+            "channelTolerance": 3
+          }
+        ]
+      }
+    ]
+  },
+  "navigationDuringCapture": {
+    "passed": true,
+    "loaderChanged": true,
+    "lateFrameNotReturned": true,
+    "freshFrameAccepted": true
+  },
+  "registeredPresentationOnly": true,
+  "pageIdsPreservedThroughCleanup": true,
+  "pageRegistrySpoofIgnored": true,
+  "closedNativeSurfaces": true
+}

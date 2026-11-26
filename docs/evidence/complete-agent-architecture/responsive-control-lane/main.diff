@@ -1,0 +1,305 @@
+diff --git a/docs/evidence/complete-agent-architecture/responsive-control-lane/before/crates/oyvyo-agent-sidecar/src/main.rs b/crates/oyvyo-agent-sidecar/src/main.rs
+index d19b0d4..6713c90 100644
+--- a/docs/evidence/complete-agent-architecture/responsive-control-lane/before/crates/oyvyo-agent-sidecar/src/main.rs
++++ b/crates/oyvyo-agent-sidecar/src/main.rs
+@@ -1,6 +1,7 @@
+ mod effect_expectation;
+ mod worker_process;
+ mod ipc_inbox;
++mod ipc_outbox;
+ mod assistance_review;
+ mod before_frame_witness;
+ mod browser_import;
+@@ -1989,6 +1990,7 @@ impl AgentService {
+             "models.verified-load.v1",
+             "models.verified-runtime.v1",
+             "ipc.bounded-admission.v1",
++            "ipc.pure-control-lane.v1",
+             "models.showui-vision",
+             "models.catalog-downloads",
+             "providers.macro-planning",
+@@ -6425,41 +6427,119 @@ fn queue_protocol_error(inbox: &ipc_inbox::Inbox<Incoming>, mut error: ErrorEnve
+     inbox.push(Incoming::ProtocolError(error), ipc_inbox::Class::Rejection, bytes, |_| {}).is_ok()
+ }
+ 
++// Only immutable protocol metadata and pure routing may bypass the ordered actor.
++// Model readiness, storage and every task operation stay with AgentService.
++fn control_response(request: &RequestEnvelope, capabilities: &[&'static str]) -> Option<ResponseEnvelope> {
++    let response = match &request.request {
++        Request::Ping => Response::Pong,
++        Request::GetStatus => Response::Status {
++            process: "oyvyo-agent", readiness: "ready", capabilities: capabilities.to_vec(),
++        },
++        Request::ClassifyInstruction { instruction, cloud_enabled } => {
++            let route = match HeuristicIntentRouter::new(*cloud_enabled).classify_instruction(instruction) {
++                IntentRoute::DirectLocalAction => "direct_local_action",
++                IntentRoute::ComplexCloudEscalation => "complex_cloud_escalation",
++                IntentRoute::DirectChat => "direct_chat",
++            };
++            Response::IntentClassification { route }
++        }
++        _ => return None,
++    };
++    Some(ResponseEnvelope { protocol_version: PROTOCOL_VERSION,
++        request_id: request.request_id.clone(), response, events: vec![],
++        task_acknowledgement: None, recovery_context: None })
++}
++
+ fn serve_stream<R: BufRead + Send + 'static, W: Write>(
+     mut input: R,
+     output: &mut W,
+ ) -> io::Result<()> {
+-    let mut sequence = 0;
+     let task_cancellations = Arc::new(Mutex::new(HashMap::<String, Arc<AtomicBool>>::new()));
+     let request_cancellations: RequestCancellations = Arc::new(Mutex::new(HashMap::new()));
+     let scope_cancellations: task_scope_cancellation::SharedScopeCancellation=Default::default();
+-    let mut agent_service = AgentService {
+-        scope_cancellations: Arc::clone(&scope_cancellations),
+-        operational_checkpoints: operational_persistence::CheckpointService::from_env(),
+-        laya: LayaService::start_from_env(),
+-        model_downloads: model_download::ModelDownloadManager::from_env(),
+-        task_cancellations: Arc::clone(&task_cancellations),
+-        request_cancellations: Arc::clone(&request_cancellations),
+-        profile_storage: match session_storage::SessionStorage::from_env() {
+-            Ok(storage) => Some(storage),
+-            Err(error) => {
+-                eprintln!("Profile database unavailable: {error}");
+-                None
+-            }
+-        },
+-        ..AgentService::default()
+-    };
+     let inbox = Arc::new(ipc_inbox::Inbox::default());
++    let outbox = Arc::new(ipc_outbox::Outbox::default());
++    let core_scopes = Arc::clone(&scope_cancellations);
++    let (ready, initialized) = std::sync::mpsc::sync_channel(1);
++    let core_inbox = Arc::clone(&inbox);
++    let core_outbox = Arc::clone(&outbox);
++    let core_tasks = Arc::clone(&task_cancellations);
++    let core_requests = Arc::clone(&request_cancellations);
++    let actor = std::thread::Builder::new().name("oyvyo-agent-actor".into()).spawn(move || {
++        let inbox = core_inbox;
++        let outbox = core_outbox;
++        let _close = ipc_outbox::CloseOnDrop(Arc::clone(&outbox));
++        let task_cancellations = core_tasks;
++        let request_cancellations = core_requests;
++        let scope_cancellations = core_scopes;
++        let mut agent_service = AgentService {
++            scope_cancellations: Arc::clone(&scope_cancellations),
++            operational_checkpoints: operational_persistence::CheckpointService::from_env(),
++            laya: LayaService::start_from_env(),
++            model_downloads: model_download::ModelDownloadManager::from_env(),
++            task_cancellations: Arc::clone(&task_cancellations),
++            request_cancellations: Arc::clone(&request_cancellations),
++            profile_storage: match session_storage::SessionStorage::from_env() {
++                Ok(storage) => Some(storage),
++                Err(error) => {
++                    eprintln!("Profile database unavailable: {error}");
++                    None
++                }
++            },
++            ..AgentService::default()
++        };
++        let _ = ready.send(agent_service.capabilities());
++        let mut sequence = 0;
++        loop {
++            let request = match inbox.pop() {
++                Ok(Some(Incoming::Request(request))) => request,
++                Ok(Some(Incoming::ProtocolError(error))) => {
++                    outbox.send_ordered(&error, ipc_inbox::Class::Data).map_err(|_| io::Error::other("response queue closed"))?;
++                    continue;
++                }
++                Ok(Some(Incoming::IoError(kind, message))) => return Err(io::Error::new(kind, message)),
++                Ok(None) => break,
++                Err(_) => break,
++            };
++            let request_id = request.request_id.clone();
++            let (response, should_shutdown) =
++                response_for_with_agent(request, &mut sequence, &mut agent_service);
++            if let Ok(mut cancellations) = request_cancellations.lock() {
++                cancellations.remove(&request_id);
++            }
++            if let Some(code) = inbox.failure() {
++                outbox.fail(code);
++                break;
++            }
++            let class = if should_shutdown { ipc_inbox::Class::Shutdown } else { ipc_inbox::Class::Data };
++            if outbox.send_ordered(&response, class).is_err() {
++                abort_inbox_requests(&task_cancellations, &request_cancellations);
++                inbox.fail("response_queue_overloaded");
++                outbox.fail("response_queue_overloaded");
++                break;
++            }
++            if should_shutdown {
++                break;
++            }
++        }
++        if let Some(downloads) = &agent_service.model_downloads {
++            if !downloads.shutdown(std::time::Duration::from_secs(2)) { eprintln!("Model preparation shutdown remains unconfirmed"); }
++        }
++        Ok::<(), io::Error>(())
++    })?;
++    let capabilities = initialized.recv().map_err(|_| io::Error::other("agent initialization terminated"))?;
++    let reader_outbox = Arc::clone(&outbox);
+     let reader_inbox = Arc::clone(&inbox);
+     let reader_task_cancellations = Arc::clone(&task_cancellations);
+     let reader_request_cancellations = Arc::clone(&request_cancellations);
+-    let reader_scope_cancellations=Arc::clone(&scope_cancellations);
+-    std::thread::Builder::new()
++    let reader_scope_cancellations = Arc::clone(&scope_cancellations);
++    let reader = std::thread::Builder::new()
+         .name("oyvyo-agent-ipc-reader".into())
+         .spawn(move || {
+             let fail = || {
+                 abort_inbox_requests(&reader_task_cancellations, &reader_request_cancellations);
+                 reader_inbox.fail("request_queue_overloaded");
++                reader_outbox.fail("request_queue_overloaded");
+             };
+             loop {
+                 let line = match read_bounded_line(&mut input) {
+@@ -6488,6 +6568,15 @@ fn serve_stream<R: BufRead + Send + 'static, W: Write>(
+                     if !queue_protocol_error(&reader_inbox, error) { fail(); return; }
+                     continue;
+                 }
++                if let Some(response) = control_response(&request, &capabilities) {
++                    if reader_outbox.send(&response, ipc_inbox::Class::Control).is_err() {
++                        abort_inbox_requests(&reader_task_cancellations, &reader_request_cancellations);
++                        reader_inbox.fail("response_queue_overloaded");
++                        reader_outbox.fail("response_queue_overloaded");
++                        return;
++                    }
++                    continue;
++                }
+                 let class = match &request.request {
+                     Request::Shutdown => ipc_inbox::Class::Shutdown,
+                     Request::Cancel { .. } | Request::AgentCancel { .. } | Request::OperationalStorageRelease { .. } => ipc_inbox::Class::Control,
+@@ -6505,38 +6594,34 @@ fn serve_stream<R: BufRead + Send + 'static, W: Write>(
+                 if shutdown { break; }
+             }
+             reader_inbox.close();
+-        })?;
++        });
++    if let Err(error) = reader {
++        abort_inbox_requests(&task_cancellations, &request_cancellations);
++        inbox.fail("protocol_reader_unavailable");
++        outbox.close();
++        let _ = actor.join();
++        return Err(error);
++    }
+ 
+-    loop {
+-        let request = match inbox.pop() {
+-            Ok(Some(Incoming::Request(request))) => request,
+-            Ok(Some(Incoming::ProtocolError(error))) => {
+-                write_json_line(output, &error)?;
+-                continue;
++    let delivered: io::Result<()> = (|| {
++        loop {
++            match outbox.pop() {
++                Ok(Some(frame)) => { output.write_all(&frame)?; output.flush()?; }
++                Ok(None) => return Ok(()),
++                Err(code) => {
++                    write_json_line(output, &ErrorEnvelope::new(None, code, "protocol admission closed"))?;
++                    return Ok(());
++                }
+             }
+-            Ok(Some(Incoming::IoError(kind, message))) => return Err(io::Error::new(kind, message)),
+-            Ok(None) => break,
+-            Err(code) => { write_json_line(output, &ErrorEnvelope::new(None, code, "protocol admission closed"))?; break; }
+-        };
+-        let request_id = request.request_id.clone();
+-        let (response, should_shutdown) =
+-            response_for_with_agent(request, &mut sequence, &mut agent_service);
+-        if let Ok(mut cancellations) = request_cancellations.lock() {
+-            cancellations.remove(&request_id);
+-        }
+-        if let Some(code) = inbox.failure() {
+-            write_json_line(output, &ErrorEnvelope::new(None, code, "protocol admission closed"))?;
+-            break;
+         }
+-        write_json_line(output, &response)?;
+-        if should_shutdown {
+-            break;
+-        }
+-    }
+-    if let Some(downloads) = &agent_service.model_downloads {
+-        if !downloads.shutdown(std::time::Duration::from_secs(2)) { eprintln!("Model preparation shutdown remains unconfirmed"); }
+-    }
+-    Ok(())
++    })();
++    // Broken output cannot leave a model operation or queued mutation running.
++    abort_inbox_requests(&task_cancellations, &request_cancellations);
++    inbox.fail("protocol_output_closed");
++    outbox.close();
++    let finished = actor.join().map_err(|_| io::Error::other("agent actor terminated"))?;
++    delivered?;
++    finished
+ }
+ 
+ fn serve() -> io::Result<()> {
+@@ -10994,6 +11079,7 @@ mod tests {
+             "models.verified-load.v1",
+             "models.verified-runtime.v1",
+             "ipc.bounded-admission.v1",
++            "ipc.pure-control-lane.v1",
+                         "models.showui-vision",
+                         "models.catalog-downloads",
+                         "providers.macro-planning",
+@@ -14306,6 +14392,46 @@ mod tests {
+             .load(Ordering::Relaxed));
+     }
+ 
++    #[test]
++    fn pure_control_lane_preserves_response_semantics_without_task_authority() {
++        let caps = AgentService::default().capabilities();
++        for (kind, payload) in [
++            ("ping", serde_json::json!({})), ("get_status", serde_json::json!({})),
++            ("classify_instruction", serde_json::json!({"instruction":"Olá", "cloud_enabled":false})),
++            ("classify_instruction", serde_json::json!({"instruction":"Pesquise várias fontes", "cloud_enabled":true})),
++        ] {
++            let make = || {
++                let mut value = serde_json::json!({"protocol_version":2,"request_id":"public-control","type":kind});
++                if !matches!(kind, "ping" | "get_status") { value["payload"] = payload.clone(); }
++                serde_json::from_value::<RequestEnvelope>(value).unwrap()
++            };
++            let response = control_response(&make(), &caps).unwrap();
++            let (ordered, _) = response_for(make(), &mut 0);
++            assert_eq!(serde_json::to_value(&response).unwrap(), serde_json::to_value(&ordered).unwrap());
++            assert!(response.events.is_empty());
++            assert!(response.task_acknowledgement.is_none());
++            assert!(response.recovery_context.is_none());
++        }
++    }
++
++    #[test]
++    fn stateful_requests_cannot_enter_the_pure_control_lane() {
++        for (kind, payload) in [
++            ("hello", serde_json::json!({"supported_versions":[2]})),
++            ("shutdown", serde_json::json!({})),
++            ("cancel", serde_json::json!({"target_request_id":"active"})),
++            ("agent_get_state", serde_json::json!({"task_id":"public-task"})),
++            ("model_load", serde_json::json!({"model_id":"qwen2.5-0.5b"})),
++            ("model_unload", serde_json::json!({"model_id":"qwen2.5-0.5b"})),
++            ("laya_status", serde_json::json!({})),
++        ] {
++            let mut value = serde_json::json!({"protocol_version":2,"request_id":"public-ordered","type":kind});
++            if !matches!(kind, "shutdown" | "laya_status") { value["payload"] = payload; }
++            let request = serde_json::from_value::<RequestEnvelope>(value).unwrap();
++            assert!(control_response(&request, &[]).is_none(), "{kind}");
++        }
++    }
++
+     #[test]
+     fn oversized_frame_is_rejected_without_stopping_the_protocol() {
+         let mut input = vec![b'x'; MAX_LINE_BYTES + 1];
+@@ -14319,8 +14445,8 @@ mod tests {
+             .map(|line| serde_json::from_str(line).unwrap())
+             .collect();
+         assert_eq!(messages.len(), 3);
+-        assert_eq!(messages[0]["error"]["code"], "message_too_large");
+-        assert_eq!(messages[1]["response"]["type"], "pong");
++        assert!(messages.iter().any(|m| m["error"]["code"] == "message_too_large"));
++        assert!(messages.iter().any(|m| m["request_id"] == "p" && m["response"]["type"] == "pong"));
+         assert_eq!(messages[2]["response"]["type"], "shutdown_accepted");
+     }
+ 

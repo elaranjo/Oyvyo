@@ -1,0 +1,37 @@
+# Trilha correlacionada no sink de diagnóstico — 8.4/2.6 parciais
+
+## Perdas demonstradas e correção
+
+O sink de sessão mantinha contadores e IDs opacos, mas descartava effect/impact/taskStatus/permission/verificationOutcome. rust-action-selected fornecia actionId só dentro de uma estrutura aninhada que o filtro do runtime descartava; rust-task-step também perdia estado/operação aninhados. Logs do executor eram enviados fora da sequência/contexto da tarefa. Assim, o arquivo persistido não sustentava a correlação proposta → operação → avaliação, apesar de haver eventos em memória.
+
+Os códigos controlados de efeito/impacto/estado/permissão/verificação e fontes rust_runtime/rust_policy/browser_executor/human_consent passam pela allowlist. Valor arbitrário continua recebendo HMAC, nunca texto bruto. O ID da ação é emitido explicitamente na seleção e no resultado operacional após ACK Rust; a identidade exata segue até o sink HMAC, sem corte ou substituição de pontuação que poderia fundir IDs diferentes. IDs da tarefa/perfil/aba continuam opacos por chave aleatória do processo. Um actionId pode ser reutilizado em tarefas diferentes: a chave de correlação é tarefa+ação, nunca ação isolada. Tokens não são comparáveis entre processos.
+
+Logs do executor são encaminhados pela mesma função sequencial do runtime, com tarefa/perfil/aba/revisão/geração/actionId e source=browser_executor. Preservam somente commandType/targetId/outcome/erro categórico pertinente; comando, argumentos, página, URL e conteúdo livre continuam fora da projeção. Eventos de efeito mantêm antes/depois, effect/impact, assessor e taskStatus. rust-task-step declara estado operacional/stepCount após ACK, sem atribuir sucesso do objetivo à operação. A política selecionada é distinta do consentimento: agent-action-authorization é emitido depois de resolveTaskActionPermission retornar, com allow/deny e approved/denied controlados, sem o motivo livre recebido da UI.
+
+A função do runtime é uma projeção para o sink; appendSanitizedDiagnostic permanece a fronteira de persistência com HMAC, schema e timestamp próprios. Não há nova persistência de evidência, credencial, imagem ou valor. A mudança não cria autorização, não reordena decisões do controlador e não transforma diagnóstico em estado operacional. A trilha não é assinada nem comprovante universal contra adulteração do host.
+
+## Provas de regressão
+
+Dois controles falham antes da correção: ausência dos metadados no sink e ausência do actionId/correlação do executor. Quatro casos direcionados passam depois: preservação de códigos/drop de conteúdo arbitrário, proposta → executor → avaliação na projeção, consentimento aprovado e recusado após ACK. A recusa não executa ação; o motivo sintético privado não aparece na trilha. O teste de correlação usa runtime real com sidecar/página/modelo de fixture; não vale sozinho como chat nativo ou julgamento real.
+
+O smoke_native_tool_chat.cjs agora pode encaminhar o callback de diagnóstico registrado no chat ao sink de arquivo real por OYVYO_NATIVE_CHAT_TRACE, exigindo saída nova. O caminho usa handleChatInput/main chat compilado, Chromium/CDP, serviços nativos e Rust reais. O smoke declara o planejador/avaliador simulados; os resultados de consentimento são cobertos separadamente por fixtures unitárias. Os seis cenários originais são preservados: zoom_set/get/reset, find, find_next e find_stop. No último, ausência de efeito observável continua impedindo confirmação; não se troca essa expectativa por sucesso.
+
+A série final native-final-1/2/3 conserva exatamente7propostas/7operações/6avaliações por processo, em ordem por tarefa e IDs opacos iguais em cada cadeia. São18cenários de fixture,21operações e18avaliações de efeito no total; quinze conclusões controladas e três recusas de confirmação da parada. Zoom registra succeeded; find/next/stop registram dispatched, conforme o contrato operacional, e não são convertidos em succeeded pelo diagnóstico. O arquivo não contém Public receipt, endpoint, perfil ou aba brutos. A busca real preserva duas ocorrências e next aponta à segunda. Arquivos novos usam o modo POSIX0600 já implementado pelo sink.
+
+## Fixtures e tentativas intermediárias
+
+O smoke antigo usava partição não canônica e linha de registro sem selecionar a aba. Foi atualizado para partição persist:profile-execution-profile, janela real, createTab/switchToTab e canvas informado pelo contrato setCanvasBounds. O owner continua oculto e o canvas800×444 é fixture de layout, não prova de renderer/UI de produto. Sem canvas, updateAllTabsBounds corretamente reduz a view a0×0; o controle direto findNext=false/true retornou0nesse estado apesar das duas ocorrências no texto. O ajuste conserva a exigência original de2matches; não altera a busca do produto ou inventa resultados.
+
+A fixture de avaliação também precisava responder pending antes de existir recibo nativo, acompanhando a reconciliação inicial do runtime. Essa resposta e o planner continuam simulados; nenhuma conclusão semântica sobre Qwen é extraída. O ensaio final não executa o controle direto de aquecimento da busca. Background/oclusão e janela oculta são declarados. A sequência da aba é real, mas o ambiente/registry/host são de fixture e não uma instalação completa com painel renderizado.
+
+native-1, native-current, native-selected, native-ready, native-loaded e native-find-control permanecem negativos ou intermediários, com logs e snapshots diagnostic-*. Dois processos inválidos em espera foram explicitamente encerrados após diagnóstico da configuração da fixture; ps confirmou ausência dos PIDs próprios. Não foram reiniciados por mera expiração de observação, e sua limpeza de temporários não é atestada. O erro inicial de typecheck era import dinâmico sem extensão no teste Node16; import estático corrige, sem alterar o produto para fazê-lo passar. Nenhum desses intermediários conta como série final válida.
+
+## Decisão sobre modelos
+
+O usuário respondeu Manter somente Qwen0.5B à comparação isolada proposta com1.5B. A comparação está recusada e nenhum peso alternativo foi baixado. Ver docs/evidence/complete-agent-architecture/correlated-diagnostic-trace/model-evaluation-decision.md. Registros históricos que dizem pendente preservam seu estado anterior; este registro posterior os resolve, sem reescrever selos. As reprovações reais do Qwen0.5B permanecem negativas, os critérios de qualidade e o modelo fixado não mudam.
+
+## Estado e limites
+
+26/55tarefas,29abertas;14origens implementadas/36parciais/13sem prova;124cenários/63origens;not-attested.8.4 não está fechada: ainda exige a reconstrução integral preenchimento → recuperação → orientação → submissão → verificação, e os demais cenários/estados/configurações. Não se atesta todo console/stderr/exportação/retenção, UI renderizada, modelos reais, instalação/assinatura ou outras plataformas. Unitários e smoke de zoom/find não substituem esses requisitos. Não altera privacidade do histórico de conversa nem apaga logs antigos.
+
+TypeScript/compilados mudam; Rust e binário permanecem iguais ao selo planner-field-projection.532testes Rust(8ignorados) são históricos para essas fontes/binário, não reexecutados neste incremento. A validação registra testes e hashes atuais com a cobertura correta. Nenhum checkbox/classificação/aceite, conta, commit/publicação ou fechamento físico padrão é promovido; inventário rehash não renova prova histórica.

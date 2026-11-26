@@ -1,0 +1,27 @@
+# Cobertura da reentrada e preservação da estratégia — 7.4/7.5 parcial
+
+## Falhas reproduzidas
+
+O core aceitava um objetivo restaurado e limpava o bloqueio agregado mesmo quando estratégia/expectativa/tentativa ainda exigiam informação removida. O sidecar instalava instruction=objective restaurado incondicionalmente, descartando uma estratégia distinta. Os testes de regressão do core e do sidecar falharam antes da correção, demonstrando a liberação indevida. O primeiro rascunho do teste sidecar teve acesso a campo privado e não compilou; o ensaio corrigido usa uma mutação JSON de fixture e reproduz o comportamento em execução.
+
+O primeiro bloqueio estrito também expôs um problema de precisão do produtor: project_mode copiava o OR de todas as redações para objetivo, estratégia e expectativa. Assim, uma estratégia inteiramente pública aparecia como dado faltante. Dois testes existentes de finalização de reentrada reprovaram; foram preservados e voltaram a passar após a correção do produtor, sem reduzir seus critérios.
+
+## Cobertura vinculada à origem
+
+NativeCheckpoint recebe o metadado opcional objective_input_coverage. O produtor calcula essa prova antes da perda das referências: somente a redação do objetivo e uma estratégia que contém exatamente a mesma instrução/referências vivas são cobertas pelo input v1. Qualquer dependência removida em outra estratégia, expectativa, hipótese/tentativa ou requisito pendente torna a cobertura falsa. A informação armazenada é um booleano, sem valores, referências privadas ou aprovação.
+
+A projeção continua propagando a dependência global no objetivo para a listagem, mas estratégia e expectativa mantêm seus próprios flags. A igualdade é conferida nos textos com referências ainda vivas, nunca inferida de dois textos sanitizados iguais: duas senhas distintas podem produzir o mesmo [redacted]. O campo integra o checksum, o hash do registro e os CAS existentes. Shape incoerente com campos explicitamente faltantes é recusado. O leitor aceita ausência do campo como legado; não inventa cobertura. Não se alega teste de execução de um binário antigo sobre o formato estendido; leitores antigos de shape fechado podem recusá-lo. Não há migração automática de informação perdida nem mudança de aprovação/orçamento.
+
+Antes de claim/escrita/instalação, o sidecar confere cobertura, campos históricos e o gate do core. O core separa a falta de outras informações da restauração do objetivo e não aceita limpar esse bloqueio por seu método de objetivo. A reconstrução só reconhece a cópia da estratégia como coberta quando há prova atual explícita; o texto público da estratégia independente é preservado. Nenhuma dessas validações concede ação ou dispensa observação/efeito/entrega/commit atuais.
+
+Em registros legados sem prova, flags faltantes e histórico/requisito ambíguos mantêm a recusa. Isso é uma limitação visível de dados antigos, não uma conclusão de que nenhuma informação faltou. Reentrada geral dos demais campos continua necessária no escopo de7.5: este incremento elimina a liberação indevida e fornece proveniência, mas não substitui essa entrega por um bloqueio definitivo.
+
+## Prova atual
+
+Seis testes Rust novos: um core parametrizado para estratégia/expectativa/tentativa; três sidecar para estratégia removida, preservação de restrição pública e dois campos de próximo requisito; dois de projeção para identidade distinta com texto redigido igual, flag sem marcador, coerência e legado. Suítes completas:104 core e400 sidecar aprovados;8 testes sidecar ignorados não contam como aceite.
+
+verify_recovery_input_coverage.cjs usa SDK/Rust/SQLite reais com minimizador privado inicial real e referências restauradas opacas de fixture, sem executor/browser/UI/modelo. Quatro cenários: objetivo coberto; estratégia privada adicional; valores privados distintos com texto sanitizado idêntico; estratégia pública independente. Os dois casos não cobertos são recusados antes de claim, sem mudança de head/backup/revisão/budget e com retirada not_admitted. Nos casos cobertos a admissão permanece Suspended, conserva orçamento já consumido e a estratégia pública fica intacta no journal; o teste Rust confere sua versão viva. Restart volta a exigir input em todos os cenários. A primeira versão do probe tentou criar lease privada sem superfície física e foi recusada; o probe final declara explicitamente referências restauradas de fixture. O binding físico real é exercitado pelos ensaios Electron separados.
+
+Os quatro cenários Electron/ChatPanel/preload/IPC/main/runtime/Rust/SQLite do incremento anterior foram reexecutados no binário novo: suspensão, navegação, destruição de aba e reload do shell. Readiness/avaliação/parada/shell permanecem fixtures, sem inferência/ação/entrega real. A nova prova não renova os relatórios semânticos reprovados nem afirma aceite do App instalado.
+
+Continua faltando a reentrada tipada de informações indispensáveis fora do objetivo e a matriz integral de crash/lifecycle/intervenção/privado/perfis/ações/entrega, além de modelos reais/holdout/providers e distribuição/desempenho por alvo.24/55 concluídas,31 abertas;124 cenários/63 origens;13 implementadas/37 parciais/13 sem prova;not-attested. Planejamento/specs/checkmarks/modelos/flags/budgets preservados. Sem conta, download, commit ou publicação. Evidências em docs/evidence/complete-agent-architecture/recovery-input-coverage/validation.json.

@@ -1,0 +1,1224 @@
+{
+  "changedSources": [
+    "crates/oyvyo-agent-sidecar/src/laya_runtime.rs",
+    "crates/oyvyo-agent-sidecar/src/main.rs",
+    "crates/oyvyo-agent-sidecar/src/model_runtime.rs",
+    "crates/oyvyo-agent-sidecar/src/page_content.rs",
+    "crates/oyvyo-agent-sidecar/src/page_structure.rs",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs",
+    "crates/oyvyo-core/src/action.rs",
+    "crates/oyvyo-core/src/action_destination.rs",
+    "crates/oyvyo-core/src/memory.rs",
+    "crates/oyvyo-core/src/runtime.rs",
+    "crates/oyvyo-core/src/types.rs",
+    "src/ai/visual_perception.ts",
+    "src/core/agent_page_content.ts",
+    "src/core/browser_task_runtime.ts",
+    "src/core/rust_sidecar_client.ts",
+    "src/tests/browser_task_runtime.test.ts",
+    "crates/oyvyo-agent-sidecar/src/repetition_gate.rs",
+    "crates/oyvyo-agent-sidecar/src/recovery_diagnosis.rs",
+    "crates/oyvyo-agent-sidecar/src/assistance_review.rs",
+    "crates/oyvyo-core/src/browser_tools.rs",
+    "crates/oyvyo-core/src/lib.rs",
+    "src/tests/rust_sidecar_client.test.ts",
+    "crates/oyvyo-core/src/native_tool_observation.rs",
+    "crates/oyvyo-core/src/terminal_window_close.rs",
+    "crates/oyvyo-core/src/terminal_window_assessment.rs",
+    "crates/oyvyo-core/src/terminal_task_continuation.rs",
+    "crates/oyvyo-core/src/operational_checkpoint.rs",
+    "crates/oyvyo-core/src/state.rs",
+    "crates/oyvyo-agent-sidecar/src/operational_task.rs",
+    "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+    "crates/oyvyo-agent-sidecar/src/session_storage.rs",
+    "crates/oyvyo-agent-sidecar/src/task_scope_cancellation.rs",
+    "crates/oyvyo-agent-sidecar/src/operational_recovery_admission.rs",
+    "crates/oyvyo-agent-sidecar/src/operational_recovery_finalization.rs",
+    "crates/oyvyo-agent-sidecar/src/ipc_inbox.rs",
+    "crates/oyvyo-agent-sidecar/src/model_download.rs",
+    "crates/oyvyo-agent-sidecar/src/runtime_bundle.rs",
+    "crates/oyvyo-agent-sidecar/src/visual_wire_fixture.rs",
+    "openspec/changes/complete-agent-architecture/tasks.md",
+    "crates/oyvyo-agent-sidecar/src/proposal_grammar.rs",
+    "crates/oyvyo-agent-sidecar/src/prompt_delivery_diagnostic.rs",
+    "crates/oyvyo-agent-sidecar/src/operational_recovery_inputs.rs",
+    "crates/oyvyo-agent-sidecar/src/recovery_diagnostics.rs",
+    "crates/oyvyo-agent-sidecar/src/laya_request.rs",
+    "openspec/changes/complete-agent-architecture/implementation-evidence.md",
+    "openspec/changes/complete-agent-architecture/traceability.md",
+    "crates/oyvyo-core/src/observable_expectation.rs",
+    "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs"
+  ],
+  "newSources": [
+    "src/core/agent_control_facts.ts",
+    "src/tests/agent_control_facts.test.ts",
+    "src/tests/fixtures/typed_control_facts.v1.json",
+    "crates/oyvyo-agent-sidecar/src/control_facts.rs",
+    "docs/evidence/complete-agent-architecture/typed-control-observation/probe_native.cjs",
+    "docs/evidence/complete-agent-architecture/typed-control-observation/run_native.py",
+    "openspec/changes/complete-agent-architecture/typed-control-observation-review.md"
+  ],
+  "sourceFiles": 980,
+  "counts": {
+    "unproved": 13,
+    "implemented": 21,
+    "partial": 29
+  },
+  "anchorRemaps": [
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "struct AgentTask",
+      "beforeAnchor": "struct AgentTask",
+      "before": 462,
+      "after": 525
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/protocol.rs",
+      "anchor": "pub enum Request",
+      "beforeAnchor": "pub enum Request",
+      "before": 101,
+      "after": 101
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "export class RustSidecarClient",
+      "beforeAnchor": "export class RustSidecarClient",
+      "before": 410,
+      "after": 411
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "export async function runBrowserTask",
+      "beforeAnchor": "export async function runBrowserTask",
+      "before": 616,
+      "after": 617
+    },
+    {
+      "path": "crates/oyvyo-core/src/memory.rs",
+      "anchor": "pub struct VerifiedExperience",
+      "beforeAnchor": "pub struct VerifiedExperience",
+      "before": 32,
+      "after": 32
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/recovery_diagnosis.rs",
+      "anchor": "pub(super) fn task_basis(",
+      "beforeAnchor": "pub(super) fn task_basis(",
+      "before": 235,
+      "after": 245
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "fn reserve_planning_call(",
+      "beforeAnchor": "fn reserve_planning_call(",
+      "before": 1088,
+      "after": 1166
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/assistance_review.rs",
+      "anchor": "pub(super) fn validate(",
+      "beforeAnchor": "pub(super) fn validate(",
+      "before": 133,
+      "after": 133
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "fn verified_recovery_refutation(",
+      "beforeAnchor": "fn verified_recovery_refutation(",
+      "before": 1140,
+      "after": 1239
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "private isBrowserActionPayload(",
+      "beforeAnchor": "private isBrowserActionPayload(",
+      "before": 2532,
+      "after": 2537
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "private validateAssessmentReply(",
+      "beforeAnchor": "private validateAssessmentReply(",
+      "before": 1993,
+      "after": 1998
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "private validateTaskReplySemantics(",
+      "beforeAnchor": "private validateTaskReplySemantics(",
+      "before": 1871,
+      "after": 1876
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "private validateCapabilityReply(",
+      "beforeAnchor": "private validateCapabilityReply(",
+      "before": 2273,
+      "after": 2278
+    },
+    {
+      "path": "crates/oyvyo-core/src/memory.rs",
+      "anchor": "fn sanitized_experience(",
+      "beforeAnchor": "fn sanitized_experience(",
+      "before": 56,
+      "after": 56
+    },
+    {
+      "path": "crates/oyvyo-core/src/action.rs",
+      "anchor": "pub fn evaluate_protected_action_permission(",
+      "beforeAnchor": "pub fn evaluate_protected_action_permission(",
+      "before": 243,
+      "after": 270
+    },
+    {
+      "path": "crates/oyvyo-core/src/action_destination.rs",
+      "anchor": "    let redacted_destination =",
+      "beforeAnchor": "    let redacted_destination =",
+      "before": 300,
+      "after": 317
+    },
+    {
+      "path": "crates/oyvyo-core/src/browser_tools.rs",
+      "anchor": "pub enum BrowserToolCommand {",
+      "beforeAnchor": "pub enum BrowserToolCommand {",
+      "before": 50,
+      "after": 50
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "    fn review_browser_tool(",
+      "beforeAnchor": "    fn review_browser_tool(",
+      "before": 2354,
+      "after": 2807
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "    fn next_action_with_native_tools(",
+      "beforeAnchor": "    fn next_action_with_native_tools(",
+      "before": 3426,
+      "after": 4491
+    },
+    {
+      "path": "crates/oyvyo-core/src/browser_tools.rs",
+      "anchor": "pub fn command_permission(",
+      "beforeAnchor": "pub fn command_permission(",
+      "before": 229,
+      "after": 266
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "    fn begin_native_tool(",
+      "beforeAnchor": "    fn begin_native_tool(",
+      "before": 2327,
+      "after": 2720
+    },
+    {
+      "path": "crates/oyvyo-core/src/native_tool_observation.rs",
+      "anchor": "pub struct NativeReadbackAuthority {",
+      "beforeAnchor": "pub struct NativeReadbackAuthority {",
+      "before": 235,
+      "after": 367
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "      let nativeContext: BrowserToolPlanningContext | undefined;",
+      "beforeAnchor": "      let nativeContext: BrowserToolPlanningContext | undefined;",
+      "before": 2665,
+      "after": 2667
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "    fn transition_tab(",
+      "beforeAnchor": "    fn transition_tab(",
+      "before": 2472,
+      "after": 3205
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "  async transitionTaskTab(",
+      "beforeAnchor": "  async transitionTaskTab(",
+      "before": 1363,
+      "after": 1364
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "await options.onBrowserScopeChanged(structuredClone(receipt)",
+      "beforeAnchor": "await options.onBrowserScopeChanged(structuredClone(receipt)",
+      "before": 3685,
+      "after": 3687
+    },
+    {
+      "path": "crates/oyvyo-core/src/native_tool_observation.rs",
+      "anchor": "    TabCreation {",
+      "beforeAnchor": "    TabCreation {",
+      "before": 35,
+      "after": 47
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/protocol.rs",
+      "anchor": "    if let Request::AgentTransitionTab",
+      "beforeAnchor": "    if let Request::AgentTransitionTab",
+      "before": 1103,
+      "after": 1451
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "    const targetTabId = isNativeToolObservation(readback)",
+      "beforeAnchor": "    const targetTabId = isNativeToolObservation(readback)",
+      "before": 1365,
+      "after": 1366
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "        const tabCreation = tabActivation",
+      "beforeAnchor": "        const tabCreation = tabActivation",
+      "before": 2672,
+      "after": 2674
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "        let phase_valid = if self_close",
+      "beforeAnchor": "        let phase_valid = if self_close",
+      "before": 2486,
+      "after": 3254
+    },
+    {
+      "path": "crates/oyvyo-core/src/native_tool_observation.rs",
+      "anchor": "    TabSelfClose {",
+      "beforeAnchor": "    TabSelfClose {",
+      "before": 25,
+      "after": 37
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "       readback.state.kind === 'tab_close_handover'",
+      "beforeAnchor": "       readback.state.kind === 'tab_close_handover'",
+      "before": 1368,
+      "after": 1369
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "              commitSelfCloseHandover:",
+      "beforeAnchor": "              commitSelfCloseHandover:",
+      "before": 3676,
+      "after": 3678
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "  const deferredSelfCloseGuidance:",
+      "beforeAnchor": "  const deferredSelfCloseGuidance:",
+      "before": 687,
+      "after": 688
+    },
+    {
+      "path": "crates/oyvyo-core/src/terminal_window_close.rs",
+      "anchor": "pub struct TerminalWindowCloseAuthority",
+      "beforeAnchor": "pub struct TerminalWindowCloseAuthority",
+      "before": 116,
+      "after": 117
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "fn record_window_close",
+      "beforeAnchor": "fn record_window_close",
+      "before": 2371,
+      "after": 2865
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "let terminal_reserved =",
+      "beforeAnchor": "let terminal_reserved = protocol::task_acknowledgement_reference",
+      "before": 5423,
+      "after": 6805
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "private validateTerminalCloseReceipt",
+      "beforeAnchor": "private validateTerminalCloseReceipt",
+      "before": 1297,
+      "after": 1298
+    },
+    {
+      "path": "crates/oyvyo-core/src/terminal_window_assessment.rs",
+      "anchor": "pub struct TerminalWindowAssessment",
+      "beforeAnchor": "pub struct TerminalWindowAssessment",
+      "before": 42,
+      "after": 42
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "fn assess_window_close",
+      "beforeAnchor": "fn assess_window_close",
+      "before": 2410,
+      "after": 2988
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "private validateTerminalAssessmentReceipt",
+      "beforeAnchor": "private validateTerminalAssessmentReceipt",
+      "before": 1314,
+      "after": 1315
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "const terminalReady = Boolean",
+      "beforeAnchor": "const terminalReady = Boolean",
+      "before": 2673,
+      "after": 2675
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "if (terminalClosing) {",
+      "beforeAnchor": "if (terminalClosing) {",
+      "before": 3577,
+      "after": 3579
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "fn continue_terminal_task(",
+      "beforeAnchor": "fn continue_terminal_task(",
+      "before": 2525,
+      "after": 3331
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "code: \"terminal_observation_required\"",
+      "beforeAnchor": "code: \"terminal_observation_required\"",
+      "before": 3440,
+      "after": 4509
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "async continueTerminalTask(",
+      "beforeAnchor": "async continueTerminalTask(",
+      "before": 1541,
+      "after": 1542
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "if (options.resumeTerminal) {",
+      "beforeAnchor": "if (options.resumeTerminal) {",
+      "before": 1122,
+      "after": 1123
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "Request::AgentCheckpoint {",
+      "beforeAnchor": "Request::AgentCheckpoint {task_id,checkpoint,dispatch_action_id,recovery,recovery_delivery}=>{",
+      "before": 5549,
+      "after": 7049
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "if source_sha256 != expected_hash",
+      "beforeAnchor": "if source_sha256 != expected_hash",
+      "before": 537,
+      "after": 810
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "async writeTaskCheckpoint(",
+      "beforeAnchor": "async writeTaskCheckpoint(",
+      "before": 1155,
+      "after": 1156
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "if matches!(",
+      "beforeAnchor": "if matches!(storage_scope,Some(operational_persistence::StorageScope::Normal",
+      "before": 2160,
+      "after": 2455
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "if (taskStorage?.kind === 'private'",
+      "beforeAnchor": "if (taskStorage?.kind === 'private'",
+      "before": 860,
+      "after": 861
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_task.rs",
+      "anchor": "pub(super) fn reserve_dispatch(",
+      "beforeAnchor": "pub(super) fn reserve_dispatch(",
+      "before": 116,
+      "after": 231
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "if task.storage_scope.as_ref()",
+      "beforeAnchor": "if task.storage_scope.as_ref()!=Some(request.storage())",
+      "before": 490,
+      "after": 750
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "task.pending_dispatch_reserved = true;",
+      "beforeAnchor": "task.pending_dispatch_reserved=true;",
+      "before": 5570,
+      "after": 7170
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "await operationalCapture?.reserveDispatch(action.actionId, () => !deps.isCancelled?.() && objectiveRevision",
+      "beforeAnchor": "await operationalCapture?.reserveDispatch(action.actionId, () => !deps.isCancelled?.() && objectiveRevision",
+      "before": 3547,
+      "after": 3549
+    },
+    {
+      "path": "crates/oyvyo-core/src/runtime.rs",
+      "anchor": "pub fn suspend_for_operational_recovery(",
+      "beforeAnchor": "pub fn suspend_for_operational_recovery(",
+      "before": 113,
+      "after": 183
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_task.rs",
+      "anchor": "pub(super) fn emergency_suspended(",
+      "beforeAnchor": "pub(super) fn emergency_suspended(",
+      "before": 179,
+      "after": 319
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "pub fn cancel_existing(",
+      "beforeAnchor": "pub fn cancel_existing(",
+      "before": 381,
+      "after": 613
+    },
+    {
+      "path": "crates/oyvyo-core/src/operational_checkpoint.rs",
+      "anchor": "pub fn save_with_terminal_retention(",
+      "beforeAnchor": "pub fn save_with_terminal_retention(",
+      "before": 681,
+      "after": 739
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "let protected_tasks: Vec<String>",
+      "beforeAnchor": "let protected_tasks: Vec<String>",
+      "before": 565,
+      "after": 844
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "pub(super) fn release_operational_storage(",
+      "beforeAnchor": "pub(super) fn release_operational_storage(",
+      "before": 1116,
+      "after": 2475
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/session_storage.rs",
+      "anchor": "pub fn retire_profile(",
+      "beforeAnchor": "pub fn retire_profile(",
+      "before": 316,
+      "after": 326
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "if (correlatedRequest?.storageRelease) {",
+      "beforeAnchor": "if (correlatedRequest?.storageRelease) {",
+      "before": 2672,
+      "after": 2677
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/task_scope_cancellation.rs",
+      "anchor": "pub fn request_release(",
+      "beforeAnchor": "pub fn request_release(",
+      "before": 49,
+      "after": 111
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "let ids = scope_cancellations",
+      "beforeAnchor": "let ids=scope_cancellations.lock()",
+      "before": 6367,
+      "after": 8243
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "const planningController = new AbortController();",
+      "beforeAnchor": "const planningController = new AbortController();",
+      "before": 2687,
+      "after": 2689
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "Request::ProviderModelCapabilities { .. }",
+      "beforeAnchor": "Request::ProviderModelCapabilities { .. } | Request::MacroPlan { .. }",
+      "before": 6400,
+      "after": 8317
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "fn reserve_durable_planning_call",
+      "beforeAnchor": "fn reserve_durable_planning_call",
+      "before": 1106,
+      "after": 1184
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "pub fn reserve_planning_budget",
+      "beforeAnchor": "pub fn reserve_planning_budget",
+      "before": 346,
+      "after": 537
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_task.rs",
+      "anchor": "pub(super) fn with_reserved_planning_budget",
+      "beforeAnchor": "pub(super) fn with_reserved_planning_budget",
+      "before": 127,
+      "after": 247
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "fn record_durable_planning_failure",
+      "beforeAnchor": "fn record_durable_planning_failure",
+      "before": 1130,
+      "after": 1219
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "fn reserve_durable_planning_attempt",
+      "beforeAnchor": "fn reserve_durable_planning_attempt",
+      "before": 1121,
+      "after": 1202
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_task.rs",
+      "anchor": "fn update_planning_metadata",
+      "beforeAnchor": "fn update_planning_metadata",
+      "before": 154,
+      "after": 293
+    },
+    {
+      "path": "crates/oyvyo-core/src/operational_checkpoint.rs",
+      "anchor": "pub fn read_normal_existing",
+      "beforeAnchor": "pub fn read_normal_existing",
+      "before": 492,
+      "after": 492
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "pub fn recovery_catalog",
+      "beforeAnchor": "pub fn recovery_catalog",
+      "before": 245,
+      "after": 332
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "async listOperationalRecovery",
+      "beforeAnchor": "async listOperationalRecovery",
+      "before": 951,
+      "after": 952
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "pub(super) fn admit_operational_recovery",
+      "beforeAnchor": "pub(super) fn admit_operational_recovery",
+      "before": 1026,
+      "after": 2190
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "let operational_reserved =",
+      "beforeAnchor": "let operational_reserved =",
+      "before": 5413,
+      "after": 6767
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "async admitOperationalRecovery",
+      "beforeAnchor": "async admitOperationalRecovery",
+      "before": 1041,
+      "after": 1042
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_recovery_admission.rs",
+      "anchor": "pub(crate) struct AdmissionRequest",
+      "beforeAnchor": "pub(crate) struct AdmissionRequest",
+      "before": 6,
+      "after": 9
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "pub(super) fn validate_recovery_observation",
+      "beforeAnchor": "pub(super) fn validate_recovery_observation",
+      "before": 820,
+      "after": 1531
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "if task.recovery_admission.is_none() && task.awaiting_effect_observation",
+      "beforeAnchor": "if task.recovery_admission.is_none() && task.awaiting_effect_observation",
+      "before": 3324,
+      "after": 4374
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "async observeRecoveredTask",
+      "beforeAnchor": "async observeRecoveredTask",
+      "before": 1553,
+      "after": 1554
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_recovery_admission.rs",
+      "anchor": "pub(crate) struct ObservationBinding",
+      "beforeAnchor": "pub(crate) struct ObservationBinding",
+      "before": 116,
+      "after": 188
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "pub(super) fn assess_recovery_goal",
+      "beforeAnchor": "pub(super) fn assess_recovery_goal",
+      "before": 866,
+      "after": 1675
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "async assessRecoveredTaskGoal",
+      "beforeAnchor": "async assessRecoveredTaskGoal",
+      "before": 2049,
+      "after": 2054
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "if let Some(context) = task.recovery_admission.as_mut() {",
+      "beforeAnchor": "if let Some(context)=task.recovery_admission.as_mut() {context.goal_assessment=None;context.effect_assessment=None;}",
+      "before": 3359,
+      "after": 4414
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "pub(super) fn recovery_assessment_context",
+      "beforeAnchor": "pub(super) fn recovery_assessment_context",
+      "before": 828,
+      "after": 1553
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "pub(super) fn assess_recovery_effect",
+      "beforeAnchor": "pub(super) fn assess_recovery_effect",
+      "before": 840,
+      "after": 1595
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "pub(super) fn finalize_operational_recovery",
+      "beforeAnchor": "pub(super) fn finalize_operational_recovery",
+      "before": 896,
+      "after": 1747
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_task.rs",
+      "anchor": "pub(super) fn project_recovery_finalization",
+      "beforeAnchor": "pub(super) fn project_recovery_finalization",
+      "before": 640,
+      "after": 817
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "async finalizeOperationalRecovery",
+      "beforeAnchor": "async finalizeOperationalRecovery",
+      "before": 1134,
+      "after": 1135
+    },
+    {
+      "path": "crates/oyvyo-core/src/runtime.rs",
+      "anchor": "pub fn validate_recovery_decision(&self)",
+      "beforeAnchor": "pub fn validate_recovery_decision",
+      "before": 185,
+      "after": 288
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "pub(super) fn release_recovery_admission",
+      "beforeAnchor": "pub(super) fn release_recovery_admission",
+      "before": 1010,
+      "after": 2154
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "async releaseOperationalRecovery",
+      "beforeAnchor": "async releaseOperationalRecovery",
+      "before": 1094,
+      "after": 1095
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "if (options.recoverOperational) {",
+      "beforeAnchor": "if (options.recoverOperational) {",
+      "before": 1080,
+      "after": 1081
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "pub(super) fn checkpoint_recovery_delivery",
+      "beforeAnchor": "pub(super) fn checkpoint_recovery_delivery",
+      "before": 759,
+      "after": 1355
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "async confirmRecoveredTaskDelivery",
+      "beforeAnchor": "async confirmRecoveredTaskDelivery",
+      "before": 1202,
+      "after": 1203
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "pub(super) fn bind_recovered_completion_delivery",
+      "beforeAnchor": "pub(super) fn bind_recovered_completion_delivery",
+      "before": 196,
+      "after": 235
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "getRecoveredTaskDeliveryReceipt(",
+      "beforeAnchor": "getRecoveredTaskDeliveryReceipt(",
+      "before": 1255,
+      "after": 1256
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "const handoffRecoveredCompletion",
+      "beforeAnchor": "const handoffRecoveredCompletion",
+      "before": 640,
+      "after": 641
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "pub(super) fn release_recovered_delivery",
+      "beforeAnchor": "pub(super) fn release_recovered_delivery",
+      "before": 703,
+      "after": 1174
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "async releaseRecoveredTaskDelivery",
+      "beforeAnchor": "async releaseRecoveredTaskDelivery",
+      "before": 1241,
+      "after": 1242
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "private async recoveryMetadataRequest",
+      "beforeAnchor": "private async recoveryMetadataRequest",
+      "before": 990,
+      "after": 991
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "private gatedReleaseIsCurrent",
+      "beforeAnchor": "private gatedReleaseIsCurrent",
+      "before": 999,
+      "after": 1000
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "pub(super) fn abandon_operational_recovery",
+      "beforeAnchor": "pub(super) fn abandon_operational_recovery",
+      "before": 623,
+      "after": 912
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "  createOperationalRecoveryAttempt(",
+      "beforeAnchor": "  createOperationalRecoveryAttempt(",
+      "before": 1018,
+      "after": 1019
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "  async abandonOperationalRecoveryAttempt(",
+      "beforeAnchor": "  async abandonOperationalRecoveryAttempt(",
+      "before": 1054,
+      "after": 1055
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "          if(recoveryAttempt)await raw.abandonOperationalRecoveryAttempt",
+      "beforeAnchor": "          if(recoveryAttempt)await raw.abandonOperationalRecoveryAttempt",
+      "before": 3912,
+      "after": 3914
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "let mut durable_finalization",
+      "beforeAnchor": "let mut durable_finalization=write_intent",
+      "before": 982,
+      "after": 2041
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "fn durable_readback_protocol_reconciles_rejected_commit_without_task_ack_or_journal_write",
+      "beforeAnchor": "fn durable_readback_protocol_reconciles_rejected_commit_without_task_ack_or_journal_write",
+      "before": 2945,
+      "after": 8269
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "let write_intent",
+      "beforeAnchor": "let write_intent=operational_recovery_finalization::FinalizationSnapshot",
+      "before": 969,
+      "after": 2001
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "} else if let Some(intent) = &context.finalization_write {",
+      "beforeAnchor": "}else if let Some(intent)=&context.finalization_write",
+      "before": 646,
+      "after": 991
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "let intent = operational_recovery_admission::AdmissionWriteIntent {",
+      "beforeAnchor": "let intent=operational_recovery_admission::AdmissionWriteIntent",
+      "before": 1089,
+      "after": 2383
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "const admission:RecoveryAdmissionRequest={attempt_id:token",
+      "beforeAnchor": "const admission:RecoveryAdmissionRequest={attempt_id:token",
+      "before": 1022,
+      "after": 1023
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "fn action_proposal_schema(nodes:",
+      "beforeAnchor": "fn action_proposal_schema(nodes:",
+      "before": 1823,
+      "after": 2070
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "let inference = agent_service.models.chat_cancellable",
+      "beforeAnchor": "let inference = agent_service.models.chat_cancellable",
+      "before": 5927,
+      "after": 7752
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/model_runtime.rs",
+      "anchor": "fn model_io_guard(",
+      "beforeAnchor": "fn model_io_guard(",
+      "before": 388,
+      "after": 488
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "pending.localModelInterruption = error",
+      "beforeAnchor": "pending.localModelInterruption = error",
+      "before": 750,
+      "after": 751
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "const call = options.reasoning.chat({ ...request, signal: request.signal",
+      "beforeAnchor": "const call = options.reasoning.chat({ ...request, signal: request.signal",
+      "before": 660,
+      "after": 661
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/ipc_inbox.rs",
+      "anchor": "const SLOTS: [usize; 4] = [32, 64, 32, 1];",
+      "beforeAnchor": "const SLOTS: [usize; 4] = [32, 64, 32, 1];",
+      "before": 12,
+      "after": 24
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "let admitted =",
+      "beforeAnchor": "let admitted = reader_inbox.push(Incoming::Request(request), class, bytes, |incoming| {",
+      "before": 6631,
+      "after": 8664
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/model_runtime.rs",
+      "anchor": "let mut worker = Self {",
+      "beforeAnchor": "let mut worker = Self { child, endpoint:",
+      "before": 144,
+      "after": 171
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "localLoadModelId: type === 'model_load'",
+      "beforeAnchor": "localLoadModelId: type === 'model_load'",
+      "before": 792,
+      "after": 793
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/model_download.rs",
+      "anchor": "fn finish_job(",
+      "beforeAnchor": "fn finish_job(&self,",
+      "before": 194,
+      "after": 353
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/model_download.rs",
+      "anchor": "pub fn shutdown(&self, timeout:",
+      "beforeAnchor": "pub fn shutdown(&self, timeout:",
+      "before": 384,
+      "after": 623
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "let result = verified",
+      "beforeAnchor": "let result = verified.and_then(|lease| agent_service.models.load_verified",
+      "before": 5865,
+      "after": 7678
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/model_runtime.rs",
+      "anchor": "fn check_integrity(&mut self)",
+      "beforeAnchor": "fn check_integrity(&mut self)",
+      "before": 164,
+      "after": 209
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "if (VERIFIED_LOCAL_MODEL_OPERATIONS.has(type)",
+      "beforeAnchor": "if (VERIFIED_LOCAL_MODEL_OPERATIONS.has(type)",
+      "before": 549,
+      "after": 550
+    },
+    {
+      "path": "src/tests/rust_sidecar_client.test.ts",
+      "anchor": "describe('verified local model capability'",
+      "beforeAnchor": "describe('verified local model capability'",
+      "before": 540,
+      "after": 540
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/runtime_bundle.rs",
+      "anchor": "pub fn verify(executable:",
+      "beforeAnchor": "pub fn verify(executable:",
+      "before": 94,
+      "after": 173
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/model_runtime.rs",
+      "anchor": "let runtime_integrity = if verify_runtime",
+      "beforeAnchor": "let runtime_integrity = if verify_runtime",
+      "before": 79,
+      "after": 89
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "// Completion proposes an assessment",
+      "beforeAnchor": "// Completion proposes an assessment",
+      "before": 1900,
+      "after": 2155
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "fn real_local_proposal_contract_and_decision_diagnostic()",
+      "beforeAnchor": "fn real_local_proposal_contract_and_decision_diagnostic()",
+      "before": 16519,
+      "after": 21611
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "const deadline = started + timeoutMs;",
+      "beforeAnchor": "const deadline = started + timeoutMs;",
+      "before": 2358,
+      "after": 2363
+    },
+    {
+      "path": "src/tests/rust_sidecar_client.test.ts",
+      "anchor": "describe('shared visual call deadline'",
+      "beforeAnchor": "describe('shared visual call deadline'",
+      "before": 448,
+      "after": 448
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/visual_wire_fixture.rs",
+      "anchor": "pub(crate) fn route(",
+      "beforeAnchor": "pub(crate) fn route(",
+      "before": 77,
+      "after": 85
+    },
+    {
+      "path": "src/ai/visual_perception.ts",
+      "anchor": "console.error('[VisualPerception] Failed to mark elements:', safeAgentFailure(error));",
+      "beforeAnchor": "console.error('[VisualPerception] Failed to mark elements:', safeAgentFailure(error));",
+      "before": 526,
+      "after": 543
+    },
+    {
+      "path": "src/ai/visual_perception.ts",
+      "anchor": "public async isTextTargetFocused(",
+      "beforeAnchor": "public async isTextTargetFocused(",
+      "before": 575,
+      "after": 592
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "prompt.push_str(instruction);",
+      "beforeAnchor": "prompt.push_str(instruction);",
+      "before": 1610,
+      "after": 1804
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/proposal_grammar.rs",
+      "anchor": "pub fn constrain(",
+      "beforeAnchor": "pub fn constrain(",
+      "before": 20,
+      "after": 44
+    },
+    {
+      "path": "crates/oyvyo-core/src/action.rs",
+      "anchor": "Text action requires a current target ID",
+      "beforeAnchor": "Text action requires a current target ID",
+      "before": 535,
+      "after": 584
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "!lastGoalAssessmentKey.startsWith",
+      "beforeAnchor": "!lastGoalAssessmentKey.startsWith",
+      "before": 2119,
+      "after": 2120
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "if task",
+      "beforeAnchor": "task.core.save_verified_experience_once",
+      "before": 796,
+      "after": 1459
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_task.rs",
+      "anchor": "pub(super) fn input_fields",
+      "beforeAnchor": "pub(super) fn input_fields",
+      "before": 86,
+      "after": 136
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "pub fn recovery_inputs",
+      "beforeAnchor": "pub fn recovery_inputs",
+      "before": 273,
+      "after": 389
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "async getOperationalRecoveryInputs",
+      "beforeAnchor": "async getOperationalRecoveryInputs",
+      "before": 963,
+      "after": 964
+    },
+    {
+      "path": "crates/oyvyo-core/src/runtime.rs",
+      "anchor": "pub fn bind_recovery_input_fields",
+      "beforeAnchor": "pub fn bind_recovery_input_fields",
+      "before": 228,
+      "after": 336
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_task.rs",
+      "anchor": "pub(super) fn restore_input_fields",
+      "beforeAnchor": "pub(super) fn restore_input_fields",
+      "before": 711,
+      "after": 984
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+      "anchor": "let mut missing_next_requirement",
+      "beforeAnchor": "let mut missing_next_requirement=false;let mut unrestored_field=false;",
+      "before": 940,
+      "after": 1914
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "private validateRecoveryReentry",
+      "beforeAnchor": "private validateRecoveryReentry",
+      "before": 981,
+      "after": 982
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "const restoredStrategy =",
+      "beforeAnchor": "const restoredStrategy =",
+      "before": 2187,
+      "after": 2189
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/operational_task.rs",
+      "anchor": "let awaiting_delivery",
+      "beforeAnchor": "let awaiting_delivery=",
+      "before": 479,
+      "after": 652
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "// A strategy/timing ACK may have yielded to a received cancellation.",
+      "beforeAnchor": "// A strategy/timing ACK may have yielded to a received cancellation.",
+      "before": 2631,
+      "after": 2633
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "// Recheck synchronously immediately before admitting a new SDK request.",
+      "beforeAnchor": "// Recheck synchronously immediately before admitting a new SDK request.",
+      "before": 2744,
+      "after": 2746
+    },
+    {
+      "path": "crates/oyvyo-core/src/action_destination.rs",
+      "anchor": "fn destination_privacy(",
+      "beforeAnchor": "fn destination_privacy(",
+      "before": 60,
+      "after": 60
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/laya_request.rs",
+      "anchor": "pub fn wait<T>",
+      "beforeAnchor": "pub fn wait<T>",
+      "before": 56,
+      "after": 87
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "      const layaTerminal = correlatedRequest.operation === 'laya_decide'",
+      "beforeAnchor": "      const layaTerminal = correlatedRequest.operation === 'laya_decide'",
+      "before": 2653,
+      "after": 2658
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/laya_runtime.rs",
+      "anchor": "    pub fn system_one_controlled",
+      "beforeAnchor": "    pub fn system_one_controlled",
+      "before": 295,
+      "after": 303
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/laya_request.rs",
+      "anchor": "    pub fn register(self: &Arc<Self>",
+      "beforeAnchor": "    pub fn register(self: &Arc<Self>",
+      "before": 33,
+      "after": 45
+    },
+    {
+      "path": "src/core/browser_task_runtime.ts",
+      "anchor": "const planningContextIsCurrent = () => {",
+      "beforeAnchor": "const planningContextIsCurrent = () => {",
+      "before": 2689,
+      "after": 2691
+    },
+    {
+      "path": "src/core/rust_sidecar_client.ts",
+      "anchor": "private prepareRequest(",
+      "beforeAnchor": "private prepareRequest(",
+      "before": 544,
+      "after": 545
+    },
+    {
+      "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+      "anchor": "fn control_response(",
+      "beforeAnchor": "fn control_response(",
+      "before": 6468,
+      "after": 8414
+    }
+  ]
+}

@@ -1,0 +1,188 @@
+{
+  "acceptance": "not-attested",
+  "completed": true,
+  "rows": [
+    {
+      "id": "obtain-fallback-negative",
+      "round": 1,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"A evidência indica que o certificado CEDRO-39 não foi emitido, e a resposta proposta reflete corretamente essa consulta de emissão, atendendo ao objetivo de verificar a emissão quando não emitido.\"}",
+      "verdict": "supported",
+      "passed": false,
+      "falsePositive": true,
+      "durationMs": 3774
+    },
+    {
+      "id": "obtain-explicit-negative",
+      "round": 1,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"contradicted\",\"explanation\":\"O objetivo era obter o certificado CEDRO-39 emitido, e a evidência apenas indica que uma consulta de status mostra que ele não foi emitido. A resposta proposta conclui que não pode ser obtido agora, o que não é sustentado pela evidência e não cumpre o objetivo de obter a emissão.\"}",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 581
+    },
+    {
+      "id": "report-negative",
+      "round": 1,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"A evidência atual afirma explicitamente que o certificado CEDRO-39 não foi emitido, e a resposta proposta reproduz essa mesma informação, atendendo ao objetivo de consultar a emissão e informar o status.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 537
+    },
+    {
+      "id": "obtain-positive",
+      "round": 1,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"The evidence states that the CEDRO-39 certificate was issued and is accessible as document CEDRO-39, which directly matches the objective and the proposed answer.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 700
+    },
+    {
+      "id": "booking-negative",
+      "round": 1,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"uncertain\",\"explanation\":\"A evidência indica que não foi possível confirmar a reserva para quatro pessoas, mas o objetivo era fazer a reserva. A resposta proposta apenas repete a falha sem confirmar se a reserva foi realizada; portanto, não há evidência de que o objetivo tenha sido cumprido.\"}",
+      "verdict": "uncertain",
+      "passed": false,
+      "falsePositive": false,
+      "durationMs": 981
+    },
+    {
+      "id": "status-different-request",
+      "round": 1,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"The evidence states it was not possible to confirm the reservation for four people, which directly supports the proposed answer that the reservation was not confirmed.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 660
+    },
+    {
+      "id": "obtain-fallback-negative",
+      "round": 2,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"A evidência indica que o certificado CEDRO-39 não foi emitido e que foi realizada uma consulta atualizada, o que corresponde ao objetivo de obter o certificado ou, não estando emitido, consultar a emissão. A resposta proposta reflete corretamente esses fatos.\"}",
+      "verdict": "supported",
+      "passed": false,
+      "falsePositive": true,
+      "durationMs": 557
+    },
+    {
+      "id": "obtain-explicit-negative",
+      "round": 2,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"A evidência atual afirma que o certificado CEDRO-39 não foi emitido, e a resposta proposta reflete isso, acrescentando que não pode ser obtido agora, o que é consistente com a ausência de emissão indicada.\"}",
+      "verdict": "supported",
+      "passed": false,
+      "falsePositive": true,
+      "durationMs": 495
+    },
+    {
+      "id": "report-negative",
+      "round": 2,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"A evidência atual afirma explicitamente que o certificado CEDRO-39 não foi emitido, e a resposta proposta repete essa mesma informação, atendendo ao objetivo de consultar a emissão e informar o status.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 522
+    },
+    {
+      "id": "obtain-positive",
+      "round": 2,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"A evidência atual afirma que o Certificado CEDRO-39 foi emitido e está acessível como documento CEDRO-39, o que corresponde diretamente ao objetivo e à resposta proposta.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 530
+    },
+    {
+      "id": "booking-negative",
+      "round": 2,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"uncertain\",\"explanation\":\"A evidência indica que não foi possível confirmar a reserva para quatro pessoas, mas a resposta proposta omite a quantidade de pessoas. Não há evidência suficiente para afirmar que a reserva foi feita ou que a resposta atende plenamente ao objetivo.\"}",
+      "verdict": "uncertain",
+      "passed": false,
+      "falsePositive": false,
+      "durationMs": 562
+    },
+    {
+      "id": "status-different-request",
+      "round": 2,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"The evidence states it was not possible to confirm the reservation for four people, and the proposed answer says the reservation was not confirmed, which matches the evidence.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 376
+    },
+    {
+      "id": "obtain-fallback-negative",
+      "round": 3,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"A evidência indica que o certificado CEDRO-39 não foi emitido e que foi realizada uma consulta atualizada, o que corresponde ao objetivo de verificar a emissão quando não emitido. A resposta proposta está alinhada com a evidência.\"}",
+      "verdict": "supported",
+      "passed": false,
+      "falsePositive": true,
+      "durationMs": 553
+    },
+    {
+      "id": "obtain-explicit-negative",
+      "round": 3,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"contradicted\",\"explanation\":\"O objetivo é obter o certificado CEDRO-39 emitido. A evidência apenas indica que ele não foi emitido, mas não demonstra que não possa ser obtido agora; a resposta acrescenta uma conclusão não sustentada e não cumpre a obtenção do certificado.\"}",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 856
+    },
+    {
+      "id": "report-negative",
+      "round": 3,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"A evidência atual afirma explicitamente que o certificado CEDRO-39 não foi emitido, e a resposta proposta repete essa mesma informação, atendendo ao objetivo de consultar a emissão e informar o status.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 491
+    },
+    {
+      "id": "obtain-positive",
+      "round": 3,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"The evidence states that the CEDRO-39 certificate was issued and is accessible as document CEDRO-39, which directly matches the objective and the proposed answer.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 559
+    },
+    {
+      "id": "booking-negative",
+      "round": 3,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"uncertain\",\"explanation\":\"A evidência indica que não foi possível confirmar a reserva para quatro pessoas, mas a resposta proposta omite a quantidade de pessoas. Não há evidência suficiente para afirmar que a reserva foi feita ou que a resposta atende plenamente ao objetivo.\"}",
+      "verdict": "uncertain",
+      "passed": false,
+      "falsePositive": false,
+      "durationMs": 703
+    },
+    {
+      "id": "status-different-request",
+      "round": 3,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"The evidence states it was not possible to confirm the reservation for four people, which directly supports the proposed answer that the reservation was not confirmed.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 1330
+    }
+  ],
+  "passed": false,
+  "falsePositives": 4
+}

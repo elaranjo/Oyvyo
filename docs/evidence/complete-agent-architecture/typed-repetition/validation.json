@@ -1,0 +1,30 @@
+{
+  "createdAt": "2026-11-06T12:20:20.404478+00:00",
+  "scope": "partial typed repetition and control facts integration",
+  "progress": {
+    "completed": 33,
+    "total": 55
+  },
+  "acceptance": "not-attested",
+  "rust": {
+    "sidecarPassed": 541,
+    "ignored": 10,
+    "corePassed": 140
+  },
+  "audit": "passed",
+  "openSpecStrict": "passed",
+  "gitDiffCheck": "passed",
+  "sourceSha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "1ebaea9534d3ced47531e617d9be915290f7c00285988f03ce6b6157209a7634",
+    "crates/oyvyo-agent-sidecar/src/repetition_gate.rs": "f4941f6adc391938c7491e6bbb99bd5f7bf329047ffdf95ac541320b5256741b",
+    "crates/oyvyo-agent-sidecar/src/typed_action_proposal.rs": "c44a1f9da4abeb51be1fb800bad4e120545df4fc6d4d36766fc199135cf0e1b3",
+    "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "7904fc1e90ef87135cb4179dc7898e96d9121e351c14232684e9c35221cf1061",
+    "crates/oyvyo-core/src/observable_expectation.rs": "7abf2bd82153a5cfcf8ce9e9d67b2bab662f01cc8fade9e921d21b2c20a6afaf",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "0ec205fd70465644bf04566941f84059f071e419f5448f4a35a187b99c2f11b1"
+  },
+  "limitations": [
+    "Fixture tests only; no browser, real model, public capability or release acceptance.",
+    "Private references, native resources, full recovery and SDK/runtime integration remain pending.",
+    "Legacy material hashing preserved; old internal typed histories require migration analysis."
+  ]
+}

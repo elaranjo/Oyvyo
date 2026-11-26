@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T13:30:31.401747+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "tasks": [
+    "1.2"
+  ],
+  "taskStatus": "partial-task-state-envelope-and-connection-validation",
+  "capability": "agent.task-scope.v1",
+  "sourceSha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "612c9420e4fb6ffd877946e3eedbe13015deaa9680915d044ecd12ee745046a5",
+    "src/core/rust_sidecar_client.ts": "c8d1870e82b556880e35b86ed180f5d55a71d4d38b5cd81a6903131550a7b5da",
+    "src/core/browser_task_runtime.ts": "755559c81d69adb79e18ed061db564b1bd5ad9cc9466ebc757a4ead6e79f75cb",
+    "src/tests/rust_sidecar_client.test.ts": "163c2c4114655dda4ea77346e4b953555f4afe5f5a18f86bb618255563fe27a0",
+    "src/tests/browser_task_runtime.test.ts": "3377e2dd4dd4596d4b56b43924d76322fb2696ce94784c27e3a2ad2c598cbcd0",
+    "src/tests/chat_image_exposure.test.ts": "75746a74cc749ca3edb08b708b6d79d2d207cdac80f3a35e98a799e085d8cb00",
+    "src/scripts/smoke_browser_runtime.cjs": "4b8c7667ea226d8b7628e0c9dd2b492a282228056f288440448ef3bd737d2279",
+    "openspec/changes/complete-agent-architecture/task-acknowledgement-contract.md": "68bd86099b997a45e449f46cf900f87d040326831dd54c2304ec2d3db5acd863",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "e9624d0d4eeb41fb52217a24c2e9e16f277e11f90057e530e05f5d6d8ddcf7c5"
+  },
+  "sidecar": {
+    "path": "target/release/oyvyo-agent",
+    "sha256": "5ce208ecff623f92b6106896bc9f90c56fec0f4d8c10166e71fa77c014893b3a"
+  },
+  "checks": {
+    "vitest": {
+      "passed": 1238,
+      "files": 148
+    },
+    "rust": {
+      "passed": 159,
+      "ignored": 1
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "build": "passed",
+    "release": "passed",
+    "nativeSmoke": "passed: real Electron/CDP/Qwen/ShowUI; external planner/assessor remain declared fixtures",
+    "audit": "passed:63 criteria,4 implemented/46 partial/13 unproved,47 source snapshots; not acceptance",
+    "openSpecStrict": "passed"
+  },
+  "localLogs": {
+    "vitest": {
+      "path": "/tmp/agent-task-ack-full-tests-final.log",
+      "sha256": "cbe570b91f5df070570a1776f4bee60965d65ad829d8bc6127ffbdde1668d13b"
+    },
+    "rust": {
+      "path": "/tmp/agent-task-ack-rust-current.log",
+      "sha256": "fe0b9c1605f21094305ec87a752588953295bf464aa981cea79e27a841371b09"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-task-ack-typecheck-final2.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-task-ack-lint-final.log",
+      "sha256": "1809c1edf2b870760a6db2f9e68084b2f4670d11d7fc28286bce9d06a7ffb948"
+    },
+    "build": {
+      "path": "/tmp/agent-task-ack-build-final.log",
+      "sha256": "6cb8ae403fe8009902b90669fa2e4364d6d664b2b39d523e438d55332a35e3c8"
+    },
+    "release": {
+      "path": "/tmp/agent-task-ack-release.log",
+      "sha256": "1bd4a33c4d644a1547ba19ef522e468a3498e3a52e8efcd2cd63c01bb5d243e4"
+    },
+    "nativeSmoke": {
+      "path": "/tmp/agent-task-ack-native-final.log",
+      "sha256": "ea2a2055a7c195387802beb5303cf0ec19e1f0c677f1da8c999e5a4bb8301616"
+    },
+    "audit": {
+      "path": "/tmp/agent-task-ack-audit-final.log",
+      "sha256": "cfb5b3d43cbeffbadd7ea1ee122420710930e6679b8a6587fdc659dde97a7dea"
+    },
+    "openSpec": {
+      "path": "/tmp/agent-task-ack-openspec-final.log",
+      "sha256": "d49d23739f63ddc1c0c3c003993d2d8998e584f2f33cebfc458ad79e137006e1"
+    }
+  },
+  "fullCandidateAttested": false,
+  "limitations": [
+    "Task 1.2 is not complete: remaining operational ACKs need explicit action/generation/revision correlation and all future recovery/journal/tool contracts.",
+    "No full end-to-end chat/crash/durable resume acceptance is inferred from client reconnection tests.",
+    "Native smoke does not establish real external provider judgment, installed release, signing or platform acceptance.",
+    "No real external provider, OS clipboard operation, commit or publication.",
+    "Historical component reports remain bound to their recorded source/binary hashes; prior audit snapshot preserved under goal-reconciliation/baseline-audit-snapshot.json."
+  ]
+}

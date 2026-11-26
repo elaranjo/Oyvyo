@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T14:33:29.473Z",
+  "scriptSha256": "1ab859c403b32d3d4be98e6b8b2fcaaa0e26b5a865236187789edf1ab5f9c036",
+  "acceptance": "not-attested",
+  "nativeElectronCdp": true,
+  "realModelOrProvider": false,
+  "fullMainChatUi": false,
+  "compiledRuntime": true,
+  "typeScriptSourceViaTsNode": false,
+  "sourceSha256": {
+    "src/core/browser_manager.ts": "704586564e9e19aeed7f0bc03d7795ec0655024687e761aaa8af27ee8d8adc2f",
+    "src/agents/action_agent.ts": "89c69aae92af855c4290f90eb36ba1b31934979a29444472b1109e0fcf53d884",
+    "src/ai/human_interaction.ts": "4fc3362f6883eb7e7895caaa6187063041a004276819e78555eac5ac56a2f464",
+    "src/ai/visual_perception.ts": "a91fd1ab48cd6f7399f2913fb98bc07424a3e985671fc91542de0fce62573815",
+    "src/ai/actionability.ts": "402e4f92572ad52223baf8706b240405cd961356bc123a702883d4a6010fdd88"
+  },
+  "compiledSha256": {
+    "dist/core/browser_manager.js": "4f310fe1dd4a2c039daf1a6c592bec47a02cc399e935981e6bd76a9a94dcc390",
+    "dist/agents/action_agent.js": "002a2bda2bcaeb408400937f1ce73e1dda0bcddf99cc1e8d40f82a4da3d698fb",
+    "dist/ai/human_interaction.js": "1589f4d68bfea83e61741d9fd708ece62824db6addc4bb130e9248300fc36ca3",
+    "dist/ai/visual_perception.js": "4983eb7f70badce8c9a58b6a83ac1bd71565ca242232f14e0c6b7be663e7f796",
+    "dist/ai/actionability.js": "c213868b482bcfbb9c93a72aa65bf959d62dfd773540eb44676392175ee88211"
+  },
+  "cases": [
+    {
+      "scenario": "positive-root",
+      "originalSelected": true,
+      "decoyUnchanged": true,
+      "exactlyOneChange": true
+    },
+    {
+      "scenario": "positive-shadow",
+      "originalSelected": true,
+      "decoyUnchanged": true,
+      "exactlyOneChange": true
+    },
+    {
+      "scenario": "positive-frame",
+      "originalSelected": true,
+      "decoyUnchanged": true,
+      "exactlyOneChange": true
+    },
+    {
+      "scenario": "focus-on-click",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 1,
+      "scopeFenced": false
+    },
+    {
+      "scenario": "late-focus",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 1,
+      "scopeFenced": false
+    },
+    {
+      "scenario": "clone",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 1,
+      "scopeFenced": false
+    },
+    {
+      "scenario": "cover",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 1,
+      "scopeFenced": false
+    },
+    {
+      "scenario": "disabled",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 1,
+      "scopeFenced": false
+    },
+    {
+      "scenario": "readonly",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 1,
+      "scopeFenced": false
+    },
+    {
+      "scenario": "document",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 0,
+      "scopeFenced": true
+    },
+    {
+      "scenario": "profile-roundtrip",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 0,
+      "scopeFenced": true
+    },
+    {
+      "scenario": "scope-during-world",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 0,
+      "scopeFenced": true
+    },
+    {
+      "scenario": "missing-option",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 1,
+      "scopeFenced": false
+    },
+    {
+      "scenario": "disabled-option",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 1,
+      "scopeFenced": false
+    }
+  ],
+  "stage": "disabled-option",
+  "passed": true
+}

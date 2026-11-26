@@ -1,7 +1,12 @@
+import { agentFailureMessage, safeAgentFailure } from '../security/agent_failure';
 import type { PageStateDivergence } from '../core/browser_manager';
 /** Browser I/O only. Operational checks do not establish task completion; Rust owns task state. */
 import type { ActionCommand } from './action_agent';
 import type { AssistantExecutionDeps, CommandVerificationResult, CommandExecutionSummary } from './task_contracts';
+
+function executionCancelled(deps: AssistantExecutionDeps): boolean {
+  return Boolean(deps.signal?.aborted || deps.isCancelled?.());
+}
 
 function commandTelemetry(command: ActionCommand): { commandType: string; targetId?: number } {
   const data = command.data as Record<string, unknown> | undefined;
@@ -33,9 +38,10 @@ async function waitForDomReady(
   // Tenta sincronização avançada se disponível (NetworkIdle + DomMutations + Layout)
   if (typeof deps.browserManager.waitForStability === 'function') {
     try {
-      await deps.browserManager.waitForStability();
+      await deps.browserManager.waitForStability({ signal: deps.signal });
       return;
     } catch {
+      if (deps.signal?.aborted || executionCancelled(deps)) return;
       // Fallback para checagem de document.readyState
     }
   }
@@ -44,6 +50,7 @@ async function waitForDomReady(
   const relaxedThreshold = timeoutMs / 2;
 
   while (Date.now() - start < timeoutMs) {
+    if (deps.signal?.aborted || executionCancelled(deps)) return;
     try {
       const readyState = await deps.browserManager.evaluate<string>('document.readyState');
       if (readyState === 'complete') {
@@ -55,7 +62,7 @@ async function waitForDomReady(
     } catch (error) {
       deps.log({
         event: 'dom-wait-warning',
-        error: error instanceof Error ? error.message : String(error),
+        error: agentFailureMessage(error),
       });
     }
 
@@ -89,14 +96,14 @@ async function waitForLocationChange(
     } catch (error) {
       deps.log({
         event: 'navigation-wait-warning',
-        error: error instanceof Error ? error.message : String(error),
+        error: agentFailureMessage(error),
       });
     }
 
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
 
-  deps.log({ event: 'navigation-wait-timeout', timeoutMs, previousUrl });
+  deps.log({ event: 'navigation-wait-timeout', timeoutMs });
   return null;
 }
 
@@ -158,7 +165,7 @@ async function verifyCommand(
           ? { outcome: 'passed', detail: 'Navegação chegou na URL esperada.' }
           : {
             outcome: 'failed',
-            detail: `URL atual (${currentUrl ?? 'desconhecida'}) não corresponde ao destino esperado (${command.data.url}).`,
+            detail: 'A página atual não corresponde ao destino autorizado.',
           };
       }
     } else if (command.type === 'replaceText' || command.type === 'type') {
@@ -243,7 +250,7 @@ async function verifyCommand(
       } else {
         verification = {
           outcome: 'failed',
-          detail: `Texto "${cleanText}" não foi confirmado no campo de entrada (campo permaneceu vazio). Se o campo possui autocomplete/sugestões, selecione uma das opções exibidas para fixar o valor.`,
+          detail: 'O texto solicitado não foi confirmado no campo de entrada. Confira o estado atual e as opções de autocomplete disponíveis.',
         };
       }
     } else if (command.type === 'click' || command.type === 'clickId') {
@@ -253,7 +260,7 @@ async function verifyCommand(
       if (normalizedPrevious && normalizedCurrent && normalizedPrevious !== normalizedCurrent) {
         verification = {
           outcome: 'passed',
-          detail: `Clique resultou em navegação para ${currentUrl}.`,
+          detail: 'Clique resultou em navegação para uma nova página.',
         };
       } else if (preSnapshot) {
         try {
@@ -305,7 +312,7 @@ async function verifyCommand(
     } else if (command.type === 'selectOption') {
       verification = {
         outcome: 'passed',
-        detail: `Opção selecionada: ${(command.data as any).value}`,
+        detail: 'Seleção enviada ao controle.',
       };
     } else if (command.type === 'keyPress') {
       const keyName = String((command.data as any)?.key || '');
@@ -318,7 +325,7 @@ async function verifyCommand(
         if (urlChanged) {
           verification = {
             outcome: 'passed',
-            detail: `Enter pressionado e navegação para nova página confirmada (${currentUrl}).`,
+            detail: 'Enter pressionado e navegação para nova página confirmada.',
           };
         } else if (preSnapshot) {
           try {
@@ -351,13 +358,13 @@ async function verifyCommand(
       } else {
         verification = {
           outcome: 'passed',
-          detail: `Tecla pressionada: ${keyName}`,
+          detail: 'Tecla enviada ao navegador.',
         };
       }
     } else if (command.type === 'inspectScreen') {
       verification = {
         outcome: 'passed',
-        detail: `Inspeção visual executada para: ${(command.data as any).query}`,
+        detail: 'Inspeção visual executada.',
       };
     } else if (command.type === 'scroll') {
       verification = {
@@ -380,8 +387,8 @@ async function verifyCommand(
   } catch (error) {
     deps.log({
       event: 'verification-error',
-      command,
-      error: error instanceof Error ? error.message : String(error),
+      ...commandTelemetry(command),
+      error: agentFailureMessage(error),
     });
     return null;
   }
@@ -392,7 +399,7 @@ export async function executeCommands(
   deps: AssistantExecutionDeps,
   attempt: number,
 ): Promise<CommandExecutionSummary[]> {
-  if (!deps.actionAgent || deps.isCancelled?.()) {
+  if (!deps.actionAgent || executionCancelled(deps)) {
     return [];
   }
 
@@ -402,15 +409,15 @@ export async function executeCommands(
   const total = commands.length;
 
   if (total > 1 && commands.every((command) => command.type === 'checkCDP') && deps.actionAgent.executeParallel) {
-    if (deps.isCancelled?.()) return [];
+    if (executionCancelled(deps)) return [];
     const startedAt = Date.now();
     for (let index = 0; index < commands.length; index += 1) {
       progress?.({ type: 'commandStart', index, total, command: commands[index], attempt });
     }
     try {
-      if (deps.isCancelled?.()) return [];
+      if (executionCancelled(deps)) return [];
       await deps.actionAgent.executeParallel(commands);
-      if (deps.isCancelled?.()) return [];
+      if (executionCancelled(deps)) return [];
       const finishedAt = Date.now();
       return commands.map((command, index) => {
         const summary: CommandExecutionSummary = { command, result: 'success', attempt, startedAt, finishedAt };
@@ -418,7 +425,7 @@ export async function executeCommands(
         return summary;
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = agentFailureMessage(error);
       return commands.map((command, index) => {
         const summary: CommandExecutionSummary = { command, result: 'error', error: message, attempt, startedAt, finishedAt: Date.now() };
         progress?.({ type: 'commandEnd', index, total, summary, attempt });
@@ -427,7 +434,7 @@ export async function executeCommands(
     }
   }
 
-  if (deps.isCancelled?.()) return [];
+  if (executionCancelled(deps)) return [];
   if (deps.browserManager) {
     try {
       const url = await deps.browserManager.evaluate<string>('window.location.href');
@@ -438,12 +445,12 @@ export async function executeCommands(
       deps.log({
         event: 'verification-warning',
         detail: 'Falha ao capturar URL inicial.',
-        error: error instanceof Error ? error.message : String(error),
+        error: agentFailureMessage(error),
       });
     }
   }
 
-  if (deps.isCancelled?.()) return [];
+  if (executionCancelled(deps)) return [];
   if (deps.browserManager?.startPageStateWatcher) {
     await deps.browserManager.startPageStateWatcher().catch(() => false);
     await deps.browserManager.resetPageStateDivergence?.().catch(() => {});
@@ -451,7 +458,7 @@ export async function executeCommands(
 
   try {
     for (let index = 0; index < commands.length; index += 1) {
-      if (deps.isCancelled?.()) break;
+      if (executionCancelled(deps)) break;
       const command = commands[index];
       const previousUrlForVerification = lastKnownUrl;
       const summary: CommandExecutionSummary = {
@@ -463,19 +470,19 @@ export async function executeCommands(
 
       // Se houver um comando anterior no mesmo lote, verificar se o estado da página divergiu
       if (index > 0 && deps.browserManager?.checkPageStateDivergence) {
-        if (deps.isCancelled?.()) break;
+        if (executionCancelled(deps)) break;
         const divergence: PageStateDivergence = await deps.browserManager.checkPageStateDivergence().catch(() => ({ diverged: false }));
-        if (deps.isCancelled?.()) break;
+        if (executionCancelled(deps)) break;
         if (divergence.diverged) {
           deps.log({
             event: 'page-state-diverged',
-            reason: divergence.reason,
-            command,
+            reason: 'page_state_changed',
+            ...commandTelemetry(command),
             index,
           });
-          console.warn(`[AgentResponse] ⚠️ Estado da página divergiu antes do comando ${index + 1}/${total}: ${divergence.reason}. Interrompendo para correção de rota!`);
+          console.warn('[AgentResponse] Page state changed before dispatch.', { index, total });
           summary.result = 'error';
-          summary.error = `[CORREÇÃO DE ROTA]: Estado da página mudou durante a execução (${divergence.reason ?? 'Mudança inesperada de modal ou navegação'}).`;
+          summary.error = agentFailureMessage(new Error('stale page state'), 'pt');
           summary.finishedAt = Date.now();
           summary.toolResult = {
             id: `tool-${attempt}-${index + 1}-${summary.startedAt}`,
@@ -485,7 +492,7 @@ export async function executeCommands(
             startedAt: summary.startedAt ?? Date.now(),
             finishedAt: summary.finishedAt,
             error: summary.error,
-            evidence: [{ kind: 'dom', detail: divergence.reason ?? 'Mudança inesperada no estado da página.' }],
+            evidence: [{ kind: 'dom', detail: 'Mudança inesperada no estado da página.' }],
           };
           summaries.push(summary);
           progress?.({ type: 'commandEnd', index, total, summary, attempt });
@@ -494,13 +501,13 @@ export async function executeCommands(
         }
       }
 
-      if (deps.isCancelled?.()) break;
+      if (executionCancelled(deps)) break;
       if (command.type === 'navigate' && deps.browserManager?.setExpectedNavigation) {
         deps.browserManager.setExpectedNavigation((command.data as any)?.url);
       }
 
       await waitForDomReady(deps);
-      if (deps.isCancelled?.()) break;
+      if (executionCancelled(deps)) break;
       progress?.({ type: 'commandStart', index, total, command, attempt });
       const isClick = command.type === 'click' || command.type === 'clickId';
     const isTextSubmit =
@@ -509,14 +516,14 @@ export async function executeCommands(
 
     let preSnapshot: DomSnapshot | null = null;
     if (deps.browserManager && (isClick || isTextSubmit)) {
-      if (deps.isCancelled?.()) break;
+      if (executionCancelled(deps)) break;
       try {
         preSnapshot = await deps.browserManager.evaluate<DomSnapshot>(DOM_SNAPSHOT_EXPRESSION) ?? null;
       } catch {
         // Ignora falha na captura de snapshot pré-ação
       }
     }
-    if (deps.isCancelled?.()) break;
+    if (executionCancelled(deps)) break;
     try {
       if (deps.authorizeCommand) {
         let targetElement: import('../agents/agent_permissions').ElementContextInfo | undefined;
@@ -558,10 +565,10 @@ export async function executeCommands(
         };
 
         const authorization = await deps.authorizeCommand(command, permContext);
-        if (deps.isCancelled?.()) break;
+        if (executionCancelled(deps)) break;
         if (!authorization.allowed) {
           summary.result = 'denied';
-          summary.error = authorization.reason ?? 'Comando não autorizado.';
+          summary.error = agentFailureMessage(new Error('permission denied'), 'pt');
           summary.finishedAt = Date.now();
           summary.toolResult = {
             id: `tool-${attempt}-${index + 1}-${summary.startedAt}`,
@@ -580,20 +587,20 @@ export async function executeCommands(
           break;
         }
       }
-      if (deps.isCancelled?.()) break;
+      if (executionCancelled(deps)) break;
       const executionTargetId = command.data && 'id' in command.data ? command.data.id : undefined;
       if (typeof executionTargetId === 'number' && deps.actionAgent.visualPerception?.isElementCurrent) {
-        if (!await deps.actionAgent.visualPerception.isElementCurrent(executionTargetId)) {
+        if (!await deps.actionAgent.visualPerception.isElementCurrent(executionTargetId, command.type === 'type' || command.type === 'replaceText' ? 'text' : command.type === 'selectOption' ? 'select' : 'click', command.targetObservation)) {
           throw new Error('O alvo mudou durante o planejamento ou autorização. É necessária uma nova observação.');
         }
       }
       await deps.actionAgent.execute(command);
-      if (deps.isCancelled?.()) break;
+      if (executionCancelled(deps)) break;
       deps.log({ event: 'command-executed', ...commandTelemetry(command) });
 
       if (isClick) {
         await new Promise((resolve) => setTimeout(resolve, 350));
-        if (deps.isCancelled?.()) break;
+        if (executionCancelled(deps)) break;
       }
 
       const isTextSubmit =
@@ -604,7 +611,7 @@ export async function executeCommands(
         const defaultTimeout = command.type === 'navigate' ? 3000 : (isClick ? 1500 : 1000);
         const waitTimeout = deps.navigationTimeoutMs ?? defaultTimeout;
         const navigatedUrl = await waitForLocationChange(deps, lastKnownUrl, waitTimeout);
-        if (deps.isCancelled?.()) break;
+        if (executionCancelled(deps)) break;
         if (navigatedUrl) {
           lastKnownUrl = navigatedUrl;
           await deps.browserManager?.resetPageStateDivergence?.().catch(() => {});
@@ -612,12 +619,12 @@ export async function executeCommands(
       }
 
       await waitForDomReady(deps);
-      if (deps.isCancelled?.()) break;
+      if (executionCancelled(deps)) break;
       // A URL anterior precisa ser preservada: waitForLocationChange atualiza
       // lastKnownUrl quando a navegação ocorre. Comparar contra o valor já
       // atualizado fazia submits válidos parecerem sem efeito.
       const verification = await verifyCommand(command, deps, previousUrlForVerification, preSnapshot);
-      if (deps.isCancelled?.()) break;
+      if (executionCancelled(deps)) break;
       if (verification?.result) {
         summary.verification = verification.result;
         deps.log({
@@ -633,15 +640,15 @@ export async function executeCommands(
         lastKnownUrl = verification.currentUrl;
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = agentFailureMessage(error);
       summary.result = 'error';
       summary.error = message;
       deps.log({
         event: 'command-error',
         ...commandTelemetry(command),
-        errorName: error instanceof Error ? error.name : 'UnknownError',
+        errorName: safeAgentFailure(error).name,
       });
-      console.error('[AgentResponse] Failed to execute command', commandTelemetry(command), error instanceof Error ? error.name : 'UnknownError');
+      console.error('[AgentResponse] Failed to execute command', commandTelemetry(command), safeAgentFailure(error).name);
     }
 
     summaries.push(summary);
@@ -665,7 +672,7 @@ export async function executeCommands(
   } finally {
     // Cleanup through CDP would reconnect after abort if the cancellation path
     // already detached the debugger. The chat owner performs the final detach.
-    if (!deps.isCancelled?.() && deps.browserManager?.stopPageStateWatcher) {
+    if (!executionCancelled(deps) && deps.browserManager?.stopPageStateWatcher) {
       await deps.browserManager.stopPageStateWatcher().catch(() => {});
     }
   }

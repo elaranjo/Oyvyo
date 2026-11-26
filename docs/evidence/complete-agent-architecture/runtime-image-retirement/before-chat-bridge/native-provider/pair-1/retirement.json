@@ -1,0 +1,109 @@
+{
+  "captureBackend": "native-provider",
+  "nativeOwnedControl": {
+    "trackedImages": 1,
+    "trackedBuffers": 1,
+    "liveImages": 1,
+    "liveBuffers": 1
+  },
+  "schemaVersion": 1,
+  "mode": "pair",
+  "childFunctionalPassed": true,
+  "frozenInputsUnchanged": true,
+  "images": [
+    {
+      "name": "capture-2.png",
+      "imageSha256": "c1540a66ecea30f3b8953d82cce9a2faa37ee8c4e069e75e4e2ec4ba788c5916",
+      "prefixSha256": "64a84158c9aaa9e099badc266b0967541c98e714b93ad60b4cf681bf38695e5a",
+      "prefixCharacters": 1024
+    },
+    {
+      "name": "capture-3.png",
+      "imageSha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842",
+      "prefixSha256": "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f",
+      "prefixCharacters": 1024
+    },
+    {
+      "name": "capture-4.png",
+      "imageSha256": "b125bb124ec7039a02fd056cb4c4d4877b160c55a6a482f3098707ff1b33d410",
+      "prefixSha256": "f8e19c6a90c4c10e3278d008518251958ce7a788de6def414e0ac12d9a4482d1",
+      "prefixCharacters": 1024
+    }
+  ],
+  "snapshots": [
+    {
+      "name": "native-buffer-owned-positive",
+      "path": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-runtime-image-parent-spcyjsvk/heaps/native-buffer-owned-positive.heapsnapshot",
+      "bytes": 48833367,
+      "sha256": "bf6141028c6568b0d5be1d1e2e7abda93c85b935bafbdd0f40e0e6c9d3f6839b",
+      "nativeWrappers": {
+        "trackedImages": 1,
+        "trackedBuffers": 1,
+        "liveImages": 1,
+        "liveBuffers": 1
+      },
+      "matchingStringsByPrefixSha256": {
+        "64a84158c9aaa9e099badc266b0967541c98e714b93ad60b4cf681bf38695e5a": 0,
+        "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f": 0,
+        "f8e19c6a90c4c10e3278d008518251958ce7a788de6def414e0ac12d9a4482d1": 0
+      }
+    },
+    {
+      "name": "caller-owned-positive",
+      "path": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-runtime-image-parent-spcyjsvk/heaps/caller-owned-positive.heapsnapshot",
+      "bytes": 48897753,
+      "sha256": "1dbc3401ef9829bfb87b80b92cc82501ce6a7c8e8a27b09beba33b533a1e682d",
+      "nativeWrappers": {
+        "trackedImages": 1,
+        "trackedBuffers": 1,
+        "liveImages": 0,
+        "liveBuffers": 0
+      },
+      "matchingStringsByPrefixSha256": {
+        "64a84158c9aaa9e099badc266b0967541c98e714b93ad60b4cf681bf38695e5a": 1,
+        "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f": 0,
+        "f8e19c6a90c4c10e3278d008518251958ce7a788de6def414e0ac12d9a4482d1": 0
+      }
+    },
+    {
+      "name": "after-task",
+      "path": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-runtime-image-parent-spcyjsvk/heaps/after-task.heapsnapshot",
+      "bytes": 49360291,
+      "sha256": "7c7354ba2317795e821d89d49bad4f68ef796810a18d4eaf60b100531d4817a1",
+      "nativeWrappers": {
+        "trackedImages": 3,
+        "trackedBuffers": 3,
+        "liveImages": 0,
+        "liveBuffers": 0
+      },
+      "matchingStringsByPrefixSha256": {
+        "64a84158c9aaa9e099badc266b0967541c98e714b93ad60b4cf681bf38695e5a": 0,
+        "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f": 0,
+        "f8e19c6a90c4c10e3278d008518251958ce7a788de6def414e0ac12d9a4482d1": 0
+      }
+    },
+    {
+      "name": "after-teardown",
+      "path": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-runtime-image-parent-spcyjsvk/heaps/after-teardown.heapsnapshot",
+      "bytes": 49377621,
+      "sha256": "6b4c0e5cfc08805b22e0482b4a548f97fd2e1a2e83ecc060f268608c49bff8f3",
+      "nativeWrappers": {
+        "trackedImages": 3,
+        "trackedBuffers": 3,
+        "liveImages": 0,
+        "liveBuffers": 0
+      },
+      "matchingStringsByPrefixSha256": {
+        "64a84158c9aaa9e099badc266b0967541c98e714b93ad60b4cf681bf38695e5a": 0,
+        "027f3754c381b20f348ad2331053964f63efef935e09553365325eb7a8db674f": 0,
+        "f8e19c6a90c4c10e3278d008518251958ce7a788de6def414e0ac12d9a4482d1": 0
+      }
+    }
+  ],
+  "positiveControlDetected": true,
+  "allRetiredPrefixesAbsent": true,
+  "rawHeapsRetained": false,
+  "persistentMatchingFiles": [],
+  "passed": true,
+  "temporaryParentRemovedAfterNativeExit": true
+}

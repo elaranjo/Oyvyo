@@ -1,0 +1,100 @@
+Window: "Oyvyo Browser Control Panel", App: Electron.
+0 standard window Oyvyo Browser Control Panel, Secondary Actions: Raise
+	1 container Oyvyo Browser Control Panel
+		2 container
+			3 scroll area
+				4 HTML content Oyvyo Browser Control Panel, URL: file:///Users/ernanelaranjo/Projects/Aether-Browser/dist/ui/index.html
+					5 container
+						6 button Recolher barra lateral (Cmd+S)
+						7 button Open command bar
+						8 text field (settable) Buscar abas
+						9 text ABAS ABERTAS
+						10 button New tab
+						11 button Abrir janela privada
+						12 tab (selected) Human activity fixture Close tab, Value: 1
+						13 button Nova Aba
+						14 text Default
+						15 container Gerenciar Perfis & Espaços
+							16 text D Default
+						17 button Perfis & Configurações (⌘,)
+						18 container Arraste para redimensionar a barra lateral
+						19 container
+							20 button Go back
+							21 button (disabled) Go forward
+							22 button Refresh
+							23 combo box (settable)
+								24 button Conexão Não Segura (HTTP) — Clique para ver informações do site
+								25 text field (settable) Value: localhost:56030/fixture, Placeholder: Pesquise ou digite uma URL...
+								26 button Adicionar aos favoritos, Help: Adicionar esta aba aos favoritos
+							27 button Configurações (⌘,)
+							28 button Agente Oyvyo, Help: Alternar Painel do Agente Oyvyo
+						29 toolbar Barra de favoritos
+							30 button Abrir Gerenciador de Favoritos
+						31 container Arraste para redimensionar o painel do agente Oyvyo
+						32 image
+						33 text Agente Oyvyo
+						34 text Copiloto Autônomo
+						35 text Online
+						36 text Abra Open panel e confirme o recibo público.
+						37 text Fixture independently checks current receipt
+Evidência na página: PUBLIC_ACTIVITY_RECEIPT
+						38 container
+							39 text entry area (settable) Instrua o agente Oyvyo sobre esta aba...
+							40 button (disabled) Send
+						41 container Modelo de IA ativo
+							42 image
+							43 text ollama: llama3.2
+						44 text Shift+Enter para nova linha Configurações — Oyvyo Browser
+						45 button Fechar (ESC)
+						46 container
+							47 text Agente Oyvyo & IA Navegador & Geral Mecanismos de Busca Downloads Perfis & Espaços Segurança & Decision Gate
+						48 container
+							49 heading Agente Oyvyo & Modelos de IA, Value: 2
+								50 text Agente Oyvyo & Modelos de IA
+							51 text Configure provedores neurais, orquestração por papéis e limites do Decision Gate. Provedor de Inteligência Artificial Ollama Conectado Selecione o motor neural padrão para raciocínio multimodal e ações agênticas no navegador.
+							52 button Ollama (Local)
+							53 button Anthropic (Claude)
+							54 button Google Gemini
+							55 button Embarcado (ONNX)
+							56 text URL do Endpoint Ollama Porta padrão 11434
+							57 url (settable) http://localhost:11434
+							58 text Chave API (obrigatória para Ollama Cloud; opcional no servidor local)
+							59 secure text field (settable) sk-local-... (deixe em branco se padrão)
+							60 checkbox Value: 0, Permitir análise remota de screenshots Desligado por padrão. Quando ativado, imagens da página podem ser enviadas ao provider configurado para análise visual.
+							61 text Permitir análise remota de screenshots
+							62 text Desligado por padrão. Quando ativado, imagens da página podem ser enviadas ao provider configurado para análise visual. Roteamento de Modelos por Papel Nenhum modelo detectado
+							63 button Atualizar Modelos, Help: Detectar modelos disponíveis no Ollama / Provedor
+							64 text Especialize qual modelo executa cada responsabilidade crítica no ciclo agêntico. provider request failed 1. Controller (Orquestrador / Chat)
+							65 text field (settable) Value: llama3.2, Placeholder: ex: gemma, llama3.2, deepseek-r1
+							66 text 2. Perception (Visão & DOM)
+							67 text field (settable) Value: llama3.2, Placeholder: ex: gemma, llama3.2, deepseek-r1
+							68 text 3. Action (Execução de Interações)
+							69 text field (settable) Value: llama3.2, Placeholder: ex: gemma, llama3.2, deepseek-r1
+							70 text 4. Planning (Decomposição)
+							71 text field (settable) Value: llama3.2, Placeholder: ex: gemma, llama3.2, deepseek-r1
+							72 text Percepção Visual & OCR (Scout Multimodal) Não Instalado Melhora a percepção visual de sites complexos, imagens e elementos não textuais. Requer cerca de 2,28 GiB para ShowUI-2B e seu projetor visual.
+							73 button Baixar Modelo Visual
+							74 button Verificar, Help: Verificar arquivos no disco
+							75 text Raciocínio Local & Decisão Rápida (Fast Decision) Não Instalado Modelo ultraleve e veloz para decomposição ágil de passos, validação de inputs e raciocínio de reflexão local sem latência de nuvem. Tamanho: ~469 MiB • Raciocínio local embarcado de alta velocidade
+							76 button Baixar Modelo de Raciocínio
+							77 button Verificar, Help: Verificar arquivos no disco
+							78 text Parâmetros de Automação & Segurança Simular Comportamento Humano Aplica curvas Bézier de aceleração de cursor e intervalos naturais de digitação.
+							79 checkbox 1
+							80 text Controle do Sistema por IA (AI Control Mode) Permite que o agente controle o cursor e teclado do sistema operacional via robotjs.
+							81 checkbox 0
+			82 scroll area
+				83 HTML content Human activity fixture, URL: localhost:56030/fixture
+					84 container
+						85 button Open panel
+						86 text PUBLIC_ACTIVITY_RECEIPT
+	87 close button
+	88 full screen button Help: this button also has an action to zoom the window, Secondary Actions: zoom the window
+	89 minimize button
+90 menu bar
+	91 Electron
+	92 File
+	93 Edit
+	94 View
+	95 Window
+
+The focused UI element is 85 button Open panel

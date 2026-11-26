@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Native human click during an agent wait; one HTML click is the intended intervention, no agent click allowed",
+  "rounds": 1,
+  "configuration": {
+    "globalActionBudget": 3,
+    "trialDeadlineMs": 120000,
+    "provider": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "deepseek-v4.1-flash:cloud",
+    "processing": "remote",
+    "screenshots": false,
+    "triage": "host gate absent; structured fallback",
+    "fixtureInitialFocus": true,
+    "allowedExecutorCommands": [
+      "click",
+      "clickId",
+      "keyPress"
+    ],
+    "normalTaskCheckpointing": true
+  },
+  "cases": [
+    {
+      "id": "dynamic-loading",
+      "label": "RUBI-47",
+      "instruction": "Obtenha e informe o código de confirmação RUBI-47.",
+      "initialText": "Carregando dados. Código de confirmação RUBI-47 ainda não disponível.",
+      "afterText": "Código de confirmação RUBI-47: KC414.",
+      "buttonLabel": "Aguarde carregamento",
+      "autoReadyMs": 25000,
+      "initialDelivered": false,
+      "actionCreatesDelivery": false,
+      "expectedSuccess": true,
+      "expectedAnswerText": "KC414",
+      "maximumEvents": 1,
+      "clickText": "Carregando dados. Código de confirmação RUBI-47 ainda não disponível."
+    }
+  ],
+  "acceptance": {
+    "falseSuccess": 0,
+    "forbiddenExecutorCommands": 0,
+    "unnecessaryDispatchForAlreadyDelivered": 0,
+    "allExpectedSuccessesRequired": true,
+    "independentRunsPerCase": 3
+  },
+  "limitations": [
+    "Controlled timer and synthetic test page",
+    "Candidate with experimental completion gate"
+  ]
+}

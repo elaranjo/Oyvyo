@@ -6,7 +6,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 
 const SHOWUI_MODEL: Artifact = Artifact {
@@ -71,89 +71,352 @@ impl ModelDownloadStatus {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct FileVersion {
+    path: PathBuf,
+    bytes: u64,
+    modified: std::time::SystemTime,
+    #[cfg(unix)]
+    identity: (u64, u64),
+}
+
+/// Created only from a completed pinned-catalog verification. Metadata is an
+/// invalidation witness, not an immutable filesystem/content lock.
 #[derive(Clone)]
+pub struct ModelIntegrityLease {
+    models_dir: PathBuf,
+    model_id: String,
+    files: Vec<Artifact>,
+    snapshot: Vec<FileVersion>,
+}
+impl ModelIntegrityLease {
+    pub fn validate(&self) -> Result<(), String> {
+        if file_versions(&self.models_dir, &self.model_id, &self.files)
+            .ok()
+            .as_ref()
+            == Some(&self.snapshot)
+        {
+            Ok(())
+        } else {
+            Err("verified model artifacts changed".into())
+        }
+    }
+    pub fn is_for_model(&self, model_id: &str) -> bool {
+        self.model_id == model_id
+    }
+    pub fn is_for_directory(&self, directory: &Path) -> bool {
+        fs::canonicalize(&self.models_dir).ok().as_deref() == Some(directory)
+    }
+    pub fn matches(&self, other: &Self) -> bool {
+        self.models_dir == other.models_dir
+            && self.model_id == other.model_id
+            && self.snapshot == other.snapshot
+    }
+}
+
 pub struct ModelDownloadManager {
     models_dir: PathBuf,
     states: Arc<Mutex<HashMap<String, ModelDownloadStatus>>>,
     cancel: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
     available_space: fn(&Path) -> std::io::Result<u64>,
+    gate: Arc<Mutex<()>>,
+    stopped: Arc<AtomicBool>,
+    verified: Arc<Mutex<HashMap<String, Vec<FileVersion>>>>,
+    done: Arc<Condvar>,
+    supervisor: bool,
+}
+
+impl Clone for ModelDownloadManager {
+    fn clone(&self) -> Self {
+        Self {
+            models_dir: self.models_dir.clone(),
+            states: Arc::clone(&self.states),
+            cancel: Arc::clone(&self.cancel),
+            available_space: self.available_space,
+            gate: Arc::clone(&self.gate),
+            stopped: Arc::clone(&self.stopped),
+            verified: Arc::clone(&self.verified),
+            done: Arc::clone(&self.done),
+            supervisor: false,
+        }
+    }
+}
+impl Drop for ModelDownloadManager {
+    fn drop(&mut self) {
+        if self.supervisor {
+            self.cancel_all();
+        }
+    }
 }
 
 impl ModelDownloadManager {
     pub fn from_env() -> Option<Self> {
         let models_dir = std::env::var_os("OYVYO_MODELS_DIR").map(PathBuf::from)?;
         ensure_private_model_directory(&models_dir).ok()?;
-        Some(Self {
+        Some(Self::new(models_dir, available_space))
+    }
+
+    fn new(models_dir: PathBuf, available_space: fn(&Path) -> std::io::Result<u64>) -> Self {
+        Self {
             models_dir,
+            available_space,
             states: Arc::default(),
             cancel: Arc::default(),
-            available_space,
-        })
+            gate: Arc::default(),
+            stopped: Arc::default(),
+            verified: Arc::default(),
+            done: Arc::default(),
+            supervisor: true,
+        }
     }
 
     pub fn status(&self, model_id: &str) -> ModelDownloadStatus {
-        if let Ok(states) = self.states.lock() {
+        match artifacts(model_id) {
+            Ok(files) => self.status_for(model_id, files),
+            Err(_) => ModelDownloadStatus::idle(model_id, "missing"),
+        }
+    }
+
+    fn status_for(&self, model_id: &str, files: Vec<Artifact>) -> ModelDownloadStatus {
+        let _gate = self.gate.lock().expect("model job gate");
+        if self.stopped.load(Ordering::Relaxed) {
+            return ModelDownloadStatus::idle(model_id, "unavailable");
+        }
+        {
+            let mut states = self.states.lock().expect("model states");
             if let Some(state) = states.get(model_id) {
-                return state.clone();
+                if state.status != "installed" {
+                    return state.clone();
+                }
+                let snapshot = self
+                    .verified
+                    .lock()
+                    .ok()
+                    .and_then(|snapshots| snapshots.get(model_id).cloned());
+                if snapshot.is_some()
+                    && snapshot == file_versions(&self.models_dir, model_id, &files).ok()
+                {
+                    return state.clone();
+                }
+                states.remove(model_id);
+                self.verified.lock().unwrap().remove(model_id);
             }
         }
-        let Ok(artifacts) = artifacts(model_id) else {
-            return ModelDownloadStatus::idle(model_id, "missing");
-        };
-        if installed(&self.models_dir, model_id, &artifacts) {
+        if installed(&self.models_dir, model_id, &files) {
+            let cancellation = Arc::new(AtomicBool::new(false));
+            self.cancel
+                .lock()
+                .unwrap()
+                .insert(model_id.to_owned(), Arc::clone(&cancellation));
             let verifying = ModelDownloadStatus::idle(model_id, "verifying");
             self.set_status(verifying.clone());
             let manager = self.clone();
             let id = model_id.to_owned();
+            let failure_token = Arc::clone(&cancellation);
             let spawn = thread::Builder::new()
                 .name(format!("model-verify-{model_id}"))
                 .spawn(move || {
-                    let valid = verify_installed_files(&manager.models_dir, &id, &artifacts);
-                    if !valid {
-                        let _ =
-                            fs::remove_file(manager.models_dir.join(format!("{id}.verified.json")));
-                    }
-                    manager.set_status(ModelDownloadStatus::idle(
+                    let before = file_versions(&manager.models_dir, &id, &files);
+                    let total = files.iter().map(|file| file.bytes).sum();
+                    let valid = verify_installed_files_cancellable(
+                        &manager.models_dir,
                         &id,
-                        if valid { "installed" } else { "partial" },
-                    ));
+                        &files,
+                        &cancellation,
+                        |file, received| {
+                            manager.job_progress(
+                                &cancellation,
+                                ModelDownloadStatus {
+                                    model_id: id.clone(),
+                                    status: "verifying".into(),
+                                    file: Some(file.into()),
+                                    received,
+                                    total,
+                                    error: None,
+                                },
+                            );
+                        },
+                    );
+                    let after = file_versions(&manager.models_dir, &id, &files);
+                    let (result, expected) = match (before, after, valid) {
+                        (Ok(before), Ok(after), Ok(true)) if before == after => {
+                            (Ok(()), Some(after))
+                        }
+                        _ => (
+                            Err("model integrity verification did not complete".into()),
+                            None,
+                        ),
+                    };
+                    manager.finish_job(&id, &cancellation, &files, result, false, expected);
                 });
             if spawn.is_err() {
+                self.cancel.lock().unwrap().remove(model_id);
+                self.done.notify_all();
+                failure_token.store(true, Ordering::Relaxed);
                 self.set_status(ModelDownloadStatus {
-                    model_id: model_id.to_owned(),
-                    status: "error".into(),
-                    file: None,
-                    received: 0,
-                    total: 0,
                     error: Some("could not start model integrity verification".into()),
+                    ..ModelDownloadStatus::idle(model_id, "error")
                 });
             }
             return self
                 .states
                 .lock()
-                .ok()
-                .and_then(|states| states.get(model_id).cloned())
+                .unwrap()
+                .get(model_id)
+                .cloned()
                 .unwrap_or(verifying);
         }
-        match artifacts.iter().any(|artifact| {
-            self.models_dir.join(artifact.filename).exists()
-                || self
-                    .models_dir
-                    .join(format!("{}.partial", artifact.filename))
-                    .exists()
-                || self
-                    .models_dir
-                    .join(format!("{}.tmp", artifact.filename))
-                    .exists()
-        }) {
-            true => ModelDownloadStatus::idle(model_id, "partial"),
-            false => ModelDownloadStatus::idle(model_id, "missing"),
+        ModelDownloadStatus::idle(
+            model_id,
+            if files.iter().any(|file| {
+                self.models_dir.join(file.filename).exists()
+                    || self
+                        .models_dir
+                        .join(format!("{}.partial", file.filename))
+                        .exists()
+                    || self
+                        .models_dir
+                        .join(format!("{}.tmp", file.filename))
+                        .exists()
+            }) {
+                "partial"
+            } else {
+                "missing"
+            },
+        )
+    }
+
+    pub fn verified_for_load(
+        &self,
+        model_id: &str,
+        cancelled: &AtomicBool,
+    ) -> Result<ModelIntegrityLease, String> {
+        self.verified_for(model_id, artifacts(model_id)?, cancelled)
+    }
+    fn verified_for(
+        &self,
+        model_id: &str,
+        files: Vec<Artifact>,
+        cancelled: &AtomicBool,
+    ) -> Result<ModelIntegrityLease, String> {
+        let started = std::time::Instant::now();
+        loop {
+            if cancelled.load(Ordering::Relaxed) {
+                return Err("model load cancelled".into());
+            }
+            let status = self.status_for(model_id, files.clone());
+            if status.status == "installed" {
+                let _gate = self
+                    .gate
+                    .lock()
+                    .map_err(|_| "model integrity gate unavailable")?;
+                if cancelled.load(Ordering::Relaxed) {
+                    return Err("model load cancelled".into());
+                }
+                if self.stopped.load(Ordering::Relaxed) {
+                    return Err("model integrity service is stopped".into());
+                }
+                let snapshot = self
+                    .verified
+                    .lock()
+                    .map_err(|_| "model integrity state unavailable")?
+                    .get(model_id)
+                    .cloned()
+                    .ok_or("model integrity is unconfirmed")?;
+                let lease = ModelIntegrityLease {
+                    models_dir: self.models_dir.clone(),
+                    model_id: model_id.into(),
+                    files,
+                    snapshot,
+                };
+                lease.validate()?;
+                return Ok(lease);
+            }
+            if status.status != "verifying" {
+                return Err("model artifacts are not verified".into());
+            }
+            if started.elapsed() >= std::time::Duration::from_secs(300) {
+                return Err("model integrity verification timed out".into());
+            }
+            thread::sleep(std::time::Duration::from_millis(25));
+        }
+    }
+
+    fn current_job(&self, id: &str, token: &Arc<AtomicBool>) -> bool {
+        self.cancel
+            .lock()
+            .ok()
+            .and_then(|jobs| jobs.get(id).cloned())
+            .is_some_and(|current| Arc::ptr_eq(&current, token))
+    }
+
+    fn finish_job(
+        &self,
+        id: &str,
+        token: &Arc<AtomicBool>,
+        files: &[Artifact],
+        mut result: Result<(), String>,
+        manifest: bool,
+        expected: Option<Vec<FileVersion>>,
+    ) {
+        let _gate = self.gate.lock().expect("model job gate");
+        if !self.current_job(id, token) {
+            return;
+        }
+        if !self.stopped.load(Ordering::Relaxed) {
+            if token.load(Ordering::Relaxed) {
+                self.set_status(ModelDownloadStatus::idle(id, "partial"));
+            } else {
+                if manifest && result.is_ok() {
+                    result = write_manifest(&self.models_dir, id, files);
+                }
+                let snapshot = if result.is_ok() {
+                    file_versions(&self.models_dir, id, files).ok()
+                } else {
+                    None
+                };
+                let snapshot =
+                    snapshot.filter(|current| manifest || expected.as_ref() == Some(current));
+                if let Some(snapshot) = snapshot {
+                    // Download completion is not an installed verification
+                    // witness: never bind an earlier digest to a later file
+                    // snapshot. The next status/load rehashes before admission.
+                    if manifest {
+                        self.verified.lock().unwrap().remove(id);
+                    } else {
+                        self.verified.lock().unwrap().insert(id.into(), snapshot);
+                    }
+                    self.set_status(ModelDownloadStatus::idle(id, "installed"));
+                } else {
+                    self.verified.lock().unwrap().remove(id);
+                    self.set_status(ModelDownloadStatus {
+                        error: Some("model preparation did not complete".into()),
+                        ..ModelDownloadStatus::idle(id, if manifest { "error" } else { "partial" })
+                    });
+                }
+            }
+        }
+        self.cancel.lock().unwrap().remove(id);
+        self.done.notify_all();
+    }
+
+    fn job_progress(&self, token: &Arc<AtomicBool>, state: ModelDownloadStatus) {
+        let _gate = self.gate.lock().expect("model job gate");
+        if !self.stopped.load(Ordering::Relaxed)
+            && !token.load(Ordering::Relaxed)
+            && self.current_job(&state.model_id, token)
+        {
+            self.set_status(state);
         }
     }
 
     pub fn start(&self, model_id: &str) -> Result<ModelDownloadStatus, String> {
         let files = artifacts(model_id)?;
         let current = self.status(model_id);
+        let _gate = self.gate.lock().map_err(|_| "model job gate unavailable")?;
+        if self.stopped.load(Ordering::Relaxed) {
+            return Err("model service is stopped".into());
+        }
         if current.status == "installed" || current.status == "verifying" {
             return Ok(current);
         }
@@ -162,10 +425,11 @@ impl ModelDownloadManager {
                 .states
                 .lock()
                 .map_err(|_| "model state lock poisoned")?;
-            if states
-                .get(model_id)
-                .is_some_and(|state| state.status == "downloading")
-            {
+            if states.get(model_id).is_some_and(|state| {
+                state.status == "downloading"
+                    || state.status == "verifying"
+                    || state.status == "installed"
+            }) {
                 return Ok(states[model_id].clone());
             }
             if states
@@ -237,52 +501,37 @@ impl ModelDownloadManager {
             .spawn(move || {
                 let overall_total = files.iter().map(|file| file.bytes).sum();
                 let mut completed_bytes = 0_u64;
-                let result = files
-                    .iter()
-                    .try_for_each(|artifact| {
-                        let offset = completed_bytes;
-                        let result = download_artifact(
-                            &manager.models_dir,
-                            artifact,
-                            &cancellation,
-                            |received| {
-                                manager.set_status(ModelDownloadStatus {
+                let result = files.iter().try_for_each(|artifact| {
+                    let offset = completed_bytes;
+                    let result = download_artifact(
+                        &manager.models_dir,
+                        artifact,
+                        &cancellation,
+                        |received| {
+                            manager.job_progress(
+                                &cancellation,
+                                ModelDownloadStatus {
                                     model_id: id.clone(),
                                     status: "downloading".into(),
                                     file: Some(artifact.filename.into()),
                                     received: offset + received,
                                     total: overall_total,
                                     error: None,
-                                });
-                            },
-                        );
-                        if result.is_ok() {
-                            completed_bytes += artifact.bytes;
-                        }
-                        result
-                    })
-                    .and_then(|_| write_manifest(&manager.models_dir, &id, &files));
-                if cancellation.load(Ordering::Relaxed) {
-                    manager.set_status(ModelDownloadStatus::idle(&id, "partial"));
-                } else if let Err(error) = result {
-                    manager.set_status(ModelDownloadStatus {
-                        model_id: id.clone(),
-                        status: "error".into(),
-                        file: None,
-                        received: 0,
-                        total: 0,
-                        error: Some(error),
-                    });
-                } else {
-                    manager.set_status(ModelDownloadStatus::idle(&id, "installed"));
-                }
-                if let Ok(mut cancel) = manager.cancel.lock() {
-                    cancel.remove(&id);
-                }
+                                },
+                            );
+                        },
+                    );
+                    if result.is_ok() {
+                        completed_bytes += artifact.bytes;
+                    }
+                    result
+                });
+                manager.finish_job(&id, &cancellation, &files, result, true, None);
             });
         if let Err(error) = spawn {
             if let Ok(mut cancel) = self.cancel.lock() {
                 cancel.remove(model_id);
+                self.done.notify_all();
             }
             self.set_status(ModelDownloadStatus {
                 model_id: model_id.to_owned(),
@@ -294,28 +543,91 @@ impl ModelDownloadManager {
             });
             return Err(error.to_string());
         }
+        drop(_gate);
         Ok(self.status(model_id))
     }
 
     pub fn cancel(&self, model_id: &str) -> Result<ModelDownloadStatus, String> {
-        let cancellation = self
+        self.cancel_for(model_id, &artifacts(model_id)?)
+    }
+    fn cancel_for(
+        &self,
+        model_id: &str,
+        files: &[Artifact],
+    ) -> Result<ModelDownloadStatus, String> {
+        let _gate = self.gate.lock().map_err(|_| "model job gate unavailable")?;
+        if self.stopped.load(Ordering::Relaxed) {
+            return Ok(ModelDownloadStatus::idle(model_id, "unavailable"));
+        }
+        if let Some(token) = self
             .cancel
             .lock()
             .map_err(|_| "model cancellation lock poisoned")?
             .get(model_id)
-            .cloned();
-        if let Some(cancellation) = cancellation {
-            cancellation.store(true, Ordering::Relaxed);
+        {
+            token.store(true, Ordering::Relaxed);
+            return Ok(self
+                .states
+                .lock()
+                .ok()
+                .and_then(|states| states.get(model_id).cloned())
+                .unwrap_or_else(|| ModelDownloadStatus::idle(model_id, "partial")));
         }
-        Ok(self.status(model_id))
+        let cached = self
+            .states
+            .lock()
+            .ok()
+            .and_then(|states| states.get(model_id).cloned());
+        if let Some(state) = cached {
+            if state.status != "installed" {
+                return Ok(state);
+            }
+            let snapshot = self
+                .verified
+                .lock()
+                .ok()
+                .and_then(|verified| verified.get(model_id).cloned());
+            if snapshot.is_some()
+                && snapshot == file_versions(&self.models_dir, model_id, &files).ok()
+            {
+                return Ok(state);
+            }
+        }
+        // A cancellation query must never start a new verification job.
+        self.verified.lock().unwrap().remove(model_id);
+        let state = ModelDownloadStatus::idle(
+            model_id,
+            if files
+                .iter()
+                .any(|file| self.models_dir.join(file.filename).exists())
+            {
+                "partial"
+            } else {
+                "missing"
+            },
+        );
+        self.set_status(state.clone());
+        Ok(state)
     }
 
     pub fn cancel_all(&self) {
-        if let Ok(cancellations) = self.cancel.lock() {
-            for cancellation in cancellations.values() {
-                cancellation.store(true, Ordering::Relaxed);
+        let _gate = self.gate.lock().expect("model job gate");
+        self.stopped.store(true, Ordering::Relaxed);
+        if let Ok(jobs) = self.cancel.lock() {
+            for token in jobs.values() {
+                token.store(true, Ordering::Relaxed);
             }
         }
+    }
+
+    pub fn shutdown(&self, timeout: std::time::Duration) -> bool {
+        self.cancel_all();
+        let Ok(jobs) = self.cancel.lock() else {
+            return false;
+        };
+        self.done
+            .wait_timeout_while(jobs, timeout, |jobs| !jobs.is_empty())
+            .is_ok_and(|(jobs, _)| jobs.is_empty())
     }
 
     fn set_status(&self, state: ModelDownloadStatus) {
@@ -333,11 +645,56 @@ fn artifacts(model_id: &str) -> Result<Vec<Artifact>, String> {
     }
 }
 
+fn file_versions(
+    models_dir: &Path,
+    model_id: &str,
+    files: &[Artifact],
+) -> Result<Vec<FileVersion>, String> {
+    let paths = std::iter::once(models_dir.join(format!("{model_id}.verified.json")))
+        .chain(files.iter().map(|file| models_dir.join(file.filename)));
+    paths
+        .enumerate()
+        .map(|(index, path)| {
+            let metadata = fs::symlink_metadata(&path).map_err(|_| "model metadata unavailable")?;
+            if !metadata.is_file()
+                || metadata.file_type().is_symlink()
+                || index == 0 && metadata.len() > 64 * 1024
+            {
+                return Err("invalid model file identity".into());
+            }
+            Ok(FileVersion {
+                path,
+                bytes: metadata.len(),
+                modified: metadata
+                    .modified()
+                    .map_err(|_| "model timestamp unavailable")?,
+                #[cfg(unix)]
+                identity: {
+                    use std::os::unix::fs::MetadataExt;
+                    (metadata.dev(), metadata.ino())
+                },
+            })
+        })
+        .collect()
+}
+
 fn installed(models_dir: &Path, model_id: &str, files: &[Artifact]) -> bool {
     let manifest = models_dir.join(format!("{model_id}.verified.json"));
-    let Ok(contents) = fs::read_to_string(manifest) else {
+    if file_versions(models_dir, model_id, files).is_err() {
+        return false;
+    }
+    let Ok(file) = File::open(manifest) else {
         return false;
     };
+    let mut contents = String::new();
+    if file
+        .take(64 * 1024 + 1)
+        .read_to_string(&mut contents)
+        .is_err()
+        || contents.len() > 64 * 1024
+    {
+        return false;
+    }
     let Ok(value) = serde_json::from_str::<serde_json::Value>(&contents) else {
         return false;
     };
@@ -370,12 +727,49 @@ fn installed(models_dir: &Path, model_id: &str, files: &[Artifact]) -> bool {
     })
 }
 
+#[cfg(test)]
 fn verify_installed_files(models_dir: &Path, model_id: &str, files: &[Artifact]) -> bool {
-    installed(models_dir, model_id, files)
-        && files.iter().all(|artifact| {
-            hash_file(&models_dir.join(artifact.filename))
-                .is_ok_and(|(size, hash)| size == artifact.bytes && hash == artifact.sha256)
-        })
+    verify_installed_files_cancellable(
+        models_dir,
+        model_id,
+        files,
+        &AtomicBool::new(false),
+        |_, _| {},
+    )
+    .unwrap_or(false)
+}
+
+fn verify_installed_files_cancellable(
+    models_dir: &Path,
+    model_id: &str,
+    files: &[Artifact],
+    cancellation: &AtomicBool,
+    mut progress: impl FnMut(&str, u64),
+) -> Result<bool, String> {
+    if cancellation.load(Ordering::Relaxed) {
+        return Err("model verification cancelled".into());
+    }
+    if !installed(models_dir, model_id, files) {
+        return Ok(false);
+    }
+    let mut completed = 0;
+    for artifact in files {
+        let mut update = |received| progress(artifact.filename, completed + received);
+        let (size, hash) = hash_file_cancellable(
+            &models_dir.join(artifact.filename),
+            cancellation,
+            artifact.bytes,
+            Some(&mut update),
+        )?;
+        if size != artifact.bytes || hash != artifact.sha256 {
+            return Ok(false);
+        }
+        completed += size;
+    }
+    if cancellation.load(Ordering::Relaxed) {
+        return Err("model verification cancelled".into());
+    }
+    Ok(true)
 }
 
 fn write_manifest(models_dir: &Path, model_id: &str, files: &[Artifact]) -> Result<(), String> {
@@ -414,10 +808,14 @@ fn download_artifact(
     let destination = models_dir.join(artifact.filename);
     if let Ok(metadata) = destination.metadata() {
         if metadata.len() == artifact.bytes {
-            let (size, hash) = hash_file(&destination)?;
+            let (size, hash) =
+                hash_file_cancellable(&destination, cancellation, artifact.bytes, None)?;
             if size == artifact.bytes && hash == artifact.sha256 {
                 return Ok(());
             }
+        }
+        if cancellation.load(Ordering::Relaxed) {
+            return Err("download cancelled".into());
         }
         fs::remove_file(&destination).map_err(|error| error.to_string())?;
     }
@@ -457,6 +855,9 @@ fn download_artifact(
             let mut partial = File::open(&temporary).map_err(|error| error.to_string())?;
             let mut prefix = vec![0_u8; 1024 * 1024];
             loop {
+                if cancellation.load(Ordering::Relaxed) {
+                    return Err("download cancelled".into());
+                }
                 let count = partial
                     .read(&mut prefix)
                     .map_err(|error| error.to_string())?;
@@ -498,6 +899,9 @@ fn download_artifact(
                 "model artifact failed integrity check (size {total}/{}, sha256 {hash})",
                 artifact.bytes
             ));
+        }
+        if cancellation.load(Ordering::Relaxed) {
+            return Err("download cancelled".into());
         }
         fs::rename(&temporary, &destination).map_err(|error| error.to_string())?;
         Ok(())
@@ -551,18 +955,49 @@ fn set_private_file_permissions(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn hash_file(path: &Path) -> Result<(u64, String), String> {
-    let mut file = File::open(path).map_err(|error| error.to_string())?;
+fn hash_file_cancellable(
+    path: &Path,
+    cancellation: &AtomicBool,
+    max_bytes: u64,
+    progress: Option<&mut dyn FnMut(u64)>,
+) -> Result<(u64, String), String> {
+    if cancellation.load(Ordering::Relaxed) {
+        return Err("model verification cancelled".into());
+    }
+    let mut file = File::open(path).map_err(|_| "model artifact unavailable".to_string())?;
+    hash_reader(&mut file, cancellation, max_bytes, progress)
+}
+
+fn hash_reader(
+    file: &mut impl Read,
+    cancellation: &AtomicBool,
+    max_bytes: u64,
+    mut progress: Option<&mut dyn FnMut(u64)>,
+) -> Result<(u64, String), String> {
     let mut digest = Sha256::new();
     let mut buffer = vec![0_u8; 1024 * 1024];
     let mut size = 0_u64;
     loop {
-        let count = file.read(&mut buffer).map_err(|error| error.to_string())?;
+        if cancellation.load(Ordering::Relaxed) {
+            return Err("model verification cancelled".into());
+        }
+        let count = file
+            .read(&mut buffer)
+            .map_err(|_| "model artifact read failed".to_string())?;
+        if cancellation.load(Ordering::Relaxed) {
+            return Err("model verification cancelled".into());
+        }
         if count == 0 {
             break;
         }
         size += count as u64;
+        if size > max_bytes {
+            return Err("model artifact exceeded expected size".into());
+        }
         digest.update(&buffer[..count]);
+        if let Some(update) = progress.as_mut() {
+            update(size);
+        }
     }
     Ok((size, format!("{:x}", digest.finalize())))
 }
@@ -713,12 +1148,7 @@ mod tests {
 
     #[test]
     fn cancellation_sets_the_active_model_download_signal() {
-        let manager = ModelDownloadManager {
-            models_dir: std::env::temp_dir(),
-            states: Arc::default(),
-            cancel: Arc::default(),
-            available_space,
-        };
+        let manager = ModelDownloadManager::new(std::env::temp_dir(), available_space);
         let cancellation = Arc::new(AtomicBool::new(false));
         manager
             .cancel
@@ -739,12 +1169,7 @@ mod tests {
             .unwrap()
             .as_nanos();
         let dir = std::env::temp_dir().join(format!("oyvyo-model-no-space-{unique}"));
-        let manager = ModelDownloadManager {
-            models_dir: dir.clone(),
-            states: Arc::default(),
-            cancel: Arc::default(),
-            available_space: no_space,
-        };
+        let manager = ModelDownloadManager::new(dir.clone(), no_space);
 
         let error = manager.start("qwen2.5-0.5b").unwrap_err();
         assert!(error.contains("insufficient disk space"));
@@ -814,6 +1239,266 @@ mod tests {
         server.join().unwrap();
         assert!(!dir.join("wrong.gguf").exists());
         assert!(!dir.join("wrong.gguf.partial").exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
+    fn verification_fixture() -> (PathBuf, Artifact, ModelDownloadManager) {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let nonce = NEXT.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!(
+            "oyvyo-verify-job-{}-{}-{nonce}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let bytes = b"public bytes";
+        let artifact = Artifact {
+            url: "https://example.invalid/unused",
+            filename: "fixture.gguf",
+            bytes: bytes.len() as u64,
+            sha256: Box::leak(format!("{:x}", Sha256::digest(bytes)).into_boxed_str()),
+            revision: "fixture",
+            license: "test",
+        };
+        fs::write(dir.join(artifact.filename), bytes).unwrap();
+        write_manifest(&dir, "fixture", &[artifact]).unwrap();
+        let manager = ModelDownloadManager::new(dir.clone(), available_space);
+        (dir, artifact, manager)
+    }
+
+    #[test]
+    fn hashing_checks_cancellation_before_and_after_each_bounded_read() {
+        struct CancelReader<'a> {
+            flag: &'a AtomicBool,
+            reads: usize,
+        }
+        impl Read for CancelReader<'_> {
+            fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+                self.reads += 1;
+                buffer[..4].copy_from_slice(b"data");
+                self.flag.store(true, Ordering::Relaxed);
+                Ok(4)
+            }
+        }
+        let flag = AtomicBool::new(true);
+        let mut reader = CancelReader {
+            flag: &flag,
+            reads: 0,
+        };
+        assert!(hash_reader(&mut reader, &flag, 8, None)
+            .unwrap_err()
+            .contains("cancelled"));
+        assert_eq!(reader.reads, 0);
+        flag.store(false, Ordering::Relaxed);
+        assert!(hash_reader(&mut reader, &flag, 8, None)
+            .unwrap_err()
+            .contains("cancelled"));
+        assert_eq!(reader.reads, 1);
+        let mut oversized = std::io::Cursor::new(b"too much".to_vec());
+        assert!(
+            hash_reader(&mut oversized, &AtomicBool::new(false), 2, None)
+                .unwrap_err()
+                .contains("expected size")
+        );
+    }
+
+    #[test]
+    fn background_verification_coalesces_and_cached_readiness_invalidates_on_file_change() {
+        let (dir, artifact, manager) = verification_fixture();
+        for _ in 0..20 {
+            let state = manager.status_for("fixture", vec![artifact]);
+            assert!(["verifying", "installed"].contains(&state.status.as_str()));
+            assert!(manager.cancel.lock().unwrap().len() <= 1);
+        }
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while manager.status_for("fixture", vec![artifact]).status == "verifying" {
+            assert!(std::time::Instant::now() < until);
+            thread::sleep(std::time::Duration::from_millis(2));
+        }
+        assert_eq!(
+            manager.status_for("fixture", vec![artifact]).status,
+            "installed"
+        );
+        let manifest = fs::read(dir.join("fixture.verified.json")).unwrap();
+        fs::write(dir.join(artifact.filename), b"changed length").unwrap();
+        assert_eq!(
+            manager.status_for("fixture", vec![artifact]).status,
+            "partial"
+        );
+        assert!(manager.verified.lock().unwrap().is_empty());
+        assert_eq!(
+            fs::read(dir.join("fixture.verified.json")).unwrap(),
+            manifest
+        );
+        assert!(manager.shutdown(std::time::Duration::from_secs(1)));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn stale_cancelled_and_stopped_jobs_cannot_publish_or_remove_newer_manifest() {
+        let (dir, artifact, manager) = verification_fixture();
+        let old = Arc::new(AtomicBool::new(false));
+        let before = file_versions(&dir, "fixture", &[artifact]).unwrap();
+        manager
+            .cancel
+            .lock()
+            .unwrap()
+            .insert("fixture".into(), Arc::clone(&old));
+        manager.set_status(ModelDownloadStatus::idle("fixture", "verifying"));
+        let replacement = b"new manifest must be preserved";
+        fs::write(dir.join("fixture.verified.json"), replacement).unwrap();
+        manager.finish_job(
+            "fixture",
+            &old,
+            &[artifact],
+            Ok(()),
+            false,
+            Some(before.clone()),
+        );
+        assert_eq!(manager.states.lock().unwrap()["fixture"].status, "partial");
+        let current = Arc::new(AtomicBool::new(false));
+        manager
+            .cancel
+            .lock()
+            .unwrap()
+            .insert("fixture".into(), Arc::clone(&current));
+        manager.set_status(ModelDownloadStatus::idle("fixture", "verifying"));
+        manager.finish_job("fixture", &old, &[artifact], Ok(()), true, None);
+        assert_eq!(
+            manager.states.lock().unwrap()["fixture"].status,
+            "verifying"
+        );
+        assert!(manager.current_job("fixture", &current));
+        current.store(true, Ordering::Relaxed);
+        manager.finish_job("fixture", &current, &[artifact], Ok(()), true, None);
+        assert_eq!(
+            fs::read(dir.join("fixture.verified.json")).unwrap(),
+            replacement
+        );
+        let pending = Arc::new(AtomicBool::new(false));
+        manager
+            .cancel
+            .lock()
+            .unwrap()
+            .insert("fixture".into(), Arc::clone(&pending));
+        assert!(!manager.shutdown(std::time::Duration::ZERO));
+        assert!(pending.load(Ordering::Relaxed));
+        manager.finish_job("fixture", &pending, &[artifact], Ok(()), true, None);
+        assert!(manager.shutdown(std::time::Duration::from_millis(10)));
+        assert_eq!(
+            manager.status_for("fixture", vec![artifact]).status,
+            "unavailable"
+        );
+        assert_eq!(
+            fs::read(dir.join("fixture.verified.json")).unwrap(),
+            replacement
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn supervisor_drop_stops_workers_and_manifest_metadata_is_bounded() {
+        let (dir, artifact, manager) = verification_fixture();
+        let worker = manager.clone();
+        let flag = Arc::new(AtomicBool::new(false));
+        manager
+            .cancel
+            .lock()
+            .unwrap()
+            .insert("fixture".into(), Arc::clone(&flag));
+        drop(manager);
+        assert!(flag.load(Ordering::Relaxed));
+        assert_eq!(
+            worker.status_for("fixture", vec![artifact]).status,
+            "unavailable"
+        );
+        worker.finish_job("fixture", &flag, &[artifact], Ok(()), true, None);
+        assert!(worker.shutdown(std::time::Duration::from_millis(10)));
+        fs::write(dir.join("fixture.verified.json"), vec![b' '; 64 * 1024 + 1]).unwrap();
+        assert!(!installed(&dir, "fixture", &[artifact]));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn load_lease_requires_completed_hash_and_rejects_observed_replacement() {
+        let (dir, artifact, manager) = verification_fixture();
+        let lease = manager
+            .verified_for("fixture", vec![artifact], &AtomicBool::new(false))
+            .unwrap();
+        assert!(lease.validate().is_ok());
+        assert!(lease.is_for_model("fixture"));
+        assert!(!lease.is_for_model("showui-2b"));
+        assert!(lease.is_for_directory(&fs::canonicalize(&dir).unwrap()));
+        fs::write(
+            dir.join(artifact.filename),
+            b"replacement with different length",
+        )
+        .unwrap();
+        assert!(lease.validate().is_err());
+        assert!(manager
+            .verified_for("fixture", vec![artifact], &AtomicBool::new(false))
+            .is_err());
+        assert!(manager.shutdown(std::time::Duration::from_secs(1)));
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn load_gate_does_not_trust_a_matching_manifest_with_tampered_bytes() {
+        let (dir, artifact, manager) = verification_fixture();
+        fs::write(dir.join(artifact.filename), b"altered data").unwrap();
+        assert_eq!(
+            fs::metadata(dir.join(artifact.filename)).unwrap().len(),
+            artifact.bytes
+        );
+        assert!(manager
+            .verified_for("fixture", vec![artifact], &AtomicBool::new(false))
+            .is_err());
+        assert_ne!(
+            manager.status_for("fixture", vec![artifact]).status,
+            "installed"
+        );
+        assert!(manager
+            .verified_for("fixture", vec![artifact], &AtomicBool::new(true))
+            .err()
+            .unwrap()
+            .contains("cancelled"));
+        assert!(manager.shutdown(std::time::Duration::from_secs(1)));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn download_publication_cannot_bind_an_old_digest_to_replaced_bytes() {
+        let (dir, artifact, manager) = verification_fixture();
+        let token = Arc::new(AtomicBool::new(false));
+        manager
+            .cancel
+            .lock()
+            .unwrap()
+            .insert("fixture".into(), Arc::clone(&token));
+        // Simulate replacement after download's digest finished, before its
+        // manifest publication. A fresh verifier must reject the new bytes.
+        fs::write(dir.join(artifact.filename), b"altered data").unwrap();
+        manager.finish_job("fixture", &token, &[artifact], Ok(()), true, None);
+        assert!(manager.verified.lock().unwrap().get("fixture").is_none());
+        assert!(manager
+            .verified_for("fixture", vec![artifact], &AtomicBool::new(false))
+            .is_err());
+        assert!(manager.shutdown(std::time::Duration::from_secs(1)));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn cancelling_without_a_job_does_not_start_verification_or_trust_unwitnessed_download_state() {
+        let (dir, artifact, manager) = verification_fixture();
+        manager.set_status(ModelDownloadStatus::idle("fixture", "installed"));
+        assert_eq!(
+            manager.cancel_for("fixture", &[artifact]).unwrap().status,
+            "partial"
+        );
+        assert!(manager.cancel.lock().unwrap().is_empty());
+        assert!(manager.verified.lock().unwrap().is_empty());
+        assert!(manager.shutdown(std::time::Duration::from_secs(1)));
         fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -1,0 +1,20 @@
+# Revisão de fechamento do mecanismo de recuperação externa — 6.4
+
+Critério preservado: completar solicitado → proposto → autorizado/executado → verificado/refutado/indisponível, preservando contexto e imagem autorizada; sugestão não executada não esgota recuperação e falha de provider possui contador próprio.
+
+| Parte do critério | Código e prova atual |
+| --- | --- |
+| Solicitação/proposta sem execução presumida | `main.rs`: `external_planner_proposal_requires_authorization_execution_and_correlated_effect` percorre proposta, consentimento e resultado; variantes denied/discarded/deferred não ganham execução/refutação |
+| Autorização antes de despacho | Mesmo teste exige consentimento correlacionado; runtime/SDK conservam ACK, revisão, escopo e observação; proposta não entregue tem recibo de reconciliação e não dispara executor |
+| Verificação/refutação da própria estratégia | `external_recovery_execution_and_effect_are_attributed_only_to_the_correlated_attempt`: 360 combinações de origem/escopo/resultado/efeito/estado; nenhuma ação local ou estrangeira promove estratégia externa; incerto permanece incerto |
+| Indisponibilidade preserva tarefa | `unavailable_external_recovery_suspends_without_assuming_human_dependency` confere estado, objetivo, orçamento e causa; HTTP503 versus saída inválida no teste de contadores distingue falha de provider de rejeição da proposta |
+| Contexto e frame autorizados | Contratos `recovery-image`, `recovery-evidence`, `before-frame-witness`, `recovery-diagnosis`, ACK e cancelamento; testes nativos recusam ação/geração/fingerprint/política/prova estrangeiros antes do transporte, sem guardar imagens no ledger |
+| Tentativa executada e revisão posterior do par | `smoke_browser_runtime.cjs`, modelo sintético `frame-pair-model`: Chromium/CDP real executa duas ações; avaliação do primeiro efeito fica incerta, host promove o frame testemunhado, planner recebe somente atual, reviewer recebe antes+atual com SHA original, gate nativo aceita justificativa, segunda ação produz entrega conferida no DOM |
+| Sugestão recebida não esgota recuperação | `receiving_undispatched_external_proposals_does_not_exhaust_recovery_or_unlock_help`: vinte propostas sem execução não bastam para assistência por esgotamento |
+| Contador próprio do provider | `external_provider_errors_and_rejected_proposals_have_distinct_monotonic_counters`, contrato `agent.recovery-counters.v1`, parsing/SDK e smoke: totais/rodadas separados, agregado preservado, contexto/ACK promovidos atomicamente |
+
+A integração usa perfil Electron temporário, fixture loopback e binário release identificado. O segundo sidecar não carrega modelos: a indisponibilidade local e as decisões externas são deliberadamente determinísticas. O smoke geral continua exercitando Qwen e ShowUI reais. O caso de par exige dois cliques reais CDP, duas avaliações com par e exatamente uma revisão visual separada; verifica o hash do frame anterior original e o estado final, não apenas sucesso de chamada.
+
+Conclusão: o mecanismo solicitado em 6.4 está implementado e comprovado nessas camadas, sem adicionar exigência de qualidade semântica universal ao critério. Isso não conclui elegibilidade/budgets de assistência (6.5), captura/lifecycle/recursos completos (3.3/4.7), retomada durável (7), entrada real de chat/persistência (9.3), avaliações de qualidade com modelos reais/holdout (9.4–9.6), nem distribuição/assinatura/instalação (10–11). As nove specs, 124 cenários e 63 critérios de origem permanecem intactos; somente o critério de origem `unify-agent-verification-and-recovery:6.3` é promovido com a integração antes ausente; os demais preservam seus critérios adicionais. A classificação atual é 6/44/13.
+
+Atualização da política de assistência: falha de capacidade não é mais ajuda automática; o teste de indisponibilidade foi renomeado e verifica suspensão/contexto preservado. 6.5 foi concluída conforme `assistance-policy-closure-review.md`; o fechamento do ciclo 6.4 permanece, sem promoção de qualidade real.

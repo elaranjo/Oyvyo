@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T08:57:51.143Z",
+  "acceptance": "not-attested",
+  "scriptSha256": "1acc44d13f16fd8a4ea2db20d93fecace9938d1f444dc57ccfa5f41a2822d22d",
+  "sourceSha256": {
+    "src/agents/action_agent.ts": "feec84f5b221e8e092bf7de62041899ac9adb7c7993f8a70cd0f61a134aee615",
+    "src/ai/human_interaction.ts": "1018acc834c01f29a813d71df08e1e1c4878abf7891c59f9ebac0b4274a35ab2",
+    "src/core/browser_manager.ts": "945a7137cc45dbf8266d6986404b8d52dcf3e842c0a6ac09e5d5331a3b970177",
+    "src/ai/visual_perception.ts": "92b60d2ff829966a8f7c7885fbeb21eb3744fb3693404428a9dc02eb45f6121f"
+  },
+  "compiledSha256": {},
+  "compiledRuntime": false,
+  "typeScriptSourceViaTsNode": true,
+  "nativeElectronCdp": true,
+  "realModelOrProvider": false,
+  "fullMainChatUi": false,
+  "cases": [
+    {
+      "scenario": "positive",
+      "key": "Enter",
+      "originalTargetReceivedKey": true,
+      "decoyUnchanged": true
+    },
+    {
+      "scenario": "positive",
+      "key": "Backspace",
+      "originalTargetReceivedKey": true,
+      "decoyUnchanged": true
+    },
+    {
+      "scenario": "focus",
+      "key": "Enter",
+      "lateMutationObserved": true,
+      "noKeyEvents": true,
+      "decoyUnchanged": true,
+      "noSubmit": true
+    },
+    {
+      "scenario": "focus",
+      "key": "Backspace",
+      "lateMutationObserved": true,
+      "noKeyEvents": true,
+      "decoyUnchanged": true,
+      "noSubmit": true
+    },
+    {
+      "scenario": "clone",
+      "key": "Enter",
+      "lateMutationObserved": true,
+      "noKeyEvents": true,
+      "decoyUnchanged": true,
+      "noSubmit": true
+    },
+    {
+      "scenario": "clone",
+      "key": "Backspace",
+      "lateMutationObserved": true,
+      "noKeyEvents": true,
+      "decoyUnchanged": true,
+      "noSubmit": true
+    },
+    {
+      "scenario": "cover",
+      "key": "Enter",
+      "lateMutationObserved": true,
+      "noKeyEvents": true,
+      "decoyUnchanged": true,
+      "noSubmit": true
+    },
+    {
+      "scenario": "cover",
+      "key": "Backspace",
+      "lateMutationObserved": true,
+      "noKeyEvents": true,
+      "decoyUnchanged": true,
+      "noSubmit": true
+    },
+    {
+      "scenario": "document",
+      "key": "Enter",
+      "lateMutationObserved": true,
+      "noKeyEvents": true,
+      "decoyUnchanged": true,
+      "noSubmit": true
+    },
+    {
+      "scenario": "document",
+      "key": "Backspace",
+      "lateMutationObserved": true,
+      "noKeyEvents": true,
+      "decoyUnchanged": true,
+      "noSubmit": true
+    },
+    {
+      "scenario": "profile-roundtrip",
+      "key": "Enter",
+      "lateMutationObserved": true,
+      "noKeyEvents": true,
+      "decoyUnchanged": true,
+      "noSubmit": true
+    },
+    {
+      "scenario": "profile-roundtrip",
+      "key": "Backspace",
+      "lateMutationObserved": true,
+      "noKeyEvents": true,
+      "decoyUnchanged": true,
+      "noSubmit": true
+    },
+    {
+      "scenario": "retire-observation",
+      "key": "Enter",
+      "lateMutationObserved": true,
+      "noKeyEvents": true,
+      "decoyUnchanged": true,
+      "noSubmit": true
+    },
+    {
+      "scenario": "retire-observation",
+      "key": "Backspace",
+      "lateMutationObserved": true,
+      "noKeyEvents": true,
+      "decoyUnchanged": true,
+      "noSubmit": true
+    }
+  ],
+  "stage": "retire-observation-Backspace",
+  "lastPositiveState": {
+    "decoyKeys": 0,
+    "submits": 0,
+    "targetKeys": 1,
+    "text": "ab"
+  },
+  "passed": true
+}

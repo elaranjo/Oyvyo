@@ -1,0 +1,12 @@
+--- crates/oyvyo-agent-sidecar/src/main.rs
++++ isolated/crates/oyvyo-agent-sidecar/src/main.rs
+@@ -4921,8 +4921,7 @@
+             content: prompt,
+         }];
+         let mut last_error = String::new();
+-        let needs_external_recovery =
+-            task.repeated_without_progress >= RECOVERY_ESCALATION_THRESHOLD;
++        let needs_external_recovery = true; // isolated fixture only
+         let mut external_trace_recorded = false;
+         let mut use_external = needs_external_recovery
+             && action_planner.is_some()

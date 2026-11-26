@@ -1,0 +1,597 @@
+{
+  "error": "TypeError: Cannot read properties of null (reading 'status')\n    at /Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/smoke_native_pdf_task_chat.cjs:138:336\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)",
+  "modelCalls": 1,
+  "dialogs": 1,
+  "fileExports": 1,
+  "approvalRequests": 1,
+  "debug": {
+    "diagnostics": [
+      {
+        "event": "sidecar-intent-route",
+        "route": "direct_local_action",
+        "tabId": "execution-tab"
+      },
+      {
+        "eventSequence": 1,
+        "timestamp": 1793662188199,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "agent-operational-checkpoint-committed",
+        "phase": "admission"
+      },
+      {
+        "eventSequence": 2,
+        "timestamp": 1793662188200,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "rust-task-start"
+      },
+      {
+        "eventSequence": 3,
+        "timestamp": 1793662188213,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "agent-observation-window",
+        "status": "consistent",
+        "reason": "current_capture",
+        "attempt": 1
+      },
+      {
+        "eventSequence": 4,
+        "timestamp": 1793662188216,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "agent-operational-checkpoint-committed",
+        "phase": "observeTask"
+      },
+      {
+        "eventSequence": 5,
+        "timestamp": 1793662188217,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "verification-triage-fallback",
+        "phase": "completion",
+        "generation": 1,
+        "reason": "unavailable"
+      },
+      {
+        "eventSequence": 6,
+        "timestamp": 1793662188220,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "agent-operational-checkpoint-committed",
+        "phase": "assessTaskCompletion"
+      },
+      {
+        "eventSequence": 7,
+        "timestamp": 1793662188220,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "rust-task-completion-assessed",
+        "generation": 1,
+        "completed": false,
+        "status": "pending",
+        "assessor": "local_reasoning",
+        "trigger": "proactive_goal_reconciliation"
+      },
+      {
+        "eventSequence": 8,
+        "timestamp": 1793662188221,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "agent-operational-checkpoint-committed",
+        "phase": "setTaskStrategy"
+      },
+      {
+        "eventSequence": 9,
+        "timestamp": 1793662188229,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "agent-operational-checkpoint-committed",
+        "phase": "nextTaskAction"
+      },
+      {
+        "eventSequence": 10,
+        "timestamp": 1793662188229,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "rust-recovery-context",
+        "phase": "action_planning",
+        "reason": "proposal_received",
+        "recoveryRound": 0,
+        "localAttempts": 1,
+        "localFailures": 1,
+        "externalAttempts": 1,
+        "externalFailures": 0,
+        "externalProviderFailures": 0,
+        "externalProposalRejections": 0,
+        "actionBudgetUsed": 0,
+        "actionBudgetLimit": 1000,
+        "helpEligible": false
+      },
+      {
+        "eventSequence": 11,
+        "timestamp": 1793662188229,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "rust-action-selected",
+        "generation": 1,
+        "risk": "sensitive",
+        "latencyMs": 3,
+        "actionType": "native_tool"
+      },
+      {
+        "eventSequence": 12,
+        "timestamp": 1793662188233,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "agent-operational-checkpoint-committed",
+        "phase": "resolveTaskActionPermission"
+      },
+      {
+        "eventSequence": 13,
+        "timestamp": 1793662188235,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "agent-operational-checkpoint-committed",
+        "phase": "dispatch"
+      },
+      {
+        "eventSequence": 14,
+        "timestamp": 1793662188240,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "agent-operational-checkpoint-committed",
+        "phase": "beginNativeToolAction"
+      },
+      {
+        "eventSequence": 15,
+        "timestamp": 1793662188320,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "agent-operational-checkpoint-committed",
+        "phase": "recordTaskActionResult"
+      },
+      {
+        "eventSequence": 16,
+        "timestamp": 1793662188320,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "rust-task-step"
+      },
+      {
+        "eventSequence": 17,
+        "timestamp": 1793662189133,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "agent-observation-window",
+        "status": "consistent",
+        "reason": "current_capture",
+        "attempt": 1
+      },
+      {
+        "eventSequence": 18,
+        "timestamp": 1793662189141,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "agent-operational-checkpoint-committed",
+        "phase": "observeTask"
+      },
+      {
+        "eventSequence": 19,
+        "timestamp": 1793662189142,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "verification-triage-fallback",
+        "phase": "effect",
+        "actionId": "action-1-1",
+        "generation": 2,
+        "reason": "unavailable"
+      },
+      {
+        "eventSequence": 20,
+        "timestamp": 1793662189149,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "agent-operational-checkpoint-committed",
+        "phase": "assessTaskEffect"
+      },
+      {
+        "eventSequence": 21,
+        "timestamp": 1793662189149,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "rust-effect-assessed",
+        "actionId": "action-1-1",
+        "beforeGeneration": 1,
+        "afterGeneration": 2,
+        "executionStatus": "dispatched",
+        "effect": "confirmed",
+        "impact": "nonblocking",
+        "assessor": "local_reasoning",
+        "taskStatus": "Planning"
+      },
+      {
+        "eventSequence": 22,
+        "timestamp": 1793662189149,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "verification-triage-fallback",
+        "phase": "completion",
+        "generation": 2,
+        "reason": "unavailable"
+      },
+      {
+        "eventSequence": 23,
+        "timestamp": 1793662189155,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "agent-operational-checkpoint-committed",
+        "phase": "assessTaskCompletion"
+      },
+      {
+        "eventSequence": 24,
+        "timestamp": 1793662189155,
+        "taskId": "task-1793662188194-gzzc6f",
+        "profileId": "execution-profile",
+        "tabId": "execution-tab",
+        "objectiveRevision": 1,
+        "event": "rust-task-completion-assessed",
+        "generation": 2,
+        "completed": true,
+        "status": "complete",
+        "assessor": "local_reasoning",
+        "trigger": "proactive_goal_reconciliation"
+      },
+      {
+        "event": "chat",
+        "role": "assistant",
+        "text": "O PDF solicitado foi salvo e conferido.\nEntrega confirmada pela avaliação do estado atual do navegador.",
+        "tabId": "execution-tab"
+      },
+      {
+        "event": "agent-recovered-owner-released",
+        "disposition": "recoverable"
+      }
+    ],
+    "outgoing": [
+      {
+        "channel": "tab-messages-updated",
+        "payload": {
+          "tabId": "execution-tab",
+          "messages": [
+            {
+              "id": "user-1793662188189-0",
+              "role": "user",
+              "text": "Salve a página atual como PDF"
+            }
+          ]
+        }
+      },
+      {
+        "channel": "tab-messages-updated",
+        "payload": {
+          "tabId": "execution-tab",
+          "messages": [
+            {
+              "id": "user-1793662188189-0",
+              "role": "user",
+              "text": "Salve a página atual como PDF"
+            },
+            {
+              "id": "assistant-1793662188190-1",
+              "role": "assistant",
+              "text": "Analyzing the page...",
+              "plan": [],
+              "execution": []
+            }
+          ]
+        }
+      },
+      {
+        "channel": "tab-messages-updated",
+        "payload": {
+          "tabId": "execution-tab",
+          "messages": [
+            {
+              "id": "user-1793662188189-0",
+              "role": "user",
+              "text": "Salve a página atual como PDF"
+            },
+            {
+              "id": "assistant-1793662188190-1",
+              "role": "assistant",
+              "text": "Generating action plan...",
+              "plan": [],
+              "execution": []
+            }
+          ]
+        }
+      },
+      {
+        "channel": "agent-status",
+        "payload": {
+          "progress": {
+            "type": "phase",
+            "phase": "observation",
+            "round": 0
+          },
+          "busy": true
+        }
+      },
+      {
+        "channel": "agent-status",
+        "payload": {
+          "progress": {
+            "type": "phase",
+            "phase": "verification",
+            "round": 0
+          },
+          "busy": true
+        }
+      },
+      {
+        "channel": "agent-status",
+        "payload": {
+          "progress": {
+            "type": "phase",
+            "phase": "planning",
+            "round": 0
+          },
+          "busy": true
+        }
+      },
+      {
+        "channel": "agent-status",
+        "payload": {
+          "progress": {
+            "type": "commandStart",
+            "index": 0,
+            "total": 1,
+            "command": {
+              "type": "nativeTool",
+              "data": {
+                "landscape": false,
+                "print_background": true,
+                "tool": "save_pdf"
+              }
+            },
+            "attempt": 1
+          },
+          "busy": true
+        }
+      },
+      {
+        "channel": "agent-status",
+        "payload": {
+          "progress": {
+            "type": "commandEnd",
+            "index": 0,
+            "total": 1,
+            "summary": {
+              "command": {
+                "type": "nativeTool",
+                "data": {
+                  "landscape": false,
+                  "print_background": true,
+                  "tool": "save_pdf"
+                }
+              },
+              "result": "success",
+              "attempt": 1,
+              "verification": {
+                "outcome": "inconclusive",
+                "detail": "Native service dispatched; effect requires independent readback."
+              }
+            },
+            "attempt": 1
+          },
+          "busy": true
+        }
+      },
+      {
+        "channel": "agent-status",
+        "payload": {
+          "progress": {
+            "type": "phase",
+            "phase": "observation",
+            "round": 1
+          },
+          "busy": true
+        }
+      },
+      {
+        "channel": "agent-status",
+        "payload": {
+          "progress": {
+            "type": "phase",
+            "phase": "verification",
+            "round": 1
+          },
+          "busy": true
+        }
+      },
+      {
+        "channel": "agent-status",
+        "payload": {
+          "progress": {
+            "type": "phase",
+            "phase": "verification",
+            "round": 1
+          },
+          "busy": true
+        }
+      },
+      {
+        "channel": "agent-status",
+        "payload": {
+          "progress": {
+            "type": "complete",
+            "execution": [
+              {
+                "command": {
+                  "type": "nativeTool",
+                  "data": {
+                    "landscape": false,
+                    "print_background": true,
+                    "tool": "save_pdf"
+                  }
+                },
+                "result": "success",
+                "attempt": 1,
+                "verification": {
+                  "outcome": "inconclusive",
+                  "detail": "Native service dispatched; effect requires independent readback."
+                }
+              }
+            ],
+            "success": true,
+            "attempt": 2
+          },
+          "busy": true
+        }
+      },
+      {
+        "channel": "tab-messages-updated",
+        "payload": {
+          "tabId": "execution-tab",
+          "messages": [
+            {
+              "id": "user-1793662188189-0",
+              "role": "user",
+              "text": "Salve a página atual como PDF"
+            },
+            {
+              "id": "assistant-1793662188190-1",
+              "role": "assistant",
+              "text": "O PDF solicitado foi salvo e conferido.\nEntrega confirmada pela avaliação do estado atual do navegador.",
+              "thinking": "{\n  \"plan\": [\n    {\n      \"id\": \"1\",\n      \"description\": \"Requested native service state becomes observable\",\n      \"action\": \"nativeTool\",\n      \"status\": \"completed\",\n      \"successCriteria\": \"Requested native service state becomes observable\"\n    }\n  ],\n  \"commands\": [],\n  \"execution\": [\n    {\n      \"command\": {\n        \"type\": \"nativeTool\",\n        \"data\": {\n          \"landscape\": false,\n          \"print_background\": true,\n          \"tool\": \"save_pdf\"\n        }\n      },\n      \"result\": \"success\",\n      \"attempt\": 1,\n      \"verification\": {\n        \"outcome\": \"inconclusive\",\n        \"detail\": \"Native service dispatched; effect requires independent readback.\"\n      }\n    }\n  ],\n  \"success\": true,\n  \"mode\": \"parsed\"\n}",
+              "plan": [
+                {
+                  "id": "1",
+                  "description": "Requested native service state becomes observable",
+                  "action": "nativeTool",
+                  "status": "completed",
+                  "successCriteria": "Requested native service state becomes observable"
+                }
+              ],
+              "execution": [
+                {
+                  "command": {
+                    "type": "nativeTool",
+                    "data": {
+                      "landscape": false,
+                      "print_background": true,
+                      "tool": "save_pdf"
+                    }
+                  },
+                  "result": "success",
+                  "attempt": 1,
+                  "verification": {
+                    "outcome": "inconclusive",
+                    "detail": "Native service dispatched; effect requires independent readback."
+                  }
+                }
+              ],
+              "success": true,
+              "currentStep": 1,
+              "mode": "execute_plan"
+            }
+          ]
+        }
+      },
+      {
+        "channel": "agent-status",
+        "payload": {
+          "busy": false,
+          "lastAction": "idle"
+        }
+      }
+    ],
+    "evaluations": [
+      {
+        "completion": false,
+        "state": {
+          "kind": "pdf_file",
+          "bytes": 8055,
+          "delivered": true
+        },
+        "pageQuoteRequired": false
+      },
+      {
+        "completion": true,
+        "state": {
+          "kind": "pdf_file",
+          "bytes": 8055,
+          "delivered": true
+        },
+        "pageQuoteRequired": false
+      }
+    ],
+    "executions": [
+      {
+        "schemaVersion": 1,
+        "scope": {
+          "task_id": "task-1793662188194-gzzc6f",
+          "profile_id": "execution-profile",
+          "tab_id": "execution-tab",
+          "window_id": "window-1",
+          "objective_revision": 1,
+          "generation": 1,
+          "observation_fingerprint": "aae1e9b2d5ca2cd68e67929c3f5eb5b170e86df3f588eeb5641a197df3f787dc"
+        },
+        "actionId": "action-1-1",
+        "commandSha256": "bfa9635512ae4069c3efd23270a5573fc70aa2da3862f55436b08481384d04eb",
+        "tool": "save_pdf",
+        "executionStatus": "dispatched",
+        "reason": "native_request_dispatched"
+      }
+    ]
+  }
+}

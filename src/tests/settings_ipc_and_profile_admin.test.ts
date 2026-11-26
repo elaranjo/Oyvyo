@@ -212,4 +212,13 @@ describe('Task 1.3, 4.1, 4.3: Settings IPC & Profile Administration UX Contracts
     expect(result).toEqual({ success: false, message: 'Profile window service is unavailable.' });
     expect(registry.getActiveProfileContext().id).toBe(defaultContext.id);
   });
+  it('passes the writer barrier through the real profile-delete IPC registration',async()=>{
+    const source=registry.getDefaultProfileContext(),target=registry.createProfile('Delete with journal'),sender=makeMockSender(801);
+    bindMockWindow(sender,source);const directory=storageFactory.getProfileDirectory(target.id);fs.mkdirSync(directory,{recursive:true});
+    const barrier=vi.fn(async(context)=>{expect(context.id).toBe(target.id);expect(context.status).toBe('pending-deletion');expect(fs.existsSync(directory)).toBe(true);});
+    initializeBrowserProfilesDefaultSettings(registry,storageFactory,{beforeProfileStorageRemoval:barrier});
+    const result=await handleMap.get('profile-delete-confirmed')!(eventFrom(sender),{profileId:target.id});
+    expect(result.success).toBe(true);expect(barrier).toHaveBeenCalledOnce();expect(fs.existsSync(directory)).toBe(false);
+  });
+
 });

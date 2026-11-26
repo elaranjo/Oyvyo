@@ -1,0 +1,18 @@
+{
+  "flags": [
+    "--disable-backgrounding-occluded-windows",
+    "--disable-renderer-backgrounding",
+    "--disable-background-timer-throttling"
+  ],
+  "scope": "Hidden main/chat fixture scheduling controls only; product defaults unchanged, rendered panel/default display behavior not attested.",
+  "beforeFlags": [
+    "main-chat-regression",
+    "main-chat-diagnostic",
+    "main-chat-scope-diagnostic"
+  ],
+  "positiveRuns": [
+    "main-chat-unthrottled",
+    "main-chat-final-2",
+    "main-chat-final-3"
+  ]
+}

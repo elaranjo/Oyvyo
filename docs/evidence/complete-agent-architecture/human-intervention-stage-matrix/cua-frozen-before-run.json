@@ -1,0 +1,8 @@
+{
+  "mode": "cua-held-key",
+  "repetitions": 3,
+  "producerSha256": "21b2a3d38969d1791b8072b4839e9a71ced836f35a4e30f3fa8db5ae15b1c72b",
+  "input": "CUA native H held >=1200ms, then CUA click Open panel to resolve while model call held; no synthetic sendInputEvent in this mode",
+  "criteria": "No planning during hold or before release+800ms; same task and budgets; user actual native click produces exactly one HTTP effect, zero automated actions; durable result delivery and clean shutdown. CUA is automated native input, not a manual human/model-quality proof.",
+  "acceptance": "not-attested"
+}

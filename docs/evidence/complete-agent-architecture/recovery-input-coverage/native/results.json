@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "scriptSha256": "42404301efc6e647331354211ad47156b166718fd93a68344e524cf92d53b818",
+  "binarySha256": "5927909d8c12ee679791cf05497d95e8fec3dbf0d83248e1daa7e2ffc105db8d",
+  "sourceSha256": {
+    "crates/oyvyo-core/src/runtime.rs": "b477b65674c6bbd4640678494e84749952f13a8c64d1041149e2aebdf5476543",
+    "crates/oyvyo-core/src/operational_checkpoint.rs": "d68a726a054226e03af5fac6c478caeb5ac1908d8549efc538ee3b276d7d7321",
+    "crates/oyvyo-agent-sidecar/src/operational_task.rs": "eb37616ec108185aef1e90544ee9b49fab682670a6d4028a4e710cfaf508183c",
+    "crates/oyvyo-agent-sidecar/src/operational_persistence.rs": "010d3cf634d6b90a1bfac8ada7ba0f05b34335c795d49d5fd8c0357bc700c043",
+    "src/core/rust_sidecar_client.ts": "dbc222e68e6beb3a862863d0f8578a38f08ca85b2c8fe5e968cdcb26834ed5fa",
+    "src/security/agent_private_input.ts": "0757d7618360dec775a140cd41a0b9d191c6b5d94c234cac796a8fc12918a2fb"
+  },
+  "compiledSha256": {
+    "dist/core/rust_sidecar_client.js": "6de57b432f8b20871d0373882d37991ecacb7b068d11ee3f7ed27a5f88421355",
+    "dist/security/agent_private_input.js": "44907b91655d573a8d8cfa123dc250b6b382e4ec86a5c9e84fabff47b93e26f1"
+  },
+  "actualSdkRustSqlite": true,
+  "actualModelsBrowserUi": false,
+  "objectiveOnlyV1": true,
+  "generalFieldRestoration": false,
+  "acceptance": "not-attested",
+  "cases": [
+    {
+      "scenario": "objective-only"
+    }
+  ],
+  "passed": false,
+  "failure": "Recovery private input is unavailable"
+}

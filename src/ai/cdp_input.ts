@@ -7,11 +7,14 @@
  */
 
 import type { AXNodeSnapshot } from './accessibility_tree';
+import { captureInputDomain } from './input_session';
+import type { Client } from 'chrome-remote-interface';
 
 export interface ClickOptions {
   button?: 'left' | 'right' | 'middle';
   clickCount?: number;
   delayMs?: number;
+  beforePress?: () => Promise<void>;
 }
 
 export interface TypeOptions {
@@ -33,19 +36,24 @@ export class CdpInputDispatcher {
       throw new Error('[CdpInputDispatcher] Cliente CDP inválido ou sem domínio Input');
     }
 
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0) throw new Error('[CdpInputDispatcher] Invalid CSS point');
+
+    const input = captureInputDomain(client);
     const button = options.button ?? 'left';
     const clickCount = options.clickCount ?? 1;
     const delayMs = options.delayMs ?? 50;
 
     // 1. Move o cursor virtual
-    await client.Input.dispatchMouseEvent({
+    await input.dispatchMouseEvent({
       type: 'mouseMoved',
       x,
       y,
     });
 
+    await options.beforePress?.();
+
     // 2. Mouse pressed
-    await client.Input.dispatchMouseEvent({
+    await input.dispatchMouseEvent({
       type: 'mousePressed',
       button,
       x,
@@ -58,7 +66,7 @@ export class CdpInputDispatcher {
     }
 
     // 3. Mouse released
-    await client.Input.dispatchMouseEvent({
+    await input.dispatchMouseEvent({
       type: 'mouseReleased',
       button,
       x,
@@ -107,25 +115,26 @@ export class CdpInputDispatcher {
       throw new Error('[CdpInputDispatcher] Cliente CDP inválido ou sem domínio Input');
     }
 
+    const input = captureInputDomain(client);
     if (options.clearFirst) {
-      await this.selectAllAndDelete(client);
+      await this.selectAllAndDelete(input);
     }
 
     if (options.delayBetweenKeysMs && options.delayBetweenKeysMs > 0) {
       for (const char of text) {
-        await client.Input.dispatchKeyEvent({
+        await input.dispatchKeyEvent({
           type: 'keyDown',
           text: char,
           unmodifiedText: char,
         });
-        await client.Input.dispatchKeyEvent({
+        await input.dispatchKeyEvent({
           type: 'keyUp',
         });
         await new Promise((resolve) => setTimeout(resolve, options.delayBetweenKeysMs));
       }
     } else {
       // Inserção em bloco de alta velocidade
-      await client.Input.insertText({ text });
+      await input.insertText({ text });
     }
   }
 
@@ -137,6 +146,7 @@ export class CdpInputDispatcher {
       throw new Error('[CdpInputDispatcher] Cliente CDP inválido ou sem domínio Input');
     }
 
+    const input = captureInputDomain(client);
     const keyLower = key.toLowerCase();
     let windowsVirtualKeyCode = 0;
     let code = key;
@@ -155,15 +165,16 @@ export class CdpInputDispatcher {
       code = 'Backspace';
     }
 
-    await client.Input.dispatchKeyEvent({
+    await input.dispatchKeyEvent({
       type: 'keyDown',
       key: code,
       code,
       windowsVirtualKeyCode,
       modifiers,
+      ...(keyLower === 'enter' && (!modifiers || modifiers === 8) ? { text: '\r', unmodifiedText: '\r' } : {}),
     });
 
-    await client.Input.dispatchKeyEvent({
+    await input.dispatchKeyEvent({
       type: 'keyUp',
       key: code,
       code,
@@ -186,7 +197,8 @@ export class CdpInputDispatcher {
       throw new Error('[CdpInputDispatcher] Cliente CDP inválido ou sem domínio Input');
     }
 
-    await client.Input.dispatchMouseEvent({
+    const input = captureInputDomain(client);
+    await input.dispatchMouseEvent({
       type: 'mouseWheel',
       x,
       y,
@@ -195,30 +207,30 @@ export class CdpInputDispatcher {
     });
   }
 
-  private async selectAllAndDelete(client: any): Promise<void> {
+  private async selectAllAndDelete(input: Client['Input']): Promise<void> {
     const isMac = process.platform === 'darwin';
     const modifier = isMac ? 8 : 2; // 8 = Command, 2 = Control
 
-    await client.Input.dispatchKeyEvent({
+    await input.dispatchKeyEvent({
       type: 'keyDown',
       key: 'a',
       code: 'KeyA',
       modifiers: modifier,
     });
-    await client.Input.dispatchKeyEvent({
+    await input.dispatchKeyEvent({
       type: 'keyUp',
       key: 'a',
       code: 'KeyA',
       modifiers: modifier,
     });
 
-    await client.Input.dispatchKeyEvent({
+    await input.dispatchKeyEvent({
       type: 'keyDown',
       key: 'Backspace',
       code: 'Backspace',
       windowsVirtualKeyCode: 8,
     });
-    await client.Input.dispatchKeyEvent({
+    await input.dispatchKeyEvent({
       type: 'keyUp',
       key: 'Backspace',
       code: 'Backspace',

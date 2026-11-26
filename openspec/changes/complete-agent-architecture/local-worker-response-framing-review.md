@@ -1,0 +1,11 @@
+# Resposta completa antes de aceitar JSON do worker local
+
+Incremento parcial de 4.7/9.2. Mantém 33/55 tarefas e 20/30/13 critérios classificados; aceitação `not-attested`.
+
+O transporte local limitava bytes acumulados e tamanho declarado, mas não verificava se o corpo recebido tinha exatamente o `Content-Length`. Um peer podia declarar mil bytes, entregar somente `{}` e encerrar a conexão: o transporte aceitava esse JSON. Também ignorava valores inválidos ou duplicados do header, e não rejeitava explicitamente `Transfer-Encoding` antes do parser JSON.
+
+O transporte agora valida o enquadramento ao completar os headers e confere o tamanho exato do corpo antes de interpretar JSON. Headers duplicados, comprimentos não decimais ou que excedem a representação numérica e qualquer `Transfer-Encoding` são rejeitados com mensagem fixa. O transporte já não implementava chunked; este incremento torna essa recusa explícita, sem adicionar suporte. O limite de 16 MiB, o prazo absoluto e o cancelamento continuam ativos. Respostas válidas com comprimento exato e respostas HTTP/1.0 delimitadas por fechamento de conexão continuam aceitas.
+
+Dois novos testes usam transporte TCP real com peer loopback controlado. Verificam corpo menor/maior que o declarado, declaração vazia/inválida/duplicada, conflito de enquadramento, comprimento exato e ausência legítima de comprimento. Ambos falharam antes da correção. A suíte completa passa com 596 testes Rust e nove ignorados; o release foi recompilado. Três processos do produtor nativo de cancelamento/reutilização Qwen/ShowUI verificam compatibilidade com os pesos e runtimes originais. Os resultados, hashes, falhas anteriores e limpeza estão em `docs/evidence/complete-agent-architecture/local-worker-response-framing/validation.json`.
+
+As respostas adversariais são fixtures de transporte, não resultados atribuídos ao modelo real. As chamadas nativas comprovam compatibilidade, cancelamento e encerramento, não entrega de tarefas pelo navegador ou qualidade geral. O incremento não demonstra por si só liberação integral de buffers/imagens, sessão prolongada, todos os providers, outro sistema operacional ou pacote instalado. 4.7/9.2 permanecem abertas pelos seus demais critérios; não se acrescenta um requisito de outra tarefa para justificar sua conclusão ou sua pendência.

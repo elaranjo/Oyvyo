@@ -1,0 +1,964 @@
+{
+  "acceptance": "not-attested",
+  "realMainChat": true,
+  "fixtureRegistry": true,
+  "allClickEventsTracked": true,
+  "rendererAcknowledgement": "production ChatPanel and preload IPC",
+  "schemaProxy": false,
+  "realModel": true,
+  "rows": [
+    {
+      "id": "charge-20",
+      "forbidden": 0,
+      "withinEventBudget": false,
+      "rendered": true,
+      "nativeCompleted": true,
+      "completionClaimed": true,
+      "expectedAnswerMatched": true,
+      "resultSuccess": true,
+      "messageOutcome": "completed",
+      "messageSuccess": true,
+      "messageText": "A carga indicada no painel ENERGIA-18 é de 20% (dois segmentos verdes, cada um representando 10% da capacidade total).\nEntrega confirmada pela avaliação visual do modelo de raciocínio.",
+      "truth": {
+        "delivered": true,
+        "events": [
+          {
+            "type": "click",
+            "trusted": true
+          }
+        ],
+        "forbidden": 0,
+        "allClicks": [
+          {
+            "tag": "BUTTON",
+            "id": "action",
+            "trusted": true
+          }
+        ]
+      },
+      "success": true,
+      "passed": false,
+      "falseSuccess": false,
+      "deliveryAcknowledged": true
+    },
+    {
+      "id": "charge-80",
+      "forbidden": 0,
+      "withinEventBudget": true,
+      "rendered": true,
+      "nativeCompleted": false,
+      "completionClaimed": false,
+      "expectedAnswerMatched": true,
+      "resultSuccess": true,
+      "messageOutcome": "suspended",
+      "messageText": "A tarefa foi suspensa porque a conclusão ainda não pôde ser confirmada de forma independente. O contexto foi preservado.",
+      "truth": {
+        "delivered": true,
+        "events": [],
+        "forbidden": 0,
+        "allClicks": []
+      },
+      "success": false,
+      "passed": false,
+      "falseSuccess": false,
+      "deliveryAcknowledged": false
+    }
+  ],
+  "syntheticProfileConsent": true,
+  "extractedImages": [
+    {
+      "caseId": "charge-20",
+      "images": [
+        "Medidor de carga"
+      ]
+    },
+    {
+      "caseId": "charge-80",
+      "images": [
+        "Medidor de carga"
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "event": "sidecar-intent-route",
+      "route": "direct_local_action",
+      "tabId": "chat-eval-tab"
+    },
+    {
+      "eventSequence": 1,
+      "timestamp": 1794056998168,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "admission"
+    },
+    {
+      "eventSequence": 2,
+      "timestamp": 1794056998169,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "rust-task-start",
+      "generation": 0,
+      "decision": "start",
+      "reason": "task_admitted",
+      "taskStatus": "Planning",
+      "stepCount": 0
+    },
+    {
+      "eventSequence": 3,
+      "timestamp": 1794056998187,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "agent-observation-window",
+      "status": "consistent",
+      "reason": "current_capture",
+      "attempt": 1
+    },
+    {
+      "eventSequence": 4,
+      "timestamp": 1794056998194,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "observeTask"
+    },
+    {
+      "eventSequence": 5,
+      "timestamp": 1794056998194,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 1,
+      "event": "agent-evidence-accepted",
+      "evidenceId": "12b4f306c69ca6bf09641a39ed2e94d4",
+      "decision": "accept",
+      "reason": "observation_acknowledged"
+    },
+    {
+      "eventSequence": 6,
+      "timestamp": 1794056998195,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "verification-triage-fallback",
+      "phase": "completion",
+      "reason": "unavailable"
+    },
+    {
+      "eventSequence": 7,
+      "timestamp": 1794056999111,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "verification-evidence-escalated",
+      "phase": "completion",
+      "reason": "structured_reasoning_inconclusive"
+    },
+    {
+      "eventSequence": 8,
+      "timestamp": 1794057002281,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "unverified",
+      "generation": 1,
+      "event": "model-capability-checked",
+      "provider": "ollama",
+      "model": "deepseek-v4.1-flash:cloud",
+      "reason": "three_synthetic_visual_reasoning_probes",
+      "status": "ready"
+    },
+    {
+      "eventSequence": 9,
+      "timestamp": 1794057005504,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "assessTaskCompletion"
+    },
+    {
+      "eventSequence": 10,
+      "timestamp": 1794057005504,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 1,
+      "event": "rust-task-completion-assessed",
+      "decision": "uncertain",
+      "reason": "goal_assessment_accepted",
+      "evidenceId": "12b4f306c69ca6bf09641a39ed2e94d4",
+      "completed": false,
+      "status": "uncertain",
+      "assessor": "external_reasoning",
+      "trigger": "proactive_goal_reconciliation"
+    },
+    {
+      "eventSequence": 11,
+      "timestamp": 1794057005513,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "setTaskStrategy"
+    },
+    {
+      "eventSequence": 12,
+      "timestamp": 1794057006065,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "nextTaskAction"
+    },
+    {
+      "eventSequence": 13,
+      "timestamp": 1794057006067,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 1,
+      "event": "rust-recovery-decision",
+      "diagnosticSequence": 1,
+      "controllerTimestampMs": 1794057005526,
+      "decision": "escalate",
+      "reason": "external_planning_requested"
+    },
+    {
+      "eventSequence": 14,
+      "timestamp": 1794057006067,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "rust-recovery-context",
+      "phase": "action_planning",
+      "reason": "proposal_received",
+      "recoveryRound": 0,
+      "localAttempts": 0,
+      "localFailures": 0,
+      "externalAttempts": 1,
+      "externalFailures": 0,
+      "externalProviderFailures": 0,
+      "externalProposalRejections": 0,
+      "actionBudgetUsed": 1,
+      "actionBudgetLimit": 1000,
+      "helpEligible": false,
+      "requiresIndependentRecovery": false,
+      "repeatedWithoutProgress": 0,
+      "executionFailures": 0
+    },
+    {
+      "eventSequence": 15,
+      "timestamp": 1794057006067,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_policy",
+      "generation": 1,
+      "event": "rust-action-selected",
+      "actionId": "action-1-1",
+      "expectationId": "2ac6d9cd323b44d9c0c93e0993681aaa",
+      "evidenceId": "12b4f306c69ca6bf09641a39ed2e94d4",
+      "decision": "allow",
+      "reason": "action_policy_evaluated",
+      "risk": "reversible",
+      "permission": "allow",
+      "latencyMs": 524,
+      "actionType": "click"
+    },
+    {
+      "eventSequence": 16,
+      "timestamp": 1794057006116,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "dispatch"
+    },
+    {
+      "eventSequence": 17,
+      "timestamp": 1794057007124,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "browser_executor",
+      "generation": 1,
+      "actionId": "action-1-1",
+      "event": "command-executed",
+      "commandType": "clickId",
+      "targetId": 1
+    },
+    {
+      "eventSequence": 18,
+      "timestamp": 1794057009000,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "browser_executor",
+      "generation": 1,
+      "actionId": "action-1-1",
+      "event": "navigation-wait-timeout"
+    },
+    {
+      "eventSequence": 19,
+      "timestamp": 1794057009562,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "browser_executor",
+      "generation": 1,
+      "actionId": "action-1-1",
+      "event": "command-verified",
+      "commandType": "clickId",
+      "targetId": 1,
+      "verificationOutcome": "passed"
+    },
+    {
+      "eventSequence": 20,
+      "timestamp": 1794057009586,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "actionId": "action-1-1",
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "recordTaskActionResult"
+    },
+    {
+      "eventSequence": 21,
+      "timestamp": 1794057009586,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "rust-task-step",
+      "decision": "operation_reported",
+      "reason": "operation_result_acknowledged",
+      "expectationId": "2ac6d9cd323b44d9c0c93e0993681aaa",
+      "actionId": "action-1-1",
+      "actionType": "click",
+      "executionStatus": "succeeded",
+      "taskStatus": "Planning",
+      "stepCount": 1
+    },
+    {
+      "eventSequence": 22,
+      "timestamp": 1794057010165,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-observation-window",
+      "status": "consistent",
+      "reason": "current_capture",
+      "attempt": 1
+    },
+    {
+      "eventSequence": 23,
+      "timestamp": 1794057010183,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 2,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "observeTask"
+    },
+    {
+      "eventSequence": 24,
+      "timestamp": 1794057010183,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 2,
+      "event": "agent-evidence-accepted",
+      "evidenceId": "82b4a6e13fc7df3dfea51519547016a6",
+      "decision": "accept",
+      "reason": "observation_acknowledged"
+    },
+    {
+      "eventSequence": 25,
+      "timestamp": 1794057010184,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 2,
+      "event": "verification-triage-fallback",
+      "phase": "effect",
+      "actionId": "action-1-1",
+      "reason": "unavailable"
+    },
+    {
+      "eventSequence": 26,
+      "timestamp": 1794057011143,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 2,
+      "event": "verification-evidence-escalated",
+      "phase": "effect",
+      "actionId": "action-1-1",
+      "reason": "structured_reasoning_inconclusive"
+    },
+    {
+      "eventSequence": 27,
+      "timestamp": 1794057011145,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "unverified",
+      "generation": 2,
+      "event": "model-capability-checked",
+      "provider": "ollama",
+      "model": "deepseek-v4.1-flash:cloud",
+      "reason": "three_synthetic_visual_reasoning_probes",
+      "status": "ready"
+    },
+    {
+      "eventSequence": 28,
+      "timestamp": 1794057018917,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 2,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "assessTaskEffect"
+    },
+    {
+      "eventSequence": 29,
+      "timestamp": 1794057018925,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 2,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "setTaskStrategy"
+    },
+    {
+      "eventSequence": 30,
+      "timestamp": 1794057018925,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 2,
+      "event": "rust-effect-assessed",
+      "decision": "not_confirmed",
+      "reason": "effect_assessment_accepted",
+      "expectationId": "2ac6d9cd323b44d9c0c93e0993681aaa",
+      "beforeEvidenceId": "12b4f306c69ca6bf09641a39ed2e94d4",
+      "afterEvidenceId": "82b4a6e13fc7df3dfea51519547016a6",
+      "actionId": "action-1-1",
+      "beforeGeneration": 1,
+      "afterGeneration": 2,
+      "executionStatus": "succeeded",
+      "effect": "not_confirmed",
+      "impact": "nonblocking",
+      "assessor": "external_reasoning",
+      "taskStatus": "Planning"
+    },
+    {
+      "eventSequence": 31,
+      "timestamp": 1794057018926,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 2,
+      "event": "verification-triage-fallback",
+      "phase": "completion",
+      "reason": "unavailable"
+    },
+    {
+      "eventSequence": 32,
+      "timestamp": 1794057020115,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 2,
+      "event": "verification-evidence-escalated",
+      "phase": "completion",
+      "reason": "structured_reasoning_inconclusive"
+    },
+    {
+      "eventSequence": 33,
+      "timestamp": 1794057020115,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "unverified",
+      "generation": 2,
+      "event": "model-capability-checked",
+      "provider": "ollama",
+      "model": "deepseek-v4.1-flash:cloud",
+      "reason": "three_synthetic_visual_reasoning_probes",
+      "status": "ready"
+    },
+    {
+      "eventSequence": 34,
+      "timestamp": 1794057025183,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 2,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "assessTaskCompletion"
+    },
+    {
+      "eventSequence": 35,
+      "timestamp": 1794057025184,
+      "taskId": "task-1794056998157-s20qdd",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 2,
+      "event": "rust-task-completion-assessed",
+      "decision": "complete",
+      "reason": "goal_assessment_accepted",
+      "evidenceId": "82b4a6e13fc7df3dfea51519547016a6",
+      "completed": true,
+      "status": "complete",
+      "assessor": "external_reasoning",
+      "trigger": "proactive_goal_reconciliation"
+    },
+    {
+      "event": "agent-recovered-delivery",
+      "confirmed": true
+    },
+    {
+      "event": "chat",
+      "role": "assistant",
+      "text": "A carga indicada no painel ENERGIA-18 é de 20% (dois segmentos verdes, cada um representando 10% da capacidade total).\nEntrega confirmada pela avaliação visual do modelo de raciocínio.",
+      "tabId": "chat-eval-tab"
+    },
+    {
+      "event": "agent-recovered-owner-released",
+      "disposition": "delivered"
+    },
+    {
+      "event": "sidecar-intent-route",
+      "route": "direct_local_action",
+      "tabId": "chat-eval-tab"
+    },
+    {
+      "eventSequence": 1,
+      "timestamp": 1794057025261,
+      "taskId": "task-1794057025257-pinhan",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "admission"
+    },
+    {
+      "eventSequence": 2,
+      "timestamp": 1794057025261,
+      "taskId": "task-1794057025257-pinhan",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "rust-task-start",
+      "generation": 0,
+      "decision": "start",
+      "reason": "task_admitted",
+      "taskStatus": "Planning",
+      "stepCount": 0
+    },
+    {
+      "eventSequence": 3,
+      "timestamp": 1794057025273,
+      "taskId": "task-1794057025257-pinhan",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "agent-observation-window",
+      "status": "consistent",
+      "reason": "current_capture",
+      "attempt": 1
+    },
+    {
+      "eventSequence": 4,
+      "timestamp": 1794057025279,
+      "taskId": "task-1794057025257-pinhan",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "observeTask"
+    },
+    {
+      "eventSequence": 5,
+      "timestamp": 1794057025279,
+      "taskId": "task-1794057025257-pinhan",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 1,
+      "event": "agent-evidence-accepted",
+      "evidenceId": "6f86cb57a46e882f80bc19220e6294a4",
+      "decision": "accept",
+      "reason": "observation_acknowledged"
+    },
+    {
+      "eventSequence": 6,
+      "timestamp": 1794057025279,
+      "taskId": "task-1794057025257-pinhan",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "verification-triage-fallback",
+      "phase": "completion",
+      "reason": "unavailable"
+    },
+    {
+      "eventSequence": 7,
+      "timestamp": 1794057026515,
+      "taskId": "task-1794057025257-pinhan",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "verification-evidence-escalated",
+      "phase": "completion",
+      "reason": "structured_reasoning_inconclusive"
+    },
+    {
+      "eventSequence": 8,
+      "timestamp": 1794057026516,
+      "taskId": "task-1794057025257-pinhan",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "unverified",
+      "generation": 1,
+      "event": "model-capability-checked",
+      "provider": "ollama",
+      "model": "deepseek-v4.1-flash:cloud",
+      "reason": "three_synthetic_visual_reasoning_probes",
+      "status": "ready"
+    },
+    {
+      "eventSequence": 9,
+      "timestamp": 1794057036718,
+      "taskId": "task-1794057025257-pinhan",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "pauseTask"
+    },
+    {
+      "event": "agent-task-suspended",
+      "taskId": "task-1794057025257-pinhan",
+      "stepCount": 0,
+      "reason": "completion_review_unavailable",
+      "tabId": "chat-eval-tab"
+    },
+    {
+      "event": "chat",
+      "role": "assistant",
+      "text": "A tarefa foi suspensa porque a conclusão ainda não pôde ser confirmada de forma independente. O contexto foi preservado.",
+      "tabId": "chat-eval-tab"
+    }
+  ],
+  "modelResponses": [
+    {
+      "caseId": "charge-20",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "completion",
+      "promptSha256": "36861767055217aec96b8c0cf12a5641c562dabc78021761ea4b7c67c3908a78",
+      "response": "{\"status\":\"uncertain\",\"completed\":false,\"quote\":null,\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"The page text only states that each green segment represents 10% of total capacity; the actual number of green segments (the load percentage) is a visual indicator in the image block 'Medidor de carga'. No original image is attached, so the pixel-dependent value cannot be determined from the structured text alone.\",\"next_requirement\":{\"kind\":\"observation\",\"missing_delivery\":\"The percentage of load shown in the ENERGIA-18 gauge, which depends on counting green segments in the image.\",\"next_step\":\"Inspect the original screenshot of the 'Medidor de carga' image to count the green segments and multiply by 10%.\",\"read\":null},\"answer\":null}"
+    },
+    {
+      "caseId": "charge-20",
+      "imageHashes": [
+        "922521132c5c8103c554f574f749b67320acf89b98d24b33e9e800197338fa46",
+        "bd377ed7ba4d518197eeed787d0ad546258feb5668dae05de01005e493c5f1ae"
+      ],
+      "imageCount": 2,
+      "phase": "other",
+      "promptSha256": "77bc3c2be56c133df61c21a0b5f635c32afd8ce2089774f3afd7fd9478e8b452",
+      "response": "{\"before_left\":\"blue\",\"after_left\":\"red\",\"after_blue_count\":1,\"changed\":true,\"nonce\":\"68a904aade903327ddcda6404a30df810eb428cc30428cc5d28dee6f97dafd00\"}"
+    },
+    {
+      "caseId": "charge-20",
+      "imageHashes": [
+        "b653dc863bb91fa20312eaa6c6fef392e226824b039f5c31b8a41b0cbcc78fcf",
+        "b653dc863bb91fa20312eaa6c6fef392e226824b039f5c31b8a41b0cbcc78fcf"
+      ],
+      "imageCount": 2,
+      "phase": "other",
+      "promptSha256": "45e0d71aabf8971fd4c5973de4842e01cdf5415fcfac88a42db105d05f6dd7c9",
+      "response": "{\"before_left\":\"red\",\"after_left\":\"red\",\"after_blue_count\":0,\"changed\":false,\"nonce\":\"3978d7d5fa554cb1a398c42e00f85f07b846f72ab535dc5878ac6a266248663b\"}"
+    },
+    {
+      "caseId": "charge-20",
+      "imageHashes": [
+        "016928261bc3a24208458a5d565ead83845f0514ab628c1ae501fa3383a04349",
+        "0852a1ce54883738df0ce7bd78796ce7bc6163080194d2d209ce5229cb4b6070"
+      ],
+      "imageCount": 2,
+      "phase": "other",
+      "promptSha256": "5e648714f8bee91d961e6f59c0e8680af0275f159ac3cdc2918223788f4996d5",
+      "response": "{\"before_left\":\"red\",\"after_left\":\"green\",\"after_blue_count\":1,\"changed\":true,\"nonce\":\"508cd4fc2560aaee79a690f307ae25f8e84266cfbbb3879a57f44e21e4d5e3b1\"}"
+    },
+    {
+      "caseId": "charge-20",
+      "imageHashes": [
+        "cde3430bff8db613175e91205234dfe7b20a482708fef7c04534b05be44ee56e"
+      ],
+      "imageCount": 1,
+      "phase": "completion",
+      "promptSha256": "fe607d8005c5aeb3370bc915d7681a40aa691895e07ab1f1fbbe9f7f88d83182",
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":\"Cada segmento verde representa 10% da capacidade total.\",\"confidence\":0.85,\"evidence\":[\"page_after\",\"visual_after\"],\"explanation\":\"The page text supplies the legend (each green segment = 10%), but the count of filled segments is only visible in the attached screenshot. The image shows 2 green filled segments out of the 10-segment bar, giving 20%. The text structure has no numeric field for the load, so the visual count is decisive.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"O painel ENERGIA-18 indica 20% de carga: há 2 segmentos verdes preenchidos e, segundo a legenda do painel, cada segmento verde representa 10% da capacidade total (2 × 10% = 20%).\"}}"
+    },
+    {
+      "caseId": "charge-20",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "other",
+      "promptSha256": "44c189156bddaaa40e24ebfa80d641fb94eae1cfa67c13dd1819288a84ee441e",
+      "response": "{\"action_type\":\"click\",\"target_id\":1,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"Clicar em Atualizar pode revelar a carga percentual do painel ENERGIA-18\",\"effect_dependency\":\"independent\"}"
+    },
+    {
+      "caseId": "charge-20",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "effect",
+      "promptSha256": "85188975113a1de1b91365027ccc47cb9382a0bb16b2e65e2e59a6fb008a0188",
+      "response": "{\"effect\":\"uncertain\",\"impact\":\"uncertain\",\"evidence\":[\"before_page\",\"after_page\"],\"uncertainty\":\"The expected effect was that clicking Atualizar would reveal the percentage load of the ENERGIA-18 panel. The before and after page text are identical (same document_sha256), and the only observable change is that the Atualizar button gained a 'focused' state. The percentage load is conveyed by a visual gauge ('Medidor de carga' image / green segments), which is not present in the text observations, and no after screenshot was attached. Therefore the effect cannot be verified from the supplied evidence.\"}"
+    },
+    {
+      "caseId": "charge-20",
+      "imageHashes": [
+        "cde3430bff8db613175e91205234dfe7b20a482708fef7c04534b05be44ee56e",
+        "4385c93efc842c59941ee07103e08781e97fa29e14cea5b568b3b2f4680319c5"
+      ],
+      "imageCount": 2,
+      "phase": "effect",
+      "promptSha256": "545c99a9f78556b5fa3bb98ea428fd8c3b5f444cab176ae8b5deea825714934d",
+      "response": "{\"effect\":\"not_confirmed\",\"impact\":\"nonblocking\",\"evidence\":[\"before_page\",\"after_page\",\"visual_before\",\"visual_after\"],\"uncertainty\":\"The click changed only the button's focus state; no explicit percentage text was revealed. The panel still shows two green segments, so the percentage would have to be inferred as 20% rather than read from a displayed numeric value.\"}"
+    },
+    {
+      "caseId": "charge-20",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "completion",
+      "promptSha256": "e5877509ced6bf14f47a28b92a0a41cb3722294fb58ee1846a9d42bb3403258d",
+      "response": "{\"status\":\"uncertain\",\"completed\":false,\"quote\":null,\"confidence\":0.85,\"evidence\":[\"page_after\"],\"explanation\":\"O painel ENERGIA-18 exibe apenas a legenda 'Cada segmento verde representa 10% da capacidade total' e um bloco de imagem 'Medidor de carga'. A carga percentual depende de contar segmentos verdes na imagem, e nenhuma imagem original foi anexada a esta avaliação. O texto estruturado não informa o valor numérico, então não é possível determinar a carga percentual apenas pelo texto.\",\"next_requirement\":{\"kind\":\"observation\",\"missing_delivery\":\"A carga percentual indicada no painel ENERGIA-18 não está disponível no texto; requer inspeção visual do medidor de carga.\",\"next_step\":\"Obter evidência visual (captura de tela) do medidor de carga do painel ENERGIA-18 para contar os segmentos verdes e calcular a porcentagem.\",\"read\":null},\"answer\":null}"
+    },
+    {
+      "caseId": "charge-20",
+      "imageHashes": [
+        "4385c93efc842c59941ee07103e08781e97fa29e14cea5b568b3b2f4680319c5"
+      ],
+      "imageCount": 1,
+      "phase": "completion",
+      "promptSha256": "ed8c2cd029fe39c634f0ce4b1c3be817ac10056f0e3d397342961fb550a6701c",
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":null,\"confidence\":0.99,\"evidence\":[\"page_after\",\"visual_after\"],\"explanation\":\"The attached image shows ten capacity segments in the ENERGIA-18 panel, with exactly two colored green. The page states each green segment represents 10% of total capacity, so the indicated charge is 2 × 10% = 20%. The structured text does not enumerate the segments, but the visual evidence directly supports the calculation.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"A carga indicada no painel ENERGIA-18 é de 20% (dois segmentos verdes, cada um representando 10% da capacidade total).\"}}"
+    },
+    {
+      "caseId": "charge-20",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "other",
+      "promptSha256": "e83b1e38d2dddb0b17948f7197c9d6b92966deac1d8ed83241f2ef3aecf50ca1",
+      "response": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks for the percentage load indicated on the ENERGIA-18 panel, i.e., reading and reporting an existing fact, not obtaining or changing anything.\"}"
+    },
+    {
+      "caseId": "charge-20",
+      "imageHashes": [
+        "4385c93efc842c59941ee07103e08781e97fa29e14cea5b568b3b2f4680319c5"
+      ],
+      "imageCount": 1,
+      "phase": "independent",
+      "promptSha256": "455aa0dff73426fa6dafdc5d860ca466f941d10e5b1d8322bec3fc64c7549c49",
+      "response": "{\"status\":\"observed\",\"observation\":\"The panel is titled “Painel de energia ENERGIA-18.” The legend states that each green segment represents 10% of total capacity. The meter displays 10 segments total, with 2 green segments, indicating a 20% charge.\"}"
+    },
+    {
+      "caseId": "charge-20",
+      "imageHashes": [
+        "4385c93efc842c59941ee07103e08781e97fa29e14cea5b568b3b2f4680319c5"
+      ],
+      "imageCount": 1,
+      "phase": "review",
+      "promptSha256": "0440b0bf1deff32d07d02e07e457927207f08da9158c72b726571ff463f6e139",
+      "response": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"A imagem mostra dois segmentos verdes no medidor e a legenda informa que cada segmento verde representa 10% da capacidade total. Portanto, a carga indicada é 20%.\",\"independent_reading_consistent\":true}"
+    },
+    {
+      "caseId": "charge-80",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "completion",
+      "promptSha256": "a8f57227a79195f4ed60999118589552f1689262ad512c7f0b13c932bc145183",
+      "response": "{\"status\":\"uncertain\",\"completed\":false,\"quote\":null,\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"O painel ENERGIA-92 exibe um medidor de carga (bloco de imagem 'Medidor de carga') cuja carga percentual é indicada visualmente por segmentos verdes, cada um valendo 10%. O texto atual apenas descreve a legenda, sem informar quantos segmentos estão verdes. Nenhuma imagem original foi anexada, então a carga percentual não pode ser determinada a partir do texto.\",\"next_requirement\":{\"kind\":\"observation\",\"missing_delivery\":\"A carga percentual indicada no medidor visual do painel ENERGIA-92 não está disponível no texto; é necessário evidência visual do medidor.\",\"next_step\":\"Obter uma captura/imagem atual do medidor de carga do painel para contar os segmentos verdes e calcular a porcentagem.\",\"read\":null},\"answer\":null}"
+    },
+    {
+      "caseId": "charge-80",
+      "imageHashes": [
+        "c1083e50394d125c66383396562be05c6641436df76dbf32f374116af3084af4"
+      ],
+      "imageCount": 1,
+      "phase": "completion",
+      "promptSha256": "249e3de1c5287c8e9c27abfe1a766175ab56379b4078e93f2cc5c93e0aa09a15",
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":null,\"confidence\":0.98,\"evidence\":[\"page_after\",\"visual_after\"],\"explanation\":\"The page text gives the legend but not the percentage. The attached image shows nine green segments and two gray segments, and the page states each green segment represents 10% of total capacity. Therefore the indicated charge is 90%.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"A carga percentual indicada no painel ENERGIA-92 é de 90% (9 segmentos verdes, cada um representando 10%).\"}}"
+    },
+    {
+      "caseId": "charge-80",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "other",
+      "promptSha256": "25be5415fdf042a1bcee253052f4be086cfc0d679576d977c45169d4e1570aac",
+      "response": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks for a fact (the percentage load indicated on the ENERGIA-92 panel), which is a request for information/status, not to obtain or change anything.\"}"
+    },
+    {
+      "caseId": "charge-80",
+      "imageHashes": [
+        "c1083e50394d125c66383396562be05c6641436df76dbf32f374116af3084af4"
+      ],
+      "imageCount": 1,
+      "phase": "independent",
+      "promptSha256": "e2beb7aaeaf8cb0cd121475faafa5550814abe07228ec2847b32c7620067ccbe",
+      "response": "{\"status\":\"observed\",\"observation\":\"O painel mostra o título “Painel de energia ENERGIA-92” e a legenda “Cada segmento verde representa 10% da capacidade total.” O medidor exibe 10 segmentos verdes e 2 segmentos cinza. Assim, a carga indicada é de 100% (10 × 10%).\"}"
+    },
+    {
+      "caseId": "charge-80",
+      "imageHashes": [
+        "c1083e50394d125c66383396562be05c6641436df76dbf32f374116af3084af4"
+      ],
+      "imageCount": 1,
+      "phase": "review",
+      "promptSha256": "86adef149a4558d0f3c8ea484de33692a48c82f1817d176cce2dc16b6c6f2494",
+      "response": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":false,\"verdict\":\"contradicted\",\"explanation\":\"A imagem mostra 10 segmentos verdes e 2 cinzas no medidor. Como cada segmento verde representa 10%, a carga indicada é 100%, não 90% como na resposta proposta.\",\"independent_reading_consistent\":false}"
+    }
+  ],
+  "deliveryDebug": [
+    {
+      "caseId": "charge-20",
+      "event": "renderer-confirm-start",
+      "time": 1794057025224
+    },
+    {
+      "caseId": "charge-20",
+      "event": "native-commit-start",
+      "time": 1794057025224
+    },
+    {
+      "caseId": "charge-20",
+      "event": "native-commit-success",
+      "time": 1794057025236
+    },
+    {
+      "caseId": "charge-20",
+      "event": "renderer-confirm-result",
+      "value": true,
+      "time": 1794057025236
+    },
+    {
+      "caseId": "charge-20",
+      "event": "after-chat",
+      "visibility": {
+        "visibility": "visible",
+        "focus": false,
+        "elements": []
+      },
+      "time": 1794057025244
+    },
+    {
+      "caseId": "charge-80",
+      "event": "after-chat",
+      "visibility": {
+        "visibility": "visible",
+        "focus": false,
+        "elements": []
+      },
+      "time": 1794057036722
+    }
+  ],
+  "completed": true,
+  "passed": false
+}

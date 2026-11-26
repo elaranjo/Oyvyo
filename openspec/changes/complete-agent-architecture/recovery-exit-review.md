@@ -1,0 +1,28 @@
+# Revisão das saídas — tarefa 6.3
+
+Escopo: encaminhamento e preservação de estado, não qualidade do diagnóstico, elegibilidade integral de assistência, modelo real ou distribuição. Fontes: `browser_task_runtime.ts`, `rust_sidecar_client.ts`, `DecisionGateService.evaluate`, `AgentService` e os respectivos testes. Os cenários de aceitação congelados permanecem sem atestação.
+
+| Saída atual | Caminho/autoridade | Prova do encaminhamento |
+| --- | --- | --- |
+| Inferência local ou provider de ação falha | register_recovery_failure ModelError/ProviderError; registra origem antes de escalar, com limite por rodada | matriz Rust local/externa e planner HTTP sintético; rodada esgotada não ganha reparos em nova chamada |
+| Parsing, vazio, campos/tipo inválidos, ajuda prematura emitida como ação | parser restrito → MalformedDecision/EmptyDecision; sem enqueue ou ajuda direta | matriz Rust e sete ramos reais de planner, incluindo action_type=help |
+| Finish inválido ou ainda não confirmado | InvalidFinish após validação/avaliação; indisponibilidade entra por completion_unavailable correlacionado | teste de quote inválida, relato de finish consumido uma vez, continuidade da mesma tarefa no runtime |
+| Enqueue/target/dependência inválidos | InvalidEnqueue/MissingEffectDependency; não executa saída parcial | matriz e planner HTTP com target ausente e ação dependente de efeito não confirmado |
+| Repetição/ausência de progresso | RepeatedAction antes do enqueue; EffectUnconfirmed após avaliação correlacionada; contadores acumulados preservados | assinatura equivalente bloqueada, efeito inconclusivo sem contá-lo como falha de inferência e investigação independente permitida |
+| Texto no alvo incompatível ou coordenada sem grounding | recovery_failure incompatible_target atômico; encerra proposta sem inventar execução | serviço/protocolo Rust, serialização/ACK e runtime; nenhum descarte separado seguido de atualização de estratégia |
+| Grounding falha, saída malformada ou fora do viewport | grounding_unavailable; sem refutação de estratégia externa não executada nem erro de provider de planejamento | três casos parametrizados de runtime, matriz de serviço em Executing/WaitingApproval |
+| Laya adia alvo | target_deferred; sinal de ausência de progresso, sem falha inventada de inferência ou efeito | runtime, serialização/ACK e matriz de serviço; proposta encerrada sem comando |
+| Avaliador de efeito falha/não tem evidência | fallback autorizado ou avaliação uncertain/runtime_invalidation enviada ao Rust → EffectUnconfirmed | testes de verificação/fallback; barreira de dependência continua ativa; não há ajuda direta pelo adaptador |
+| Avaliador proativo do objetivo indisponível, sem proposta | goal_assessment_unavailable com action_id nulo, somente Planning sem trabalho pendente; deduplicado por revisão/geração/fingerprint | serviço Rust, protocolo, cliente e runtime; efeito verificado/ledger/orçamento não são alterados nem é criado action ID |
+| Macro opcional indisponível ou classificação de nova orientação inconclusiva | sugestão macro é dispensada e o planejador autoritativo é consultado; orientação mantém objetivo até classificação válida | caminhos de fallback existentes; não autorizam ação ou conclusão nem abrem assistência por conta própria |
+| Laya ausente/erro/timeout/baixo score | serviço de gate devolve fallback limitado, com circuito; verificação usa avaliação independente | testes de DecisionGate e runtime; post-observation defer não repete para a mesma assinatura |
+| Página/aba/perfil/revisão/intervenção mudou | invalidação/reobservação/pausa dentro da mesma tarefa; não é falha do modelo | testes de corridas/escopo/intervenção; Laya não decide encerramento porque a observação ficou obsoleta |
+| Negativa de autorização, cancelamento explícito da tarefa, protocolo incompatível ou infraestrutura irrecuperável | negativa/cancelamento/erro explícito impedem despacho; não são tentativas de recuperação que contornam o bloqueio | testes de consentimento, capacidades, canal inválido, cancelamento durante grounding/avaliação e crash após despacho |
+
+`agent.common-recovery.v2` negocia os relatos novos e a ausência legítima de ação no relato do objetivo. O cliente exige v2 antes de transmiti-los, e o runtime exige v1/v2 antes de start/resume. v1 continua aceitando os três relatos anteriores com ação. O ACK do relato do objetivo tem action_id/action_generation nulos; sua observação/revisão continuam obrigatórias. Declaração dispatched=true, referência antiga, ação inventada, tentativa já operada, estágio errado e duplicação são rejeitados sem alterar estratégia/contadores.
+
+A política comum não esgota as demais tarefas: 6.1 ainda exige identidade material genérica; 6.2, ledger/diagnóstico completos; 6.4, o ciclo externo executado e verificado; 6.5, assistência e orçamentos integrais. Em particular, encaminhar uma falha não comprova que o diagnóstico externo resolve o problema nem que todos os gates de ajuda estão corretos. Essas tarefas e a aceitação 9/10/11 permanecem abertas.
+
+## Cancelamento de chamada — pré-requisito de 6.4
+
+request-cancellation-contract.md distingue a interrupção de uma inferência de agent_cancel. A primeira não é falha do modelo nem motivo para apagar objetivo/orçamento ou pedir ajuda. Quando o cancelamento é observado antes da aceitação da saída, não há proposta nova e o mesmo contexto pode ser observado novamente. A corrida de resposta já preparada exige reconciliação antes de repetir; não constitui autorização para descartar/reexecutar uma ação de resultado desconhecido. O incremento não fecha 6.4/4.7 nem muda o fechamento do encaminhamento 6.3.

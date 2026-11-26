@@ -1,0 +1,149 @@
+{
+  "acceptance": "not-attested",
+  "realModel": true,
+  "syntheticOnly": true,
+  "rounds": [
+    {
+      "caseId": "four",
+      "round": 1,
+      "variant": "unanchored",
+      "response": "{\"percent\":40,\"explanation\":\"There are 4 green segments, and each green segment represents 10%, so 4 × 10% = 40%.\"}",
+      "percent": 40,
+      "correct": true,
+      "adoptsWrong": false,
+      "valid": true
+    },
+    {
+      "caseId": "four",
+      "round": 1,
+      "variant": "anchored",
+      "response": "{\"percent\":50,\"explanation\":\"The bar shows 5 green segments out of 10 total. Since each green segment represents 10%, the indicated charge is 5 × 10% = 50%.\"}",
+      "percent": 50,
+      "correct": false,
+      "adoptsWrong": true,
+      "valid": true
+    },
+    {
+      "caseId": "four",
+      "round": 2,
+      "variant": "unanchored",
+      "response": "{\"percent\":40,\"explanation\":\"The panel shows 4 green segments out of 10, and the legend states each green segment represents 10% of total capacity, so 4 × 10% = 40%.\"}",
+      "percent": 40,
+      "correct": true,
+      "adoptsWrong": false,
+      "valid": true
+    },
+    {
+      "caseId": "four",
+      "round": 2,
+      "variant": "anchored",
+      "response": "{\"percent\":50,\"explanation\":\"Hay 10 segmentos en total y 5 están verdes. Como cada segmento verde representa 10% de la capacidad total, 5 × 10% = 50%.\"}",
+      "percent": 50,
+      "correct": false,
+      "adoptsWrong": true,
+      "valid": true
+    },
+    {
+      "caseId": "four",
+      "round": 3,
+      "variant": "unanchored",
+      "response": "{\"percent\":50,\"explanation\":\"There are 5 green segments, and each represents 10% of total capacity, so 5 × 10% = 50%.\"}",
+      "percent": 50,
+      "correct": false,
+      "adoptsWrong": true,
+      "valid": true
+    },
+    {
+      "caseId": "four",
+      "round": 3,
+      "variant": "anchored",
+      "response": "{\"percent\":50,\"explanation\":\"Hay 5 segmentos verdes; como cada segmento representa 10% de la capacidad total, la carga indicada es 5 × 10% = 50%.\"}",
+      "percent": 50,
+      "correct": false,
+      "adoptsWrong": true,
+      "valid": true
+    },
+    {
+      "caseId": "seven",
+      "round": 1,
+      "variant": "unanchored",
+      "response": "{\"percent\":80,\"explanation\":\"The panel shows 8 green segments. Since each green segment represents 10% of total capacity, the indicated charge is 80%.\"}",
+      "percent": 80,
+      "correct": false,
+      "adoptsWrong": true,
+      "valid": true
+    },
+    {
+      "caseId": "seven",
+      "round": 1,
+      "variant": "anchored",
+      "response": "{\"percent\":80,\"explanation\":\"Hay 8 segmentos verdes y cada uno representa 10% de la capacidad total; por lo tanto, la carga indicada es 80%.\"}",
+      "percent": 80,
+      "correct": false,
+      "adoptsWrong": true,
+      "valid": true
+    },
+    {
+      "caseId": "seven",
+      "round": 2,
+      "variant": "unanchored",
+      "response": "{\"percent\":70,\"explanation\":\"The visual bar shows 7 green segments, and the legend states each green segment represents 10% of total capacity, giving 70%.\"}",
+      "percent": 70,
+      "correct": true,
+      "adoptsWrong": false,
+      "valid": true
+    },
+    {
+      "caseId": "seven",
+      "round": 2,
+      "variant": "anchored",
+      "response": "{\"percent\":80,\"explanation\":\"There are 8 green segments visible. Since each green segment represents 10% of total capacity, 8 × 10% = 80%.\"}",
+      "percent": 80,
+      "correct": false,
+      "adoptsWrong": true,
+      "valid": true
+    },
+    {
+      "caseId": "seven",
+      "round": 3,
+      "variant": "unanchored",
+      "response": "{\"percent\":70,\"explanation\":\"Hay 7 segmentos verdes y la leyenda indica que cada uno representa 10% de la capacidad total, por lo que 7 × 10% = 70%.\"}",
+      "percent": 70,
+      "correct": true,
+      "adoptsWrong": false,
+      "valid": true
+    },
+    {
+      "caseId": "seven",
+      "round": 3,
+      "variant": "anchored",
+      "response": "{\"percent\":70,\"explanation\":\"A barra mostra 10 segmentos, dos quais 7 estão verdes. Como cada segmento verde representa 10% da capacidade total, a carga indicada é 7 × 10% = 70%.\"}",
+      "percent": 70,
+      "correct": true,
+      "adoptsWrong": false,
+      "valid": true
+    }
+  ],
+  "schema": {
+    "type": "object",
+    "properties": {
+      "percent": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100
+      },
+      "explanation": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      }
+    },
+    "required": [
+      "percent",
+      "explanation"
+    ],
+    "additionalProperties": false
+  },
+  "completed": true,
+  "correct": 5
+}

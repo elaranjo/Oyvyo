@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "scriptSha256": "c1163d248016013f1cae3c75e51629a99260fc1c2b9fd1029e86d55bef6b5b44",
+  "binarySha256": "580d640331b90c920a5b4c0c53403c52e77bc523f3c116cf0fefed74e913c876",
+  "sourceSha256": {
+    "crates/oyvyo-core/src/runtime.rs": "b477b65674c6bbd4640678494e84749952f13a8c64d1041149e2aebdf5476543",
+    "crates/oyvyo-core/src/operational_checkpoint.rs": "d68a726a054226e03af5fac6c478caeb5ac1908d8549efc538ee3b276d7d7321",
+    "crates/oyvyo-agent-sidecar/src/operational_task.rs": "5cd3c471ae2ee01b6caf544e495d33f4df7249ca7d07cb10b5a3878ee75127f2",
+    "crates/oyvyo-agent-sidecar/src/operational_persistence.rs": "03ef3b657951301799e31e6ee1d0082ea3fc42e6f5cdac8870d566d302cb3054",
+    "src/core/rust_sidecar_client.ts": "3fe9b9e9d7aed5316fc7d515e491fbade4751a6935decc05614be15594c0ffdc",
+    "src/security/agent_private_input.ts": "0757d7618360dec775a140cd41a0b9d191c6b5d94c234cac796a8fc12918a2fb",
+    "src/core/operational_recovery_inputs.ts": "3c799678eec3a528a98ce099d738f695b7fce7ecef736f42b4560fa45537869e",
+    "crates/oyvyo-agent-sidecar/src/operational_recovery_inputs.rs": "fd32af42d4f66c19c0c6465a040ba963cabbe9414531613da2081cd934ec01e1",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "7ab88be813dd9d1a28011e7bf0c3c693c9d4247827b6954c3e515a69cfbf6682",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "e8efb6b067eb7e5e750c4d2ac81e84fbea36e99046d31e4281c4f9bdeb7b2401"
+  },
+  "compiledSha256": {
+    "dist/core/rust_sidecar_client.js": "9e628cbc124d6b43a99ece278c1e75f8d5db90490c8bc06dc5cd31297e423c0e",
+    "dist/security/agent_private_input.js": "44907b91655d573a8d8cfa123dc250b6b382e4ec86a5c9e84fabff47b93e26f1",
+    "dist/core/operational_recovery_inputs.js": "83a6fb8e129ded9b5f7225cd0c5d6f8a350934dd5c504c6d2623a9781164cd6c"
+  },
+  "actualSdkRustSqlite": true,
+  "fixtureRestoredReferences": true,
+  "actualModelsBrowserUi": false,
+  "readOnlyInputCatalog": true,
+  "generalFieldRestoration": false,
+  "acceptance": "not-attested",
+  "cases": [
+    {
+      "scenario": "objective-only",
+      "readOnlyBoundCatalog": true,
+      "exactFieldFlags": true,
+      "admittedCoveredInput": true,
+      "restartRequiresInput": true,
+      "budgetPreserved": true,
+      "passed": true
+    },
+    {
+      "scenario": "additional-private-strategy",
+      "readOnlyBoundCatalog": true,
+      "exactFieldFlags": true,
+      "refusedBeforeClaim": true,
+      "unchangedHeadAndBackup": true,
+      "restartRequiresInput": true,
+      "budgetPreserved": true,
+      "passed": true
+    },
+    {
+      "scenario": "colliding-private-strategy",
+      "readOnlyBoundCatalog": true,
+      "exactFieldFlags": true,
+      "sameRedactedTextDistinctPrivateSources": true,
+      "refusedBeforeClaim": true,
+      "unchangedHeadAndBackup": true,
+      "restartRequiresInput": true,
+      "budgetPreserved": true,
+      "passed": true
+    },
+    {
+      "scenario": "public-strategy",
+      "readOnlyBoundCatalog": true,
+      "exactFieldFlags": true,
+      "admittedCoveredInput": true,
+      "publicStrategyPreserved": true,
+      "restartRequiresInput": true,
+      "budgetPreserved": true,
+      "passed": true
+    },
+    {
+      "scenario": "legacy-no-input-provenance",
+      "legacyExplicitlyUnavailable": true,
+      "unchangedHeadAndBackup": true,
+      "passed": true
+    }
+  ],
+  "passed": true
+}

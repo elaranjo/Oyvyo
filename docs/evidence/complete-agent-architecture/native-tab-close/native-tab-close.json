@@ -1,0 +1,71 @@
+{
+  "passed": true,
+  "productionChatRuntime": true,
+  "actualSharedTabCloseAndLifecycle": true,
+  "actualBrowserManagerIsolatedCdp": true,
+  "actualRustAuthority": true,
+  "fixturePlanner": true,
+  "fixtureAssessor": true,
+  "fixtureConsent": true,
+  "anchorTabRegisteredByFixture": true,
+  "targetTabsCreatedByProductionService": true,
+  "renderedUiVerified": false,
+  "taskScopeTransitionImplemented": false,
+  "selfCloseCreateActivatePending": true,
+  "realModelQualityAttested": false,
+  "platform": "darwin",
+  "arch": "arm64",
+  "results": [
+    {
+      "variant": "approved",
+      "consent": true,
+      "effectAttributionUncertain": false,
+      "actualTargetClosed": true,
+      "taskAnchorRetained": true,
+      "assessments": 2,
+      "busyReleased": true
+    },
+    {
+      "variant": "declined",
+      "consent": false,
+      "effectAttributionUncertain": false,
+      "actualTargetClosed": false,
+      "taskAnchorRetained": true,
+      "assessments": 0,
+      "busyReleased": true
+    },
+    {
+      "variant": "uncertain-attribution",
+      "consent": true,
+      "effectAttributionUncertain": true,
+      "actualTargetClosed": true,
+      "taskAnchorRetained": true,
+      "assessments": 2,
+      "busyReleased": true
+    }
+  ],
+  "invalidations": [
+    {
+      "mutation": "navigation",
+      "deniedBeforeRustDispatch": true,
+      "noTargetClosed": true
+    },
+    {
+      "mutation": "profile",
+      "deniedBeforeRustDispatch": true,
+      "noTargetClosed": true
+    }
+  ],
+  "recreatedIdReceiptReplayDenied": true,
+  "localConsentTargetLabel": true,
+  "targetLabelExcludedFromModelRequests": true,
+  "approvalRequests": 3,
+  "manualCloseBlocks": 6,
+  "modelCalls": 5,
+  "externalEffectAssessments": 1,
+  "maxPromptBytes": 5921,
+  "genericExecutions": 0,
+  "clipboardWrites": 0,
+  "fileExports": 0,
+  "dialogs": 0
+}

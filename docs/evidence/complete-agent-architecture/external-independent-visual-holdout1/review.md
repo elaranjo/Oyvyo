@@ -1,0 +1,7 @@
+# Revisão independente em valores adicionais
+
+A série 1–3 exercitou no chat os medidores de 20% e 80%, já usados no estudo direto mas não antes no fluxo completo. Os três casos de 20% passaram; os de 80% reprovaram: um suspendeu após clique, outro concluiu com 90% após clique apesar de a leitura separada indicar 80%, e o terceiro suspendeu diante da divergência. No falso sucesso, a revisão ignorou a leitura independente correta e afirmou que a resposta errada era sustentada.
+
+A revisão visual passou então a retornar o campo obrigatório `independent_reading_consistent`. O parser rejeita `supported` quando o campo está ausente, inválido ou é falso, e continua aceitando divergência como `contradicted`/`uncertain`. Compilação e 19 testes do contrato passaram. Isso impõe consistência da declaração do próprio modelo; não é comparação semântica determinística nem garante que o modelo identifique a divergência.
+
+Na série 4–6, dois dos seis casos passaram integralmente. Um caso de 80% suspendeu após divergência declarada; outro concluiu incorretamente em 90% porque ambas as leituras erraram e a revisão declarou concordância. Os dois casos do terceiro processo tiveram conclusão nativa e texto visível, mas o estado final do chat ficou `delivery_pending`, reprovando o runner apesar de evento de recibo observado; essa discrepância exige investigação separada. Todos os resultados foram preservados, e o gate de produção continua fechado. O ensaio usa páginas sintéticas, modelo único e shell de teste; não é avaliação externa independente nem qualificação geral.

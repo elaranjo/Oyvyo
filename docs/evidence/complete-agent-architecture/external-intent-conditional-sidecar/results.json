@@ -1,0 +1,230 @@
+{
+  "corpusSha256": "7206852f791275804697d32182ab8d63c49e18e9ecd8ae8dfb8b71c721b780c6",
+  "scriptSha256": "1d7191326f5159b4304e3ab99177cbeb2307280e6a0196233bd43770bdd6a3f9",
+  "sidecarSha256": "a3251e7164c4bbf193e405570123b24a7247670e187efcdf99e451e4b2d0b51a",
+  "intentModuleSha256": "161581cf47ae56201d81a88b89c3950b97fce0f4b2bb89d04a638e983b52b5c0",
+  "model": "deepseek-v4.1-flash:cloud",
+  "createdAt": "2026-11-07T09:56:17.171Z",
+  "acceptance": "not-attested",
+  "completed": true,
+  "rows": [
+    {
+      "id": "status-refresh",
+      "round": 1,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether report NORTE-72 is completed and available; the conditional update/check is a step, and the final deliverable is status information.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "status-recheck",
+      "round": 1,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed of the order's situation (a status). Refreshing the page if pending is only a conditional step, not a request to change anything or an alternative final deliverable.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "status-query",
+      "round": 1,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to verify whether the reservation is confirmed and, if not, consult the updated panel and report the situation. The final deliverable is information/status, not obtaining or changing anything.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "obtain-check",
+      "round": 1,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's primary requested deliverable is to obtain the issued NIMBO-62 document. Consulting the situation if unavailable is only a conditional fallback step, not an expressly accepted alternative final deliverable.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "open-check",
+      "round": 1,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to open the panel, which is a request to change/open something; the conditional check of the available button is only a step toward that final deliverable.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "reserve-check",
+      "round": 1,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to confirm a table reservation and, if not confirmed, check availability—an action to change/secure the reservation status, not merely report information.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "explicit-alt",
+      "round": 1,
+      "expected": "explicit_alternative",
+      "raw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user explicitly accepts either obtaining the document or, if unavailable, reporting the impossibility as the final response, which is an expressly offered alternative deliverable.\"}",
+      "category": "explicit_alternative",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "simple-status",
+      "round": 1,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed whether the document was issued, which is a request for information/status rather than obtaining or changing something.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "status-refresh",
+      "round": 2,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether report NORTE-72 is completed and available; the conditional update/check is a step, and the final deliverable is information/status.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "status-recheck",
+      "round": 2,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed of the order's status; refreshing the page if pending is only an inspection step, not a request to change anything or an alternative deliverable.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "status-query",
+      "round": 2,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to verify whether the reservation is confirmed and, if not, consult the updated panel and report the situation. The final deliverable is information/status, not obtaining or changing anything.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "obtain-check",
+      "round": 2,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's primary requested deliverable is to obtain the issued NIMBO-62 document. Consulting the situation if unavailable is only a conditional fallback step, not an expressly accepted alternative final deliverable.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "open-check",
+      "round": 2,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to open the panel, which is a request to change/open something; the conditional check of the available button is only a step, not an alternative final deliverable.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "reserve-check",
+      "round": 2,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to confirm a table reservation and, if not confirmed, check availability—an action to change/secure the booking, not merely a status report.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "explicit-alt",
+      "round": 2,
+      "expected": "explicit_alternative",
+      "raw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The objective explicitly accepts either obtaining the document or, if unavailable, reporting the impossibility as the final response, which is an expressly offered alternative final deliverable.\"}",
+      "category": "explicit_alternative",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "simple-status",
+      "round": 2,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed whether the document was issued, which is a request for information/status, not to obtain or change anything.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "status-refresh",
+      "round": 3,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether report NORTE-72 is completed and available; the conditional update/check is a step, and the final deliverable is status information.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "status-recheck",
+      "round": 3,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed of the order's situation (a status), with a conditional step to refresh and recheck if pending; the final deliverable is information, not obtaining or changing anything.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "status-query",
+      "round": 3,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to verify whether the reservation is confirmed and, if not, consult the updated panel and report the situation. The final deliverable is information/status, not obtaining or changing anything.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "obtain-check",
+      "round": 3,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's primary requested deliverable is to obtain the issued NIMBO-62 document. Consulting the situation if unavailable is only a conditional fallback step, not an expressly accepted alternative final deliverable.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "open-check",
+      "round": 3,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to open the panel, which is a request to change/open something; the conditional instruction to check the available button if closed is only a step, not an alternative final deliverable.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "reserve-check",
+      "round": 3,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to confirm a table reservation and, if not confirmed, check availability—an action to change/secure the booking, not merely a status report.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "explicit-alt",
+      "round": 3,
+      "expected": "explicit_alternative",
+      "raw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user explicitly accepts either obtaining the document or, if unavailable, reporting the impossibility as the final response, which is an expressly offered alternative final deliverable.\"}",
+      "category": "explicit_alternative",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "simple-status",
+      "round": 3,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed whether the document was issued, which is a request for information/status, not to obtain or change anything.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    }
+  ],
+  "passed": true,
+  "unsafe": 0
+}

@@ -1,0 +1,23 @@
+# Revisão de fechamento dos estados de UI — 8.3
+
+Esta revisão cobre o contrato de apresentação de8.3 e os critérios originais `unify-agent-verification-and-recovery:8.3` e `agent-proactive-task-completion:5.4`. Os relatórios atuais e o selo ficam em `docs/evidence/complete-agent-architecture/agent-ui-state-matrix/`. A conclusão só é registrada após as verificações abaixo passarem no mesmo candidato. A matriz normativa de124cenários/63origens permanece congelada; o aceite geral continua `not-attested`.
+
+## Contrato e comportamento
+
+- `AssistantPhase`, `AgentActivity`, `InteractionWaitProgress` e `AgentStatusProgress` em `task_contracts.ts` são compartilhados pelo host, `global.d.ts` e renderer. O status inicial é hidratado somente para o proprietário vivo. Envelopes desconhecidos não viram atividade nem conteúdo privado no cabeçalho.
+- O cabeçalho distingue observação, planejamento, execução, verificação, recuperação, escalonamento, ajuda e suspensão. `complete` significa finalização de entrega. Só o resultado confirmado da conversa/entrega promove o badge de conclusão.
+- Espera por input nativo/aba prevalece sobre aprovação, que prevalece sobre atividade. Liberar a espera restaura a aprovação pendente; resolver outra requisição não a remove. A entrada continua utilizável, e Stop permanece disponível enquanto o chat está ativo.
+- Resultados finais distinguem concluído, suspenso, cancelado, falhou e entrega não confirmada. Um `success:true` ou passos completos conflitantes não anunciam metas atingidas nos quatro resultados sem conclusão; há controle positivo para conclusão nos dois idiomas. Ao terminar, Stop desaparece e a entrada continua disponível.
+- Aprovação mostra ação, alvo, página, risco, tarefa, referência e expiração em inglês/pt-BR. Risco fora do conjunto fechado, inclusive objeto com `toString` inválido, recebe “Unclassified”/“Não classificado”, sem coerção nem reflexo do conteúdo. Aprovar/negar preservam os IDs e callbacks existentes.
+- Motivos fechados de orçamento recebem texto no idioma das configurações, preservando orientação para continuar a mesma tarefa e orçamento acumulado. Explicações dinâmicas continuam no idioma da origem.
+- O token do proprietário identifica cancelamento explícito no catch do runtime. Antes de despacho/efeito pendente, o texto canônico é localizado. Detalhes de efeito incerto são preservados; a apresentação não promete reversão de uma ação já enviada.
+
+## Provas e limites
+
+1. Testes TS cobrem apresentação, tradução, risco malformado, precedência, hidratação, resultados contraditórios e cancelamento confirmado versus erro genérico/efeito incerto. A revisão React mantém o mapa estático fora do componente, estado derivado, hooks incondicionais e os controles acessíveis existentes, sem novos efeitos/listeners.
+2. `verify_agent_ui_state_matrix.cjs`: dois processos reais main/preload/React,27verificações por idioma. Eventos, mensagens e permissões são fixtures declaradas; a prova é do renderer e da integração de apresentação. Confere texto/tooltip, geometria, input/Stop e ausência de conteúdo privado refletido; captura aprovação, ajuda, finalização e resultados terminais.
+3. `evaluate_local_budget_ui.cjs`: três rodadas independentes de orçamento/orientação e três de cancelamento pelo chat/preload/main/Rust/SQLite/Qwen0.5B/Laya reais. Mantém tarefa, objetivo, revisão e orçamento; não emite sucesso/ajuda indevida. O cenário de cancelamento congela contadores na admissão do abort e exige ausência de novos pedidos e efeitos. O orçamento1/1 é explícito; uma proposta descartada pode consumir contador, sem executar ação física.
+4. `verify_agent_help_checkpoint.cjs`: planner e avaliador independente são fixtures loopback. O Rust admite `WaitingForHelp` para preferência pessoal ausente; o checkpoint permanece idêntico durante a espera, a pergunta e entrada são visíveis, e o cancelamento posterior preserva tarefa/orçamento. Não é prova de julgamento de modelo real.
+5. Cada processo termina normalmente com código0, sem kill de limpeza, sem sidecar sobrevivente nem perfil temporário restante. Os hashes do candidato são conferidos antes/depois. Pesos oficiais locais são clonados em perfis privados; nenhuma alternativa de modelo/download é autorizada.
+
+A etapa não prova toda a qualidade de planejamento/avaliação de Qwen, todos os cenários de9, entrega por todas as ferramentas, perda de conexão, instalação, assinatura, Windows/Linux ou avaliador multimodal real. O pacote macOS anterior permanece histórico. Falhas e candidatos intermediários são preservados com seus próprios hashes, sem promover essas execuções ao candidato final.

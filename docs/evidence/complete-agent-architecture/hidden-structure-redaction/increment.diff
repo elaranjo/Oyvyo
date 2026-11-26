@@ -1,0 +1,80 @@
+--- before/src/core/browser_task_runtime.ts
++++ src/core/browser_task_runtime.ts
+@@ -28,7 +28,7 @@
+ import { selectPageContent, type PageContentEvidence, type DocumentReadStats } from './agent_page_content';
+ import { parseNextRequirement, type TaskNextRequirement } from './goal_reconciliation';
+ import { parseAgentKey } from '../security/agent_key';
+-import { agentPageSourceAllowed,agentClipboardUrlAllowed,agentShareUrlAllowed, agentPdfSourceAllowed, sanitizeAgentEvidence, sanitizeAgentObservation, interactionContextMatches, type AgentObservationPrivacy } from '../security/agent_context_privacy';
++import { agentPageSourceAllowed,agentClipboardUrlAllowed,agentShareUrlAllowed, agentPdfSourceAllowed, rawExportInspectionFields, sanitizeAgentEvidence, sanitizeAgentObservation, interactionContextMatches, type AgentObservationPrivacy } from '../security/agent_context_privacy';
+ import { permissionDestination, hasRedactedActionDestination } from '../security/agent_action_destination';
+ import { contextualExcerpt } from './context_excerpt';
+ import { selectEvidenceFields, compactEffectPage, completionQuoteSource, AcceptedEffectHistory, nativeReadbackSummary, effectTriageRequest, completionTriageRequest, type VerificationPageEvidence } from './verification_evidence';
+@@ -140,16 +140,21 @@
+     if (JSON.stringify(before) !== JSON.stringify(after) ||
+         (structure && (structure.url !== after.url || structure.title !== after.title))) {
+       structure = null; structureReason = 'context_changed';
+-    } else if (structure) {
+-      const safeStructure = sanitizeAgentEvidence(privateInputs ? privateInputs.sanitizeObserved(structure) : structure, [...before.fields, ...after.fields]);
+-      structureRedacted = JSON.stringify(safeStructure) !== JSON.stringify(structure);
+-      structure = safeStructure;
+     }
+     page = after;
+   }
++  // Learn current hidden values before projecting any structural evidence.
++  // The standalone adapter has no task store, so preserve only its transient
++  // field inputs before sanitizeAgentObservation removes the reserved packet.
++  const structureFields = structure ? [...page.fields, ...(!privateInputs ? rawExportInspectionFields(page) : [])] : [];
+   privateInputs?.bindOrigin(page.url);
+   const sanitized = privateInputs ? privateInputs.sanitizeObservation(page) : sanitizeAgentObservation(page);
+   if (sanitized.privacy.originRedacted) throw new Error('A origem da página contém dados protegidos e não pode ser usada como uma origem substituta para autorizar ações.');
++  if (structure) {
++    const safeStructure = sanitizeAgentEvidence(privateInputs ? privateInputs.sanitizeObserved(structure) : structure, structureFields);
++    structureRedacted = JSON.stringify(safeStructure) !== JSON.stringify(structure);
++    structure = safeStructure;
++  }
+   const documentStats = sanitized.documentStats;
+   // Raw rendered text is transient in the host and redacted before selection.
+   const stats = { ...documentStats, sourceTextUnits: documentStats?.sourceTextUnits === undefined ? sanitized.text.length :
+--- before/src/tests/browser_task_runtime.test.ts
++++ src/tests/browser_task_runtime.test.ts
+@@ -3658,6 +3658,40 @@
+     expect((deps.browserManager as any).captureScreenshot).not.toHaveBeenCalled();
+   });
+ 
++  it.each(['metadata', 'quoted-json'].flatMap(source => ['regions', 'blocks', 'controls', 'accessibility'].map(group => ({ source, group }))))('redacts a hidden $source value echoed only in $group evidence before sidecar admission', async ({ source, group }) => {
++    const { sidecar, deps, execute, setPage } = setup([{ ...finish, value: 'Cobalto threshold: 37.' }]);
++    sidecar.status.capabilities.push('agent.page-structure.v1');
++    const secret = 'SYNTHETIC_HIDDEN_AX_583741';
++    setPage('Cobalto threshold: 37. Hospedagens Passagens');
++    const manager = deps.browserManager as any, read = manager.evaluateAgent;
++    let reads = 0;
++    manager.evaluateAgent = async (expression: string) => {
++      const page = await read(expression);
++      if (expression !== TASK_OBSERVATION || ++reads === 1) return page;
++      const markup = source === 'metadata' ? '<html>Public</html>' : `<html><script>{"api_key":"${secret}"}</script></html>`;
++      return { ...page, rawExportInspection: { ...page.rawExportInspection, markup, sourceUtf16Units: markup.length,
++        metadata: source === 'metadata' ? [{ name: 'csrf-token', value: secret, type: 'meta', visible: false }] : [] } };
++    };
++    deps.pageUnderstanding = { captureForAgent: vi.fn(async () => {
++      const snapshot = structureSnapshot();
++      if (group === 'regions') snapshot.regions[0].label = secret;
++      if (group === 'blocks') snapshot.contentBlocks[0].text = secret;
++      if (group === 'controls') snapshot.interactiveElements[0].label = secret;
++      if (group === 'accessibility') (snapshot.accessibilityTree as any[])[0].name.value = secret;
++      return snapshot;
++    }) } as any;
++    const result = await runBrowserTask({ browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, instruction: 'Read Cobalto threshold', reasoning: testReasoning, sidecar, deps });
++    expect(result.success, result.reply).toBe(true);
++    const observations = (sidecar.observeTask as any).mock.calls.map((call: any[]) => call[1]);
++    expect(observations.length).toBeGreaterThan(0);
++    expect(observations[0].content.structure.status).toBe('available');
++    expect(observations[0].content.structure.limitations).toContain('protected_data_redacted');
++    expect(observations[0].protectedData).toBe(true);
++    expect(JSON.stringify([observations, result, (deps.log as any).mock.calls, (sidecar.planWithProvider as any).mock.calls])).not.toContain(secret);
++    expect(JSON.stringify(observations)).not.toContain('rawExportInspection');
++    expect(execute).not.toHaveBeenCalled();
++  });
++
+   it.each(['available', 'context-changed', 'attribute-changed', 'private-echo', 'capture-failed'])('uses isolated read-only structure in the actual task adapter: %s', async mode => {
+     const { sidecar, deps, execute, setPage } = setup([{ ...finish, value: 'Cobalto threshold: 37.' }]);
+     sidecar.status.capabilities.push('agent.page-structure.v1');

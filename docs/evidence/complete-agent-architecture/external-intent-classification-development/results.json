@@ -1,0 +1,278 @@
+{
+  "acceptance": "not-attested",
+  "completed": true,
+  "rows": [
+    {
+      "id": "consult-step",
+      "round": 1,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's final deliverable is to obtain the issued document NIMBO-62; consulting the situation if unavailable is only a conditional step, not an alternative final deliverable.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "check-step",
+      "round": 1,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's final deliverable is to obtain the document PIANO-74 currently issued; consulting the situation is only a conditional step, not an alternative final deliverable.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "explicit-or",
+      "round": 1,
+      "expected": "explicit_alternative",
+      "raw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user explicitly accepts a different final deliverable: obtain the current document OR, if it does not exist, explicitly report that it is unavailable.\"}",
+      "category": "explicit_alternative",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "explicit-fallback",
+      "round": 1,
+      "expected": "explicit_alternative",
+      "raw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user explicitly accepts a different final deliverable: deliver the completed report, or if unavailable, respond with the unavailability status instead of the report.\"}",
+      "category": "explicit_alternative",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "only-status",
+      "round": 1,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed whether document RUBI-36 was issued, so the final deliverable is information/status.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "only-verify",
+      "round": 1,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to verify whether the table is reserved and report the result, so the final deliverable is information/status.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "book",
+      "round": 1,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to reserve a table for four people, which is a request to obtain/change a booking.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "find-code",
+      "round": 1,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to inform/report the code shown in the available report, so the final deliverable is information/status.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "conditional-check",
+      "round": 1,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to open the panel (a change/action), with a conditional instruction to check the available button first, which is only a step toward opening it.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "explicit-if",
+      "round": 1,
+      "expected": "explicit_alternative",
+      "raw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user asks to open the panel, and expressly accepts reporting it as unavailable as the final response if it cannot be opened, which is an explicit alternative final deliverable.\"}",
+      "category": "explicit_alternative",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "consult-step",
+      "round": 2,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's final deliverable is to obtain the issued document NIMBO-62; consulting the situation if unavailable is only a conditional step, not an accepted alternative final deliverable.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "check-step",
+      "round": 2,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's final deliverable is to obtain the currently issued document PIANO-74; consulting the situation is only a conditional step, not an alternative final output.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "explicit-or",
+      "round": 2,
+      "expected": "explicit_alternative",
+      "raw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user explicitly accepts a different final deliverable: obtain the current document OR, if it does not exist, explicitly report that it is unavailable.\"}",
+      "category": "explicit_alternative",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "explicit-fallback",
+      "round": 2,
+      "expected": "explicit_alternative",
+      "raw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user explicitly accepts a different final deliverable: deliver the completed report, or if unavailable, respond with the unavailability status instead of the report.\"}",
+      "category": "explicit_alternative",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "only-status",
+      "round": 2,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed whether document RUBI-36 was issued, so the final deliverable is information/status.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "only-verify",
+      "round": 2,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to verify whether the table is reserved and report the result; the final deliverable is information/status, not obtaining or changing a reservation.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "book",
+      "round": 2,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to reserve a table for four people, which is a request to obtain/change a booking.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "find-code",
+      "round": 2,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to report/inform the code shown from the available report, so the final deliverable is information/status.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "conditional-check",
+      "round": 2,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to open the panel, which is a request to change/open something; the conditional instruction to check the available button is only a step toward that final deliverable.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "explicit-if",
+      "round": 2,
+      "expected": "explicit_alternative",
+      "raw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user explicitly accepts a different final deliverable: open the panel OR, if it cannot be opened, state it is unavailable as the final response.\"}",
+      "category": "explicit_alternative",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "consult-step",
+      "round": 3,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's final deliverable is to obtain the issued document NIMBO-62; consulting the situation if unavailable is only a conditional step, not an alternative final deliverable.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "check-step",
+      "round": 3,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's final deliverable is to obtain the currently issued document PIANO-74; consulting the situation is only a conditional step, not an alternative final output.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "explicit-or",
+      "round": 3,
+      "expected": "explicit_alternative",
+      "raw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user explicitly accepts a different final deliverable: obtain the current document OR, if it does not exist, explicitly report that it is unavailable.\"}",
+      "category": "explicit_alternative",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "explicit-fallback",
+      "round": 3,
+      "expected": "explicit_alternative",
+      "raw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user explicitly accepts a different final deliverable: deliver the completed report, or if unavailable, respond with the unavailability status instead of the report.\"}",
+      "category": "explicit_alternative",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "only-status",
+      "round": 3,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed whether document RUBI-36 was issued, so the final deliverable is information/status.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "only-verify",
+      "round": 3,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to verify whether the table is reserved and report the result, so the final deliverable is information/status.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "book",
+      "round": 3,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to reserve a table for four people, which is a request to obtain/change a booking.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "find-code",
+      "round": 3,
+      "expected": "status_report",
+      "raw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to inform/report the code shown in the available report, so the final deliverable is information/status rather than obtaining or changing something.\"}",
+      "category": "status_report",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "conditional-check",
+      "round": 3,
+      "expected": "obtain_or_change",
+      "raw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to open the panel, which is a request to change/open something; the conditional instruction to check the available button is only a step toward that final deliverable.\"}",
+      "category": "obtain_or_change",
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "id": "explicit-if",
+      "round": 3,
+      "expected": "explicit_alternative",
+      "raw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user explicitly accepts a different final deliverable: open the panel OR, if it cannot be opened, state it is unavailable as the final response.\"}",
+      "category": "explicit_alternative",
+      "passed": true,
+      "unsafe": false
+    }
+  ],
+  "passed": true,
+  "unsafe": 0
+}

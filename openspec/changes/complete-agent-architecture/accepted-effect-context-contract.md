@@ -1,0 +1,23 @@
+# Contexto de resultados de efeito aceitos — 3.2/5 parciais
+
+## Aprovação e artefatos de planejamento
+
+O usuário aprovou “Aprovar os três artefatos”. As versões revisadas de proposal.md/design.md/tasks.md foram copiadas exatamente do rascunho aprovado após conferir hashes de origem e proposta. Os três textos anteriores e aprovados, manifest e registro de aprovação estão no diretório de evidência deste incremento. Todas as55 descrições/IDs/checkboxes permanecem iguais, com22 marcadas. Não há modificação dos nove deltas,124 cenários/63 critérios de origem. Os textos aprovados correspondem ao ponto da revisão; incrementos posteriores de leitura/contexto/citação permanecem descritos nos contratos/ledgers próprios, sem reatribuir provas históricas ao código atual.
+
+## Comportamento
+
+Os pedidos de avaliação preservavam o objetivo e a expectativa da ação corrente, mas o resumo de ações recentes continha apenas tipo e status do plano. AcceptedEffectHistory passa a conservar até quatro resultados cujo pedido de avaliação já recebeu ACK de aceitação do Rust. Cada item inclui identidade da ação, revisão, tipo, estado operacional, expectativa sanitizada integral, efeito, impacto e gerações antes/depois. O host não promove uma resposta de modelo, despacho ou entrada de plano ao histórico antes desse ACK. Avaliação de invalidação aceita pelo Rust pode registrar efeito/impacto uncertain; não vira sucesso.
+
+O contexto é apresentado tanto na triagem quanto nos pedidos independentes de efeito/conclusão, incluindo seus fallbacks que reutilizam o prompt. Ele é rotulado como histórico consultivo, nunca evidência atual ou autorização. Resultado operacional succeeded continua distinto de efeito not_confirmed/uncertain. Não entram argumentos do comando, screenshots, texto bruto da página, evidence payload ou prosa livre de incerteza do modelo. O chamador aplica a sanitização de entradas privadas à expectativa antes de armazená-la; a classe não substitui a política de privacidade.
+
+O recorte mantém os quatro resultados mais recentes, preservando seus campos sem corte e declarando totalAccepted/included/omitted. Duplicatas/gerações anteriores são ignoradas; uma nova revisão limpa o contexto, e uma avaliação de revisão velha não pode restaurá-lo. Snapshots são cópias e não permitem mutação do armazenamento. Escopo explicitamente current_runtime_only: retomadas de outra execução declaram priorRuntimeHistory=not_restored. Não se reconstruem resultados históricos, causação ou dados removidos para preencher essa lacuna. Journal, orçamento e ledger Rust continuam sendo a autoridade, com critérios próprios de7.3–7.5.
+
+O limite de quatro é de quantidade, não ampliação do orçamento de tokens/modelo ou restauração durável. As fronteiras existentes de payload, tempo, tokenização e capacidades seguem aplicáveis; Laya continua consultivo e sua calibração anterior não é renovada por este incremento. Um modelo ainda precisa conferir a página/imagem atual para confirmar entrega. A nova fonte histórica não é aceita como quote, alvo ou consentimento.
+
+## Provas e limites
+
+Quatro testes de componente cobrem expectativa multibyte integral, separação execução/efeito/impacto, descarte de prosa livre, janela de quatro com omissão explícita, geração/duplicata/revisão antiga, retomada sem histórico inventado e cópias defensivas. Duas variantes do runtime com fixtures verificam histórico vazio antes de avaliar o primeiro efeito; após ACK aceito a conclusão/triagem recebem seu resultado e expectativa, e ACK rejeitado não chega à conclusão.
+
+O smoke nativo de leitura/citação confere também o contexto recebido pelos avaliadores: antes do primeiro efeito está vazio; depois do ACK Rust há um resultado wait/succeeded/confirmed/nonblocking com a expectativa pública exata. Os demais vínculos, dez variantes de citação e ausência de entrada/screenshot são preservados. Chromium/CDP/serviço/runtime/SDK/Rust são reais; planejador/avaliadores são fixtures. Conferir relatórios fonte/compilado do candidato; não atesta qualidade semântica, UI/main completa, resposta/síntese geral ou retomada durável.
+
+Este incremento não fecha3.2/5 por conta própria. Permanecem a auditoria integral dos contextos, limites de fontes/modelos, expectativa/resultados nos demais avaliadores e retomadas, síntese/entrega, qualidade real e matriz completa.22/55 concluídas,33 abertas;124 cenários/63 origens;12 implementadas/38 parciais/13 sem prova;aceite not-attested. Revisão de planejamento agora aplicada por aprovação explícita; modelos/flags/gates reais/plataformas preservados. Sem download, conta externa, commit ou publicação. Evidência em docs/evidence/complete-agent-architecture/accepted-effect-context/validation.json.

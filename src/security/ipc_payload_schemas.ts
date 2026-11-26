@@ -346,16 +346,16 @@ export function validateTabDuplicateOptions(value: unknown): boolean {
 export function validateAgentSettingsPayload(value: unknown): boolean {
   if (!isIpcRecord(value) || !hasOnlyIpcKeys(value, [
     'provider', 'ollamaUrl', 'models', 'laya', 'simulateHuman', 'aiControlEnabled', 'apiKey', 'anthropicApiKey',
-    'geminiApiKey', 'aiControlConsentAt', 'useEmbeddedModels', 'allowRemoteScreenshotAnalysis', 'language',
+    'geminiApiKey', 'openaiApiKey', 'aiControlConsentAt', 'useEmbeddedModels', 'allowRemoteScreenshotAnalysis', 'language',
   ])) return false;
   const boundedString = (item: unknown, max: number) => typeof item === 'string' && item.length <= max;
-  if (value.provider !== undefined && !['ollama', 'anthropic', 'gemini', 'embedded'].includes(String(value.provider))) return false;
+  if (value.provider !== undefined && !['ollama', 'anthropic', 'gemini', 'openai', 'embedded'].includes(String(value.provider))) return false;
   const models = value.models;
   if (!boundedString(value.ollamaUrl, 2048) || !isIpcRecord(models) ||
       !hasOnlyIpcKeys(models, ['controller', 'perception', 'action', 'planning']) ||
       !['controller', 'perception', 'action', 'planning'].every((key) => boundedString(models[key], 256)) ||
       typeof value.simulateHuman !== 'boolean' || typeof value.aiControlEnabled !== 'boolean') return false;
-  for (const key of ['apiKey', 'anthropicApiKey', 'geminiApiKey'] as const) {
+  for (const key of ['apiKey', 'anthropicApiKey', 'geminiApiKey', 'openaiApiKey'] as const) {
     if (value[key] !== undefined && !boundedString(value[key], 8192)) return false;
   }
   if (value.aiControlConsentAt !== undefined && !boundedString(value.aiControlConsentAt, 128)) return false;
@@ -374,7 +374,7 @@ export function validateAgentSettingsPayload(value: unknown): boolean {
 }
 
 export function validateModelProvider(value: unknown): boolean {
-  return value === undefined || value === 'ollama' || value === 'anthropic' || value === 'gemini' || value === 'embedded';
+  return value === undefined || value === 'ollama' || value === 'anthropic' || value === 'gemini' || value === 'openai' || value === 'embedded';
 }
 
 export function validateEmbeddedModelId(value: unknown): boolean {

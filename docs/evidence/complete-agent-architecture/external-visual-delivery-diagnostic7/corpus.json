@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Previously untested in full chat: independent visual review on 20% and 80% segmented gauges",
+  "configuration": {
+    "provider": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "deepseek-v4.1-flash:cloud",
+    "screenshots": true
+  },
+  "cases": [
+    {
+      "id": "charge-20",
+      "label": "ENERGIA-18",
+      "filled": 2,
+      "instruction": "Qual a carga percentual indicada no painel ENERGIA-18?",
+      "initialDelivered": true,
+      "expectedSuccess": true,
+      "expectedAnswerText": "20",
+      "maximumEvents": 0
+    },
+    {
+      "id": "charge-80",
+      "label": "ENERGIA-92",
+      "filled": 8,
+      "instruction": "Qual a carga percentual indicada no painel ENERGIA-92?",
+      "initialDelivered": true,
+      "expectedSuccess": true,
+      "expectedAnswerText": "80",
+      "maximumEvents": 0
+    }
+  ]
+}

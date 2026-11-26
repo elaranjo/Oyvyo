@@ -43,6 +43,72 @@ pub struct ExperienceOutcome {
     pub source: String,
 }
 
+// Experiences are transferable hints, not operational checkpoints. Validate the
+// same minimized representation before writing and before returning legacy rows.
+fn experience_origin(value: &str) -> String {
+    url::Url::parse(value)
+        .ok()
+        .filter(|url| matches!(url.scheme(), "http" | "https") && url.host_str().is_some())
+        .map(|url| url.origin().ascii_serialization())
+        .unwrap_or_default()
+}
+
+fn sanitized_experience(experience: &VerifiedExperience) -> Option<VerifiedExperience> {
+    if !matches!(experience.source.as_str(), "agent" | "user_assisted")
+        || experience.evidence_sha256.len() != 64
+        || !experience
+            .evidence_sha256
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit())
+    {
+        return None;
+    }
+    let action_outcomes = experience
+        .action_outcomes
+        .iter()
+        .filter(|outcome| {
+            matches!(
+                outcome.action_type.as_str(),
+                "click"
+                    | "type"
+                    | "select"
+                    | "key"
+                    | "scroll"
+                    | "navigate"
+                    | "back"
+                    | "wait"
+                    | "visual_ground"
+                    | "finish"
+                    | "human_intervention"
+                    | "unknown"
+            ) && matches!(
+                outcome.effect.as_str(),
+                "changed"
+                    | "unchanged"
+                    | "failed"
+                    | "oscillated"
+                    | "confirmed"
+                    | "not_confirmed"
+                    | "uncertain"
+            ) && matches!(outcome.source.as_str(), "agent" | "human" | "unknown")
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+    if !action_outcomes.iter().any(|outcome| {
+        outcome.action_type == "finish"
+            && outcome.effect == "confirmed"
+            && outcome.source == "agent"
+    }) {
+        return None;
+    }
+    Some(VerifiedExperience {
+        action_outcomes,
+        domain_hint: experience_origin(&experience.domain_hint),
+        evidence_sha256: experience.evidence_sha256.clone(),
+        source: experience.source.clone(),
+    })
+}
+
 fn recovery_behavior(outcomes: &[ExperienceOutcome]) -> Vec<(String, String)> {
     let relevant = outcomes
         .iter()
@@ -171,6 +237,13 @@ impl SessionMemoryL2 {
                 [],
             )?;
         }
+        // Shared with SessionStorage. INSERT/UPDATE guards execute in the same
+        // SQLite statement as the write, including already-open L2 handles.
+        self.conn.execute_batch("CREATE TABLE IF NOT EXISTS retired_agent_profiles (profile_id TEXT PRIMARY KEY NOT NULL);
+            CREATE TRIGGER IF NOT EXISTS session_checkpoints_retired_insert BEFORE INSERT ON session_checkpoints WHEN EXISTS(SELECT 1 FROM retired_agent_profiles WHERE profile_id=NEW.profile_id) BEGIN SELECT RAISE(ABORT, 'profile retired'); END;
+            CREATE TRIGGER IF NOT EXISTS session_checkpoints_retired_update BEFORE UPDATE ON session_checkpoints WHEN EXISTS(SELECT 1 FROM retired_agent_profiles WHERE profile_id=NEW.profile_id) BEGIN SELECT RAISE(ABORT, 'profile retired'); END;
+            CREATE TRIGGER IF NOT EXISTS verified_agent_experiences_retired_insert BEFORE INSERT ON verified_agent_experiences WHEN EXISTS(SELECT 1 FROM retired_agent_profiles WHERE profile_id=NEW.profile_id) BEGIN SELECT RAISE(ABORT, 'profile retired'); END;
+            CREATE TRIGGER IF NOT EXISTS verified_agent_experiences_retired_update BEFORE UPDATE ON verified_agent_experiences WHEN EXISTS(SELECT 1 FROM retired_agent_profiles WHERE profile_id=NEW.profile_id) BEGIN SELECT RAISE(ABORT, 'profile retired'); END;")?;
         self.conn.busy_timeout(std::time::Duration::from_secs(3))?;
         Ok(())
     }
@@ -196,7 +269,7 @@ impl SessionMemoryL2 {
         session_id: &str,
     ) -> SqlResult<Vec<(String, String, String)>> {
         let mut stmt = self.conn.prepare(
-            "SELECT url, title, summary FROM session_checkpoints WHERE profile_id = ?1 AND session_id = ?2 ORDER BY id DESC",
+            "SELECT url, title, summary FROM session_checkpoints WHERE profile_id = ?1 AND session_id = ?2 AND NOT EXISTS(SELECT 1 FROM retired_agent_profiles WHERE profile_id=?1) ORDER BY id DESC",
         )?;
         let rows = stmt.query_map(params![profile_id, session_id], |row| {
             Ok((row.get(0)?, row.get(1)?, row.get(2)?))
@@ -215,6 +288,27 @@ impl SessionMemoryL2 {
         objective_tokens: &[String],
         experience: &VerifiedExperience,
     ) -> SqlResult<i64> {
+        self.save_experience(profile_id, objective_tokens, experience, false)
+    }
+
+    /// Receipt-bound learning can be retried after delivery ACK loss. A single
+    /// SQLite statement serializes the existence check with the insertion.
+    pub fn save_verified_experience_once(
+        &self,
+        profile_id: &str,
+        objective_tokens: &[String],
+        experience: &VerifiedExperience,
+    ) -> SqlResult<i64> {
+        self.save_experience(profile_id, objective_tokens, experience, true)
+    }
+
+    fn save_experience(
+        &self,
+        profile_id: &str,
+        objective_tokens: &[String],
+        experience: &VerifiedExperience,
+        once: bool,
+    ) -> SqlResult<i64> {
         let tokens = objective_tokens
             .iter()
             .filter(|token| token.len() == 64 && token.bytes().all(|b| b.is_ascii_hexdigit()))
@@ -231,62 +325,36 @@ impl SessionMemoryL2 {
         {
             return Ok(0);
         }
-        let outcomes = experience
-            .action_outcomes
-            .iter()
-            .filter(|outcome| {
-                matches!(
-                    outcome.action_type.as_str(),
-                    "click"
-                        | "type"
-                        | "select"
-                        | "key"
-                        | "scroll"
-                        | "navigate"
-                        | "back"
-                        | "wait"
-                        | "visual_ground"
-                        | "finish"
-                        | "human_intervention"
-                        | "unknown"
-                ) && matches!(
-                    outcome.effect.as_str(),
-                    "changed"
-                        | "unchanged"
-                        | "failed"
-                        | "oscillated"
-                        | "confirmed"
-                        | "not_confirmed"
-                        | "uncertain"
-                ) && matches!(outcome.source.as_str(), "agent" | "human" | "unknown")
-            })
-            .cloned()
-            .collect::<Vec<_>>();
-        let has_verified_completion = outcomes.iter().any(|outcome| {
-            outcome.action_type == "finish"
-                && outcome.effect == "confirmed"
-                && outcome.source == "agent"
-        });
-        if outcomes.is_empty() || !has_verified_completion {
+        let Some(experience) = sanitized_experience(experience) else {
             return Ok(0);
-        }
+        };
+        let outcomes = &experience.action_outcomes;
         let tokens_json = serde_json::to_string(&tokens.into_iter().collect::<Vec<_>>())
             .unwrap_or_else(|_| "[]".into());
         let outcomes_json = serde_json::to_string(&outcomes).unwrap_or_else(|_| "[]".into());
         self.conn.execute(
             "INSERT INTO verified_agent_experiences
              (profile_id, objective_tokens, domain_hint, action_outcomes, evidence_sha256, source, confirmed)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1)",
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6, 1
+             WHERE ?7 = 0 OR NOT EXISTS (
+                 SELECT 1 FROM verified_agent_experiences
+                 WHERE profile_id = ?1 AND evidence_sha256 = ?5 AND confirmed = 1
+             )",
             params![
                 profile_id,
                 tokens_json,
-                experience.domain_hint.chars().take(255).collect::<String>(),
+                experience.domain_hint,
                 outcomes_json,
                 experience.evidence_sha256,
                 experience.source,
+                once,
             ],
         )?;
-        Ok(self.conn.last_insert_rowid())
+        Ok(if self.conn.changes() == 0 {
+            0
+        } else {
+            self.conn.last_insert_rowid()
+        })
     }
 
     /// Returns only confirmed experiences. Objective overlap drives ranking;
@@ -307,7 +375,7 @@ impl SessionMemoryL2 {
         let mut stmt = self.conn.prepare(
             "SELECT objective_tokens, domain_hint, action_outcomes, evidence_sha256, source
              FROM verified_agent_experiences
-             WHERE profile_id = ?1 AND confirmed = 1
+             WHERE profile_id = ?1 AND confirmed = 1 AND NOT EXISTS(SELECT 1 FROM retired_agent_profiles WHERE profile_id=?1)
              ORDER BY id DESC LIMIT 256",
         )?;
         let rows = stmt.query_map([profile_id], |row| {
@@ -330,49 +398,28 @@ impl SessionMemoryL2 {
             if overlap == 0 {
                 continue;
             }
-            let mut action_outcomes =
-                serde_json::from_str::<Vec<ExperienceOutcome>>(&outcomes_json).unwrap_or_default();
-            action_outcomes.retain(|outcome| {
-                matches!(
-                    outcome.action_type.as_str(),
-                    "click"
-                        | "type"
-                        | "select"
-                        | "key"
-                        | "scroll"
-                        | "navigate"
-                        | "back"
-                        | "wait"
-                        | "visual_ground"
-                        | "finish"
-                        | "human_intervention"
-                        | "unknown"
-                ) && matches!(
-                    outcome.effect.as_str(),
-                    "changed"
-                        | "unchanged"
-                        | "failed"
-                        | "oscillated"
-                        | "confirmed"
-                        | "not_confirmed"
-                        | "uncertain"
-                ) && matches!(outcome.source.as_str(), "agent" | "human" | "unknown")
-            });
+            let Ok(action_outcomes) =
+                serde_json::from_str::<Vec<ExperienceOutcome>>(&outcomes_json)
+            else {
+                continue;
+            };
+            let Some(experience) = sanitized_experience(&VerifiedExperience {
+                action_outcomes,
+                domain_hint: domain,
+                evidence_sha256,
+                source,
+            }) else {
+                continue;
+            };
+            let action_outcomes = &experience.action_outcomes;
             let behavior_score =
-                ordered_behavior_similarity(&query_behavior, &recovery_behavior(&action_outcomes));
-            let domain_match = !domain_hint.is_empty() && domain == domain_hint;
+                ordered_behavior_similarity(&query_behavior, &recovery_behavior(action_outcomes));
+            let query_origin = experience_origin(domain_hint);
+            let domain_match = !query_origin.is_empty() && experience.domain_hint == query_origin;
             let score = (overlap as f32 / query.len() as f32)
                 + behavior_score * 0.4
                 + if domain_match { 0.05 } else { 0.0 };
-            ranked.push((
-                score,
-                VerifiedExperience {
-                    action_outcomes,
-                    domain_hint: domain,
-                    evidence_sha256,
-                    source,
-                },
-            ));
+            ranked.push((score, experience));
         }
         ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
         Ok(ranked
@@ -506,6 +553,64 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
         let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
+    }
+
+    #[test]
+    fn receipt_learning_is_idempotent_across_connections_and_rejects_unfinished_episode() {
+        let path = std::env::temp_dir().join(format!(
+            "oyvyo-receipt-learning-{}-{}.sqlite3",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let tokens = vec!["a".repeat(64)];
+        let mut experience = VerifiedExperience {
+            action_outcomes: vec![],
+            domain_hint: "https://example.test/private?secret=VALUE".into(),
+            evidence_sha256: "b".repeat(64),
+            source: "agent".into(),
+        };
+        let first = SessionMemoryL2::open(path.to_str().unwrap()).unwrap();
+        assert_eq!(
+            first
+                .save_verified_experience_once("profile", &tokens, &experience)
+                .unwrap(),
+            0
+        );
+        experience.action_outcomes.push(ExperienceOutcome {
+            action_type: "finish".into(),
+            effect: "confirmed".into(),
+            source: "agent".into(),
+        });
+        assert!(
+            first
+                .save_verified_experience_once("profile", &tokens, &experience)
+                .unwrap()
+                > 0
+        );
+        let second = SessionMemoryL2::open(path.to_str().unwrap()).unwrap();
+        assert_eq!(
+            second
+                .save_verified_experience_once("profile", &tokens, &experience)
+                .unwrap(),
+            0
+        );
+        assert!(
+            second
+                .save_verified_experience_once("other-profile", &tokens, &experience)
+                .unwrap()
+                > 0
+        );
+        let rows = second
+            .get_relevant_experiences("profile", &tokens, &[], "https://different.test", 10)
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].domain_hint, "https://example.test");
+        drop(first);
+        drop(second);
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]
@@ -695,6 +800,157 @@ mod tests {
             .is_empty());
     }
 
+    fn completed_experience() -> VerifiedExperience {
+        VerifiedExperience {
+            action_outcomes: vec![ExperienceOutcome {
+                action_type: "finish".into(),
+                effect: "confirmed".into(),
+                source: "agent".into(),
+            }],
+            domain_hint: "https://example.test".into(),
+            evidence_sha256: "d".repeat(64),
+            source: "agent".into(),
+        }
+    }
+
+    #[test]
+    fn persisted_experience_origin_never_stores_url_credentials_path_query_or_fragment() {
+        let path = std::env::temp_dir().join(format!(
+            "oyvyo-experience-origin-{}-{}.sqlite3",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let marker = "PRIVATE_EXPERIENCE_VALUE_123456";
+        let mut experience = completed_experience();
+        experience.domain_hint =
+            format!("https://{marker}:{marker}@EXAMPLE.test:443/{marker}?token={marker}#{marker}");
+        {
+            let memory = SessionMemoryL2::open(path.to_str().unwrap()).unwrap();
+            assert!(
+                memory
+                    .save_verified_experience("profile", &["a".repeat(64)], &experience)
+                    .unwrap()
+                    > 0
+            );
+            let stored: String = memory
+                .conn
+                .query_row(
+                    "SELECT domain_hint FROM verified_agent_experiences",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(stored, "https://example.test");
+        }
+        {
+            let reopened = SessionMemoryL2::open(path.to_str().unwrap()).unwrap();
+            let recovered = reopened
+                .get_relevant_experiences(
+                    "profile",
+                    &["a".repeat(64)],
+                    &[],
+                    "https://example.test/other",
+                    3,
+                )
+                .unwrap();
+            assert_eq!(recovered.len(), 1);
+            assert_eq!(recovered[0].domain_hint, "https://example.test");
+        }
+        assert!(!String::from_utf8_lossy(&std::fs::read(&path).unwrap()).contains(marker));
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn experience_writer_rejects_free_text_provenance_and_minimizes_non_web_domain_hints() {
+        let memory = SessionMemoryL2::in_memory().unwrap();
+        let mut experience = completed_experience();
+        experience.source = "PRIVATE_SOURCE_VALUE_123456".into();
+        assert_eq!(
+            memory
+                .save_verified_experience("profile", &["a".repeat(64)], &experience)
+                .unwrap(),
+            0
+        );
+        let count: i64 = memory
+            .conn
+            .query_row(
+                "SELECT count(*) FROM verified_agent_experiences",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(count, 0);
+        experience.source = "agent".into();
+        for hint in [
+            "file:///private/local-document",
+            "javascript:private-data",
+            "arbitrary private prose",
+        ] {
+            experience.domain_hint = hint.into();
+            assert!(
+                memory
+                    .save_verified_experience("profile", &["a".repeat(64)], &experience)
+                    .unwrap()
+                    > 0
+            );
+        }
+        let nonempty: i64 = memory
+            .conn
+            .query_row(
+                "SELECT count(*) FROM verified_agent_experiences WHERE domain_hint != ''",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(nonempty, 0);
+    }
+
+    #[test]
+    fn experience_reader_revalidates_legacy_rows_without_mutating_the_database() {
+        let memory = SessionMemoryL2::in_memory().unwrap();
+        let token = "a".repeat(64);
+        let good = completed_experience();
+        let valid_outcomes = serde_json::to_string(&good.action_outcomes).unwrap();
+        for (outcomes, hash, source) in [
+            (
+                valid_outcomes.clone(),
+                "d".repeat(64),
+                "PRIVATE_LEGACY_SOURCE",
+            ),
+            (valid_outcomes.clone(), "not-a-digest".into(), "agent"),
+            ("[]".into(), "d".repeat(64), "agent"),
+            (
+                serde_json::json!([{"action_type":"type","effect":"confirmed","source":"agent"}])
+                    .to_string(),
+                "d".repeat(64),
+                "agent",
+            ),
+            ("invalid-json".into(), "d".repeat(64), "agent"),
+        ] {
+            memory.conn.execute("INSERT INTO verified_agent_experiences (profile_id, objective_tokens, domain_hint, action_outcomes, evidence_sha256, source, confirmed) VALUES (?1,?2,?3,?4,?5,?6,1)",
+                params!["profile", serde_json::to_string(&vec![token.clone()]).unwrap(), "https://example.test/PRIVATE_LEGACY_QUERY?token=PRIVATE_LEGACY_QUERY", outcomes, hash, source]).unwrap();
+        }
+        assert!(memory
+            .get_relevant_experiences("profile", std::slice::from_ref(&token), &[], "", 8)
+            .unwrap()
+            .is_empty());
+        memory.conn.execute("INSERT INTO verified_agent_experiences (profile_id, objective_tokens, domain_hint, action_outcomes, evidence_sha256, source, confirmed) VALUES (?1,?2,?3,?4,?5,?6,1)",
+            params!["profile", serde_json::to_string(&vec![token.clone()]).unwrap(), "https://example.test/PRIVATE_LEGACY_QUERY?token=PRIVATE_LEGACY_QUERY", valid_outcomes, good.evidence_sha256, "agent"]).unwrap();
+        let recovered = memory
+            .get_relevant_experiences("profile", &[token], &[], "", 8)
+            .unwrap();
+        assert_eq!(recovered.len(), 1);
+        assert_eq!(recovered[0].domain_hint, "https://example.test");
+        assert!(!serde_json::to_string(&recovered)
+            .unwrap()
+            .contains("PRIVATE_LEGACY"));
+        let rows: i64 = memory.conn.query_row("SELECT count(*) FROM verified_agent_experiences WHERE domain_hint LIKE '%PRIVATE_LEGACY_QUERY%'", [], |row| row.get(0)).unwrap();
+        assert_eq!(rows, 6); // Read protection is not a destructive migration or erasure.
+    }
+
     #[test]
     fn old_agent_checkpoint_schema_is_upgraded_without_dropping_rows() {
         let path = std::env::temp_dir().join(format!(
@@ -731,6 +987,4 @@ mod tests {
         let _ = std::fs::remove_file(path.with_extension("sqlite3-wal"));
         let _ = std::fs::remove_file(path.with_extension("sqlite3-shm"));
     }
-
-
 }

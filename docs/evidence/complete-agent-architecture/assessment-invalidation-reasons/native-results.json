@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-04T20:10:28.952Z",
+  "scope": "Compiled scope owner and actual SDK/Rust; held HTTP provider response is a fixture. No browser/task/OS/CUA/model/semantic-quality acceptance.",
+  "repetitions": 3,
+  "boundMs": 5000,
+  "acceptance": "not-attested",
+  "frozenSha256": {
+    "/Users/ernanelaranjo/Projects/Aether-Browser/docs/evidence/complete-agent-architecture/assessment-invalidation-reasons/verify_native_scope.cjs": "64c0c71c450f943d362945af4a1d009c5e96a616edc02e4a4181aeddda977ebf",
+    "/Users/ernanelaranjo/Projects/Aether-Browser/target/release/oyvyo-agent": "8809f2ee8a9a568bd14875823e54dab9480a3fc63857b88890fb58bc219b0284",
+    "src/core/agent_assessment_scope.ts": "3e164726a33313f1111843010719712ba7d54dfbfdec6e51a284a32063eb741e",
+    "dist/core/agent_assessment_scope.js": "cc0cff8e4300efcc06147d44be46c1d79f5b78fd59cf92f1f02c3cbfc35c7591",
+    "src/security/assessment_invalidation.ts": "cf70ea6c595e1253e59e34cca0e34bb6d8dc4a81d1f66af05fbf5df4921b96ec",
+    "dist/security/assessment_invalidation.js": "c78ef12ccb540b36ce4174f9831d5745304d94140e2f084a9b96cbfd9cf59cb3",
+    "src/security/agent_diagnostics.ts": "840fb1cd8340cde77bbbc50f342549d6ed6a421fbb2f3414fd664d6a5ab3c26b",
+    "dist/security/agent_diagnostics.js": "c97a6f4a943c37f130efb9f66ea5b0909b99671ac48e316efede631e804cbe30",
+    "dist/core/rust_sidecar_client.js": "642190a93d45b28a0d6d685e9c37c475c0a087fb49c83a376c521e1af32e4396"
+  },
+  "trials": [
+    {
+      "round": 1,
+      "cases": [
+        {
+          "name": "before-admission",
+          "zeroProviderCalls": true
+        },
+        {
+          "name": "during-request",
+          "actualSdkSettledBeforeOwner": true,
+          "providerStreamClosed": true,
+          "diagnostic": {
+            "schemaVersion": 1,
+            "event": "completion-assessment-invalidated",
+            "phase": "completion",
+            "reason": "assessment_activity_changed",
+            "trigger": "assessment_during_request"
+          }
+        },
+        {
+          "name": "fallback",
+          "reason": "assessment_objective_changed",
+          "stage": "assessment_before_dispatch",
+          "providerCalls": 1,
+          "staleOutputPublished": false
+        },
+        {
+          "name": "after-response",
+          "reason": "assessment_generation_changed",
+          "stage": "assessment_after_response",
+          "providerCalls": 1,
+          "staleOutputPublished": false
+        }
+      ],
+      "temporaryRoot": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-assessment-reason-bpvufv",
+      "exitCode": 0,
+      "passed": true,
+      "temporaryRootRemoved": true
+    },
+    {
+      "round": 2,
+      "cases": [
+        {
+          "name": "before-admission",
+          "zeroProviderCalls": true
+        },
+        {
+          "name": "during-request",
+          "actualSdkSettledBeforeOwner": true,
+          "providerStreamClosed": true,
+          "diagnostic": {
+            "schemaVersion": 1,
+            "event": "completion-assessment-invalidated",
+            "phase": "completion",
+            "reason": "assessment_activity_changed",
+            "trigger": "assessment_during_request"
+          }
+        },
+        {
+          "name": "fallback",
+          "reason": "assessment_objective_changed",
+          "stage": "assessment_before_dispatch",
+          "providerCalls": 1,
+          "staleOutputPublished": false
+        },
+        {
+          "name": "after-response",
+          "reason": "assessment_generation_changed",
+          "stage": "assessment_after_response",
+          "providerCalls": 1,
+          "staleOutputPublished": false
+        }
+      ],
+      "temporaryRoot": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-assessment-reason-iBc9CO",
+      "exitCode": 0,
+      "passed": true,
+      "temporaryRootRemoved": true
+    },
+    {
+      "round": 3,
+      "cases": [
+        {
+          "name": "before-admission",
+          "zeroProviderCalls": true
+        },
+        {
+          "name": "during-request",
+          "actualSdkSettledBeforeOwner": true,
+          "providerStreamClosed": true,
+          "diagnostic": {
+            "schemaVersion": 1,
+            "event": "completion-assessment-invalidated",
+            "phase": "completion",
+            "reason": "assessment_activity_changed",
+            "trigger": "assessment_during_request"
+          }
+        },
+        {
+          "name": "fallback",
+          "reason": "assessment_objective_changed",
+          "stage": "assessment_before_dispatch",
+          "providerCalls": 1,
+          "staleOutputPublished": false
+        },
+        {
+          "name": "after-response",
+          "reason": "assessment_generation_changed",
+          "stage": "assessment_after_response",
+          "providerCalls": 1,
+          "staleOutputPublished": false
+        }
+      ],
+      "temporaryRoot": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-assessment-reason-nsV4i3",
+      "exitCode": 0,
+      "passed": true,
+      "temporaryRootRemoved": true
+    }
+  ],
+  "passed": true,
+  "frozenInputsUnchanged": true
+}

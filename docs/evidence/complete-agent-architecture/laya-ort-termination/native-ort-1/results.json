@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "actualPinnedLayaAndOnnx": true,
+  "optimizedNativeRustTest": true,
+  "testOnlyRunEntryWitness": true,
+  "productionKernelStepIntrospection": false,
+  "actualSdkOrChat": false,
+  "knownPublicGolden": true,
+  "installedPackage": false,
+  "acceptance": "not-attested",
+  "args": [
+    "--exact",
+    "laya_runtime::tests::native_run_termination_releases_the_call_and_reuses_the_same_session",
+    "--ignored",
+    "--nocapture",
+    "--test-threads=1"
+  ],
+  "RUST_MIN_STACK": 16777216,
+  "pinnedModelVerifiedByNativeLoader": true,
+  "frozenSha256": {
+    "src/scripts/verify_laya_native_ort_termination.cjs": "175482fce2cc1ff1c34557e54bcb063ea59a3c752d2ebdc44d49a1d4b27f296f",
+    "target/release/deps/oyvyo_agent-6107fdc08379d0f0": "255d6f1ed089ac60beece2724b5dbcc0bdf1942cf7c5fa2d101b7e328f82c3e1",
+    "target/release/oyvyo-agent": "a35cc12f8f5404d032a428ad1616ede17665ef91c08fcd87f6f5256bd8a96b19",
+    "build-resources/onnxruntime/libonnxruntime.1.30.0.dylib": "685d2be5dba1309c89d3a5324b7fd06a5c42f1a61bfea32d14c4cc28d072121d",
+    "build-resources/onnxruntime/oyvyo-runtime-manifest.json": "7d2f18d113c3e6a6dc4138a11a7c7864314ff7c86c42b07cfa3de657e41a5ff9",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "98c00fb0bb7b743b8194d556134ed7b8ecf82174db499cd83e9ef059555bfee6",
+    "crates/oyvyo-agent-sidecar/src/laya_request.rs": "6ac3e5ebe7baf2efeb37285d60aa000cd3e883669529abd367dfe3db6110d4e2",
+    "crates/oyvyo-agent-sidecar/src/laya_runtime.rs": "ddcf1f982475f0ea7652cddaa05b7c65f51ec4f5d353bd646048f38e6c1ab494",
+    "Cargo.lock": "4ce068806ab7e6f06ec1fa4eff52e5653ca8a5068bdbda394c9585a68d94adda"
+  },
+  "childPid": 14304,
+  "exit": {
+    "code": 0,
+    "signal": null
+  },
+  "nativeTerminationErrorAndSameSessionReuse": true,
+  "explicitNativeTestPassed": true,
+  "frozenInputsUnchanged": true
+}

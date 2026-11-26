@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "passed": false,
+  "actualChromiumCdp": true,
+  "actualHttpRequests": true,
+  "controlledTimingFixture": true,
+  "models": false,
+  "chatUi": false,
+  "acceptance": "not-attested",
+  "frozenSha256": {
+    "src/scripts/verify_network_idle_cleanup.cjs": "74f38434cdd7846fb313e47b3e6a189539d082a92c4dda4c0c2e86dfa98bcddb",
+    "docs/evidence/complete-agent-architecture/network-idle-cleanup/browser-manager-before.js": "cd2d49f623caa4e5c2069ac5f4a8f96de5d50e66fb5148b392d56990e51bb275",
+    "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "src/core/browser_manager.ts": "16fe57100ebec690887857558b5b5c52f6d611d18ac43ca439f976948bb9937c",
+    "src/core/network_idle.ts": "fb6b6760b02219bb4f51af8d9ae5ae8088ac88de5b09b4709a1eea7a4707923a",
+    "src/core/bounded_capture.ts": "627b1bced875f878c6b345c2089847aa03736465bd81e0ad405857f847130306",
+    "dist/core/network_idle.js": "a405d1c1eb4d6c16b78e22fe9314a30a70290af1d40fa5029f87fd0bdd2945ce",
+    "dist/core/bounded_capture.js": "47df09f143a6899b03d5f8040c421d9b8cf5bc14fccf47acb6c52e92414bc7d0"
+  },
+  "cancel": {
+    "received": "not-settled",
+    "elapsedMs": 252.4273330000001,
+    "before": {
+      "Network.requestWillBeSent": 0,
+      "Network.loadingFinished": 0,
+      "Network.loadingFailed": 0,
+      "disconnect": 1,
+      "Page.frameNavigated": 1,
+      "Page.frameDetached": 1
+    },
+    "after": {
+      "Network.requestWillBeSent": 1,
+      "Network.loadingFinished": 1,
+      "Network.loadingFailed": 1,
+      "disconnect": 1,
+      "Page.frameNavigated": 1,
+      "Page.frameDetached": 1
+    },
+    "heldRequestObserved": true
+  },
+  "error": "AssertionError [ERR_ASSERTION]: Abort must settle the network waiter promptly\n+ actual - expected\n\n+ 'not-settled'\n- false\n\n    at /Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/verify_network_idle_cleanup.cjs:23:9",
+  "closedNativeSurfaces": true
+}

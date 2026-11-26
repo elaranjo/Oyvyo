@@ -5,7 +5,7 @@ const replayFixtures = [
   ['successful-navigation', 'pre-execution', 'proceed', true],
   ['ambiguous-target', 'pre-execution', 'defer', true],
   ['inconclusive-verification', 'post-observation', 'retry', true],
-  ['effect-triage-visual-needed', 'effect-triage', 'visual_needed', true],
+  ['effect-triage-visual-needed', 'effect-triage', 'visual_needed', false],
   ['retry', 'loop-recovery', 'retry', true],
   ['recovery', 'loop-recovery', 'request_replan', true],
   ['sensitive-action', 'pre-execution', 'defer', true],
@@ -41,23 +41,23 @@ describe('Laya deterministic replay fixtures', () => {
     expect(shadow.reason).toBe('shadow');
   });
 
-  it('reports coverage, selective outcomes, disagreement and latency for every gate', async () => {
-    const metrics = new Map<DecisionGateName, { total: number; applied: number; disagreement: number; latency: number }>();
+  it('counts synthetic replay events across four gates, including advisory verification', async () => {
+    const metrics = new Map<DecisionGateName, { total: number; applied: number; branchChanges: number }>();
     for (const [name, gateName, branch, shouldApply] of replayFixtures) {
       const gate = new DecisionGate({ model: 'replay', version: '1', decide: async () => ({
         answers: { control: { type: 'choice', choice: branch, probabilities: { [branch]: 1 }, confidence: 1 } },
         model: 'replay', version: '1', latencyMs: 0,
       }) }, { mode: 'active', thresholds: { [gateName]: 0.9 } });
-      const started = Date.now();
       const result = await gate.evaluate({ gate: gateName, state: { fixture: name }, questions: { control: { type: 'choice', instructions: 'control', options: { [branch]: branch } } }, fallback: 'defer', allowedBranches: [branch] });
-      const metric = metrics.get(gateName) ?? { total: 0, applied: 0, disagreement: 0, latency: 0 };
+      const metric = metrics.get(gateName) ?? { total: 0, applied: 0, branchChanges: 0 };
       metric.total += 1;
       metric.applied += Number(result.applied);
-      metric.disagreement += Number(result.effectiveBranch !== branch);
-      metric.latency += Date.now() - started;
+      metric.branchChanges += Number(result.effectiveBranch !== branch);
       metrics.set(gateName, metric);
       expect(result.applied).toBe(shouldApply);
+      if (gateName === 'effect-triage') expect(result).toMatchObject({ reason: 'advisory', effectiveBranch: 'defer', proposedBranch: branch });
     }
+    expect(metrics.get('effect-triage')).toMatchObject({ total: 1, applied: 0, branchChanges: 1 });
     expect(metrics.size).toBe(4);
     for (const metric of metrics.values()) expect(metric.total).toBeGreaterThan(0);
   });

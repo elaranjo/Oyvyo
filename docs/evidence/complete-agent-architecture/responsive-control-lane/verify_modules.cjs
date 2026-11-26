@@ -1,0 +1,5 @@
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),asar=require('@electron/asar');
+const root=__dirname,p=JSON.parse(fs.readFileSync(path.join(root,'paths.json'))),resources=path.join(p.packageOutput,'mac-arm64/Oyvyo.app/Contents/Resources'),archive=path.join(resources,'app.asar');
+const old=JSON.parse(fs.readFileSync('docs/evidence/complete-agent-architecture/runtime-staging-transaction/validation.json')),sha=b=>crypto.createHash('sha256').update(b).digest('hex'),entries={};
+for(const file of Object.keys(old.compiledSha256)){const h=sha(fs.readFileSync(file));const contents=file==='target/release/oyvyo-agent'?fs.readFileSync(path.join(resources,'bin/oyvyo-agent')):asar.extractFile(archive,file);if(sha(contents)!==h)throw new Error('Packaged module differs: '+file);entries[file]=h;}
+fs.writeFileSync(path.join(root,'packaged-modules.json'),JSON.stringify(entries,null,2)+'\n');console.log('Exact compiled modules/native binary in package:',Object.keys(entries).length);for(let i=1;i<=3;i++)console.log('image',i,sha(fs.readFileSync(path.join(root,'native-packaged-final-'+i+'/main-chat.png'))));

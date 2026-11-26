@@ -1,15 +1,20 @@
+import type { AgentNodeGraphReference } from '../core/agent_node_graph';
+import type { BrowserToolCommand } from '../tools/browser_task_contracts';
+import type { TargetOperation } from '../ai/actionability';
+import { FOCUSED_CONTROL_SOURCE } from '../ai/focused_control';
 import { AIControl, ControlMode } from '../ai/ai_control_mode';
-import { HumanInteraction } from '../ai/human_interaction';
-import type { BrowserManager } from '../core/browser_manager';
+import { HumanInteraction, type TextInputOptions, type ClickInputOptions, type KeyboardInputOptions, type SelectInputOptions } from '../ai/human_interaction';
+import type { BrowserManager, AgentDocumentReference } from '../core/browser_manager';
 import type { VisualPerceptionLayer } from '../ai/visual_perception';
-import { ActionQueue, type ActionQueueSnapshot } from './action_queue';
+import { ActionQueue, actionCommandKind, type ActionQueueSnapshot } from './action_queue';
 import { AccessibilityTreeExtractor, type AXNodeSnapshot } from '../ai/accessibility_tree';
 import { CdpInputDispatcher } from '../ai/cdp_input';
 import { DecisionGate } from '../ai/decision_gate';
 import { t } from '../i18n/i18n';
 import { getNavigableUrl, resolveOmniboxInput } from '../navigation/input_resolver';
 
-export type ActionCommand =
+export type ActionCommand = (
+  | { type: 'nativeTool'; data: BrowserToolCommand }
   | {
     type: 'click';
     data: {
@@ -141,7 +146,7 @@ export type ActionCommand =
       actions: ActionCommand[];
       stopOnError?: boolean;
     };
-  };
+  }) & { targetObservation?: string; groundingScopeRevision?: number; groundingNodeGraph?: AgentNodeGraphReference };
 
 export interface ActionAgentOptions {
   aiControl: AIControl;
@@ -210,12 +215,13 @@ export class ActionAgent {
   }
 
   public async interpret(message: string): Promise<ActionCommand | null> {
-    console.warn('[ActionAgent] Programmatic interpretation is disabled. Use the LLM planning flow.', message);
+    void message;
+    console.warn('[ActionAgent] Programmatic interpretation is disabled. Use the LLM planning flow.');
     return null;
   }
 
   public async execute(command: ActionCommand): Promise<void> {
-    await this.actionQueue.enqueue(command);
+    await this.actionQueue.enqueue(command, { maxAttempts: 1 });
   }
 
   /** Executes only independent, read-only probes concurrently. Mutating browser
@@ -280,6 +286,21 @@ export class ActionAgent {
   }
 
   private async performCommand(command: ActionCommand): Promise<void> {
+    if (actionCommandKind(command) === 'unknown') throw new Error('Unsupported action command');
+    if (command.type === 'nativeTool') throw new Error('Native tools require the scoped Rust task executor');
+    if (command.groundingScopeRevision !== undefined && (command.type !== 'click' || command.data.id !== undefined || command.data.axNodeId !== undefined ||
+        !Number.isSafeInteger(command.groundingScopeRevision) || command.groundingScopeRevision < 0 ||
+        command.groundingScopeRevision !== this.browserManager?.getAgentScopeRevision?.())) {
+      throw new Error('[ActionAgent] Grounding scope lineage expired before queued execution');
+    }
+    const referenceId = command.data && 'id' in command.data ? command.data.id : undefined;
+    if (command.targetObservation && typeof referenceId === 'number' && this.visualPerception?.getElementById(referenceId)?.observationId !== command.targetObservation) {
+      throw new Error('[ActionAgent] Target observation expired before queued execution');
+    }
+    if (command.groundingNodeGraph !== undefined && (command.type !== 'click' || command.data.id !== undefined || command.data.axNodeId !== undefined ||
+        command.groundingScopeRevision === undefined || !await this.browserManager?.isAgentNodeGraphCurrent?.(command.groundingNodeGraph))) {
+      throw new Error('[ActionAgent] Grounding node identities changed before queued execution');
+    }
     let lastAction: string = command.type;
     const navigationTarget = command.type === 'navigate'
       ? (typeof command.data.url === 'string' ? getNavigableUrl(resolveOmniboxInput(command.data.url)) : null)
@@ -360,12 +381,13 @@ export class ActionAgent {
         this.pointerPosition = { x: targetX, y: targetY };
         await this.updateCursor(targetX, targetY, 'move');
         await this.humanInteraction.hover(targetX, targetY);
-        lastAction = `hover:${targetX},${targetY}`;
+        lastAction = 'hover';
         break;
       }
 
       case 'selectOption': {
         const { id, value } = command.data;
+        let selectOptions: SelectInputOptions | undefined;
         if (typeof id === 'number' && this.visualPerception) {
           const el = this.visualPerception.getElementById(id);
           if (!el) {
@@ -374,22 +396,36 @@ export class ActionAgent {
           if (el.disabled) {
             throw new Error(`[ActionAgent] Visual element ID ${id} is disabled; choose an enabled element from the current observation`);
           }
-          await this.humanInteraction.click(el.center.x, el.center.y, 'left');
+          const observationId = command.targetObservation ?? el.observationId;
+          if (!observationId) throw new Error('[ActionAgent] Select observation is unavailable');
+          const browser = this.browserManager;
+          const client = browser?.getClient();
+          const document = client ? await browser?.captureAgentDocument(client) : undefined;
+          if (browser && (!client || !document)) throw new Error('[ActionAgent] Select document is unavailable');
+          const options: SelectInputOptions = { target: { id, observationId, point: { ...el.center } } };
+          if (browser && client && document) options.evaluateAgent = expression => browser.evaluateInAgentDocument(client, document, expression);
+          selectOptions = options;
+          const clickOptions = await this.pointerGuardOptions(id, command.targetObservation, 'select');
+          if (this.visualPerception.isElementCurrent && !await this.visualPerception.isElementCurrent(id, 'select', command.targetObservation)) throw new Error('[ActionAgent] Select target is no longer actionable');
+          await this.humanInteraction.click(el.center.x, el.center.y, 'left', ...clickOptions);
         } else if (typeof id === 'number') {
           throw new Error(`${t('actionagent.visualperception_unavailable')}; cannot resolve visual element ID ${id}`);
         }
-        const selected = await this.humanInteraction.selectOption(value);
+        const selected = selectOptions
+          ? await this.humanInteraction.selectOption(value, undefined, selectOptions)
+          : await this.humanInteraction.selectOption(value);
         if (!selected) {
           throw new Error('[ActionAgent] No select element is focused; choose the observed select element before selecting an option');
         }
-        lastAction = `selectOption:${value}`;
+        lastAction = 'selectOption';
         break;
       }
 
       case 'keyPress': {
         const { key, modifiers = 0 } = command.data;
-        await this.humanInteraction.pressKey(key, modifiers);
-        lastAction = `keyPress:${key}`;
+        const keyboardOptions = await this.keyboardGuardOptions(command.targetObservation);
+        await this.humanInteraction.pressKey(key, modifiers, ...keyboardOptions);
+        lastAction = 'keyPress';
         break;
       }
 
@@ -400,36 +436,14 @@ export class ActionAgent {
           throw new Error(`Selector-based clicking is forbidden in Visual Mode: ${selector}`);
         }
 
-        // 1. Resolução Semântica Primária via Árvore de Acessibilidade (AX Tree)
-        const cdpClient = typeof this.browserManager?.getClient === 'function'
-          ? this.browserManager.getClient()
-          : undefined;
-        if (cdpClient && (axNodeId || (role && name))) {
-          try {
-            const tree = await this.accessibilityExtractor.extractTree(cdpClient);
-            let targetNode: AXNodeSnapshot | undefined;
-            if (axNodeId) {
-              const actionable = this.accessibilityExtractor.flattenActionableNodes(tree);
-              targetNode = actionable.find((n) => n.nodeId === axNodeId);
-            } else if (role && name) {
-              targetNode = this.accessibilityExtractor.findNodeByRoleAndName(tree, role, name);
-            }
-
-            if (targetNode && (targetNode.center || targetNode.bounds)) {
-              const result = await this.cdpInputDispatcher.clickNode(cdpClient, targetNode, { button });
-              this.pointerPosition = { x: result.x, y: result.y };
-              this.lastEvidence = {
-                kind: 'cdp',
-                detail: `Semantic AX Tree click dispatched on [${targetNode.role} "${targetNode.name || ''}"] at (${result.x}, ${result.y})`,
-                targetCoords: { x: result.x, y: result.y },
-              };
-              await this.invalidateCoordinates();
-              await new Promise((resolve) => setTimeout(resolve, 200));
-              break;
-            }
-          } catch (err) {
-            console.warn('[ActionAgent] Semantic AX Tree click fallback to visual:', err);
-          }
+        if (axNodeId || (role && name)) {
+          const { client, node, document } = await this.resolveAxTarget(axNodeId, role, name);
+          const result = await this.cdpInputDispatcher.clickNode(client, node, { button, beforePress: () => this.assertAxTargetCurrent(client, node, document) });
+          this.pointerPosition = { x: result.x, y: result.y };
+          this.lastEvidence = { kind: 'cdp', detail: 'Semantic AX Tree click dispatched', targetCoords: { x: result.x, y: result.y } };
+          await this.invalidateCoordinates();
+          await new Promise(resolve => setTimeout(resolve, 200));
+          break;
         }
 
         let targetX: number;
@@ -450,33 +464,8 @@ export class ActionAgent {
           throw new Error(t('actionagent.click_missing_coords'));
         }
 
-        // Normalização Retina 2x se a coordenada ultrapassar o viewport CSS
-        if (typeof id !== 'number' && this.browserManager && typeof this.browserManager.evaluate === 'function') {
-          const dims = await this.browserManager.evaluate<{ width: number; height: number; dpr: number }>(`(() => ({
-            width: window.innerWidth,
-            height: window.innerHeight,
-            dpr: window.devicePixelRatio || 1
-          }))()`).catch(() => null);
-
-          if (dims && dims.width > 0 && dims.height > 0) {
-            if (targetX > dims.width && dims.dpr > 1 && (targetX / dims.dpr) <= dims.width) {
-              console.log(`[ActionAgent] 🔍 Normalizando coordenada Retina 2x: (${targetX}, ${targetY}) -> (${Math.round(targetX / dims.dpr)}, ${Math.round(targetY / dims.dpr)})`);
-              targetX = Math.round(targetX / dims.dpr);
-              targetY = Math.round(targetY / dims.dpr);
-            }
-          }
-        }
-
-        // Snap magnético: alinha coordenadas manuais para o centro do elemento interativo mais próximo
-        if (typeof id !== 'number' && this.visualPerception?.findElementNear) {
-          const nearEl = this.visualPerception.findElementNear(targetX, targetY, 48);
-          if (nearEl?.center && typeof nearEl.center.x === 'number' && typeof nearEl.center.y === 'number') {
-            console.log(`[ActionAgent] 🧲 Snap magnético de clique: (${targetX}, ${targetY}) -> (${nearEl.center.x}, ${nearEl.center.y}) [${nearEl.tagName} "${nearEl.text || ''}"]`);
-            targetX = nearEl.center.x;
-            targetY = nearEl.center.y;
-          }
-        }
-
+        if (typeof id !== 'number') await this.validatePoint(targetX, targetY);
+        const clickOptions = await this.pointerGuardOptions(id, command.targetObservation, 'click', { x: targetX, y: targetY }, command.groundingScopeRevision, command.groundingNodeGraph);
         if (this.visualPerception) {
           await this.visualPerception.visualizeClick(targetX, targetY);
         }
@@ -485,7 +474,10 @@ export class ActionAgent {
         await this.updateCursor(targetX, targetY, 'click');
         await this.humanInteraction.moveMouse(targetX, targetY);
         // Prioritize hardware mouse event via CDP Input.dispatchMouseEvent
-        await this.humanInteraction.click(targetX, targetY, button);
+        if (typeof id === 'number' && this.visualPerception?.isElementCurrent && !await this.visualPerception.isElementCurrent(id, 'click', command.targetObservation)) {
+          throw new Error('[ActionAgent] Observed target is no longer actionable');
+        }
+        await this.humanInteraction.click(targetX, targetY, button, ...clickOptions);
 
         // Immediate post-click evidence and coordinate invalidation
         this.lastEvidence = {
@@ -508,14 +500,15 @@ export class ActionAgent {
 
         const element = this.visualPerception.getElementById(id);
         if (!element) {
-          console.warn(`[ActionAgent] Could not find element with ID ${id}`);
+          console.warn('[ActionAgent] Could not find the observed element');
           throw new Error(`[ActionAgent] Visual element ID ${id} is no longer available; use an ID from the current observation`);
         }
 
         const targetX = element.center.x;
         const targetY = element.center.y;
 
-        console.log(`[ActionAgent] Clicking ID ${id} (<${element.tagName}>) at (${targetX}, ${targetY})`);
+        console.log('[ActionAgent] Clicking an observed element via CDP');
+        const clickOptions = await this.pointerGuardOptions(id, command.targetObservation, 'click');
 
         await this.visualPerception.visualizeClick(targetX, targetY);
 
@@ -523,7 +516,10 @@ export class ActionAgent {
         await this.updateCursor(targetX, targetY, 'click');
         await this.humanInteraction.moveMouse(targetX, targetY);
         // Prioritize clean hardware mouse event via CDP Input.dispatchMouseEvent
-        await this.humanInteraction.click(targetX, targetY, 'left');
+        if (this.visualPerception.isElementCurrent && !await this.visualPerception.isElementCurrent(id, 'click', command.targetObservation)) {
+          throw new Error('[ActionAgent] Observed target is no longer actionable');
+        }
+        await this.humanInteraction.click(targetX, targetY, 'left', ...clickOptions);
 
         // Immediate post-click evidence and coordinate invalidation
         this.lastEvidence = {
@@ -554,16 +550,17 @@ export class ActionAgent {
 
       case 'replaceText': {
         const { text, submit, id, x, y, axNodeId } = command.data;
-        console.log(`[ActionAgent] Replacing text with "${text}" (submit: ${submit}${id !== undefined ? `, id: ${id}` : ''}${axNodeId ? `, axNodeId: ${axNodeId}` : ''}${x !== undefined && y !== undefined ? `, at: (${x}, ${y})` : ''}) via CDP`);
-        const focused = await this.ensureEditableFocus(id, { x, y }, axNodeId);
-        if (!focused) {
-          throw new Error('[ActionAgent] No editable element available for text input');
-        }
+        console.log('[ActionAgent] Replacing text via CDP');
+        const prepared = await this.prepareTextFocus(id, { x, y }, axNodeId, command.targetObservation);
+        const beforeInput = prepared?.beforeInput;
+        const inputOptions: [] | [TextInputOptions] = prepared ? [prepared] : [];
         await new Promise((resolve) => setTimeout(resolve, 200));
-        await this.humanInteraction.replaceText(text);
+        await this.assertTextTargetCurrent(id, command.targetObservation);
+        await beforeInput?.('prepare');
+        if (!await this.humanInteraction.replaceText(text, ...inputOptions)) throw new Error('[ActionAgent] Text replacement was not applied');
         await new Promise((resolve) => setTimeout(resolve, 250));
         if (submit) {
-          await this.humanInteraction.pressEnter();
+          await this.humanInteraction.pressEnter(...inputOptions);
           lastAction = `${lastAction}:submit`;
           await new Promise((resolve) => setTimeout(resolve, 400));
         }
@@ -572,21 +569,22 @@ export class ActionAgent {
 
       case 'type': {
         const { text, submit, id, x, y, axNodeId } = command.data;
-        console.log(`[ActionAgent] Typing "${text}" (submit: ${submit}${id !== undefined ? `, id: ${id}` : ''}${axNodeId ? `, axNodeId: ${axNodeId}` : ''}${x !== undefined && y !== undefined ? `, at: (${x}, ${y})` : ''}) via CDP`);
-        const focused = await this.ensureEditableFocus(id, { x, y }, axNodeId);
-        if (!focused) {
-          throw new Error('[ActionAgent] No editable element available for text input');
-        }
+        console.log('[ActionAgent] Typing text via CDP');
+        const prepared = await this.prepareTextFocus(id, { x, y }, axNodeId, command.targetObservation);
+        const beforeInput = prepared?.beforeInput;
+        const inputOptions: [] | [TextInputOptions] = prepared ? [prepared] : [];
         await new Promise((resolve) => setTimeout(resolve, 200));
-        const hasExisting = await this.hasExistingText();
+        await this.assertTextTargetCurrent(id, command.targetObservation);
+        await beforeInput?.('prepare');
+        const hasExisting = submit ? await this.hasExistingText() : false;
         if (submit && hasExisting) {
-          await this.humanInteraction.replaceText(text);
+          if (!await this.humanInteraction.replaceText(text, ...inputOptions)) throw new Error('[ActionAgent] Text replacement was not applied');
         } else {
-          await this.humanInteraction.typeText(text);
+          await this.humanInteraction.typeText(text, ...inputOptions);
         }
         await new Promise((resolve) => setTimeout(resolve, 250));
         if (submit) {
-          await this.humanInteraction.pressEnter();
+          await this.humanInteraction.pressEnter(...inputOptions);
           lastAction = `${lastAction}:submit`;
           await new Promise((resolve) => setTimeout(resolve, 400));
         }
@@ -596,7 +594,7 @@ export class ActionAgent {
       case 'toggleMode': {
         const { mode: requestedMode } = command.data;
         this.aiControl.setMode(requestedMode);
-        lastAction = `toggleMode:${requestedMode}`;
+        lastAction = 'toggleMode';
         break;
       }
 
@@ -609,7 +607,7 @@ export class ActionAgent {
             const navigation = await cdp.Page.navigate({ url: targetUrl });
             if (navigation?.errorText) throw new Error(`Falha ao navegar: ${navigation.errorText}`);
             await this.visualPerception?.markInteractiveElements();
-            lastAction = `navigate:${targetUrl}`;
+            lastAction = 'navigate';
           } else {
             throw new Error('Não foi possível conectar ao Chromium para navegar.');
           }
@@ -673,7 +671,7 @@ export class ActionAgent {
       }
 
       case 'inspectScreen': {
-        lastAction = `inspectScreen:${command.data.query}`;
+        lastAction = 'inspectScreen';
         break;
       }
 
@@ -688,112 +686,184 @@ export class ActionAgent {
             }
           }
         }
-        lastAction = `macroAction:${command.data.name}`;
+        lastAction = 'macroAction';
         break;
       }
 
       default:
-        console.warn('[ActionAgent] Unknown command received', command);
+        throw new Error('Unsupported action command');
     }
 
     this.lastAction = lastAction;
     this.emitStatus();
   }
 
-  private async ensureEditableFocus(id?: number, coords?: { x?: number; y?: number }, axNodeId?: string): Promise<boolean> {
-    if (axNodeId && this.browserManager) {
-      const cdpClient = typeof this.browserManager.getClient === 'function'
-        ? this.browserManager.getClient()
-        : undefined;
-      if (cdpClient) {
-        try {
-          const tree = await this.accessibilityExtractor.extractTree(cdpClient);
-          const actionable = this.accessibilityExtractor.flattenActionableNodes(tree);
-          const targetNode = actionable.find((n) => n.nodeId === axNodeId);
-          if (targetNode && (targetNode.center || targetNode.bounds)) {
-            const res = await this.cdpInputDispatcher.clickNode(cdpClient, targetNode);
-            this.pointerPosition = { x: res.x, y: res.y };
-            return true;
-          }
-        } catch (err) {
-          console.warn('[ActionAgent] Semantic AX Tree focus fallback to coordinates:', err);
-        }
-      }
+  private async keyboardGuardOptions(observationId?: string): Promise<[] | [KeyboardInputOptions]> {
+    const browser = this.browserManager;
+    const client = browser?.getClient();
+    const document = client ? await browser?.captureAgentDocument(client) : undefined;
+    if (browser && (!client || !document)) throw new Error('[ActionAgent] Keyboard document is unavailable');
+    const perception = this.visualPerception;
+    const focused = observationId ? perception?.getAllElements().filter(mark => mark.observationId === observationId && mark.interactionContext?.active) ?? [] : [];
+    if (observationId && (focused.length !== 1 || typeof perception?.isElementCurrent !== 'function')) {
+      throw new Error('[ActionAgent] Keyboard observation or focus expired before dispatch');
     }
+    if (!browser && !observationId) return [];
+    const guard = async () => {
+      if (browser && (!client || !document || browser.getClient() !== client || !await browser.isAgentDocumentCurrent(client, document))) {
+        throw new Error('[ActionAgent] Keyboard document or scope changed before input');
+      }
+      if (observationId && (!await perception!.isElementCurrent(focused[0].id, 'click', observationId) ||
+          !(await perception!.readLiveInteractionContext(focused[0].id, observationId))?.active)) {
+        throw new Error('[ActionAgent] Keyboard observation or focus expired before dispatch');
+      }
+      // Focus queries also await CDP. A transient host-scope change during them
+      // must not resurrect the document lease merely because the client matches.
+      if (observationId && browser && !await browser.isAgentDocumentCurrent(client!, document!)) {
+        throw new Error('[ActionAgent] Keyboard document or scope changed before input');
+      }
+      if (browser && browser.getClient() !== client) throw new Error('[ActionAgent] Keyboard input connection changed');
+    };
+    await guard();
+    return [{ beforeKeyDown: guard }];
+  }
+
+  private async pointerGuardOptions(id: number | undefined, observationId: string | undefined, operation: TargetOperation, point?: { x: number; y: number }, groundingScopeRevision?: number, groundingNodeGraph?: AgentNodeGraphReference): Promise<[] | [ClickInputOptions]> {
+    if (typeof id === 'number') {
+      const perception = this.visualPerception;
+      if (!perception?.isElementCurrent) throw new Error('[ActionAgent] Target verification unavailable; reobserve');
+      const observed = observationId ?? perception.getElementById(id)?.observationId;
+      return [{ beforePress: async () => {
+        if (!await perception.isElementCurrent(id, operation, observed)) throw new Error('[ActionAgent] Observed target changed before press');
+      } }];
+    }
+    const manager = this.browserManager;
+    const assertGroundingScope = () => {
+      if (groundingScopeRevision !== undefined && groundingScopeRevision !== manager?.getAgentScopeRevision?.()) {
+        throw new Error('[ActionAgent] Grounding scope lineage expired before press');
+      }
+    };
+    const assertGroundingNodes = async () => {
+      if (groundingNodeGraph !== undefined && !await manager?.isAgentNodeGraphCurrent?.(groundingNodeGraph)) {
+        throw new Error('[ActionAgent] Grounding node identities changed before pointer admission');
+      }
+    };
+    assertGroundingScope();
+    await assertGroundingNodes();
+    if (!manager) return []; // manual standalone component has no browser scope
+    const client = manager.getClient?.();
+    const document = client && await manager.captureAgentDocument(client);
+    if (!client || !document) throw new Error('[ActionAgent] Pointer document unavailable; reobserve');
+    const reference = point && await manager.captureAgentPointer(client, document, point);
+    if (!reference) throw new Error('[ActionAgent] Pointer hit target unavailable; reobserve');
+    await assertGroundingNodes();
+    assertGroundingScope();
+    // Source identities now bind the admitted hit. Retain only the existing
+    // pointer/document lease for the press, not a graph lease in queue history.
+    if (groundingNodeGraph) manager.releaseAgentNodeGraph?.(groundingNodeGraph);
+    return [{ beforePress: async () => {
+      assertGroundingScope();
+      if (!await manager.isAgentDocumentCurrent(client, document)) throw new Error('[ActionAgent] Pointer document or scope changed before press');
+      if (!await manager.isAgentPointerCurrent(client, reference)) throw new Error('[ActionAgent] Pointer hit target changed before press');
+      assertGroundingScope();
+    } }];
+  }
+
+  /** Coordinate commands are CSS viewport pixels, including ShowUI output. */
+  private async validatePoint(x: number, y: number): Promise<void> {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0) throw new Error('[ActionAgent] Invalid CSS point');
+    if (!this.browserManager) return;
+    const viewport = await this.evaluateAgent<{ width: number; height: number }>('({ width: innerWidth, height: innerHeight })');
+    if (!viewport || !Number.isFinite(viewport.width) || !Number.isFinite(viewport.height) || viewport.width <= 0 || viewport.height <= 0) throw new Error('[ActionAgent] Isolated viewport unavailable');
+    if (x >= viewport.width || y >= viewport.height) throw new Error('[ActionAgent] CSS point outside current viewport; reobserve');
+  }
+
+  private async resolveAxTarget(axNodeId?: string, role?: string, name?: string): Promise<{ client: NonNullable<ReturnType<BrowserManager['getClient']>>; node: AXNodeSnapshot; document: AgentDocumentReference }> {
+    const manager = this.browserManager;
+    const client = manager?.getClient?.();
+    if (!manager || !client) throw new Error('[ActionAgent] AX target requires the current CDP connection');
+    const document = await manager.captureAgentDocument(client);
+    if (!document) throw new Error('[ActionAgent] AX document unavailable; reobserve');
+    const tab = manager.getCurrentTabId?.(), profile = manager.getCurrentProfileId?.();
+    const nodes = this.accessibilityExtractor.flattenActionableNodes(await this.accessibilityExtractor.extractTree(client));
+    const matches = nodes.filter(node => (!axNodeId || node.nodeId === axNodeId) && (!role || node.role.toLowerCase() === role.toLowerCase()) && (!name || node.name?.trim().toLowerCase() === name.trim().toLowerCase()));
+    if (matches.length !== 1 || !matches[0].backendDOMNodeId || matches[0].disabled || (!matches[0].center && !matches[0].bounds)) throw new Error('[ActionAgent] AX target missing or ambiguous; reobserve');
+    if (manager.getClient() !== client || manager.getCurrentTabId?.() !== tab || manager.getCurrentProfileId?.() !== profile) throw new Error('[ActionAgent] AX scope changed; reobserve');
+    return { client, node: matches[0], document };
+  }
+
+  private async assertAxTargetCurrent(client: NonNullable<ReturnType<BrowserManager['getClient']>>, node: AXNodeSnapshot, document: AgentDocumentReference, operation: TargetOperation = 'click'): Promise<void> {
+    if (!await this.browserManager?.isAxTargetCurrent(client, node, document, operation)) throw new Error('[ActionAgent] AX target changed or is not actionable before press');
+  }
+
+  private async evaluateAgent<T>(expression: string): Promise<T | undefined> {
+    try { return await this.browserManager?.evaluateAgent?.<T>(expression); }
+    catch { return undefined; }
+  }
+
+  private async assertTextTargetCurrent(id?: number, observationId?: string): Promise<void> {
+    if (typeof id !== 'number' || !this.visualPerception) return;
+    if (this.visualPerception.isElementCurrent && !await this.visualPerception.isElementCurrent(id, 'text', observationId)) {
+      throw new Error('[ActionAgent] Text target changed before input');
+    }
+    if (this.visualPerception.readLiveInteractionContext && !(await this.visualPerception.readLiveInteractionContext(id, observationId))?.active) {
+      throw new Error('[ActionAgent] Observed text target lost focus before input');
+    }
+  }
+
+  private async prepareTextFocus(id: number | undefined, coords: { x?: number; y?: number }, axNodeId: string | undefined, observationId?: string): Promise<TextInputOptions | undefined> {
+    if (!axNodeId) {
+      if (typeof id === 'number') {
+        const perception = this.visualPerception, mark = perception?.getElementById(id);
+        const observed = observationId ?? mark?.observationId;
+        if (!mark || !observed || typeof perception?.isTextTargetFocused !== 'function') throw new Error('[ActionAgent] Observed text receiver is unavailable');
+        const browser = this.browserManager, client = browser?.getClient();
+        const document = client ? await browser?.captureAgentDocument(client) : undefined;
+        if (browser && (!client || !document)) throw new Error('[ActionAgent] Observed text document is unavailable');
+        const evaluateAgent: SelectInputOptions['evaluateAgent'] = browser && client && document
+          ? expression => browser.evaluateInAgentDocument(client, document, expression) : undefined;
+        const guard: NonNullable<TextInputOptions['beforeInput']> = async phase => {
+          if (!await perception.isTextTargetFocused(id, observed, phase !== 'prepare', evaluateAgent)) throw new Error('[ActionAgent] Observed text target lost focus or document before input');
+        };
+        // An explicit ID is the receiver; coordinates cannot substitute it.
+        if (!await this.ensureEditableFocus(id, {}, undefined, observed)) throw new Error('[ActionAgent] No editable element available for text input');
+        await guard('prepare');
+        return { beforeInput: guard, selection: { target: { id, observationId: observed, point: { ...mark.center } }, ...(evaluateAgent ? { evaluateAgent } : {}) } };
+      }
+      if (!await this.ensureEditableFocus(id, coords, undefined, observationId)) throw new Error('[ActionAgent] No editable element available for text input');
+      return undefined;
+    }
+    const { client, node, document } = await this.resolveAxTarget(axNodeId);
+    const res = await this.cdpInputDispatcher.clickNode(client, node, { beforePress: () => this.assertAxTargetCurrent(client, node, document, 'text') });
+    this.pointerPosition = { x: res.x, y: res.y };
+    const guard: NonNullable<TextInputOptions['beforeInput']> = async phase => {
+      if (!await this.browserManager?.isAxTextTargetFocused(client, node, document, phase !== 'prepare')) throw new Error('[ActionAgent] AX text target lost focus or document before input');
+    };
+    await guard('prepare');
+    return { beforeInput: guard };
+  }
+
+  private async ensureEditableFocus(id?: number, coords?: { x?: number; y?: number }, axNodeId?: string, observationId?: string): Promise<boolean> {
+    if (axNodeId) throw new Error('[ActionAgent] AX text requires a bound focus guard');
 
     if (typeof coords?.x === 'number' && typeof coords?.y === 'number') {
       let targetX = coords.x;
       let targetY = coords.y;
 
-      // Normalização Retina 2x se a coordenada ultrapassar o viewport CSS
-      if (this.browserManager && typeof this.browserManager.evaluate === 'function') {
-        const dims = await this.browserManager.evaluate<{ width: number; height: number; dpr: number }>(`(() => ({
-          width: window.innerWidth,
-          height: window.innerHeight,
-          dpr: window.devicePixelRatio || 1
-        }))()`).catch(() => null);
-
-        if (dims && dims.width > 0 && dims.height > 0) {
-          if (targetX > dims.width && dims.dpr > 1 && (targetX / dims.dpr) <= dims.width) {
-            console.log(`[ActionAgent] 🔍 Normalizando coordenada Retina 2x para foco: (${targetX}, ${targetY}) -> (${Math.round(targetX / dims.dpr)}, ${Math.round(targetY / dims.dpr)})`);
-            targetX = Math.round(targetX / dims.dpr);
-            targetY = Math.round(targetY / dims.dpr);
-          }
-        }
-      }
-
-      // Snap magnético para o elemento editável/interativo mais próximo
-      if (this.visualPerception?.findElementNear) {
-        const nearEl = this.visualPerception.findElementNear(targetX, targetY, 48);
-        if (nearEl?.center && typeof nearEl.center.x === 'number' && typeof nearEl.center.y === 'number') {
-          targetX = nearEl.center.x;
-          targetY = nearEl.center.y;
-        }
-      }
+      await this.validatePoint(targetX, targetY);
+      const clickOptions = await this.pointerGuardOptions(undefined, observationId, 'text', { x: targetX, y: targetY });
 
       this.pointerPosition = { x: targetX, y: targetY };
       await this.updateCursor(targetX, targetY, 'click');
       await this.humanInteraction.moveMouse(targetX, targetY);
-      await this.humanInteraction.click(targetX, targetY, 'left');
+      await this.humanInteraction.click(targetX, targetY, 'left', ...clickOptions);
       if (this.visualPerception) {
         await this.visualPerception.visualizeClick(targetX, targetY);
       }
 
-      if (this.browserManager) {
-        try {
-          await this.browserManager.evaluate(`(() => {
-            const hit = document.elementFromPoint(${targetX}, ${targetY});
-            const target = hit && (
-              hit.closest?.('[contenteditable]:not([contenteditable="false"]), [role="textbox"], textarea, input, .ql-editor, .editor-content, [data-placeholder]') ||
-              hit.querySelector?.('input:not([type="hidden"]), textarea, [contenteditable]:not([contenteditable="false"]), [role="textbox"]') ||
-              hit.closest?.('div, form, [class*="container" i], [class*="field" i], [class*="input" i], [class*="box" i]')?.querySelector?.('input:not([type="hidden"]), textarea, [role="textbox"]') ||
-              hit.parentElement?.querySelector?.('input:not([type="hidden"]), textarea, [role="textbox"]') ||
-              hit
-            );
-            if (target) {
-              if (typeof target.focus === 'function') {
-                target.focus({ preventScroll: true });
-              }
-              if (target.isContentEditable) {
-                try {
-                  const range = document.createRange();
-                  range.selectNodeContents(target);
-                  range.collapse(false);
-                  const sel = window.getSelection();
-                  if (sel) {
-                    sel.removeAllRanges();
-                    sel.addRange(range);
-                  }
-                } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
-              }
-            }
-          })()`);
-        } catch (err) {
-          console.warn('[ActionAgent] Falha na ativação de foco para coordenadas:', err);
-        }
-      }
-
-      return true;
+      // A real click must focus its actual editable receiver. Never focus a
+      // sibling/container descendant to compensate for an imprecise target.
+      return this.ensureEditableFocus();
     }
 
     if (typeof id === 'number' && this.visualPerception) {
@@ -811,8 +881,8 @@ export class ActionAgent {
       if (!element) {
         throw new Error(`[ActionAgent] Visual element ID ${id} is no longer available; use an ID from the current observation`);
       }
-      if (element.disabled) {
-        throw new Error(`[ActionAgent] Visual element ID ${id} is disabled; choose an enabled element from the current observation`);
+      if (element.disabled || element.readOnly) {
+        throw new Error(`[ActionAgent] Visual element ID ${id} is disabled or readonly; choose an editable element from the current observation`);
       }
       if (!isEditable) {
         const semantic = [element.tagName, element.inputType ? `type=${element.inputType}` : '', element.role ? `role=${element.role}` : '', element.name ? `name=${element.name}` : ''].filter(Boolean).join(' ');
@@ -821,24 +891,15 @@ export class ActionAgent {
       if (element) {
         const targetX = element.center.x;
         const targetY = element.center.y;
+        const clickOptions = await this.pointerGuardOptions(id, observationId, 'text');
         this.pointerPosition = { x: targetX, y: targetY };
         await this.updateCursor(targetX, targetY, 'click');
         await this.humanInteraction.moveMouse(targetX, targetY);
-        await this.humanInteraction.click(targetX, targetY, 'left');
-        if (this.browserManager && element.xpath) {
-          try {
-            await this.browserManager.evaluate(`(() => {
-              try {
-                const el = document.evaluate(${JSON.stringify(element.xpath)}, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue;
-                if (el && typeof el.focus === 'function') {
-                  el.focus();
-                }
-              } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
-            })()`);
-          } catch {
-            // ignore evaluate error
-          }
+        if (this.visualPerception.isElementCurrent && !await this.visualPerception.isElementCurrent(id, 'text', observationId)) {
+          throw new Error('[ActionAgent] Text target is no longer actionable before focus');
         }
+        await this.humanInteraction.click(targetX, targetY, 'left', ...clickOptions);
+
         return true;
       }
     }
@@ -847,76 +908,29 @@ export class ActionAgent {
       throw new Error(`[ActionAgent] Visual element ID ${id} cannot be resolved; use an ID from the current observation`);
     }
 
-    if (!this.browserManager) {
-      return true;
-    }
-
-    try {
-      const result = await this.browserManager.evaluate<{ focused: boolean; clickTarget?: { x: number; y: number } }>(`(() => {
-        const nonEditableTypes = new Set(['hidden', 'button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'image', 'range', 'color']);
-        const isEditable = (el) => Boolean(el && (
-          (el.tagName === 'INPUT' && !nonEditableTypes.has((el.getAttribute('type') || '').toLowerCase())) ||
-          el.tagName === 'TEXTAREA' ||
-          el.isContentEditable ||
-          el.getAttribute('role') === 'textbox' ||
-          (el.hasAttribute('contenteditable') && el.getAttribute('contenteditable') !== 'false') ||
-          el.closest?.('[contenteditable]:not([contenteditable="false"]), [role="textbox"], textarea, input')
-        ));
-        const isDisabled = (el) => Boolean(el && (('disabled' in el && el.disabled) || el.getAttribute('aria-disabled') === 'true'));
-        const isVisible = (el) => {
-          if (!el) return false;
-          const rect = el.getBoundingClientRect();
-          const style = getComputedStyle(el);
-          return rect.width > 0 && rect.height > 0 && rect.bottom >= 0 && rect.right >= 0 && rect.top <= innerHeight && rect.left <= innerWidth && style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
-        };
-
-        const active = document.activeElement;
-        if (isEditable(active) && !isDisabled(active) && isVisible(active)) {
-          return { focused: true };
-        }
-        if (active && !isEditable(active)) {
-          const inner = active.querySelector?.('input:not([type="hidden"]), textarea, [contenteditable]:not([contenteditable="false"]), [role="textbox"]');
-          if (inner && isEditable(inner) && !isDisabled(inner) && isVisible(inner)) {
-            if (typeof inner.focus === 'function') inner.focus();
-            return { focused: true };
-          }
-        }
-
-        return { focused: false };
-      })()`);
-
-      if (result?.clickTarget) {
-        await this.updateCursor(result.clickTarget.x, result.clickTarget.y, 'click');
-        await this.humanInteraction.moveMouse(result.clickTarget.x, result.clickTarget.y);
-        await this.humanInteraction.click(result.clickTarget.x, result.clickTarget.y, 'left');
-        return true;
-      }
-      return Boolean(result?.focused);
-    } catch {
-      return false;
-    }
+    if (!this.browserManager) return false;
+    const result = await this.evaluateAgent<{ focused: boolean }>(`(() => {
+      const active = ${FOCUSED_CONTROL_SOURCE}();
+      if (!active?.isConnected || active.matches(':disabled') || active.readOnly || active.getAttribute('aria-disabled') === 'true' || active.getAttribute('aria-readonly') === 'true') return { focused: false };
+      const excluded = ['hidden','button','submit','reset','checkbox','radio','file','image','range','color'];
+      const editable = active.tagName === 'TEXTAREA' || (active.tagName === 'INPUT' && !excluded.includes((active.type || '').toLowerCase())) || active.isContentEditable;
+      const rect = active.getBoundingClientRect();
+      const style = active.ownerDocument.defaultView.getComputedStyle(active);
+      return { focused: Boolean(editable && rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility === 'visible' && style.opacity !== '0') };
+    })()`);
+    return result?.focused === true;
   }
 
   private async hasExistingText(): Promise<boolean> {
-    if (!this.browserManager) {
-      return false;
-    }
-    try {
-      const len = await this.browserManager.evaluate<number>(`(() => {
-        const active = document.activeElement;
-        if (!active) return 0;
-        if ('value' in active && typeof active.value === 'string') {
-          return active.value.trim().length;
-        }
-        if (active.isContentEditable) {
-          return (active.textContent || '').trim().length;
-        }
-        return 0;
-      })()`);
-      return typeof len === 'number' && len > 0;
-    } catch {
-      return false;
-    }
+    const length = await this.evaluateAgent<number>(`(() => {
+      const active = ${FOCUSED_CONTROL_SOURCE}();
+      if (!active?.isConnected) return null;
+      if ('value' in active && typeof active.value === 'string') return active.value.trim().length;
+      if (active.isContentEditable) return (active.textContent || '').trim().length;
+      return null;
+    })()`);
+    if (!Number.isSafeInteger(length) || length! < 0) throw new Error('[ActionAgent] Isolated text state unavailable');
+    return length! > 0;
   }
 
 }

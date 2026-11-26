@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "task": "3.3",
+  "originalTaskDescription": "- [ ] 3.3 Completar captura antes/depois com overlays removidos, geração coerente, declaração de frame ausente e estabilização limitada; verificar navegação/intervenção durante captura, página continuamente dinâmica, limites de bytes/dimensões e liberação no cancelamento.",
+  "decision": "implementation-complete",
+  "clauses": [
+    {
+      "criterion": "Frames before/after when needed; correct original screen and explicit missing-before",
+      "implementation": [
+        "src/core/browser_task_runtime.ts:capturePreActionFrame/assessEffectCurrent/assessCompletionCurrent",
+        "src/core/rust_sidecar_client.ts:assessWithProviderVision"
+      ],
+      "evidence": [
+        "pair-final-1..3/results.json",
+        "after-only-final-1..3/results.json"
+      ],
+      "proof": "Native red/green PNG hashes match actual HTTP images exactly; Rust accepts generation1→2 effect and one click; after-only sends one green frame with explicit unavailable-before and no recycled initial red frame."
+    },
+    {
+      "criterion": "Own overlays removed and restored; page-owned content preserved",
+      "implementation": [
+        "src/core/browser_manager.ts:captureScreenshotCurrent",
+        "src/ai/agent_presentation.ts"
+      ],
+      "evidence": [
+        "capture-current-1..3/results.json"
+      ],
+      "proof": "Three native runs assert private cursor/markers hidden during capture, prior visibility/priority restored, dialogs/spoof IDs remain; canvas/shadow/iframe pixels checked under declared sRGB fixture."
+    },
+    {
+      "criterion": "Coherent task/profile/tab/document/generation; stale association rejected",
+      "implementation": [
+        "src/core/browser_manager.ts:CaptureLease/AgentWorld guards",
+        "src/core/browser_task_runtime.ts:before/after bookends and current assessment",
+        "src/core/agent_observation_window.ts"
+      ],
+      "evidence": [
+        "capture-current-1..3/results.json",
+        "../renderer-wait-detach/native-final-1..3/results.json",
+        "src/tests/browser_task_runtime.test.ts",
+        "src/tests/agent_observation_window.test.ts"
+      ],
+      "proof": "Scope/profile change, original detach/retarget, navigation and late-frame rejection; runtime tests invalidate replacement/guidance/activity and refuse before-frame citations not attached. No generation/permission fallback."
+    },
+    {
+      "criterion": "Bounded stabilization under finite and continuously dynamic pages; instability explicit",
+      "implementation": [
+        "src/core/browser_manager.ts:waitForStability/waitInAgentDocument",
+        "src/core/dom_stability.ts",
+        "src/core/layout_stability.ts",
+        "src/core/network_idle.ts",
+        "src/core/browser_task_runtime.ts:stabilizationTimedOut"
+      ],
+      "evidence": [
+        "geometry-final-1/results.json",
+        "geometry-current-2..3/results.json",
+        "../renderer-wait-detach/native-final-1..3/results.json",
+        "src/tests/browser_task_runtime.test.ts:bounds verification wait"
+      ],
+      "proof": "Finite layout settles only after transition; continuous geometry/scroll/node replacement decline boundedly. Sample ceiling declines stability, main-world spoof ineffective. Runtime passes explicit bounded-instability notice, never a progress proof."
+    },
+    {
+      "criterion": "Configured byte/dimension/content limits across capture producers including grounding",
+      "implementation": [
+        "src/core/capture_png.ts",
+        "src/core/browser_manager.ts",
+        "src/ai/visual_grounding_tool.ts",
+        "src/core/browser_task_runtime.ts:grounding adapter"
+      ],
+      "evidence": [
+        "grounding-final-1..3/results.json",
+        "capture-current-1..3/results.json",
+        "grounding-before.log",
+        "grounding-after.log",
+        "src/tests/visual_grounding_tool.test.ts"
+      ],
+      "proof": "Previously unbounded grounding now forwards capture limits, validates PNG and complete UTF8 image+prompt content; oversized/malformed/Unicode overflow rejected before model. Native grounding receives <=640x440/1MiB configured original image and normalized point maps original viewport."
+    },
+    {
+      "criterion": "Cancel and invalidation release owned presentation/observers/RAF/timers without admitting overlapping unknown native work",
+      "implementation": [
+        "src/core/bounded_capture.ts",
+        "src/core/browser_manager.ts:retirement/transition fence",
+        "src/core/browser_task_runtime.ts:nativeController and post-wait guard"
+      ],
+      "evidence": [
+        "capture-current-1..3/results.json",
+        "../renderer-wait-detach/native-final-1..3/results.json",
+        "../layout-wait-cleanup/native-current-1..3/results.json",
+        "../dom-observer-cleanup/native-current-1..3/results.json",
+        "src/tests/bounded_capture.test.ts"
+      ],
+      "proof": "Actual native cleanup counters zero in responsive original context, callbacks do not revive retired generations; during held native reply new acquisition blocked until settlement. Lost transport not claimed as physically freed; no duplicate worker/capture or stale acceptance."
+    }
+  ],
+  "pendingForTaskImplementation": [],
+  "promotedOriginalCriterion": "unify-agent-verification-and-recovery:3.2",
+  "notPromoted": [
+    "unify-agent-verification-and-recovery:3.4",
+    "5.2",
+    "4.7",
+    "7.1",
+    "9.3",
+    "9.4",
+    "9.5",
+    "9.6",
+    "10.1..10.8",
+    "11.1..11.3"
+  ],
+  "scopeLimits": [
+    "Contract/implementation verification using native browser/SDK/Rust/HTTP and controlled semantic/capability/grounding answers. No real-model reasoning, installed artifact or cross-platform acceptance.",
+    "Capture represents the original image at its correlated observation, not universal future pixel stability. Independent semantic effect/impact/goal quality and DOM/image conflicts remain5.x/9.x.",
+    "Cancellation requests original-world retirement and pins uncertain native work until receipt; no forced driver termination/universal physical release if context/transport permanently lost. All resource/platform release gates remain.",
+    "Fixed RGB fixtures explicitly use sRGB; product display settings unchanged. Artifact/proof hashes identify which producers were rerun or unchanged; inventory refresh alone never renews historical proof."
+  ]
+}

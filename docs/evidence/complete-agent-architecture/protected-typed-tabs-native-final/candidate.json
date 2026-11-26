@@ -1,0 +1,30 @@
+{
+  "acceptance": "not-attested",
+  "scope": "Three separate Electron processes on macOS; five activation cases each with synthetic protected value, actual chat/runtime/SDK/Rust/native tabs; fixture planner/assessor/consent; typed product gate unchanged.",
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "candidate_sha256": "e8f3b0b78ba59b079a577925d11b7e5bc32b1c2a5c645b46e91aaf7f5c44e6d4",
+  "runtime_js_sha256": "d4af81561e1378f8415a9e76b25ba1cfbb63095ab6fd5333f84acda76a8c695f",
+  "dispatcher_js_sha256": "c58691147f3af063407689ff5e75c267f2bd6ed253bbc0890d9fcb186caab2f0",
+  "source_sha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "61dda9a26fb0c82ec0e00b2396f0c301a6eb5533c49bd6dd7ada3c0374c25df0",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "f747543bcc31926a971c0b5995bd988e0a2f8fba1ce5a6df61a51941e5c1bdfb",
+    "crates/oyvyo-agent-sidecar/src/page_content.rs": "7ea85bac7a236e4f22b56d0435fb64a6e268ed58849aba0a91f809792b6f0aa1",
+    "crates/oyvyo-agent-sidecar/src/typed_action_proposal.rs": "1dbf2dc7d71e8e1088a31510f81012aad662285a73f894de3da4111ad8b6d251",
+    "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "b7c4c53f3ff05844ac424f247018027dde7c530fa3313631b50db19c1f9c841e",
+    "src/core/browser_task_runtime.ts": "e8680cf235a4b4fbfe3fd74aa948f27e3c60ace978878b04a507be51ffd1a059",
+    "src/core/agent_page_content.ts": "c7f082219fe3c35b98710f322e6800672820092c1107645197e652400ca07785",
+    "src/tools/page_tools_dispatcher.ts": "538d608f35c05bced4b582a52d56bbcac2000e24b724bf3dadd79555e7a2df16",
+    "src/security/agent_private_input.ts": "7d6457ba5c9faa77dbfccb70d5312c15d54b38fd748c01c21388b69417d8f554"
+  },
+  "artifacts_sha256": {
+    "main.rs.diff": "c85a356fa2d08b2275529300b109a4ea6bcb44a2c617cbf81224a9d06bcbdbb4",
+    "probe.cjs": "6cd5bb9f40989ae85271fc5df38215186c1d8ea31dbebde612b687661fbea8e5",
+    "protocol.rs.diff": "3dbff5bf589ce48e30d753d8a7bf34ae905c8adf72de780297aeaecd78ead316",
+    "run-1.json": "74651cbacc47abec3526ecf8b65a573ccdc5e78af3ceb698a63e689eb6cf8a95",
+    "run-1.log": "924bca7cd2f5b1198a467d1482643e3e03899430fd2feecae2ae33f3929726c6",
+    "run-2.json": "74651cbacc47abec3526ecf8b65a573ccdc5e78af3ceb698a63e689eb6cf8a95",
+    "run-2.log": "4fe28959ad9cf8e914c03135b73786c1c6924b44664c08111fcdef7a61b03121",
+    "run-3.json": "74651cbacc47abec3526ecf8b65a573ccdc5e78af3ceb698a63e689eb6cf8a95",
+    "run-3.log": "09ddf3b8456bac80f77c9da7ac09ca5a248fbe2ce64a7065fa4e76347482a254"
+  }
+}

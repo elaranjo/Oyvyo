@@ -1,0 +1,45 @@
+# Reconciliação e liberação do dono após entrega — 7.4/8.3 parciais
+
+## Resultado
+
+O incremento anterior conservava corretamente o checkpoint Suspended quando o renderer não confirmava a entrega, mas o dono vivo Completed podia impedir outra admissão até reiniciar. Agora o host reconcilia e retira esse dono na mesma sessão, inclusive após expiração ou falha anterior à publicação. A nova decisão explícita de retomada usa o catálogo atualizado, uma nova admissão e observação, conservando orçamento/histórico e sem reutilizar ação ou aprovação.
+
+`profile.recovered-delivery-release.v1` negocia a operação administrativa privada `operational_recovery_delivery_release`. Ela recebe somente a seleção do recibo atual: janela, scope completo, revisão e SHA-256. Não é ferramenta do modelo nem endpoint de renderer. As24 operações de tarefa com ACK permanecem; esta administração não produz task_acknowledgement, recovery_context ou eventos de tarefa.
+
+## Leitura independente antes de retirar o dono
+
+O Rust exige o dono Completed e a finalização recuperada com snapshot de entrega atual. Confere scope/perfil/janela, revisão/hash originais, digest do estado vivo, orçamento de planejamento e fonte integral. Perfil revogado, cancelamento anterior, recibo antigo, novo dono ou mudança de contexto/orçamento recusam a operação.
+
+O journal é lido e validado sem gravação. Registro Suspended na revisão/hash do recibo retorna `recoverable`. Registro Completed na revisão seguinte retorna `delivered`, incluindo o caso em que o commit terminal ocorreu mas seu ACK não chegou ao chamador. O registro é comparado à projeção atual Rust: todos os metadados, ledger, contadores, orçamento e proveniência precisam corresponder. Somente os campos efetivamente submetidos ao minimizador de texto e suas flags needs_user_input podem diferir; um marcador de projeção não persistido identifica esses campos, inclusive strings históricas que não usam o wrapper RecoveryText. Campos tipados não são descartados da comparação.
+
+Depois da última conferência de cancelamento e de posse sob os locks de escopo/cancelamento, retira dono, registros de cancelamento e bindings de captura. Não grava disposição, cancela o journal, apaga histórico, aprende sucesso, repete comando ou renova orçamento. Retirar o dono entregue também evita acumular tarefas Completed vivas.
+
+## Retry e nova admissão
+
+Um cache nativo limitado a32 recibos administrativos conserva apenas seleção, resultado e revisão/hash lidos. Retry sem dono exige seleção idêntica e registro durável ainda idêntico. Se existir qualquer dono, ele precisa ser o Completed original validado; uma nova admissão com o mesmo ID não pode ser retirada por callback antigo. Evicção recusa retry antigo; não executa nova retirada. Revogação do perfil bloqueia consultas e aposentadoria do armazenamento limpa seus recibos pertinentes. Reinício não reconstitui esse cache.
+
+Na readmissão explícita, o recibo nativo validado permite geração0 e a nova aba do pedido sem reduzir a revisão do objetivo. Um token opaco de encarnação do dono e o scope anterior impedem uma resposta tardia de sobrescrever outro dono, inclusive com scope igual; uma atualização read-only do mesmo dono não causa falsa recusa. A admissão aceita aposenta caches/testemunhos antigos antes de instalar a linhagem nova. Isso permite readmitir mesmo quando o ACK da liberação anterior se perdeu. As demais operações mantêm suas guardas temporais.
+
+O SDK só transporta uma seleção já aceita para a conclusão atual ou seu commit terminal minimizado. Valida resposta fechada, schema, seleção, resultado/revisão/hash e ausência de ACK/eventos antes de promover metadados ou limpar ownership. Uma readmissão já aceita ou ainda aguardando seu ACK impede a limpeza antiga. Checkpoint em voo pode ser reconciliado pela leitura nativa; outras mutações pendentes não são silenciosamente apagadas. Falha, timeout ou resposta incompatível preservam o recibo local para reconciliação exata. Confirmação retira somente caches/testemunhos da tarefa correspondente; até32 resultados administrativos sanitizados permitem retry exato, com limpeza por perfil/conexão.
+
+## Host e cleanup
+
+A entrada operacional de produção exige a capacidade nova antes de admitir uma recuperação. O callback de conclusão captura cliente, recibo e janela imutáveis. A liberação ocorre no finally externo do chat, incluindo falha de sanitização/formatação/preparação/publicação após o callback; não depende de a view original ainda existir. Busy, controle e lease de shutdown permanecem até a limpeza nativa terminar. Não chama cancel por ID como substituto de liberação. Resultado não confirmado é registrado como tal; queda de conexão ou recusa não são tratadas como retirada comprovada. Falha do sink de diagnóstico não impede a limpeza restante.
+
+Após expiração sem ACK, a linha Suspended e os contadores permanecem intactos, com active_owner=false no catálogo; uma retomada explícita pode reavaliar a entrega já presente sem repetir a ação. Após confirmação terminal, a linha Completed permanece intacta e fora do catálogo. O recibo de renderer continua significando corpo exato/visível publicado, não leitura humana, consentimento ou verificação do efeito.
+
+## Provas
+
+Sete testes Rust adicionais cobrem liberação recuperável e entregue sem gravação, contadores da conclusão posterior, recibo/escopo/orçamento inválidos, cancelamento, metadados duráveis alterados mesmo na revisão terminal admissível, readmissão com o mesmo ID, envelope administrativo sem ACK/eventos, cache limitado e revogação por perfil. Trinta testes SDK e dois testes de correlação de ACK adicionais cobrem ambas as disposições, confirmação terminal incerta, oito negativas antes do transporte, doze adulterações de resposta antes de limpar estado, resposta tardia e admissão ainda em voo, retry exato e limpeza/capacidade dos metadados.
+
+`verify_recovered_delivery_owner_release.cjs` usa SDK/Rust/HTTP/SQLite, leitura Python independente e restart reais. Planner, avaliações, execução operacional e confirmação de renderer são fixtures. Depois de uma conclusão posterior, suprime o ACK da liberação recuperável: o SDK observa timeout real, mas o catálogo confirma o registro sem dono e permite readmissão no mesmo processo, ainda sem ACK de liberação, conservando orçamento e recusando o recibo antigo. A retirada não altera um byte/revisão da linha. Depois da entrega, suprime deliberadamente uma resposta administrativa nativa: o SDK observa seu deadline real de5s, preserva metadados e reconcilia por retry idêntico. Também adultera uma resposta posterior e verifica recusa/retry sem nova gravação. A supressão/adulteração é uma fixture de falha, não indisponibilidade real de rede/provider.
+
+`smoke_recovered_delivery_owner_release.cjs` usa componentes ChatPanel/RecoveredMessageBody, preload sandboxed, IPC/lease/chat/runtime, ActionAgent/HumanInteraction, eventos de teclado trusted, DOM/CDP, SDK/Rust/SQLite e restart reais. Modelos/avaliadores, páginas/handlers públicos, aprovação, foco CDP/inicial, registro de origem e inbox vazio são fixtures. Garante busy/controle enquanto a liberação é retida por gate de fixture; corpo visível/exato é entregue, painel oculto libera o dono preservando recuperação, e readmissão explícita na mesma sessão reavalia a página já pronta sem ação adicional ou reset. Texto divergente e falha controlada de preparação antes da publicação conservam journal recuperável, retiram dono e desbloqueiam busy. São quatro eventos Enter trusted em quatro tarefas iniciais, sem replay; a readmissão não produz uma quinta ação. O bootstrap principal é provado separadamente sem tarefa recuperada ativa ou inferência real.
+
+Os smokes anteriores foram ajustados para esperar ausência do dono vivo após o finally, mantendo a verificação independente da linha Completed. Seus relatórios históricos não foram reescritos. Evidências atuais ficam em `docs/evidence/complete-agent-architecture/recovered-delivery-owner-release/`.
+
+## Continuação obrigatória
+
+Este incremento resolve a retirada do dono Completed ligada ao recibo disponível, não toda a matriz de ownership/ACK/crash. Falta reconstituir/reconciliar admissão ou finalização cujo recibo nunca chegou ao host, perder conexão durante limpeza, todos os writers/fases de journal/lifecycle/quit/concorrência e renderer ausente/recarregado/fechado. Informação indispensável removida exige reentrada segura; evidência visual/nativa vinculada, intervenção/aprendizado, estados/trilha e qualidade com modelos reais/holdout continuam obrigatórios. A prova usa foco CDP configurado; não comprova foco OS, clique, intervenção do usuário ou tarefa restaurada ativa no main completo. Distribuição assinada/instalada e desempenho nos três alvos permanecem gates próprios.
+
+Permanecem18/55 tarefas concluídas,37 abertas,124 cenários/63 origens e10/40/13; aceite not-attested. Main physical window-close false. Artefatos de planejamento originais e seus rascunhos pendentes não foram aplicados por este incremento.

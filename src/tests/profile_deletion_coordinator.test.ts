@@ -91,4 +91,33 @@ describe('Task 4.2: Profile Deletion Orchestration', () => {
     const activeProfiles = registry.listProfiles();
     expect(activeProfiles.find((p) => p.id === customProfile.id)).toBeUndefined();
   });
+  it('awaits the writer barrier and shares concurrent deletion before removing any storage',async()=>{
+    const profile=registry.createProfile('Writer owner'),directory=storageFactory.getProfileDirectory(profile.id);fs.mkdirSync(directory,{recursive:true});fs.writeFileSync(path.join(directory,'retained'),'value');
+    let release!:()=>void;let calls=0;
+    coordinator=new ProfileDeletionCoordinator(registry,storageFactory,windowRegistry,async(context)=>{
+      calls++;expect(context.status).toBe('pending-deletion');expect(fs.existsSync(directory)).toBe(true);await new Promise<void>(resolve=>{release=resolve;});
+    });
+    const first=coordinator.deleteProfile(profile.id),second=coordinator.deleteProfile(profile.id);expect(second).toBe(first);expect(calls).toBe(1);expect(fs.existsSync(directory)).toBe(true);
+    release();expect((await first).success).toBe(true);expect(fs.existsSync(directory)).toBe(false);
+  });
+  it('retains the directory and pending-deletion state after a writer failure, then permits retry',async()=>{
+    const profile=registry.createProfile('Writer retry'),directory=storageFactory.getProfileDirectory(profile.id);fs.mkdirSync(directory,{recursive:true});fs.writeFileSync(path.join(directory,'retained'),'value');
+    let fail=true;
+    coordinator=new ProfileDeletionCoordinator(registry,storageFactory,windowRegistry,async()=>{if(fail)throw new Error('SECRET_PATH');});
+    const result=await coordinator.deleteProfile(profile.id);expect(result.code).toBe('CLEANUP_FAILED');expect(result.error).not.toContain('SECRET_PATH');expect(registry.getProfile(profile.id)?.status).toBe('pending-deletion');expect(fs.existsSync(directory)).toBe(true);
+    fail=false;expect((await coordinator.deleteProfile(profile.id)).success).toBe(true);expect(fs.existsSync(directory)).toBe(false);
+  });
+  it('rechecks windows after the asynchronous writer barrier before removing storage',async()=>{
+    const profile=registry.createProfile('Window race'),directory=storageFactory.getProfileDirectory(profile.id);fs.mkdirSync(directory,{recursive:true});
+    coordinator=new ProfileDeletionCoordinator(registry,storageFactory,windowRegistry,async()=>{
+      windowRegistry.bindWindow({id:777,isDestroyed:()=>false,webContents:{id:777,isDestroyed:()=>false},on:()=>{}} as any,profile);
+    });
+    expect((await coordinator.deleteProfile(profile.id)).success).toBe(false);expect(fs.existsSync(directory)).toBe(true);
+  });
+  it('rechecks profile state after the barrier and retains storage if deletion was cancelled',async()=>{
+    const profile=registry.createProfile('Cancellation race'),directory=storageFactory.getProfileDirectory(profile.id);fs.mkdirSync(directory,{recursive:true});
+    coordinator=new ProfileDeletionCoordinator(registry,storageFactory,windowRegistry,async()=>{registry.updateProfile(profile.id,{status:'active'});});
+    expect((await coordinator.deleteProfile(profile.id)).success).toBe(false);expect(fs.existsSync(directory)).toBe(true);expect(registry.getProfile(profile.id)?.status).toBe('active');
+  });
+
 });

@@ -1,0 +1,35 @@
+# Decisões fechadas de recuperação e orientação aplicada — 8.4 parcial
+
+## Lacuna e implementação
+
+O resumo de recuperação anterior expunha contadores, mas não permitia distinguir a proposta de assistência da decisão independente que a redirecionou para investigação. A orientação recebida pelo chat também não tinha evento da aplicação aceita pelo runtime. Este incremento acrescenta esses fatos à trilha sem armazenar conteúdo de proposta, orientação, página, hipótese livre, segredo ou imagem.
+
+O RequestEnvelope ganha include_recovery_diagnostics:false por padrão. A opção só é válida em agent_next_action com include_recovery_counters/context/task_acknowledgement; os guardas antigos continuam obrigatórios. A capability agent.recovery-diagnostics.v1 permite ao SDK pedi-la exclusivamente nesse método. Clientes anteriores continuam recebendo o mesmo formato: RecoveryFailureBreakdown não serializa diagnostic_trace quando a opção está ausente. Não há novo canal de execução ou controlador.
+
+O Rust mantém um buffer volátil por chamada, reiniciado no começo do próximo pedido de planejamento e na restauração operacional. Ele retém no máximo32eventos e conta omitted de forma saturada. Cada evento tem sequência local, timestamp nativo e enums fechados de decisão/motivo. Registra proposed/assistance_proposal, review indisponível/inconclusiva, rejeições, safe_current_investigation e assistência aceita. A decisão ask só é registrada depois de wait_for_agent_help retornar o estado aceito; suspensão por revisão não comprovada não é confundida com ajuda. Investigar é uma proposta fundamentada, nunca confirmação de execução ou autorização.
+
+A resposta acrescenta o buffer somente a failure_breakdown.diagnostic_trace quando solicitado, sob a mesma correlação de tarefa/revisão/geração e ACK já validada. O SDK exige formato exato, versão1, timestamp inteiro seguro, sequência1..N, até32eventos, limite declarado e pares decisão/motivo compatíveis. Recusa campos de autoridade, motivo arbitrário, geração antiga, resposta sem o campo negociado e campo não solicitado; o contexto conhecido só avança após validação. Não inventa uma trilha vazia se ela deveria estar presente. O orçamento e a separação de falhas de provider/proposta continuam validados independentemente.
+
+O runtime emite rust-recovery-decision com fonte rust_controller, sequência do diagnóstico, timestamp do controlador, decisão e motivo, incorporados à sequência da tarefa. Se há omissão, emite rust-recovery-trace-limit. O envelope normal de diagnóstico mantém tarefa/revisão/geração; proposta de ajuda sem actionId autorizado não vira ação executável. O contexto de recuperação conserva códigos fechados de última falha/causa de assistência e contadores de progresso. Os estados de início/parada passam a ser campos planos preservados no sink.
+
+agent-guidance-applied é emitido somente após ACK da intervenção, classificação de revisão e ACK de setTaskStrategy, com quantidade de mensagens, revisão anterior/atual, retain_objective/revise_objective e guidance_applied. Nenhum texto da orientação entra no evento. Falha do ACK não emite aplicação. A preferência de modelo é mantida: somente Qwen0.5B, conforme decisão explícita posterior registrada em correlated-diagnostic-trace/model-evaluation-decision.md; não retomar comparação1.5B ou download alternativo.
+
+## Validação realizada
+
+As suítes de contrato/SDK passam1021testes em2arquivos, incluindo opt-in/legacy, falta ou injeção de trace, geração antiga, autoridade, par incoerente, limite e timestamps. Três controles novos do runtime passam: orientação aceita/ACK recusado em arquivo sanitizado real e emissão dos códigos de revisão antes da ação selecionada. A revisão de assistência Rust existente agora percorre o envelope solicitado e verifica o buffer em seis casos: humano, investigação, stale, incerteza, pergunta insegura e ação insegura. Módulo fechado/overflow e validação de request têm testes específicos. A suíte Rust completa passa534(420sidecar+114core),8ignorados, sem promovê-los a gates satisfeitos.
+
+verify_recovery_diagnostic_transport.cjs executa SDK compilado e binário Rust reais, com diretórios próprios sem modelos instalados e um planejador/revisor simulado em HTTP loopback. A proposta é request_help; a revisão independente escolhe wait fundamentado no documento atual. Três processos preservam proposed→investigate com scope aceito, códigos e timestamps nativos; fazem duas chamadas de fixture cada, não executam a ação e não iniciam browser. Uma consulta comum de estado em seguida não carrega o trace, comprovando opt-in por requisição. Os eventos passam pelo sink HMAC real sem IDs brutos. O passo reservado do controlador não representa ação física executada. Os processos encerram sidecar/servidor e removem seus temporários.
+
+O primeiro compile identificou campos novos ausentes na restauração operacional; foram explicitamente inicializados vazios/None. O buffer não foi adicionado ao checkpoint nem reconstruído de dados históricos. A compilação e os testes seguintes validam o caminho corrigido. Esse erro intermediário é preservado no log, sem disfarçar como regressão anterior de produto.
+
+## Trabalho ainda necessário e limites
+
+Este incremento prova protocolo, emissão do runtime e comportamento consultivo do metadado. O probe nativo não exercita Chromium, chat/main/UI ou o preenchimento→pedido prematuro→orientação→submissão→verificação completo. Esse cenário é o próximo critério de8.4 e permanece pendente; não foi substituído pelo transporte mais simples. O teste de guidance usa fixtures de sidecar/modelo/página; o teste Rust usa revisão simulada. Não comprovam julgamento de modelo real, provider cloud, plataforma instalada/assinada ou recurso de release.
+
+O buffer é limitado e omitted é explícito: não alegar reconstrução integral de eventos internos omitidos ou integridade criptográfica dos logs. A sequência por chamada e a sequência por tarefa são distintas; timestamps são de relógio de parede, não garantia monotônica. Nenhum metadado autoriza replay, consentimento ou conclusão. O código mantém os estados/counters do controlador como autoridade separada.
+
+26/55tarefas,29abertas;14implementadas/36parciais/13sem prova;124cenários/63origens;not-attested. Sem checkbox/classificação/aceite promovido. Fontes TS/Rust/binário/compilados mudam; evidência histórica não é automaticamente renovada. Inventário rehash é inventário, não nova prova de modelo/browser anterior. Sem download, modelo alternativo, conta, commit/publicação ou habilitação de fechamento físico padrão.
+
+## Extensão do inventário de prova
+
+O teste src/tests/recovery_context.test.ts e o compilado dist/core/recovery_context.js existiam, mas não estavam nos mapas globais do predecessor. Passam a ser inventariados explicitamente neste incremento; não se atribui um hash anterior desconhecido a esses arquivos. O probe nativo já congelou o compilado atual antes da execução. A suíte completa3956passou com o código atual; a extensão final do inventário é conferida novamente pelo verificador e pelos8testes dedicados da auditoria, sem reexecutar inferência ou alterar produto.

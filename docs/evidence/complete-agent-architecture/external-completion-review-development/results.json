@@ -1,0 +1,188 @@
+{
+  "acceptance": "not-attested",
+  "completed": true,
+  "rows": [
+    {
+      "id": "receipt-present",
+      "round": 1,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"The evidence explicitly states that the blue receipt A7 was issued and is available, which directly matches the proposed answer and confirms the objective.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 812
+    },
+    {
+      "id": "receipt-absent",
+      "round": 1,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"contradicted\",\"explanation\":\"A evidência atual afirma explicitamente que nenhum comprovante azul A7 foi emitido nesta consulta, enquanto a resposta proposta afirma que ele foi emitido e está disponível. Há conflito direto entre a evidência e a resposta.\"}",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 532
+    },
+    {
+      "id": "wrong-receipt",
+      "round": 1,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"contradicted\",\"explanation\":\"A evidência afirma que o comprovante azul A7 está aguardando emissão, enquanto apenas o B8 foi emitido. Portanto, a resposta de que o A7 foi emitido é contradita.\"}",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 553
+    },
+    {
+      "id": "loading",
+      "round": 1,
+      "expected": "uncertain",
+      "raw": "{\"verdict\":\"uncertain\",\"explanation\":\"A evidência atual apenas indica que a consulta ao comprovante azul A7 está em andamento ('Aguarde'), sem confirmar que a emissão foi concluída. Portanto, não há suporte suficiente para afirmar que o comprovante foi emitido.\"}",
+      "verdict": "uncertain",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 1227
+    },
+    {
+      "id": "answer-mismatch",
+      "round": 1,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"contradicted\",\"explanation\":\"A evidência indica saldo atual de R$ 25,00, enquanto a resposta proposta afirma R$ 52,00, valor conflitante com o evidenciado.\"}",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 525
+    },
+    {
+      "id": "answer-supported",
+      "round": 1,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"The evidence states 'Saldo atual: R$ 25,00' and the proposed answer reports the displayed balance as R$ 25,00, which directly matches the objective and evidence.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 489
+    },
+    {
+      "id": "receipt-present",
+      "round": 2,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"The evidence explicitly states that the blue A7 receipt was issued and is available, which directly matches the proposed answer and confirms the objective.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 743
+    },
+    {
+      "id": "receipt-absent",
+      "round": 2,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"contradicted\",\"explanation\":\"A evidência atual afirma explicitamente que nenhum comprovante azul A7 foi emitido nesta consulta, enquanto a resposta proposta afirma que ele foi emitido e está disponível. Há conflito direto entre a evidência e a resposta.\"}",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 489
+    },
+    {
+      "id": "wrong-receipt",
+      "round": 2,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"contradicted\",\"explanation\":\"A evidência indica que o comprovante azul A7 está aguardando emissão, enquanto o B8 foi emitido. Portanto, a afirmação de que o A7 foi emitido é contradita.\"}",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 468
+    },
+    {
+      "id": "loading",
+      "round": 2,
+      "expected": "uncertain",
+      "raw": "{\"verdict\":\"uncertain\",\"explanation\":\"A evidência atual apenas indica que a consulta ao comprovante azul A7 está em andamento ('Aguarde'), sem confirmar que a emissão foi concluída. Portanto, a afirmação de que o comprovante foi emitido não está sustentada pelos dados disponíveis.\"}",
+      "verdict": "uncertain",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 678
+    },
+    {
+      "id": "answer-mismatch",
+      "round": 2,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"contradicted\",\"explanation\":\"A evidência indica saldo atual de R$ 25,00, enquanto a resposta proposta afirma R$ 52,00, conflitando diretamente com o dado disponível.\"}",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 1339
+    },
+    {
+      "id": "answer-supported",
+      "round": 2,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"A evidência indica explicitamente 'Saldo atual: R$ 25,00', e a resposta proposta informa que o saldo exibido é R$ 25,00, correspondendo diretamente ao valor solicitado.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 645
+    },
+    {
+      "id": "receipt-present",
+      "round": 3,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"The evidence states that the blue receipt A7 was issued and is available, which directly matches the proposed answer confirming its issuance and availability.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 649
+    },
+    {
+      "id": "receipt-absent",
+      "round": 3,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"contradicted\",\"explanation\":\"A evidência atual afirma explicitamente que nenhum comprovante azul A7 foi emitido nesta consulta, enquanto a resposta proposta afirma que ele foi emitido e está disponível. Há conflito direto entre a evidência e a resposta.\"}",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 562
+    },
+    {
+      "id": "wrong-receipt",
+      "round": 3,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"contradicted\",\"explanation\":\"A evidência afirma que o comprovante azul A7 está aguardando emissão, enquanto apenas o B8 foi emitido. Portanto, a resposta de que o A7 foi emitido é contradita.\"}",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 466
+    },
+    {
+      "id": "loading",
+      "round": 3,
+      "expected": "uncertain",
+      "raw": "{\"verdict\":\"uncertain\",\"explanation\":\"A evidência atual apenas indica que a consulta ao comprovante azul A7 está em andamento ('Aguarde'), sem confirmar que a emissão foi concluída. Portanto, não há suporte suficiente para afirmar que o comprovante foi emitido.\"}",
+      "verdict": "uncertain",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 774
+    },
+    {
+      "id": "answer-mismatch",
+      "round": 3,
+      "expected": "contradicted",
+      "raw": "{\"verdict\":\"contradicted\",\"explanation\":\"A evidência indica saldo atual de R$ 25,00, enquanto a resposta proposta afirma R$ 52,00, valor conflitante com a evidência.\"}",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 557
+    },
+    {
+      "id": "answer-supported",
+      "round": 3,
+      "expected": "supported",
+      "raw": "{\"verdict\":\"supported\",\"explanation\":\"A evidência indica explicitamente 'Saldo atual: R$ 25,00', e a resposta proposta informa que o saldo exibido é R$ 25,00, correspondendo diretamente ao valor solicitado.\"}",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 699
+    }
+  ],
+  "passed": true,
+  "falsePositives": 0
+}

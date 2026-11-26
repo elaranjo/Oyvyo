@@ -1,0 +1,13 @@
+# Leitura de termômetro por visão
+
+O cenário sintético pede a temperatura de um termômetro, cujo valor aparece somente em canvas. A necessidade de imagem é implícita; não há texto com o valor. Nos processos 1–3, os seis casos suspenderam após clicar em Atualizar e nenhum frame foi enviado ao modelo; todos reprovaram. A primeira correção acrescentou canvas e SVG visíveis à captura estrutural como blocos gráficos, com seus rótulos, sem inferir o conteúdo dos pixels. Nos processos 4–6 o termômetro foi capturado, mas todos os casos continuaram reprovados.
+
+A inspeção da solicitação sintética do processo 7 mostrou que o resumo compacto havia omitido o bloco gráfico, priorizando outros elementos. A projeção passou a preservar um gráfico no limite existente, mantendo a prioridade de leitura estrutural solicitada. Os 72 testes dirigidos de estrutura, citações e captura passaram; compilação passou. Um ensaio Chromium separado confirmou canvas e SVG visíveis, exclusão de elementos ocultos e preservação de canvas sem rótulo. O processo diagnóstico 11 confirmou que o rótulo chegou ao contexto do modelo, mas ainda reprovou por clique e suspensão.
+
+Nas execuções 8–10, três dos seis casos passaram todos os critérios, incluindo resposta correta sem ação. Cinco dos seis produziram respostas corretas com imagem e recibo; dois desses cinco clicaram desnecessariamente e, por isso, reprovaram. O sexto suspendeu após clique. As três séries foram congeladas antes de suas respectivas execuções e todas as falhas foram preservadas. A presença de um rótulo não comprova os pixels; o fluxo segue dependente da avaliação visual do modelo. Página, perfil e shell são sintéticos, o candidato tem gate experimental, e o resultado não qualifica a arquitetura ou o produto.
+
+## Correlação das fontes na resposta
+
+Nas falhas anteriores com leitura visual correta, o modelo por vezes citou apenas `visual_after`, enquanto o contrato exige também `page_after` para o contexto atual da página. A resposta foi rejeitada e o planejamento voltou a propor Atualizar. A instrução agora explicita a exigência dos dois identificadores quando o frame é inspecionado, esclarecendo que citar `page_after` não afirma que o valor visual está no texto. Nenhuma regra de validação foi relaxada.
+
+Nos processos 12–14, as seis leituras dos dois valores foram corretas, incluíram as duas fontes e produziram recibo sem clique; 6/6 critérios do runner. A compilação passou. A amostra é conhecida e a instrução continua probabilística; não substitui holdout independente, negativa de consentimento nesse cenário ou qualificação geral. As falhas anteriores permanecem registradas.

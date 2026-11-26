@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "scenario": "destroy-during-assessment",
+  "goalAssessments": 0,
+  "finalizations": 0,
+  "scriptSha256": "90da1a4042fe5eb2a0bd6f0f42ecb58ef62cc6ab83f0cb06763bd0ed16917e1e",
+  "binarySha256": "e6c5eb72af374c01a7f46d6972df6a4546176c6c3ac36e0c2dd117a78337f94a",
+  "sourceSha256": {
+    "src/main/chat.ts": "05bc2a2b5c1a724163c09b3e8277344ba9536634065a3c5964a2b0fb887cbd7a",
+    "src/main/tabs.ts": "17461d3bb2af6cdfa7999cad33b5801aa6698fe1d70589cfc56487f5f5b16fa7",
+    "src/main/operational_recovery_ipc.ts": "abd2e49dbf4105cf219a0deffcd4ed81965be93bde40d59b1ad3b14ad17349eb",
+    "src/main/operational_recovery_destination.ts": "c463ace320aa3067b7adf972acdf8ed70a79bdd35c9a864b10a694003f90b2e7",
+    "src/core/browser_task_runtime.ts": "0864877dd7f85ed44b9cc293012fc07ad351b931f02440de07fdf93969eca611",
+    "src/core/rust_sidecar_client.ts": "f04477d2bfc1d2f62bf86d67ff6a688440721ab82a6ff0f6a31fef4c80eba0b7",
+    "src/security/agent_private_input.ts": "6752f972e4c1f556d1377bd102e365f02eb37ab4763d49eb0cf0c19fac6d09e1",
+    "src/core/operational_recovery.ts": "12fe707cdab67a1d6ac2abf6f1c6a3ee0666340c49b9e8510f606e8d88db7219",
+    "src/core/operational_recovery_assessment.ts": "18b0244b02a5b97dcca9c37cb1a3f33138b849c6399371fea3b5562088e41f27",
+    "src/ui/ChatPanel.tsx": "a776210aaaaa1824772646817bc756b0a6725ad7e0de48431564506d7a03d208",
+    "src/ui/OperationalRecovery.tsx": "2cad9150eb5e8882bd3c61c47a857a5cd790b38174450378078358b94048edc8",
+    "src/ui/TerminalResults.tsx": "4b4e0aca44aa97bd26bd45a0de891ebedad0d39e1fd4682c019b03c6acac0b95",
+    "src/ui/RecoveredMessageBody.tsx": "81f89930b43a1b47650f808e8bded4a6a5ef40a1417175dea60d11a0d39477d9",
+    "src/ui/i18n.tsx": "e8e8a3bfa12cb25d203758c401b172a853992a5aea74d3fba38ac4dfc0a694b5",
+    "src/preload_api.ts": "3b38de1bdb625b3f7e575f2ad8779ec274c391f33da6afcc2ae0c11930d8a73c"
+  },
+  "compiledSha256": {
+    "dist/main/chat.js": "3fa17b5d5ca6305611b5a4f089c7c10dd15a4d3e508d022c30b3dc8489e1b111",
+    "dist/main/tabs.js": "d568b0c26e669a29eaab342fc4f085268dbd615ad66f48c140bc8b3e8b2608d9",
+    "dist/main/operational_recovery_ipc.js": "f93916e0aea6f72966419c456a104bf3f99964fcc372c07a0cfb6141ff67c5be",
+    "dist/main/operational_recovery_destination.js": "9cfb3e43163c4e75932cab612acc22581dbade5927e9862115d8830ce21daf3a",
+    "dist/core/browser_task_runtime.js": "b4696a338d381d98fb5b5dc4cdaf6f7a17038aacde0d59e13428cec35d98c000",
+    "dist/core/rust_sidecar_client.js": "15fa9d9877fa3317e7d6cf4533952062e9de899b9f5b190d0f55bef151bc705a",
+    "dist/security/agent_private_input.js": "635247340a67c18d793be5c389d4b79141f8045a3a818ea97355283531dc4f3c",
+    "dist/core/operational_recovery.js": "81fcf004b7a129ede16f1aa11b45088b8b8faf238098b4f3be08eaa37b850a38",
+    "dist/core/operational_recovery_assessment.js": "835756210cc0a24e166a8edaf11145a4826adeda83701d67cac797bec26ccd01",
+    "dist/preload.js": "f058f752ddc03acbb9e9ea2550011bae80cba2776899625754eaec83154fdc1e"
+  },
+  "actualPreloadIpcLeaseChatRuntimeRustDomSqlite": true,
+  "completeFieldsPublicObjectivePrivateStrategy": true,
+  "fixtureReadinessAssessorPlanningStop": true,
+  "actualInference": false,
+  "fullApp": false,
+  "sourceChatPanel": true,
+  "fixtureShellStateAdapter": true,
+  "acceptance": "not-attested",
+  "modelCalls": 1,
+  "plannerCalls": 0,
+  "dispatches": 0,
+  "fixtureBundleSha256": "72611c25fe171b4ed8a2f59480528d546121828f5d8c12f7bccdf6e369ca3133",
+  "fullFieldLeaseEnteredRuntime": true,
+  "physicalViewDestroyed": true,
+  "reply": {
+    "success": true
+  },
+  "visibleSuspension": true,
+  "cancelWithoutAdmission": true,
+  "maskedFieldsCleared": true,
+  "interactionUnlocked": true,
+  "requestAcceptanceNotCompletion": true,
+  "runCalls": 1,
+  "events": [
+    "rust-task-start",
+    "agent-observation-window",
+    "verification-triage-fallback",
+    "chat"
+  ],
+  "assistant": [
+    {
+      "text": "A retomada não foi confirmada. O checkpoint foi preservado para reconciliação explícita; nenhuma ação histórica foi repetida."
+    }
+  ],
+  "staleCompletionRejected": true,
+  "exactAttemptRetired": true,
+  "passed": true,
+  "proof": {
+    "nonzeroPlanningBudgetPreserved": true,
+    "checkpointMinimized": true,
+    "privateStoreCleared": true,
+    "sidecarRestartRequiresInput": true,
+    "noHistoricalReplay": true,
+    "requestNotTaskCompletion": true
+  }
+}

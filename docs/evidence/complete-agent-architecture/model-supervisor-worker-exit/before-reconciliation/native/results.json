@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-07T06:26:50.387Z",
+  "scriptSha256": "1f4c3d0ec05f3efcd9f2c8f75c661ed0f67523e8b83a0f84bf6aa77bf5d42bd8",
+  "candidateSha256": "4303fcafe0d0a02eff4cd555eedcc0848b90bd0d074d20dbeb4b0990480ba9a3",
+  "sdkSha256": "cf38932ab9217f7788654edb0f444db7689b5d8870f71a6565accb2ca4d3fa24",
+  "embeddedSha256": "8afb7729a0dbbb2ed7871e13d2ba28820ced0c9042f1e6d8c969f36098398f2a",
+  "platform": "darwin",
+  "arch": "arm64",
+  "actualSdkNativeWorkers": true,
+  "actualBrowserOrChatUi": false,
+  "syntheticPublicPromptsAndImage": true,
+  "imageSha256": "bc97a777481ac8f22e1d7b4174d73767f4fa3904367cb5741c31c7fd3542ba0d",
+  "noProvider": true,
+  "acceptance": "not-attested",
+  "cancellationBoundMs": 5000,
+  "reuseBoundMs": 20000,
+  "deadlineIsNotPerformanceBaseline": true,
+  "stages": [
+    {
+      "model": "qwen2.5-0.5b",
+      "actualWorkerProcessingObservedBeforeAbort": true,
+      "terminalError": {
+        "name": "AbortError",
+        "message": "Model request cancelled"
+      },
+      "abortMs": 201,
+      "noModelOutputAccepted": true,
+      "sameNativeConnection": true,
+      "workerReusedWithoutReload": true,
+      "unrelatedTaskPreserved": true
+    }
+  ],
+  "emergencyWorkerCleanup": 0,
+  "passed": false,
+  "error": "AssertionError [ERR_ASSERTION]: The input did not match the regular expression /local model worker exited/. Input:\n\n'Error: Connection refused (os error 61)'\n\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async /private/tmp/aether-supervisor-cancel-r2LZZIHY/src/scripts/verify_local_worker_exit.cjs:89:7"
+}

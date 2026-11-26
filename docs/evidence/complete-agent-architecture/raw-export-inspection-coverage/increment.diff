@@ -1,0 +1,136 @@
+--- before/src/security/agent_context_privacy.ts
++++ src/security/agent_context_privacy.ts
+@@ -3,6 +3,9 @@
+ const sessionKey = randomBytes(32);
+ const REDACTED = '[redacted]';
+ const sanitizedObservations = new WeakSet<object>();
++// Host-only eligibility captured before planner excerpts remove raw counters.
++// A mutable declaration or later re-sanitization cannot promote a rejected source.
++const rawExportEligibility = new WeakMap<object, boolean>();
+ const observationPrivateSets = new WeakMap<object, string>();
+ const interactionWitnesses = new WeakMap<object, string>();
+ interface FieldLike {
+@@ -176,6 +179,18 @@
+   const secrets = fields.filter(isSensitiveAgentField).map(field => field.value ?? '').filter(Boolean);
+   const normalized = secrets.map(secret => secret.replace(/\s+/g, ' ').trim()).filter(Boolean);
+   return redactContextTree(value, [...new Set([...secrets, ...normalized])]) as T;
++}
++
++/** The current reader inspects top-level text and form fields. Child roots,
++ * inaccessible frames and virtualized/truncated text are not complete raw-file
++ * inspection, even when none of the observed values needed redaction. */
++function rawSourceInspectionComplete(page: PageLike): boolean {
++  const stats = (page as PageLike & { documentStats?: { sourceTextUnits?: unknown; inaccessibleFrames?: unknown; shadowRoots?: unknown;
++    possibleVirtualization?: unknown; documentId?: unknown; documentRoots?: unknown } }).documentStats;
++  return Boolean(stats && Number.isSafeInteger(stats.sourceTextUnits) && stats.sourceTextUnits === page.text.length &&
++    stats.inaccessibleFrames === 0 && stats.shadowRoots === 0 && stats.possibleVirtualization === false &&
++    typeof stats.documentId === 'string' && /^[a-f0-9]{32}$/.test(stats.documentId) && Array.isArray(stats.documentRoots) &&
++    stats.documentRoots.length === 1 && stats.documentRoots[0] === stats.documentId);
+ }
+ 
+ /** Raw CDP values stay transient in the trusted host; only this result enters
+@@ -213,6 +228,9 @@
+     privacy.stateToken = createHmac('sha256', sessionKey).update(JSON.stringify([page.url, page.title, page.text, page.fields, prior?.stateToken])).digest('hex');
+   }
+   const sanitized = { ...page, fields, text, title, url, privacy };
++  const priorEligibility = rawExportEligibility.get(page);
++  const inspected = priorEligibility === undefined ? rawSourceInspectionComplete(page) : priorEligibility;
++  rawExportEligibility.set(sanitized, inspected && privacy.redactedFieldCount === 0 && !privacy.textRedacted && !privacy.urlRedacted && !privacy.originRedacted && !privacy.imageBlocked);
+   sanitizedObservations.add(sanitized);
+   observationPrivateSets.set(sanitized, privateSet);
+   return sanitized;
+@@ -221,7 +239,7 @@
+ /** Raw PDF exports cannot use a minimized observation as proof that private
+  * values are absent. Only a host-sanitized source with no privacy loss qualifies. */
+ export function agentPdfSourceAllowed(page: unknown): boolean {
+-  if (!page || typeof page !== 'object' || !sanitizedObservations.has(page)) return false;
++  if (!page || typeof page !== 'object' || !sanitizedObservations.has(page) || rawExportEligibility.get(page) !== true) return false;
+   const source = page as PageLike & {privacy?:AgentObservationPrivacy;content?:{structure?:{limitations?:string[]}}};
+   const privacy=source.privacy;
+   return Boolean(privacy && privacy.redactedFieldCount===0 && privacy.textRedacted===false && privacy.urlRedacted===false &&
+--- before/src/tests/agent_context_privacy.test.ts
++++ src/tests/agent_context_privacy.test.ts
+@@ -1,6 +1,7 @@
+ import { describe, expect, it } from 'vitest';
+ import { agentPageSourceAllowed,agentClipboardUrlAllowed,agentShareUrlAllowed, agentPdfSourceAllowed, isSensitiveAgentField, redactAgentText, redactAgentUrl, sanitizeAgentMarks, sanitizeAgentObservation, interactionContextMatches } from '../security/agent_context_privacy';
+ 
++const completeInspection=(text:string)=>({sourceTextUnits:text.length,inaccessibleFrames:0,shadowRoots:0,possibleVirtualization:false,documentId:'a'.repeat(32),documentRoots:['a'.repeat(32)]});
+ const page = (value = 'orchid-lantern-sensitive-value') => ({ url: 'https://example.test/path', title: 'Account',
+   text: `Account token: ${value}`, fields: [{ id: 'apiToken', name: 'API token', type: 'text', value, autocomplete: value, role: value }],
+   width: 1000, height: 800, scrollY: 0, scrollHeight: 800 });
+@@ -158,7 +159,7 @@
+ 
+ 
+ describe('raw PDF export privacy qualification',()=>{
+- const publicPage=()=>({url:'https://example.test/public',title:'Public',text:'Public receipt',fields:[]});
++ const publicPage=()=>({url:'https://example.test/public',title:'Public',text:'Public receipt',fields:[],documentStats:completeInspection('Public receipt')});
+  it('requires host-sanitized provenance and refuses a forged or cloned privacy declaration',()=>{
+   const safe=sanitizeAgentObservation(publicPage());expect(agentPdfSourceAllowed(safe)).toBe(true);
+   expect(agentPdfSourceAllowed({...safe})).toBe(false);expect(agentPdfSourceAllowed(publicPage())).toBe(false);
+@@ -174,7 +175,7 @@
+ });
+ 
+ it('applies host provenance and raw-source privacy qualification to page archives as well as PDF',()=>{
+- const raw={url:'https://example.test/public',title:'Public',text:'Public receipt',fields:[]};expect(agentPageSourceAllowed(raw)).toBe(false);expect(agentPageSourceAllowed(sanitizeAgentObservation(raw))).toBe(true);
++ const raw={url:'https://example.test/public',title:'Public',text:'Public receipt',fields:[],documentStats:completeInspection('Public receipt')};expect(agentPageSourceAllowed(raw)).toBe(false);expect(agentPageSourceAllowed(sanitizeAgentObservation(raw))).toBe(true);
+  expect(agentPageSourceAllowed(sanitizeAgentObservation({...raw,fields:[{type:'text',name:'apiToken',value:'private-page-value',visible:false}]}))).toBe(false);
+ });
+ 
+@@ -241,3 +242,29 @@
+       expect(agentShareUrlAllowed(sanitizeAgentObservation({ ...page(), url }))).toBe(false);
+     });
+ });
++
++describe('raw export source inspection coverage',()=>{
++ const raw=()=>({url:'https://example.test/public',title:'Public',text:'Public receipt',fields:[],documentStats:completeInspection('Public receipt')});
++ it.each(['missing','text-limit','inaccessible-frame','shadow-text','additional-root','virtualization','malformed-count','missing-roots','mismatched-root'])('refuses raw file export with %s while preserving URL-only scope',kind=>{
++  const source:any=raw();if(kind==='missing')delete source.documentStats;
++  if(kind==='text-limit')source.documentStats.sourceTextUnits++;
++  if(kind==='inaccessible-frame')source.documentStats.inaccessibleFrames=1;
++  if(kind==='shadow-text')source.documentStats.shadowRoots=1;
++  if(kind==='additional-root')source.documentStats.documentRoots.push('b'.repeat(32));
++  if(kind==='virtualization')source.documentStats.possibleVirtualization=true;
++  if(kind==='malformed-count')source.documentStats.inaccessibleFrames=NaN;
++  if(kind==='missing-roots')delete source.documentStats.documentRoots;
++  if(kind==='mismatched-root')source.documentStats.documentId='b'.repeat(32);
++  const safe=sanitizeAgentObservation(source);expect(agentPdfSourceAllowed(safe)).toBe(false);expect(agentPageSourceAllowed(safe)).toBe(false);expect(agentClipboardUrlAllowed(safe)).toBe(true);expect(agentShareUrlAllowed(safe)).toBe(true);
++ });
++ it('retains the host inspection verdict when context is selected and raw counters are removed',()=>{
++  const safe:any=sanitizeAgentObservation(raw());delete safe.documentStats;safe.text='Public';safe.content={limitations:['selection_limit','fields_limit'],omitted_fields:20};expect(agentPdfSourceAllowed(safe)).toBe(true);expect(agentPageSourceAllowed(safe)).toBe(true);
++ });
++ it('does not let mutable counters promote an uninspected observation after sanitization',()=>{
++  const source:any=raw();delete source.documentStats;const safe:any=sanitizeAgentObservation(source);safe.documentStats=completeInspection(safe.text);
++  expect(agentPdfSourceAllowed(safe)).toBe(false);expect(agentPageSourceAllowed(safe)).toBe(false);expect(agentPdfSourceAllowed(sanitizeAgentObservation(safe,['additional-private-value']))).toBe(false);
++ });
++ it('keeps a private-source rejection even if its public privacy metadata is cleared',()=>{
++  const safe:any=sanitizeAgentObservation({...raw(),fields:[{name:'apiToken',type:'text',value:'SYNTHETIC_PRIVATE_4931'}]});Object.assign(safe.privacy,{redactedFieldCount:0,textRedacted:false,urlRedacted:false,originRedacted:false,imageBlocked:false});expect(agentPdfSourceAllowed(safe)).toBe(false);expect(agentPageSourceAllowed(safe)).toBe(false);
++ });
++});
+--- before/src/tests/browser_task_runtime.test.ts
++++ src/tests/browser_task_runtime.test.ts
+@@ -111,7 +111,7 @@
+     center: { x: 31, y: 11 }
+   };
+   const page = () => ({
+-    documentStats: { documentId: 'a'.repeat(32), mutationEpoch: 0 },
++    documentStats: { documentId: 'a'.repeat(32), documentRoots: ['a'.repeat(32)], mutationEpoch: 0, sourceTextUnits: text.length, inaccessibleFrames: 0, shadowRoots: 0, possibleVirtualization: false },
+     url,
+     title: "Flights",
+     text,
+@@ -3957,6 +3957,16 @@
+     const f=nativeSetup({tool:'save_page',format:'mhtml'});f.options.instruction='Save page as archive';if(kind!=='capability'){f.sidecar.status.capabilities.push('agent.native-page-observation.v1');f.setPage('Public',[...Array.from({length:20},(_,id)=>({id,name:'ordinary',type:'text',value:'public'})),{id:21,name:'apiToken',type:'text',value:'private-export-value',visible:false}]);}
+     expect((await runBrowserTask(f.options)).success).toBe(false);expect((f.nativeTools.getTaskToolExecutionCapabilities.mock.calls[0]as any)[7]).toBe(false);expect(f.nativeTools.executeTaskTool).not.toHaveBeenCalled();
+   });
++  it.each(['save_pdf','save_page'].flatMap(tool=>['inaccessible-frame','additional-root','text-limit','missing-counts'].map(kind=>({tool,kind}))))('withholds $tool before dispatch for $kind inspection',async({tool,kind})=>{
++    const f=nativeSetup(tool==='save_pdf'?{tool,landscape:false,print_background:true}:{tool,format:'mhtml'});f.sidecar.status.capabilities.push(tool==='save_pdf'?'agent.native-pdf-observation.v1':'agent.native-page-observation.v1');
++    const manager=f.deps.browserManager as any,read=manager.evaluateAgent.bind(manager);
++    manager.evaluateAgent=async(expression:string,...args:any[])=>{const value=await read(expression,...args);if(expression!==TASK_OBSERVATION||!value)return value;const stats={...value.documentStats};if(kind==='inaccessible-frame')stats.inaccessibleFrames=1;if(kind==='additional-root')stats.documentRoots=[...stats.documentRoots,'b'.repeat(32)];if(kind==='text-limit')stats.sourceTextUnits++;if(kind==='missing-counts')delete stats.sourceTextUnits;return {...value,documentStats:stats};};
++    expect((await runBrowserTask(f.options)).success).toBe(false);expect((f.nativeTools.getTaskToolExecutionCapabilities.mock.calls[0]as any)[tool==='save_pdf'?6:7]).toBe(false);expect(f.nativeTools.executeTaskTool).not.toHaveBeenCalled();expect(f.execute).not.toHaveBeenCalled();
++  });
++  it('keeps URL-only clipboard execution independent of inaccessible body frames',async()=>{
++    const f=nativeSetup({tool:'copy_url'});f.options.instruction='Copy this public URL';f.sidecar.status.capabilities.push('agent.native-clipboard-observation.v1');const manager=f.deps.browserManager as any,read=manager.evaluateAgent.bind(manager);manager.evaluateAgent=async(expression:string,...args:any[])=>{const value=await read(expression,...args);return expression===TASK_OBSERVATION&&value?{...value,documentStats:{...value.documentStats,inaccessibleFrames:1}}:value;};
++    const execute=f.nativeTools.executeTaskTool.getMockImplementation()!;f.nativeTools.executeTaskTool.mockImplementation(async request=>{expect(await request.clipboardCopy.isAllowed()).toBe(true);return execute(request);});const observe=f.nativeTools.observeTaskTool.getMockImplementation()!;f.nativeTools.observeTaskTool.mockImplementation(async request=>({...await observe(request),state:{kind:'clipboard_url',matches:true}}));expect((await runBrowserTask(f.options)).success).toBe(true);expect(f.nativeTools.executeTaskTool).toHaveBeenCalledOnce();
++  });
+   it('advertises negotiated clipboard URL copy with live host policy and separate native evidence',async()=>{
+     const f=nativeSetup({tool:'copy_url'});f.options.instruction='Copy this public URL';f.sidecar.status.capabilities.push('agent.native-clipboard-observation.v1');
+     const execute=f.nativeTools.executeTaskTool.getMockImplementation()!;f.nativeTools.executeTaskTool.mockImplementation(async request=>{expect(await request.clipboardCopy.isAllowed()).toBe(true);return execute(request);});

@@ -1,0 +1,32 @@
+{
+  "passed": false,
+  "acceptance": "not-attested",
+  "actualV8Gc": true,
+  "sdk": "controlled pending promise",
+  "actualModel": false,
+  "browser": false,
+  "compiledPath": "docs/evidence/complete-agent-architecture/queued-reasoning-retirement/embedded-before.js",
+  "frozenSha256": {
+    "docs/evidence/complete-agent-architecture/queued-reasoning-retirement/embedded-before.js": "cd0dbccb9915261784b9e814ccd4a11e08dbda5b6e5ebde9f26adcee59e5a790",
+    "src/scripts/verify_queued_reasoning_retirement.cjs": "ac34bc2b6348e04686c34e87310ec3bb1fc093988725fb8b5b15b709ccd7ab3c"
+  },
+  "cases": [
+    {
+      "name": "caller-abort",
+      "retainedBefore": true,
+      "releasedAfter": false,
+      "rejection": "AbortError",
+      "rpcCount": 1,
+      "passed": false
+    },
+    {
+      "name": "timeout",
+      "retainedBefore": true,
+      "releasedAfter": false,
+      "rejection": "TimeoutError",
+      "rpcCount": 1,
+      "passed": false
+    }
+  ],
+  "onlyFreshCallDispatched": true
+}

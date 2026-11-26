@@ -1,0 +1,27 @@
+{
+  "createdAt": "2026-11-06T12:25:44.026615+00:00",
+  "scope": "partial recovery of interrupted typed effect as uncertain",
+  "progress": {
+    "completed": 33,
+    "total": 55
+  },
+  "acceptance": "not-attested",
+  "rust": {
+    "sidecarPassed": 544,
+    "ignored": 10,
+    "corePassed": 140
+  },
+  "audit": "passed",
+  "openSpecStrict": "passed",
+  "gitDiffCheck": "passed",
+  "sourceSha256": {
+    "crates/oyvyo-agent-sidecar/src/typed_attempt_history.rs": "1623f0298cd5476787ac14eafa6330629964df8581504a901aeb4b8bf93d8468",
+    "crates/oyvyo-agent-sidecar/src/operational_persistence.rs": "d8f82f9c98a2096663326265fa6b3daec8fe714f71ace52cb488c1c425d77d8f",
+    "crates/oyvyo-agent-sidecar/src/operational_task.rs": "07dfec87a4f864b56a4d0cb8fc5e9129f350b27360ce6f508798c58d8ed2ae74",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "f8be67185a1eed595db99f4a8f6a8b5df713100cd76532fa2f6d21bf329e4aea"
+  },
+  "limitations": [
+    "Fixture inserts typed history into already recovered attempt; no end-to-end typed crash or browser proof.",
+    "Private references, native resources, SDK/runtime integration and public activation remain open."
+  ]
+}

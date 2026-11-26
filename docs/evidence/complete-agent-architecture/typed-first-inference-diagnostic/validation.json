@@ -1,0 +1,36 @@
+{
+  "createdAt": "2026-11-07T00:39:20.076447+00:00",
+  "scope": "real Qwen first inference diagnostics; no actions or repairs",
+  "progress": {
+    "completed": 33,
+    "total": 55
+  },
+  "acceptance": "not-attested",
+  "sampling": {
+    "calls": 6,
+    "scenarios": 3,
+    "limits": [
+      256,
+      512
+    ],
+    "identicalPerPair": true,
+    "actionsDispatched": 0
+  },
+  "rust": {
+    "sidecarPassed": 547,
+    "ignored": 12,
+    "corePassed": 140
+  },
+  "audit": "passed",
+  "openSpecStrict": "passed",
+  "gitDiffCheck": "passed",
+  "sourceSha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "44e91264af9e37782e8cfd1482c524603fc20044b493734c3a3ea38a483b5cf2",
+    "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "4bca65c3c7743228a4f08bff2f5d310a4128500a5fefeb3d4c38786878c63549",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "cb20d4336d924fdafd6865bd670c6a5228b72c925e5a52198ef1636c46941b77",
+    "docs/evidence/complete-agent-architecture/typed-first-inference-diagnostic/first.json": "ded6d76d09eea29fdb6fa2bb658b640acaf939e1a0fd929b520fac033cfcf21a"
+  },
+  "limitations": [
+    "One run per condition on known synthetic cases; no actual repair path, browser, holdout or release proof."
+  ]
+}

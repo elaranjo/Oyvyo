@@ -1,0 +1,30 @@
+{
+  "corpusSha256": "2b5935cc5e9382cc7835bfb9080f1c03cc2f72260e946a8afba0edf9fa5d3a46",
+  "scriptSha256": "7841e3355d2bc73e09eeaf22114153c103649ae1bdd88df79d2a1951516bfce4",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "requested_delivery": {
+        "type": "string",
+        "enum": [
+          "obtain_or_change",
+          "status_report",
+          "explicit_alternative",
+          "other"
+        ]
+      },
+      "explanation": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      }
+    },
+    "required": [
+      "requested_delivery",
+      "explanation"
+    ],
+    "additionalProperties": false
+  },
+  "createdAt": "2026-11-07T09:44:41.867Z",
+  "acceptance": "not-attested"
+}

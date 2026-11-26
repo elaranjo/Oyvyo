@@ -39,7 +39,6 @@ let fixtureServer;
 let appStartedAt;
 let browserUiAt;
 let browserNavigationAt;
-let layaReadyAt;
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const waitUntil = async (label, check, timeoutMs) => {
@@ -129,8 +128,15 @@ async function main() {
   const fixturePort = fixtureServer.address().port;
   const fixtureUrl = `http://${host}:${fixturePort}/`;
   cdpClient = await CDP({ host, port, target: uiTarget });
+  await waitUntil('rendered omnibox and preload bridge', async () => {
+    const { result } = await cdpClient.Runtime.evaluate({
+      expression: `Boolean(document.querySelector('.omnibox-input') && window.electronBrowser?.createTab)`,
+      returnByValue: true
+    });
+    return result.value === true;
+  }, 30000);
   await cdpClient.Runtime.evaluate({
-    expression: `document.querySelector('.omnibox-input')?.focus()`
+    expression: `(() => { const input = document.querySelector('.omnibox-input'); input.focus(); input.select(); })()`
   });
   await cdpClient.Input.insertText({ text: fixtureUrl });
   await cdpClient.Input.dispatchKeyEvent({
@@ -181,124 +187,38 @@ async function main() {
   await cdpClient.Runtime.evaluate({
     expression: `document.querySelector('button[title^="Configurações"]')?.click()`
   });
-  const modelStates = await waitUntil(
-    "Qwen and ShowUI installed states in Settings",
+  const disabledState = await waitUntil(
+    "settings UI and disabled embedded model controls",
     async () => {
       const { result } = await cdpClient.Runtime.evaluate({
-        expression: `Promise.all(['qwen2.5-0.5b', 'showui-2b'].map(async (id) => {
-          const response = await window.electronBrowser.getEmbeddedModelStatus(id);
-          return { id, status: response?.status };
-        })).then((models) => ({
-          models,
+        expression: `Promise.all([
+          window.electronBrowser.getEmbeddedModelStatus('qwen2.5-0.5b'),
+          window.electronBrowser.getEmbeddedModelStatus('showui-2b'),
+          window.electronBrowser.downloadEmbeddedModel('qwen2.5-0.5b'),
+          window.electronBrowser.downloadEmbeddedModel('showui-2b'),
+          window.electronBrowser.prepareLaya(),
+          window.electronBrowser.getLayaStatus()
+        ]).then(results => ({
+          results,
           settingsOpen: Boolean(document.querySelector('.settings-modal-overlay.active')),
-          cards: [...document.querySelectorAll('.settings-modal-overlay.active .settings-card')].map((card) => ({
-            text: card.innerText,
-            status: card.querySelector('.status-badge')?.innerText?.trim()
-          }))
+          settingsText: document.querySelector('.settings-modal-overlay.active')?.innerText || ''
         }))`,
-        returnByValue: true,
-        awaitPromise: true
+        returnByValue: true, awaitPromise: true
       });
-      const state = result.value;
-      if (!state?.settingsOpen || state.models?.length !== 2) return undefined;
-      const qwenReady = state.models.some(
-        (model) => model.id === "qwen2.5-0.5b" && model.status === "installed"
-      );
-      const showuiReady = state.models.some(
-        (model) => model.id === "showui-2b" && model.status === "installed"
-      );
-      const reasoningCardReady = state.cards.some(
-        (card) => card.text.includes("Raciocínio Local") && card.status === "Pronto"
-      );
-      const visualCardReady = state.cards.some(
-        (card) => card.text.includes("Percepção Visual") && card.status === "Pronto"
-      );
-      return qwenReady && showuiReady && reasoningCardReady && visualCardReady ? state : undefined;
-    },
-    30000
+      return result.value?.settingsOpen ? result.value : undefined;
+    }, 30000
   );
-  report.modelStatus = modelStates.models;
-  const uiActions = await cdpClient.Runtime.evaluate({
-    expression: `(() => {
-      const cards = [...document.querySelectorAll('.settings-modal-overlay.active .settings-card')];
-      const controls = [
-        ['Percepção Visual', 'Reinstalar Modelo'],
-        ['Raciocínio Local', 'Reinstalar Modelo'],
-        ['Percepção Visual', 'Verificar arquivos no disco'],
-        ['Raciocínio Local', 'Verificar arquivos no disco']
-      ];
-      return controls.map(([heading, control]) => {
-        const card = cards.find((item) => item.innerText.includes(heading));
-        const button = [...(card?.querySelectorAll('button') || [])].find((item) =>
-          control === 'Verificar arquivos no disco'
-            ? item.title === control
-            : item.innerText.trim() === control
-        );
-        if (!button || button.disabled) return { heading, control, clicked: false };
-        button.click();
-        return { heading, control, clicked: true };
-      });
-    })()`,
-    returnByValue: true
-  });
-  if (!uiActions.result.value?.every((action) => action.clicked)) {
-    throw new Error(
-      `Model Settings actions were unavailable: ${JSON.stringify(uiActions.result.value)}`
-    );
-  }
-  report.modelUiActions = uiActions.result.value;
-  await waitUntil(
-    "model status refreshed by Settings UI actions",
-    async () => {
-      const { result } = await cdpClient.Runtime.evaluate({
-        expression: `Promise.all(['qwen2.5-0.5b', 'showui-2b'].map(async (id) => {
-          const response = await window.electronBrowser.getEmbeddedModelStatus(id);
-          return { id, status: response?.status };
-        })).then((models) => ({
-          models,
-          readyCards: [...document.querySelectorAll('.settings-modal-overlay.active .settings-card')]
-            .filter((card) => card.innerText.includes('Percepção Visual') || card.innerText.includes('Raciocínio Local'))
-            .filter((card) => card.querySelector('.status-badge')?.innerText?.trim() === 'Pronto').length
-        }))`,
-        returnByValue: true,
-        awaitPromise: true
-      });
-      return (
-        result.value?.models?.every((model) => model.status === "installed") &&
-        result.value.readyCards === 2
-      );
-    },
-    30000
-  );
-
-  const layaTimeoutMs = Number(process.env.OYVYO_LAYA_READY_TIMEOUT_MS || 300000);
-  const readyLayaStatus = await waitUntil(
-    "Laya readiness in the running packaged app",
-    async () => {
-      if (appProcess.exitCode !== null) throw new Error(`app exited with ${appProcess.exitCode}`);
-      const { result } = await cdpClient.Runtime.evaluate({
-        expression: "window.electronBrowser.getLayaStatus()",
-        returnByValue: true,
-        awaitPromise: true
-      });
-      if (result.value?.state !== "ready") return undefined;
-      layaReadyAt = Date.now();
-      return result.value;
-    },
-    layaTimeoutMs
-  );
-  assert.ok(browserUiAt < layaReadyAt, "Browser UI must be available before Laya becomes ready");
-  assert.ok(
-    browserNavigationAt < layaReadyAt,
-    "Browser navigation must work before Laya becomes ready"
-  );
-  report.layaReadyMs = layaReadyAt - appStartedAt;
-  report.layaStatus = readyLayaStatus.state;
-  report.navigationBeforeLayaReady = true;
+  const [qwen, showui, qwenDownload, showuiDownload, layaPrepare, layaStatus] = disabledState.results;
+  assert.equal(qwen.status, 'unavailable'); assert.equal(showui.status, 'unavailable');
+  assert.equal(qwenDownload.error, 'EMBEDDED_MODELS_DISABLED'); assert.equal(showuiDownload.error, 'EMBEDDED_MODELS_DISABLED');
+  assert.equal(layaPrepare.error, 'Laya is disabled'); assert.equal(layaStatus.state, 'unavailable');
+  assert.ok(!disabledState.settingsText.includes('Baixar Modelo Visual'));
+  assert.ok(!disabledState.settingsText.includes('Baixar Modelo de Raciocínio'));
+  report.embeddedModelsDisabled = true;
+  report.disabledStatus = { qwen: qwen.status, showui: showui.status, laya: layaStatus.state };
+  report.externalProviderTested = false;
   report.status = "passed";
-  console.log(
-    `PACKAGED_APP_LAYA_READY ${JSON.stringify({ elapsedMs: layaReadyAt - appStartedAt, browserUiAndNavigationAvailableBeforeLaya: true })}`
-  );
+  console.log(`PACKAGED_APP_EMBEDDED_DISABLED ${JSON.stringify(report.disabledStatus)}`);
 }
 
 main()

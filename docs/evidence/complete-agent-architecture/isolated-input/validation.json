@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T12:15:22.031737+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "tasks": [
+    "2.6",
+    "3.4"
+  ],
+  "taskStatus": "partial",
+  "sourceSha256": {
+    "src/ai/human_interaction.ts": "002e01c3e3882fdda2ef425054da833ab5c7d096f4b4f1d2ba7683e7a0623eeb",
+    "src/ai/focused_control.ts": "ae3ce1e7f9df7a918711a45792fb02de6bf00a0518924c8533c5b3c44f52435c",
+    "src/main.ts": "f8a56bee05ddee01bd966071d094c46c57ba33fbba10d0e140f2750bc4a345cb",
+    "src/tests/human_interaction.test.ts": "eaebc051d8f352d1d7b1064bcee736455ab6a05be8cf0ff2d0a1b5b2372b173f",
+    "src/tests/integration/harness_pipeline.test.ts": "486e5a2b7ed3a1a9389cabf8a2c8bf650cc0aab2dbf83a796518d8211c6e1127",
+    "src/scripts/smoke_agent_world.cjs": "77495a6cbc576a97a8f3d71163894480b56ace053bd2553ee3ec2293487e3e51",
+    "src/scripts/smoke_browser_runtime.cjs": "cabb5c4ad26f96724961e487cf60ae3ea980951a4249aab25686d2eb8e10930b"
+  },
+  "sidecarSha256": "89fb6fdec5efdfde4f0bb4135cda72241cc13587e9ab3d5c072e36c0cbdbda88",
+  "sameSidecarBinaryAsIsolatedObservationReport": true,
+  "checks": {
+    "vitest": {
+      "files": 146,
+      "passed": 1067
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "build": "passed",
+    "nativeInputSmoke": "passed with real BrowserManager/WebContentsDebuggerAdapter/CDP input",
+    "nativeBrowserSmoke": "passed with explicit release sidecar",
+    "openSpecStrict": "passed",
+    "rust": "not-rerun; unchanged Rust sources and sidecar hash"
+  },
+  "localLogs": {
+    "vitest": {
+      "path": "/tmp/agent-input-world-full-tests.log",
+      "sha256": "011aa248edd8757f7c471acc924215ec00f745a27280120990440ea54d509572"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-input-world-typecheck.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-input-world-lint.log",
+      "sha256": "1809c1edf2b870760a6db2f9e68084b2f4670d11d7fc28286bce9d06a7ffb948"
+    },
+    "build": {
+      "path": "/tmp/agent-input-world-build.log",
+      "sha256": "edc6c0717594b4ef3bad3420363c2f914ec428ca6831fcb8420c0b04f10dc580"
+    },
+    "nativeInputSmoke": {
+      "path": "/tmp/agent-input-world-isolation-smoke.log",
+      "sha256": "74f906f7b009166fba84455b7822b710d03e29f22f5c0f6e3e98ab5807f59f8b"
+    },
+    "nativeBrowserSmoke": {
+      "path": "/tmp/agent-input-world-browser-smoke.log",
+      "sha256": "5493c6a68983577da9b7f97ce5603b2ac70b08e31269f0bc8fa308546fd9c846"
+    }
+  },
+  "nativeEvidence": {
+    "newCases": [
+      "text replacement despite main-world value/select traps",
+      "native trusted input events without synthetic post-insertion change",
+      "readonly rejection without data change",
+      "option missing/disabled rejected",
+      "duplicate option values select enabled exact index",
+      "contenteditable replacement",
+      "open Shadow DOM replacement"
+    ],
+    "regressions": [
+      "registry and observation privacy isolation",
+      "navigation invalidation and fresh-document recovery",
+      "Qwen/ShowUI real paths, autocomplete/readonly calendar",
+      "destination and adversarial authority"
+    ],
+    "externalPlanner": "deterministic fixture",
+    "externalAssessor": "deterministic fixture",
+    "clipboard": "not accessed"
+  },
+  "unitEvidence": [
+    "missing evaluator never falls back to main world",
+    "invalid metadata rejected before clearing/typing",
+    "replacement CDP client not used after selection",
+    "select result requires literal boolean",
+    "explicit synthetic evaluator in harness contracts"
+  ],
+  "fullCandidateAttested": false,
+  "remaining": [
+    "Other ActionAgent/executor/AX readers and coordinate adapters",
+    "Exact scoped target binding through every low-level dispatch",
+    "Persistent adapter retarget and final input race",
+    "Unified rich observation/holdout/provider and all native release gates"
+  ]
+}

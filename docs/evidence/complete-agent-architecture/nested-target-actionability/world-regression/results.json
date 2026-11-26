@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-03T19:36:01.997Z",
+  "scriptSha256": "1f5351b934bace018b2d2d9901445d826f9aeaaebde7c328e69ab66664be15b7",
+  "acceptance": "not-attested",
+  "nativeElectronCdp": true,
+  "typeScriptSourceViaTsNode": true,
+  "realModelOrProvider": false,
+  "fullMainOrChatUi": false,
+  "axText": [
+    {
+      "scenario": "replace-valid",
+      "passed": true,
+      "decoyUnchanged": true,
+      "enterCount": 1,
+      "partialOriginalDeletion": false
+    },
+    {
+      "scenario": "type-valid",
+      "passed": true,
+      "decoyUnchanged": true,
+      "enterCount": 0,
+      "partialOriginalDeletion": false
+    },
+    {
+      "scenario": "replace-focus-redirect",
+      "passed": true,
+      "decoyUnchanged": true,
+      "enterCount": 0,
+      "partialOriginalDeletion": false
+    },
+    {
+      "scenario": "type-focus-redirect",
+      "passed": true,
+      "decoyUnchanged": true,
+      "enterCount": 0,
+      "partialOriginalDeletion": false
+    },
+    {
+      "scenario": "replace-delete-redirect",
+      "passed": true,
+      "decoyUnchanged": true,
+      "enterCount": 0,
+      "partialOriginalDeletion": true
+    },
+    {
+      "scenario": "replace-submit-redirect",
+      "passed": true,
+      "decoyUnchanged": true,
+      "enterCount": 0,
+      "partialOriginalDeletion": false
+    }
+  ],
+  "sourceSha256": {
+    "src/core/browser_manager.ts": "5e0ae04827ac682bcecfc971000a03fd88d3cc783ccc4153b7c3caa923816b82",
+    "src/agents/action_agent.ts": "528648304c926d4369734b5f4284e9d8767ac3ac2a9262bbbf4c7ce2ef08dadc",
+    "src/ai/human_interaction.ts": "70ac73f725e9e15ef3d290718d111c09a6a2aad385ea8306ae29d1929ae5e505",
+    "src/ai/visual_perception.ts": "82a2113697e8aa3dbfdc2ee54e778cce790ccc9327babe76a37cbece37eb775b",
+    "src/ai/focused_control.ts": "ae3ce1e7f9df7a918711a45792fb02de6bf00a0518924c8533c5b3c44f52435c",
+    "src/ai/actionability.ts": "f4960936e001913af3477facb250b4af3ffd755c8e0f2135c77096ff498c767e"
+  },
+  "pointerScope": [
+    {
+      "scenario": "observed-cover",
+      "passed": true,
+      "finalMoveObserved": true,
+      "noPressOrRelease": true
+    },
+    {
+      "scenario": "observed-clone",
+      "passed": true,
+      "finalMoveObserved": true,
+      "noPressOrRelease": true
+    },
+    {
+      "scenario": "coordinate-document",
+      "passed": true,
+      "finalMoveObserved": true,
+      "noPressOrRelease": true
+    },
+    {
+      "scenario": "coordinate-profile-roundtrip",
+      "passed": true,
+      "finalMoveObserved": true,
+      "noPressOrRelease": true
+    }
+  ],
+  "passed": true
+}

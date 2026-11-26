@@ -167,6 +167,18 @@ export function createPreloadApi(ipcRenderer: IpcRendererApi, allowSmokeDiagnost
   },
 
   // Agent Chat & Status over IPC
+  continueTerminalTaskResult:(reference:import('./tools/terminal_task_results').TerminalResultAcknowledgement)=>ipcRenderer.invoke('agent-terminal-result-continue',reference),
+  getOperationalRecoveryInputs:(reference:import('./tools/operational_recovery_catalog').OperationalRecoveryReference)=>ipcRenderer.invoke('agent-operational-recovery-inputs',{...reference}),
+  listOperationalRecoveryTasks:()=>ipcRenderer.invoke('agent-operational-recovery-list'),
+  resumeOperationalRecoveryTask:(reference:import('./tools/operational_recovery_catalog').OperationalRecoveryReference)=>ipcRenderer.invoke('agent-operational-recovery-resume',reference),
+  reenterOperationalRecoveryTask:(request:import('./tools/operational_recovery_catalog').OperationalRecoveryReentryRequest)=>ipcRenderer.invoke('agent-operational-recovery-reenter',{...request,values:[...request.values],...(request.fields?{fields:request.fields.map(field=>({id:field.id,values:[...field.values]}))}:{}),destination:{...request.destination}}),
+  confirmRecoveredTaskDelivery:(reference:import('./tools/recovered_task_delivery').RecoveredTaskDeliveryReference)=>ipcRenderer.invoke('agent-recovered-delivery-confirm',reference),
+  getTerminalTaskResults:()=>ipcRenderer.invoke('agent-terminal-results-list'),
+  acknowledgeTerminalTaskResult:(reference:import('./tools/terminal_task_results').TerminalResultAcknowledgement)=>ipcRenderer.invoke('agent-terminal-result-acknowledge',reference),
+  onTerminalTaskResultsChanged:(callback:()=>void)=>{
+    const handler=()=>callback();ipcRenderer.on('agent-terminal-results-changed',handler);
+    return()=>ipcRenderer.removeListener('agent-terminal-results-changed',handler);
+  },
   sendChat: (text: string) => ipcRenderer.invoke('agent-send-chat', text),
   abortAgent: () => ipcRenderer.invoke('agent-abort'),
   checkCDP: () => ipcRenderer.invoke('agent-check-cdp'),

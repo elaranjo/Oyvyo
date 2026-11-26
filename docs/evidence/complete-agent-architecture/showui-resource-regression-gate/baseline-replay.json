@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "status": "within-baseline",
+  "regressions": [],
+  "baselineSealSha256": "6b611698c7cfdde13c58c4443f24224734d473c06b69cb37ffdaef35fd8bb98d",
+  "candidateSealSha256": "6b611698c7cfdde13c58c4443f24224734d473c06b69cb37ffdaef35fd8bb98d",
+  "replayOnly": true,
+  "releaseAcceptance": false,
+  "publicationAuthorized": false,
+  "scope": "macos-arm64-sdk-showui-component",
+  "metrics": {
+    "cold-worker.elapsedMs": {
+      "n": 3,
+      "p50": 12808.641749999999,
+      "p95": 15053.570542,
+      "max": 15053.570542,
+      "stddev": 1065.695584216585
+    },
+    "cold-worker.observedRssPeakMiB": {
+      "n": 3,
+      "p50": 2962.46875,
+      "p95": 3012.375,
+      "max": 3012.375,
+      "stddev": 64.55968821187017
+    },
+    "cold-worker.observedWorkerRssPeakMiB": {
+      "n": 3,
+      "p50": 2695.796875,
+      "p95": 2787.765625,
+      "max": 2787.765625,
+      "stddev": 43.68971292678632
+    },
+    "cold-worker.statusMs": {
+      "n": 394,
+      "p50": 0.15770899999915855,
+      "p95": 0.2563330000011774,
+      "max": 28.06633299999885,
+      "stddev": 2.296299621834007
+    },
+    "warm-worker.elapsedMs": {
+      "n": 6,
+      "p50": 130.16787500000282,
+      "p95": 149.5081250000003,
+      "max": 149.5081250000003,
+      "stddev": 7.726483548900862
+    },
+    "warm-worker.observedRssPeakMiB": {
+      "n": 6,
+      "p50": 2771,
+      "p95": 2838.53125,
+      "max": 2838.53125,
+      "stddev": 38.21276337245792
+    },
+    "warm-worker.observedWorkerRssPeakMiB": {
+      "n": 6,
+      "p50": 2692.078125,
+      "p95": 2782.375,
+      "max": 2782.375,
+      "stddev": 48.028295018622444
+    },
+    "warm-worker.statusMs": {
+      "n": 12,
+      "p50": 0.17387500000040745,
+      "p95": 23.413375000000087,
+      "max": 23.413375000000087,
+      "stddev": 6.411827855129728
+    },
+    "warm-worker.cpuPercent": {
+      "n": 6,
+      "p50": 52.453341113912884,
+      "p95": 60.63489268127269,
+      "max": 60.63489268127269,
+      "stddev": 3.4530221339511153
+    },
+    "release.elapsedMs": {
+      "n": 3,
+      "p50": 30.529959000003146,
+      "p95": 34.75695899999846,
+      "max": 34.75695899999846,
+      "stddev": 2.168253119578398
+    }
+  },
+  "excluded": [
+    "cold CPU incomplete",
+    "browser/main UI",
+    "long session",
+    "other platforms",
+    "quality/signing/install"
+  ]
+}

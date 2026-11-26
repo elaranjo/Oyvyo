@@ -1,3 +1,5 @@
+import { agentFailureMessage, safeAgentFailure } from '../security/agent_failure';
+import { awaitModelPreparation, modelAbortError, modelPreparationDelay } from './model_abort';
 /**
  * Módulo para gerenciar modelos de IA embarcados no navegador.
  *
@@ -15,6 +17,9 @@ import type {
 } from './model_client';
 
 const MODEL_VERIFICATION_POLL_MS = 250;
+const MAX_VISION_REQUESTS = 4; // defensive retention cap across preparation and native inference
+const MAX_REASONING_REQUESTS = 8; // defensive retention cap, not a measured performance budget
+const MAX_ACTIVE_MODEL_TASKS = 32;
 // ShowUI validates a 1.1 GB model plus a 1.3 GB projector. Hashing both can
 // take longer than the old 30-second wait on slower or busy disks.
 const MODEL_VERIFICATION_MAX_WAIT_MS = 5 * 60_000;
@@ -110,6 +115,12 @@ export const DEFAULT_EMBEDDED_MODELS: Record<string, EmbeddedModelConfig> = {
 
 };
 
+interface ReasoningPreparation {
+  controller: AbortController;
+  promise: Promise<boolean>;
+  waiters: Set<symbol>;
+}
+
 export interface EmbeddedModelOptions {
   /** Diretório onde os modelos `.gguf` são procurados. Default: userData/models. */
   modelsDir?: string;
@@ -123,8 +134,26 @@ export interface EmbeddedModelOptions {
 export class EmbeddedModels implements ModelClient {
   private isInitialized = false;
   private reasoningLoaded = false;
-  private initializing?: Promise<boolean>;
+  // A dispatched load may have succeeded even when its caller was cancelled.
+  // Keep that uncertainty until the native unload itself is acknowledged.
+  private readonly reasoningLoadOwners = new Set<object | symbol>();
+  private readonly visionLoadOwners = new Set<object | symbol>();
+  private readonly modelOwnerClients = new Map<object | symbol, RustSidecarClient>();
+  private reasoningLoadOwner?: object | symbol;
+  private visionLoadOwner?: object | symbol;
+  private visionLoadRevision = 0;
+  private readonly visionLoadRevisions = new Map<object | symbol, number>();
+  private reasoningPreparation?: AbortController;
+  private initializationFlight?: ReasoningPreparation;
+  private readinessRequests = 0;
+  private releasePromise?: Promise<void>;
+  private releasing = false;
+  private lifecycleRevision = 0;
   private inferenceQueue: Promise<unknown> = Promise.resolve();
+  private reasoningRequests = 0;
+  private visionRequests = 0;
+  private inferenceControllers = new Set<AbortController>();
+  private visionControllers = new Set<AbortController>();
   private readonly getSidecar?: EmbeddedModelOptions['getSidecar'];
   private activeModelConfig: EmbeddedModelConfig | null = null;
   private readonly modelStatuses = new Map<string, 'installed' | 'missing' | 'partial' | 'downloading' | 'verifying' | 'error'>();
@@ -133,7 +162,8 @@ export class EmbeddedModels implements ModelClient {
   private inactivityTimer: NodeJS.Timeout | null = null;
   private readonly INACTIVITY_UNLOAD_MS = 60_000;
 
-  private isTaskActive = false;
+  private activeTaskLeases = new Set<symbol>();
+  private get isTaskActive(): boolean { return this.activeTaskLeases.size > 0; }
   private isChatOpen = false;
 
   constructor(options: EmbeddedModelOptions) {
@@ -158,22 +188,20 @@ export class EmbeddedModels implements ModelClient {
 
   /**
    * Notifica se a interface de chat do agente está aberta.
-   * Enquanto o chat estiver aberto, os modelos permanecem na memória.
+   * Mantém capacidades já carregadas; visão é preparada somente por pedido de imagem.
    */
   public setChatOpen(open: boolean): void {
     this.isChatOpen = open;
     if (open) {
-      const visual = DEFAULT_EMBEDDED_MODELS['showui-2b'];
-      if (this.getModelStatus(visual.id) === 'installed') {
-        void this.ensureVisionReady()
-          .catch(error => console.warn('[EmbeddedModels] Visão indisponível:', error.message));
-      }
+      // Opening a text panel is not a request for visual inference. A cold
+      // ShowUI load occupies the native serial actor and can time out routing
+      // and metadata calls for an unrelated text request. Load on image demand.
       if (this.inactivityTimer) {
         clearTimeout(this.inactivityTimer);
         this.inactivityTimer = null;
       }
     } else {
-      if (!this.isTaskActive) void this.getSidecar?.()?.unloadModel('showui-2b').catch(() => undefined);
+      if (!this.isTaskActive) this.releaseIdleVision();
       this.touchActivity();
     }
   }
@@ -182,21 +210,73 @@ export class EmbeddedModels implements ModelClient {
    * Marca o início de uma tarefa do agente, impedindo que o modelo seja descarregado
    * por inatividade enquanto o plano/passos estiverem em andamento.
    */
-  public pinActiveTask(): void {
-    this.isTaskActive = true;
+  public pinActiveTask(): symbol {
+    if (this.releasing) throw new Error('Embedded models are releasing');
+    if (this.activeTaskLeases.size >= MAX_ACTIVE_MODEL_TASKS) throw new Error('Embedded model task capacity reached');
+    const lease = Symbol('embedded-model-task');
+    this.activeTaskLeases.add(lease);
     if (this.inactivityTimer) {
       clearTimeout(this.inactivityTimer);
       this.inactivityTimer = null;
     }
+    return lease;
   }
 
   /**
    * Marca o fim de uma tarefa do agente, liberando o timer de inatividade (cooldown de 60s).
    */
-  public unpinActiveTask(): void {
-    this.isTaskActive = false;
-    if (!this.isChatOpen) void this.getSidecar?.()?.unloadModel('showui-2b').catch(() => undefined);
+  public unpinActiveTask(lease: symbol): void {
+    // Only the acquiring call can retire its pin. Duplicate, stale or foreign
+    // cleanup cannot release a later task or another profile's model usage.
+    if (!this.activeTaskLeases.delete(lease) || this.isTaskActive) return;
+    if (!this.isChatOpen) this.releaseIdleVision();
     this.touchActivity();
+  }
+
+  private cancelVisionWork(): void {
+    for (const controller of this.visionControllers) controller.abort();
+  }
+
+  private modelOwner(sidecar: RustSidecarClient): object | symbol {
+    // Test doubles predating process tokens are scoped to their client object.
+    // A real client without a live child cannot match its earlier symbol.
+    return sidecar.modelLifecycleIdentity ?? sidecar;
+  }
+
+  private reasoningIsCurrent(): boolean {
+    const sidecar = this.getSidecar?.();
+    return Boolean(this.reasoningLoaded && sidecar?.status.state === 'ready' && this.reasoningLoadOwner === this.modelOwner(sidecar));
+  }
+
+  private reconcileConfirmedModelRetirements(): void {
+    for (const [owner, client] of this.modelOwnerClients) {
+      if (typeof owner !== 'symbol' || !client.hasConfirmedModelRetirement?.(owner)) continue;
+      this.reasoningLoadOwners.delete(owner); this.visionLoadOwners.delete(owner); this.visionLoadRevisions.delete(owner);
+      if (this.reasoningLoadOwner === owner) this.reasoningLoadOwner = undefined;
+      if (this.visionLoadOwner === owner) this.visionLoadOwner = undefined;
+      this.modelOwnerClients.delete(owner);
+    }
+  }
+
+  private forgetModelOwnerIfReleased(owner: object | symbol): void {
+    if (!this.reasoningLoadOwners.has(owner) && !this.visionLoadOwners.has(owner)) this.modelOwnerClients.delete(owner);
+  }
+
+  private releaseIdleVision(): void {
+    this.cancelVisionWork();
+    // A load already dispatched to the native serial queue must settle before
+    // this unload. Cancelled metadata waits cannot dispatch any later load.
+    const sidecar = this.getSidecar?.();
+    const owner = sidecar && this.modelOwner(sidecar);
+    const revision = owner && this.visionLoadRevisions.get(owner);
+    void sidecar?.unloadModel('showui-2b').then(() => {
+      if (owner && revision !== undefined && revision === this.visionLoadRevisions.get(owner) && owner === this.modelOwner(sidecar)) {
+        this.visionLoadOwners.delete(owner);
+        this.visionLoadRevisions.delete(owner);
+        if (owner === this.visionLoadOwner) this.visionLoadOwner = undefined;
+        this.forgetModelOwnerIfReleased(owner);
+      }
+    }).catch(() => undefined);
   }
 
   /**
@@ -204,6 +284,7 @@ export class EmbeddedModels implements ModelClient {
    * Descarrega o modelo automaticamente caso fique ocioso fora de uma tarefa ativa e com chat fechado.
    */
   public touchActivity(): void {
+    if (this.releasing) return;
     if (this.inactivityTimer) {
       clearTimeout(this.inactivityTimer);
       this.inactivityTimer = null;
@@ -218,7 +299,7 @@ export class EmbeddedModels implements ModelClient {
         return;
       }
       console.log('[EmbeddedModels] ⏱️ 60s de inatividade atingidos. Descarregando modelo da RAM.');
-      this.unload().catch((err) => console.warn('[EmbeddedModels] Erro ao descarregar por inatividade:', err));
+      this.unload().catch((err) => console.warn('[EmbeddedModels] Erro ao descarregar por inatividade:', safeAgentFailure(err)));
     }, this.INACTIVITY_UNLOAD_MS);
   }
 
@@ -234,22 +315,37 @@ export class EmbeddedModels implements ModelClient {
    * Se o chat estiver aberto e force for false, o descarregamento é ignorado.
    */
   public async unload(force = false): Promise<void> {
-    if (this.isChatOpen && !force) {
-      console.log('[EmbeddedModels] 🛑 Descarregamento ignorado: chat do agente está aberto.');
+    if (this.releasePromise) return this.releasePromise;
+    if ((this.isChatOpen || this.isTaskActive) && !force) {
+      console.log('[EmbeddedModels] 🛑 Descarregamento ignorado: chat ou tarefa do agente está ativo.');
       return;
     }
-    if (this.inactivityTimer) {
-      clearTimeout(this.inactivityTimer);
-      this.inactivityTimer = null;
-    }
-    const sidecar = this.getSidecar?.();
-    await Promise.allSettled([
-      sidecar?.unloadModel('qwen2.5-0.5b'),
-      sidecar?.unloadModel('showui-2b'),
-    ].filter((promise): promise is Promise<void> => Boolean(promise)));
-    this.reasoningLoaded = false;
-    this.isInitialized = false;
-    console.log('[EmbeddedModels] 🧹 Modelo embarcado descarregado com sucesso da memória.');
+    this.releasing = true;
+    this.reasoningPreparation?.abort();
+    this.cancelVisionWork();
+    this.lifecycleRevision++;
+    this.initializationFlight = undefined;
+    if (this.inactivityTimer) { clearTimeout(this.inactivityTimer); this.inactivityTimer = null; }
+    this.releasePromise = Promise.resolve().then(async () => {
+      for (const controller of this.inferenceControllers) controller.abort();
+      this.reconcileConfirmedModelRetirements();
+      const sidecar = this.getSidecar?.();
+      const owner = sidecar && this.modelOwner(sidecar);
+      const results = sidecar ? await Promise.allSettled([
+        Promise.resolve().then(() => sidecar.unloadModel('qwen2.5-0.5b')),
+        Promise.resolve().then(() => sidecar.unloadModel('showui-2b')),
+      ]) : [];
+      this.reasoningLoaded = false; this.isInitialized = false;
+      const sameOwner = sidecar && owner === this.modelOwner(sidecar);
+      if (sameOwner && owner && results[0]?.status === 'fulfilled') { this.reasoningLoadOwners.delete(owner); if (owner === this.reasoningLoadOwner) this.reasoningLoadOwner = undefined; }
+      if (sameOwner && owner && results[1]?.status === 'fulfilled') { this.visionLoadOwners.delete(owner); this.visionLoadRevisions.delete(owner); if (owner === this.visionLoadOwner) this.visionLoadOwner = undefined; }
+      if (owner) this.forgetModelOwnerIfReleased(owner);
+      if (this.reasoningLoadOwners.size || this.visionLoadOwners.size || results.some(result => result.status === 'rejected')) {
+        throw new Error('Embedded model release is unconfirmed');
+      }
+      console.log('[EmbeddedModels] 🧹 Modelo embarcado descarregado com sucesso da memória.');
+    }).finally(() => { this.releasing = false; this.releasePromise = undefined; });
+    return this.releasePromise;
   }
 
   /**
@@ -257,41 +353,87 @@ export class EmbeddedModels implements ModelClient {
    * caso contrário (ex.: testes fora do Electron) cai para os diretórios padrão do sistema.
    */
   public get isReady(): boolean {
-    return this.isInitialized;
+    return this.isInitialized && !this.releasing && this.reasoningIsCurrent();
   }
 
   /**
    * Garante que o modelo esteja carregado na memória.
    * Se já estiver inicializado, retorna imediatamente true.
    */
-  public async ensureReady(): Promise<boolean> {
-    if (this.isInitialized && this.reasoningLoaded) {
-      this.touchActivity();
-      return true;
-    }
-    return this.initialize();
+  public async ensureReady(options: { signal?: AbortSignal } = {}): Promise<boolean> {
+    if (options.signal?.aborted) throw modelAbortError(options.signal);
+    if (this.releasing) return false;
+    if (this.isInitialized && this.reasoningIsCurrent()) { this.touchActivity(); return true; }
+    if (this.readinessRequests >= MAX_ACTIVE_MODEL_TASKS) throw new Error('Embedded readiness queue is full');
+    this.readinessRequests++;
+    try {
+      for (;;) {
+        if (options.signal?.aborted) throw modelAbortError(options.signal);
+        if (this.releasing) return false;
+        if (this.isInitialized && this.reasoningIsCurrent()) { this.touchActivity(); return true; }
+        let flight = this.initializationFlight;
+        if (flight?.controller.signal.aborted) {
+          // A new caller only observes this old settlement fence. It must not
+          // join or restart a native load whose cancellation is still pending.
+          await awaitModelPreparation(flight.promise, options.signal);
+          continue;
+        }
+        if (!flight) {
+          const controller = new AbortController(); this.reasoningPreparation = controller;
+          const created: ReasoningPreparation = { controller, waiters: new Set(), promise: Promise.resolve(false) };
+          created.promise = this.initializeReasoning(controller).finally(() => {
+            if (this.initializationFlight === created) this.initializationFlight = undefined;
+          });
+          this.initializationFlight = created; flight = created;
+        }
+        const ready = await this.joinReasoningPreparation(flight, options.signal);
+        if (options.signal?.aborted) throw modelAbortError(options.signal);
+        return ready;
+      }
+    } finally { this.readinessRequests--; }
   }
 
-  public getIsInitialized(): boolean {
-    return this.isInitialized;
+  public getIsInitialized(): boolean { return this.isReady; }
+
+  /** Every caller, including startup without a signal, owns its own wait. */
+  public async initialize(options: { signal?: AbortSignal } = {}): Promise<boolean> { return this.ensureReady(options); }
+
+  private joinReasoningPreparation(flight: ReasoningPreparation, signal?: AbortSignal): Promise<boolean> {
+    const token = Symbol('reasoning-readiness'); flight.waiters.add(token);
+    return new Promise<boolean>((resolve, reject) => {
+      let callerSignal = signal; signal = undefined;
+      let finished = false, cancelled: DOMException | undefined;
+      const cleanup = () => { callerSignal?.removeEventListener('abort', abort); callerSignal = undefined; };
+      const finish = (value: boolean, error?: unknown) => {
+        if (finished) return;
+        finished = true; flight.waiters.delete(token); cleanup();
+        if (cancelled) reject(cancelled); else if (error !== undefined) reject(error); else resolve(value);
+      };
+      const abort = () => {
+        if (finished || cancelled) return;
+        cancelled = modelAbortError(callerSignal); cleanup(); flight.waiters.delete(token);
+        if (flight.waiters.size === 0) {
+          // Keep the final caller pending until native cancellation/terminal
+          // reconciliation settles. No caller reason is retained or reflected.
+          flight.controller.abort();
+        } else { finished = true; reject(cancelled); }
+      };
+      callerSignal?.addEventListener('abort', abort, { once: true });
+      void flight.promise.then(value => finish(value), error => finish(false, error));
+      if (callerSignal?.aborted) abort();
+    });
   }
 
-  /**
-   * Inicializa os modelos embarcados.
-   */
-  public async initialize(): Promise<boolean> {
-    if (this.isInitialized) return true;
-    if (this.initializing) return this.initializing;
-    this.initializing = this.initializeReasoning().finally(() => { this.initializing = undefined; });
-    return this.initializing;
-  }
-
-  private async initializeReasoning(): Promise<boolean> {
+  private async initializeReasoning(controller: AbortController): Promise<boolean> {
+    const revision = this.lifecycleRevision;
+    const current = () => !controller.signal.aborted && !this.releasing && this.lifecycleRevision === revision;
     try {
       console.log(t('embedded.initializing'));
 
       const reasoning = DEFAULT_EMBEDDED_MODELS['qwen2.5-0.5b'];
-      if (await this.getVerifiedModelStatus(reasoning.id, true) !== 'installed') {
+      const status = await this.getVerifiedModelStatus(reasoning.id, true, controller.signal);
+      if (!current()) return false;
+      if (status !== 'installed') {
         console.warn(
           `[EmbeddedModels] Modelo Qwen2.5 ainda não está instalado. ` +
             'Baixe Qwen2.5 pelo painel de modelos para habilitar a inferência local.',
@@ -306,7 +448,14 @@ export class EmbeddedModels implements ModelClient {
         this.isInitialized = false;
         return false;
       }
-      await sidecar.loadModel(reasoning.id as 'qwen2.5-0.5b');
+      const owner = this.modelOwner(sidecar);
+      this.reconcileConfirmedModelRetirements();
+      if (!this.reasoningLoadOwners.has(owner) && this.reasoningLoadOwners.size >= MAX_ACTIVE_MODEL_TASKS) throw new Error('Unconfirmed reasoning model owner capacity reached');
+      this.reasoningLoadOwners.add(owner);
+      this.modelOwnerClients.set(owner, sidecar);
+      this.reasoningLoadOwner = owner;
+      await sidecar.loadModel(reasoning.id as 'qwen2.5-0.5b', { signal: controller.signal });
+      if (!current() || this.getSidecar?.() !== sidecar || sidecar.status.state !== 'ready' || this.modelOwner(sidecar) !== owner) return false;
       this.reasoningLoaded = true;
 
       this.isInitialized = true;
@@ -314,19 +463,35 @@ export class EmbeddedModels implements ModelClient {
       console.log(`[EmbeddedModels] Modelo carregado pelo sidecar Rust: ${reasoning.modelFilename}`);
       return true;
     } catch (error) {
-      console.error('[EmbeddedModels] Falha ao inicializar modelos:', error);
-      this.isInitialized = false;
+      if (current()) { console.error('[EmbeddedModels] Falha ao inicializar modelos:', safeAgentFailure(error)); this.isInitialized = false; }
       return false;
-    }
+    } finally { if (this.reasoningPreparation === controller) this.reasoningPreparation = undefined; }
   }
 
-  private async ensureVisionReady(): Promise<void> {
+  private async ensureVisionReady(signal?: AbortSignal): Promise<void> {
+    const revision = this.lifecycleRevision;
+    const current = () => {
+      if (signal?.aborted) throw modelAbortError(signal);
+      if (this.releasing || revision !== this.lifecycleRevision) throw new Error('Embedded model lifecycle changed');
+    };
+    current();
     const visual = DEFAULT_EMBEDDED_MODELS['showui-2b'];
-    const status = await this.getVerifiedModelStatus(visual.id, true);
+    const status = await this.getVerifiedModelStatus(visual.id, true, signal);
+    current();
     if (status !== 'installed') throw new Error(`Artefatos ShowUI estão ${status} ou não foram verificados.`);
     const sidecar = this.getSidecar?.();
     if (!sidecar || sidecar.status.state !== 'ready') throw new Error('Sidecar Rust indisponível.');
-    await sidecar.loadModel('showui-2b');
+    const owner = this.modelOwner(sidecar);
+    this.reconcileConfirmedModelRetirements();
+    if (!this.visionLoadOwners.has(owner) && this.visionLoadOwners.size >= MAX_ACTIVE_MODEL_TASKS) throw new Error('Unconfirmed vision model owner capacity reached');
+    this.visionLoadOwners.add(owner);
+    this.modelOwnerClients.set(owner, sidecar);
+    this.visionLoadOwner = owner;
+    this.visionLoadRevision++;
+    this.visionLoadRevisions.set(owner, this.visionLoadRevision);
+    await sidecar.loadModel('showui-2b', { signal });
+    current();
+    if (this.getSidecar?.() !== sidecar || sidecar.status.state !== 'ready' || this.modelOwner(sidecar) !== owner) throw new Error('Visual model process changed');
   }
 
   /** Verifica se um modelo do catálogo está baixado e completo. */
@@ -339,7 +504,9 @@ export class EmbeddedModels implements ModelClient {
     return this.modelStatuses.get(modelId) ?? 'missing';
   }
 
-  public async getVerifiedModelStatus(modelId: string, waitForVerification = false): Promise<'installed' | 'missing' | 'partial' | 'downloading' | 'verifying' | 'error'> {
+  public async getVerifiedModelStatus(modelId: string, waitForVerification = false, signal?: AbortSignal): Promise<'installed' | 'missing' | 'partial' | 'downloading' | 'verifying' | 'error'> {
+    const check = () => { if (signal?.aborted) throw modelAbortError(signal); };
+    check();
     if (!DEFAULT_EMBEDDED_MODELS[modelId]) return 'missing';
     let sidecar = this.getSidecar?.();
     if (!sidecar) return this.getModelStatus(modelId);
@@ -351,18 +518,22 @@ export class EmbeddedModels implements ModelClient {
         if (['error', 'stopped', 'stopping'].includes(sidecar.status.state)) {
           return this.getModelStatus(modelId);
         }
-        await new Promise(resolve => setTimeout(resolve, 250));
+        await modelPreparationDelay(250, signal);
+        check();
         sidecar = this.getSidecar?.();
         if (!sidecar) return this.getModelStatus(modelId);
       }
       if (sidecar.status.state !== 'ready') return this.getModelStatus(modelId);
     }
-    let result = await sidecar.getModelDownloadStatus(modelId as 'qwen2.5-0.5b' | 'showui-2b');
+    check();
+    let result = await awaitModelPreparation(sidecar.getModelDownloadStatus(modelId as 'qwen2.5-0.5b' | 'showui-2b'), signal);
     const verificationPolls = Math.ceil(MODEL_VERIFICATION_MAX_WAIT_MS / MODEL_VERIFICATION_POLL_MS);
     for (let attempt = 0; waitForVerification && result.status === 'verifying' && attempt < verificationPolls; attempt += 1) {
-      await new Promise(resolve => setTimeout(resolve, MODEL_VERIFICATION_POLL_MS));
-      result = await sidecar.getModelDownloadStatus(modelId as 'qwen2.5-0.5b' | 'showui-2b');
+      await modelPreparationDelay(MODEL_VERIFICATION_POLL_MS, signal);
+      check();
+      result = await awaitModelPreparation(sidecar.getModelDownloadStatus(modelId as 'qwen2.5-0.5b' | 'showui-2b'), signal);
     }
+    check();
     const status = result.status === 'unavailable' ? 'missing' : result.status;
     this.modelStatuses.set(modelId, status);
     if (status === 'downloading') {
@@ -397,7 +568,7 @@ export class EmbeddedModels implements ModelClient {
           totalBytes: status.total,
           percentage: status.status === 'installed' ? 100 : percentage,
           status: status.status === 'error' ? 'error' : status.status === 'installed' ? 'completed' : 'downloading',
-          error: status.error,
+          error: status.error ? agentFailureMessage(status.error) : undefined,
         });
         if (status.status === 'installed') {
           this.modelStatuses.set(config.id, 'installed');
@@ -406,15 +577,15 @@ export class EmbeddedModels implements ModelClient {
         if (status.status === 'error' || status.status === 'missing' || status.status === 'partial' || status.status === 'unavailable') {
           this.modelStatuses.set(config.id, status.status === 'missing' || status.status === 'partial' ? status.status : 'error');
           this.notifyProgress({ modelId: config.id, file, downloadedBytes: status.received, totalBytes: status.total,
-            percentage, status: status.status === 'partial' ? 'idle' : 'error', error: status.error });
+            percentage, status: status.status === 'partial' ? 'idle' : 'error', error: status.error ? agentFailureMessage(status.error) : undefined });
           return false;
         }
         await new Promise(resolve => setTimeout(resolve, 350));
       }
     } catch (error) {
-      console.error(`[EmbeddedModels] Erro no download gerenciado pelo sidecar ${config.id}:`, error);
+      console.error('[EmbeddedModels] Erro no download gerenciado pelo sidecar:', safeAgentFailure(error));
       this.modelStatuses.set(config.id, 'error');
-      this.notifyProgress({ modelId: config.id, file: 'model', downloadedBytes: 0, totalBytes: 0, percentage: 0, status: 'error', error: String(error) });
+      this.notifyProgress({ modelId: config.id, file: 'model', downloadedBytes: 0, totalBytes: 0, percentage: 0, status: 'error', error: agentFailureMessage(error) });
       return false;
     }
   }
@@ -437,45 +608,121 @@ export class EmbeddedModels implements ModelClient {
    * Gera texto usando o modelo embarcado via `session.prompt`.
    */
   public async generate(request: ModelGenerateRequest): Promise<ModelResult> {
-    if (request.images?.length) return this.analyzeImage(request.images[0], request.prompt, request.model);
+    if (request.images?.length) return this.analyzeImage(request.images[0], request.prompt, request.model, { signal: request.signal });
     return this.runReasoning([{ role: 'user', content: request.prompt }], request);
   }
 
   private async runReasoning(
     messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
-    request: Pick<ModelGenerateRequest, 'format' | 'schema' | 'options'>,
+    request: Pick<ModelGenerateRequest, 'format' | 'schema' | 'options' | 'signal'>,
   ): Promise<ModelResult> {
-    if (!this.isInitialized || !this.reasoningLoaded) throw new Error(t('embedded.models_not_initialized'));
+    const callerSignal = request.signal;
+    if (callerSignal?.aborted) throw modelAbortError(callerSignal);
+    if (this.releasing) throw new Error('Embedded models are releasing');
+    if (!this.isInitialized || !this.reasoningIsCurrent()) throw new Error(t('embedded.models_not_initialized'));
+    const submissionOwner = this.reasoningLoadOwner;
+    if (this.reasoningRequests >= MAX_REASONING_REQUESTS) throw new Error('Embedded reasoning queue is full');
+    // Snapshot only the bounded native ModelChat fields before retaining a queue
+    // entry. Mutation by another host caller cannot replace queued evidence.
+    let snapshot: { messages: typeof messages; schema?: Record<string, unknown>; format?: string; max_tokens: number; temperature: number } | undefined;
+    try {
+      if (!messages.length || messages.length > 24 || messages.some(message => !['user','assistant','system'].includes(message.role) || typeof message.content !== 'string') ||
+          messages.reduce((bytes, message) => bytes + Buffer.byteLength(message.content, 'utf8'), 0) > 512 * 1024) throw new Error();
+      const encoded = request.schema === undefined ? undefined : JSON.stringify(request.schema);
+      if (encoded !== undefined && Buffer.byteLength(encoded, 'utf8') > 16 * 1024) throw new Error();
+      const max_tokens = Number(request.options?.max_tokens ?? 512), temperature = Number(request.options?.temperature ?? 0);
+      if (!Number.isInteger(max_tokens) || max_tokens < 1 || max_tokens > 4096 || !Number.isFinite(temperature) || temperature < 0 || temperature > 2 ||
+          request.format !== undefined && request.format !== 'json') throw new Error();
+      snapshot = { messages: messages.map(message => ({ role: message.role, content: message.content })),
+        ...(encoded === undefined ? {} : { schema: JSON.parse(encoded) }), ...(request.format ? { format: request.format } : {}), max_tokens, temperature };
+    } catch { throw new Error('Embedded reasoning input exceeds the native bounded contract'); }
+    this.reasoningRequests++;
+    const controller = new AbortController();
+    const forwardAbort = () => controller.abort(callerSignal?.reason);
+    callerSignal?.addEventListener('abort', forwardAbort, { once: true });
+    this.inferenceControllers.add(controller);
+    let dispatched = false;
     const run = this.inferenceQueue.then(async () => {
+      if (controller.signal.aborted || this.releasing || !snapshot) throw modelAbortError(controller.signal);
+      const payload = snapshot;
+      snapshot = undefined; // The dispatched call now owns the bounded payload.
+      dispatched = true;
       this.touchActivity();
       const sidecar = this.getSidecar?.();
-      if (!sidecar) throw new Error('Rust sidecar is unavailable');
-      return { response: await sidecar.chatWithModel(messages, {
-        ...(request.format ? { format: request.format } : {}),
-        ...(request.schema ? { schema: request.schema } : {}),
-        max_tokens: Number(request.options?.max_tokens ?? 512),
-        temperature: Number(request.options?.temperature ?? 0),
-      }) };
+      if (!sidecar || sidecar.status.state !== 'ready' || this.modelOwner(sidecar) !== submissionOwner) throw new Error('Reasoning model process changed');
+      const response = await sidecar.chatWithModel(payload.messages, {
+        ...(payload.format ? { format: payload.format } : {}),
+        ...(payload.schema ? { schema: payload.schema } : {}),
+        max_tokens: payload.max_tokens, temperature: payload.temperature, signal: controller.signal,
+      });
+      if (this.getSidecar?.() !== sidecar || sidecar.status.state !== 'ready' || this.modelOwner(sidecar) !== submissionOwner) throw new Error('Reasoning model process changed');
+      return { response };
     });
-    this.inferenceQueue = run.catch(() => {});
-    return run;
+    // The serialization barrier must not retain the preceding model response.
+    this.inferenceQueue = run.then(() => undefined, () => undefined);
+    const release = () => { snapshot = undefined; this.reasoningRequests--; this.inferenceControllers.delete(controller); };
+    void run.then(release, release);
+    // A queued abort can settle now: the pre-dispatch check guarantees no RPC.
+    // An in-flight abort settles only when the SDK reconciles the local request.
+    return new Promise<ModelResult>((resolve, reject) => {
+      const cleanup = () => { controller.signal.removeEventListener('abort', abortQueued); callerSignal?.removeEventListener('abort', forwardAbort); };
+      const abortQueued = () => {
+        if (!dispatched) {
+          snapshot = undefined; // Retire evidence now, even while an earlier RPC is pending.
+          cleanup();
+          reject(modelAbortError(controller.signal));
+        }
+      };
+      controller.signal.addEventListener('abort', abortQueued, { once: true });
+      void run.then(value => { cleanup(); if (controller.signal.aborted) reject(modelAbortError(controller.signal)); else resolve(value); }, error => { cleanup(); reject(error); });
+      if (callerSignal?.aborted) controller.abort(callerSignal.reason);
+    });
   }
 
   public async chat(request: ModelChatRequest): Promise<ModelResult> {
     return this.runReasoning(request.messages, request);
   }
 
-  public async analyzeImage(base64Png: string, prompt: string, model?: string): Promise<ModelResult> {
+  public async analyzeImage(base64Png: string, prompt: string, model?: string, options: { signal?: AbortSignal } = {}): Promise<ModelResult> {
+    if (options.signal?.aborted) throw modelAbortError(options.signal);
+    if (this.releasing) throw new Error('Embedded models are releasing');
     if (!this.isChatOpen && !this.isTaskActive) throw new Error('Abra o painel do agente para usar ShowUI.');
-    await this.ensureVisionReady();
-    this.touchActivity();
-    const sidecar = this.getSidecar?.();
-    if (!sidecar) throw new Error('Rust sidecar indisponível para inferência visual.');
-    const mode = model === 'showui-2b:grounding' ? 'grounding' : 'answer';
-    const response = await sidecar.analyzeWithVision(base64Png, prompt, mode);
-    console.log('[EmbeddedModels] ShowUI: inferência multimodal local concluída com screenshot.');
-    return { response };
+    // Bound retained caller images before any metadata/load wait, using the
+    // native VisionAnalyze limits. Strings are immutable across these awaits.
+    if (typeof base64Png !== 'string' || !base64Png.length || base64Png.length > 7 * 1024 * 1024 || Buffer.byteLength(base64Png, 'utf8') > 7 * 1024 * 1024 ||
+        typeof prompt !== 'string' || !prompt.trim() || Buffer.byteLength(prompt, 'utf8') > 16 * 1024) {
+      throw new Error('Embedded vision input exceeds the native bounded contract');
+    }
+    if (this.visionRequests >= MAX_VISION_REQUESTS) throw new Error('Embedded vision queue is full');
+    this.visionRequests++;
+
+    const controller = new AbortController();
+    const abort = () => controller.abort(options.signal?.reason);
+    options.signal?.addEventListener('abort', abort, { once: true });
+    this.inferenceControllers.add(controller);
+    this.visionControllers.add(controller);
+    try {
+      if (options.signal?.aborted) controller.abort(options.signal.reason);
+      await this.ensureVisionReady(controller.signal);
+      if (controller.signal.aborted) throw modelAbortError(controller.signal);
+      this.touchActivity();
+      const sidecar = this.getSidecar?.();
+      if (!sidecar || sidecar.status.state !== 'ready' || this.modelOwner(sidecar) !== this.visionLoadOwner) throw new Error('Visual model process changed');
+      const owner = this.visionLoadOwner;
+      const mode = model === 'showui-2b:grounding' ? 'grounding' : 'answer';
+      const response = await sidecar.analyzeWithVision(base64Png, prompt, mode, { signal: controller.signal });
+      if (controller.signal.aborted) throw modelAbortError(controller.signal);
+      if (this.getSidecar?.() !== sidecar || sidecar.status.state !== 'ready' || this.modelOwner(sidecar) !== owner) throw new Error('Visual model process changed');
+      console.log('[EmbeddedModels] ShowUI: inferência multimodal local concluída com screenshot.');
+      return { response };
+    } finally {
+      this.visionRequests--;
+      options.signal?.removeEventListener('abort', abort);
+      this.inferenceControllers.delete(controller);
+      this.visionControllers.delete(controller);
+    }
   }
+
 
   /**
    * Inspeciona uma screenshot do viewport e localiza coordenadas de elementos UI
@@ -486,7 +733,7 @@ export class EmbeddedModels implements ModelClient {
     query: string,
     viewport: { width: number; height: number },
   ): Promise<ScreenInspectionResult> {
-    console.log(`[EmbeddedModels] 👁️ Inspecionando tela com modelo visual ShowUI para query: "${query}"...`);
+    console.log('[EmbeddedModels] Inspecionando tela com modelo visual ShowUI.');
     const systemPrompt = `Você é o visual scout do navegador. Analise a tela e localize os elementos correspondentes à consulta: "${query}".
 Para cada elemento interativo correspondente, retorne no formato:
 {"label": "<nome ou texto do elemento>", "box_2d": [ymin, xmin, ymax, xmax]}

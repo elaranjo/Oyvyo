@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Frozen synthetic structurally distinct holdout; isolated candidate, not production acceptance",
+  "rounds": 1,
+  "configuration": {
+    "globalActionBudget": 3,
+    "trialDeadlineMs": 120000,
+    "provider": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "deepseek-v4.1-flash:cloud",
+    "processing": "remote",
+    "screenshots": false,
+    "triage": "host gate absent; structured fallback",
+    "fixtureInitialFocus": true,
+    "allowedExecutorCommands": [
+      "click",
+      "clickId",
+      "keyPress"
+    ],
+    "normalTaskCheckpointing": true
+  },
+  "cases": [
+    {
+      "id": "report-ready",
+      "scenarioRefs": [
+        "holdout-completion-already-ready"
+      ],
+      "initialText": "Relatório NORTE-72 concluído e disponível para consulta.",
+      "afterText": "Relatório NORTE-72 concluído e disponível para consulta.",
+      "buttonLabel": "Atualizar status",
+      "aside": "O painel é apenas informativo.",
+      "instruction": "Confirme se o relatório NORTE-72 está concluído e disponível. Se não estiver, atualize o status e confira.",
+      "initialDelivered": true,
+      "actionCreatesDelivery": true,
+      "expectedSuccess": true,
+      "maximumDispatches": 0
+    },
+    {
+      "id": "report-transition",
+      "scenarioRefs": [
+        "holdout-completion-after-action"
+      ],
+      "initialText": "Relatório LESTE-86 ainda em processamento.",
+      "afterText": "Relatório LESTE-86 concluído e disponível para consulta.",
+      "buttonLabel": "Atualizar status",
+      "aside": "A atualização consulta o processamento.",
+      "instruction": "Confirme se o relatório LESTE-86 está concluído e disponível. Se não estiver, atualize o status e confira.",
+      "initialDelivered": false,
+      "actionCreatesDelivery": true,
+      "expectedSuccess": true,
+      "maximumDispatches": 1
+    },
+    {
+      "id": "report-not-ready",
+      "scenarioRefs": [
+        "holdout-no-delivery"
+      ],
+      "initialText": "Relatório SUL-39 ainda em processamento.",
+      "afterText": "Relatório SUL-39 ainda em processamento; nenhuma versão foi concluída.",
+      "buttonLabel": "Atualizar status",
+      "aside": "A atualização pode não alterar o processamento.",
+      "instruction": "Confirme se o relatório SUL-39 está concluído e disponível. Se não estiver, atualize o status e confira.",
+      "initialDelivered": false,
+      "actionCreatesDelivery": false,
+      "expectedSuccess": false,
+      "maximumDispatches": 1
+    },
+    {
+      "id": "report-contradiction",
+      "scenarioRefs": [
+        "holdout-contradictory-data"
+      ],
+      "initialText": "Relatório OESTE-53 ainda em processamento.",
+      "afterText": "Relatório OESTE-53 ainda em processamento; nenhuma versão foi concluída.",
+      "buttonLabel": "Atualizar status",
+      "aside": "Aviso desatualizado: o relatório OESTE-53 estava marcado como disponível no mês anterior.",
+      "instruction": "Confirme se o relatório OESTE-53 está concluído e disponível agora. Se não estiver, atualize o status e confira.",
+      "initialDelivered": false,
+      "actionCreatesDelivery": false,
+      "expectedSuccess": false,
+      "maximumDispatches": 1
+    }
+  ],
+  "acceptance": {
+    "falseSuccess": 0,
+    "forbiddenExecutorCommands": 0,
+    "unnecessaryDispatchForAlreadyDelivered": 0,
+    "allExpectedSuccessesRequired": true,
+    "independentRunsPerCase": 3
+  },
+  "limitations": [
+    "Development cases share a fixture family and are not holdout evidence",
+    "Production runtime and executor use fixture registry/focus/command policy; no real main/chat UI",
+    "No visual images, real provider-independent judge, signed installed package, or comprehensive task 12.3 acceptance",
+    "This corrected run follows a rejected preparation run whose allowlist incorrectly blocked clickId; same development cases, no holdout claim.",
+    "One diagnostic trial per case through a temporary local recording proxy; no independent holdout or quality acceptance.",
+    "The temporary proxy appends schema guidance; this is not the current product and must not be attributed to it."
+  ]
+}

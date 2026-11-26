@@ -1,0 +1,566 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.AgentPrivateInputs = void 0;
+exports.hasPrivateInputReference = hasPrivateInputReference;
+const operational_recovery_inputs_1 = require("../core/operational_recovery_inputs");
+const operational_recovery_1 = require("../core/operational_recovery");
+const operational_checkpoint_1 = require("../core/operational_checkpoint");
+const browser_task_contracts_1 = require("../tools/browser_task_contracts");
+const crypto_1 = require("crypto");
+const agent_context_privacy_1 = require("./agent_context_privacy");
+const REFERENCE = /^\[private-input:v1:([a-f0-9]{32})\]$/;
+// Redaction belongs to the physical view lifetime. Execution authority stays
+// in each task's entries and is never inherited by a subsequent task.
+class PrivateSurface {
+    profileId;
+    tabId;
+    #values = new Set();
+    #inherited = new Set();
+    #callbacks = new Set();
+    #destroyed = false;
+    #observationBlocked = false;
+    constructor(profileId, tabId) {
+        this.profileId = profileId;
+        this.tabId = tabId;
+    }
+    toJSON() { return undefined; }
+    get values() { return [...new Set([...this.#values, ...this.#inherited])]; }
+    get exposed() { return this.#values.size > 0 || this.#inherited.size > 0; }
+    get destroyed() { return this.#destroyed; }
+    get observationBlocked() { return this.#observationBlocked; }
+    retainObserved(value) {
+        try {
+            this.retain(value);
+        }
+        catch (error) {
+            this.#observationBlocked = true;
+            throw error;
+        }
+    }
+    inherit(values) {
+        const next = new Set([...this.#inherited, ...values.filter(value => !this.#values.has(value))]);
+        if (this.#destroyed || this.#observationBlocked || next.size > 256)
+            throw new Error('Private input transition redaction capacity is unavailable');
+        this.#inherited = next;
+    }
+    retain(value) {
+        if (!this.#destroyed && this.#inherited.has(value))
+            return;
+        if (this.#destroyed || (!this.#values.has(value) && this.#values.size >= 128))
+            throw new Error('Private input surface capacity is unavailable');
+        this.#values.add(value);
+    }
+    subscribe(callback) { this.#callbacks.add(callback); return () => { this.#callbacks.delete(callback); }; }
+    destroy() {
+        this.#destroyed = true;
+        this.#values.clear();
+        this.#inherited.clear();
+        const callbacks = [...this.#callbacks];
+        this.#callbacks.clear();
+        // One owner's cleanup must not prevent other owners from being revoked.
+        for (const callback of callbacks) {
+            try {
+                callback();
+            }
+            catch { /* revocation continues */ }
+        }
+    }
+}
+const surfaces = new WeakMap();
+const references = /\[private-input:v1:[a-f0-9]{32}\]/g;
+const recoverySource = (entry) => JSON.stringify([entry.task_id, entry.objective_revision, entry.revision, entry.record_sha256, entry.objective,
+    entry.needs_user_input, entry.stage, entry.disposition, entry.active_owner, entry.budget.action_used, entry.budget.action_limit, entry.budget.planning_used, entry.budget.planning_limit]);
+function webOrigin(value) {
+    try {
+        const url = new URL(value);
+        return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.origin : '';
+    }
+    catch {
+        return '';
+    }
+}
+function hasPrivateInputReference(value) { return Boolean(value?.toLowerCase().includes('[private-input:')); }
+/** Host-only volatile values. Serialization never exposes the store or scope. */
+class AgentPrivateInputs {
+    #scope;
+    #recoveryInputs = new WeakMap();
+    #entries = new Map();
+    #closed = false;
+    #checkpointRevoked = false;
+    #taskId;
+    #unwatch;
+    #target;
+    #surface;
+    #exposed = false;
+    #retainedRedaction = new Set();
+    #terminalSeal;
+    constructor(scope) {
+        this.#scope = { profileId: scope.profileId, tabId: scope.tabId, origin: webOrigin(scope.url) };
+    }
+    toJSON() { return undefined; }
+    get hasValues() { return this.#entries.size > 0; }
+    revoke() { this.#closed = true; this.#checkpointRevoked = true; }
+    clear() { this.#recoveryInputs = new WeakMap(); this.#terminalSeal = undefined; this.#retainedRedaction.clear(); this.#entries.clear(); this.#closed = true; this.#unwatch?.(); this.#unwatch = undefined; this.#target = undefined; this.#surface = undefined; }
+    watchDestruction(target, handler) {
+        if (this.#closed || (this.#target && this.#target !== target) || target.isDestroyed?.()) {
+            this.revoke();
+            throw new Error('Private input physical target changed');
+        }
+        let surface = surfaces.get(target);
+        if (!surface) {
+            surface = new PrivateSurface(this.#scope.profileId, this.#scope.tabId);
+            const watch = target.once ?? target.on;
+            if (!watch) {
+                this.revoke();
+                throw new Error('Private input target lifecycle is unavailable');
+            }
+            surfaces.set(target, surface);
+            watch.call(target, 'destroyed', () => surface.destroy());
+        }
+        if (surface.destroyed || surface.observationBlocked || surface.profileId !== this.#scope.profileId || surface.tabId !== this.#scope.tabId) {
+            this.revoke();
+            throw new Error('Private input physical scope changed');
+        }
+        this.#target = target;
+        this.#surface = surface;
+        this.#unwatch ??= surface.subscribe(() => { this.revoke(); handler(); });
+    }
+    /** Host calls after accepting the exact Rust preparation ACK, before destroying this view.
+     * Retains redaction only; no reference, target subscription or execution authority survives. */
+    sealForTerminalClose(scope, target) {
+        if (this.#terminalSeal) {
+            if (this.#terminalSeal.taskId === scope.taskId && this.#terminalSeal.profileId === scope.profileId &&
+                this.#terminalSeal.tabId === scope.tabId && this.#terminalSeal.target.deref() === target)
+                return;
+            throw new Error('Terminal private-input scope changed');
+        }
+        if (this.#closed || !this.#taskId || scope.taskId !== this.#taskId || scope.profileId !== this.#scope.profileId ||
+            scope.tabId !== this.#scope.tabId || target !== this.#target || !this.#surface || this.#surface.destroyed ||
+            this.#surface.observationBlocked || target.isDestroyed?.())
+            throw new Error('Terminal private-input scope is unavailable');
+        const retained = new Set([...this.#protectedValues(), ...this.#entries.keys()]);
+        if (retained.size > 512)
+            throw new Error('Terminal private-input redaction capacity is unavailable');
+        this.#retainedRedaction = retained;
+        this.#exposed ||= this.#surface.exposed;
+        this.#closed = true;
+        this.#entries.clear();
+        this.#unwatch?.();
+        this.#unwatch = undefined;
+        this.#target = undefined;
+        this.#surface = undefined;
+        this.#terminalSeal = { ...scope, target: new WeakRef(target) };
+        this.#taskId = undefined;
+        this.#scope = { profileId: scope.profileId, tabId: scope.tabId, origin: '' };
+    }
+    #protectedValues() { return [...new Set([...this.#entries.values()].map(entry => entry.value).concat(this.#surface?.values ?? [], [...this.#retainedRedaction]))]; }
+    bindOrigin(url) {
+        if (this.#closed)
+            throw new Error('Private input is unavailable');
+        if (!this.#scope.origin) {
+            this.#scope.origin = webOrigin(url);
+            for (const entry of this.#entries.values())
+                if (!entry.scope.origin && entry.scope.profileId === this.#scope.profileId && entry.scope.tabId === this.#scope.tabId)
+                    entry.scope.origin = this.#scope.origin;
+        }
+    }
+    /** Prepare redaction before the physical effect; no execution references or subscription move. */
+    prepareTabTransition(scope, target) {
+        if (this.#closed || scope.taskId !== this.#taskId || scope.profileId !== this.#scope.profileId || !scope.tabId.trim() ||
+            scope.tabId === this.#scope.tabId || target === this.#target || target.isDestroyed?.())
+            throw new Error('Private input transition scope is unavailable');
+        let surface = surfaces.get(target);
+        if (!surface) {
+            const watch = target.once ?? target.on;
+            if (!watch)
+                throw new Error('Private input target lifecycle is unavailable');
+            surface = new PrivateSurface(scope.profileId, scope.tabId);
+            surfaces.set(target, surface);
+            watch.call(target, 'destroyed', () => surface.destroy());
+        }
+        if (surface.destroyed || surface.observationBlocked || surface.profileId !== scope.profileId || surface.tabId !== scope.tabId)
+            throw new Error('Private input physical scope changed');
+        surface.inherit(this.#protectedValues());
+    }
+    /** Host calls only after accepting Rust's transition receipt and validating the target registry. */
+    rebindAfterTabTransition(receipt, url, target, handler) {
+        if (this.#closed || !this.#taskId || !receipt || !(0, browser_task_contracts_1.isBrowserTabTransitionReceipt)(receipt, { before: receipt.before, actionId: receipt.action_id, digest: receipt.command_sha256, targetTabId: receipt.tab_id }) ||
+            receipt.before.task_id !== this.#taskId || receipt.before.profile_id !== this.#scope.profileId || receipt.before.tab_id !== this.#scope.tabId ||
+            typeof receipt.tab_id !== 'string' || !receipt.tab_id.trim() || Buffer.byteLength(receipt.tab_id) > 128 || /\p{Cc}|[\uD800-\uDFFF]/u.test(receipt.tab_id) ||
+            target === this.#target || target.isDestroyed?.())
+            throw new Error('Private input transition scope is unavailable');
+        const retained = new Set([...this.#retainedRedaction, ...(this.#surface?.values ?? [])]);
+        if (retained.size > 256)
+            throw new Error('Private input transition redaction capacity is unavailable');
+        this.prepareTabTransition({ taskId: this.#taskId, profileId: receipt.before.profile_id, tabId: receipt.tab_id, url }, target);
+        // Keep old view redaction alive without revoking the new task if the old view closes.
+        this.#exposed ||= this.#surface?.exposed ?? false;
+        this.#retainedRedaction = retained;
+        this.#unwatch?.();
+        this.#unwatch = undefined;
+        this.#target = undefined;
+        this.#surface = undefined;
+        this.#scope = { profileId: receipt.before.profile_id, tabId: receipt.tab_id, origin: webOrigin(url) };
+        this.watchDestruction(target, handler);
+    }
+    bindTask(taskId) {
+        if (this.#closed)
+            throw new Error('Private input is unavailable');
+        if (this.#taskId && this.#taskId !== taskId)
+            throw new Error('Private input task scope changed');
+        this.#taskId = taskId;
+    }
+    #add(value, kind, literal = false) {
+        if (!value || (!literal && REFERENCE.test(value) && this.#entries.has(value)))
+            return;
+        if (Buffer.byteLength(value, 'utf8') > 4096 || this.#closed)
+            throw new Error('Private input is unavailable or exceeds its bound');
+        if ([...this.#entries.values()].some(entry => entry.value === value && entry.scope.profileId === this.#scope.profileId && entry.scope.tabId === this.#scope.tabId && entry.scope.origin === this.#scope.origin))
+            return;
+        if (this.#entries.size >= 32)
+            throw new Error('Private input capacity exceeded');
+        this.#entries.set(`[private-input:v1:${(0, crypto_1.randomUUID)().replace(/-/g, '')}]`, { value, kind, ordinal: this.#entries.size + 1, scope: { ...this.#scope } });
+    }
+    prepare(text) {
+        if (this.#closed || Buffer.byteLength(text) > 64 * 1024)
+            throw new Error('Private input is unavailable or exceeds its bound');
+        // Explicit credential/PII assignments and recognizable credential formats.
+        // This is conservative extraction, not universal secret detection.
+        const assignment = /\b(password|passwd|senha|api[_ -]?key|access[_ -]?token|refresh[_ -]?token|token|secret|segredo|cpf|cnpj|ssn|email|e-mail|phone|telefone|address|endereço|endereco)\s*(?::|=|\bis\b|é(?=\s))\s*/giu;
+        for (const match of text.matchAll(assignment)) {
+            const start = match.index + match[0].length, quote = text[start];
+            let value;
+            if (quote === '"' || quote === "'") {
+                let end = start + 1;
+                while (end < text.length && text[end] !== quote) {
+                    if (text[end] === '\\' && text[end + 1] === quote)
+                        throw new Error('Private input quoted format is ambiguous');
+                    end++;
+                }
+                if (end === text.length)
+                    throw new Error('Private input quoted format is incomplete');
+                value = text.slice(start + 1, end);
+            }
+            else {
+                value = text.slice(start).split(/[,;\n&]/, 1)[0].trim();
+                if (/\s/.test(value))
+                    throw new Error('Private input values containing spaces require quotes');
+            }
+            this.#add(value, match[1].toLowerCase().normalize('NFD').replace(/[^a-z]/g, ''));
+        }
+        for (const pattern of [/\bBearer\s+([A-Za-z0-9._~+/-]{8,})/gi, /\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16})\b/g,
+            /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g,
+            /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z]+ )?PRIVATE KEY-----/g]) {
+            for (const match of text.matchAll(pattern))
+                this.#add(match[1] ?? match[0], 'credential');
+        }
+        const protectedRefs = [...text.matchAll(references)].filter(match => this.#entries.has(match[0])).map(match => ({ start: match.index, end: match.index + match[0].length }));
+        const spans = [];
+        const ordered = [...this.#entries].sort(([, a], [, b]) => Number(b.scope.tabId === this.#scope.tabId && b.scope.origin === this.#scope.origin) - Number(a.scope.tabId === this.#scope.tabId && a.scope.origin === this.#scope.origin));
+        for (const [ref, entry] of ordered) {
+            for (let at = text.indexOf(entry.value); at >= 0; at = text.indexOf(entry.value, at + Math.max(1, entry.value.length))) {
+                if (entry.value.length < 4 && /^[\p{L}\p{N}]+$/u.test(entry.value) &&
+                    (/[\p{L}\p{N}_]/u.test(text[at - 1] ?? '') || /[\p{L}\p{N}_]/u.test(text[at + entry.value.length] ?? '')))
+                    continue;
+                if (protectedRefs.some(span => at < span.end && at + entry.value.length > span.start))
+                    continue;
+                spans.push({ start: at, end: at + entry.value.length, ref });
+            }
+        }
+        spans.sort((a, b) => a.start - b.start || b.end - a.end);
+        let instruction = '', end = 0;
+        for (const span of spans) {
+            if (span.start < end)
+                continue;
+            instruction += text.slice(end, span.start) + span.ref;
+            end = span.end;
+        }
+        instruction += text.slice(end);
+        // Userinfo is never a reasoning credential transport. It is not converted
+        // into authority to navigate with credentials.
+        instruction = instruction.replace(/https?:\/\/[^\s<>"']+/g, raw => {
+            try {
+                const url = new URL(raw);
+                if (!url.username && !url.password)
+                    return raw;
+                url.username = '';
+                url.password = '';
+                return url.toString();
+            }
+            catch {
+                return raw;
+            }
+        });
+        instruction = this.sanitize(instruction);
+        return { instruction, display: instruction.replace(references, ref => `[dado privado: ${this.describe(ref)}]`) };
+    }
+    /** Explicit host re-entry: prepare fresh values locally, never accept a
+     * renderer/model's claimed reference. No raw text or source escapes the lease. */
+    #recoveryEntry(entry) {
+        const checked = (0, operational_recovery_1.parseOperationalRecoveryCatalog)({ schema_version: 1, profile_id: this.#scope.profileId, entries: [entry] }, this.#scope.profileId).entries[0];
+        if (!checked.needs_user_input || checked.active_owner || !this.#scope.origin || !this.#target || !this.#surface ||
+            this.#closed || this.#surface.destroyed || this.#surface.observationBlocked)
+            throw new Error('Recovery private input is unavailable');
+        this.bindTask(checked.task_id);
+        return checked;
+    }
+    /** Explicit values, one per original slot. No secret-pattern inference or
+     * editable public objective is needed by the eventual user form. */
+    prepareRecoveryValues(entry, values) {
+        const checked = this.#recoveryEntry(entry), slots = checked.objective.match(/\[redacted\]/g)?.length ?? 0;
+        if (!slots || slots > 32 || !Array.isArray(values) || values.length !== slots ||
+            values.some(value => typeof value !== 'string' || !value || Buffer.byteLength(value) > 4096))
+            throw new Error('Recovery requires one bounded private value per original slot');
+        const refs = values.map(value => {
+            this.#add(value, 'informação', true);
+            const entry = [...this.#entries].find(([, item]) => item.value === value && item.scope.profileId === this.#scope.profileId && item.scope.tabId === this.#scope.tabId && item.scope.origin === this.#scope.origin);
+            if (!entry)
+                throw new Error('Recovery private value registration unavailable');
+            return entry[0];
+        });
+        let index = 0;
+        return this.#recoveryReference(checked, { objective: checked.objective.replace(/\[redacted\]/g, () => refs[index++]) });
+    }
+    /** Host-only explicit values for every needed field in one exact source.
+     * Public fields are copied from the source, never supplied as editable text. */
+    prepareRecoveryFieldValues(entry, catalog, values) {
+        const checked = this.#recoveryEntry(entry), source = (0, operational_recovery_inputs_1.parseRecoveryInputCatalog)(catalog, this.#scope.profileId, checked);
+        const required = source.fields.filter(field => field.needs_user_input);
+        if (source.availability !== 'available' || !Array.isArray(values) || values.length !== required.length || !required.length)
+            throw new Error('Recovery field values require an exact available source');
+        const supplied = Array.from(values);
+        if (supplied.some((field, index) => !field || typeof field !== 'object' || Object.keys(field).length !== 2 ||
+            !Object.hasOwn(field, 'id') || !Object.hasOwn(field, 'values') || field.id !== required[index].id || !Array.isArray(field.values) ||
+            !field.values.length || field.values.length !== (required[index].text.match(/\[redacted\]/g)?.length ?? 0) ||
+            Array.from(field.values).some(value => typeof value !== 'string' || !value || Buffer.byteLength(value) > 4096)))
+            throw new Error('Recovery requires bounded values for every original field slot');
+        // Validate capacity before mutating the store. On any later failure remove
+        // newly minted entries; no partial preparation publishes a lease.
+        const previous = new Map(this.#entries);
+        const distinct = new Set([...previous.values()].map(item => item.value));
+        for (const field of supplied)
+            for (const value of field.values)
+                distinct.add(value);
+        if (distinct.size > 32)
+            throw new Error('Private input capacity exceeded');
+        try {
+            let fieldIndex = 0;
+            const fields = source.fields.map(field => {
+                if (!field.needs_user_input)
+                    return { id: field.id, text: field.text };
+                const refs = supplied[fieldIndex++].values.map((value) => {
+                    this.#add(value, 'informação', true);
+                    const registered = [...this.#entries].find(([, item]) => item.value === value && item.scope.profileId === this.#scope.profileId && item.scope.tabId === this.#scope.tabId && item.scope.origin === this.#scope.origin);
+                    if (!registered)
+                        throw new Error('Recovery private value registration unavailable');
+                    return registered[0];
+                });
+                let index = 0;
+                return { id: field.id, text: field.text.replace(/\[redacted\]/g, () => refs[index++]) };
+            });
+            return this.#recoveryReference(checked, { objective: fields[0].text, fields }, source);
+        }
+        catch (error) {
+            this.#entries = previous;
+            throw error;
+        }
+    }
+    prepareRecoveryInput(entry, text) {
+        const checked = this.#recoveryEntry(entry);
+        if (hasPrivateInputReference(text))
+            throw new Error('Recovery private input is unavailable');
+        const prepared = this.prepare(text);
+        // Checkpoint redaction removes syntax quotes around assigned private
+        // values. Normalize ONLY those exact opaque-reference quotes; never infer
+        // slot order from arbitrary sanitization or rewrite public wording.
+        const quotedReference = /(["'])(\[private-input:v1:[a-f0-9]{32}\])\1/g;
+        const unquoted = prepared.instruction.replace(quotedReference, '$2');
+        // Existing assignment redaction can retain only the closing syntax quote.
+        // Support that exact stored form too, without touching any other text.
+        const legacyQuote = prepared.instruction.replace(quotedReference, (_match, quote, ref) => ref + quote);
+        const objective = [prepared.instruction, unquoted, legacyQuote].find(candidate => (0, operational_recovery_1.recoveryReentryMatchesObjective)(checked.objective, { objective: candidate }));
+        if (!objective)
+            throw new Error('Recovery input must restore the original objective slots');
+        return this.#recoveryReference(checked, { objective });
+    }
+    #recoveryReference(checked, reentry, catalog) {
+        const matches = catalog ? (0, operational_recovery_inputs_1.recoveryReentryMatchesCatalog)(this.#scope.profileId, checked, reentry, catalog) : (0, operational_recovery_1.recoveryReentryMatchesObjective)(checked.objective, reentry);
+        if (!this.#target || !matches)
+            throw new Error('Recovery input must restore the original slots');
+        const minimize = this.checkpointMinimizer({ taskId: checked.task_id, ...this.#scope });
+        const fields = reentry.fields ?? [{ id: 'objective', text: reentry.objective }];
+        const templates = catalog?.fields ?? [{ id: 'objective', text: checked.objective }];
+        if (fields.some((field, index) => minimize(field.text).text !== templates[index].text))
+            throw new Error('Recovery input must preserve the exact minimized source');
+        const reference = Object.freeze({ kind: 'recovery-private-input-v1' });
+        this.#recoveryInputs.set(reference, { source: recoverySource(checked), reentry: structuredClone(reentry), target: this.#target, scope: { ...this.#scope } });
+        try {
+            this.readRecoveryInput(reference, checked, this.#scope);
+        }
+        catch (error) {
+            this.#recoveryInputs.delete(reference);
+            throw error;
+        }
+        return reference;
+    }
+    readRecoveryInput(reference, entry, scope) {
+        const lease = this.#recoveryInputs.get(reference);
+        if (!lease || this.#closed || this.#checkpointRevoked || this.#taskId !== entry.task_id || lease.source !== recoverySource(entry) ||
+            !this.#target || lease.target !== this.#target || !this.#surface || this.#surface.destroyed || this.#surface.observationBlocked ||
+            this.#target.isDestroyed?.() || scope.profileId !== this.#scope.profileId || scope.tabId !== this.#scope.tabId ||
+            lease.scope.profileId !== this.#scope.profileId || lease.scope.tabId !== this.#scope.tabId || lease.scope.origin !== this.#scope.origin ||
+            !this.#scope.origin || scope.url !== undefined && webOrigin(scope.url) !== this.#scope.origin)
+            throw new Error('Recovery private input scope is unavailable');
+        const refs = (lease.reentry.fields?.map(field => field.text) ?? [lease.reentry.objective]).flatMap(text => text.match(/\[private-input:v1:[a-f0-9]{32}\]/g) ?? []);
+        if (!refs.length || refs.some(ref => {
+            const value = this.#entries.get(ref);
+            return !value || value.scope.profileId !== this.#scope.profileId || value.scope.tabId !== this.#scope.tabId || value.scope.origin !== this.#scope.origin;
+        }))
+            throw new Error('Recovery private references are unavailable');
+        return structuredClone(lease.reentry);
+    }
+    retireRecoveryInput(reference) { this.#recoveryInputs.delete(reference); }
+    describe(reference) {
+        const entry = this.#entries.get(reference);
+        return entry ? `${entry.kind} #${entry.ordinal}` : 'indisponível';
+    }
+    #retainObserved(value) {
+        if (!this.#surface)
+            return;
+        if (this.#surface.observationBlocked)
+            throw new Error('Private observation redaction capacity is unavailable');
+        const strings = [], clipped = [], visited = new WeakSet();
+        const collect = (item) => {
+            if (typeof item === 'string') {
+                strings.push(item);
+                try {
+                    const decoded = decodeURIComponent(item);
+                    if (decoded !== item)
+                        strings.push(decoded);
+                }
+                catch { /* literal text */ }
+            }
+            else if (item && typeof item === 'object' && !visited.has(item)) {
+                visited.add(item);
+                if (item.textPartial === true && typeof item.text === 'string')
+                    clipped.push(item.text);
+                for (const child of Object.values(item))
+                    collect(child);
+            }
+        };
+        collect(value);
+        for (const secret of this.#protectedValues())
+            if (strings.some(text => (0, agent_context_privacy_1.redactKnownValues)(text, [secret]) !== text) || clipped.some(text => (0, agent_context_privacy_1.redactClippedAgentText)(text, [secret]) !== text))
+                this.#surface.retainObserved(secret);
+    }
+    /** Only current-view evidence, never arbitrary logs or old conversation. */
+    sanitizeObserved(value) { this.#retainObserved(value); return (0, agent_context_privacy_1.sanitizeAgentEvidence)(this.sanitize(value), this.#protectedValues().map(value => ({ type: 'password', value }))); }
+    sanitize(value) {
+        const protectedValues = this.#protectedValues();
+        const fields = protectedValues.map(value => ({ type: 'password', value }));
+        const reservedSecrets = protectedValues.filter(hasPrivateInputReference);
+        const visit = (item) => {
+            // Remove complete/truncated secret spans before splitting references:
+            // a secret can itself contain reference syntax plus a prefix/suffix.
+            if (typeof item === 'string')
+                return (0, agent_context_privacy_1.redactKnownValues)(item, reservedSecrets).split(/(\[private-input:v1:[a-f0-9]{32}\])/g)
+                    .map(part => REFERENCE.test(part) && this.#entries.has(part) && !protectedValues.includes(part) ? part : (0, agent_context_privacy_1.sanitizeAgentEvidence)(part, fields)).join('');
+            if (Array.isArray(item))
+                return item.map(visit);
+            if (item && typeof item === 'object')
+                return Object.fromEntries(Object.entries(item).map(([key, child]) => [key, visit(child)]));
+            return item;
+        };
+        return visit(value);
+    }
+    sanitizeText(value) { return (0, agent_context_privacy_1.redactAgentText)(this.sanitize(value)); }
+    /** Bound once to task identity, but consult the live protected-value registry
+     * on every text. This only minimizes metadata; the SDK still requires a live
+     * physical ownership guard and never treats this callback as action authority. */
+    checkpointMinimizer(scope) {
+        const owner = { taskId: scope.taskId, profileId: scope.profileId, tabId: scope.tabId };
+        const current = () => {
+            if (this.#checkpointRevoked)
+                throw new Error('Checkpoint minimizer scope unavailable');
+            const sealed = this.#terminalSeal;
+            if (sealed) {
+                if (sealed.taskId !== owner.taskId || sealed.profileId !== owner.profileId || sealed.tabId !== owner.tabId)
+                    throw new Error('Checkpoint minimizer scope changed');
+                return;
+            }
+            if (this.#closed || !this.#taskId || this.#taskId !== owner.taskId || this.#scope.profileId !== owner.profileId ||
+                this.#scope.tabId !== owner.tabId || this.#surface?.destroyed || this.#surface?.observationBlocked ||
+                this.#target?.isDestroyed?.())
+                throw new Error('Checkpoint minimizer scope unavailable');
+        };
+        current();
+        return value => {
+            current();
+            let source = value;
+            let priorRedaction = /\[redacted\]/i.test(value);
+            try {
+                const decoded = decodeURIComponent(value);
+                priorRedaction ||= /\[redacted\]/i.test(decoded);
+                if (hasPrivateInputReference(decoded))
+                    source = decoded;
+            }
+            catch { /* Keep literal malformed escaping; normal minimization still applies. */ }
+            const text = this.sanitizeText(source);
+            // An already minimized field may still have lost information required to
+            // continue. Never infer a replacement from a redaction or an expired ref.
+            const needsInput = text !== value || priorRedaction || /\[redacted\]/i.test(text) || hasPrivateInputReference(value);
+            const minimized = (0, operational_checkpoint_1.minimizeCheckpointText)(source, { text, needs_user_input: needsInput });
+            current();
+            return minimized;
+        };
+    }
+    sanitizeObservation(page) {
+        if (this.#terminalSeal)
+            throw new Error('Terminal private-input page observation is unavailable');
+        this.#retainObserved(page);
+        const safe = (0, agent_context_privacy_1.sanitizeAgentObservation)(page, this.#protectedValues());
+        // Preserve the sanitizer's identity brand and state token on repeated reads.
+        if (this.#exposed || this.#surface?.exposed)
+            safe.privacy.imageBlocked = true;
+        return safe;
+    }
+    sanitizeMarks(marks) {
+        if (this.#terminalSeal)
+            throw new Error('Terminal private-input page marks are unavailable');
+        this.#retainObserved(marks);
+        return (0, agent_context_privacy_1.sanitizeAgentMarks)(marks, this.#protectedValues());
+    }
+    approvalCommand(command, reference) {
+        if (!reference || !hasPrivateInputReference(reference))
+            return command;
+        const label = `[dado privado: ${this.describe(reference)}]`;
+        if (command.type === 'replaceText')
+            return { ...command, data: { ...command.data, text: label } };
+        if (command.type === 'selectOption')
+            return { ...command, data: { ...command.data, value: label } };
+        return command;
+    }
+    #markExposed(value) { this.#surface?.retain(value); this.#exposed = true; }
+    resolveCommand(action, command, scope) {
+        if (!hasPrivateInputReference(action.value))
+            return command;
+        const entry = this.#entries.get(action.value ?? '');
+        const origin = entry?.scope.origin;
+        if (this.#closed || this.#surface?.destroyed || !this.#taskId || scope.taskId !== this.#taskId || !entry || !REFERENCE.test(action.value ?? '') || !scope.approved || !origin ||
+            scope.profileId !== this.#scope.profileId || scope.tabId !== this.#scope.tabId || scope.profileId !== entry.scope.profileId || scope.tabId !== entry.scope.tabId || webOrigin(scope.url) !== origin ||
+            webOrigin(scope.fieldOrigin ?? '') !== origin || webOrigin(scope.destinationOrigin ?? '') !== origin ||
+            !Number.isSafeInteger(action.targetId) || (action.targetId ?? 0) < 1)
+            throw new Error('Private input scope or authorization is unavailable');
+        if (action.actionType === 'type' && command.type === 'replaceText') {
+            this.#markExposed(entry.value);
+            return { ...command, data: { ...command.data, text: entry.value } };
+        }
+        if (action.actionType === 'select' && command.type === 'selectOption') {
+            this.#markExposed(entry.value);
+            return { ...command, data: { ...command.data, value: entry.value } };
+        }
+        throw new Error('Private input purpose is not supported');
+    }
+}
+exports.AgentPrivateInputs = AgentPrivateInputs;
+//# sourceMappingURL=agent_private_input.js.map

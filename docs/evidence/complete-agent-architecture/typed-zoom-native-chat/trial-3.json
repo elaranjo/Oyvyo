@@ -1,0 +1,42 @@
+{
+  "passed": true,
+  "actualProductionChatRuntime": true,
+  "actualElectronNativeService": true,
+  "fixturePlanner": true,
+  "fixtureAssessor": true,
+  "fixtureTabRegistry": true,
+  "realModel": false,
+  "releaseAccepted": false,
+  "baselines": [
+    {
+      "factor": 1,
+      "default_factor": 1
+    },
+    {
+      "factor": 1.25,
+      "default_factor": 1
+    }
+  ],
+  "results": [
+    {
+      "tool": "zoom_set",
+      "completedThroughProductionChat": true,
+      "independentAssessments": 2,
+      "stopConfirmationRejected": false,
+      "emittedCommandAndVerificationEvents": true,
+      "successfulCompletionEvent": true,
+      "finalState": {
+        "kind": "zoom",
+        "factor": 1.25,
+        "default_factor": 1
+      },
+      "plannerCalls": 1,
+      "busyGuardReleased": true
+    }
+  ],
+  "modelCalls": 1,
+  "zoomWrites": 1,
+  "clipboardWrites": 0,
+  "fileExports": 0,
+  "dialogs": 0
+}

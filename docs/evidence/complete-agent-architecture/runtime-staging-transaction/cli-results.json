@@ -1,0 +1,66 @@
+{
+  "passed": true,
+  "faultRuns": [
+    {
+      "label": "before",
+      "exitCode": 1,
+      "renameFaultInjected": true,
+      "faultIsFixture": true,
+      "actualOnnxPayloadAndPreviousRuntime": true,
+      "previousBytesPreserved": false,
+      "remainingEntries": [
+        "fault-receipt.json",
+        "onnxruntime.stage-56008"
+      ]
+    },
+    {
+      "label": "after",
+      "exitCode": 1,
+      "renameFaultInjected": true,
+      "faultIsFixture": true,
+      "actualOnnxPayloadAndPreviousRuntime": true,
+      "previousBytesPreserved": true,
+      "remainingEntries": [
+        "fault-receipt.json",
+        "onnxruntime"
+      ]
+    }
+  ],
+  "positiveRounds": 2,
+  "positiveCommands": 4,
+  "identicalPublishedBytes": true,
+  "activeResourcesUnchanged": true,
+  "currentNoLeftoverTransactionOrLease": true,
+  "nativeInference": false,
+  "foreignExecution": false,
+  "acceptance": "not-attested",
+  "ownedRoot": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-runtime-publication-j25zlhvj",
+  "positiveContentSha256": {
+    "onnxruntime/libonnxruntime.1.30.0.dylib": "685d2be5dba1309c89d3a5324b7fd06a5c42f1a61bfea32d14c4cc28d072121d",
+    "onnxruntime/ThirdPartyNotices.txt": "143764b952fdb1a7c69ce653bfba74a7744d6a8a573bfb73e235fba356c83de3",
+    "onnxruntime/LICENSE": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
+    "onnxruntime/oyvyo-runtime-manifest.json": "7d2f18d113c3e6a6dc4138a11a7c7864314ff7c86c42b07cfa3de657e41a5ff9",
+    "llama-runtime/libggml-rpc.0.dylib": "0721927b159bb86b6be6c88bffdac6ee566d31fee6d15f89d31996e4d25ef558",
+    "llama-runtime/libllama.0.7.0.dylib": "f4266fa348ed6bf78b5d57b685f1678bffd38183ad07ba1e001826af0a7819dc",
+    "llama-runtime/libmtmd.0.7.0.dylib": "33ce45af0fe6481a6709a25ef6498f4ef4c1a76fb1d48d509be66b0571c0e681",
+    "llama-runtime/libllama-common.0.7.0.dylib": "cf21f284d678869caf8f9b59b46e7d1449cec31d50a208d354af0df5a19c4511",
+    "llama-runtime/libllama.0.dylib": "f4266fa348ed6bf78b5d57b685f1678bffd38183ad07ba1e001826af0a7819dc",
+    "llama-runtime/libmtmd.0.dylib": "33ce45af0fe6481a6709a25ef6498f4ef4c1a76fb1d48d509be66b0571c0e681",
+    "llama-runtime/LICENSE": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d",
+    "llama-runtime/libggml.0.dylib": "a97bc40525aea78834fdf28197b5b21f149b6d5ac2d3b615b95b86f775a69477",
+    "llama-runtime/libggml-cpu.0.27.0.dylib": "8c56078c8a77fb466a28f01e6de8b641525ab815014d3097c1e15d7e980682b3",
+    "llama-runtime/libggml.0.27.0.dylib": "a97bc40525aea78834fdf28197b5b21f149b6d5ac2d3b615b95b86f775a69477",
+    "llama-runtime/oyvyo-runtime-manifest.json": "04da574fc235fb6f5a64e078a6d50d7212dcc6636838903c5784233256783d71",
+    "llama-runtime/libllama-server-impl.dylib": "ba2a7447bdbf75bc92127252d01c3259a4868fbf1eff26f46acc3d0a1f77aef5",
+    "llama-runtime/libggml-metal.0.27.0.dylib": "1a54f0b7e2a374461f7efe98327c176d49b51213d427f1734bcecf63d3da2fd0",
+    "llama-runtime/libggml-rpc.0.27.0.dylib": "0721927b159bb86b6be6c88bffdac6ee566d31fee6d15f89d31996e4d25ef558",
+    "llama-runtime/libggml-blas.0.27.0.dylib": "12aefdc8dd4873d69554dc85a0dd09fffef9828e1fc9ecf6b48913ef2106b33a",
+    "llama-runtime/libggml-metal.0.dylib": "1a54f0b7e2a374461f7efe98327c176d49b51213d427f1734bcecf63d3da2fd0",
+    "llama-runtime/libllama-common.0.dylib": "cf21f284d678869caf8f9b59b46e7d1449cec31d50a208d354af0df5a19c4511",
+    "llama-runtime/libggml-base.0.27.0.dylib": "f91bef96659cae11b320fd54438a237b8dfff0f3f306cf2619d1e06edf0376a4",
+    "llama-runtime/llama-server": "981b460a278e9a0c880cef32d6fab42785a119084456b16845304cf38c32cf69",
+    "llama-runtime/libggml-base.0.dylib": "f91bef96659cae11b320fd54438a237b8dfff0f3f306cf2619d1e06edf0376a4",
+    "llama-runtime/libggml-blas.0.dylib": "12aefdc8dd4873d69554dc85a0dd09fffef9828e1fc9ecf6b48913ef2106b33a",
+    "llama-runtime/libggml-cpu.0.dylib": "8c56078c8a77fb466a28f01e6de8b641525ab815014d3097c1e15d7e980682b3"
+  }
+}

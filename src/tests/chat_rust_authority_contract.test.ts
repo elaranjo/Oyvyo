@@ -1,11 +1,25 @@
 import fs from 'fs';
 import path from 'path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 describe('production chat Rust authority', () => {
   it('does not contain an environment switch back to the legacy TypeScript agent loop', () => {
     const chat = fs.readFileSync(path.resolve(process.cwd(), 'src/main/chat.ts'), 'utf8');
-    expect(chat).toContain('runBrowserTask({ instruction: resumeCheckpoint?.objective ?? text');
+    const source = ts.createSourceFile('chat.ts', chat, ts.ScriptTarget.Latest, true);
+    const calls: ts.CallExpression[] = [];
+    const visit = (node: ts.Node): void => {
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'runBrowserTask') calls.push(node);
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+    expect(calls).toHaveLength(1);
+    const options = calls[0].arguments[0];
+    expect(ts.isObjectLiteralExpression(options)).toBe(true);
+    if (!ts.isObjectLiteralExpression(options)) throw new Error('Task options must preserve the explicit authority boundary');
+    // Objective selection is covered by behavior tests and native host continuation.
+    // This structural guard checks that every route still enters the single Rust runtime.
+    expect(options.properties.some(property => ts.isShorthandPropertyAssignment(property) && property.name.text === 'privateInputs')).toBe(true);
     expect(chat).not.toContain('OYVYO_AGENT_RUNTIME_LEGACY');
     expect(chat).not.toContain('runAssistantInteraction');
   });

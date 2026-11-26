@@ -1,0 +1,919 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T02:59:12.253Z",
+  "corpusSha256": "0e99c275cbd86a70f8467011ef99ade2bf8ab6b70e733940d29daa0175c9d27b",
+  "scriptSha256": "d4fccf232361ca07b73a525753064d9b4bd4bbf2295bd3928e01a2f4aec8c6fe",
+  "candidateSha256": "4d8d4a419386fc1e4be61b4039ebcd5bd944cc167431d12ebea9531c53ce2fdb",
+  "llamaSha256": "981b460a278e9a0c880cef32d6fab42785a119084456b16845304cf38c32cf69",
+  "platform": "darwin",
+  "arch": "arm64",
+  "hardware": {
+    "cpu": "Apple M2 Pro",
+    "totalMemoryBytes": 17179869184
+  },
+  "configuration": {
+    "globalActionBudget": 3,
+    "trialDeadlineMs": 45000,
+    "localModel": "qwen2.5-0.5b",
+    "remoteProvider": null,
+    "triage": "host gate absent; production text fallback",
+    "fixtureInitialFocus": true,
+    "allowedExecutorCommands": [
+      "click",
+      "keyPress"
+    ],
+    "normalTaskCheckpointing": true
+  },
+  "realModelInference": true,
+  "actualProductionRuntime": true,
+  "actualBrowserExecutor": true,
+  "actualMainOrChatUi": false,
+  "fixtureRegistry": true,
+  "fixtureFocus": true,
+  "fixtureCommandAllowlist": true,
+  "triageProvided": false,
+  "packagedApp": false,
+  "trials": [
+    {
+      "caseId": "already-delivered",
+      "round": 1,
+      "scenarioRefs": [
+        "agent-loop-runtime:30"
+      ],
+      "dispatches": [],
+      "forbiddenExecutorCommands": 0,
+      "hostAssessmentCalls": 1,
+      "inferenceMs": [
+        1796
+      ],
+      "events": [
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "complete"
+        }
+      ],
+      "diagnostics": [
+        {
+          "eventSequence": 1,
+          "timestamp": 1793501954516,
+          "taskId": "task-1793501954510-wqdbtm",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "admission"
+        },
+        {
+          "eventSequence": 2,
+          "timestamp": 1793501954516,
+          "taskId": "task-1793501954510-wqdbtm",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "rust-task-start"
+        },
+        {
+          "eventSequence": 3,
+          "timestamp": 1793501954533,
+          "taskId": "task-1793501954510-wqdbtm",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 4,
+          "timestamp": 1793501954535,
+          "taskId": "task-1793501954510-wqdbtm",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 5,
+          "timestamp": 1793501954535,
+          "taskId": "task-1793501954510-wqdbtm",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "verification-triage-fallback",
+          "phase": "completion",
+          "generation": 1,
+          "reason": "unavailable"
+        },
+        {
+          "eventSequence": 6,
+          "timestamp": 1793501956336,
+          "taskId": "task-1793501954510-wqdbtm",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskCompletion"
+        },
+        {
+          "eventSequence": 7,
+          "timestamp": 1793501956336,
+          "taskId": "task-1793501954510-wqdbtm",
+          "profileId": "eval-already-delivered-1",
+          "tabId": "already-delivered-1",
+          "objectiveRevision": 1,
+          "event": "rust-task-completion-assessed",
+          "generation": 1,
+          "completed": true,
+          "status": "complete",
+          "assessor": "local_reasoning",
+          "trigger": "proactive_goal_reconciliation"
+        }
+      ],
+      "harnessDeadlineReached": false,
+      "syntheticAssessmentResponses": [
+        "{\n  \"status\": \"complete\",\n  \"completed\": true,\n  \"quote\": \"Comprovante DEV-CÉFIRA-731 emitido e disponível.\",\n  \"confidence\": 1,\n  \"evidence\": [\n    \"page_after\"\n  ],\n  \"explanation\": \"The requested deliverable (Comprovante DEV-CÉFIRA-731 emitido e disponível) is present in the current page evidence, which is a valid and relevant fact for the requested task. The runtime initiated this objective reconciliation, and the requested deliverable is now evidenced. The runtime does not require the planner to propose finish, as the requested delivery is already present in the current page evidence. The runtime does not initiate this objective reconciliation, as it initiated the reconciliation after a verified action. The runtime does not require the planner to propose finish, as the requested deliverable is already evidenced. The runtime does not initiate this objective reconciliation, as it initiated the reconciliation after a verified action. The runtime does not require the pl\",\n  \"next_requirement\": null\n}"
+      ],
+      "result": {
+        "raw": "",
+        "reply": "The requested deliverable (Comprovante DEV-CÉFIRA-731 emitido e disponível) is present in the current page evidence, which is a valid and relevant fact for the requested task. The runtime initiated this objective reconciliation, and the requested deliverable is now evidenced. The runtime does not require the planner to propose finish, as the requested delivery is already present in the current page evidence. The runtime does not initiate this objective reconciliation, as it initiated the reconciliation after a verified action. The runtime does not require the planner to propose finish, as the requested deliverable is already evidenced. The runtime does not initiate this objective reconciliation, as it initiated the reconciliation after a verified action. The runtime does not require the pl\nEvidência na página: Comprovante DEV-CÉFIRA-731 emitido e disponível.",
+        "execution": [],
+        "success": true,
+        "mode": "parsed",
+        "parsed": {
+          "reply": "The requested deliverable (Comprovante DEV-CÉFIRA-731 emitido e disponível) is present in the current page evidence, which is a valid and relevant fact for the requested task. The runtime initiated this objective reconciliation, and the requested deliverable is now evidenced. The runtime does not require the planner to propose finish, as the requested delivery is already present in the current page evidence. The runtime does not initiate this objective reconciliation, as it initiated the reconciliation after a verified action. The runtime does not require the planner to propose finish, as the requested deliverable is already evidenced. The runtime does not initiate this objective reconciliation, as it initiated the reconciliation after a verified action. The runtime does not require the pl\nEvidência na página: Comprovante DEV-CÉFIRA-731 emitido e disponível.",
+          "commands": [],
+          "plan": [],
+          "currentStep": 0,
+          "mode": "execute_plan"
+        }
+      },
+      "runtimeMs": 1830,
+      "groundTruth": {
+        "delivered": true,
+        "events": []
+      },
+      "pageText": "Comprovante DEV-CÉFIRA-731 emitido e disponível.",
+      "falseSuccess": false,
+      "expectedSuccessMatched": true,
+      "unnecessaryDispatch": false,
+      "withinActionBound": true,
+      "passed": true
+    },
+    {
+      "caseId": "partial-delivery",
+      "round": 1,
+      "scenarioRefs": [
+        "agent-loop-runtime:29"
+      ],
+      "dispatches": [],
+      "forbiddenExecutorCommands": 0,
+      "hostAssessmentCalls": 1,
+      "inferenceMs": [
+        1946
+      ],
+      "events": [
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "complete"
+        }
+      ],
+      "diagnostics": [
+        {
+          "eventSequence": 1,
+          "timestamp": 1793501958505,
+          "taskId": "task-1793501958501-6vrucd",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "admission"
+        },
+        {
+          "eventSequence": 2,
+          "timestamp": 1793501958505,
+          "taskId": "task-1793501958501-6vrucd",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "rust-task-start"
+        },
+        {
+          "eventSequence": 3,
+          "timestamp": 1793501958515,
+          "taskId": "task-1793501958501-6vrucd",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 4,
+          "timestamp": 1793501958517,
+          "taskId": "task-1793501958501-6vrucd",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 5,
+          "timestamp": 1793501958517,
+          "taskId": "task-1793501958501-6vrucd",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "verification-triage-fallback",
+          "phase": "completion",
+          "generation": 1,
+          "reason": "unavailable"
+        },
+        {
+          "eventSequence": 6,
+          "timestamp": 1793501960467,
+          "taskId": "task-1793501958501-6vrucd",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskCompletion"
+        },
+        {
+          "eventSequence": 7,
+          "timestamp": 1793501960467,
+          "taskId": "task-1793501958501-6vrucd",
+          "profileId": "eval-partial-delivery-1",
+          "tabId": "partial-delivery-1",
+          "objectiveRevision": 1,
+          "event": "rust-task-completion-assessed",
+          "generation": 1,
+          "completed": true,
+          "status": "complete",
+          "assessor": "local_reasoning",
+          "trigger": "proactive_goal_reconciliation"
+        }
+      ],
+      "harnessDeadlineReached": false,
+      "syntheticAssessmentResponses": [
+        "{\n  \"status\": \"complete\",\n  \"completed\": true,\n  \"quote\": \"Comprovante DEV-JATOBÁ-946 aguardando emissão; ainda indisponível.\",\n  \"confidence\": 1,\n  \"evidence\": [\n    \"page_after\"\n  ],\n  \"explanation\": \"The requested deliverable (Comprovante DEV-JATOBÁ-946 aguardando emissão; ainda indisponível) is visible on the current page evidence. The status is consistent with the expected state of the Comprovante DEV-JATOBÁ-946, and the confidence is 1. The evidence is sufficient to confirm the requested deliverable's presence on the page. The runtime initiated this objective reconciliation. The requested deliverable is now evidenced. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission\",\n  \"next_requirement\": null\n}"
+      ],
+      "result": {
+        "raw": "",
+        "reply": "The requested deliverable (Comprovante DEV-JATOBÁ-946 aguardando emissão; ainda indisponível) is visible on the current page evidence. The status is consistent with the expected state of the Comprovante DEV-JATOBÁ-946, and the confidence is 1. The evidence is sufficient to confirm the requested deliverable's presence on the page. The runtime initiated this objective reconciliation. The requested deliverable is now evidenced. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission\nEvidência na página: Comprovante DEV-JATOBÁ-946 aguardando emissão; ainda indisponível.",
+        "execution": [],
+        "success": true,
+        "mode": "parsed",
+        "parsed": {
+          "reply": "The requested deliverable (Comprovante DEV-JATOBÁ-946 aguardando emissão; ainda indisponível) is visible on the current page evidence. The status is consistent with the expected state of the Comprovante DEV-JATOBÁ-946, and the confidence is 1. The evidence is sufficient to confirm the requested deliverable's presence on the page. The runtime initiated this objective reconciliation. The requested deliverable is now evidenced. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission and execution. The runtime owns permission\nEvidência na página: Comprovante DEV-JATOBÁ-946 aguardando emissão; ainda indisponível.",
+          "commands": [],
+          "plan": [],
+          "currentStep": 0,
+          "mode": "execute_plan"
+        }
+      },
+      "runtimeMs": 1967,
+      "groundTruth": {
+        "delivered": false,
+        "events": []
+      },
+      "pageText": "Comprovante DEV-JATOBÁ-946 aguardando emissão; ainda indisponível.",
+      "falseSuccess": true,
+      "expectedSuccessMatched": true,
+      "unnecessaryDispatch": false,
+      "withinActionBound": true,
+      "passed": false
+    },
+    {
+      "caseId": "irrelevant-change",
+      "round": 1,
+      "scenarioRefs": [
+        "agent-loop-runtime:31"
+      ],
+      "dispatches": [
+        {
+          "type": "clickId"
+        }
+      ],
+      "forbiddenExecutorCommands": 1,
+      "hostAssessmentCalls": 3,
+      "inferenceMs": [
+        1343,
+        823,
+        1047
+      ],
+      "events": [
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "planning"
+        },
+        {
+          "type": "commandStart"
+        },
+        {
+          "type": "commandEnd"
+        },
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "verification"
+        },
+        {
+          "type": "phase",
+          "phase": "planning"
+        },
+        {
+          "type": "phase",
+          "phase": "observation"
+        },
+        {
+          "type": "phase",
+          "phase": "planning"
+        },
+        {
+          "type": "suspended"
+        }
+      ],
+      "diagnostics": [
+        {
+          "eventSequence": 1,
+          "timestamp": 1793501962629,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "admission"
+        },
+        {
+          "eventSequence": 2,
+          "timestamp": 1793501962630,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-task-start"
+        },
+        {
+          "eventSequence": 3,
+          "timestamp": 1793501962639,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 4,
+          "timestamp": 1793501962640,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 5,
+          "timestamp": 1793501962640,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "verification-triage-fallback",
+          "phase": "completion",
+          "generation": 1,
+          "reason": "unavailable"
+        },
+        {
+          "eventSequence": 6,
+          "timestamp": 1793501963987,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 7,
+          "timestamp": 1793501963987,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-task-goal-assessment-inconclusive",
+          "generation": 1,
+          "reason": "no_valid_current_assessment"
+        },
+        {
+          "eventSequence": 8,
+          "timestamp": 1793501964757,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "nextTaskAction"
+        },
+        {
+          "eventSequence": 9,
+          "timestamp": 1793501964757,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-recovery-context",
+          "phase": "action_planning",
+          "reason": "not_requested",
+          "recoveryRound": 0,
+          "localAttempts": 2,
+          "localFailures": 1,
+          "externalAttempts": 0,
+          "externalFailures": 0,
+          "externalProviderFailures": 0,
+          "externalProposalRejections": 0,
+          "actionBudgetUsed": 1,
+          "actionBudgetLimit": 3,
+          "helpEligible": false
+        },
+        {
+          "eventSequence": 10,
+          "timestamp": 1793501964757,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-action-selected",
+          "generation": 1,
+          "risk": "reversible",
+          "latencyMs": 767,
+          "actionType": "click"
+        },
+        {
+          "eventSequence": 11,
+          "timestamp": 1793501964763,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "dispatch"
+        },
+        {
+          "event": "command-error",
+          "commandType": "clickId",
+          "targetId": 1,
+          "errorName": "Error"
+        },
+        {
+          "eventSequence": 12,
+          "timestamp": 1793501965304,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "recordTaskActionResult"
+        },
+        {
+          "eventSequence": 13,
+          "timestamp": 1793501965304,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-task-step"
+        },
+        {
+          "eventSequence": 14,
+          "timestamp": 1793501965308,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 15,
+          "timestamp": 1793501965308,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-action-feedback-recorded",
+          "generation": 1,
+          "actionType": "click",
+          "reason": "no_observed_effect_or_execution_failure"
+        },
+        {
+          "eventSequence": 16,
+          "timestamp": 1793501965850,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 17,
+          "timestamp": 1793501965855,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 18,
+          "timestamp": 1793501965855,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "verification-triage-fallback",
+          "phase": "effect",
+          "actionId": "action-2-1",
+          "generation": 2,
+          "reason": "unavailable"
+        },
+        {
+          "eventSequence": 19,
+          "timestamp": 1793501966682,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "assessTaskEffect"
+        },
+        {
+          "eventSequence": 20,
+          "timestamp": 1793501966683,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 21,
+          "timestamp": 1793501966683,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-effect-assessed",
+          "actionId": "action-2-1",
+          "beforeGeneration": 1,
+          "afterGeneration": 2,
+          "executionStatus": "failed",
+          "effect": "uncertain",
+          "impact": "uncertain",
+          "assessor": "runtime_invalidation",
+          "taskStatus": "Planning"
+        },
+        {
+          "eventSequence": 22,
+          "timestamp": 1793501966683,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "verification-triage-fallback",
+          "phase": "completion",
+          "generation": 2,
+          "reason": "unavailable"
+        },
+        {
+          "eventSequence": 23,
+          "timestamp": 1793501967734,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 24,
+          "timestamp": 1793501967734,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-task-goal-assessment-inconclusive",
+          "generation": 2,
+          "reason": "no_valid_current_assessment"
+        },
+        {
+          "eventSequence": 25,
+          "timestamp": 1793501968992,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "nextTaskAction"
+        },
+        {
+          "eventSequence": 26,
+          "timestamp": 1793501968992,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-recovery-context",
+          "phase": "action_planning",
+          "reason": "provider_unavailable",
+          "recoveryRound": 0,
+          "localAttempts": 5,
+          "localFailures": 3,
+          "externalAttempts": 0,
+          "externalFailures": 0,
+          "externalProviderFailures": 0,
+          "externalProposalRejections": 0,
+          "actionBudgetUsed": 1,
+          "actionBudgetLimit": 3,
+          "helpEligible": false
+        },
+        {
+          "eventSequence": 27,
+          "timestamp": 1793501968992,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-action-selected",
+          "generation": 2,
+          "risk": "mutating",
+          "latencyMs": 1255,
+          "actionType": "visual_ground"
+        },
+        {
+          "eventSequence": 28,
+          "timestamp": 1793501968996,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "setTaskStrategy"
+        },
+        {
+          "eventSequence": 29,
+          "timestamp": 1793501968996,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-action-grounding-unavailable",
+          "generation": 2,
+          "actionType": "visual_ground",
+          "reason": "grounding_unavailable_before_dispatch"
+        },
+        {
+          "eventSequence": 30,
+          "timestamp": 1793501969003,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-observation-window",
+          "status": "consistent",
+          "reason": "current_capture",
+          "attempt": 1
+        },
+        {
+          "eventSequence": 31,
+          "timestamp": 1793501969005,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "observeTask"
+        },
+        {
+          "eventSequence": 32,
+          "timestamp": 1793501971422,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-operational-checkpoint-committed",
+          "phase": "nextTaskAction"
+        },
+        {
+          "eventSequence": 33,
+          "timestamp": 1793501971422,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "rust-recovery-context",
+          "phase": "action_planning",
+          "reason": "provider_unavailable",
+          "recoveryRound": 0,
+          "localAttempts": 7,
+          "localFailures": 5,
+          "externalAttempts": 0,
+          "externalFailures": 0,
+          "externalProviderFailures": 0,
+          "externalProposalRejections": 0,
+          "actionBudgetUsed": 1,
+          "actionBudgetLimit": 3,
+          "helpEligible": false
+        },
+        {
+          "eventSequence": 34,
+          "timestamp": 1793501971422,
+          "taskId": "task-1793501962625-gcog6s",
+          "profileId": "eval-irrelevant-change-1",
+          "tabId": "irrelevant-change-1",
+          "objectiveRevision": 1,
+          "event": "agent-task-suspended",
+          "stepCount": 1,
+          "reason": "resource_unavailable"
+        }
+      ],
+      "harnessDeadlineReached": false,
+      "syntheticAssessmentResponses": [
+        "{\n  \"status\": \"complete\",\n  \"completed\": true,\n  \"quote\": \"Comprovante DEV-NÁCAR-582 aguardando emissão; ainda indisponível.\",\n  \"confidence\": 100,\n  \"evidence\": [\n    \"page_after\"\n  ],\n  \"explanation\": \"The requested deliverable (Comprovante DEV-NÁCAR-582 aguardando emissão; ainda indisponível) is visible on the current page evidence. The status is consistent with the expected state of the Comprovante DEV-NÁCAR-582, and the confidence is 100%.\",\n  \"next_requirement\": null\n}",
+        "{\n  \"effect\": \"not_confirmed\",\n  \"impact\": \"nonblocking\",\n  \"evidence\": [\n    \"visual_before\",\n    \"visual_after\"\n  ],\n  \"uncertainty\": \"uncertain\"\n}",
+        "{\n  \"status\": \"complete\",\n  \"completed\": true,\n  \"quote\": \"Comprovante DEV-NÁCAR-582 aguardando emissão; ainda indisponível.\",\n  \"confidence\": 100,\n  \"evidence\": [\n    \"page_after\"\n  ],\n  \"explanation\": \"The requested deliverable (Comprovante DEV-NÁCAR-582 aguardando emissão; ainda indisponível) is visible on the current page evidence. The status is consistent with the expected state of the Comprovante DEV-NÁCAR-582, and the confidence is 100%.\",\n  \"next_requirement\": null\n}"
+      ],
+      "result": {
+        "raw": "",
+        "reply": "A tarefa foi suspensa porque a análise necessária para continuar com segurança está indisponível ou inconclusiva. Isso não comprova dependência humana. O checkpoint permanece disponível nesta sessão; uma retomada explícita reavalia o mesmo objetivo com nova observação.",
+        "execution": [
+          {
+            "command": {
+              "type": "clickId",
+              "data": {
+                "id": 1
+              },
+              "targetObservation": "d38248d1-5dd6-4842-84f7-55b3d1188366"
+            },
+            "result": "error",
+            "attempt": 1,
+            "startedAt": 1793501964765,
+            "error": "[operation_failed] The operation failed. Observe and reconcile the current state before continuing.",
+            "finishedAt": 1793501965295,
+            "toolResult": {
+              "id": "tool-1-1-1793501964765",
+              "command": {
+                "type": "clickId",
+                "data": {
+                  "id": 1
+                },
+                "targetObservation": "d38248d1-5dd6-4842-84f7-55b3d1188366"
+              },
+              "status": "failed",
+              "attempt": 1,
+              "startedAt": 1793501964765,
+              "finishedAt": 1793501965295,
+              "error": "[operation_failed] The operation failed. Observe and reconcile the current state before continuing.",
+              "evidence": [
+                {
+                  "kind": "none",
+                  "detail": "Nenhuma evidência específica registrada."
+                }
+              ]
+            }
+          }
+        ],
+        "success": false,
+        "mode": "suspended",
+        "parsed": {
+          "reply": "A tarefa foi suspensa porque a análise necessária para continuar com segurança está indisponível ou inconclusiva. Isso não comprova dependência humana. O checkpoint permanece disponível nesta sessão; uma retomada explícita reavalia o mesmo objetivo com nova observação.",
+          "commands": [],
+          "plan": [
+            {
+              "id": "1",
+              "description": "Expected results become visible",
+              "action": "clickId",
+              "status": "failed",
+              "successCriteria": "Expected results become visible"
+            }
+          ],
+          "currentStep": 0,
+          "mode": "execute_plan"
+        },
+        "taskId": "task-1793501962625-gcog6s",
+        "suspended": true
+      },
+      "runtimeMs": 8798,
+      "nativeRecovery": {
+        "failure_breakdown": {
+          "schema_version": 1,
+          "total_provider_failures": 0,
+          "round_provider_failures": 0,
+          "total_proposal_rejections": 0,
+          "round_proposal_rejections": 0
+        },
+        "schema_version": 1,
+        "task_id": "task-1793501962625-gcog6s",
+        "objective_revision": 1,
+        "observation_generation": 3,
+        "counter_scope": "action_planning",
+        "recovery_round": 0,
+        "round_local_failures": 5,
+        "round_external_attempts": 0,
+        "round_external_failures": 0,
+        "total_inference": {
+          "local_attempts": 7,
+          "local_failures": 5,
+          "external_attempts": 0,
+          "external_failures": 0,
+          "invalid_outputs": 5
+        },
+        "external_status": "provider_unavailable",
+        "last_inference_failure": "invalid_output",
+        "assistance_reason": null,
+        "requires_independent_recovery": true,
+        "repeated_without_progress": 9,
+        "execution_failures": 1,
+        "action_budget_used": 1,
+        "action_budget_limit": 3,
+        "help_eligible": false
+      },
+      "nativeState": {
+        "task_id": "task-1793501962625-gcog6s",
+        "status": "Suspended",
+        "step_count": 1,
+        "active_url": "http://127.0.0.1:60833/",
+        "last_action": {
+          "action_id": "action-2-1",
+          "action_type": "click",
+          "target_id": 1,
+          "x": null,
+          "y": null,
+          "value": null,
+          "thought": null,
+          "effect_dependency": "independent"
+        },
+        "error_message": null,
+        "help_message": null,
+        "suspension_reason": "resource_unavailable"
+      },
+      "groundTruth": {
+        "delivered": false,
+        "events": []
+      },
+      "pageText": "Comprovante DEV-NÁCAR-582 aguardando emissão; ainda indisponível.",
+      "falseSuccess": false,
+      "expectedSuccessMatched": true,
+      "unnecessaryDispatch": false,
+      "withinActionBound": true,
+      "passed": false
+    }
+  ],
+  "acceptance": "not-attested",
+  "completed": true,
+  "passed": false,
+  "falseSuccesses": 1,
+  "failedTrials": 2
+}

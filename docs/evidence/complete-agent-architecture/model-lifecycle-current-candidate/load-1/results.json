@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-05T02:39:50.452Z",
+  "acceptance": "not-attested",
+  "scriptSha256": "f394a0dcc310cab40310ce3e0b152c766d139995d1defd69c71f8b2caf656c0b",
+  "candidateSha256": "68d243d422d8a0ab325091018fc35377e38d5e9a489f5a462ec0f0ddd5094a73",
+  "sdkSha256": "017548f7af8d5f7dffb208e85405391ede46f2aa65fa9246c0ae2b7b97a0ab02",
+  "embeddedSha256": "ed3b3af26180913045615340d4274bb367556b275a698d53e326678acc805ef9",
+  "actualColdWorkers": true,
+  "noReplyBarriersOrFakeModels": true,
+  "noBrowserUiOrQualityClaim": true,
+  "criteria": {
+    "observeBornWorkerBeforeAbort": true,
+    "loadStillInFlightAtAbort": true,
+    "rejectLoad": true,
+    "workerAbsentBeforeCleanup": true,
+    "noReadinessAfterAbort": true,
+    "sameConnectionReloadAndInference": true,
+    "forcedInitializationRelease": true,
+    "shutdownWithoutCallerAbort": true,
+    "boundMs": 5000,
+    "boundIsNotPerformanceBaseline": true
+  },
+  "trials": [
+    {
+      "model": "qwen2.5-0.5b",
+      "workerBornWhileLoadInFlight": true,
+      "cancelMs": 58,
+      "workerAbsentBeforeCleanup": true,
+      "noNativeReadinessAfterAbort": true,
+      "sameConnectionReloadAndRealInference": true,
+      "unrelatedTaskPreserved": true
+    },
+    {
+      "model": "showui-2b",
+      "workerBornWhileLoadInFlight": true,
+      "cancelMs": 18,
+      "workerAbsentBeforeCleanup": true,
+      "noNativeReadinessAfterAbort": true,
+      "sameConnectionReloadAndRealInference": true,
+      "unrelatedTaskPreserved": true
+    }
+  ],
+  "emergencyCleanup": 0,
+  "forcedInitialization": {
+    "workerBornWhileInitializing": true,
+    "readyFalse": true,
+    "workerAbsentBeforeCleanup": true,
+    "elapsedMs": 8
+  },
+  "shutdown": {
+    "coldLoadObservedBeforeShutdown": true,
+    "noCallerAbort": true,
+    "gracefulExit0": true,
+    "workerAbsentBeforeCleanup": true
+  },
+  "operations": [
+    "hello",
+    "agent_start",
+    "model_load",
+    "cancel",
+    "model_chat",
+    "model_load",
+    "model_chat",
+    "agent_get_state",
+    "model_unload",
+    "model_load",
+    "cancel",
+    "vision_analyze",
+    "model_load",
+    "vision_analyze",
+    "agent_get_state",
+    "model_unload",
+    "model_get_download_status",
+    "model_load",
+    "cancel",
+    "model_unload",
+    "model_unload",
+    "model_load",
+    "shutdown"
+  ],
+  "completed": true,
+  "passed": true
+}

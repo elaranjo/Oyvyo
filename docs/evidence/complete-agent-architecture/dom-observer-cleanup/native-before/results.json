@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "passed": false,
+  "actualChromiumObserver": false,
+  "actualBrowserManager": true,
+  "privateObserverCounterFixture": true,
+  "mainWorldSpoofFixture": true,
+  "heldReplyFixture": true,
+  "models": false,
+  "chatUi": false,
+  "acceptance": "not-attested",
+  "frozenSha256": {
+    "src/scripts/verify_dom_observer_cleanup.cjs": "3841b5fa1d29efc490c95242f4b7ea7185d3df7692821dc35c1791e847d5d7b8",
+    "docs/evidence/complete-agent-architecture/dom-observer-cleanup/browser-manager-before.js": "b78ff742ea47c90e82cd78531a5f93bd242fca6d07ee5f3575b89ee1b1d52d29",
+    "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "src/core/browser_manager.ts": "9c9ae2dacc53ae2fd2b24ab16a9df02c40099228c471e8e415caa7a481ea6a18",
+    "src/core/dom_stability.ts": "21d55d9f930e4d3962ed0adfb2352de2cc3eaeac58952e88804684d5156499a1",
+    "src/core/agent_world.ts": "8edcd7c3d69db19fe4cf93a9c1a9e171e5381b33a3d4ab1bf0b5e2bf7151cc9f",
+    "src/core/bounded_capture.ts": "627b1bced875f878c6b345c2089847aa03736465bd81e0ad405857f847130306",
+    "dist/core/dom_stability.js": "4152ce61fe91b71a6ca1bbaad8ad1b0d9191fa829fe7ca094f0db492e8d01fb5",
+    "dist/core/agent_world.js": "4bdd041dd7d8541a2d586ea454a5e7e3b140fd2afaedde447e2b33acb513cb11",
+    "dist/core/bounded_capture.js": "47df09f143a6899b03d5f8040c421d9b8cf5bc14fccf47acb6c52e92414bc7d0"
+  },
+  "continuous": {
+    "stable": true,
+    "mutations": 13,
+    "spoofCalls": 1,
+    "probe": {
+      "active": 0,
+      "created": 0,
+      "disconnected": 0,
+      "pending": 0
+    }
+  },
+  "error": "AssertionError [ERR_ASSERTION]: A page-owned observer must not claim silence while actual DOM keeps changing\n\ntrue !== false\n\n    at /Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/verify_dom_observer_cleanup.cjs:18:296",
+  "closedNativeSurfaces": true
+}

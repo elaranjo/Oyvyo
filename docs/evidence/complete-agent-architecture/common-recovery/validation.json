@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T15:11:15.773651+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "consolidatedTasks": [
+    "1.2",
+    "6.3"
+  ],
+  "completedConsolidatedTasks": [],
+  "progress": {
+    "completed": 11,
+    "total": 55
+  },
+  "capability": "agent.common-recovery.v1",
+  "scope": "Common planning/effect failure policy and correlated single-use pre-dispatch reports; no action/effect fabricated. Not complete common adapter recovery or full-product acceptance.",
+  "reportKinds": [
+    "completion_unavailable",
+    "grounding_unavailable",
+    "incompatible_target"
+  ],
+  "sourceSha256": {
+    "crates/oyvyo-core/src/types.rs": "d68dd78694cdae0cdc41f3f7ac9dfd53931554deec012e60346f9883f0b7be5d",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "7c3b8fea427508dadbe2bf2c0212016b678009cb2586004c745b2ab15185c902",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "6e9e73e962bee75de748948b0aea242c40e9e67773a7494f8aebf110f0b0101b",
+    "src/core/rust_sidecar_client.ts": "661f4d5bf23473195324637d0ed9a5985b1ef3ed9df887ea27c20d0d96001c65",
+    "src/core/browser_task_runtime.ts": "7b601f18092a22665a809c3faec59b599626977637e87843bc1b448c78044e04",
+    "src/tests/rust_sidecar_client.test.ts": "3403598f23f1e69f56eba685e3537734245251fb9e5439b2c0fac372cd1648d5",
+    "src/tests/browser_task_runtime.test.ts": "9e92d148fedc6615ddf68c7c0f44ba78d507b45e6e67e83d62498b0de3869361",
+    "src/tests/chat_image_exposure.test.ts": "3aeddb51b11f58f07ef0d803c7e079f055018ff0ddd951779c7596870002245d",
+    "src/scripts/smoke_browser_runtime.cjs": "2da2decd3e69b028b2090ce670df0518483ca0843b7b653348a843a6e91424ff",
+    "openspec/changes/complete-agent-architecture/recovery-and-result-contract.md": "987e664998a28c87af322312328a2a9ff31235cf4f135de9cc3fd69ea5f66533",
+    "openspec/changes/complete-agent-architecture/runtime-contract-inventory.md": "d0ce2944057d1b56940d3051693fb6ef0e15aa6b8fa986198b1891d5ecbf1623",
+    "openspec/changes/complete-agent-architecture/design.md": "3ceb9f57a889f40df6be545587832eb9a354e434f4923c80b758ef7fe793a08c",
+    "openspec/changes/complete-agent-architecture/tasks.md": "50bbb0b7c4c05f69b7465783e63ed67c5257ff0b822851e892513506e1b4212f",
+    "openspec/changes/complete-agent-architecture/implementation-evidence.md": "0ea6ef3fb0a781c0e0a098f1bf61314e3ee9dbb48b34f2a837e73c43c821412c",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "7dbfe481189740d2119ca43e252fd215459e540b879ca87fff911d2bca4d0392"
+  },
+  "sidecar": {
+    "path": "target/release/oyvyo-agent",
+    "sha256": "299e33d3932cde5800f317f3601a5520b32d061deb5a19c2efc9c30e3e1959a6"
+  },
+  "checks": {
+    "focused": {
+      "passed": 395,
+      "files": 3
+    },
+    "vitest": {
+      "passed": 1417,
+      "files": 150
+    },
+    "rust": {
+      "passed": 171,
+      "ignored": 1
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "build": "passed",
+    "release": "passed",
+    "native": "passed: real Electron/CDP/Qwen/ShowUI existing integration paths; external planner and assessor are fixtures; new pre-dispatch failure branches are not native-smoke-attested",
+    "openSpecStrict": "passed",
+    "matrix": {
+      "scenarios": 124,
+      "sourceTasks": 63,
+      "acceptance": "not-attested"
+    },
+    "audit": {
+      "originalCriteria": 63,
+      "classifications": {
+        "implemented": 5,
+        "partial": 45,
+        "unproved": 13
+      },
+      "activeStages": 14,
+      "sourceFiles": 49,
+      "acceptance": "not-attested"
+    }
+  },
+  "logs": {
+    "focused": {
+      "path": "/tmp/agent-recovery-predispatch-focused.log",
+      "sha256": "347dbed99f4a0f239ecdea368a08e6dd75db541acdd469ece6e221f6056d4060"
+    },
+    "full": {
+      "path": "/tmp/agent-recovery-predispatch-full.log",
+      "sha256": "1c78437972ca6fd0c2721c83ab6c22afb3abe60d23cb607bc4cf86fba026295c"
+    },
+    "rust": {
+      "path": "/tmp/agent-recovery-predispatch-rust.log",
+      "sha256": "81f7675878d6550bd78b400b539a9b6b2f62d8947f8e5550eb43fb169bfb0174"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-recovery-predispatch-typecheck.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-recovery-predispatch-lint.log",
+      "sha256": "1809c1edf2b870760a6db2f9e68084b2f4670d11d7fc28286bce9d06a7ffb948"
+    },
+    "build": {
+      "path": "/tmp/agent-recovery-predispatch-build.log",
+      "sha256": "57b2ed3d18176ee2b3dc5dedf3b8022bcaf7a1d1f430196c84882d72181e6a47"
+    },
+    "release": {
+      "path": "/tmp/agent-recovery-predispatch-release.log",
+      "sha256": "cb3595da1fc7a5c595d30a9415d079a100c05e1ef8c85b55e0dedd5f9e05a958"
+    },
+    "native": {
+      "path": "/tmp/agent-recovery-predispatch-native.log",
+      "sha256": "031357189554ff2b17f95d9953a16c0040815888add5482ba99e2de81f484736"
+    },
+    "audit": {
+      "path": "/tmp/agent-recovery-predispatch-audit.log",
+      "sha256": "b485165dbacee02d5c50e5a09930dd5c6959f61e5951db8a06c9ec18b5c28d8e"
+    },
+    "matrix": {
+      "path": "/tmp/agent-recovery-predispatch-matrix.log",
+      "sha256": "3102f4212eea7841a44c6db8911e41e906dcc7e540a7e54fe025123a6b634eee"
+    },
+    "openspec": {
+      "path": "/tmp/agent-recovery-predispatch-openspec.log",
+      "sha256": "d49d23739f63ddc1c0c3c003993d2d8998e584f2f33cebfc458ad79e137006e1"
+    }
+  },
+  "historicalAudit": {
+    "path": "docs/evidence/complete-agent-architecture/contracts-consolidation/baseline-audit-snapshot.json",
+    "sha256": "f186a0f20e513234484f5d43e11265f6fb5780f81302fca6ca9dd231275e530e"
+  },
+  "remaining": [
+    "Proactive unavailable goal assessment without a pending action still needs typed common routing",
+    "All adapter exit paths must be audited for 6.3",
+    "Generic material-state repetition identity, external recovery execution lifecycle and help eligibility remain open",
+    "Real-provider quality, installed signed runtimes and three-platform acceptance remain unproved"
+  ],
+  "acceptance": "not-attested"
+}

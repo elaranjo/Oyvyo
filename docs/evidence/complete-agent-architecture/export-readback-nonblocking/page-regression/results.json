@@ -1,0 +1,207 @@
+{
+  "schemaVersion": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "passed": true,
+  "actualElectronCapture": true,
+  "actualSharedDispatcher": true,
+  "actualFilesystemReadback": true,
+  "saveDialogResultFixture": true,
+  "actualOsDialog": false,
+  "agentExport": false,
+  "modelInference": false,
+  "installedApp": false,
+  "acceptance": "not-attested",
+  "frozenSha256": {
+    "/usr/bin/python3": "b8763cf250e607a778bb4603cecb5b90338814d0a3dfcba0d57b1de242f610e9",
+    "src/tools/native_page_delivery.ts": "1c059494c58baf95b15e36fe43d852eac52ce6059a6cdce74f33c06506f0773b",
+    "src/tools/page_tools_dispatcher.ts": "81b6d1fbfc77267bbb9722168eb3ac2aa69790504ce66b516865b3ac97e99121",
+    "src/tools/native_file_delivery.ts": "4b105fd62ae97cf8a993033085224324a3fbc22dc13d657fca58139150812d1f",
+    "src/main/tabs.ts": "cc8b8f26dad2d3c4aa82f27a3e21b365cc37f062368e48d815031750d558e8c2",
+    "dist/tools/native_page_delivery.js": "82c3543a77ce708ce8fae2f68ed9d5b12c3a02b150ec71537e54c543ffaeb5fa",
+    "dist/tools/page_tools_dispatcher.js": "5b8baf17441e521d561b0a036fdedd58e1028e3bf7821b061f0af2d1946728bb",
+    "dist/tools/native_file_delivery.js": "bc96bbd458f747d82981131a9cb913564ced6195d8d4b1ecf75702b8dfded786",
+    "dist/main/tabs.js": "ea4e510fb7f1cdc43e5e3db355b8e1528aef2fbe0510a02576fe4557cd69d18f",
+    "src/tools/native_export_capture.ts": "89b267d482c15c2ad47bbfaf284859ae8657fdd09679bc78add7b3b019595257",
+    "dist/tools/native_export_capture.js": "324491398232c19faf0e212010a62bc55336b1416412007216a4bc2dbff7e5c9",
+    "src/core/bounded_capture.ts": "627b1bced875f878c6b345c2089847aa03736465bd81e0ad405857f847130306",
+    "dist/core/bounded_capture.js": "47df09f143a6899b03d5f8040c421d9b8cf5bc14fccf47acb6c52e92414bc7d0",
+    "src/main/agent_shutdown_barrier.ts": "92dcb3444bca5d47908ababd214a289695d738167e79eab0ddda00daa027cbc0",
+    "dist/main/agent_shutdown_barrier.js": "013fd1617b69b3195e68addc91b3fa238404afbedd25cadfafefca21895d062d",
+    "src/scripts/verify_native_page_delivery.cjs": "d780ed2bd40097a6a15b59258c908fe22a58a3a06e2151e4d22f0d4a671f3ca2"
+  },
+  "cases": [
+    {
+      "kind": "HTMLOnly",
+      "passed": true,
+      "receipt": {
+        "status": "delivered",
+        "schemaVersion": 1,
+        "format": "HTMLOnly",
+        "bytes": 192,
+        "sha256": "6305f9f122d884daa1309bd411fbf9c68c2a05056a702468a2df57c671235aaa",
+        "assetFiles": 0,
+        "assetBytes": 0,
+        "bundleSha256": "80d5e6207342bae6cc23c9a92a6e8ced6edb48c89aaa5e8a518852045a15d3b4"
+      },
+      "readback": {
+        "text": "Public page receipt 37",
+        "color": "rgb(0, 0, 0)",
+        "imageWidth": 0,
+        "httpRequestsBlocked": 0,
+        "offlineHttpDenied": true
+      },
+      "freshPageFile": {
+        "kind": "page_file",
+        "format": "html_only",
+        "document_bytes": 192,
+        "document_sha256": "6305f9f122d884daa1309bd411fbf9c68c2a05056a702468a2df57c671235aaa",
+        "asset_files": 0,
+        "asset_bytes": 0,
+        "bundle_sha256": "80d5e6207342bae6cc23c9a92a6e8ced6edb48c89aaa5e8a518852045a15d3b4"
+      },
+      "freshMutationRejected": true,
+      "restoredBytesReadAgain": true
+    },
+    {
+      "kind": "HTMLComplete",
+      "passed": true,
+      "receipt": {
+        "status": "delivered",
+        "schemaVersion": 1,
+        "format": "HTMLComplete",
+        "bytes": 424,
+        "sha256": "643f79db22ae63fd8eb57b1b733755958350cce32b3bfd97cc9e48c175c5ca6f",
+        "assetFiles": 2,
+        "assetBytes": 102,
+        "bundleSha256": "98c15c42d35a81d9b395d0eb16b01893c407f2b574dcd30bf0633e4ed69da1f8"
+      },
+      "readback": {
+        "text": "Public page receipt 37",
+        "color": "rgb(16, 96, 64)",
+        "imageWidth": 1,
+        "httpRequestsBlocked": 0,
+        "offlineHttpDenied": true
+      },
+      "freshPageFile": {
+        "kind": "page_file",
+        "format": "html_complete",
+        "document_bytes": 424,
+        "document_sha256": "643f79db22ae63fd8eb57b1b733755958350cce32b3bfd97cc9e48c175c5ca6f",
+        "asset_files": 2,
+        "asset_bytes": 102,
+        "bundle_sha256": "98c15c42d35a81d9b395d0eb16b01893c407f2b574dcd30bf0633e4ed69da1f8"
+      },
+      "freshMutationRejected": true,
+      "restoredBytesReadAgain": true
+    },
+    {
+      "kind": "MHTML",
+      "passed": true,
+      "receipt": {
+        "status": "delivered",
+        "schemaVersion": 1,
+        "format": "MHTML",
+        "bytes": 1502,
+        "sha256": "b9f0cb37792efc3017288148b1224044bbdeb78de9eca798acea1054cbfeae4c",
+        "assetFiles": 0,
+        "assetBytes": 0,
+        "bundleSha256": "89fa66d0b6c6ebca1758c1ec6628b12b4edc209ec2c5c05fdc3c6dd151f7f87b"
+      },
+      "readback": {
+        "mimeParsed": true,
+        "htmlTextPresent": true,
+        "cssPresent": true,
+        "imagePresent": true,
+        "parts": [
+          {
+            "type": "text/html",
+            "bytes": 303,
+            "sha256": "ea7fa72aa980bc3926e8e2d5c62a23bf497ff205c2a253ef7f89dd5786facedd"
+          },
+          {
+            "type": "image/png",
+            "bytes": 70,
+            "sha256": "2640059609118b695c139804676372eca75c30d30e5906775902d13e44f5356c"
+          },
+          {
+            "type": "text/css",
+            "bytes": 53,
+            "sha256": "f948fa713fb0bc7daf82709a647a6cfa7db3e590c1d2ee41dd4cf6e17be779cf"
+          }
+        ]
+      },
+      "freshPageFile": {
+        "kind": "page_file",
+        "format": "mhtml",
+        "document_bytes": 1502,
+        "document_sha256": "b9f0cb37792efc3017288148b1224044bbdeb78de9eca798acea1054cbfeae4c",
+        "asset_files": 0,
+        "asset_bytes": 0,
+        "bundle_sha256": "89fa66d0b6c6ebca1758c1ec6628b12b4edc209ec2c5c05fdc3c6dd151f7f87b"
+      },
+      "freshMutationRejected": true,
+      "restoredBytesReadAgain": true
+    },
+    {
+      "kind": "picker-cancel-fixture",
+      "passed": true,
+      "noCapture": true
+    },
+    {
+      "kind": "same-url-reload-during-picker",
+      "passed": true,
+      "noDestinationWritten": true,
+      "noStagingRemaining": true
+    },
+    {
+      "kind": "same-url-reload-during-capture",
+      "passed": true,
+      "noDestinationWritten": true,
+      "noStagingRemaining": true,
+      "returnedBeforeNativeSettled": true,
+      "replacementWhilePendingBlocked": true,
+      "profileTeardownWaitedForCleanup": true,
+      "pendingOwnershipVerified": true
+    }
+  ],
+  "captureLayouts": [
+    {
+      "format": "HTMLOnly",
+      "names": [
+        "oyvyo-page-6ea50116-747f-4b03-8a56-fba1a9b7d0a7.html"
+      ]
+    },
+    {
+      "format": "HTMLComplete",
+      "names": [
+        "oyvyo-page-e0befa64-2f0d-412d-8ebd-8bc206e41085.html",
+        "oyvyo-page-e0befa64-2f0d-412d-8ebd-8bc206e41085_files"
+      ]
+    },
+    {
+      "format": "MHTML",
+      "names": [
+        "oyvyo-page-75fa8481-3fe0-4ffd-83ce-7fd58d5359d8.mhtml"
+      ]
+    },
+    {
+      "format": "HTMLComplete",
+      "names": [
+        "oyvyo-page-580f5e1e-7727-4be6-97b4-46110d7ea913.html",
+        "oyvyo-page-580f5e1e-7727-4be6-97b4-46110d7ea913_files"
+      ]
+    }
+  ],
+  "sourceGroundTruth": {
+    "text": "Public page receipt 37",
+    "color": "rgb(16, 96, 64)",
+    "imageWidth": 1,
+    "pixelSha256": "2640059609118b695c139804676372eca75c30d30e5906775902d13e44f5356c"
+  },
+  "pageExportRequiresExplicitHostOptIn": true,
+  "nativeCaptures": 4,
+  "dialogFixtureCalls": 6,
+  "ownerDestroyed": true,
+  "readerDestroyed": true
+}

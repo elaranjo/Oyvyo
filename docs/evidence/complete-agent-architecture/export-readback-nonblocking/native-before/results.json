@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "passed": false,
+  "actualPosixFilesystem": true,
+  "actualFifo": true,
+  "syntheticPathReplacementRace": true,
+  "actualOsDialog": false,
+  "electron": false,
+  "agentOrModel": false,
+  "acceptance": "not-attested",
+  "effectiveCompiledPath": "docs/evidence/complete-agent-architecture/export-readback-nonblocking/file-delivery-before.cjs",
+  "cases": [
+    {
+      "mode": "fifo",
+      "passed": false,
+      "settled": false,
+      "openRequest": {
+        "phase": "post-commit-open-requested",
+        "mode": "fifo",
+        "nonblocking": false,
+        "fifo": true
+      },
+      "liveAtTimeout": true,
+      "terminationRequested": true,
+      "exit": {
+        "code": null,
+        "signal": "SIGTERM"
+      },
+      "postExitChildAbsent": true
+    },
+    {
+      "mode": "regular",
+      "passed": true,
+      "settled": true,
+      "openRequest": {
+        "phase": "post-commit-open-requested",
+        "mode": "regular",
+        "nonblocking": false,
+        "fifo": false
+      },
+      "liveAtTimeout": false,
+      "terminationRequested": false,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "result": {
+        "mode": "regular",
+        "replaced": false,
+        "postCommitOpenAttempted": true,
+        "receiptStatus": "delivered",
+        "stagingRemaining": false,
+        "foreignPreserved": true,
+        "destinationKind": "file",
+        "passed": true
+      },
+      "postExitChildAbsent": true
+    },
+    {
+      "mode": "symlink",
+      "passed": true,
+      "settled": true,
+      "openRequest": {
+        "phase": "post-commit-open-requested",
+        "mode": "symlink",
+        "nonblocking": false,
+        "fifo": false
+      },
+      "liveAtTimeout": false,
+      "terminationRequested": false,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "result": {
+        "mode": "symlink",
+        "replaced": true,
+        "postCommitOpenAttempted": true,
+        "error": {
+          "name": "NativeFileDeliveryError",
+          "committed": true
+        },
+        "stagingRemaining": false,
+        "foreignPreserved": true,
+        "destinationKind": "symlink",
+        "passed": true
+      },
+      "postExitChildAbsent": true
+    },
+    {
+      "mode": "directory",
+      "passed": true,
+      "settled": true,
+      "openRequest": {
+        "phase": "post-commit-open-requested",
+        "mode": "directory",
+        "nonblocking": false,
+        "fifo": false
+      },
+      "liveAtTimeout": false,
+      "terminationRequested": false,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "result": {
+        "mode": "directory",
+        "replaced": true,
+        "postCommitOpenAttempted": true,
+        "error": {
+          "name": "NativeFileDeliveryError",
+          "committed": true
+        },
+        "stagingRemaining": false,
+        "foreignPreserved": true,
+        "destinationKind": "directory",
+        "passed": true
+      },
+      "postExitChildAbsent": true
+    }
+  ],
+  "frozenSha256": {
+    "src/scripts/verify_export_readback_nonblocking.cjs": "9f95f5600c669b9d1c19ec22283c64e8b7dd18509f95bfb5b25b36ab2c56f4d0",
+    "docs/evidence/complete-agent-architecture/export-readback-nonblocking/file-delivery-before.cjs": "e29b28978f678fa99d59c484c693a63962a98a95e63eeb0dabbea372182509a8"
+  },
+  "temporaryDataRemoved": true
+}

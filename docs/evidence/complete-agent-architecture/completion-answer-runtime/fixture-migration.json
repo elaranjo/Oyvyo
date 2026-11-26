@@ -1,0 +1,128 @@
+{
+  "purpose": "Explicit synthetic completion responses now carry the previously delivered fixture explanation as answer; real model output/evaluators untouched",
+  "changes": [
+    {
+      "file": "src/scripts/smoke_automatic_capture_failures.cjs",
+      "objects": 1
+    },
+    {
+      "file": "src/scripts/smoke_browser_runtime.cjs",
+      "objects": 3
+    },
+    {
+      "file": "src/scripts/smoke_continued_recovery_delivery.cjs",
+      "objects": 2
+    },
+    {
+      "file": "src/scripts/smoke_expanded_structure_read.cjs",
+      "objects": 2
+    },
+    {
+      "file": "src/scripts/smoke_human_activity_main.cjs",
+      "objects": 1
+    },
+    {
+      "file": "src/scripts/smoke_native_last_tab_replacement.cjs",
+      "objects": 1
+    },
+    {
+      "file": "src/scripts/smoke_native_tab_activation_chat.cjs",
+      "objects": 1
+    },
+    {
+      "file": "src/scripts/smoke_native_tab_close.cjs",
+      "objects": 1
+    },
+    {
+      "file": "src/scripts/smoke_native_tab_creation_chat.cjs",
+      "objects": 1
+    },
+    {
+      "file": "src/scripts/smoke_native_tab_self_close_chat.cjs",
+      "objects": 1
+    },
+    {
+      "file": "src/scripts/smoke_native_tool_chat.cjs",
+      "objects": 1
+    },
+    {
+      "file": "src/scripts/smoke_operational_recovery_chat.cjs",
+      "objects": 1
+    },
+    {
+      "file": "src/scripts/smoke_operational_recovery_ui.cjs",
+      "objects": 1
+    },
+    {
+      "file": "src/scripts/smoke_ordinary_completion_delivery.cjs",
+      "objects": 2
+    },
+    {
+      "file": "src/scripts/smoke_private_input.cjs",
+      "objects": 1
+    },
+    {
+      "file": "src/scripts/smoke_recovered_delivery_owner_release.cjs",
+      "objects": 2
+    },
+    {
+      "file": "src/scripts/smoke_recovered_task_delivery.cjs",
+      "objects": 1
+    },
+    {
+      "file": "src/scripts/smoke_recovery_admission_failure.cjs",
+      "objects": 2
+    },
+    {
+      "file": "src/scripts/smoke_recovery_attempt_cleanup.cjs",
+      "objects": 2
+    },
+    {
+      "file": "src/scripts/smoke_recovery_metadata_retry.cjs",
+      "objects": 2
+    },
+    {
+      "file": "src/scripts/smoke_recovery_write_failure.cjs",
+      "objects": 2
+    },
+    {
+      "file": "src/scripts/smoke_structure_reference_read.cjs",
+      "objects": 1
+    },
+    {
+      "file": "src/scripts/smoke_terminal_host_finalizer.cjs",
+      "objects": 1
+    },
+    {
+      "file": "src/scripts/smoke_whole_app_recovery.cjs",
+      "objects": 1
+    },
+    {
+      "file": "src/scripts/verify_initial_goal_reconciliation.cjs",
+      "objects": 1
+    },
+    {
+      "file": "src/scripts/verify_recovery_field_runtime.cjs",
+      "objects": 2
+    },
+    {
+      "file": "src/scripts/verify_recovery_field_ui.cjs",
+      "objects": 2
+    },
+    {
+      "file": "src/scripts/verify_recovery_private_host.cjs",
+      "objects": 1
+    }
+  ],
+  "manualChanges": [
+    {
+      "file": "src/scripts/verify_recovery_reentry_chat.cjs",
+      "objects": 2,
+      "scope": "Explicit stale/pending model fixtures; no scoring criteria changed"
+    },
+    {
+      "file": "src/scripts/smoke_ordinary_completion_delivery.cjs",
+      "scope": "Separate user answer/internal reasoning witness, required generation schema and native wire assertions"
+    }
+  ]
+}

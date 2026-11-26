@@ -1,0 +1,893 @@
+{
+  "validator": {
+    "name": "Ajv from installed ESLint",
+    "version": "6.15.0"
+  },
+  "inputSha256": "b3200db3432468531f4060b48aac7806b50a46849b7999221df04c48cc506000",
+  "schemaOrModelAuthority": false,
+  "cases": [
+    {
+      "schema": "noTargets",
+      "id": "targetless-select",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "targetless-type",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "targetless-click",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "valid-select-id",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "valid-type-id",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "valid-click-id",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "id-and-coordinate-type",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "id-and-coordinate-select",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "unknown-id",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "zero-id",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "coordinate-click",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "coordinate-type-no-dom-target",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "coordinate-select-no-dom-target",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "missing-y",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "missing-x",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "negative-coordinate",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "empty-type",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "empty-select",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "valid-key",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "empty-key",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "valid-navigation-shape",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "empty-navigation",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "valid-visual-query",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "empty-visual-query",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "wait",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "scroll",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "back",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "finish",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "short-finish",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "two-unicode-finish",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "three-unicode-finish",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "targeted-finish",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "coordinate-finish",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "help-proposal",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "empty-help",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "overlong-help",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "targeted-help",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "empty-thought",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "missing-property",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "unknown-property",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "native-shape",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "noTargets",
+      "id": "native-empty",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "targetless-select",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "targetless-type",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "targetless-click",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "valid-select-id",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "valid-type-id",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "valid-click-id",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "id-and-coordinate-type",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "id-and-coordinate-select",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "unknown-id",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "zero-id",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "coordinate-click",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "coordinate-type-no-dom-target",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "coordinate-select-no-dom-target",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "missing-y",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "missing-x",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "negative-coordinate",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "empty-type",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "empty-select",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "valid-key",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "empty-key",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "valid-navigation-shape",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "empty-navigation",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "valid-visual-query",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "empty-visual-query",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "wait",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "scroll",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "back",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "finish",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "short-finish",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "two-unicode-finish",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "three-unicode-finish",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "targeted-finish",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "coordinate-finish",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "help-proposal",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "empty-help",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "overlong-help",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "targeted-help",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "empty-thought",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "missing-property",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "unknown-property",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "native-shape",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "target7",
+      "id": "native-empty",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "targetless-select",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "targetless-type",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "targetless-click",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "valid-select-id",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "valid-type-id",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "valid-click-id",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "id-and-coordinate-type",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "id-and-coordinate-select",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "unknown-id",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "zero-id",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "coordinate-click",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "coordinate-type-no-dom-target",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "coordinate-select-no-dom-target",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "missing-y",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "missing-x",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "negative-coordinate",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "empty-type",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "empty-select",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "valid-key",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "empty-key",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "valid-navigation-shape",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "empty-navigation",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "valid-visual-query",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "empty-visual-query",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "wait",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "scroll",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "back",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "finish",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "short-finish",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "two-unicode-finish",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "three-unicode-finish",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "targeted-finish",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "coordinate-finish",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "help-proposal",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "empty-help",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "overlong-help",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "targeted-help",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "empty-thought",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "missing-property",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "unknown-property",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "native-shape",
+      "expected": true,
+      "actual": true,
+      "passed": true
+    },
+    {
+      "schema": "native",
+      "id": "native-empty",
+      "expected": false,
+      "actual": false,
+      "passed": true
+    }
+  ],
+  "passed": true
+}

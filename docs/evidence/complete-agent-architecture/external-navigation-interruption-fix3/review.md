@@ -1,0 +1,11 @@
+# Interrupção de entrada durante navegação
+
+A verificação de saúde do debugger lançava `AgentInputInterruptedError` quando a navegação invalidava a ação. O gerenciador interpretava a exceção como conexão quebrada, descartava o cliente e tentava reconectar. Agora preserva o cliente e retorna indisponibilidade temporária para essa leitura; ao terminar a ação, a conexão pode ser reutilizada. Enquanto a cerca está invalidada, uma leitura que não pode obter cliente também não emite o aviso incorreto de conexão ausente. Outros erros de conexão mantêm o tratamento anterior.
+
+Os testes de BrowserManager e adaptador passaram: 129 testes, incluindo preservação e reutilização do cliente e ausência de aviso enganoso; compilação TypeScript do processo principal passou. Em uma execução sintética com modelo real e o candidato isolado recompilado, o formulário navegou ao erro, houve uma tentativa de envio, uma espera e suspensão sem falso sucesso. O log não contém os avisos anteriores de reconexão, conexão ausente ou exceção de interrupção. O candidato só substituiu o BrowserManager compilado; a trava experimental de conclusão continua habilitada apenas nele. Uma execução não é prova de todos os caminhos de navegação ou de desempenho.
+
+A tentativa 1 não iniciou por falta de ligação às dependências no diretório temporário e foi interrompida; a tentativa 2 usou correção intermediária, eliminou reconexões mas ainda emitiu avisos de conexão ausente. Ambas foram preservadas. Os hashes adicionais do BrowserManager estão em `browser-manager-hashes.txt`, pois o manifesto antigo do runner não inclui esse arquivo.
+
+## Repetições e registro persistente
+
+Os processos 4 e 5 repetiram o cenário com o mesmo BrowserManager compilado. Ambos suspenderam sem sucesso após exatamente um submit; os três processos 3–5 registraram `type`, `click`, `wait` e 41 chamadas ao Ollama sem imagens. Nenhum dos três logs contém os avisos de reconexão, conexão ausente ou interrupção citados acima. Nas repetições 4–5, o runner salva cliques, entradas e submits em sessionStorage a cada evento e preserva-os quando retorna à página inicial, além de incluir o hash do BrowserManager no manifesto. A repetição 3 usa o contador anterior e deve ser interpretada com a limitação acima. As três execuções seguem sintéticas e não qualificam o produto.

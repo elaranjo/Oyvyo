@@ -1,0 +1,63 @@
+{
+  "rows": [
+    {
+      "id": "public-notice",
+      "goal": "Mostre o aviso público Sinal disponível acionando o controle Mostrar aviso.",
+      "elapsedMs": 4625,
+      "action": null,
+      "proposal": null,
+      "responseKind": "AgentSuspended { state: AgentRuntimeState { task_id: \"typed-task\", status: \"Suspended\", step_count: 0, active_url: \"https://source.test/page\", last_action: None, error_message: None, help_message: None, suspension_reason: Some(ResourceUnavailable) } }",
+      "referenceMatch": false,
+      "planningCalls": 7,
+      "actionsExecuted": 0,
+      "scope": "internal actor and real local model; no browser or delivery acceptance"
+    },
+    {
+      "id": "checkbox",
+      "goal": "Ative a opção Modo claro. O controle atual está desmarcado.",
+      "elapsedMs": 4253,
+      "action": null,
+      "proposal": null,
+      "responseKind": "AgentSuspended { state: AgentRuntimeState { task_id: \"typed-task\", status: \"Suspended\", step_count: 0, active_url: \"https://source.test/page\", last_action: None, error_message: None, help_message: None, suspension_reason: Some(ResourceUnavailable) } }",
+      "referenceMatch": false,
+      "planningCalls": 8,
+      "actionsExecuted": 0,
+      "scope": "internal actor and real local model; no browser or delivery acceptance"
+    },
+    {
+      "id": "navigation",
+      "goal": "Navegue diretamente para https://public.test/results.",
+      "elapsedMs": 1383,
+      "action": {
+        "action_id": "action-1-1",
+        "action_type": "navigate",
+        "target_id": 7,
+        "x": null,
+        "y": null,
+        "value": "https://public.test/results",
+        "thought": "Navigate to the target page.",
+        "effect_dependency": "requires_previous_effect"
+      },
+      "proposal": {
+        "schema_version": 1,
+        "subject": {
+          "kind": "document"
+        },
+        "predicate": {
+          "kind": "text_appears",
+          "value": {
+            "kind": "public",
+            "text": "https://public.test/results"
+          }
+        }
+      },
+      "responseKind": "AgentAction { typed_expectation: Some(BoundExpectationReceipt { schema_version: 1, context: NativeStamp { task_id: \"typed-task\", profile_id: \"profile\", tab_id: \"tab\", window_id: \"window\", objective_revision: 1, before_generation: 1, before_fingerprint: \"08d8425f138f57939ae0d3472b29f121f31d11335136b41bc2cca226da1182eb\" }, action_id: \"action-1-1\", proposal: Proposal { schema_version: 1, subject: Document, predicate: TextAppears { value: Public { text: \"https://public.test/results\" } } }, requires_",
+      "referenceMatch": false,
+      "planningCalls": 1,
+      "actionsExecuted": 0,
+      "scope": "internal actor and real local model; no browser or delivery acceptance"
+    }
+  ],
+  "calls": 3,
+  "qualified": false
+}

@@ -87,3 +87,12 @@ describe('RustLayaDecisionClient', () => {
     expect(decideWithLaya).not.toHaveBeenCalled();
   });
 });
+
+
+it('forwards the caller cancellation signal through the permanent Laya adapter',async()=>{
+ const abort=new AbortController(),decideWithLaya=vi.fn(async()=>{abort.abort();throw new DOMException('Model request cancelled','AbortError');});
+ const sidecar={status:{state:'ready',capabilities:['laya.permanent-decision']},prepareLaya:vi.fn(async()=>({state:'ready'})),decideWithLaya};
+ const client=new RustLayaDecisionClient(()=>sidecar as any);await client.prepare();
+ await expect(client.decide({state:{stage:'public'},questions:{},instructionLanguage:'en',gate:'fixture',signal:abort.signal})).rejects.toMatchObject({name:'AbortError'});
+ expect(decideWithLaya).toHaveBeenCalledWith({stage:'public'},{},{signal:abort.signal});
+});

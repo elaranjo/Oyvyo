@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T08:07:18.691Z",
+  "scriptSha256": "2b9a527f01a2dd16d8a5ecacb858338598b6b2a1e6f8c61291fbc1fb039e791c",
+  "acceptance": "not-attested",
+  "nativeElectronCdp": true,
+  "typeScriptSourceViaTsNode": true,
+  "realModelOrProvider": false,
+  "fullMainOrChatUi": false,
+  "axText": [
+    {
+      "scenario": "replace-valid",
+      "passed": true,
+      "decoyUnchanged": true,
+      "enterCount": 1,
+      "partialOriginalDeletion": false
+    },
+    {
+      "scenario": "type-valid",
+      "passed": true,
+      "decoyUnchanged": true,
+      "enterCount": 0,
+      "partialOriginalDeletion": false
+    }
+  ],
+  "sourceSha256": {
+    "src/core/browser_manager.ts": "d37f2903e5d8e3e69cd105e83e62ab282a86336a12faa66a80f77755824988b1",
+    "src/agents/action_agent.ts": "82ca77eb721f36a366eeb58069a6c2e866808853e5740d6d8fed97c6f354478a",
+    "src/ai/human_interaction.ts": "94890742a8ff9453a09c2d1212a947b120e50b88dae87d69b7c093c69bdc86a9",
+    "src/ai/focused_control.ts": "ae3ce1e7f9df7a918711a45792fb02de6bf00a0518924c8533c5b3c44f52435c",
+    "src/ai/actionability.ts": "402e4f92572ad52223baf8706b240405cd961356bc123a702883d4a6010fdd88"
+  },
+  "passed": false,
+  "error": "AssertionError [ERR_ASSERTION]: Missing expected rejection.\n    at async /Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/smoke_agent_world.cjs:122:12"
+}

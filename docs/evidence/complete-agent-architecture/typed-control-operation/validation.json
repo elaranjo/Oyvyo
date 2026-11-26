@@ -1,0 +1,32 @@
+{
+  "createdAt": "2026-11-07T00:51:40.931914+00:00",
+  "scope": "known executor-incompatible native control types blocked in internal typed preparation",
+  "progress": {
+    "completed": 33,
+    "total": 55
+  },
+  "acceptance": "not-attested",
+  "rust": {
+    "sidecarPassed": 549,
+    "ignored": 12,
+    "corePassed": 141
+  },
+  "sampling": {
+    "processes": 1,
+    "scenarios": 3,
+    "referenceMatches": 0,
+    "actionsDispatched": 0
+  },
+  "audit": "passed",
+  "openSpecStrict": "passed",
+  "gitDiffCheck": "passed",
+  "sha256": {
+    "crates/oyvyo-agent-sidecar/src/typed_action_proposal.rs": "42008d8054d71cf1b70cf90949daea12a2f47a523daad64682a487bf3addf453",
+    "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "727d51a407d9689c72c340181664b8492ffe5506fb907c8cb3e5b2c2702f1882",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "0a5595ef1a6c00692bdd50a723dfdb587eeea617d5ff18325a28925e8e237fd5"
+  },
+  "limitations": [
+    "Unknown control types still use executor live guard.",
+    "Changed fixture is not a controlled quality comparison; no real browser, holdout or release proof."
+  ]
+}

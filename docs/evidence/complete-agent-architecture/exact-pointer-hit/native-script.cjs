@@ -1,0 +1,34 @@
+const {app,BrowserWindow}=require('electron'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const {BrowserManager}=require('../../dist/core/browser_manager'),{ActionAgent}=require('../../dist/agents/action_agent'),{HumanInteraction}=require('../../dist/ai/human_interaction');
+const sha=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const out=process.env.OYVYO_POINTER_REPORT_DIR;assert.ok(out);fs.mkdirSync(out,{recursive:true});assert.ok(!fs.existsSync(path.join(out,'frozen-before-run.json')));
+const modules=['core/browser_manager','core/agent_pointer_target','core/exact_pointer_hit','core/debugger_adapter','ai/human_interaction','ai/input_session','agents/action_agent'];
+const report={schemaVersion:1,createdAt:new Date().toISOString(),scriptSha256:sha(__filename),nativeElectronCdp:true,models:false,fullMainChatUi:false,acceptance:'not-attested',sourceSha256:Object.fromEntries(modules.map(n=>['src/'+n+'.ts',sha('src/'+n+'.ts')])),compiledSha256:Object.fromEntries(modules.map(n=>['dist/'+n+'.js',sha('dist/'+n+'.js')])),cases:[]};
+fs.writeFileSync(path.join(out,'frozen-before-run.json'),JSON.stringify(report,null,2)+'\n');
+const temp=fs.mkdtempSync(path.join(os.tmpdir(),'oyvyo-pointer-hit-'));app.setPath('userData',temp);let win,manager;
+(async()=>{try{await app.whenReady();win=new BrowserWindow({show:false,webPreferences:{sandbox:true,contextIsolation:true,backgroundThrottling:false}});manager=new BrowserManager({maxConnectAttempts:1});
+const human=new HumanInteraction({getClient:()=>manager.getClient(),evaluateAgent:e=>manager.evaluateAgent(e)}),agent=new ActionAgent({aiControl:{getMode:()=> 'AI'},humanInteraction:human,browserManager:manager});
+for(const scenario of ['root','canvas','shadow','frame','fractional','fractional-shadow','fractional-frame','clone','overlay','move','fractional-clone']){
+ const fractional=scenario.startsWith('fractional');
+ const controls='<button id="target" style="position:absolute;left:20px;top:20px;width:100px;height:50px">Public</button>';
+ const content=fractional?'<button id="decoy" style="position:absolute;left:20px;top:20px;width:20.5px;height:50px;border:0;padding:0"></button><button id="target" style="position:absolute;left:40.5px;top:20px;width:60px;height:50px;border:0;padding:0"></button>':controls;
+ let html=content;
+ if(scenario==='canvas')html='<canvas id="target" width="100" height="50" style="position:absolute;left:20px;top:20px"></canvas>';
+ if(scenario.endsWith('shadow'))html=`<div id="host"></div><script>host.attachShadow({mode:'open'}).innerHTML=${JSON.stringify(content)};</script>`;
+ if(scenario.endsWith('frame'))html=`<iframe id="child" style="position:absolute;left:100px;top:100px;border:0;width:300px;height:200px" srcdoc="${content.replaceAll('&','&amp;').replaceAll('"','&quot;')}"></iframe>`;
+ await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<!doctype html>'+html));if(!manager.getClient())assert.ok(await manager.attachToWebContents(win.webContents,'pointer-fixture'));
+ const setup=await win.webContents.executeJavaScript(`(()=>{const root=${scenario.endsWith('shadow')?"document.getElementById('host').shadowRoot":scenario.endsWith('frame')?"document.getElementById('child').contentDocument":'document'};const target=root.getElementById('target');window.fixtureEvents=[];window.clickTargets=[];root.addEventListener('mousedown',()=>fixtureEvents.push('press'));root.addEventListener('click',e=>{fixtureEvents.push('click');clickTargets.push(e.target.id)});${scenario.endsWith('clone')?"target.addEventListener('mouseover',()=>target.replaceWith(target.cloneNode(true)),{once:true});":scenario==='overlay'?"target.addEventListener('mouseover',()=>{const el=document.createElement('div');el.style='position:absolute;left:20px;top:20px;width:100px;height:50px;background:red';document.body.append(el);},{once:true});":scenario==='move'?"target.addEventListener('mouseover',()=>target.style.left='30px',{once:true});":''}return true})()`);assert.ok(setup);
+ const point=scenario.endsWith('frame')?{x:fractional?140.75:140,y:140}:{x:fractional?40.75:40,y:40};let presses=0;const client=manager.getClient(),actual=client.Input.dispatchMouseEvent;
+ // Adapter domain proxies resolve methods dynamically, so native receipts are
+ // counted at the debugger boundary rather than replacing a domain property.
+ const actualSend=win.webContents.debugger.sendCommand.bind(win.webContents.debugger);
+ win.webContents.debugger.sendCommand=async(method,params)=>{if(method==='Input.dispatchMouseEvent'&&params.type==='mousePressed')presses++;return actualSend(method,params);};
+ try{
+  const command=()=>agent.execute({type:'click',data:point});
+  if(['clone','overlay','move','fractional-clone'].includes(scenario)){await assert.rejects(command,/Pointer hit target changed/);assert.equal(presses,0);assert.deepEqual(await win.webContents.executeJavaScript('fixtureEvents'),[]);}
+  else {await command();assert.equal(presses,1);assert.equal((await win.webContents.executeJavaScript('fixtureEvents')).filter(e=>e==='click').length,1);assert.deepEqual(await win.webContents.executeJavaScript('clickTargets'),['target']);}
+  report.cases.push({scenario,passed:true,presses,substitutedTargetClicked:false});
+ }finally{win.webContents.debugger.sendCommand=actualSend;void actual;}
+}
+report.passed=true;
+}catch(error){report.passed=false;report.failure=String(error.message);process.exitCode=1;}finally{await manager?.disconnect().catch(()=>{});if(win&&!win.isDestroyed())win.destroy();fs.rmSync(temp,{recursive:true,force:true});fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({passed:report.passed,cases:report.cases.length,failure:report.failure,acceptance:'not-attested'}));app.exit(process.exitCode||0);}})();

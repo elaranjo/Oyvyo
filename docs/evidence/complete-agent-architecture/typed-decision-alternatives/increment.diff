@@ -1,0 +1,412 @@
+--- before/crates/oyvyo-agent-sidecar/src/typed_action_proposal.rs
++++ crates/oyvyo-agent-sidecar/src/typed_action_proposal.rs
+@@ -40,7 +40,7 @@
+ ) -> Result<Option<T>, D::Error> {
+     Option::deserialize(d)
+ }
+-#[derive(Deserialize)]
++#[derive(Deserialize, serde::Serialize)]
+ #[serde(deny_unknown_fields)]
+ struct Action {
+     action_type: String,
+@@ -60,7 +60,36 @@
+ struct Envelope {
+     #[serde(deserialize_with = "object")]
+     action: Action,
+-    expectation: Proposal,
++    #[serde(deserialize_with = "nullable")]
++    expectation: Option<Proposal>,
++}
++/// Non-effect decisions are proposals only. Existing independent completion
++/// and assistance reviews remain mandatory; neither variant grants a transition.
++pub enum Decision {
++    Effect(Prepared),
++    CompletionProposal(AgentActionCommand),
++    AssistanceProposal(AgentActionCommand),
++}
++/// Parse the complete typed planning envelope. Null is explicit only for
++/// completion/help; effects cannot turn absent/null predicates into thought.
++pub fn prepare_decision(task: &AgentTask, raw: &str, peer_supports_typed: bool, cancelled: &AtomicBool) -> Result<Decision, Error> {
++    if !peer_supports_typed { return Err(Error::MissingCapability); }
++    if cancelled.load(Ordering::Acquire) { return Err(Error::Cancelled); }
++    let envelope=decode(raw)?;
++    if ["finish","request_help"].contains(&envelope.action.action_type.as_str()) {
++        if envelope.expectation.is_some() { return Err(Error::Schema); }
++        let stamp=task.stamp();
++        if stamp.before_generation==0 || stamp.window_id.is_empty() { return Err(Error::Expectation(Rejection::InvalidContext)); }
++        let raw=serde_json::to_string(&envelope.action).map_err(|_|Error::Schema)?;
++        let action=crate::parse_action_response(&raw).map_err(|_|Error::ActionShape)?.action;
++        if action.action_type=="finish" { Ok(Decision::CompletionProposal(action)) }
++        else { Ok(Decision::AssistanceProposal(action)) }
++    } else {
++        let (action,expectation)=effect_command(envelope)?;
++        policy(task,&action)?;
++        let expectation=expectation.validate(task).map_err(Error::Expectation)?;
++        Ok(Decision::Effect(Prepared { action,expectation }))
++    }
+ }
+ /// Private fields prevent replacing the command after expectation validation.
+ pub struct Prepared {
+@@ -85,13 +114,17 @@
+         (self.action, self.expectation, self.risk, self.permission)
+     }
+ }
+-fn command(raw: &str) -> Result<(AgentActionCommand, Proposal), Error> {
+-    if raw.is_empty() || raw.len() > 16384 {
+-        return Err(Error::Bounds);
+-    }
++fn decode(raw: &str) -> Result<Envelope, Error> {
++    if raw.is_empty() || raw.len() > 16384 { return Err(Error::Bounds); }
+     let mut decoder = serde_json::Deserializer::from_str(raw);
+     let envelope: Envelope = object(&mut decoder).map_err(|_| Error::Schema)?;
+     decoder.end().map_err(|_| Error::Schema)?;
++    Ok(envelope)
++}
++fn command(raw: &str) -> Result<(AgentActionCommand, Proposal), Error> {
++    effect_command(decode(raw)?)
++}
++fn effect_command(envelope: Envelope) -> Result<(AgentActionCommand, Proposal), Error> {
+     let fields = envelope.action;
+     if ![
+         "click",
+@@ -126,7 +159,7 @@
+     // Re-parse through the bounded proposal contract: Deserialize alone does
+     // not assert subject/predicate compatibility or version/size bounds.
+     let expectation =
+-        Proposal::parse(&serde_json::to_vec(&envelope.expectation).map_err(|_| Error::Schema)?)
++        Proposal::parse(&serde_json::to_vec(&envelope.expectation.ok_or(Error::Schema)?).map_err(|_| Error::Schema)?)
+             .map_err(Error::Expectation)?;
+     let mut action = AgentActionCommand {
+         action_id: String::new(),
+@@ -179,19 +212,10 @@
+     peer_supports_typed: bool,
+     cancelled: &AtomicBool,
+ ) -> Result<Prepared, Error> {
+-    if !peer_supports_typed {
+-        return Err(Error::MissingCapability);
+-    }
+-    if cancelled.load(Ordering::Acquire) {
+-        return Err(Error::Cancelled);
+-    }
+-    let (action, expectation) = command(raw)?;
+-    policy(task, &action)?;
+-    let expectation = expectation.validate(task).map_err(Error::Expectation)?;
+-    Ok(Prepared {
+-        action,
+-        expectation,
+-    })
++    match prepare_decision(task,raw,peer_supports_typed,cancelled)? {
++        Decision::Effect(prepared)=>Ok(prepared),
++        _=>Err(Error::UnsupportedDecision),
++    }
+ }
+ impl Prepared {
+     /// Consumes preparation once. Revalidates policy, acquisition and scope,
+@@ -321,6 +345,24 @@
+     schema
+ }
+ 
++/// Complete planning schema. The effect-only schema remains unchanged for
++/// its focused diagnostics; no fallback from one envelope to another occurs.
++pub fn decision_schema(nodes: &[oyvyo_core::types::DOMNodePayload]) -> serde_json::Value {
++    use serde_json::json;
++    let mut effect=schema(nodes);
++    let definitions=effect.as_object_mut().unwrap().remove("$defs").unwrap();
++    let mut branches=vec![effect];
++    for kind in ["finish","request_help"] {
++        let mut action=crate::action_proposal_schema(nodes);
++        action["properties"]["action_type"]=json!({"const":kind});
++        for field in ["target_id","x","y"] { action["properties"][field]=json!({"type":"null"}); }
++        action["properties"]["value"]=if kind=="finish" {json!({"type":"string","minLength":3})}else{json!({"type":"string","minLength":8,"maxLength":400})};
++        action["properties"]["thought"]=if kind=="finish" {json!({"type":"string","minLength":1})}else{json!({"type":"string","minLength":8,"maxLength":400})};
++        branches.push(json!({"type":"object","properties":{"action":action,"expectation":{"type":"null"}},"required":["action","expectation"],"additionalProperties":false}));
++    }
++    json!({"anyOf":branches,"$defs":definitions})
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+--- before/crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs
++++ crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs
+@@ -947,4 +947,93 @@
+         assert!(qualified,"typed generation development sample did not qualify; preserve outputs and criteria");
+     }
+ 
++    fn non_effect_decision(kind:&str)->serde_json::Value {
++        serde_json::json!({"action":{"action_type":kind,"target_id":null,"x":null,"y":null,"value":if kind=="finish"{"Public current quote"}else{"Please complete the exclusive human challenge"},"thought":if kind=="finish"{"Current evidence supports independent review"}else{"The current challenge requires exclusive human interaction"},"effect_dependency":"independent"},"expectation":null})
++    }
++    #[test]
++    fn typed_complete_envelope_keeps_finish_as_a_proposal_not_completion_or_binding() {
++        use crate::typed_action_proposal::{prepare_decision,Decision};
++        let mut service=observed("Public current quote",vec![node(7,None)]);let task=service.tasks.get_mut("typed-task").unwrap();
++        let Decision::CompletionProposal(action)=prepare_decision(task,&non_effect_decision("finish").to_string(),true,&decision_signal()).unwrap()else{panic!("completion proposal expected")};
++        assert_eq!(action.action_type,"finish");assert!(action.action_id.is_empty());assert_eq!(task.action_sequence,0);assert_eq!(task.core.state().status,"Planning");assert!(task.pending_completion_proposal.is_none());assert!(task.pending_action.is_none());assert!(task.core.pop_action().is_none());
++    }
++    #[test]
++    fn typed_complete_envelope_keeps_help_as_a_proposal_not_human_dependency_or_permission() {
++        use crate::typed_action_proposal::{prepare_decision,Decision};
++        let mut service=observed("Public",vec![node(7,None)]);let task=service.tasks.get_mut("typed-task").unwrap();
++        let Decision::AssistanceProposal(action)=prepare_decision(task,&non_effect_decision("request_help").to_string(),true,&decision_signal()).unwrap()else{panic!("assistance proposal expected")};
++        assert!(action.action_id.is_empty());assert_eq!(task.action_sequence,0);assert_eq!(task.core.state().status,"Planning");assert!(task.assistance_reason.is_none());assert!(task.human_assistance_witness.is_none());assert!(!task.pending_authorized);assert!(task.core.pop_action().is_none());
++    }
++    #[test]
++    fn typed_complete_envelope_requires_null_only_for_non_effect_decisions() {
++        use crate::typed_action_proposal::prepare_decision;
++        let service=observed("Public",vec![node(7,None)]);let task=&service.tasks["typed-task"];
++        for kind in ["finish","request_help"] {let mut raw=non_effect_decision(kind);raw["expectation"]=serde_json::to_value(text_proposal("Next")).unwrap();assert!(prepare_decision(task,&raw.to_string(),true,&decision_signal()).is_err());}
++        let mut raw=typed_decision();raw["expectation"]=serde_json::Value::Null;assert!(prepare_decision(task,&raw.to_string(),true,&decision_signal()).is_err());
++    }
++    #[test]
++    fn typed_complete_envelope_rejects_missing_fields_without_falling_back_to_legacy() {
++        use crate::typed_action_proposal::prepare_decision;
++        let service=observed("Public",vec![node(7,None)]);let task=&service.tasks["typed-task"];
++        for kind in ["finish","request_help"] {
++            let raw=non_effect_decision(kind);assert!(prepare_decision(task,&raw["action"].to_string(),true,&decision_signal()).is_err());
++            for field in ["target_id","x","y","value","thought","effect_dependency"] {let mut raw=raw.clone();raw["action"].as_object_mut().unwrap().remove(field);assert!(prepare_decision(task,&raw.to_string(),true,&decision_signal()).is_err());}
++            let mut raw=raw;raw.as_object_mut().unwrap().remove("expectation");assert!(prepare_decision(task,&raw.to_string(),true,&decision_signal()).is_err());
++        }
++    }
++    #[test]
++    fn typed_complete_envelope_reuses_existing_completion_and_assistance_shape_guards() {
++        use crate::typed_action_proposal::prepare_decision;
++        let service=observed("Public",vec![node(7,None)]);let task=&service.tasks["typed-task"];
++        for kind in ["finish","request_help"] {
++            for (field,value) in [("target_id",serde_json::json!(7)),("x",serde_json::json!(5)),("y",serde_json::json!(5)),("value",serde_json::json!("x")),("thought",serde_json::json!(""))] {let mut raw=non_effect_decision(kind);raw["action"][field]=value;assert!(prepare_decision(task,&raw.to_string(),true,&decision_signal()).is_err(),"{kind}/{field}");}
++        }
++    }
++    #[test]
++    fn typed_complete_envelope_refuses_unsupported_peer_cancellation_and_pending_context() {
++        use crate::typed_action_proposal::{prepare_decision,Error};
++        let mut service=observed("Public",vec![node(7,None)]);let task=service.tasks.get_mut("typed-task").unwrap();
++        for kind in ["finish","request_help"] {
++            let raw=non_effect_decision(kind).to_string();assert_eq!(prepare_decision(task,&raw,false,&decision_signal()).err(),Some(Error::MissingCapability));let cancelled=std::sync::atomic::AtomicBool::new(true);assert_eq!(prepare_decision(task,&raw,true,&cancelled).err(),Some(Error::Cancelled));
++        }
++        task.pending_completion_proposal=Some(("pending".into(),1,1));assert!(prepare_decision(task,&non_effect_decision("finish").to_string(),true,&decision_signal()).is_err());assert_eq!(task.action_sequence,0);
++    }
++    #[test]
++    fn typed_complete_envelope_preserves_effect_preparation_and_single_consuming_binding() {
++        use crate::typed_action_proposal::{prepare_decision,Decision};
++        let mut service=observed("Public",vec![node(7,None)]);let task=service.tasks.get_mut("typed-task").unwrap();
++        let Decision::Effect(prepared)=prepare_decision(task,&typed_decision().to_string(),true,&decision_signal()).unwrap()else{panic!("effect expected")};assert_eq!(task.action_sequence,0);
++        let (action,bound,_,_)=prepared.bind(task,&decision_signal()).unwrap().into_parts();assert_eq!(action.action_id,bound.action_id);assert_eq!(task.action_sequence,1);assert!(task.core.pop_action().is_none());
++    }
++    #[test]
++    fn typed_complete_envelope_rejects_authority_duplicates_and_extra_wrappers() {
++        use crate::typed_action_proposal::prepare_decision;
++        let service=observed("Public",vec![node(7,None)]);let task=&service.tasks["typed-task"];
++        for kind in ["finish","request_help"] {
++            let raw=non_effect_decision(kind).to_string();let duplicate=raw.replace("\"expectation\":null","\"expectation\":null,\"expectation\":null");assert_ne!(duplicate,raw);assert!(prepare_decision(task,&duplicate,true,&decision_signal()).is_err());
++            for level in ["root","action"] {let mut value=non_effect_decision(kind);if level=="root"{value["authorized"]=serde_json::json!(true)}else{value["action"]["action_id"]=serde_json::json!("forged")};assert!(prepare_decision(task,&value.to_string(),true,&decision_signal()).is_err());}
++            assert!(prepare_decision(task,&serde_json::json!({"action":non_effect_decision(kind)}).to_string(),true,&decision_signal()).is_err());
++        }
++    }
++
++    #[test]
++    fn typed_complete_schema_matches_native_preparation_and_can_emit_review_fixture() {
++        use crate::typed_action_proposal::{prepare_decision,decision_schema};use serde_json::json;
++        let service=observed("Public current quote",vec![node(7,None)]);let task=&service.tasks["typed-task"];
++        let valid=vec![typed_decision(),non_effect_decision("finish"),non_effect_decision("request_help")];let mut invalid=Vec::new();
++        let mut raw=typed_decision();raw["expectation"]=serde_json::Value::Null;invalid.push(raw);
++        for kind in ["finish","request_help"] {
++            let mut raw=non_effect_decision(kind);raw.as_object_mut().unwrap().remove("expectation");invalid.push(raw);
++            let mut raw=non_effect_decision(kind);raw["expectation"]=json!(text_proposal("Next"));invalid.push(raw);
++            let mut raw=non_effect_decision(kind);raw["action"]["x"]=json!(10);invalid.push(raw);
++        }
++        for row in &valid {assert!(prepare_decision(task,&row.to_string(),true,&decision_signal()).is_ok());}
++        for row in &invalid {assert!(prepare_decision(task,&row.to_string(),true,&decision_signal()).is_err());}
++        assert_eq!(task.action_sequence,0);assert_eq!(valid.len(),3);assert_eq!(invalid.len(),7);
++        if let Some(directory)=std::env::var_os("OYVYO_TYPED_DECISION_REVIEW_DIR") {
++            let path=std::path::PathBuf::from(directory).join("schema-fixture.json");let file=std::fs::OpenOptions::new().write(true).create_new(true).open(path).unwrap();
++            serde_json::to_writer_pretty(file,&json!({"schema":decision_schema(task.core.current_nodes()),"valid":valid,"invalid":invalid,"scope":"complete decision envelope shape and native preparation fixtures; not completion/help authorization or generation quality"})).unwrap();
++        }
++    }
++
+ }
+--- before/openspec/changes/complete-agent-architecture/tasks.md
++++ openspec/changes/complete-agent-architecture/tasks.md
+@@ -320,3 +320,6 @@
+ 
+ 
+ typed-generation-sampling:5.1/9.4 parciais.27chamadas Qwen0.5B reais em9processos,3variantes com mesmos3casos e critérios: referências0/9,3/9,3/9;nenhum processo qualificado. Schema agora vincula sujeito/predicado/propriedade e reutiliza gramática da ação sem coordenadas DOM sem testemunho;parser/executor não perdem grounding visual. Checkbox corresponde;aviso/navegação continuam falhando por rótulos usados como URL,preflight recusa;zero ações/passos. Variantes/fontes/binários/resultados preservados,pins verificados,descendentes observados ausentes ao término. Selo/review distinguem amostra conhecida deholdout/chat/aceite;capacidade continua sem anúncio.33/55,21/29/13,129/63,not-attested;modelo original mantido,sem clipboard.
++
++
++typed-decision-alternatives:5.1 parcial. Envelope completo distingue efeito preparado/conclusão proposta/ajuda proposta; expectation obrigatória, null somente parafinish/help. Reutiliza forma existente de conclusão/ajuda sem conceder elegibilidade,transição,autorização,fila ouID. Schema composto preserva efeitos,hoista refs e acrescenta alternativas fechadas;fixture3válidas/7inválidas e9novos testes de estado/ator. Loop ativo ainda não seleciona fronteira;avaliações independentes,orçamento,SDK/runtime/consumo/recuperação permanecem. Reprovação Qwen anterior3/9 preservada;sem nova prova de qualidade/capacidade anunciada.33/55,21/29/13,129/63,not-attested;ver review/selo.
+--- before/openspec/changes/complete-agent-architecture/implementation-evidence.md
++++ openspec/changes/complete-agent-architecture/implementation-evidence.md
+@@ -2283,3 +2283,6 @@
+ 
+ 
+ typed-generation-sampling:5.1/9.4 parciais.27chamadas Qwen0.5B reais em9processos,3variantes com mesmos3casos e critérios: referências0/9,3/9,3/9;nenhum processo qualificado. Schema agora vincula sujeito/predicado/propriedade e reutiliza gramática da ação sem coordenadas DOM sem testemunho;parser/executor não perdem grounding visual. Checkbox corresponde;aviso/navegação continuam falhando por rótulos usados como URL,preflight recusa;zero ações/passos. Variantes/fontes/binários/resultados preservados,pins verificados,descendentes observados ausentes ao término. Selo/review distinguem amostra conhecida deholdout/chat/aceite;capacidade continua sem anúncio.33/55,21/29/13,129/63,not-attested;modelo original mantido,sem clipboard.
++
++
++typed-decision-alternatives:5.1 parcial. Envelope completo distingue efeito preparado/conclusão proposta/ajuda proposta; expectation obrigatória, null somente parafinish/help. Reutiliza forma existente de conclusão/ajuda sem conceder elegibilidade,transição,autorização,fila ouID. Schema composto preserva efeitos,hoista refs e acrescenta alternativas fechadas;fixture3válidas/7inválidas e9novos testes de estado/ator. Loop ativo ainda não seleciona fronteira;avaliações independentes,orçamento,SDK/runtime/consumo/recuperação permanecem. Reprovação Qwen anterior3/9 preservada;sem nova prova de qualidade/capacidade anunciada.33/55,21/29/13,129/63,not-attested;ver review/selo.
+--- before/openspec/changes/complete-agent-architecture/traceability.md
++++ openspec/changes/complete-agent-architecture/traceability.md
+@@ -1834,3 +1834,6 @@
+ 
+ 
+ typed-generation-sampling:5.1/9.4 parciais.27chamadas Qwen0.5B reais em9processos,3variantes com mesmos3casos e critérios: referências0/9,3/9,3/9;nenhum processo qualificado. Schema agora vincula sujeito/predicado/propriedade e reutiliza gramática da ação sem coordenadas DOM sem testemunho;parser/executor não perdem grounding visual. Checkbox corresponde;aviso/navegação continuam falhando por rótulos usados como URL,preflight recusa;zero ações/passos. Variantes/fontes/binários/resultados preservados,pins verificados,descendentes observados ausentes ao término. Selo/review distinguem amostra conhecida deholdout/chat/aceite;capacidade continua sem anúncio.33/55,21/29/13,129/63,not-attested;modelo original mantido,sem clipboard.
++
++
++typed-decision-alternatives:5.1 parcial. Envelope completo distingue efeito preparado/conclusão proposta/ajuda proposta; expectation obrigatória, null somente parafinish/help. Reutiliza forma existente de conclusão/ajuda sem conceder elegibilidade,transição,autorização,fila ouID. Schema composto preserva efeitos,hoista refs e acrescenta alternativas fechadas;fixture3válidas/7inválidas e9novos testes de estado/ator. Loop ativo ainda não seleciona fronteira;avaliações independentes,orçamento,SDK/runtime/consumo/recuperação permanecem. Reprovação Qwen anterior3/9 preservada;sem nova prova de qualidade/capacidade anunciada.33/55,21/29/13,129/63,not-attested;ver review/selo.
+--- before/openspec/changes/complete-agent-architecture/baseline-audit.json
++++ openspec/changes/complete-agent-architecture/baseline-audit.json
+@@ -1,6 +1,6 @@
+ {
+   "schemaVersion": 1,
+-  "reviewedAt": "2026-11-05T12:50:43.372530+00:00",
++  "reviewedAt": "2026-11-05T12:59:11.231000+00:00",
+   "baselineRevision": "e31235504eb43401a28362366a369c2b3565b508",
+   "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+   "worktreeDirty": true,
+@@ -3417,7 +3417,7 @@
+     "openspec/changes/complete-agent-architecture/observed-text-focus-contract.md": "9b8f707922ff673dbb985ad5b2d52a64e05dcf16821cba86ec398c1d4d809851",
+     "src/tests/page_understanding_service.test.ts": "e397581f7800a97c250ca2145bcd6712d4bb1186a37d004e0e85e6be15ad6edc",
+     "src/scripts/smoke_rich_document_graph.cjs": "7b5cbdb9768d88c50c9b061d9903d956cf99c54ba52bfcd63e26589254202cf5",
+-    "openspec/changes/complete-agent-architecture/tasks.md": "d59a89c127987b78f86964abd2c6f22b771e639e23f83a5cd9d0ef2c4d9ddf13",
++    "openspec/changes/complete-agent-architecture/tasks.md": "c9cae100d5a24f4eb601045e4d2680eaca0fcde8842dd9d66394266cc51bac78",
+     "openspec/changes/complete-agent-architecture/rich-document-graph-contract.md": "4f5859110055448344f73ec2f1ca8929fa8093836cce01693d9e95df7366d2bd",
+     "openspec/changes/complete-agent-architecture/rich-observation-closure-review.md": "792c26e59f828e9e280dc1044b7c8a9b78897a522be8d504b632ca9a8b7433fe",
+     "src/core/context_excerpt.ts": "7fb3a719ff665d408037601cc5d7c5cfb54241e61ac1993b0e36e86b5081edf3",
+@@ -3918,8 +3918,8 @@
+     "crates/oyvyo-agent-sidecar/src/ipc_outbox.rs": "f6b631791e833eb58c436853e5f06dddec169505e916f76122c3e26009c188e4",
+     "src/scripts/verify_responsive_controls.cjs": "bd1c2b6ad47acafe401fe81d1fad4fc14a48e82acce2ccec96adf2eaf47c2e21",
+     "openspec/changes/complete-agent-architecture/responsive-control-lane-contract.md": "d2ada6f5e891a854a79eada218575d2a6d4c960208643e87001043eeeebdff99",
+-    "openspec/changes/complete-agent-architecture/implementation-evidence.md": "008c8f592f1777eeb75cf7fba7e112f6ea38fbf65ff70fcedfd9722ec8750b6e",
+-    "openspec/changes/complete-agent-architecture/traceability.md": "ce3bb3938b2908b4d9fd1bbe37ffe682e2e271a9751b1fed44d11ba4be69290a",
++    "openspec/changes/complete-agent-architecture/implementation-evidence.md": "65f8cce489349f8be9047c7698876c9141718314e7b08fa1a6fb2b8a69f3d8fc",
++    "openspec/changes/complete-agent-architecture/traceability.md": "bfe6d91ffd395868390c237bf00f8a89f8c4001cdf5519f698d6f61044590624",
+     "src/scripts/review_local_context_report.cjs": "64ddec6a5c6a78f87257e2bd9bce25ea391af478beb9ddcac495e4c94b73bb7c",
+     "openspec/changes/complete-agent-architecture/local-context-answer-oracle-contract.md": "0fbb53e017c29b8ba4db734bfd0aaa5b14366e529c2a9e5e8e5928e3ff0ee6e4",
+     "src/security/assessment_invalidation.ts": "cf70ea6c595e1253e59e34cca0e34bb6d8dc4a81d1f66af05fbf5df4921b96ec",
+@@ -4003,7 +4003,7 @@
+     "crates/oyvyo-core/src/observable_expectation.rs": "7d1808e51b6a7e3d23cae97ff54490440c274ddf98fafad8dc6cea2617a3a096",
+     "openspec/changes/complete-agent-architecture/typed-expectation-contract.md": "96fccbc946ab8546c493f79079045212f6bd9fa81c9991d05416a96a7fad377c",
+     "openspec/changes/complete-agent-architecture/typed-expectation-contract-review.md": "722c7903f98df65d152ca45e98cda48db2076313d51331133fcd318e4fdd893d",
+-    "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "cd6822584fb59a3499b5ddc94c3b22e7da49b2f670e947bb04300aafe63add90",
++    "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "5b587b4054735563d7a79f58985017f13d72be4853c563c9b14460e95d698170",
+     "openspec/changes/complete-agent-architecture/typed-expectation-host-review.md": "455495f155fc978c87511ce704f01e693e4a955f95c34bf3ba0e3c1cb423b177",
+     "src/core/agent_control_facts.ts": "e09a78e9b666e312e9206ac3b030897860d2f036bacffea6e49fd7b9d6c1f331",
+     "src/tests/agent_control_facts.test.ts": "b430a62ef22035c069adbf71c646e25d301e53a04f7728936ee73c858919d2d6",
+@@ -4012,7 +4012,7 @@
+     "docs/evidence/complete-agent-architecture/typed-control-observation/probe_native.cjs": "5475fb3847ee7cfec04300ab766e85e4f5c39406f07d03284b22078d1cf7b465",
+     "docs/evidence/complete-agent-architecture/typed-control-observation/run_native.py": "56ef0c183006f5ba60f9e7071dcc6e041ed3d656149b76ea6287cc080727dc58",
+     "openspec/changes/complete-agent-architecture/typed-control-observation-review.md": "ffeec457ffdf9b64489e740180e66034e18b1d5f75b7f942aaaeb6d9a68724f7",
+-    "crates/oyvyo-agent-sidecar/src/typed_action_proposal.rs": "5d960c8033cc2dd07420f46501587bed22b1ad65777b83f5c24903da053cbe3e",
++    "crates/oyvyo-agent-sidecar/src/typed_action_proposal.rs": "74c51730a531e729782d71f13b830fa17d00d2ea15666cf147f40d98b61d7468",
+     "docs/evidence/complete-agent-architecture/typed-action-proposal/probe_schema.cjs": "cb4b3abcc630fb3882111c589ec65716bd496e138626adfcb5691546ed5c6f0f",
+     "openspec/changes/complete-agent-architecture/typed-action-proposal-review.md": "78fa5031a2c41eec517b588e9d4aa21ec0ec4893e7fbf298045b7c9b2f370f02",
+     "docs/evidence/complete-agent-architecture/typed-action-proposal/probe_hello.py": "04354e3c5558a936a8b91e9c5a74bb5d3c3d550790a1e1d1dff2d0fb97fe04fb",
+@@ -4023,7 +4023,9 @@
+     "docs/evidence/complete-agent-architecture/typed-expectation-wire/probe_sdk.cjs": "d86a867e7cf11c4a0acf0118518186bb0a4032c83f2eab88044de0bf30a55643",
+     "docs/evidence/complete-agent-architecture/typed-generation-sampling/run_sampling.py": "e9020019fa73670820538161eb67f099226f6ee25098b24a1a87f47a1842c378",
+     "docs/evidence/complete-agent-architecture/typed-generation-sampling/probe_schema.cjs": "9c9ab0cd58cc58c66fd7fe7012045e2205c6ea777978c15e833a76a22b1b0768",
+-    "openspec/changes/complete-agent-architecture/typed-generation-sampling-review.md": "ed54776f00fb67aee958727911e8c5c5d3cf008c1d6b5284e82ab6c8a41dabc3"
++    "openspec/changes/complete-agent-architecture/typed-generation-sampling-review.md": "ed54776f00fb67aee958727911e8c5c5d3cf008c1d6b5284e82ab6c8a41dabc3",
++    "docs/evidence/complete-agent-architecture/typed-decision-alternatives/probe_schema.cjs": "cb4b3abcc630fb3882111c589ec65716bd496e138626adfcb5691546ed5c6f0f",
++    "openspec/changes/complete-agent-architecture/typed-decision-alternatives-review.md": "03f0cd7eede017b6bf6a6238387e095adb31b11d87ea18e0148024d1cc297ead"
+   },
+   "retiredPaths": [
+     "src/agents/agent_loop_runtime.ts",
+@@ -6898,7 +6900,7 @@
+         "src/ai/page_understanding_service.ts": "97bdfd05eca9682dd41c82d77dfc680f1dd68f6d35c52b5c2e44a473f0ee4638",
+         "src/tests/page_understanding_service.test.ts": "e397581f7800a97c250ca2145bcd6712d4bb1186a37d004e0e85e6be15ad6edc",
+         "src/scripts/smoke_rich_document_graph.cjs": "7b5cbdb9768d88c50c9b061d9903d956cf99c54ba52bfcd63e26589254202cf5",
+-        "openspec/changes/complete-agent-architecture/tasks.md": "d59a89c127987b78f86964abd2c6f22b771e639e23f83a5cd9d0ef2c4d9ddf13",
++        "openspec/changes/complete-agent-architecture/tasks.md": "c9cae100d5a24f4eb601045e4d2680eaca0fcde8842dd9d66394266cc51bac78",
+         "openspec/changes/complete-agent-architecture/rich-document-graph-contract.md": "4f5859110055448344f73ec2f1ca8929fa8093836cce01693d9e95df7366d2bd",
+         "openspec/changes/complete-agent-architecture/rich-observation-closure-review.md": "792c26e59f828e9e280dc1044b7c8a9b78897a522be8d504b632ca9a8b7433fe"
+       }
+@@ -7097,7 +7099,7 @@
+         "src/core/browser_task_runtime.ts": "164af5422bdc8d725881f5778dfc520befe4411a51adca444cd6662e7e465d81",
+         "src/core/verification_evidence.ts": "efd1d42fb55e6ae55e626a1ec911a9bb4bcd6e194772e75f815f0d6518cdf85d",
+         "src/tests/browser_task_runtime.test.ts": "c5882eaa985b16df12afe838d737e9a945b9ea980e6fca1392e4dc47ab19e5ce",
+-        "openspec/changes/complete-agent-architecture/tasks.md": "d59a89c127987b78f86964abd2c6f22b771e639e23f83a5cd9d0ef2c4d9ddf13",
++        "openspec/changes/complete-agent-architecture/tasks.md": "c9cae100d5a24f4eb601045e4d2680eaca0fcde8842dd9d66394266cc51bac78",
+         "src/scripts/smoke_expanded_structure_read.cjs": "e0d614ca3c4bef6aad0df77485fb02b993066997f06bcbb2a63abe5e6c1eb3d1",
+         "openspec/changes/complete-agent-architecture/proposal.md": "f45ea4064ac42987966cbe9e1c2a6bbad8f54854ab59bc9b92a29974b441df6a",
+         "openspec/changes/complete-agent-architecture/design.md": "7218942e3f0f399cf0ff448c91448bae258c08d1f9bc68b19ac3349325f78317",
+@@ -12073,9 +12075,9 @@
+         "openspec/changes/complete-agent-architecture/typed-expectation-contract-review.md": "722c7903f98df65d152ca45e98cda48db2076313d51331133fcd318e4fdd893d",
+         "openspec/changes/complete-agent-architecture/proposal.md": "f45ea4064ac42987966cbe9e1c2a6bbad8f54854ab59bc9b92a29974b441df6a",
+         "openspec/changes/complete-agent-architecture/design.md": "7218942e3f0f399cf0ff448c91448bae258c08d1f9bc68b19ac3349325f78317",
+-        "openspec/changes/complete-agent-architecture/tasks.md": "d59a89c127987b78f86964abd2c6f22b771e639e23f83a5cd9d0ef2c4d9ddf13",
+-        "openspec/changes/complete-agent-architecture/implementation-evidence.md": "008c8f592f1777eeb75cf7fba7e112f6ea38fbf65ff70fcedfd9722ec8750b6e",
+-        "openspec/changes/complete-agent-architecture/traceability.md": "ce3bb3938b2908b4d9fd1bbe37ffe682e2e271a9751b1fed44d11ba4be69290a",
++        "openspec/changes/complete-agent-architecture/tasks.md": "c9cae100d5a24f4eb601045e4d2680eaca0fcde8842dd9d66394266cc51bac78",
++        "openspec/changes/complete-agent-architecture/implementation-evidence.md": "65f8cce489349f8be9047c7698876c9141718314e7b08fa1a6fb2b8a69f3d8fc",
++        "openspec/changes/complete-agent-architecture/traceability.md": "bfe6d91ffd395868390c237bf00f8a89f8c4001cdf5519f698d6f61044590624",
+         "openspec/changes/complete-agent-architecture/specs/agent-effect-verification/spec.md": "5c1e81013abbca20284f96d21fbeb2faf728ea15a3f0a8ca752ecdfba04ae52e",
+         "openspec/changes/complete-agent-architecture/specs/rust-agent-sidecar-runtime/spec.md": "9f7c1ff1fc04078974fc5873144a14cf9ed20a86c5590d12f5883dde8a9e2b10",
+         "openspec/changes/complete-agent-architecture/specs/model-backends/spec.md": "d32a301ce5dd77f3da7abd0892709ff25df2c3e84d1603960b58057d9a698c4f",
+@@ -12095,7 +12097,7 @@
+         "crates/oyvyo-core/src/action_destination.rs"
+       ],
+       "sourceSha256": {
+-        "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "cd6822584fb59a3499b5ddc94c3b22e7da49b2f670e947bb04300aafe63add90",
++        "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "5b587b4054735563d7a79f58985017f13d72be4853c563c9b14460e95d698170",
+         "openspec/changes/complete-agent-architecture/typed-expectation-host-review.md": "455495f155fc978c87511ce704f01e693e4a955f95c34bf3ba0e3c1cb423b177",
+         "crates/oyvyo-agent-sidecar/src/main.rs": "cb4a97f50f2605d849a78a3c29c5dc4d7967ab1b26af3275d17df6965fa4e2e5",
+         "crates/oyvyo-core/src/action_destination.rs": "c79cd4e48fbc33ebf89645b48dfe892b310951b8ed14256c794d9dd26f8c5b84"
+@@ -12210,7 +12212,7 @@
+         "crates/oyvyo-agent-sidecar/src/recovery_diagnostics.rs": "06013fba4ef37ab378c2286f087b38df6fb15af02aa9ecf43ca759076ea8d5e1",
+         "crates/oyvyo-agent-sidecar/src/laya_request.rs": "99cadbfd5919ba371cd35064826d6be04797785ebebffc7f034461165c8845bb",
+         "crates/oyvyo-core/src/observable_expectation.rs": "7d1808e51b6a7e3d23cae97ff54490440c274ddf98fafad8dc6cea2617a3a096",
+-        "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "cd6822584fb59a3499b5ddc94c3b22e7da49b2f670e947bb04300aafe63add90"
++        "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "5b587b4054735563d7a79f58985017f13d72be4853c563c9b14460e95d698170"
+       }
+     },
+     "typed-action-proposal": {
+@@ -12227,13 +12229,13 @@
+         "docs/evidence/complete-agent-architecture/typed-action-proposal/probe_hello.py"
+       ],
+       "sourceSha256": {
+-        "crates/oyvyo-agent-sidecar/src/typed_action_proposal.rs": "5d960c8033cc2dd07420f46501587bed22b1ad65777b83f5c24903da053cbe3e",
++        "crates/oyvyo-agent-sidecar/src/typed_action_proposal.rs": "74c51730a531e729782d71f13b830fa17d00d2ea15666cf147f40d98b61d7468",
+         "docs/evidence/complete-agent-architecture/typed-action-proposal/probe_schema.cjs": "cb4b3abcc630fb3882111c589ec65716bd496e138626adfcb5691546ed5c6f0f",
+         "openspec/changes/complete-agent-architecture/typed-action-proposal-review.md": "78fa5031a2c41eec517b588e9d4aa21ec0ec4893e7fbf298045b7c9b2f370f02",
+         "crates/oyvyo-core/src/action.rs": "ac042129ae4b8d0a8271ff516b3fbdc2cac396782bf24aa49dd675b1ee39e231",
+         "crates/oyvyo-core/src/runtime.rs": "cb630dfc12d628b9544e61ce98e60fd0f18dbfffd4b48ea7ac7c56de2c60e97d",
+         "crates/oyvyo-agent-sidecar/src/main.rs": "cb4a97f50f2605d849a78a3c29c5dc4d7967ab1b26af3275d17df6965fa4e2e5",
+-        "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "cd6822584fb59a3499b5ddc94c3b22e7da49b2f670e947bb04300aafe63add90",
++        "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "5b587b4054735563d7a79f58985017f13d72be4853c563c9b14460e95d698170",
+         "docs/evidence/complete-agent-architecture/typed-action-proposal/probe_hello.py": "04354e3c5558a936a8b91e9c5a74bb5d3c3d550790a1e1d1dff2d0fb97fe04fb"
+       }
+     },
+@@ -12275,8 +12277,24 @@
+         "docs/evidence/complete-agent-architecture/typed-generation-sampling/run_sampling.py": "e9020019fa73670820538161eb67f099226f6ee25098b24a1a87f47a1842c378",
+         "docs/evidence/complete-agent-architecture/typed-generation-sampling/probe_schema.cjs": "9c9ab0cd58cc58c66fd7fe7012045e2205c6ea777978c15e833a76a22b1b0768",
+         "openspec/changes/complete-agent-architecture/typed-generation-sampling-review.md": "ed54776f00fb67aee958727911e8c5c5d3cf008c1d6b5284e82ab6c8a41dabc3",
+-        "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "cd6822584fb59a3499b5ddc94c3b22e7da49b2f670e947bb04300aafe63add90",
+-        "crates/oyvyo-agent-sidecar/src/typed_action_proposal.rs": "5d960c8033cc2dd07420f46501587bed22b1ad65777b83f5c24903da053cbe3e"
++        "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "5b587b4054735563d7a79f58985017f13d72be4853c563c9b14460e95d698170",
++        "crates/oyvyo-agent-sidecar/src/typed_action_proposal.rs": "74c51730a531e729782d71f13b830fa17d00d2ea15666cf147f40d98b61d7468"
++      }
++    },
++    "typed-decision-alternatives": {
++      "kind": "current-complete-decision-shape-and-state-fixtures-no-loop-activation",
++      "scope": "typed-decision-alternatives:5.1 parcial. Envelope completo distingue efeito preparado/conclusão proposta/ajuda proposta; expectation obrigatória, null somente parafinish/help. Reutiliza forma existente de conclusão/ajuda sem conceder elegibilidade,transição,autorização,fila ouID. Schema composto preserva efeitos,hoista refs e acrescenta alternativas fechadas;fixture3válidas/7inválidas e9novos testes de estado/ator. Loop ativo ainda não seleciona fronteira;avaliações independentes,orçamento,SDK/runtime/consumo/recuperação permanecem. Reprovação Qwen anterior3/9 preservada;sem nova prova de qualidade/capacidade anunciada.33/55,21/29/13,129/63,not-attested;ver review/selo.",
++      "paths": [
++        "docs/evidence/complete-agent-architecture/typed-decision-alternatives/probe_schema.cjs",
++        "openspec/changes/complete-agent-architecture/typed-decision-alternatives-review.md",
++        "crates/oyvyo-agent-sidecar/src/typed_action_proposal.rs",
++        "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs"
++      ],
++      "sourceSha256": {
++        "docs/evidence/complete-agent-architecture/typed-decision-alternatives/probe_schema.cjs": "cb4b3abcc630fb3882111c589ec65716bd496e138626adfcb5691546ed5c6f0f",
++        "openspec/changes/complete-agent-architecture/typed-decision-alternatives-review.md": "03f0cd7eede017b6bf6a6238387e095adb31b11d87ea18e0148024d1cc297ead",
++        "crates/oyvyo-agent-sidecar/src/typed_action_proposal.rs": "74c51730a531e729782d71f13b830fa17d00d2ea15666cf147f40d98b61d7468",
++        "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "5b587b4054735563d7a79f58985017f13d72be4853c563c9b14460e95d698170"
+       }
+     }
+   },
+@@ -22683,6 +22701,7 @@
+     "typed-control-observation: tarefa 5.1 parcial. Fatos DOM tipados com identidade/aquisição, completude, booleanos explícitos e minimização atravessam coletor → SDK → Rust/Host sob capacidade somente de observação. Expectativa tipada ainda sem anúncio/integração ao planejamento e despacho. Corpus compartilhado rejeita arrays posicionais; fixture nativa não equivale a chat/modelo/ação. Ver typed-control-observation-review.md e selo com resultados finais. Inventário atual 91 compilados, limitação dos bytes anteriores de agent_page_content.js explícita. Nenhuma tarefa promovida: 33/55, 21/29/13, 129 cenários/63 origens, not-attested; Qwen0.5B preservado, nenhuma escrita em clipboard.",
+     "typed-action-proposal: tarefa5.1 parcial. Parser/schema de decisão de efeito separado de thought; preparação/binding pelo Host revalidam ação/política/observação/cancelamento antes de alocar ID, sem enfileirar/autorizar. Preflight readonly compartilha regras do core/fila existente. Vetores de shape emitidos em Rust e conferidos por AJV, testes de ator e core; ver review/selo para resultados finais e limitações. Ainda sem seleção no planejador/SDK/runtime/histórico/recuperação e sem capacidade tipada anunciada. Nenhum crédito de qualidade de modelo/execução nativa. 33/55,21/29/13,129cenários/63origens,not-attested;Qwen0.5B preservado;nenhum clipboard.",
+     "typed-expectation-wire: 5.1 parcial. Projeção clonável de transporte mantém BoundExpectation nativo não clonável; Rust Response omite receipt None, capacidade tipada continua sem anúncio. SDK valida schema/famílias/limites/Unicode/flags e vínculo ação/tarefa/perfil/aba/janela/revisão/geração/hash antes de publicar ação/metadados; legado sem receipt permanece. Fixture comum de serialização core/TS e testes de SDK com janela explicitamente simulada; ver review/selo. Sem produção de receipt pelo planejador ou integração ao efeito/recuperação; registro de janela para demais modos ainda pendente. Nenhuma promoção:33/55,21/29/13,129/63,not-attested;Qwen0.5B preservado,sem clipboard.",
+-    "typed-generation-sampling:5.1/9.4 parciais.27chamadas Qwen0.5B reais em9processos,3variantes com mesmos3casos e critérios: referências0/9,3/9,3/9;nenhum processo qualificado. Schema agora vincula sujeito/predicado/propriedade e reutiliza gramática da ação sem coordenadas DOM sem testemunho;parser/executor não perdem grounding visual. Checkbox corresponde;aviso/navegação continuam falhando por rótulos usados como URL,preflight recusa;zero ações/passos. Variantes/fontes/binários/resultados preservados,pins verificados,descendentes observados ausentes ao término. Selo/review distinguem amostra conhecida deholdout/chat/aceite;capacidade continua sem anúncio.33/55,21/29/13,129/63,not-attested;modelo original mantido,sem clipboard."
++    "typed-generation-sampling:5.1/9.4 parciais.27chamadas Qwen0.5B reais em9processos,3variantes com mesmos3casos e critérios: referências0/9,3/9,3/9;nenhum processo qualificado. Schema agora vincula sujeito/predicado/propriedade e reutiliza gramática da ação sem coordenadas DOM sem testemunho;parser/executor não perdem grounding visual. Checkbox corresponde;aviso/navegação continuam falhando por rótulos usados como URL,preflight recusa;zero ações/passos. Variantes/fontes/binários/resultados preservados,pins verificados,descendentes observados ausentes ao término. Selo/review distinguem amostra conhecida deholdout/chat/aceite;capacidade continua sem anúncio.33/55,21/29/13,129/63,not-attested;modelo original mantido,sem clipboard.",
++    "typed-decision-alternatives:5.1 parcial. Envelope completo distingue efeito preparado/conclusão proposta/ajuda proposta; expectation obrigatória, null somente parafinish/help. Reutiliza forma existente de conclusão/ajuda sem conceder elegibilidade,transição,autorização,fila ouID. Schema composto preserva efeitos,hoista refs e acrescenta alternativas fechadas;fixture3válidas/7inválidas e9novos testes de estado/ator. Loop ativo ainda não seleciona fronteira;avaliações independentes,orçamento,SDK/runtime/consumo/recuperação permanecem. Reprovação Qwen anterior3/9 preservada;sem nova prova de qualidade/capacidade anunciada.33/55,21/29/13,129/63,not-attested;ver review/selo."
+   ]
+ }

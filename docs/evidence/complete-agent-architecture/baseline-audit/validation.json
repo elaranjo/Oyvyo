@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T12:57:28.278189+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "task": "1.1",
+  "taskStatus": "complete-inventory-and-traceability-only",
+  "sourceSha256": {
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "262d30e993f460560fdb21b3d8107706ae5775d9668b99ec1caee5ffcc7640cf",
+    "openspec/changes/complete-agent-architecture/baseline-inventory.json": "23cdc36f2337c07cfba0e2b971eb4c1cc0c2b3ef84408e961ea187406fe75087",
+    "openspec/changes/complete-agent-architecture/traceability.md": "cb94fd778dab21fe67e7aaa1490c6ea68c09ab191def3fd44da04b721f8a8e40",
+    "openspec/changes/complete-agent-architecture/tasks.md": "f55f824717d277562ab61b06d56d7b089159ba061302c08b7df7e5103b16c6de",
+    "src/scripts/verify_agent_baseline_audit.cjs": "3809e08aa1e4ebc27e2328e2909a59bbb5ffff1ffd4253000bf1b40d84c48ff1",
+    "src/tests/agent_baseline_audit.test.ts": "8b1dda47938dc262d31abf475a703c28a759f97924fcd503e3fb6ab48c05ce32"
+  },
+  "audit": {
+    "originalCriteria": 63,
+    "classifications": {
+      "implemented": 4,
+      "partial": 46,
+      "unproved": 13
+    },
+    "activeStages": 14,
+    "sourceFiles": 46,
+    "retiredSourceFiles": 33,
+    "acceptance": "not-attested"
+  },
+  "checks": {
+    "vitest": {
+      "files": 147,
+      "passed": 1102
+    },
+    "rust": {
+      "passed": 156,
+      "ignored": 1
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "auditVerifier": "passed",
+    "matrixVerifier": "passed:124 scenarios/63 sources, not acceptance",
+    "historicalCalibrationVerifier": "passed:48 cases/96 inputs/288 requests; not qualified, not new inference",
+    "openSpecStrict": "passed",
+    "buildAndNativeSmoke": "not-rerun; no runtime producer changed since ax-backend-identity report"
+  },
+  "localLogs": {
+    "vitest": {
+      "path": "/tmp/agent-baseline-audit-full-tests.log",
+      "sha256": "5886b5bfde1d9cc29b695ce0f63e4ae18995f69da59ac38ec6bdbc290ca34b29"
+    },
+    "rust": {
+      "path": "/tmp/agent-baseline-audit-rust.log",
+      "sha256": "35cef54e5bc7c8a7442cc9f0e96f329d71c37d5557dcc07ab3bbe9f6172a7478"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-baseline-audit-typecheck.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-baseline-audit-lint.log",
+      "sha256": "1809c1edf2b870760a6db2f9e68084b2f4670d11d7fc28286bce9d06a7ffb948"
+    },
+    "baselineAudit": {
+      "path": "/tmp/agent-baseline-audit-check.log",
+      "sha256": "12c8abf50c1bd8e423f1dc673dfd68846cf8919e2990e99fc55baaea4a293d86"
+    },
+    "planningMatrix": {
+      "path": "/tmp/agent-baseline-audit-matrix.log",
+      "sha256": "3102f4212eea7841a44c6db8911e41e906dcc7e540a7e54fe025123a6b634eee"
+    },
+    "historicalCalibration": {
+      "path": "/tmp/agent-baseline-audit-calibration.log",
+      "sha256": "70608f2094fe26455da4b3490113aa0ae36a31bcdff05f9c5da43182bacb7716"
+    }
+  },
+  "fullCandidateAttested": false,
+  "limitations": [
+    "Manual classification of the original criterion; verifier checks freshness and links, not semantic behavior",
+    "Original source checkboxes remain historical and are not closed by transfer",
+    "Historical consolidation and Laya evidence remain tied to their recorded artifacts",
+    "Native/provider/recovery/security/observability gates remain in their outstanding consolidated tasks"
+  ]
+}

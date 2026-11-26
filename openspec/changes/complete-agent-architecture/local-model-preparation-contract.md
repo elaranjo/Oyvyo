@@ -1,0 +1,17 @@
+# Cancelamento da preparação visual — 4.7 parcial
+
+A preparação ShowUI recebe o sinal de cada chamada. Antes de cada consulta e depois de cada espera, cancelamento impede a continuação. Durante consultas somente de leitura, o host pode abandonar a espera sem aguardar a resposta nativa; o resultado tardio não altera o catálogo, não inicia outro poll, não carrega o modelo e não transporta imagem. Os handlers de resolução/rejeição continuam instalados para consumir a resposta descartada, sem manter o frame na continuação de inferência. As esperas por prontidão do sidecar e verificação dos arquivos removem seus timers e listeners no cancelamento. AbortError/TimeoutError usam metadados fechados, sem refletir a causa fornecida pelo chamador.
+
+Fechar o painel sem tarefa ativa ou liberar a tarefa com painel fechado cancela preparações/inferências visuais locais antes de solicitar unload. Uma tarefa ainda fixada conserva sua preparação ao fechar o painel. Aquecimento tem controle próprio; chamadas repetidas de abertura não duplicam a preparação vigente. A aposentadoria de um aquecimento não pode limpar o controle de outro iniciado ao reabrir. Unload completo também cancela esse trabalho.
+
+Há uma fronteira deliberadamente explícita: `model_load` já despachado não é abandonado por uma corrida de promises. O host aguarda sua resposta e recusa a imagem se houve cancelamento. No encerramento o unload é enfileirado depois da carga enviada; um metadado aposentado não pode enviar outra carga depois dele. Isso não torna hashing, model_load, inicialização do worker ou liberação GPU preemptíveis. Cancelamento apenas pelo chamador não equivale a unload de um modelo compartilhado.
+
+## Verificação
+
+Testes de regressão cobrem consulta retida com resposta tardia, retirada dos controles host antes da resposta, timers de startup/verificação, fechamento/reabertura e finalizador antigo, tarefa fixada, último unpin e cancelamento depois do despacho de carga. A resposta rejeitada nunca chega a `analyzeWithVision`.
+
+`verify_local_model_preparation.cjs` usa EmbeddedModels/SDK/sidecar reais e artefatos instalados. Barreiras de resposta são instrumentação explícita do harness, aplicadas depois da consulta nativa de instalação ou do ACK real de carga. Elas tornam a ordem reprodutível; não simulam inferência bem-sucedida. Critérios e hashes são congelados antes da execução. O relatório distingue cancelamento antes da resposta de metadados, reabertura com exatamente uma carga nova e espera do ACK da carga já enviada, sempre sem transporte da imagem. A tarefa não relacionada deve permanecer Planning. Essa prova não é UI/main/browser, memória RSS/VRAM, pacote instalado ou qualidade semântica.
+
+O probe anterior de cancelamento de inferência é preservado sob seus próprios hashes. A repetição no candidato deste incremento recebe diretório próprio; não reatribuir relatórios históricos ao checkout novo. O teste semântico anterior continua reprovado e não é reclassificado por essas mudanças de lifecycle.
+
+Permanecem abertos: preparação/carga nativa cancelável, limite da fila nativa e de todas as entradas visuais, leases simultâneas de perfis/tarefas, término forçado/processos descendentes, descarte de buffers em todas as fases de captura, desempenho e sessão prolongada, UI/retomada/qualidade com modelos reais e distribuição dos três alvos. Nenhuma tarefa integral promovida:18/55,37 abertas;124 cenários/63 origens,10/40/13; aceite not-attested. Originais de planejamento e flags do main preservados.

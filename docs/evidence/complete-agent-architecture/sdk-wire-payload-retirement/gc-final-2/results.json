@@ -1,0 +1,51 @@
+{
+  "passed": true,
+  "actualV8Gc": true,
+  "transportAndStatusAndReplyAreFixtures": true,
+  "actualRustOrModelOrBrowser": false,
+  "rssOrPrimitiveStringCollectionMeasured": false,
+  "acceptance": "not-attested",
+  "frozenSha256": {
+    "dist/core/rust_sidecar_client.js": "642190a93d45b28a0d6d685e9c37c475c0a087fb49c83a376c521e1af32e4396",
+    "src/scripts/verify_sdk_wire_payload_retirement.cjs": "0aa13c0da73ee5f96ba74221b23a7d356217452e5b263e7c4f68216c13c19d4d"
+  },
+  "cases": [
+    {
+      "type": "vision_analyze",
+      "backpressure": false,
+      "retainedWithOwner": true,
+      "retiredWhilePending": true,
+      "stillPending": true,
+      "passed": true,
+      "terminalCleanupConfirmed": true
+    },
+    {
+      "type": "vision_analyze",
+      "backpressure": true,
+      "retainedWithOwner": true,
+      "retiredWhilePending": true,
+      "stillPending": true,
+      "passed": true,
+      "terminalCleanupConfirmed": true
+    },
+    {
+      "type": "model_chat",
+      "backpressure": false,
+      "retainedWithOwner": true,
+      "retiredWhilePending": true,
+      "stillPending": true,
+      "passed": true,
+      "terminalCleanupConfirmed": true
+    },
+    {
+      "type": "model_chat",
+      "backpressure": true,
+      "retainedWithOwner": true,
+      "retiredWhilePending": true,
+      "stillPending": true,
+      "passed": true,
+      "terminalCleanupConfirmed": true
+    }
+  ],
+  "frozenInputsUnchanged": true
+}

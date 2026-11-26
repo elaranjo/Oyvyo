@@ -1,0 +1,243 @@
+--- before/src/tools/native_file_delivery.ts
++++ src/tools/native_file_delivery.ts
+@@ -13,7 +13,7 @@
+ /** The native picker owns destination authorization. Only the selected path is
+  * replaced; staging is private/exclusive and receipts contain no path or bytes.
+  * A post-commit failure never deletes or pretends to roll back the destination. */
+-export async function writeVerifiedNativeFile(destination: string, data: Buffer, isCurrent: () => boolean | Promise<boolean>): Promise<NativeFileDelivery> {
++export async function writeVerifiedNativeFile(destination: string, data: Buffer, isCurrent: () => boolean | Promise<boolean>, assertBeforeCommit?: () => void): Promise<NativeFileDelivery> {
+   if (typeof destination !== 'string' || !path.isAbsolute(destination) || !Buffer.isBuffer(data) || !data.length) throw new NativeFileDeliveryError(false);
+   const expected = createHash('sha256').update(data).digest('hex'), bytes = data.length;
+   const current = async () => { try { return await isCurrent() === true; } catch { return false; } };
+@@ -46,6 +46,9 @@
+     await handle.writeFile(data); await handle.sync(); const staged = await verify(handle);
+     await handle.close(); handle = undefined;
+     await requireCurrent();
++    // Dispatch is synchronous in JS; retire the owning lease/source after
++    // the final awaited check and before submitting the filesystem request.
++    try { assertBeforeCommit?.(); } catch { throw retired; }
+     await fs.rename(temporary, destination); committed = true;
+     await requireCurrent();
+     handle = await fs.open(destination, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+--- before/src/tools/native_page_delivery.ts
++++ src/tools/native_page_delivery.ts
+@@ -56,18 +56,19 @@
+ /** Capture privately, publish unique related assets, then replace only the
+  * selected HTML/archive file. Published resources are never removed on error. */
+ export async function saveVerifiedNativePage(destination:string,format:NativePageFormat,
+-  capture:(file:string,format:NativePageFormat)=>Promise<void>,isCurrent:()=>boolean|Promise<boolean>):Promise<NativePageDelivery>{
++  capture:(file:string,format:NativePageFormat)=>Promise<void>,isCurrent:()=>boolean|Promise<boolean>,assertBeforeEffect?:()=>void):Promise<NativePageDelivery>{
+   if(typeof destination!=='string'||!path.isAbsolute(destination)||!['HTMLOnly','HTMLComplete','MHTML'].includes(format)||typeof capture!=='function')throw new NativePageDeliveryError(false,false);
+   let staging:string|undefined,publishedResources:string|undefined,committed=false,assetsPublished=false,failed=false,result:NativePageDelivery|undefined;
+   const retired=Symbol('native-page-retired');
+   const current=async()=>{try{return await isCurrent()===true;}catch{return false;}};
+   const requireCurrent=async()=>{if(!await current())throw retired;};
++  const assertCurrent=()=>{try{assertBeforeEffect?.();}catch{throw retired;}};
+   const {readFile,readAssets}=pageReaders(requireCurrent);
+   try{
+     await requireCurrent();const parent=path.dirname(destination),stem=`oyvyo-page-${randomUUID()}`,fileName=`${stem}.${format==='MHTML'?'mhtml':'html'}`,assetsName=`${stem}_files`;
+     staging=await fs.mkdtemp(path.join(parent,'.oyvyo-page-'));await requireCurrent();
+     const source=path.join(staging,fileName),sourceAssets=path.join(staging,assetsName),publishedAssets=path.join(parent,assetsName);
+-    await capture(source,format);await requireCurrent();
++    assertCurrent();await capture(source,format);await requireCurrent();
+     const entries=await fs.readdir(staging);if(entries.some(name=>name!==fileName&&(format!=='HTMLComplete'||name!==assetsName)))throw new Error('Unexpected export output');
+     const root=await readFile(source,'document'),header=root.prefix.toString('utf8');
+     const archive=/^MIME-Version:\s*1\.0\s*$/im.test(header)&&/^Content-Type:\s*multipart\/related[;\s]/im.test(header);
+@@ -84,10 +85,10 @@
+     await requireCurrent();if(body.length!==root.bytes||createHash('sha256').update(body).digest('hex')!==root.sha256)throw new Error('Captured document changed');
+     if(entries.includes(assetsName)&&resources.length>0){
+       await requireCurrent();const exists=await fs.lstat(publishedAssets).then(()=>true,error=>{if(error.code==='ENOENT')return false;throw error;});if(exists)throw new Error('Resource destination occupied');
+-      await fs.chmod(sourceAssets,0o700);await requireCurrent();await fs.rename(sourceAssets,publishedAssets);assetsPublished=true;publishedResources=publishedAssets;
++      await fs.chmod(sourceAssets,0o700);await requireCurrent();assertCurrent();await fs.rename(sourceAssets,publishedAssets);assetsPublished=true;publishedResources=publishedAssets;
+       if(digest(manifest(await readAssets(publishedAssets)))!==expectedAssets)throw new Error('Published resources changed');
+     }
+-    const delivered=await writeVerifiedNativeFile(destination,body,current);
++    const delivered=await writeVerifiedNativeFile(destination,body,current,assertCurrent);
+     if(delivered.status!=='delivered'){committed=delivered.committed;throw retired;}
+     committed=true;
+     if(assetsPublished&&digest(manifest(await readAssets(publishedAssets)))!==expectedAssets)throw new Error('Resources changed after delivery');
+--- before/src/tools/page_tools_dispatcher.ts
++++ src/tools/page_tools_dispatcher.ts
+@@ -804,6 +804,7 @@
+         try {
+           const sourceCurrent = fileTaskCurrent ? this.captureNativeExportSource(requestContents, tab, webContents, ownerWindow, profileId, requestPartition) : this.captureManualExportSource(requestContents, tab, webContents, ownerWindow, profileId, requestPartition);
+           const exportCurrent=async()=>{try{return (!nativeExport||await nativeExport.current()) && sourceCurrent() && (!fileTaskCurrent || await fileTaskCurrent()) && sourceCurrent();}catch{return false;}};
++          const assertExportCurrent=()=>{nativeExport?.assertCurrent();if(exportSignal?.aborted||!sourceCurrent())throw new Error('PDF export source retired before native dispatch');};
+           if (!await exportCurrent()) return { status: 'error', error: 'O documento de origem não está disponível para exportação.', tabId: tab.id };
+ 
+           const { canceled, filePath } = await dialog.showSaveDialog(ownerWindow, {
+@@ -820,7 +821,7 @@
+             return { status: 'error', error: 'O documento ou contexto de origem mudou antes da captura.', tabId: tab.id };
+           }
+ 
+-          nativeExport?.beginNative();
++          assertExportCurrent();nativeExport?.beginNative();
+           const pdfBuffer = await webContents.printToPDF({
+             landscape: !!options.landscape,
+             displayHeaderFooter: !!options.displayHeaderFooter,
+@@ -835,7 +836,7 @@
+             return { status: 'error', error: 'A captura não produziu um PDF válido.', tabId: tab.id };
+           }
+           const delivery = await writeVerifiedNativeFile(filePath, pdfBuffer,
+-            exportCurrent);
++            exportCurrent,assertExportCurrent);
+           if (delivery.status !== 'delivered') return { status: 'error',
+             error: delivery.committed ? 'O PDF foi gravado, mas o contexto mudou antes da confirmação.' : 'O contexto mudou antes de salvar o PDF.',
+             data: { deliveryUncertain: delivery.committed } as any, tabId: tab.id };
+@@ -859,6 +860,7 @@
+         try {
+           const source=fileTaskCurrent?this.captureNativeExportSource(requestContents,tab,webContents,ownerWindow,profileId,requestPartition):this.captureManualExportSource(requestContents,tab,webContents,ownerWindow,profileId,requestPartition);
+           const sourceCurrent=async()=> (!nativeExport||await nativeExport.current())&&source()&&(!fileTaskCurrent||await fileTaskCurrent())&&source();
++          const assertExportCurrent=()=>{nativeExport?.assertCurrent();if(exportSignal?.aborted||!source())throw new Error('Page export source retired before native dispatch');};
+           if(!await sourceCurrent())return {status:'error',error:'O documento de origem não está disponível para exportação.',tabId:tab.id};
+           const requested=options.format;
+           const {canceled,filePath}=await dialog.showSaveDialog(ownerWindow,{
+@@ -869,8 +871,8 @@
+           if(canceled||!filePath)return {status:'cancelled',tabId:tab.id};
+           if(!await sourceCurrent())return {status:'error',error:'O documento ou contexto de origem mudou antes da captura.',tabId:tab.id};
+           const format:NativePageFormat=requested??(/\.(?:mhtml|mht)$/i.test(filePath)?'MHTML':'HTMLComplete');
+-          nativeExport?.beginNative();
+-          const delivery=await saveVerifiedNativePage(filePath,format,(source,type)=>webContents.savePage(source,type),sourceCurrent);
++          assertExportCurrent();nativeExport?.beginNative();
++          const delivery=await saveVerifiedNativePage(filePath,format,(source,type)=>webContents.savePage(source,type),sourceCurrent,assertExportCurrent);
+           if(delivery.status!=='delivered')return {status:'error',error:'O contexto mudou durante o salvamento da página.',
+             data:{deliveryUncertain:delivery.committed||delivery.assetsPublished,documentCommitted:delivery.committed,resourcesPublished:delivery.assetsPublished}as any,tabId:tab.id};
+           if(!await sourceCurrent())return {status:'error',error:'A página foi gravada, mas o contexto mudou antes da confirmação.',data:{deliveryUncertain:true,documentCommitted:true,resourcesPublished:delivery.assetFiles>0}as any,tabId:tab.id};
+--- before/src/tests/native_file_delivery.test.ts
++++ src/tests/native_file_delivery.test.ts
+@@ -1,4 +1,4 @@
+-import { expect, it } from 'vitest';
++import { expect, it, vi } from 'vitest';
+ import fs from 'node:fs/promises';
+ import { constants } from 'node:fs';
+ import { execFileSync } from 'node:child_process';
+@@ -124,3 +124,21 @@
+  })).rejects.toMatchObject({name:'NativeFileDeliveryError',committed:true,message:'Native export could not be verified'});
+  expect(replaced).toBe(true);expect((await fs.lstat(dest)).isFIFO()).toBe(true);expect(await fs.readdir(root)).toEqual(['selected.pdf']);
+ }));
++
++it.each(['cancel','generation','throw'])('refuses the final async-check/rename gap without replacing selected bytes: %s',reason=>fixture(async(root,dest)=>{
++ await fs.writeFile(dest,'ORIGINAL');let closed=false,generation=1;const controller=new AbortController();const open=fs.open.bind(fs);
++ const opening=vi.spyOn(fs,'open').mockImplementation((async(...args:any[])=>{
++  const handle=await (open as any)(...args);
++  if(args[1]==='wx+'){const close=handle.close.bind(handle);handle.close=async()=>{await close();closed=true;};}return handle;
++ })as any);
++ const rename=vi.spyOn(fs,'rename');const guard=vi.fn(()=>{if(reason==='throw'||controller.signal.aborted||generation!==1)throw new Error('PRIVATE RETIRED SOURCE');});
++ try{
++  const current=async()=>{const snapshot=!controller.signal.aborted&&generation===1;if(closed)queueMicrotask(()=>{if(reason==='cancel')controller.abort();if(reason==='generation')generation++;});return snapshot;};
++  const result=await writeVerifiedNativeFile(dest,payload,current,guard);
++  expect(result).toEqual({status:'context_changed',committed:false});expect(guard).toHaveBeenCalledOnce();expect(rename).not.toHaveBeenCalled();expect(await fs.readFile(dest,'utf8')).toBe('ORIGINAL');expect(await fs.readdir(root)).toEqual(['selected.pdf']);
++ }finally{opening.mockRestore();rename.mockRestore();}
++}));
++it('the final guard is adjacent to rename and cannot turn a dispatched write into a rollback',()=>fixture(async(_root,dest)=>{
++ const order:string[]=[];const rename=fs.rename.bind(fs);const spy=vi.spyOn(fs,'rename').mockImplementation(async(...args)=>{order.push('rename');await rename(...args);});
++ try{const result=await writeVerifiedNativeFile(dest,payload,()=>true,()=>{order.push('guard');});expect(result.status).toBe('delivered');expect(order).toEqual(['guard','rename']);expect(await fs.readFile(dest)).toEqual(payload);}finally{spy.mockRestore();}
++}));
+--- before/src/tests/native_page_delivery.test.ts
++++ src/tests/native_page_delivery.test.ts
+@@ -1,5 +1,6 @@
+-import {expect,it} from 'vitest';
++import {expect,it,vi} from 'vitest';
+ import fs from 'node:fs/promises';
++import fsSync from 'node:fs';
+ import path from 'node:path';
+ import os from 'node:os';
+ import {createHash} from 'node:crypto';
+@@ -131,3 +132,23 @@
+  expect(await fs.readFile(dest)).toEqual(bytes);
+  expect(await readVerifiedNativePage(receipt,()=>true)).toMatchObject({kind:'page_file',format:'html_only',document_bytes:bytes.length,document_sha256:hash(bytes)});
+ }));
++
++it('does not begin native page capture after scope retires in the final preparation microtask',()=>fixture(async(root,dest)=>{
++ await fs.writeFile(dest,'ORIGINAL');let live=true,captured=false;
++ const current=async()=>{const snapshot=live;if((await fs.readdir(root)).some(n=>n.startsWith('.oyvyo-page-')))queueMicrotask(()=>{live=false;});return snapshot;};
++ const result=await saveVerifiedNativePage(dest,'HTMLOnly',async(file:string)=>{captured=true;await fs.writeFile(file,html);},current,()=>{if(!live)throw Error('PRIVATE RETIRED SOURCE');});
++ expect(result).toEqual({status:'context_changed',committed:false,assetsPublished:false});expect(captured).toBe(false);expect(await fs.readFile(dest,'utf8')).toBe('ORIGINAL');expect(await fs.readdir(root)).toEqual(['selected.html']);
++}));
++it('does not publish captured resources after retirement in the final chmod/check microtask',()=>fixture(async(root,dest)=>{
++ await fs.writeFile(dest,'ORIGINAL');let ready=false,live=true;const chmod=fs.chmod.bind(fs);const spy=vi.spyOn(fs,'chmod').mockImplementation((async(...args:any[])=>{await(chmod as any)(...args);ready=true;})as any);
++ try{
++  const current=async()=>{const snapshot=live;if(ready)queueMicrotask(()=>{live=false;});return snapshot;};
++  const result=await saveVerifiedNativePage(dest,'HTMLComplete',async(file:string)=>{await fs.mkdir(assetsFor(file));await fs.writeFile(path.join(assetsFor(file),'public.txt'),'PUBLIC');await fs.writeFile(file,html);},current,()=>{if(!live)throw Error('PRIVATE RETIRED SOURCE');});
++  expect(result).toEqual({status:'context_changed',committed:false,assetsPublished:false});expect(await fs.readFile(dest,'utf8')).toBe('ORIGINAL');expect(await fs.readdir(root)).toEqual(['selected.html']);
++ }finally{spy.mockRestore();}
++}));
++it('keeps published resources but refuses the document commit when its final guard retires',()=>fixture(async(root,dest)=>{
++ await fs.writeFile(dest,'ORIGINAL');let folder='';
++ const result=await saveVerifiedNativePage(dest,'HTMLComplete',async(file:string)=>{folder=path.basename(assetsFor(file));await fs.mkdir(assetsFor(file));await fs.writeFile(path.join(assetsFor(file),'public.txt'),'PUBLIC');await fs.writeFile(file,html);},()=>true,()=>{if(folder&&fsSync.existsSync(path.join(root,folder)))throw Error('PRIVATE RETIRED SOURCE');});
++ expect(result).toEqual({status:'context_changed',committed:false,assetsPublished:true});expect(await fs.readFile(dest,'utf8')).toBe('ORIGINAL');expect(await fs.readFile(path.join(root,folder,'public.txt'),'utf8')).toBe('PUBLIC');expect((await fs.readdir(root)).sort()).toEqual([folder,'selected.html'].sort());
++}));
+--- before/src/tests/page_tools_print_and_pdf.test.ts
++++ src/tests/page_tools_print_and_pdf.test.ts
+@@ -97,7 +97,7 @@
+     const result = await pageToolsDispatcher.executeCommand('print-to-pdf', mockTab.view.webContents as any, { landscape: true });
+     expect(result.status).toBe('success');
+     expect(result.data?.filePath).toBe('/tmp/test-invoice.pdf');
+-    expect(mockFileDelivery).toHaveBeenCalledWith('/tmp/test-invoice.pdf',fakeBuffer,expect.any(Function));
++    expect(mockFileDelivery).toHaveBeenCalledWith('/tmp/test-invoice.pdf',fakeBuffer,expect.any(Function),expect.any(Function));
+     expect(result.data?.delivery).toMatchObject({status:'delivered',schemaVersion:1});
+     expect(mockPrintToPDF).toHaveBeenCalledWith(
+       expect.objectContaining({ landscape: true, printBackground: true })
+@@ -283,7 +283,8 @@
+   const isAllowed=vi.fn(async()=>true),isCurrent=vi.fn(async()=>true);
+   mockDialog.showSaveDialog.mockResolvedValue({canceled:false,filePath:'/tmp/task-selected.pdf'});
+   mockFileDelivery.mockResolvedValue({status:'delivered',schemaVersion:1,bytes:14,sha256:'d'.repeat(64)});
+-  return {dispatcher,tab,contents,scope,authority,isAllowed,isCurrent,document,request:{context,action,authority,isCurrent,signal:new AbortController().signal,document,pdfExport:{isAllowed}}};
++  const controller=new AbortController();
++  return {dispatcher,tab,contents,scope,authority,isAllowed,isCurrent,document,controller,request:{context,action,authority,isCurrent,signal:controller.signal,document,pdfExport:{isAllowed}}};
+  }
+  it('discovers PDF only with the host opt-in and executes without releasing the manual busy guard',async()=>{
+   const f=await fixture();expect(f.dispatcher.getTaskToolExecutionCapabilities(f.scope).capabilities.find(x=>x.tool==='save_pdf')?.available).toBe(false);
+@@ -308,6 +309,19 @@
+   const result=await f.dispatcher.executeTaskTool(f.request);expect(result.executionStatus).toBe(phase==='write'?'unknown':'failed');expect(JSON.stringify(result)).not.toContain('/tmp/');
+   if(phase!=='write')expect(mockFileDelivery).not.toHaveBeenCalled();
+  });
++ it.each(['generation','cancel','profile','window','view'])('supplies the final owning guard to the PDF commit boundary: %s',async kind=>{
++  const f=await fixture();let invoked=false;
++  mockFileDelivery.mockImplementation(async(_path,_data,current,guard)=>{
++   expect(await current()).toBe(true);expect(guard).toBeTypeOf('function');
++   if(kind==='generation')f.tab.documentGeneration++;
++   if(kind==='cancel')f.controller.abort();
++   if(kind==='profile')vi.mocked(windowContextRegistry.getContextForSender).mockReturnValue({id:'default',partition:'persist:default',status:'deleting'}as any);
++   if(kind==='window')vi.mocked(windowContextRegistry.getWindowLifecycle).mockReturnValue({state:'closing',revision:1,ownerProfileId:'default',partition:'persist:default'}as any);
++   if(kind==='view')f.tab.view={webContents:{isDestroyed:()=>false}};
++   expect(()=>guard()).toThrow();invoked=true;return {status:'context_changed',committed:false};
++  });
++  const result=await f.dispatcher.executeTaskTool(f.request);expect(invoked).toBe(true);expect(result.executionStatus).not.toBe('dispatched');expect(JSON.stringify(result)).not.toContain('/tmp/');
++ });
+  it.each([false,true])('invalidates a manual PDF picker on agent takeover even after return (returned=%s)',async returned=>{
+   const f=await fixture();f.dispatcher.setAgentStatus(false,'USER');mockDialog.showSaveDialog.mockImplementation(async()=>{f.dispatcher.setAgentStatus(true,'AI');if(returned)f.dispatcher.setAgentStatus(false,'USER');return {canceled:false,filePath:'/tmp/task-selected.pdf'};});
+   expect((await f.dispatcher.executeCommand('print-to-pdf',f.contents)).status).toBe('error');expect(f.contents.printToPDF).not.toHaveBeenCalled();expect(mockFileDelivery).not.toHaveBeenCalled();
+--- before/src/tests/page_tools_copy_save_share.test.ts
++++ src/tests/page_tools_copy_save_share.test.ts
+@@ -61,7 +61,7 @@
+     const f=pageSource();mockDialog.showSaveDialog.mockResolvedValue({canceled:false,filePath:'/path/to/page.html'});
+     const result=await pageToolsDispatcher.executeCommand('save-page',f.contents as any);
+     expect(result.status).toBe('success');expect(result.data?.filePath).toBe('/path/to/page.html');expect(result.data?.delivery).toMatchObject({status:'delivered',format:'HTMLComplete'});
+-    expect(mockPageDelivery).toHaveBeenCalledWith('/path/to/page.html','HTMLComplete',expect.any(Function),expect.any(Function));expect(f.contents.savePage).toHaveBeenCalledWith('/fixture/staged.html','HTMLComplete');
++    expect(mockPageDelivery).toHaveBeenCalledWith('/path/to/page.html','HTMLComplete',expect.any(Function),expect.any(Function),expect.any(Function));expect(f.contents.savePage).toHaveBeenCalledWith('/fixture/staged.html','HTMLComplete');
+   });
+ 
+   it('6.3: returns clean error/status for share when unsupported rather than crashing', async () => {
+@@ -153,6 +153,21 @@
+    if(kind==='policy')delete request.pageExport;if(kind==='document')delete request.document;if(kind==='signal')delete request.signal;if(kind==='wrong-policy'){request.pdfExport=request.pageExport;delete request.pageExport;}
+    if(kind==='denied')f.isAllowed.mockResolvedValue(false);if(kind==='context')f.isCurrent.mockResolvedValue(false);if(kind==='authority')f.authority.beginNativeToolAction.mockRejectedValue(new Error('Denied'));
+    expect((await f.dispatcher.executeTaskTool(request)).executionStatus).toBe('denied');expect(mockDialog.showSaveDialog).not.toHaveBeenCalled();expect(mockPageDelivery).not.toHaveBeenCalled();expect(f.contents.savePage).not.toHaveBeenCalled();
++  }finally{f.controller.abort();await f.dispatcher.waitForNativeExportIdle(f.contents as any);}
++ });
++ it.each(['generation','cancel','profile','window','view'])('supplies the owning guard to page capture and publication: %s',async kind=>{
++  const f=await taskSource();let invoked=false;
++  try{
++   mockPageDelivery.mockImplementation(async(_path,_format,_capture,current,guard)=>{
++    expect(await current()).toBe(true);expect(guard).toBeTypeOf('function');
++    if(kind==='generation')f.tab.documentGeneration++;
++    if(kind==='cancel')f.controller.abort();
++    if(kind==='profile')vi.mocked(windowContextRegistry.getContextForSender).mockReturnValue({id:f.tab.profileId,partition:f.tab.partition,status:'deleting'}as any);
++    if(kind==='window')vi.mocked(windowContextRegistry.getWindowLifecycle).mockReturnValue({state:'closing',revision:1,ownerProfileId:f.tab.profileId,partition:f.tab.partition}as any);
++    if(kind==='view')f.tab.view={webContents:{isDestroyed:()=>false}};
++    expect(()=>guard()).toThrow();invoked=true;return {status:'context_changed',committed:false,assetsPublished:false};
++   });
++   const result=await f.dispatcher.executeTaskTool(f.request);expect(invoked).toBe(true);expect(result.executionStatus).not.toBe('dispatched');expect(f.contents.savePage).not.toHaveBeenCalled();expect(JSON.stringify(result)).not.toContain('/selected/');
+   }finally{f.controller.abort();await f.dispatcher.waitForNativeExportIdle(f.contents as any);}
+  });
+  it('does not register a different actual format as the requested file delivery',async()=>{

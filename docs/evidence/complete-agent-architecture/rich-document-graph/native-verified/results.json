@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T09:46:53.175Z",
+  "scriptSha256": "f154e87b7709c4cb482f37e65e53c8c212d07efb1933496b04b1af2802af7b3d",
+  "acceptance": "not-attested",
+  "nativeElectronCdp": true,
+  "realModelOrProvider": false,
+  "fullMainChatUi": false,
+  "compiledRuntime": false,
+  "typeScriptSourceViaTsNode": true,
+  "sourceSha256": {
+    "src/ai/page_understanding_service.ts": "782907c24f1a5e42dae997402179d2c709cf6110f7bfac283cfde21ffa83b983",
+    "src/core/browser_manager.ts": "747202b2463d60154ce85003140501d32b5c21228c3f83a822ff50b9e0e82827",
+    "src/core/browser_task_runtime.ts": "cc09099fd58a0dd8425f1c89f7913b871e3c8a3e17cd912cecfe7e58c8c38ee3",
+    "src/security/agent_context_privacy.ts": "11bf71111ddb740c61377c9538c4468cba762323e70adc533a54aa3efe7967ab",
+    "src/core/agent_page_structure.ts": "889b49762c0a453412f6241c49a12e302838fdb3e059b01aca77ee8450c2f39f"
+  },
+  "compiledSha256": {},
+  "cases": [
+    {
+      "scenario": "root-shadow-frame",
+      "deepContent": true,
+      "offscreenContentWithoutScroll": true,
+      "regionsLinked": true,
+      "globalFrameCoordinates": true,
+      "deepFocusUnique": true,
+      "weakControlEvidenceOnly": true,
+      "noSharedCache": true
+    },
+    {
+      "scenario": "spa-and-focus",
+      "newContent": true,
+      "unchangedUrl": true,
+      "oldChildFocusNotReused": true
+    },
+    {
+      "scenario": "nested-protected-echo",
+      "rawTransientOnly": true,
+      "sanitizedBeforeStructure": true,
+      "imageBlocked": true,
+      "boundedReadOnlyEvidence": true
+    },
+    {
+      "scenario": "runBrowserTask-to-native-observe",
+      "actualRuntimeSdkRust": true,
+      "structuredObservationAccepted": true,
+      "consistentAcquisition": true,
+      "scopeCorrelated": true,
+      "nestedSecretAbsent": true,
+      "noReasoningOrScreenshots": true,
+      "cancelledBeforePlanning": true
+    },
+    {
+      "scenario": "wrong-profile-tab",
+      "rejected": true,
+      "noCache": true
+    },
+    {
+      "scenario": "physical-profile-tab-retarget",
+      "distinctNativePartitions": true,
+      "oldScopeRejected": true,
+      "newScopeReadsOnlyItsDocument": true,
+      "originalScopeRestored": true
+    },
+    {
+      "scenario": "ax-unavailable",
+      "domPreserved": true,
+      "axNotInvented": true
+    },
+    {
+      "scenario": "scope-change-during-ax",
+      "sameIdRestorationStillRejected": true,
+      "noCache": true
+    },
+    {
+      "scenario": "global-budgets",
+      "textAndEntriesBounded": true,
+      "partialDeclared": true
+    },
+    {
+      "scenario": "root-depth-budget",
+      "childOmittedExplicitly": true
+    },
+    {
+      "scenario": "root-count-budget",
+      "partialDeclared": true,
+      "rootsBounded": true
+    },
+    {
+      "scenario": "inaccessible-frame",
+      "partialDeclared": true,
+      "noInventedContent": true
+    },
+    {
+      "scenario": "transformed-frame",
+      "partialDeclared": true,
+      "noInventedGeometry": true
+    },
+    {
+      "scenario": "ancestor-transformed-frame",
+      "partialDeclared": true,
+      "noInventedGeometry": true
+    },
+    {
+      "scenario": "node-scan-budget",
+      "partialDeclared": true,
+      "noSilentAbsence": true
+    }
+  ],
+  "stage": "node-budget",
+  "sidecarSha256": "c9989b51cdcb105946e50410a0332d8a9b67982b129d169dfa04bd0e7948c178",
+  "passed": true
+}

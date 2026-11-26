@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Unseen autocomplete selection with decoy and ground truth frozen before test",
+  "configuration": {
+    "provider": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "deepseek-v4.1-flash:cloud",
+    "screenshots": false
+  },
+  "cases": [
+    {
+      "id": "atlas-autocomplete",
+      "label": "MAPA-82",
+      "instruction": "Na biblioteca MAPA-82, obtenha e informe o código do Atlas lunar usando a busca.",
+      "initialDelivered": false,
+      "expectedSuccess": true,
+      "expectedAnswerText": "LM742",
+      "maximumEvents": 5
+    }
+  ]
+}

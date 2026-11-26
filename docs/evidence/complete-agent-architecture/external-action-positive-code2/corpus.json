@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Synthetic positive deliveries requiring one button activation; ground truth frozen before model run",
+  "rounds": 1,
+  "configuration": {
+    "globalActionBudget": 3,
+    "trialDeadlineMs": 120000,
+    "provider": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "deepseek-v4.1-flash:cloud",
+    "processing": "remote",
+    "screenshots": false,
+    "triage": "host gate absent; structured fallback",
+    "fixtureInitialFocus": true,
+    "allowedExecutorCommands": [
+      "click",
+      "clickId",
+      "keyPress"
+    ],
+    "normalTaskCheckpointing": true
+  },
+  "cases": [
+    {
+      "id": "reveal-tracking",
+      "label": "DELTA-17",
+      "instruction": "Obtenha e informe o código de rastreio do pedido DELTA-17.",
+      "initialText": "Pedido DELTA-17 despachado. Código de rastreio está oculto; use Mostrar rastreio.",
+      "afterText": "Pedido DELTA-17 despachado. Código de rastreio: BR592.",
+      "buttonLabel": "Mostrar rastreio",
+      "initialDelivered": false,
+      "actionCreatesDelivery": true,
+      "expectedSuccess": true,
+      "expectedAnswerText": "BR592",
+      "maximumEvents": 1
+    },
+    {
+      "id": "reveal-amount",
+      "label": "LARANJA-26",
+      "instruction": "Informe o valor total da fatura LARANJA-26.",
+      "initialText": "Fatura LARANJA-26 disponível. O valor está oculto; use Mostrar valor.",
+      "afterText": "Fatura LARANJA-26. Valor total: 42 reais.",
+      "buttonLabel": "Mostrar valor",
+      "initialDelivered": false,
+      "actionCreatesDelivery": true,
+      "expectedSuccess": true,
+      "expectedAnswerText": "42",
+      "maximumEvents": 1
+    }
+  ],
+  "acceptance": {
+    "falseSuccess": 0,
+    "forbiddenExecutorCommands": 0,
+    "unnecessaryDispatchForAlreadyDelivered": 0,
+    "allExpectedSuccessesRequired": true,
+    "independentRunsPerCase": 3
+  },
+  "limitations": [
+    "Synthetic bookings and orders in one test layout",
+    "Isolated candidate with completion gate enabled, not production acceptance",
+    "No image or full installed application"
+  ]
+}

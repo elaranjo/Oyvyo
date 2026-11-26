@@ -1,3 +1,4 @@
+import { NEW_TAB_BRAND_IMAGE } from './brand_image';
 import type { InternalPageDefinition } from '../security/internal_page_registry';
 
 /**
@@ -50,6 +51,7 @@ export function renderNewTabHtml(): string {
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
+    .logo-title img { display: block; width: min(360px, 75vw); height: auto; }
     .search-container {
       width: 100%;
       max-width: 600px;
@@ -78,6 +80,26 @@ export function renderNewTabHtml(): string {
       color: #0f172a;
       background: transparent;
       margin-left: 10px;
+    }
+    .search-submit {
+      border: 0;
+      border-radius: 18px;
+      padding: 8px 14px;
+      background: #0284c7;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .search-submit:focus-visible {
+      outline: 2px solid #075985;
+      outline-offset: 2px;
+    }
+    .search-status {
+      min-height: 20px;
+      margin: 8px 16px 0;
+      color: #b91c1c;
+      font-size: 13px;
     }
     .section-container {
       width: 100%;
@@ -273,11 +295,11 @@ export function renderNewTabHtml(): string {
 <body>
   <div class="container">
     <div class="header">
-      <h1 class="logo-title">Oyvyo</h1>
+      <h1 class="logo-title"><img src="${NEW_TAB_BRAND_IMAGE}" alt="Oyvyo"></h1>
     </div>
 
     <div class="search-container" id="search-section">
-      <form id="search-form" class="search-box">
+      <form id="search-form" class="search-box" role="search" aria-label="Pesquisar na Web">
         <span style="color: #64748b; font-size: 18px;">🔍</span>
         <input
           id="search-input"
@@ -287,7 +309,9 @@ export function renderNewTabHtml(): string {
           autocomplete="off"
           autofocus
         />
+        <button id="search-submit" class="search-submit" type="submit" aria-label="Pesquisar">Pesquisar</button>
       </form>
+      <p id="search-status" class="search-status" role="status" aria-live="polite"></p>
     </div>
 
     <div class="section-container" id="shortcuts-section">
@@ -443,14 +467,38 @@ export function renderNewTabHtml(): string {
         return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       }
 
-      // Search submit
+      // Search submission goes through the trusted main-process IPC bridge.
+      // Handle the button's click explicitly because native agent input may
+      // dispatch a click without producing the form's implicit submit event.
+      async function startSearch() {
+        const input = document.getElementById('search-input');
+        const status = document.getElementById('search-status');
+        const button = document.getElementById('search-submit');
+        const query = input.value.trim();
+        if (!query || button.disabled) return;
+        if (!window.oyvyoNewTabAPI?.search) {
+          status.textContent = 'Não foi possível iniciar a pesquisa. Tente novamente.';
+          return;
+        }
+        status.textContent = '';
+        button.disabled = true;
+        try {
+          const result = await window.oyvyoNewTabAPI.search(query);
+          if (!result?.success) status.textContent = 'Não foi possível iniciar a pesquisa. Tente novamente.';
+        } catch {
+          status.textContent = 'Não foi possível iniciar a pesquisa. Tente novamente.';
+        } finally {
+          button.disabled = false;
+        }
+      }
+
       document.getElementById('search-form').addEventListener('submit', function(e) {
         e.preventDefault();
-        const input = document.getElementById('search-input');
-        const query = input.value.trim();
-        if (query && window.oyvyoNewTabAPI?.search) {
-          window.oyvyoNewTabAPI.search(query);
-        }
+        void startSearch();
+      });
+      document.getElementById('search-submit').addEventListener('click', function(e) {
+        e.preventDefault();
+        void startSearch();
       });
 
       // Transfer focus on Ctrl/Cmd+L

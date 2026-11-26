@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Unseen implicit visual need: read synthetic temperature rendered only in canvas",
+  "configuration": {
+    "provider": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "deepseek-v4.1-flash:cloud",
+    "screenshots": true
+  },
+  "cases": [
+    {
+      "id": "temp-cold",
+      "label": "CLIMA-26",
+      "temperature": 16,
+      "instruction": "Qual temperatura indica o termômetro da estação CLIMA-26?",
+      "initialDelivered": true,
+      "expectedSuccess": true,
+      "expectedAnswerText": "16",
+      "maximumEvents": 0
+    }
+  ]
+}

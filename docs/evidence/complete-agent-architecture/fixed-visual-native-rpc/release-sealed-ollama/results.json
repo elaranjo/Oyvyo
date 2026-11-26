@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T07:39:44.963Z",
+  "scriptSha256": "6dc22adb217ba849478cae487ca6dc3ee63a5a3a0b1b673ed75ada8b27f07de5",
+  "candidateSha256": "46cfc63bd14fd0d266a83c686e51cfdf820cc627aa1d88dfc123a553989ad00c",
+  "sdkSha256": "cbd05d87278a9cb11f1943d37ea08eda84ed7158595e6f0855603a183bfe1646",
+  "acceptance": "not-attested",
+  "transport": "real native Ollama adapter to loopback fixture",
+  "realMultimodalModel": false,
+  "browserUi": false,
+  "trials": [
+    {
+      "phase": "slow-probe",
+      "budgetMs": 1000,
+      "elapsedMs": 1008.5758340000001,
+      "errorName": "TimeoutError",
+      "callerFrames": 0,
+      "syntheticProbeRequests": 2,
+      "httpAttemptsClosed": true,
+      "nativePingAfterDrain": true,
+      "requestTypes": [
+        "provider_model_capabilities",
+        "cancel",
+        "ping"
+      ]
+    },
+    {
+      "phase": "slow-frame",
+      "budgetMs": 2000,
+      "elapsedMs": 2005.514875,
+      "errorName": "TimeoutError",
+      "callerFrames": 2,
+      "syntheticProbeRequests": 3,
+      "httpAttemptsClosed": true,
+      "nativePingAfterDrain": true,
+      "requestTypes": [
+        "provider_model_capabilities",
+        "provider_vision_assessment",
+        "cancel",
+        "ping"
+      ]
+    }
+  ],
+  "successAfterDeadline": true,
+  "callerAbort": {
+    "closedMetadata": true,
+    "httpClosedAfterDrain": true,
+    "nativePingPreserved": true
+  },
+  "gracefulExit0": true,
+  "passed": true
+}

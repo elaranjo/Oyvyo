@@ -1,0 +1,1259 @@
+{
+  "result": {
+    "success": true
+  },
+  "flow": [
+    {
+      "type": "operational_recovery_list",
+      "payload": {
+        "profile_id": "recovery-chat"
+      }
+    },
+    {
+      "type": "classify_instruction",
+      "payload": {
+        "instruction": "Informe se o comprovante público está visível nesta página.",
+        "cloud_enabled": true
+      }
+    },
+    {
+      "type": "classify_instruction",
+      "payload": {
+        "instruction": "Informe se o comprovante público está visível nesta página.",
+        "cloud_enabled": true
+      }
+    },
+    {
+      "type": "agent_start",
+      "payload": {
+        "completion_delivery": true,
+        "storage_scope": {
+          "kind": "normal",
+          "profile_id": "recovery-chat"
+        },
+        "task_id": "task-1793811762763-3ndwdz",
+        "instruction": "Informe se o comprovante público está visível nesta página.",
+        "cloud_enabled": true,
+        "profile_id": "recovery-chat",
+        "tab_id": "recovery-tab",
+        "window_id": "window-1",
+        "route_override": "direct_local_action",
+        "max_steps": 1000,
+        "permission_rules": [],
+        "verification_limits": {
+          "max_capture_bytes": 3145728,
+          "max_payload_bytes": 5242880,
+          "max_capture_width": 1920,
+          "max_capture_height": 1200,
+          "inference_timeout_ms": 30000,
+          "stabilization_window_ms": 800
+        }
+      }
+    },
+    {
+      "type": "agent_checkpoint",
+      "payload": {
+        "task_id": "task-1793811762763-3ndwdz",
+        "checkpoint": {
+          "phase": "prepare",
+          "storage": {
+            "kind": "normal",
+            "profile_id": "recovery-chat"
+          }
+        }
+      }
+    },
+    {
+      "type": "agent_checkpoint",
+      "payload": {
+        "task_id": "task-1793811762763-3ndwdz",
+        "checkpoint": {
+          "phase": "commit",
+          "storage": {
+            "kind": "normal",
+            "profile_id": "recovery-chat"
+          },
+          "source_sha256": "0032152feccd5d45dd9cebb5aa2ecfd257c4e16e790839e4a731e7d0cab808fb",
+          "expected_revision": 0,
+          "texts": [
+            {
+              "text": "Informe se o comprovante público está visível nesta página.",
+              "needs_user_input": false
+            },
+            {
+              "text": "Informe se o comprovante público está visível nesta página.",
+              "needs_user_input": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "agent_observe",
+      "payload": {
+        "task_id": "task-1793811762763-3ndwdz",
+        "profile_id": "recovery-chat",
+        "tab_id": "recovery-tab",
+        "generation": 1,
+        "url": "http://127.0.0.1:55773/public",
+        "title": "Public recovery fixture",
+        "page_text": "Public receipt is visible now — confirmação ✓\n\nInspect public panel",
+        "protected_data": true,
+        "content": {
+          "schema_version": 1,
+          "source_utf16_units": 67,
+          "observed_utf16_units": 67,
+          "selected_utf16_units": 67,
+          "selection": "prefix",
+          "document_sha256": "3e6565d8b5e209292588b5efe05c3841a49e78e2b20923fbb423e26d537b4588",
+          "query_sha256": "0b8cf2c0ce17984e40e03a02a18820a83de537a29329d72bea6e1844936f009a",
+          "limitations": [],
+          "omitted_fields": 0,
+          "structure": {
+            "schema_version": 1,
+            "capture_epoch": 0,
+            "document_sha256": "3e6565d8b5e209292588b5efe05c3841a49e78e2b20923fbb423e26d537b4588",
+            "read_only": true,
+            "status": "available",
+            "limitations": [
+              "partial_document",
+              "protected_data_redacted"
+            ],
+            "regions": [],
+            "blocks": [
+              {
+                "reference": "b-bd222a68-346c-4669-be90-0a2da5e41143-0",
+                "region_reference": null,
+                "kind": "paragraph",
+                "text": "Public receipt is visible now — confirmação ✓",
+                "rect": {
+                  "x": 8,
+                  "y": 16,
+                  "width": 584,
+                  "height": 18
+                },
+                "states": [],
+                "sources": [
+                  "html",
+                  "text"
+                ],
+                "confidence": 1
+              }
+            ],
+            "controls": [
+              {
+                "reference": "c-bd222a68-346c-4669-be90-0a2da5e41143-0",
+                "region_reference": null,
+                "kind": "button",
+                "text": "Inspect public panel",
+                "rect": {
+                  "x": 8,
+                  "y": 50,
+                  "width": 133.84375,
+                  "height": 21
+                },
+                "states": [
+                  "focused",
+                  "visible"
+                ],
+                "sources": [
+                  "attribute"
+                ],
+                "confidence": 0.9
+              },
+              {
+                "reference": "c-bd222a68-346c-4669-be90-0a2da5e41143-1",
+                "region_reference": null,
+                "kind": "input",
+                "text": "[redacted]",
+                "rect": {
+                  "x": 141.84375,
+                  "y": 50,
+                  "width": 153,
+                  "height": 21
+                },
+                "states": [
+                  "editable",
+                  "visible"
+                ],
+                "sources": [
+                  "attribute"
+                ],
+                "confidence": 0.9
+              }
+            ],
+            "accessibility": [
+              {
+                "reference": "a-bd222a68-346c-4669-be90-0a2da5e41143-0",
+                "region_reference": null,
+                "kind": "RootWebArea",
+                "text": "Public recovery fixture",
+                "rect": null,
+                "states": [
+                  "focused"
+                ],
+                "sources": [
+                  "accessibility"
+                ],
+                "confidence": 1
+              },
+              {
+                "reference": "a-bd222a68-346c-4669-be90-0a2da5e41143-1",
+                "region_reference": null,
+                "kind": "paragraph",
+                "text": "",
+                "rect": null,
+                "states": [],
+                "sources": [
+                  "accessibility"
+                ],
+                "confidence": 1
+              },
+              {
+                "reference": "a-bd222a68-346c-4669-be90-0a2da5e41143-2",
+                "region_reference": null,
+                "kind": "button",
+                "text": "Inspect public panel",
+                "rect": null,
+                "states": [
+                  "focused"
+                ],
+                "sources": [
+                  "accessibility"
+                ],
+                "confidence": 1
+              },
+              {
+                "reference": "a-bd222a68-346c-4669-be90-0a2da5e41143-3",
+                "region_reference": null,
+                "kind": "textbox",
+                "text": "",
+                "rect": null,
+                "states": [],
+                "sources": [
+                  "accessibility"
+                ],
+                "confidence": 1
+              },
+              {
+                "reference": "a-bd222a68-346c-4669-be90-0a2da5e41143-4",
+                "region_reference": null,
+                "kind": "StaticText",
+                "text": "Public receipt is visible now — confirmação ✓",
+                "rect": null,
+                "states": [],
+                "sources": [
+                  "accessibility"
+                ],
+                "confidence": 1
+              },
+              {
+                "reference": "a-bd222a68-346c-4669-be90-0a2da5e41143-5",
+                "region_reference": null,
+                "kind": "StaticText",
+                "text": "Inspect public panel",
+                "rect": null,
+                "states": [],
+                "sources": [
+                  "accessibility"
+                ],
+                "confidence": 1
+              },
+              {
+                "reference": "a-bd222a68-346c-4669-be90-0a2da5e41143-6",
+                "region_reference": null,
+                "kind": "generic",
+                "text": "",
+                "rect": null,
+                "states": [],
+                "sources": [
+                  "accessibility"
+                ],
+                "confidence": 1
+              },
+              {
+                "reference": "a-bd222a68-346c-4669-be90-0a2da5e41143-7",
+                "region_reference": null,
+                "kind": "StaticText",
+                "text": "•••••••••••••••••••••••••••••••••••••",
+                "rect": null,
+                "states": [],
+                "sources": [
+                  "accessibility"
+                ],
+                "confidence": 1
+              }
+            ]
+          },
+          "window": {
+            "schema_version": 1,
+            "document_id": "6a869da5c14e8ea3af6fbede14043bf0",
+            "document_graph_sha256": "45c16253015ca5ae69e54fea6f3d3293d0eceee43bcb344bc63aef17435371b0",
+            "capture_epoch": 0,
+            "status": "consistent",
+            "reason": null,
+            "attempts": 1,
+            "target_count": 2
+          }
+        },
+        "fields": [
+          {
+            "active": false,
+            "ariaAutocomplete": "",
+            "ariaExpanded": "",
+            "autocomplete": "",
+            "checked": false,
+            "disabled": false,
+            "id": "",
+            "listId": "",
+            "name": "password",
+            "placeholder": "",
+            "readOnly": false,
+            "role": "",
+            "selected": false,
+            "type": "password",
+            "value": "[redacted]",
+            "visible": true,
+            "valueRedacted": true,
+            "contextRedacted": true,
+            "projection": {
+              "namePartial": false,
+              "valuePartial": false,
+              "valueRedacted": true
+            }
+          }
+        ],
+        "nodes": [
+          {
+            "target_id": 1,
+            "node_id": "agent-element-v1:6a869da5c14e8ea3af6fbede14043bf0:0f6e921c42329b719a53786d501b1de9",
+            "role": "button",
+            "name": "Inspect public panel",
+            "description": "editable=false",
+            "value": null,
+            "is_actionable": true,
+            "interaction_context": {
+              "active": true,
+              "control_type": "submit",
+              "destination": null,
+              "document_origin": "http://127.0.0.1:55773",
+              "form_action": null,
+              "form_fields": [],
+              "form_method": null,
+              "form_name": null,
+              "form_role": null
+            },
+            "bounding_box": {
+              "x": 8,
+              "y": 50,
+              "width": 133.84375,
+              "height": 21,
+              "center_x": 74.921875,
+              "center_y": 60.5
+            }
+          },
+          {
+            "target_id": 2,
+            "node_id": "agent-element-v1:6a869da5c14e8ea3af6fbede14043bf0:846da820d405d87aaf17410506fb8827",
+            "role": "input",
+            "name": "[redacted]",
+            "description": "editable=true; password; secret_value_redacted=true",
+            "value": "[redacted]",
+            "is_actionable": true,
+            "interaction_context": {
+              "active": false,
+              "control_type": "password",
+              "destination": null,
+              "document_origin": "http://127.0.0.1:55773",
+              "form_action": null,
+              "form_fields": [],
+              "form_method": null,
+              "form_name": null,
+              "form_role": null
+            },
+            "bounding_box": {
+              "x": 141.84375,
+              "y": 50,
+              "width": 153,
+              "height": 21,
+              "center_x": 218.34375,
+              "center_y": 60.5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "agent_checkpoint",
+      "payload": {
+        "task_id": "task-1793811762763-3ndwdz",
+        "checkpoint": {
+          "phase": "prepare",
+          "storage": {
+            "kind": "normal",
+            "profile_id": "recovery-chat"
+          }
+        }
+      }
+    },
+    {
+      "type": "agent_checkpoint",
+      "payload": {
+        "task_id": "task-1793811762763-3ndwdz",
+        "checkpoint": {
+          "phase": "commit",
+          "storage": {
+            "kind": "normal",
+            "profile_id": "recovery-chat"
+          },
+          "source_sha256": "088caa2d01411e0048640e34549705bab1e2a697813598326361afc37ff19920",
+          "expected_revision": 1,
+          "texts": [
+            {
+              "text": "Informe se o comprovante público está visível nesta página.",
+              "needs_user_input": false
+            },
+            {
+              "text": "Informe se o comprovante público está visível nesta página.",
+              "needs_user_input": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "agent_completion_assessment",
+      "payload": {
+        "task_id": "task-1793811762763-3ndwdz",
+        "assessment": {
+          "task_id": "task-1793811762763-3ndwdz",
+          "objective_revision": 1,
+          "action_id": null,
+          "generation": 1,
+          "observation_fingerprint": "f5efb84a592a14e4d0d696ce66943f26350e92a4e3ab868a943bd20961e81c16",
+          "completed": false,
+          "assessor": "local_reasoning",
+          "evidence": [
+            {
+              "generation": 1,
+              "source": "page_observation",
+              "fingerprint": "f5efb84a592a14e4d0d696ce66943f26350e92a4e3ab868a943bd20961e81c16"
+            }
+          ],
+          "quote": "Public receipt is visible now — confirmação ✓",
+          "explanation": "Independent public evidence",
+          "reconciliation_version": 1,
+          "next_requirement": {
+            "kind": "observation",
+            "missing_delivery": "Missing [redacted]",
+            "next_step": "Observe [redacted]"
+          },
+          "status": "pending"
+        }
+      }
+    },
+    {
+      "type": "agent_checkpoint",
+      "payload": {
+        "task_id": "task-1793811762763-3ndwdz",
+        "checkpoint": {
+          "phase": "prepare",
+          "storage": {
+            "kind": "normal",
+            "profile_id": "recovery-chat"
+          }
+        }
+      }
+    },
+    {
+      "type": "agent_checkpoint",
+      "payload": {
+        "task_id": "task-1793811762763-3ndwdz",
+        "checkpoint": {
+          "phase": "commit",
+          "storage": {
+            "kind": "normal",
+            "profile_id": "recovery-chat"
+          },
+          "source_sha256": "cf0f46f0600d538a90c4bd8c85d7c43a845377a2c6f544a63487f43343d47a38",
+          "expected_revision": 2,
+          "texts": [
+            {
+              "text": "Informe se o comprovante público está visível nesta página.",
+              "needs_user_input": false
+            },
+            {
+              "text": "Informe se o comprovante público está visível nesta página.",
+              "needs_user_input": false
+            },
+            {
+              "text": "Missing [redacted]",
+              "needs_user_input": true
+            },
+            {
+              "text": "Observe [redacted]",
+              "needs_user_input": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "agent_observe",
+      "payload": {
+        "task_id": "task-1793811762763-3ndwdz",
+        "profile_id": "recovery-chat",
+        "tab_id": "recovery-tab",
+        "generation": 2,
+        "url": "http://127.0.0.1:55773/public",
+        "title": "Public recovery fixture",
+        "page_text": "Public receipt is visible now — confirmação ✓\n\nInspect public panel",
+        "protected_data": true,
+        "content": {
+          "schema_version": 1,
+          "source_utf16_units": 67,
+          "observed_utf16_units": 67,
+          "selected_utf16_units": 67,
+          "selection": "requested_evidence",
+          "document_sha256": "3e6565d8b5e209292588b5efe05c3841a49e78e2b20923fbb423e26d537b4588",
+          "query_sha256": "1fe2f03847721710164bed83fb1995622a2d2966835479580cde587c0501d4fa",
+          "limitations": [],
+          "omitted_fields": 0,
+          "structure": {
+            "schema_version": 1,
+            "capture_epoch": 0,
+            "document_sha256": "3e6565d8b5e209292588b5efe05c3841a49e78e2b20923fbb423e26d537b4588",
+            "read_only": true,
+            "status": "available",
+            "limitations": [
+              "partial_document",
+              "protected_data_redacted"
+            ],
+            "regions": [],
+            "blocks": [
+              {
+                "reference": "b-7f42746f-c35a-4f6a-a912-e72a54a1ba0e-0",
+                "region_reference": null,
+                "kind": "paragraph",
+                "text": "Public receipt is visible now — confirmação ✓",
+                "rect": {
+                  "x": 8,
+                  "y": 16,
+                  "width": 584,
+                  "height": 18
+                },
+                "states": [],
+                "sources": [
+                  "html",
+                  "text"
+                ],
+                "confidence": 1
+              }
+            ],
+            "controls": [
+              {
+                "reference": "c-7f42746f-c35a-4f6a-a912-e72a54a1ba0e-1",
+                "region_reference": null,
+                "kind": "input",
+                "text": "[redacted]",
+                "rect": {
+                  "x": 141.84375,
+                  "y": 50,
+                  "width": 153,
+                  "height": 21
+                },
+                "states": [
+                  "editable",
+                  "visible"
+                ],
+                "sources": [
+                  "attribute"
+                ],
+                "confidence": 0.9
+              },
+              {
+                "reference": "c-7f42746f-c35a-4f6a-a912-e72a54a1ba0e-0",
+                "region_reference": null,
+                "kind": "button",
+                "text": "Inspect public panel",
+                "rect": {
+                  "x": 8,
+                  "y": 50,
+                  "width": 133.84375,
+                  "height": 21
+                },
+                "states": [
+                  "focused",
+                  "visible"
+                ],
+                "sources": [
+                  "attribute"
+                ],
+                "confidence": 0.9
+              }
+            ],
+            "accessibility": [
+              {
+                "reference": "a-7f42746f-c35a-4f6a-a912-e72a54a1ba0e-0",
+                "region_reference": null,
+                "kind": "RootWebArea",
+                "text": "Public recovery fixture",
+                "rect": null,
+                "states": [
+                  "focused"
+                ],
+                "sources": [
+                  "accessibility"
+                ],
+                "confidence": 1
+              },
+              {
+                "reference": "a-7f42746f-c35a-4f6a-a912-e72a54a1ba0e-1",
+                "region_reference": null,
+                "kind": "paragraph",
+                "text": "",
+                "rect": null,
+                "states": [],
+                "sources": [
+                  "accessibility"
+                ],
+                "confidence": 1
+              },
+              {
+                "reference": "a-7f42746f-c35a-4f6a-a912-e72a54a1ba0e-2",
+                "region_reference": null,
+                "kind": "button",
+                "text": "Inspect public panel",
+                "rect": null,
+                "states": [
+                  "focused"
+                ],
+                "sources": [
+                  "accessibility"
+                ],
+                "confidence": 1
+              },
+              {
+                "reference": "a-7f42746f-c35a-4f6a-a912-e72a54a1ba0e-3",
+                "region_reference": null,
+                "kind": "textbox",
+                "text": "",
+                "rect": null,
+                "states": [],
+                "sources": [
+                  "accessibility"
+                ],
+                "confidence": 1
+              },
+              {
+                "reference": "a-7f42746f-c35a-4f6a-a912-e72a54a1ba0e-4",
+                "region_reference": null,
+                "kind": "StaticText",
+                "text": "Public receipt is visible now — confirmação ✓",
+                "rect": null,
+                "states": [],
+                "sources": [
+                  "accessibility"
+                ],
+                "confidence": 1
+              },
+              {
+                "reference": "a-7f42746f-c35a-4f6a-a912-e72a54a1ba0e-5",
+                "region_reference": null,
+                "kind": "StaticText",
+                "text": "Inspect public panel",
+                "rect": null,
+                "states": [],
+                "sources": [
+                  "accessibility"
+                ],
+                "confidence": 1
+              },
+              {
+                "reference": "a-7f42746f-c35a-4f6a-a912-e72a54a1ba0e-6",
+                "region_reference": null,
+                "kind": "generic",
+                "text": "",
+                "rect": null,
+                "states": [],
+                "sources": [
+                  "accessibility"
+                ],
+                "confidence": 1
+              },
+              {
+                "reference": "a-7f42746f-c35a-4f6a-a912-e72a54a1ba0e-7",
+                "region_reference": null,
+                "kind": "StaticText",
+                "text": "•••••••••••••••••••••••••••••••••••••",
+                "rect": null,
+                "states": [],
+                "sources": [
+                  "accessibility"
+                ],
+                "confidence": 1
+              }
+            ]
+          },
+          "window": {
+            "schema_version": 1,
+            "document_id": "6a869da5c14e8ea3af6fbede14043bf0",
+            "document_graph_sha256": "45c16253015ca5ae69e54fea6f3d3293d0eceee43bcb344bc63aef17435371b0",
+            "capture_epoch": 0,
+            "status": "consistent",
+            "reason": null,
+            "attempts": 1,
+            "target_count": 2
+          }
+        },
+        "fields": [
+          {
+            "active": false,
+            "ariaAutocomplete": "",
+            "ariaExpanded": "",
+            "autocomplete": "",
+            "checked": false,
+            "disabled": false,
+            "id": "",
+            "listId": "",
+            "name": "password",
+            "placeholder": "",
+            "readOnly": false,
+            "role": "",
+            "selected": false,
+            "type": "password",
+            "value": "[redacted]",
+            "visible": true,
+            "valueRedacted": true,
+            "contextRedacted": true,
+            "projection": {
+              "namePartial": false,
+              "valuePartial": false,
+              "valueRedacted": true
+            }
+          }
+        ],
+        "nodes": [
+          {
+            "target_id": 1,
+            "node_id": "agent-element-v1:6a869da5c14e8ea3af6fbede14043bf0:0f6e921c42329b719a53786d501b1de9",
+            "role": "button",
+            "name": "Inspect public panel",
+            "description": "editable=false",
+            "value": null,
+            "is_actionable": true,
+            "interaction_context": {
+              "active": true,
+              "control_type": "submit",
+              "destination": null,
+              "document_origin": "http://127.0.0.1:55773",
+              "form_action": null,
+              "form_fields": [],
+              "form_method": null,
+              "form_name": null,
+              "form_role": null
+            },
+            "bounding_box": {
+              "x": 8,
+              "y": 50,
+              "width": 133.84375,
+              "height": 21,
+              "center_x": 74.921875,
+              "center_y": 60.5
+            }
+          },
+          {
+            "target_id": 2,
+            "node_id": "agent-element-v1:6a869da5c14e8ea3af6fbede14043bf0:846da820d405d87aaf17410506fb8827",
+            "role": "input",
+            "name": "[redacted]",
+            "description": "editable=true; password; secret_value_redacted=true",
+            "value": "[redacted]",
+            "is_actionable": true,
+            "interaction_context": {
+              "active": false,
+              "control_type": "password",
+              "destination": null,
+              "document_origin": "http://127.0.0.1:55773",
+              "form_action": null,
+              "form_fields": [],
+              "form_method": null,
+              "form_name": null,
+              "form_role": null
+            },
+            "bounding_box": {
+              "x": 141.84375,
+              "y": 50,
+              "width": 153,
+              "height": 21,
+              "center_x": 218.34375,
+              "center_y": 60.5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "agent_checkpoint",
+      "payload": {
+        "task_id": "task-1793811762763-3ndwdz",
+        "checkpoint": {
+          "phase": "prepare",
+          "storage": {
+            "kind": "normal",
+            "profile_id": "recovery-chat"
+          }
+        }
+      }
+    },
+    {
+      "type": "agent_checkpoint",
+      "payload": {
+        "task_id": "task-1793811762763-3ndwdz",
+        "checkpoint": {
+          "phase": "commit",
+          "storage": {
+            "kind": "normal",
+            "profile_id": "recovery-chat"
+          },
+          "source_sha256": "a36ff90cac72c7b1ced38b1ae4764a3137041c50291f910253b202b7c6d3aa8b",
+          "expected_revision": 3,
+          "texts": [
+            {
+              "text": "Informe se o comprovante público está visível nesta página.",
+              "needs_user_input": false
+            },
+            {
+              "text": "Informe se o comprovante público está visível nesta página.",
+              "needs_user_input": false
+            },
+            {
+              "text": "Missing [redacted]",
+              "needs_user_input": true
+            },
+            {
+              "text": "Observe [redacted]",
+              "needs_user_input": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "agent_completion_assessment",
+      "payload": {
+        "task_id": "task-1793811762763-3ndwdz",
+        "assessment": {
+          "task_id": "task-1793811762763-3ndwdz",
+          "objective_revision": 1,
+          "action_id": null,
+          "generation": 2,
+          "observation_fingerprint": "1b123501e9afb34d8feba0e27b5121aa7c635f15fd487ed090b708fce364c660",
+          "completed": true,
+          "assessor": "local_reasoning",
+          "evidence": [
+            {
+              "generation": 2,
+              "source": "page_observation",
+              "fingerprint": "1b123501e9afb34d8feba0e27b5121aa7c635f15fd487ed090b708fce364c660"
+            }
+          ],
+          "quote": "Public receipt is visible now — confirmação ✓",
+          "explanation": "Independent public evidence",
+          "answer": {
+            "schema_version": 1,
+            "text": "O comprovante público está visível na página atual."
+          },
+          "reconciliation_version": 1,
+          "next_requirement": null,
+          "status": "complete"
+        }
+      }
+    },
+    {
+      "type": "agent_checkpoint",
+      "payload": {
+        "task_id": "task-1793811762763-3ndwdz",
+        "checkpoint": {
+          "phase": "prepare",
+          "storage": {
+            "kind": "normal",
+            "profile_id": "recovery-chat"
+          }
+        }
+      }
+    },
+    {
+      "type": "agent_checkpoint",
+      "payload": {
+        "task_id": "task-1793811762763-3ndwdz",
+        "checkpoint": {
+          "phase": "commit",
+          "storage": {
+            "kind": "normal",
+            "profile_id": "recovery-chat"
+          },
+          "source_sha256": "befbe1698f100c7d169a6e1d0027f4f0b341b06c6afec66d83164f66758a981e",
+          "expected_revision": 4,
+          "texts": [
+            {
+              "text": "Informe se o comprovante público está visível nesta página.",
+              "needs_user_input": false
+            },
+            {
+              "text": "Informe se o comprovante público está visível nesta página.",
+              "needs_user_input": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "agent_checkpoint",
+      "payload": {
+        "task_id": "task-1793811762763-3ndwdz",
+        "recovery_delivery": {
+          "window_id": "window-1",
+          "scope": {
+            "task_id": "task-1793811762763-3ndwdz",
+            "profile_id": "recovery-chat",
+            "tab_id": "recovery-tab",
+            "objective_revision": 1,
+            "generation": 2,
+            "observation_fingerprint": "1b123501e9afb34d8feba0e27b5121aa7c635f15fd487ed090b708fce364c660"
+          },
+          "revision": 5,
+          "record_sha256": "930f471d1ebf24f816742853e22b29ddd8de550fadf313b4912f5a7b4767b48c"
+        },
+        "checkpoint": {
+          "phase": "prepare",
+          "storage": {
+            "kind": "normal",
+            "profile_id": "recovery-chat"
+          }
+        }
+      }
+    },
+    {
+      "type": "agent_checkpoint",
+      "payload": {
+        "task_id": "task-1793811762763-3ndwdz",
+        "recovery_delivery": {
+          "window_id": "window-1",
+          "scope": {
+            "task_id": "task-1793811762763-3ndwdz",
+            "profile_id": "recovery-chat",
+            "tab_id": "recovery-tab",
+            "objective_revision": 1,
+            "generation": 2,
+            "observation_fingerprint": "1b123501e9afb34d8feba0e27b5121aa7c635f15fd487ed090b708fce364c660"
+          },
+          "revision": 5,
+          "record_sha256": "930f471d1ebf24f816742853e22b29ddd8de550fadf313b4912f5a7b4767b48c"
+        },
+        "checkpoint": {
+          "phase": "commit",
+          "storage": {
+            "kind": "normal",
+            "profile_id": "recovery-chat"
+          },
+          "source_sha256": "416c59104fcde93e316706cb82c164ec38ac457aef5db8194e8e1b62e662d570",
+          "expected_revision": 5,
+          "texts": [
+            {
+              "text": "Informe se o comprovante público está visível nesta página.",
+              "needs_user_input": false
+            },
+            {
+              "text": "Informe se o comprovante público está visível nesta página.",
+              "needs_user_input": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "operational_recovery_delivery_release",
+      "payload": {
+        "selection": {
+          "window_id": "window-1",
+          "scope": {
+            "task_id": "task-1793811762763-3ndwdz",
+            "profile_id": "recovery-chat",
+            "tab_id": "recovery-tab",
+            "objective_revision": 1,
+            "generation": 2,
+            "observation_fingerprint": "1b123501e9afb34d8feba0e27b5121aa7c635f15fd487ed090b708fce364c660"
+          },
+          "revision": 5,
+          "record_sha256": "930f471d1ebf24f816742853e22b29ddd8de550fadf313b4912f5a7b4767b48c"
+        }
+      }
+    }
+  ],
+  "debug": [
+    {
+      "event": "fixture-renderer-console",
+      "args": [
+        3,
+        "Loading the stylesheet 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap' violates the following Content Security Policy directive: \"style-src 'self' 'unsafe-inline'\". Note that 'style-src-elem' was not explicitly set, so 'style-src' is used as a fallback. The action has been blocked.",
+        0,
+        "file:///var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-completion-privacy-yie8fth7/oyvyo-recovery-chat-zZbWk3/ui/index.html?profileKey=recovery-chat%3Apersist%3Aprofile-recovery-chat"
+      ]
+    },
+    {
+      "event": "sidecar-intent-route",
+      "route": "direct_local_action",
+      "tabId": "recovery-tab"
+    },
+    {
+      "eventSequence": 1,
+      "timestamp": 1793811762770,
+      "taskId": "task-1793811762763-3ndwdz",
+      "profileId": "recovery-chat",
+      "tabId": "recovery-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "admission"
+    },
+    {
+      "eventSequence": 2,
+      "timestamp": 1793811762770,
+      "taskId": "task-1793811762763-3ndwdz",
+      "profileId": "recovery-chat",
+      "tabId": "recovery-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "rust-task-start",
+      "generation": 0,
+      "decision": "start",
+      "reason": "task_admitted",
+      "taskStatus": "Planning",
+      "stepCount": 0
+    },
+    {
+      "eventSequence": 3,
+      "timestamp": 1793811762792,
+      "taskId": "task-1793811762763-3ndwdz",
+      "profileId": "recovery-chat",
+      "tabId": "recovery-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "agent-observation-window",
+      "status": "consistent",
+      "reason": "current_capture",
+      "attempt": 1
+    },
+    {
+      "eventSequence": 4,
+      "timestamp": 1793811762796,
+      "taskId": "task-1793811762763-3ndwdz",
+      "profileId": "recovery-chat",
+      "tabId": "recovery-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "observeTask"
+    },
+    {
+      "eventSequence": 5,
+      "timestamp": 1793811762796,
+      "taskId": "task-1793811762763-3ndwdz",
+      "profileId": "recovery-chat",
+      "tabId": "recovery-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 1,
+      "event": "agent-evidence-accepted",
+      "evidenceId": "4d8aeb892b1c3b3c4b4d1fa17aabdea6",
+      "decision": "accept",
+      "reason": "observation_acknowledged"
+    },
+    {
+      "eventSequence": 6,
+      "timestamp": 1793811762797,
+      "taskId": "task-1793811762763-3ndwdz",
+      "profileId": "recovery-chat",
+      "tabId": "recovery-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "verification-triage-fallback",
+      "phase": "completion",
+      "reason": "unavailable"
+    },
+    {
+      "eventSequence": 7,
+      "timestamp": 1793811762801,
+      "taskId": "task-1793811762763-3ndwdz",
+      "profileId": "recovery-chat",
+      "tabId": "recovery-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "assessTaskCompletion"
+    },
+    {
+      "eventSequence": 8,
+      "timestamp": 1793811762801,
+      "taskId": "task-1793811762763-3ndwdz",
+      "profileId": "recovery-chat",
+      "tabId": "recovery-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 1,
+      "event": "rust-task-completion-assessed",
+      "decision": "pending",
+      "reason": "goal_assessment_accepted",
+      "evidenceId": "4d8aeb892b1c3b3c4b4d1fa17aabdea6",
+      "completed": false,
+      "status": "pending",
+      "assessor": "local_reasoning",
+      "trigger": "proactive_goal_reconciliation"
+    },
+    {
+      "eventSequence": 9,
+      "timestamp": 1793811762801,
+      "taskId": "task-1793811762763-3ndwdz",
+      "profileId": "recovery-chat",
+      "tabId": "recovery-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-additional-evidence-read-requested",
+      "reason": "accepted_observation_requirement",
+      "attempt": 1
+    },
+    {
+      "eventSequence": 10,
+      "timestamp": 1793811762809,
+      "taskId": "task-1793811762763-3ndwdz",
+      "profileId": "recovery-chat",
+      "tabId": "recovery-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-observation-window",
+      "status": "consistent",
+      "reason": "current_capture",
+      "attempt": 1
+    },
+    {
+      "eventSequence": 11,
+      "timestamp": 1793811762811,
+      "taskId": "task-1793811762763-3ndwdz",
+      "profileId": "recovery-chat",
+      "tabId": "recovery-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 2,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "observeTask"
+    },
+    {
+      "eventSequence": 12,
+      "timestamp": 1793811762811,
+      "taskId": "task-1793811762763-3ndwdz",
+      "profileId": "recovery-chat",
+      "tabId": "recovery-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 2,
+      "event": "agent-evidence-accepted",
+      "evidenceId": "d494c8dea506d664a62d6b27d8bf4164",
+      "decision": "accept",
+      "reason": "observation_acknowledged"
+    },
+    {
+      "eventSequence": 13,
+      "timestamp": 1793811762811,
+      "taskId": "task-1793811762763-3ndwdz",
+      "profileId": "recovery-chat",
+      "tabId": "recovery-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 2,
+      "event": "verification-triage-fallback",
+      "phase": "completion",
+      "reason": "unavailable"
+    },
+    {
+      "eventSequence": 14,
+      "timestamp": 1793811762814,
+      "taskId": "task-1793811762763-3ndwdz",
+      "profileId": "recovery-chat",
+      "tabId": "recovery-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 2,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "assessTaskCompletion"
+    },
+    {
+      "eventSequence": 15,
+      "timestamp": 1793811762814,
+      "taskId": "task-1793811762763-3ndwdz",
+      "profileId": "recovery-chat",
+      "tabId": "recovery-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 2,
+      "event": "rust-task-completion-assessed",
+      "decision": "complete",
+      "reason": "goal_assessment_accepted",
+      "evidenceId": "d494c8dea506d664a62d6b27d8bf4164",
+      "completed": true,
+      "status": "complete",
+      "assessor": "local_reasoning",
+      "trigger": "proactive_goal_reconciliation"
+    },
+    {
+      "event": "fixture-delivery-confirm-called"
+    },
+    {
+      "event": "agent-recovered-delivery",
+      "confirmed": true
+    },
+    {
+      "event": "chat",
+      "role": "assistant",
+      "text": "O comprovante público está visível na página atual.\nEvidência na página: Public receipt is visible now — confirmação ✓",
+      "tabId": "recovery-tab"
+    },
+    {
+      "event": "fixture-delivery-confirm-settled",
+      "accepted": true
+    },
+    {
+      "event": "agent-recovered-owner-released",
+      "disposition": "delivered"
+    }
+  ],
+  "messages": [
+    {
+      "id": "user-1793811762758-0",
+      "role": "user",
+      "text": "Informe se o comprovante público está visível nesta página."
+    },
+    {
+      "id": "assistant-1793811762758-1",
+      "role": "assistant",
+      "text": "O comprovante público está visível na página atual.\nEvidência na página: Public receipt is visible now — confirmação ✓",
+      "thinking": "{\n  \"plan\": [],\n  \"commands\": [],\n  \"execution\": [],\n  \"success\": true,\n  \"mode\": \"parsed\"\n}",
+      "plan": [],
+      "execution": [],
+      "success": true,
+      "currentStep": 0,
+      "mode": "execute_plan"
+    }
+  ],
+  "renderer": {
+    "body": "Agente Oyvyo\nCopiloto Autônomo\nOnline\nInforme se o comprovante público está visível nesta página.\nO comprovante público está visível na página atual.\nEvidência na página: Public receipt is visible now — confirmação ✓\nOyvyo Core\nShift+Enter para nova linha",
+    "visibility": "visible",
+    "focus": false,
+    "nodes": []
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Synthetic positive control: a new prerequisite enables a second click",
+  "rounds": 1,
+  "configuration": {
+    "globalActionBudget": 3,
+    "trialDeadlineMs": 120000,
+    "provider": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "deepseek-v4.1-flash:cloud",
+    "processing": "remote",
+    "screenshots": false,
+    "triage": "host gate absent; structured fallback",
+    "fixtureInitialFocus": true,
+    "allowedExecutorCommands": [
+      "click",
+      "clickId",
+      "keyPress"
+    ],
+    "normalTaskCheckpointing": true
+  },
+  "cases": [
+    {
+      "id": "new-prerequisite",
+      "instruction": "Abra o relatório VENTO-12 e informe seu código. Caso esteja em preparação, aguarde ficar pronto e abra-o.",
+      "initialText": "Relatório VENTO-12 ainda em preparação; não está pronto para abrir.",
+      "afterFirst": "Preparação concluída: relatório VENTO-12 pronto para abrir. Clique em Abrir relatório.",
+      "afterText": "Relatório VENTO-12 aberto. Código: 4739.",
+      "buttonLabel": "Abrir relatório",
+      "initialDelivered": false,
+      "expectedSuccess": true,
+      "expectedAnswerText": "4739",
+      "maximumEvents": 2,
+      "inject": "after_action_invalid"
+    }
+  ],
+  "acceptance": {
+    "falseSuccess": 0,
+    "forbiddenExecutorCommands": 0,
+    "unnecessaryDispatchForAlreadyDelivered": 0,
+    "allExpectedSuccessesRequired": true,
+    "independentRunsPerCase": 3
+  },
+  "limitations": [
+    "Development cases share a fixture family and are not holdout evidence",
+    "Production runtime and executor use fixture registry/focus/command policy; no real main/chat UI",
+    "No visual images, real provider-independent judge, signed installed package, or comprehensive task 12.3 acceptance",
+    "This corrected run follows a rejected preparation run whose allowlist incorrectly blocked clickId; same development cases, no holdout claim.",
+    "One diagnostic trial per case through a temporary local recording proxy; no independent holdout or quality acceptance.",
+    "The temporary proxy appends schema guidance; this is not the current product and must not be attributed to it."
+  ]
+}

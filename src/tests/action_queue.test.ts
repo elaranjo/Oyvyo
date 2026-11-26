@@ -17,6 +17,21 @@ function deferred<T>(): { promise: Promise<T>; resolve: (v: T) => void; reject: 
 }
 
 describe('ActionQueue', () => {
+  it('does not replay a potentially applied mutation even when retries are requested', async () => {
+    let effects = 0;
+    const runner = vi.fn(async () => { ++effects; throw new Error('Connection lost after dispatch'); });
+    const queue = new ActionQueue(runner);
+    await expect(queue.enqueue(click, { maxAttempts: 3 })).rejects.toThrow('Connection lost');
+    expect(effects).toBe(1);
+    expect(queue.snapshot().completed[0]).toMatchObject({ attempts: 1, maxAttempts: 1, status: 'failed' });
+  });
+
+  it.each([0, -1, NaN, Infinity, 4])('rejects invalid retry budget %s before execution', async maxAttempts => {
+    const runner = vi.fn(async () => {});
+    await expect(new ActionQueue(runner).enqueue({ type: 'checkCDP' }, { maxAttempts })).rejects.toThrow('Invalid queue attempt budget');
+    expect(runner).not.toHaveBeenCalled();
+  });
+
   it('executes enqueued tasks one at a time (serialized FIFO)', async () => {
     const calls: string[] = [];
     const first = deferred<void>();
@@ -53,7 +68,7 @@ describe('ActionQueue', () => {
     });
 
     const queue = new ActionQueue(runner);
-    await expect(queue.enqueue(scroll, { maxAttempts: 3 })).resolves.toBeUndefined();
+    await expect(queue.enqueue({ type: 'checkCDP' }, { maxAttempts: 3 })).resolves.toBeUndefined();
     expect(runner).toHaveBeenCalledTimes(3);
   });
 
@@ -63,7 +78,7 @@ describe('ActionQueue', () => {
     });
 
     const queue = new ActionQueue(runner);
-    await expect(queue.enqueue(scroll, { maxAttempts: 2 })).rejects.toThrow('always fails');
+    await expect(queue.enqueue({ type: 'checkCDP' }, { maxAttempts: 2 })).rejects.toThrow('always fails');
     expect(runner).toHaveBeenCalledTimes(2);
   });
 

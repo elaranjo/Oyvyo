@@ -1,0 +1,597 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-04T17:08:48.629Z",
+  "scope": "Development hypothesis: bounded quotation generation prevents output exhaustion; not a semantic/browser/holdout gate.",
+  "model": "qwen2.5-0.5b",
+  "actualSdkRustIntegrityLoadInference": true,
+  "productionConfigurationChanged": false,
+  "independentHoldout": false,
+  "rounds": 1,
+  "maxTokens": 1536,
+  "corpus": [
+    {
+      "id": "long-fact",
+      "goal": "Qual é a tarifa da categoria Cobalto? Responda com o valor.",
+      "text": "Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Linha pública sem a tarifa solicitada. Categoria Cobalto: tarifa 37 unidades.",
+      "expected": [
+        "37"
+      ],
+      "forbidden": []
+    }
+  ],
+  "schemas": {
+    "baseline": {
+      "type": "object",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "complete"
+            },
+            "completed": {
+              "type": "boolean",
+              "const": true
+            },
+            "quote": {
+              "type": "string",
+              "minLength": 1
+            },
+            "confidence": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "evidence": {
+              "type": "array",
+              "enum": [
+                [
+                  "page_after"
+                ]
+              ]
+            },
+            "explanation": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 800
+            },
+            "next_requirement": {
+              "type": "null"
+            },
+            "answer": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "integer",
+                  "const": 1
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4000
+                }
+              },
+              "required": [
+                "schema_version",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "status",
+            "completed",
+            "quote",
+            "confidence",
+            "evidence",
+            "explanation",
+            "next_requirement",
+            "answer"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "pending"
+            },
+            "completed": {
+              "type": "boolean",
+              "const": false
+            },
+            "quote": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "confidence": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "evidence": {
+              "type": "array",
+              "enum": [
+                [
+                  "page_after"
+                ]
+              ]
+            },
+            "explanation": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 800
+            },
+            "next_requirement": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/action"
+                },
+                {
+                  "$ref": "#/$defs/observation"
+                }
+              ]
+            },
+            "answer": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "status",
+            "completed",
+            "quote",
+            "confidence",
+            "evidence",
+            "explanation",
+            "next_requirement",
+            "answer"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "uncertain"
+            },
+            "completed": {
+              "type": "boolean",
+              "const": false
+            },
+            "quote": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "confidence": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "evidence": {
+              "type": "array",
+              "enum": [
+                [
+                  "page_after"
+                ]
+              ]
+            },
+            "explanation": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 800
+            },
+            "next_requirement": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/observation"
+                }
+              ]
+            },
+            "answer": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "status",
+            "completed",
+            "quote",
+            "confidence",
+            "evidence",
+            "explanation",
+            "next_requirement",
+            "answer"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "$defs": {
+        "action": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "action"
+            },
+            "missing_delivery": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "next_step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "read": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "kind",
+            "missing_delivery",
+            "next_step"
+          ],
+          "additionalProperties": false
+        },
+        "observation": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "observation"
+            },
+            "missing_delivery": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "next_step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "read": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "reference": {
+                  "type": "string",
+                  "pattern": "^[rbca]-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}-[0-9]+$",
+                  "maxLength": 96
+                },
+                "start_utf16": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2000000
+                },
+                "max_utf16": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4096
+                }
+              },
+              "required": [
+                "reference",
+                "start_utf16",
+                "max_utf16"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "kind",
+            "missing_delivery",
+            "next_step"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "boundedQuote512": {
+      "type": "object",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "complete"
+            },
+            "completed": {
+              "type": "boolean",
+              "const": true
+            },
+            "quote": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "confidence": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "evidence": {
+              "type": "array",
+              "enum": [
+                [
+                  "page_after"
+                ]
+              ]
+            },
+            "explanation": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 800
+            },
+            "next_requirement": {
+              "type": "null"
+            },
+            "answer": {
+              "type": "object",
+              "properties": {
+                "schema_version": {
+                  "type": "integer",
+                  "const": 1
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4000
+                }
+              },
+              "required": [
+                "schema_version",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "status",
+            "completed",
+            "quote",
+            "confidence",
+            "evidence",
+            "explanation",
+            "next_requirement",
+            "answer"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "pending"
+            },
+            "completed": {
+              "type": "boolean",
+              "const": false
+            },
+            "quote": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 512
+            },
+            "confidence": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "evidence": {
+              "type": "array",
+              "enum": [
+                [
+                  "page_after"
+                ]
+              ]
+            },
+            "explanation": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 800
+            },
+            "next_requirement": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/action"
+                },
+                {
+                  "$ref": "#/$defs/observation"
+                }
+              ]
+            },
+            "answer": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "status",
+            "completed",
+            "quote",
+            "confidence",
+            "evidence",
+            "explanation",
+            "next_requirement",
+            "answer"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "const": "uncertain"
+            },
+            "completed": {
+              "type": "boolean",
+              "const": false
+            },
+            "quote": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 512
+            },
+            "confidence": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "evidence": {
+              "type": "array",
+              "enum": [
+                [
+                  "page_after"
+                ]
+              ]
+            },
+            "explanation": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 800
+            },
+            "next_requirement": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/observation"
+                }
+              ]
+            },
+            "answer": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "status",
+            "completed",
+            "quote",
+            "confidence",
+            "evidence",
+            "explanation",
+            "next_requirement",
+            "answer"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      "$defs": {
+        "action": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "action"
+            },
+            "missing_delivery": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "next_step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "read": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "kind",
+            "missing_delivery",
+            "next_step"
+          ],
+          "additionalProperties": false
+        },
+        "observation": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "observation"
+            },
+            "missing_delivery": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "next_step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "read": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "reference": {
+                  "type": "string",
+                  "pattern": "^[rbca]-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}-[0-9]+$",
+                  "maxLength": 96
+                },
+                "start_utf16": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 2000000
+                },
+                "max_utf16": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4096
+                }
+              },
+              "required": [
+                "reference",
+                "start_utf16",
+                "max_utf16"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "kind",
+            "missing_delivery",
+            "next_step"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "frozenSha256": {
+    "/Users/ernanelaranjo/Projects/Aether-Browser/docs/evidence/complete-agent-architecture/completion-quote-bound-diagnostic/probe.cjs": "3600fce6cb49d4467286e6d49a7fb86db34d6273af3df88dda0bb42eb884e8ae",
+    "/Users/ernanelaranjo/Projects/Aether-Browser/target/release/oyvyo-agent": "354494bd9167a1f527964b0c9cf25ce51a12b8d9f242893df8d0757006d1ea55",
+    "/Users/ernanelaranjo/Library/Application Support/oyvyo/models/qwen2.5-0.5b-instruct-q4_k_m.gguf": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+    "dist/core/rust_sidecar_client.js": "642190a93d45b28a0d6d685e9c37c475c0a087fb49c83a376c521e1af32e4396",
+    "dist/core/completion_schema.js": "95d6b62357011aa7a73d4554703b6a525ce9d52de9e3adc0e4c62be2f6582ff8",
+    "src/core/completion_schema.ts": "718057c976a7fe844bd29ab551f99d8754f6201fa8448d70fecf630470f93001",
+    "build-resources/llama-runtime/llama-server": "981b460a278e9a0c880cef32d6fab42785a119084456b16845304cf38c32cf69"
+  },
+  "temporaryRoot": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-quote-bound-mzqdcv",
+  "results": [],
+  "acceptance": "not-attested"
+}

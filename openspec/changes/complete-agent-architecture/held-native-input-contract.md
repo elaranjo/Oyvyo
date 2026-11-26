@@ -1,0 +1,19 @@
+# Entradas mantidas e quietude após liberação — 7.1 parcial
+
+## Contrato
+
+O host mantém identidades efêmeras de até64 teclas e os botões nativos left/right/middle pressionados nesta superfície. O snapshot exporta somente isInteracting opcional, sequência, instante e origem; não contém teclas, texto ou botões e não persiste os conjuntos. Repetição de keyDown não cria holds adicionais. Cada liberação retira apenas a entrada correspondente e atualiza lastAt, sem inventar nova ação ou promoção de origem. Excesso de teclas mantém a espera fechada até retirar o contexto; blur limpa os holds locais e registra alteração unknown, evitando aguardar para sempre um keyUp enviado a outra superfície. Isso não mede o estado global do teclado OS nem comprova todos os casos de retorno de foco.
+
+waitForHumanQuiet considera o hold mesmo com timestamp antigo/zero e aguarda a janela de800ms a partir da liberação. Também espera um hold já ativo na primeira observação, sem depender de sequência diferente. Cancelamento interrompe a espera. Os handovers nativos que já consultavam quietude recebem o mesmo critério, preservando identidade/histórico/orçamento.
+
+Eventos de mousePressed/mouseReleased/wheel possuem expectativa CDP única por despacho. Uma liberação do agente só consome sua expectativa exata e não encerra um hold nativo concorrente. Drag com botão retido mantém atividade observada; coincidência de campos continua limitação de proveniência, não prova de autoria forte. Cleanup Input já autorizado conserva a regra de consumo único e não ganha autorização nova.
+
+## Provas
+
+Nove testes novos: seis do host para tecla/mouse, múltiplas teclas/repeat, blur, release próprio concorrente e overflow sem exportar identidade; dois do runtime para manter pausa com timestamp expirado e retomar após quietude/cancelar; um de expectativa de release exato. O caso antigo que tratava mouseReleased como não interceptado foi atualizado para tipo inválido.
+
+O negativo old-compiled usa Cua nativo para H:1787ms entre keyDown/keyUp, mas o planner iniciou outra chamada em912ms, antes da liberação. A cópia do probe e hashes distinguem fonte de trabalho e compilado antigo. Os casos corrigidos usam H por1791ms e botão esquerdo por1808ms; não há planejamento durante hold nem antes da quietude após liberação. O host mostra isInteracting no down e lastAt novo/hold ausente no up. Após um clique nativo no botão público, a mesma tarefa reobserva e entrega o recibo com ACK durável, zero ações automatizadas, orçamento preservado, screenshot/AX e shutdown limpo.
+
+Cua é entrada automatizada pelo computador, não um operador humano manual. No ensaio positivo de H houve breakpoint condicional de diagnóstico somente leitura, sem pausa, injeção de input ou alteração de retorno; a observação Cua o declara. Mouse e regressões comuns não usam esse diagnóstico. Um ensaio inicial observava Shift, que não produziu eventos nessa rota, e foi encerrado explicitamente após tentativas de saída UI não fecharem a instância; é diagnóstico inválido como negativo do produto. Outro ensaio suspendeu antes do planner por três avaliações obsoletas; foi preservado, sem causa confirmada nem promoção a caso aprovado. O ensaio comum de diagnóstico passou. Essas falhas continuam visíveis.
+
+Relatórios em `docs/evidence/complete-agent-architecture/held-native-input`. Fixtures de página/provider/modelos/consentimento/foco/oclusão são explícitas; não comprovam qualidade real, configuração padrão, runtime instalado ou três plataformas. Modificadores isolados, botões/gestos restantes, blur/retorno de foco em outras superfícies e diálogos/OS exigem a matriz integral.7.1/8.3/9.3 continuam abertas;26/55,29 abertas,14/36/13,124cenários/63origens e not-attested preservados, sem spec/checkbox/modelo/flag/orçamento global/conta/download/commit/publicação alterados.

@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T07:32:54.135Z",
+  "scriptSha256": "db4b49fc542f920b8771fa7caf395c48dfa5bf1fd2e218722d3f1c32cc54b8d2",
+  "testExecutableSha256": "4e25bbaa7d6a1e8d80a7bca1d52d8e8d55f59d9e6b8c4d4c6992ad371a5fe292",
+  "releaseExecutableRun": false,
+  "fixtureKey": "compiled into test executable only",
+  "provider": "gemini",
+  "sdkSha256": "cbd05d87278a9cb11f1943d37ea08eda84ed7158595e6f0855603a183bfe1646",
+  "acceptance": "not-attested",
+  "transport": "SDK/full native JSONL service in test executable; fixed-provider HTTP routing/key fixture",
+  "realMultimodalModel": false,
+  "browserUi": false,
+  "trials": [
+    {
+      "phase": "slow-probe",
+      "budgetMs": 1000,
+      "elapsedMs": 1022.4019579999999,
+      "errorName": "TimeoutError",
+      "callerFrames": 0,
+      "syntheticProbeRequests": 2,
+      "httpAttemptsClosed": true,
+      "nativePingAfterDrain": true,
+      "requestTypes": [
+        "provider_model_capabilities",
+        "cancel",
+        "ping"
+      ]
+    },
+    {
+      "phase": "slow-frame",
+      "budgetMs": 2000,
+      "elapsedMs": 2009.3110000000001,
+      "errorName": "TimeoutError",
+      "callerFrames": 2,
+      "syntheticProbeRequests": 3,
+      "httpAttemptsClosed": true,
+      "nativePingAfterDrain": true,
+      "requestTypes": [
+        "provider_model_capabilities",
+        "provider_vision_assessment",
+        "cancel",
+        "ping"
+      ]
+    }
+  ],
+  "coldAuthentication": {
+    "explicitFailure": true,
+    "oneProbeNoRetry": true,
+    "callerFrameAbsent": true,
+    "notCachedAsMissingCapacity": true,
+    "connectionPreserved": true
+  },
+  "explicitRetryAfterFixtureAuthRecovery": true,
+  "successAfterDeadline": true,
+  "callerAbort": {
+    "closedMetadata": true,
+    "httpClosedAfterDrain": true,
+    "nativePingPreserved": true
+  },
+  "noTaskCompletionOrAction": true,
+  "gracefulExit0": true,
+  "filteredLibtestLines": 3,
+  "protocolEnvelopesUnmodified": true,
+  "passed": true
+}

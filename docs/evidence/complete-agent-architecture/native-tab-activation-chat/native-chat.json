@@ -1,0 +1,118 @@
+{
+  "passed": true,
+  "productionChatRuntime": true,
+  "actualBrowserManagerIsolatedCdp": true,
+  "actualElectronNativeServices": true,
+  "actualRustAuthority": true,
+  "fixturePlanner": true,
+  "fixtureAssessor": true,
+  "fixtureTabRegistry": true,
+  "renderedUiVerified": false,
+  "realModelQualityAttested": false,
+  "platform": "darwin",
+  "arch": "arm64",
+  "results": [
+    {
+      "tool": "zoom_set",
+      "completedThroughProductionChat": true,
+      "independentAssessments": 2,
+      "stopConfirmationRejected": false,
+      "emittedCommandAndVerificationEvents": true,
+      "successfulCompletionEvent": true,
+      "finalState": {
+        "kind": "zoom",
+        "factor": 1.25,
+        "default_factor": 1
+      },
+      "plannerCalls": 1,
+      "busyGuardReleased": true
+    },
+    {
+      "tool": "zoom_get",
+      "completedThroughProductionChat": true,
+      "independentAssessments": 2,
+      "stopConfirmationRejected": false,
+      "emittedCommandAndVerificationEvents": true,
+      "successfulCompletionEvent": true,
+      "finalState": {
+        "kind": "zoom",
+        "factor": 1.25,
+        "default_factor": 1
+      },
+      "plannerCalls": 1,
+      "busyGuardReleased": true
+    },
+    {
+      "tool": "zoom_reset",
+      "completedThroughProductionChat": true,
+      "independentAssessments": 2,
+      "stopConfirmationRejected": false,
+      "emittedCommandAndVerificationEvents": true,
+      "successfulCompletionEvent": true,
+      "finalState": {
+        "kind": "zoom",
+        "factor": 1,
+        "default_factor": 1
+      },
+      "plannerCalls": 1,
+      "busyGuardReleased": true
+    },
+    {
+      "tool": "find",
+      "completedThroughProductionChat": true,
+      "independentAssessments": 2,
+      "stopConfirmationRejected": false,
+      "emittedCommandAndVerificationEvents": true,
+      "successfulCompletionEvent": true,
+      "finalState": {
+        "kind": "find_result",
+        "request_id": 0,
+        "matches": 2,
+        "active_match_ordinal": 1,
+        "final_update": true
+      },
+      "plannerCalls": 1,
+      "busyGuardReleased": true
+    },
+    {
+      "tool": "find_next",
+      "completedThroughProductionChat": true,
+      "independentAssessments": 4,
+      "stopConfirmationRejected": false,
+      "emittedCommandAndVerificationEvents": true,
+      "successfulCompletionEvent": true,
+      "finalState": {
+        "kind": "find_result",
+        "request_id": 2,
+        "matches": 2,
+        "active_match_ordinal": 2,
+        "final_update": true
+      },
+      "plannerCalls": 2,
+      "busyGuardReleased": true
+    },
+    {
+      "tool": "find_stop",
+      "completedThroughProductionChat": false,
+      "independentAssessments": 1,
+      "stopConfirmationRejected": true,
+      "emittedCommandAndVerificationEvents": true,
+      "successfulCompletionEvent": false,
+      "finalState": {
+        "kind": "unavailable",
+        "reason": "not_observable"
+      },
+      "plannerCalls": 1,
+      "busyGuardReleased": true
+    }
+  ],
+  "modelCalls": 7,
+  "maxPromptBytes": 7000,
+  "manualBlocks": 13,
+  "genericExecutions": 0,
+  "clipboardWrites": 0,
+  "fileExports": 0,
+  "dialogs": 0,
+  "pins": 6,
+  "unpins": 6
+}

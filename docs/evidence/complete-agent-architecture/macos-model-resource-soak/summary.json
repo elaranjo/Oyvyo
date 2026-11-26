@@ -1,0 +1,46 @@
+{
+  "elapsedSoakMs": 1200001.438334,
+  "sameHostPid": 86814,
+  "sameSidecarPid": 86825,
+  "cycles": 12,
+  "QwenSuccessfulKnownJsonCalls": 12,
+  "ShowuiSuccessfulCalls": 18,
+  "ShowuiProcessingThenCancelledCalls": 6,
+  "postReleaseSamples": 36,
+  "retention": {
+    "status": "no-growth-above-declared-tolerance",
+    "metrics": {
+      "rssMiB": {
+        "warmMedian": 1505.296875,
+        "tailMedian": 1497.046875,
+        "growth": -8.25,
+        "margin": 301.059375,
+        "exceeded": false
+      },
+      "heapUsedMiB": {
+        "warmMedian": 7.2037506103515625,
+        "tailMedian": 8.352859497070312,
+        "growth": 1.14910888671875,
+        "margin": 32,
+        "exceeded": false
+      },
+      "externalMiB": {
+        "warmMedian": 2.348691940307617,
+        "tailMedian": 2.4115419387817383,
+        "growth": 0.0628499984741211,
+        "margin": 32,
+        "exceeded": false
+      }
+    },
+    "method": "Median of cycles2-4 vs10-12,3post-release samples each;RSS max(128MiB,20%),heap/external max(32MiB,20%);no forcedGC;not universal leak absence",
+    "releaseAcceptance": false
+  },
+  "sampler": {
+    "samples": 1271,
+    "nominalIntervalMs": 1000,
+    "maximumObservedGapMs": 1253.647541000042,
+    "gapsOverFiveSeconds": 0,
+    "rawProcessIdentityAndCountersRetained": true
+  },
+  "scope": "20minute single SDK host/sidecar,public fixed PNG/query and bounded JSON,12mixed active/idle load/unload cycles;no UI/quality/all-platform/absolute leak absence claim"
+}

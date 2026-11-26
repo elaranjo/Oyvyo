@@ -1,0 +1,196 @@
+[
+  {
+    "timestamp": "2026-11-04T12:10:56.508Z",
+    "schemaVersion": 1,
+    "event": "session-start"
+  },
+  {
+    "timestamp": "2026-11-04T12:10:56.509Z",
+    "schemaVersion": 1,
+    "event": "status",
+    "modeId": "161b118260ea1c257e6ed523c290e21f",
+    "busy": false
+  },
+  {
+    "timestamp": "2026-11-04T12:10:56.509Z",
+    "schemaVersion": 1,
+    "event": "laya-lifecycle",
+    "state": "warming"
+  },
+  {
+    "timestamp": "2026-11-04T12:10:56.611Z",
+    "schemaVersion": 1,
+    "event": "laya-lifecycle",
+    "state": "verifying"
+  },
+  {
+    "timestamp": "2026-11-04T12:10:56.983Z",
+    "schemaVersion": 1,
+    "event": "sidecar-intent-route",
+    "route": "direct_local_action",
+    "tabId": "496f5d0c45d863e3776560b84acc03c3"
+  },
+  {
+    "timestamp": "2026-11-04T12:10:56.988Z",
+    "schemaVersion": 1,
+    "event": "laya-decision",
+    "latencyMs": 0,
+    "reasonId": "3da532e66c5cba9fee455118bbf680b4"
+  },
+  {
+    "timestamp": "2026-11-04T12:10:56.997Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 1,
+    "taskId": "65aea3cc682fd4864213d93ab72f4397",
+    "profileId": "869e4b0f653f97a8cab48e90043fa7d6",
+    "tabId": "496f5d0c45d863e3776560b84acc03c3",
+    "objectiveRevision": 1,
+    "source": "rust_runtime",
+    "phaseId": "486b3afca2faf74a061b9b5ee154ff14"
+  },
+  {
+    "timestamp": "2026-11-04T12:10:56.997Z",
+    "schemaVersion": 1,
+    "event": "rust-task-start",
+    "eventSequence": 2,
+    "taskId": "65aea3cc682fd4864213d93ab72f4397",
+    "profileId": "869e4b0f653f97a8cab48e90043fa7d6",
+    "tabId": "496f5d0c45d863e3776560b84acc03c3",
+    "objectiveRevision": 1,
+    "source": "rust_runtime",
+    "generation": 0,
+    "decision": "start",
+    "reason": "task_admitted",
+    "taskStatus": "Planning",
+    "stepCount": 0
+  },
+  {
+    "timestamp": "2026-11-04T12:10:57.025Z",
+    "schemaVersion": 1,
+    "event": "agent-observation-window",
+    "eventSequence": 3,
+    "taskId": "65aea3cc682fd4864213d93ab72f4397",
+    "profileId": "869e4b0f653f97a8cab48e90043fa7d6",
+    "tabId": "496f5d0c45d863e3776560b84acc03c3",
+    "objectiveRevision": 1,
+    "source": "rust_runtime",
+    "statusId": "1ac0c6e56b5bb50a7f6105177e977d04",
+    "reasonId": "4c2299e3c082e9c68cac31fec0b6fb4a",
+    "attempt": 1
+  },
+  {
+    "timestamp": "2026-11-04T12:10:57.028Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 4,
+    "taskId": "65aea3cc682fd4864213d93ab72f4397",
+    "profileId": "869e4b0f653f97a8cab48e90043fa7d6",
+    "tabId": "496f5d0c45d863e3776560b84acc03c3",
+    "objectiveRevision": 1,
+    "source": "rust_runtime",
+    "generation": 1,
+    "phaseId": "b9951ad27a5b69b8c185ff0365b193e2"
+  },
+  {
+    "timestamp": "2026-11-04T12:10:57.028Z",
+    "schemaVersion": 1,
+    "event": "agent-evidence-accepted",
+    "eventSequence": 5,
+    "taskId": "65aea3cc682fd4864213d93ab72f4397",
+    "profileId": "869e4b0f653f97a8cab48e90043fa7d6",
+    "tabId": "496f5d0c45d863e3776560b84acc03c3",
+    "objectiveRevision": 1,
+    "source": "rust_controller",
+    "generation": 1,
+    "evidenceId": "37f0e0953b731f192dab1ec4e28e51b6",
+    "decision": "accept",
+    "reason": "observation_acknowledged"
+  },
+  {
+    "timestamp": "2026-11-04T12:10:57.029Z",
+    "schemaVersion": 1,
+    "event": "laya-decision",
+    "latencyMs": 0,
+    "reasonId": "3da532e66c5cba9fee455118bbf680b4"
+  },
+  {
+    "timestamp": "2026-11-04T12:10:57.029Z",
+    "schemaVersion": 1,
+    "event": "verification-triage-fallback",
+    "eventSequence": 6,
+    "taskId": "65aea3cc682fd4864213d93ab72f4397",
+    "profileId": "869e4b0f653f97a8cab48e90043fa7d6",
+    "tabId": "496f5d0c45d863e3776560b84acc03c3",
+    "objectiveRevision": 1,
+    "source": "rust_runtime",
+    "generation": 1,
+    "phase": "completion",
+    "reasonId": "3da532e66c5cba9fee455118bbf680b4"
+  },
+  {
+    "timestamp": "2026-11-04T12:10:57.036Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 7,
+    "taskId": "65aea3cc682fd4864213d93ab72f4397",
+    "profileId": "869e4b0f653f97a8cab48e90043fa7d6",
+    "tabId": "496f5d0c45d863e3776560b84acc03c3",
+    "objectiveRevision": 1,
+    "source": "rust_runtime",
+    "generation": 1,
+    "phaseId": "b927f7cc98f8529b9ddf5c8a9f8ea023"
+  },
+  {
+    "timestamp": "2026-11-04T12:10:57.036Z",
+    "schemaVersion": 1,
+    "event": "rust-task-completion-assessed",
+    "eventSequence": 8,
+    "taskId": "65aea3cc682fd4864213d93ab72f4397",
+    "profileId": "869e4b0f653f97a8cab48e90043fa7d6",
+    "tabId": "496f5d0c45d863e3776560b84acc03c3",
+    "objectiveRevision": 1,
+    "source": "rust_controller",
+    "generation": 1,
+    "decision": "pending",
+    "reason": "goal_assessment_accepted",
+    "evidenceId": "37f0e0953b731f192dab1ec4e28e51b6",
+    "completed": false,
+    "status": "pending",
+    "assessor": "external_reasoning",
+    "trigger": "proactive_goal_reconciliation"
+  },
+  {
+    "timestamp": "2026-11-04T12:10:57.038Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 9,
+    "taskId": "65aea3cc682fd4864213d93ab72f4397",
+    "profileId": "869e4b0f653f97a8cab48e90043fa7d6",
+    "tabId": "496f5d0c45d863e3776560b84acc03c3",
+    "objectiveRevision": 1,
+    "source": "rust_runtime",
+    "generation": 1,
+    "phaseId": "e8fc878cec1bedae95d4bda4c5ac12ff"
+  },
+  {
+    "timestamp": "2026-11-04T12:10:57.039Z",
+    "schemaVersion": 1,
+    "event": "laya-decision",
+    "latencyMs": 0,
+    "reasonId": "3da532e66c5cba9fee455118bbf680b4"
+  },
+  {
+    "timestamp": "2026-11-04T12:10:57.120Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 10,
+    "taskId": "65aea3cc682fd4864213d93ab72f4397",
+    "profileId": "869e4b0f653f97a8cab48e90043fa7d6",
+    "tabId": "496f5d0c45d863e3776560b84acc03c3",
+    "objectiveRevision": 1,
+    "source": "rust_runtime",
+    "generation": 1,
+    "phaseId": "d14dd1c29b3248652c8ed465f88c404b"
+  }
+]

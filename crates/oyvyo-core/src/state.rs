@@ -40,6 +40,24 @@ pub struct AgentStateMachine {
 }
 
 impl AgentStateMachine {
+    /// Recovery never reconstructs Executing/WaitingApproval. The checkpoint is
+    /// history, and the browser must reconcile a fresh scope before resuming.
+    pub fn recover_suspended(
+        task_id: impl Into<String>,
+        used_steps: u32,
+        max_steps: u32,
+    ) -> Result<Self, String> {
+        if max_steps == 0 || used_steps > max_steps {
+            return Err("invalid recovered action budget".into());
+        }
+        Ok(Self {
+            task_id: task_id.into(),
+            current_state: AgentState::Suspended(SuspensionReason::ResourceUnavailable),
+            step_count: used_steps,
+            max_steps,
+        })
+    }
+
     pub fn new(task_id: impl Into<String>, max_steps: u32) -> Self {
         Self {
             task_id: task_id.into(),
@@ -59,6 +77,17 @@ impl AgentStateMachine {
 
     pub fn task_id(&self) -> &str {
         &self.task_id
+    }
+
+    pub fn suspend_for_operational_recovery(&mut self) -> Result<(), String> {
+        if matches!(
+            self.current_state,
+            AgentState::Cancelled(_) | AgentState::Failed(_)
+        ) {
+            return Err("terminal task cannot enter operational recovery".into());
+        }
+        self.current_state = AgentState::Suspended(SuspensionReason::ResourceUnavailable);
+        Ok(())
     }
 
     pub fn extend_max_steps(&mut self, additional_steps: u32) -> Result<(), String> {
@@ -122,11 +151,11 @@ impl AgentStateMachine {
                     AgentState::Planning | AgentState::WaitingApproval
                 )
             {
-                self.step_count += 1;
-                if self.step_count > self.max_steps {
+                if self.step_count >= self.max_steps {
                     self.current_state = AgentState::Failed("Max steps limit reached".into());
                     return Err("Max steps limit exceeded".into());
                 }
+                self.step_count += 1;
             }
             self.current_state = next_state;
             Ok(())

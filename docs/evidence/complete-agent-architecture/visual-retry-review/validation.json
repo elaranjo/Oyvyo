@@ -1,0 +1,194 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T20:55:52.970544+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "consolidatedTasks": [
+    "6.1",
+    "6.4",
+    "4.7",
+    "1.2"
+  ],
+  "completedConsolidatedTasks": [
+    "6.1"
+  ],
+  "progress": {
+    "completed": 13,
+    "total": 55,
+    "remaining": 42
+  },
+  "sourceClassifications": {
+    "implemented": 5,
+    "partial": 45,
+    "unproved": 13
+  },
+  "capability": "agent.recovery-image-pair.v1",
+  "retryAssessmentSchema": 2,
+  "sourceSha256": {
+    ".github/workflows/release-validation.yml": "486887aed929b83011226a3eb96d5def2da0f3994938e96202335a523a6b5312",
+    "Cargo.lock": "b9a1acaebe9424ac899a2a94527a7f06dfaf13830fce3f4a4f3093b2afbe15f6",
+    "crates/oyvyo-agent-sidecar/Cargo.toml": "bf8eb0168dbdd715fa63a9951abf06d59c6082c9aacd52a77e773278f542b94b",
+    "crates/oyvyo-agent-sidecar/src/laya_runtime.rs": "0cc049b5fe142458d0d77880a5ec9a93a780b684d6ef8fa26acbb43df5cb37a7",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "bf74ca8e573e043a163932dac69a852459e9edf8be892ca354308e8f9b0cc102",
+    "crates/oyvyo-agent-sidecar/src/model_capabilities.rs": "b61cbe428c92bf68cc30f26742419937ef8b1db0f9a88bf61a8dae62b4939f59",
+    "crates/oyvyo-agent-sidecar/src/model_runtime.rs": "f23d03c7665fedf5e6020701ad7cfa42b3dd21b4cb64bb3679724a5e034ea41e",
+    "crates/oyvyo-agent-sidecar/src/observation_window.rs": "8f11abfc5f4eacb52634a85520d4d0c9d60acfc64c1f51a31336315593067282",
+    "crates/oyvyo-agent-sidecar/src/page_content.rs": "1745ed9e8471e31332f9ae6846705b3c08eb6a39230b3c361e2af89c42a466b5",
+    "crates/oyvyo-agent-sidecar/src/page_structure.rs": "33e60defe62d3d5bfa4ce5558b14d41bae5272a89cb4719d97b06c4e330d26ea",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "6c973302ca114eaf201f195b38dc2ec1aa97a04653deaa10b8b25cb3bb540215",
+    "crates/oyvyo-agent-sidecar/src/provider_egress.rs": "9666b681eb6efd6ae5e1263351cb5d0ba322dbe27db30244508940292193fa88",
+    "crates/oyvyo-agent-sidecar/src/providers.rs": "cb03881e701a29f52f21f08fe2ae3e8a21adc332c2e28d0b213b6a26cb8e2e77",
+    "crates/oyvyo-agent-sidecar/src/repetition_gate.rs": "61e473b2880f647af5f67b701096bb0b97829354287050ec90113d193985e6b7",
+    "crates/oyvyo-agent-sidecar/src/retry_justification.rs": "f1d3932fad942ee6af8f7d53f7add5dbbbf5d8bee41b2e44a02cc00d4d8d76d1",
+    "crates/oyvyo-agent-sidecar/src/target_identity.rs": "1bf8fc80f9c456f0ea39a489faa59ce9d242cd21ca036641ac558901e8e932f5",
+    "crates/oyvyo-agent-sidecar/src/visual_pixel_identity.rs": "380c57db896d2e0c07dbe925ddd6f1a3a32358c92aa5e6be2e8409498f1174ed",
+    "crates/oyvyo-core/src/action.rs": "d7b6b09ed7e049e1f84aed7c1748e9c5e6b868cbbe2c341a9806b8f599a7922c",
+    "crates/oyvyo-core/src/action_destination.rs": "8e851a9026e0a1265b6607da81dd6ff4ec5b322a6f9f18aed8ca37e9036b59ee",
+    "crates/oyvyo-core/src/memory.rs": "9f26599520f776d80d266e38889993f2411a1efefec9229423839b8f279f109f",
+    "crates/oyvyo-core/src/router.rs": "851b670c8de83c2e66280cb5f7095b71865b60b81c5c840276fe1970851b7d25",
+    "crates/oyvyo-core/src/runtime.rs": "b5df0e3ff8c74b9c07c994a0f9abcfd6757dac0d77eacb2575a24a25c1aa35d4",
+    "crates/oyvyo-core/src/types.rs": "74a06acb27ec8dbc800ff377bdc513f41a549697b4326593f5cbfe73edfd2ebe",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "aecf4b1fc3264c9b63f40263f7fcaa7ac9099fabb2fa0375ba83687bf4adfce9",
+    "openspec/changes/complete-agent-architecture/design.md": "d535142cce2a678267ded7984fba7b4b0417aaaf8ec065f548a84c698239dd5a",
+    "openspec/changes/complete-agent-architecture/implementation-evidence.md": "4ccf2071029aeb47df580c584c16f700da95dd9a2e106f9cd2fee6cb64042662",
+    "openspec/changes/complete-agent-architecture/proposal.md": "00ecc7ed5bdd53d8708dc49a264204ad31060857c0fe34b2dbe6657410d3a876",
+    "openspec/changes/complete-agent-architecture/recovery-image-contract.md": "a001c17afec3f96a416c1a364bd0f2d2219fa8c2bb4889f2dea025c566c156db",
+    "openspec/changes/complete-agent-architecture/repetition-gate-closure-review.md": "681eceb022f0fddacc75da3d50eaf38f6eea5f9593a2a6d10b48fea950a10944",
+    "openspec/changes/complete-agent-architecture/retry-justification-contract.md": "92df12a6bb69e5e68b20496eb81df7f8a03096f870a316d4381f0f178441a506",
+    "openspec/changes/complete-agent-architecture/runtime-contract-inventory.md": "4559dd82ced24184b476997337e67129150163222b91d74f5609727f405bd3a7",
+    "openspec/changes/complete-agent-architecture/tasks.md": "6bf33dc26082acb06e6cacf88c69b955ac395c411051d13ecae33e3ca6764983",
+    "openspec/changes/complete-agent-architecture/traceability.md": "68d4e8abce0225c21d8e68e538abe72fa4eae223a384355c5384cf3501475d9b",
+    "openspec/changes/complete-agent-architecture/visual-retry-review-contract.md": "4f0587226c59c3dbbae2a3597b6d57363efad778a27680631437f3bb31c4e4a9",
+    "src/agents/action_agent.ts": "1975ec188e2c4ebb2d12d587c8e9c3251f4a5fdb438ea11028a052c47442153a",
+    "src/agents/action_queue.ts": "b5be1fc18bee414d3a252e25962b9e38692202d4a7d81ed604443aa56b8977c6",
+    "src/agents/command_executor.ts": "36b611cbe89e937f82039c34888c22360b6b6c9cca15ed38d85d8301aa2917fd",
+    "src/agents/task_contracts.ts": "103b7783cd3d0ac848e267e96350e0243cea3612b99726e1fd25b378288b3b59",
+    "src/ai/decision_gate.ts": "e85a195e07fe43b61a2574d6df99cb18f07f252e049d583a778aa2e01d42f520",
+    "src/ai/embedded_models.ts": "ba51fd9f34615fecd15b459464f6f65c0513202bfaf89d8e5325423a1be8a332",
+    "src/ai/laya_verification_policy.ts": "05be92cc9aa8a24a4d86c3262ef7787a5d206dfbca07d437b1f10b651893b0f1",
+    "src/ai/page_snapshot.ts": "7ec4d23dac98c1383c31f24cbedab0644eb56d541db438eb27db2e92aecc1269",
+    "src/ai/page_understanding_service.ts": "1e56461dcf56a345ec10fa40d242efbaed6e7f9ab2d62cb98751807bdacf1545",
+    "src/ai/rust_laya_client.ts": "01782185e0db9e8b8cf657b7e10bbd1e09ff3d2e3a00ee6045ac668196640686",
+    "src/ai/visual_perception.ts": "7e4b26a8128ccc43fd80000d34c942086e76aff71cd63a4e4f9bbee2f54f8e34",
+    "src/core/agent_observation_window.ts": "5b64d986b986e5cccbc64041f90a214e0b21b5574e222de3eadf2d4d43361e7b",
+    "src/core/agent_page_content.ts": "8819f7c5b0e4410692d683766ba42ad172ede63bd379bf71d20aeb56d288489c",
+    "src/core/agent_page_structure.ts": "889b49762c0a453412f6241c49a12e302838fdb3e059b01aca77ee8450c2f39f",
+    "src/core/agent_target_identity.ts": "f2304282452ab79204806ea2defe3a4eadd6783ebf44eba7b60372f0e7c2c2ae",
+    "src/core/agent_world.ts": "8edcd7c3d69db19fe4cf93a9c1a9e171e5381b33a3d4ab1bf0b5e2bf7151cc9f",
+    "src/core/browser_manager.ts": "8097e86a8371a3e3576d76c0620d7272579221c23cb41678459eb27479ab5389",
+    "src/core/browser_task_runtime.ts": "0220963ec081404cff1e6626822cb06ab4a899d475b4598cae878b6f52e352a6",
+    "src/core/goal_reconciliation.ts": "284596c84e68823620750c5018545568d50310f878a9d9167ab19fd2405351f6",
+    "src/core/recovery_context.ts": "d39beb83fe7a964635de30667b6e06370afdf1b66d21c9ad6b556d474ad51be4",
+    "src/core/rust_sidecar_client.ts": "f053946afe5ed9f66290de27f54721b75bbef08c6ae2864701250a1d93143663",
+    "src/core/task_acknowledgement.ts": "f4aa674b849f16b57e92df5deafc72a5bc9c2c3eb861d93ad1c086a70afe286b",
+    "src/core/verification_evidence.ts": "8f983b31f5b7b857a34542a5734dc173517f6e7b4ba8f06f470e078434a8f277",
+    "src/global.d.ts": "927e5bc6356d08a2d0b5e6971ee86b2faf44171f3ed4f7081d4d4cbc223b4a88",
+    "src/main.ts": "f8a56bee05ddee01bd966071d094c46c57ba33fbba10d0e140f2750bc4a345cb",
+    "src/main/chat.ts": "70e2684249a79551cdb9a13791d9b722f86c76c62c6157d5cd6ecbbf05b076bc",
+    "src/scripts/benchmark_browser_runtime.cjs": "c274ebdee8644420adb12b8082945cb69c38c1b931844c6e8fa93af01e426ef1",
+    "src/scripts/smoke_agent_world.cjs": "0bc42df575f70d7cc231ffb45e95a2f6ac21815fefba8e09926b7a5da981fc97",
+    "src/scripts/smoke_browser_runtime.cjs": "7fbef0a5f89f3f92c8695621f10ecc177630fe682175c1894aa5c434dfa46fe3",
+    "src/scripts/stage_onnx_runtime.cjs": "721052a7375bed232879a5089145e186aee4c1e7e50f441846264f7dbaaf2e6b",
+    "src/scripts/stage_vision_runtime.cjs": "6511d0515b77114fbb7c7d84480d53dba501f43bcee1c44ce4c4e8482396d358",
+    "src/scripts/verify_agent_acceptance_matrix.cjs": "83d64b9e28a4319565bb89c3b4396ce136638552e633863f159484710ad0b352",
+    "src/scripts/verify_packaged_resources.cjs": "8b212a39811b839ea767be1f669b6f5607d4d8e5a09d951fbd09610ea8fc84d0",
+    "src/security/agent_context_privacy.ts": "1a70339514a215fdaadc915b4d5f5631b43315fb1d0e8d274d5bdfeefaa3d1ac",
+    "src/security/agent_data_policy.ts": "9d923f860b901d3e29ac100c0965334dce43517ffddb8bf28e0c5d3dea0baa3a",
+    "src/security/provider_credentials.ts": "fa8f6a967256cd0f91315ed9554ba48c28a5d6bace42127be06830e953b4b24e",
+    "src/tests/browser_task_runtime.test.ts": "f4bab6c900515cc9ddc12fd3a4a48ab4351f58822d8f2ed9df369818687489f8",
+    "src/tests/chat_image_exposure.test.ts": "4a3096ce61fca59fd2d3b11a5e85d22c925be582bd4c4c932b84db8cbf8c166f",
+    "src/tests/rust_sidecar_client.test.ts": "816343127eeda96e46124d14616da232a06391a740b82259b835abb43d359959",
+    "src/tools/page_tools_dispatcher.ts": "e661c1359199bb87dd2fc63cd519f926c14c210b39e52752af21c7de550daa69",
+    "src/ui/ChatPanel.tsx": "9fd87529bca380ab7d2bd714cf13791a2b7a0ff17c439e0144a54097c225721b",
+    "src/ui/i18n.tsx": "e0d1b9cc6770bd012ab6abff481a04504941f52b7c833ea0dbaf9f81254635cc"
+  },
+  "sidecarSha256": "58210e2e1c574b61d025d2a8c86e1d5fc11a090e222d7a4edf52be55dda1ee14",
+  "checks": {
+    "typescript-full": {
+      "status": "passed",
+      "logPath": "/tmp/agent-visual-retry-full.log",
+      "logSha256": "4bb38af07496b1c59ecb493f6ad236b9404fae4428e38091df9ea44840059225",
+      "logPersistence": "session-local"
+    },
+    "rust-workspace": {
+      "status": "passed",
+      "logPath": "/tmp/agent-visual-retry-rust.log",
+      "logSha256": "aeed9ed7c9882628b2e0d5667df4c8eddf4190adb7d0434c616275ce516a7f90",
+      "logPersistence": "session-local"
+    },
+    "typescript-typecheck": {
+      "status": "passed",
+      "logPath": "/tmp/agent-visual-retry-typecheck.log",
+      "logSha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf",
+      "logPersistence": "session-local"
+    },
+    "eslint": {
+      "status": "passed",
+      "logPath": "/tmp/agent-visual-retry-lint.log",
+      "logSha256": "1809c1edf2b870760a6db2f9e68084b2f4670d11d7fc28286bce9d06a7ffb948",
+      "logPersistence": "session-local"
+    },
+    "release-build": {
+      "status": "passed",
+      "logPath": "/tmp/agent-visual-retry-build.log",
+      "logSha256": "bbe700f27bbfba9b9a488513ed2465244de9efbed365e190e922ecc6d387a9d2",
+      "logPersistence": "session-local"
+    },
+    "native-checkout-smoke": {
+      "status": "passed",
+      "logPath": "/tmp/agent-visual-retry-native.log",
+      "logSha256": "d99ddd29626ffc47192747f907531cdc3b7569bc5c0897481a6f630a5c95aa9f",
+      "logPersistence": "session-local"
+    },
+    "synthetic-native-visual-review": {
+      "status": "passed",
+      "logPath": "/tmp/agent-visual-retry-native-review.log",
+      "logSha256": "d1a982e5bb7ff05da100208c05e20da3bfe88b3c3060e7b844edd521e6436301",
+      "logPersistence": "session-local"
+    },
+    "final-audit-tests": {
+      "status": "passed",
+      "logPath": "/tmp/agent-visual-retry-final-audit-test.log",
+      "logSha256": "72bf899db0e51cf61e232bdf6cfb55a04570db17f2dd5ee251fa55a8b26917b5",
+      "logPersistence": "session-local"
+    },
+    "acceptance-matrix": {
+      "status": "passed",
+      "logPath": "/tmp/agent-visual-retry-matrix.log",
+      "logSha256": "3102f4212eea7841a44c6db8911e41e906dcc7e540a7e54fe025123a6b634eee",
+      "logPersistence": "session-local"
+    },
+    "audit-integrity": {
+      "status": "passed",
+      "logPath": "/tmp/agent-visual-retry-audit.log",
+      "logSha256": "0daaddc13100b34e434cfabb9862165ef19fef6b4fc3820340bbca8038a77be8",
+      "logPersistence": "session-local"
+    },
+    "openspec-strict": {
+      "status": "passed",
+      "logPath": "/tmp/agent-visual-retry-openspec.log",
+      "logSha256": "d49d23739f63ddc1c0c3c003993d2d8998e584f2f33cebfc458ad79e137006e1",
+      "logPersistence": "session-local"
+    }
+  },
+  "counts": {
+    "typescriptPassed": 1551,
+    "typescriptFiles": 154,
+    "rustPassed": 223,
+    "rustIgnored": 1,
+    "finalAuditTestsPassed": 8,
+    "lintErrors": 0,
+    "lintWarnings": 15
+  },
+  "scope": "Native private previous-frame witness, decoded pixel identity, source/policy/capability correlation, separate current-only or before/current visual retry assessment, bounded volatile host frame cache and strict SDK negotiation. Generic repetition mechanism 6.1 closed against its original criterion.",
+  "evidenceLimitations": [
+    "Visual assessor HTTP fixture is synthetic; source/transport/bounds validation does not prove real model causal quality.",
+    "Checkout smoke uses real Chromium/CDP/Qwen/ShowUI and a synthetic external planner/assessor; not real-chat acceptance or installed/signed platform acceptance.",
+    "Initial full suite failed stale audit only; behavior was verified, audit refreshed and all 1551 tests passed; final documentation/checkbox update checked separately by eight audit tests.",
+    "One Rust real-model test remains ignored; no claim that it passed.",
+    "Host cache bounds logical references, not allocator RSS or provider deletion.",
+    "Session-local logs are hashed references; not durable uploaded artifacts."
+  ],
+  "remaining": "42 tasks: full contracts/privacy/observation/adapters/effect/delivery/diagnosis/recovery/intervention/journal/tools/UI/real evaluations/native distribution/performance/final gates.",
+  "acceptance": "not-attested"
+}

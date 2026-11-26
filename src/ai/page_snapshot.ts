@@ -15,6 +15,8 @@ export interface EvidenceSignal {
 }
 
 export interface PageRegion {
+  /** This field was clipped before host sanitization; never a completeness claim. */
+  textPartial?: boolean;
   id: string;
   role: PageRegionRole;
   label?: string;
@@ -26,6 +28,8 @@ export interface PageRegion {
 }
 
 export interface ContentBlock {
+  /** This field was clipped before host sanitization; never a completeness claim. */
+  textPartial?: boolean;
   id: string;
   type: ContentBlockType;
   text: string;
@@ -39,6 +43,7 @@ export interface ElementState {
   expanded?: boolean;
   selected?: boolean;
   checked?: boolean;
+  checkedMixed?: boolean;
   disabled: boolean;
   visible: boolean;
   value?: string;
@@ -59,6 +64,8 @@ export interface EphemeralElementRef {
 }
 
 export interface InteractiveElementSnapshot {
+  /** This field was clipped before host sanitization; never a completeness claim. */
+  textPartial?: boolean;
   ref: EphemeralElementRef;
   tag: string;
   inputType?: string;
@@ -97,6 +104,8 @@ export interface PageUnderstandingSnapshot {
 }
 
 export interface PageUnderstandingLimits {
+  /** Raw units for one explicitly requested field; sanitized context stays separately bounded. */
+  maxReadChars?: number;
   maxTextChars?: number;
   maxChunkChars?: number;
   maxBlocks?: number;

@@ -4,6 +4,7 @@ import { app, safeStorage } from 'electron';
 import type { ModelProvider } from '../ai/model_client';
 import type { LayaSettings, SettingsState } from '../ui/SettingsPanel';
 import { t } from '../i18n/i18n';
+import { getAgentDataPolicies } from '../security/agent_data_policy';
 // Type-only import: resolves the circular reference main.ts <-> settings.ts at
 // compile time only; no runtime `require('../main')` is emitted.
 import type { AgentExtensions } from '../main';
@@ -27,6 +28,7 @@ export const DEFAULT_AGENT_SETTINGS: SettingsState = {
   apiKey: undefined,
   anthropicApiKey: undefined,
   geminiApiKey: undefined,
+  openaiApiKey: undefined,
   aiControlConsentAt: undefined,
   useEmbeddedModels: false,
   allowRemoteScreenshotAnalysis: false,
@@ -62,7 +64,7 @@ export function getSettingsCache(): SettingsState {
 
 // --- Persistência criptografada de chaves de API (Electron safeStorage) ---
 
-const API_KEY_FIELDS = ['apiKey', 'anthropicApiKey', 'geminiApiKey'] as const;
+const API_KEY_FIELDS = ['apiKey', 'anthropicApiKey', 'geminiApiKey', 'openaiApiKey'] as const;
 type ApiKeyField = (typeof API_KEY_FIELDS)[number];
 
 export function isProtectedCredentialStorageBackend(platform: string, backend: string): boolean {
@@ -107,52 +109,85 @@ function writePrivateUserDataFile(destination: string, contents: string): void {
 // numa sessão futura.
 const unreadableApiKeys: Partial<Record<ApiKeyField, string>> = {};
 let apiKeysSaveQueue: Promise<void> = Promise.resolve();
+let apiKeysLoadInFlight: Promise<boolean> | null = null;
+let apiKeysLoadFailed = false;
+
+export class ProtectedCredentialStorageError extends Error {
+  constructor() {
+    super('Protected provider credential storage is unavailable');
+    this.name = 'ProtectedCredentialStorageError';
+  }
+}
 
 export function saveApiKeys(): Promise<void> {
   if (!app || typeof app.isReady !== 'function' || !app.isReady()) return Promise.resolve();
-  const values = Object.fromEntries(API_KEY_FIELDS.map((field) => [field, settingsCache[field]])) as Record<ApiKeyField, string | undefined>;
   const persist = async (): Promise<void> => {
-    try {
-      const hasPlaintextCredentials = API_KEY_FIELDS.some((field) => Boolean(values[field]));
-      const hasUnreadableCredentials = API_KEY_FIELDS.some((field) => Boolean(unreadableApiKeys[field]));
-      const file = apiKeysFilePath();
-      if (!hasPlaintextCredentials && !hasUnreadableCredentials) {
-        if (fs.existsSync(file)) writePrivateUserDataFile(file, '{}');
-        return;
-      }
-      if (!await hasProtectedCredentialStorage()) {
-        console.warn('[Main] Armazenamento protegido de credenciais indisponível; chaves de API permanecerão apenas em memória.');
-        return;
-      }
-      const payload: Record<string, string> = {};
-      for (const field of API_KEY_FIELDS) {
-        const value = values[field];
-        if (value) {
-          payload[field] = (await safeStorage.encryptStringAsync(value)).toString('base64');
-          delete unreadableApiKeys[field];
-        } else if (unreadableApiKeys[field]) {
-          payload[field] = unreadableApiKeys[field]!;
-        }
-      }
-      writePrivateUserDataFile(file, JSON.stringify(payload));
-    } catch (error) {
-      console.error('[Main] Falha ao salvar chaves de API:', error);
+    const loaded = apiKeysLoadInFlight ? await apiKeysLoadInFlight : !apiKeysLoadFailed;
+    const hasUnreadableCredentials = API_KEY_FIELDS.some((field) => Boolean(unreadableApiKeys[field]));
+    if (!loaded && !hasUnreadableCredentials && !await loadApiKeys()) throw new ProtectedCredentialStorageError();
+    const values = Object.fromEntries(API_KEY_FIELDS.map((field) => [field, settingsCache[field]])) as Record<ApiKeyField, string | undefined>;
+    const hasPlaintextCredentials = API_KEY_FIELDS.some((field) => Boolean(values[field]));
+    const hasUnreadableValues = API_KEY_FIELDS.some((field) => Boolean(unreadableApiKeys[field]));
+    const file = apiKeysFilePath();
+    if (!hasPlaintextCredentials && !hasUnreadableValues) {
+      if (fs.existsSync(file)) writePrivateUserDataFile(file, '{}');
+      return;
     }
+    if (!await hasProtectedCredentialStorage()) {
+      console.warn('[Main] Armazenamento protegido de credenciais indisponível; chaves de API permanecerão apenas em memória.');
+      throw new ProtectedCredentialStorageError();
+    }
+    const payload: Record<string, string> = {};
+    for (const field of API_KEY_FIELDS) {
+      const value = values[field];
+      if (value) {
+        try {
+          payload[field] = (await safeStorage.encryptStringAsync(value)).toString('base64');
+        } catch {
+          // Availability can change between the probe above and the actual
+          // Keychain/OS-store operation. Do not leak the provider key or the
+          // platform error through the settings IPC response.
+          throw new ProtectedCredentialStorageError();
+        }
+        delete unreadableApiKeys[field];
+      } else if (unreadableApiKeys[field]) {
+        payload[field] = unreadableApiKeys[field]!;
+      }
+    }
+    writePrivateUserDataFile(file, JSON.stringify(payload));
   };
   apiKeysSaveQueue = apiKeysSaveQueue.then(persist, persist);
   return apiKeysSaveQueue;
 }
 
-export async function loadApiKeys(): Promise<void> {
+export function loadApiKeys(): Promise<boolean> {
+  if (apiKeysLoadInFlight) return apiKeysLoadInFlight;
+  const loading = loadApiKeysFromDisk().then((success) => {
+    apiKeysLoadFailed = !success;
+    return success;
+  });
+  apiKeysLoadInFlight = loading;
+  void loading.finally(() => {
+    if (apiKeysLoadInFlight === loading) apiKeysLoadInFlight = null;
+  });
+  return loading;
+}
+
+export async function waitForApiKeysLoaded(): Promise<boolean> {
+  return apiKeysLoadInFlight ? await apiKeysLoadInFlight : !apiKeysLoadFailed;
+}
+
+async function loadApiKeysFromDisk(): Promise<boolean> {
   try {
     const file = apiKeysFilePath();
     // Avoid touching the OS credential store for profiles that have never
     // persisted provider credentials. On macOS this can otherwise wake the
     // Keychain and display a native access prompt during ordinary startup.
-    if (!fs.existsSync(file)) return;
-    if (!await hasProtectedCredentialStorage()) return;
+    if (!fs.existsSync(file)) return true;
+    if (!await hasProtectedCredentialStorage()) return false;
     const payload = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, string>;
     let reencrypted = false;
+    let decryptionFailed = false;
     for (const field of API_KEY_FIELDS) {
       const encrypted = payload[field];
       if (encrypted && !settingsCache[field]) {
@@ -167,12 +202,15 @@ export async function loadApiKeys(): Promise<void> {
         } catch (error) {
           console.warn(`[Main] Não foi possível descriptografar ${field}:`, error);
           unreadableApiKeys[field] = encrypted;
+          decryptionFailed = true;
         }
       }
     }
     if (reencrypted) writePrivateUserDataFile(file, JSON.stringify(payload));
+    return !decryptionFailed;
   } catch (error) {
     console.error('[Main] Falha ao carregar chaves de API:', error);
+    return false;
   }
 }
 
@@ -187,10 +225,11 @@ function settingsFilePath(): string {
 export function saveMainSettings(): void {
   if (!app || typeof app.isReady !== 'function' || !app.isReady()) return;
   try {
-    const { apiKey, anthropicApiKey, geminiApiKey, ...persistable } = settingsCache;
+    const { apiKey, anthropicApiKey, geminiApiKey, openaiApiKey, ...persistable } = settingsCache;
     void apiKey;
     void anthropicApiKey;
     void geminiApiKey;
+    void openaiApiKey;
     writePrivateUserDataFile(settingsFilePath(), JSON.stringify(persistable));
   } catch (error) {
     console.error('[Main] Falha ao salvar settings:', error);
@@ -214,6 +253,15 @@ export function loadMainSettings(): void {
 }
 
 export async function applyAgentSettings(next: SettingsState): Promise<void> {
+  const invalidatesImageExposure = settingsCache.provider !== next.provider ||
+    settingsCache.ollamaUrl !== next.ollamaUrl ||
+    settingsCache.useEmbeddedModels !== next.useEmbeddedModels ||
+    settingsCache.apiKey !== next.apiKey ||
+    settingsCache.anthropicApiKey !== next.anthropicApiKey ||
+    settingsCache.geminiApiKey !== next.geminiApiKey ||
+    settingsCache.openaiApiKey !== next.openaiApiKey ||
+    (Object.keys(next.models) as Array<keyof SettingsState['models']>)
+      .some(role => settingsCache.models[role] !== next.models[role]);
   settingsCache = {
     ...next,
     models: { ...next.models },
@@ -222,6 +270,9 @@ export async function applyAgentSettings(next: SettingsState): Promise<void> {
       mode: 'active',
     },
   };
+  // Synchronous publication precedes credential persistence and worker restart.
+  // Settings are global, so a change in one window invalidates other profiles too.
+  if (invalidatesImageExposure) getAgentDataPolicies().invalidateModelConfiguration();
   await saveApiKeys();
   saveMainSettings();
   settingsRuntime.onProviderCredentialsChanged?.();
@@ -289,12 +340,14 @@ export function coerceSettings(payload: unknown): SettingsState | null {
   ) {
     return null;
   }
+  if (candidate.openaiApiKey !== undefined && typeof candidate.openaiApiKey !== 'string') return null;
   const provider = candidate.provider;
   if (
     provider !== undefined &&
     provider !== 'ollama' &&
     provider !== 'anthropic' &&
     provider !== 'gemini' &&
+    provider !== 'openai' &&
     provider !== 'embedded'
   ) {
     return null;
@@ -375,6 +428,7 @@ export function coerceSettings(payload: unknown): SettingsState | null {
     apiKey: resolveKey(candidate.apiKey, settingsCache.apiKey),
     anthropicApiKey: resolveKey(candidate.anthropicApiKey, settingsCache.anthropicApiKey),
     geminiApiKey: resolveKey(candidate.geminiApiKey, settingsCache.geminiApiKey),
+    openaiApiKey: resolveKey(candidate.openaiApiKey, settingsCache.openaiApiKey),
     aiControlConsentAt: candidate.aiControlConsentAt,
     useEmbeddedModels: resolvedProvider === 'embedded',
     allowRemoteScreenshotAnalysis: candidate.allowRemoteScreenshotAnalysis ?? false,

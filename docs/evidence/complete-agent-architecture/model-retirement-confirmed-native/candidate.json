@@ -1,0 +1,36 @@
+{
+  "scope": "Three real macOS arm64 graceful sidecar shutdown/restart trials with Qwen; negotiated shutdown acknowledgment after native model unload, clean process exit and host reconciliation. No forced crash, ShowUI loaded, escaped descendant or full process-tree attestation, memory measurement, browser or release acceptance.",
+  "acceptance": "not-attested",
+  "processes": 3,
+  "typescriptTestsPassed": 1078,
+  "rustTestsPassed": 577,
+  "rustTestsIgnored": 14,
+  "typecheckPassed": true,
+  "nativeSidecarSha256": "e8a9018fcb3dca5cf19ae573e77d2546e0ad597c6dab8202fd8aa25ba22c4d14",
+  "runtimeSha256": "981b460a278e9a0c880cef32d6fab42785a119084456b16845304cf38c32cf69",
+  "modelSha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+  "sourceSha256": {
+    "src/ai/embedded_models.ts": "520be400e971fda247e47770b3eda8b550b6ff815140aa71fc532cd08bbb7b93",
+    "src/core/rust_sidecar_client.ts": "c3b29fd575c119b4b8d6117733ab430a99f265586db30d0e7d139a22f93ff8f6",
+    "src/tests/embedded_models.test.ts": "f50514d051faab9875d5e5d8565ee421acebaf571a5d988a4f3caab33da73984",
+    "src/tests/rust_sidecar_client.test.ts": "452fa3040619b63109583eebdcb0a79c15ce4ae79d1226523ddab83460b82174",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "465f860a47b8f8dd7edcf2013ac6ef57aaf910ec931b15f5885b51dfd6032369",
+    "crates/oyvyo-agent-sidecar/src/model_runtime.rs": "b8bbdb10c0d61c4d060cbfd46ae87538736b1e303b5e828153eef14609fe7dcc"
+  },
+  "compiledSha256": {
+    "ai/embedded_models.js": "8afb7729a0dbbb2ed7871e13d2ba28820ced0c9042f1e6d8c969f36098398f2a",
+    "core/rust_sidecar_client.js": "cf38932ab9217f7788654edb0f444db7689b5d8870f71a6565accb2ca4d3fa24"
+  },
+  "artifactSha256": {
+    "probe.cjs": "a71d7b7a4c13b0fd4ce9ed5f6ee38007818aaa3f01528b457fad634d60d6176e",
+    "run-1.json": "6ac4177e04bc137a2b633a4201fa938aaec9b373eda07aa8623d5d697a4c8651",
+    "run-1.log": "86225e89f99e9ab5190fd507e45147ace8cdb0017edf957165fdad41d3158061",
+    "run-2.json": "6ac4177e04bc137a2b633a4201fa938aaec9b373eda07aa8623d5d697a4c8651",
+    "run-2.log": "86225e89f99e9ab5190fd507e45147ace8cdb0017edf957165fdad41d3158061",
+    "run-3.json": "6ac4177e04bc137a2b633a4201fa938aaec9b373eda07aa8623d5d697a4c8651",
+    "run-3.log": "86225e89f99e9ab5190fd507e45147ace8cdb0017edf957165fdad41d3158061",
+    "rust.log": "a77bcdd0723f98675d30f97266b62c8482ff422e7ae53ec82b7c2a4995bf32da",
+    "typecheck.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "vitest.log": "5e571c4cce879a9bf64730a962bfe11f6609da1a900a696e27b113f798d4d548"
+  }
+}

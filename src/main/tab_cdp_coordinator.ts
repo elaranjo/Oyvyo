@@ -26,6 +26,8 @@ export interface TabCdpResult {
 export class TabCdpCoordinator {
   private operation: Promise<unknown> = Promise.resolve();
   private generation = 0;
+  private pinnedTabId?: string;
+  private pendingRetarget?: TabCdpTarget;
 
   public getGeneration(): number {
     return this.generation;
@@ -35,7 +37,46 @@ export class TabCdpCoordinator {
     return this.operation.then(() => undefined, () => undefined);
   }
 
+  /** Keep the task's CDP target stable while the user browses elsewhere. */
+  public pin(tabId: string): boolean {
+    if (this.pinnedTabId && this.pinnedTabId !== tabId) return false;
+    this.pinnedTabId = tabId;
+    this.pendingRetarget = undefined;
+    return true;
+  }
+
+  /** Release a task target and attach the most recently selected tab, if any. */
+  public release(adapter: TabCdpAdapter | undefined, tabId: string): Promise<TabCdpResult | undefined> {
+    if (this.pinnedTabId !== tabId) return Promise.resolve(undefined);
+    this.pinnedTabId = undefined;
+    const pending = this.pendingRetarget;
+    this.pendingRetarget = undefined;
+    return pending ? this.retarget(adapter, pending) : Promise.resolve(undefined);
+  }
+
+  /** Follow an explicit task-owned tab transition without releasing task ownership. */
+  public async transfer(adapter: TabCdpAdapter | undefined, fromTabId: string, target: TabCdpTarget): Promise<boolean> {
+    if (this.pinnedTabId !== fromTabId) return false;
+    this.pinnedTabId = target.tabId;
+    this.pendingRetarget = undefined;
+    const result = await this.retarget(adapter, target);
+    if (!result.success && this.pinnedTabId === target.tabId) this.pinnedTabId = fromTabId;
+    return result.success;
+  }
+
   public retarget(adapter: TabCdpAdapter | undefined, target: TabCdpTarget): Promise<TabCdpResult> {
+    if (this.pinnedTabId && target.tabId !== this.pinnedTabId) {
+      this.pendingRetarget = target;
+      return Promise.resolve({ success: true, tabId: this.pinnedTabId, generation: this.generation });
+    }
+    if (this.pinnedTabId === target.tabId) {
+      // Selecting the task tab again supersedes a tab selected earlier while
+      // the task was pinned. If the task ends now, there is nothing to restore.
+      this.pendingRetarget = undefined;
+    }
+    if (this.pinnedTabId === target.tabId && adapter?.getCurrentTabId?.() === target.tabId) {
+      return Promise.resolve({ success: true, tabId: target.tabId, generation: this.generation });
+    }
     const run = async (): Promise<TabCdpResult> => {
       const generation = ++this.generation;
       if (!adapter?.attachToTab) {
@@ -68,6 +109,15 @@ export class TabCdpCoordinator {
   }
 
   public detach(adapter: TabCdpAdapter | undefined, tabId: string): Promise<void> {
+    if (this.pinnedTabId && tabId !== this.pinnedTabId) {
+      if (this.pendingRetarget?.tabId === tabId) this.pendingRetarget = undefined;
+      return Promise.resolve();
+    }
+    if (this.pinnedTabId === tabId) {
+      this.pinnedTabId = undefined;
+      this.pendingRetarget = undefined;
+    }
+    if (this.pendingRetarget?.tabId === tabId) this.pendingRetarget = undefined;
     this.generation += 1;
     // Detachment is the safety action when a tab is closing. Do not queue it
     // behind a CDP retarget that may itself be waiting on the closing renderer.

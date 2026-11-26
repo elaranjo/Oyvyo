@@ -6,11 +6,11 @@ import { HumanInteraction } from '../../ai/human_interaction';
 import { VisualPerceptionLayer } from '../../ai/visual_perception';
 
 /**
- * End-to-end harness integration pipeline test.
+ * Synthetic harness integration pipeline contract test.
  * Exercises multi-tab tracking, dynamic CDP retargeting, unified viewport actions,
  * and composite stabilization.
  */
-describe('Browser Harness End-to-End Pipeline Integration', () => {
+describe('Browser Harness Pipeline Contracts (synthetic)', () => {
   it('orchestrates tab switching, CDP retargeting, visual perception, and command verification', async () => {
     // 1. Setup mock CDP client targets
     const cdpTargets = [
@@ -88,6 +88,23 @@ describe('Browser Harness End-to-End Pipeline Integration', () => {
       }
     });
 
+    // Explicit synthetic CDP document identity; exercise real host document
+    // lease validation rather than bypassing the new pointer admission guard.
+    Object.assign(cdpClient2.Page, {
+      getFrameTree: vi.fn(async () => ({ frameTree: { frame: { id: 'frame-2', loaderId: 'document-2', url: 'https://site-b.com' } } })),
+      createIsolatedWorld: vi.fn(async () => ({ executionContextId: 72 })),
+    });
+
+    // Explicit synthetic native hit/box responses for the current tab.
+    Object.assign(cdpClient2, { DOM: {
+      describeNode: vi.fn(async () => ({ node: { backendNodeId: 7 } })),
+      getBoxModel: vi.fn(async () => ({ model: { border: [100, 200, 200, 200, 200, 250, 100, 250], width: 100, height: 50 } })),
+    } });
+
+    cdpClient2.Runtime.evaluate.mockImplementation(async (parameters?: { returnByValue?: boolean }) => parameters?.returnByValue === false
+      ? { result: { objectId: 'synthetic-hit' } } as any : { result: { value: 'Site B Content' } });
+    Object.assign(cdpClient2.Runtime, { releaseObjectGroup: vi.fn(async () => ({})) });
+
     // 2. Attach to Tab 1
     const active1 = await browserManager.attachToTab('tab-1', { url: 'https://site-a.com' });
     expect(active1).toBe(cdpClient1);
@@ -99,7 +116,8 @@ describe('Browser Harness End-to-End Pipeline Integration', () => {
     expect(browserManager.getCurrentTabId()).toBe('tab-2');
 
     // 4. Initialize HumanInteraction & ActionAgent over the active target
-    const human = new HumanInteraction({ client: cdpClient2 as any });
+    const evaluateAgent = vi.fn(async () => true); // Explicit synthetic select result.
+    const human = new HumanInteraction({ client: cdpClient2 as any, evaluateAgent: evaluateAgent as any });
     const aiControl = new AIControl();
     const visualPerception = new VisualPerceptionLayer(browserManager);
 
@@ -109,6 +127,8 @@ describe('Browser Harness End-to-End Pipeline Integration', () => {
       browserManager,
       visualPerception,
     });
+
+    vi.spyOn(browserManager, 'evaluateAgent').mockResolvedValue({ width: 1000, height: 800, dpr: 1 }); // Synthetic viewport contract.
 
     // 5. Execute unified CDP viewport actions
     await actionAgent.execute({ type: 'hover', data: { x: 150, y: 220 } });
@@ -126,7 +146,7 @@ describe('Browser Harness End-to-End Pipeline Integration', () => {
 
     // 6. Test selectOption execution
     await actionAgent.execute({ type: 'selectOption', data: { value: 'item_2' } });
-    expect(cdpClient2.Runtime.evaluate).toHaveBeenCalled();
+    expect(evaluateAgent).toHaveBeenCalledWith(expect.stringContaining('select.selectedIndex = option.index'));
 
     // 7. Verify composite stability
     vi.spyOn(browserManager, 'waitForStability').mockResolvedValue(true);

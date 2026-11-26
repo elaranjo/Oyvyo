@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T09:09:47.166Z",
+  "scriptSha256": "1ab859c403b32d3d4be98e6b8b2fcaaa0e26b5a865236187789edf1ab5f9c036",
+  "acceptance": "not-attested",
+  "nativeElectronCdp": true,
+  "realModelOrProvider": false,
+  "fullMainChatUi": false,
+  "compiledRuntime": false,
+  "typeScriptSourceViaTsNode": true,
+  "sourceSha256": {
+    "src/core/browser_manager.ts": "747202b2463d60154ce85003140501d32b5c21228c3f83a822ff50b9e0e82827",
+    "src/agents/action_agent.ts": "2bf625996f1e814408aed78b10f7af651b11ce07cdfef82bef4caef122ccfd57",
+    "src/ai/human_interaction.ts": "0c558af1c82494847deab58d04e83ba52ad17f4e2b788a74043400fd595797c6",
+    "src/ai/visual_perception.ts": "92b60d2ff829966a8f7c7885fbeb21eb3744fb3693404428a9dc02eb45f6121f",
+    "src/ai/actionability.ts": "402e4f92572ad52223baf8706b240405cd961356bc123a702883d4a6010fdd88"
+  },
+  "compiledSha256": {},
+  "cases": [
+    {
+      "scenario": "positive-root",
+      "originalSelected": true,
+      "decoyUnchanged": true,
+      "exactlyOneChange": true
+    },
+    {
+      "scenario": "positive-shadow",
+      "originalSelected": true,
+      "decoyUnchanged": true,
+      "exactlyOneChange": true
+    },
+    {
+      "scenario": "positive-frame",
+      "originalSelected": true,
+      "decoyUnchanged": true,
+      "exactlyOneChange": true
+    },
+    {
+      "scenario": "focus-on-click",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 1,
+      "scopeFenced": false
+    },
+    {
+      "scenario": "late-focus",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 1,
+      "scopeFenced": false
+    },
+    {
+      "scenario": "clone",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 1,
+      "scopeFenced": false
+    },
+    {
+      "scenario": "cover",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 1,
+      "scopeFenced": false
+    },
+    {
+      "scenario": "disabled",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 1,
+      "scopeFenced": false
+    },
+    {
+      "scenario": "readonly",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 1,
+      "scopeFenced": false
+    },
+    {
+      "scenario": "document",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 0,
+      "scopeFenced": true
+    },
+    {
+      "scenario": "profile-roundtrip",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 0,
+      "scopeFenced": true
+    },
+    {
+      "scenario": "scope-during-world",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 0,
+      "scopeFenced": true
+    },
+    {
+      "scenario": "missing-option",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 1,
+      "scopeFenced": false
+    },
+    {
+      "scenario": "disabled-option",
+      "lateMutationObserved": true,
+      "originalUnchanged": true,
+      "decoyUnchanged": true,
+      "noChangeEvent": true,
+      "mutationEvaluations": 1,
+      "scopeFenced": false
+    }
+  ],
+  "stage": "disabled-option",
+  "passed": true
+}

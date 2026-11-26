@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T16:48:41.837085+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "consolidatedTasks": [
+    "1.2",
+    "6.4",
+    "4.7"
+  ],
+  "completedConsolidatedTasks": [],
+  "progress": {
+    "completed": 12,
+    "total": 55
+  },
+  "capability": "agent.undelivered-planning.v1",
+  "taskOperations": 17,
+  "scope": "Volatile receipt and host-witnessed reconciliation of prepared but undelivered and undispatched proposals; SDK barrier before re-planning. Does not prove durable restore or recovery-image handoff.",
+  "sourceSha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "0094c292dfbbc5a4fc759f6ad05b2c18846c47d96fadc5fa69b4a6a8507a27da",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "2f936ff03f70989e821e5c59f4ea464a89b2610593cd45e285d3bed6a1be482f",
+    "src/core/rust_sidecar_client.ts": "020717fe354a2a0e56bc9f3e42fb31ae23ea650ddb4abab4778a1b5e037d37db",
+    "src/core/task_acknowledgement.ts": "f4aa674b849f16b57e92df5deafc72a5bc9c2c3eb861d93ad1c086a70afe286b",
+    "src/tests/rust_sidecar_client.test.ts": "ebc2cb4ebcc2112533a094b8e9d0bef62a9775895e18bc65250b9a44df66a91a",
+    "src/scripts/smoke_browser_runtime.cjs": "c0129fbafd66f64e704a55440229b36b164175b444cb547039fc006b6a134c91",
+    "openspec/changes/complete-agent-architecture/undelivered-planning-contract.md": "0de144646729f1b6382425a1e4be1a42c0b3cc4766f76f9fdbe51652ae35a498",
+    "openspec/changes/complete-agent-architecture/request-cancellation-contract.md": "bd2b7964afa954b66bedb05536d1a3c78f9a08bad88a9280d01b94fb568c4253",
+    "openspec/changes/complete-agent-architecture/operation-acknowledgement-contract.md": "74a319943101a1f546a6dd3e0c59f925ccecfbd5ce2ec8570577d49d8f301278",
+    "openspec/changes/complete-agent-architecture/tasks.md": "842c764a57a4473d2167a0650f5abb8666d9f11a3c4626b395524e8fe14e4a85",
+    "openspec/changes/complete-agent-architecture/implementation-evidence.md": "389f2f74e2fa9ee267485ecd712af90658315befb70316e3160e19559f1bc5ce",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "19bfb5454348e14a1d7de3946fd8be4286e94651ca369779d72c7271d9eca3aa",
+    "openspec/changes/complete-agent-architecture/runtime-contract-inventory.md": "0e58ff11e212f7fd7deda602c8c9d9b5b26835b52a29c41bce3bf383160d8040"
+  },
+  "sidecar": {
+    "path": "target/release/oyvyo-agent",
+    "sha256": "b641054127f2b04a291739023c51faacf5a7c0e7eb310049a090dffc91b1f6dc"
+  },
+  "historicalSnapshotSha256": {
+    "docs/evidence/complete-agent-architecture/planning-reconciliation/baseline-audit-before.json": "ae333e02e96fe5a5c2e4f8708ff2ae52dd6fccb3800ce38138147bab4e21dd85",
+    "docs/evidence/complete-agent-architecture/planning-reconciliation/request-cancellation-contract-before.md": "13cb5038fbbb505d233173fc52a168303c3879eb1dcf465de8431b506dcd555c"
+  },
+  "checks": {
+    "focused": {
+      "passed": 431,
+      "files": 4
+    },
+    "vitest": {
+      "passed": 1435,
+      "files": 150
+    },
+    "rust": {
+      "passed": 181,
+      "ignored": 1
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "buildAndRelease": "passed",
+    "native": "passed; actual SDK/release-Rust prepared-response cancellation and same-task re-planning with synthetic planner and zero browser dispatch in this race fixture; separate Electron/CDP/Qwen/ShowUI flows passed, external planner/assessor remain synthetic",
+    "matrix": {
+      "scenarios": 124,
+      "sourceTasks": 63,
+      "acceptance": "not-attested"
+    },
+    "audit": {
+      "originalCriteria": 63,
+      "classifications": {
+        "implemented": 5,
+        "partial": 45,
+        "unproved": 13
+      },
+      "activeStages": 14,
+      "sourceFiles": 49,
+      "acceptance": "not-attested"
+    },
+    "openSpecStrict": "passed"
+  },
+  "logs": {
+    "rust": {
+      "path": "/tmp/agent-planning-receipt-rust.log",
+      "sha256": "967b26752f29ad7bbc4934710322ba6d6b17a497e93621471e466986e1d7f3f9"
+    },
+    "focused": {
+      "path": "/tmp/agent-planning-receipt-focused.log",
+      "sha256": "f5c1272527991ee1e103674b9fc9591425e71b7320ecf65ff11e687edbb3fc46"
+    },
+    "full": {
+      "path": "/tmp/agent-planning-receipt-full.log",
+      "sha256": "320f17c8e97266bb97727b76f5287d91f20cef4f9de1e4bd0b348dbd4438b0a9"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-planning-receipt-typecheck.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-planning-receipt-lint.log",
+      "sha256": "1809c1edf2b870760a6db2f9e68084b2f4670d11d7fc28286bce9d06a7ffb948"
+    },
+    "build": {
+      "path": "/tmp/agent-planning-receipt-build.log",
+      "sha256": "c947ad52dd406115a64c9c1dad9eac7e35eb2de3af6c62e3f9cf8626ff0ba54a"
+    },
+    "native": {
+      "path": "/tmp/agent-planning-receipt-native.log",
+      "sha256": "9b5074baa26f0caa8bc5f1a40b106d40603764af65bee26c6eee453050316e2f"
+    },
+    "audit": {
+      "path": "/tmp/agent-planning-receipt-audit.log",
+      "sha256": "b485165dbacee02d5c50e5a09930dd5c6959f61e5951db8a06c9ec18b5c28d8e"
+    },
+    "matrix": {
+      "path": "/tmp/agent-planning-receipt-matrix.log",
+      "sha256": "3102f4212eea7841a44c6db8911e41e906dcc7e540a7e54fe025123a6b634eee"
+    },
+    "openspec": {
+      "path": "/tmp/agent-planning-receipt-openspec.log",
+      "sha256": "d49d23739f63ddc1c0c3c003993d2d8998e584f2f33cebfc458ad79e137006e1"
+    }
+  },
+  "acceptance": "not-attested",
+  "remaining": [
+    "Recovery context and authorized original-frame handoff in external planning",
+    "Full image/worker lifecycle and provider adapter validation",
+    "Durable journal and unknown execution recovery",
+    "Real-provider quality, installed/signed candidates and three-platform acceptance"
+  ]
+}

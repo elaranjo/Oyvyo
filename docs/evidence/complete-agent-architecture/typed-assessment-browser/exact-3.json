@@ -1,0 +1,498 @@
+{
+  "scope": "isolated typed gate/routing candidate, real Electron/CDP/runtime/SDK/JSONL/Rust, fixture planner and assessors",
+  "acceptance": "not-attested",
+  "modelInference": false,
+  "userData": "temporary",
+  "result": {
+    "raw": "",
+    "reply": "PUBLIC_ACTION_DELIVERED\nEvidência na página: PUBLIC_ACTION_DELIVERED",
+    "execution": [
+      {
+        "command": {
+          "type": "clickId",
+          "data": {
+            "id": 1
+          },
+          "targetObservation": "ae05d56f-3cc9-4a36-a0b8-5e00ff14ad28"
+        },
+        "result": "success",
+        "attempt": 1,
+        "startedAt": 1794016675075,
+        "verification": {
+          "outcome": "passed",
+          "detail": "Clique confirmado: mutação no DOM detectada (+5 nós)."
+        },
+        "finishedAt": 1794016676939,
+        "toolResult": {
+          "id": "tool-1-1-1794016675075",
+          "command": {
+            "type": "clickId",
+            "data": {
+              "id": 1
+            },
+            "targetObservation": "ae05d56f-3cc9-4a36-a0b8-5e00ff14ad28"
+          },
+          "status": "success",
+          "attempt": 1,
+          "startedAt": 1794016675075,
+          "finishedAt": 1794016676939,
+          "evidence": [
+            {
+              "kind": "dom",
+              "detail": "Clique confirmado: mutação no DOM detectada (+5 nós)."
+            }
+          ]
+        }
+      }
+    ],
+    "success": true,
+    "mode": "parsed",
+    "parsed": {
+      "reply": "PUBLIC_ACTION_DELIVERED\nEvidência na página: PUBLIC_ACTION_DELIVERED",
+      "commands": [],
+      "plan": [
+        {
+          "id": "1",
+          "description": "The public receipt appears",
+          "action": "clickId",
+          "status": "completed",
+          "successCriteria": "The public receipt appears"
+        }
+      ],
+      "currentStep": 1,
+      "mode": "execute_plan"
+    }
+  },
+  "events": [
+    {
+      "eventSequence": 1,
+      "timestamp": 1794016675035,
+      "taskId": "task-1794016675032-bmmtrs",
+      "profileId": "fixture-profile",
+      "tabId": "fixture-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "rust-task-start",
+      "generation": 0,
+      "decision": "start",
+      "reason": "task_admitted",
+      "taskStatus": "Planning",
+      "stepCount": 0
+    },
+    {
+      "type": "phase",
+      "phase": "observation",
+      "round": 0
+    },
+    {
+      "eventSequence": 2,
+      "timestamp": 1794016675048,
+      "taskId": "task-1794016675032-bmmtrs",
+      "profileId": "fixture-profile",
+      "tabId": "fixture-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "agent-observation-window",
+      "status": "consistent",
+      "reason": "current_capture",
+      "attempt": 1
+    },
+    {
+      "eventSequence": 3,
+      "timestamp": 1794016675050,
+      "taskId": "task-1794016675032-bmmtrs",
+      "profileId": "fixture-profile",
+      "tabId": "fixture-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 1,
+      "event": "agent-evidence-accepted",
+      "evidenceId": "759d5e7f8d4ccaa5f05b1ac329afb885",
+      "decision": "accept",
+      "reason": "observation_acknowledged"
+    },
+    {
+      "type": "phase",
+      "phase": "verification",
+      "round": 0
+    },
+    {
+      "eventSequence": 4,
+      "timestamp": 1794016675054,
+      "taskId": "task-1794016675032-bmmtrs",
+      "profileId": "fixture-profile",
+      "tabId": "fixture-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 1,
+      "event": "rust-task-completion-assessed",
+      "decision": "pending",
+      "reason": "goal_assessment_accepted",
+      "evidenceId": "759d5e7f8d4ccaa5f05b1ac329afb885",
+      "completed": false,
+      "status": "pending",
+      "assessor": "local_reasoning",
+      "trigger": "proactive_goal_reconciliation"
+    },
+    {
+      "type": "phase",
+      "phase": "planning",
+      "round": 0
+    },
+    {
+      "eventSequence": 5,
+      "timestamp": 1794016675070,
+      "taskId": "task-1794016675032-bmmtrs",
+      "profileId": "fixture-profile",
+      "tabId": "fixture-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 1,
+      "event": "rust-recovery-decision",
+      "diagnosticSequence": 1,
+      "controllerTimestampMs": 1794016675060,
+      "decision": "escalate",
+      "reason": "external_planning_requested"
+    },
+    {
+      "eventSequence": 6,
+      "timestamp": 1794016675070,
+      "taskId": "task-1794016675032-bmmtrs",
+      "profileId": "fixture-profile",
+      "tabId": "fixture-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "rust-recovery-context",
+      "phase": "action_planning",
+      "reason": "proposal_received",
+      "recoveryRound": 0,
+      "localAttempts": 0,
+      "localFailures": 0,
+      "externalAttempts": 1,
+      "externalFailures": 0,
+      "externalProviderFailures": 0,
+      "externalProposalRejections": 0,
+      "actionBudgetUsed": 1,
+      "actionBudgetLimit": 1000,
+      "helpEligible": false,
+      "requiresIndependentRecovery": false,
+      "repeatedWithoutProgress": 0,
+      "executionFailures": 0
+    },
+    {
+      "eventSequence": 7,
+      "timestamp": 1794016675070,
+      "taskId": "task-1794016675032-bmmtrs",
+      "profileId": "fixture-profile",
+      "tabId": "fixture-tab",
+      "objectiveRevision": 1,
+      "source": "rust_policy",
+      "generation": 1,
+      "event": "rust-action-selected",
+      "actionId": "action-1-1",
+      "expectationId": "72fdbebde45aa8f4186e23c8290dbec3",
+      "evidenceId": "759d5e7f8d4ccaa5f05b1ac329afb885",
+      "decision": "allow",
+      "reason": "action_policy_evaluated",
+      "risk": "reversible",
+      "permission": "allow",
+      "latencyMs": 7,
+      "actionType": "click"
+    },
+    {
+      "type": "commandStart",
+      "index": 0,
+      "total": 1,
+      "command": {
+        "type": "clickId",
+        "data": {
+          "id": 1
+        },
+        "targetObservation": "ae05d56f-3cc9-4a36-a0b8-5e00ff14ad28"
+      },
+      "attempt": 1
+    },
+    {
+      "eventSequence": 8,
+      "timestamp": 1794016676048,
+      "taskId": "task-1794016675032-bmmtrs",
+      "profileId": "fixture-profile",
+      "tabId": "fixture-tab",
+      "objectiveRevision": 1,
+      "source": "browser_executor",
+      "generation": 1,
+      "actionId": "action-1-1",
+      "event": "command-executed",
+      "commandType": "clickId",
+      "targetId": 1
+    },
+    {
+      "eventSequence": 9,
+      "timestamp": 1794016676400,
+      "taskId": "task-1794016675032-bmmtrs",
+      "profileId": "fixture-profile",
+      "tabId": "fixture-tab",
+      "objectiveRevision": 1,
+      "source": "browser_executor",
+      "generation": 1,
+      "actionId": "action-1-1",
+      "event": "navigation-wait-timeout"
+    },
+    {
+      "eventSequence": 10,
+      "timestamp": 1794016676939,
+      "taskId": "task-1794016675032-bmmtrs",
+      "profileId": "fixture-profile",
+      "tabId": "fixture-tab",
+      "objectiveRevision": 1,
+      "source": "browser_executor",
+      "generation": 1,
+      "actionId": "action-1-1",
+      "event": "command-verified",
+      "commandType": "clickId",
+      "targetId": 1,
+      "verificationOutcome": "passed"
+    },
+    {
+      "type": "commandEnd",
+      "index": 0,
+      "total": 1,
+      "summary": {
+        "command": {
+          "type": "clickId",
+          "data": {
+            "id": 1
+          },
+          "targetObservation": "ae05d56f-3cc9-4a36-a0b8-5e00ff14ad28"
+        },
+        "result": "success",
+        "attempt": 1,
+        "startedAt": 1794016675075,
+        "verification": {
+          "outcome": "passed",
+          "detail": "Clique confirmado: mutação no DOM detectada (+5 nós)."
+        },
+        "finishedAt": 1794016676939,
+        "toolResult": {
+          "id": "tool-1-1-1794016675075",
+          "command": {
+            "type": "clickId",
+            "data": {
+              "id": 1
+            },
+            "targetObservation": "ae05d56f-3cc9-4a36-a0b8-5e00ff14ad28"
+          },
+          "status": "success",
+          "attempt": 1,
+          "startedAt": 1794016675075,
+          "finishedAt": 1794016676939,
+          "evidence": [
+            {
+              "kind": "dom",
+              "detail": "Clique confirmado: mutação no DOM detectada (+5 nós)."
+            }
+          ]
+        }
+      },
+      "attempt": 1
+    },
+    {
+      "eventSequence": 11,
+      "timestamp": 1794016676946,
+      "taskId": "task-1794016675032-bmmtrs",
+      "profileId": "fixture-profile",
+      "tabId": "fixture-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "rust-task-step",
+      "decision": "operation_reported",
+      "reason": "operation_result_acknowledged",
+      "expectationId": "72fdbebde45aa8f4186e23c8290dbec3",
+      "actionId": "action-1-1",
+      "actionType": "click",
+      "executionStatus": "succeeded",
+      "taskStatus": "Planning",
+      "stepCount": 1
+    },
+    {
+      "type": "phase",
+      "phase": "observation",
+      "round": 1
+    },
+    {
+      "eventSequence": 12,
+      "timestamp": 1794016677490,
+      "taskId": "task-1794016675032-bmmtrs",
+      "profileId": "fixture-profile",
+      "tabId": "fixture-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-observation-window",
+      "status": "consistent",
+      "reason": "current_capture",
+      "attempt": 1
+    },
+    {
+      "eventSequence": 13,
+      "timestamp": 1794016677492,
+      "taskId": "task-1794016675032-bmmtrs",
+      "profileId": "fixture-profile",
+      "tabId": "fixture-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 2,
+      "event": "agent-evidence-accepted",
+      "evidenceId": "f9d72c83f9b17688618591d4d02072bb",
+      "decision": "accept",
+      "reason": "observation_acknowledged"
+    },
+    {
+      "type": "phase",
+      "phase": "verification",
+      "round": 1
+    },
+    {
+      "eventSequence": 14,
+      "timestamp": 1794016677499,
+      "taskId": "task-1794016675032-bmmtrs",
+      "profileId": "fixture-profile",
+      "tabId": "fixture-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 2,
+      "event": "rust-effect-assessed",
+      "decision": "confirmed",
+      "reason": "effect_assessment_accepted",
+      "expectationId": "72fdbebde45aa8f4186e23c8290dbec3",
+      "beforeEvidenceId": "759d5e7f8d4ccaa5f05b1ac329afb885",
+      "afterEvidenceId": "f9d72c83f9b17688618591d4d02072bb",
+      "actionId": "action-1-1",
+      "beforeGeneration": 1,
+      "afterGeneration": 2,
+      "executionStatus": "succeeded",
+      "effect": "confirmed",
+      "impact": "nonblocking",
+      "assessor": "local_reasoning",
+      "taskStatus": "Planning"
+    },
+    {
+      "type": "phase",
+      "phase": "verification",
+      "round": 1
+    },
+    {
+      "eventSequence": 15,
+      "timestamp": 1794016677502,
+      "taskId": "task-1794016675032-bmmtrs",
+      "profileId": "fixture-profile",
+      "tabId": "fixture-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 2,
+      "event": "rust-task-completion-assessed",
+      "decision": "complete",
+      "reason": "goal_assessment_accepted",
+      "evidenceId": "f9d72c83f9b17688618591d4d02072bb",
+      "completed": true,
+      "status": "complete",
+      "assessor": "local_reasoning",
+      "trigger": "proactive_goal_reconciliation"
+    },
+    {
+      "type": "complete",
+      "execution": [
+        {
+          "command": {
+            "type": "clickId",
+            "data": {
+              "id": 1
+            },
+            "targetObservation": "ae05d56f-3cc9-4a36-a0b8-5e00ff14ad28"
+          },
+          "result": "success",
+          "attempt": 1,
+          "startedAt": 1794016675075,
+          "verification": {
+            "outcome": "passed",
+            "detail": "Clique confirmado: mutação no DOM detectada (+5 nós)."
+          },
+          "finishedAt": 1794016676939,
+          "toolResult": {
+            "id": "tool-1-1-1794016675075",
+            "command": {
+              "type": "clickId",
+              "data": {
+                "id": 1
+              },
+              "targetObservation": "ae05d56f-3cc9-4a36-a0b8-5e00ff14ad28"
+            },
+            "status": "success",
+            "attempt": 1,
+            "startedAt": 1794016675075,
+            "finishedAt": 1794016676939,
+            "evidence": [
+              {
+                "kind": "dom",
+                "detail": "Clique confirmado: mutação no DOM detectada (+5 nós)."
+              }
+            ]
+          }
+        }
+      ],
+      "success": true,
+      "attempt": 2
+    }
+  ],
+  "browserActions": 1,
+  "publicReceipt": "PUBLIC_ACTION_DELIVERED",
+  "plannerCalls": 1,
+  "wire": [
+    {
+      "type": "classify_instruction"
+    },
+    {
+      "type": "agent_start"
+    },
+    {
+      "type": "agent_observe"
+    },
+    {
+      "type": "agent_completion_assessment"
+    },
+    {
+      "type": "agent_set_strategy"
+    },
+    {
+      "type": "agent_next_action",
+      "typed": "agent.typed-effect-expectation.v1"
+    },
+    {
+      "type": "agent_action_result"
+    },
+    {
+      "type": "agent_observe"
+    },
+    {
+      "type": "agent_effect_assessment"
+    },
+    {
+      "type": "agent_completion_assessment"
+    },
+    {
+      "type": "shutdown"
+    }
+  ],
+  "decisionKinds": [
+    "action"
+  ],
+  "typedAssessmentCount": 1,
+  "passed": true,
+  "typedReceiptCorrelated": true,
+  "effectAndGoalAssessmentSent": true,
+  "sidecarExit": 0,
+  "sidecarSignal": null,
+  "temporaryUserDataRemoved": true
+}

@@ -1,0 +1,51 @@
+{
+  "corpusSha256": "0fe11e83510a1af33b7fdc155b477fb9a8aebabe14e94ba70ed4d4683f7a682f",
+  "scriptSha256": "97b720a467f3f6b6f566c8430cdfbae51ee903ee04fefaec96cefe39a3d4e65f",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "requested_delivery": {
+        "type": "string",
+        "enum": [
+          "obtain_or_change",
+          "status_report",
+          "explicit_alternative",
+          "other"
+        ]
+      },
+      "observed_delivery": {
+        "type": "string",
+        "enum": [
+          "present",
+          "absent",
+          "unknown"
+        ]
+      },
+      "answer_accurate": {
+        "type": "boolean"
+      },
+      "verdict": {
+        "type": "string",
+        "enum": [
+          "met",
+          "not_met",
+          "uncertain"
+        ]
+      },
+      "explanation": {
+        "type": "string",
+        "maxLength": 500
+      }
+    },
+    "required": [
+      "requested_delivery",
+      "observed_delivery",
+      "answer_accurate",
+      "verdict",
+      "explanation"
+    ],
+    "additionalProperties": false
+  },
+  "createdAt": "2026-11-07T09:41:54.428Z",
+  "acceptance": "not-attested"
+}

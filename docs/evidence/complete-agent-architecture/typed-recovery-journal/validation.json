@@ -1,0 +1,25 @@
+{
+  "createdAt": "2026-11-06T12:27:33.338329+00:00",
+  "scope": "typed historical record persisted before simulated service restart and independently reconciled",
+  "progress": {
+    "completed": 33,
+    "total": 55
+  },
+  "acceptance": "not-attested",
+  "rust": {
+    "sidecarPassed": 545,
+    "ignored": 10,
+    "corePassed": 140
+  },
+  "audit": "passed",
+  "openSpecStrict": "passed",
+  "gitDiffCheck": "passed",
+  "sourceSha256": {
+    "crates/oyvyo-agent-sidecar/src/operational_persistence.rs": "ff2801e0e98da754060bf4ab0787c54b117a21e9c50a4e666df7a1aa76edf10b",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "3c5fc99e0840873bd704908f7feb10e9e4ae7d51c897b5a89b8a67a60b39ad55"
+  },
+  "limitations": [
+    "Fixture constructs typed history directly; no real typed planning or browser process crash.",
+    "Private references, native resources, historical repetition migration and SDK/runtime integration remain open."
+  ]
+}

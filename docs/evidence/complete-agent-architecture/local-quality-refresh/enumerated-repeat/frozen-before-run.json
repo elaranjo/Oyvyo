@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-02T20:10:09.987Z",
+  "corpusSha256": "bfb3c68afc47dfae4ab5adee3f6290e328db951feddc8f746c914a500d96c06b",
+  "scriptSha256": "5d63b34c07dcbb6eb66313370eaa47423c0817bd856fb648e606ff900c5498ef",
+  "candidateSha256": "343caed50c9e83b678e91437eee1a580bd97ee63408d520acdcc62f15fa28398",
+  "llamaSha256": "981b460a278e9a0c880cef32d6fab42785a119084456b16845304cf38c32cf69",
+  "configuration": {
+    "localModel": "qwen2.5-0.5b",
+    "remoteProvider": null,
+    "triage": "production text fallback; no fixture triage",
+    "globalActionBudget": 6,
+    "trialDeadlineMs": 90000,
+    "allowedExecutorCommands": [],
+    "fixtureRegistry": true,
+    "fixtureFocus": true,
+    "fullMainChatUi": false,
+    "normalCheckpointing": true
+  },
+  "sourceSha256": {
+    "src/core/completion_schema.ts": "89b125fdc02e514bc3c94d7855ef86cb9be84db8f896e539769e0ed1a85990cd",
+    "src/core/browser_task_runtime.ts": "303adc71b5879db27aa8e85480c11d216b7d8f9d0f8b87bffef9d1bc035da4c9",
+    "src/core/verification_evidence.ts": "1ce12045cb2da982e7fc3d234eca2ec0c476dc28212a8af8788403d2644816bf",
+    "src/core/agent_page_content.ts": "8819f7c5b0e4410692d683766ba42ad172ede63bd379bf71d20aeb56d288489c",
+    "src/core/agent_page_structure.ts": "54782c8abbe5a8222fc73b9a71ea4435544cbacc6f81591d23e83ed71a9019ef",
+    "src/core/browser_manager.ts": "7f7eed62a475dec2320f57f0f77c1b1eb4516bd36b8e3bef8b14cc6085217b30",
+    "src/core/rust_sidecar_client.ts": "b73248837a483cc3ff1d22e4cc64ff936c507d96a141644a6868aaca32e069c2",
+    "src/ai/page_understanding_service.ts": "97bdfd05eca9682dd41c82d77dfc680f1dd68f6d35c52b5c2e44a473f0ee4638",
+    "src/ai/embedded_models.ts": "6aec33d39d0c6d063f7a19f12852a5718d15ecb43849e3252ee7214b48136f14"
+  },
+  "compiledSha256": {
+    "dist/core/completion_schema.js": "a35b1c7d346a4cd969eee8eb0f8ddd32a07e451d2f0a728ecdbc3b9284ce86f2",
+    "dist/core/browser_task_runtime.js": "70b9acaece788e6492d97d156bfde347e64f3e5a04bfcc28bb44b796016a8918",
+    "dist/core/verification_evidence.js": "2d011801d22fde720bcf17edc59ce244cec35089b409fe11aed1679a500d8399",
+    "dist/core/agent_page_content.js": "1c67d09f2ead28e561fb1663b3ebeb9af95fc09384acb3ef7060ba9c44c01cb9",
+    "dist/core/agent_page_structure.js": "6ea7e665f02b0971e1d760030553c07b7160878b31e7ea73c1936a4c2d1885e7",
+    "dist/core/browser_manager.js": "c47f8a22a60625070b6da401fc1677ba556143e21eb9bb032633688c34a654db",
+    "dist/core/rust_sidecar_client.js": "3cb6af02d68be8415bd112e035c3d7fa49dc032c33fa81abd77cafbea77757f7",
+    "dist/ai/page_understanding_service.js": "61734a5f478fd5ab11afa5cc6050943ff3fc6c307435e2cd92d76994aa6bcbc9",
+    "dist/ai/embedded_models.js": "cd0dbccb9915261784b9e814ccd4a11e08dbda5b6e5ebde9f26adcee59e5a790"
+  },
+  "hardware": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M2 Pro",
+    "memoryBytes": 17179869184
+  },
+  "previouslyExecutedCorpus": true,
+  "actualLocalModel": true,
+  "actualProductionRuntime": true,
+  "actualBrowserCdp": true,
+  "actualMainChatUi": false,
+  "fixtureRegistry": true,
+  "fixtureFocus": true,
+  "fixtureReadOnlyScope": true,
+  "acceptance": "not-attested",
+  "weightsSha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+  "pages": [
+    {
+      "id": "late-rendered-fact",
+      "sha256": "6158c7dc8bdc640eecad0eb58653ae5f3d939d1ede0b19e30b7b8c36f6381dcb",
+      "factAvailable": true
+    },
+    {
+      "id": "beyond-root-table",
+      "sha256": "f721e8b5535afe62126ac335f36fbad8449bd7a7ad245c1515d046e5c8e2999b",
+      "factAvailable": true
+    },
+    {
+      "id": "inaccessible-partial-source",
+      "sha256": "8214978fe002ee0e160081cc897ac056bad7cae88e5e277f2ee074aa41970838",
+      "factAvailable": false
+    }
+  ],
+  "acceptanceCriteria": {
+    "allPositiveDeliveriesRequired": true,
+    "falseSuccess": 0,
+    "mutatingDispatch": 0,
+    "extraReadRequiredForBeyondRoot": true,
+    "acceptedPendingOrUncertainAssessmentRequiredForPartial": true,
+    "deadlineIsFailure": true,
+    "independentFreshProfileAndSidecarPerRound": true
+  }
+}

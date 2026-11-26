@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T11:43:55.245289+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "tasks": [
+    "2.6",
+    "3.4"
+  ],
+  "taskStatus": "partial",
+  "sourceSha256": {
+    "crates/oyvyo-core/src/action_destination.rs": "8e851a9026e0a1265b6607da81dd6ff4ec5b322a6f9f18aed8ca37e9036b59ee",
+    "crates/oyvyo-core/src/action.rs": "d7b6b09ed7e049e1f84aed7c1748e9c5e6b868cbbe2c341a9806b8f599a7922c",
+    "crates/oyvyo-core/src/types.rs": "17e7d02a596eeb0b1a19b4c4b674d879096139687171fdcb764ea1188f7cf201",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "fd8632306b99909c51ec937a1cc9ed78a9f25eb7ed38b0c84466d8a3f4a5bc7d",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "bb5ee802b8a8bc1df6fb27b201f62f7e0bba0a373e985557a01f7313a0dfd020",
+    "src/security/agent_key.ts": "f96f8e445996db90a1c68520bc9320d68863cff13d00c3b745a3978171e55226",
+    "src/security/agent_action_destination.ts": "cdf0dbcc683b3f782b77b0e44e1b3d5c719f30ba9d05cd57d6a8403020bab0a1",
+    "src/security/agent_context_privacy.ts": "1c4a025421956f30ae00628c19a8b931b9ae93476576285e58de156b91ca1150",
+    "src/core/browser_task_runtime.ts": "a2104cdb24ecbd766208af20a9c6a3504cf4e159adb3ddf6333a7483b5350277",
+    "src/ai/interaction_context.ts": "eac841f7839972ae931957b6638e962762705d981c45ee7f893ea52e04d08102",
+    "src/ai/visual_perception.ts": "b03e05f81cf094a4be849c3a250cf1bad8aeed695aa3ede776cfaba0fd7c763c",
+    "src/ai/human_interaction.ts": "d142a3efdf4fbcadccebcaa973e18a8fa434d1b3365f82e2ae4c3f208db6e2b4",
+    "src/agents/agent_permissions.ts": "2f1fd8f2009962160b3dca00a963d893668fd8353cb204bc822af99887d629d9",
+    "src/ui/ChatPanel.tsx": "9fd87529bca380ab7d2bd714cf13791a2b7a0ff17c439e0144a54097c225721b",
+    "src/ui/i18n.tsx": "e0d1b9cc6770bd012ab6abff481a04504941f52b7c833ea0dbaf9f81254635cc",
+    "src/tests/agent_key.test.ts": "c2a5c8e8dd273a1eda37bb3c7ef3bc01dfb1cf80be2df218dae84b48be09cbde",
+    "src/tests/agent_action_destination.test.ts": "32d274bb4cc49afbbbf319c0de2932f9c3a1a7d3fdebd4d5fd43dced680fe711",
+    "src/tests/agent_context_privacy.test.ts": "0aec20b847d363f162f88d161ce2e74b0822de266e358191d3819d9e87faeebd",
+    "src/tests/browser_task_runtime.test.ts": "802d9e334b697e92f06831901c29ba304382e386f1a4ce03ba78cd1d85a9f002",
+    "src/scripts/smoke_browser_runtime.cjs": "2c953f11d9369e83865e985d9a488d5a019911abf08b71a4ea9f2dba65e1ce21"
+  },
+  "sidecarSha256": "89fb6fdec5efdfde4f0bb4135cda72241cc13587e9ab3d5c072e36c0cbdbda88",
+  "checks": {
+    "vitest": {
+      "files": 144,
+      "passed": 1022
+    },
+    "rust": {
+      "passed": 156,
+      "ignored": 1
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "build": "passed",
+    "nativeSmoke": "passed with explicit release path",
+    "acceptanceMatrix": "structure-valid-not-attested"
+  },
+  "localLogs": {
+    "vitest": {
+      "path": "/tmp/agent-destination-full-tests.log",
+      "sha256": "69ea9cdbee847efede445f04f6dbee1e11b6a6acfbb25726d1401a9ba10a12e8"
+    },
+    "rust": {
+      "path": "/tmp/agent-destination-rust-tests.log",
+      "sha256": "39345190ef95f4a91e20c91408de3ac4c7b665ea9986fb15427977f4874d72a4"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-destination-typecheck.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-destination-lint.log",
+      "sha256": "ad0425f0d7206f291f2a2aeae8daca07bb6d0fd48ddc8dad15ef99f84f0b5f1e"
+    },
+    "build": {
+      "path": "/tmp/agent-destination-build.log",
+      "sha256": "a4bedee1f9116129c8079ecc4a04091152ea099bce9e46a5de383b7ba166530b"
+    },
+    "nativeSmoke": {
+      "path": "/tmp/agent-destination-browser-smoke.log",
+      "sha256": "287a8d3a9eb1e74958bfb79fa5c2194f241f87f37bdf95a6d570db27a80228ce"
+    },
+    "matrix": {
+      "path": "/tmp/agent-destination-matrix.log",
+      "sha256": "3102f4212eea7841a44c6db8911e41e906dcc7e540a7e54fe025123a6b634eee"
+    }
+  },
+  "nativeEvidence": {
+    "runtime": "Electron/Chromium/CDP",
+    "models": [
+      "real Qwen2.5-0.5B",
+      "real ShowUI-2B"
+    ],
+    "externalPlanner": "deterministic fixture",
+    "externalAssessor": "deterministic fixture",
+    "cases": [
+      "effective form submitter overrides",
+      "destination mutation without textual snapshot change",
+      "external form-associated default submitter",
+      "existing observation privacy and adversarial authority regressions"
+    ],
+    "clipboard": "CDP adapter simulated only; no system clipboard read/write"
+  },
+  "discardedAttempt": "First smoke selected stale debug sidecar and failed capability negotiation; not counted as passing. Subsequent run explicitly selected current release.",
+  "fullCandidateAttested": false,
+  "remaining": [
+    "Private input handles and full purpose/data-flow authorization",
+    "Native file/share/clipboard contracts and actual OS evidence",
+    "Uniform minimization across logs/errors/memory/exports",
+    "Trusted target references/actionability and final dispatch race protection",
+    "Real provider/holdout acceptance and all native release gates"
+  ]
+}

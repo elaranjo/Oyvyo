@@ -1,0 +1,71 @@
+--- before/src/security/agent_context_privacy.ts
++++ src/security/agent_context_privacy.ts
+@@ -233,7 +233,10 @@
+   try{inspection=exportInspection(page);inspectionFields=rawExportInspectionFields(page);}finally{delete(page as PageLike&{rawExportInspection?:unknown}).rawExportInspection;}
+   const secrets = [...additionalValues, ...[...page.fields,...inspectionFields].filter(isSensitiveAgentField).map(field => field.value ?? '').filter(Boolean)];
+   let redactedFieldCount = 0;
+-  let visiblePrivateValue = false;
++  // Generated CSS content is absent from innerText and has no form-field
++  // visibility. Treat recognized protected CSS as potentially visible pixels.
++  const privateStyleContent = Boolean(inspection && redactAgentText(inspection.stylesText, secrets) !== inspection.stylesText);
++  let visiblePrivateValue = privateStyleContent;
+   const fields = page.fields.map(field => {
+     const raw = String(field.value ?? '');
+     const value = isSensitiveAgentField(field) && raw ? REDACTED : redactAgentText(raw, secrets);
+@@ -256,8 +259,8 @@
+     privacy.textRedacted ||= prior.textRedacted; privacy.urlRedacted ||= prior.urlRedacted;
+     privacy.originRedacted ||= prior.originRedacted; privacy.imageBlocked ||= prior.imageBlocked;
+   }
+-  if (redactedFieldCount || privacy.textRedacted || privacy.urlRedacted) {
+-    privacy.stateToken = createHmac('sha256', sessionKey).update(JSON.stringify([page.url, page.title, page.text, page.fields, prior?.stateToken])).digest('hex');
++  if (redactedFieldCount || privacy.textRedacted || privacy.urlRedacted || privateStyleContent) {
++    privacy.stateToken = createHmac('sha256', sessionKey).update(JSON.stringify([page.url, page.title, page.text, page.fields, privateStyleContent ? inspection?.stylesText : undefined, prior?.stateToken])).digest('hex');
+   }
+   const sanitized = { ...page, fields, text, title, url, privacy };
+   const priorEligibility = rawExportEligibility.get(page);
+--- before/src/core/browser_task_runtime.ts
++++ src/core/browser_task_runtime.ts
+@@ -200,7 +200,7 @@
+ }
+ function hasPrivateObservationData(page: PageObservation): boolean {
+   return Boolean(page.content?.structure?.limitations.includes('protected_data_redacted') ||
+-    (page.privacy && (page.privacy.redactedFieldCount || page.privacy.textRedacted || page.privacy.urlRedacted)));
++    (page.privacy && (page.privacy.redactedFieldCount || page.privacy.textRedacted || page.privacy.urlRedacted || page.privacy.imageBlocked)));
+ }
+ function observationImageBlocked(page: PageObservation): boolean { return page.privacy?.imageBlocked === true || page.content?.structure?.limitations.includes('protected_data_redacted') === true; }
+ function currentActionTarget(action: SidecarAction, marks: MarkedElement[]): MarkedElement | undefined {
+--- before/src/tests/agent_context_privacy.test.ts
++++ src/tests/agent_context_privacy.test.ts
+@@ -305,3 +305,18 @@
+  it('learns a stylesheet credential before minimizing an echoed URL',()=>{const source=raw('p::after { content: "api_key=SYNTHETIC_CSS_ECHO_8531"; }');source.url+='?q=SYNTHETIC_CSS_ECHO_8531';const safe=sanitizeAgentObservation(source);expect(safe.url).not.toContain('SYNTHETIC_CSS_ECHO_8531');expect(agentClipboardUrlAllowed(safe)).toBe(false);});
+  it('allows a fully inspected public stylesheet without putting CSS in context',()=>{const safe=sanitizeAgentObservation(raw('p { color: rgb(10,20,30); }'));expect(agentPdfSourceAllowed(safe)).toBe(true);expect(agentPageSourceAllowed(safe)).toBe(true);expect(Object.hasOwn(safe,'rawExportInspection')).toBe(false);expect(JSON.stringify(safe)).not.toContain('rgb(');});
+ });
++
++describe('CSS image privacy',()=>{
++ const secret='SYNTHETIC_CSS_PIXEL_87341';
++ const raw=(css=`body::after { content: "api_key=${secret}"; }`)=>({url:'https://example.test/public',title:'Public',text:'Public receipt',fields:[],documentStats:completeInspection('Public receipt'),rawExportInspection:{...exportInspection(),stylesText:css}});
++ it.each(['stylesheet','inline-duplicate','metadata-duplicate'])('blocks pixels for a credential in %s without inventing form fields',kind=>{
++  const source=raw();if(kind==='inline-duplicate'){source.rawExportInspection.markup='<style>'+source.rawExportInspection.stylesText+'</style>';source.rawExportInspection.sourceUtf16Units=source.rawExportInspection.markup.length;}
++  if(kind==='metadata-duplicate')source.rawExportInspection.metadata.push({name:'csrf-token',value:secret,type:'meta',visible:false});
++  const metadataBefore=structuredClone(source.rawExportInspection.metadata),safe=sanitizeAgentObservation(source);expect(safe.privacy.imageBlocked).toBe(true);expect(safe.fields).toEqual([]);expect(JSON.stringify(safe)).not.toContain(secret);expect(agentClipboardUrlAllowed(safe)).toBe(true);expect(metadataBefore.every(m=>m.visible===false)).toBe(true);expect(Object.hasOwn(safe,'rawExportInspection')).toBe(false);
++ });
++ it.each(['literal','base64'])('blocks a known private value in %s CSS content without a credential label',kind=>{const value=kind==='literal'?secret:Buffer.from(secret).toString('base64'),source=raw(`p::after { content: "${value}"; }`);expect(sanitizeAgentObservation(source,[secret]).privacy.imageBlocked).toBe(true);});
++ it('uses distinct opaque state tokens when protected CSS changes',()=>{const a=sanitizeAgentObservation(raw()),b=sanitizeAgentObservation(raw('body::after { content: "api_key=SYNTHETIC_CSS_CHANGED_23871"; }'));expect(a.privacy.stateToken).toEqual(expect.any(String));expect(b.privacy.stateToken).not.toBe(a.privacy.stateToken);expect(JSON.stringify([a,b])).not.toContain('SYNTHETIC_CSS_');});
++ it('keeps the image block when the transient inspection packet has already been removed',()=>{const safe=sanitizeAgentObservation(raw());expect(sanitizeAgentObservation(safe).privacy.imageBlocked).toBe(true);});
++ it('preserves images for a public generated CSS caption',()=>{expect(sanitizeAgentObservation(raw('p::after { content: "Public receipt"; }')).privacy.imageBlocked).toBe(false);});
++ it('does not turn a hidden metadata value into visible CSS',()=>{const source=raw('p { color:black; }');source.rawExportInspection.metadata.push({name:'csrf-token',value:secret,type:'meta',visible:false});expect(sanitizeAgentObservation(source).privacy.imageBlocked).toBe(false);});
++});
+--- before/src/tests/agent_private_input.test.ts
++++ src/tests/agent_private_input.test.ts
+@@ -516,3 +516,11 @@
+   const target=new EventEmitter(),first=new AgentPrivateInputs(scope);first.watchDestruction(target,()=>first.clear());const raw=page({...packet(),metadataComplete:false});expect(()=>first.sanitizeObservation(raw)).toThrow('inspection');expect(Object.hasOwn(raw,'rawExportInspection')).toBe(false);const next=new AgentPrivateInputs(scope);expect(()=>next.watchDestruction(target,()=>{})).toThrow('scope');target.emit('destroyed');
+  });
+ });
++
++describe('CSS image privacy without physical target binding',()=>{
++ it('blocks discovered stylesheet credentials without creating executable private entries',()=>{
++  const inputs=new AgentPrivateInputs(scope),secret='SYNTHETIC_CSS_PRIVATE_23871',markup='<html>Public</html>';
++  const safe=inputs.sanitizeObservation({url:scope.url,title:'Public',text:'Public receipt',fields:[],documentStats:{documentId:'a'.repeat(32),mutationEpoch:0},rawExportInspection:{schemaVersion:1,documentId:'a'.repeat(32),mutationEpoch:0,markup,sourceUtf16Units:markup.length,metadata:[],metadataComplete:true,stylesComplete:true,stylesText:`p::after { content: "api_key=${secret}"; }`}});
++  expect(safe.privacy.imageBlocked).toBe(true);expect(inputs.hasValues).toBe(false);expect(inputs.sanitizeText(secret)).toBe('[redacted]');expect(JSON.stringify(safe)).not.toContain(secret);inputs.clear();
++ });
++});

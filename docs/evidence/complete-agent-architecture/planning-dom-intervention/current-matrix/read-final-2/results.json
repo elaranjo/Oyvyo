@@ -1,0 +1,53 @@
+{
+  "passed": true,
+  "acceptance": "not-attested",
+  "actualChromiumAndCompiledReadLease": true,
+  "readAndPageTimingFixtures": true,
+  "actualMainChatOrRustOrModel": false,
+  "manualUser": false,
+  "frozenSha256": {
+    "src/scripts/verify_planning_observation_reads.cjs": "29e6f0707970426f5ba77e5d6e4656b4d112666c87b43105779af2db8cad4b4c",
+    "src/core/planning_observation.ts": "19c242da230d027652c97ec29610a9a4148c1380d7a1e5b74a62e29c6342e6d1",
+    "dist/core/planning_observation.js": "9c10dfd53e36e321374a58816b0d8af907e9e4558eca16fa06eeba757ded8ffd",
+    "src/core/agent_world.ts": "a588937cdf50d642316322ec4a667c6bd5a0e987280316c5948c7e77b4000290",
+    "dist/core/agent_world.js": "f3f54f6fc143600ffc473ac1926ad27f4552ec72916527def99c6bc43b020354",
+    "src/core/browser_manager.ts": "434418002d93a47dfcd349721dabfaae0269a123fb0480a6906010482be84ee9",
+    "dist/core/browser_manager.js": "308c6ca640ca69291c55cf653df5214211ea21424154392ef7c8c3027264ba93",
+    "src/core/browser_task_runtime.ts": "cdb3460b5b1a99cdbafc711b07bcc1be06e9c9432994a7633ca031e97f7f7da5",
+    "dist/core/browser_task_runtime.js": "670ca07847aff2397f06541741b53072922896c95885114f0d44278120b5fbd9"
+  },
+  "cases": [
+    {
+      "name": "chromium-execution-timeout",
+      "passed": true,
+      "elapsedMs": 56.02966700000002,
+      "requestedTimeoutMs": 50
+    },
+    {
+      "name": "metadata-only-dom-mutation-keeps-material-state",
+      "passed": true
+    },
+    {
+      "name": "unknown-text-change-is-detected",
+      "passed": true
+    },
+    {
+      "name": "late-real-protocol-read-keeps-owner-until-settlement",
+      "passed": true,
+      "backendSettledAtHostDeadline": false,
+      "lateLeaseCurrent": false
+    },
+    {
+      "name": "retired-native-read-drops-late-value-and-reuses-context",
+      "passed": true
+    }
+  ],
+  "temporaryRoot": "/var/folders/3c/1gkw_6n94x1844mcs27_ghqw0000gn/T/oyvyo-planning-reads-GirUXT",
+  "fixtureHiddenRendererFlags": [
+    "--disable-backgrounding-occluded-windows",
+    "--disable-renderer-backgrounding",
+    "--disable-background-timer-throttling"
+  ],
+  "temporaryDataRemoved": true,
+  "frozenInputsUnchanged": true
+}

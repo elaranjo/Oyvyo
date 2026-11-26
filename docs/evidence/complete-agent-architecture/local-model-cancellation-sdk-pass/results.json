@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-01T03:34:04.111Z",
+  "scriptSha256": "ed87a5fea919276a742767199264b39b874e9efa4ec4791cf5caa35cb417d7ce",
+  "candidateSha256": "39c7093767823219f26d50a1f94c5556d9793f64118f69ae340e5da0a26f035a",
+  "sdkSha256": "b04b51a39d038dd0ef4176c371e330be553ba0645f48f38149dc4be49d89b2ee",
+  "platform": "darwin",
+  "arch": "arm64",
+  "actualSdkNativeWorkers": true,
+  "actualBrowserOrChatUi": false,
+  "syntheticPublicPromptsAndImage": true,
+  "imageSha256": "bc97a777481ac8f22e1d7b4174d73767f4fa3904367cb5741c31c7fd3542ba0d",
+  "noProvider": true,
+  "acceptance": "not-attested",
+  "cancellationBoundMs": 5000,
+  "reuseBoundMs": 20000,
+  "deadlineIsNotPerformanceBaseline": true,
+  "stages": [
+    {
+      "model": "qwen2.5-0.5b",
+      "actualWorkerProcessingObservedBeforeAbort": true,
+      "terminalError": {
+        "name": "AbortError",
+        "message": "Model request cancelled"
+      },
+      "abortMs": 199,
+      "noModelOutputAccepted": true,
+      "sameNativeConnection": true,
+      "workerReusedWithoutReload": true,
+      "unrelatedTaskPreserved": true
+    },
+    {
+      "model": "showui-2b",
+      "actualWorkerProcessingObservedBeforeAbort": true,
+      "terminalError": {
+        "name": "AbortError",
+        "message": "Model request cancelled"
+      },
+      "abortMs": 191,
+      "noModelOutputAccepted": true,
+      "sameNativeConnection": true,
+      "workerReusedWithoutReload": true,
+      "unrelatedTaskPreserved": true
+    }
+  ],
+  "emergencyWorkerCleanup": 0,
+  "shutdown": {
+    "processingObservedBeforeShutdown": true,
+    "noCallerAbort": true,
+    "graceful": true,
+    "elapsedMs": 212,
+    "modelOutputRejected": true,
+    "ownedWorkersExited": true,
+    "sidecarExitCode": 0
+  },
+  "completed": true,
+  "passed": true,
+  "operations": [
+    "hello",
+    "agent_start",
+    "model_load",
+    "model_chat",
+    "cancel",
+    "model_chat",
+    "agent_get_state",
+    "model_unload",
+    "model_load",
+    "vision_analyze",
+    "cancel",
+    "vision_analyze",
+    "agent_get_state",
+    "model_unload",
+    "model_load",
+    "model_chat",
+    "shutdown"
+  ]
+}

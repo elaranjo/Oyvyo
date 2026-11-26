@@ -1,0 +1,33 @@
+# Contexto volátil, host e IPC/UI de continuação terminal — 7.1/7.4/7.5/8.2–8.3 parciais
+
+## Contexto e posse na sessão
+
+TerminalContinuationStore mantém somente o recibo fechado sanitizado e TerminalContinuationContext, separados do journal/worker. O contexto é produzido pelo runtime e capturado pelo host depois da confirmação de persistência, entrega e revalidação do sinal; complete ou contexto inválido/ausente não cria retomada. Schema e tamanho são conferidos; não há aprovação, secret store, frame ou referência executável de entrada privada. A classe não serializa seu estado e copia argumentos/leases; seu índice é perfil/partição/ID estável do resultado. O helper terminalJournalResultId usa a mesma identidade do journal, sem alterar seu formato.
+
+Há até128 contextos por partição e256 no host, sem evicção de tarefas não resolvidas. O preflight existente também confere esses limites antes/depois da preparação. Uma claim exclusiva retira temporariamente a disponibilidade. Falha anterior ao vínculo libera a claim e permite tentar novamente; ACK do vínculo Rust adota a tentativa, que deixa de ser reutilizável ao terminar a limpeza do chat. A adoção mantém a lease válida durante a primeira observação, em vez de invalidar sua própria guarda. Release repetido, exclusão/restart e callbacks tardios não recriam entradas retiradas.
+
+Main instala uma instância, passada ao chat e à superfície de resultados. Exclusão de perfil e fim da partição privada retiram seus contextos; starting/stopping/stopped/error do sidecar limpam o índice; shutdown fecha a instância. Notificações vazias invalidam a disponibilidade visível. O isolamento usa a partição exata, inclusive privado do mesmo perfil. Dados removidos/sanitizados não são reconstruídos pelo store. Seu estado é de sessão, não checkpoint durável ou restauração após crash.
+
+## Seleção física e entrada do host
+
+handleTerminalChatContinuation recebe contexto e BrowserWindow de um caller confiável. Não aceita aba, janela, perfil, objetivo ou orçamento escolhidos no payload do renderer. Seleciona a aba ativa daquela janela e confere identidade do objeto WebContents/BrowserTab, registro, dono físico, perfil/partição, lifecycle ativo, concorrência e shutdown. A guarda é passada ao runtime e revalidada através dos awaits do vínculo/primeira observação; depois do ACK, onTerminalContinuationBound adota a claim. Retomada comum não é chamada nem usada como fallback.
+
+handleChatInput assume busy/lease de shutdown e cria inputs privados novos para o destino. A entrada terminal não é tratada como orientação a outra tarefa ocupada nem roteada como direct_chat. Objetivo/estratégia do checkpoint vão ao runtime; a palavra Continuar não substitui o objetivo. Propostas futuras continuam sujeitas à autorização/verificação Rust. Perda de contexto antes do vínculo conserva a tarefa suspensa; depois de assumir o vínculo, a execução adotada para com segurança conforme o contrato do runtime. Cleanup termina antes de liberar a posse.
+
+## IPC, projeção e leitura independente
+
+agent-terminal-result-continue é profile-scoped e aceita somente ID/digest do resultado. Exige shell/main-frame registrado e atual e lifecycle ativo; revalida o caller no host e após o retorno. Perfil/partição/janela vêm do sender, e falhas têm mensagens fixas. Preload sandboxed oferece método específico; nenhuma API genérica de IPC é exposta.
+
+A consulta de resultados inclui uma lista separada de continuações disponíveis: somente ID, digest, goal e capturedAtMs. Não devolve objetivo, estratégia, escopo ou autoridade. CapturedAtMs é o momento local da captura volátil, distinto de updatedAtMs do recibo histórico. O componente React mostra histórico e tarefas retomáveis separadamente, com pt-BR/en, timestamps e ação explícita Continuar nesta aba. Exige nova observação e informa que permissões não passam adiante. Respostas antigas são descartadas por perfil/epoch/request e ações em voo bloqueiam os botões.
+
+Marcar como lido continua independente da execução: pode retirar o cartão histórico sem retirar a continuação normal ou privada. Consumir a continuação não conclui/edita retroativamente o recibo antigo. A redação do histórico descreve o momento registrado, evitando afirmar o estado corrente de uma tarefa que já continuou. Erro de retomada permite recarregar a disponibilidade. Novo processo/partição não inventa uma continuação a partir do recibo.
+
+## Evidências e limites
+
+Testes do store cobrem cópias, não serialização, exclusividade/adoção/retry, limites, perfil/partição/digest/campos extras, revogação, fechamento/restart e contexto inválido. Testes de IPC cobrem perfil estrangeiro, seletores, página/subframe, janela fechando/revinculada, projeção sem texto e leitura preservando a lista separada. Os testes existentes de runtime/chat/journal continuam aplicáveis.
+
+smoke_terminal_session_continuation.cjs reutiliza o harness do finalizador: entrada inicial pelo chat real, fechamento físico, Rust suspenso pending/uncertain, journal e contexto volátil reais. A fixture abre a nova janela; o host real seleciona sua aba ativa e chama o chat/runtime/CDP/Rust reais. Confirma mesma tarefa/orçamento, observação nova, destino negativo sem assumir/cancelar a tarefa e replay recusado depois da adoção. O gesto do caller, modelos, aprovação e destino de entrega são controlados; a janela/aba são criadas pela fixture, sem seleção de ID no pedido do host.
+
+smoke_terminal_result_delivery.cjs renderiza o componente real com preload sandboxed, IPC, worker/perfis e store reais. Confirma botão explícito e contexto que permanece no host, leitura sem perder retomada, negativa entre perfis, consumo único e descarte privado. Seu callback de continuação é controlado e não executa uma AgentTask. A screenshot foi inspecionada. Essa prova de UI/IPC é separada da prova host/chat/CDP/Rust; não se alega o fluxo inteiro pelo App de produção ou inferência real.
+
+Relatórios em docs/evidence/complete-agent-architecture/terminal-session-continuation/ preservam o audit anterior contra terminal-runtime-continuation/validation.json. Main instala store/lifecycle e entrada IPC, mas ainda não fornece deliverTerminalResult. Publicação e descoberta padrão close-window continuam bloqueadas até fechar integração/aceitação de app.shutdown/quit, renderer ausente, OS e entrega. Store em memória não substitui journal operacional/restauração de AgentTask, isolamento privado integral, avaliações reais, distribuição/desempenho ou demais ferramentas/UI/trilha. Mantidos18/55,37 abertas,124 cenários,63 origens,10/40/13 e aceite not-attested. Nenhuma tarefa/origem promovida; revisão de proposal/design/tasks continua sem aplicação.

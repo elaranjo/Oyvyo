@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "actualChromiumAxAndInput": true,
+  "models": false,
+  "rust": false,
+  "chatUi": false,
+  "acceptance": "not-attested",
+  "cases": [
+    {
+      "mode": "unique",
+      "passed": true,
+      "presses": 1,
+      "clicks": [
+        "target"
+      ],
+      "coordinateFallbackWouldHitDecoy": true
+    },
+    {
+      "mode": "ambiguous",
+      "passed": true,
+      "presses": 0,
+      "clicks": [],
+      "error": "[ActionAgent] AX target missing or ambiguous; reobserve",
+      "coordinateFallbackWouldHitDecoy": true
+    },
+    {
+      "mode": "missing",
+      "passed": true,
+      "presses": 0,
+      "clicks": [],
+      "error": "[ActionAgent] AX target missing or ambiguous; reobserve",
+      "coordinateFallbackWouldHitDecoy": true
+    }
+  ],
+  "frozenSha256": {
+    "src/scripts/verify_ax_target_uniqueness.cjs": "aef31ab1c8da71170d26addd4a80a882b318387116a533ec593503ea0f09eca3",
+    "src/agents/action_agent.ts": "528648304c926d4369734b5f4284e9d8767ac3ac2a9262bbbf4c7ce2ef08dadc",
+    "dist/agents/action_agent.js": "996c99714df649678cac1287cc31fd68f84704bc7db7c0f72caef9680d4c1abc",
+    "src/core/browser_manager.ts": "5e0ae04827ac682bcecfc971000a03fd88d3cc783ccc4153b7c3caa923816b82",
+    "dist/core/browser_manager.js": "a39602334cd4467adf199267ea19b660ee734edf824b1f847a76d652008a8983",
+    "src/ai/accessibility_tree.ts": "8b570bbbde74d1d53ddc672b358f2e5b4fc296fbd00ef1b26177d17bb7a904f4",
+    "dist/ai/accessibility_tree.js": "f85cef2aba4f3f543f18091fe8607580114c9ad8dbdf843a41732670cbc3fc56",
+    "src/ai/actionability.ts": "f4960936e001913af3477facb250b4af3ffd755c8e0f2135c77096ff498c767e",
+    "dist/ai/actionability.js": "c85972b986abfd49ca4945d95d988d4248d380f4c0e7b67a49ec2240e2789a8c",
+    "src/ai/cdp_input.ts": "14f5656e642281babd1a90e1755acedc38a3fc752edbb3f338848807ac9dd0b4",
+    "dist/ai/cdp_input.js": "897224a76dec1723aa68b51c09955e4d2c40e32f1bebf7ac0aa36ab265d09489",
+    "src/ai/human_interaction.ts": "70ac73f725e9e15ef3d290718d111c09a6a2aad385ea8306ae29d1929ae5e505",
+    "dist/ai/human_interaction.js": "c4c479a43f10b35b2311341867833c4f125ab828b4c05e545e2e0bfb337663c6"
+  },
+  "closedNativeSurfaces": true
+}

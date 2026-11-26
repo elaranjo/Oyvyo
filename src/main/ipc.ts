@@ -1,13 +1,14 @@
+import { AgentPanelResidency } from './agent_panel_residency';
+import { getAgentDataPolicies } from '../security/agent_data_policy';
 import { ipcMain } from 'electron';
 import type { BrowserWindow } from 'electron';
-import { t } from '../i18n/i18n';
 import type { ModelProvider } from '../ai/model_client';
 import { detectBrowsers, importAndPersistBrowserData, BrowserProfile } from '../browserImporter';
 import { windowContextRegistry } from '../profiles/window_context_registry';
 import { isTrustedBrowserCallerCurrent, resolveTrustedBrowserCaller } from '../security/trusted_browser_caller';
-import { settingsCache, getSettingsCache, applyAgentSettings, coerceSettings } from './settings';
+import { settingsCache, getSettingsCache, applyAgentSettings, coerceSettings, waitForApiKeysLoaded, ProtectedCredentialStorageError } from './settings';
 import type { RustSidecarClient } from '../core/rust_sidecar_client';
-import { handleChatInput, abortCurrentChat } from './chat';
+import { handleChatInput, abortCurrentChat, getChatStatusProgress } from './chat';
 import {
   createTab,
   switchToTab,
@@ -85,30 +86,32 @@ export interface IpcDeps {
   getBrowserManager?: () => any;
   getHistoryService?: () => any;
   getSidecar?: () => RustSidecarClient | null;
+  waitForProviderCredentials?: () => Promise<void>;
   openPrivateWindow?: (context: ProfileContext) => Promise<boolean>;
 }
 
 
-// Ciclo de vida dos modelos vinculado à abertura/fechamento do chat
-let activeChatCooldownTimer: NodeJS.Timeout | null = null;
-let isCurrentChatOpen = false;
+// Panel owners are physical windows; task pins remain independent.
 let currentGetExtensions: (() => AgentExtensions | null) | null = null;
+let panelExtensions: AgentExtensions | null = null;
+let publishedPanelExtensions: AgentExtensions | null = null;
+let publishedPanelState: boolean | undefined;
 let activeEmbeddedModelDownloadOwner: { modelId: string; window: BrowserWindow } | null = null;
-const CHAT_COOLDOWN_MS = 60_000;
 const tabCreateIntents = new TabIntentDeduper<{ success: boolean; tabId: string }>();
+function publishPanelState(anyOpen: boolean): void {
+  const ext = currentGetExtensions?.() ?? panelExtensions;
+  if (!ext || ext === publishedPanelExtensions && anyOpen === publishedPanelState) return;
+  publishedPanelExtensions = ext; publishedPanelState = anyOpen;
+  ext.embeddedModels?.setChatOpen(anyOpen);
+  ext.layaDecisionClient?.setChatOpen?.(anyOpen);
+}
+const agentPanels = new AgentPanelResidency(publishPanelState);
 
-export function syncAgentChatOpenState(isOpen: boolean, extensions?: AgentExtensions | null): void {
-  isCurrentChatOpen = isOpen;
-  const ext = extensions ?? currentGetExtensions?.() ?? null;
-  if (ext) {
-    ext.embeddedModels?.setChatOpen(isOpen);
-    ext.layaDecisionClient?.setChatOpen?.(isOpen);
-  }
-  if (isOpen && activeChatCooldownTimer) {
-    clearTimeout(activeChatCooldownTimer);
-    activeChatCooldownTimer = null;
-    console.log('[Main/IPC] 💬 Chat do agente reaberto. Cooldown de descarregamento cancelado.');
-  }
+export function syncAgentChatOpenState(isOpen: boolean, extensions: AgentExtensions | null | undefined, owner: BrowserWindow): boolean {
+  panelExtensions = extensions ?? currentGetExtensions?.() ?? null;
+  const anyOpen = agentPanels.set(owner, isOpen);
+  publishPanelState(anyOpen);
+  return anyOpen;
 }
 
 export function registerIpcHandlers(deps: IpcDeps): void {
@@ -503,13 +506,11 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     if (!validateModelProvider(provider)) return { success: false, error: 'INVALID_ARGUMENT' };
     const target = provider ?? settingsCache.provider;
     try {
-      if (target === 'embedded') {
-        const embedded = getExtensions()?.embeddedModels;
-        if (!embedded) throw new Error(t('error.provider_not_configured', { provider: target }, settingsCache.language as any));
-        const models = await embedded.listModels();
-        if (!isTrustedBrowserCallerCurrent(_event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
-        return { success: true, provider: target, models };
+      if (!await waitForApiKeysLoaded()) {
+        return { success: false, provider: target, error: 'CREDENTIAL_STORAGE_UNAVAILABLE' };
       }
+      await deps.waitForProviderCredentials?.();
+      if (target === 'embedded') throw new Error('Embedded models are disabled');
       const sidecar = deps.getSidecar?.();
       if (!sidecar) throw new Error('Rust sidecar is unavailable');
       const models = await sidecar.listProviderModels(target, target === 'ollama' ? settingsCache.ollamaUrl : undefined);
@@ -526,56 +527,12 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     const caller = resolveTrustedBrowserCaller(_event);
     if (!caller) return { status: 'unavailable', available: false, error: 'UNAUTHORIZED_CONTEXT' };
     if (!validateEmbeddedModelId(modelId)) return { status: 'unavailable', available: false, error: 'INVALID_ARGUMENT' };
-    const ext = getExtensions();
-    const embedded = ext?.embeddedModels;
-    if (!embedded) {
-      return { status: 'missing', available: false };
-    }
-    const status = await embedded.getVerifiedModelStatus(modelId);
-    if (!isTrustedBrowserCallerCurrent(_event, caller)) {
-      return { status: 'unavailable', available: false, error: 'UNAUTHORIZED_CONTEXT' };
-    }
-    const lastProgress = embedded.getLastProgress?.(modelId);
-    return { status, available: true, progress: lastProgress };
+    return { status: 'unavailable', available: false, error: 'EMBEDDED_MODELS_DISABLED' };
   });
 
-  ipcMain.handle('embedded-model-download', async (_event, modelId: string = 'showui-2b') => {
-    const caller = resolveTrustedBrowserCaller(_event);
-    if (!caller) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
-    if (!validateEmbeddedModelId(modelId)) return { success: false, error: 'INVALID_ARGUMENT' };
-    const ext = getExtensions();
-    const embedded = ext?.embeddedModels;
-    if (!embedded) {
-      return { success: false, error: 'Embedded models not initialized' };
-    }
-    const { DEFAULT_EMBEDDED_MODELS } = await import('../ai/embedded_models.js');
-    if (!isTrustedBrowserCallerCurrent(_event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
-    const config = DEFAULT_EMBEDDED_MODELS[modelId];
-    if (!config) {
-      return { success: false, error: `Model ${modelId} not found in catalog` };
-    }
-    if (activeEmbeddedModelDownloadOwner) return { success: false, error: 'DOWNLOAD_IN_PROGRESS' };
-    activeEmbeddedModelDownloadOwner = { modelId: config.id, window: caller.window };
-    embedded.setOnDownloadProgress?.((progress: any) => {
-      const owner = activeEmbeddedModelDownloadOwner;
-      if (owner && !owner.window.isDestroyed()) {
-        owner.window.webContents.send('embedded-model-progress', {
-          modelId: owner.modelId,
-          ...progress,
-          percent: progress.percentage ?? progress.percent,
-        });
-      }
-    });
-    try {
-      const success = await embedded.downloadModel(config);
-      if (!isTrustedBrowserCallerCurrent(_event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
-      const status = await embedded.getVerifiedModelStatus(modelId);
-      if (!isTrustedBrowserCallerCurrent(_event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
-      return { success, status };
-    } finally {
-      activeEmbeddedModelDownloadOwner = null;
-      embedded.setOnDownloadProgress?.(undefined);
-    }
+  ipcMain.handle('embedded-model-download', async (event) => {
+    if (!resolveTrustedBrowserCaller(event)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    return { success: false, error: 'EMBEDDED_MODELS_DISABLED' };
   });
 
   ipcMain.handle('embedded-model-cancel', async (_event, modelId: string = 'showui-2b') => {
@@ -606,55 +563,32 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   });
 
   ipcMain.handle('laya-prepare', async (event) => {
-    const caller = resolveTrustedBrowserCaller(event);
-    if (!caller) return { success: false, state: 'unavailable', error: 'UNAUTHORIZED_SENDER' };
-    const laya = getExtensions()?.layaDecisionClient;
-    if (!laya) return { success: false, state: 'unavailable', error: 'Laya is disabled' };
-    const result = await laya.prepare();
-    return isTrustedBrowserCallerCurrent(event, caller)
-      ? result
-      : { success: false, state: 'unavailable', error: 'UNAUTHORIZED_CONTEXT' };
+    if (!resolveTrustedBrowserCaller(event)) return { success: false, state: 'unavailable', error: 'UNAUTHORIZED_SENDER' };
+    return { success: false, state: 'unavailable', error: 'Laya is disabled' };
   });
 
   ipcMain.handle('agent-chat-open-state', async (event, isOpen: boolean) => {
-    if (!resolveTrustedBrowserCaller(event)) return { success: false, error: 'UNAUTHORIZED_SENDER' };
+    const caller = resolveTrustedBrowserCaller(event);
+    if (!caller) return { success: false, error: 'UNAUTHORIZED_SENDER' };
     if (typeof isOpen !== 'boolean') return { success: false, error: 'INVALID_ARGUMENT' };
-
-    const extensions = getExtensions();
-    syncAgentChatOpenState(isOpen, extensions);
-
-    if (isOpen) {
-      return { success: true, state: 'warming' };
-    } else {
-      if (activeChatCooldownTimer) {
-        clearTimeout(activeChatCooldownTimer);
-      }
-      console.log('[Main/IPC] 💬 Chat fechado: iniciando cooldown de 60s para descarregar modelos do painel. O Laya permanece ativo como serviço do navegador.');
-      activeChatCooldownTimer = setTimeout(async () => {
-        activeChatCooldownTimer = null;
-        if (isCurrentChatOpen) {
-          console.log('[Main/IPC] 🛑 Descarregamento abortado: chat reaberto durante o cooldown.');
-          return;
-        }
-        console.log('[Main/IPC] ⏱️ 60s de chat fechado atingidos. Descarregando modelos da memória...');
-        try {
-          if (extensions?.embeddedModels) {
-            await extensions.embeddedModels.unload();
-          }
-        } catch (err) {
-          console.warn('[Main/IPC] Erro ao descarregar modelos embarcados após cooldown:', err);
-        }
-
-      }, CHAT_COOLDOWN_MS);
-
-      return { success: true, state: 'cooldown_scheduled' };
-    }
+    if (caller.context.status !== 'active' || windowContextRegistry.getWindowLifecycle(caller.window)?.state !== 'active') return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    const anyOpen = syncAgentChatOpenState(isOpen, getExtensions(), caller.window);
+    // EmbeddedModels owns the single cooldown and also checks active task pins.
+    return { success: true, state: isOpen ? 'warming' : anyOpen ? 'active_elsewhere' : 'cooldown_scheduled' };
   });
 
   // Configurações do agente sincronizadas entre UI e Main Process
   ipcMain.handle('settings-get', async (event) => {
-    if (!resolveTrustedBrowserCaller(event)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
-    return { success: true, settings: getSettingsCache() };
+    const caller = resolveTrustedBrowserCaller(event);
+    if (!caller) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    const credentialStorageAvailable = await waitForApiKeysLoaded();
+    const policy = await getAgentDataPolicies().get(caller.context);
+    if (!isTrustedBrowserCallerCurrent(event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    return {
+      success: true,
+      settings: { ...getSettingsCache(), allowRemoteScreenshotAnalysis: policy.allowRemoteScreenshots },
+      ...(!credentialStorageAvailable ? { credentialStorageError: 'CREDENTIAL_STORAGE_UNAVAILABLE' } : {}),
+    };
   });
 
   ipcMain.handle('settings-update', async (_event, nextSettings: any) => {
@@ -666,9 +600,21 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     }
     const caller = resolveTrustedBrowserCaller(_event);
     if (!caller) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
-    await applyAgentSettings(coerced);
+    if (coerced.provider === 'embedded' && settingsCache.provider !== 'embedded') return { success: false, error: 'EMBEDDED_MODELS_DISABLED' };
+    await getAgentDataPolicies().get(caller.context);
     if (!isTrustedBrowserCallerCurrent(_event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
-    return { success: true, settings: getSettingsCache() };
+    await getAgentDataPolicies().set(caller.context, coerced.allowRemoteScreenshotAnalysis === true, () => isTrustedBrowserCallerCurrent(_event, caller));
+    if (!isTrustedBrowserCallerCurrent(_event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    try {
+      await applyAgentSettings({ ...coerced, allowRemoteScreenshotAnalysis: false });
+    } catch (error) {
+      if (error instanceof ProtectedCredentialStorageError) {
+        return { success: false, error: 'CREDENTIAL_STORAGE_UNAVAILABLE' };
+      }
+      return { success: false, error: 'SETTINGS_PERSISTENCE_FAILED' };
+    }
+    if (!isTrustedBrowserCallerCurrent(_event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    return { success: true, settings: { ...getSettingsCache(), allowRemoteScreenshotAnalysis: getAgentDataPolicies().current(caller.context).allowRemoteScreenshots } };
   });
 
   // IPC handlers for browser control (active tab)
@@ -932,11 +878,14 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   });
 
   ipcMain.handle('agent-get-status', async (event) => {
-    if (!resolveTrustedBrowserCaller(event)) return { busy: false, mode: 'USER', error: 'UNAUTHORIZED_CONTEXT' };
+    const caller = resolveTrustedBrowserCaller(event);
+    if (!caller) return { busy: false, mode: 'USER', error: 'UNAUTHORIZED_CONTEXT' };
     const ext = getExtensions();
+    const progress = ext?.isBusy ? getChatStatusProgress(caller.window) : undefined;
     return {
       busy: ext?.isBusy ?? false,
       mode: ext?.aiControl.getMode() ?? 'USER',
+      ...(progress ? { progress } : {}),
     };
   });
 

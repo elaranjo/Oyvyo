@@ -1,0 +1,112 @@
+{
+  "changeName": "complete-agent-architecture",
+  "schemaName": "spec-driven",
+  "planningHome": {
+    "kind": "repo",
+    "root": "/Users/ernanelaranjo/Projects/Aether-Browser",
+    "changesDir": "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes",
+    "defaultSchema": "spec-driven"
+  },
+  "changeRoot": "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture",
+  "artifactPaths": {
+    "proposal": {
+      "outputPath": "proposal.md",
+      "resolvedOutputPath": "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/proposal.md",
+      "existingOutputPaths": [
+        "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/proposal.md"
+      ]
+    },
+    "specs": {
+      "outputPath": "specs/**/*.md",
+      "resolvedOutputPath": "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/specs/**/*.md",
+      "existingOutputPaths": [
+        "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/specs/action-execution/spec.md",
+        "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/specs/agent-effect-verification/spec.md",
+        "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/specs/agent-loop-runtime/spec.md",
+        "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/specs/agent-permissions/spec.md",
+        "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/specs/browser-security-hardening/spec.md",
+        "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/specs/model-backends/spec.md",
+        "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/specs/page-understanding/spec.md",
+        "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/specs/rust-agent-sidecar-runtime/spec.md",
+        "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/specs/test-coverage/spec.md"
+      ]
+    },
+    "design": {
+      "outputPath": "design.md",
+      "resolvedOutputPath": "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/design.md",
+      "existingOutputPaths": [
+        "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/design.md"
+      ]
+    },
+    "tasks": {
+      "outputPath": "tasks.md",
+      "resolvedOutputPath": "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/tasks.md",
+      "existingOutputPaths": [
+        "/Users/ernanelaranjo/Projects/Aether-Browser/openspec/changes/complete-agent-architecture/tasks.md"
+      ]
+    }
+  },
+  "isPlanningComplete": true,
+  "isComplete": true,
+  "applyRequires": [
+    "tasks"
+  ],
+  "nextSteps": [
+    "All planning artifacts are complete. Run openspec instructions apply --change \"complete-agent-architecture\" --json to inspect implementation progress."
+  ],
+  "actionContext": {
+    "mode": "repo-local",
+    "sourceOfTruth": "repo",
+    "planningArtifacts": [
+      "proposal",
+      "specs",
+      "design",
+      "tasks"
+    ],
+    "linkedContext": [],
+    "allowedEditRoots": [
+      "/Users/ernanelaranjo/Projects/Aether-Browser"
+    ],
+    "requiresAffectedAreaSelection": false,
+    "constraints": [
+      "Repo-local change artifacts and implementation edits are scoped to this project."
+    ]
+  },
+  "artifacts": [
+    {
+      "id": "proposal",
+      "outputPath": "proposal.md",
+      "status": "done",
+      "requires": []
+    },
+    {
+      "id": "specs",
+      "outputPath": "specs/**/*.md",
+      "status": "done",
+      "requires": [
+        "proposal"
+      ]
+    },
+    {
+      "id": "design",
+      "outputPath": "design.md",
+      "status": "done",
+      "requires": [
+        "proposal"
+      ]
+    },
+    {
+      "id": "tasks",
+      "outputPath": "tasks.md",
+      "status": "done",
+      "requires": [
+        "specs",
+        "design"
+      ]
+    }
+  ],
+  "root": {
+    "path": "/Users/ernanelaranjo/Projects/Aether-Browser",
+    "source": "nearest"
+  }
+}

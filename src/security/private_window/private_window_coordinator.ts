@@ -1,3 +1,4 @@
+import type { TaskWindowCloseCoordinator } from '../../main/tabs';
 import { BrowserWindow, type Session, type WebContents } from 'electron';
 import { SitePermissionStore } from '../../permissions/permission_store';
 import { createSecureBrowserWindowOptions } from '../web_content_config';
@@ -15,7 +16,7 @@ export interface PrivateDownloadItem {
 export interface PrivateCoordinatorOptions {
   permissionStore?: SitePermissionStore;
   onPromptDownloadClosure?: (activeCount: number, profileId: string) => Promise<DownloadClosureChoice>;
-  closePrivateTabs?: (profileId: string, partition: string, windowId?: string) => Promise<boolean | void> | boolean | void;
+  closePrivateTabs?: (profileId: string, partition: string, windowId?: string, taskClose?: TaskWindowCloseCoordinator) => Promise<boolean | void> | boolean | void;
   getActivePrivateDownloadsCount?: (partition: string) => number;
   resolveSession?: (partition: string) => Session | undefined;
   unregisterSession?: (partition: string, browserSession: Session) => void;
@@ -32,14 +33,17 @@ interface PrivateProfileSession {
 }
 
 export class PrivateWindowCoordinator {
+  private pendingTeardowns = new Map<string, Promise<void>>();
   private profileSessions = new Map<string, PrivateProfileSession>();
   private windowProfiles = new Map<BrowserWindow, string>();
   private permissionStore?: SitePermissionStore;
   private onPromptDownloadClosure?: (activeCount: number, profileId: string) => Promise<DownloadClosureChoice>;
-  private closePrivateTabs?: (profileId: string, partition: string, windowId?: string) => Promise<boolean | void> | boolean | void;
+  private closePrivateTabs?: (profileId: string, partition: string, windowId?: string, taskClose?: TaskWindowCloseCoordinator) => Promise<boolean | void> | boolean | void;
   private getActivePrivateDownloadsCount?: (partition: string) => number;
   private resolveSession?: (partition: string) => Session | undefined;
   private unregisterSession?: (partition: string, browserSession: Session) => void;
+  private beforeSessionRelease?: (profileId: string, partition: string) => Promise<void>;
+  private beginTaskWindowClose?: (win: BrowserWindow) => TaskWindowCloseCoordinator | undefined;
   private readonly authorizedWindowCloses = new WeakSet<BrowserWindow>();
   private readonly pendingWindowCloses = new WeakSet<BrowserWindow>();
 
@@ -52,6 +56,10 @@ export class PrivateWindowCoordinator {
     this.unregisterSession = options.unregisterSession;
   }
 
+  public setBeforeSessionReleaseHandler(handler: (profileId: string, partition: string) => Promise<void>): void {
+    this.beforeSessionRelease = handler;
+  }
+
   public setPermissionStore(store: SitePermissionStore): void {
     this.permissionStore = store;
   }
@@ -60,8 +68,12 @@ export class PrivateWindowCoordinator {
     this.onPromptDownloadClosure = handler;
   }
 
-  public setPrivateTabsCleanupHandler(handler: (profileId: string, partition: string, windowId?: string) => Promise<boolean | void> | boolean | void): void {
+  public setPrivateTabsCleanupHandler(handler: (profileId: string, partition: string, windowId?: string, taskClose?: TaskWindowCloseCoordinator) => Promise<boolean | void> | boolean | void): void {
     this.closePrivateTabs = handler;
+  }
+
+  public setTaskWindowCloseHandler(handler: (win: BrowserWindow) => TaskWindowCloseCoordinator | undefined): void {
+    this.beginTaskWindowClose = handler;
   }
 
   public setActivePrivateDownloadsCountProvider(provider: (partition: string) => number): void {
@@ -186,13 +198,14 @@ export class PrivateWindowCoordinator {
       event.preventDefault();
       if (this.pendingWindowCloses.has(win)) return;
       this.pendingWindowCloses.add(win);
-      void this.preparePrivateWindowClose(win, profileId, partition, `window-${windowId}`).catch((error) => {
+      const taskClose = this.beginTaskWindowClose?.(win);
+      void this.preparePrivateWindowClose(win, profileId, partition, `window-${windowId}`, taskClose).catch((error) => {
         console.error('[PrivateWindowCoordinator] Could not prepare private window close.', {
           profileId,
           message: error instanceof Error ? error.message : 'unknown error',
         });
         this.pendingWindowCloses.delete(win);
-      });
+      }).finally(() => taskClose?.finish(this.authorizedWindowCloses.has(win)));
     });
 
     win.on('closed', () => {
@@ -243,6 +256,7 @@ export class PrivateWindowCoordinator {
     profileId: string,
     partition: string,
     windowId: string,
+    taskClose?: TaskWindowCloseCoordinator,
   ): Promise<void> {
     const state = this.profileSessions.get(profileId);
     if (!state || !state.activeWindows.has(win)) {
@@ -250,12 +264,15 @@ export class PrivateWindowCoordinator {
       return;
     }
 
-    const tabsClosed = await this.closePrivateTabs?.(profileId, partition, windowId);
-    if (tabsClosed === false || win.isDestroyed()) {
+    const tabsClosed = taskClose
+      ? await this.closePrivateTabs?.(profileId, partition, windowId, taskClose)
+      : await this.closePrivateTabs?.(profileId, partition, windowId);
+    if (tabsClosed === false || win.isDestroyed() || (taskClose && !taskClose.canCommit())) {
       this.pendingWindowCloses.delete(win);
       return;
     }
 
+    let keepDownloadsAlive: boolean | undefined;
     const isLastWindow = [...state.activeWindows].filter((candidate) => !candidate.isDestroyed()).length <= 1;
     if (isLastWindow) {
       // This close already drained the only private window's tabs. Remember
@@ -275,14 +292,17 @@ export class PrivateWindowCoordinator {
             choice = 'cancel';
           }
         }
-        state.transientHost = choice === 'continue';
+        keepDownloadsAlive = choice === 'continue';
       }
     }
 
-    if (win.isDestroyed()) {
+    if (win.isDestroyed() || (taskClose && !taskClose.canCommit())) {
       this.pendingWindowCloses.delete(win);
       return;
     }
+    // A task may be revoked while the native/download decision is pending.
+    // Do not leave a visible surviving window in transient-host mode.
+    if (keepDownloadsAlive !== undefined) state.transientHost = keepDownloadsAlive;
     this.pendingWindowCloses.delete(win);
     this.authorizedWindowCloses.add(win);
     win.close();
@@ -403,9 +423,15 @@ export class PrivateWindowCoordinator {
   /**
    * Fully destroys the private session and clears all ephemeral data, in-memory permissions, and references.
    */
-  public async teardownPrivateSession(profileId = 'default'): Promise<void> {
+  public teardownPrivateSession(profileId = 'default'): Promise<void> {
+    const pending=this.pendingTeardowns.get(profileId);if(pending)return pending;
+    const operation=this.performSessionTeardown(profileId).finally(()=>this.pendingTeardowns.delete(profileId));
+    this.pendingTeardowns.set(profileId,operation);return operation;
+  }
+
+  private async performSessionTeardown(profileId: string): Promise<void> {
     const state = this.profileSessions.get(profileId);
-    if (!state || state.closing) return;
+    if (!state) return;
     state.closing = true;
     if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1') console.info('[PrivateWindow] cleanup stage', { stage: 'close-tabs-start' });
     const tabsClosed = await this.closeTabsForProfileSession(profileId, state);
@@ -418,6 +444,7 @@ export class PrivateWindowCoordinator {
     // Clear the ephemeral partition before releasing its handles. If Electron
     // cannot confirm deletion, retain the closing state and block reuse rather
     // than silently exposing data from the prior private session.
+    if(this.beforeSessionRelease)await this.beforeSessionRelease(profileId,partition);
     this.permissionStore?.clearPrivatePartition(partition);
     const privateSession = this.resolveSession?.(partition);
     if (privateSession && typeof privateSession.clearStorageData === 'function') {

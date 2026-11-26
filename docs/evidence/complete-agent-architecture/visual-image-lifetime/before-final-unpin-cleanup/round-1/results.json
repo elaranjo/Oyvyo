@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "acceptance": "not-attested",
+  "platform": "darwin",
+  "arch": "arm64",
+  "actualBrowserMain": false,
+  "actualSdkShowui": true,
+  "publicImageOnly": true,
+  "isolatedEnvironment": true,
+  "childExitCode": 0,
+  "childSignal": null,
+  "metadataFixture": {
+    "cancelledBeforeMetadataReply": true,
+    "noLateLoadOrImageRpc": true,
+    "controllersAndCapacityReleased": true
+  },
+  "native": {
+    "successfulActualShowui": true,
+    "answerSha256": "ea66510286501d386812fca6d02a85314884aa4f54e05b724491e79ebdb00ef2",
+    "actualProcessingBeforeCancel": true,
+    "noCancelledOutputAccepted": true,
+    "workersGoneBeforeSidecarExit": true,
+    "gracefulSidecarExit": true
+  },
+  "snapshots": [
+    {
+      "name": "caller-owned-positive",
+      "sha256": "533f297d37130d2fafa7d4baf153cdf8bfe855cf96dafbc8de57097ce204ebdb",
+      "bytes": 5941534,
+      "matchingStrings": 1
+    },
+    {
+      "name": "metadata-held-positive",
+      "sha256": "14c7e617f7cfacf126a1fceba9a3d3091933ededcd4324d439291a8de206d09e",
+      "bytes": 5963563,
+      "matchingStrings": 1
+    },
+    {
+      "name": "cancelled-before-late-metadata",
+      "sha256": "e16abbb5423607773ea2bf50a0bdc6eb98629fa3b381087a768e37da14f1b864",
+      "bytes": 5991700,
+      "matchingStrings": 0
+    },
+    {
+      "name": "metadata-retired",
+      "sha256": "0a7f72f833087bc3216c737ca615835d7192312abf141c446468861e7530eae3",
+      "bytes": 6010205,
+      "matchingStrings": 0
+    },
+    {
+      "name": "native-success-settled",
+      "sha256": "ef0a6b22d6cd2a20a8649bc85e537e5ae5fccec043000e4f161f97d4ede3e4bd",
+      "bytes": 6633254,
+      "matchingStrings": 0
+    },
+    {
+      "name": "native-cancel-settled",
+      "sha256": "b4c4fbb93c191118ffd678cd4604e933429d6e2e720f415160765e6499d7ce5f",
+      "bytes": 6646469,
+      "matchingStrings": 0
+    },
+    {
+      "name": "native-unloaded",
+      "sha256": "c2133ed56c38062255cbcef82a4127254ce80c660946d4472cee015c4cfa9a20",
+      "bytes": 6670117,
+      "matchingStrings": 0
+    }
+  ],
+  "passed": true,
+  "remainingWorkerPids": [],
+  "frozen": {
+    "producerSha256": "53edb8433493c862a26daa414ad0044e018c540f14501eaaad3750c8460327ff",
+    "sdkSha256": "017548f7af8d5f7dffb208e85405391ede46f2aa65fa9246c0ae2b7b97a0ab02",
+    "embeddedSha256": "ed3b3af26180913045615340d4274bb367556b275a698d53e326678acc805ef9",
+    "nativeSha256": "3c0c2fde3ecf2a599744a7cc1cf3c70b0ab7e0844c47caccdb0fbd006f46c376",
+    "publicPngSha256": "bc97a777481ac8f22e1d7b4174d73767f4fa3904367cb5741c31c7fd3542ba0d",
+    "profileHelperSha256": "6fc160687603d17c205ac314860cb8f4973e99c9acc6ac9ba4fdd26048bd8155",
+    "llamaRuntimeSha256": "981b460a278e9a0c880cef32d6fab42785a119084456b16845304cf38c32cf69"
+  },
+  "frozenUnchanged": true,
+  "detector": {
+    "prefixBytes": 1024,
+    "base64Characters": 3432,
+    "heapStringsTruncated": true,
+    "scope": "Reachable V8 string prefix, not arbitrary fragments/native heap/zeroization"
+  },
+  "rawHeapsRetained": false,
+  "temporaryRootRemoved": true
+}

@@ -14,6 +14,23 @@ function setup() {
 }
 
 describe('browser command executor', () => {
+  it.each(['already-aborted', 'readiness', 'between-commands'])('honors an aborted owner signal at %s even when the cancellation getter is false', async phase => {
+    const { execute, deps } = setup(), controller = new AbortController();
+    deps.signal = controller.signal; deps.isCancelled = () => false;
+    const evaluate = vi.fn(async () => 'https://example.test');
+    const wait = vi.fn(async options => {
+      expect(options?.signal).toBe(controller.signal);
+      if (phase === 'readiness') controller.abort();
+      return false;
+    });
+    deps.browserManager = { evaluate: evaluate as any, waitForStability: wait };
+    if (phase === 'already-aborted') controller.abort();
+    if (phase === 'between-commands') execute.mockImplementationOnce(async () => { controller.abort(); });
+    await executeCommands([tab, tab], deps, 1);
+    expect(execute).toHaveBeenCalledTimes(phase === 'between-commands' ? 1 : 0);
+    if (phase === 'already-aborted') { expect(evaluate).not.toHaveBeenCalled(); expect(wait).not.toHaveBeenCalled(); }
+  });
+
   it('dispatches commands serially and returns correlated operational results', async () => {
     const { execute, deps } = setup();
     const events: unknown[] = [];
@@ -32,7 +49,7 @@ describe('browser command executor', () => {
     deps.authorizeCommand = async () => ({ allowed: false, reason: 'Denied by policy' });
     const results = await executeCommands([enter], deps, 1);
     expect(execute).not.toHaveBeenCalled();
-    expect(results[0]).toMatchObject({ result: 'denied', error: 'Denied by policy', toolResult: { status: 'denied' } });
+    expect(results[0]).toMatchObject({ result: 'denied', error: expect.stringContaining('[permission_denied]'), toolResult: { status: 'denied' } });
     expect(log).toHaveBeenCalledWith(expect.objectContaining({ event: 'command-denied' }));
   });
 
@@ -82,6 +99,7 @@ describe('browser command executor', () => {
     };
     const results = await executeCommands([{ type: 'replaceText', data: { text: 'requested text' } }], deps, 1);
     expect(results[0].verification?.outcome).toBe('failed');
+    expect(results[0].verification?.detail).not.toContain('requested text');
   });
 
   it('reports executor exceptions without retrying a possibly applied mutation', async () => {
@@ -92,6 +110,19 @@ describe('browser command executor', () => {
     expect(results[0]).toMatchObject({ result: 'error', toolResult: { status: 'failed' } });
   });
 
+  it('does not expose reflected exception text or names in operational feedback, events or logs', async () => {
+    const { execute, log, deps } = setup(); const events: unknown[] = [];
+    const marker = 'PRIVATE_EXECUTOR_VALUE_123456';
+    const error = new Error(`No editable element available: ${marker}`); error.name = marker;
+    execute.mockRejectedValueOnce(error); deps.progress = event => events.push(event);
+    const warning = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const results = await executeCommands([enter], deps, 1);
+      expect(results[0].error).toContain('[target_not_editable]');
+      expect(JSON.stringify([results, events, log.mock.calls, warning.mock.calls])).not.toContain(marker);
+      expect(execute).toHaveBeenCalledTimes(1);
+    } finally { warning.mockRestore(); }
+  });
   it('rejects a stale target immediately before dispatch', async () => {
     const { execute, deps } = setup();
     deps.actionAgent!.visualPerception = { isElementCurrent: async () => false } as any;

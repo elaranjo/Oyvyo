@@ -1,85 +1,75 @@
-name: Package desktop apps
+name: Review validated desktop candidate
 
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - 'v*'
+    inputs:
+      candidate_run_id:
+        description: Signed validation run containing the exact candidate artifacts
+        required: true
+        type: string
+      evidence_run_id:
+        description: Reviewed evidence run containing all mandatory agent gate reports
+        required: true
+        type: string
 
 permissions:
-  contents: write
+  contents: read
+  actions: read
+  attestations: read
 
 jobs:
-  package:
-    name: ${{ matrix.name }}
+  admit:
+    name: Admit candidate (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: macOS (Apple Silicon)
+          - target: darwin-arm64
             os: macos-15
-            command: npm run dist:mac
-            artifact: Oyvyo-macOS-arm64
-          - name: Windows (x64)
+            candidate: signed-release-macos-arm64
+          - target: win32-x64
             os: windows-latest
-            command: npm run dist:win
-            artifact: Oyvyo-Windows-x64
-          - name: Linux (x64)
+            candidate: signed-release-windows-x64
+          - target: linux-x64
             os: ubuntu-latest
-            command: npm run dist:linux
-            artifact: Oyvyo-Linux-x64
-
+            candidate: signed-release-linux-x64
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - name: Install pinned npm
-        run: npm install --global npm@11.19.1
-
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
-
-      - name: Install Linux native build dependencies
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxtst-dev libpng++-dev
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Package application
-        run: ${{ matrix.command }}
-        env:
-          # Code-signing credentials can be added later as repository secrets.
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-
-      - name: Generate packaged dependency SBOM
-        run: npm run dependency:sbom -- --output release/dependency-sbom.cdx.json
-
-      - name: Upload packaged application
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.artifact }}
-          path: release/*
-          if-no-files-found: error
-
-  publish-release:
-    name: Publish GitHub release
-    needs: package
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Download packages
+      - name: Download the already signed candidate without rebuilding
         uses: actions/download-artifact@v4
         with:
-          path: release
-          merge-multiple: true
-
-      - name: Create release and upload assets
+          name: ${{ matrix.candidate }}
+          run-id: ${{ inputs.candidate_run_id }}
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Download reviewed evidence for that exact candidate
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-gates-${{ matrix.target }}
+          run-id: ${{ inputs.evidence_run_id }}
+          github-token: ${{ github.token }}
+          path: evidence
+      - name: Require every gate and unchanged candidate identity
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" release/* --generate-notes
+        run: node src/scripts/agent_candidate_gate.cjs verify candidate/artifacts candidate/manifest.json evidence/bundle.json admission.json
+      - name: Preserve admission diagnostic
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-admission-${{ matrix.target }}
+          path: admission.json
+          if-no-files-found: warn
+
+  accepted-candidate:
+    name: Candidate admission complete (no publication)
+    needs: admit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report the boundary of this workflow
+        run: echo "All three candidate admissions passed. Publication requires a separate explicit action; this workflow does not publish."

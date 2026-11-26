@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "actualChromiumWaits": true,
+  "actualManagerTransitions": true,
+  "privateForwardingCounterFixture": true,
+  "telemetryNumericOnly": true,
+  "fixtureCompositorPump": true,
+  "models": false,
+  "chatUi": false,
+  "acceptance": "not-attested",
+  "frozenSha256": {
+    "src/scripts/verify_renderer_wait_detach.cjs": "4c1052784b8c668aaf7d5ca1d8c25763150a3acf33cff1c246b8f3f95ddaa460",
+    "dist/core/browser_manager.js": "04c5e3620583941480ec30152fcd7940ea67181a6b9830479e80e3a124a4c171",
+    "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "src/core/browser_manager.ts": "8142d31a6b915993cd7f03a1446df10d5e40c4d74230d00cf8993196159e753a",
+    "src/core/dom_stability.ts": "21d55d9f930e4d3962ed0adfb2352de2cc3eaeac58952e88804684d5156499a1",
+    "src/core/layout_stability.ts": "4c0076795192c86179902727a6c257ba91d2210a0789078e69bdffed30b4e1b2",
+    "dist/core/dom_stability.js": "4152ce61fe91b71a6ca1bbaad8ad1b0d9191fa829fe7ca094f0db492e8d01fb5",
+    "dist/core/layout_stability.js": "eb7ab197aa410c3141d039e9ff1505c508675909b3f451fd047b9a5bfe0d5fbd",
+    "dist/core/agent_world.js": "4bdd041dd7d8541a2d586ea454a5e7e3b140fd2afaedde447e2b33acb513cb11",
+    "dist/core/bounded_capture.js": "47df09f143a6899b03d5f8040c421d9b8cf5bc14fccf47acb6c52e92414bc7d0"
+  },
+  "cases": [
+    {
+      "mode": "disconnect",
+      "before": {
+        "raf": 1,
+        "timers": 3,
+        "observers": 1
+      },
+      "after": {
+        "raf": 0,
+        "timers": 0,
+        "observers": 0
+      },
+      "originalReadWithoutReattach": true,
+      "otherPreserved": true
+    },
+    {
+      "mode": "retarget",
+      "before": {
+        "raf": 1,
+        "timers": 3,
+        "observers": 1
+      },
+      "after": {
+        "raf": 0,
+        "timers": 0,
+        "observers": 0
+      },
+      "originalReadWithoutReattach": true,
+      "otherPreserved": true
+    },
+    {
+      "mode": "profile",
+      "before": {
+        "raf": 1,
+        "timers": 3,
+        "observers": 1
+      },
+      "after": {
+        "raf": 0,
+        "timers": 0,
+        "observers": 0
+      },
+      "originalReadWithoutReattach": true,
+      "otherPreserved": true
+    }
+  ],
+  "freshAfterTransitions": true,
+  "finalStats": {
+    "raf": 0,
+    "timers": 0,
+    "observers": 0
+  },
+  "closedNativeSurfaces": true
+}

@@ -1,0 +1,15 @@
+# Conferência de exportação sem esperar escritor de FIFO — 2.6/4.7/8.2 parciais
+
+writeVerifiedNativeFile agora abre o destino pós-rename com O_NONBLOCK, além de O_RDONLY/O_NOFOLLOW. Isso permite alcançar a conferência de arquivo regular quando um substituidor local troca o destino por FIFO sem escritor. A gravação já consumada continua registrada: erro é NativeFileDeliveryError(committed:true), sem sucesso, exclusão ou alegação de rollback do destino. Handle e staging próprios são encerrados; destinos alheios ficam intactos. Arquivos regulares continuam verificados por tamanho/hash/inode e symlink/diretório recusados.
+
+## Evidência causal
+
+verify_export_readback_nonblocking.cjs executa cada modo em processo filho com diretório temporário exclusivo. A substituição depois do rename é uma corrida controlada de fixture, realizada sobre o filesystem POSIX real. O snapshot compilado anterior, vinculado ao seal host-navigation-privacy, registra pedido real de open com nonblocking:false sobre FIFO. Após1s o pai confirma o filho vivo e nenhuma conclusão recebida, solicita SIGTERM somente a esse filho e aguarda close antes de remover seus temporários. Não é uma medição de latência ou promessa de que todo I/O termine em1s; o ensaio expõe a abertura de FIFO dependente de escritor.
+
+Três rodadas atuais*quatro modos (FIFO, regular, symlink e diretório) encerram normalmente: FIFO/symlink/diretório recusados com committed:true, destino e arquivo vizinho preservados, zero staging residual; regular entregue. Um teste Vitest novo usa FIFO real substituído na checagem de contexto depois do commit.68testes direcionados de arquivo/página passaram. Não se executa o caso antigo bloqueante dentro do worker Vitest; a reprodução antiga fica no subprocesso isolado.
+
+Os smokes atuais de serviço compartilhado conferem5casos PDF e6casos de página, incluindo HTMLOnly/HTMLComplete/MHTML, cancelamento e reload de mesma URL durante diálogo/captura. Captura Electron, filesystem e leitura dos artefatos são reais. Resultado do picker é de fixture; não há prova do diálogo OS interativo, modelo, chat, produto instalado ou plataforma diferente. Somente conteúdo público sintético. O PDF é reaberto por pdfinfo/pdftotext e a página por leitores dos formatos. Ver validation.json para hashes, terminalidade e checks.
+
+## Limites
+
+O_NONBLOCK não torna toda operação de disco/rede cancelável nem elimina toda corrida de diretório ou dispositivo especial; arquivo regular continua requisito. Este avanço resolve o FIFO pós-commit identificado, sem atestar toda segurança de artefatos ou todos os canais de dados/entrega. Compartilhamento agente/OS e revisão integral de privacidade continuam pelos critérios originais. Sem promoção de tarefas/origens:30/55,25abertas;18implementadas/32parciais/13sem prova;124cenários/63origens;not-attested. Rust/binário inalterados,545testes/8ignorados herdados sob hashes verificados. SomenteQwen0.5B; sem downloads alternativos/contas/cloud/assinatura/publicação. Atualizar inventário não renova evidências históricas.

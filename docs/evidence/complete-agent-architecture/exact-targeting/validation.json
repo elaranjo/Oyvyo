@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T12:30:18.644271+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "tasks": [
+    "3.4",
+    "5.2",
+    "6.3"
+  ],
+  "taskStatus": "partial",
+  "sourceSha256": {
+    "src/agents/action_agent.ts": "26640510c92b56cc6e26621244fce1354ddf7ab2673c83679b7f2a701c40ccb9",
+    "src/agents/action_queue.ts": "b5be1fc18bee414d3a252e25962b9e38692202d4a7d81ed604443aa56b8977c6",
+    "src/ai/accessibility_tree.ts": "918b97bb4fd85feabfe79351029f4191ba94aa1a8135dcd1ae67dc2d14ff6334",
+    "src/ai/cdp_input.ts": "bf74f8bd2b28ba4c2c51a80dc1faa386c5b2bf97a368456dddc0e3bddf5e72bd",
+    "src/tests/action_agent.test.ts": "6b98a46cad2934938aacb886c67439d7b7e7f01e67d737b94d601c454a05fdbb",
+    "src/tests/action_queue.test.ts": "2ad1e528603e0ecc3a4d765752d03f0f4cb8ac07cf6bec7d85447a7768fef781",
+    "src/tests/accessibility_tree.test.ts": "6bca8acce0396e22e24653e579a6d5ab997026f45d506c877c781d2e682a9dee",
+    "src/tests/cdp_input.test.ts": "31347cecdcdffdafbf6d0a9c94d3cdfb4de854e12e4e30341fb2369c8d04a942",
+    "src/scripts/smoke_agent_world.cjs": "6a27856f640eb96d49ce07b42bb154f2fff36774ecef7fb36482e15ecc5670c0"
+  },
+  "sidecarSha256": "89fb6fdec5efdfde4f0bb4135cda72241cc13587e9ab3d5c072e36c0cbdbda88",
+  "sameSidecarBinaryAsPriorReport": true,
+  "checks": {
+    "vitest": {
+      "files": 146,
+      "passed": 1083
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "build": "passed",
+    "nativeExactTargetSmoke": "passed with real BrowserManager/ActionAgent/CDP",
+    "nativeBrowserSmoke": "passed with explicit release sidecar",
+    "openSpecStrict": "passed",
+    "rust": "not-rerun; unchanged Rust sources and sidecar hash"
+  },
+  "localLogs": {
+    "vitest": {
+      "path": "/tmp/agent-exact-target-full-tests.log",
+      "sha256": "6f0e1b97368928579141130f9b7012793e1df4745d7864f020c0654e3ded28d6"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-exact-target-typecheck.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-exact-target-lint.log",
+      "sha256": "1809c1edf2b870760a6db2f9e68084b2f4670d11d7fc28286bce9d06a7ffb948"
+    },
+    "build": {
+      "path": "/tmp/agent-exact-target-build.log",
+      "sha256": "375a849c95aef03b9ccaa4340b55443deb7c850bc6c7663ad3f462d135b65712"
+    },
+    "nativeExactTargetSmoke": {
+      "path": "/tmp/agent-exact-target-isolation-smoke.log",
+      "sha256": "299f85f23ce21227343f64f520f9b3a04fac4ebb0233a1e37769e0423f8fd426"
+    },
+    "nativeBrowserSmoke": {
+      "path": "/tmp/agent-exact-target-browser-smoke.log",
+      "sha256": "b574ed67dab176e39b429eb1240d864aca980fb5dd92fd70da4ebd7aec8d19f0"
+    }
+  },
+  "nativeEvidence": {
+    "newCases": [
+      "exact CSS point preserved despite nearby mark center",
+      "unique native AX button selected instead of conflicting coordinates",
+      "duplicate AX names rejected without fallback click"
+    ],
+    "regressions": [
+      "isolated observation/input/action context",
+      "real ShowUI normalized CSS grounding",
+      "real Qwen path and autocomplete/readonly calendar",
+      "destination/privacy/adversarial authority"
+    ],
+    "externalPlanner": "deterministic fixture",
+    "externalAssessor": "deterministic fixture",
+    "clipboard": "not accessed"
+  },
+  "unitEvidence": [
+    "AX missing/ambiguous/partial mousePressed failure cannot fall back to physical coordinate click",
+    "one mousePressed and no hidden queue retry after possible application",
+    "mutating queue runner records one effect even with requested retries",
+    "only read-only checkCDP can explicitly retry, with bounded integer budget",
+    "native AX data not replaced by main-world DOM output",
+    "invalid/out-of-viewport CSS points rejected without guessing scale"
+  ],
+  "intermediateFinding": "Failure test exposed the inner ActionQueue default of two attempts, beyond the executor retry guard. Corrected before final passing validation.",
+  "fullCandidateAttested": false,
+  "remaining": [
+    "AX backend hit testing and document/generation binding across dispatch",
+    "Visual coordinate layout/frame binding and final dispatch race",
+    "Executor operational readers and uniform data minimization",
+    "Central recovery, durable crash journal and real-provider/native release acceptance"
+  ]
+}

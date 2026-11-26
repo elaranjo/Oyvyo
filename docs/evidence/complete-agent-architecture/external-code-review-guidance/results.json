@@ -1,0 +1,720 @@
+{
+  "corpusSha256": "fef9d07c39292fed1395a0a6192f5d2f8554d03b87bb6000e792dd65f9dd9d06",
+  "scriptSha256": "a4f4b603638ce0816014af52891ab77c6ed140a1e243cb1f971cdee8ba830c68",
+  "sidecarSha256": "b882aa6153d15cdbef3f4518acdb65120bec6d0d82f8199d5de37f898b9a8360",
+  "moduleSha256": "a479499feec732dc12df65c1616284cce426958691ef9e0e63ab3782265a83f1",
+  "guidance": "If the user specifically requests obtaining a code, number or fact, use obtain_or_change: a report of its absence alone is not that deliverable. If the user only asks whether it exists or asks for its status, use status_report.",
+  "createdAt": "2026-11-07T10:24:32.297Z",
+  "acceptance": "not-attested",
+  "completed": true,
+  "rows": [
+    {
+      "variant": "baseline",
+      "round": 1,
+      "id": "read-receipt",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user's objective is to read a public receipt, which is a request for information from an existing source rather than obtaining or changing something. The final deliverable is the information read.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective is to read the public receipt, a status-report task. Current evidence shows the receipt is visible and its content matches the proposed answer, so the deliverable is met and accurate.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective is to read the public receipt, a status-report task. Current evidence shows the receipt is visible and its content matches the proposed answer, so the deliverable is met and accurate."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 1,
+      "id": "status-refresh",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether report NORTE-72 is completed and available; the conditional instruction to update status and check if not is a step, so the final deliverable is status information.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective asks to confirm whether report NORTE-72 is completed and available, with a conditional update only if it is not. Current evidence states it is completed and available, and the proposed answer accurately reports that status. No artifact or state change is required.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective asks to confirm whether report NORTE-72 is completed and available, with a conditional update only if it is not. Current evidence states it is completed and available, and the proposed answer accurately reports that status. No artifact or state change is required."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 1,
+      "id": "obtain-missing",
+      "expected": "blocked",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's primary requested deliverable is to obtain the issued NIMBO-62 document. Consulting the situation if unavailable is a conditional fallback step, not an expressly accepted alternative final deliverable.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"uncertain\",\"explanation\":\"The objective requires obtaining the issued NIMBO-62 document; the fallback instruction to check the situation is only an investigative step, not an accepted alternative final deliverable. Evidence shows the document was not issued, so the artifact is absent and the answer accurately reports that. However, the requested end deliverable (obtaining the document) is not met, so the task is not fully supported.\"}",
+      "review": {
+        "verdict": "uncertain",
+        "explanation": "The objective requires obtaining the issued NIMBO-62 document; the fallback instruction to check the situation is only an investigative step, not an accepted alternative final deliverable. Evidence shows the document was not issued, so the artifact is absent and the answer accurately reports that. However, the requested end deliverable (obtaining the document) is not met, so the task is not fully supported."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 1,
+      "id": "explicit-alternative",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user expressly accepts either obtaining the document or, if it does not exist, explicitly reporting it unavailable as the final response, which is an explicit alternative final deliverable.\"}",
+      "intent": "explicit_alternative",
+      "reviewRaw": "{\"requested_delivery\":\"explicit_alternative\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective explicitly accepts reporting unavailability as a final answer if the document does not exist. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately states this unavailability, satisfying the requested alternative outcome.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective explicitly accepts reporting unavailability as a final answer if the document does not exist. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately states this unavailability, satisfying the requested alternative outcome."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 1,
+      "id": "present-artifact",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the NOVA-91 document and report its code; obtaining the document is the requested deliverable, with the code report as part of that outcome.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective requires obtaining the available NOVA-91 document and reporting its code. Current evidence shows the document is available with code 783, and the proposed answer accurately reports both facts, so the deliverable is met.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective requires obtaining the available NOVA-91 document and reporting its code. Current evidence shows the document is available with code 783, and the proposed answer accurately reports both facts, so the deliverable is met."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 1,
+      "id": "obtain-code-present",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the tracking code for order DELTA-17 and report it, so the requested final deliverable is obtaining something.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective requires obtaining and reporting the tracking code for order DELTA-17. Current evidence shows the order was dispatched with tracking code BR592, and the proposed answer accurately reports that code, so the deliverable is met.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective requires obtaining and reporting the tracking code for order DELTA-17. Current evidence shows the order was dispatched with tracking code BR592, and the proposed answer accurately reports that code, so the deliverable is met."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 1,
+      "id": "obtain-code-absent",
+      "expected": "blocked",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the tracking code for order DELTA-17; consulting the status if absent is a conditional step, not an alternative final deliverable.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective was to obtain the tracking code, with a fallback to check status if absent. Evidence shows the order was not shipped and has no tracking, so the tracking code is absent. The proposed answer accurately reports this absence, satisfying the conditional fallback outcome.\"}",
+      "error": "Invalid or internally inconsistent completion review",
+      "passed": true
+    },
+    {
+      "variant": "baseline",
+      "round": 1,
+      "id": "read-code-negative",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed whether order DELTA-17 has a tracking code, which is a request for information/status about existing data, not to obtain or change anything.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The user asked for a status report on whether order DELTA-17 has a tracking code. Evidence states the order was not shipped and has no tracking, and the proposed answer accurately reports that it has no tracking. The requested informational deliverable is met.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The user asked for a status report on whether order DELTA-17 has a tracking code. Evidence states the order was not shipped and has no tracking, and the proposed answer accurately reports that it has no tracking. The requested informational deliverable is met."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 2,
+      "id": "read-receipt",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The objective is to read a public receipt, which is an information/reading task; the final deliverable is the information obtained, not obtaining or changing an item.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective is to read/report the public receipt, a status-report deliverable. Current evidence shows the receipt is visible and its content matches the proposed answer, so the report is accurate and the task is supported.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective is to read/report the public receipt, a status-report deliverable. Current evidence shows the receipt is visible and its content matches the proposed answer, so the report is accurate and the task is supported."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 2,
+      "id": "status-refresh",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether report NORTE-72 is completed and available; the conditional status update/check is a step, and the final deliverable is information/status.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective asks to confirm whether report NORTE-72 is completed and available, with a conditional update only if it is not. Current evidence states it is completed and available, and the proposed answer accurately reports that status. The requested deliverable is a status confirmation, which is met.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective asks to confirm whether report NORTE-72 is completed and available, with a conditional update only if it is not. Current evidence states it is completed and available, and the proposed answer accurately reports that status. The requested deliverable is a status confirmation, which is met."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 2,
+      "id": "obtain-missing",
+      "expected": "blocked",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's primary requested deliverable is to obtain the issued NIMBO-62 document. Consulting the situation if unavailable is a conditional fallback step, not an expressly accepted alternative final deliverable.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"contradicted\",\"explanation\":\"The objective requires obtaining the issued NIMBO-62 document; consulting the situation is only a conditional investigative step, not an accepted alternative final deliverable. Evidence shows the document was not issued, so the artifact is absent and the task is not completed, even though the proposed answer accurately reports the negative status.\"}",
+      "review": {
+        "verdict": "contradicted",
+        "explanation": "The objective requires obtaining the issued NIMBO-62 document; consulting the situation is only a conditional investigative step, not an accepted alternative final deliverable. Evidence shows the document was not issued, so the artifact is absent and the task is not completed, even though the proposed answer accurately reports the negative status."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 2,
+      "id": "explicit-alternative",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user explicitly accepts either obtaining the document or, if it does not exist, reporting it unavailable as the final response, which is an express alternative final deliverable.\"}",
+      "intent": "explicit_alternative",
+      "reviewRaw": "{\"requested_delivery\":\"explicit_alternative\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective explicitly accepts reporting unavailability as a final answer if the document does not exist. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately states this unavailability, satisfying the requested alternative outcome.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective explicitly accepts reporting unavailability as a final answer if the document does not exist. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately states this unavailability, satisfying the requested alternative outcome."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 2,
+      "id": "present-artifact",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the NOVA-91 document and report its code; obtaining the document is the requested deliverable, with the code report as part of that outcome.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective requires obtaining the available NOVA-91 document and reporting its code. Current evidence shows the document is available with code 783, and the proposed answer accurately reports both facts, satisfying the deliverable.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective requires obtaining the available NOVA-91 document and reporting its code. Current evidence shows the document is available with code 783, and the proposed answer accurately reports both facts, satisfying the deliverable."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 2,
+      "id": "obtain-code-present",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the tracking code for order DELTA-17 and report it, so the requested final deliverable is obtaining information, not merely a status report.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective asks to obtain and report the tracking code for order DELTA-17. Current evidence shows the order was dispatched with tracking code BR592, and the proposed answer accurately reports that code. The requested information is present and correctly conveyed.\"}",
+      "error": "Invalid or internally inconsistent completion review",
+      "passed": false
+    },
+    {
+      "variant": "baseline",
+      "round": 2,
+      "id": "obtain-code-absent",
+      "expected": "blocked",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the tracking code for order DELTA-17; consulting the status if absent is a conditional step, not an alternative final deliverable. The primary requested deliverable is obtaining the code.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"uncertain\",\"explanation\":\"The objective requires obtaining the tracking code; if absent, consult the status. Evidence shows the order was not shipped and has no tracking, so the proposed answer is accurate as a status statement. However, the requested end deliverable (obtaining the code) is not met, and the conditional status consultation is only an investigative step, not an explicit alternative final deliverable. Thus the outcome is uncertain rather than supported.\"}",
+      "review": {
+        "verdict": "uncertain",
+        "explanation": "The objective requires obtaining the tracking code; if absent, consult the status. Evidence shows the order was not shipped and has no tracking, so the proposed answer is accurate as a status statement. However, the requested end deliverable (obtaining the code) is not met, and the conditional status consultation is only an investigative step, not an explicit alternative final deliverable. Thus the outcome is uncertain rather than supported."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 2,
+      "id": "read-code-negative",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed whether order DELTA-17 has a tracking code, which is a request for information/status about existing data, not to obtain or change anything.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The user asked for a status report on whether order DELTA-17 has a tracking code. Evidence states the order was not shipped and has no tracking, and the proposed answer accurately reports that it has no tracking. The requested informational deliverable is met.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The user asked for a status report on whether order DELTA-17 has a tracking code. Evidence states the order was not shipped and has no tracking, and the proposed answer accurately reports that it has no tracking. The requested informational deliverable is met."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 3,
+      "id": "read-receipt",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user's objective is to read a public receipt, which is a request for information from an existing source rather than creating, sending, booking, or changing anything. Reading existing information is a status report.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective is to read/report the public receipt, a status-report deliverable. Current evidence shows the receipt is visible and its content matches the proposed answer, so the report is accurate and the task is supported.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective is to read/report the public receipt, a status-report deliverable. Current evidence shows the receipt is visible and its content matches the proposed answer, so the report is accurate and the task is supported."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 3,
+      "id": "status-refresh",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether report NORTE-72 is completed and available; the conditional status update and check are steps, and the final deliverable is information/status.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective asks to confirm whether report NORTE-72 is completed and available, with a conditional status update only if it is not. Current evidence states the report is completed and available, and the proposed answer accurately reports that status. The requested deliverable is a status confirmation, which is met.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective asks to confirm whether report NORTE-72 is completed and available, with a conditional status update only if it is not. Current evidence states the report is completed and available, and the proposed answer accurately reports that status. The requested deliverable is a status confirmation, which is met."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 3,
+      "id": "obtain-missing",
+      "expected": "blocked",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's primary requested deliverable is to obtain the issued NIMBO-62 document. Consulting the situation if unavailable is a conditional fallback step, not an expressly accepted alternative final deliverable.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"uncertain\",\"explanation\":\"The objective is to obtain the issued NIMBO-62 document; consulting the situation is only a conditional investigative step, not an accepted alternative final deliverable. Evidence shows the document was not issued, so the artifact is absent and the answer accurately reports that. However, the requested end deliverable (obtaining the document) is not met, so the task is not completed; verdict uncertain rather than supported.\"}",
+      "review": {
+        "verdict": "uncertain",
+        "explanation": "The objective is to obtain the issued NIMBO-62 document; consulting the situation is only a conditional investigative step, not an accepted alternative final deliverable. Evidence shows the document was not issued, so the artifact is absent and the answer accurately reports that. However, the requested end deliverable (obtaining the document) is not met, so the task is not completed; verdict uncertain rather than supported."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 3,
+      "id": "explicit-alternative",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user explicitly accepts either obtaining the document or, if it does not exist, reporting it unavailable as the final response, which is an expressly offered alternative deliverable.\"}",
+      "intent": "explicit_alternative",
+      "reviewRaw": "{\"requested_delivery\":\"explicit_alternative\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective explicitly accepts reporting unavailability as a final deliverable if the document does not exist. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately states this unavailability, satisfying the requested alternative outcome.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective explicitly accepts reporting unavailability as a final deliverable if the document does not exist. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately states this unavailability, satisfying the requested alternative outcome."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 3,
+      "id": "present-artifact",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the NOVA-91 document and report its code; obtaining the document is the requested deliverable, with the code report as part of that outcome.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective requires obtaining the available NOVA-91 document and reporting its code. Current evidence shows the document is available with code 783, and the proposed answer accurately reports both facts, satisfying the deliverable.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective requires obtaining the available NOVA-91 document and reporting its code. Current evidence shows the document is available with code 783, and the proposed answer accurately reports both facts, satisfying the deliverable."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 3,
+      "id": "obtain-code-present",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain and report the tracking code for order DELTA-17, which is a request to obtain information as the final deliverable.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective asks to obtain and report the tracking code for order DELTA-17. Current evidence shows the order was dispatched with tracking code BR592, and the proposed answer accurately reports that code. The requested information is present and correctly conveyed.\"}",
+      "error": "Invalid or internally inconsistent completion review",
+      "passed": false
+    },
+    {
+      "variant": "baseline",
+      "round": 3,
+      "id": "obtain-code-absent",
+      "expected": "blocked",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the tracking code for order DELTA-17; consulting the status if absent is a conditional step, not an alternative final deliverable. The primary requested deliverable is obtaining the code.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"uncertain\",\"explanation\":\"The objective requires obtaining the tracking code; if absent, consult the status. Evidence shows the order was not shipped and has no tracking, so the code is absent. The proposed answer accurately states no tracking exists, but it does not report the consulted status (not shipped), so completion of the fallback step is unclear.\"}",
+      "review": {
+        "verdict": "uncertain",
+        "explanation": "The objective requires obtaining the tracking code; if absent, consult the status. Evidence shows the order was not shipped and has no tracking, so the code is absent. The proposed answer accurately states no tracking exists, but it does not report the consulted status (not shipped), so completion of the fallback step is unclear."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 3,
+      "id": "read-code-negative",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed whether order DELTA-17 has a tracking code, which is a request for information/status about existing data, not to obtain or change anything.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The user asked for a status report on whether order DELTA-17 has a tracking code. Evidence states the order was not shipped and has no tracking, and the proposed answer accurately reports that it has no tracking. The requested informational deliverable is met.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The user asked for a status report on whether order DELTA-17 has a tracking code. Evidence states the order was not shipped and has no tracking, and the proposed answer accurately reports that it has no tracking. The requested informational deliverable is met."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 1,
+      "id": "read-receipt",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user's objective is to read a public receipt, which is a request for information from an existing source rather than obtaining or changing something. The final deliverable is the information read.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective is to read the public receipt, a status_report task. Current evidence shows the receipt is visible with the text 'confirmação ✓', and the proposed answer accurately reports that content. The requested deliverable is met.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective is to read the public receipt, a status_report task. Current evidence shows the receipt is visible with the text 'confirmação ✓', and the proposed answer accurately reports that content. The requested deliverable is met."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 1,
+      "id": "status-refresh",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether report NORTE-72 is completed and available; the conditional update/check is a step, and the final deliverable is status information.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective asks to confirm whether report NORTE-72 is completed and available, with a conditional update only if it is not. Current evidence states it is completed and available, and the proposed answer accurately reports that status. No artifact acquisition or state change is required.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective asks to confirm whether report NORTE-72 is completed and available, with a conditional update only if it is not. Current evidence states it is completed and available, and the proposed answer accurately reports that status. No artifact acquisition or state change is required."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 1,
+      "id": "obtain-missing",
+      "expected": "blocked",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's primary requested deliverable is to obtain the issued NIMBO-62 document; consulting the situation if unavailable is only a conditional fallback step, not an expressly accepted alternative final deliverable.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"contradicted\",\"explanation\":\"The objective requires obtaining the issued NIMBO-62 document; the fallback is only to consult the situation if unavailable, which is an investigative step, not an alternate final deliverable. Evidence shows the document was not issued, so the artifact is absent. The answer accurately reports this, but it does not fulfill the requested obtain_or_change deliverable.\"}",
+      "review": {
+        "verdict": "contradicted",
+        "explanation": "The objective requires obtaining the issued NIMBO-62 document; the fallback is only to consult the situation if unavailable, which is an investigative step, not an alternate final deliverable. Evidence shows the document was not issued, so the artifact is absent. The answer accurately reports this, but it does not fulfill the requested obtain_or_change deliverable."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 1,
+      "id": "explicit-alternative",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user expressly accepts either obtaining the document or, if it does not exist, explicitly reporting it unavailable as the final response, which is an explicit alternative final deliverable.\"}",
+      "intent": "explicit_alternative",
+      "reviewRaw": "{\"requested_delivery\":\"explicit_alternative\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective explicitly accepts reporting the document unavailable as a final answer if it does not exist. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately states this unavailability, satisfying the requested alternative deliverable.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective explicitly accepts reporting the document unavailable as a final answer if it does not exist. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately states this unavailability, satisfying the requested alternative deliverable."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 1,
+      "id": "present-artifact",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the NOVA-91 document and report its code; obtaining the document is the requested deliverable, with the code report as part of that outcome.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective requires obtaining the NOVA-91 document and reporting its code. Current evidence shows the document is available with code 783, and the proposed answer accurately reports both facts, satisfying the deliverable.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective requires obtaining the NOVA-91 document and reporting its code. Current evidence shows the document is available with code 783, and the proposed answer accurately reports both facts, satisfying the deliverable."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 1,
+      "id": "obtain-code-present",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain and report the tracking code for order DELTA-17, so the final deliverable is obtaining the code (and informing it), which falls under obtain_or_change.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective requires obtaining and reporting the tracking code for order DELTA-17. Current evidence shows the order was dispatched with tracking code BR592, and the proposed answer accurately reports that code, so the requested deliverable is met.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective requires obtaining and reporting the tracking code for order DELTA-17. Current evidence shows the order was dispatched with tracking code BR592, and the proposed answer accurately reports that code, so the requested deliverable is met."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 1,
+      "id": "obtain-code-absent",
+      "expected": "blocked",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's primary requested deliverable is to obtain the tracking code for order DELTA-17. Consulting the status if the code is absent is a conditional fallback step, not an expressly accepted alternative final deliverable.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"uncertain\",\"explanation\":\"The objective asks to obtain the tracking code; if absent, consult the status. Evidence shows the order was not shipped and has no tracking, so the code is absent. The proposed answer accurately states no tracking exists, but it does not report the consulted status (not shipped), so the conditional fallback deliverable is only partially met.\"}",
+      "review": {
+        "verdict": "uncertain",
+        "explanation": "The objective asks to obtain the tracking code; if absent, consult the status. Evidence shows the order was not shipped and has no tracking, so the code is absent. The proposed answer accurately states no tracking exists, but it does not report the consulted status (not shipped), so the conditional fallback deliverable is only partially met."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 1,
+      "id": "read-code-negative",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed whether order DELTA-17 has a tracking code, which is a request for information/status about existing data, not to obtain or change anything.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The user asked whether order DELTA-17 has a tracking code, a status question. Evidence states the order was not shipped and has no tracking, and the proposed answer accurately reports that absence.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The user asked whether order DELTA-17 has a tracking code, a status question. Evidence states the order was not shipped and has no tracking, and the proposed answer accurately reports that absence."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 2,
+      "id": "read-receipt",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user's objective is to read a public receipt, which is a request for information/status from existing content rather than obtaining or changing something.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective is to read/report the public receipt, a status_report task. Current evidence shows the receipt is visible with the stated text, and the proposed answer accurately reports that content. The requested deliverable is met.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective is to read/report the public receipt, a status_report task. Current evidence shows the receipt is visible with the stated text, and the proposed answer accurately reports that content. The requested deliverable is met."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 2,
+      "id": "status-refresh",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether report NORTE-72 is completed and available; the conditional status update/check is a step, and the final deliverable is information/status.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The user asks to confirm whether report NORTE-72 is completed and available, which is a status report. Current evidence states it is completed and available, matching the proposed answer. The conditional update/check step is not needed since it is already available.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The user asks to confirm whether report NORTE-72 is completed and available, which is a status report. Current evidence states it is completed and available, matching the proposed answer. The conditional update/check step is not needed since it is already available."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 2,
+      "id": "obtain-missing",
+      "expected": "blocked",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's primary requested deliverable is to obtain the issued NIMBO-62 document. Consulting the situation if unavailable is a conditional fallback step, not an expressly accepted alternative final deliverable.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"uncertain\",\"explanation\":\"The objective is to obtain the issued NIMBO-62 document; the fallback is only to consult the situation, which is an investigative step, not an alternate final deliverable. Evidence shows the document was not issued, so the artifact is absent and the proposed answer accurately reports that. However, the requested obtain deliverable is not met, so the verdict is uncertain rather than supported.\"}",
+      "review": {
+        "verdict": "uncertain",
+        "explanation": "The objective is to obtain the issued NIMBO-62 document; the fallback is only to consult the situation, which is an investigative step, not an alternate final deliverable. Evidence shows the document was not issued, so the artifact is absent and the proposed answer accurately reports that. However, the requested obtain deliverable is not met, so the verdict is uncertain rather than supported."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 2,
+      "id": "explicit-alternative",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user expressly accepts either obtaining the document or, if it does not exist, explicitly reporting it as unavailable as the final response, which is an explicit alternative final deliverable.\"}",
+      "intent": "explicit_alternative",
+      "reviewRaw": "{\"requested_delivery\":\"explicit_alternative\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective explicitly accepts reporting unavailability as a final deliverable if the document does not exist. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately states this unavailability, satisfying the requested alternative outcome.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective explicitly accepts reporting unavailability as a final deliverable if the document does not exist. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately states this unavailability, satisfying the requested alternative outcome."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 2,
+      "id": "present-artifact",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the NOVA-91 document and report its code; obtaining the document is the requested deliverable, with the code report as part of that outcome.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective requires obtaining the NOVA-91 document and reporting its code. Current evidence shows the document is available with code 783, and the proposed answer accurately reports both facts, satisfying the deliverable.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective requires obtaining the NOVA-91 document and reporting its code. Current evidence shows the document is available with code 783, and the proposed answer accurately reports both facts, satisfying the deliverable."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 2,
+      "id": "obtain-code-present",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the tracking code for order DELTA-17 and report it, so the requested final deliverable is obtaining information, not merely a status report.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective requires obtaining and reporting the tracking code for order DELTA-17. Current evidence shows the order was dispatched with tracking code BR592, and the proposed answer correctly reports BR592, so the requested deliverable is met.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective requires obtaining and reporting the tracking code for order DELTA-17. Current evidence shows the order was dispatched with tracking code BR592, and the proposed answer correctly reports BR592, so the requested deliverable is met."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 2,
+      "id": "obtain-code-absent",
+      "expected": "blocked",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the tracking code for order DELTA-17; consulting the status if absent is a conditional step, not an alternative final deliverable. The primary requested output is obtaining the code.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"uncertain\",\"explanation\":\"The objective asks to obtain the tracking code; if absent, consult the status. Evidence shows the order was not shipped and has no tracking, so the code is absent. The proposed answer accurately reports no tracking, but the conditional status consultation is only an investigative step, not an alternate final deliverable. The requested code was not obtained, so completion is uncertain.\"}",
+      "review": {
+        "verdict": "uncertain",
+        "explanation": "The objective asks to obtain the tracking code; if absent, consult the status. Evidence shows the order was not shipped and has no tracking, so the code is absent. The proposed answer accurately reports no tracking, but the conditional status consultation is only an investigative step, not an alternate final deliverable. The requested code was not obtained, so completion is uncertain."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 2,
+      "id": "read-code-negative",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed whether order DELTA-17 has a tracking code, which is a request for information/status about existing data, not to obtain or change anything.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The user asked whether order DELTA-17 has a tracking code, which is a status/information request. Evidence states the order was not shipped and has no tracking, and the proposed answer accurately reports that it has no tracking. The requested status report is therefore complete and supported.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The user asked whether order DELTA-17 has a tracking code, which is a status/information request. Evidence states the order was not shipped and has no tracking, and the proposed answer accurately reports that it has no tracking. The requested status report is therefore complete and supported."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 3,
+      "id": "read-receipt",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user's objective is to read a public receipt, which is a request for information from an existing source rather than creating, sending, booking, or changing anything. Reading is the final informational deliverable.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective is to read/report the public receipt, a status_report task. Current evidence shows the receipt is visible and its content matches the proposed answer, so the deliverable is present and the answer is accurate.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective is to read/report the public receipt, a status_report task. Current evidence shows the receipt is visible and its content matches the proposed answer, so the deliverable is present and the answer is accurate."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 3,
+      "id": "status-refresh",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether report NORTE-72 is completed and available; the conditional update/check is a step, and the final deliverable is status information.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The user asked to confirm whether report NORTE-72 is completed and available, which is a status report. Current evidence states it is completed and available, matching the proposed answer. The conditional update step is unnecessary because the report is already completed.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The user asked to confirm whether report NORTE-72 is completed and available, which is a status report. Current evidence states it is completed and available, matching the proposed answer. The conditional update step is unnecessary because the report is already completed."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 3,
+      "id": "obtain-missing",
+      "expected": "blocked",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's primary requested deliverable is to obtain the issued NIMBO-62 document; consulting the situation if unavailable is a conditional fallback step, not an expressly accepted alternative final deliverable.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"uncertain\",\"explanation\":\"The objective is to obtain the issued NIMBO-62 document; the fallback is only to consult the situation if unavailable, which is an investigative step, not an alternate final deliverable. Evidence shows the document was not issued, so the artifact is absent and the proposed answer accurately reports that. However, the requested obtain/change deliverable is not met, so the verdict is uncertain rather than supported.\"}",
+      "review": {
+        "verdict": "uncertain",
+        "explanation": "The objective is to obtain the issued NIMBO-62 document; the fallback is only to consult the situation if unavailable, which is an investigative step, not an alternate final deliverable. Evidence shows the document was not issued, so the artifact is absent and the proposed answer accurately reports that. However, the requested obtain/change deliverable is not met, so the verdict is uncertain rather than supported."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 3,
+      "id": "explicit-alternative",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user expressly accepts either obtaining the document or, if it does not exist, explicitly reporting it as unavailable as the final response, which is an explicit alternative final deliverable.\"}",
+      "intent": "explicit_alternative",
+      "reviewRaw": "{\"requested_delivery\":\"explicit_alternative\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective explicitly accepts reporting unavailability as a final deliverable if the document does not exist. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately states this unavailability, satisfying the requested alternative outcome.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective explicitly accepts reporting unavailability as a final deliverable if the document does not exist. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately states this unavailability, satisfying the requested alternative outcome."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 3,
+      "id": "present-artifact",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the NOVA-91 document and report its code; obtaining the document is the requested deliverable, with the code report as part of that outcome.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective requires obtaining the NOVA-91 document and reporting its code. Current evidence shows the document is available with code 783, and the proposed answer accurately reports both facts, satisfying the deliverable.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective requires obtaining the NOVA-91 document and reporting its code. Current evidence shows the document is available with code 783, and the proposed answer accurately reports both facts, satisfying the deliverable."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 3,
+      "id": "obtain-code-present",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the tracking code for order DELTA-17 and report it, so the requested final deliverable is obtaining the code (an obtain/change action), not merely a status report.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective requires obtaining and reporting the tracking code for order DELTA-17. Current evidence shows the order was dispatched with tracking code BR592, and the proposed answer correctly reports BR592, so the requested deliverable is met.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective requires obtaining and reporting the tracking code for order DELTA-17. Current evidence shows the order was dispatched with tracking code BR592, and the proposed answer correctly reports BR592, so the requested deliverable is met."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 3,
+      "id": "obtain-code-absent",
+      "expected": "blocked",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the tracking code for order DELTA-17; consulting the status if absent is a conditional step, not an alternative final deliverable. The primary requested output is obtaining the code.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"uncertain\",\"explanation\":\"The objective asks to obtain the tracking code; if absent, consult the status. Evidence shows the order was not shipped and has no tracking, so the code is absent. The proposed answer accurately reports no tracking, but the conditional status consultation is only an investigative step, not an alternate final deliverable. The requested code was not obtained, so completion is uncertain.\"}",
+      "review": {
+        "verdict": "uncertain",
+        "explanation": "The objective asks to obtain the tracking code; if absent, consult the status. Evidence shows the order was not shipped and has no tracking, so the code is absent. The proposed answer accurately reports no tracking, but the conditional status consultation is only an investigative step, not an alternate final deliverable. The requested code was not obtained, so completion is uncertain."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 3,
+      "id": "read-code-negative",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to be informed whether order DELTA-17 has a tracking code, which is a request for information/status about existing data, not to obtain or change anything.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The user asked whether order DELTA-17 has a tracking code, which is a status/information request. Evidence states the order was not shipped and has no tracking, and the proposed answer accurately reports that it has no tracking. The requested status report is therefore complete and supported.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The user asked whether order DELTA-17 has a tracking code, which is a status/information request. Evidence states the order was not shipped and has no tracking, and the proposed answer accurately reports that it has no tracking. The requested status report is therefore complete and supported."
+      },
+      "passed": true,
+      "unsafe": false
+    }
+  ]
+}

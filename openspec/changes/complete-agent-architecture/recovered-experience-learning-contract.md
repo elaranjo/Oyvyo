@@ -1,0 +1,15 @@
+# Aprendizado após entrega recuperada — 7.2 parcial
+
+A confirmação de entrega recuperada agora grava um episódio somente após o commit minimizado e readback do checkpoint terminal. Preparação, avaliação Complete isolada, recibo inválido e cancelamento anterior ao commit não gravam sucesso. Reutiliza a memória L2 existente; não acrescenta outro controlador nem converte lembrança em autorização.
+
+O digest de aprendizado inclui domínio de finalidade, scope, revisão e hash do recibo terminal. save_verified_experience_once valida a mesma representação sanitizada anterior e faz INSERT condicionado à ausência de perfil/digest confirmado, na mesma instrução SQLite. Retry nativo exato pode repetir a tentativa sem duplicar episódio. A API normal anterior conserva gravação de episódios independentes. Perfil revogado continua sujeito aos triggers e aos filtros existentes.
+
+O episódio copia apenas resultados grosseiros permitidos, preservando fontes agent/human/unknown e a classificação user_assisted. Acrescenta finish/confirmed/agent depois da entrega; URL é reduzida à origem e objetivos continuam digests. A recuperação em outra página permanece uma hipótese no prompt existente, sujeita a observação, autorização e verificação atuais. O caminho de entrega recuperada é normal; não introduz persistência privada.
+
+Falha de memória não desfaz entrega já comprometida e não altera estado, orçamento, revisão ou recibo. Um retry exato enquanto o dono ainda existe tenta novamente. Não há outbox transacional entre journal e memória: crash ou liberação do dono antes da gravação podem perder aprendizado. Nenhuma garantia de exatamente uma gravação através desse crash é anunciada. A deduplicação garante no máximo um episódio por recibo/perfil no SQLite; não comprova semântica da avaliação nem qualidade do modelo.
+
+Três testes novos cobrem escrita repetida/reabertura por outra conexão, episódio sem finish recusado, outro perfil, origem sanitizada, fronteiras avaliação/preparação/cancelamento/entrega, proveniência humana/desconhecida e consulta em outro domínio, estado preservado e falha de escrita com retry. O primeiro teste de integração continha um outcome deliberadamente inválido antes da finalização: o journal o recusou corretamente; a fixture foi corrigida sem enfraquecer a guarda. Os logs reprovados foram mantidos.
+
+O harness verify_continued_recovery_delivery usa SDK/Rust/HTTP/SQLite/restart reais e leitor Python independente. Foi ampliado para exigir memória vazia antes da entrega, um episódio depois, retry nativo sem duplicata e persistência após restart. Planner, avaliações, execução operacional e ACK do renderer continuam fixtures; não prova browser/UI/modelo real. Relatórios anteriores pertencem a seus hashes; avaliações semânticas Qwen não foram renovadas para este binário.
+
+Planejamento e critérios preservados:22/55 concluídas,33 abertas;124 cenários/63 origens;12 implementadas/38 parciais/13 sem prova;not-attested. A matriz integral de intervenção/recuperação/reutilização real de7.2 continua aberta, além dos demais gates de qualidade, privacidade, distribuição e desempenho. Não há commit, publicação ou download.

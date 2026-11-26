@@ -1,0 +1,35 @@
+{
+  "createdAt": "2026-11-07T00:43:12.802793+00:00",
+  "scope": "typed private reference shape compatibility only, no authority",
+  "progress": {
+    "completed": 33,
+    "total": 55
+  },
+  "acceptance": "not-attested",
+  "rust": {
+    "sidecarPassed": 547,
+    "ignored": 12,
+    "corePassed": 141
+  },
+  "typescriptFocusedPassed": 36,
+  "typecheck": "passed",
+  "jsonSchema": {
+    "valid": 18,
+    "invalid": 17,
+    "untrustedCoordinates": 1
+  },
+  "audit": "passed",
+  "openSpecStrict": "passed",
+  "gitDiffCheck": "passed",
+  "sha256": {
+    "crates/oyvyo-core/src/observable_expectation.rs": "67eea0dccb81439b2aff92844c2016ccb19064ce4d0342c93b86db1acdbfbf89",
+    "crates/oyvyo-agent-sidecar/src/typed_action_proposal.rs": "a55d8e151fd638f7fb2b4c4e48ff9909c9a285a38ce9331f7af47343610d65d8",
+    "src/core/typed_effect_expectation.ts": "72e314802ee989aeb29399319aa995bcab2e78f3b69d2565fb672a61f2f474ba",
+    "src/tests/typed_effect_expectation.test.ts": "0676d91dd2d06eb0198e9466eab550bcb694f2a8cb906e13063e2c766f179d77",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "28883dc75eb35228ac617b5de69e4d60915491dff054c2e2dd6b66797494b80f"
+  },
+  "limitations": [
+    "Host still refuses private references until ephemeral registry and protected comparison integration.",
+    "No real private input, browser, model or release acceptance."
+  ]
+}

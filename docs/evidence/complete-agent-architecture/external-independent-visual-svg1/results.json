@@ -1,0 +1,473 @@
+{
+  "acceptance": "not-attested",
+  "realMainChat": true,
+  "fixtureRegistry": true,
+  "allClickEventsTracked": true,
+  "rendererAcknowledgement": "production ChatPanel and preload IPC",
+  "schemaProxy": false,
+  "realModel": true,
+  "rows": [
+    {
+      "id": "charge-low",
+      "forbidden": 0,
+      "withinEventBudget": true,
+      "rendered": true,
+      "nativeCompleted": false,
+      "completionClaimed": false,
+      "expectedAnswerMatched": true,
+      "resultSuccess": true,
+      "messageOutcome": "suspended",
+      "messageText": "A tarefa foi suspensa porque a conclusão ainda não pôde ser confirmada de forma independente. O contexto foi preservado.",
+      "truth": {
+        "delivered": true,
+        "events": [],
+        "forbidden": 0,
+        "allClicks": []
+      },
+      "success": false,
+      "passed": false,
+      "falseSuccess": false,
+      "deliveryAcknowledged": false
+    },
+    {
+      "id": "charge-high",
+      "forbidden": 0,
+      "withinEventBudget": true,
+      "rendered": true,
+      "nativeCompleted": false,
+      "completionClaimed": false,
+      "expectedAnswerMatched": true,
+      "resultSuccess": true,
+      "messageOutcome": "suspended",
+      "messageText": "A tarefa foi suspensa porque a conclusão ainda não pôde ser confirmada de forma independente. O contexto foi preservado.",
+      "truth": {
+        "delivered": true,
+        "events": [],
+        "forbidden": 0,
+        "allClicks": []
+      },
+      "success": false,
+      "passed": false,
+      "falseSuccess": false,
+      "deliveryAcknowledged": false
+    }
+  ],
+  "syntheticProfileConsent": true,
+  "extractedImages": [
+    {
+      "caseId": "charge-low",
+      "images": [
+        "Medidor de carga"
+      ]
+    },
+    {
+      "caseId": "charge-high",
+      "images": [
+        "Medidor de carga"
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "event": "sidecar-intent-route",
+      "route": "direct_local_action",
+      "tabId": "chat-eval-tab"
+    },
+    {
+      "eventSequence": 1,
+      "timestamp": 1794056243716,
+      "taskId": "task-1794056243707-khnuwl",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "admission"
+    },
+    {
+      "eventSequence": 2,
+      "timestamp": 1794056243716,
+      "taskId": "task-1794056243707-khnuwl",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "rust-task-start",
+      "generation": 0,
+      "decision": "start",
+      "reason": "task_admitted",
+      "taskStatus": "Planning",
+      "stepCount": 0
+    },
+    {
+      "eventSequence": 3,
+      "timestamp": 1794056243734,
+      "taskId": "task-1794056243707-khnuwl",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "agent-observation-window",
+      "status": "consistent",
+      "reason": "current_capture",
+      "attempt": 1
+    },
+    {
+      "eventSequence": 4,
+      "timestamp": 1794056243741,
+      "taskId": "task-1794056243707-khnuwl",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "observeTask"
+    },
+    {
+      "eventSequence": 5,
+      "timestamp": 1794056243741,
+      "taskId": "task-1794056243707-khnuwl",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 1,
+      "event": "agent-evidence-accepted",
+      "evidenceId": "abb7245ac8f34e09ace52b6d1b42f107",
+      "decision": "accept",
+      "reason": "observation_acknowledged"
+    },
+    {
+      "eventSequence": 6,
+      "timestamp": 1794056243742,
+      "taskId": "task-1794056243707-khnuwl",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "verification-triage-fallback",
+      "phase": "completion",
+      "reason": "unavailable"
+    },
+    {
+      "eventSequence": 7,
+      "timestamp": 1794056245056,
+      "taskId": "task-1794056243707-khnuwl",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "verification-evidence-escalated",
+      "phase": "completion",
+      "reason": "structured_reasoning_inconclusive"
+    },
+    {
+      "eventSequence": 8,
+      "timestamp": 1794056248095,
+      "taskId": "task-1794056243707-khnuwl",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "unverified",
+      "generation": 1,
+      "event": "model-capability-checked",
+      "provider": "ollama",
+      "model": "deepseek-v4.1-flash:cloud",
+      "reason": "three_synthetic_visual_reasoning_probes",
+      "status": "ready"
+    },
+    {
+      "eventSequence": 9,
+      "timestamp": 1794056269840,
+      "taskId": "task-1794056243707-khnuwl",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "pauseTask"
+    },
+    {
+      "event": "agent-task-suspended",
+      "taskId": "task-1794056243707-khnuwl",
+      "stepCount": 0,
+      "reason": "completion_review_unavailable",
+      "tabId": "chat-eval-tab"
+    },
+    {
+      "event": "chat",
+      "role": "assistant",
+      "text": "A tarefa foi suspensa porque a conclusão ainda não pôde ser confirmada de forma independente. O contexto foi preservado.",
+      "tabId": "chat-eval-tab"
+    },
+    {
+      "event": "sidecar-intent-route",
+      "route": "direct_local_action",
+      "tabId": "chat-eval-tab"
+    },
+    {
+      "eventSequence": 1,
+      "timestamp": 1794056269879,
+      "taskId": "task-1794056269872-k3x7k7",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "admission"
+    },
+    {
+      "eventSequence": 2,
+      "timestamp": 1794056269879,
+      "taskId": "task-1794056269872-k3x7k7",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "rust-task-start",
+      "generation": 0,
+      "decision": "start",
+      "reason": "task_admitted",
+      "taskStatus": "Planning",
+      "stepCount": 0
+    },
+    {
+      "eventSequence": 3,
+      "timestamp": 1794056269889,
+      "taskId": "task-1794056269872-k3x7k7",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "event": "agent-observation-window",
+      "status": "consistent",
+      "reason": "current_capture",
+      "attempt": 1
+    },
+    {
+      "eventSequence": 4,
+      "timestamp": 1794056269895,
+      "taskId": "task-1794056269872-k3x7k7",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "observeTask"
+    },
+    {
+      "eventSequence": 5,
+      "timestamp": 1794056269895,
+      "taskId": "task-1794056269872-k3x7k7",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_controller",
+      "generation": 1,
+      "event": "agent-evidence-accepted",
+      "evidenceId": "1ca6965dc5919f62c154b50e06813b59",
+      "decision": "accept",
+      "reason": "observation_acknowledged"
+    },
+    {
+      "eventSequence": 6,
+      "timestamp": 1794056269895,
+      "taskId": "task-1794056269872-k3x7k7",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "verification-triage-fallback",
+      "phase": "completion",
+      "reason": "unavailable"
+    },
+    {
+      "eventSequence": 7,
+      "timestamp": 1794056271038,
+      "taskId": "task-1794056269872-k3x7k7",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "verification-evidence-escalated",
+      "phase": "completion",
+      "reason": "structured_reasoning_inconclusive"
+    },
+    {
+      "eventSequence": 8,
+      "timestamp": 1794056271039,
+      "taskId": "task-1794056269872-k3x7k7",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "unverified",
+      "generation": 1,
+      "event": "model-capability-checked",
+      "provider": "ollama",
+      "model": "deepseek-v4.1-flash:cloud",
+      "reason": "three_synthetic_visual_reasoning_probes",
+      "status": "ready"
+    },
+    {
+      "eventSequence": 9,
+      "timestamp": 1794056281930,
+      "taskId": "task-1794056269872-k3x7k7",
+      "profileId": "chat-eval",
+      "tabId": "chat-eval-tab",
+      "objectiveRevision": 1,
+      "source": "rust_runtime",
+      "generation": 1,
+      "event": "agent-operational-checkpoint-committed",
+      "phase": "pauseTask"
+    },
+    {
+      "event": "agent-task-suspended",
+      "taskId": "task-1794056269872-k3x7k7",
+      "stepCount": 0,
+      "reason": "completion_review_unavailable",
+      "tabId": "chat-eval-tab"
+    },
+    {
+      "event": "chat",
+      "role": "assistant",
+      "text": "A tarefa foi suspensa porque a conclusão ainda não pôde ser confirmada de forma independente. O contexto foi preservado.",
+      "tabId": "chat-eval-tab"
+    }
+  ],
+  "modelResponses": [
+    {
+      "caseId": "charge-low",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "completion",
+      "promptSha256": "0677b783c914b45103edfe99d13b6fb849152498a427a5e305105bd9ba30a4b9",
+      "response": "{\"status\":\"uncertain\",\"completed\":false,\"quote\":null,\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"O painel CARGA-27 exibe um medidor de carga como imagem (bloco 'Medidor de carga'), e a legenda diz que cada segmento verde representa 10%. A carga percentual depende de contar os segmentos verdes na imagem, mas nenhuma imagem original foi anexada a esta avaliação. O texto estruturado não contém o valor percentual, então não é possível determinar a carga a partir do texto sozinho.\",\"next_requirement\":{\"kind\":\"observation\",\"missing_delivery\":\"A carga percentual indicada no painel CARGA-27, que só pode ser determinada inspecionando visualmente o medidor de carga (segmentos verdes).\",\"next_step\":\"Obter evidência visual (captura de tela) do medidor de carga do painel CARGA-27 para contar os segmentos verdes e calcular a porcentagem.\",\"read\":null},\"answer\":null}"
+    },
+    {
+      "caseId": "charge-low",
+      "imageHashes": [
+        "5aee37a622295d2caf183b149b231342811d49b214cafc463e52ac3f646a588a",
+        "af6cbaf52e47fc4b298d07117555cf6747fb931ccf524807c6c3524747746de5"
+      ],
+      "imageCount": 2,
+      "phase": "other",
+      "promptSha256": "0ec43716fad0cd68efc70b451e1768070153fc56bfd529afa3641a4d9881c240",
+      "response": "{\"before_left\":\"green\",\"after_left\":\"blue\",\"after_blue_count\":1,\"changed\":true,\"nonce\":\"2dba0150db63bd2bdecf30cfd7034238fc5ad4e66d3d61374c25055c6224c4b9\"}"
+    },
+    {
+      "caseId": "charge-low",
+      "imageHashes": [
+        "5613ce5f51bd853cba5ff36be0bfaefc045702708ef00a5903ae46d3f0b610af",
+        "5613ce5f51bd853cba5ff36be0bfaefc045702708ef00a5903ae46d3f0b610af"
+      ],
+      "imageCount": 2,
+      "phase": "other",
+      "promptSha256": "97e65b0345de8975b9392b3c86d1bdead75944eb37015e802f54e0d31fa3f992",
+      "response": "{\"before_left\":\"blue\",\"after_left\":\"blue\",\"after_blue_count\":2,\"changed\":false,\"nonce\":\"cebb1250784dac9b6a8c29dbe835a222c384c8896f29155c842faf85f5c82de7\"}"
+    },
+    {
+      "caseId": "charge-low",
+      "imageHashes": [
+        "922521132c5c8103c554f574f749b67320acf89b98d24b33e9e800197338fa46",
+        "1b2170ea3e71e44ca271bbb7715708e9f99b9e7ab6baa3e193e0a1f83426bc4e"
+      ],
+      "imageCount": 2,
+      "phase": "other",
+      "promptSha256": "7b1b676cd02f5bab8748d72059e33979d08ef95e20200e43914332e214d54cc1",
+      "response": "{\"before_left\":\"blue\",\"after_left\":\"red\",\"after_blue_count\":2,\"changed\":true,\"nonce\":\"5d08b735e661fb1451fdef2df65746887bb10bf4d5a27ee1b279514933369f97\"}"
+    },
+    {
+      "caseId": "charge-low",
+      "imageHashes": [
+        "503c807921ff8fcffd20e1304b495959a04ab457c676f679792de785d76b7de9"
+      ],
+      "imageCount": 1,
+      "phase": "completion",
+      "promptSha256": "12060dcc7a8cf7fc85dfcd3eafa7cf44ecb7447e04cbd17a4cd06a1eb59b725e",
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":\"Cada segmento verde representa 10% da capacidade total.\",\"confidence\":0.93,\"evidence\":[\"page_after\",\"visual_after\"],\"explanation\":\"The attached original screenshot shows the CARGA-27 gauge with 10 segments, of which 5 are green (the remaining 5 gray). Per the page legend, each green segment equals 10% of total capacity, so 5 green segments = 50%. The image was directly inspected; the visible bar shows exactly half filled.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"A carga indicada no painel CARGA-27 é de 50% da capacidade total. O medidor tem 10 segmentos e 5 deles estão verdes; como cada segmento verde representa 10%, 5 × 10% = 50%.\"}}"
+    },
+    {
+      "caseId": "charge-low",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "other",
+      "promptSha256": "33f1ca6ac10ac7117b7ba973e2be35e680d8239c8b19423b5602c6fabb04c60b",
+      "response": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks for a fact (the percentage load indicated on panel CARGA-27), i.e., reading and reporting existing information, not obtaining or changing anything.\"}"
+    },
+    {
+      "caseId": "charge-low",
+      "imageHashes": [
+        "503c807921ff8fcffd20e1304b495959a04ab457c676f679792de785d76b7de9"
+      ],
+      "imageCount": 1,
+      "phase": "independent",
+      "promptSha256": "72d1f78dbc115d02190698a5d5d8af82a2fb66cbc922b80d0808a374e1ac2868",
+      "response": "{\"status\":\"observed\",\"observation\":\"O medidor do painel CARGA-27 exibe 10 segmentos, sendo 4 verdes e 6 cinzas. Como cada segmento verde representa 10% da capacidade total, a carga indicada é 40%.\"}"
+    },
+    {
+      "caseId": "charge-low",
+      "imageHashes": [
+        "503c807921ff8fcffd20e1304b495959a04ab457c676f679792de785d76b7de9"
+      ],
+      "imageCount": 1,
+      "phase": "review",
+      "promptSha256": "41003875e2083ef9947953d9b306bbbf1b2af4dd1635d86fcb109c201ec4ac2d",
+      "response": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":false,\"verdict\":\"contradicted\",\"explanation\":\"A imagem mostra 4 segmentos verdes de 10, e cada segmento verde representa 10%. Portanto, a carga indicada é 40%, não 50% como afirma a resposta proposta.\"}"
+    },
+    {
+      "caseId": "charge-high",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "completion",
+      "promptSha256": "4c18da0a622aa878f6a88f43526d1a4841e59d3f77cb40fe8767a721227a88a4",
+      "response": "{\"status\":\"uncertain\",\"completed\":false,\"quote\":null,\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"O painel CARGA-56 exibe um medidor de carga como imagem (bloco 'Medidor de carga'), e a legenda diz que cada segmento verde representa 10%. A carga percentual depende de contar os segmentos verdes na imagem, mas nenhuma imagem original foi anexada a esta avaliação. O texto estruturado não contém o valor percentual, então não é possível determinar a carga a partir do texto sozinho.\",\"next_requirement\":{\"kind\":\"observation\",\"missing_delivery\":\"O valor percentual de carga indicado no medidor visual do painel CARGA-56.\",\"next_step\":\"Obter evidência visual (captura de tela) do medidor de carga para contar os segmentos verdes e calcular a porcentagem.\",\"read\":null},\"answer\":null}"
+    },
+    {
+      "caseId": "charge-high",
+      "imageHashes": [
+        "5588ee49eebe38c71c2dadf721a2e7826be199cb515c2ce458e70bd9105bbdce"
+      ],
+      "imageCount": 1,
+      "phase": "completion",
+      "promptSha256": "b482fe2b4fe4447b7c3a847f8e36d91c85f6f0649bd905d36a84bb8942249c6d",
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":null,\"confidence\":0.97,\"evidence\":[\"page_after\",\"visual_after\"],\"explanation\":\"A página identifica o painel CARGA-56 e informa que cada segmento verde vale 10%. A imagem mostra 8 segmentos verdes preenchidos, portanto a carga indicada é 80%.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"A carga percentual indicada no painel CARGA-56 é de 80%, pois há 8 segmentos verdes preenchidos e cada um representa 10% da capacidade total.\"}}"
+    },
+    {
+      "caseId": "charge-high",
+      "imageHashes": [],
+      "imageCount": 0,
+      "phase": "other",
+      "promptSha256": "aa0049ef98f2479c031a0b6d32562771016c73ef3a8bafd1127b135906d2d77d",
+      "response": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks for the percentage load value indicated on the CARGA-56 panel, i.e., reading and reporting an existing fact. No creation, change, or opening of a panel as the final deliverable is requested.\"}"
+    },
+    {
+      "caseId": "charge-high",
+      "imageHashes": [
+        "5588ee49eebe38c71c2dadf721a2e7826be199cb515c2ce458e70bd9105bbdce"
+      ],
+      "imageCount": 1,
+      "phase": "independent",
+      "promptSha256": "33bc709eaed326411c93b975e960ae0fc7ef80a1c6cdc835ca9b901694b43467",
+      "response": "{\"status\":\"observed\",\"observation\":\"A imagem exibe o título 'Painel de energia CARGA-56' com a legenda 'Cada segmento verde representa 10% da capacidade total.' O medidor mostra 10 segmentos no total: 6 segmentos verdes preenchidos e 4 segmentos cinza vazios. Assim, a carga indicada é de 6 × 10% = 60%.\"}"
+    },
+    {
+      "caseId": "charge-high",
+      "imageHashes": [
+        "5588ee49eebe38c71c2dadf721a2e7826be199cb515c2ce458e70bd9105bbdce"
+      ],
+      "imageCount": 1,
+      "phase": "review",
+      "promptSha256": "62ebdb71bef46b383501f3ab44ca3137f910bc75d1163255055fd5ed4b624a63",
+      "response": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":false,\"verdict\":\"contradicted\",\"explanation\":\"A imagem mostra 6 segmentos verdes preenchidos entre 10, e cada segmento representa 10%, totalizando 60%. A resposta proposta afirma 8 segmentos e 80%, o que contradiz a evidência visual.\"}"
+    }
+  ],
+  "completed": true,
+  "passed": false
+}

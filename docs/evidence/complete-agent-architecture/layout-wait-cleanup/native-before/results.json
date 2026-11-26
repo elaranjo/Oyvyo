@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "passed": false,
+  "actualChromiumRaf": true,
+  "actualBrowserManager": true,
+  "privateCounterFixture": true,
+  "fixtureCompositorPump": true,
+  "heldReplyFixture": true,
+  "models": false,
+  "chatUi": false,
+  "acceptance": "not-attested",
+  "frozenSha256": {
+    "src/scripts/verify_layout_wait_cleanup.cjs": "379e9c6bd960469148d24f8a9d52119aa4c82b4d46a158c9f87e842f046a6030",
+    "docs/evidence/complete-agent-architecture/layout-wait-cleanup/browser-manager-before.js": "bdd4c0c541e36eb581a12d42940c8335d33453c63362e5bb8f0d86e561dae9a3",
+    "docs/evidence/complete-agent-architecture/layout-wait-cleanup/layout-before.js": "b3cb674b165bb1b0df1577d0d2e9804d749ff9902e02ccbec5bdaef5d274a40d",
+    "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "src/core/browser_manager.ts": "43f493fa0ead25af09d239a4bb0db0b3b07f82b1bf441e0e1c032c5712f64182",
+    "src/core/layout_stability.ts": "4c0076795192c86179902727a6c257ba91d2210a0789078e69bdffed30b4e1b2",
+    "src/core/agent_world.ts": "8edcd7c3d69db19fe4cf93a9c1a9e171e5381b33a3d4ab1bf0b5e2bf7151cc9f",
+    "src/core/bounded_capture.ts": "627b1bced875f878c6b345c2089847aa03736465bd81e0ad405857f847130306",
+    "dist/core/agent_world.js": "4bdd041dd7d8541a2d586ea454a5e7e3b140fd2afaedde447e2b33acb513cb11",
+    "dist/core/bounded_capture.js": "47df09f143a6899b03d5f8040c421d9b8cf5bc14fccf47acb6c52e92414bc7d0"
+  },
+  "afterCancel": {
+    "created": 3,
+    "frames": 1,
+    "pending": 0,
+    "timers": 1
+  },
+  "error": "AssertionError [ERR_ASSERTION]: Cancelled layout must retire the queued native RAF\n\n1 !== 0\n\n    at /Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/verify_layout_wait_cleanup.cjs:20:9",
+  "closedNativeSurfaces": true
+}

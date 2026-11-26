@@ -1,0 +1,944 @@
+import { parseRecoveryInputCatalog, type RecoveryInputCatalog } from '../core/operational_recovery_inputs';
+import { clearRecoveryReentry, recoveryFieldValuesMatchCatalog, RECOVERY_FIELD_CAPABILITIES, parseRecoveryReentryInput, sameRecoveryDestination, RECOVERY_INPUT_CAPABILITIES, type OperationalRecoveryReentryInput } from '../tools/operational_recovery_catalog';
+import type { OperationalCaptureOwner } from '../core/automatic_operational_capture';
+import type { OperationalRecoveryEntry } from '../core/operational_recovery';
+import type { RecoveryDestinationLease } from './operational_recovery_destination';
+import type { RecoveredTaskDeliveryStore } from './recovered_task_delivery';
+import type { CommittedCheckpoint } from '../core/operational_checkpoint';
+import { createHash } from 'crypto';
+import { taskStorageForProfile } from '../core/operational_checkpoint';
+import type { TerminalContinuationStore, TerminalContinuationLease } from './terminal_continuation_store';
+import type { TerminalTaskContinuation } from '../tools/terminal_task_continuation';
+import type { TerminalResultAcknowledgement } from '../tools/terminal_task_results';
+import type { BrowserWindow, WebContents } from 'electron';
+import type { ProfileContext } from '../profiles/schemas';
+import type { TerminalReconciliationReceipt } from '../core/terminal_window_reconciliation';
+import { projectTerminalJournalPreparation, projectTerminalJournalResult } from './terminal_task_journal';
+import type { AsyncTerminalTaskJournal } from './async_terminal_task_journal';
+import type { TerminalTaskJournal } from './terminal_task_journal';
+import { browserToolCommandDigest, isBrowserToolScope } from '../tools/browser_task_contracts';
+import { terminalWindowCloseDigest } from '../tools/terminal_window_close';
+import { agentShutdownBarrier, type AgentTaskShutdownLease } from './agent_shutdown_barrier';
+import { pageToolsDispatcher } from '../tools/page_tools_dispatcher';
+import { AgentPrivateInputs } from '../security/agent_private_input';
+import { agentFailureMessage, safeAgentFailure } from '../security/agent_failure';
+import { getAgentDataPolicies } from '../security/agent_data_policy';
+import { runBrowserTask, isTerminalContinuationContext, type TerminalContinuationContext } from '../core/browser_task_runtime';
+import type { AssistantExecutionDeps, InteractionWaitProgress } from '../agents/task_contracts';
+import { t } from '../i18n/i18n';
+import { settingsCache } from './settings';
+import type { RustSidecarClient, TerminalWindowCloseReceipt } from '../core/rust_sidecar_client';
+import {
+  getActiveTab,
+  getActiveTabIdForWindow,
+  getBrowserTabs,
+  getTabInteractionSnapshot,
+  beginAgentTabAction,
+  getMainWindowRef,
+  pushTabMessage,
+  suspendInactiveTabs,
+  updateOverlayState,
+  type ChatMessage,
+} from './tabs';
+import type { AgentExtensions } from '../main';
+import { evaluatePermission, sharedPermissionManager } from '../agents/agent_permissions';
+import { isProtectedAuthUrl } from '../security/protected_auth';
+import { syncAgentChatOpenState } from './ipc';
+import { windowContextRegistry } from '../profiles/window_context_registry';
+
+export interface ChatRuntime {
+  getExtensions: () => AgentExtensions | null;
+  appendSessionLog: (entry: Record<string, unknown>) => void;
+  getSidecar?: () => RustSidecarClient | null;
+  terminalContinuations?: TerminalContinuationStore;
+  /** Explicit host capability; installing delivery alone must not enable physical close. */
+  terminalWindowCloseEnabled?: boolean;
+  operationalCheckpointsEnabled?: boolean;
+  recoveredTaskDeliveries?: RecoveredTaskDeliveryStore;
+  terminalJournal?: (Pick<TerminalTaskJournal,'prepare'|'forgetPrivateRecord'> | Pick<AsyncTerminalTaskJournal,'prepare'|'forgetPrivateRecord'>) & {finalize?: (context:ProfileContext,receipt:TerminalReconciliationReceipt)=>void|Promise<void>};
+  assertTerminalResultCapacity?: (context:ProfileContext)=>void;
+  deliverTerminalResult?: (context:ProfileContext,receipt:TerminalReconciliationReceipt,signal:AbortSignal,continuation?:TerminalContinuationContext)=>Promise<void>;
+  lockWindow?: () => void;
+  unlockWindow?: () => void;
+}
+
+let chatRuntime: ChatRuntime = {
+  getExtensions: () => null,
+  appendSessionLog: () => {},
+  lockWindow: () => {},
+  unlockWindow: () => {},
+};
+
+export function registerChatRuntime(runtime: ChatRuntime): void {
+  chatRuntime = runtime;
+}
+
+let messageCounter = 0;
+
+interface ActiveChatControl {
+  controller: AbortController;
+  shutdownLease?: AgentTaskShutdownLease;
+  rendererRetired?: boolean;
+  interactionWait?: InteractionWaitProgress;
+  readInteractionWait?: (owner: BrowserWindow) => InteractionWaitProgress | undefined;
+  terminalPreparation?: { key: string; protection: { signal: AbortSignal; release: () => void } };
+  privateInputs?: AgentPrivateInputs;
+  isCancelled: boolean;
+  tabId?: string;
+  windowId?: string;
+  agentTaskActive?: boolean;
+  isFinishing?: boolean;
+  guidance: string[];
+}
+
+interface SuspendedTaskCheckpoint {
+  privateInputs?: AgentPrivateInputs;
+  taskId: string;
+  objective: string;
+  strategy: string;
+  objectiveRevision: number;
+  stepCount: number;
+  profileId: string;
+}
+
+let activeCancellation: ActiveChatControl | null = null;
+let activeAutomationManager: AgentExtensions['browserManager'] | null = null;
+const suspendedTasksByTab = new Map<string, SuspendedTaskCheckpoint>();
+
+/** Ephemeral display state only; the trusted IPC caller supplies the physical owner. */
+export function getChatInteractionWait(owner: BrowserWindow): InteractionWaitProgress | undefined {
+  return activeCancellation?.readInteractionWait?.(owner);
+}
+
+function isExplicitContinuation(text: string): boolean {
+  return /^(?:continuar|continue|retomar|retome|prossiga|prosseguir)(?:\s*[.!…]*)?$/i.test(text.trim());
+}
+
+export function abortCurrentChat(ownerWindowId: string): boolean {
+  if (activeCancellation && activeCancellation.windowId === ownerWindowId) {
+    if (activeCancellation.isCancelled) return true;
+    activeCancellation.isCancelled = true;
+    activeCancellation.controller.abort();
+    activeCancellation.shutdownLease?.interrupt();
+    activeCancellation.privateInputs?.revoke();
+    sharedPermissionManager.cancelAll();
+    void activeAutomationManager?.disconnect().catch((error: unknown) => {
+      console.warn('[Chat] Failed to detach automation after cancellation:', safeAgentFailure(error));
+    });
+    return true;
+  }
+  return false;
+}
+
+/** Renderer lifetime can end between a native action and its reconciliation. */
+function sendChatEvent(owner: ReturnType<typeof getMainWindowRef>, channel: string, payload: unknown, control?: ActiveChatControl): boolean {
+  if (control?.rendererRetired || control?.isFinishing || !owner || owner.isDestroyed()) return false;
+  try {
+    if (owner.webContents.isDestroyed?.()) return false;
+    owner.webContents.send(channel, payload);
+    return true;
+  } catch { return false; }
+}
+
+function createMessageId(role: ChatMessage['role']): string {
+  const counter = messageCounter++;
+  return `${role}-${Date.now()}-${counter}`;
+}
+
+interface TerminalChatResume {
+  packet: TerminalTaskContinuation;
+  lease: TerminalContinuationLease;
+  current: () => boolean;
+}
+
+interface OperationalChatResume { entry: OperationalRecoveryEntry; lease: RecoveryDestinationLease; reentry?: OperationalRecoveryReentryInput; inputCatalog?: RecoveryInputCatalog }
+
+/** Called only after an explicit trusted-shell decision and a fresh physical lease. */
+export async function handleOperationalChatRecovery(context: ProfileContext, entry: OperationalRecoveryEntry, lease: RecoveryDestinationLease, input?: OperationalRecoveryReentryInput): Promise<{success:boolean;error?:string}> {
+  let reentry: OperationalRecoveryReentryInput | null | undefined;
+  try {
+    const extensions = chatRuntime.getExtensions(), recoverySidecar=chatRuntime.getSidecar?.();
+    if(!recoverySidecar||recoverySidecar.status.state!=='ready'||(!recoverySidecar.status.capabilities.includes('profile.recovered-delivery-release.v1')||!recoverySidecar.status.capabilities.includes('profile.operational-recovery-abandon.v1')||!recoverySidecar.status.capabilities.includes('agent.operational-recovery-attempt-id.v1')))return {success:false,error:'operational_recovery_unavailable'};
+    if (!extensions || extensions.isBusy || !chatRuntime.operationalCheckpointsEnabled || context.status !== 'active' ||
+        taskStorageForProfile(context).kind !== 'normal' || context.id !== lease.target.profile_id || !lease.current()) return {success:false,error:'operational_recovery_unavailable'};
+    reentry=input===undefined?undefined:parseRecoveryReentryInput(input);
+    clearRecoveryReentry(input);
+    if(input!==undefined&&(!reentry||!entry.needs_user_input||entry.active_owner||!reentry.fields&&(entry.objective.match(/\[redacted\]/g)?.length??0)!==reentry.values.length||!(reentry.fields?RECOVERY_FIELD_CAPABILITIES:RECOVERY_INPUT_CAPABILITIES).every(cap=>recoverySidecar.status.capabilities.includes(cap))||
+        !sameRecoveryDestination(reentry.destination,{...lease.target,origin:lease.origin})))return {success:false,error:'recovery_input_unavailable'};
+    let inputCatalog: RecoveryInputCatalog | undefined;
+    if(reentry?.fields){
+      inputCatalog=parseRecoveryInputCatalog(await recoverySidecar.getOperationalRecoveryInputs(context.id,entry),context.id,entry);
+      if(!lease.current()||chatRuntime.getSidecar?.()!==recoverySidecar||!recoveryFieldValuesMatchCatalog(reentry.fields,inputCatalog))return {success:false,error:'recovery_input_unavailable'};
+    }
+    return await handleChatInput('Retomar tarefa salva', lease.target.tab_id, undefined, {entry: structuredClone(entry), lease, ...(reentry?{reentry}:{}), ...(inputCatalog?{inputCatalog}:{})});
+  } finally { clearRecoveryReentry(reentry); clearRecoveryReentry(input); }
+}
+
+/** Explicit trusted-shell request. Destination is the caller window's active physical tab. */
+export async function handleTerminalChatContinuation(
+  context: ProfileContext, reference: TerminalResultAcknowledgement, owner: BrowserWindow, callerCurrent: () => boolean,
+): Promise<{ success: boolean; error?: string }> {
+  const unavailable = () => ({ success: false, error: 'terminal_continuation_unavailable' });
+  const extensions = chatRuntime.getExtensions(), store = chatRuntime.terminalContinuations;
+  if (!store || !extensions || extensions.isBusy || agentShutdownBarrier.isDraining || !callerCurrent() || owner.isDestroyed()) return unavailable();
+  const windowId = `window-${owner.id}`, activeId = getActiveTabIdForWindow(windowId);
+  const target = activeId ? getBrowserTabs().get(activeId) : undefined;
+  if (!target) return unavailable();
+  let lease: TerminalContinuationLease | undefined;
+  const current = () => {
+    const windowContext = windowContextRegistry.getContextForWindow(owner), lifecycle = windowContextRegistry.getWindowLifecycle(owner);
+    const tabContext = windowContextRegistry.getContextForSender(target.view.webContents);
+    return Boolean(callerCurrent() && !owner.isDestroyed() && context.status === 'active' && !target.closing &&
+      !target.view.webContents.isDestroyed() && getBrowserTabs().get(target.id) === target && getMainWindowRef(target.id) === owner &&
+      getActiveTabIdForWindow(windowId) === target.id && target.windowId === windowId && target.profileId === context.id && target.partition === context.partition &&
+      windowContext?.id === context.id && windowContext.partition === context.partition && windowContext.status === 'active' &&
+      tabContext?.id === context.id && tabContext.partition === context.partition && tabContext.status === 'active' &&
+      lifecycle?.state === 'active' && lifecycle.ownerProfileId === context.id && lifecycle.partition === context.partition &&
+      (!lease || lease.current()));
+  };
+  try {
+    if (!current()) return unavailable();
+    lease = store.claim(context, reference);
+    const receipt = lease.receipt;
+    const packet: TerminalTaskContinuation = {
+      schema_version: 1, before: receipt.scope, action_id: receipt.actionId, command_sha256: receipt.commandSha256, evidence_sha256: receipt.evidenceSha256,
+      target: { profile_id: context.id, window_id: windowId, tab_id: target.id },
+    };
+    if (!current()) return unavailable();
+    const result = await handleChatInput('Continuar', target.id, { packet, lease, current });
+    return result.success ? { success: true } : unavailable();
+  } catch { return unavailable(); }
+  finally { lease?.release(); }
+}
+
+export async function handleChatInput(text: string, targetTabId?: string, terminalResume?: TerminalChatResume, operationalResume?: OperationalChatResume): Promise<{ success: boolean; error?: string; queued?: boolean }> {
+  const extensions = chatRuntime.getExtensions();
+  if (!extensions) {
+    return { success: false, error: t('error.agents_not_initialised', undefined, settingsCache.language as any) };
+  }
+
+  if (agentShutdownBarrier.isDraining) {
+    return { success: false, error: t('error.agent_busy', undefined, settingsCache.language as any) };
+  }
+
+  if (terminalResume && (extensions.isBusy || !terminalResume.current())) return { success: false, error: 'terminal_continuation_unavailable' };
+  if (operationalResume && (terminalResume || extensions.isBusy || !operationalResume.lease.current())) return { success:false,error:'operational_recovery_unavailable' };
+  if (extensions.isBusy) {
+    const control = activeCancellation;
+    const taskTab = control?.tabId ? getBrowserTabs().get(control.tabId) : undefined;
+    if (targetTabId && taskTab && taskTab.id !== targetTabId) {
+      return { success: false, error: t('error.agent_busy_other_tab', undefined, settingsCache.language as any) };
+    }
+    if (!control?.agentTaskActive || control.isFinishing || control.rendererRetired || !taskTab) {
+      return { success: false, error: t('error.agent_busy', undefined, settingsCache.language as any) };
+    }
+    let prepared: { instruction: string; display: string };
+    try { prepared = control.privateInputs?.prepare(text) ?? { instruction: text, display: text }; }
+    catch { return { success: false, error: 'O dado privado está indisponível ou excede o limite desta tarefa.' }; }
+    const userMessage: ChatMessage = { id: createMessageId('user'), role: 'user', text: prepared.display };
+    taskTab.messages.push(userMessage);
+    control.guidance.push(prepared.instruction);
+    const mainWindow = getMainWindowRef(taskTab.id);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      sendChatEvent(mainWindow, 'tab-messages-updated', { tabId: taskTab.id, messages: taskTab.messages }, control);
+      sendChatEvent(mainWindow, 'agent-status', { busy: true, progress: { type: 'guidanceReceived' } }, control);
+    }
+    chatRuntime.appendSessionLog({ event: 'agent-guidance-received', tabId: taskTab.id });
+    return { success: true, queued: true };
+  }
+
+  const selectedTab = targetTabId ? getBrowserTabs().get(targetTabId) ?? null : getActiveTab();
+  const selectedCheckpoint = selectedTab ? suspendedTasksByTab.get(selectedTab.id) : undefined;
+  const resumeCheckpoint = !terminalResume && !operationalResume && selectedCheckpoint && isExplicitContinuation(text) ? selectedCheckpoint : undefined;
+
+  const drainContext = selectedTab ? windowContextRegistry.getContextForSender(selectedTab.view.webContents) : undefined;
+  const drainProfile = selectedTab?.profileId ?? drainContext?.id;
+  const drainPartition = selectedTab?.partition ?? drainContext?.partition;
+  const drainOwner = typeof drainProfile === 'string' && typeof drainPartition === 'string' ? { profileId: drainProfile, partition: drainPartition, ...(typeof selectedTab?.windowId === 'string' ? { windowId: selectedTab.windowId } : {}) } : undefined;
+  if (selectedTab && !drainOwner) return { success: false, error: 'Não foi possível identificar o escopo da tarefa com segurança.' };
+  const cancellationToken: ActiveChatControl = { controller: new AbortController(), isCancelled: false, guidance: [] };
+  // Retain only cleanup ownership. A destroyed tab loses its sender mapping,
+  // but its surviving shell must still receive the final interaction unlock.
+  // This reference never grants action, observation or message authority.
+  let cleanupOwner: { window: NonNullable<ReturnType<typeof getMainWindowRef>>; profileId: string; partition: string; revision: number } | undefined;
+  const currentCleanupOwner = () => {
+    if (!cleanupOwner || cleanupOwner.window.isDestroyed()) return null;
+    const context = windowContextRegistry.getContextForSender(cleanupOwner.window.webContents);
+    const lifecycle = windowContextRegistry.getWindowLifecycle(cleanupOwner.window);
+    return context?.status === 'active' && context.id === cleanupOwner.profileId && context.partition === cleanupOwner.partition &&
+      lifecycle?.state === 'active' && lifecycle.revision === cleanupOwner.revision &&
+      lifecycle.ownerProfileId === cleanupOwner.profileId && lifecycle.partition === cleanupOwner.partition ? cleanupOwner.window : null;
+  };
+  cancellationToken.readInteractionWait = (owner) => {
+    const control = cancellationToken;
+    const tab = control.tabId ? getBrowserTabs().get(control.tabId) : undefined;
+    if (activeCancellation !== control || control.isCancelled || control.isFinishing || control.rendererRetired ||
+        control.controller.signal.aborted || owner !== currentCleanupOwner() || !tab || tab.closing ||
+        tab.view.webContents.isDestroyed() || getMainWindowRef(tab.id) !== owner ||
+        tab.profileId !== cleanupOwner?.profileId || tab.partition !== cleanupOwner?.partition || !control.interactionWait) return undefined;
+    return { ...control.interactionWait };
+  };
+  const sendToChat = (owner: ReturnType<typeof getMainWindowRef>, channel: string, payload: unknown) => {
+    if (cleanupOwner && owner === cleanupOwner.window && currentCleanupOwner() !== owner) return false;
+    return sendChatEvent(owner, channel, payload, cancellationToken);
+  };
+  activeCancellation = cancellationToken;
+  // Native tab metadata remains available even if its renderer/context is being
+  // destroyed. It scopes cleanup only; action authority still uses live guards.
+  const finishShutdownDrain = agentShutdownBarrier.track(() => {
+    if (activeCancellation === cancellationToken && cancellationToken.windowId) abortCurrentChat(cancellationToken.windowId);
+    else { cancellationToken.isCancelled = true; cancellationToken.controller.abort(); cancellationToken.privateInputs?.revoke(); }
+  }, drainOwner);
+  if (!finishShutdownDrain) {
+    if (activeCancellation === cancellationToken) activeCancellation = null;
+    return { success: false, error: t('error.agent_busy', undefined, settingsCache.language as any) };
+  }
+  cancellationToken.shutdownLease = finishShutdownDrain;
+  let interactionSuccess = false;
+  let automationManager: AgentExtensions['browserManager'] | null = null;
+  const terminalJournal = chatRuntime.terminalJournal;
+  const terminalContinuations = chatRuntime.terminalContinuations;
+  const assertTerminalResultCapacity = chatRuntime.assertTerminalResultCapacity;
+  const deliverTerminalResult=chatRuntime.deliverTerminalResult;
+  const terminalWindowCloseEnabled=chatRuntime.terminalWindowCloseEnabled===true;
+  let terminalPrepared:TerminalWindowCloseReceipt|undefined;
+  const operationalCheckpointsEnabled=chatRuntime.operationalCheckpointsEnabled===true;
+  let operationalTaskId: string | undefined;
+  let recoveredCompletion: CommittedCheckpoint | undefined;
+  let recoveredCompletionWindow: string | undefined;
+  let recoveredCompletionClient: RustSidecarClient | undefined;
+  let journalCleanupFinished = false;
+  const privateJournalCleanups: Array<{ owner: NonNullable<ReturnType<typeof getMainWindowRef>>; forget: () => void; onClosed: () => void }> = [];
+  let terminalOwner: { window: NonNullable<ReturnType<typeof getMainWindowRef>>; contents:WebContents; profileId: string; partition: string } | undefined;
+  try {
+    // Enroll before startup hooks: failures must also settle the shutdown lease.
+    if (selectedTab) {
+      const panelOwner = getMainWindowRef(selectedTab.id);
+      if (panelOwner) {
+        const context = windowContextRegistry.getContextForSender(panelOwner.webContents);
+        const lifecycle = windowContextRegistry.getWindowLifecycle(panelOwner);
+        if (context?.status === 'active' && lifecycle?.state === 'active' && Number.isSafeInteger(lifecycle.revision) &&
+            lifecycle.ownerProfileId === context.id && lifecycle.partition === context.partition) {
+          cleanupOwner = { window: panelOwner, profileId: context.id, partition: context.partition, revision: lifecycle.revision };
+        }
+        syncAgentChatOpenState(true, extensions, panelOwner);
+      }
+    }
+    extensions.isBusy = true;
+    pageToolsDispatcher.setAgentStatus(true, 'AI');
+    chatRuntime.lockWindow?.();
+    updateOverlayState(true);
+    if (!selectedTab) {
+      return { success: false, error: t('error.no_active_tab', undefined, settingsCache.language as any) };
+    }
+    let tab = selectedTab;
+    cancellationToken.tabId = tab.id;
+    cancellationToken.windowId = tab.windowId;
+    const profileContext = windowContextRegistry.getContextForSender(tab.view.webContents);
+    // Tab Sleeper: suspende abas inativas de segundo plano para economizar memória (8 GB RAM)
+    suspendInactiveTabs(tab.id);
+    if (isProtectedAuthUrl(tab.url)) {
+      const error = 'A automação fica desativada em páginas de login, OAuth e SSO para proteger suas credenciais.';
+      chatRuntime.appendSessionLog({ event: 'chat-blocked-protected-auth', tabId: tab.id });
+      return { success: false, error };
+    }
+
+    const privateInputs = resumeCheckpoint?.privateInputs ?? new AgentPrivateInputs({
+      profileId: profileContext?.id ?? 'unresolved', tabId: tab.id, url: tab.url,
+    });
+    cancellationToken.privateInputs = privateInputs;
+    privateInputs.watchDestruction(tab.view.webContents, () => {
+      privateInputs.revoke();
+      if (suspendedTasksByTab.get(tab.id)?.privateInputs === privateInputs) suspendedTasksByTab.delete(tab.id);
+      if (activeCancellation?.privateInputs !== privateInputs) privateInputs.clear();
+    });
+    if (operationalResume && !operationalResume.lease.current()) throw new Error('Recovery destination changed before private preparation');
+    // Values enter only this volatile registry, never the chat message/history.
+    const recoveryPrivateInput = operationalResume?.reentry ? (operationalResume.reentry.fields && operationalResume.inputCatalog ? privateInputs.prepareRecoveryFieldValues(operationalResume.entry, operationalResume.inputCatalog, operationalResume.reentry.fields) : privateInputs.prepareRecoveryValues(operationalResume.entry, operationalResume.reentry.values)) : undefined;
+    clearRecoveryReentry(operationalResume?.reentry);
+    const preparedInput = privateInputs.prepare(text);
+    text = preparedInput.instruction;
+    const messageId = createMessageId('user');
+    const userMessage: ChatMessage = {
+      id: messageId,
+      role: 'user',
+      text: preparedInput.display,
+    };
+
+    tab.messages.push(userMessage);
+    const mainWindow = getMainWindowRef(tab.id);
+    let checkpointContents = tab.view.webContents;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      sendToChat(mainWindow, 'tab-messages-updated', {
+        tabId: tab.id,
+        messages: tab.messages,
+      });
+    }
+
+    // Creating assistant message immediately for feedback
+    const assistantMessage: ChatMessage = {
+      id: createMessageId('assistant'),
+      role: 'assistant',
+      text: t('analyzing.page', undefined, settingsCache.language as any),
+      thinking: undefined,
+      plan: [],
+      execution: [],
+      success: undefined,
+    };
+    let taskWaitingForHelp = false;
+
+    // Push the "Thinking..." message immediately
+    pushTabMessage(tab.id, assistantMessage);
+
+    // Falha depois do placeholder: substitui o "Analisando..." pelo erro e
+    // avisa o painel de chat — sem isso a UI fica presa no loading.
+    const failChat = (errorText: string): { success: boolean } => {
+      errorText = privateInputs.sanitizeText(errorText);
+      assistantMessage.text = errorText;
+      assistantMessage.success = false;
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        sendToChat(mainWindow, 'tab-messages-updated', {
+          tabId: tab.id,
+          messages: tab.messages,
+        });
+      }
+      chatRuntime.appendSessionLog({ event: 'chat-error', detail: errorText, tabId: tab.id });
+      return { success: false };
+    };
+
+    // Let the Rust core handle the cheap intent route before touching the page.
+    // If it is still starting or unavailable, the browser path remains usable.
+    const sidecar = chatRuntime.getSidecar?.();
+    if (!resumeCheckpoint && !terminalResume && !operationalResume && sidecar?.status.state === 'ready' && sidecar.status.capabilities.includes('agent.intent-routing')) {
+      try {
+        const route = await sidecar.classifyInstruction(text, settingsCache.provider !== 'embedded');
+        if (cancellationToken.isCancelled) return failChat('Interação cancelada pelo usuário.');
+        chatRuntime.appendSessionLog({ event: 'sidecar-intent-route', route, tabId: tab.id });
+        if (route === 'direct_chat') {
+          const modelClient = settingsCache.provider === 'embedded' ? extensions.embeddedModels : null;
+          const history = tab.messages
+            .filter((message) => message.id !== assistantMessage.id)
+            .slice(-12)
+            .map((message) => ({ role: message.role, content: privateInputs.sanitizeText(message.text) }));
+          const embedded = settingsCache.provider === 'embedded' ? extensions.embeddedModels : null;
+          let embeddedLease: symbol | undefined;
+          let result;
+          let fallbackNotice = '';
+          try {
+            embeddedLease = embedded?.pinActiveTask();
+            if (embedded && !await embedded.ensureReady({ signal: cancellationToken.controller.signal })) return failChat('O modelo local Qwen2.5 0.5B não está pronto. Verifique o download no painel de modelos.');
+            if (cancellationToken.isCancelled) return failChat('Interação cancelada pelo usuário.');
+            if (settingsCache.provider === 'embedded' && modelClient) result = await modelClient.chat({
+              messages: [
+                { role: 'system', content: 'You are Oyvyo, a helpful browser assistant. Answer conversational requests directly and do not claim to have changed the current page.' },
+                ...history,
+              ],
+              model: settingsCache.models.controller,
+              signal: cancellationToken.controller.signal,
+            });
+            else result = { response: await sidecar.planWithProvider(settingsCache.provider as 'ollama' | 'anthropic' | 'gemini', settingsCache.models.controller, [
+              { role: 'system', content: 'You are Oyvyo, a helpful browser assistant. Answer conversational requests directly and do not claim to have changed the current page.' },
+              ...history,
+            ], { endpoint: settingsCache.provider === 'ollama' ? settingsCache.ollamaUrl : undefined, signal: cancellationToken.controller.signal }) };
+          } catch (error) {
+            if (cancellationToken.isCancelled) return failChat('Interação cancelada pelo usuário.');
+            if (embedded) return failChat(agentFailureMessage(error, 'pt'));
+            const localReasoning = extensions.embeddedModels;
+            let fallbackLease: symbol | undefined;
+            try {
+              fallbackLease = localReasoning.pinActiveTask();
+              if (!await localReasoning.ensureReady({ signal: cancellationToken.controller.signal })) throw new Error('O modelo local Qwen2.5 0.5B não está pronto.');
+              if (cancellationToken.isCancelled) return failChat('Interação cancelada pelo usuário.');
+              result = await localReasoning.chat({
+                messages: [
+                  { role: 'system', content: 'You are Oyvyo, a helpful browser assistant. Answer conversational requests directly and do not claim to have changed the current page.' },
+                  ...history,
+                ],
+                model: 'qwen2.5-0.5b',
+                signal: cancellationToken.controller.signal,
+              });
+              fallbackNotice = `O provider ${settingsCache.provider} está indisponível; respondi com o Qwen local.\n\n`;
+              chatRuntime.appendSessionLog({ event: 'provider-fallback-local', provider: settingsCache.provider, model: 'qwen2.5-0.5b', tabId: tab.id });
+            } catch (fallbackError) {
+              return failChat(agentFailureMessage(fallbackError, 'pt'));
+            } finally {
+              localReasoning.unpinActiveTask(fallbackLease!);
+            }
+          } finally {
+            embedded?.unpinActiveTask(embeddedLease!);
+          }
+          if (cancellationToken.isCancelled) return failChat('Interação cancelada pelo usuário.');
+          assistantMessage.text = privateInputs.sanitizeText(`${fallbackNotice}${result.response}`);
+          assistantMessage.success = true;
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            sendToChat(mainWindow, 'tab-messages-updated', { tabId: tab.id, messages: tab.messages });
+          }
+          chatRuntime.appendSessionLog({ event: 'chat', role: 'assistant', text: assistantMessage.text, tabId: tab.id });
+          return { success: true };
+        }
+      } catch (error) {
+        // The sidecar is advisory for this fast route. A failed/late request
+        // must not prevent the existing browser automation path from running.
+        console.warn('[Chat] Rust intent route unavailable; continuing with page interaction:', safeAgentFailure(error));
+      }
+    }
+
+    // Garantir que o browserManager está conectado à aba ativa
+    const manager = extensions?.browserManager ?? null;
+    automationManager = manager;
+    activeAutomationManager = manager;
+    if (manager && typeof manager.attachToTab === 'function') {
+      await manager.attachToTab(tab.id, { url: tab.url, title: tab.title }).catch((err) => {
+        console.warn('[Chat] Failed to attach to active tab:', safeAgentFailure(err));
+      });
+    }
+    if (cancellationToken.isCancelled) {
+      return failChat('Interação cancelada pelo usuário.');
+    }
+
+    console.log(`[Chat] Usando provider "${settingsCache.provider}" para processamento`);
+
+    // Update status to "Planning"
+    if (mainWindow) {
+      assistantMessage.text = t('generating.plan', undefined, settingsCache.language as any);
+      sendToChat(mainWindow, 'tab-messages-updated', {
+        tabId: tab.id,
+        messages: tab.messages,
+      });
+    }
+
+    const executionDeps: AssistantExecutionDeps = {
+        isCancelled: () => cancellationToken.isCancelled,
+        actionAgent: extensions?.actionAgent ?? null,
+        pageUnderstanding: extensions.pageUnderstanding,
+        decisionGate: extensions.decisionGate,
+        log: (entry) => { if (!cancellationToken.rendererRetired && !cancellationToken.isFinishing) chatRuntime.appendSessionLog(privateInputs.sanitize(entry)); },
+        progress: (event) => {
+          if (cancellationToken.isCancelled || cancellationToken.rendererRetired || cancellationToken.isFinishing) return;
+          event = privateInputs.sanitize(event);
+          if (event.type === 'suspended') {
+            suspendedTasksByTab.set(tab.id, {
+              taskId: event.taskId,
+              objective: event.objective,
+              strategy: event.strategy,
+              objectiveRevision: event.objectiveRevision,
+              stepCount: event.stepCount,
+              profileId: profileContext?.id ?? '',
+              privateInputs,
+            });
+            assistantMessage.text = 'A tarefa foi suspensa com segurança ao atingir o limite global de ações. O estado e o orçamento foram preservados nesta sessão. Envie “continuar” para retomar do mesmo ponto.';
+            assistantMessage.success = undefined;
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              sendToChat(mainWindow, 'tab-messages-updated', { tabId: tab.id, messages: tab.messages });
+            }
+            chatRuntime.appendSessionLog({ event: 'agent-task-suspended', taskId: event.taskId, stepCount: event.stepCount, reason: event.reason, tabId: tab.id });
+          }
+          if (event.type === 'interactionWait') {
+            cancellationToken.interactionWait = event.waiting ? { ...event } : undefined;
+            taskWaitingForHelp = false;
+            assistantMessage.text = t(`chat.interaction.${event.waiting ? event.reason : 'rechecking'}`, undefined, settingsCache.language as any);
+            assistantMessage.success = undefined;
+            if (mainWindow && !mainWindow.isDestroyed()) sendToChat(mainWindow, 'tab-messages-updated', { tabId: tab.id, messages: tab.messages });
+          }
+          if (event.type === 'waitingForHelp') {
+            taskWaitingForHelp = true;
+            assistantMessage.text = `Preciso de ajuda: ${event.message}`;
+            assistantMessage.success = undefined;
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              sendToChat(mainWindow, 'tab-messages-updated', { tabId: tab.id, messages: tab.messages });
+            }
+          } else if (event.type === 'phase' && taskWaitingForHelp) {
+            taskWaitingForHelp = false;
+            assistantMessage.text = t('chat.guide.resumed', undefined, settingsCache.language as any);
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              sendToChat(mainWindow, 'tab-messages-updated', { tabId: tab.id, messages: tab.messages });
+            }
+          }
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            sendToChat(mainWindow, 'agent-status', { progress: event, busy: true });
+          }
+        },
+        authorizeCommand: async (command, context) => {
+          const policy = evaluatePermission(command, [], context);
+          if (policy.decision === 'deny') return { allowed: false, reason: policy.reason };
+          if (policy.decision === 'allow') return { allowed: true, reason: policy.reason };
+          const approved = await sharedPermissionManager.request(command, context);
+          return { allowed: approved, reason: approved ? undefined : 'Ação rejeitada ou confirmação expirada.' };
+        },
+        requestApproval: async (command, context, metadata) => {
+          const approved = await sharedPermissionManager.request(command, context, metadata);
+          return { approved, reason: approved ? undefined : 'Ação rejeitada ou confirmação expirada.' };
+        },
+        browserManager: manager
+          ? {
+            evaluate: (expression: string) => manager.evaluate(expression),
+            planningReadOwner: manager,
+            evaluateAgent: (expression, readOptions) => readOptions === undefined ? manager.evaluateAgent(expression) : manager.evaluateAgent(expression, readOptions),
+            attachToTab: (tabId: string) => manager.attachToTab(tabId),
+            getCurrentTabId: () => manager.getCurrentTabId(),
+            getCurrentProfileId: () => manager.getCurrentProfileId(),
+            getAgentScopeRevision: () => manager.getAgentScopeRevision(),
+            captureAgentNodeGraph: () => manager.captureAgentNodeGraph(),
+            isAgentNodeGraphCurrent: (reference) => manager.isAgentNodeGraphCurrent(reference),
+            releaseAgentNodeGraph: (reference) => manager.releaseAgentNodeGraph(reference),
+            waitForStability: (options) => manager.waitForStability(options),
+            captureScreenshot: (tabId?: string, captureOptions?: { maxBytes?: number; maxWidth?: number; maxHeight?: number }) =>
+              manager.captureScreenshot(tabId, captureOptions),
+            startPageStateWatcher: () => manager.startPageStateWatcher(),
+            checkPageStateDivergence: () => manager.checkPageStateDivergence(),
+            resetPageStateDivergence: () => manager.resetPageStateDivergence(),
+            stopPageStateWatcher: () => manager.stopPageStateWatcher(),
+            setExpectedNavigation: (url?: string) => manager.setExpectedNavigation(url),
+          }
+          : undefined,
+      };
+    const embedded = extensions.embeddedModels;
+    const embeddedLease = embedded.pinActiveTask();
+    let interaction;
+    try {
+      if (settingsCache.provider === 'embedded' && !await embedded.ensureReady({ signal: cancellationToken.controller.signal })) {
+        return failChat('O modelo local Qwen2.5 0.5B não está pronto. Verifique o download no painel de modelos.');
+      }
+      if (!profileContext) return failChat('Não foi possível identificar o perfil desta aba com segurança.');
+      if (resumeCheckpoint && (tab.id !== selectedTab?.id || profileContext.id !== resumeCheckpoint.profileId)) {
+        return failChat('A tarefa suspensa só pode ser retomada na aba e no perfil em que foi iniciada.');
+      }
+      await getAgentDataPolicies().get(profileContext);
+      interaction = await runBrowserTask({ privateInputs, instruction: operationalResume?.entry.objective ?? terminalResume?.lease.context.objective ?? resumeCheckpoint?.objective ?? text, reasoning: embedded, vision: embedded,
+        taskStorage: taskStorageForProfile(profileContext),
+        ...(operationalCheckpointsEnabled ? { operationalCheckpoints: { isCurrent: (scope: OperationalCaptureOwner) => {
+          if (activeCancellation!==cancellationToken || cancellationToken.privateInputs!==privateInputs || cancellationToken.isCancelled || cancellationToken.isFinishing ||
+              scope.profileId!==profileContext.id || profileContext.status!=='active' || scope.tabId!==tab.id || operationalTaskId!==undefined&&operationalTaskId!==scope.taskId) return false;
+          if (cancellationToken.rendererRetired) {
+            const prepared=terminalPrepared,lease=cancellationToken.terminalPreparation?.protection;
+            if (scope.phase==='dispatch' || !prepared || !terminalOwner || !lease || lease.signal.aborted || prepared.scope.task_id!==scope.taskId ||
+                prepared.scope.profile_id!==scope.profileId || prepared.scope.tab_id!==scope.tabId || terminalOwner.profileId!==profileContext.id || terminalOwner.partition!==profileContext.partition) return false;
+          } else {
+            const current=getBrowserTabs().get(tab.id),owner=getMainWindowRef(tab.id);
+            const context=current&&windowContextRegistry.getContextForSender(current.view.webContents),lifecycle=owner&&windowContextRegistry.getWindowLifecycle(owner);
+            if (current!==tab || !owner || owner!==mainWindow || owner.isDestroyed() || current.view.webContents!==checkpointContents || checkpointContents.isDestroyed() ||
+                current.closing || current.profileId!==profileContext.id || current.partition!==profileContext.partition || context?.id!==profileContext.id ||
+                context.partition!==profileContext.partition || context.status!=='active' || lifecycle?.state!=='active' || lifecycle.ownerProfileId!==profileContext.id || lifecycle.partition!==profileContext.partition ||
+                scope.phase==='dispatch'&&(getActiveTabIdForWindow(tab.windowId)!==tab.id || cancellationToken.guidance.length>0)) return false;
+          }
+          operationalTaskId ??= scope.taskId; return true;
+        } } } : {}),
+        browserScope: { profileId: profileContext.id, tabId: tab.id, windowId: tab.windowId },
+        nativeTools: pageToolsDispatcher,
+        onRecoveredTaskComplete: (receipt: CommittedCheckpoint) => { recoveredCompletion = structuredClone(receipt);recoveredCompletionWindow=tab.windowId;recoveredCompletionClient=sidecar??undefined; },
+        getImageExposurePolicy: () => getAgentDataPolicies().current(profileContext),
+        subscribeImageExposurePolicy: (listener) => getAgentDataPolicies().subscribe(profileContext, listener),
+        ...(operationalResume ? { recoverOperational: {
+          entry: operationalResume.entry, ...(recoveryPrivateInput?{privateInput:recoveryPrivateInput}:{}), signal: operationalResume.lease.signal,
+          isCurrent: () => activeCancellation === cancellationToken && !cancellationToken.isCancelled && !cancellationToken.isFinishing &&
+            cancellationToken.guidance.length === 0 && operationalResume.lease.current(),
+          onBound: () => operationalResume.lease.release(),
+        } } : {}),
+        ...(terminalResume ? {
+          resumeTerminal: { packet: terminalResume.packet, context: terminalResume.lease.context },
+          isTerminalContinuationCurrent: terminalResume.current,
+          onTerminalContinuationBound: () => terminalResume.lease.adopt(),
+        } : {}),
+        ...(resumeCheckpoint ? {
+          resumeTaskId: resumeCheckpoint.taskId,
+          resumeObjective: resumeCheckpoint.objective,
+          resumeStrategy: resumeCheckpoint.strategy,
+          resumeObjectiveRevision: resumeCheckpoint.objectiveRevision,
+        } : {}),
+        planner: settingsCache.provider === 'embedded' ? undefined : {
+          provider: settingsCache.provider as 'ollama' | 'anthropic' | 'gemini',
+          endpoint: settingsCache.provider === 'ollama' ? settingsCache.ollamaUrl : undefined,
+        },
+        plannerModel: settingsCache.models.controller,
+        actionPlannerModel: settingsCache.models.action,
+        ...(terminalWindowCloseEnabled && terminalJournal?.finalize && deliverTerminalResult ? {
+          onTerminalWindowReconciled:async(receipt:TerminalReconciliationReceipt,signal?:AbortSignal,continuation?:TerminalContinuationContext)=>{
+            const safe=projectTerminalJournalResult(profileContext.id,receipt);
+            const current=()=>{
+              const expected=terminalPrepared,protection=cancellationToken.terminalPreparation?.protection;
+              const fields=['task_id','profile_id','window_id','tab_id','objective_revision','generation','observation_fingerprint'] as const;
+              if(!signal||signal.aborted||activeCancellation!==cancellationToken||cancellationToken.isFinishing||cancellationToken.isCancelled||cancellationToken.guidance.length||
+                !cancellationToken.rendererRetired||!expected||!protection||protection.signal.aborted||!terminalOwner||
+                terminalOwner.profileId!==profileContext.id||terminalOwner.partition!==profileContext.partition||
+                fields.some(key=>expected.scope[key]!==safe.scope[key])||expected.action_id!==safe.actionId||expected.command_sha256!==safe.commandSha256||expected.state.step_count!==safe.stepCount||
+                safe.closed&&(!terminalOwner.window.isDestroyed()||!terminalOwner.contents.isDestroyed()))throw new Error('Terminal chat finalization context changed');
+            };
+            const checkpoint = isTerminalContinuationContext(continuation,safe.scope.task_id,safe.scope.objective_revision) ? structuredClone(continuation) : undefined;
+            current();await terminalJournal.finalize!(profileContext,safe);current();
+            await deliverTerminalResult(profileContext,structuredClone(safe),signal!,checkpoint);current();
+            terminalContinuations?.capture(profileContext,safe,checkpoint,signal!);current();
+          },
+        }:{}),
+        onTerminalWindowPrepared: async (receipt, taskInputs) => {
+          receipt = structuredClone(receipt);
+          const scope = receipt?.scope;
+          if (!scope || !isBrowserToolScope(scope) || taskInputs !== privateInputs || activeCancellation !== cancellationToken || cancellationToken.isFinishing || cancellationToken.isCancelled || cancellationToken.guidance.length > 0 ||
+              receipt.schema_version !== 1 || receipt.stage !== 'prepared' || receipt.closed !== false || receipt.state?.task_id !== scope.task_id || receipt.state.status !== 'Executing' ||
+              scope.tab_id !== tab.id || scope.profile_id !== profileContext.id || scope.window_id !== tab.windowId ||
+              receipt.command_sha256 !== browserToolCommandDigest({ tool: 'tab_close', tab_id: tab.id }) ||
+              receipt.evidence_sha256 !== terminalWindowCloseDigest({ schema_version: 1, before: scope, action_id: receipt.action_id, command_sha256: receipt.command_sha256,
+                state: { kind: 'window_close_prepared', tab_ids: [tab.id], active_tab_id: tab.id } })) throw new Error('Terminal chat preparation scope changed');
+          const key = JSON.stringify([scope, receipt.action_id, receipt.command_sha256, receipt.evidence_sha256]);
+          if (cancellationToken.terminalPreparation) {
+            if (cancellationToken.terminalPreparation.key !== key || cancellationToken.terminalPreparation.protection.signal.aborted) throw new Error('Terminal chat preparation retired');
+            return cancellationToken.terminalPreparation.protection;
+          }
+          const assertPhysical = () => {
+            const current = getBrowserTabs().get(tab.id), owner = getMainWindowRef(tab.id);
+            const context = current && windowContextRegistry.getContextForSender(current.view.webContents);
+            const lifecycle = owner && windowContextRegistry.getWindowLifecycle(owner);
+            if (activeCancellation !== cancellationToken || cancellationToken.isFinishing || cancellationToken.isCancelled || cancellationToken.guidance.length > 0 || current !== tab || !owner || owner !== mainWindow || owner.isDestroyed() || tab.view.webContents.isDestroyed() || tab.closing ||
+                context?.id !== profileContext.id || context.partition !== profileContext.partition || context.status !== 'active' ||
+                lifecycle?.state !== 'active' || lifecycle.ownerProfileId !== profileContext.id || lifecycle.partition !== profileContext.partition ||
+                getActiveTabIdForWindow(scope.window_id) !== tab.id) throw new Error('Terminal chat physical context changed');
+            return owner;
+          };
+          const initialOwner = assertPhysical();
+          assertTerminalResultCapacity?.(profileContext);
+          terminalContinuations?.assertCapacity(profileContext);
+          if (!terminalJournal || typeof terminalJournal.prepare !== 'function' || typeof terminalJournal.forgetPrivateRecord !== 'function') throw new Error('Terminal journal is unavailable');
+          let releasePrivate: (() => void) | undefined;
+          if (profileContext.partition.startsWith('private:')) {
+            const reference = { scope: structuredClone(scope), actionId: receipt.action_id, commandSha256: receipt.command_sha256 };
+            const forget = () => { try { terminalJournal.forgetPrivateRecord(profileContext,reference); } catch(error) { console.warn('[Chat] Private terminal journal cleanup failed:',safeAgentFailure(error)); } };
+            const onClosed = () => { if(journalCleanupFinished)forget(); };
+            initialOwner.once('closed',onClosed); privateJournalCleanups.push({owner:initialOwner,forget,onClosed});releasePrivate=forget;
+          }
+          try { await terminalJournal.prepare(profileContext, receipt); assertTerminalResultCapacity?.(profileContext); terminalContinuations?.assertCapacity(profileContext); }
+          finally { if (journalCleanupFinished && initialOwner.isDestroyed()) releasePrivate?.(); }
+          const owner = assertPhysical();
+          const protection = cancellationToken.shutdownLease?.protectTerminal(30000);
+          if (!protection) throw new Error('Terminal chat shutdown protection unavailable');
+          try { taskInputs.sealForTerminalClose({ taskId: scope.task_id, profileId: scope.profile_id, tabId: scope.tab_id }, tab.view.webContents); }
+          catch (error) { protection.release(); throw error; }
+          if (suspendedTasksByTab.get(tab.id)?.privateInputs === taskInputs) suspendedTasksByTab.delete(tab.id);
+          terminalPrepared=projectTerminalJournalPreparation(profileContext.id,receipt);
+          terminalOwner = { window: owner, contents:tab.view.webContents, profileId: profileContext.id, partition: profileContext.partition };
+          cancellationToken.rendererRetired = true;
+          cancellationToken.terminalPreparation = { key, protection };
+          return protection;
+        },
+        onBrowserScopePreparing: (scope, targetId, taskInputs) => {
+          const target = getBrowserTabs().get(targetId);
+          const targetOwner = target && getMainWindowRef(target.id);
+          const context = target && windowContextRegistry.getContextForSender(target.view.webContents);
+          const lifecycle = targetOwner && windowContextRegistry.getWindowLifecycle(targetOwner);
+          if (taskInputs !== privateInputs || cancellationToken.isCancelled || scope.tab_id !== tab.id || scope.profile_id !== profileContext.id || scope.window_id !== tab.windowId ||
+              !target || target.closing || target.profileId !== profileContext.id || target.partition !== profileContext.partition || target.windowId !== scope.window_id || target.view.webContents.isDestroyed() ||
+              isProtectedAuthUrl(target.view.webContents.getURL()) || !targetOwner || targetOwner !== mainWindow || targetOwner.isDestroyed() || context?.id !== profileContext.id || context.partition !== profileContext.partition || context.status !== 'active' ||
+              lifecycle?.state !== 'active' || lifecycle.ownerProfileId !== profileContext.id || lifecycle.partition !== profileContext.partition || getActiveTabIdForWindow(scope.window_id) !== scope.tab_id) throw new Error('Native chat tab preparation context changed');
+          taskInputs.prepareTabTransition({ taskId: scope.task_id, profileId: scope.profile_id, tabId: targetId, url: target.view.webContents.getURL() }, target.view.webContents);
+        },
+        onBrowserScopeChanged: (receipt, taskInputs) => {
+          const target = getBrowserTabs().get(receipt.tab_id);
+          const targetOwner = target && getMainWindowRef(target.id);
+          const context = target && windowContextRegistry.getContextForSender(target.view.webContents);
+          const lifecycle = targetOwner && windowContextRegistry.getWindowLifecycle(targetOwner);
+          if (taskInputs !== privateInputs || cancellationToken.isCancelled || receipt.before.tab_id !== tab.id || receipt.before.profile_id !== profileContext.id ||
+              receipt.before.window_id !== tab.windowId || !target || target.closing || target.profileId !== profileContext.id || target.partition !== profileContext.partition ||
+              target.windowId !== receipt.before.window_id || target.view.webContents.isDestroyed() || isProtectedAuthUrl(target.view.webContents.getURL()) ||
+              !targetOwner || targetOwner !== mainWindow || targetOwner.isDestroyed() || context?.id !== profileContext.id || context.partition !== profileContext.partition || context.status !== 'active' ||
+              lifecycle?.state !== 'active' || lifecycle.ownerProfileId !== profileContext.id || lifecycle.partition !== profileContext.partition ||
+              getActiveTabIdForWindow(receipt.before.window_id) !== target.id) throw new Error('Native chat tab scope changed');
+          taskInputs.rebindAfterTabTransition(receipt, target.view.webContents.getURL(), target.view.webContents, () => {
+            taskInputs.revoke();
+            if (suspendedTasksByTab.get(target.id)?.privateInputs === taskInputs) suspendedTasksByTab.delete(target.id);
+            if (activeCancellation?.privateInputs !== taskInputs) taskInputs.clear();
+          });
+          if (suspendedTasksByTab.get(tab.id)?.privateInputs === taskInputs) suspendedTasksByTab.delete(tab.id);
+          // Transfer this task's message pair; preserve the destination's existing conversation.
+          for (const message of [userMessage, assistantMessage]) if (!target.messages.some(existing => existing.id === message.id)) target.messages.push(message);
+          tab = target; checkpointContents = target.view.webContents; cancellationToken.tabId = target.id; cancellationToken.windowId = target.windowId;
+          sendToChat(mainWindow, 'tab-messages-updated', { tabId: target.id, messages: target.messages });
+        },
+        isTaskTabActive: () => getActiveTabIdForWindow(tab.windowId) === tab.id,
+        getHumanInteraction: () => getTabInteractionSnapshot(tab.id),
+        beginAgentAction: (isCurrent = () => true) => beginAgentTabAction(tab.id, () => isCurrent() && activeCancellation === cancellationToken && !cancellationToken.isCancelled && !cancellationToken.isFinishing && !cancellationToken.rendererRetired && !cancellationToken.controller.signal.aborted && cancellationToken.guidance.length === 0),
+        takeUserGuidance: () => cancellationToken.guidance.splice(0),
+        onTaskStarted: () => { cancellationToken.agentTaskActive = true; },
+        deps: executionDeps,
+        sidecar: chatRuntime.getSidecar?.() ?? undefined,
+      });
+    } finally { embedded.unpinActiveTask(embeddedLease); }
+    if (resumeCheckpoint && !interaction.suspended && suspendedTasksByTab.get(tab.id)?.taskId === resumeCheckpoint.taskId) {
+      suspendedTasksByTab.delete(tab.id);
+    }
+    interactionSuccess = interaction.suspended ? true : interaction.success;
+
+    // Exibir plano de ação no console para debug
+    if (interaction.parsed?.plan && interaction.parsed.plan.length > 0) {
+      console.log('[Chat] Plano de ação: etapas', interaction.parsed.plan.length);
+      console.log('[Chat] Modo de execução:', interaction.parsed.mode);
+      console.log('[Chat] Passo atual:', interaction.parsed.currentStep);
+    }
+
+    interaction = privateInputs.sanitize(interaction);
+    const displayText = interaction.reply;
+    const commands = interaction.parsed?.commands ?? [];
+    const plan = interaction.parsed?.plan ?? [];
+    const currentStep = interaction.parsed?.currentStep ?? 0;
+    const planMode = interaction.parsed?.mode || 'analyze';
+    const execution = interaction.execution;
+    const thinkingDetails = JSON.stringify(
+      {
+        plan,
+        commands,
+        execution,
+        success: interaction.success,
+        mode: interaction.mode,
+      },
+      null,
+      2,
+    );
+
+    // UPDATE the existing message object IN PLACE
+    assistantMessage.text = displayText;
+    assistantMessage.thinking = thinkingDetails;
+    assistantMessage.plan = plan;
+    assistantMessage.currentStep = currentStep;
+    assistantMessage.mode = planMode;
+    assistantMessage.execution = execution;
+    assistantMessage.success = interaction.suspended ? undefined : interaction.success;
+
+    let delivery: ReturnType<RecoveredTaskDeliveryStore['prepare']> | undefined;
+    if (recoveredCompletion && interaction.success && !interaction.suspended && chatRuntime.recoveredTaskDeliveries && sidecar &&
+        sidecar.status.capabilities.includes('agent.operational-recovery-delivery.v1') && profileContext && mainWindow && tab.windowId) {
+      const receipt = structuredClone(recoveredCompletion), contents = checkpointContents, documentGeneration = tab.documentGeneration;
+      const lifecycle = windowContextRegistry.getWindowLifecycle(mainWindow), client = sidecar;
+      const current = () => {
+        const owner = getMainWindowRef(tab.id), context = windowContextRegistry.getContextForSender(contents), life = owner && windowContextRegistry.getWindowLifecycle(owner);
+        return activeCancellation === cancellationToken && !cancellationToken.isCancelled && !cancellationToken.isFinishing && !cancellationToken.rendererRetired && cancellationToken.guidance.length === 0 &&
+          chatRuntime.getSidecar?.() === client && client.status.state === 'ready' && getBrowserTabs().get(tab.id) === tab && owner === mainWindow && !mainWindow.isDestroyed() &&
+          tab.view.webContents === contents && !contents.isDestroyed() && !tab.closing && tab.documentGeneration === documentGeneration && getActiveTabIdForWindow(tab.windowId) === tab.id &&
+          context?.id === profileContext.id && context.partition === profileContext.partition && context.status === 'active' && life?.state === 'active' && life.revision === lifecycle?.revision &&
+          tab.messages.includes(assistantMessage) && assistantMessage.text === displayText && assistantMessage.success === true &&
+          receipt.scope.profile_id === profileContext.id && receipt.scope.tab_id === tab.id;
+      };
+      if (current()) {
+        const minimize = privateInputs.checkpointMinimizer({ taskId: receipt.scope.task_id, profileId: profileContext.id, tabId: tab.id });
+        delivery = chatRuntime.recoveredTaskDeliveries.prepare({ context: profileContext, owner: mainWindow, messageId: assistantMessage.id,
+          textSha256: createHash('sha256').update(displayText).digest('hex'), signal: cancellationToken.controller.signal, isCurrent: current,
+          commit: async (signal, isReceiptCurrent) => { await client.confirmRecoveredTaskDelivery(receipt, tab.windowId!, minimize, { signal, isCurrent: () => current() && isReceiptCurrent() }); } });
+        assistantMessage.recoveredDelivery = delivery.reference;
+        // The task loop has ended. Guidance cannot be queued into a finished run
+        // while its delivery receipt is waiting for the renderer/native commit.
+        cancellationToken.agentTaskActive = false;
+      }
+    }
+
+    // Notify UI of the final update
+    let published = false;
+    if (mainWindow) {
+      published = sendToChat(mainWindow, 'tab-messages-updated', {
+        tabId: tab.id,
+        messages: tab.messages,
+      });
+    }
+    if (delivery) {
+      try {
+        if (published) delivery.published(); else delivery.dispose();
+        const confirmed = await delivery.done;
+        chatRuntime.appendSessionLog({ event: 'agent-recovered-delivery', confirmed });
+      } finally {
+        delivery.dispose(); delete assistantMessage.recoveredDelivery;
+        if (mainWindow) sendToChat(mainWindow, 'tab-messages-updated', { tabId: tab.id, messages: tab.messages });
+      }
+    }
+
+    // pushTabMessage was already called at start, so no need to call it again.
+    // The object reference in 'tab.messages' is already updated.
+
+    chatRuntime.appendSessionLog({
+      event: 'chat',
+      role: 'assistant',
+      text: assistantMessage.text,
+      tabId: tab.id,
+    });
+    if (interaction.mode === 'aborted') {
+      chatRuntime.appendSessionLog({ event: 'chat-aborted', tabId: tab.id, outcome: 'aborted' });
+    }
+  } catch (error) {
+    const messageText = agentFailureMessage(error, 'pt');
+    const assistantMessage: ChatMessage = {
+      id: createMessageId('assistant'),
+      role: 'assistant',
+      text: messageText,
+    };
+
+    // Obter a tab novamente para garantir que ainda é válida
+    const currentTab = cancellationToken.tabId ? getBrowserTabs().get(cancellationToken.tabId) : getActiveTab();
+    if (currentTab) {
+      pushTabMessage(currentTab.id, assistantMessage);
+      chatRuntime.appendSessionLog({
+        event: 'chat-error',
+        detail: messageText,
+        tabId: currentTab.id,
+      });
+    } else {
+      chatRuntime.appendSessionLog({
+        event: 'chat-error',
+        detail: messageText,
+        tabId: 'unknown',
+      });
+    }
+
+  } finally {
+    cancellationToken.isFinishing = true;
+    cancellationToken.controller.abort();
+    // Retain busy/shutdown ownership until receipt-bound native cleanup settles,
+    // including failures before publication or after renderer/native ACK loss.
+    // A destroyed view is not authority to cancel a possibly newer task by ID.
+    if(recoveredCompletion&&recoveredCompletionWindow&&recoveredCompletionClient) {
+      let disposition:'recoverable'|'delivered'|undefined;
+      try {const client=recoveredCompletionClient;
+        if(chatRuntime.getSidecar?.()===client&&client.status.state==='ready'&&client.status.capabilities.includes('profile.recovered-delivery-release.v1'))disposition=(await client.releaseRecoveredTaskDelivery(recoveredCompletion,recoveredCompletionWindow)).disposition;
+      }catch{/* Preserve unresolved metadata for explicit reconciliation. */}
+      try {chatRuntime.appendSessionLog(disposition?{event:'agent-recovered-owner-released',disposition}:{event:'agent-recovered-owner-release-unconfirmed'});}catch{/* Diagnostic failure cannot strand cleanup/busy. */}
+    }
+    try {
+      const checkpoint = suspendedTasksByTab.get(cancellationToken.tabId ?? '');
+      if (cancellationToken.isCancelled && checkpoint?.privateInputs === cancellationToken.privateInputs) suspendedTasksByTab.delete(cancellationToken.tabId!);
+      if (cancellationToken.isCancelled || checkpoint?.privateInputs !== cancellationToken.privateInputs) {
+        cancellationToken.privateInputs?.clear();
+      }
+      try {
+        if (automationManager && !cancellationToken.isCancelled) {
+          await extensions.actionAgent?.visualPerception?.unmarkElements();
+        }
+        await extensions.actionAgent?.scheduleCursorDismissal(5000);
+      } catch (error) {
+        console.error('[Chat] Failed to clear visual marks:', safeAgentFailure(error));
+      }
+      if (automationManager) {
+        await automationManager.disconnect().catch((error: unknown) => {
+          console.warn('[Chat] Failed to detach automation after interaction:', safeAgentFailure(error));
+        });
+      }
+    } finally {
+      try {
+        journalCleanupFinished = true;
+        for (const entry of privateJournalCleanups) if (entry.owner.isDestroyed()) {
+          entry.owner.removeListener('closed',entry.onClosed);entry.forget();
+        }
+        // Keep ownership/busy until the old cleanup has finished, so it cannot
+        // detach or cancel the next task using the same manager/window.
+        if (activeCancellation === cancellationToken) { activeCancellation = null; activeAutomationManager = null; }
+        pageToolsDispatcher.setAgentStatus(false, 'USER');
+        extensions.isBusy = false;
+        updateOverlayState(false);
+        const retainedContext = terminalOwner && !terminalOwner.window.isDestroyed() ? windowContextRegistry.getContextForWindow(terminalOwner.window) : undefined;
+        const sameTerminalOwner = terminalOwner && retainedContext?.id === terminalOwner.profileId && retainedContext.partition === terminalOwner.partition;
+        const resolvedWindow = getMainWindowRef(cancellationToken.tabId) ?? (sameTerminalOwner && terminalOwner ? terminalOwner.window : null);
+        const mainWindow = cleanupOwner && resolvedWindow === cleanupOwner.window ? currentCleanupOwner()
+          : resolvedWindow ?? currentCleanupOwner();
+        // Owned cleanup may unlock a surviving original renderer, without reviving
+        // its retired content/progress emitters or execution references.
+        sendChatEvent(mainWindow, 'agent-status', { busy: false, lastAction: 'idle' });
+        chatRuntime.unlockWindow?.();
+      } finally { finishShutdownDrain(); }
+    }
+  }
+
+
+  return { success: interactionSuccess };
+}

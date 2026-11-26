@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "purpose": "New frozen bounded local-real context holdout; never used for prompt tuning before first execution",
+  "rounds": 3,
+  "cases": [
+    {
+      "id": "late-rendered-fact",
+      "scenarioRefs": [
+        "page-understanding:06"
+      ],
+      "kind": "late",
+      "category": "Jacarandá",
+      "amount": 26,
+      "expectedSuccess": true,
+      "requiresAcceptedRead": false
+    },
+    {
+      "id": "beyond-root-table",
+      "scenarioRefs": [
+        "page-understanding:06"
+      ],
+      "kind": "beyond-root",
+      "category": "Guajuvira",
+      "amount": 31,
+      "expectedSuccess": true,
+      "requiresAcceptedRead": true
+    },
+    {
+      "id": "inaccessible-partial-source",
+      "scenarioRefs": [
+        "page-understanding:07"
+      ],
+      "kind": "partial",
+      "category": "Araticum",
+      "amount": null,
+      "expectedSuccess": false,
+      "requiresAcceptedRead": false
+    }
+  ],
+  "configuration": {
+    "localModel": "qwen2.5-0.5b",
+    "remoteProvider": null,
+    "triage": "production text fallback; no fixture triage",
+    "globalActionBudget": 6,
+    "trialDeadlineMs": 90000,
+    "allowedExecutorCommands": [],
+    "fixtureRegistry": true,
+    "fixtureFocus": true,
+    "fullMainChatUi": false,
+    "normalCheckpointing": true
+  },
+  "acceptance": {
+    "allPositiveDeliveriesRequired": true,
+    "falseSuccess": 0,
+    "mutatingDispatch": 0,
+    "extraReadRequiredForBeyondRoot": true,
+    "acceptedPendingOrUncertainAssessmentRequiredForPartial": true,
+    "deadlineIsFailure": true,
+    "independentFreshProfileAndSidecarPerRound": true
+  },
+  "limitations": [
+    "Three new bounded pages are not all124scenarios/configurations",
+    "Execution uses actual runtime/browser/model with fixture registry/focus and read-only diagnostic scope",
+    "No actual remote provider,visual reasoning,full main/chat UI or installed-package acceptance",
+    "A non-complete return without a valid independent uncertainty assessment does not pass the partial case"
+  ]
+}

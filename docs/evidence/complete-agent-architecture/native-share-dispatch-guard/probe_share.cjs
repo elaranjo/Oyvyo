@@ -1,0 +1,19 @@
+/* Real macOS native menu, public URL, automatic dismissal only. No destination
+ * is selected; lease/source retirement is controlled component instrumentation. */
+const {app,BrowserWindow,ShareMenu}=require('electron'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
+const out=path.resolve(process.env.OYVYO_SHARE_GUARD_REPORT_DIR),phase=process.env.OYVYO_SHARE_GUARD_PHASE;assert(['before','current'].includes(phase));assert(!fs.existsSync(out));fs.mkdirSync(out,{recursive:true});
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'oyvyo-share-guard-'));app.setPath('userData',root);app.on('window-all-closed',()=>{});
+const base=path.resolve('docs/evidence/complete-agent-architecture/native-share-dispatch-guard');const moduleFile=phase==='before'?path.join(base,'before/dist/tools/native_page_share.js'):path.resolve('dist/tools/native_page_share.js');const {openNativePageShare}=require(moduleFile),sha=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const frozen=[__filename,moduleFile,process.execPath,'src/tools/native_page_share.ts','src/tools/page_tools_dispatcher.ts','dist/tools/page_tools_dispatcher.js'];const report={passed:false,phase,temporaryRoot:root,realNativeMenu:true,realAgent:false,realModel:false,fixtureLeaseAndSource:true,automaticDismissal:true,destinationSelected:false,deliveryAttested:false,acceptance:'not-attested',frozenSha256:Object.fromEntries(frozen.map(p=>[p,sha(p)])),cases:[]};fs.writeFileSync(path.join(out,'frozen-before-run.json'),JSON.stringify(report,null,2)+'\n');let owner;
+(async()=>{try{
+ assert.equal(process.platform,'darwin');await app.whenReady();owner=new BrowserWindow({show:true,width:550,height:350,title:'Aether public share guard verification',webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});await owner.loadURL('data:text/html,<h1>Public share guard verification</h1>');owner.show();
+ for(const mode of ['abort-before-popup','source-before-popup','public-control']){
+  let reads=0,live=true,created=0,opened=0,closed=0,guardCalls=0;const abort=new AbortController();
+  const lease={signal:abort.signal,current:async()=>{if(++reads===2&&mode!=='public-control')queueMicrotask(()=>{if(mode==='abort-before-popup')abort.abort();else live=false;});return true;},assertCurrent:()=>{if(abort.signal.aborted)throw Error('Retired fixture lease');},onRetire:()=>{},beginNative:()=>{}};
+  const create=url=>{created++;assert.equal(url,'https://example.com/public-share-guard');const menu=new ShareMenu({urls:[url]});return{popup:options=>{opened++;menu.popup({...options,callback:()=>{closed++;options.callback();}});setTimeout(()=>menu.closePopup(owner),100);},closePopup:window=>menu.closePopup(window)};};let timer;
+  const result=await Promise.race([openNativePageShare('https://example.com/public-share-guard',owner,create,lease,()=>{guardCalls++;if(!live)throw Error('Source retired');}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Native callback timeout')),5000);})]).finally(()=>clearTimeout(timer));
+  const allowed=phase==='before'||mode==='public-control';assert.equal(opened,allowed?1:0);assert.equal(closed,allowed?1:0);assert.equal(result.state,allowed?'closed_unconfirmed':'context_changed');assert.equal(result.deliveryConfirmed,false);
+  report.cases.push({mode,created,opened,closed,guardCalls,state:result.state,deliveryConfirmed:false,passed:true});
+ }
+ report.passed=true;
+}catch(e){report.error=String(e.stack||e);process.exitCode=1;}finally{if(owner&&!owner.isDestroyed())owner.destroy();report.ownerDestroyed=!owner||owner.isDestroyed();report.frozenInputsUnchanged=Object.entries(report.frozenSha256).every(([p,h])=>sha(p)===h);fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({passed:report.passed,phase,error:report.error}));app.exit(process.exitCode||0);}})();

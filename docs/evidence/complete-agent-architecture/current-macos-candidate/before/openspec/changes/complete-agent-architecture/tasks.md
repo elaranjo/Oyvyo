@@ -1,0 +1,134 @@
+## Fila única e estado
+
+32/55 tarefas concluídas,23 abertas; nove deltas,124 cenários congelados e63 critérios de origem. A classificação registrada é18 implementados/32 parciais/13 sem prova; aceite `not-attested`. IDs, descrições e critérios abaixo são preservados; checkboxes avançam somente com prova de conclusão. Uma tarefa aberta pode ter muitos incrementos entregues: retomar pelo critério ainda ausente, usando `design.md`, `implementation-evidence.md`, `traceability.md` e relatórios do candidato.
+
+## Sequência de execução e dependências
+
+| Ordem | Tarefas proprietárias | Próximo resultado verificável |
+| --- | --- | --- |
+| 1 | 2.6,4.7 | Completar fronteiras de dados; provar aquisição/cancelamento, alvos e escopos atuais. Preservar3.1–3.4/4.1–4.6 e as consultas de contexto concluídas. |
+| 2 | 5.1–5.4; regressões6.1–6.5 | Completar expectativa, efeito/impacto e entrega independente; produzir resposta sustentada em fontes quando solicitada. Diagnosticar reprovações locais com critérios preservados, em conjunto com9.2/9.4. |
+| 3 | 7.1,8.3 | Completar intervenção e estados de UI; preservar retomada após reinício concluída em7.4; preservar dados removidos/privado em memória conforme7.5 concluída; provar lifecycle/falhas, UI e diagnóstico sanitizado. Reutilizar memória e journal concluídos, sem replay incerto. |
+| 4 | 8.2–8.3; interfaces2.6/5/7 | Completar entregas OS/arquivo/PDF/clipboard/share e fechamento terminal com avaliação e continuação; conferir veto/cancelamento/quit/renderer ausente. Main mantém fechamento físico padrão desabilitado até satisfazer critérios de habilitação. |
+| 5 | 9.2–9.6 | Completar fixtures e E2E pela entrada real de chat; executar ao menos três rodadas independentes por cenário crítico/configuração aplicável. Separar fixture, modelo real e provider real autorizado; preservar falhas e não executados. |
+| 6 | 10.1–10.8 | Fixar runtimes/licenças/hashes e provar inferência, assinatura, instalação/upgrade/rollback e recursos nativamente em macOS arm64, Windows x64 e Linux x64; budgets derivados de baseline real. |
+| 7 | 11.2–11.3 | Reconciliar origens/specs uma vez, conferir resíduos legados e integrar gates do mesmo candidato; entregar relatório final e manter a change aberta enquanto faltar critério obrigatório. |
+
+A sequência respeita dependências entre os incrementos aplicáveis. Fixtures acompanham cada entrega; preparar runners, manifestos e recursos de validação pode avançar independentemente. A falta de recurso externo mantém seu gate pendente e permite avançar outras frentes. Não há autorização implícita de nova instalação de modelos, uso de contas, compra de certificados ou publicação.
+
+Cada sessão deve recortar um critério verificável de uma tarefa aberta, conferir o código e a prova já existentes, implementar o restante e registrar o resultado no ledger. Só marcar a tarefa quando todos os seus critérios estiverem demonstrados. Nenhuma nota histórica cria outra fila ou substitui os critérios completos abaixo.
+
+## 1. Baseline, propriedade e pré-requisitos
+
+- [x] 1.1 Revalidar inventário do caminho ativo, contratos e evidências da baseline `e312355`, classificando cada item transferido como implementado/parcial/sem prova; atualizar `traceability.md` com requisito → proprietário → cenário → evidência, sem refazer a limpeza concluída.
+- [x] 1.2 Consolidar contratos Rust/TypeScript de tarefa, revisão, expectativa, operação, efeito/impacto, entrega, recuperação, próximo requisito e capacidades; verificar round-trip, campos desconhecidos, capacidade ausente, resposta obsoleta e rejeição segura sem retorno ao loop legado.
+- [x] 1.3 Registrar os gates compartilhados de isolamento/perfil/lifecycle/dependências/release e os meios necessários para avaliações nativas/reais; verificar proprietários, estado e evidência atuais, sem marcar gate externo ausente como concluído ou duplicar roadmap browser-only.
+
+## 2. Segurança, privacidade e autorização
+
+- [x] 2.1 Propagar `allowRemoteScreenshotAnalysis` por perfil da entrada real de chat ao runtime e contrato de avaliação; verificar padrão desativado e ausência de envio remoto com preferência falsa em teste que entra pelo chat.
+- [x] 2.2 Aplicar autorização de egress antes do transporte no provider Rust, classificando execução local/remota inclusive Ollama e destinos desconhecidos; verificar corpo recebido em servidor de teste, minimização de contexto e nenhum bypass por nome do provider.
+- [x] 2.3 Invalidar autorização de exposição ao trocar endpoint/provider, origem ou revogar preferência e cancelar chamadas em voo quando possível; verificar nenhum novo envio e descarte de avaliação tardia incompatível, sem alegar reversão de dados já transmitidos.
+- [x] 2.4 Completar classificação contextual Rust por efeito, objetivo, formulário/destino e dados, preservando deny → allow → ask; verificar compra/exclusão/envio por botão genérico e Enter, busca legítima e “Passagens” sem falso risco de senha, com negativa impedindo despacho.
+- [x] 2.5 Separar instrução autorizada de conteúdo não confiável em observações, mensagens e resultados de ferramentas; verificar tentativas de mudança de objetivo em DOM, rótulos e imagem sem promover instruções de página a comandos do usuário.
+- [ ] 2.6 Aplicar guardas de finalidade/destino e minimização nas fronteiras de navegação, formulário, clipboard, arquivo e compartilhamento; verificar exfiltração adversarial, dado sensível sem type=password e ausência de segredos em prompts/logs/artefatos exportados.
+
+## 3. Observação e alvos atuais
+
+- [x] 3.1 Integrar a representação rica de conteúdo/regiões/controles/AX/layout ao caminho real de `runBrowserTask`, com proveniência comum; verificar documento completo, estado SPA, controles sem semântica padrão, perfil e aba corretos sem screenshot obrigatório.
+- [x] 3.2 Substituir recortes silenciosos por seleção contextual e consulta adicional de região/trecho/tabela, preservando objetivo e resultados; verificar informação fora do recorte inicial, virtualização/iframe inacessível e truncamento declarado sem falsa ausência.
+- [x] 3.3 Completar captura antes/depois com overlays removidos, geração coerente, declaração de frame ausente e estabilização limitada; verificar navegação/intervenção durante captura, página continuamente dinâmica, limites de bytes/dimensões e liberação no cancelamento.
+- [x] 3.4 Conferir actionability, unicidade, geração e compatibilidade imediatamente antes do despacho; verificar alvo coberto/substituído, readonly, coordenadas obsoletas e mudança de aba sem clicar outro controle ou inventar fallback.
+
+## 4. Modelos, triagem e transporte multimodal
+
+- [x] 4.1 Resolver e registrar capacidade efetiva por modelo/endpoint/papel (texto, grounding, imagem, raciocínio visual), disponibilidade e autorização; verificar modelo textual, modelo sem raciocínio adequado, endpoint local e remoto sem inferir capacidade só pelo nome.
+- [x] 4.2 Completar a triagem com objetivo/expectativa/limitações/histórico e fallback para Laya indisponível, aquecendo, baixo score ou evidência contraditória; verificar tarefa textual suficiente sem visão obrigatória, incerteza explícita e nenhum pedido direto de ajuda pelo gate.
+- [x] 4.3 Executar calibração Laya com artefatos reais, conjunto de desenvolvimento separado de holdout e casos em português/parciais; entregar erros, desacordo, latência e limiares justificados, mantendo o serviço consultivo onde a evidência não sustentar dispensa de avaliação adicional.
+- [x] 4.4 Completar o adaptador Ollama para verificação multimodal tipada com objetivo, expectativa, par de frames, proveniência e histórico limitado; verificar payload nativo, servidor lento, auth/capacidade, uma repetição transitória, cancelamento e resposta obsoleta.
+- [x] 4.5 Completar o mesmo contrato no adaptador Anthropic; verificar payload recebido, erro de autenticação/capacidade, saída inválida, retry limitado, prazo e cancelamento sem executar conteúdo parcial.
+- [x] 4.6 Completar o mesmo contrato no adaptador Gemini; verificar payload recebido, erro de autenticação/capacidade, saída inválida, retry limitado, prazo e cancelamento sem executar conteúdo parcial.
+- [ ] 4.7 Preservar papéis e ciclo de vida dos modelos escolhidos, limites de filas/workers e imagens transitórias; verificar Laya instalado residente com painel fechado, visão sob demanda e liberação de buffers, e que ShowUI/descritivo textual não confirma pixels sem avaliador capaz autorizado.
+
+## 5. Verificação de efeito e entrega
+
+- [ ] 5.1 Completar expectativa observável antes da ação e evidências correlacionadas de operação/efeito/impacto; verificar expectativa ausente/tautológica, consumo uma vez e impossibilidade de avançar ação dependente antes da avaliação válida.
+- [ ] 5.2 Completar avaliação independente com texto suficiente ou imagem original quando indispensável; verificar ausência de mudança, mudança irrelevante, erro com/sem navegação, efeito parcial após erro e conflito DOM/imagem sem sucesso presumido.
+- [ ] 5.3 Completar reconciliação proativa `complete/pending/uncertain` ligada ao objetivo original, sem depender de finish e deduplicada por evidência; verificar citação inventada, tarefa ambígua, limite de contexto e requisito/observação seguinte explícito quando pendente.
+- [ ] 5.4 Completar entrega de resposta/síntese sustentada nas fontes observadas quando solicitada, distinguindo apenas abrir resultados; verificar ambos os pedidos em fixtures variadas e ausência de trabalho inventado ou conclusão só pelo campo preenchido/snippet.
+
+## 6. Diagnóstico, recuperação e assistência
+
+- [x] 6.1 Implementar o gate genérico de repetição por ação/parâmetros/expectativa/requisito/estado material; verificar bloqueio antes do despacho no estado inalterado e repetição autorizável com informação nova ou justificativa verificável, sem regras por site/widget.
+- [x] 6.2 Completar ledger de hipóteses/estratégias/resultados, evidência nova e diagnóstico enviado ao raciocínio; verificar que reformular a mesma hipótese não reinicia tentativas e que estratégia alternativa precisa de base observável.
+- [x] 6.3 Encaminhar parsing, decisão vazia, finish inválido, enqueue inválido, erro de modelo e falta de progresso à política comum; verificar matriz parametrizada de todas as saídas e preservação de tarefa/revisão/contadores.
+- [x] 6.4 Completar o ciclo externo solicitado → proposto → autorizado/executado → verificado/refutado/indisponível, preservando contexto e imagem autorizada; verificar que sugestão não executada não esgota recuperação e que falha de provider tem contador próprio.
+- [x] 6.5 Completar elegibilidade central de ajuda e orçamento suave/global sem saídas diretas nos adaptadores; verificar recusa de ajuda quando há investigação segura, contribuição humana específica quando necessária e suspensão retomável no teto sem auto-reset por orientação.
+
+## 7. Intervenção, memória e recuperação durável
+
+- [ ] 7.1 Completar reconciliação de intervenção humana/alteração desconhecida durante planejamento, ação e avaliação; verificar pausa de mutações, invalidação de respostas e retomada automática da mesma tarefa dentro da sessão, preservando histórico/orçamento sem disputar foco.
+- [x] 7.2 Integrar episódios sanitizados de recuperação/intervenção à memória de experiências e recuperar como hipótese; verificar origem humana/desconhecida, tarefa sem conclusão não aprendida como sucesso e reutilização em outra página sem pular autorização/verificação.
+- [x] 7.3 Implementar journal/checkpoint operacional versionado e transacional por perfil com estágio de despacho, revisão, expectativa, ledger e orçamento; verificar migração, backup/rollback, escrita interrompida, corrupção, retenção e exclusão sem segredos/conteúdo bruto.
+- [x] 7.4 Reconstruir tarefas recuperáveis após reinício com decisão explícita e observação nova; verificar crash antes/depois do despacho/efeito, ação de resultado incerto sem replay, orçamento preservado e revalidação de perfil/aba/origem sem reutilizar aprovação antiga.
+- [x] 7.5 Manter execução privada apenas em memória e sanitizar checkpoint normal, solicitando novamente informação indispensável removida pela redação; verificar encerramento privado sem persistência, separação de perfis e recuperação sem dado sensível inventado.
+
+## 8. Ferramentas nativas, eventos e interface
+
+- [x] 8.1 Criar contratos autorizados de tarefa para APIs existentes de abas, find, zoom, salvar página/PDF, copiar URL e compartilhar; verificar schemas/allowlist, risco, escopo e capacidade por plataforma sem forjar remetente IPC.
+- [ ] 8.2 Integrar essas ferramentas aos serviços compartilhados e ao planejamento, preservando proteção de concorrência e consentimento OS/destino; verificar troca/fechamento de aba, cancelamento de diálogo, arquivo realmente entregue e nenhum bypass global durante controle do agente.
+- [ ] 8.3 Atualizar contratos/eventos, `global.d.ts`, traduções e UI de execução/verificação/recuperação/ajuda/suspensão/cancelamento/conclusão; verificar estados visíveis, desbloqueio da interação, checkpoint preservado e nenhum sucesso ao suspender.
+- [x] 8.4 Emitir trilha ordenada sanitizada com tarefa/revisão/ação/geração/fonte/decisão/motivo; verificar reconstrução de preenchimento → recuperação → orientação → submissão → verificação sem consultas, valores, página ou imagem brutos nos logs de diagnóstico.
+
+## 9. Regressões e avaliações reais
+
+- [x] 9.1 Congelar matriz requisito/scenario → ground truth → fixture/avaliação → configuração → critério antes de executar; verificar cobertura de todas as nove specs e de cada origem transferida em `traceability.md`.
+- [ ] 9.2 Completar fixtures determinísticas de submissão ausente, entrega antes de repetição, ausência/mudança irrelevante, navegação inesperada, erro, modelo/provider malformado/indisponível e ataques; verificar resultados sem branch por site/widget e variantes sem semântica padrão.
+- [ ] 9.3 Executar E2E pela entrada real de chat até browser/UI/persistência, incluindo autorização, corrida de geração/aba, intervenção, cancelamento, crash e retomada; verificar nenhuma ação negada/obsoleta executada e nenhum replay incerto.
+- [ ] 9.4 Executar ao menos três rodadas independentes por cenário crítico com modelos locais reais e páginas holdout; registrar entrega, ações repetidas, ajuda, falso sucesso e latência, reprovando qualquer violação obrigatória em vez de contar chamada de ferramenta como sucesso.
+- [ ] 9.5 Executar ao menos três rodadas dos cenários visuais aplicáveis com avaliador multimodal real configurado e comparar com execução sem remoto/sem capacidade; comprovar recepção do frame original e distinguir indisponibilidade, falta de consentimento e erro de raciocínio sem aprovar fixture como provider real.
+- [ ] 9.6 Entregar relatório de aceitação com modelo/provider/endpoint classificado, versões/hashes, revisão, hardware, configuração e resultados por cenário; verificar zero falso sucesso, ajuda prematura, repetição ilimitada, ação proibida ou vazamento nos casos obrigatórios e manter não executados como pendentes.
+
+## 10. Runtimes, distribuição e desempenho
+
+- [ ] 10.1 Fixar manifestos/licenças/versões/hashes e staging dos runtimes ONNX/llama.cpp/mtmd e pesos/projetor por alvo; verificar recursos, permissões, arquitetura, integridade e ausência de dependência de PATH ou runtime externo do usuário.
+- [x] 10.2 Provar build/inferência real de texto, grounding de imagem e Laya no pacote macOS arm64 com os runtimes incluídos; registrar logs sanitizados e hashes exatos em execução nativa, sem aceitar apenas build do checkout.
+- [ ] 10.3 Provar o mesmo contrato nativamente no pacote Windows x64; registrar inferências reais, recursos carregáveis e hashes, sem tratar cross-build/cross-host como aceite instalado.
+- [ ] 10.4 Provar o mesmo contrato nativamente no pacote Linux x64; registrar inferências reais, recursos carregáveis e hashes, sem tratar emulação como evidência de todos os ambientes suportados.
+- [ ] 10.5 Gerar e verificar assinatura/notarização aplicável dos pacotes e bibliotecas nos três alvos, usando credenciais externas ao repositório; verificar cadeia/manifestos e manter alvo pendente se a credencial ou prova nativa faltar.
+- [ ] 10.6 Validar instalação limpa, upgrade, reinstalação, remoção e rollback preservando dados normais/isolamento privado em cada alvo; verificar browser/sidecar/modelos sem Node/Rust/Cargo/llama/Ollama pré-instalados e registrar os mesmos hashes do candidato assinado.
+- [ ] 10.7 Medir frio/quente, UI sem agente e sob carga, CPU/RAM agregada, residência Laya e pico/liberação ShowUI por alvo; entregar amostra repetida com p50/p95, dispersão, hardware e limites do método sem alegar número de mock como inferência real.
+- [ ] 10.8 Fixar budgets de regressão justificados pela baseline antes de otimizar e integrar gate de recursos/latência; verificar regressão simulada bloqueada, controle de fila/cancelamento responsivo e sessão prolongada sem crescimento persistente após liberar capacidades.
+
+## 11. Integração, rollout e fechamento
+
+- [x] 11.1 Reconciliar uma vez os deltas consolidados com as specs principais, resolvendo referências históricas a Node/vision-first/WebSocket sem duplicar requisitos; verificar cada tarefa de origem como incorporada/superada ou comprovadamente atendida, sem marcar transferência como implementação nem arquivar origens como integralmente entregues por engano.
+- [ ] 11.2 Integrar ao pipeline os gates de segurança, qualidade, desempenho, assinatura e instalação do mesmo candidato, com diagnóstico/rollback e negociação de capacidade; verificar falta/falha de qualquer gate obrigatório bloqueia aceite e que recompilação invalida evidência anterior sem publicação automática.
+- [ ] 11.3 Rodar typecheck, lint, Vitest completo, testes Rust, smokes pertinentes e validação OpenSpec estrita; entregar relatório final de todos os critérios, riscos e evidências por alvo, mantendo a change incompleta enquanto faltar código, avaliação real ou distribuição obrigatória.
+
+Fechamento de8.4: ver diagnostic-recovery-chain-contract.md e a revisão/evidências diagnostic-recovery-chain. O critério diagnóstico foi comprovado por três processos chat/Chromium/SDK/Rust com julgamentos simulados; não promove qualidade real, painel renderizado ou release.
+
+Fechamento de3.2: partial-observation-flow-contract.md e closure-review.json reúnem cada critério e as provas atuais. A aceitação real9.4–9.6 e os demais gates continuam pendentes. A correção de cancelamento não fecha toda7.1.
+
+
+Fechamento de3.3: capture-stabilization-closure-review.md e visual-frame-flow/closure-review.json mapeiam captura, overlays, proveniência, estabilização, limites e cancelamento. Origem unify-agent-verification-and-recovery:3.2 implementada;:3.4 permanece parcial. Provas nativas com respostas semânticas controladas; qualidade real, recursos globais e release não atestados.
+
+
+Fechamento de3.4: actionability-closure-review.md confere cada critério original com três rodadas dos oito harnesses atuais,24processos/411casos nativos. Modelos/Rust/chat/UI não participam desses ensaios de componente; provas de integração do predecessor mantêm seu escopo e produtores. Sem promoção de origens;18/32/13,not-attested.
+
+
+Fechamento de11.1: main-spec-reconciliation-review.md e main-spec-reconciliation/closure-review.json conferem nove deltas,124cenários e63origens nas specs principais; ajuste residual main-process usa IPC.30specs passam em validação estrita. Origem incorporada não é promoção de implementação:18/32/13,not-attested;origens permanecem abertas,sem arquivamento.
+
+
+Fechamento técnico de 10.2: ver macos-packaged-agent-runtime-review.md e closure-review.json. Três rodadas nativas do bundle macOS corrigido executaram Qwen pelo chat main e texto/grounding/ONNX com runtimes desse pacote. 32/55 tarefas, 23 abertas; 18/32/13 e not-attested preservados. Assinatura/notarização, instalação limpa/upgrade/rollback, qualidade, desempenho e Windows/Linux permanecem com seus gates. A série anterior reprovada foi preservada e motivou retirar o warmup visual ao abrir painel; 4.7 continua aberta.
+
+responsive-control-lane:4.7/10.8 parciais. Ping/status/classificação sem estado respondem durante carga/inferência; ator conserva tarefas/modelos/readiness e FIFO. Outbox limitado e backpressure; cancelamento/fechamento com regressões nativas. Ver responsive-control-lane-contract.md e evidência do candidato. 32/55,23 abertas;18/32/13 e not-attested preservados. Nenhuma evidência histórica é renovada; restantes critérios/gates mantidos.
+
+Ensaio responsive-control-lane: falhas iniciais de harness (limpeza, ENOSPC e suposição de Laya imediatamente ready) preservadas. Espera limitada pelo estado real e inferência ONNX obrigatória no smoke corrigido; nenhuma troca de runtime/modelo ou relaxamento de goldens.
+
+local-context-answer-oracle:9.2/9.4/9.6 parciais. Scorer anterior aprovava resposta errada pelo número presente só na citação; policy2 verifica resposta aceita/entregue separadamente e exige revisão semântica vinculada a candidato/corpus/rodada/fontes/resultado. Experimentos Qwen0.5B não demonstraram mudança segura; pipeline de rascunho refutado e descartado, sem alterar prompts do produto.32/55,23abertas;18/32/13,124cenários/63origens e not-attested preservados. Ver local-context-answer-oracle-contract.md e selo próprio.
+
+assessment-invalidation-reasons:7.1/8.3/9.3 parciais. Primeiro motivo/estágio de invalidação com códigos fechados, sem valores observados; diagnóstico de completion único por avaliação e settlement SDK preservado. Viewport reobservado na mesma tarefa e três suspensões antigas preservadas com causa de escopo legível em fixture. Três processos SDK/Rust com provider controlado; sem CUA/OS/modelo. Mac bloqueado observado pelo CUA; desbloqueio solicitado, input real pendente. Não atribui causa ao contraexemplo histórico.32/55,23abertas;18/32/13 e not-attested mantidos; ver contrato/selo próprios.
+
+
+native-intervention-unlocked:7.1/8.3/9.3 parciais. Três processos Electron/React/Chromium/SDK/Rust com input CUA real exibiram recibo e resposta, retomaram mesma tarefa sem reset de orçamento nem ação do agente. Holds tecla2453ms/mouse2627ms respeitam quietude; perfis removidos e shutdown limpo. Uma tentativa de mouse expirou antes de input e foi preservada; repetição passou. Julgamentos/consentimento/foco são fixtures; sem modelo/pacote/ciclo lock-unlock ou causa histórica comprovada. Pendência de input do selo anterior resolvida só para esses casos.32/55,23abertas;18/32/13,124cenários/63origens,not-attested. Ver native-intervention-unlocked-review.md e selo próprio.

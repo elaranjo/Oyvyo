@@ -1,0 +1,15 @@
+# Registro privado para recuperação completa por campo — 7.4/7.5 parcial
+
+`AgentPrivateInputs.prepareRecoveryFieldValues` recebe o catálogo sanitizado e valores explícitos somente para os campos que precisam de informação. A fonte deve corresponder ao perfil/tarefa/revisões/hash oferecidos, estar sem owner e disponível. IDs/ordem/completude são fechados. Cada campo recebe exatamente um valor por slot original; texto público e campos sem dependência vêm do catálogo. Objetivo público com estratégia privada, objetivo privado e marcador público literal são suportados.
+
+O host registra valores como dados literais, inclusive quando parecem referências, e emite uma lease opaca imutável. A lease conserva apenas referências/textos copiados num WeakMap privado. Ler exige fonte, tarefa, perfil, aba, origem e alvo físico originais ainda válidos; clear/revoke/destruição/retirada invalidam a leitura. Os valores não entram em serialização e a leitura retorna cópia. Resolver uma referência para um comando conserva as guardas atuais de finalidade, origem/destino e aprovação; restaurar metadados não autoriza ação.
+
+Preparação exige os limites existentes de4096 bytes por valor e32 valores distintos no registro. A capacidade é conferida antes de registrar. Todo campo restaurado precisa reduzir exatamente ao texto sanitizado de origem e respeitar o limite nativo de16KiB após expansão das referências. Falha posterior reverte entradas novas e preserva leases/entradas anteriores; nenhum subconjunto vira lease. O caminho v1 continua usando objetivo isolado.
+
+## Prova e limites
+
+`agent_private_recovery_fields.test.ts` acrescenta36 casos: campos de objetivo/estratégia/expectativa/tentativas/requisito, Unicode/slots adjacentes, marcador público, valores literais parecidos com referência, fonte inválida, dados omitidos/extra/sparse, cópias, origem/aprovação, lifecycle, capacidade e rollback.
+
+`verify_recovery_field_host.cjs` usa registro privado/minimizador do host, SDK tipado, Rust e SQLite reais. O alvo físico e a avaliação são fixtures; não há browser, inferência, execução de comando ou UI completos. Confere que resolução de comando recusada sem aprovação ou com outro destino só retorna o valor no contexto permitido (sem despacho), e que recibo/contexto/commit/retirada/restart preservam fonte e orçamento sem valores/referências no journal. A fonte inicial e seu minimizador são fixtures; a reentrada e a finalização usam registro/minimizador reais. Relatórios vinculados a hashes ficam em `docs/evidence/complete-agent-architecture/recovery-field-host`.
+
+Ainda falta ligar campos completos ao runtime e seus avaliadores, ao IPC/preload/formulário e conferir toda a matriz física de recuperação/intervenção. O probe não prova posse pelo formulário, ação autorizada Rust ou qualidade real.24/55 concluídas,31 abertas;124 cenários/63 origens;13 implementadas/37 parciais/13 sem prova;not-attested. Sem alteração de planejamento/spec/checkmarks/modelos/flags/budgets, download/conta/commit/publicação.

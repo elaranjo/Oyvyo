@@ -1,0 +1,76 @@
+{
+  "passed": true,
+  "actualElectronServices": true,
+  "actualRustSingleUseDispatch": true,
+  "fixtureTabMap": true,
+  "fixturePlanner": true,
+  "fixtureEffectAssessment": "uncertain only",
+  "chatEntryIntegrated": false,
+  "nativeGoalCompletionAttested": false,
+  "platform": "darwin",
+  "arch": "arm64",
+  "results": [
+    {
+      "tool": "zoom_set",
+      "status": "succeeded",
+      "factor": 1.25,
+      "actualZoomWrites": 1,
+      "concurrentDuplicateRejected": true,
+      "replayRejected": true,
+      "manualBusyGuardPreserved": true
+    },
+    {
+      "tool": "zoom_get",
+      "status": "succeeded",
+      "factor": 1.25,
+      "actualZoomWrites": 0,
+      "concurrentDuplicateRejected": false,
+      "replayRejected": true,
+      "manualBusyGuardPreserved": true
+    },
+    {
+      "tool": "zoom_reset",
+      "status": "succeeded",
+      "factor": 1,
+      "actualZoomWrites": 1,
+      "concurrentDuplicateRejected": false,
+      "replayRejected": true,
+      "manualBusyGuardPreserved": true
+    },
+    {
+      "tool": "find",
+      "status": "dispatched",
+      "actualBrowserMatches": 2,
+      "actualBrowserRequestId": 0
+    },
+    {
+      "tool": "find_next",
+      "status": "dispatched",
+      "actualBrowserMatches": 2,
+      "actualBrowserRequestId": 1
+    },
+    {
+      "tool": "find_stop",
+      "status": "dispatched"
+    },
+    {
+      "invalidation": "cancelled-task",
+      "deniedBeforeServiceEffect": true
+    },
+    {
+      "invalidation": "closing-window",
+      "deniedBeforeServiceEffect": true
+    },
+    {
+      "invalidation": "changed-observation",
+      "deniedBeforeServiceEffect": true
+    }
+  ],
+  "zoomWrites": 2,
+  "findRequests": 2,
+  "modelCalls": 9,
+  "clipboardWrites": 0,
+  "fileExports": 0,
+  "dialogs": 0,
+  "shareBackendAvailable": false
+}

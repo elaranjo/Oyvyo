@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "modes": [
+    "pair",
+    "after-only",
+    "grounding",
+    "cancel",
+    "invalidate"
+  ],
+  "independentRunsPerMode": 3,
+  "retirementSnapshots": [
+    "after-task",
+    "after-teardown"
+  ],
+  "positiveSnapshot": "caller-owned-positive",
+  "prefixCharacters": 1024,
+  "gc": "two explicit collections separated by event loop before each snapshot",
+  "sensitiveSources": "fresh isolated profile,whitelisted process environment,public canvas only",
+  "expected": "positive first captured prefix detected;all captured prefixes absent in both retired snapshots;no matching image/base64 in profile/diagnostic files",
+  "realModels": false,
+  "performanceAcceptance": false,
+  "rawHeapsRetained": false,
+  "acceptance": "not-attested",
+  "captureBackend": "native-provider",
+  "nativeProvider": "exact async callback extracted from frozen dist/main.js; own-tab lookup fixture",
+  "nativeWrapperDetector": "WeakRefs only; live buffer/image control while toPNG owns them; zero live tracked wrappers after task and teardown"
+}

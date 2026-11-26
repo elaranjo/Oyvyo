@@ -1,0 +1,35 @@
+{
+  "createdAt": "2026-11-06T12:34:35.228519+00:00",
+  "scope": "real Qwen0.5B internal actor, known public development scenarios; no browser action",
+  "progress": {
+    "completed": 33,
+    "total": 55
+  },
+  "acceptance": "not-attested",
+  "sampling": {
+    "processes": 3,
+    "scenarios": 3,
+    "planningCalls": 48,
+    "referenceMatches": 0,
+    "qualifiedProcesses": 0,
+    "actionsDispatched": 0
+  },
+  "rust": {
+    "sidecarPassed": 547,
+    "ignored": 11,
+    "corePassed": 140
+  },
+  "audit": "passed",
+  "openSpecStrict": "passed",
+  "gitDiffCheck": "passed",
+  "sha256": {
+    "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "e08fae38d9781d0ed2e5bdccc5fb6c2e8731216f570561d0af0c6cb268d02327",
+    "target/debug/deps/oyvyo_agent-d49a71f0d4d54690": "9f4410376499306b8c85d655e3139b046125e734d87ad876cb0b2ccdf58d67c4",
+    "build-resources/llama-runtime/llama-server": "981b460a278e9a0c880cef32d6fab42785a119084456b16845304cf38c32cf69",
+    "/Users/ernanelaranjo/Library/Application Support/oyvyo/models/qwen2.5-0.5b-instruct-q4_k_m.gguf": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
+  },
+  "limitations": [
+    "Results are development, not holdout, browser, public IPC, visual evaluator or installed release acceptance.",
+    "No claim that semantic failures identify root cause."
+  ]
+}

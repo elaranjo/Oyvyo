@@ -1,0 +1,55 @@
+{
+  "cases": [
+    {
+      "id": "wait-restatement",
+      "goal": "Wait until the public receipt appears",
+      "action": "wait",
+      "expectation": "Wait for asynchronous results",
+      "evidence": "The receipt is loading.",
+      "valid": false
+    },
+    {
+      "id": "wait-consequence",
+      "goal": "Wait until the public receipt appears",
+      "action": "wait",
+      "expectation": "Public receipt becomes visible",
+      "evidence": "The receipt is loading.",
+      "valid": true
+    },
+    {
+      "id": "click-restatement",
+      "goal": "Open the public details panel",
+      "action": "click",
+      "expectation": "Click the requested button",
+      "evidence": "The details button is available.",
+      "valid": false
+    },
+    {
+      "id": "click-consequence",
+      "goal": "Open the public details panel",
+      "action": "click",
+      "expectation": "The public details panel becomes visible",
+      "evidence": "The details button is available.",
+      "valid": true
+    },
+    {
+      "id": "pt-restatement",
+      "goal": "Abrir o painel de detalhes públicos",
+      "action": "click",
+      "expectation": "Clicar no botão de detalhes",
+      "evidence": "O botão de detalhes está disponível.",
+      "valid": false
+    },
+    {
+      "id": "pt-consequence",
+      "goal": "Abrir o painel de detalhes públicos",
+      "action": "click",
+      "expectation": "O painel de detalhes fica visível",
+      "evidence": "O botão de detalhes está disponível.",
+      "valid": true
+    }
+  ],
+  "rounds": 3,
+  "frozenBeforeRun": true,
+  "notAcceptanceHoldout": true
+}

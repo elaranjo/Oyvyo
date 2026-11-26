@@ -1,3 +1,5 @@
+> **Fila restante incorporada em 2026-10-29:** executar `complete-agent-architecture` como plano único. Os itens abertos abaixo são histórico de critérios pendentes/parciais, mapeados individualmente em [traceability.md](../complete-agent-architecture/traceability.md); transferência não significa conclusão. Não implementar ou arquivar estes deltas em paralelo.
+
 ## 1. Inventário e critérios de referência
 
 - [x] 1.1 Mapear cada responsabilidade atual em `src/main.ts`, `src/main/`, `src/core/`, `src/agents/`, `src/ai/` e `crates/oyvyo-core` para dono futuro (sidecar Rust, adaptador Electron, renderer ou removido); verificar completude por revisão do inventário contra imports, IPC handlers e testes encontrados por `rg` em `implementation-inventory.md`.

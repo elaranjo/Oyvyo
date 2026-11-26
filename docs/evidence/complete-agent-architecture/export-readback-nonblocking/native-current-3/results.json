@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "actualPosixFilesystem": true,
+  "actualFifo": true,
+  "syntheticPathReplacementRace": true,
+  "actualOsDialog": false,
+  "electron": false,
+  "agentOrModel": false,
+  "acceptance": "not-attested",
+  "effectiveCompiledPath": "dist/tools/native_file_delivery.js",
+  "cases": [
+    {
+      "mode": "fifo",
+      "passed": true,
+      "settled": true,
+      "openRequest": {
+        "phase": "post-commit-open-requested",
+        "mode": "fifo",
+        "nonblocking": true,
+        "fifo": true
+      },
+      "liveAtTimeout": false,
+      "terminationRequested": false,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "result": {
+        "mode": "fifo",
+        "replaced": true,
+        "postCommitOpenAttempted": true,
+        "error": {
+          "name": "NativeFileDeliveryError",
+          "committed": true
+        },
+        "stagingRemaining": false,
+        "foreignPreserved": true,
+        "destinationKind": "fifo",
+        "passed": true
+      },
+      "postExitChildAbsent": true
+    },
+    {
+      "mode": "regular",
+      "passed": true,
+      "settled": true,
+      "openRequest": {
+        "phase": "post-commit-open-requested",
+        "mode": "regular",
+        "nonblocking": true,
+        "fifo": false
+      },
+      "liveAtTimeout": false,
+      "terminationRequested": false,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "result": {
+        "mode": "regular",
+        "replaced": false,
+        "postCommitOpenAttempted": true,
+        "receiptStatus": "delivered",
+        "stagingRemaining": false,
+        "foreignPreserved": true,
+        "destinationKind": "file",
+        "passed": true
+      },
+      "postExitChildAbsent": true
+    },
+    {
+      "mode": "symlink",
+      "passed": true,
+      "settled": true,
+      "openRequest": {
+        "phase": "post-commit-open-requested",
+        "mode": "symlink",
+        "nonblocking": true,
+        "fifo": false
+      },
+      "liveAtTimeout": false,
+      "terminationRequested": false,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "result": {
+        "mode": "symlink",
+        "replaced": true,
+        "postCommitOpenAttempted": true,
+        "error": {
+          "name": "NativeFileDeliveryError",
+          "committed": true
+        },
+        "stagingRemaining": false,
+        "foreignPreserved": true,
+        "destinationKind": "symlink",
+        "passed": true
+      },
+      "postExitChildAbsent": true
+    },
+    {
+      "mode": "directory",
+      "passed": true,
+      "settled": true,
+      "openRequest": {
+        "phase": "post-commit-open-requested",
+        "mode": "directory",
+        "nonblocking": true,
+        "fifo": false
+      },
+      "liveAtTimeout": false,
+      "terminationRequested": false,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "result": {
+        "mode": "directory",
+        "replaced": true,
+        "postCommitOpenAttempted": true,
+        "error": {
+          "name": "NativeFileDeliveryError",
+          "committed": true
+        },
+        "stagingRemaining": false,
+        "foreignPreserved": true,
+        "destinationKind": "directory",
+        "passed": true
+      },
+      "postExitChildAbsent": true
+    }
+  ],
+  "frozenSha256": {
+    "src/scripts/verify_export_readback_nonblocking.cjs": "9f95f5600c669b9d1c19ec22283c64e8b7dd18509f95bfb5b25b36ab2c56f4d0",
+    "dist/tools/native_file_delivery.js": "bc96bbd458f747d82981131a9cb913564ced6195d8d4b1ecf75702b8dfded786"
+  },
+  "temporaryDataRemoved": true
+}

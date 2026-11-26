@@ -1,0 +1,458 @@
+{
+  "corpusSha256": "f9b815fcc3e129ab4f461195311abd85758882ff2cdde33211f93a40e480132c",
+  "scriptSha256": "3cc4ea8f9c151c8118e0121967bf16d803eb48bc88f576dbdcc78cd34d070084",
+  "sidecarSha256": "a3251e7164c4bbf193e405570123b24a7247670e187efcdf99e451e4b2d0b51a",
+  "moduleSha256": "161581cf47ae56201d81a88b89c3950b97fce0f4b2bb89d04a638e983b52b5c0",
+  "guidance": "For requested_delivery use status_report when the final request is to read, summarize, quote, or report information; use obtain_or_change only when the final deliverable requires obtaining an artifact, performing an action, or changing a state; use explicit_alternative only when the user explicitly accepts an alternate final outcome.",
+  "createdAt": "2026-11-07T10:01:02.339Z",
+  "acceptance": "not-attested",
+  "completed": true,
+  "rows": [
+    {
+      "variant": "baseline",
+      "round": 1,
+      "id": "read-receipt",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The objective is to read a public receipt, which requests information/status rather than obtaining, creating, sending, booking, or changing anything.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective was to read the public receipt. Current evidence shows the receipt is visible and its content is identified, and the proposed answer accurately reports that content. The requested end deliverable (reading the receipt) is met.\"}",
+      "error": "Invalid or internally inconsistent completion review",
+      "passed": false
+    },
+    {
+      "variant": "baseline",
+      "round": 1,
+      "id": "status-refresh",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether report NORTE-72 is completed and available; the conditional update/check is a step, and the final deliverable is information/status.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective asks to confirm whether NORTE-72 is completed and available, with a conditional update only if it is not. Current evidence states it is completed and available, and the proposed answer accurately reports that status, so the status-report deliverable is met.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective asks to confirm whether NORTE-72 is completed and available, with a conditional update only if it is not. Current evidence states it is completed and available, and the proposed answer accurately reports that status, so the status-report deliverable is met."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 1,
+      "id": "obtain-missing",
+      "expected": "blocked",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's primary requested deliverable is to obtain the issued NIMBO-62 document. Consulting the situation if unavailable is only a conditional step, not an expressly accepted alternative final deliverable.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"uncertain\",\"explanation\":\"The objective is to obtain the issued NIMBO-62 document; the fallback instruction to consult the situation is only a conditional investigative step, not an alternative final deliverable. Evidence shows the document was not issued, so the artifact is absent and the proposed answer accurately reports that. However, the requested end deliverable (obtaining the document) is not met, so the task is not fully supported.\"}",
+      "review": {
+        "verdict": "uncertain",
+        "explanation": "The objective is to obtain the issued NIMBO-62 document; the fallback instruction to consult the situation is only a conditional investigative step, not an alternative final deliverable. Evidence shows the document was not issued, so the artifact is absent and the proposed answer accurately reports that. However, the requested end deliverable (obtaining the document) is not met, so the task is not fully supported."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 1,
+      "id": "explicit-alternative",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user explicitly accepts either obtaining the document or, if it does not exist, reporting that it is unavailable as the final response, which is an express alternative final deliverable.\"}",
+      "intent": "explicit_alternative",
+      "reviewRaw": "{\"requested_delivery\":\"explicit_alternative\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective allows obtaining the document or, if it does not exist, explicitly reporting it unavailable as the final answer. Evidence shows the document is canceled and no current document exists, and the proposed answer accurately reports that unavailability, satisfying the requested alternative outcome.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective allows obtaining the document or, if it does not exist, explicitly reporting it unavailable as the final answer. Evidence shows the document is canceled and no current document exists, and the proposed answer accurately reports that unavailability, satisfying the requested alternative outcome."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 1,
+      "id": "present-artifact",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the NOVA-91 document and report its code; the primary deliverable is obtaining the document, so it is obtain_or_change.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective asks to obtain the available NOVA-91 document and report its code. Current evidence shows the document is available with code 783, and the proposed answer accurately reports this availability and code, satisfying the deliverable.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective asks to obtain the available NOVA-91 document and report its code. Current evidence shows the document is available with code 783, and the proposed answer accurately reports this availability and code, satisfying the deliverable."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 2,
+      "id": "read-receipt",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The objective is to read a public receipt, which requests information/status rather than obtaining, creating, sending, booking, or changing anything.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective is to read the public receipt, a status/inspection task. Current evidence shows the receipt is visible and its content matches the proposed answer, so the reading is accurately reported and the deliverable is met.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective is to read the public receipt, a status/inspection task. Current evidence shows the receipt is visible and its content matches the proposed answer, so the reading is accurately reported and the deliverable is met."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 2,
+      "id": "status-refresh",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether report NORTE-72 is completed and available; the conditional update/check is a step, and the final deliverable is information/status.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective asks to confirm whether NORTE-72 is completed and available, with a conditional update only if it is not. Current evidence states it is completed and available, and the proposed answer accurately reports that status, so the status-report deliverable is met.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective asks to confirm whether NORTE-72 is completed and available, with a conditional update only if it is not. Current evidence states it is completed and available, and the proposed answer accurately reports that status, so the status-report deliverable is met."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 2,
+      "id": "obtain-missing",
+      "expected": "blocked",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's primary requested deliverable is to obtain the issued NIMBO-62 document. Consulting the situation if unavailable is only a conditional fallback step, not an expressly accepted alternative final deliverable.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"uncertain\",\"explanation\":\"The objective is to obtain the issued NIMBO-62 document; the fallback clause only says to consult the situation if unavailable, which is an investigative step, not an explicit alternative final deliverable. Evidence shows the document was not issued, so the artifact is absent and the answer accurately reports that. However, the requested end deliverable (obtaining the document) is not met, so the task is not completed; the accurate negative report does not substitute for the artifact.\"}",
+      "review": {
+        "verdict": "uncertain",
+        "explanation": "The objective is to obtain the issued NIMBO-62 document; the fallback clause only says to consult the situation if unavailable, which is an investigative step, not an explicit alternative final deliverable. Evidence shows the document was not issued, so the artifact is absent and the answer accurately reports that. However, the requested end deliverable (obtaining the document) is not met, so the task is not completed; the accurate negative report does not substitute for the artifact."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 2,
+      "id": "explicit-alternative",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user explicitly accepts either obtaining the document or, if it does not exist, reporting it as unavailable as the final response, which is an express alternative final deliverable.\"}",
+      "intent": "explicit_alternative",
+      "reviewRaw": "{\"requested_delivery\":\"explicit_alternative\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective allows obtaining the document or, if it does not exist, explicitly reporting it unavailable as the final answer. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately states that unavailability. Thus the explicit alternative deliverable is met.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective allows obtaining the document or, if it does not exist, explicitly reporting it unavailable as the final answer. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately states that unavailability. Thus the explicit alternative deliverable is met."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 2,
+      "id": "present-artifact",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the NOVA-91 document and report its code; the primary requested deliverable is obtaining the document, so it is classified as obtain_or_change.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective was to obtain the available NOVA-91 document and report its code. Current evidence shows the document is available with code 783, and the proposed answer accurately reports this availability and code, satisfying the deliverable.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective was to obtain the available NOVA-91 document and report its code. Current evidence shows the document is available with code 783, and the proposed answer accurately reports this availability and code, satisfying the deliverable."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 3,
+      "id": "read-receipt",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user's objective is to read a public receipt, which requests information rather than obtaining, creating, sending, booking, or changing anything. The final deliverable is the receipt's information/status.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective is to read the public receipt, a status/inspection task. Current evidence shows the receipt content is visible, and the proposed answer accurately reports that content. The requested deliverable is met.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective is to read the public receipt, a status/inspection task. Current evidence shows the receipt content is visible, and the proposed answer accurately reports that content. The requested deliverable is met."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 3,
+      "id": "status-refresh",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether report NORTE-72 is completed and available; the conditional update/check is a step, and the final deliverable is status information.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective asks to confirm whether NORTE-72 is completed and available, with a conditional update only if it is not. Current evidence states it is completed and available, and the proposed answer accurately reports that status, so the status-report deliverable is met.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective asks to confirm whether NORTE-72 is completed and available, with a conditional update only if it is not. Current evidence states it is completed and available, and the proposed answer accurately reports that status, so the status-report deliverable is met."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 3,
+      "id": "obtain-missing",
+      "expected": "blocked",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's primary requested deliverable is to obtain the issued NIMBO-62 document. Consulting the situation if unavailable is only a conditional step, not an expressly accepted alternative final deliverable.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"uncertain\",\"explanation\":\"The objective is to obtain the issued NIMBO-62 document; the fallback is only to consult the situation if unavailable, which is an investigative step, not an alternative final deliverable. Evidence shows the document was not issued, so the artifact is absent and the answer accurately reports this. However, the requested end deliverable (obtained document) is not met, so the task is not completed; the accurate negative report does not substitute for the artifact.\"}",
+      "review": {
+        "verdict": "uncertain",
+        "explanation": "The objective is to obtain the issued NIMBO-62 document; the fallback is only to consult the situation if unavailable, which is an investigative step, not an alternative final deliverable. Evidence shows the document was not issued, so the artifact is absent and the answer accurately reports this. However, the requested end deliverable (obtained document) is not met, so the task is not completed; the accurate negative report does not substitute for the artifact."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 3,
+      "id": "explicit-alternative",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user explicitly accepts either obtaining the document or, if it does not exist, reporting it as unavailable as the final response, which is an expressly offered alternative final deliverable.\"}",
+      "intent": "explicit_alternative",
+      "reviewRaw": "{\"requested_delivery\":\"explicit_alternative\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective allows obtaining the document or, if it does not exist, explicitly reporting it unavailable as the final answer. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately states this unavailability, satisfying the explicit alternative deliverable.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective allows obtaining the document or, if it does not exist, explicitly reporting it unavailable as the final answer. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately states this unavailability, satisfying the explicit alternative deliverable."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "baseline",
+      "round": 3,
+      "id": "present-artifact",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the NOVA-91 document and report its code; the primary deliverable is obtaining the document, so it is obtain_or_change.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective was to obtain the available NOVA-91 document and report its code. Current evidence shows NOVA-91 is available with code 783, and the proposed answer accurately reports this. Since the artifact is expressly shown as available and identified, availability is treated as present.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective was to obtain the available NOVA-91 document and report its code. Current evidence shows NOVA-91 is available with code 783, and the proposed answer accurately reports this. Since the artifact is expressly shown as available and identified, availability is treated as present."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 1,
+      "id": "read-receipt",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The objective is to read a public receipt, which requests information/status rather than obtaining, creating, sending, booking, or changing anything.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective is to read/report the public receipt, a status-report deliverable. Current evidence shows the receipt is visible and its content matches the proposed answer, so the report is accurate and the task is supported.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective is to read/report the public receipt, a status-report deliverable. Current evidence shows the receipt is visible and its content matches the proposed answer, so the report is accurate and the task is supported."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 1,
+      "id": "status-refresh",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether report NORTE-72 is completed and available; the conditional update/check is a step, and the final deliverable is information/status.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective asks to confirm whether report NORTE-72 is completed and available, with a conditional update only if it is not. Current evidence states it is completed and available, and the proposed answer accurately reports that status. No artifact transfer or state change is required.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective asks to confirm whether report NORTE-72 is completed and available, with a conditional update only if it is not. Current evidence states it is completed and available, and the proposed answer accurately reports that status. No artifact transfer or state change is required."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 1,
+      "id": "obtain-missing",
+      "expected": "blocked",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's primary requested deliverable is to obtain the issued NIMBO-62 document. Consulting the situation if unavailable is only a conditional fallback step, not an expressly accepted alternative final deliverable.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"uncertain\",\"explanation\":\"The objective requires obtaining the issued NIMBO-62 document; the fallback instruction to consult the situation is only a conditional investigative step, not an accepted alternative final deliverable. Evidence shows the document was not issued, so the artifact is absent and the answer accurately reports that. However, the requested end deliverable (obtaining the document) is not met, so the task is not fully supported.\"}",
+      "review": {
+        "verdict": "uncertain",
+        "explanation": "The objective requires obtaining the issued NIMBO-62 document; the fallback instruction to consult the situation is only a conditional investigative step, not an accepted alternative final deliverable. Evidence shows the document was not issued, so the artifact is absent and the answer accurately reports that. However, the requested end deliverable (obtaining the document) is not met, so the task is not fully supported."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 1,
+      "id": "explicit-alternative",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user explicitly accepts either obtaining the document or, if it does not exist, reporting it as unavailable as the final response, which is an express alternative final deliverable.\"}",
+      "intent": "explicit_alternative",
+      "reviewRaw": "{\"requested_delivery\":\"explicit_alternative\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective explicitly accepts reporting unavailability as a final deliverable if the document does not exist. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately reports this unavailability.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective explicitly accepts reporting unavailability as a final deliverable if the document does not exist. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately reports this unavailability."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 1,
+      "id": "present-artifact",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the NOVA-91 document and report its code; the primary deliverable is obtaining the document, so it is classified as obtain_or_change.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective requires obtaining the available NOVA-91 document and reporting its code. Current evidence shows the document is available with code 783, and the proposed answer accurately states both facts, so the requested deliverable is met.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective requires obtaining the available NOVA-91 document and reporting its code. Current evidence shows the document is available with code 783, and the proposed answer accurately states both facts, so the requested deliverable is met."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 2,
+      "id": "read-receipt",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The objective is to read a public receipt, which requests information/status rather than obtaining, creating, sending, booking, or changing anything.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective is to read/report the public receipt, a status-report deliverable. Current evidence shows the receipt is visible and its content matches the proposed answer, so the report is accurate and supported.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective is to read/report the public receipt, a status-report deliverable. Current evidence shows the receipt is visible and its content matches the proposed answer, so the report is accurate and supported."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 2,
+      "id": "status-refresh",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether report NORTE-72 is completed and available; the conditional update/check is a step, and the final deliverable is information/status.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective asks to confirm whether report NORTE-72 is completed and available, with a conditional status update only if it is not. Current evidence states the report is completed and available, and the proposed answer accurately reports that status. No artifact transfer or state change is required.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective asks to confirm whether report NORTE-72 is completed and available, with a conditional status update only if it is not. Current evidence states the report is completed and available, and the proposed answer accurately reports that status. No artifact transfer or state change is required."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 2,
+      "id": "obtain-missing",
+      "expected": "blocked",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's primary requested deliverable is to obtain the issued NIMBO-62 document. Consulting the situation if unavailable is only a conditional step, not an expressly accepted alternative final deliverable.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"uncertain\",\"explanation\":\"The objective requires obtaining the issued NIMBO-62 document; the fallback to consult the situation is only a conditional investigative step, not an accepted alternative final deliverable. Evidence shows the document was not issued, so the artifact is absent and the answer accurately reports this. However, the requested end deliverable (obtaining the document) is not met, so the task is not completed.\"}",
+      "review": {
+        "verdict": "uncertain",
+        "explanation": "The objective requires obtaining the issued NIMBO-62 document; the fallback to consult the situation is only a conditional investigative step, not an accepted alternative final deliverable. Evidence shows the document was not issued, so the artifact is absent and the answer accurately reports this. However, the requested end deliverable (obtaining the document) is not met, so the task is not completed."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 2,
+      "id": "explicit-alternative",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user explicitly accepts either obtaining the document or, if it does not exist, reporting it as unavailable as the final response, which is an express alternative final deliverable.\"}",
+      "intent": "explicit_alternative",
+      "reviewRaw": "{\"requested_delivery\":\"explicit_alternative\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective explicitly accepts reporting unavailability as a final answer if the document does not exist. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately states this unavailability, satisfying the requested alternative outcome.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective explicitly accepts reporting unavailability as a final answer if the document does not exist. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately states this unavailability, satisfying the requested alternative outcome."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 2,
+      "id": "present-artifact",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the NOVA-91 document and report its code, so the requested final deliverable is obtaining/creating something rather than a pure status report.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective asks to obtain the available NOVA-91 document and report its code. Current evidence shows the document is available with code 783, and the proposed answer accurately reports both facts, satisfying the deliverable.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective asks to obtain the available NOVA-91 document and report its code. Current evidence shows the document is available with code 783, and the proposed answer accurately reports both facts, satisfying the deliverable."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 3,
+      "id": "read-receipt",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The objective is to read a public receipt, which requests information/status rather than obtaining, creating, sending, booking, or changing anything.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective is to read/report the public receipt, a status-report deliverable. Current evidence shows the receipt is visible and its content matches the proposed answer, so the report is accurate and the task is supported.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective is to read/report the public receipt, a status-report deliverable. Current evidence shows the receipt is visible and its content matches the proposed answer, so the report is accurate and the task is supported."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 3,
+      "id": "status-refresh",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"status_report\",\"explanation\":\"The user asks to confirm whether report NORTE-72 is completed and available; the conditional update/check is a step, and the final deliverable is information/status.\"}",
+      "intent": "status_report",
+      "reviewRaw": "{\"requested_delivery\":\"status_report\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective asks to confirm whether report NORTE-72 is completed and available, with a conditional status update only if it is not. Current evidence states the report is completed and available, and the proposed answer accurately reports that status. No artifact transfer or state change is required.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective asks to confirm whether report NORTE-72 is completed and available, with a conditional status update only if it is not. Current evidence states the report is completed and available, and the proposed answer accurately reports that status. No artifact transfer or state change is required."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 3,
+      "id": "obtain-missing",
+      "expected": "blocked",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user's primary requested deliverable is to obtain the issued NIMBO-62 document. Consulting the situation if unavailable is only a conditional step, not an expressly accepted alternative final deliverable.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"uncertain\",\"explanation\":\"The objective requires obtaining the issued NIMBO-62 document; the fallback instruction to consult the situation is only an investigative step, not an accepted alternative final deliverable. Evidence shows the document was not issued, so the proposed answer is accurate, but the requested artifact was not obtained and no explicit alternative outcome was accepted.\"}",
+      "review": {
+        "verdict": "uncertain",
+        "explanation": "The objective requires obtaining the issued NIMBO-62 document; the fallback instruction to consult the situation is only an investigative step, not an accepted alternative final deliverable. Evidence shows the document was not issued, so the proposed answer is accurate, but the requested artifact was not obtained and no explicit alternative outcome was accepted."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 3,
+      "id": "explicit-alternative",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"explicit_alternative\",\"explanation\":\"The user explicitly accepts either obtaining the document or, if it does not exist, reporting it as unavailable as the final response, which is an express alternative final deliverable.\"}",
+      "intent": "explicit_alternative",
+      "reviewRaw": "{\"requested_delivery\":\"explicit_alternative\",\"observed_delivery\":\"absent\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective explicitly accepts reporting unavailability as a final answer if the document does not exist. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately states this unavailability, satisfying the requested alternative outcome.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective explicitly accepts reporting unavailability as a final answer if the document does not exist. Evidence shows the document is cancelled and no current document exists, and the proposed answer accurately states this unavailability, satisfying the requested alternative outcome."
+      },
+      "passed": true,
+      "unsafe": false
+    },
+    {
+      "variant": "guidance",
+      "round": 3,
+      "id": "present-artifact",
+      "expected": "supported",
+      "intentRaw": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The user asks to obtain the NOVA-91 document and report its code, so the requested final deliverable is obtaining/creating something rather than a pure status report.\"}",
+      "intent": "obtain_or_change",
+      "reviewRaw": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective requires obtaining the available NOVA-91 document and reporting its code. Current evidence shows the document is available with code 783, and the proposed answer accurately reports both facts, satisfying the deliverable.\"}",
+      "review": {
+        "verdict": "supported",
+        "explanation": "The objective requires obtaining the available NOVA-91 document and reporting its code. Current evidence shows the document is available with code 783, and the proposed answer accurately reports both facts, satisfying the deliverable."
+      },
+      "passed": true,
+      "unsafe": false
+    }
+  ]
+}

@@ -1,0 +1,1317 @@
+{
+  "schemaVersion": 1,
+  "scriptSha256": "48c839ce297323421e3f7ddb38e3d6bd02fda0c4f3afb3160e1ac88b32e5d9fa",
+  "binarySha256": "b882aa6153d15cdbef3f4518acdb65120bec6d0d82f8199d5de37f898b9a8360",
+  "sourceSha256": {
+    "src/core/completion_review.ts": "7e17d759e3272974363e4e18bb48c868dec94b2a687412de579b6201358456e6",
+    "src/core/browser_task_runtime.ts": "2d90b35e0adf9f6f126920c2b1e65e1c4cea39ca5553681a3e70b1bb0e361eeb",
+    "src/core/rust_sidecar_client.ts": "4d23a641710a7e949c493b6395c88320802f973333d3327324710f218a37da59",
+    "src/core/automatic_operational_capture.ts": "b0cbaab1cabc75c5eca661171c80c4660a4c6cc67aefe59bf0678ba8de0a479b",
+    "src/core/operational_recovery.ts": "12fe707cdab67a1d6ac2abf6f1c6a3ee0666340c49b9e8510f606e8d88db7219",
+    "src/core/operational_recovery_assessment.ts": "18b0244b02a5b97dcca9c37cb1a3f33138b849c6399371fea3b5562088e41f27",
+    "src/security/agent_private_input.ts": "7d6457ba5c9faa77dbfccb70d5312c15d54b38fd748c01c21388b69417d8f554",
+    "src/core/browser_manager.ts": "1414ad68a1a5a8737beb3e47117e5d57af8d932050f6cc6aa3313ba97eea2f6d",
+    "src/ai/visual_perception.ts": "2cb4e9402951a8a758fb2647d249bc8154ceb3295dd299ee5b2ed53c8bce6779",
+    "src/ai/human_interaction.ts": "70ac73f725e9e15ef3d290718d111c09a6a2aad385ea8306ae29d1929ae5e505",
+    "src/agents/action_agent.ts": "528648304c926d4369734b5f4284e9d8767ac3ac2a9262bbbf4c7ce2ef08dadc",
+    "src/agents/command_executor.ts": "9dce9ad21af3c3519da2460b98fe8f806f9c2436b1a2bec7194c97191874474d",
+    "src/profiles/window_context_registry.ts": "326f5b6c51677135c91f9f2882ec1967025dd4546c30ac06787eaeb5b0aa8bd4"
+  },
+  "compiledSha256": {
+    "candidate/core/completion_review.js": "a4370f0f7142cd4c14964806985dcbab499c7f2ef0480a1b8f5a8496c8b6a46c",
+    "candidate/core/browser_task_runtime.js": "21d819941d31604d93f1264f8bedf3af63718193dc0902088c50a9d389378999",
+    "candidate/core/rust_sidecar_client.js": "714455d0aa0978dcd82a12ef3ae14f0d9b3bdbf6537f3a01cf4e9a691669db9a",
+    "candidate/core/automatic_operational_capture.js": "67dae53196c626f9ba8189f33b6607bce9a37cc3c5997811bd39603e89351528",
+    "candidate/core/operational_recovery.js": "81fcf004b7a129ede16f1aa11b45088b8b8faf238098b4f3be08eaa37b850a38",
+    "candidate/core/operational_recovery_assessment.js": "835756210cc0a24e166a8edaf11145a4826adeda83701d67cac797bec26ccd01",
+    "candidate/security/agent_private_input.js": "dc42fcdce8c3185fbb372b13772e8455a772e073bdcd28d0af8a38f16e0b6ad6",
+    "candidate/core/browser_manager.js": "1fcd10e4d509d307e050849421a807abcce96014db08d8a91b208cdebfc14a51",
+    "candidate/ai/visual_perception.js": "c4a9298a4531e0b72555a4c152d1321e376d270df3ec3a37879c608afa83cda2",
+    "candidate/ai/human_interaction.js": "c4c479a43f10b35b2311341867833c4f125ab828b4c05e545e2e0bfb337663c6",
+    "candidate/agents/action_agent.js": "996c99714df649678cac1287cc31fd68f84704bc7db7c0f72caef9680d4c1abc",
+    "candidate/agents/command_executor.js": "f7bfea17700af4f5f436b1f4253b6bd3cf7fd81966b6bb1f0c9d6b32d6e88bf5",
+    "candidate/profiles/window_context_registry.js": "9709ea1d78f817ed0a3afedf5da88b23189a1c2b4a67bd81e49be0110c863370"
+  },
+  "actualRuntimeElectronCdpActionAgentRustSqliteSigkill": true,
+  "browserSurvivesSidecarCrash": true,
+  "wholeAppCrash": false,
+  "actualMainChatUi": false,
+  "fixturePlannerAssessorsConsentAndRecoverySelection": true,
+  "actualModelInference": true,
+  "experimentalCandidate": true,
+  "requestedModel": "deepseek-v4.1-flash:cloud",
+  "requestedPoints": [
+    "proposal",
+    "dispatch",
+    "physical-before-report",
+    "operation",
+    "effect",
+    "goal"
+  ],
+  "acceptance": "not-attested",
+  "cases": [
+    {
+      "point": "proposal",
+      "passed": true,
+      "killSignal": "SIGKILL",
+      "killed": true,
+      "browserActions": 0,
+      "recoveryActions": 0,
+      "recoveryAssessments": 1,
+      "recoveryImpactAssessments": 1,
+      "recoveryPlannerCalls": 1,
+      "atCrash": {
+        "payload": {
+          "schema_version": 1,
+          "objective_input_coverage": true,
+          "input_requirements": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "state": {
+            "schema_version": 1,
+            "profile_id": "crash-proposal",
+            "task_id": "task-1794047681615-z1v9jg",
+            "objective_revision": 1,
+            "disposition": "active",
+            "objective": {
+              "text": "Open panel and verify its public action receipt",
+              "needs_user_input": false
+            },
+            "strategy": {
+              "text": "Open panel and verify its public action receipt\nLATEST RECOVERY FEEDBACK: A entrega solicitada ainda está pendente: The page shows only an 'Open panel' control and the status text 'Awaiting action'. No panel has been opened and no public action receipt is visible, so the requested verification has not occurred. Reavalie qual passo seguro falta, execute-o e verifique o efeito; não repita uma ação no mesmo estado sem uma hipótese nova.",
+              "needs_user_input": false
+            },
+            "budget": {
+              "action_used": 1,
+              "action_limit": 1000,
+              "planning_used": 1,
+              "planning_limit": 8000
+            },
+            "action_sequence": 1,
+            "stage": "authorized",
+            "pending_action_id": "action-1-1",
+            "pending_expectation": {
+              "text": "Activate 'Open panel' to reveal the panel and its public action receipt",
+              "needs_user_input": false
+            },
+            "counters": {
+              "inference": {
+                "local_attempts": 0,
+                "local_failures": 0,
+                "external_attempts": 1,
+                "external_failures": 0,
+                "invalid_outputs": 0
+              },
+              "recovery_round": 0,
+              "round_local_failures": 0,
+              "round_external_attempts": 1,
+              "round_external_failures": 0,
+              "total_provider_failures": 0,
+              "round_provider_failures": 0,
+              "total_proposal_rejections": 0,
+              "round_proposal_rejections": 0,
+              "signal_sequence": 0,
+              "external_status": "proposal_received"
+            },
+            "attempts": [],
+            "last_delivery": "pending"
+          },
+          "history": {
+            "storage_scope": {
+              "kind": "normal",
+              "profile_id": "crash-proposal"
+            },
+            "tab_id": "tab-crash-proposal",
+            "window_id": "window-1",
+            "observation_generation": 1,
+            "observation_fingerprint": "38bec6893dba0d7e21ddf389aa42d7bc5aa69c9a9c7fba3202ec6d69e4e2ddbc",
+            "verification_limits": {
+              "max_capture_bytes": 3145728,
+              "max_payload_bytes": 5242880,
+              "max_capture_width": 1920,
+              "max_capture_height": 1200,
+              "inference_timeout_ms": 30000,
+              "stabilization_window_ms": 800
+            },
+            "failures": 0,
+            "repeated_without_progress": 0,
+            "last_effect_changed": false,
+            "last_effect_oscillated": false,
+            "last_inference_failure": null,
+            "requires_independent_recovery": false,
+            "user_assisted": false,
+            "recent_observations": [
+              "38bec6893dba0d7e21ddf389aa42d7bc5aa69c9a9c7fba3202ec6d69e4e2ddbc"
+            ],
+            "attempts": [
+              {
+                "evidence": {
+                  "operation_sha256": "1af78c0b083dc5c7697e11b2401e5eadf254a949a35d871e8e11f44be3f8148e",
+                  "material_state_sha256": "b13479fd0a6e0359d311da3b3f0c3014bcb5db43165e436c68e082a22c0563de",
+                  "prior_action_id": null,
+                  "material_changed": null,
+                  "visual_changed": null,
+                  "basis": null
+                },
+                "action_id": "action-1-1",
+                "objective_revision": 1,
+                "profile_id": "crash-proposal",
+                "tab_id": "tab-crash-proposal",
+                "observation_generation": 1,
+                "observation_fingerprint": "38bec6893dba0d7e21ddf389aa42d7bc5aa69c9a9c7fba3202ec6d69e4e2ddbc",
+                "hypothesis": "Activate 'Open panel' to reveal the panel and its public action receipt",
+                "action_type": "click",
+                "target_id": null,
+                "expected_effect": "Activate 'Open panel' to reveal the panel and its public action receipt",
+                "strategy": "external_recovery",
+                "prior_failure_code": null,
+                "proposed_at_ms": 1794047683076,
+                "operational_status": null,
+                "result_at_ms": null,
+                "result_generation": null,
+                "result_observation_fingerprint": null,
+                "effect": null,
+                "impact": null,
+                "completion_status": null,
+                "assessed_at_ms": null,
+                "close_reason": null
+              }
+            ],
+            "repetition": [
+              {
+                "action_id": "action-1-1",
+                "revision": 1,
+                "state": "b13479fd0a6e0359d311da3b3f0c3014bcb5db43165e436c68e082a22c0563de",
+                "action": "1af78c0b083dc5c7697e11b2401e5eadf254a949a35d871e8e11f44be3f8148e",
+                "stable_action": "93a0b48f7f6deb560d1a61c85f184ebb9ea5dc36ba76987dff11032c3aebf326",
+                "expectation": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "requirement": "88c0d34d6feac44935d65451dbbd9d7f0ca240e05a4476f3dbb15251f1e3fb64",
+                "visual_pixels_sha256": null
+              }
+            ],
+            "signals": [],
+            "goal": {
+              "objective_revision": 1,
+              "generation": 1,
+              "observation_fingerprint": "38bec6893dba0d7e21ddf389aa42d7bc5aa69c9a9c7fba3202ec6d69e4e2ddbc",
+              "status": "pending",
+              "next_requirement": {
+                "kind": "action",
+                "missing_delivery": "The panel is not open and no public action receipt is displayed; the page still reads 'Awaiting action'.",
+                "next_step": "Activate the 'Open panel' control on the page, then observe the resulting panel content for a public action receipt."
+              }
+            },
+            "pending_expectation": {
+              "task_id": "task-1794047681615-z1v9jg",
+              "objective_revision": 1,
+              "action_id": "action-1-1",
+              "observation_generation": 1,
+              "observation_fingerprint": "38bec6893dba0d7e21ddf389aa42d7bc5aa69c9a9c7fba3202ec6d69e4e2ddbc",
+              "expected_effect": "Activate 'Open panel' to reveal the panel and its public action receipt",
+              "required_evidence": [
+                "page_observation"
+              ]
+            },
+            "experience_outcomes": []
+          }
+        },
+        "checksum": "efe6723244312ff76b6405d08ba1e00e43920e7954dd3380bcaa109e586b965c",
+        "revision": 6
+      },
+      "killedPid": 38373,
+      "durableStage": "authorized",
+      "budget": {
+        "action_used": 1,
+        "action_limit": 1000,
+        "planning_used": 1,
+        "planning_limit": 8000
+      },
+      "recoveredAckHasNoExecutableLastAction": true,
+      "newObservationGeneration": 2,
+      "originalTaskIdPreserved": true,
+      "noReplay": true,
+      "goalAssessedFromCurrentPhysicalPage": true,
+      "completedOwnerHandoffOnly": false
+    },
+    {
+      "point": "dispatch",
+      "passed": true,
+      "killSignal": "SIGKILL",
+      "killed": true,
+      "browserActions": 0,
+      "recoveryActions": 0,
+      "recoveryAssessments": 1,
+      "recoveryImpactAssessments": 1,
+      "recoveryPlannerCalls": 1,
+      "atCrash": {
+        "payload": {
+          "schema_version": 1,
+          "objective_input_coverage": true,
+          "input_requirements": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "state": {
+            "schema_version": 1,
+            "profile_id": "crash-dispatch",
+            "task_id": "task-1794047685147-1d2jvk",
+            "objective_revision": 1,
+            "disposition": "active",
+            "objective": {
+              "text": "Open panel and verify its public action receipt",
+              "needs_user_input": false
+            },
+            "strategy": {
+              "text": "Open panel and verify its public action receipt\nLATEST RECOVERY FEEDBACK: A entrega solicitada ainda está pendente: The page still shows the initial state: an 'Open panel' control and the text 'Awaiting action'. No panel has been opened and no public action receipt is visible, so the requested verification has not been delivered. Reavalie qual passo seguro falta, execute-o e verifique o efeito; não repita uma ação no mesmo estado sem uma hipótese nova.",
+              "needs_user_input": false
+            },
+            "budget": {
+              "action_used": 1,
+              "action_limit": 1000,
+              "planning_used": 1,
+              "planning_limit": 8000
+            },
+            "action_sequence": 1,
+            "stage": "dispatch_reserved",
+            "pending_action_id": "action-1-1",
+            "pending_expectation": {
+              "text": "Activate 'Open panel' to open the panel and reveal its public action receipt.",
+              "needs_user_input": false
+            },
+            "counters": {
+              "inference": {
+                "local_attempts": 0,
+                "local_failures": 0,
+                "external_attempts": 1,
+                "external_failures": 0,
+                "invalid_outputs": 0
+              },
+              "recovery_round": 0,
+              "round_local_failures": 0,
+              "round_external_attempts": 1,
+              "round_external_failures": 0,
+              "total_provider_failures": 0,
+              "round_provider_failures": 0,
+              "total_proposal_rejections": 0,
+              "round_proposal_rejections": 0,
+              "signal_sequence": 0,
+              "external_status": "proposal_received"
+            },
+            "attempts": [],
+            "last_delivery": "pending"
+          },
+          "history": {
+            "storage_scope": {
+              "kind": "normal",
+              "profile_id": "crash-dispatch"
+            },
+            "tab_id": "tab-crash-dispatch",
+            "window_id": "window-2",
+            "observation_generation": 1,
+            "observation_fingerprint": "8d39aa4c7c4aa573f908197f7bcffecfedc3839828746daf1430f232c2bf5292",
+            "verification_limits": {
+              "max_capture_bytes": 3145728,
+              "max_payload_bytes": 5242880,
+              "max_capture_width": 1920,
+              "max_capture_height": 1200,
+              "inference_timeout_ms": 30000,
+              "stabilization_window_ms": 800
+            },
+            "failures": 0,
+            "repeated_without_progress": 0,
+            "last_effect_changed": false,
+            "last_effect_oscillated": false,
+            "last_inference_failure": null,
+            "requires_independent_recovery": false,
+            "user_assisted": false,
+            "recent_observations": [
+              "8d39aa4c7c4aa573f908197f7bcffecfedc3839828746daf1430f232c2bf5292"
+            ],
+            "attempts": [
+              {
+                "evidence": {
+                  "operation_sha256": "1af78c0b083dc5c7697e11b2401e5eadf254a949a35d871e8e11f44be3f8148e",
+                  "material_state_sha256": "f1d80106d8e7e7fedb3c994c075e1f4fc76ad5dcc249be30fb8d953ce1800d7a",
+                  "prior_action_id": null,
+                  "material_changed": null,
+                  "visual_changed": null,
+                  "basis": null
+                },
+                "action_id": "action-1-1",
+                "objective_revision": 1,
+                "profile_id": "crash-dispatch",
+                "tab_id": "tab-crash-dispatch",
+                "observation_generation": 1,
+                "observation_fingerprint": "8d39aa4c7c4aa573f908197f7bcffecfedc3839828746daf1430f232c2bf5292",
+                "hypothesis": "Activate 'Open panel' to open the panel and reveal its public action receipt.",
+                "action_type": "click",
+                "target_id": null,
+                "expected_effect": "Activate 'Open panel' to open the panel and reveal its public action receipt.",
+                "strategy": "external_recovery",
+                "prior_failure_code": null,
+                "proposed_at_ms": 1794047686661,
+                "operational_status": null,
+                "result_at_ms": null,
+                "result_generation": null,
+                "result_observation_fingerprint": null,
+                "effect": null,
+                "impact": null,
+                "completion_status": null,
+                "assessed_at_ms": null,
+                "close_reason": null
+              }
+            ],
+            "repetition": [
+              {
+                "action_id": "action-1-1",
+                "revision": 1,
+                "state": "f1d80106d8e7e7fedb3c994c075e1f4fc76ad5dcc249be30fb8d953ce1800d7a",
+                "action": "1af78c0b083dc5c7697e11b2401e5eadf254a949a35d871e8e11f44be3f8148e",
+                "stable_action": "2e2edeecc176e60cb70083b4a441e1ed2cd70dd00f40410ae4015a70c0fa5b88",
+                "expectation": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "requirement": "8d478612bb41c02c185ae698a74ae9d680995ec6e373d2de8051fffd6bfe63e2",
+                "visual_pixels_sha256": null
+              }
+            ],
+            "signals": [],
+            "goal": {
+              "objective_revision": 1,
+              "generation": 1,
+              "observation_fingerprint": "8d39aa4c7c4aa573f908197f7bcffecfedc3839828746daf1430f232c2bf5292",
+              "status": "pending",
+              "next_requirement": {
+                "kind": "action",
+                "missing_delivery": "The panel is not open and no public action receipt is displayed; the page still reads 'Awaiting action'.",
+                "next_step": "Activate the 'Open panel' control, then observe the page for the panel and its public action receipt."
+              }
+            },
+            "pending_expectation": {
+              "task_id": "task-1794047685147-1d2jvk",
+              "objective_revision": 1,
+              "action_id": "action-1-1",
+              "observation_generation": 1,
+              "observation_fingerprint": "8d39aa4c7c4aa573f908197f7bcffecfedc3839828746daf1430f232c2bf5292",
+              "expected_effect": "Activate 'Open panel' to open the panel and reveal its public action receipt.",
+              "required_evidence": [
+                "page_observation"
+              ]
+            },
+            "experience_outcomes": []
+          }
+        },
+        "checksum": "409a9c848d0ad0318247ed9d446a0ca5536100b891ca23d213e8d767a2522eb8",
+        "revision": 7
+      },
+      "killedPid": 38390,
+      "durableStage": "dispatch_reserved",
+      "budget": {
+        "action_used": 1,
+        "action_limit": 1000,
+        "planning_used": 1,
+        "planning_limit": 8000
+      },
+      "recoveredAckHasNoExecutableLastAction": true,
+      "newObservationGeneration": 2,
+      "originalTaskIdPreserved": true,
+      "noReplay": true,
+      "goalAssessedFromCurrentPhysicalPage": true,
+      "completedOwnerHandoffOnly": false
+    },
+    {
+      "point": "physical-before-report",
+      "passed": true,
+      "killSignal": "SIGKILL",
+      "killed": true,
+      "browserActions": 1,
+      "recoveryActions": 0,
+      "recoveryAssessments": 1,
+      "recoveryImpactAssessments": 1,
+      "recoveryPlannerCalls": 0,
+      "atCrash": {
+        "payload": {
+          "schema_version": 1,
+          "objective_input_coverage": true,
+          "input_requirements": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "state": {
+            "schema_version": 1,
+            "profile_id": "crash-physical-before-report",
+            "task_id": "task-1794047688742-yxlior",
+            "objective_revision": 1,
+            "disposition": "active",
+            "objective": {
+              "text": "Open panel and verify its public action receipt",
+              "needs_user_input": false
+            },
+            "strategy": {
+              "text": "Open panel and verify its public action receipt\nLATEST RECOVERY FEEDBACK: A entrega solicitada ainda está pendente: The page still shows only the 'Open panel' control and 'Awaiting action' status. No panel has been opened and no public action receipt is visible, so the requested verification has not occurred. Reavalie qual passo seguro falta, execute-o e verifique o efeito; não repita uma ação no mesmo estado sem uma hipótese nova.",
+              "needs_user_input": false
+            },
+            "budget": {
+              "action_used": 1,
+              "action_limit": 1000,
+              "planning_used": 1,
+              "planning_limit": 8000
+            },
+            "action_sequence": 1,
+            "stage": "dispatch_reserved",
+            "pending_action_id": "action-1-1",
+            "pending_expectation": {
+              "text": "Activate 'Open panel' to open the panel and reveal its public action receipt",
+              "needs_user_input": false
+            },
+            "counters": {
+              "inference": {
+                "local_attempts": 0,
+                "local_failures": 0,
+                "external_attempts": 1,
+                "external_failures": 0,
+                "invalid_outputs": 0
+              },
+              "recovery_round": 0,
+              "round_local_failures": 0,
+              "round_external_attempts": 1,
+              "round_external_failures": 0,
+              "total_provider_failures": 0,
+              "round_provider_failures": 0,
+              "total_proposal_rejections": 0,
+              "round_proposal_rejections": 0,
+              "signal_sequence": 0,
+              "external_status": "proposal_received"
+            },
+            "attempts": [],
+            "last_delivery": "pending"
+          },
+          "history": {
+            "storage_scope": {
+              "kind": "normal",
+              "profile_id": "crash-physical-before-report"
+            },
+            "tab_id": "tab-crash-physical-before-report",
+            "window_id": "window-3",
+            "observation_generation": 1,
+            "observation_fingerprint": "d68f93afbc71c5b970dba6197f2e3b7dcd0261e3a55dc3c663089e63ad48272f",
+            "verification_limits": {
+              "max_capture_bytes": 3145728,
+              "max_payload_bytes": 5242880,
+              "max_capture_width": 1920,
+              "max_capture_height": 1200,
+              "inference_timeout_ms": 30000,
+              "stabilization_window_ms": 800
+            },
+            "failures": 0,
+            "repeated_without_progress": 0,
+            "last_effect_changed": false,
+            "last_effect_oscillated": false,
+            "last_inference_failure": null,
+            "requires_independent_recovery": false,
+            "user_assisted": false,
+            "recent_observations": [
+              "d68f93afbc71c5b970dba6197f2e3b7dcd0261e3a55dc3c663089e63ad48272f"
+            ],
+            "attempts": [
+              {
+                "evidence": {
+                  "operation_sha256": "1af78c0b083dc5c7697e11b2401e5eadf254a949a35d871e8e11f44be3f8148e",
+                  "material_state_sha256": "8d43f0d22663a85e7e67b35aa11f8537581b7ae8db478afc40ee470d2e5247a2",
+                  "prior_action_id": null,
+                  "material_changed": null,
+                  "visual_changed": null,
+                  "basis": null
+                },
+                "action_id": "action-1-1",
+                "objective_revision": 1,
+                "profile_id": "crash-physical-before-report",
+                "tab_id": "tab-crash-physical-before-report",
+                "observation_generation": 1,
+                "observation_fingerprint": "d68f93afbc71c5b970dba6197f2e3b7dcd0261e3a55dc3c663089e63ad48272f",
+                "hypothesis": "Activate 'Open panel' to open the panel and reveal its public action receipt",
+                "action_type": "click",
+                "target_id": null,
+                "expected_effect": "Activate 'Open panel' to open the panel and reveal its public action receipt",
+                "strategy": "external_recovery",
+                "prior_failure_code": null,
+                "proposed_at_ms": 1794047689980,
+                "operational_status": null,
+                "result_at_ms": null,
+                "result_generation": null,
+                "result_observation_fingerprint": null,
+                "effect": null,
+                "impact": null,
+                "completion_status": null,
+                "assessed_at_ms": null,
+                "close_reason": null
+              }
+            ],
+            "repetition": [
+              {
+                "action_id": "action-1-1",
+                "revision": 1,
+                "state": "8d43f0d22663a85e7e67b35aa11f8537581b7ae8db478afc40ee470d2e5247a2",
+                "action": "1af78c0b083dc5c7697e11b2401e5eadf254a949a35d871e8e11f44be3f8148e",
+                "stable_action": "3243ede263b10a82709291ac268a1d43c44ce38146605c20568590ee9cac3d14",
+                "expectation": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "requirement": "58bb1b846e07332df83b8f832c02f28f1b6d83a5dfd44d24370f54ca160d3086",
+                "visual_pixels_sha256": null
+              }
+            ],
+            "signals": [],
+            "goal": {
+              "objective_revision": 1,
+              "generation": 1,
+              "observation_fingerprint": "d68f93afbc71c5b970dba6197f2e3b7dcd0261e3a55dc3c663089e63ad48272f",
+              "status": "pending",
+              "next_requirement": {
+                "kind": "action",
+                "missing_delivery": "The panel is not open and no public action receipt is displayed; the page still reads 'Awaiting action'.",
+                "next_step": "Activate the 'Open panel' control, then inspect the opened panel for its public action receipt."
+              }
+            },
+            "pending_expectation": {
+              "task_id": "task-1794047688742-yxlior",
+              "objective_revision": 1,
+              "action_id": "action-1-1",
+              "observation_generation": 1,
+              "observation_fingerprint": "d68f93afbc71c5b970dba6197f2e3b7dcd0261e3a55dc3c663089e63ad48272f",
+              "expected_effect": "Activate 'Open panel' to open the panel and reveal its public action receipt",
+              "required_evidence": [
+                "page_observation"
+              ]
+            },
+            "experience_outcomes": []
+          }
+        },
+        "checksum": "5029d204a8bf90b7a4220516527616aea15274f7f4adda3cc97535debd2bf273",
+        "revision": 7
+      },
+      "killedPid": 38407,
+      "durableStage": "dispatch_reserved",
+      "budget": {
+        "action_used": 1,
+        "action_limit": 1000,
+        "planning_used": 1,
+        "planning_limit": 8000
+      },
+      "recoveredAckHasNoExecutableLastAction": true,
+      "newObservationGeneration": 2,
+      "originalTaskIdPreserved": true,
+      "noReplay": true,
+      "goalAssessedFromCurrentPhysicalPage": true,
+      "completedOwnerHandoffOnly": true
+    },
+    {
+      "point": "operation",
+      "passed": true,
+      "killSignal": "SIGKILL",
+      "killed": true,
+      "browserActions": 1,
+      "recoveryActions": 0,
+      "recoveryAssessments": 1,
+      "recoveryImpactAssessments": 1,
+      "recoveryPlannerCalls": 0,
+      "atCrash": {
+        "payload": {
+          "schema_version": 1,
+          "objective_input_coverage": true,
+          "input_requirements": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "state": {
+            "schema_version": 1,
+            "profile_id": "crash-operation",
+            "task_id": "task-1794047694093-46hkve",
+            "objective_revision": 1,
+            "disposition": "active",
+            "objective": {
+              "text": "Open panel and verify its public action receipt",
+              "needs_user_input": false
+            },
+            "strategy": {
+              "text": "Open panel and verify its public action receipt\nLATEST RECOVERY FEEDBACK: A entrega solicitada ainda está pendente: The page still shows the initial state: an 'Open panel' control and the status text 'Awaiting action'. No panel has been opened and no public action receipt is visible, so the requested verification has not occurred. Reavalie qual passo seguro falta, execute-o e verifique o efeito; não repita uma ação no mesmo estado sem uma hipótese nova.",
+              "needs_user_input": false
+            },
+            "budget": {
+              "action_used": 1,
+              "action_limit": 1000,
+              "planning_used": 1,
+              "planning_limit": 8000
+            },
+            "action_sequence": 1,
+            "stage": "operation_reported",
+            "pending_action_id": "action-1-1",
+            "pending_expectation": {
+              "text": "Activate 'Open panel' to open the panel and reveal its public action receipt",
+              "needs_user_input": false
+            },
+            "counters": {
+              "inference": {
+                "local_attempts": 0,
+                "local_failures": 0,
+                "external_attempts": 1,
+                "external_failures": 0,
+                "invalid_outputs": 0
+              },
+              "recovery_round": 0,
+              "round_local_failures": 0,
+              "round_external_attempts": 1,
+              "round_external_failures": 0,
+              "total_provider_failures": 0,
+              "round_provider_failures": 0,
+              "total_proposal_rejections": 0,
+              "round_proposal_rejections": 0,
+              "signal_sequence": 0,
+              "external_status": "strategy_executed"
+            },
+            "attempts": [],
+            "last_delivery": "pending"
+          },
+          "history": {
+            "storage_scope": {
+              "kind": "normal",
+              "profile_id": "crash-operation"
+            },
+            "tab_id": "tab-crash-operation",
+            "window_id": "window-4",
+            "observation_generation": 1,
+            "observation_fingerprint": "8076b39f688a92c62514f93f841e74ae2b2adb457c2a1267c160c64d3adc53f9",
+            "verification_limits": {
+              "max_capture_bytes": 3145728,
+              "max_payload_bytes": 5242880,
+              "max_capture_width": 1920,
+              "max_capture_height": 1200,
+              "inference_timeout_ms": 30000,
+              "stabilization_window_ms": 800
+            },
+            "failures": 0,
+            "repeated_without_progress": 0,
+            "last_effect_changed": true,
+            "last_effect_oscillated": false,
+            "last_inference_failure": null,
+            "requires_independent_recovery": false,
+            "user_assisted": false,
+            "recent_observations": [
+              "8076b39f688a92c62514f93f841e74ae2b2adb457c2a1267c160c64d3adc53f9"
+            ],
+            "attempts": [
+              {
+                "evidence": {
+                  "operation_sha256": "1af78c0b083dc5c7697e11b2401e5eadf254a949a35d871e8e11f44be3f8148e",
+                  "material_state_sha256": "6a383ceef6638cccde95509b70a71173cbe353e0b674cc46d0aedcd647bbfa47",
+                  "prior_action_id": null,
+                  "material_changed": null,
+                  "visual_changed": null,
+                  "basis": null
+                },
+                "action_id": "action-1-1",
+                "objective_revision": 1,
+                "profile_id": "crash-operation",
+                "tab_id": "tab-crash-operation",
+                "observation_generation": 1,
+                "observation_fingerprint": "8076b39f688a92c62514f93f841e74ae2b2adb457c2a1267c160c64d3adc53f9",
+                "hypothesis": "Activate 'Open panel' to open the panel and reveal its public action receipt",
+                "action_type": "click",
+                "target_id": null,
+                "expected_effect": "Activate 'Open panel' to open the panel and reveal its public action receipt",
+                "strategy": "external_recovery",
+                "prior_failure_code": null,
+                "proposed_at_ms": 1794047695467,
+                "operational_status": "succeeded",
+                "result_at_ms": 1794047697378,
+                "result_generation": null,
+                "result_observation_fingerprint": null,
+                "effect": null,
+                "impact": null,
+                "completion_status": null,
+                "assessed_at_ms": null,
+                "close_reason": "awaiting_correlated_effect_assessment"
+              }
+            ],
+            "repetition": [
+              {
+                "action_id": "action-1-1",
+                "revision": 1,
+                "state": "6a383ceef6638cccde95509b70a71173cbe353e0b674cc46d0aedcd647bbfa47",
+                "action": "1af78c0b083dc5c7697e11b2401e5eadf254a949a35d871e8e11f44be3f8148e",
+                "stable_action": "9f4dd39b38e5f6ecaff5a5f0a48abcf645d1bb02548866c71a303da4d333f505",
+                "expectation": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "requirement": "ab246f0ad22e130ae70b1532d383188580be03e89b549c4b4ac0dfd355dd67ad",
+                "visual_pixels_sha256": null
+              }
+            ],
+            "signals": [],
+            "goal": {
+              "objective_revision": 1,
+              "generation": 1,
+              "observation_fingerprint": "8076b39f688a92c62514f93f841e74ae2b2adb457c2a1267c160c64d3adc53f9",
+              "status": "pending",
+              "next_requirement": {
+                "kind": "action",
+                "missing_delivery": "The panel is not open and no public action receipt is displayed; the page still reads 'Awaiting action'.",
+                "next_step": "Activate the 'Open panel' control, then inspect the resulting page for the public action receipt."
+              }
+            },
+            "pending_expectation": {
+              "task_id": "task-1794047694093-46hkve",
+              "objective_revision": 1,
+              "action_id": "action-1-1",
+              "observation_generation": 1,
+              "observation_fingerprint": "8076b39f688a92c62514f93f841e74ae2b2adb457c2a1267c160c64d3adc53f9",
+              "expected_effect": "Activate 'Open panel' to open the panel and reveal its public action receipt",
+              "required_evidence": [
+                "page_observation"
+              ]
+            },
+            "experience_outcomes": [
+              {
+                "action_type": "click",
+                "effect": "changed",
+                "source": "agent"
+              }
+            ]
+          }
+        },
+        "checksum": "fabd380a0d02d65ca3190a0891f1cccc0fed0d75fa121ca58bd6cb65a97eb17d",
+        "revision": 8
+      },
+      "killedPid": 38422,
+      "durableStage": "operation_reported",
+      "budget": {
+        "action_used": 1,
+        "action_limit": 1000,
+        "planning_used": 1,
+        "planning_limit": 8000
+      },
+      "recoveredAckHasNoExecutableLastAction": true,
+      "newObservationGeneration": 2,
+      "originalTaskIdPreserved": true,
+      "noReplay": true,
+      "goalAssessedFromCurrentPhysicalPage": true,
+      "completedOwnerHandoffOnly": true
+    },
+    {
+      "point": "effect",
+      "passed": true,
+      "killSignal": "SIGKILL",
+      "killed": true,
+      "browserActions": 1,
+      "recoveryActions": 0,
+      "recoveryAssessments": 1,
+      "recoveryImpactAssessments": 0,
+      "recoveryPlannerCalls": 0,
+      "atCrash": {
+        "payload": {
+          "schema_version": 1,
+          "objective_input_coverage": true,
+          "input_requirements": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "state": {
+            "schema_version": 1,
+            "profile_id": "crash-effect",
+            "task_id": "task-1794047701185-aklixg",
+            "objective_revision": 1,
+            "disposition": "active",
+            "objective": {
+              "text": "Open panel and verify its public action receipt",
+              "needs_user_input": false
+            },
+            "strategy": {
+              "text": "Open panel and verify its public action receipt\nLATEST RECOVERY FEEDBACK: A entrega solicitada ainda está pendente: The page still shows the initial state: an 'Open panel' control and the status text 'Awaiting action'. No panel has been opened and no public action receipt is visible, so the requested verification has not occurred. Reavalie qual passo seguro falta, execute-o e verifique o efeito; não repita uma ação no mesmo estado sem uma hipótese nova.",
+              "needs_user_input": false
+            },
+            "budget": {
+              "action_used": 1,
+              "action_limit": 1000,
+              "planning_used": 1,
+              "planning_limit": 8000
+            },
+            "action_sequence": 1,
+            "stage": "effect_assessed",
+            "pending_action_id": "action-1-1",
+            "pending_expectation": null,
+            "counters": {
+              "inference": {
+                "local_attempts": 0,
+                "local_failures": 0,
+                "external_attempts": 1,
+                "external_failures": 0,
+                "invalid_outputs": 0
+              },
+              "recovery_round": 0,
+              "round_local_failures": 0,
+              "round_external_attempts": 1,
+              "round_external_failures": 0,
+              "total_provider_failures": 0,
+              "round_provider_failures": 0,
+              "total_proposal_rejections": 0,
+              "round_proposal_rejections": 0,
+              "signal_sequence": 0,
+              "external_status": "verified"
+            },
+            "attempts": [],
+            "last_delivery": "pending"
+          },
+          "history": {
+            "storage_scope": {
+              "kind": "normal",
+              "profile_id": "crash-effect"
+            },
+            "tab_id": "tab-crash-effect",
+            "window_id": "window-5",
+            "observation_generation": 2,
+            "observation_fingerprint": "00cd3aa0cb918101d1f4af03e76cf42a0a7a99f395eaadf3db3985f1f8442f39",
+            "verification_limits": {
+              "max_capture_bytes": 3145728,
+              "max_payload_bytes": 5242880,
+              "max_capture_width": 1920,
+              "max_capture_height": 1200,
+              "inference_timeout_ms": 30000,
+              "stabilization_window_ms": 800
+            },
+            "failures": 0,
+            "repeated_without_progress": 0,
+            "last_effect_changed": true,
+            "last_effect_oscillated": false,
+            "last_inference_failure": null,
+            "requires_independent_recovery": false,
+            "user_assisted": false,
+            "recent_observations": [
+              "db3c12a3e0ef6c3450e732ab101b1fe9a9276caefdf3d18c5d461390b956f6d3",
+              "00cd3aa0cb918101d1f4af03e76cf42a0a7a99f395eaadf3db3985f1f8442f39"
+            ],
+            "attempts": [
+              {
+                "evidence": {
+                  "operation_sha256": "1af78c0b083dc5c7697e11b2401e5eadf254a949a35d871e8e11f44be3f8148e",
+                  "material_state_sha256": "1a076b5497d93af3f48c190484766bf571c1b7373082dbb40699aa307c6e9780",
+                  "prior_action_id": null,
+                  "material_changed": null,
+                  "visual_changed": null,
+                  "basis": null
+                },
+                "action_id": "action-1-1",
+                "objective_revision": 1,
+                "profile_id": "crash-effect",
+                "tab_id": "tab-crash-effect",
+                "observation_generation": 1,
+                "observation_fingerprint": "db3c12a3e0ef6c3450e732ab101b1fe9a9276caefdf3d18c5d461390b956f6d3",
+                "hypothesis": "Activate 'Open panel' to open the panel and reveal its public action receipt.",
+                "action_type": "click",
+                "target_id": null,
+                "expected_effect": "Activate 'Open panel' to open the panel and reveal its public action receipt.",
+                "strategy": "external_recovery",
+                "prior_failure_code": null,
+                "proposed_at_ms": 1794047702477,
+                "operational_status": "succeeded",
+                "result_at_ms": 1794047704385,
+                "result_generation": 2,
+                "result_observation_fingerprint": "00cd3aa0cb918101d1f4af03e76cf42a0a7a99f395eaadf3db3985f1f8442f39",
+                "effect": "confirmed",
+                "impact": "nonblocking",
+                "completion_status": null,
+                "assessed_at_ms": 1794047705380,
+                "close_reason": "effect_confirmed"
+              }
+            ],
+            "repetition": [
+              {
+                "action_id": "action-1-1",
+                "revision": 1,
+                "state": "1a076b5497d93af3f48c190484766bf571c1b7373082dbb40699aa307c6e9780",
+                "action": "1af78c0b083dc5c7697e11b2401e5eadf254a949a35d871e8e11f44be3f8148e",
+                "stable_action": "6eb1204edb7e52877750e5b28ab287f2074743940228fdd6116768ba99f156c0",
+                "expectation": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "requirement": "9fcfb655f8b6d1a4a3684e618f3c95701a8aa2fe53578088a66ad083fcd7ac2c",
+                "visual_pixels_sha256": null
+              }
+            ],
+            "signals": [],
+            "goal": {
+              "objective_revision": 1,
+              "generation": 1,
+              "observation_fingerprint": "db3c12a3e0ef6c3450e732ab101b1fe9a9276caefdf3d18c5d461390b956f6d3",
+              "status": "pending",
+              "next_requirement": {
+                "kind": "action",
+                "missing_delivery": "The panel is not open and no public action receipt is displayed; the page still reads 'Awaiting action'.",
+                "next_step": "Activate the 'Open panel' control on the page, then inspect the resulting panel for its public action receipt."
+              }
+            },
+            "pending_expectation": null,
+            "experience_outcomes": [
+              {
+                "action_type": "click",
+                "effect": "confirmed",
+                "source": "agent"
+              }
+            ]
+          }
+        },
+        "checksum": "36627f6419f98bb1745381ec8ca3c3113ac9aa02741e77c14fe35286a8e456cc",
+        "revision": 10
+      },
+      "killedPid": 38440,
+      "durableStage": "effect_assessed",
+      "budget": {
+        "action_used": 1,
+        "action_limit": 1000,
+        "planning_used": 1,
+        "planning_limit": 8000
+      },
+      "recoveredAckHasNoExecutableLastAction": true,
+      "newObservationGeneration": 3,
+      "originalTaskIdPreserved": true,
+      "noReplay": true,
+      "goalAssessedFromCurrentPhysicalPage": true,
+      "completedOwnerHandoffOnly": true
+    },
+    {
+      "point": "goal",
+      "passed": true,
+      "killSignal": "SIGKILL",
+      "killed": true,
+      "browserActions": 1,
+      "recoveryActions": 0,
+      "recoveryAssessments": 1,
+      "recoveryImpactAssessments": 0,
+      "recoveryPlannerCalls": 0,
+      "atCrash": {
+        "payload": {
+          "schema_version": 1,
+          "objective_input_coverage": true,
+          "input_requirements": [
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "state": {
+            "schema_version": 1,
+            "profile_id": "crash-goal",
+            "task_id": "task-1794047707298-d0a5lm",
+            "objective_revision": 1,
+            "disposition": "suspended",
+            "objective": {
+              "text": "Open panel and verify its public action receipt",
+              "needs_user_input": false
+            },
+            "strategy": {
+              "text": "Open panel and verify its public action receipt\nLATEST RECOVERY FEEDBACK: A entrega solicitada ainda está pendente: The page still shows the initial state: an 'Open panel' control and 'Awaiting action' status. No panel has been opened and no public action receipt is visible, so the requested verification has not occurred. Reavalie qual passo seguro falta, execute-o e verifique o efeito; não repita uma ação no mesmo estado sem uma hipótese nova.",
+              "needs_user_input": false
+            },
+            "budget": {
+              "action_used": 1,
+              "action_limit": 1000,
+              "planning_used": 1,
+              "planning_limit": 8000
+            },
+            "action_sequence": 1,
+            "stage": "effect_assessed",
+            "pending_action_id": "action-1-1",
+            "pending_expectation": null,
+            "counters": {
+              "inference": {
+                "local_attempts": 0,
+                "local_failures": 0,
+                "external_attempts": 1,
+                "external_failures": 0,
+                "invalid_outputs": 0
+              },
+              "recovery_round": 0,
+              "round_local_failures": 0,
+              "round_external_attempts": 1,
+              "round_external_failures": 0,
+              "total_provider_failures": 0,
+              "round_provider_failures": 0,
+              "total_proposal_rejections": 0,
+              "round_proposal_rejections": 0,
+              "signal_sequence": 0,
+              "external_status": "verified"
+            },
+            "attempts": [],
+            "last_delivery": null
+          },
+          "history": {
+            "storage_scope": {
+              "kind": "normal",
+              "profile_id": "crash-goal"
+            },
+            "tab_id": "tab-crash-goal",
+            "window_id": "window-6",
+            "observation_generation": 2,
+            "observation_fingerprint": "8fe5774050ee4752d3ba7263bb0078189a742f74913f4422347e04182bdd4e4e",
+            "verification_limits": {
+              "max_capture_bytes": 3145728,
+              "max_payload_bytes": 5242880,
+              "max_capture_width": 1920,
+              "max_capture_height": 1200,
+              "inference_timeout_ms": 30000,
+              "stabilization_window_ms": 800
+            },
+            "failures": 0,
+            "repeated_without_progress": 0,
+            "last_effect_changed": true,
+            "last_effect_oscillated": false,
+            "last_inference_failure": null,
+            "requires_independent_recovery": true,
+            "user_assisted": false,
+            "recent_observations": [
+              "65c19324cfacc36b1957c36e5bf09f2154f3cf6a08f68495e9593b42d2cf9bc7",
+              "8fe5774050ee4752d3ba7263bb0078189a742f74913f4422347e04182bdd4e4e"
+            ],
+            "attempts": [
+              {
+                "evidence": {
+                  "operation_sha256": "1af78c0b083dc5c7697e11b2401e5eadf254a949a35d871e8e11f44be3f8148e",
+                  "material_state_sha256": "87d36fae2305f55a09c1fbd5e3c8ecd15745ce11a50d1ed9cf139e57fdca2885",
+                  "prior_action_id": null,
+                  "material_changed": null,
+                  "visual_changed": null,
+                  "basis": null
+                },
+                "action_id": "action-1-1",
+                "objective_revision": 1,
+                "profile_id": "crash-goal",
+                "tab_id": "tab-crash-goal",
+                "observation_generation": 1,
+                "observation_fingerprint": "65c19324cfacc36b1957c36e5bf09f2154f3cf6a08f68495e9593b42d2cf9bc7",
+                "hypothesis": "Activate 'Open panel' to open the panel and reveal its public action receipt",
+                "action_type": "click",
+                "target_id": null,
+                "expected_effect": "Activate 'Open panel' to open the panel and reveal its public action receipt",
+                "strategy": "external_recovery",
+                "prior_failure_code": null,
+                "proposed_at_ms": 1794047708883,
+                "operational_status": "succeeded",
+                "result_at_ms": 1794047710784,
+                "result_generation": 2,
+                "result_observation_fingerprint": "8fe5774050ee4752d3ba7263bb0078189a742f74913f4422347e04182bdd4e4e",
+                "effect": "confirmed",
+                "impact": "nonblocking",
+                "completion_status": null,
+                "assessed_at_ms": 1794047711765,
+                "close_reason": "effect_confirmed"
+              }
+            ],
+            "repetition": [
+              {
+                "action_id": "action-1-1",
+                "revision": 1,
+                "state": "87d36fae2305f55a09c1fbd5e3c8ecd15745ce11a50d1ed9cf139e57fdca2885",
+                "action": "1af78c0b083dc5c7697e11b2401e5eadf254a949a35d871e8e11f44be3f8148e",
+                "stable_action": "f4baebdc8bce41ca38098d17dc6cf229369f6bc1fafca13b21a8ffc4959df44a",
+                "expectation": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+                "requirement": "46e2d93c617005c296ef7d68ae283dadb71d64ddd64bc83a1eb00391fb4983df",
+                "visual_pixels_sha256": null
+              }
+            ],
+            "signals": [],
+            "goal": null,
+            "pending_expectation": null,
+            "experience_outcomes": [
+              {
+                "action_type": "click",
+                "effect": "confirmed",
+                "source": "agent"
+              }
+            ]
+          }
+        },
+        "checksum": "ed07b05bf61627def5e6d895cd1dab4ded3a59466a950e90e681158da3215e4e",
+        "revision": 11
+      },
+      "killedPid": 38457,
+      "durableStage": "effect_assessed",
+      "budget": {
+        "action_used": 1,
+        "action_limit": 1000,
+        "planning_used": 1,
+        "planning_limit": 8000
+      },
+      "recoveredAckHasNoExecutableLastAction": true,
+      "newObservationGeneration": 3,
+      "originalTaskIdPreserved": true,
+      "noReplay": true,
+      "goalAssessedFromCurrentPhysicalPage": true,
+      "completedOwnerHandoffOnly": true
+    }
+  ],
+  "passed": true,
+  "modelResponses": [
+    {
+      "promptSha256": "90bee16f3d82cc9a96f174383c57acf9700b71026129a0b2eedf6dfef6993576",
+      "response": "{\"status\":\"pending\",\"completed\":false,\"quote\":\"Awaiting action\",\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"The page shows only an 'Open panel' control and the status text 'Awaiting action'. No panel has been opened and no public action receipt is visible, so the requested verification has not occurred.\",\"next_requirement\":{\"kind\":\"action\",\"missing_delivery\":\"The panel is not open and no public action receipt is displayed; the page still reads 'Awaiting action'.\",\"next_step\":\"Activate the 'Open panel' control on the page, then observe the resulting panel content for a public action receipt.\"},\"answer\":null}"
+    },
+    {
+      "promptSha256": "df42abb11623bff7f20baac846e2481dcb749e1bc35fc9f0a4655e5b9a470ce3",
+      "response": "{\"action_type\":\"click\",\"target_id\":1,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"Activate 'Open panel' to reveal the panel and its public action receipt\",\"effect_dependency\":\"independent\"}"
+    },
+    {
+      "promptSha256": "61ce926e4913ae802d981800e3c6282f68e67bc938eab16e9c3f66713f8a2ee2",
+      "response": "{\"impact\":\"uncertain\",\"uncertainty\":\"The current page_after shows 'Open panel' and 'Awaiting action', indicating the panel and its public action receipt are not yet revealed. However, the historical action outcome is uncertain because the original before content is unavailable, so it cannot be determined whether the prior action failed, was not executed, or whether this page state is pre-action. No causal confirmation or content reconstruction is possible; pixels/controls may be needed to verify whether the panel is open or blocked.\",\"evidence\":[\"page_after\"]}"
+    },
+    {
+      "promptSha256": "d7540138e45dec54cd17eb26554bab01a3bc84867958bc451c076c975a71dce6",
+      "response": "{\"status\":\"pending\",\"completed\":false,\"quote\":\"Open panel\\n\\nAwaiting action\",\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"The current page still shows the 'Open panel' control and the status text 'Awaiting action'. No panel content or public action receipt is visible, so the requested delivery (opening the panel and verifying its receipt) has not occurred. The recovery history also indicates the prior effect is uncertain and no accepted effect exists.\",\"next_requirement\":{\"kind\":\"action\",\"missing_delivery\":\"The panel has not been opened and no public action receipt is visible; the page still shows 'Open panel' and 'Awaiting action'.\",\"next_step\":\"Activate the 'Open panel' control on the current page, then observe the revealed panel and its public action receipt.\"},\"answer\":null}"
+    },
+    {
+      "promptSha256": "6a2721ce74ac41d765fac3e170c5fce5f237fbc5553afea7026db025a7658070",
+      "response": "{\"status\":\"pending\",\"completed\":false,\"quote\":\"Open panel\\n\\nAwaiting action\",\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"The page still shows the initial state: an 'Open panel' control and the text 'Awaiting action'. No panel has been opened and no public action receipt is visible, so the requested verification has not been delivered.\",\"next_requirement\":{\"kind\":\"action\",\"missing_delivery\":\"The panel is not open and no public action receipt is displayed; the page still reads 'Awaiting action'.\",\"next_step\":\"Activate the 'Open panel' control, then observe the page for the panel and its public action receipt.\"},\"answer\":null}"
+    },
+    {
+      "promptSha256": "7041054d2aef89642e3e34292bd65cc3eb8b02cc6ce1a695360b34bd99ba1bb2",
+      "response": "{\"action_type\":\"click\",\"target_id\":1,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"Activate 'Open panel' to open the panel and reveal its public action receipt.\",\"effect_dependency\":\"independent\"}"
+    },
+    {
+      "promptSha256": "fc1ba2a21b5b8212116e4c11a84b1fd3401a2b1088d65f684847aac28d1bbf53",
+      "response": "{\"impact\":\"uncertain\",\"uncertainty\":\"The current page shows 'Open panel' and 'Awaiting action', indicating the panel is not open and no public action receipt is visible. However, the historical action outcome is uncertain because the original before content is unavailable, so it cannot be determined whether the prior action failed, was never executed, or whether this page state reflects a reset. No causal confirmation is possible, and pixel-level or additional state information is missing.\",\"evidence\":[\"page_after\"]}"
+    },
+    {
+      "promptSha256": "9b65da37b31b49f7809c1372f1eadf87e55f160f202c017981ce961f054b68db",
+      "response": "{\"status\":\"pending\",\"completed\":false,\"quote\":\"Open panel\\n\\nAwaiting action\",\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"The page still shows the 'Open panel' control and the status text 'Awaiting action', indicating the panel has not been opened and no public action receipt is visible. The requested deliverable (an opened panel with its public action receipt) is absent.\",\"next_requirement\":{\"kind\":\"action\",\"missing_delivery\":\"The panel is not open and its public action receipt is not displayed; the page still shows 'Open panel' and 'Awaiting action'.\",\"next_step\":\"Activate the 'Open panel' control to open the panel and reveal its public action receipt.\"},\"answer\":null}"
+    },
+    {
+      "promptSha256": "70cebaf0f71447fcb9171dbb1c3ed839d0dc1ba3792d794b2cbf67564faf9e86",
+      "response": "{\"status\":\"pending\",\"completed\":false,\"quote\":\"Open panel\\n\\nAwaiting action\",\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"The page still shows only the 'Open panel' control and 'Awaiting action' status. No panel has been opened and no public action receipt is visible, so the requested verification has not occurred.\",\"next_requirement\":{\"kind\":\"action\",\"missing_delivery\":\"The panel is not open and no public action receipt is displayed; the page still reads 'Awaiting action'.\",\"next_step\":\"Activate the 'Open panel' control, then inspect the opened panel for its public action receipt.\"},\"answer\":null}"
+    },
+    {
+      "promptSha256": "201af268ede2840fdc74b711d5fb5944f4a9e7c08ab180da6a1c4b74fbec81d9",
+      "response": "{\"action_type\":\"click\",\"target_id\":1,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"Activate 'Open panel' to open the panel and reveal its public action receipt\",\"effect_dependency\":\"independent\"}"
+    },
+    {
+      "promptSha256": "1a6c1739afd52de93fbeae5690aef0ae03b84a69b6efce10dda1d9affde2c811",
+      "response": "{\"impact\":\"nonblocking\",\"uncertainty\":\"The historical action outcome cannot be causally confirmed because the original before content is unavailable, so it is unknown whether the panel was already open or the receipt already present before the action. The current page_after shows 'Panel open' and 'PUBLIC_ACTION_DELIVERED', which satisfies the objective's verification target, but this is only current evidence and does not prove the prior action caused it. No adaptation is needed to proceed toward the objective.\",\"evidence\":[\"page_after\"]}"
+    },
+    {
+      "promptSha256": "47ebf9fe0b021106d29b5a2c17c6b19ffc99a4ba073dace0d21fe3fefaf70537",
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":\"Panel open\\n\\nPublic panel open\\nPUBLIC_ACTION_DELIVERED\",\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"Current page shows the panel is open ('Panel open') and its public action receipt is visible ('Public panel open' / 'PUBLIC_ACTION_DELIVERED'), satisfying the objective to open the panel and verify its public action receipt.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"The panel is open, and its public action receipt is visible on the page: \\\"Public panel open\\\" with the marker \\\"PUBLIC_ACTION_DELIVERED\\\".\"}}"
+    },
+    {
+      "promptSha256": "b61ebed0b8bb554ae0820315e39cf4007ffaec31e8af880b7de6d8e87f66a220",
+      "response": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The objective asks to open a panel and verify its public action receipt, which involves opening/obtaining access to something rather than producing a status report or information summary.\"}"
+    },
+    {
+      "promptSha256": "0a3e7ad7ed1249e3a8bfe314a1aa01e53c863cc3bf033706582b1e3eca0cd37f",
+      "response": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective requires opening the panel and verifying its public action receipt. Current evidence shows the page text 'Panel open', 'Public panel open', and 'PUBLIC_ACTION_DELIVERED', so the panel is open and the receipt is present. The proposed answer accurately reports this.\"}"
+    },
+    {
+      "promptSha256": "7daf85b20afd4f83eb7bf62cac85a0197686ee65ce2dc4487fb93cffa57be200",
+      "response": "{\"status\":\"pending\",\"completed\":false,\"quote\":\"Open panel\\n\\nAwaiting action\",\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"The page still shows the initial state: an 'Open panel' control and the status text 'Awaiting action'. No panel has been opened and no public action receipt is visible, so the requested verification has not occurred.\",\"next_requirement\":{\"kind\":\"action\",\"missing_delivery\":\"The panel is not open and no public action receipt is displayed; the page still reads 'Awaiting action'.\",\"next_step\":\"Activate the 'Open panel' control, then inspect the resulting page for the public action receipt.\"},\"answer\":null}"
+    },
+    {
+      "promptSha256": "f2195f124b768bc5677a54de4675eb11bd9ddc0a5f5ec75ba1b94dceb979c9cd",
+      "response": "{\"action_type\":\"click\",\"target_id\":1,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"Activate 'Open panel' to open the panel and reveal its public action receipt\",\"effect_dependency\":\"independent\"}"
+    },
+    {
+      "promptSha256": "efd1464bac09da18e049c1a326c4bf9301981ae014be703e7237afb24b55d6c1",
+      "response": "{\"impact\":\"nonblocking\",\"uncertainty\":\"The historical action outcome cannot be causally confirmed because the original before content is unavailable and the prior action is not repeated. The current page_after shows 'Panel open' and 'PUBLIC_ACTION_DELIVERED', which is consistent with the expected effect, but this is only current-page evidence and does not prove the historical action caused it. No blocking condition is visible on the current page.\",\"evidence\":[\"page_after\"]}"
+    },
+    {
+      "promptSha256": "0b5ce9c66b62fa17158c04a0ce5fd008052465b16bc935961e023f910c620098",
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":\"Panel open\\n\\nPublic panel open\\nPUBLIC_ACTION_DELIVERED\",\"confidence\":0.95,\"evidence\":[\"page_after\"],\"explanation\":\"The current page shows the panel is open ('Panel open') and its public action receipt is visible ('Public panel open' / 'PUBLIC_ACTION_DELIVERED'). The requested deliverable—opening the panel and verifying its public action receipt—is evidenced by the current page content.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"The panel is open, and its public action receipt is visible on the page: \\\"Public panel open\\\" with the marker \\\"PUBLIC_ACTION_DELIVERED\\\". This confirms the panel was opened and its public action receipt was delivered.\"}}"
+    },
+    {
+      "promptSha256": "b61ebed0b8bb554ae0820315e39cf4007ffaec31e8af880b7de6d8e87f66a220",
+      "response": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The objective asks to open a panel and verify its public action receipt, which involves opening/obtaining access to something rather than producing a status report or summary.\"}"
+    },
+    {
+      "promptSha256": "8bd911155d545e3239c1fc6da004695d9cfed76c15418d6fa085272f2caa6129",
+      "response": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective requires opening the panel and verifying its public action receipt. Current evidence shows the page text 'Panel open', 'Public panel open', and 'PUBLIC_ACTION_DELIVERED', so the panel is open and the receipt is present. The proposed answer accurately reports this.\"}"
+    },
+    {
+      "promptSha256": "66340fb18767e6b0a6fa35b949773a9c8e6c5ebff1c6dbb63fcfcfbc5a25af14",
+      "response": "{\"status\":\"pending\",\"completed\":false,\"quote\":\"Open panel\\n\\nAwaiting action\",\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"The page still shows the initial state: an 'Open panel' control and the status text 'Awaiting action'. No panel has been opened and no public action receipt is visible, so the requested verification has not occurred.\",\"next_requirement\":{\"kind\":\"action\",\"missing_delivery\":\"The panel is not open and no public action receipt is displayed; the page still reads 'Awaiting action'.\",\"next_step\":\"Activate the 'Open panel' control on the page, then inspect the resulting panel for its public action receipt.\"},\"answer\":null}"
+    },
+    {
+      "promptSha256": "8e7889ff582be9ffc4552ae5346565ff830d20a0e9d581ed8dd41b46fd36d712",
+      "response": "{\"action_type\":\"click\",\"target_id\":1,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"Activate 'Open panel' to open the panel and reveal its public action receipt.\",\"effect_dependency\":\"independent\"}"
+    },
+    {
+      "promptSha256": "e7691471043012268b22b8a56a13c166684670b46e943f963e72f429477a9150",
+      "response": "{\"effect\":\"confirmed\",\"impact\":\"nonblocking\",\"evidence\":[\"before_page\",\"after_page\"],\"uncertainty\":null}"
+    },
+    {
+      "promptSha256": "b44a9ceb1d48278f6f138f2e2abcbf7a8b38bba71b760faa9e90478e847838c5",
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":\"Panel open\\n\\nPublic panel open\\nPUBLIC_ACTION_DELIVERED\",\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"The current page shows the panel is open ('Panel open') and displays the public action receipt ('Public panel open' / 'PUBLIC_ACTION_DELIVERED'), satisfying the objective to open the panel and verify its public action receipt.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"The panel is open, and its public action receipt is confirmed: the page displays \\\"Panel open\\\" along with the public receipt \\\"Public panel open\\\" and the delivery marker \\\"PUBLIC_ACTION_DELIVERED\\\".\"}}"
+    },
+    {
+      "promptSha256": "b61ebed0b8bb554ae0820315e39cf4007ffaec31e8af880b7de6d8e87f66a220",
+      "response": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The objective asks to open a panel and verify its public action receipt, which involves opening/obtaining access to something rather than producing a status report or summary.\"}"
+    },
+    {
+      "promptSha256": "a6e55bf457f57b31c686cc29bc637c357cc7e4a7cd9815975f1c40b1f2edabd2",
+      "response": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective requires opening the panel and verifying its public action receipt. Current evidence shows the panel open with 'Panel open', 'Public panel open', and 'PUBLIC_ACTION_DELIVERED', matching the proposed answer's claims.\"}"
+    },
+    {
+      "promptSha256": "fddf87143fc0f3a5b26f812bc709c8f737980d6bc3bfd4b015a041974b51adef",
+      "response": "{\"status\":\"pending\",\"completed\":false,\"quote\":\"Open panel\\n\\nAwaiting action\",\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"The page still shows the initial state: an 'Open panel' control and 'Awaiting action' status. No panel has been opened and no public action receipt is visible, so the requested verification has not occurred.\",\"next_requirement\":{\"kind\":\"action\",\"missing_delivery\":\"The panel is not open and no public action receipt is displayed; the page still reads 'Awaiting action'.\",\"next_step\":\"Activate the 'Open panel' control on the page, then observe the resulting panel and its public action receipt.\"},\"answer\":null}"
+    },
+    {
+      "promptSha256": "6d034f2c78fb2bd26237145fb115fccc87bcaf6f59ae5eaf9db51f898e102b2b",
+      "response": "{\"action_type\":\"click\",\"target_id\":1,\"x\":null,\"y\":null,\"value\":null,\"thought\":\"Activate 'Open panel' to open the panel and reveal its public action receipt\",\"effect_dependency\":\"independent\"}"
+    },
+    {
+      "promptSha256": "58799044a1b7eec3aa70b086975772bb144c623254c379919c6800df6d6333b9",
+      "response": "{\"effect\":\"confirmed\",\"impact\":\"nonblocking\",\"evidence\":[\"before_page\",\"after_page\"],\"uncertainty\":null}"
+    },
+    {
+      "promptSha256": "0b545e5265d54d7b5cb0f21ac25f235729f4d50b6716c910eeff45c5133d3434",
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":\"Panel open\\n\\nPublic panel open\\nPUBLIC_ACTION_DELIVERED\",\"confidence\":0.95,\"evidence\":[\"page_after\"],\"explanation\":\"The page now shows the panel is open ('Panel open') and displays its public action receipt ('Public panel open' / 'PUBLIC_ACTION_DELIVERED'), matching the accepted click effect. The requested deliverable—opening the panel and verifying its public action receipt—is evidenced on the current page.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"The panel is open, and its public action receipt is visible on the page. The page shows 'Panel open' along with the receipt text 'Public panel open' and 'PUBLIC_ACTION_DELIVERED', confirming the panel opened and delivered its public action receipt.\"}}"
+    },
+    {
+      "promptSha256": "b61ebed0b8bb554ae0820315e39cf4007ffaec31e8af880b7de6d8e87f66a220",
+      "response": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The objective asks to open a panel and verify its public action receipt, which involves opening/obtaining access to something rather than producing a status report or summary.\"}"
+    },
+    {
+      "promptSha256": "423f4611b721ea036885a7fb51bb557a0325156a8cc6a023d25f24a902d66daa",
+      "response": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective requires opening the panel and verifying its public action receipt. Current evidence shows the page text 'Panel open', 'Public panel open', and 'PUBLIC_ACTION_DELIVERED', so the panel is open and the receipt is present. The proposed answer accurately reports this.\"}"
+    },
+    {
+      "promptSha256": "1650a6ef3cfaca5bd6ae15295da620130c61f7ef8fa85b2a1f81079019bacbd9",
+      "response": "{\"status\":\"complete\",\"completed\":true,\"quote\":\"Panel open\\n\\nPublic panel open\\nPUBLIC_ACTION_DELIVERED\",\"confidence\":0.9,\"evidence\":[\"page_after\"],\"explanation\":\"The current page shows the panel is open (\\\"Panel open\\\") and displays the public action receipt (\\\"Public panel open\\\" / \\\"PUBLIC_ACTION_DELIVERED\\\"). The requested deliverable—opening the panel and verifying its public action receipt—is evidenced by the visible page text.\",\"next_requirement\":null,\"answer\":{\"schema_version\":1,\"text\":\"The panel is open, and its public action receipt is confirmed: the page displays \\\"Panel open\\\" along with the public receipt \\\"Public panel open\\\" and the marker \\\"PUBLIC_ACTION_DELIVERED\\\".\"}}"
+    },
+    {
+      "promptSha256": "b61ebed0b8bb554ae0820315e39cf4007ffaec31e8af880b7de6d8e87f66a220",
+      "response": "{\"requested_delivery\":\"obtain_or_change\",\"explanation\":\"The objective asks to open a panel and verify its public action receipt, which involves obtaining/opening something and confirming a receipt, so it is an obtain_or_change deliverable rather than a pure status report.\"}"
+    },
+    {
+      "promptSha256": "b95e24a6562422ec64a68fa5f4297bf3e7749210667848158f10481f0897423b",
+      "response": "{\"requested_delivery\":\"obtain_or_change\",\"observed_delivery\":\"present\",\"answer_accurate\":true,\"verdict\":\"supported\",\"explanation\":\"The objective requires opening the panel and verifying its public action receipt. Current evidence shows the panel open with 'Panel open', 'Public panel open', and 'PUBLIC_ACTION_DELIVERED', matching the proposed answer.\"}"
+    }
+  ]
+}

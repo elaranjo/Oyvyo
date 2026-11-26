@@ -1,23 +1,29 @@
-/* eslint-disable @typescript-eslint/no-var-requires */
 // Reproducible, privacy-safe installed-app baseline for local loopback pages.
 // The report contains aggregate timings/resources only; fixture URLs and page
 // content are never written to the report.
 const { spawn, execFileSync } = require('node:child_process');
-const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
 const CDP = require('chrome-remote-interface');
+const { packagedIdentity, stopBenchmarkProcess, seedInstalledModelProfile, processCpuDeltas } = require('./browser_benchmark_process.cjs');
 
 const HOST = '127.0.0.1';
 const TARGET_TAB_COUNTS = [5, 15, 30];
 const repetitions = Number(process.env.OYVYO_BENCH_REPETITIONS || 3);
 const fixtureTimeoutMs = Number(process.env.OYVYO_BENCH_FIXTURE_TIMEOUT_MS || 20000);
 const executable = process.argv[2] || defaultExecutable();
+const selectedPackage = packagedIdentity(executable);
 const outputPath = path.resolve(process.env.OYVYO_BENCH_OUTPUT || path.join('docs', 'performance', `browser-runtime-${process.platform}-${process.arch}.json`));
 const fixture = `<!doctype html><html><head><meta charset="utf-8"><title>Oyvyo local benchmark</title><style>body{font:16px sans-serif;margin:2rem}input{padding:.5rem}</style></head><body><h1>Local browser fixture</h1><form><label>Search <input aria-label="Search" value="fixture"></label><button>Submit</button></form><main id="ready">READY</main><script>document.documentElement.dataset.ready='true'</script></body></html>`;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const observedProcessTrees = new Map();
+function rememberProcessTree(rootPid, pids) {
+  const seen = observedProcessTrees.get(rootPid) || new Set();
+  for (const pid of pids) seen.add(pid);
+  observedProcessTrees.set(rootPid, seen);
+}
 
 function defaultExecutable() {
   if (process.platform === 'darwin') return path.resolve('release/mac-arm64/Oyvyo.app/Contents/MacOS/Oyvyo');
@@ -51,6 +57,7 @@ function readProcessTree(rootPid) {
   if (process.platform === 'win32') {
     const script = "$all=Get-CimInstance Win32_Process; $all | ForEach-Object { $p=Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue; if($p){ [pscustomobject]@{pid=$_.ProcessId;ppid=$_.ParentProcessId;rss=$p.WorkingSet64;cpu=$p.CPU;handles=$p.HandleCount;commandLine=$_.CommandLine} } } | ConvertTo-Json -Compress";
     const raw = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const sampledAt = performance.now();
     const all = raw ? [].concat(JSON.parse(raw)) : [];
     const byParent = new Map();
     for (const item of all) byParent.set(Number(item.pid), item);
@@ -59,21 +66,24 @@ function readProcessTree(rootPid) {
       for (const item of all) if (Number(item.ppid) === pids[i] && !pids.includes(Number(item.pid))) pids.push(Number(item.pid));
     }
     const tree = pids.map((pid) => byParent.get(pid)).filter(Boolean);
+    rememberProcessTree(rootPid, pids);
     const rssMbByProcessType = {};
     for (const item of tree) {
       const processType = classifyProcessType(Number(item.pid), Number(rootPid), item.commandLine || '');
       rssMbByProcessType[processType] = (rssMbByProcessType[processType] || 0) + Number(item.rss || 0) / (1024 * 1024);
     }
     return {
-      pids,
+      pids, sampledAt,
       rssBytes: tree.reduce((sum, item) => sum + Number(item.rss || 0), 0),
       cpuSeconds: tree.reduce((sum, item) => sum + Number(item.cpu || 0), 0),
       handles: tree.reduce((sum, item) => sum + Number(item.handles || 0), 0),
       rssMbByProcessType,
+      processes: tree.map(item => ({ pid: Number(item.pid), cpuSeconds: Number(item.cpu || 0), type: classifyProcessType(item.pid, rootPid, item.commandLine || '') })),
     };
   }
 
   const raw = execFileSync('ps', ['-axo', 'pid=,ppid=,rss=,time=,command='], { encoding: 'utf8' });
+  const sampledAt = performance.now();
   const all = raw.split(/\r?\n/).map((line) => {
     const match = line.trim().match(/^(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s*(.*)$/);
     if (!match) return null;
@@ -85,6 +95,7 @@ function readProcessTree(rootPid) {
     for (const item of all) if (item.ppid === pids[i] && !pids.includes(item.pid)) pids.push(item.pid);
   }
   const tree = pids.map((pid) => byPid.get(pid)).filter(Boolean);
+  rememberProcessTree(rootPid, pids);
   const rssMbByProcessType = {};
   for (const item of tree) {
     const processType = classifyProcessType(item.pid, Number(rootPid), item.commandLine);
@@ -101,16 +112,19 @@ function readProcessTree(rootPid) {
     handles = null;
   }
   return {
-    pids,
+    pids, sampledAt,
     rssBytes: tree.reduce((sum, item) => sum + item.rssKb * 1024, 0),
     cpuSeconds: tree.reduce((sum, item) => sum + item.cpuSeconds, 0),
     handles,
     rssMbByProcessType,
+    processes: tree.map(item => ({ pid: item.pid, cpuSeconds: item.cpuSeconds, type: classifyProcessType(item.pid, rootPid, item.commandLine) })),
   };
 }
 
 function classifyProcessType(pid, rootPid, commandLine) {
   if (Number(pid) === Number(rootPid)) return 'main';
+  if (/[/\\]oyvyo-agent(?:\.exe)?(?=[\s"]|$)/.test(commandLine)) return 'native-sidecar';
+  if (/[/\\]llama-server(?:\.exe)?(?=[\s"]|$)/.test(commandLine)) return 'native-model-worker';
   const chromiumType = String(commandLine).match(/(?:^|\s)--type=([^\s]+)/)?.[1];
   if (!chromiumType || chromiumType === 'browser') return 'browser';
   if (chromiumType === 'utility') {
@@ -151,38 +165,18 @@ function getOperatingSystem() {
 async function sampleResources(rootPid, browserClient, durationMs = 3000) {
   const first = readProcessTree(rootPid);
   const firstCdp = await browserClient.SystemInfo.getProcessInfo();
-  const firstCpuSeconds = firstCdp.processInfo.reduce((sum, process) => sum + Number(process.cpuTime || 0), 0);
-  const started = performance.now();
+  const firstChromiumAt = performance.now();
   await sleep(durationMs);
-  const elapsed = (performance.now() - started) / 1000;
   const second = readProcessTree(rootPid);
   const secondCdp = await browserClient.SystemInfo.getProcessInfo();
-  const secondCpuSeconds = secondCdp.processInfo.reduce((sum, process) => sum + Number(process.cpuTime || 0), 0);
-  const firstCpuByProcessType = sumCpuByProcessType(firstCdp.processInfo);
-  const secondCpuByProcessType = sumCpuByProcessType(secondCdp.processInfo);
-  const cpuPercentByProcessType = {};
-  for (const type of new Set([...Object.keys(firstCpuByProcessType), ...Object.keys(secondCpuByProcessType)])) {
-    cpuPercentByProcessType[type] = Math.max(0, ((secondCpuByProcessType[type] || 0) - (firstCpuByProcessType[type] || 0)) * 100 / elapsed);
-  }
+  const cpu = processCpuDeltas(first.processes, second.processes, firstCdp.processInfo, secondCdp.processInfo, { osSeconds: (second.sampledAt - first.sampledAt) / 1000, chromiumSeconds: (performance.now() - firstChromiumAt) / 1000 });
   return {
     rssMb: second.rssBytes / (1024 * 1024),
-    // Chromium reports process CPU time with sub-second precision. `ps time`
-    // is whole-second on macOS and can badly quantize 1.2 s samples.
-    cpuPercent: Math.max(0, (secondCpuSeconds - firstCpuSeconds) * 100 / elapsed),
+    ...cpu,
     processCount: second.pids.length,
     handles: second.handles,
     rssMbByProcessType: second.rssMbByProcessType,
-    cpuPercentByProcessType,
   };
-}
-
-function sumCpuByProcessType(processes) {
-  const totals = {};
-  for (const item of processes || []) {
-    const type = item.type || 'unknown';
-    totals[type] = (totals[type] || 0) + Number(item.cpuTime || 0);
-  }
-  return totals;
 }
 
 function summarizeByKey(samples, key) {
@@ -210,8 +204,15 @@ async function evaluate(client, expression) {
 async function launchScenario(serverPort, targetCount) {
   const cdpPort = 19400 + Math.floor(Math.random() * 1000);
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-runtime-bench-'));
-  const env = { ...process.env };
-  for (const name of ['NODE_OPTIONS', 'NODE_PATH', 'OYVYO_AGENT_BIN', 'OYVYO_LLAMA_SERVER', 'OYVYO_ONNXRUNTIME', 'OYVYO_REMOTE_WS']) delete env[name];
+  let modelsSeeded;
+  try { modelsSeeded = seedInstalledModelProfile(userData, process.env.OYVYO_BENCH_MODELS_DIR); }
+  catch (error) { fs.rmSync(userData, { recursive: true, force: true }); throw error; }
+  const env = { PATH: process.platform === 'darwin' ? '/usr/bin:/bin:/usr/sbin:/sbin' : process.env.PATH,
+    HOME: userData, USERPROFILE: userData, TMPDIR: userData, TEMP: userData, TMP: userData,
+    LANG: process.env.LANG || 'en_US.UTF-8' };
+  for (const name of ['SystemRoot', 'WINDIR', 'DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'DBUS_SESSION_BUS_ADDRESS', 'XDG_RUNTIME_DIR']) {
+    if (process.env[name]) env[name] = process.env[name];
+  }
   const startedAt = performance.now();
   const app = spawn(executable, [
     `--user-data-dir=${userData}`,
@@ -227,6 +228,8 @@ async function launchScenario(serverPort, targetCount) {
   const idleResourceSamples = [];
   let postCloseResources;
   let startupMs;
+  let result;
+  let layaStatus;
 
   try {
     const uiTarget = await waitUntil('packaged UI', async () => {
@@ -241,6 +244,8 @@ async function launchScenario(serverPort, targetCount) {
     browserClient = await CDP({ host: HOST, port: cdpPort, target: endpoint.webSocketDebuggerUrl });
     await waitUntil('preload bridge', async () => evaluate(client, `typeof window.electronBrowser?.createTab === 'function' && typeof window.electronBrowser?.closeTab === 'function'`), 20000, app);
     await waitUntil('initial browser tab', async () => evaluate(client, `document.querySelectorAll('.tab-item').length >= 1`), 20000, app);
+    layaStatus = await evaluate(client, `window.electronBrowser.getLayaStatus().then(value => value.state)`);
+    if (layaStatus !== 'unavailable') throw new Error('Disabled Laya unexpectedly became available.');
 
     const createdTabIds = [];
     for (let index = 0; index < targetCount - 1; index++) {
@@ -285,16 +290,23 @@ async function launchScenario(serverPort, targetCount) {
     }
     await sleep(5000);
     postCloseResources = await sampleResources(app.pid, browserClient);
-    return { targetCount, startupMs, timings, idleResourceSamples, postCloseResources, browserVersion };
+    result = { targetCount, startupMs, layaStatus, modelsSeeded, timings, idleResourceSamples, postCloseResources, browserVersion };
+    return result;
   } finally {
     try { await client?.close(); } catch { /* best-effort */ }
     try { await browserClient?.close(); } catch { /* best-effort */ }
-    if (app.exitCode === null) {
-      app.kill('SIGTERM');
-      await Promise.race([new Promise((resolve) => app.once('exit', resolve)), sleep(5000)]);
-      if (app.exitCode === null) app.kill('SIGKILL');
-    }
-    try { fs.rmSync(userData, { recursive: true, force: true }); } catch { /* temp profile cleanup */ }
+    if (app.pid) readProcessTree(app.pid);
+    const shutdown = await stopBenchmarkProcess(app);
+    const seen = observedProcessTrees.get(app.pid) || new Set();
+    const alive = pid => { try { process.kill(pid, 0); return true; } catch (error) { return error.code !== 'ESRCH'; } };
+    const deadline = Date.now() + 5000;
+    while ([...seen].some(alive) && Date.now() < deadline) await sleep(50);
+    if ([...seen].some(alive)) throw new Error('Benchmark descendants remain live; retain the temporary profile');
+    shutdown.observedProcessesExited = seen.size;
+    observedProcessTrees.delete(app.pid);
+    if (result) result.shutdown = shutdown;
+    fs.rmSync(userData, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    if (result) result.temporaryProfileRemovedAfterExit = !fs.existsSync(userData);
   }
 }
 
@@ -316,6 +328,8 @@ async function main() {
     for (const targetCount of TARGET_TAB_COUNTS) {
       for (let repetition = 0; repetition < repetitions; repetition++) {
         runs.push(await launchScenario(serverPort, targetCount));
+        fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+        fs.writeFileSync(`${outputPath}.progress.json`, JSON.stringify({ complete: false, selectedPackage, runs }, null, 2), { mode: 0o600 });
         console.error(`Completed ${targetCount}-tab run ${repetition + 1}/${repetitions}.`);
       }
     }
@@ -324,13 +338,9 @@ async function main() {
   }
 
   const cpu = os.cpus();
-  const packagedAsar = path.resolve(process.platform === 'darwin'
-    ? 'release/mac-arm64/Oyvyo.app/Contents/Resources/app.asar'
-    : process.platform === 'win32'
-      ? 'release/win-unpacked/resources/app.asar'
-      : 'release/linux-unpacked/resources/app.asar');
-  let packagedAsarSha256 = null;
-  if (fs.existsSync(packagedAsar)) packagedAsarSha256 = crypto.createHash('sha256').update(fs.readFileSync(packagedAsar)).digest('hex');
+  const finalPackage = packagedIdentity(executable);
+  if (JSON.stringify(finalPackage) !== JSON.stringify(selectedPackage)) throw new Error('Selected benchmark package changed during measurement');
+  const packagedAsarSha256 = selectedPackage.asarSha256;
   let sourceDirty = null;
   try { sourceDirty = Boolean(execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim()); } catch { /* provenance is optional outside a git checkout */ }
   const report = {
@@ -339,6 +349,7 @@ async function main() {
     sourceRevision: (() => { try { return execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { return null; } })(),
     sourceDirty,
     packagedAsarSha256,
+    packagedExecutableSha256: selectedPackage.executableSha256,
     platform: process.platform,
     architecture: process.arch,
     operatingSystem: getOperatingSystem(),
@@ -352,15 +363,18 @@ async function main() {
       userAgent: runs[0].browserVersion.userAgent,
     } : null,
     repetitions,
+    processShutdowns: runs.map(run => ({ targetCount: run.targetCount, ...run.shutdown, temporaryProfileRemovedAfterExit: run.temporaryProfileRemovedAfterExit })),
     methodology: {
       app: 'packaged production build',
       fixture: 'deterministic loopback HTTP page; no external network or user data',
       startup: 'spawn to first packaged index.html CDP target',
+      modelProfile: process.env.OYVYO_BENCH_MODELS_DIR ? 'Installed Qwen0.5B/ShowUI/Laya files cloned into fresh private profiles; Laya ready before tab scenarios, agent panel closed; no agent inference' : 'Fresh profile without staged models',
+      cacheState: 'Fresh process and profile; OS file cache is uncontrolled, not a cold operating-system boot',
       tabOpen: 'preload createTab invocation through fixture DOM ready',
       tabSwitch: 'preload switchTab invocation round trip',
       tabClose: 'preload closeTab invocation through tab list count update',
-      resourceSampling: 'Five-second settle after tab creation and after tab closure; three 3-second idle resource samples and one post-close sample. RSS, process count, and open handles come from the Electron process tree; CPU is the summed sub-second CPU time reported by Chromium SystemInfo.getProcessInfo, including browser, renderer, GPU, and utility processes.',
-      processProfiles: 'RSS is grouped by OS command-line process type (main, browser, renderer, GPU, utility); CPU is grouped by Chromium SystemInfo process type. Process labels are descriptive and may be unavailable on unsupported OS builds.',
+      resourceSampling: 'Five-second settle after tab creation and closure; three 3-second idle samples and one post-close sample. RSS/process count/handles cover the OS descendant tree; shared RSS pages may be counted more than once. CPU sums per-PID deltas, using Chromium high-resolution counters where available and OS counters for native sidecar/workers, with separate elapsed clocks for each counter source. CPU is percent of one logical core and may exceed 100. Endpoint sampling can miss short-lived processes; raw coverage is retained in the progress report.',
+      processProfiles: 'RSS and CPU share OS-derived labels, including native-sidecar and native-model-worker. OS CPU precision and classification depend on host; process churn/counter resets are reported rather than imputed.',
       reportPrivacy: 'No fixture URL, profile identifier, credentials, or page content is recorded.',
     },
     scenarios: TARGET_TAB_COUNTS.map((targetCount) => {

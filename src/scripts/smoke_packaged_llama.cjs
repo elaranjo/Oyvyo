@@ -1,11 +1,10 @@
-/* eslint-disable @typescript-eslint/no-var-requires */
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
-const [platform, arch] = process.argv.slice(2);
+const [platform, arch, outputDirectory] = process.argv.slice(2);
 if (!["darwin", "win32", "linux"].includes(platform) || !["arm64", "x64"].includes(arch)) {
-  console.error("Usage: node smoke_packaged_llama.cjs <darwin|win32|linux> <arm64|x64>");
+  console.error("Usage: node smoke_packaged_llama.cjs <darwin|win32|linux> <arm64|x64> [release-directory]");
   process.exit(2);
 }
 if (platform !== process.platform || arch !== process.arch) {
@@ -15,12 +14,12 @@ if (platform !== process.platform || arch !== process.arch) {
 }
 
 const root = path.resolve(__dirname, "../..");
+const releaseDir = outputDirectory === undefined ? path.join(root, "release") : path.resolve(outputDirectory);
 const resourceDir =
   platform === "darwin"
-    ? path.join(root, "release", `mac-${arch}`, "Oyvyo.app", "Contents", "Resources")
+    ? path.join(releaseDir, `mac-${arch}`, "Oyvyo.app", "Contents", "Resources")
     : path.join(
-        root,
-        "release",
+        releaseDir,
         platform === "win32" ? "win-unpacked" : "linux-unpacked",
         "resources"
       );

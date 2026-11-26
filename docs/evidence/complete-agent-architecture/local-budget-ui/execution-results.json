@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "matrixSha256": "b6c2d19700346f5bdc684ce004264d19437439a172bb65f2b3250c946fa212c5",
+  "entries": [
+    {
+      "scenarioId": "agent-loop-runtime:44",
+      "scenario": "Suspensão por orçamento",
+      "groundTruth": "a UI apresenta suspensão e retomada possível, sem marcar a resposta como sucesso nem apagar o contexto",
+      "configuration": "local-real",
+      "scope": "configured budget1;Qwen0.5B/main/UI/SQLite real;guidance retains task/objective/counters;zero physical page effects;no receipt delivery claim",
+      "frozenScenarioSpecSha256": "07ec1e5ac988dfdab3fa706085c57c893dd4b4c9ca18d781e1232772b8c712d3",
+      "corpusSha256": "87ad9971fddf41baecd3b5f73beef31775d0fa5546482bd9f96fa5f16d1dcc87",
+      "runnerSha256": "15422dfe0bf6fc7d048fab3688159ddb04ee9f94605fc24c64c7fd9513a14df1",
+      "rounds": [
+        {
+          "round": 1,
+          "report": "/Users/ernanelaranjo/Projects/Aether-Browser/docs/evidence/complete-agent-architecture/local-budget-ui/round-1/results.json",
+          "sha256": "f0df2c0c521c474a51ee8a282143f9b2a3f15da263f582ad00ab2ffd483cecda",
+          "taskId": "task-1793836531521-z6zdgs",
+          "qwenHostChatCalls": 2,
+          "nativePlanningRequests": 2,
+          "budgetBefore": {
+            "action_used": 0,
+            "action_limit": 1,
+            "planning_used": 1,
+            "planning_limit": 32
+          },
+          "budgetAfter": {
+            "action_used": 1,
+            "action_limit": 1,
+            "planning_used": 1,
+            "planning_limit": 32
+          },
+          "zeroPhysicalPageEffects": true
+        },
+        {
+          "round": 2,
+          "report": "/Users/ernanelaranjo/Projects/Aether-Browser/docs/evidence/complete-agent-architecture/local-budget-ui/round-2/results.json",
+          "sha256": "c4f105d79f21daf084c007e513c90c7dc6a1833a776ee0cb4fa48e1636273d70",
+          "taskId": "task-1793836618168-0jyma8",
+          "qwenHostChatCalls": 2,
+          "nativePlanningRequests": 2,
+          "budgetBefore": {
+            "action_used": 0,
+            "action_limit": 1,
+            "planning_used": 1,
+            "planning_limit": 32
+          },
+          "budgetAfter": {
+            "action_used": 1,
+            "action_limit": 1,
+            "planning_used": 1,
+            "planning_limit": 32
+          },
+          "zeroPhysicalPageEffects": true
+        },
+        {
+          "round": 3,
+          "report": "/Users/ernanelaranjo/Projects/Aether-Browser/docs/evidence/complete-agent-architecture/local-budget-ui/round-3/results.json",
+          "sha256": "e6cc43d7dc5d82e46d787d46a667c82f4a0cf5fc80d4a85a481d332bbd43cc5a",
+          "taskId": "task-1793836670845-u21flh",
+          "qwenHostChatCalls": 2,
+          "nativePlanningRequests": 2,
+          "budgetBefore": {
+            "action_used": 0,
+            "action_limit": 1,
+            "planning_used": 1,
+            "planning_limit": 32
+          },
+          "budgetAfter": {
+            "action_used": 1,
+            "action_limit": 1,
+            "planning_used": 1,
+            "planning_limit": 32
+          },
+          "zeroPhysicalPageEffects": true
+        }
+      ],
+      "verdict": "passed-for-this-frozen-configuration",
+      "remainingConfigurations": [
+        "full contract/browser regression matrix remains governed separately"
+      ],
+      "acceptance": "not-attested",
+      "runnerCurrentSha256": "d2ca0b4c79da324c265345078d8a11ca7880d70dcce27c2b7e8d4239769cd362",
+      "runnerEquivalenceReview": "docs/evidence/complete-agent-architecture/local-budget-ui/runner-equivalence.json"
+    },
+    {
+      "scenarioId": "agent-loop-runtime:45",
+      "scenario": "Orientação sem mudança de objetivo",
+      "groundTruth": "a tarefa mantém o objetivo e os contadores acumulados e reconcilia a orientação sem exigir devolução manual de controle",
+      "configuration": "local-real",
+      "scope": "configured budget1;Qwen0.5B/main/UI/SQLite real;guidance retains task/objective/counters;zero physical page effects;no receipt delivery claim",
+      "frozenScenarioSpecSha256": "07ec1e5ac988dfdab3fa706085c57c893dd4b4c9ca18d781e1232772b8c712d3",
+      "corpusSha256": "87ad9971fddf41baecd3b5f73beef31775d0fa5546482bd9f96fa5f16d1dcc87",
+      "runnerSha256": "15422dfe0bf6fc7d048fab3688159ddb04ee9f94605fc24c64c7fd9513a14df1",
+      "rounds": [
+        {
+          "round": 1,
+          "report": "/Users/ernanelaranjo/Projects/Aether-Browser/docs/evidence/complete-agent-architecture/local-budget-ui/round-1/results.json",
+          "sha256": "f0df2c0c521c474a51ee8a282143f9b2a3f15da263f582ad00ab2ffd483cecda",
+          "taskId": "task-1793836531521-z6zdgs",
+          "qwenHostChatCalls": 2,
+          "nativePlanningRequests": 2,
+          "budgetBefore": {
+            "action_used": 0,
+            "action_limit": 1,
+            "planning_used": 1,
+            "planning_limit": 32
+          },
+          "budgetAfter": {
+            "action_used": 1,
+            "action_limit": 1,
+            "planning_used": 1,
+            "planning_limit": 32
+          },
+          "zeroPhysicalPageEffects": true
+        },
+        {
+          "round": 2,
+          "report": "/Users/ernanelaranjo/Projects/Aether-Browser/docs/evidence/complete-agent-architecture/local-budget-ui/round-2/results.json",
+          "sha256": "c4f105d79f21daf084c007e513c90c7dc6a1833a776ee0cb4fa48e1636273d70",
+          "taskId": "task-1793836618168-0jyma8",
+          "qwenHostChatCalls": 2,
+          "nativePlanningRequests": 2,
+          "budgetBefore": {
+            "action_used": 0,
+            "action_limit": 1,
+            "planning_used": 1,
+            "planning_limit": 32
+          },
+          "budgetAfter": {
+            "action_used": 1,
+            "action_limit": 1,
+            "planning_used": 1,
+            "planning_limit": 32
+          },
+          "zeroPhysicalPageEffects": true
+        },
+        {
+          "round": 3,
+          "report": "/Users/ernanelaranjo/Projects/Aether-Browser/docs/evidence/complete-agent-architecture/local-budget-ui/round-3/results.json",
+          "sha256": "e6cc43d7dc5d82e46d787d46a667c82f4a0cf5fc80d4a85a481d332bbd43cc5a",
+          "taskId": "task-1793836670845-u21flh",
+          "qwenHostChatCalls": 2,
+          "nativePlanningRequests": 2,
+          "budgetBefore": {
+            "action_used": 0,
+            "action_limit": 1,
+            "planning_used": 1,
+            "planning_limit": 32
+          },
+          "budgetAfter": {
+            "action_used": 1,
+            "action_limit": 1,
+            "planning_used": 1,
+            "planning_limit": 32
+          },
+          "zeroPhysicalPageEffects": true
+        }
+      ],
+      "verdict": "passed-for-this-frozen-configuration",
+      "remainingConfigurations": [
+        "full contract/browser regression matrix remains governed separately"
+      ],
+      "acceptance": "not-attested",
+      "runnerCurrentSha256": "d2ca0b4c79da324c265345078d8a11ca7880d70dcce27c2b7e8d4239769cd362",
+      "runnerEquivalenceReview": "docs/evidence/complete-agent-architecture/local-budget-ui/runner-equivalence.json"
+    }
+  ],
+  "frozenMatrixUnchanged": true,
+  "acceptance": "not-attested"
+}

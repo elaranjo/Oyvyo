@@ -1,0 +1,1237 @@
+{
+  "schemaVersion": 1,
+  "scriptSha256": "f8ca60d3867dcc0a5a7b48e454ff17c202ecec1e0698e1c38790fdac116c5d43",
+  "binarySha256": "366adeb1ecfe20899b85e87c7bf9f23f57a7bb14958316226b9aca995163f26b",
+  "sourceSha256": {
+    "src/core/browser_task_runtime.ts": "b8b28ec052a2b888c85a180f7e204c1f8a48c3a06055b492867e9bc29ad2b74a",
+    "src/core/rust_sidecar_client.ts": "b73248837a483cc3ff1d22e4cc64ff936c507d96a141644a6868aaca32e069c2",
+    "src/core/automatic_operational_capture.ts": "b0cbaab1cabc75c5eca661171c80c4660a4c6cc67aefe59bf0678ba8de0a479b",
+    "src/core/operational_recovery.ts": "12fe707cdab67a1d6ac2abf6f1c6a3ee0666340c49b9e8510f606e8d88db7219",
+    "src/core/operational_recovery_assessment.ts": "18b0244b02a5b97dcca9c37cb1a3f33138b849c6399371fea3b5562088e41f27",
+    "src/security/agent_private_input.ts": "6752f972e4c1f556d1377bd102e365f02eb37ab4763d49eb0cf0c19fac6d09e1",
+    "src/core/browser_manager.ts": "7f7eed62a475dec2320f57f0f77c1b1eb4516bd36b8e3bef8b14cc6085217b30",
+    "src/ai/visual_perception.ts": "a91fd1ab48cd6f7399f2913fb98bc07424a3e985671fc91542de0fce62573815",
+    "src/ai/human_interaction.ts": "26d01bdba68bef5d4f9c0feba6e3027122ef7732f9c0e3bd97dfc5b10585aeed",
+    "src/agents/action_agent.ts": "528648304c926d4369734b5f4284e9d8767ac3ac2a9262bbbf4c7ce2ef08dadc",
+    "src/agents/command_executor.ts": "948c84b1b95b9b7a0bbdbdfc2d1297689e0495628ad6f2b35e8e89cd54bcedad",
+    "src/profiles/window_context_registry.ts": "326f5b6c51677135c91f9f2882ec1967025dd4546c30ac06787eaeb5b0aa8bd4"
+  },
+  "compiledSha256": {
+    "dist/core/browser_task_runtime.js": "d92ca1efd6b2bb75bea786c7810fbace7fcaf28a6f5fa3b2cf56347d6156e3cd",
+    "dist/core/rust_sidecar_client.js": "3cb6af02d68be8415bd112e035c3d7fa49dc032c33fa81abd77cafbea77757f7",
+    "dist/core/automatic_operational_capture.js": "67dae53196c626f9ba8189f33b6607bce9a37cc3c5997811bd39603e89351528",
+    "dist/core/operational_recovery.js": "81fcf004b7a129ede16f1aa11b45088b8b8faf238098b4f3be08eaa37b850a38",
+    "dist/core/operational_recovery_assessment.js": "835756210cc0a24e166a8edaf11145a4826adeda83701d67cac797bec26ccd01",
+    "dist/security/agent_private_input.js": "635247340a67c18d793be5c389d4b79141f8045a3a818ea97355283531dc4f3c",
+    "dist/core/browser_manager.js": "c47f8a22a60625070b6da401fc1677ba556143e21eb9bb032633688c34a654db",
+    "dist/ai/visual_perception.js": "4983eb7f70badce8c9a58b6a83ac1bd71565ca242232f14e0c6b7be663e7f796",
+    "dist/ai/human_interaction.js": "7bfa79b85e3514c07233db08d23d7394f315a34c353bac5c2ad54f6b81c1a0a8",
+    "dist/agents/action_agent.js": "996c99714df649678cac1287cc31fd68f84704bc7db7c0f72caef9680d4c1abc",
+    "dist/agents/command_executor.js": "79f9f22af1e1f79f800548b3cfd2bfed4bd80bcad19477f98bdbfe8661718351",
+    "dist/profiles/window_context_registry.js": "9709ea1d78f817ed0a3afedf5da88b23189a1c2b4a67bd81e49be0110c863370"
+  },
+  "actualRuntimeElectronCdpActionAgentRustSqliteSigkill": true,
+  "browserSurvivesSidecarCrash": true,
+  "wholeAppCrash": false,
+  "actualMainChatUi": false,
+  "fixturePlannerAssessorsConsentAndRecoverySelection": true,
+  "actualModelInference": false,
+  "acceptance": "not-attested",
+  "cases": [
+    {
+      "point": "proposal",
+      "passed": true,
+      "killSignal": "SIGKILL",
+      "killed": true,
+      "browserActions": 0,
+      "recoveryActions": 0,
+      "recoveryAssessments": 1,
+      "recoveryImpactAssessments": 1,
+      "recoveryPlannerCalls": 1,
+      "atCrash": {
+        "payload": {
+          "schema_version": 1,
+          "objective_input_coverage": true,
+          "input_requirements": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "state": {
+            "schema_version": 1,
+            "profile_id": "crash-proposal",
+            "task_id": "task-1793570612785-ewz14c",
+            "objective_revision": 1,
+            "disposition": "active",
+            "objective": {
+              "text": "Open panel and verify its public action receipt",
+              "needs_user_input": false
+            },
+            "strategy": {
+              "text": "Open panel and verify its public action receipt\nLATEST RECOVERY FEEDBACK: A entrega solicitada ainda está pendente: Independent fixture evaluates actual current receipt Reavalie qual passo seguro falta, execute-o e verifique o efeito; não repita uma ação no mesmo estado sem uma hipótese nova.",
+              "needs_user_input": false
+            },
+            "budget": {
+              "action_used": 1,
+              "action_limit": 1000,
+              "planning_used": 2,
+              "planning_limit": 8000
+            },
+            "action_sequence": 1,
+            "stage": "authorized",
+            "pending_action_id": "action-1-1",
+            "pending_expectation": {
+              "text": "The requested public action receipt becomes visible",
+              "needs_user_input": false
+            },
+            "counters": {
+              "inference": {
+                "local_attempts": 1,
+                "local_failures": 1,
+                "external_attempts": 1,
+                "external_failures": 0,
+                "invalid_outputs": 0
+              },
+              "recovery_round": 0,
+              "round_local_failures": 1,
+              "round_external_attempts": 1,
+              "round_external_failures": 0,
+              "total_provider_failures": 0,
+              "round_provider_failures": 0,
+              "total_proposal_rejections": 0,
+              "round_proposal_rejections": 0,
+              "signal_sequence": 1,
+              "external_status": "proposal_received"
+            },
+            "attempts": [],
+            "last_delivery": "pending"
+          },
+          "history": {
+            "storage_scope": {
+              "kind": "normal",
+              "profile_id": "crash-proposal"
+            },
+            "tab_id": "tab-crash-proposal",
+            "window_id": "window-1",
+            "observation_generation": 1,
+            "observation_fingerprint": "dbd6201b9e9c847bf9ea8e7145dcbe4ff56795cc6e23ec8fc83cf0fa5d7dc8d4",
+            "verification_limits": {
+              "max_capture_bytes": 3145728,
+              "max_payload_bytes": 5242880,
+              "max_capture_width": 1920,
+              "max_capture_height": 1200,
+              "inference_timeout_ms": 30000,
+              "stabilization_window_ms": 800
+            },
+            "failures": 0,
+            "repeated_without_progress": 2,
+            "last_effect_changed": false,
+            "last_effect_oscillated": false,
+            "last_inference_failure": null,
+            "requires_independent_recovery": false,
+            "user_assisted": false,
+            "recent_observations": [
+              "dbd6201b9e9c847bf9ea8e7145dcbe4ff56795cc6e23ec8fc83cf0fa5d7dc8d4"
+            ],
+            "attempts": [
+              {
+                "evidence": {
+                  "operation_sha256": "878453d07c17bee80cbbc9966c14cb8f18ece09e23840e17dda9b19a93b72079",
+                  "material_state_sha256": "a23295f4cf4f8b66baf39c01bf8a7dab0766a90edc0afe00318a0dd75e2ced25",
+                  "prior_action_id": null,
+                  "material_changed": null,
+                  "visual_changed": null,
+                  "basis": null
+                },
+                "action_id": "action-1-1",
+                "objective_revision": 1,
+                "profile_id": "crash-proposal",
+                "tab_id": "tab-crash-proposal",
+                "observation_generation": 1,
+                "observation_fingerprint": "dbd6201b9e9c847bf9ea8e7145dcbe4ff56795cc6e23ec8fc83cf0fa5d7dc8d4",
+                "hypothesis": "The requested public action receipt becomes visible",
+                "action_type": "click",
+                "target_id": null,
+                "expected_effect": "The requested public action receipt becomes visible",
+                "strategy": "external_recovery",
+                "prior_failure_code": "previous_attempt_unresolved",
+                "proposed_at_ms": 1793570612823,
+                "operational_status": null,
+                "result_at_ms": null,
+                "result_generation": null,
+                "result_observation_fingerprint": null,
+                "effect": null,
+                "impact": null,
+                "completion_status": null,
+                "assessed_at_ms": null,
+                "close_reason": null
+              }
+            ],
+            "repetition": [
+              {
+                "action_id": "action-1-1",
+                "revision": 1,
+                "state": "a23295f4cf4f8b66baf39c01bf8a7dab0766a90edc0afe00318a0dd75e2ced25",
+                "action": "878453d07c17bee80cbbc9966c14cb8f18ece09e23840e17dda9b19a93b72079",
+                "stable_action": "ae9ae31060c6a79a12537199857c377220f445780c8326847ffbcb3c1bcc725c",
+                "expectation": "d712a2e045bffde7aeabe95db4f4200e085086bb5b159f4afa0051fd724d044c",
+                "requirement": "ca15603a4589ba9b901aee19dea573e9fdc2c6d6c1e58c8951cdafa46a7d6f19",
+                "visual_pixels_sha256": null
+              }
+            ],
+            "signals": [
+              {
+                "sequence": 1,
+                "objective_revision": 1,
+                "generation": 1,
+                "observation_fingerprint": "dbd6201b9e9c847bf9ea8e7145dcbe4ff56795cc6e23ec8fc83cf0fa5d7dc8d4",
+                "kind": "ModelError",
+                "route": "local",
+                "operation_sha256": null,
+                "expectation_sha256": null
+              }
+            ],
+            "goal": {
+              "objective_revision": 1,
+              "generation": 1,
+              "observation_fingerprint": "dbd6201b9e9c847bf9ea8e7145dcbe4ff56795cc6e23ec8fc83cf0fa5d7dc8d4",
+              "status": "pending",
+              "next_requirement": {
+                "kind": "action",
+                "missing_delivery": "Public receipt absent",
+                "next_step": "Inspect public panel"
+              }
+            },
+            "pending_expectation": {
+              "task_id": "task-1793570612785-ewz14c",
+              "objective_revision": 1,
+              "action_id": "action-1-1",
+              "observation_generation": 1,
+              "observation_fingerprint": "dbd6201b9e9c847bf9ea8e7145dcbe4ff56795cc6e23ec8fc83cf0fa5d7dc8d4",
+              "expected_effect": "The requested public action receipt becomes visible",
+              "required_evidence": [
+                "page_observation"
+              ]
+            },
+            "experience_outcomes": []
+          }
+        },
+        "checksum": "1009747cf7270b308a686922c7f9bfa8befe4c5bfa830c316d887f54fafe884a",
+        "revision": 8
+      },
+      "killedPid": 64547,
+      "durableStage": "authorized",
+      "budget": {
+        "action_used": 1,
+        "action_limit": 1000,
+        "planning_used": 2,
+        "planning_limit": 8000
+      },
+      "recoveredAckHasNoExecutableLastAction": true,
+      "newObservationGeneration": 2,
+      "originalTaskIdPreserved": true,
+      "noReplay": true,
+      "goalAssessedFromCurrentPhysicalPage": true,
+      "completedOwnerHandoffOnly": false
+    },
+    {
+      "point": "dispatch",
+      "passed": true,
+      "killSignal": "SIGKILL",
+      "killed": true,
+      "browserActions": 0,
+      "recoveryActions": 0,
+      "recoveryAssessments": 1,
+      "recoveryImpactAssessments": 1,
+      "recoveryPlannerCalls": 1,
+      "atCrash": {
+        "payload": {
+          "schema_version": 1,
+          "objective_input_coverage": true,
+          "input_requirements": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "state": {
+            "schema_version": 1,
+            "profile_id": "crash-dispatch",
+            "task_id": "task-1793570613055-knth26",
+            "objective_revision": 1,
+            "disposition": "active",
+            "objective": {
+              "text": "Open panel and verify its public action receipt",
+              "needs_user_input": false
+            },
+            "strategy": {
+              "text": "Open panel and verify its public action receipt\nLATEST RECOVERY FEEDBACK: A entrega solicitada ainda está pendente: Independent fixture evaluates actual current receipt Reavalie qual passo seguro falta, execute-o e verifique o efeito; não repita uma ação no mesmo estado sem uma hipótese nova.",
+              "needs_user_input": false
+            },
+            "budget": {
+              "action_used": 1,
+              "action_limit": 1000,
+              "planning_used": 2,
+              "planning_limit": 8000
+            },
+            "action_sequence": 1,
+            "stage": "dispatch_reserved",
+            "pending_action_id": "action-1-1",
+            "pending_expectation": {
+              "text": "The requested public action receipt becomes visible",
+              "needs_user_input": false
+            },
+            "counters": {
+              "inference": {
+                "local_attempts": 1,
+                "local_failures": 1,
+                "external_attempts": 1,
+                "external_failures": 0,
+                "invalid_outputs": 0
+              },
+              "recovery_round": 0,
+              "round_local_failures": 1,
+              "round_external_attempts": 1,
+              "round_external_failures": 0,
+              "total_provider_failures": 0,
+              "round_provider_failures": 0,
+              "total_proposal_rejections": 0,
+              "round_proposal_rejections": 0,
+              "signal_sequence": 1,
+              "external_status": "proposal_received"
+            },
+            "attempts": [],
+            "last_delivery": "pending"
+          },
+          "history": {
+            "storage_scope": {
+              "kind": "normal",
+              "profile_id": "crash-dispatch"
+            },
+            "tab_id": "tab-crash-dispatch",
+            "window_id": "window-2",
+            "observation_generation": 1,
+            "observation_fingerprint": "522a917f3e5d1feddfc2f423115abc9c65a53e492ccb7bd61729ef762082cc4a",
+            "verification_limits": {
+              "max_capture_bytes": 3145728,
+              "max_payload_bytes": 5242880,
+              "max_capture_width": 1920,
+              "max_capture_height": 1200,
+              "inference_timeout_ms": 30000,
+              "stabilization_window_ms": 800
+            },
+            "failures": 0,
+            "repeated_without_progress": 2,
+            "last_effect_changed": false,
+            "last_effect_oscillated": false,
+            "last_inference_failure": null,
+            "requires_independent_recovery": false,
+            "user_assisted": false,
+            "recent_observations": [
+              "522a917f3e5d1feddfc2f423115abc9c65a53e492ccb7bd61729ef762082cc4a"
+            ],
+            "attempts": [
+              {
+                "evidence": {
+                  "operation_sha256": "878453d07c17bee80cbbc9966c14cb8f18ece09e23840e17dda9b19a93b72079",
+                  "material_state_sha256": "afe6566b001b88689ba1871b13243a720f2433e49b72f541cf9ba025c0770616",
+                  "prior_action_id": null,
+                  "material_changed": null,
+                  "visual_changed": null,
+                  "basis": null
+                },
+                "action_id": "action-1-1",
+                "objective_revision": 1,
+                "profile_id": "crash-dispatch",
+                "tab_id": "tab-crash-dispatch",
+                "observation_generation": 1,
+                "observation_fingerprint": "522a917f3e5d1feddfc2f423115abc9c65a53e492ccb7bd61729ef762082cc4a",
+                "hypothesis": "The requested public action receipt becomes visible",
+                "action_type": "click",
+                "target_id": null,
+                "expected_effect": "The requested public action receipt becomes visible",
+                "strategy": "external_recovery",
+                "prior_failure_code": "previous_attempt_unresolved",
+                "proposed_at_ms": 1793570613070,
+                "operational_status": null,
+                "result_at_ms": null,
+                "result_generation": null,
+                "result_observation_fingerprint": null,
+                "effect": null,
+                "impact": null,
+                "completion_status": null,
+                "assessed_at_ms": null,
+                "close_reason": null
+              }
+            ],
+            "repetition": [
+              {
+                "action_id": "action-1-1",
+                "revision": 1,
+                "state": "afe6566b001b88689ba1871b13243a720f2433e49b72f541cf9ba025c0770616",
+                "action": "878453d07c17bee80cbbc9966c14cb8f18ece09e23840e17dda9b19a93b72079",
+                "stable_action": "0faab41335ab9d969c031e4a233b11aed65b3a1e7c3bdca8a15308821ef7148f",
+                "expectation": "d712a2e045bffde7aeabe95db4f4200e085086bb5b159f4afa0051fd724d044c",
+                "requirement": "ca15603a4589ba9b901aee19dea573e9fdc2c6d6c1e58c8951cdafa46a7d6f19",
+                "visual_pixels_sha256": null
+              }
+            ],
+            "signals": [
+              {
+                "sequence": 1,
+                "objective_revision": 1,
+                "generation": 1,
+                "observation_fingerprint": "522a917f3e5d1feddfc2f423115abc9c65a53e492ccb7bd61729ef762082cc4a",
+                "kind": "ModelError",
+                "route": "local",
+                "operation_sha256": null,
+                "expectation_sha256": null
+              }
+            ],
+            "goal": {
+              "objective_revision": 1,
+              "generation": 1,
+              "observation_fingerprint": "522a917f3e5d1feddfc2f423115abc9c65a53e492ccb7bd61729ef762082cc4a",
+              "status": "pending",
+              "next_requirement": {
+                "kind": "action",
+                "missing_delivery": "Public receipt absent",
+                "next_step": "Inspect public panel"
+              }
+            },
+            "pending_expectation": {
+              "task_id": "task-1793570613055-knth26",
+              "objective_revision": 1,
+              "action_id": "action-1-1",
+              "observation_generation": 1,
+              "observation_fingerprint": "522a917f3e5d1feddfc2f423115abc9c65a53e492ccb7bd61729ef762082cc4a",
+              "expected_effect": "The requested public action receipt becomes visible",
+              "required_evidence": [
+                "page_observation"
+              ]
+            },
+            "experience_outcomes": []
+          }
+        },
+        "checksum": "fbf2754101ea7485b5b867d7bc3e0e3584df94c11cdb1e72fc829575f44277d7",
+        "revision": 9
+      },
+      "killedPid": 64590,
+      "durableStage": "dispatch_reserved",
+      "budget": {
+        "action_used": 1,
+        "action_limit": 1000,
+        "planning_used": 2,
+        "planning_limit": 8000
+      },
+      "recoveredAckHasNoExecutableLastAction": true,
+      "newObservationGeneration": 2,
+      "originalTaskIdPreserved": true,
+      "noReplay": true,
+      "goalAssessedFromCurrentPhysicalPage": true,
+      "completedOwnerHandoffOnly": false
+    },
+    {
+      "point": "physical-before-report",
+      "passed": true,
+      "killSignal": "SIGKILL",
+      "killed": true,
+      "browserActions": 1,
+      "recoveryActions": 0,
+      "recoveryAssessments": 1,
+      "recoveryImpactAssessments": 1,
+      "recoveryPlannerCalls": 0,
+      "atCrash": {
+        "payload": {
+          "schema_version": 1,
+          "objective_input_coverage": true,
+          "input_requirements": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "state": {
+            "schema_version": 1,
+            "profile_id": "crash-physical-before-report",
+            "task_id": "task-1793570613264-ys7b0e",
+            "objective_revision": 1,
+            "disposition": "active",
+            "objective": {
+              "text": "Open panel and verify its public action receipt",
+              "needs_user_input": false
+            },
+            "strategy": {
+              "text": "Open panel and verify its public action receipt\nLATEST RECOVERY FEEDBACK: A entrega solicitada ainda está pendente: Independent fixture evaluates actual current receipt Reavalie qual passo seguro falta, execute-o e verifique o efeito; não repita uma ação no mesmo estado sem uma hipótese nova.",
+              "needs_user_input": false
+            },
+            "budget": {
+              "action_used": 1,
+              "action_limit": 1000,
+              "planning_used": 2,
+              "planning_limit": 8000
+            },
+            "action_sequence": 1,
+            "stage": "dispatch_reserved",
+            "pending_action_id": "action-1-1",
+            "pending_expectation": {
+              "text": "The requested public action receipt becomes visible",
+              "needs_user_input": false
+            },
+            "counters": {
+              "inference": {
+                "local_attempts": 1,
+                "local_failures": 1,
+                "external_attempts": 1,
+                "external_failures": 0,
+                "invalid_outputs": 0
+              },
+              "recovery_round": 0,
+              "round_local_failures": 1,
+              "round_external_attempts": 1,
+              "round_external_failures": 0,
+              "total_provider_failures": 0,
+              "round_provider_failures": 0,
+              "total_proposal_rejections": 0,
+              "round_proposal_rejections": 0,
+              "signal_sequence": 1,
+              "external_status": "proposal_received"
+            },
+            "attempts": [],
+            "last_delivery": "pending"
+          },
+          "history": {
+            "storage_scope": {
+              "kind": "normal",
+              "profile_id": "crash-physical-before-report"
+            },
+            "tab_id": "tab-crash-physical-before-report",
+            "window_id": "window-3",
+            "observation_generation": 1,
+            "observation_fingerprint": "e2012fc803142bb06e38cc352f8853e4b2a634e340e828a5b769d7d90e3ba58b",
+            "verification_limits": {
+              "max_capture_bytes": 3145728,
+              "max_payload_bytes": 5242880,
+              "max_capture_width": 1920,
+              "max_capture_height": 1200,
+              "inference_timeout_ms": 30000,
+              "stabilization_window_ms": 800
+            },
+            "failures": 0,
+            "repeated_without_progress": 2,
+            "last_effect_changed": false,
+            "last_effect_oscillated": false,
+            "last_inference_failure": null,
+            "requires_independent_recovery": false,
+            "user_assisted": false,
+            "recent_observations": [
+              "e2012fc803142bb06e38cc352f8853e4b2a634e340e828a5b769d7d90e3ba58b"
+            ],
+            "attempts": [
+              {
+                "evidence": {
+                  "operation_sha256": "878453d07c17bee80cbbc9966c14cb8f18ece09e23840e17dda9b19a93b72079",
+                  "material_state_sha256": "8742d01f22812ed82f1e23b5ac6d6335bbe787e017b1e05e99948b7cc00e5aa8",
+                  "prior_action_id": null,
+                  "material_changed": null,
+                  "visual_changed": null,
+                  "basis": null
+                },
+                "action_id": "action-1-1",
+                "objective_revision": 1,
+                "profile_id": "crash-physical-before-report",
+                "tab_id": "tab-crash-physical-before-report",
+                "observation_generation": 1,
+                "observation_fingerprint": "e2012fc803142bb06e38cc352f8853e4b2a634e340e828a5b769d7d90e3ba58b",
+                "hypothesis": "The requested public action receipt becomes visible",
+                "action_type": "click",
+                "target_id": null,
+                "expected_effect": "The requested public action receipt becomes visible",
+                "strategy": "external_recovery",
+                "prior_failure_code": "previous_attempt_unresolved",
+                "proposed_at_ms": 1793570613279,
+                "operational_status": null,
+                "result_at_ms": null,
+                "result_generation": null,
+                "result_observation_fingerprint": null,
+                "effect": null,
+                "impact": null,
+                "completion_status": null,
+                "assessed_at_ms": null,
+                "close_reason": null
+              }
+            ],
+            "repetition": [
+              {
+                "action_id": "action-1-1",
+                "revision": 1,
+                "state": "8742d01f22812ed82f1e23b5ac6d6335bbe787e017b1e05e99948b7cc00e5aa8",
+                "action": "878453d07c17bee80cbbc9966c14cb8f18ece09e23840e17dda9b19a93b72079",
+                "stable_action": "5b6850006b8c9883f4deab810668657b13364a380e1e0854bdd19efa87da8b6b",
+                "expectation": "d712a2e045bffde7aeabe95db4f4200e085086bb5b159f4afa0051fd724d044c",
+                "requirement": "ca15603a4589ba9b901aee19dea573e9fdc2c6d6c1e58c8951cdafa46a7d6f19",
+                "visual_pixels_sha256": null
+              }
+            ],
+            "signals": [
+              {
+                "sequence": 1,
+                "objective_revision": 1,
+                "generation": 1,
+                "observation_fingerprint": "e2012fc803142bb06e38cc352f8853e4b2a634e340e828a5b769d7d90e3ba58b",
+                "kind": "ModelError",
+                "route": "local",
+                "operation_sha256": null,
+                "expectation_sha256": null
+              }
+            ],
+            "goal": {
+              "objective_revision": 1,
+              "generation": 1,
+              "observation_fingerprint": "e2012fc803142bb06e38cc352f8853e4b2a634e340e828a5b769d7d90e3ba58b",
+              "status": "pending",
+              "next_requirement": {
+                "kind": "action",
+                "missing_delivery": "Public receipt absent",
+                "next_step": "Inspect public panel"
+              }
+            },
+            "pending_expectation": {
+              "task_id": "task-1793570613264-ys7b0e",
+              "objective_revision": 1,
+              "action_id": "action-1-1",
+              "observation_generation": 1,
+              "observation_fingerprint": "e2012fc803142bb06e38cc352f8853e4b2a634e340e828a5b769d7d90e3ba58b",
+              "expected_effect": "The requested public action receipt becomes visible",
+              "required_evidence": [
+                "page_observation"
+              ]
+            },
+            "experience_outcomes": []
+          }
+        },
+        "checksum": "42b2f55002e3529783f914cccce8484cc9d264f025728856076f0a185fe8730c",
+        "revision": 9
+      },
+      "killedPid": 64603,
+      "durableStage": "dispatch_reserved",
+      "budget": {
+        "action_used": 1,
+        "action_limit": 1000,
+        "planning_used": 2,
+        "planning_limit": 8000
+      },
+      "recoveredAckHasNoExecutableLastAction": true,
+      "newObservationGeneration": 2,
+      "originalTaskIdPreserved": true,
+      "noReplay": true,
+      "goalAssessedFromCurrentPhysicalPage": true,
+      "completedOwnerHandoffOnly": true
+    },
+    {
+      "point": "operation",
+      "passed": true,
+      "killSignal": "SIGKILL",
+      "killed": true,
+      "browserActions": 1,
+      "recoveryActions": 0,
+      "recoveryAssessments": 1,
+      "recoveryImpactAssessments": 1,
+      "recoveryPlannerCalls": 0,
+      "atCrash": {
+        "payload": {
+          "schema_version": 1,
+          "objective_input_coverage": true,
+          "input_requirements": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "state": {
+            "schema_version": 1,
+            "profile_id": "crash-operation",
+            "task_id": "task-1793570614452-ca3e4y",
+            "objective_revision": 1,
+            "disposition": "active",
+            "objective": {
+              "text": "Open panel and verify its public action receipt",
+              "needs_user_input": false
+            },
+            "strategy": {
+              "text": "Open panel and verify its public action receipt\nLATEST RECOVERY FEEDBACK: A entrega solicitada ainda está pendente: Independent fixture evaluates actual current receipt Reavalie qual passo seguro falta, execute-o e verifique o efeito; não repita uma ação no mesmo estado sem uma hipótese nova.",
+              "needs_user_input": false
+            },
+            "budget": {
+              "action_used": 1,
+              "action_limit": 1000,
+              "planning_used": 2,
+              "planning_limit": 8000
+            },
+            "action_sequence": 1,
+            "stage": "operation_reported",
+            "pending_action_id": "action-1-1",
+            "pending_expectation": {
+              "text": "The requested public action receipt becomes visible",
+              "needs_user_input": false
+            },
+            "counters": {
+              "inference": {
+                "local_attempts": 1,
+                "local_failures": 1,
+                "external_attempts": 1,
+                "external_failures": 0,
+                "invalid_outputs": 0
+              },
+              "recovery_round": 0,
+              "round_local_failures": 1,
+              "round_external_attempts": 1,
+              "round_external_failures": 0,
+              "total_provider_failures": 0,
+              "round_provider_failures": 0,
+              "total_proposal_rejections": 0,
+              "round_proposal_rejections": 0,
+              "signal_sequence": 1,
+              "external_status": "strategy_executed"
+            },
+            "attempts": [],
+            "last_delivery": "pending"
+          },
+          "history": {
+            "storage_scope": {
+              "kind": "normal",
+              "profile_id": "crash-operation"
+            },
+            "tab_id": "tab-crash-operation",
+            "window_id": "window-4",
+            "observation_generation": 1,
+            "observation_fingerprint": "85c7bf6298013482b3c1b37718093bd06285a4485623e5fc28e8296daf469041",
+            "verification_limits": {
+              "max_capture_bytes": 3145728,
+              "max_payload_bytes": 5242880,
+              "max_capture_width": 1920,
+              "max_capture_height": 1200,
+              "inference_timeout_ms": 30000,
+              "stabilization_window_ms": 800
+            },
+            "failures": 0,
+            "repeated_without_progress": 2,
+            "last_effect_changed": true,
+            "last_effect_oscillated": false,
+            "last_inference_failure": null,
+            "requires_independent_recovery": false,
+            "user_assisted": false,
+            "recent_observations": [
+              "85c7bf6298013482b3c1b37718093bd06285a4485623e5fc28e8296daf469041"
+            ],
+            "attempts": [
+              {
+                "evidence": {
+                  "operation_sha256": "878453d07c17bee80cbbc9966c14cb8f18ece09e23840e17dda9b19a93b72079",
+                  "material_state_sha256": "526e59f338dc4877fbc66d1f57b5684c946f13c41e124c0db4b28fb3236b0ef8",
+                  "prior_action_id": null,
+                  "material_changed": null,
+                  "visual_changed": null,
+                  "basis": null
+                },
+                "action_id": "action-1-1",
+                "objective_revision": 1,
+                "profile_id": "crash-operation",
+                "tab_id": "tab-crash-operation",
+                "observation_generation": 1,
+                "observation_fingerprint": "85c7bf6298013482b3c1b37718093bd06285a4485623e5fc28e8296daf469041",
+                "hypothesis": "The requested public action receipt becomes visible",
+                "action_type": "click",
+                "target_id": null,
+                "expected_effect": "The requested public action receipt becomes visible",
+                "strategy": "external_recovery",
+                "prior_failure_code": "previous_attempt_unresolved",
+                "proposed_at_ms": 1793570614468,
+                "operational_status": "succeeded",
+                "result_at_ms": 1793570616311,
+                "result_generation": null,
+                "result_observation_fingerprint": null,
+                "effect": null,
+                "impact": null,
+                "completion_status": null,
+                "assessed_at_ms": null,
+                "close_reason": "awaiting_correlated_effect_assessment"
+              }
+            ],
+            "repetition": [
+              {
+                "action_id": "action-1-1",
+                "revision": 1,
+                "state": "526e59f338dc4877fbc66d1f57b5684c946f13c41e124c0db4b28fb3236b0ef8",
+                "action": "878453d07c17bee80cbbc9966c14cb8f18ece09e23840e17dda9b19a93b72079",
+                "stable_action": "12e111771ea9bc4ffdce157398677d3c2f73570f0e1ea14ef668703b53d06c55",
+                "expectation": "d712a2e045bffde7aeabe95db4f4200e085086bb5b159f4afa0051fd724d044c",
+                "requirement": "ca15603a4589ba9b901aee19dea573e9fdc2c6d6c1e58c8951cdafa46a7d6f19",
+                "visual_pixels_sha256": null
+              }
+            ],
+            "signals": [
+              {
+                "sequence": 1,
+                "objective_revision": 1,
+                "generation": 1,
+                "observation_fingerprint": "85c7bf6298013482b3c1b37718093bd06285a4485623e5fc28e8296daf469041",
+                "kind": "ModelError",
+                "route": "local",
+                "operation_sha256": null,
+                "expectation_sha256": null
+              }
+            ],
+            "goal": {
+              "objective_revision": 1,
+              "generation": 1,
+              "observation_fingerprint": "85c7bf6298013482b3c1b37718093bd06285a4485623e5fc28e8296daf469041",
+              "status": "pending",
+              "next_requirement": {
+                "kind": "action",
+                "missing_delivery": "Public receipt absent",
+                "next_step": "Inspect public panel"
+              }
+            },
+            "pending_expectation": {
+              "task_id": "task-1793570614452-ca3e4y",
+              "objective_revision": 1,
+              "action_id": "action-1-1",
+              "observation_generation": 1,
+              "observation_fingerprint": "85c7bf6298013482b3c1b37718093bd06285a4485623e5fc28e8296daf469041",
+              "expected_effect": "The requested public action receipt becomes visible",
+              "required_evidence": [
+                "page_observation"
+              ]
+            },
+            "experience_outcomes": [
+              {
+                "action_type": "click",
+                "effect": "changed",
+                "source": "agent"
+              }
+            ]
+          }
+        },
+        "checksum": "ddfec34dd9287258b009c2298bd27288f7f4042cec370d4968d0079e895e3da1",
+        "revision": 10
+      },
+      "killedPid": 64627,
+      "durableStage": "operation_reported",
+      "budget": {
+        "action_used": 1,
+        "action_limit": 1000,
+        "planning_used": 2,
+        "planning_limit": 8000
+      },
+      "recoveredAckHasNoExecutableLastAction": true,
+      "newObservationGeneration": 2,
+      "originalTaskIdPreserved": true,
+      "noReplay": true,
+      "goalAssessedFromCurrentPhysicalPage": true,
+      "completedOwnerHandoffOnly": true
+    },
+    {
+      "point": "effect",
+      "passed": true,
+      "killSignal": "SIGKILL",
+      "killed": true,
+      "browserActions": 1,
+      "recoveryActions": 0,
+      "recoveryAssessments": 1,
+      "recoveryImpactAssessments": 0,
+      "recoveryPlannerCalls": 0,
+      "atCrash": {
+        "payload": {
+          "schema_version": 1,
+          "objective_input_coverage": true,
+          "input_requirements": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "state": {
+            "schema_version": 1,
+            "profile_id": "crash-effect",
+            "task_id": "task-1793570616527-3l62cv",
+            "objective_revision": 1,
+            "disposition": "active",
+            "objective": {
+              "text": "Open panel and verify its public action receipt",
+              "needs_user_input": false
+            },
+            "strategy": {
+              "text": "Open panel and verify its public action receipt\nLATEST RECOVERY FEEDBACK: A entrega solicitada ainda está pendente: Independent fixture evaluates actual current receipt Reavalie qual passo seguro falta, execute-o e verifique o efeito; não repita uma ação no mesmo estado sem uma hipótese nova.",
+              "needs_user_input": false
+            },
+            "budget": {
+              "action_used": 1,
+              "action_limit": 1000,
+              "planning_used": 2,
+              "planning_limit": 8000
+            },
+            "action_sequence": 1,
+            "stage": "effect_assessed",
+            "pending_action_id": "action-1-1",
+            "pending_expectation": null,
+            "counters": {
+              "inference": {
+                "local_attempts": 1,
+                "local_failures": 1,
+                "external_attempts": 1,
+                "external_failures": 0,
+                "invalid_outputs": 0
+              },
+              "recovery_round": 0,
+              "round_local_failures": 1,
+              "round_external_attempts": 1,
+              "round_external_failures": 0,
+              "total_provider_failures": 0,
+              "round_provider_failures": 0,
+              "total_proposal_rejections": 0,
+              "round_proposal_rejections": 0,
+              "signal_sequence": 1,
+              "external_status": "verified"
+            },
+            "attempts": [],
+            "last_delivery": "pending"
+          },
+          "history": {
+            "storage_scope": {
+              "kind": "normal",
+              "profile_id": "crash-effect"
+            },
+            "tab_id": "tab-crash-effect",
+            "window_id": "window-5",
+            "observation_generation": 2,
+            "observation_fingerprint": "bcdfc815fa33f61a643b8e7b312c3a37bd4026c7cc4434cb65779a4815e8ef49",
+            "verification_limits": {
+              "max_capture_bytes": 3145728,
+              "max_payload_bytes": 5242880,
+              "max_capture_width": 1920,
+              "max_capture_height": 1200,
+              "inference_timeout_ms": 30000,
+              "stabilization_window_ms": 800
+            },
+            "failures": 0,
+            "repeated_without_progress": 0,
+            "last_effect_changed": true,
+            "last_effect_oscillated": false,
+            "last_inference_failure": null,
+            "requires_independent_recovery": false,
+            "user_assisted": false,
+            "recent_observations": [
+              "a16cfd4cb765cb84e8095ce8b1de405112739e72dca6c32edc3c2e2d7782591f",
+              "bcdfc815fa33f61a643b8e7b312c3a37bd4026c7cc4434cb65779a4815e8ef49"
+            ],
+            "attempts": [
+              {
+                "evidence": {
+                  "operation_sha256": "878453d07c17bee80cbbc9966c14cb8f18ece09e23840e17dda9b19a93b72079",
+                  "material_state_sha256": "f379f3053bec01fa33bf4318081085f6cf8c04587198c8f3d5270137640e54dc",
+                  "prior_action_id": null,
+                  "material_changed": null,
+                  "visual_changed": null,
+                  "basis": null
+                },
+                "action_id": "action-1-1",
+                "objective_revision": 1,
+                "profile_id": "crash-effect",
+                "tab_id": "tab-crash-effect",
+                "observation_generation": 1,
+                "observation_fingerprint": "a16cfd4cb765cb84e8095ce8b1de405112739e72dca6c32edc3c2e2d7782591f",
+                "hypothesis": "The requested public action receipt becomes visible",
+                "action_type": "click",
+                "target_id": null,
+                "expected_effect": "The requested public action receipt becomes visible",
+                "strategy": "external_recovery",
+                "prior_failure_code": "previous_attempt_unresolved",
+                "proposed_at_ms": 1793570616542,
+                "operational_status": "succeeded",
+                "result_at_ms": 1793570618404,
+                "result_generation": 2,
+                "result_observation_fingerprint": "bcdfc815fa33f61a643b8e7b312c3a37bd4026c7cc4434cb65779a4815e8ef49",
+                "effect": "confirmed",
+                "impact": "nonblocking",
+                "completion_status": null,
+                "assessed_at_ms": 1793570618957,
+                "close_reason": "effect_confirmed"
+              }
+            ],
+            "repetition": [
+              {
+                "action_id": "action-1-1",
+                "revision": 1,
+                "state": "f379f3053bec01fa33bf4318081085f6cf8c04587198c8f3d5270137640e54dc",
+                "action": "878453d07c17bee80cbbc9966c14cb8f18ece09e23840e17dda9b19a93b72079",
+                "stable_action": "c04912836a88c39a80eb49a1ca38a22990cdc0fa9957647257b0e5c7d0adacda",
+                "expectation": "d712a2e045bffde7aeabe95db4f4200e085086bb5b159f4afa0051fd724d044c",
+                "requirement": "ca15603a4589ba9b901aee19dea573e9fdc2c6d6c1e58c8951cdafa46a7d6f19",
+                "visual_pixels_sha256": null
+              }
+            ],
+            "signals": [
+              {
+                "sequence": 1,
+                "objective_revision": 1,
+                "generation": 1,
+                "observation_fingerprint": "a16cfd4cb765cb84e8095ce8b1de405112739e72dca6c32edc3c2e2d7782591f",
+                "kind": "ModelError",
+                "route": "local",
+                "operation_sha256": null,
+                "expectation_sha256": null
+              }
+            ],
+            "goal": {
+              "objective_revision": 1,
+              "generation": 1,
+              "observation_fingerprint": "a16cfd4cb765cb84e8095ce8b1de405112739e72dca6c32edc3c2e2d7782591f",
+              "status": "pending",
+              "next_requirement": {
+                "kind": "action",
+                "missing_delivery": "Public receipt absent",
+                "next_step": "Inspect public panel"
+              }
+            },
+            "pending_expectation": null,
+            "experience_outcomes": [
+              {
+                "action_type": "click",
+                "effect": "confirmed",
+                "source": "agent"
+              }
+            ]
+          }
+        },
+        "checksum": "c2be4a4ed1b8937d60bba6bac601818a3af69d18d24133cdbc57b0a0720657df",
+        "revision": 12
+      },
+      "killedPid": 64668,
+      "durableStage": "effect_assessed",
+      "budget": {
+        "action_used": 1,
+        "action_limit": 1000,
+        "planning_used": 2,
+        "planning_limit": 8000
+      },
+      "recoveredAckHasNoExecutableLastAction": true,
+      "newObservationGeneration": 3,
+      "originalTaskIdPreserved": true,
+      "noReplay": true,
+      "goalAssessedFromCurrentPhysicalPage": true,
+      "completedOwnerHandoffOnly": true
+    },
+    {
+      "point": "goal",
+      "passed": true,
+      "killSignal": "SIGKILL",
+      "killed": true,
+      "browserActions": 1,
+      "recoveryActions": 0,
+      "recoveryAssessments": 1,
+      "recoveryImpactAssessments": 0,
+      "recoveryPlannerCalls": 0,
+      "atCrash": {
+        "payload": {
+          "schema_version": 1,
+          "objective_input_coverage": true,
+          "input_requirements": [
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "state": {
+            "schema_version": 1,
+            "profile_id": "crash-goal",
+            "task_id": "task-1793570619157-zq94zt",
+            "objective_revision": 1,
+            "disposition": "suspended",
+            "objective": {
+              "text": "Open panel and verify its public action receipt",
+              "needs_user_input": false
+            },
+            "strategy": {
+              "text": "Open panel and verify its public action receipt\nLATEST RECOVERY FEEDBACK: A entrega solicitada ainda está pendente: Independent fixture evaluates actual current receipt Reavalie qual passo seguro falta, execute-o e verifique o efeito; não repita uma ação no mesmo estado sem uma hipótese nova.",
+              "needs_user_input": false
+            },
+            "budget": {
+              "action_used": 1,
+              "action_limit": 1000,
+              "planning_used": 2,
+              "planning_limit": 8000
+            },
+            "action_sequence": 1,
+            "stage": "effect_assessed",
+            "pending_action_id": "action-1-1",
+            "pending_expectation": null,
+            "counters": {
+              "inference": {
+                "local_attempts": 1,
+                "local_failures": 1,
+                "external_attempts": 1,
+                "external_failures": 0,
+                "invalid_outputs": 0
+              },
+              "recovery_round": 0,
+              "round_local_failures": 1,
+              "round_external_attempts": 1,
+              "round_external_failures": 0,
+              "total_provider_failures": 0,
+              "round_provider_failures": 0,
+              "total_proposal_rejections": 0,
+              "round_proposal_rejections": 0,
+              "signal_sequence": 1,
+              "external_status": "verified"
+            },
+            "attempts": [],
+            "last_delivery": null
+          },
+          "history": {
+            "storage_scope": {
+              "kind": "normal",
+              "profile_id": "crash-goal"
+            },
+            "tab_id": "tab-crash-goal",
+            "window_id": "window-6",
+            "observation_generation": 2,
+            "observation_fingerprint": "1b977d3200682a684d2fc61a7fba1775832b0372a06609ec27d037ad67ff208e",
+            "verification_limits": {
+              "max_capture_bytes": 3145728,
+              "max_payload_bytes": 5242880,
+              "max_capture_width": 1920,
+              "max_capture_height": 1200,
+              "inference_timeout_ms": 30000,
+              "stabilization_window_ms": 800
+            },
+            "failures": 0,
+            "repeated_without_progress": 0,
+            "last_effect_changed": true,
+            "last_effect_oscillated": false,
+            "last_inference_failure": null,
+            "requires_independent_recovery": true,
+            "user_assisted": false,
+            "recent_observations": [
+              "38d441b1d2205b3072d057289271ae7e5f8c5eed9cfd55090e7e1e6d7a3ebe39",
+              "1b977d3200682a684d2fc61a7fba1775832b0372a06609ec27d037ad67ff208e"
+            ],
+            "attempts": [
+              {
+                "evidence": {
+                  "operation_sha256": "878453d07c17bee80cbbc9966c14cb8f18ece09e23840e17dda9b19a93b72079",
+                  "material_state_sha256": "70bea4626512fdbb7e065c65206b4168e08e7348c2deae8223adf85453a8b2e2",
+                  "prior_action_id": null,
+                  "material_changed": null,
+                  "visual_changed": null,
+                  "basis": null
+                },
+                "action_id": "action-1-1",
+                "objective_revision": 1,
+                "profile_id": "crash-goal",
+                "tab_id": "tab-crash-goal",
+                "observation_generation": 1,
+                "observation_fingerprint": "38d441b1d2205b3072d057289271ae7e5f8c5eed9cfd55090e7e1e6d7a3ebe39",
+                "hypothesis": "The requested public action receipt becomes visible",
+                "action_type": "click",
+                "target_id": null,
+                "expected_effect": "The requested public action receipt becomes visible",
+                "strategy": "external_recovery",
+                "prior_failure_code": "previous_attempt_unresolved",
+                "proposed_at_ms": 1793570619172,
+                "operational_status": "succeeded",
+                "result_at_ms": 1793570621021,
+                "result_generation": 2,
+                "result_observation_fingerprint": "1b977d3200682a684d2fc61a7fba1775832b0372a06609ec27d037ad67ff208e",
+                "effect": "confirmed",
+                "impact": "nonblocking",
+                "completion_status": null,
+                "assessed_at_ms": 1793570621558,
+                "close_reason": "effect_confirmed"
+              }
+            ],
+            "repetition": [
+              {
+                "action_id": "action-1-1",
+                "revision": 1,
+                "state": "70bea4626512fdbb7e065c65206b4168e08e7348c2deae8223adf85453a8b2e2",
+                "action": "878453d07c17bee80cbbc9966c14cb8f18ece09e23840e17dda9b19a93b72079",
+                "stable_action": "7dbbf1bdb169fad1afba09e15c304dee363eda6b52b45043b4d8125ef7ae39f4",
+                "expectation": "d712a2e045bffde7aeabe95db4f4200e085086bb5b159f4afa0051fd724d044c",
+                "requirement": "ca15603a4589ba9b901aee19dea573e9fdc2c6d6c1e58c8951cdafa46a7d6f19",
+                "visual_pixels_sha256": null
+              }
+            ],
+            "signals": [
+              {
+                "sequence": 1,
+                "objective_revision": 1,
+                "generation": 1,
+                "observation_fingerprint": "38d441b1d2205b3072d057289271ae7e5f8c5eed9cfd55090e7e1e6d7a3ebe39",
+                "kind": "ModelError",
+                "route": "local",
+                "operation_sha256": null,
+                "expectation_sha256": null
+              }
+            ],
+            "goal": null,
+            "pending_expectation": null,
+            "experience_outcomes": [
+              {
+                "action_type": "click",
+                "effect": "confirmed",
+                "source": "agent"
+              }
+            ]
+          }
+        },
+        "checksum": "06a9826c606c8084b99f3c9faba90eedc5db53a1eec07fdcf93a01f76de504fa",
+        "revision": 13
+      },
+      "killedPid": 64704,
+      "durableStage": "effect_assessed",
+      "budget": {
+        "action_used": 1,
+        "action_limit": 1000,
+        "planning_used": 2,
+        "planning_limit": 8000
+      },
+      "recoveredAckHasNoExecutableLastAction": true,
+      "newObservationGeneration": 3,
+      "originalTaskIdPreserved": true,
+      "noReplay": true,
+      "goalAssessedFromCurrentPhysicalPage": true,
+      "completedOwnerHandoffOnly": true
+    }
+  ],
+  "requestedPoints": [
+    "proposal",
+    "dispatch",
+    "physical-before-report",
+    "operation",
+    "effect",
+    "goal"
+  ],
+  "passed": true
+}

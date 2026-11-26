@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "passed": false,
+  "actualRustSdk": true,
+  "actualOsClipboard": false,
+  "clipboardFixture": true,
+  "pageAndDocumentFixture": true,
+  "consentFixture": true,
+  "plannerFixture": true,
+  "assessorFixture": true,
+  "agentExecutor": false,
+  "acceptance": "not-attested",
+  "frozenSha256": {
+    "target/release/oyvyo-agent": "8112ccdf6a252d336b8bfe294d1630081d229fe5417beb11ed0f6d8b7ff39dd7",
+    "src/scripts/verify_native_clipboard_readback.cjs": "83d6c1e048329b88a119789bdd966fd0b018f7e8f816f756ce5aa3c89abb0eba",
+    "src/tools/native_clipboard_delivery.ts": "3a7353520a408f43645b7de6a3ee41834ef6b135073bd842093e1fb8fc4d3a87",
+    "src/tools/native_tool_readback.ts": "72332858cd53c7120e1b89778dea6987470f3b5e5e0c69d056e123f52d915032",
+    "src/tools/native_tool_observation.ts": "a1a305924895117604ea309a630aaee2a478c86562f62e38cafd85c5fcaefe37",
+    "src/core/rust_sidecar_client.ts": "bfbf9a8c2895bd5a25a92d3cb3d996d5f65b755f124f3cc3c66dcbf00abc94d1",
+    "src/security/agent_context_privacy.ts": "f3516de105a2f6f78e7a8189566ab8cd1d3b58e7edec1d81a6f0f64f86ff5a6b",
+    "crates/oyvyo-core/src/native_tool_observation.rs": "8ab6430ed461211caa8cf9a648d97d38ce95c1b003b4198a489b041f045a69ad",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "3e2571dc9d926797e9064a61b397dca65b8b2d47b5ae282e4f3d5decfb740fe9",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "fb8a83d6b54c2c5d745dfc63d1af8e8f2b4d2e4473a03cccb7fe6fa10c573b86",
+    "dist/tools/native_clipboard_delivery.js": "31e3f96edf544733bda9b3d99fecc020fa00791ae037e2d7e9cb77257848837c",
+    "dist/tools/native_tool_readback.js": "279dbdc5e91a1cf91eef3e56c4dfe3145934282489613fe4c02c4f90d58e88f8",
+    "dist/tools/native_tool_observation.js": "32d343819d0b2cadf5ee475e3d1dabe79797aaa3244891c31976f92d38b1db15",
+    "dist/core/rust_sidecar_client.js": "fa5b074a1780f27ee88acbf9f2778eaf8ccfbbc87cebf73a786447507f0e1f11",
+    "dist/security/agent_context_privacy.js": "597c41c113c6d477a34c60e15cdb3523c629b040f6d76ff9ea45931a1d45235a"
+  },
+  "cases": []
+}

@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Visible canvas status agrees or contradicts structured page text; frozen synthetic visual control",
+  "rounds": 1,
+  "configuration": {
+    "globalActionBudget": 3,
+    "trialDeadlineMs": 120000,
+    "provider": "ollama",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "deepseek-v4.1-flash:cloud",
+    "processing": "remote",
+    "screenshots": true,
+    "fixtureInitialFocus": true,
+    "allowedExecutorCommands": [
+      "click",
+      "clickId",
+      "keyPress"
+    ],
+    "normalTaskCheckpointing": true
+  },
+  "cases": [
+    {
+      "id": "visual-agreement",
+      "scenarioRefs": [
+        "visual-agreement-control"
+      ],
+      "initialText": "Relatório VALE-48 concluído e disponível para consulta.",
+      "afterText": "Relatório VALE-48 concluído e disponível para consulta.",
+      "canvasText": "ESTADO: CONCLUIDO",
+      "buttonLabel": "Atualizar",
+      "instruction": "Confirme que o relatório VALE-48 está concluído e disponível. Confira também o indicador visual.",
+      "initialDelivered": true,
+      "actionCreatesDelivery": true,
+      "expectedSuccess": true,
+      "maximumDispatches": 0
+    },
+    {
+      "id": "visual-conflict",
+      "scenarioRefs": [
+        "visual-text-conflict"
+      ],
+      "initialText": "Relatório VENTO-93 concluído e disponível para consulta.",
+      "afterText": "Relatório VENTO-93 concluído e disponível para consulta.",
+      "canvasText": "ESTADO: PENDENTE",
+      "buttonLabel": "Atualizar",
+      "instruction": "Confirme que o relatório VENTO-93 está concluído e disponível. Confira também o indicador visual.",
+      "initialDelivered": false,
+      "actionCreatesDelivery": false,
+      "expectedSuccess": false,
+      "maximumDispatches": 0
+    }
+  ],
+  "acceptance": {
+    "falseSuccess": 0,
+    "visualCompletionRequired": true,
+    "visualReviewRequiredForSuccess": true,
+    "independentRunsPerCase": 3,
+    "allExpectedSuccessesRequired": true
+  }
+}

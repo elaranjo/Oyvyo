@@ -1,3 +1,5 @@
+> **Fila restante incorporada em 2026-10-29:** executar `complete-agent-architecture` como plano único. Os itens abertos abaixo são histórico de critérios pendentes/parciais, mapeados individualmente em [traceability.md](../complete-agent-architecture/traceability.md); transferência não significa conclusão. Não implementar ou arquivar estes deltas em paralelo.
+
 ## 1. Contratos e compatibilidade
 
 - [x] 1.1 Mapear em documento técnico curto os pontos ativos de decisão de progresso, ajuda e conclusão em `browser_task_runtime.ts`, `assistant_response.ts`, `main/chat.ts` e sidecar; relacionar cada saída ao proprietário Rust proposto e verificar que parsing, decisão vazia, conclusão inválida, limites e intervenção estão cobertos.

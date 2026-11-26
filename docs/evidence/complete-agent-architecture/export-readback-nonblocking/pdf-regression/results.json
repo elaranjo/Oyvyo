@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "passed": true,
+  "actualElectronPdf": true,
+  "actualSharedDispatcher": true,
+  "actualFilesystemReadback": true,
+  "saveDialogResultFixture": true,
+  "actualOsDialog": false,
+  "agentExport": false,
+  "modelInference": false,
+  "mainChat": false,
+  "installedApp": false,
+  "acceptance": "not-attested",
+  "frozenSha256": {
+    "/opt/homebrew/bin/pdfinfo": "fb3efce3511f41cdaba07b433676d3603d80a10e35d61c99830e1a2d1a44bb66",
+    "/opt/homebrew/bin/pdftotext": "81aa90ed17f1da12588ea396971f999a8aa352a228b76e9d53cadf9da47ae66c",
+    "src/tools/native_file_delivery.ts": "4b105fd62ae97cf8a993033085224324a3fbc22dc13d657fca58139150812d1f",
+    "src/tools/page_tools_dispatcher.ts": "81b6d1fbfc77267bbb9722168eb3ac2aa69790504ce66b516865b3ac97e99121",
+    "src/main/tabs.ts": "cc8b8f26dad2d3c4aa82f27a3e21b365cc37f062368e48d815031750d558e8c2",
+    "dist/tools/native_file_delivery.js": "bc96bbd458f747d82981131a9cb913564ced6195d8d4b1ecf75702b8dfded786",
+    "dist/tools/page_tools_dispatcher.js": "5b8baf17441e521d561b0a036fdedd58e1028e3bf7821b061f0af2d1946728bb",
+    "dist/main/tabs.js": "ea4e510fb7f1cdc43e5e3db355b8e1528aef2fbe0510a02576fe4557cd69d18f",
+    "src/scripts/verify_native_pdf_delivery.cjs": "a492d3bfa5c1b8384c5a0a1f9f8b573aa0041b97de345fe6347f34308fb369b6"
+  },
+  "cases": [
+    {
+      "kind": "delivered",
+      "passed": true,
+      "bytes": 18946,
+      "sha256": "b65432f8195995b77f6b63d5b5e612832b01bebc0d24071eb22778f1a71a92f8",
+      "pdfParsed": true,
+      "sourceTextPresent": true,
+      "noStagingRemaining": true
+    },
+    {
+      "kind": "picker-cancel-fixture",
+      "passed": true,
+      "noCapture": true
+    },
+    {
+      "kind": "same-url-reload-during-picker",
+      "passed": true,
+      "actualReload": true,
+      "sameUrl": true,
+      "generationChanged": true,
+      "noDestinationWritten": true,
+      "noStagingRemaining": true
+    },
+    {
+      "kind": "same-url-reload-during-capture",
+      "passed": true,
+      "actualReload": true,
+      "sameUrl": true,
+      "generationChanged": true,
+      "noDestinationWritten": true,
+      "noStagingRemaining": true
+    },
+    {
+      "kind": "source-closed-after-native-capture",
+      "passed": true,
+      "noDestinationWritten": true,
+      "noStagingRemaining": true
+    }
+  ],
+  "agentExportDiscoveryStillDisabled": true,
+  "nativePdfCaptures": 3,
+  "dialogFixtureCalls": 5,
+  "ownerDestroyed": true
+}

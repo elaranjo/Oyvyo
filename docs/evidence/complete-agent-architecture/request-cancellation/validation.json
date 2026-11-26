@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T16:05:28.265366+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "consolidatedTasks": [
+    "6.4",
+    "4.7"
+  ],
+  "completedConsolidatedTasks": [],
+  "progress": {
+    "completed": 12,
+    "total": 55
+  },
+  "capability": "agent.request-cancellation.v1",
+  "scope": "Request-only versus permanent task cancellation; cancellable textual action inference transport; SDK abort/timeout and capability guard. Does not implement recovery-image handoff or reconciliation of a proposal already committed before cancellation.",
+  "sourceSha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "06248fcae2f3c9be673233b7dcd45310ecb50db2b7e1ddddb5088c4b697c751e",
+    "crates/oyvyo-agent-sidecar/src/providers.rs": "cb03881e701a29f52f21f08fe2ae3e8a21adc332c2e28d0b213b6a26cb8e2e77",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "a46d897e251362c3d9132cff36eec77d8726a243f9805c40eabbf7cc0c202ab8",
+    "src/core/rust_sidecar_client.ts": "3c429bd20cd3ea84c996a024e25d0e821fff1531ced2b813f0fb37502b678f86",
+    "src/tests/rust_sidecar_client.test.ts": "b21272350d11dd2a9e81f2a90f4a70de58d59e55d904cf376a97e13be857426d",
+    "src/core/browser_task_runtime.ts": "03a7546acec6a525570b8e3fb495f07804bd2ffaea0443524f8ac314635f6ee3",
+    "src/scripts/smoke_browser_runtime.cjs": "099e1d89fecda1801b516993ab966e92b5cb8cc24634620b2d519eed36a02422",
+    "openspec/changes/complete-agent-architecture/request-cancellation-contract.md": "13cb5038fbbb505d233173fc52a168303c3879eb1dcf465de8431b506dcd555c",
+    "openspec/changes/complete-agent-architecture/recovery-exit-review.md": "a9be7360f47a33193b38535c300c808ef08de9d973ba71048afe8028d9ff77b7",
+    "openspec/changes/complete-agent-architecture/runtime-contract-inventory.md": "a773f9ec54ff8936784bed1362a7a703b9d9d32ba19bc0b07bbc345bba4f00ad",
+    "openspec/changes/complete-agent-architecture/implementation-evidence.md": "dfa71530384ca44defb72dd0a646c6c47e406fd89d85c42e9633e926fd3a3b0b",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "ae333e02e96fe5a5c2e4f8708ff2ae52dd6fccb3800ce38138147bab4e21dd85",
+    "openspec/changes/complete-agent-architecture/tasks.md": "842c764a57a4473d2167a0650f5abb8666d9f11a3c4626b395524e8fe14e4a85"
+  },
+  "sidecar": {
+    "path": "target/release/oyvyo-agent",
+    "sha256": "76da0c47a67bfebfae1b3b7e5b32ad38a3bbb22e5630e5ed73779ee3887ae5b5"
+  },
+  "behaviorProof": [
+    "Distinct request flags; one request cancellation does not poison task or unrelated calls",
+    "Explicit task cancellation reaches associated planning/vision calls and subsequently registered task-scoped calls",
+    "Queued cancellation prevents even an explicit completion proposal; same task can plan again",
+    "Synthetic stalled HTTP cancellation plus a second valid external planning call completes within 2 seconds without resetting objective/revision/budgets or incrementing external failures",
+    "SDK AbortSignal and negotiated timeout send request cancel without agent_cancel; late responses/events ignored; capability absent rejects abortable nextTaskAction before transport"
+  ],
+  "checks": {
+    "focused": {
+      "passed": 404,
+      "files": 3
+    },
+    "vitest": {
+      "passed": 1426,
+      "files": 150
+    },
+    "rust": {
+      "passed": 178,
+      "ignored": 1
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "buildAndRelease": "passed",
+    "native": "passed: existing Electron/CDP/Qwen/ShowUI integration; planner/assessor external calls remain synthetic fixtures; new cancellation cases are service/transport/client tests, not native browser interaction attestation",
+    "openSpecStrict": "passed",
+    "matrix": {
+      "scenarios": 124,
+      "sourceTasks": 63,
+      "acceptance": "not-attested"
+    },
+    "audit": {
+      "originalCriteria": 63,
+      "classifications": {
+        "implemented": 5,
+        "partial": 45,
+        "unproved": 13
+      },
+      "activeStages": 14,
+      "sourceFiles": 49,
+      "acceptance": "not-attested"
+    }
+  },
+  "logs": {
+    "rust": {
+      "path": "/tmp/agent-request-scope-rust.log",
+      "sha256": "dffac733cc7e684ae173d3590f659ed702013f8b59e30ee0c250ac9eaaf0556f"
+    },
+    "focused": {
+      "path": "/tmp/agent-request-scope-focused.log",
+      "sha256": "a9eeb6582aac40fd4c7037fe05b18031004d12b4d300b46b0869f3fe0be2f0c8"
+    },
+    "full": {
+      "path": "/tmp/agent-request-scope-full.log",
+      "sha256": "7d13e4a7df61d4c7e2b0fd5b26d27f2cafea79fe36b8208d92a79d51e5ef2e43"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-request-scope-typecheck.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-request-scope-lint.log",
+      "sha256": "1809c1edf2b870760a6db2f9e68084b2f4670d11d7fc28286bce9d06a7ffb948"
+    },
+    "build": {
+      "path": "/tmp/agent-request-scope-build.log",
+      "sha256": "e2278bafbcc3be846fa37884c215d7daa92cda3cc04196cb6b165e0623e3582f"
+    },
+    "native": {
+      "path": "/tmp/agent-request-scope-native.log",
+      "sha256": "1c89efe2eeeafdfe8a0d220e4d2a0bb2a6265781fdb97f909823c37c53e7bbb5"
+    },
+    "audit": {
+      "path": "/tmp/agent-request-scope-audit.log",
+      "sha256": "b485165dbacee02d5c50e5a09930dd5c6959f61e5951db8a06c9ec18b5c28d8e"
+    },
+    "matrix": {
+      "path": "/tmp/agent-request-scope-matrix.log",
+      "sha256": "3102f4212eea7841a44c6db8911e41e906dcc7e540a7e54fe025123a6b634eee"
+    },
+    "openspec": {
+      "path": "/tmp/agent-request-scope-openspec.log",
+      "sha256": "d49d23739f63ddc1c0c3c003993d2d8998e584f2f33cebfc458ad79e137006e1"
+    }
+  },
+  "previousAudit": {
+    "path": "docs/evidence/complete-agent-architecture/request-cancellation/baseline-audit-before.json",
+    "sha256": "677fcae358be7beded0e92ff20aaaf511222c7a77b91ca743652f86472ae1073"
+  },
+  "remaining": [
+    "Correlated reconciliation when cancellation races with a prepared/committed proposal; do not automatically discard/replay a possibly delivered action",
+    "Recovery context/image handoff with current scope and egress policy (6.4)",
+    "Complete lifecycle/cancellation coverage for all required calls and resource release (4.7)",
+    "Remaining diagnosis, assistance, journal, real-model/provider and signed installed platform gates"
+  ],
+  "acceptance": "not-attested"
+}

@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-10-30T17:36:35.357784+00:00",
+  "headRevision": "e31235504eb43401a28362366a369c2b3565b508",
+  "worktreeDirty": true,
+  "consolidatedTasks": [
+    "3.2",
+    "6.4",
+    "1.2"
+  ],
+  "completedConsolidatedTasks": [],
+  "progress": {
+    "completed": 12,
+    "total": 55
+  },
+  "capability": "agent.page-content.v1",
+  "taskOperations": 17,
+  "scope": "Bounded sanitized rendered-text selection by goal, typed coverage/digests, fixed escaped planner budget and reread on accepted observation requirements before another mutation. Does not complete rich observation or full-context preservation.",
+  "sourceSha256": {
+    "src/core/agent_page_content.ts": "74a27d5287252d81023a445e02061caa2906b3b46fb5630a6efddfaf6f71528e",
+    "src/core/browser_task_runtime.ts": "7b4a15d77d8e68adb3aa19817206c7406d3a394e2008d29ff9f269dbd0bccb06",
+    "src/core/rust_sidecar_client.ts": "b2c47e6fc98a9fe257f1cd5c2b564a9ead644c4383009f855924e70ce41142ff",
+    "src/core/verification_evidence.ts": "21b069b45a85b7a8e97aa60c7cfb2874ee901cea9056cba87516c0a90bc8088b",
+    "src/tests/agent_page_content.test.ts": "89446518163b696ce342d9b862ecee6a12007c21c0430e2b05910dd3c507e638",
+    "src/tests/browser_task_runtime.test.ts": "fe645e0c41352c13f7e49bb472a74402dbfc5acd0d3b636b028e365106396295",
+    "src/tests/rust_sidecar_client.test.ts": "90c5fa0c87971a07164057233c52a4c0fae2546262cf98c86fc0bb3743a9e7ed",
+    "src/scripts/smoke_browser_runtime.cjs": "9f7eb73fae30f1c1d6d12dca1d0c64a1011a7793368577945db96e064c34f0f1",
+    "crates/oyvyo-agent-sidecar/src/page_content.rs": "f70d2d85eb27bdfb77caffb5388ff7b83dfd1f5a45690385a642659d71c69012",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "51b9655a4e46f4326864be858c9d9b12f8f7f609c4e590cb879f2efd84797384",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "7e04f9cd9710bfebbb6fdc3f0e8a0e545147577542993c929ab72672edaab14b",
+    "openspec/changes/complete-agent-architecture/page-content-contract.md": "9481f2e564b97b7750f87dfdb7a5ebb67a529e97c9de68a2931daef34869e801",
+    "openspec/changes/complete-agent-architecture/implementation-evidence.md": "c3f2b5b88785c921f1777c0ae2367023d0956699c2c7311f5f3708f255245f97",
+    "openspec/changes/complete-agent-architecture/runtime-contract-inventory.md": "869d0f36e5a25d302958a6ffa66fef4e880f114460c744f79c0b61cae6c8e040",
+    "openspec/changes/complete-agent-architecture/tasks.md": "842c764a57a4473d2167a0650f5abb8666d9f11a3c4626b395524e8fe14e4a85",
+    "openspec/changes/complete-agent-architecture/baseline-audit.json": "041f9541a637023a1d3401e243769d825bfd2147302baa4934816337a7aba69c"
+  },
+  "sidecar": {
+    "path": "target/release/oyvyo-agent",
+    "sha256": "65da5ebf6ce2358a5717cb2cc5d6df62539a218e5c50fe7a808d8e6a6f1c10e2"
+  },
+  "previousAuditSha256": "6364178fec9190e1707fcbe862a46ecfd13b92a1fec924256b68f0fb181ba992",
+  "checks": {
+    "focused": {
+      "passed": 469,
+      "files": 6
+    },
+    "vitest": {
+      "passed": 1469,
+      "files": 151
+    },
+    "rust": {
+      "passed": 188,
+      "ignored": 1
+    },
+    "typecheck": "passed",
+    "lint": {
+      "errors": 0,
+      "warnings": 15
+    },
+    "buildRelease": "passed",
+    "native": {
+      "result": "passed",
+      "command": "env PATH=/Users/ernanelaranjo/.nvm/versions/node/v24.22.1/bin:$PATH OYVYO_SIDECAR_PATH=$PWD/target/release/oyvyo-agent OYVYO_AUTHORITY_FIXTURE=1 npm run smoke:browser",
+      "scope": "Actual Chromium late-text/opaque-frame/shadow/scroll coverage and SDK/private-IPC observe transport without model or browser executor command in this new fixture. Existing real Qwen/ShowUI/CDP regression and cancellation passed; external planner/assessor remain synthetic."
+    },
+    "openSpecStrict": "passed",
+    "matrix": {
+      "scenarios": 124,
+      "sourceTasks": 63,
+      "acceptance": "not-attested"
+    },
+    "audit": {
+      "originalCriteria": 63,
+      "classifications": {
+        "implemented": 5,
+        "partial": 45,
+        "unproved": 13
+      },
+      "activeStages": 14,
+      "sourceFiles": 51,
+      "acceptance": "not-attested"
+    }
+  },
+  "behaviorProof": [
+    "Evidence beyond old 16000-character prefix selected by goal after sanitization, bounded to 16000 UTF8 bytes; old additional 5000-character transport slice removed",
+    "Typed UTF16 counts/digests/selection/limitations checked in SDK/protocol/service, invalid metadata does not replace current native observation",
+    "Current source digest is stable across excerpt queries, while native observation fingerprint includes the actual selection provenance",
+    "Accepted observation requirements after effect or finish trigger a reread and fresh assessment before another mutation; task/objective remain unchanged and no screenshot required",
+    "Duplicate queries and per-source/session read limits bound automatic rereads without success/help/budget-reset shortcuts",
+    "Planner text is ranked over the received evidence and all quoted sections remain complete JSON within the 7000-byte total budget, including large/adversarial inputs",
+    "Actual Chromium/IPC fixture declares opaque iframe, shadow and scroll-container limitations and accepts two distinct evidence identities"
+  ],
+  "logs": {
+    "rust": {
+      "path": "/tmp/agent-page-content-rust.log",
+      "sha256": "d9703d6ce0a73841a3f1577368dd6f7f4ed79e95187a0dbc9c8d8991955fb883"
+    },
+    "focused": {
+      "path": "/tmp/agent-page-content-focused.log",
+      "sha256": "a88589584f7f5e2471ffdae5546413253b0b269c7d61fb36513b43e50262bcd8"
+    },
+    "full": {
+      "path": "/tmp/agent-page-content-full.log",
+      "sha256": "d63c4bf055880dc39ea6ea6251e8dd8f3be0d9f2cc99063e9a4fa905f4860ed1"
+    },
+    "typecheck": {
+      "path": "/tmp/agent-page-content-typecheck.log",
+      "sha256": "cb9cd80998117e82458957d01337987b6ae50b0c0c450ac9776ebe381f1957bf"
+    },
+    "lint": {
+      "path": "/tmp/agent-page-content-lint.log",
+      "sha256": "1809c1edf2b870760a6db2f9e68084b2f4670d11d7fc28286bce9d06a7ffb948"
+    },
+    "build": {
+      "path": "/tmp/agent-page-content-build.log",
+      "sha256": "0225e2e0c785e345858d8d68c9177d9cf273e8346062a4c2a2f3ea5236880910"
+    },
+    "native": {
+      "path": "/tmp/agent-page-content-native.log",
+      "sha256": "0f41778cece58b15f8bed290be177f1e39ff8df235032e2fdcd2a521f93ce785"
+    },
+    "audit": {
+      "path": "/tmp/agent-page-content-audit.log",
+      "sha256": "a7605fec621ff74001de7e70e135ac4a36b2ba1f0316531b0833e04863cb32e2"
+    },
+    "matrix": {
+      "path": "/tmp/agent-page-content-matrix.log",
+      "sha256": "3102f4212eea7841a44c6db8911e41e906dcc7e540a7e54fe025123a6b634eee"
+    },
+    "openspec": {
+      "path": "/tmp/agent-page-content-openspec.log",
+      "sha256": "d49d23739f63ddc1c0c3c003993d2d8998e584f2f33cebfc458ad79e137006e1"
+    }
+  },
+  "remaining": [
+    "3.1 rich region/AX/layout integration and full 3.2 lookup by region/table/ref",
+    "Information beyond capture ceiling, inaccessible frames and nonrendered/virtualized content",
+    "Full original goal/constraints/results across planning and verification context; action goal excerpt remains capped at 1400 bytes and declared",
+    "Full external recovery cycle, resource/performance measurement and real-chat/provider quality acceptance",
+    "All other open tasks, durable recovery, native installed/signed candidate and three-platform gates"
+  ],
+  "acceptance": "not-attested"
+}

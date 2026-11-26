@@ -1,0 +1,5 @@
+# Avaliação textual sem envio de imagem
+
+Três processos independentes executaram o fluxo normal de chat com o modelo real `deepseek-v4.1-flash:cloud`, sem triagem visual forçada e com a política padrão do perfil sintético sem autorização para imagens. Cada processo passou três cenários: identificador já visível, resposta negativa baseada no texto e informação revelada por um clique. Todos os nove receberam resposta e confirmação no ChatPanel; houve um clique em cada cenário que exigia ação e nenhum nos casos já resolvidos. O proxy registrou 12 chamadas em cada processo, todas sem imagens.
+
+A observação corrige a interpretação do ensaio `external-visual-noconsent1`: ali o próprio fixture exigiu visão e a suspensão era apropriada; ele não demonstrava defeito no caminho textual. Aqui o perfil, as páginas e o shell são sintéticos, o consentimento não foi alterado pela interface e o proxy observa apenas as chamadas que passam por ele. O candidato isolado habilita a revisão de conclusão experimental; o gate do produto permanece fechado. Três cenários não qualificam o modelo ou a tarefa 12.3 como um todo.

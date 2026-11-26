@@ -1,0 +1,403 @@
+{
+  "schemaVersion": 1,
+  "createdAt": "2026-11-04T18:51:56.438Z",
+  "candidateSha256": "8809f2ee8a9a568bd14875823e54dab9480a3fc63857b88890fb58bc219b0284",
+  "scriptSha256": "bd1c2b6ad47acafe401fe81d1fad4fc14a48e82acce2ccec96adf2eaf47c2e21",
+  "baseline": false,
+  "acceptance": "not-attested",
+  "platform": "darwin",
+  "arch": "arm64",
+  "frozen": {
+    "positiveRoundsPerOperation": 3,
+    "controlBoundMs": 5000,
+    "baselineObservationMs": 1000,
+    "settlementBoundMs": 30000,
+    "coldLoadModel": "showui-2b",
+    "inferenceModel": "qwen2.5-0.5b",
+    "noBrowserQualityOrPerformanceAcceptance": true
+  },
+  "trials": [
+    {
+      "kind": "cold-load",
+      "round": 1,
+      "workers": [
+        75533
+      ],
+      "actualOperationPendingBeforeControls": true,
+      "controlLatencyMs": {
+        "ping": 1,
+        "status": 1,
+        "route": 1
+      },
+      "pureControlsBeforeActiveAndOrderedReply": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "cancelledWithoutOutput": true,
+      "workersRetired": true,
+      "passed": true,
+      "repliesAtCleanup": [
+        {
+          "id": "hello",
+          "type": "hello"
+        },
+        {
+          "id": "ping",
+          "type": "pong"
+        },
+        {
+          "id": "status",
+          "type": "status"
+        },
+        {
+          "id": "route",
+          "type": "intent_classification"
+        },
+        {
+          "id": "active",
+          "type": "model_failed"
+        },
+        {
+          "id": "ordered",
+          "type": "agent_state_not_found"
+        },
+        {
+          "id": "cancel",
+          "type": "cancel_accepted"
+        },
+        {
+          "id": "shutdown",
+          "type": "shutdown_accepted"
+        }
+      ],
+      "lastStderr": "0.00.000.880 I srv  llama_server: initializing ...\n",
+      "temporaryProfileRemoved": true
+    },
+    {
+      "kind": "inference",
+      "round": 1,
+      "workers": [
+        75627
+      ],
+      "actualOperationPendingBeforeControls": true,
+      "controlLatencyMs": {
+        "ping": 0,
+        "status": 0,
+        "route": 0
+      },
+      "pureControlsBeforeActiveAndOrderedReply": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "cancelledWithoutOutput": true,
+      "workersRetired": true,
+      "passed": true,
+      "repliesAtCleanup": [
+        {
+          "id": "hello",
+          "type": "hello"
+        },
+        {
+          "id": "load",
+          "type": "model_loaded"
+        },
+        {
+          "id": "ping",
+          "type": "pong"
+        },
+        {
+          "id": "status",
+          "type": "status"
+        },
+        {
+          "id": "route",
+          "type": "intent_classification"
+        },
+        {
+          "id": "active",
+          "type": "model_failed"
+        },
+        {
+          "id": "ordered",
+          "type": "agent_state_not_found"
+        },
+        {
+          "id": "cancel",
+          "type": "cancel_accepted"
+        },
+        {
+          "id": "shutdown",
+          "type": "shutdown_accepted"
+        }
+      ],
+      "lastStderr": "0.00.529.361 I slot get_availabl: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1\n0.00.529.489 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0\n",
+      "temporaryProfileRemoved": true
+    },
+    {
+      "kind": "cold-load",
+      "round": 2,
+      "workers": [
+        78261
+      ],
+      "actualOperationPendingBeforeControls": true,
+      "controlLatencyMs": {
+        "ping": 0,
+        "status": 0,
+        "route": 0
+      },
+      "pureControlsBeforeActiveAndOrderedReply": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "cancelledWithoutOutput": true,
+      "workersRetired": true,
+      "passed": true,
+      "repliesAtCleanup": [
+        {
+          "id": "hello",
+          "type": "hello"
+        },
+        {
+          "id": "ping",
+          "type": "pong"
+        },
+        {
+          "id": "status",
+          "type": "status"
+        },
+        {
+          "id": "route",
+          "type": "intent_classification"
+        },
+        {
+          "id": "active",
+          "type": "model_failed"
+        },
+        {
+          "id": "ordered",
+          "type": "agent_state_not_found"
+        },
+        {
+          "id": "cancel",
+          "type": "cancel_accepted"
+        },
+        {
+          "id": "shutdown",
+          "type": "shutdown_accepted"
+        }
+      ],
+      "lastStderr": "0.00.000.607 I srv  llama_server: initializing ...\n0.00.056.233 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)\n0.00.058.465 I srv    load_model: loading model '/Users/ernanelaranjo/Library/Application Support/oyvyo/models/showui-2b-q4_k_m.gguf'\n",
+      "temporaryProfileRemoved": true
+    },
+    {
+      "kind": "inference",
+      "round": 2,
+      "workers": [
+        78313
+      ],
+      "actualOperationPendingBeforeControls": true,
+      "controlLatencyMs": {
+        "ping": 0,
+        "status": 0,
+        "route": 0
+      },
+      "pureControlsBeforeActiveAndOrderedReply": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "cancelledWithoutOutput": true,
+      "workersRetired": true,
+      "passed": true,
+      "repliesAtCleanup": [
+        {
+          "id": "hello",
+          "type": "hello"
+        },
+        {
+          "id": "load",
+          "type": "model_loaded"
+        },
+        {
+          "id": "ping",
+          "type": "pong"
+        },
+        {
+          "id": "status",
+          "type": "status"
+        },
+        {
+          "id": "route",
+          "type": "intent_classification"
+        },
+        {
+          "id": "active",
+          "type": "model_failed"
+        },
+        {
+          "id": "ordered",
+          "type": "agent_state_not_found"
+        },
+        {
+          "id": "cancel",
+          "type": "cancel_accepted"
+        },
+        {
+          "id": "shutdown",
+          "type": "shutdown_accepted"
+        }
+      ],
+      "lastStderr": "0.00.536.281 I slot get_availabl: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1\n0.00.536.432 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0\n",
+      "temporaryProfileRemoved": true
+    },
+    {
+      "kind": "cold-load",
+      "round": 3,
+      "workers": [
+        80959
+      ],
+      "actualOperationPendingBeforeControls": true,
+      "controlLatencyMs": {
+        "ping": 1,
+        "status": 1,
+        "route": 1
+      },
+      "pureControlsBeforeActiveAndOrderedReply": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "cancelledWithoutOutput": true,
+      "workersRetired": true,
+      "passed": true,
+      "repliesAtCleanup": [
+        {
+          "id": "hello",
+          "type": "hello"
+        },
+        {
+          "id": "ping",
+          "type": "pong"
+        },
+        {
+          "id": "status",
+          "type": "status"
+        },
+        {
+          "id": "route",
+          "type": "intent_classification"
+        },
+        {
+          "id": "active",
+          "type": "model_failed"
+        },
+        {
+          "id": "ordered",
+          "type": "agent_state_not_found"
+        },
+        {
+          "id": "cancel",
+          "type": "cancel_accepted"
+        },
+        {
+          "id": "shutdown",
+          "type": "shutdown_accepted"
+        }
+      ],
+      "lastStderr": "0.00.000.694 I srv  llama_server: initializing ...\n0.00.058.440 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)\n0.00.060.399 I srv    load_model: loading model '/Users/ernanelaranjo/Library/Application Support/oyvyo/models/showui-2b-q4_k_m.gguf'\n",
+      "temporaryProfileRemoved": true
+    },
+    {
+      "kind": "inference",
+      "round": 3,
+      "workers": [
+        81014
+      ],
+      "actualOperationPendingBeforeControls": true,
+      "controlLatencyMs": {
+        "ping": 0,
+        "status": 0,
+        "route": 0
+      },
+      "pureControlsBeforeActiveAndOrderedReply": true,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "cancelledWithoutOutput": true,
+      "workersRetired": true,
+      "passed": true,
+      "repliesAtCleanup": [
+        {
+          "id": "hello",
+          "type": "hello"
+        },
+        {
+          "id": "load",
+          "type": "model_loaded"
+        },
+        {
+          "id": "ping",
+          "type": "pong"
+        },
+        {
+          "id": "status",
+          "type": "status"
+        },
+        {
+          "id": "route",
+          "type": "intent_classification"
+        },
+        {
+          "id": "active",
+          "type": "model_failed"
+        },
+        {
+          "id": "ordered",
+          "type": "agent_state_not_found"
+        },
+        {
+          "id": "cancel",
+          "type": "cancel_accepted"
+        },
+        {
+          "id": "shutdown",
+          "type": "shutdown_accepted"
+        }
+      ],
+      "lastStderr": "0.00.530.356 I slot get_availabl: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1\n0.00.530.449 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0\n",
+      "temporaryProfileRemoved": true
+    },
+    {
+      "kind": "broken-output",
+      "round": 1,
+      "workers": [
+        81044
+      ],
+      "actualOperationPendingBeforeControls": true,
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "workersRetired": true,
+      "passed": true,
+      "repliesAtCleanup": [
+        {
+          "id": "hello",
+          "type": "hello"
+        },
+        {
+          "id": "load",
+          "type": "model_loaded"
+        }
+      ],
+      "lastStderr": "0.00.537.091 I slot get_availabl: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1\n0.00.537.163 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0\n[ephemeral-key]gent IPC error: Broken pipe (os error 32)\n",
+      "temporaryProfileRemoved": true
+    }
+  ],
+  "emergencyCleanup": 0,
+  "passed": true
+}

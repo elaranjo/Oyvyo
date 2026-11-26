@@ -1,0 +1,24 @@
+{
+  "scope": "Three real Qwen0.5B internal actor processes on known synthetic public scenarios; no browser actions or acceptance.",
+  "acceptance": "not-attested",
+  "processes": 3,
+  "referenceMatches": 3,
+  "planningCalls": 33,
+  "actionsExecuted": 0,
+  "testBinarySha256": "71c049f80e349bf472083da0aa7cb31ac096928c587fddb65b0979f9fd7c3c97",
+  "sourceSha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "d17784e0f139f662549545093d50b19d54bc60de491ad86859e039e4d9cead55",
+    "crates/oyvyo-agent-sidecar/src/model_runtime.rs": "b8bbdb10c0d61c4d060cbfd46ae87538736b1e303b5e828153eef14609fe7dcc",
+    "crates/oyvyo-agent-sidecar/src/typed_expectation_host.rs": "3baf69a11ad283e0ec78b66034ace9616fe1da932f5fec8f343a1e6587a66b23"
+  },
+  "modelSha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+  "artifactSha256": {
+    "trial-1.json": "65b5e918b43ba393d315947f3158dca97d525b43564d9a21e3d7858208b15034",
+    "trial-1.log": "8c468a2346c520d981836558e0ffe8a85a82457f8876accdd6c512b3e7be6644",
+    "trial-2.json": "8bffb692fb02d3abe0cb193fd120b277c75d8fea6d5da12ac90f793bd03f3149",
+    "trial-2.log": "270408b5c450da8ef141bb129d4b0962d98b9f44c1fb86618602f532b3ed720a",
+    "trial-3.json": "a0a37f872b1ed784e246fa9e898afecb2e401e19aec1b71c3341434e92e394ea",
+    "trial-3.log": "e78f45a97d8895b96e742e4a6ec7ef011ad8c30c507ebd27bc4e1947c0db2577",
+    "prompt.patch": "4fe56bc5c9f7113ba6b4fa73f111f1d8abbdc4c218097b212c66ff443090cb63"
+  }
+}

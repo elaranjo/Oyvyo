@@ -1,0 +1,2029 @@
+[
+  {
+    "source": "rust-agent-sidecar-architecture:2.6",
+    "originalCriterion": "2.6 Provar worker llama.cpp/mtmd oficial fixado, execução e inferência real dos modelos-alvo em todos os SO/arquiteturas; verificar pipeline produz binários carregáveis e teste real de texto e imagem, sem depender de PATH ou de `node-llama-cpp`.",
+    "sourceFile": "openspec/changes/rust-agent-sidecar-architecture/tasks.md",
+    "sourceLine": 18,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "10.1",
+      "10.2",
+      "10.3",
+      "10.4"
+    ],
+    "implementationAssessment": "unproved",
+    "scenarioRefs": [
+      "model-backends:05",
+      "model-backends:06",
+      "model-backends:07",
+      "rust-agent-sidecar-runtime:01",
+      "rust-agent-sidecar-runtime:05",
+      "rust-agent-sidecar-runtime:06",
+      "test-coverage:09"
+    ],
+    "missingProof": [
+      "Build e smoke local não provam workers/mtmd fixados e inferência instalada em todos os alvos sem PATH externo."
+    ]
+  },
+  {
+    "source": "rust-agent-sidecar-architecture:6.6",
+    "originalCriterion": "6.6 Empacotar runtime ONNX e os workers/bibliotecas llama.cpp/mtmd por plataforma, incluindo licenças e versões fixadas; verificar app instalado carrega cada runtime em ambiente sem toolchain, executável externo ou runtime pré-instalado.",
+    "sourceFile": "openspec/changes/rust-agent-sidecar-architecture/tasks.md",
+    "sourceLine": 61,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "10.1",
+      "10.2",
+      "10.3",
+      "10.4",
+      "10.6"
+    ],
+    "implementationAssessment": "unproved",
+    "scenarioRefs": [
+      "model-backends:05",
+      "model-backends:06",
+      "model-backends:07",
+      "rust-agent-sidecar-runtime:01",
+      "rust-agent-sidecar-runtime:05",
+      "rust-agent-sidecar-runtime:06",
+      "test-coverage:09"
+    ],
+    "missingProof": [
+      "Staging presente; faltam evidências do app instalado com ONNX/llama/mtmd e licenças/hashes nos três alvos limpos."
+    ]
+  },
+  {
+    "source": "rust-agent-sidecar-architecture:8.2",
+    "originalCriterion": "8.2 Integrar assinatura/notarização e tratamento das bibliotecas nativas para cada alvo de release; verificar inspeção do artefato final confirma assinatura válida e recursos executáveis carregáveis (`release-signing.md` e `.github/workflows/release-validation.yml` definem o fluxo nativo; artefatos assinados ainda dependem de credenciais válidas e execução da matriz).",
+    "sourceFile": "openspec/changes/rust-agent-sidecar-architecture/tasks.md",
+    "sourceLine": 82,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "10.5"
+    ],
+    "implementationAssessment": "unproved",
+    "scenarioRefs": [
+      "rust-agent-sidecar-runtime:05",
+      "rust-agent-sidecar-runtime:06",
+      "test-coverage:09"
+    ],
+    "missingProof": [
+      "Workflow/documentos de assinatura não equivalem a artefatos assinados/notarizados verificados por alvo."
+    ]
+  },
+  {
+    "source": "rust-agent-sidecar-architecture:8.3",
+    "originalCriterion": "8.3 Validar instaladores em ambientes limpos sem Node/Rust/Cargo/llama.cpp/Ollama; verificar smoke test completo abre browser, inicia sidecar, navega, prepara Laya e mostra estado correto dos demais modelos.",
+    "sourceFile": "openspec/changes/rust-agent-sidecar-architecture/tasks.md",
+    "sourceLine": 83,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "10.6"
+    ],
+    "implementationAssessment": "unproved",
+    "scenarioRefs": [
+      "rust-agent-sidecar-runtime:05",
+      "rust-agent-sidecar-runtime:06",
+      "test-coverage:09"
+    ],
+    "missingProof": [
+      "Smokes de checkout não substituem instalação limpa sem toolchain/runtime pré-instalado."
+    ]
+  },
+  {
+    "source": "rust-agent-sidecar-architecture:9.5",
+    "originalCriterion": "9.5 Medir startup, interação, CPU/RAM, resident set do Laya e pico do ShowUI contra baseline 2.7; verificar Laya começa desde startup sem bloquear browser e ShowUI não carrega com painel fechado.",
+    "sourceFile": "openspec/changes/rust-agent-sidecar-architecture/tasks.md",
+    "sourceLine": 94,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "10.7",
+      "10.8"
+    ],
+    "implementationAssessment": "unproved",
+    "scenarioRefs": [
+      "rust-agent-sidecar-runtime:07",
+      "test-coverage:09"
+    ],
+    "missingProof": [
+      "Não há medição completa comparável de startup/CPU/RAM/RSS/picos nos alvos; calibração Laya não é benchmark do browser."
+    ]
+  },
+  {
+    "source": "rust-agent-sidecar-architecture:9.6",
+    "originalCriterion": "9.6 Validar instaladores finais nos três alvos declarados em máquinas limpas e percorrer fluxo de usuário sem ferramentas externas; verificar evidências versionadas de instalação, logs diagnósticos redigidos e critério de release por plataforma.",
+    "sourceFile": "openspec/changes/rust-agent-sidecar-architecture/tasks.md",
+    "sourceLine": 95,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "10.2",
+      "10.3",
+      "10.4",
+      "10.6",
+      "11.2"
+    ],
+    "implementationAssessment": "unproved",
+    "scenarioRefs": [
+      "model-backends:05",
+      "model-backends:06",
+      "model-backends:07",
+      "rust-agent-sidecar-runtime:01",
+      "rust-agent-sidecar-runtime:05",
+      "rust-agent-sidecar-runtime:06",
+      "test-coverage:09"
+    ],
+    "missingProof": [
+      "Faltam instaladores finais e relatórios de instalação nativa para o mesmo candidato aceito nos três alvos."
+    ]
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:3.2",
+    "originalCriterion": "3.2 Capturar frames antes/depois quando necessários, removendo overlays e declarando ausência de frame anterior; verificar em fixture visual que a avaliação recebe a tela correta e não inventa comparação quando só há imagem posterior.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 23,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "3.3",
+      "5.2"
+    ],
+    "implementationAssessment": "implemented",
+    "scenarioRefs": [
+      "action-execution:01",
+      "agent-effect-verification:03",
+      "agent-effect-verification:04",
+      "agent-effect-verification:05",
+      "agent-effect-verification:06",
+      "agent-effect-verification:07",
+      "agent-effect-verification:08",
+      "agent-effect-verification:09",
+      "agent-effect-verification:10",
+      "agent-effect-verification:11",
+      "agent-effect-verification:12",
+      "agent-effect-verification:13",
+      "agent-effect-verification:14",
+      "agent-loop-runtime:01",
+      "agent-loop-runtime:02",
+      "agent-loop-runtime:03",
+      "agent-loop-runtime:04",
+      "agent-loop-runtime:05",
+      "page-understanding:01",
+      "page-understanding:02",
+      "page-understanding:03"
+    ],
+    "missingProof": []
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:3.4",
+    "originalCriterion": "3.4 Transportar imagens transitórias pelo contrato negociado, limitando bytes/dimensões e liberando buffers em resposta, cancelamento e invalidação; verificar payload excessivo, cancelamento durante captura e ausência de imagens/base64 em logs e memória persistida.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 25,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "2.2",
+      "2.3",
+      "3.3",
+      "4.7"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-effect-verification:06",
+      "agent-effect-verification:07",
+      "agent-effect-verification:08",
+      "agent-effect-verification:09",
+      "agent-effect-verification:10",
+      "agent-effect-verification:11",
+      "agent-effect-verification:12",
+      "agent-effect-verification:13",
+      "agent-effect-verification:14",
+      "agent-loop-runtime:09",
+      "agent-loop-runtime:10",
+      "agent-loop-runtime:11",
+      "agent-loop-runtime:12",
+      "agent-permissions:06",
+      "agent-permissions:07",
+      "agent-permissions:08",
+      "browser-security-hardening:01",
+      "browser-security-hardening:02",
+      "browser-security-hardening:03",
+      "model-backends:05",
+      "model-backends:06",
+      "model-backends:07",
+      "model-backends:10",
+      "model-backends:11",
+      "model-backends:12",
+      "model-backends:13",
+      "model-backends:14",
+      "model-backends:15",
+      "page-understanding:01",
+      "page-understanding:02",
+      "page-understanding:03",
+      "rust-agent-sidecar-runtime:01",
+      "rust-agent-sidecar-runtime:02",
+      "rust-agent-sidecar-runtime:03",
+      "rust-agent-sidecar-runtime:07"
+    ],
+    "missingProof": [
+      "Captura limitada e cancelamento de3.3 comprovados; falta atestar integralmente retenção/liberação de buffers dos modelos, recursos globais, concorrência e lifecycle de4.7."
+    ]
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:4.1",
+    "originalCriterion": "4.1 Criar entrada de triagem Laya com objetivo, expectativa, resumo antes/depois, limitações e histórico relevante; verificar que o gate de timing não é confundido com verificação e que truncamento relevante mantém a avaliação incerta.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 29,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "3.2",
+      "4.2"
+    ],
+    "implementationAssessment": "implemented",
+    "scenarioRefs": [
+      "agent-effect-verification:09",
+      "agent-effect-verification:10",
+      "agent-effect-verification:11",
+      "agent-effect-verification:12",
+      "model-backends:13",
+      "model-backends:14",
+      "page-understanding:06",
+      "page-understanding:07"
+    ],
+    "missingProof": []
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:4.2",
+    "originalCriterion": "4.2 Implementar roteamento conservador para Laya indisponível, inicializando, com baixa confiança ou evidência contraditória; verificar que esses casos procuram avaliação disponível sem confirmar sucesso nem pedir ajuda diretamente.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 30,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "4.1",
+      "4.2",
+      "6.5"
+    ],
+    "implementationAssessment": "implemented",
+    "scenarioRefs": [
+      "agent-effect-verification:03",
+      "agent-effect-verification:04",
+      "agent-effect-verification:05",
+      "agent-effect-verification:09",
+      "agent-effect-verification:10",
+      "agent-effect-verification:11",
+      "agent-effect-verification:12",
+      "agent-loop-runtime:09",
+      "agent-loop-runtime:10",
+      "agent-loop-runtime:11",
+      "agent-loop-runtime:12",
+      "agent-loop-runtime:17",
+      "agent-loop-runtime:18",
+      "agent-loop-runtime:19",
+      "agent-loop-runtime:20",
+      "agent-loop-runtime:21",
+      "model-backends:01",
+      "model-backends:02",
+      "model-backends:03",
+      "model-backends:04",
+      "model-backends:05",
+      "model-backends:06",
+      "model-backends:07",
+      "model-backends:10",
+      "model-backends:11",
+      "model-backends:12",
+      "model-backends:13",
+      "model-backends:14",
+      "page-understanding:01",
+      "page-understanding:02",
+      "page-understanding:03"
+    ],
+    "missingProof": []
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:4.3",
+    "originalCriterion": "4.3 Conectar o frame original ao modelo local multimodal que efetivamente raciocina sobre imagem e efeito; verificar que ShowUI pode fornecer evidência auxiliar, mas uma descrição intermediária ou modelo apenas textual nunca confirma sozinho o resultado visual.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 31,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "4.1",
+      "4.4",
+      "5.2",
+      "9.5"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "action-execution:01",
+      "agent-effect-verification:03",
+      "agent-effect-verification:04",
+      "agent-effect-verification:05",
+      "agent-effect-verification:06",
+      "agent-effect-verification:07",
+      "agent-effect-verification:08",
+      "agent-effect-verification:09",
+      "agent-effect-verification:10",
+      "agent-effect-verification:11",
+      "agent-effect-verification:12",
+      "agent-loop-runtime:01",
+      "agent-loop-runtime:02",
+      "agent-loop-runtime:03",
+      "agent-loop-runtime:04",
+      "agent-loop-runtime:05",
+      "model-backends:01",
+      "model-backends:02",
+      "model-backends:03",
+      "model-backends:04",
+      "model-backends:05",
+      "model-backends:06",
+      "model-backends:07",
+      "model-backends:10",
+      "model-backends:11",
+      "model-backends:12",
+      "model-backends:15",
+      "page-understanding:01",
+      "page-understanding:02",
+      "page-understanding:03",
+      "test-coverage:06",
+      "test-coverage:07",
+      "test-coverage:08"
+    ],
+    "missingProof": [
+      "Existe transporte por capacidade e imagem real em fixture; falta avaliador local visual capaz real e prova integrada do julgamento visual."
+    ]
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:4.4",
+    "originalCriterion": "4.4 Substituir expectativas genéricas dos verificadores locais pela expectativa da ação e evidências atuais; verificar parsing, proveniência do frame, citações de evidência inexistentes e contradição entre DOM e imagem sem promover resultado inválido a confirmação.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 32,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "5.1",
+      "5.2"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "action-execution:01",
+      "agent-effect-verification:01",
+      "agent-effect-verification:02",
+      "agent-effect-verification:03",
+      "agent-effect-verification:04",
+      "agent-effect-verification:05",
+      "agent-effect-verification:06",
+      "agent-effect-verification:07",
+      "agent-effect-verification:08",
+      "agent-effect-verification:09",
+      "agent-effect-verification:10",
+      "agent-effect-verification:11",
+      "agent-effect-verification:12",
+      "agent-loop-runtime:01",
+      "agent-loop-runtime:02",
+      "agent-loop-runtime:03",
+      "agent-loop-runtime:04",
+      "agent-loop-runtime:05",
+      "agent-loop-runtime:06",
+      "agent-loop-runtime:07",
+      "agent-loop-runtime:08"
+    ],
+    "missingProof": [
+      "Parsing/proveniência/expectativa presentes; a matriz completa de conflito DOM/imagem e evidências inexistentes ainda não está fechada."
+    ]
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:4.5",
+    "originalCriterion": "4.5 Criar replay de triagem com conjunto de calibração separado do holdout, incluindo português, estados incompletos e mudanças irrelevantes; entregar relatório de erros e limiares, mantendo Laya consultivo quando a calibração não sustentar dispensa de avaliação adicional.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 33,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "4.3"
+    ],
+    "implementationAssessment": "implemented",
+    "scenarioRefs": [
+      "agent-effect-verification:09",
+      "agent-effect-verification:10",
+      "agent-effect-verification:11",
+      "agent-effect-verification:12",
+      "model-backends:13",
+      "model-backends:14"
+    ],
+    "missingProof": []
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:5.1",
+    "originalCriterion": "5.1 Resolver capacidades efetivas dos modelos local e externo selecionados, incluindo entrada visual, raciocínio visual e disponibilidade; verificar modelo apenas textual, modelo visual sem capacidade de raciocínio adequada, modelo multimodal indisponível e configuração externa ausente sem inferir capacidade só pelo nome do provider.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 37,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "4.1"
+    ],
+    "implementationAssessment": "implemented",
+    "scenarioRefs": [
+      "agent-effect-verification:03",
+      "agent-effect-verification:04",
+      "agent-effect-verification:05",
+      "agent-effect-verification:09",
+      "agent-effect-verification:10",
+      "agent-effect-verification:11",
+      "agent-effect-verification:12",
+      "model-backends:01",
+      "model-backends:02",
+      "model-backends:03",
+      "model-backends:04",
+      "model-backends:05",
+      "model-backends:06",
+      "model-backends:07",
+      "model-backends:10",
+      "model-backends:11",
+      "model-backends:12",
+      "page-understanding:01",
+      "page-understanding:02",
+      "page-understanding:03"
+    ],
+    "missingProof": []
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:5.3",
+    "originalCriterion": "5.3 Estender o adaptador Rust Anthropic para payload visual nativo e resposta tipada de verificação; verificar estrutura multimodal, erro de autenticação e cancelamento sem executar conteúdo parcial.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 39,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "4.5"
+    ],
+    "implementationAssessment": "implemented",
+    "scenarioRefs": [
+      "agent-effect-verification:03",
+      "agent-effect-verification:04",
+      "agent-effect-verification:05",
+      "model-backends:01",
+      "model-backends:02",
+      "model-backends:03",
+      "model-backends:04",
+      "model-backends:10",
+      "model-backends:11",
+      "model-backends:12",
+      "model-backends:15"
+    ],
+    "missingProof": []
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:5.4",
+    "originalCriterion": "5.4 Estender o adaptador Rust Gemini para payload visual nativo e resposta tipada de verificação; verificar imagem, contexto da expectativa e tratamento de resposta inválida no contrato do adaptador.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 40,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "4.6"
+    ],
+    "implementationAssessment": "implemented",
+    "scenarioRefs": [
+      "agent-effect-verification:03",
+      "agent-effect-verification:04",
+      "agent-effect-verification:05",
+      "model-backends:01",
+      "model-backends:02",
+      "model-backends:03",
+      "model-backends:04",
+      "model-backends:10",
+      "model-backends:11",
+      "model-backends:12",
+      "model-backends:15"
+    ],
+    "missingProof": []
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:5.5",
+    "originalCriterion": "5.5 Implementar roteamento local → externo com o mesmo objetivo, expectativa, imagem real e histórico de hipóteses; verificar que a avaliação visual chega diretamente a um modelo com raciocínio visual e que fallback textual ou descrição auxiliar não se apresenta como verificação da imagem.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 41,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "4.4",
+      "4.5",
+      "4.6",
+      "5.2",
+      "6.4"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "action-execution:01",
+      "agent-effect-verification:03",
+      "agent-effect-verification:04",
+      "agent-effect-verification:05",
+      "agent-effect-verification:06",
+      "agent-effect-verification:07",
+      "agent-effect-verification:08",
+      "agent-effect-verification:09",
+      "agent-effect-verification:10",
+      "agent-effect-verification:11",
+      "agent-effect-verification:12",
+      "agent-loop-runtime:01",
+      "agent-loop-runtime:02",
+      "agent-loop-runtime:03",
+      "agent-loop-runtime:04",
+      "agent-loop-runtime:05",
+      "agent-loop-runtime:13",
+      "agent-loop-runtime:14",
+      "agent-loop-runtime:15",
+      "agent-loop-runtime:16",
+      "agent-loop-runtime:17",
+      "agent-loop-runtime:18",
+      "agent-loop-runtime:19",
+      "agent-loop-runtime:20",
+      "agent-loop-runtime:21",
+      "model-backends:01",
+      "model-backends:02",
+      "model-backends:03",
+      "model-backends:04",
+      "model-backends:10",
+      "model-backends:11",
+      "model-backends:12",
+      "model-backends:15"
+    ],
+    "missingProof": [
+      "Há seleção por capacidade e fallback; falta provar local→externo com avaliador visual real, contexto e estratégia correlacionados."
+    ]
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:5.6",
+    "originalCriterion": "5.6 Aplicar prazo por chamada, uma repetição para falha transitória e nenhuma repetição automática de autenticação/capacidade sem mudança de configuração; verificar contadores distintos, cancelamento e descarte de respostas de gerações antigas.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 42,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "4.4",
+      "4.5",
+      "4.6",
+      "4.7"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-effect-verification:03",
+      "agent-effect-verification:04",
+      "agent-effect-verification:05",
+      "agent-effect-verification:09",
+      "agent-effect-verification:10",
+      "agent-effect-verification:11",
+      "agent-effect-verification:12",
+      "agent-loop-runtime:09",
+      "agent-loop-runtime:10",
+      "agent-loop-runtime:11",
+      "agent-loop-runtime:12",
+      "model-backends:01",
+      "model-backends:02",
+      "model-backends:03",
+      "model-backends:04",
+      "model-backends:05",
+      "model-backends:06",
+      "model-backends:07",
+      "model-backends:10",
+      "model-backends:11",
+      "model-backends:12",
+      "model-backends:13",
+      "model-backends:14",
+      "model-backends:15",
+      "rust-agent-sidecar-runtime:01",
+      "rust-agent-sidecar-runtime:07"
+    ],
+    "missingProof": [
+      "Transporte cancelável/retry limitado presente; todas as combinações de provider/reparo/prazo/geração ainda precisam de verificação integrada."
+    ]
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:6.2",
+    "originalCriterion": "6.2 Registrar hipóteses, estratégias e informação nova em cada tentativa; diante de efeito não confirmado, revisar a ação anterior contra sua expectativa, identificar qual transição faltou e propor alternativa sustentada pelo estado atual, distinguindo repetição sem aprendizado de tentativa justificada; verificar estratégias diferentes que repetem a mesma hipótese e estratégia repetida por mudança real de estado.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 47,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "6.1",
+      "6.2"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-loop-runtime:13",
+      "agent-loop-runtime:14",
+      "agent-loop-runtime:15",
+      "agent-loop-runtime:16",
+      "agent-loop-runtime:28",
+      "agent-loop-runtime:36",
+      "agent-loop-runtime:37",
+      "agent-loop-runtime:38",
+      "agent-loop-runtime:39",
+      "agent-loop-runtime:40"
+    ],
+    "missingProof": [
+      "Modelos reais/holdout ainda precisam comprovar diagnóstico causal da transição ausente e relevância de alternativas/retentativas; o planner de fixture não demonstra esse julgamento."
+    ]
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:6.3",
+    "originalCriterion": "6.3 Encaminhar todas as saídas locais de inferência, parsing, decisão vazia, conclusão inválida, enqueue inválido, pedido prematuro de ajuda e ausência de progresso à política comum; verificar por testes parametrizados que o runtime reavalia passos incompletos e escala quando existe modelo adequado e a recuperação local não produz próxima ação fundamentada.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 48,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "6.3",
+      "6.4"
+    ],
+    "implementationAssessment": "implemented",
+    "scenarioRefs": [
+      "agent-loop-runtime:01",
+      "agent-loop-runtime:02",
+      "agent-loop-runtime:03",
+      "agent-loop-runtime:04",
+      "agent-loop-runtime:05",
+      "agent-loop-runtime:13",
+      "agent-loop-runtime:14",
+      "agent-loop-runtime:15",
+      "agent-loop-runtime:16",
+      "agent-loop-runtime:17",
+      "agent-loop-runtime:18",
+      "agent-loop-runtime:19",
+      "agent-loop-runtime:20",
+      "agent-loop-runtime:21",
+      "agent-loop-runtime:36",
+      "agent-loop-runtime:37",
+      "agent-loop-runtime:38",
+      "agent-loop-runtime:39",
+      "agent-loop-runtime:40"
+    ],
+    "missingProof": []
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:6.5",
+    "originalCriterion": "6.5 Implementar elegibilidade central de assistência com razão estruturada, evidência do bloqueio, tentativas, situação externa e contribuição humana esperada; verificar rejeição de ajuda por baixa confiança ou por um passo parcial quando resta ação fundamentada, e aceitação imediata de dependência exclusivamente humana comprovada.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 50,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "6.5"
+    ],
+    "implementationAssessment": "implemented",
+    "scenarioRefs": [
+      "agent-loop-runtime:09",
+      "agent-loop-runtime:10",
+      "agent-loop-runtime:11",
+      "agent-loop-runtime:12",
+      "agent-loop-runtime:17",
+      "agent-loop-runtime:18",
+      "agent-loop-runtime:19",
+      "agent-loop-runtime:20",
+      "agent-loop-runtime:21"
+    ],
+    "missingProof": []
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:6.6",
+    "originalCriterion": "6.6 Remover pedidos diretos de ajuda por limite suave ou inconclusão nos adaptadores e encaminhar esses eventos ao runtime; verificar que todos os pedidos emitidos no caminho ativo possuem decisão de elegibilidade correlacionada.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 51,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "6.3",
+      "6.5"
+    ],
+    "implementationAssessment": "implemented",
+    "scenarioRefs": [
+      "agent-loop-runtime:01",
+      "agent-loop-runtime:02",
+      "agent-loop-runtime:03",
+      "agent-loop-runtime:04",
+      "agent-loop-runtime:05",
+      "agent-loop-runtime:09",
+      "agent-loop-runtime:10",
+      "agent-loop-runtime:11",
+      "agent-loop-runtime:12",
+      "agent-loop-runtime:13",
+      "agent-loop-runtime:14",
+      "agent-loop-runtime:15",
+      "agent-loop-runtime:16",
+      "agent-loop-runtime:17",
+      "agent-loop-runtime:18",
+      "agent-loop-runtime:19",
+      "agent-loop-runtime:20",
+      "agent-loop-runtime:21",
+      "agent-loop-runtime:36",
+      "agent-loop-runtime:37",
+      "agent-loop-runtime:38",
+      "agent-loop-runtime:39",
+      "agent-loop-runtime:40"
+    ],
+    "missingProof": []
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:7.4",
+    "originalCriterion": "7.4 Adicionar verificação da entrega solicitada antes de conclusão, usando interpretação do objetivo e evidências atuais; verificar busca por resultados, pesquisa com resposta e conclusão sem comandos que ainda deixa trabalho pendente, sem regras por nome de site ou palavras-chave.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 59,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "5.3",
+      "5.4"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-loop-runtime:25",
+      "agent-loop-runtime:26",
+      "agent-loop-runtime:27",
+      "agent-loop-runtime:29",
+      "agent-loop-runtime:30",
+      "agent-loop-runtime:31",
+      "agent-loop-runtime:32",
+      "agent-loop-runtime:33",
+      "agent-loop-runtime:34",
+      "agent-loop-runtime:35"
+    ],
+    "missingProof": [
+      "Reconciliação proativa e citação estão presentes; resposta/síntese exigida pelo pedido não tem critério integral de entrega comprovado."
+    ]
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:7.5",
+    "originalCriterion": "7.5 Integrar episódios de recuperação e intervenção à memória sanitizada existente; verificar que sucesso de tarefa exige confirmação final, hipóteses não viram fatos e persistência não contém consultas, valores de formulários, páginas ou imagens brutas.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 60,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "7.2",
+      "7.5"
+    ],
+    "implementationAssessment": "implemented",
+    "scenarioRefs": [
+      "agent-effect-verification:15",
+      "agent-effect-verification:16",
+      "agent-effect-verification:17",
+      "agent-loop-runtime:22",
+      "agent-loop-runtime:23",
+      "agent-loop-runtime:24",
+      "agent-loop-runtime:41",
+      "agent-loop-runtime:42",
+      "agent-loop-runtime:43",
+      "agent-loop-runtime:48",
+      "browser-security-hardening:06",
+      "rust-agent-sidecar-runtime:04"
+    ],
+    "missingProof": []
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:7.6",
+    "originalCriterion": "7.6 Usar memória recuperada como hipótese condicionada ao estado atual, com proveniência e resultado anterior; verificar reutilização em página diferente e rejeição de experiência incompatível sem pular autorização ou verificação.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 61,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "7.2"
+    ],
+    "implementationAssessment": "implemented",
+    "scenarioRefs": [
+      "agent-effect-verification:15",
+      "agent-effect-verification:16",
+      "agent-effect-verification:17",
+      "agent-loop-runtime:22",
+      "agent-loop-runtime:23",
+      "agent-loop-runtime:24",
+      "agent-loop-runtime:48"
+    ],
+    "missingProof": []
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:8.1",
+    "originalCriterion": "8.1 Ligar o ciclo completo em `src/main/chat.ts`, passando capacidades e observações aos contratos do runtime; verificar em teste de integração que a entrada real de chat alcança verificação local e escalonamento, sem depender de instanciar manualmente um helper nos testes.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 65,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "1.2",
+      "5.1",
+      "5.2",
+      "9.3"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "action-execution:01",
+      "agent-effect-verification:01",
+      "agent-effect-verification:02",
+      "agent-effect-verification:03",
+      "agent-effect-verification:04",
+      "agent-effect-verification:05",
+      "agent-effect-verification:06",
+      "agent-effect-verification:07",
+      "agent-effect-verification:08",
+      "agent-effect-verification:09",
+      "agent-effect-verification:10",
+      "agent-effect-verification:11",
+      "agent-effect-verification:12",
+      "agent-loop-runtime:01",
+      "agent-loop-runtime:02",
+      "agent-loop-runtime:03",
+      "agent-loop-runtime:04",
+      "agent-loop-runtime:05",
+      "agent-loop-runtime:06",
+      "agent-loop-runtime:07",
+      "agent-loop-runtime:08",
+      "agent-loop-runtime:29",
+      "agent-loop-runtime:30",
+      "agent-loop-runtime:31",
+      "agent-loop-runtime:32",
+      "agent-loop-runtime:33",
+      "agent-loop-runtime:34",
+      "agent-loop-runtime:35",
+      "agent-loop-runtime:46",
+      "agent-loop-runtime:47",
+      "model-backends:01",
+      "model-backends:02",
+      "model-backends:03",
+      "model-backends:04",
+      "model-backends:08",
+      "model-backends:09",
+      "rust-agent-sidecar-runtime:02",
+      "rust-agent-sidecar-runtime:03",
+      "test-coverage:01",
+      "test-coverage:02",
+      "test-coverage:03",
+      "test-coverage:06",
+      "test-coverage:07",
+      "test-coverage:08"
+    ],
+    "missingProof": [
+      "Chat real encaminha runtime/política/observação isolada; falta E2E integral de verificação/escalonamento/estado sem fixtures de serviço."
+    ]
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:8.2",
+    "originalCriterion": "8.2 Reconciliar `assistant_response.ts`, `local_models.ts` e `embedded_models.ts` com a autoridade Rust, removendo fallback prometido apenas em comentário e decisões concorrentes no caminho ativo; verificar que verificadores retornam evidência e somente o runtime decide progresso/assistência.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 66,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "1.1",
+      "1.2",
+      "5.1",
+      "5.2",
+      "11.1"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "action-execution:01",
+      "agent-effect-verification:01",
+      "agent-effect-verification:02",
+      "agent-effect-verification:03",
+      "agent-effect-verification:04",
+      "agent-effect-verification:05",
+      "agent-effect-verification:06",
+      "agent-effect-verification:07",
+      "agent-effect-verification:08",
+      "agent-effect-verification:09",
+      "agent-effect-verification:10",
+      "agent-effect-verification:11",
+      "agent-effect-verification:12",
+      "agent-loop-runtime:01",
+      "agent-loop-runtime:02",
+      "agent-loop-runtime:03",
+      "agent-loop-runtime:04",
+      "agent-loop-runtime:05",
+      "agent-loop-runtime:06",
+      "agent-loop-runtime:07",
+      "agent-loop-runtime:08",
+      "agent-loop-runtime:29",
+      "agent-loop-runtime:30",
+      "agent-loop-runtime:31",
+      "agent-loop-runtime:32",
+      "agent-loop-runtime:33",
+      "agent-loop-runtime:34",
+      "agent-loop-runtime:35",
+      "agent-loop-runtime:46",
+      "agent-loop-runtime:47",
+      "agent-loop-runtime:48",
+      "model-backends:01",
+      "model-backends:02",
+      "model-backends:03",
+      "model-backends:04",
+      "model-backends:08",
+      "model-backends:09",
+      "rust-agent-sidecar-runtime:02",
+      "rust-agent-sidecar-runtime:03",
+      "test-coverage:04",
+      "test-coverage:05"
+    ],
+    "missingProof": [
+      "Loop/clientes Node removidos na baseline; autoridade e reconciliação de todas as saídas ainda são 1.2/5.x/11.1."
+    ]
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:8.3",
+    "originalCriterion": "8.3 Atualizar eventos, `global.d.ts`, UI e traduções para verificação, recuperação, escalonamento, intervenção, ajuda e suspensão; verificar que espera/suspensão/cancelamento liberam a interação e que a interface preserva contexto sem anunciar sucesso indevido.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 67,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "8.3"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-loop-runtime:44",
+      "agent-loop-runtime:45"
+    ],
+    "missingProof": [
+      "Eventos/UI existentes não comprovam todos os estados, desbloqueio e checkpoint de espera/suspensão."
+    ]
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:8.4",
+    "originalCriterion": "8.4 Emitir trilha sanitizada com IDs, gerações, timestamps, resultado operacional, efeito, impacto, estratégia e motivo de transição; verificar reconstrução inequívoca de preencher → pedido prematuro de ajuda sem submissão → orientação do usuário → submissão → verificação, sem expor consulta, página ou imagem bruta.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 68,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "8.4"
+    ],
+    "implementationAssessment": "implemented",
+    "scenarioRefs": [
+      "agent-loop-runtime:28",
+      "browser-security-hardening:06"
+    ],
+    "missingProof": []
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:9.1",
+    "originalCriterion": "9.1 Criar matriz de rastreabilidade requisito → cenário → teste/avaliação, com ground truth e critérios de aprovação antes de executar avaliações; verificar cobertura de todos os cenários das três specs, incluindo incompatibilidade de protocolo e limites de recursos.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 72,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "1.1",
+      "9.1"
+    ],
+    "implementationAssessment": "implemented",
+    "scenarioRefs": [
+      "agent-loop-runtime:46",
+      "agent-loop-runtime:47",
+      "agent-loop-runtime:48",
+      "test-coverage:04",
+      "test-coverage:05",
+      "test-coverage:06",
+      "test-coverage:07",
+      "test-coverage:08"
+    ],
+    "missingProof": []
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:9.2",
+    "originalCriterion": "9.2 Criar fixtures determinísticas de entrada preenchida sem executar a ação subsequente que produz a entrega, valor desfeito após foco, ausência de mudança, mudança irrelevante, erro após navegação e operação lenta; verificar que o runtime reconhece a etapa parcial, reconsidera a ação que falta, continua por um próximo passo fundamentado e confirma seu efeito, sem lógica de widget/site e sem pedir ajuda enquanto houver caminho seguro.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 73,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "9.2",
+      "5.2",
+      "5.4"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "action-execution:01",
+      "agent-effect-verification:03",
+      "agent-effect-verification:04",
+      "agent-effect-verification:05",
+      "agent-effect-verification:06",
+      "agent-effect-verification:07",
+      "agent-effect-verification:08",
+      "agent-effect-verification:09",
+      "agent-effect-verification:10",
+      "agent-effect-verification:11",
+      "agent-effect-verification:12",
+      "agent-loop-runtime:01",
+      "agent-loop-runtime:02",
+      "agent-loop-runtime:03",
+      "agent-loop-runtime:04",
+      "agent-loop-runtime:05",
+      "agent-loop-runtime:25",
+      "agent-loop-runtime:26",
+      "agent-loop-runtime:27",
+      "agent-loop-runtime:29",
+      "agent-loop-runtime:30",
+      "agent-loop-runtime:31",
+      "agent-loop-runtime:32",
+      "agent-loop-runtime:33",
+      "agent-loop-runtime:34",
+      "agent-loop-runtime:35",
+      "test-coverage:01",
+      "test-coverage:02",
+      "test-coverage:03",
+      "test-coverage:05",
+      "test-coverage:06",
+      "test-coverage:07",
+      "test-coverage:08"
+    ],
+    "missingProof": [
+      "Fixtures de runtime existem; a matriz completa e variantes sem semântica padrão, incluindo entrega parcial, não estão fechadas."
+    ]
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:9.3",
+    "originalCriterion": "9.3 Criar fixtures de escalonamento para conclusão local inválida, sugestão externa ainda não executada, estratégia externa confirmada, estratégia externa refutada e provider indisponível; verificar ordem recuperação → autorização → execução → avaliação → eventual assistência.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 74,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "9.2",
+      "6.4",
+      "6.5"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-loop-runtime:09",
+      "agent-loop-runtime:10",
+      "agent-loop-runtime:11",
+      "agent-loop-runtime:12",
+      "agent-loop-runtime:13",
+      "agent-loop-runtime:14",
+      "agent-loop-runtime:15",
+      "agent-loop-runtime:16",
+      "agent-loop-runtime:17",
+      "agent-loop-runtime:18",
+      "agent-loop-runtime:19",
+      "agent-loop-runtime:20",
+      "agent-loop-runtime:21",
+      "test-coverage:01",
+      "test-coverage:02",
+      "test-coverage:03",
+      "test-coverage:05",
+      "test-coverage:06",
+      "test-coverage:07",
+      "test-coverage:08"
+    ],
+    "missingProof": [
+      "Escalonamento é exercitado parcialmente; falta matriz completa da estratégia proposta/autorizada/executada/verificada e ajuda."
+    ]
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:9.4",
+    "originalCriterion": "9.4 Criar testes integrados de intervenção não solicitada, orientação durante inferência, resposta atrasada, troca de aba, cancelamento e perda transitória/irrecuperável de conexão; verificar retomada automática ou estado terminal correto sem duplicar ações.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 75,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "7.1",
+      "9.3"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-effect-verification:13",
+      "agent-effect-verification:14",
+      "agent-loop-runtime:22",
+      "agent-loop-runtime:23",
+      "agent-loop-runtime:24",
+      "agent-permissions:06",
+      "agent-permissions:07",
+      "agent-permissions:08",
+      "model-backends:08",
+      "model-backends:09",
+      "rust-agent-sidecar-runtime:02",
+      "rust-agent-sidecar-runtime:03",
+      "test-coverage:01",
+      "test-coverage:02",
+      "test-coverage:03",
+      "test-coverage:06",
+      "test-coverage:07",
+      "test-coverage:08"
+    ],
+    "missingProof": [
+      "Há testes de intervenção/corridas; retomada e conexão em todos os estágios, sem duplicação, ainda não têm prova integral."
+    ]
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:9.7",
+    "originalCriterion": "9.7 Executar avaliações com modelos locais reais e navegador em páginas controladas e variantes holdout sem semântica padrão; incluir entrada sem submissão, seleção com confirmação, navegação inesperada, erro recuperável e intervenção, registrando se a próxima ação foi executada e verificada, conclusão real, ajuda prematura, falso sucesso, loops, latência e configuração dos modelos.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 78,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "9.4"
+    ],
+    "implementationAssessment": "unproved",
+    "scenarioRefs": [
+      "test-coverage:06",
+      "test-coverage:07",
+      "test-coverage:08"
+    ],
+    "missingProof": [
+      "Smokes com Qwen/ShowUI não são três rodadas independentes de cada cenário crítico holdout com entrega/erros/latência."
+    ]
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:9.8",
+    "originalCriterion": "9.8 Executar avaliações reais com modelo externo multimodal de raciocínio visual configurado em casos em que o local não consegue continuar, e comparar com configuração sem externo; comprovar que o modelo recebeu a imagem real e expectativa, que a estratégia foi executada/verificada e que assistência só ocorreu quando elegível, deixando a tarefa pendente se modelos ou acesso necessários não estiverem disponíveis.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 79,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "9.5"
+    ],
+    "implementationAssessment": "unproved",
+    "scenarioRefs": [
+      "test-coverage:06",
+      "test-coverage:07",
+      "test-coverage:08"
+    ],
+    "missingProof": [
+      "Planner/avaliador de smoke são fixtures; não há aceite com provider multimodal externo real para esses cenários."
+    ]
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:9.9",
+    "originalCriterion": "9.9 Entregar relatório de aceitação com resultados por cenário e pelo menos três execuções independentes de cada cenário crítico nas configurações aplicáveis; exigir ausência de falso sucesso, ajuda prematura e repetição ilimitada nas execuções obrigatórias, documentando falhas e repetindo somente após correção.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 80,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "9.6"
+    ],
+    "implementationAssessment": "unproved",
+    "scenarioRefs": [
+      "test-coverage:04",
+      "test-coverage:06",
+      "test-coverage:07",
+      "test-coverage:08"
+    ],
+    "missingProof": [
+      "Relatórios parciais não compõem aceite de todos os cenários/configurações com três execuções e critérios obrigatórios."
+    ]
+  },
+  {
+    "source": "unify-agent-verification-and-recovery:9.10",
+    "originalCriterion": "9.10 Ativar a capacidade integrada por padrão somente após aceitação, documentar negociação, parâmetros, diagnóstico e rollback para a capacidade anterior; verificar que desativação não perde checkpoints e não anuncia garantias de verificação indisponíveis, e validar os artefatos com `openspec validate unify-agent-verification-and-recovery --strict`.",
+    "sourceFile": "openspec/changes/unify-agent-verification-and-recovery/tasks.md",
+    "sourceLine": 81,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "11.1",
+      "11.2",
+      "11.3"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-loop-runtime:46",
+      "agent-loop-runtime:47",
+      "agent-loop-runtime:48",
+      "rust-agent-sidecar-runtime:05",
+      "rust-agent-sidecar-runtime:06",
+      "test-coverage:01",
+      "test-coverage:02",
+      "test-coverage:03",
+      "test-coverage:05",
+      "test-coverage:09"
+    ],
+    "missingProof": [
+      "Negociação e scripts existem; rollout/rollback/checkpoints e gates do candidato final permanecem pendentes."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:1.1",
+    "originalCriterion": "1.1 Mapear os contratos e transições de `unify-agent-verification-and-recovery` que esta mudança consome; entregar uma tabela objetivo → expectativa → execução → efeito/impacto → reconciliação → decisão e verificar que só o runtime Rust decide progresso, conclusão e assistência.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 5,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "1.1",
+      "1.2"
+    ],
+    "implementationAssessment": "implemented",
+    "scenarioRefs": [
+      "agent-effect-verification:01",
+      "agent-effect-verification:02",
+      "agent-loop-runtime:01",
+      "agent-loop-runtime:02",
+      "agent-loop-runtime:03",
+      "agent-loop-runtime:04",
+      "agent-loop-runtime:05",
+      "agent-loop-runtime:06",
+      "agent-loop-runtime:07",
+      "agent-loop-runtime:08",
+      "agent-loop-runtime:29",
+      "agent-loop-runtime:30",
+      "agent-loop-runtime:31",
+      "agent-loop-runtime:32",
+      "agent-loop-runtime:33",
+      "agent-loop-runtime:34",
+      "agent-loop-runtime:35",
+      "agent-loop-runtime:46",
+      "agent-loop-runtime:47",
+      "agent-loop-runtime:48",
+      "model-backends:01",
+      "model-backends:02",
+      "model-backends:03",
+      "model-backends:04",
+      "model-backends:08",
+      "model-backends:09",
+      "rust-agent-sidecar-runtime:02",
+      "rust-agent-sidecar-runtime:03",
+      "test-coverage:04",
+      "test-coverage:05"
+    ],
+    "missingProof": []
+  },
+  {
+    "source": "agent-proactive-task-completion:1.2",
+    "originalCriterion": "1.2 Definir o contrato estruturado de reconciliação (`complete`, `pending`, `uncertain`) com revisão do objetivo, geração da observação, referências de evidência e próximo requisito/ação quando pendente; verificar serialização e rejeição de avaliações sem referência atual ou de revisão antiga.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 6,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "1.2",
+      "5.3"
+    ],
+    "implementationAssessment": "implemented",
+    "scenarioRefs": [
+      "agent-effect-verification:01",
+      "agent-effect-verification:02",
+      "agent-loop-runtime:01",
+      "agent-loop-runtime:02",
+      "agent-loop-runtime:03",
+      "agent-loop-runtime:04",
+      "agent-loop-runtime:05",
+      "agent-loop-runtime:06",
+      "agent-loop-runtime:07",
+      "agent-loop-runtime:08",
+      "agent-loop-runtime:25",
+      "agent-loop-runtime:26",
+      "agent-loop-runtime:27",
+      "agent-loop-runtime:29",
+      "agent-loop-runtime:30",
+      "agent-loop-runtime:31",
+      "agent-loop-runtime:32",
+      "agent-loop-runtime:33",
+      "agent-loop-runtime:34",
+      "agent-loop-runtime:35",
+      "agent-loop-runtime:46",
+      "agent-loop-runtime:47",
+      "model-backends:01",
+      "model-backends:02",
+      "model-backends:03",
+      "model-backends:04",
+      "model-backends:08",
+      "model-backends:09",
+      "rust-agent-sidecar-runtime:02",
+      "rust-agent-sidecar-runtime:03"
+    ],
+    "missingProof": []
+  },
+  {
+    "source": "agent-proactive-task-completion:1.3",
+    "originalCriterion": "1.3 Definir a identidade genérica de tentativa repetida usando ação normalizada, expectativa, etapa pendente e evidência material; verificar que não depende de domínio, seletor, tipo conhecido de widget ou atributo semântico obrigatório.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 7,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "6.1"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-loop-runtime:13",
+      "agent-loop-runtime:14",
+      "agent-loop-runtime:15",
+      "agent-loop-runtime:16",
+      "agent-loop-runtime:36",
+      "agent-loop-runtime:37",
+      "agent-loop-runtime:38",
+      "agent-loop-runtime:39",
+      "agent-loop-runtime:40"
+    ],
+    "missingProof": [
+      "Gate genérico substituiu a regra SPA e tem prova de serviço para seis tipos de controle; novidade visual semântica, equivalência integral e justificativas verificáveis ainda não estão comprovadas."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:1.4",
+    "originalCriterion": "1.4 Negociar a evolução do protocolo sem quebrar o contrato legado; verificar round-trip Rust/TypeScript, capacidade ausente, campos opcionais e rejeição segura de resposta incompatível.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 8,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "1.2"
+    ],
+    "implementationAssessment": "implemented",
+    "scenarioRefs": [
+      "agent-effect-verification:01",
+      "agent-effect-verification:02",
+      "agent-loop-runtime:01",
+      "agent-loop-runtime:02",
+      "agent-loop-runtime:03",
+      "agent-loop-runtime:04",
+      "agent-loop-runtime:05",
+      "agent-loop-runtime:06",
+      "agent-loop-runtime:07",
+      "agent-loop-runtime:08",
+      "agent-loop-runtime:29",
+      "agent-loop-runtime:30",
+      "agent-loop-runtime:31",
+      "agent-loop-runtime:32",
+      "agent-loop-runtime:33",
+      "agent-loop-runtime:34",
+      "agent-loop-runtime:35",
+      "agent-loop-runtime:46",
+      "agent-loop-runtime:47",
+      "model-backends:01",
+      "model-backends:02",
+      "model-backends:03",
+      "model-backends:04",
+      "model-backends:08",
+      "model-backends:09",
+      "rust-agent-sidecar-runtime:02",
+      "rust-agent-sidecar-runtime:03"
+    ],
+    "missingProof": []
+  },
+  {
+    "source": "agent-proactive-task-completion:2.3",
+    "originalCriterion": "2.3 Implementar as transições `complete`, `pending` e `uncertain` com checkpoint e passos restantes; verificar que `complete` encerra sem novas mutações, `pending` volta ao próximo passo fundamentado e `uncertain` continua a investigação ou recuperação.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 14,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "5.3",
+      "7.3",
+      "7.4"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-loop-runtime:09",
+      "agent-loop-runtime:10",
+      "agent-loop-runtime:11",
+      "agent-loop-runtime:12",
+      "agent-loop-runtime:25",
+      "agent-loop-runtime:26",
+      "agent-loop-runtime:27",
+      "agent-loop-runtime:29",
+      "agent-loop-runtime:30",
+      "agent-loop-runtime:31",
+      "agent-loop-runtime:32",
+      "agent-loop-runtime:33",
+      "agent-loop-runtime:34",
+      "agent-loop-runtime:35",
+      "agent-loop-runtime:41",
+      "agent-loop-runtime:42",
+      "agent-loop-runtime:43",
+      "rust-agent-sidecar-runtime:04"
+    ],
+    "missingProof": [
+      "7.3/7.4 concluídas; resta completar as transições/entrega/requisito seguinte de5.3 e respectivas avaliações de9, sem concluir o critério original por checkpoint isolado."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:2.4",
+    "originalCriterion": "2.4 Vincular a conclusão ao pedido original, não ao sucesso operacional ou à mudança de página; verificar separadamente um pedido de abrir resultados e outro de pesquisar e fornecer uma resposta sustentada.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 15,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "5.4"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-loop-runtime:25",
+      "agent-loop-runtime:26",
+      "agent-loop-runtime:27",
+      "agent-loop-runtime:29",
+      "agent-loop-runtime:30",
+      "agent-loop-runtime:31",
+      "agent-loop-runtime:32",
+      "agent-loop-runtime:33",
+      "agent-loop-runtime:34",
+      "agent-loop-runtime:35"
+    ],
+    "missingProof": [
+      "Conclusão cita o objetivo/evidência; falta entrega de resposta/síntese quando solicitada, distinta de abrir resultados."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:2.5",
+    "originalCriterion": "2.5 Preservar pedidos ambíguos sem inventar trabalho nem concluir por falta de evidência; verificar que uma avaliação incerta mantém a tarefa aberta e identifica que informação ou observação resolveria a incerteza.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 16,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "5.3",
+      "6.5"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-loop-runtime:09",
+      "agent-loop-runtime:10",
+      "agent-loop-runtime:11",
+      "agent-loop-runtime:12",
+      "agent-loop-runtime:17",
+      "agent-loop-runtime:18",
+      "agent-loop-runtime:19",
+      "agent-loop-runtime:20",
+      "agent-loop-runtime:21",
+      "agent-loop-runtime:25",
+      "agent-loop-runtime:26",
+      "agent-loop-runtime:27",
+      "agent-loop-runtime:29",
+      "agent-loop-runtime:30",
+      "agent-loop-runtime:31",
+      "agent-loop-runtime:32",
+      "agent-loop-runtime:33",
+      "agent-loop-runtime:34",
+      "agent-loop-runtime:35"
+    ],
+    "missingProof": [
+      "uncertain representável; falta garantir informação necessária/próxima investigação e assistência central sem trabalho inventado."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:3.1",
+    "originalCriterion": "3.1 Aplicar o gate antes da execução para ação equivalente no mesmo estado material; verificar que a repetição é bloqueada antes de chegar ao navegador e registrada como tentativa sem progresso.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 20,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "6.1"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-loop-runtime:13",
+      "agent-loop-runtime:14",
+      "agent-loop-runtime:15",
+      "agent-loop-runtime:16",
+      "agent-loop-runtime:36",
+      "agent-loop-runtime:37",
+      "agent-loop-runtime:38",
+      "agent-loop-runtime:39",
+      "agent-loop-runtime:40"
+    ],
+    "missingProof": [
+      "Gate genérico bloqueia repetição sobre evidência material inalterada, sem ramo por widget; falta comprovar toda a matriz e relevância semântica da informação nova."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:3.2",
+    "originalCriterion": "3.2 Enviar ao raciocínio o objetivo, a expectativa, a ação anterior, a observação antes/depois, o efeito/impacto e as hipóteses tentadas; verificar que o diagnóstico aponta o passo que falhou e propõe observação ou estratégia fundamentada.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 21,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "6.2"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-loop-runtime:13",
+      "agent-loop-runtime:14",
+      "agent-loop-runtime:15",
+      "agent-loop-runtime:16",
+      "agent-loop-runtime:28",
+      "agent-loop-runtime:36",
+      "agent-loop-runtime:37",
+      "agent-loop-runtime:38",
+      "agent-loop-runtime:39",
+      "agent-loop-runtime:40"
+    ],
+    "missingProof": [
+      "Avaliações reais ainda precisam demonstrar diagnóstico correto do passo ausente e estratégia fundamentada nos cenários completos."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:3.3",
+    "originalCriterion": "3.3 Autorizar novamente uma ação equivalente somente com evidência nova ou justificativa verificável; verificar tanto bloqueio no estado inalterado quanto repetição válida depois de uma mudança relevante.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 22,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "6.1",
+      "6.2"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-loop-runtime:13",
+      "agent-loop-runtime:14",
+      "agent-loop-runtime:15",
+      "agent-loop-runtime:16",
+      "agent-loop-runtime:28",
+      "agent-loop-runtime:36",
+      "agent-loop-runtime:37",
+      "agent-loop-runtime:38",
+      "agent-loop-runtime:39",
+      "agent-loop-runtime:40"
+    ],
+    "missingProof": [
+      "Faltam avaliações reais/holdout da relevância semântica de informação nova e da justificativa de reexecução; transporte e fontes correlacionadas não substituem esse julgamento."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:3.5",
+    "originalCriterion": "3.5 Tratar uma proposta de repetição do modelo como sinal para análise e recuperação, não como dependência humana; verificar que uma investigação segura restante impede pedido de ajuda.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 24,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "6.3",
+      "6.5"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-loop-runtime:01",
+      "agent-loop-runtime:02",
+      "agent-loop-runtime:03",
+      "agent-loop-runtime:04",
+      "agent-loop-runtime:05",
+      "agent-loop-runtime:09",
+      "agent-loop-runtime:10",
+      "agent-loop-runtime:11",
+      "agent-loop-runtime:12",
+      "agent-loop-runtime:13",
+      "agent-loop-runtime:14",
+      "agent-loop-runtime:15",
+      "agent-loop-runtime:16",
+      "agent-loop-runtime:17",
+      "agent-loop-runtime:18",
+      "agent-loop-runtime:19",
+      "agent-loop-runtime:20",
+      "agent-loop-runtime:21",
+      "agent-loop-runtime:36",
+      "agent-loop-runtime:37",
+      "agent-loop-runtime:38",
+      "agent-loop-runtime:39",
+      "agent-loop-runtime:40"
+    ],
+    "missingProof": [
+      "Recuperação parcial existe; impedir ajuda enquanto resta investigação segura depende de 6.3/6.5."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:4.2",
+    "originalCriterion": "4.2 Encaminhar imagem original, objetivo, expectativa e observação correlacionada a um modelo com capacidade efetiva de visão e raciocínio quando a evidência exigir interpretação visual; verificar o payload real recebido pelo adaptador e a rejeição de modelo apenas textual.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 29,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "2.1",
+      "2.2",
+      "4.1",
+      "4.4",
+      "4.5",
+      "4.6",
+      "5.2"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "action-execution:01",
+      "agent-effect-verification:03",
+      "agent-effect-verification:04",
+      "agent-effect-verification:05",
+      "agent-effect-verification:06",
+      "agent-effect-verification:07",
+      "agent-effect-verification:08",
+      "agent-effect-verification:09",
+      "agent-effect-verification:10",
+      "agent-effect-verification:11",
+      "agent-effect-verification:12",
+      "agent-loop-runtime:01",
+      "agent-loop-runtime:02",
+      "agent-loop-runtime:03",
+      "agent-loop-runtime:04",
+      "agent-loop-runtime:05",
+      "browser-security-hardening:01",
+      "browser-security-hardening:02",
+      "browser-security-hardening:03",
+      "model-backends:01",
+      "model-backends:02",
+      "model-backends:03",
+      "model-backends:04",
+      "model-backends:05",
+      "model-backends:06",
+      "model-backends:07",
+      "model-backends:10",
+      "model-backends:11",
+      "model-backends:12",
+      "model-backends:15",
+      "page-understanding:01",
+      "page-understanding:02",
+      "page-understanding:03",
+      "rust-agent-sidecar-runtime:02",
+      "rust-agent-sidecar-runtime:03"
+    ],
+    "missingProof": [
+      "Imagem/capacidade/consentimento têm contratos e fixtures; falta fechamento por provider e julgamento visual real correlacionado."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:4.3",
+    "originalCriterion": "4.3 Escalar do raciocínio local para o modelo externo adequado quando o local não produzir avaliação ou próxima ação fundamentada; verificar que objetivo, histórico, expectativa e imagem necessária permanecem vinculados à mesma tarefa.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 30,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "5.2",
+      "6.4"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "action-execution:01",
+      "agent-effect-verification:03",
+      "agent-effect-verification:04",
+      "agent-effect-verification:05",
+      "agent-effect-verification:06",
+      "agent-effect-verification:07",
+      "agent-effect-verification:08",
+      "agent-effect-verification:09",
+      "agent-effect-verification:10",
+      "agent-effect-verification:11",
+      "agent-effect-verification:12",
+      "agent-loop-runtime:01",
+      "agent-loop-runtime:02",
+      "agent-loop-runtime:03",
+      "agent-loop-runtime:04",
+      "agent-loop-runtime:05",
+      "agent-loop-runtime:13",
+      "agent-loop-runtime:14",
+      "agent-loop-runtime:15",
+      "agent-loop-runtime:16",
+      "agent-loop-runtime:17",
+      "agent-loop-runtime:18",
+      "agent-loop-runtime:19",
+      "agent-loop-runtime:20",
+      "agent-loop-runtime:21"
+    ],
+    "missingProof": [
+      "Há escalonamento por evidência; prova completa de objetivo/histórico/imagem/estratégia na mesma tarefa está pendente."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:4.4",
+    "originalCriterion": "4.4 Tratar provider indisponível, capacidade incompatível e saída malformada como recuperação inconclusiva; verificar limites finitos, ausência de sucesso fabricado e assistência somente após a política central de elegibilidade.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 31,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "4.4",
+      "4.5",
+      "4.6",
+      "6.3",
+      "6.5"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-effect-verification:03",
+      "agent-effect-verification:04",
+      "agent-effect-verification:05",
+      "agent-loop-runtime:01",
+      "agent-loop-runtime:02",
+      "agent-loop-runtime:03",
+      "agent-loop-runtime:04",
+      "agent-loop-runtime:05",
+      "agent-loop-runtime:09",
+      "agent-loop-runtime:10",
+      "agent-loop-runtime:11",
+      "agent-loop-runtime:12",
+      "agent-loop-runtime:13",
+      "agent-loop-runtime:14",
+      "agent-loop-runtime:15",
+      "agent-loop-runtime:16",
+      "agent-loop-runtime:17",
+      "agent-loop-runtime:18",
+      "agent-loop-runtime:19",
+      "agent-loop-runtime:20",
+      "agent-loop-runtime:21",
+      "agent-loop-runtime:36",
+      "agent-loop-runtime:37",
+      "agent-loop-runtime:38",
+      "agent-loop-runtime:39",
+      "agent-loop-runtime:40",
+      "model-backends:01",
+      "model-backends:02",
+      "model-backends:03",
+      "model-backends:04",
+      "model-backends:10",
+      "model-backends:11",
+      "model-backends:12",
+      "model-backends:15"
+    ],
+    "missingProof": [
+      "Erros/capacidade são tipados; assistência exclusivamente pela política central e limites comuns ainda não estão comprovados."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:5.3",
+    "originalCriterion": "5.3 Integrar assistência à política central já definida pela mudança relacionada; verificar que ajuda é rejeitada enquanto existir ação/investigação segura ou escalonamento aplicável ainda não avaliado, e admitida para dependência exclusivamente humana demonstrada ou recuperação realmente esgotada.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 37,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "6.5",
+      "7.1"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-effect-verification:13",
+      "agent-effect-verification:14",
+      "agent-loop-runtime:09",
+      "agent-loop-runtime:10",
+      "agent-loop-runtime:11",
+      "agent-loop-runtime:12",
+      "agent-loop-runtime:17",
+      "agent-loop-runtime:18",
+      "agent-loop-runtime:19",
+      "agent-loop-runtime:20",
+      "agent-loop-runtime:21",
+      "agent-loop-runtime:22",
+      "agent-loop-runtime:23",
+      "agent-loop-runtime:24",
+      "agent-permissions:06",
+      "agent-permissions:07",
+      "agent-permissions:08",
+      "rust-agent-sidecar-runtime:02",
+      "rust-agent-sidecar-runtime:03"
+    ],
+    "missingProof": [
+      "Assistência e intervenção existem; elegibilidade única com investigação/escalonamento restante ainda está aberta."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:5.4",
+    "originalCriterion": "5.4 Expor estados distintos de execução, recuperação, escalonamento, espera humana, suspensão, cancelamento e conclusão; verificar que a UI não anuncia sucesso ao suspender nem perde o checkpoint ao aguardar ajuda.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 38,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "8.3",
+      "7.3",
+      "7.4"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-loop-runtime:09",
+      "agent-loop-runtime:10",
+      "agent-loop-runtime:11",
+      "agent-loop-runtime:12",
+      "agent-loop-runtime:41",
+      "agent-loop-runtime:42",
+      "agent-loop-runtime:43",
+      "agent-loop-runtime:44",
+      "agent-loop-runtime:45",
+      "rust-agent-sidecar-runtime:04"
+    ],
+    "missingProof": [
+      "7.3/7.4 concluídas; resta a matriz integral de estados UI/espera humana/suspensão/cancelamento e transições de8.3, com critérios associados de9."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:6.1",
+    "originalCriterion": "6.1 Emitir eventos correlacionados para avaliação de objetivo, evidência, repetição bloqueada, diagnóstico, escalonamento e decisão final; verificar que uma sessão permite reconstruir a ordem das cinco verificações sem armazenar conteúdo bruto de página, consulta ou imagem.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 42,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "8.4"
+    ],
+    "implementationAssessment": "implemented",
+    "scenarioRefs": [
+      "agent-loop-runtime:28",
+      "browser-security-hardening:06"
+    ],
+    "missingProof": []
+  },
+  {
+    "source": "agent-proactive-task-completion:7.3",
+    "originalCriterion": "7.3 Criar fixture em que a página muda sem efeito esperado, sem navegação, com erro após navegação e com observação inconclusiva; verificar respectivamente que a mudança não conclui, o efeito é avaliado, o erro leva à recuperação e a incerteza permanece explícita.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 49,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "5.2",
+      "9.2"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "action-execution:01",
+      "agent-effect-verification:03",
+      "agent-effect-verification:04",
+      "agent-effect-verification:05",
+      "agent-effect-verification:06",
+      "agent-effect-verification:07",
+      "agent-effect-verification:08",
+      "agent-effect-verification:09",
+      "agent-effect-verification:10",
+      "agent-effect-verification:11",
+      "agent-effect-verification:12",
+      "agent-loop-runtime:01",
+      "agent-loop-runtime:02",
+      "agent-loop-runtime:03",
+      "agent-loop-runtime:04",
+      "agent-loop-runtime:05",
+      "test-coverage:01",
+      "test-coverage:02",
+      "test-coverage:03",
+      "test-coverage:05",
+      "test-coverage:06",
+      "test-coverage:07",
+      "test-coverage:08"
+    ],
+    "missingProof": [
+      "Fixtures de efeito/erro existem; todos os resultados esperados de recuperação/continuação ainda não estão integralmente atestados."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:7.4",
+    "originalCriterion": "7.4 Executar os cenários em páginas controladas com e sem semântica/accessibility padrão; verificar resultados equivalentes sem branches por site, widget, rótulo ou sequência específica.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 50,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "3.1",
+      "9.2",
+      "9.4"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-loop-runtime:01",
+      "agent-loop-runtime:02",
+      "agent-loop-runtime:03",
+      "agent-loop-runtime:04",
+      "agent-loop-runtime:05",
+      "page-understanding:01",
+      "page-understanding:02",
+      "page-understanding:03",
+      "page-understanding:04",
+      "page-understanding:05",
+      "test-coverage:01",
+      "test-coverage:02",
+      "test-coverage:03",
+      "test-coverage:05",
+      "test-coverage:06",
+      "test-coverage:07",
+      "test-coverage:08"
+    ],
+    "missingProof": [
+      "Fixtures/smokes não cobrem toda a matriz holdout sem semântica padrão e equivalência genérica."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:7.5",
+    "originalCriterion": "7.5 Testar objetivos que terminam em resultados visíveis versus objetivos que também exigem resposta, síntese ou outra entrega; verificar que o runtime não acrescenta nem omite trabalho com base no site.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 51,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "5.4",
+      "9.2",
+      "9.4"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "agent-loop-runtime:25",
+      "agent-loop-runtime:26",
+      "agent-loop-runtime:27",
+      "agent-loop-runtime:29",
+      "agent-loop-runtime:30",
+      "agent-loop-runtime:31",
+      "agent-loop-runtime:32",
+      "agent-loop-runtime:33",
+      "agent-loop-runtime:34",
+      "agent-loop-runtime:35",
+      "test-coverage:01",
+      "test-coverage:02",
+      "test-coverage:03",
+      "test-coverage:05",
+      "test-coverage:06",
+      "test-coverage:07",
+      "test-coverage:08"
+    ],
+    "missingProof": [
+      "Cenários de conclusão parcial existem; distinção genérica entre resultados e resposta exigida ainda não está fechada."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:8.1",
+    "originalCriterion": "8.1 Criar matriz requisito → fixture/avaliação → evidência de aprovação para os dois cenários de regressão reais: ajuda antes de submeter e repetição após resultados visíveis; verificar inclusão de falso sucesso, recuperação, visão e intervenção humana.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 55,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "9.1"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "test-coverage:04",
+      "test-coverage:06",
+      "test-coverage:07",
+      "test-coverage:08"
+    ],
+    "missingProof": [
+      "Matriz congelada inclui os cenários; fixtures e evidências de aprovação para toda a regressão ainda estão pendentes."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:8.2",
+    "originalCriterion": "8.2 Executar navegador controlado com modelo local real; verificar em pelo menos três execuções independentes de cada cenário crítico que a tarefa não pede ajuda antes de tentar o próximo passo fundamentado e não repete a mesma ação sem progresso.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 56,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "9.4"
+    ],
+    "implementationAssessment": "unproved",
+    "scenarioRefs": [
+      "test-coverage:06",
+      "test-coverage:07",
+      "test-coverage:08"
+    ],
+    "missingProof": [
+      "Não há três execuções independentes por cenário crítico com modelo local real e páginas holdout."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:8.3",
+    "originalCriterion": "8.3 Executar navegador controlado com modelo externo multimodal quando a verificação depender de imagem; verificar que o modelo recebe o frame real, raciocina sobre a expectativa e que as falhas são separadas de indisponibilidade de provider.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 57,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "9.5"
+    ],
+    "implementationAssessment": "unproved",
+    "scenarioRefs": [
+      "test-coverage:06",
+      "test-coverage:07",
+      "test-coverage:08"
+    ],
+    "missingProof": [
+      "Não há prova dos cenários com avaliador externo multimodal real; transporte/fixture não a substituem."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:8.4",
+    "originalCriterion": "8.4 Executar avaliação de intervenção humana não solicitada durante planejamento e execução; verificar suspensão de ações concorrentes, invalidação de respostas antigas e retomada automática da mesma tarefa.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 58,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "7.1",
+      "9.3",
+      "9.4"
+    ],
+    "implementationAssessment": "unproved",
+    "scenarioRefs": [
+      "agent-effect-verification:13",
+      "agent-effect-verification:14",
+      "agent-loop-runtime:22",
+      "agent-loop-runtime:23",
+      "agent-loop-runtime:24",
+      "agent-permissions:06",
+      "agent-permissions:07",
+      "agent-permissions:08",
+      "model-backends:08",
+      "model-backends:09",
+      "rust-agent-sidecar-runtime:02",
+      "rust-agent-sidecar-runtime:03",
+      "test-coverage:01",
+      "test-coverage:02",
+      "test-coverage:03",
+      "test-coverage:06",
+      "test-coverage:07",
+      "test-coverage:08"
+    ],
+    "missingProof": [
+      "Intervenção é testada em contratos; avaliação real de todos os estágios com retomada ainda não foi atestada."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:8.5",
+    "originalCriterion": "8.5 Entregar relatório com modelo/provider, configuração, resultados por cenário, ações repetidas, pedidos de ajuda, falsas conclusões, evidências e latência; reprovar qualquer falso sucesso, ajuda prematura ou loop sem progresso nos cenários obrigatórios.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 59,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "9.6"
+    ],
+    "implementationAssessment": "unproved",
+    "scenarioRefs": [
+      "test-coverage:04",
+      "test-coverage:06",
+      "test-coverage:07",
+      "test-coverage:08"
+    ],
+    "missingProof": [
+      "Falta relatório final de aceite por cenário/configuração; registros parciais mantêm não executados como pendentes."
+    ]
+  },
+  {
+    "source": "agent-proactive-task-completion:8.6",
+    "originalCriterion": "8.6 Rodar testes Rust e TypeScript dos contratos/runtime/adaptadores alterados, `npm run typecheck`, `cargo test -p oyvyo-core -p oyvyo-agent-sidecar`, os smokes pertinentes e `openspec validate agent-proactive-task-completion --strict`; corrigir regressões antes de marcar a change pronta.",
+    "sourceFile": "openspec/changes/agent-proactive-task-completion/tasks.md",
+    "sourceLine": 60,
+    "disposition": "incorporated",
+    "consolidatedTasks": [
+      "11.3"
+    ],
+    "implementationAssessment": "partial",
+    "scenarioRefs": [
+      "test-coverage:01",
+      "test-coverage:02",
+      "test-coverage:03",
+      "test-coverage:05",
+      "test-coverage:09"
+    ],
+    "missingProof": [
+      "Checks correntes existem; escopo inteiro de integração/aceite ainda está aberto e não permite marcar a change pronta."
+    ]
+  }
+]

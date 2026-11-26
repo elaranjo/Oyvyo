@@ -1,0 +1,9 @@
+# Minimização do log de sessão — incremento de 2.6
+
+O sink appendSessionLog do main agora usa appendSanitizedDiagnostic, uma fronteira de campos/metadados conhecidos. Corpo do chat, texto de erro, URL, página, comando, imagem, evidência e estruturas arbitrárias não são persistidos nesse arquivo. O plano completo também deixa de ser impresso no console do chat; só sua contagem de etapas é registrada.
+
+Eventos conhecidos e códigos categóricos conhecidos ficam legíveis. Eventos/categorias desconhecidos e IDs/modelo/última ação recebem HMAC com chave aleatória da sessão; não se conserva a string bruta nem um hash público reversível por dicionário. A mesma identidade mantém o mesmo token nessa sessão, preservando sequência/revisão/geração/estado/contadores para reconstrução. Não há persistência da chave nem ligação entre sessões por esses tokens. Campos numéricos exigem inteiros seguros não negativos; booleanos não são coercidos. Timestamp é gerado pelo sink e não substituído pela entrada.
+
+Arquivos novos usam modo0600 e diretórios novos de logs modo0700 nas plataformas com permissões POSIX. Isso não migra permissões nem conteúdo de logs anteriores. O teste escreve apenas diretório temporário próprio e verifica JSON/ausência de marcador privado/permissão, além de correlação opaca, códigos arbitrários e recusa de estruturas/metadados incompatíveis.
+
+Limite: este incremento cobre o arquivo de sessão e a impressão do plano do chat. Não atesta todos os consoles, stderr nativo, respostas exibidas/persistidas no histórico, prompts, experiências, exportação geral, retenção ou migração dos logs antigos. Handles privados de dados do usuário e contratos de arquivo/compartilhamento continuam pendentes. Não remove logs existentes nem acessa o perfil normal do usuário. 2.6 permanece aberta e 8.4 ainda exige trilha integrada completa.

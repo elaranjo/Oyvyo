@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "actualSdkRustPolicy": true,
+  "syntheticLoopbackPlanner": true,
+  "realModel": false,
+  "browserActions": 0,
+  "modelDownloads": 0,
+  "acceptance": "not-attested",
+  "effectivePolicySourcePath": "crates/oyvyo-core/src/action_destination.rs",
+  "cases": [
+    {
+      "mode": "public",
+      "passed": true,
+      "permission": "allow",
+      "expected": "allow",
+      "decisionKind": "action",
+      "legacySuspendedControl": false,
+      "state": "Executing",
+      "stepCount": 1,
+      "providerCalls": 1,
+      "syntheticPermissionGrant": true
+    },
+    {
+      "mode": "public-encoded",
+      "passed": true,
+      "permission": "allow",
+      "expected": "allow",
+      "decisionKind": "action",
+      "legacySuspendedControl": false,
+      "state": "Executing",
+      "stepCount": 1,
+      "providerCalls": 1,
+      "syntheticPermissionGrant": true
+    },
+    {
+      "mode": "literal-redacted",
+      "passed": true,
+      "permission": "deny",
+      "expected": "deny",
+      "decisionKind": "suspended",
+      "legacySuspendedControl": true,
+      "state": "Suspended",
+      "stepCount": 0,
+      "providerCalls": 3,
+      "syntheticPermissionGrant": true
+    },
+    {
+      "mode": "encoded-redacted",
+      "passed": true,
+      "permission": "deny",
+      "expected": "deny",
+      "error": "redacted_destination_is_not_authority",
+      "legacySuspendedControl": false,
+      "state": "Failed",
+      "stepCount": 0,
+      "providerCalls": 1,
+      "syntheticPermissionGrant": true
+    },
+    {
+      "mode": "malformed-redacted",
+      "passed": true,
+      "permission": "deny",
+      "expected": "deny",
+      "error": "redacted_destination_is_not_authority",
+      "legacySuspendedControl": false,
+      "state": "Failed",
+      "stepCount": 0,
+      "providerCalls": 1,
+      "syntheticPermissionGrant": true
+    },
+    {
+      "mode": "encoded-private-reference",
+      "passed": true,
+      "permission": "deny",
+      "expected": "deny",
+      "error": "private_reference_destination_is_not_authority",
+      "legacySuspendedControl": false,
+      "state": "Failed",
+      "stepCount": 0,
+      "providerCalls": 1,
+      "syntheticPermissionGrant": true
+    },
+    {
+      "mode": "opaque",
+      "passed": true,
+      "permission": "deny",
+      "expected": "deny",
+      "error": "opaque_action_destination",
+      "legacySuspendedControl": false,
+      "state": "Failed",
+      "stepCount": 0,
+      "providerCalls": 1,
+      "syntheticPermissionGrant": true
+    },
+    {
+      "mode": "encoded-link",
+      "passed": true,
+      "permission": "ask",
+      "expected": "ask",
+      "decisionKind": "action",
+      "legacySuspendedControl": false,
+      "state": "WaitingApproval",
+      "stepCount": 0,
+      "providerCalls": 1,
+      "syntheticPermissionGrant": true
+    },
+    {
+      "mode": "reference-link",
+      "passed": true,
+      "permission": "deny",
+      "expected": "deny",
+      "error": "private_reference_destination_is_not_authority",
+      "legacySuspendedControl": false,
+      "state": "Failed",
+      "stepCount": 0,
+      "providerCalls": 1,
+      "syntheticPermissionGrant": true
+    }
+  ],
+  "frozenSha256": {
+    "src/scripts/verify_native_destination_placeholders.cjs": "fdd8793a960fbe6e6a310552e528a3baf592b118696b2f0a1c6b33190f7f849a",
+    "target/release/oyvyo-agent": "7340079aa0b4afb05239a8ab98c08b73e7c06da7eea74d19492cc39c59c60cf8",
+    "Cargo.lock": "4ce068806ab7e6f06ec1fa4eff52e5653ca8a5068bdbda394c9585a68d94adda",
+    "crates/oyvyo-core/src/action_destination.rs": "7e43a9159a838ca2ea67291dd6fb02236b991e017372d222bc3aec523d75b85d",
+    "src/core/rust_sidecar_client.ts": "e00e42775d79b752747a05a595774c6041df50532730d33aaa666ae9959f668f",
+    "dist/core/rust_sidecar_client.js": "e71b706cc727ff381795be449bb3ed6d86258857ff4f318ead9b847e0e51c4d5"
+  },
+  "providerCalls": 11,
+  "sidecarStopped": true,
+  "temporaryDataRemoved": true
+}

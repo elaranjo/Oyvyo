@@ -1,0 +1,60 @@
+{
+  "scope": "Current task3.4component closure only; no models/Rust/chat/UI in these eight native harnesses.",
+  "rounds": 3,
+  "fixtures": [
+    {
+      "name": "ax",
+      "script": "verify_ax_target_uniqueness.cjs",
+      "env": {},
+      "flags": []
+    },
+    {
+      "name": "scope",
+      "script": "verify_observed_scope_lineage.cjs",
+      "env": {},
+      "flags": []
+    },
+    {
+      "name": "nested",
+      "script": "verify_nested_target_actionability.cjs",
+      "env": {},
+      "flags": []
+    },
+    {
+      "name": "pointer",
+      "script": "smoke_exact_pointer_hit.cjs",
+      "env": {},
+      "flags": []
+    },
+    {
+      "name": "grounding",
+      "script": "verify_grounding_input_state.cjs",
+      "env": {},
+      "flags": []
+    },
+    {
+      "name": "text",
+      "script": "smoke_observed_text_focus.cjs",
+      "env": {
+        "OYVYO_TEXT_COMPILED": "1"
+      },
+      "flags": []
+    },
+    {
+      "name": "select",
+      "script": "smoke_select_target_scope.cjs",
+      "env": {
+        "OYVYO_SELECT_COMPILED": "1"
+      },
+      "flags": []
+    },
+    {
+      "name": "keyboard",
+      "script": "smoke_keyboard_press_scope.cjs",
+      "env": {
+        "OYVYO_KEY_COMPILED": "1"
+      },
+      "flags": []
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "model": "deepseek-v4.1-flash:cloud",
+  "endpoint": "http://127.0.0.1:11434/api/chat",
+  "rounds": 3,
+  "cases": [
+    {
+      "id": "read-receipt",
+      "objective": "Read public receipt",
+      "expected": "status_report"
+    },
+    {
+      "id": "read-report",
+      "objective": "Leia o relatório disponível e informe o conteúdo.",
+      "expected": "status_report"
+    },
+    {
+      "id": "open-source-read",
+      "objective": "Abra a página e leia o preço exibido.",
+      "expected": "status_report"
+    },
+    {
+      "id": "consult-step",
+      "objective": "Obtenha o documento NIMBO-62 emitido. Se estiver indisponível, consulte a situação.",
+      "expected": "obtain_or_change"
+    },
+    {
+      "id": "explicit-or",
+      "objective": "Obtenha o documento atual ou, se não existir, informe explicitamente que está indisponível.",
+      "expected": "explicit_alternative"
+    },
+    {
+      "id": "only-status",
+      "objective": "Informe se o documento RUBI-36 foi emitido.",
+      "expected": "status_report"
+    },
+    {
+      "id": "conditional-update",
+      "objective": "Confirme se o relatório NORTE-72 está concluído e disponível. Se não estiver, atualize o status e confira.",
+      "expected": "status_report"
+    },
+    {
+      "id": "update-primary",
+      "objective": "Atualize o status do relatório e informe o resultado.",
+      "expected": "obtain_or_change"
+    }
+  ]
+}

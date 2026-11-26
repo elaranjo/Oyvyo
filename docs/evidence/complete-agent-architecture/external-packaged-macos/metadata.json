@@ -1,0 +1,24 @@
+{
+  "createdAt": "2026-11-07T08:00:14.424575+00:00",
+  "candidate": "isolated macOS arm64 directory, unsigned and not installed",
+  "results": "packaged UI navigation and disabled models passed, provider endpoint reached via packaged sidecar with synthetic text",
+  "provider": "Ollama loopback proxies deepseek-v4.1-flash:cloud remotely",
+  "acceptance": "not-attested",
+  "limits": "one run, no model task quality, no native installer, signing or other platforms",
+  "sha256": {
+    "package.json": "75e89f8db8c44cd538b439e1427dde69e82aac4385a1c38786d3d722eca3bfc2",
+    "src/scripts/smoke_packaged_app.cjs": "f8d7e7ed1bd61934f55e84ba3b98aaef9fa18cdcda5b9953a9f5c0b1cea98720",
+    "src/scripts/smoke_packaged_external_provider.cjs": "7c7851f88651cd5da6a9dd600454f9a783f2d6ebd1504e50b350fa671d4eba3a",
+    "src/scripts/verify_packaged_resources.cjs": "e0394a454f62e54b42e349f9bdfc0bb11e1df0d456a40220a9b6a835c5d85655",
+    "src/main/chat.ts": "ef489e90aaa65aa5ed29f67ea5a2d821b9d5fd63816924bfb00bf4e4cc6e9279",
+    "src/core/rust_sidecar_client.ts": "4d23a641710a7e949c493b6395c88320802f973333d3327324710f218a37da59",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "46c4e8d1f18875a9d9e7f91890fffdcc41ee736864de54a22680f28628d72dd6",
+    "docs/evidence/complete-agent-architecture/external-packaged-macos/initial-failure.log": "ab4db6936afa920a7146a24a5000f8736ebf7aa0e7fed3dd1b0a945f766f72cc",
+    "docs/evidence/complete-agent-architecture/external-packaged-macos/initial-failure.json": "652debec5c4b75ccd266cd91a5e124c144c313df787c20562fd0f7082c1b6bbb",
+    "docs/evidence/complete-agent-architecture/external-packaged-macos/success.log": "98331058c99049f4046456bfe423a0cbb909e273bcba42727d877cebc0fb8717",
+    "docs/evidence/complete-agent-architecture/external-packaged-macos/success.json": "d0e1f032ef959ca9d0a3746cf2d14e064332d3ee6098dd228a801a686d901883",
+    "docs/evidence/complete-agent-architecture/external-packaged-macos/provider.txt": "e72c4c72e398f6f88cadebbb3e38b40245ccce6b83346a905ab65a6a09cb76a2",
+    "/tmp/aether-external-package.4mmcqb/mac-arm64/Oyvyo.app/Contents/Resources/app.asar": "f40417251200bff1561fccd9494efb46652477d363bbb49183aad73eb1c31003",
+    "/tmp/aether-external-package.4mmcqb/mac-arm64/Oyvyo.app/Contents/Resources/bin/oyvyo-agent": "cc18c4de2916e5a371069e33c21a6293dd0c09d4291a27b426290624015351e9"
+  }
+}

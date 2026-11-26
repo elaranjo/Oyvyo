@@ -12,7 +12,7 @@ import {
   type PrivacySettings,
   validateBrowserDefaultSettings,
 } from './settings_schemas';
-import { ProfileDeletionCoordinator, type ProfileDeletionResult } from './profile_deletion_coordinator';
+import { ProfileDeletionCoordinator, type ProfileDeletionResult, type BeforeProfileStorageRemoval } from './profile_deletion_coordinator';
 import { defaultBrowserAdapter, type DefaultBrowserCheckResult, type DefaultBrowserRequestResult } from './default_browser_adapter';
 import { setTabPreferences } from '../main/tabs';
 import {
@@ -33,12 +33,14 @@ export class ProfileSettingsService {
   constructor(
     private registry: ProfileRegistry,
     private storageFactory: ProfileStorageFactory,
-    private onPrivacySettingsChanged?: PrivacySettingsChangedHook
+    private onPrivacySettingsChanged?: PrivacySettingsChangedHook,
+    beforeStorageRemoval?: BeforeProfileStorageRemoval
   ) {
     this.deletionCoordinator = new ProfileDeletionCoordinator(
       this.registry,
       this.storageFactory,
-      windowContextRegistry
+      windowContextRegistry,
+      beforeStorageRemoval
     );
   }
 
@@ -148,7 +150,7 @@ export class ProfileSettingsService {
 export function initializeBrowserProfilesDefaultSettings(
   registry: ProfileRegistry,
   storageFactory: ProfileStorageFactory,
-  options: { allowInsecureDev?: boolean; onPrivacySettingsChanged?: PrivacySettingsChangedHook } = {}
+  options: { allowInsecureDev?: boolean; onPrivacySettingsChanged?: PrivacySettingsChangedHook; beforeProfileStorageRemoval?: BeforeProfileStorageRemoval } = {}
 ): ProfileSettingsService {
   // 1. Verify executable security prerequisites & foundation versions
   assertSecurityPrerequisites(options);
@@ -178,7 +180,7 @@ export function initializeBrowserProfilesDefaultSettings(
     });
   }
 
-  const service = new ProfileSettingsService(registry, storageFactory, options.onPrivacySettingsChanged);
+  const service = new ProfileSettingsService(registry, storageFactory, options.onPrivacySettingsChanged, options.beforeProfileStorageRemoval);
 
   // 3. Register Profile-Scoped IPC Channels
   profileIpcManager.registerProfileScopedHandler<void, { success: boolean; settings: BrowserDefaultSettings }>(
