@@ -299,18 +299,18 @@ export function renderNewTabHtml(): string {
     </div>
 
     <div class="search-container" id="search-section">
-      <form id="search-form" class="search-box" role="search" aria-label="Pesquisar na Web">
+      <div id="search-form" class="search-box" role="search" aria-label="Pesquisar na Web">
         <span style="color: #64748b; font-size: 18px;">🔍</span>
         <input
           id="search-input"
           class="search-input"
-          type="text"
+          type="search"
           placeholder="Pesquisar na Web..."
           autocomplete="off"
           autofocus
         />
-        <button id="search-submit" class="search-submit" type="submit" aria-label="Pesquisar">Pesquisar</button>
-      </form>
+        <a id="search-submit" class="search-submit" aria-label="Pesquisar">Pesquisar</a>
+      </div>
       <p id="search-status" class="search-status" role="status" aria-live="polite"></p>
     </div>
 
@@ -363,6 +363,7 @@ export function renderNewTabHtml(): string {
           try {
             pageData = await window.oyvyoNewTabAPI.getData();
             render();
+            updateSearchDestination();
           } catch (e) {
             console.error('Failed to load newtab data:', e);
           }
@@ -467,38 +468,26 @@ export function renderNewTabHtml(): string {
         return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       }
 
-      // Search submission goes through the trusted main-process IPC bridge.
-      // Handle the button's click explicitly because native agent input may
-      // dispatch a click without producing the form's implicit submit event.
-      async function startSearch() {
-        const input = document.getElementById('search-input');
-        const status = document.getElementById('search-status');
-        const button = document.getElementById('search-submit');
-        const query = input.value.trim();
-        if (!query || button.disabled) return;
-        if (!window.oyvyoNewTabAPI?.search) {
-          status.textContent = 'Não foi possível iniciar a pesquisa. Tente novamente.';
-          return;
-        }
-        status.textContent = '';
-        button.disabled = true;
-        try {
-          const result = await window.oyvyoNewTabAPI.search(query);
-          if (!result?.success) status.textContent = 'Não foi possível iniciar a pesquisa. Tente novamente.';
-        } catch {
-          status.textContent = 'Não foi possível iniciar a pesquisa. Tente novamente.';
-        } finally {
-          button.disabled = false;
-        }
+      const searchInput = document.getElementById('search-input');
+      const searchLink = document.getElementById('search-submit');
+      function updateSearchDestination() {
+        const query = searchInput.value.trim();
+        const url = query && window.oyvyoNewTabAPI?.resolveDestination(query, pageData.searchUrlTemplate);
+        if (url) searchLink.href = url;
+        else searchLink.removeAttribute('href');
       }
-
-      document.getElementById('search-form').addEventListener('submit', function(e) {
+      searchInput.addEventListener('input', updateSearchDestination);
+      searchInput.addEventListener('keydown', function(e) {
+        if (e.key !== 'Enter' || e.isComposing) return;
         e.preventDefault();
-        void startSearch();
+        if (searchLink.hasAttribute('href')) searchLink.click();
+        else if (searchInput.value.trim()) document.getElementById('search-status').textContent = 'Destino indisponível.';
       });
-      document.getElementById('search-submit').addEventListener('click', function(e) {
-        e.preventDefault();
-        void startSearch();
+      searchLink.addEventListener('click', function(e) {
+        if (searchLink.hasAttribute('href') && !['http:', 'https:'].includes(searchLink.protocol)) {
+          e.preventDefault();
+          void window.oyvyoNewTabAPI?.search(searchInput.value.trim());
+        }
       });
 
       // Transfer focus on Ctrl/Cmd+L

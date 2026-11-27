@@ -675,7 +675,7 @@ export class TabDomain {
       if (groupId) {
         const group = this.requireGroup(groupId);
         if (group.windowId !== window.id) throw new TabDomainError('UNAUTHORIZED_CONTEXT', 'Group belongs to another window.');
-        this.detachFromGroup(tab, window);
+        this.detachFromGroup(tab, window, false);
         tab.groupId = groupId;
         group.orderedMemberIds.push(tabId);
       } else {
@@ -862,12 +862,12 @@ export class TabDomain {
     window.revision = this.bumpRevision();
   }
 
-  private detachFromGroup(tab: TabMetadata, window: WindowCollection): void {
+  private detachFromGroup(tab: TabMetadata, window: WindowCollection, cleanup = true): void {
     if (!tab.groupId) return;
     const group = this.groups.get(tab.groupId);
     if (group) group.orderedMemberIds = group.orderedMemberIds.filter((id) => id !== tab.id);
     tab.groupId = undefined;
-    this.cleanupEmptyGroups(window);
+    if (cleanup) this.cleanupEmptyGroups(window);
   }
 
   private cleanupEmptyGroups(window: WindowCollection): void {

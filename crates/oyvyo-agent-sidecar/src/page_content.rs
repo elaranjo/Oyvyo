@@ -19,7 +19,17 @@ fn present_zoom<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<NativeZ
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct Viewport {
+    pub offset_y: u32,
+    pub height: u32,
+    pub document_height: u32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PageContentEvidence {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub viewport: Option<Viewport>,
     #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present_tabs")]
     pub native_tabs_baseline: Option<NativeTabsBaseline>,
     #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present_zoom")]
@@ -85,6 +95,12 @@ impl PageContentEvidence {
         if let Some(window) = &self.window {
             window.validate(None)?;
         }
+        if let Some(viewport) = &self.viewport {
+            if viewport.height == 0 || viewport.offset_y > viewport.document_height ||
+                self.window.as_ref().is_none_or(|window| window.status != "consistent") {
+                return Err("invalid observed viewport");
+            }
+        }
         if let Some(zoom) = &self.native_zoom_baseline {
             if self.window.as_ref().is_none_or(|window| window.status != "consistent") ||
                 ![zoom.factor, zoom.default_factor].iter().all(|n| n.is_finite() && (0.25..=5.0).contains(n)) {
@@ -121,6 +137,7 @@ mod tests {
     use super::*;
     fn valid() -> PageContentEvidence {
         PageContentEvidence {
+            viewport: None,
             native_tabs_baseline: None,
             native_zoom_baseline: None,
             control_facts: None,

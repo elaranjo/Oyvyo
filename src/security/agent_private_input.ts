@@ -15,6 +15,16 @@ interface PhysicalTarget {
 }
 // Redaction belongs to the physical view lifetime. Execution authority stays
 // in each task's entries and is never inherited by a subsequent task.
+// Browser-generated form fields can exceed the size allowed for a user-supplied
+// execution value. Preserve the original total redaction budget per store.
+function checkObservedCapacity(value: string, retained: Set<string>): void {
+  if (retained.has(value)) return;
+  const bytes = Buffer.byteLength(value);
+  if (bytes > 65536 || retained.size >= 128 ||
+      bytes + Array.from(retained).reduce((sum, item) => sum + Buffer.byteLength(item), 0) > 128 * 4096) {
+    throw new Error('Private observation redaction capacity is unavailable');
+  }
+}
 class PrivateSurface {
   #values = new Set<string>();
   #inherited = new Set<string>();
@@ -29,7 +39,7 @@ class PrivateSurface {
   get observationBlocked(): boolean { return this.#observationBlocked; }
   blockObservation(): void { this.#observationBlocked = true; }
   retainObserved(value: string): void {
-    try { if (Buffer.byteLength(value, 'utf8') > 4096) throw new Error('Private observation redaction capacity is unavailable'); this.retain(value); } catch (error) { this.#observationBlocked = true; throw error; }
+    try { checkObservedCapacity(value, this.#values); this.retain(value); } catch (error) { this.#observationBlocked = true; throw error; }
   }
   inherit(values: readonly string[]): void {
     const next = new Set([...this.#inherited, ...values.filter(value => !this.#values.has(value))]);
@@ -48,6 +58,10 @@ class PrivateSurface {
     // One owner's cleanup must not prevent other owners from being revoked.
     for (const callback of callbacks) { try { callback(); } catch { /* revocation continues */ } }
   }
+}
+const historyOnlyImageRestrictions = new WeakSet<object>();
+export function imageRestrictedByHistoryOnly(privacy: object): boolean {
+  return historyOnlyImageRestrictions.has(privacy);
 }
 const surfaces = new WeakMap<object, PrivateSurface>();
 const references = /\[private-input:v1:[a-f0-9]{32}\]/g;
@@ -94,7 +108,10 @@ export class AgentPrivateInputs {
       surfaces.set(target, surface);
       watch.call(target, 'destroyed', () => surface!.destroy());
     }
-    if (surface.destroyed || surface.observationBlocked || surface.profileId !== this.#scope.profileId || surface.tabId !== this.#scope.tabId) {
+    if (surface.observationBlocked) {
+      this.revoke(); throw new Error('Private observation redaction capacity is unavailable');
+    }
+    if (surface.destroyed || surface.profileId !== this.#scope.profileId || surface.tabId !== this.#scope.tabId) {
       this.revoke(); throw new Error('Private input physical scope changed');
     }
     this.#target = target;
@@ -342,7 +359,7 @@ export class AgentPrivateInputs {
           if (!value) continue;
           if (this.#surface) this.#surface.retainObserved(value);
           else {
-            if (Buffer.byteLength(value, 'utf8') > 4096 || (!this.#retainedRedaction.has(value) && this.#retainedRedaction.size >= 128)) throw new Error('Private observation redaction capacity is unavailable');
+            checkObservedCapacity(value, this.#retainedRedaction);
             this.#retainedRedaction.add(value);
           }
         }
@@ -420,7 +437,10 @@ export class AgentPrivateInputs {
     this.#retainObserved(page);
     const safe = sanitizeAgentObservation(page, this.#protectedValues());
     // Preserve the sanitizer's identity brand and state token on repeated reads.
-    if (this.#exposed || this.#surface?.exposed) safe.privacy.imageBlocked = true;
+    if (this.#exposed || this.#surface?.exposed) {
+      if (!safe.privacy.imageBlocked) historyOnlyImageRestrictions.add(safe.privacy);
+      safe.privacy.imageBlocked = true;
+    }
     return safe;
   }
   sanitizeMarks<T extends Parameters<typeof sanitizeAgentMarks>[0][number]>(marks: T[]): T[] {

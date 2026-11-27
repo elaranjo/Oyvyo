@@ -78,7 +78,7 @@ export function getActivePlanMessage(messages: ChatMessage[]): ChatMessage | und
 
 export function getPlanCompletionState(message: ChatMessage): ChatTaskOutcome | 'in_progress' {
   const outcome = visibleChatTaskOutcome(message);
-  if (outcome && outcome !== 'completed') return outcome;
+  if (outcome) return outcome;
   if (message.success === false) return 'failed';
   if (message.success === true && message.plan?.length && message.plan.every((step) => step.status === 'completed')) {
     return 'completed';

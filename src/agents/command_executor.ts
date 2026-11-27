@@ -589,6 +589,12 @@ export async function executeCommands(
       }
       if (executionCancelled(deps)) break;
       const executionTargetId = command.data && 'id' in command.data ? command.data.id : undefined;
+      if (command.type === 'clickId' && typeof executionTargetId === 'number' &&
+          deps.actionAgent.visualPerception?.revealObservedLink &&
+          !await deps.actionAgent.visualPerception.revealObservedLink(executionTargetId, command.targetObservation)) {
+        throw new Error('O link escolhido mudou ou está coberto. É necessária uma nova observação.');
+      }
+      if (executionCancelled(deps)) break;
       if (typeof executionTargetId === 'number' && deps.actionAgent.visualPerception?.isElementCurrent) {
         if (!await deps.actionAgent.visualPerception.isElementCurrent(executionTargetId, command.type === 'type' || command.type === 'replaceText' ? 'text' : command.type === 'selectOption' ? 'select' : 'click', command.targetObservation)) {
           throw new Error('O alvo mudou durante o planejamento ou autorização. É necessária uma nova observação.');

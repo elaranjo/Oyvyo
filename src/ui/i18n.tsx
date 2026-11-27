@@ -18,6 +18,7 @@ const enTranslations = {
   "chat.permission.referenceValue": "{actionId} · generation {generation}",
 
   "chat.activity.escalation": "Consulting another assessor…",
+  "chat.outcome.awaiting_clarification": "Waiting for your answer",
   "chat.outcome.completed": "Task completed",
   "chat.outcome.suspended": "Task suspended",
   "chat.outcome.cancelled": "Task cancelled",
@@ -122,6 +123,7 @@ const enTranslations = {
   'chat.abort.button': 'Stop',
   'chat.interaction.status.task_tab_inactive': 'Waiting for the task tab',
   'chat.interaction.status.native_input_active': 'Waiting for your interaction',
+  'chat.interaction.status.document_unavailable': 'Waiting for access to the page',
   'chat.guide.placeholder': 'Guide the agent while it works…',
   'chat.guide.send': 'Send guidance',
   'chat.guide.resumed': 'I received your guidance and resumed the task.',
@@ -272,6 +274,7 @@ const ptBRTranslations: Record<TranslationKey, string> = {
   "chat.permission.referenceValue": "{actionId} · geração {generation}",
 
   "chat.activity.escalation": "Consultando outro avaliador…",
+  "chat.outcome.awaiting_clarification": "Aguardando sua resposta",
   "chat.outcome.completed": "Tarefa concluída",
   "chat.outcome.suspended": "Tarefa suspensa",
   "chat.outcome.cancelled": "Tarefa cancelada",
@@ -376,6 +379,7 @@ const ptBRTranslations: Record<TranslationKey, string> = {
   'chat.abort.button': 'Parar',
   'chat.interaction.status.task_tab_inactive': 'Aguardando a aba da tarefa',
   'chat.interaction.status.native_input_active': 'Aguardando sua interação',
+  'chat.interaction.status.document_unavailable': 'Aguardando acesso à página',
   'chat.guide.placeholder': 'Oriente o agente enquanto ele trabalha…',
   'chat.guide.send': 'Enviar orientação',
   'chat.guide.resumed': 'Recebi sua orientação e retomei a tarefa.',

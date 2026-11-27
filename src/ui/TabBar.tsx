@@ -15,6 +15,7 @@ export interface Tab {
   snapshot?: NavigationSnapshot;
   isPinned?: boolean;
   groupId?: string;
+  groupName?: string;
   muted?: boolean;
   audible?: boolean;
   windowId?: string;
@@ -38,6 +39,7 @@ interface TabBarProps {
   onCloseRight?: (tabId: string) => void;
   onCloseSelected?: (tabIds: string[]) => void;
   onSaveTabs?: (tabIds: string[]) => void;
+  onCreateGroup?: (tab: Tab) => void;
   onMoveTabToGroup?: (tabId: string, groupId: string | null) => void;
   onOpenWindow?: (tabId: string) => void;
 }
@@ -57,6 +59,7 @@ export const TabBar: React.FC<TabBarProps> = ({
   onCloseRight,
   onCloseSelected,
   onSaveTabs,
+  onCreateGroup,
   onMoveTabToGroup,
   onOpenWindow,
 }) => {
@@ -294,7 +297,7 @@ export const TabBar: React.FC<TabBarProps> = ({
               type="button"
               draggable
               aria-expanded={!collapsedGroups.has(groupId)}
-              aria-label={`Grupo ${groupId}`}
+              aria-label={`Grupo ${groupTabs[0]?.groupName ?? groupId}`}
               onDragOver={(event) => {
                 event.preventDefault();
                 event.dataTransfer.dropEffect = 'move';
@@ -323,7 +326,7 @@ export const TabBar: React.FC<TabBarProps> = ({
               style={{ display: 'flex', width: '100%', alignItems: 'center', gap: 6, border: 0, background: 'transparent', color: 'var(--muted)', padding: '5px 8px', fontSize: 11, textAlign: 'left', cursor: 'pointer' }}
             >
               <span style={{ width: 8, height: 8, borderRadius: 99, background: 'var(--accent)' }} />
-              <span style={{ flex: 1 }}>{groupId}</span>
+              <span style={{ flex: 1 }}>{groupTabs[0]?.groupName ?? groupId}</span>
               <span>{groupTabs.length}</span>
             </button>
             {!collapsedGroups.has(groupId) && groupTabs.map((tab) => renderTabItem(tab))}
@@ -493,7 +496,10 @@ export const TabBar: React.FC<TabBarProps> = ({
         <button type="button" role="menuitem" className="context-menu-item" onClick={() => { onDuplicateTab?.(contextTarget.id); setContextMenu(null); }}>Duplicar aba</button>
         <button type="button" role="menuitem" className="context-menu-item" onClick={() => { onPinTab?.(contextTarget.id, !contextTarget.isPinned); setContextMenu(null); }}>{contextTarget.isPinned ? 'Desfixar' : 'Fixar'} aba</button>
         <button type="button" role="menuitem" className="context-menu-item" onClick={() => { onMuteTab?.(contextTarget.id, !contextTarget.muted); setContextMenu(null); }}>{contextTarget.muted ? 'Ativar áudio' : 'Silenciar'} aba</button>
-        {onMoveTabToGroup && (contextTarget.groupId || knownGroupIds.length > 0) && <button type="button" role="menuitem" className="context-menu-item" onClick={() => { onMoveTabToGroup(contextTarget.id, contextTarget.groupId ? null : knownGroupIds[0]); setContextMenu(null); }}>{contextTarget.groupId ? 'Remover do grupo' : `Mover para ${knownGroupIds[0]}`}</button>}
+        {!contextTarget.isPinned && onCreateGroup && <button type="button" role="menuitem" className="context-menu-item" onClick={() => { onCreateGroup(contextTarget); setContextMenu(null); }}>Criar grupo com esta aba</button>}
+        {!contextTarget.isPinned && onMoveTabToGroup && knownGroupIds.filter(id => id !== contextTarget.groupId).map(id =>
+          <button key={id} type="button" role="menuitem" className="context-menu-item" onClick={() => { onMoveTabToGroup(contextTarget.id, id); setContextMenu(null); }}>Mover para {groups.get(id)?.[0].groupName ?? id}</button>)}
+        {contextTarget.groupId && onMoveTabToGroup && <button type="button" role="menuitem" className="context-menu-item" onClick={() => { onMoveTabToGroup(contextTarget.id, null); setContextMenu(null); }}>Remover do grupo</button>}
         <button type="button" role="menuitem" className="context-menu-item" onClick={() => { onCloseSelected?.(contextSelection); setContextMenu(null); }}>Fechar selecionadas</button>
         <button type="button" role="menuitem" className="context-menu-item" onClick={() => { onCloseOthers?.(contextTarget.id); setContextMenu(null); }}>Fechar outras</button>
         <button type="button" role="menuitem" className="context-menu-item" onClick={() => { onCloseRight?.(contextTarget.id); setContextMenu(null); }}>Fechar à direita</button>

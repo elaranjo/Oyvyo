@@ -11,10 +11,16 @@ export const INTENT_ASSESSMENT_SCHEMA = {
       type: 'array', maxItems: 3,
       items: { type: 'string', enum: ['conversation_history', 'current_page', 'external_sources'] },
     },
-    clarification: { type: ['string', 'null'] },
+    clarification: { type: ['string', 'null'], description: 'Null when meaningful progress can begin. Otherwise ask for the missing user decision needed for the first step.' },
   },
   required: ['schema_version', 'objective', 'deliveries', 'required_context', 'clarification'],
   additionalProperties: false,
+} as const;
+
+export const FOLLOWUP_INTENT_SCHEMA = {
+  ...INTENT_ASSESSMENT_SCHEMA,
+  properties: { ...INTENT_ASSESSMENT_SCHEMA.properties, continues_pending_request: { type: 'boolean' } },
+  required: [...INTENT_ASSESSMENT_SCHEMA.required, 'continues_pending_request'],
 } as const;
 
 export type IntentDelivery = 'conversation' | 'read_current_page' | 'search_web' | 'open_source' | 'browser_action';
@@ -26,13 +32,14 @@ export interface IntentAssessment {
   deliveries: IntentDelivery[];
   required_context: IntentContext[];
   clarification: string | null;
+  continues_pending_request?: boolean;
 }
 
 const MAX_OBJECTIVE_BYTES = 16 * 1024;
 const MAX_CLARIFICATION_BYTES = 2 * 1024;
 
 /** Parse a model proposal without allowing it to rewrite the user objective or grant authority. */
-export function parseIntentAssessment(response: string, expectedObjective: string): IntentAssessment {
+export function parseIntentAssessment(response: string, expectedObjective: string, pending = false): IntentAssessment {
   let value: unknown;
   try { value = JSON.parse(response); }
   catch { throw new Error('invalid_intent_assessment_json'); }
@@ -40,6 +47,10 @@ export function parseIntentAssessment(response: string, expectedObjective: strin
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('invalid_intent_assessment');
   const record = value as Record<string, unknown>;
   const keys = ['schema_version', 'objective', 'deliveries', 'required_context', 'clarification'];
+  if (pending) {
+    keys.push('continues_pending_request');
+    if (typeof record.continues_pending_request !== 'boolean') throw new Error('invalid_intent_assessment');
+  }
   if (Object.keys(record).length !== keys.length || keys.some(key => !Object.hasOwn(record, key)) ||
       record.schema_version !== 1 || record.objective !== expectedObjective || typeof record.objective !== 'string' ||
       !record.objective.trim() || Buffer.byteLength(record.objective, 'utf8') > MAX_OBJECTIVE_BYTES || record.objective.includes('\0') ||
@@ -54,10 +65,7 @@ export function parseIntentAssessment(response: string, expectedObjective: strin
         Buffer.byteLength(record.clarification, 'utf8') > MAX_CLARIFICATION_BYTES || record.clarification.includes('\0')))) {
     throw new Error('invalid_intent_assessment');
   }
-  if (new Set(record.deliveries).size !== record.deliveries.length) {
-    throw new Error('duplicate_intent_delivery');
-  }
-
+  // Deliveries are ordered steps. Two documents can require two reads in one task.
   const context = new Set(record.required_context as IntentContext[]);
   const supported = (record.deliveries as IntentDelivery[]).every(delivery => {
     switch (delivery) {
@@ -65,7 +73,7 @@ export function parseIntentAssessment(response: string, expectedObjective: strin
       case 'read_current_page': return context.has('current_page') ||
         (context.has('external_sources') && (record.deliveries as IntentDelivery[]).includes('open_source'));
       case 'search_web': return context.has('external_sources');
-      case 'open_source': return context.has('external_sources');
+      case 'open_source': return context.has('current_page') || context.has('external_sources');
       case 'browser_action': return context.has('current_page') || context.has('external_sources');
     }
   });
@@ -75,9 +83,9 @@ export function parseIntentAssessment(response: string, expectedObjective: strin
   // conversation-only assessment pull in the current page or external sources.
   const used = (item: IntentContext): boolean => {
     switch (item) {
-      case 'conversation_history': return (record.deliveries as IntentDelivery[]).includes('conversation');
+      case 'conversation_history': return true;
       case 'current_page': return (record.deliveries as IntentDelivery[]).some(delivery =>
-        delivery === 'read_current_page' || delivery === 'browser_action');
+        delivery === 'read_current_page' || delivery === 'open_source' || delivery === 'search_web' || delivery === 'browser_action');
       case 'external_sources': return (record.deliveries as IntentDelivery[]).some(delivery =>
         delivery === 'search_web' || delivery === 'open_source' || delivery === 'browser_action');
     }

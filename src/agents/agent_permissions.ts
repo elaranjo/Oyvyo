@@ -67,13 +67,7 @@ const SENSITIVE_KEYWORDS = [
   'senha', 'password', 'pass', 'pwd',
   'cartao', 'cartão', 'credit card', 'creditcard', 'credit_card', 'cardnumber', 'card_number', 'cc', 'cvv', 'cvc',
   'cpf', 'ssn', 'segredo', 'secret', 'token',
-  'excluir', 'deletar', 'delete', 'remover', 'remove', 'cancelar conta', 'cancel account',
-  'pagar', 'pay', 'comprar', 'buy', 'checkout', 'finalizar compra', 'finalizar pedido',
-  'transferir', 'transfer', 'pix'
-];
-
-const SEARCH_KEYWORDS = [
-  'search', 'busca', 'buscar', 'pesquisa', 'pesquisar', 'query', 'q', 'find', 'procurar', 'filter', 'filtro'
+  'checkout', 'pix'
 ];
 
 function containsAnyKeyword(text: string, keywords: string[]): boolean {
@@ -109,19 +103,7 @@ export function isSearchOrNavigationElement(element?: ElementContextInfo): boole
   const tag = (element.tagName ?? '').toLowerCase();
   const role = (element.role ?? '').toLowerCase();
 
-  if (tag === 'a' || role === 'link' || role === 'tab' || role === 'menuitem') {
-    return true;
-  }
-
-  const combined = [
-    element.name ?? '',
-    element.placeholder ?? '',
-    element.ariaLabel ?? '',
-    element.semanticHint ?? '',
-    element.text ?? ''
-  ].join(' ');
-
-  return containsAnyKeyword(combined, SEARCH_KEYWORDS);
+  return tag === 'a' || ['searchbox', 'link', 'tab', 'menuitem'].includes(role);
 }
 
 export function classifyCommand(command: ActionCommand, context?: PermissionContext): CommandRisk {
@@ -153,7 +135,8 @@ export function classifyCommand(command: ActionCommand, context?: PermissionCont
       if (context?.targetElement && isExplicitlySensitiveElement(context.targetElement)) {
         return 'sensitive';
       }
-      return 'reversible';
+      const target = context?.targetElement;
+      return target?.role === 'button' || target?.tagName?.toLowerCase() === 'button' ? 'mutating' : 'reversible';
     }
     case 'keyPress': {
       const key = (command.data as { key?: string })?.key;

@@ -136,6 +136,43 @@ export class BrowserManager {
     if (this.pinnedTaskTabId === tabId) this.pinnedTaskTabId = undefined;
   }
 
+  /** Witness a top-frame redirect without exporting an anchor's tracking parameters. */
+  public watchSelectedLink(href: string) {
+    const tab = this.activeTabProvider?.(this.currentTabId);
+    if (!this.currentTabId || tab?.tabId !== this.currentTabId || !tab?.webContents) return;
+    const contents = tab.webContents as Electron.WebContents;
+    if (contents.isDestroyed() || !/^https?:\/\//i.test(href)) return;
+    const revision = this.agentScopeRevision;
+    let started = false;
+    let destination: string | undefined;
+    let committed: string | undefined;
+    const start = (event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>) => {
+      if (!event.isMainFrame || event.isSameDocument) return;
+      started = event.url === href;
+      destination = started ? href : undefined;
+      committed = undefined;
+    };
+    const redirect = (event: Electron.Event<Electron.WebContentsDidRedirectNavigationEventParams>) => {
+      if (started && event.isMainFrame && !event.isSameDocument) destination = event.url;
+    };
+    const commit = (_event: Electron.Event, url: string) => {
+      committed = started && url === destination ? url : undefined;
+      started = false;
+    };
+    contents.on('did-start-navigation', start);
+    contents.on('did-redirect-navigation', redirect);
+    contents.on('did-navigate', commit);
+    return {
+      matches: (url: string) => this.agentScopeRevision === revision && this.currentTabId === tab.tabId &&
+        committed === url && !contents.isDestroyed() && contents.getURL() === url,
+      close: () => {
+        contents.off('did-start-navigation', start);
+        contents.off('did-redirect-navigation', redirect);
+        contents.off('did-navigate', commit);
+      }
+    };
+  }
+
   public getAgentScopeRevision(): number { return this.agentScopeRevision; }
 
   /** Remembered IDs select a destination; they do not prove that its physical

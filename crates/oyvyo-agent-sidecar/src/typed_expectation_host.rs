@@ -1,7 +1,7 @@
 //! Native projection for the typed contract. No capability is advertised yet:
 //! missing typed facts stay unobservable, never guessed from labels or flags.
 use crate::{AgentObservation, AgentTask};
-use oyvyo_core::action::{evaluate_contextual_action_permission, PermissionDecision};
+use oyvyo_core::action::{evaluate_contextual_action_permission_for_intent, PermissionDecision};
 use oyvyo_core::observable_expectation::{
     BeforeState, ControlProperty, ControlValue, Host, NativeStamp, Predicate, Proposal, Subject,
     TextValue, NativePredicate,
@@ -170,12 +170,13 @@ fn project(task:&AgentTask,observation:&AgentObservation,proposal:&Proposal,chec
                     thought: None,
                     effect_dependency: None,
                 };
-                let (_, permission, _) = evaluate_contextual_action_permission(
+                let (_, permission, _) = evaluate_contextual_action_permission_for_intent(
                     &action,
                     task.core.current_nodes(),
                     &observation.url,
                     &task.permission_rules,
                     &task.objective,
+                    task.requests_navigation(),
                 );
                 // Ask remains an independent subsequent consent requirement;
                 // validating an observable destination grants no execution.
@@ -471,6 +472,7 @@ mod tests {
                 .collect(),
         });
         let content = PageContentEvidence {
+            viewport: None,
             native_tabs_baseline: None,
             native_zoom_baseline: None,
             control_facts: facts,

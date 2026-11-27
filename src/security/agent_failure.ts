@@ -1,8 +1,9 @@
 /** Untrusted exception text is classified locally, never copied into an error result. */
 export type AgentFailureCode = 'cancelled' | 'permission_denied' | 'target_absent' | 'target_not_editable' |
-  'target_disabled' | 'target_stale' | 'timeout' | 'sidecar_unavailable' | 'capability_unavailable' | 'authentication_failed' | 'operation_failed' | 'private_input_unavailable';
+  'target_disabled' | 'target_stale' | 'timeout' | 'sidecar_unavailable' | 'capability_unavailable' | 'authentication_failed' | 'operation_failed' | 'private_input_unavailable' | 'observation_privacy_unavailable';
 const messages: Record<AgentFailureCode, { en: string; pt: string }> = {
-  private_input_unavailable: { en: 'Private input is unavailable, outside its scope or in an unsupported format. Quote the value and confirm the tab and destination.', pt: 'O dado privado está indisponível, fora do escopo ou em formato não aceito. Informe o valor entre aspas e confirme a aba e o destino.' },
+  observation_privacy_unavailable: { en: 'The browser could not safely read this tab after encountering protected page data.', pt: 'O navegador encontrou dados protegidos na página e não conseguiu retomar a leitura segura desta aba.' },
+  private_input_unavailable: { en: 'Private input is unavailable, outside its scope or in an unsupported format.', pt: 'O dado privado está indisponível, fora do escopo ou em formato não aceito.' },
   cancelled: { en: 'The task was cancelled.', pt: 'A tarefa foi cancelada.' },
   permission_denied: { en: 'Permission denied. The operation was not authorized.', pt: 'Recusado: a operação não foi autorizada.' },
   target_absent: { en: 'Target absent. Observe the current page again.', pt: 'O alvo não está disponível. Observe a página atual novamente.' },
@@ -42,6 +43,7 @@ export function safeAgentFailure(error: unknown): { code: AgentFailureCode; name
   else if (/timed? out|timeout/i.test(text)) code = 'timeout';
   else if (/does not provide|capabilit|incompatible handshake/i.test(text)) code = 'capability_unavailable';
   else if (/\b401\b|authentication failed|unauthorized/i.test(text)) code = 'authentication_failed';
+  else if (/Private observation redaction capacity is unavailable|Raw export inspection capacity unavailable/i.test(text)) code = 'observation_privacy_unavailable';
   else if (/private input/i.test(text)) code = 'private_input_unavailable';
   return { code, name };
 }

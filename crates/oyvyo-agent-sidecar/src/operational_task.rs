@@ -25,6 +25,8 @@ pub(super) struct NativeCheckpoint {
 #[serde(deny_unknown_fields)]
 struct NativeHistory {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    navigation_requested: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     storage_scope: Option<operational_persistence::StorageScope>,
     // Historical scope is not the destination of recovery.
     tab_id: String,
@@ -798,6 +800,7 @@ fn project_mode(
         input_requirements: Some(input_flags),
         state,
         history: NativeHistory {
+            navigation_requested: task.navigation_requested,
             storage_scope: task.storage_scope.clone(),
             tab_id: task.tab_id.clone(),
             window_id: task.window_id.clone(),
@@ -1101,6 +1104,8 @@ pub(super) fn reconstruct(
         objective: state.objective.text.clone(),
         objective_revision: state.objective_revision,
         instruction: state.strategy.text.clone(),
+        conversation_references: None,
+        navigation_requested: h.navigation_requested,
         permission_rules: Vec::new(),
         profile_id: state.profile_id.clone(),
         tab_id: target.tab_id.clone(),
@@ -1194,6 +1199,15 @@ mod tests {
             needs_user_input: false,
         })
     }
+    #[test]
+    fn chat_excerpts_inform_live_planning_and_are_excluded_from_recovery() {
+        let mut original = task();
+        original.conversation_references = Some(r#"["session-only-excerpt"]"#.into());
+        assert!(super::super::reconciliation_context(&original).contains("session-only-excerpt"));
+        let record = project(&original, minimize).unwrap();
+        assert!(!serde_json::to_string(&record).unwrap().contains("session-only-excerpt"));
+    }
+
     fn task() -> AgentTask {
         let mut service = AgentService::default();
         assert!(matches!(
@@ -1536,6 +1550,18 @@ mod tests {
         }
         drop(journal);
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn restored_navigation_intent_belongs_to_the_saved_objective() {
+        for intent in [Some(true), Some(false), None] {
+            let mut original = task();
+            original.navigation_requested = intent;
+            let record = project(&original, minimize).unwrap();
+            let restored = reconstruct(&load_memory(&record), &destination(), false).unwrap();
+            assert_eq!(restored.task.navigation_requested, intent);
+            assert_eq!(restored.task.requests_navigation(), intent == Some(true));
+        }
     }
 
     #[test]

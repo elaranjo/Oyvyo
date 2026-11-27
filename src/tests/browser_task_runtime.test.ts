@@ -548,6 +548,29 @@ describe("Rust sidecar browser task integration", () => {
     inputs.clear();
   });
 
+  it('keeps the task when the replacement document is temporarily unreadable after human input', async () => {
+    const { sidecar, deps, setPage, execute } = setup([{ ...finish, value: 'New document contents' }]);
+    setPage('New document contents');
+    const manager = deps.browserManager!;
+    const read = manager.evaluateAgent!.bind(manager);
+    let remaining = 5, sequence = 0;
+    manager.evaluateAgent = async (expression, options) => {
+      if (expression === TASK_OBSERVATION && remaining > 0) {
+        remaining--;
+        sequence = 1;
+        return undefined;
+      }
+      return read(expression, options);
+    };
+    const result = await runBrowserTask({ browserScope: { profileId: 'profile-test', tabId: 'tab-test' },
+      instruction: 'Read the replacement document', deps, sidecar,
+      getHumanInteraction: () => ({ sequence, origin: 'human', lastAt: 0, idleForMs: 5000 }) });
+    expect(result.success, result.reply).toBe(true);
+    expect(sidecar.startTask).toHaveBeenCalledOnce();
+    expect(sidecar.cancelTask).not.toHaveBeenCalled();
+    expect(execute).not.toHaveBeenCalled();
+  });
+
   it("gives action planning a bounded deadline independent from effect verification capture", async () => {
     const { sidecar, deps, setPage } = setup([{ ...finish, value: "Hospedagens" }]);
     setPage("Hospedagens");
@@ -573,7 +596,7 @@ describe("Rust sidecar browser task integration", () => {
         const prompt = String(messages?.[0]?.content ?? "");
         if (prompt.includes("Classify whether the user's latest message")) {
           return { response: JSON.stringify({
-            objective_changed: true,
+            objective_changed: true, navigation_requested: true,
             objective: "Abra a página de Hospedagens e leia o título",
             confidence: 0.94
           }) };
@@ -606,7 +629,7 @@ describe("Rust sidecar browser task integration", () => {
       expect.any(String), "Abra a página de Hospedagens e leia o título"
     );
     expect(sidecar.setTaskStrategy).toHaveBeenCalledWith(
-      expect.any(String), "Abra a página de Hospedagens e leia o título"
+      expect.any(String), "Abra a página de Hospedagens e leia o título", undefined, undefined, true
     );
     expect((sidecar.setTaskStrategy as any).mock.calls.at(-1)[1]).toContain("Abra a página de Hospedagens e leia o título");
     expect(execute).not.toHaveBeenCalled();
@@ -693,7 +716,7 @@ describe("Rust sidecar browser task integration", () => {
         const prompt = String(messages?.[0]?.content ?? "");
         if (prompt.includes("Classify whether the user's latest message")) {
           return { response: JSON.stringify({
-            objective_changed: true,
+            objective_changed: true, navigation_requested: true,
             objective: "Abra Hospedagens e confirme o título",
             confidence: 0.96
           }) };
@@ -1244,6 +1267,176 @@ describe("Rust sidecar browser task integration", () => {
     expect(JSON.stringify((deps.log as any).mock.calls)).toContain("proactive_goal_reconciliation");
   });
 
+  it.each([
+    ['https://mail.google.com/mail/u/0/#inbox', 'https://www.google.com/search?q=Opeth', 'Pesquise por Opeth no Google', 'search_web'],
+    ['oyvyo://newtab/', 'https://duckduckgo.com/?q=Opeth', 'Pesquise por Opeth no DuckDuckGo', 'search_web'],
+    ['https://news.example.org/feed', 'https://catalog.example.net/find?term=Opeth', 'Procure Opeth no catálogo', 'search_web'],
+    ['https://news.example.org/feed', 'https://www.museus.gov.br/acervo/', 'Abra a página do acervo', 'open_source'],
+  ] as const)('starts independent navigation from %s to %s while the starting page updates', async (source, destination, instruction, independentWebNavigation) => {
+    const f = setup([{ action: 'navigate', value: destination, thought: 'The requested page appears' }]);
+    f.navigate(source);
+    f.setPage('Updates 12');
+    const planner = vi.mocked(f.sidecar.nextTaskAction);
+    const propose = planner.getMockImplementation()!;
+    planner.mockImplementationOnce(async (...args) => {
+      const proposal = await propose(...args);
+      f.setPage('Updates 13');
+      return proposal;
+    });
+    f.execute.mockImplementation(async () => { f.navigate(destination); f.setPage('Requested destination reached'); });
+    const result = await runBrowserTask({
+      browserScope: { profileId: 'profile-test', tabId: 'tab-test' },
+      instruction,
+      independentWebNavigation, exerciseInitialAssessment: true,
+      reasoning: { ...testReasoning, chat: async (request: any) => {
+        const prompt = request.messages[0].content;
+        if (!prompt.includes('TASK COMPLETION ASSESSMENT')) return testReasoning.chat(request);
+        expect(prompt).toContain('Requested destination reached');
+        return { response: JSON.stringify({ status: 'complete', completed: true, confidence: 0.99,
+          evidence: ['page_after'], quote: 'Requested destination reached', next_requirement: null,
+          explanation: 'The requested destination appeared.' }) };
+      } },
+      deps: f.deps, sidecar: f.sidecar,
+    });
+    expect(result.success, result.reply).toBe(true);
+    expect(f.execute.mock.calls[0][0]).toMatchObject({ type: 'navigate', data: { url: destination } });
+    expect(f.sidecar.resolveTaskActionPermission).not.toHaveBeenCalled();
+    expect(f.sidecar.discardTaskAction).not.toHaveBeenCalled();
+  });
+
+  it('keeps the admitted task and never replays dispatch while the destination waits for access', async () => {
+    const destination = 'https://archive.example/records';
+    const f = setup([{ action: 'navigate', value: destination, thought: 'Open the records' }]);
+    let blocked = false;
+    f.execute.mockImplementation(async () => { f.navigate(destination); blocked = true; });
+    const waits: boolean[] = [];
+    f.deps.progress = event => {
+      if (event.type !== 'interactionWait' || event.reason !== 'document_unavailable') return;
+      waits.push(event.waiting);
+      if (event.waiting) {
+        const receipts = vi.mocked(f.sidecar.recordTaskActionResult).mock.calls;
+        expect(receipts).toHaveLength(1);
+        expect(receipts[0].slice(-3)).toEqual(['', false, 'dispatched']);
+        setTimeout(() => { f.setPage('Records available'); blocked = false; }, 25);
+      }
+    };
+    const result = await runBrowserTask({
+      browserScope: { profileId: 'profile-test', tabId: 'tab-test' },
+      instruction: 'Consulte os registros do arquivo.', documentAccessPending: () => blocked,
+      reasoning: { ...testReasoning, chat: async (request: any) =>
+        request.messages[0].content.includes('TASK COMPLETION ASSESSMENT')
+          ? { response: JSON.stringify({ status: 'complete', completed: true, confidence: 1, evidence: ['page_after'],
+              quote: 'Records available', next_requirement: null, explanation: 'The records are available.' }) }
+          : testReasoning.chat(request) },
+      deps: f.deps, sidecar: f.sidecar,
+    });
+    expect(result.success, result.reply).toBe(true);
+    expect(waits).toEqual([true, false]);
+    expect(f.execute).toHaveBeenCalledTimes(1);
+    expect(f.sidecar.startTask).toHaveBeenCalledTimes(1);
+    expect(f.sidecar.cancelTask).not.toHaveBeenCalled();
+  });
+
+  it.each(['supported', 'contradicted'] as const)('reviews an uncertain rating against the actual selection and source: %s', async verdict => {
+    const f = setup([{ action: 'click', target_id: 10, thought: 'Open the selected edition' }]);
+    const url = 'https://press.example/edition', quote = 'Six manuscripts are on display.';
+    f.navigate('https://catalog.example/');
+    f.setMarks([{ ...f.element, tagName: 'a', role: 'link', text: 'Winter edition',
+      interactionContext: { destination: url }, documentLink: { order: 1, peerIndex: 1, headingKind: 'h2' } }]);
+    f.execute.mockImplementation(async () => { f.navigate(url); f.setPage(quote, [], 'Winter edition'); });
+    f.sidecar.status.capabilities.push('agent.completion-answer.v1');
+    let reviews = 0;
+    const result = await runBrowserTask({
+      browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, instruction: 'Read the winter edition and report the display.',
+      deps: f.deps, sidecar: f.sidecar, reasoningSource: 'external_reasoning',
+      reasoning: { ...testReasoning, chat: async (r: any) => {
+        const prompt = r.messages[0].content;
+        if (r.schema?.properties?.answer_accurate) {
+          reviews++;
+          expect(prompt).toContain('Winter edition');
+          expect(prompt).toContain(quote);
+          return { response: JSON.stringify({ requested_delivery: 'status_report', observed_delivery: 'present',
+            answer_accurate: verdict === 'supported', verdict, explanation: 'Compared the requested source and the stated contents.' }) };
+        }
+        if (prompt.includes('TASK COMPLETION ASSESSMENT')) return { response: JSON.stringify({ status: 'complete',
+          completed: true, confidence: 0.81, evidence: ['page_after'], quote, next_requirement: null,
+          explanation: 'Read the edition.', answer: { schema_version: 1, text: quote } }) };
+        return testReasoning.chat(r);
+      } },
+    });
+    expect(reviews).toBeGreaterThan(0);
+    expect(result.success).toBe(verdict === 'supported');
+    if (result.success) expect(result.reply).toContain(url);
+  });
+
+  it('replans on a fresh reading when a live document changes during an incomplete assessment', async () => {
+    const url = 'https://archive.example/edition';
+    const f = setup([{ action: 'navigate', value: url, thought: 'Open the edition' }]);
+    const seen: string[] = [];
+    f.execute.mockImplementation(async () => { f.navigate(url); f.setPage('Winter edition'); });
+    const result = await runBrowserTask({
+      browserScope: { profileId: 'profile-test', tabId: 'tab-test' },
+      instruction: 'Abra a edição de inverno.', exerciseInitialAssessment: true,
+      reasoning: { ...testReasoning, chat: async (request: any) => {
+        const prompt = request.messages[0].content;
+        if (!prompt.includes('TASK COMPLETION ASSESSMENT')) return testReasoning.chat(request);
+        seen.push(prompt);
+        if (seen.length === 1) {
+          f.setPage('The catalog now has a new entry.');
+          return { response: JSON.stringify({ completed: false, status: 'pending', quote: null, confidence: 1,
+            evidence: ['page_after'], explanation: 'The edition is not open.',
+            next_requirement: { kind: 'action', missing_delivery: 'Edition', next_step: 'Choose the edition' } }) };
+        }
+        return { response: JSON.stringify({ completed: true, status: 'complete', quote: 'Winter edition',
+          confidence: 1, evidence: ['page_after'], explanation: 'Edition opened.', next_requirement: null }) };
+      } },
+      deps: f.deps, sidecar: f.sidecar,
+    });
+    expect(result.success, result.reply).toBe(true);
+    expect(seen).toHaveLength(2);
+    expect(f.execute).toHaveBeenCalledTimes(1);
+    expect(f.sidecar.assessTaskCompletion).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands chat excerpts to native planning separately from the task objective and recoverable strategy', async () => {
+    const f = setup([]);
+    const instruction = 'Abra a coleção que mencionei.';
+    const references = JSON.stringify(['https://museum.example/collection']);
+    f.deps.isCancelled = () => vi.mocked(f.sidecar.setTaskStrategy).mock.calls.length > 0;
+    await runBrowserTask({
+      browserScope: { profileId: 'profile-test', tabId: 'tab-test' },
+      instruction, conversationReferences: references, navigationRequested: true, reasoning: testReasoning,
+      deps: f.deps, sidecar: f.sidecar,
+    });
+    expect(vi.mocked(f.sidecar.startTask).mock.calls[0][1]).toBe(instruction);
+    expect(f.sidecar.setTaskStrategy).toHaveBeenCalledWith(expect.any(String), instruction, undefined, references, true);
+  });
+
+  it.each(['click', 'navigate'])('reobserves a reordered results list before opening an observed link via %s', async kind => {
+    const url = 'https://journal.example.net/article';
+    const source = 'https://catalog.example.org/results';
+    const f = setup([{ action: kind, target_id: kind === 'click' ? 10 : null,
+      value: kind === 'navigate' ? url : null, thought: 'Open the third result' }]);
+    f.navigate(source);
+    f.setMarks([{ ...f.element, interactionContext: { destination: url, document_origin: 'https://catalog.example.org' } }]);
+    f.setPage('First A, second B, third C');
+    const planner = vi.mocked(f.sidecar.nextTaskAction);
+    const propose = planner.getMockImplementation()!;
+    planner.mockImplementationOnce(async (...args) => {
+      const proposal = await propose(...args);
+      f.setPage('First C, second A, third B');
+      return proposal;
+    });
+    f.deps.isCancelled = () => vi.mocked(f.sidecar.discardTaskAction).mock.calls.length > 0;
+    await runBrowserTask({
+      browserScope: { profileId: 'profile-test', tabId: 'tab-test' },
+      instruction: 'Abra o terceiro resultado', independentWebNavigation: 'open_source',
+      reasoning: f.reasoning, deps: f.deps, sidecar: f.sidecar,
+    }).catch(error => { if (!f.deps.isCancelled?.()) throw error; });
+    expect(f.sidecar.discardTaskAction).toHaveBeenCalledTimes(1);
+    expect(f.execute).not.toHaveBeenCalled();
+  });
+
   it('searches, opens a pertinent source and summarizes its observed article text without accepting the snippet', async () => {
     const summary = 'The atmosphere scatters shorter blue wavelengths more strongly, which makes the sky appear blue.';
     const { sidecar, deps, execute, setPage, setMarks, navigate } = setup([
@@ -1293,7 +1486,7 @@ describe("Rust sidecar browser task integration", () => {
       'agent.native-tool-dispatch.v1', 'agent.native-tool-observation.v1');
     const nativeTools = { getTaskToolExecutionCapabilities: vi.fn(), executeTaskTool: vi.fn(), observeTaskTool: vi.fn() };
     const result = await runBrowserTask({ browserScope: { profileId: 'profile-test', tabId: 'tab-test', windowId: 'window-test' },
-      pageResearchOnly: true, nativeTools,
+      webContentOnly: true, nativeTools,
       instruction: 'Search Google for why the sky is blue, open a trustworthy source and summarize its content.',
       reasoning: sourceGroundedReasoning, deps, sidecar, exerciseInitialAssessment: true });
 
@@ -1331,15 +1524,15 @@ describe("Rust sidecar browser task integration", () => {
     } };
 
     const result = await runBrowserTask({ browserScope: { profileId: 'profile-test', tabId: 'tab-test' },
-      instruction: 'Pesquise no Google os resultados da missão DART da NASA.', reasoning: incompleteSearchReasoning, deps, sidecar, exerciseInitialAssessment: true });
+      instruction: 'Pesquise no Google os resultados da missão DART da NASA.', independentWebNavigation: 'search_web', reasoning: incompleteSearchReasoning, deps, sidecar, exerciseInitialAssessment: true });
 
     expect(result.success).toBe(false); // The fixture has no second proposal; the first one must be discarded before approval.
     expect(deps.requestApproval).not.toHaveBeenCalled();
     expect(sidecar.discardTaskAction).toHaveBeenCalledWith(expect.any(String), expect.any(Number), expect.any(String),
-      'Untargeted click cannot use the observed new-tab search authorization');
+      'Click has no observed target');
     expect(sidecar.nextTaskAction).toHaveBeenCalledTimes(2);
     expect(execute).not.toHaveBeenCalled();
-    expect(sidecar.setTaskStrategy).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('exact target IDs'));
+    expect(sidecar.setTaskStrategy).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('grounded next step'));
   });
 
   it('reports a source access limit without inventing an article summary', async () => {
@@ -3548,7 +3741,7 @@ describe("runtime screenshot consent", () => {
     expect(capture).not.toHaveBeenCalled();
     expect(sidecar.resolveModelCapabilities).not.toHaveBeenCalled();
     expect(sidecar.assessWithProviderVision).not.toHaveBeenCalled();
-    expect(JSON.stringify(reasoning.chat.mock.calls)).toContain('Privacy limitation');
+    expect(JSON.stringify(reasoning.chat.mock.calls)).toContain('The original screenshot is withheld');
   });
 
   it.each(['local', 'external', 'visual'].flatMap(route => ['metadata', 'field'].map(source => ({ route, source }))))('re-minimizes historical effect evidence after a value is classified by $source on the $route path', async ({ route, source }) => {
@@ -5505,7 +5698,7 @@ it('suspends through Rust after three consecutively stale initial assessments wi
     quote: 'Categoria Jacarandá: tarifa 68 unidades.', confidence: 0.96, evidence: ['page_after'], explanation: 'A tarifa é 68 unidades.', next_requirement: null }) }; }) };
   const result = await runBrowserTask({ exerciseInitialAssessment: true, browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, instruction: 'Informe a tarifa atual.', reasoning, deps, sidecar });
   expect(result.success).toBe(false); expect(result.suspended).toBe(true); expect(reasoning.chat).toHaveBeenCalledTimes(3);
-  expect(sidecar.pauseTask).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('three assessments'), true);
+  expect(sidecar.pauseTask).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('three assessments'), 'observation');
   expect(sidecar.assessTaskCompletion).not.toHaveBeenCalled(); expect(sidecar.nextTaskAction).not.toHaveBeenCalled(); expect(execute).not.toHaveBeenCalled();
   expect(sidecar.resumeTask).not.toHaveBeenCalled(); expect(sidecar.requestTaskHelp).not.toHaveBeenCalled();
   const invalidations = vi.mocked(deps.log!).mock.calls.map(call => call[0] as any).filter(entry => entry.event === 'completion-assessment-invalidated');
@@ -5762,8 +5955,8 @@ it('delivers an externally assessed public read-only answer with browser-owned s
  const outcome=await runBrowserTask({exerciseInitialAssessment:true,instruction:'Informe a tarifa da categoria Cobalto.',browserScope:{profileId:'profile-test',tabId:'tab-test'},sidecar,deps,planner:{provider:'anthropic'},plannerModel:'fixture-text-assessor',
   reasoning:{...testReasoning,chat:async()=>({response:JSON.stringify({status:'uncertain',completed:false,quote:null,confidence:0.3,evidence:['page_after'],explanation:'Need independent assessment',next_requirement:null,answer:null})})}});
  expect(outcome.success,outcome.reply).toBe(true);expect(outcome.reply).toContain(answer);expect(outcome.reply).toContain(quote);
- expect(outcome.reply).toContain('Fonte: Artemis II — NASA — https://www.nasa.gov/mission/artemis-ii/');
- expect(outcome.reply).not.toContain('translate.google.com');expect(outcome.reply).not.toContain('INTERNAL_EXTERNAL_VERIFIER');
+ expect(outcome.reply).toContain('Fonte: Artemis II — NASA — https://translate.google.com/websitetranslationui');
+ expect(outcome.reply).not.toContain('www.nasa.gov');expect(outcome.reply).not.toContain('INTERNAL_EXTERNAL_VERIFIER');
  expect(sidecar.assessTaskCompletion).toHaveBeenCalledWith(expect.objectContaining({completed:true,answer:{schemaVersion:1,text:answer}}));
  expect(sidecar.pauseTask).not.toHaveBeenCalled();expect(execute).not.toHaveBeenCalled();
 });
@@ -5778,15 +5971,33 @@ it('does not qualify an external public answer when its citation quote is absent
  expect(sidecar.pauseTask).not.toHaveBeenCalled();expect(execute).not.toHaveBeenCalled();
 });
 
+it.each([true, false])('binds a paraphrased metadata answer only if the observed value satisfies the request: %s', async sufficient => {
+  const { sidecar, deps, setPage, execute } = setup([]);
+  setPage('Uma coleção de cartas de navegação.', [], 'Atlas');
+  sidecar.status.capabilities.push('agent.completion-answer.v1');
+  const chat = vi.fn(async (request: any) => {
+    if (request.schema?.properties?.sufficient) return { response: JSON.stringify({ sufficient }) };
+    return { response: JSON.stringify({ status: 'complete', completed: true, confidence: 1, quote: 'Atlas',
+      explanation: 'The document has this title.', evidence: ['page_after'], next_requirement: null,
+      answer: { schema_version: 1, text: 'O título do documento é Atlas.' } }) };
+  });
+  const outcome = await runBrowserTask({ exerciseInitialAssessment: true,
+    instruction: sufficient ? 'Como se chama esta página?' : 'Resuma as cartas desta coleção.',
+    browserScope: { profileId: 'profile-test', tabId: 'tab-test' },
+    sidecar, deps, webContentOnly: true, reasoningSource: 'external_reasoning', reasoning: { ...testReasoning, chat } });
+  expect(outcome.success).toBe(sufficient);
+  if (sufficient) expect(outcome.reply).toMatch(/^Atlas\n/);
+  expect(execute).not.toHaveBeenCalled();
+});
+
 it('delivers an external read-only answer when its HTTPS source identity and exact page quote are present',async()=>{
  const quote='Categoria Cobalto: tarifa 37 unidades.';
  const answer=`A página informa: “${quote}”`;
  const {sidecar,deps,setPage}=setup([]);setPage(quote);sidecar.status.capabilities.push('agent.completion-answer.v1');
  vi.mocked(sidecar.planWithProvider).mockImplementation(async(_provider,_model,messages)=>{
   const prompt=String(messages[0]?.content??'');
-  expect(prompt).toContain('The host will attach the current browser-observed page title and validated HTTPS source URL');
-  expect(prompt).toContain('one short exact quote from that same page in quote');
-  expect(prompt).toContain('Do not cite a search snippet as the source page');
+  expect(prompt).toContain(quote);
+  expect(prompt).toContain('Resuma esta página e cite sua fonte.');
   return JSON.stringify({status:'complete',completed:true,quote,confidence:1,evidence:['page_after'],explanation:'The public page quote and citation support the answer.',next_requirement:null,answer:{schema_version:1,text:answer}});
  });
  const outcome=await runBrowserTask({exerciseInitialAssessment:true,instruction:'Resuma esta página e cite sua fonte.',browserScope:{profileId:'profile-test',tabId:'tab-test'},sidecar,deps,

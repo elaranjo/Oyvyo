@@ -97,6 +97,14 @@ pub fn action_key(action: &AgentActionCommand, nodes: &[DOMNodePayload]) -> Stri
             .unwrap_or_else(|| json!({"unresolved":id})))),
     )
 }
+pub fn observed_action_key(action: &AgentActionCommand, nodes: &[DOMNodePayload], offset_y: Option<u32>) -> String {
+    let key = action_key(action, nodes);
+    match (action.action_type.as_str(), offset_y) {
+        ("scroll", Some(offset)) => digest(&json!([key, offset])),
+        _ => key,
+    }
+}
+
 pub fn stable_action_key(action: &AgentActionCommand, nodes: &[DOMNodePayload]) -> Option<String> {
     let node = nodes
         .iter()
@@ -653,6 +661,19 @@ mod tests {
         assert_ne!(action_key(&one, &[]), action_key(&two, &[]));
     }
     #[test]
+    fn repeated_scroll_is_compared_at_its_observed_offset_only() {
+        let mut action = AgentActionCommand {
+            action_id: "scroll-id".into(), action_type: "scroll".into(), target_id: None,
+            x: None, y: None, value: Some("600".into()), thought: None, effect_dependency: None,
+        };
+        let at = |action: &AgentActionCommand, offset| observed_action_key(action, &[], Some(offset));
+        assert_ne!(at(&action, 0), at(&action, 600));
+        assert_eq!(at(&action, 600), at(&action, 600));
+        action.action_type = "click".into();
+        assert_eq!(at(&action, 0), at(&action, 600));
+    }
+
+    #[test]
     fn material_state_ignores_transport_identity_but_preserves_values_and_readonly_evidence() {
         let one = observation();
         let mut two = one.clone();
@@ -693,6 +714,7 @@ mod tests {
         };
         let mut one = one;
         one.content = Some(crate::page_content::PageContentEvidence {
+            viewport: None,
             native_tabs_baseline: None,
             native_zoom_baseline: None,
             control_facts: None,

@@ -132,3 +132,27 @@ O segundo percurso da mesma sessão começou às 14h01min57Z. O operador enviou 
 Depois da entrega, o operador voltou à aba da tarefa. O chat citava o verbete [Coala – Wikipédia, a enciclopédia livre](https://pt.wikipedia.org/wiki/Coala) e descrevia a distribuição no leste e sul da Austrália e a alimentação à base de folhas de eucalipto. Esses pontos foram conferidos no artigo aberto. A interface ainda mostrava “Delivery not yet confirmed”. As avaliações dos efeitos intermediários da digitação e da tecla de envio foram inconclusivas, embora os resultados e a fonte tenham sido observados. O pacote usado tinha SHA-256 `e8e305604b9255666f9507cc717a39729c8c2967e006f464130ed951c946c64a` para app.asar e `ba02b4140a802a3fde8492d1ab8a6a1d5a00452596528d6a2650864979a97ed5` para o sidecar.
 
 O controle Chromium verificou os metadados de um formulário de busca GET e de um botão com substituição para POST. O smoke completo parou posteriormente na exigência histórica de inicializar o Qwen embarcado, desativado nesta versão.
+
+### Pesquisa sobre Opeth iniciada no Gmail
+
+Na sessão `session-2026-11-26T13-54-33-136Z.json`, a primeira navegação do pedido sobre Opeth recebeu a decisão `mutating/ask` às 14h18min55s UTC, antes de ser executada. A avaliação seguinte foi invalidada três vezes, duas por mudança de atividade e uma por mudança de conteúdo. O agente suspendeu a tarefa sem abrir a fonte. Os eventos não identificam a alteração específica da caixa de entrada.
+
+A política passou a tratar a visita pública solicitada entre origens como navegação reversível. Os testes do núcleo exercitam a saída do Gmail para a página inicial do Google, para os resultados de Opeth e para um terceiro domínio, além da abertura de um link por clique e por Enter. O teste de runtime altera o conteúdo de uma caixa de entrada simulada enquanto o agente planeja e verifica que a pesquisa é despachada sem pedir autorização. A dispensa de reavaliação se aplica à saída direta para a pesquisa independente do conteúdo da página e exige que o documento, a URL e a aba vinculada continuem válidos.
+
+A reprodução completa do pedido sobre Opeth no painel da nova build, incluindo a escolha do terceiro resultado e a entrega do resumo, permanece sem confirmação.
+
+### Generalização da navegação entre sites
+
+Em 26/11/2026, a saída independente passou a usar a intenção classificada de pesquisar ou abrir uma fonte externa e a dependência da página de partida. O executor confere se a ação autorizada é uma navegação HTTP(S) direta. Uma alteração de conteúdo na origem pode ser irrelevante para essa ação. Um destino obtido de um link da lista continua dependente da observação, mesmo que o planejador proponha `navigate` no lugar de `click`. O planejador reconhece a continuação de uma busca pela digitação confirmada no campo ativo de um formulário GET de busca da mesma origem. A política também parou de atribuir um domínio externo a rotas relativas na Nova Aba.
+
+Os quatro percursos de runtime começaram em uma caixa de entrada, na Nova Aba ou em um feed e terminaram em buscas com formatos diferentes e em uma página de acervo. Todos chegaram ao destino com a página de origem mudando durante o planejamento. Em dois controles com reordenação de resultados, o executor descartou a proposta de abrir o link antigo, tanto por clique como por navegação direta.
+
+Em um perfil temporário no macOS arm64, o sidecar da build empacotada classificou dois percursos entre origens como `reversible/allow`. O ActionAgent executou ambos via CDP em janelas Chromium e o teste verificou as URLs finais e o conteúdo carregado. Um percurso abriu uma pesquisa no catálogo, o outro abriu diretamente a coleção de um museu. Páginas e respostas do planejador eram controladas localmente. O percurso completo com provedor real, terceiro resultado e resumo no painel do usuário continua pendente.
+
+### Escolha do domínio e continuidade após esclarecimento
+
+Na sessão `session-2026-11-26T17-50-56-157Z.json`, o painel perguntou como contar os resultados e qual domínio regional usar. Após “apenas os resultados orgânicos” e “tanto faz”, a primeira proposta de navegação recebeu `mutating/ask` às 18h20min20s UTC e a autorização foi negada às 18h21min20s UTC. O chat consultava o histórico ao classificar o pedido, mas entregava somente a mensagem mais recente ao executor.
+
+A regressão de chat reproduz as três mensagens, inclusive quando o provedor insiste em pedir esclarecimento. Verifica o estado de espera no painel, a ausência de ações enquanto se aguarda resposta e o objetivo efetivo entregue ao executor. Um controle troca de assunto na última mensagem e verifica que o novo pedido não herda a autorização anterior.
+
+Na build corrigida para macOS arm64, sessão `session-2026-11-26T18-27-53-818Z.json`, o teste no painel com OpenAI `gpt-5-mini` enviou o pedido original sem indicar domínio ou como contar os resultados. O agente digitou “Opeth” na Nova Aba e acionou a pesquisa. Ambas as ações receberam `allow`, e a barra de endereço mostrou `www.google.com/search?q=Opeth`. O percurso usou o buscador da Nova Aba e alcançou os resultados sem solicitar escolha regional ou aprovação. Na página de resultados, o controlador rejeitou três propostas durante o planejamento e suspendeu a tarefa às 18h30min24s UTC. A retomada explícita com “Continuar” também terminou em suspensão às 18h35min31s UTC. O agente não abriu o terceiro link nem entregou um resumo.

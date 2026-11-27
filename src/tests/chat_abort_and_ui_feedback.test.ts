@@ -78,7 +78,7 @@ vi.mock('electron', () => ({
 import { abortCurrentChat, handleChatInput, registerChatRuntime } from '../main/chat';
 import {
   beginAgentTabAction,
-  createTab,
+  createTab, createTabGroup, moveTabToGroup, closeTab, setTabPinned, tabDomain,
   getBrowserTabs,
   getTabInteractionSnapshot,
   pinTabDebugger,
@@ -91,6 +91,15 @@ import { settingsCache } from '../main/settings';
 import { AgentPrivateInputs } from '../security/agent_private_input';
 import { agentShutdownBarrier } from '../main/agent_shutdown_barrier';
 import { windowContextRegistry } from '../profiles/window_context_registry';
+
+function conversationProvider(classify: (objective: string) => Promise<unknown>, reply: () => Promise<string>) {
+  return async (_provider: string, _model: string, messages: { content: string }[], options: { schema?: unknown }) => {
+    if (!options.schema) return reply();
+    const objective = messages.at(-1)!.content;
+    await classify(objective);
+    return JSON.stringify({ schema_version: 1, objective, deliveries: ['conversation'], required_context: [], clarification: null });
+  };
+}
 
 describe('UI Feedback and Agent Controls', () => {
   let mockExtensions: any;
@@ -201,7 +210,7 @@ describe('UI Feedback and Agent Controls', () => {
     const attachToTab = vi.fn(); const planWithProvider = vi.fn(async () => 'Olá!');
     mockExtensions.browserManager = { attachToTab }; mockExtensions.embeddedModels = embedded;
     const sidecar = {
-      status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, classifyInstruction: vi.fn(async () => 'direct_chat'), planWithProvider,
+      status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, planWithProvider: conversationProvider(async () => {}, planWithProvider),
     };
     registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog: vi.fn(), getSidecar: () => sidecar as any });
     const previousProvider = settingsCache.provider; settingsCache.provider = 'ollama';
@@ -249,6 +258,51 @@ describe('UI Feedback and Agent Controls', () => {
     } finally { settingsCache.provider = previousProvider; }
   });
 
+  it('keeps individual and group conversations for their live owners across switches, regrouping and close', async () => {
+    const a = createTab('https://catalog.example/'), b = createTab('https://notes.example/');
+    const standalone = createTab('https://unrelated.example/');
+    const tabs = getBrowserTabs();
+    const send = async (id: string, text: string) => { switchToTab(id); expect((await handleChatInput(text, id)).success).toBe(true); };
+    const histories: string[] = [];
+    const provider = { status: { state: 'ready', capabilities: ['providers.macro-planning'] },
+      planWithProvider: vi.fn(async (_provider, _model, messages, options) => {
+        if (options?.schema) return JSON.stringify({ schema_version: 1, objective: messages.at(-1).content,
+          deliveries: ['conversation'], required_context: ['conversation_history'], clarification: null });
+        histories.push(messages.map((m: { content: string }) => m.content).join('\n'));
+        return 'Registrado.';
+      }) };
+    registerChatRuntime({ getExtensions: () => mockExtensions, getSidecar: () => provider as any, appendSessionLog: vi.fn() });
+    const oldProvider = settingsCache.provider; settingsCache.provider = 'openai';
+    try {
+      await send(a, 'Minha cor pessoal é jade.');
+      const group = createTabGroup('Pesquisa', 'blue', tabs.get(a)!.windowId)!;
+      expect(moveTabToGroup(a, group)).toBe(true);
+      await send(a, 'O instrumento do grupo é o fagote.');
+      expect(histories.at(-1)).not.toContain('jade');
+      expect(moveTabToGroup(b, group)).toBe(true);
+      await send(b, 'Qual instrumento combinamos?');
+      expect(histories.at(-1)).toContain('fagote');
+      await send(standalone, 'Qual é o assunto?');
+      expect(histories.at(-1)).not.toMatch(/fagote|jade/);
+      expect(moveTabToGroup(a, null)).toBe(true);
+      await send(a, 'Qual era a minha cor?');
+      expect(histories.at(-1)).toContain('jade'); expect(histories.at(-1)).not.toContain('fagote');
+      expect(moveTabToGroup(a, group)).toBe(true);
+      expect(closeTab(b)).toBe(true);
+      tabs.get(b)?.view.webContents.emit('destroyed');
+      expect(tabs.has(b)).toBe(false);
+      await send(a, 'Quais assuntos discutimos aqui?');
+      expect(histories.at(-1)).toContain('fagote');
+      expect(setTabPinned(a, true)).toBe(true);
+      expect(tabDomain.getGroup(group)).toBeUndefined();
+      expect(tabs.get(a)!.messages.map(m => m.text).join(' ')).not.toContain('fagote');
+      expect(JSON.stringify(tabDomain.serialize(tabs.get(a)!.profileId!))).not.toMatch(/fagote|jade/);
+      const replacement = createTab('https://catalog.example/');
+      await send(replacement, 'Quais assuntos discutimos?');
+      expect(histories.at(-1)).not.toMatch(/fagote|jade/);
+    } finally { settingsCache.provider = oldProvider; }
+  });
+
   it('asks for clarification before attaching to the page or running an action', async () => {
     const tabId = createTab('https://example.com'); switchToTab(tabId);
     const attachToTab = vi.fn();
@@ -272,13 +326,13 @@ describe('UI Feedback and Agent Controls', () => {
     } finally { settingsCache.provider = previousProvider; }
   });
 
-  it('rejects a duplicate delivery classification before attaching to the page', async () => {
+  it('rejects an unknown delivery before attaching to the page', async () => {
     const tabId = createTab('https://example.com'); switchToTab(tabId);
     const attachToTab = vi.fn();
     const planWithProvider = vi.fn(async (_provider: string, _model: string, messages: Array<{ role: string; content: string }>) => {
       const objective = messages.at(-1)?.content ?? '';
       return JSON.stringify({ schema_version: 1, objective,
-        deliveries: ['browser_action', 'browser_action'], required_context: ['current_page'], clarification: null });
+        deliveries: ['browser_action', 'unrecognized'], required_context: ['current_page'], clarification: null });
     });
     const appendSessionLog = vi.fn();
     const sidecar = { status: { state: 'ready', capabilities: ['providers.macro-planning'] }, planWithProvider };
@@ -291,7 +345,7 @@ describe('UI Feedback and Agent Controls', () => {
       expect(attachToTab).not.toHaveBeenCalled();
       expect(planWithProvider).toHaveBeenCalledOnce();
       expect(appendSessionLog.mock.calls.some(([event]) =>
-        event.event === 'chat-intent-assessment-failed' && event.reasonCode === 'duplicate_intent_delivery')).toBe(true);
+        event.event === 'chat-intent-assessment-failed' && event.reasonCode === 'invalid_intent_assessment')).toBe(true);
     } finally { settingsCache.provider = previousProvider; }
   });
 
@@ -506,7 +560,7 @@ describe('UI Feedback and Agent Controls', () => {
     mockExtensions.embeddedModels = { setChatOpen: vi.fn(), pinActiveTask: vi.fn(), unpinActiveTask: vi.fn(), ensureReady: vi.fn(async () => true), chat: vi.fn(async () => ({ response: 'Controlled reply' })) };
     const classifyInstruction = vi.fn(async () => 'direct_chat');
     const planWithProvider = vi.fn(async () => 'Controlled reply');
-    const sidecar = { status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, classifyInstruction, planWithProvider };
+    const sidecar = { status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, planWithProvider: conversationProvider(classifyInstruction, planWithProvider) };
     registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog: vi.fn(), getSidecar: () => sidecar as any });
     const previous = settingsCache.provider; settingsCache.provider = 'ollama';
     try {
@@ -537,9 +591,10 @@ describe('UI Feedback and Agent Controls', () => {
     const planWithProvider = vi.fn(async () => { if (stage === 'reply') await pending; return 'LATE_CONTROLLED_RESPONSE'; });
     const embedded = { setChatOpen: vi.fn(), ensureReady: vi.fn(), chat: vi.fn() };
     mockExtensions.embeddedModels = embedded;
-    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog: vi.fn(), getSidecar: () => ({
-      status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, classifyInstruction, planWithProvider,
-    } as any) });
+    const sidecar = {
+      status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, planWithProvider: conversationProvider(classifyInstruction, planWithProvider),
+    };
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog: vi.fn(), getSidecar: () => sidecar as any });
     const previous = settingsCache.provider; settingsCache.provider = 'ollama';
     try {
       const chat = handleChatInput('Oi', tabId);
@@ -573,7 +628,7 @@ describe('UI Feedback and Agent Controls', () => {
     const tabId=createTab('https://example.com');switchToTab(tabId);const tab=getBrowserTabs().get(tabId)!;
     let classify!:(value:string)=>void;const classifyInstruction=vi.fn(()=>new Promise<string>(resolve=>classify=resolve));
     mockExtensions.embeddedModels={setChatOpen:vi.fn(),pinActiveTask:vi.fn(),unpinActiveTask:vi.fn(),ensureReady:vi.fn(async()=>true),chat:vi.fn()};
-    const sidecar={status:{state:'ready',capabilities:['agent.intent-routing','providers.macro-planning']},classifyInstruction,planWithProvider:vi.fn(async()=> 'controlled')};
+    const sidecar={status:{state:'ready',capabilities:['agent.intent-routing','providers.macro-planning']},planWithProvider:conversationProvider(classifyInstruction, async () => 'controlled')};
     registerChatRuntime({getExtensions:()=>mockExtensions,appendSessionLog:vi.fn(),getSidecar:()=>sidecar as any});
     const original=AgentPrivateInputs.prototype.clear;let hadValue=false,cleared=false;
     const clear=vi.spyOn(AgentPrivateInputs.prototype,'clear').mockImplementation(function(this:AgentPrivateInputs){hadValue ||= this.hasValues;original.call(this);cleared=!this.hasValues;});
@@ -596,7 +651,7 @@ describe('UI Feedback and Agent Controls', () => {
     mockExtensions.embeddedModels = { setChatOpen: vi.fn(), pinActiveTask: vi.fn(), unpinActiveTask,
       ensureReady: vi.fn(async () => true), chat: vi.fn(async () => ({ response: 'controlled reply' })) };
     registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog: vi.fn(), getSidecar: () => ({
-      status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, classifyInstruction,
+      status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, planWithProvider: conversationProvider(classifyInstruction, async () => 'controlled'),
     } as any) });
     const previous = settingsCache.provider; settingsCache.provider = 'ollama';
     try {
@@ -646,7 +701,7 @@ describe('UI Feedback and Agent Controls', () => {
     const classifyInstruction = vi.fn(async (instruction: string) => { expect(instruction).not.toContain(secret); return 'direct_chat'; }), appendSessionLog = vi.fn();
     const planWithProvider = vi.fn(async () => 'Conserve seus dados privados.');
     const sidecar = {
-      status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, classifyInstruction, planWithProvider,
+      status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, planWithProvider: conversationProvider(classifyInstruction, planWithProvider),
     };
     registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog, getSidecar: () => sidecar as any });
     const previousProvider = settingsCache.provider; settingsCache.provider = 'ollama';
@@ -680,7 +735,7 @@ describe('UI Feedback and Agent Controls', () => {
     const appendSessionLog = vi.fn();
     const planWithProvider = vi.fn(async () => `A resposta também repete ${secret}`);
     const sidecar = {
-      status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, classifyInstruction, planWithProvider,
+      status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, planWithProvider: conversationProvider(classifyInstruction, planWithProvider),
     };
     registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog, getSidecar: () => sidecar as any });
     const previousProvider = settingsCache.provider; settingsCache.provider = 'ollama';

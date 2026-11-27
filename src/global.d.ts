@@ -51,7 +51,7 @@ declare global {
             switchNextTab?: (options?: { cycleByRecentlyUsed?: boolean }) => Promise<{ success: boolean }>;
             switchPreviousTab?: (options?: { cycleByRecentlyUsed?: boolean }) => Promise<{ success: boolean }>;
             switchTabByIndex?: (index: number) => Promise<{ success: boolean }>;
-            getTabList: () => Promise<{ tabs: Tab[]; activeTabId: string | null }>;
+            getTabList: () => Promise<{ tabs: Tab[]; activeTabId: string | null; activeMessages?: import('./ui/ChatPanel').ChatMessage[] }>;
             getTabDomainSnapshot?: (profileId?: string) => Promise<{ success: boolean; snapshot?: any; error?: string }>;
             smokeCrashTab?: (tabId: string) => Promise<{ success: boolean; error?: string }>;
             searchTabs?: (payload: { query: string; limit?: number }) => Promise<{ success: boolean; revision?: number; results?: any[]; error?: string }>;
@@ -95,7 +95,7 @@ declare global {
             checkDefaultBrowser?: () => Promise<DefaultBrowserCheckResult>;
             requestSetDefaultBrowser?: () => Promise<DefaultBrowserRequestResult>;
 
-            onTabsUpdated: (callback: (data: { tabs: Tab[]; activeTabId: string | null }) => void) => () => void;
+            onTabsUpdated: (callback: (data: { tabs: Tab[]; activeTabId: string | null; activeMessages?: import('./ui/ChatPanel').ChatMessage[] }) => void) => () => void;
             onTabsDelta?: (callback: (data: any) => void) => () => void;
             onTabUpdated: (callback: (data: { id: string; url: string; title: string; favicon?: string; isPinned?: boolean; groupId?: string; snapshot?: any }) => void) => () => void;
             onTabMessagesUpdated: (callback: (data: { tabId: string; messages: any[] }) => void) => () => void;

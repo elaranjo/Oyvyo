@@ -11,8 +11,8 @@ type Entry = {
   commit: (signal: AbortSignal, isReceiptCurrent: () => boolean) => Promise<void>; finish: (result: boolean) => void;
   beginCommit: () => void;
 };
-/** A visible renderer commit is delivery evidence, not user consent or proof of
- * the world effect. Native completion must already have been independently assessed. */
+/** Bind the owning shell's exact transcript receipt to the native completion
+ * that was independently assessed. */
 export class RecoveredTaskDeliveryStore {
   private readonly entries = new Map<string, Entry>();
   constructor(private readonly waitForRendererMs = 10_000) {}

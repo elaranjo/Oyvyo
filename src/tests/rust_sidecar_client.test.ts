@@ -1663,7 +1663,7 @@ describe('RustSidecarClient', () => {
     await client.startTask('task-1', 'Open Continue', false, 'profile-other', 'tab-other');
 
     await expect(client.nextTaskAction('task-1', { profileId: 'profile-other', tabId: 'tab-other' }))
-      .rejects.toThrow('invalid browser action');
+      .rejects.toMatchObject({ sidecarCode: 'action_scope_mismatch' });
     await client.stop(100);
   });
 

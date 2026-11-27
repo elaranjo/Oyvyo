@@ -2,7 +2,7 @@
 //! does not enqueue, dispatch, authorize or advertise the unfinished capability.
 #![allow(dead_code)] // Activated only after wire/runtime/history migration.
 use crate::{effect_expectation, AgentTask};
-use oyvyo_core::action::{evaluate_protected_action_permission, ActionRisk, PermissionDecision};
+use oyvyo_core::action::{evaluate_protected_action_permission_for_intent, ActionRisk, PermissionDecision};
 use oyvyo_core::observable_expectation::{BoundExpectation, Host, Proposal, Rejection, Validated};
 use oyvyo_core::types::{ActionEffectDependency, AgentActionCommand};
 use serde::Deserialize;
@@ -257,13 +257,14 @@ fn policy(
         .observation
         .as_ref()
         .ok_or(Error::Expectation(Rejection::InvalidContext))?;
-    let (risk, permission, reason) = evaluate_protected_action_permission(
+    let (risk, permission, reason) = evaluate_protected_action_permission_for_intent(
         action,
         task.core.current_nodes(),
         &observation.url,
         &task.permission_rules,
         &task.objective,
         observation.protected_data,
+        task.requests_navigation(),
     );
     if permission == PermissionDecision::Deny {
         return Err(Error::PermissionDenied(permission_denial_reason_code(reason.as_deref())));

@@ -11,6 +11,9 @@ describe('Explicit verifier projection coverage', () => {
     expect(projection.summaryCoverage.text).toMatchObject({ receivedUTF16: source.text.length, selectedUTF16: projection.text.length, partial: true, budgetUTF8: 2400, selection: 'task_relevance' });
     expect(projection.content).toEqual(original); expect(source.content).toEqual(original);
     expect(Buffer.byteLength(projection.text)).toBeLessThanOrEqual(2400);
+    const scrolled = verificationPageContext({ ...source, scrollY: 620 }, 'Cobalto amount');
+    expect(scrolled.viewport.scrollY).toBe(620);
+    expect(scrolled.text).toEqual(projection.text);
     expect(JSON.parse(compactEffectPage(source, 'Cobalto amount'))).toEqual(projection);
   });
   it('projects only current, same-control boolean evidence without native identities', () => {

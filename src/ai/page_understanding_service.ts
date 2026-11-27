@@ -57,14 +57,9 @@ const EXTRACTION_EXPRESSION = (limits: Required<PageUnderstandingLimits>, hint?:
     const role = (attr(el, 'role') || '').toLowerCase();
     const ariaHasPopup = (attr(el, 'aria-haspopup') || '').toLowerCase();
     const ariaAutocomplete = attr(el, 'aria-autocomplete');
-    const className = clean((el.className && typeof el.className === 'string' ? el.className : '')).toLowerCase();
-    const text = clean([accessibleTextOf(el), attr(el, 'name'), attr(el, 'data-control-name'), className].filter(Boolean).join(' ')).toLowerCase();
-    if (role === 'combobox' || ariaAutocomplete || ariaHasPopup === 'listbox' || /combobox|autocomplete|select-dropdown/.test(className)) return 'combobox-input';
-    if (role === 'option' || /option|select-item|pac-item/.test(className)) return 'combobox-option';
-    if (role === 'gridcell' || attr(el, 'aria-roledescription') === 'datepicker' || /calendar|datepicker|day-cell|picker-cell/.test(className)) return 'datepicker-cell';
-    if (/\\b(start|write|create|compose|new|add|escrever|criar|novo|nova)\\b/.test(text) && /\\b(post|article|artigo|publica[cç][aã]o|publicar)\\b/.test(text)) return 'compose-content';
-    if (/\\b(search|buscar|pesquisar)\\b/.test(text)) return 'search';
-    if (/\\b(send|submit|publish|postar|publicar|enviar)\\b/.test(text)) return 'submit';
+    if (role === 'combobox' || ariaAutocomplete || ariaHasPopup === 'listbox') return 'combobox-input';
+    if (role === 'option') return 'combobox-option';
+    if (role === 'gridcell') return 'gridcell';
     return undefined;
   };
   const rectOf = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + offsetX, y: r.top + offsetY, width: r.width, height: r.height }; };

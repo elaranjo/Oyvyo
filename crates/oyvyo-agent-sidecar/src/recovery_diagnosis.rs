@@ -179,11 +179,6 @@ pub(super) fn basis(
             }) {
                 target = Some(node.target_id);
                 ("current_observed_destination", url.to_owned())
-            } else if !observation.protected_data
-                && oyvyo_core::action_destination::user_requested_source_research(objective)
-                && super::public_translation_source(&observation.url).as_deref() == Some(url)
-            {
-                ("current_observed_destination", url.to_owned())
             } else {
                 return None;
             }
@@ -446,16 +441,14 @@ mod tests {
         }
     }
     #[test]
-    fn translation_recovery_binds_only_the_original_in_the_current_observation() {
+    fn embedded_url_in_wrapper_is_not_an_observed_link() {
         let mut page = observation();
         page.protected_data = false;
         page.url = "https://translate.google.com/website?u=https://example.org/article".into();
         let goal = "Search the web and open the source";
         let mut command = action("navigate");
         command.value = Some("https://example.org/article".into());
-        let evidence = basis(&command, &page, &[], goal).unwrap();
-        assert_eq!(evidence.observation_fingerprint, page.fingerprint);
-        assert_eq!(evidence.kind, "current_observed_destination");
+        assert!(basis(&command, &page, &[], goal).is_none());
         assert!(basis(&command, &page, &[], "Read the current page").is_none());
         page.protected_data = true;
         assert!(basis(&command, &page, &[], goal).is_none());

@@ -2,6 +2,7 @@ import { reduceAgentActivity, type AgentActivity } from './agent_activity';
 import { observeAgentStatus, parseInteractionWaitProgress, reduceInteractionWait } from './interaction_wait';
 import type { InteractionWaitProgress } from '../agents/task_contracts';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { confirmTranscriptDelivery } from './chat_delivery';
 import ChatPanel, { AgentPermissionRequest, ChatMessage } from './ChatPanel';
 import SettingsPanel, { SettingsState } from './SettingsPanel';
 import NativeBrowserView from './NativeBrowserView';
@@ -142,6 +143,7 @@ export const App: React.FC = () => {
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [tabs, setTabs] = useState<Tab[]>([]);
+  const chatSelection = useRef({ tabId: null as string | null, groups: new Map<string, string | undefined>() });
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'open' | 'closed' | 'error'>('connecting');
   const [agentBusy, setAgentBusy] = useState(false);
@@ -357,14 +359,43 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!window.electronBrowser) return;
 
-    window.electronBrowser.getTabList().then((res) => {
-      setTabs(res.tabs);
-      setActiveTabId(res.activeTabId);
-    }).catch(() => {});
-
-    const unsubTabs = window.electronBrowser.onTabsUpdated((data) => {
+    const receivedTranscript = (messages: ChatMessage[]) => {
+      const confirm = window.electronBrowser?.confirmRecoveredTaskDelivery;
+      if (confirm) void confirmTranscriptDelivery(messages, confirm).catch(() => {
+        // A renderer/network error cannot advance the native task.
+      });
+    };
+    let receivedMessages = false;
+    const unsubMsgs = window.electronBrowser.onTabMessagesUpdated?.((data: any) => {
+      const { tabId, groups } = chatSelection.current;
+      const group = tabId && groups.get(tabId);
+      if (groups.has(data?.tabId) && Array.isArray(data.messages)) receivedTranscript(data.messages);
+      if (tabId && (data?.tabId === tabId || (group && groups.get(data?.tabId) === group))) {
+        if (Array.isArray(data.messages)) {
+          receivedMessages = true;
+          setMessages(data.messages);
+        }
+      }
+    });
+    let receivedList = false;
+    const applyList = (data: { tabs: Tab[]; activeTabId: string | null; activeMessages?: ChatMessage[] }) => {
+      const prior = chatSelection.current;
+      const groups = new Map(data.tabs.map(tab => [tab.id, tab.groupId]));
+      if (prior.tabId !== data.activeTabId || (prior.tabId && prior.groups.get(prior.tabId) !== groups.get(prior.tabId))) setMessages([]);
+      chatSelection.current = { tabId: data.activeTabId, groups };
       setTabs(data.tabs);
       setActiveTabId(data.activeTabId);
+      if (data.activeMessages || !data.activeTabId) setMessages(data.activeMessages ?? []);
+      if (data.activeTabId && groups.has(data.activeTabId) && data.activeMessages) receivedTranscript(data.activeMessages);
+    };
+    window.electronBrowser.getTabList().then(res => {
+      if (!receivedList) applyList(res);
+      else if (!receivedMessages && res.activeMessages && res.activeTabId === chatSelection.current.tabId &&
+        res.tabs.find(tab => tab.id === res.activeTabId)?.groupId === chatSelection.current.groups.get(res.activeTabId ?? '')) setMessages(res.activeMessages);
+    }).catch(() => {});
+    const unsubTabs = window.electronBrowser.onTabsUpdated(data => {
+      receivedList = true;
+      applyList(data);
     });
 
     const unsubTab = window.electronBrowser.onTabUpdated?.((data) => {
@@ -387,6 +418,7 @@ export const App: React.FC = () => {
     });
 
     return () => {
+      unsubMsgs?.();
       unsubTabs?.();
       unsubTab?.();
       unsubSnap?.();
@@ -449,13 +481,6 @@ export const App: React.FC = () => {
       setConnectionStatus('open');
     });
 
-    const unsubMsgs = api.onTabMessagesUpdated?.((data: any) => {
-      if (data?.tabId === activeTabId || !data?.tabId) {
-        if (Array.isArray(data.messages)) {
-          setMessages(data.messages);
-        }
-      }
-    });
     const unsubPermissionRequest = api.onPermissionRequest?.((request: AgentPermissionRequest) => {
       if (request && typeof request.id === 'string' && typeof request.expiresAt === 'number') {
         setPermissionPrompt(request);
@@ -489,7 +514,7 @@ export const App: React.FC = () => {
 
     return () => {
       unsubCdp?.();
-      unsubMsgs?.();
+
       unsubPermissionRequest?.();
       unsubPermissionSettled?.();
       unsubSitePermissionRequest?.();
@@ -515,7 +540,6 @@ export const App: React.FC = () => {
 
   // Handle Tab clicks
   const handleTabClick = (tabId: string) => {
-    setActiveTabId(tabId);
     if (window.electronBrowser?.switchTab) {
       window.electronBrowser.switchTab(tabId).catch(console.error);
     }
@@ -617,11 +641,13 @@ export const App: React.FC = () => {
   const handleSendMessage = async (text: string) => {
     if (!activeTabId) return;
     const alreadyBusy = agentBusy;
-
-    setMessages((prev) => [
-      ...prev,
-      { id: `user-${Date.now()}`, role: 'user', content: text, text },
-    ]);
+    const sendingTab = activeTabId;
+    const sendingGroup = chatSelection.current.groups.get(sendingTab);
+    const stillInChat = () => {
+      const current = chatSelection.current;
+      return current.tabId && (sendingGroup ? current.groups.get(current.tabId) === sendingGroup :
+        current.tabId === sendingTab && !current.groups.get(sendingTab));
+    };
 
     if (!alreadyBusy) setAgentBusy(true);
     setConnectionStatus('open');
@@ -632,14 +658,14 @@ export const App: React.FC = () => {
       try {
         const res = await window.electronBrowser.sendChat(text);
         queuedSteering = Boolean(res?.queued);
-        if (res && !res.success && res.error) {
+        if (res && !res.success && res.error && stillInChat()) {
           setMessages((prev) => [
             ...prev,
             { id: `system-${Date.now()}`, role: 'assistant', content: res.error ?? 'Erro ao processar mensagem.', text: res.error ?? 'Erro ao processar mensagem.' },
           ]);
         }
       } catch (err) {
-        setMessages((prev) => [
+        if (stillInChat()) setMessages((prev) => [
           ...prev,
           { id: `system-${Date.now()}`, role: 'assistant', content: `Erro ao enviar: ${String(err)}`, text: `Erro ao enviar: ${String(err)}` },
         ]);
@@ -806,6 +832,11 @@ export const App: React.FC = () => {
             onCloseRight={handleCloseRight}
             onCloseSelected={handleCloseSelected}
             onSaveTabs={handleSaveTabs}
+            onCreateGroup={async tab => {
+              const group = await window.electronBrowser?.createTabGroup?.({ name: (tab.title.trim() || 'Grupo').slice(0, 64), color: 'blue' });
+              if (group?.success && group.groupId) handleMoveTabToGroup(tab.id, group.groupId);
+              else showToast(group?.error || 'Não foi possível criar o grupo.');
+            }}
             onMoveTabToGroup={handleMoveTabToGroup}
             onOpenWindow={handleOpenWindow}
           />

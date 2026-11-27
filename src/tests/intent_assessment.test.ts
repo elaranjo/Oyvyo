@@ -47,6 +47,12 @@ describe('typed user intent assessment', () => {
     expect(parsed.deliveries).toEqual(['search_web', 'open_source', 'read_current_page', 'conversation']);
   });
 
+  it('preserves repeated reads when a later destination is chosen from the current page', () => {
+    const goal = 'Compare esta página com a página referenciada.';
+    const steps = ['read_current_page', 'open_source', 'read_current_page'];
+    expect(parseIntentAssessment(wire(goal, steps, ['current_page']), goal).deliveries).toEqual(steps);
+  });
+
   it('keeps ambiguous work behind an explicit clarification', () => {
     const parsed = parseIntentAssessment(wire('Encontre uma opção boa.', ['search_web'], ['external_sources'], 'Que tipo de opção devo procurar?'),
       'Encontre uma opção boa.');
@@ -66,8 +72,6 @@ describe('typed user intent assessment', () => {
     expect(() => parseIntentAssessment('{', 'Oi')).toThrow('invalid_intent_assessment_json');
     expect(() => parseIntentAssessment(wire('Leia.', ['read_current_page'], ['current_page', 'current_page']), 'Leia.'))
       .toThrow('invalid_intent_assessment');
-    expect(() => parseIntentAssessment(wire('Pesquise.', ['search_web', 'search_web'], ['external_sources']), 'Pesquise.'))
-      .toThrow('duplicate_intent_delivery');
     expect(() => parseIntentAssessment(wire('Escolha.', ['conversation'], [], '  '), 'Escolha.'))
       .toThrow('invalid_intent_assessment');
   });

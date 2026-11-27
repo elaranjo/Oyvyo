@@ -116,6 +116,11 @@ O runtime SHALL observar intervenção humana durante a tarefa, suspender novas 
 - **WHEN** o usuário troca para outra janela ou aba, ou interage com o chrome do navegador enquanto a tarefa permanece vinculada à sua aba original
 - **THEN** o agente continua usando essa aba sem selecionar a aba da tarefa, roubar foco ou invalidar a observação por atividade fora do documento; uma mudança material no próprio documento ainda descarta a avaliação obsoleta e exige nova observação
 
+#### Scenario: O documento muda enquanto o usuário presta assistência
+- **WHEN** a intervenção do usuário substitui o documento da aba e a leitura fica temporariamente indisponível
+- **THEN** o runtime descarta os alvos anteriores, observa novamente a mesma aba e continua com o mesmo identificador, objetivo e orçamento de ações
+- **AND** se a observação permanecer indisponível após as tentativas, a tarefa fica suspensa para retomada explícita
+
 #### Scenario: Orientação sem informação nova
 - **WHEN** o usuário pede que o agente continue sem fornecer evidência técnica nova
 - **THEN** a reconsideração ocorre na mesma tarefa sem apagar tentativas ou restaurar o teto global, e não depende dessa frase para habilitar uma recuperação antes disponível
@@ -165,6 +170,11 @@ O runtime SHALL reavaliar o objetivo e a entrega solicitada pelo usuário após 
 #### Scenario: Pesquisa também exige resposta
 - **WHEN** o usuário também pediu uma resposta ou síntese
 - **THEN** a existência de resultados não basta; a tarefa permanece pendente até que a resposta seja produzida e sustentada por evidências observadas
+
+#### Scenario: Confirmação de entrega da resposta no histórico da conversa
+- **WHEN** o runtime valida a conclusão e a janela proprietária recebe a mensagem final na conversa vinculada à tarefa
+- **THEN** a janela verifica a identidade e o conteúdo integral da mensagem e confirma o recibo ao runtime, inclusive quando o painel está fechado, outra aba está selecionada ou a janela está em segundo plano
+- **AND** o chat apresenta a tarefa como concluída após a confirmação nativa da entrega; recibos inválidos, mensagens divergentes e tarefas canceladas não confirmam entrega
 
 #### Scenario: Evidência visual necessária para a entrega
 - **WHEN** a conclusão depende de interpretar pixels ou conteúdo visual não verificável por evidência textual/estruturada
@@ -243,11 +253,15 @@ O produto SHALL apresentar apenas as capacidades de memória implementadas e uti
 - **THEN** o histórico do navegador e a persistência de experiências verificadas do runtime continuam disponíveis
 
 ### Requirement: Conclusão proporcional ao tipo de entrega externa
-O runtime SHALL permitir que uma resposta externa somente de leitura sobre conteúdo público conclua sem segunda revisão semântica apenas quando confirmar localmente que a fonte atual é HTTPS, que título e URL canônicos da página aparecem na resposta, e que a citação apresentada existe no texto observado da mesma página. Isso não atesta correção semântica completa; o runtime SHALL manter a fonte e a evidência visíveis na resposta. Respostas com dados protegidos, inspeção visual, uso de ferramenta nativa ou conclusão de efeito mutável SHALL continuar exigindo avaliação independente qualificada e correlacionada. Se essa avaliação não estiver qualificada, contradisser a evidência, permanecer incerta, falhar ou perder o vínculo de contexto, a conclusão SHALL permanecer não confirmada.
+O runtime SHALL permitir que uma resposta externa somente de leitura sobre conteúdo público conclua sem segunda revisão semântica apenas quando confirmar localmente que a fonte atual é HTTPS, que título e URL canônicos da página aparecem na resposta, e que a citação apresentada existe no texto observado da mesma página. Para uma consulta de metadado, a resposta pode reproduzir integralmente o título ou a URL atual; nesse caso, a resposta e a citação SHALL coincidir com o valor observado. Isso não atesta correção semântica completa; o runtime SHALL manter a fonte e a evidência visíveis na resposta. Respostas com dados protegidos, inspeção visual, uso de ferramenta nativa ou conclusão de efeito mutável SHALL continuar exigindo avaliação independente qualificada e correlacionada. Se essa avaliação não estiver qualificada, contradisser a evidência, permanecer incerta, falhar ou perder o vínculo de contexto, a conclusão SHALL permanecer não confirmada.
 
 #### Scenario: Resumo público com fonte observável
 - **WHEN** um modelo externo resume uma página HTTPS pública e cita seu título, URL e um trecho exato observado
 - **THEN** o runtime valida localmente a identidade e o trecho da fonte e entrega o resumo com a citação observada, sem exigir um segundo modelo para repetir a mesma análise semântica
+
+#### Scenario: Consulta de um metadado do documento
+- **WHEN** o usuário pede um valor do documento público e a resposta e a citação reproduzem exatamente seu título ou sua URL
+- **THEN** o host e o controlador validam o valor contra a observação atual. Uma síntese do conteúdo continua exigindo evidência do texto da página.
 
 #### Scenario: Conclusão de ação ou evidência protegida
 - **WHEN** a resposta depende de dado protegido, evidência visual, ferramenta nativa ou efeito mutável
@@ -275,3 +289,17 @@ O runtime SHALL determinar a entrega solicitada e a necessidade de contexto e de
 #### Scenario: Buscar e abrir fonte sem página de origem
 - **WHEN** uma solicitação pede pesquisar, abrir uma fonte e resumir começando na nova aba vazia
 - **THEN** a classificação exige contexto externo para busca e abertura da fonte; contexto da página atual só é exigido para a etapa de leitura após a navegação
+
+#### Scenario: Decidir o próximo passo pelo objetivo e pelo contexto
+- **WHEN** o pedido admite mais de um caminho para a mesma entrega
+- **THEN** o agente considera as preferências da conversa da aba ou do grupo, o estado observado e os efeitos já confirmados para escolher como proceder. Solicita esclarecimento quando a escolha pendente altera materialmente a entrega ou impede o progresso.
+
+#### Scenario: Continuar após um esclarecimento
+- **WHEN** o agente precisa de um detalhe essencial e o usuário responde na mesma conversa
+- **THEN** o painel indica que aguarda resposta e o executor recebe o objetivo original com os esclarecimentos do usuário. Um novo pedido independente começa com seu próprio objetivo.
+
+#### Scenario: Contexto da conversa durante a vida da aba ou grupo
+- **WHEN** o usuário alterna abas, navega, lê outra página ou começa uma ação que faz referência a mensagens anteriores
+- **THEN** o chat recupera o histórico da conversa da aba ou do grupo, incluindo referências anteriores aos turnos recentes. A intenção atual determina a ação e as permissões continuam vinculadas à tarefa.
+- **WHEN** uma aba entra em um grupo, sai dele ou fecha
+- **THEN** os membros compartilham a conversa do grupo; ao sair, a aba recupera sua conversa individual. Fechar um membro preserva a conversa dos demais. Encerrar a aba, o grupo ou o aplicativo encerra o respectivo histórico em memória, sem restaurá-lo na próxima sessão.

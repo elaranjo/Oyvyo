@@ -1,10 +1,11 @@
 export type TargetOperation = 'click' | 'text' | 'select';
 
 /** Serialized into Chromium. Requires the exact observed node and pointer location. */
-export function targetIsActionable(target: { el: Element; rect: { x: number; y: number; width: number; height: number }; text?: string; value?: unknown } | undefined,
+export function targetIsActionable(target: { el: Element; rect: { x: number; y: number; width: number; height: number }; text?: string; value?: unknown; href?: string; label?: string | null } | undefined,
   point: { x: number; y: number }, operation: TargetOperation): boolean {
   if (!target?.el?.isConnected || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return false;
   const element = target.el as HTMLElement & Partial<HTMLInputElement>;
+  if (target.href !== undefined && ((element as HTMLAnchorElement).href !== target.href || element.getAttribute('aria-label') !== target.label)) return false;
   if (element.innerText !== target.text || element.value !== target.value) return false;
   if (element.matches(':disabled') || element.getAttribute('aria-disabled') === 'true') return false;
   if (operation === 'text') {

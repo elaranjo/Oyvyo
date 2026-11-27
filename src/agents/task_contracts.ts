@@ -53,7 +53,7 @@ export interface CommandExecutionSummary {
 export interface InteractionWaitProgress {
   type: 'interactionWait';
   waiting: boolean;
-  reason: 'task_tab_inactive' | 'native_input_active';
+  reason: 'task_tab_inactive' | 'native_input_active' | 'document_unavailable';
   taskId: string;
   objectiveRevision: number;
   generation: number;
@@ -130,6 +130,7 @@ export interface AssistantExecutionDeps {
     checkPageStateDivergence?: () => Promise<PageStateDivergence>;
     resetPageStateDivergence?: () => Promise<void>;
     stopPageStateWatcher?: () => Promise<void>;
+    watchSelectedLink?: BrowserManager["watchSelectedLink"];
     setExpectedNavigation?: (url?: string) => void;
   };
   progress?: AssistantProgressCallback;

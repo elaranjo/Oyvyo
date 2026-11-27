@@ -124,6 +124,7 @@ export function verificationPageContext(page: VerificationPageEvidence, query = 
   const url = contextualExcerpt(page.url, '', 500), title = contextualExcerpt(page.title, '', 240);
   return {
     url, title, text: selected.text, fields,
+    viewport: { width: page.width, height: page.height, scrollY: page.scrollY, documentHeight: page.scrollHeight },
     summaryCoverage: {
       scope: 'model_context_projection' as const,
       text: { receivedUTF16: page.text.length, selectedUTF16: selected.text.length, budgetUTF8: 2400,
@@ -141,10 +142,12 @@ export function compactEffectPage(page: VerificationPageEvidence, query = ''): s
 
 /** Match one supplied source, never a join of fields/fragments or a reference ID.
  * Structural citations require the negotiated producer contract at the caller. */
-export function completionQuoteSource(page: VerificationPageEvidence, quote: string, allowStructureRead = false, query = ''): 'page_text' | 'structure_read' | undefined {
+export function completionQuoteSource(page: VerificationPageEvidence, quote: string, allowStructureRead = false, query = '', answer?: string): 'page_text' | 'structure_read' | 'document_metadata' | undefined {
   const sought = quote.trim().toLowerCase();
   if (Array.from(quote.trim()).length < 3) return undefined;
   if (page.text.toLowerCase().includes(sought) && verificationPageContext(page, query).text.toLowerCase().includes(sought)) return 'page_text';
+  // Metadata can attest only its own exact value. It cannot support a synthesis.
+  if (answer?.trim() === quote.trim() && [page.title, page.url].includes(quote.trim())) return 'document_metadata';
   const structure = page.content?.structure;
   if (!allowStructureRead || structure?.status !== 'available' || structure.read?.status !== 'available') return undefined;
   // Only text actually supplied in the bounded verifier summary can substantiate

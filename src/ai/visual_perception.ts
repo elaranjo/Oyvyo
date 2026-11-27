@@ -20,6 +20,7 @@ export interface MarkedElement {
     text?: string; text_complete?: boolean; value_status: 'complete' | 'empty' | 'partial' | 'unavailable' | 'protected' };
   observationId?: string;
   targetIdentity?: string;
+  documentLink?: { order: number; headingLevel?: number; peerIndex?: number; headingKind?: string; section?: string; needsReveal: boolean };
   tagName: string;
   inputType?: string;
   role?: string;
@@ -50,6 +51,7 @@ export interface MarkInteractiveElementsOptions {
   renderMarkers?: boolean;
   suppressCursorRestore?: boolean;
   requireCurrent?: boolean;
+  includeDocumentLinks?: boolean;
 }
 
 export class VisualPerceptionLayer {
@@ -227,13 +229,7 @@ export class VisualPerceptionLayer {
           '[role="gridcell"]', '[role="listbox"]',
           '[role="textbox"]', '[role="searchbox"]', '[role="combobox"]',
           '[tabindex]:not([tabindex="-1"])',
-          '[onclick]', '[contenteditable]:not([contenteditable="false"])', '.btn', '.button',
-          '[data-placeholder]', '[data-action]', '[data-testid*="btn" i]', '[data-testid*="button" i]',
-          '[class*="clickable" i]', '[class*="btn" i]',
-          '[aria-label*="mês" i]', '[aria-label*="mes" i]', '[aria-label*="next" i]', '[aria-label*="prev" i]',
-          '[aria-label*="seguinte" i]', '[aria-label*="anterior" i]', '[aria-label*="avançar" i]', '[aria-label*="retroceder" i]',
-          '[class*="arrow" i]', '[class*="chevron" i]', '[class*="next" i]', '[class*="prev" i]', '[class*="calendar" i]',
-          'svg[class*="icon" i]', 'svg[class*="arrow" i]', '[data-testid*="next" i]', '[data-testid*="prev" i]'
+          '[onclick]', '[contenteditable]:not([contenteditable="false"])', '[aria-haspopup]', '[aria-controls]'
         ];
 
         function clean(value) {
@@ -256,25 +252,7 @@ export class VisualPerceptionLayer {
             el.textContent ||
             ''
           );
-          if (direct) return direct;
-          const cls = String((el.getAttribute && el.getAttribute('class')) || '').toLowerCase();
-          if (/(next|seguinte|avançar|right|proximo|próximo|forward)/.test(cls)) return 'Avançar / Próximo';
-          if (/(prev|previous|anterior|retroceder|left|back)/.test(cls)) return 'Voltar / Anterior';
-          return '';
-        }
-
-        function semanticHintOf(el) {
-          const attrs = [
-            accessibleTextOf(el),
-            el.getAttribute && el.getAttribute('name'),
-            el.getAttribute && el.getAttribute('data-control-name'),
-            el.getAttribute && el.getAttribute('class'),
-          ];
-          const text = clean(attrs.filter(Boolean).join(' ')).toLowerCase();
-          if (/\\b(start|write|create|compose|new|add|escrever|criar|novo|nova)\\b/.test(text) && /\\b(post|article|artigo|publica[cç][aã]o|publicar)\\b/.test(text)) return 'compose-content';
-          if (/\\b(search|buscar|pesquisar)\\b/.test(text)) return 'search';
-          if (/\\b(send|submit|publish|postar|publicar|enviar)\\b/.test(text)) return 'submit';
-          return undefined;
+          return direct;
         }
 
         function isTopmost(el) {
@@ -382,9 +360,81 @@ export class VisualPerceptionLayer {
 
         const rawItems = collectInteractive(modal || document, 0, 0);
         const documentItems = modal ? collectInteractive(document, 0, 0) : [];
-        const effectiveItems = (modal && rawItems.length >= 4 && documentItems.length <= rawItems.length * 2)
-          ? rawItems
-          : (documentItems.length > 0 ? documentItems : rawItems);
+        // Some modeless surfaces declare a modal role while leaving the
+        // document interactive. Use an independently hit-tested outside
+        // control as evidence; a clickable backdrop is insufficient.
+        const outsideControl = modal && documentItems.some(({el}) =>
+          !modal.contains(el) && !el.contains(modal) && !el.closest('[inert],[aria-hidden="true"]') &&
+          el.matches('a[href],button,input,textarea,select,[role="link"],[role="button"]') &&
+          !el.matches(':disabled,[aria-disabled="true"]') && !(modal.id && clean(el.getAttribute('aria-controls')).split(' ').includes(modal.id)));
+        const confined = modal && (modal.matches(':modal') || !outsideControl);
+        const effectiveItems = modal && !confined ? documentItems : rawItems;
+        const documentLinks = new Map();
+        if (${options.includeDocumentLinks === true} && !confined) {
+          const visibleItems = new Map(effectiveItems.map(item => [item.el, item]));
+          const orderedLinks = [];
+          const outlineLinks = [];
+          const targetLimit = 120;
+          const anchors = document.querySelectorAll('a[href]');
+          const peerGroups = new Map();
+          const headingSelector = 'h1,h2,h3,h4,h5,h6,[role="heading"]';
+          const landmarkSelector = 'main,nav,aside,header,footer,[role="main"],[role="navigation"],[role="complementary"],[role="banner"],[role="contentinfo"],[role="region"]';
+          const sections = new WeakMap(), outlines = new Map();
+          for (const h of document.querySelectorAll(headingSelector)) {
+            const level = Number(h.getAttribute('aria-level') || h.tagName.slice(1));
+            if (!level || !h.checkVisibility() || h.closest('[inert],[aria-hidden="true"]')) continue;
+            const landmark = h.closest(landmarkSelector) || document;
+            const stack = outlines.get(landmark) || [];
+            while (stack.length && stack[stack.length - 1].level >= level) stack.pop();
+            sections.set(h, stack[stack.length - 1]?.title);
+            stack.push({level, title: clean(h.innerText || h.textContent).slice(0,60)});
+            outlines.set(landmark, stack);
+          }
+          for (let i = 0; i < anchors.length; i++) {
+            const el = anchors[i];
+            if (el.getAttribute('role') && el.getAttribute('role') !== 'link') continue;
+            const rect = el.getBoundingClientRect();
+            if (!rect.width || !rect.height || !el.checkVisibility({opacityProperty:true,visibilityProperty:true}) ||
+                el.closest('[inert],[aria-hidden="true"]') || !['https:', 'http:'].includes(el.protocol)) continue;
+            const enclosing = el.closest(headingSelector);
+            const heading = el.querySelector(headingSelector) ||
+              (enclosing?.querySelectorAll('a[href]').length === 1 ? enclosing : null);
+            const title = clean(heading?.innerText || accessibleTextOf(el));
+            if (!title) continue;
+            const level = heading ? Number(heading.getAttribute('aria-level') || heading.tagName.slice(1)) : undefined;
+            const headingKind = heading && (/^H[1-6]$/.test(heading.tagName) ? heading.tagName.toLowerCase() : 'aria-heading-' + level);
+            let peerIndex;
+            if (headingKind) {
+              const landmark = el.closest(landmarkSelector) || document;
+              if (!peerGroups.has(landmark)) peerGroups.set(landmark, new Map());
+              const counts = peerGroups.get(landmark);
+              peerIndex = (counts.get(headingKind) || 0) + 1;
+              counts.set(headingKind, peerIndex);
+            }
+            const item = visibleItems.get(el);
+            const outside = rect.bottom <= 0 || rect.top >= innerHeight;
+            if (!item && !outside) continue;
+            if (!item && orderedLinks.length >= targetLimit && !(heading && outlineLinks.length < targetLimit)) continue;
+            documentLinks.set(el, { order: i + 1, headingLevel: level || undefined, headingKind, peerIndex, section: heading && sections.get(heading), needsReveal: !item, title });
+            const reference = item || {el, rect};
+            orderedLinks.push(reference);
+            if (heading) outlineLinks.push(reference);
+          }
+          // Keep actionable viewport controls as well as a bounded sample of the
+          // document outline. All references retain the original anchor object.
+          const byElement = new Map([...effectiveItems, ...orderedLinks].map(item => [item.el, item]));
+          // On dense pages, preserve both viewport controls and navigable
+          // headings beyond the fold. Reference ordering stays document-based.
+          const selected = new Set();
+          if (byElement.size > targetLimit) {
+            for (const item of outlineLinks.slice(0, targetLimit / 2)) selected.add(item.el);
+          }
+          for (const el of byElement.keys()) {
+            if (selected.size === targetLimit) break;
+            selected.add(el);
+          }
+          effectiveItems.splice(0, effectiveItems.length, ...Array.from(selected, el => byElement.get(el)));
+        }
         const marked = [];
         const placedBoxes = [];
         let counter = 1;
@@ -425,8 +475,9 @@ export class VisualPerceptionLayer {
         effectiveItems.forEach(({ el, rect }) => {
           let targetIdentity=identities.get(el);
           if(!targetIdentity){const nonce=new Uint32Array(4);crypto.getRandomValues(nonce);targetIdentity=Array.from(nonce,n=>n.toString(16).padStart(8,'0')).join('');identities.set(el,targetIdentity);}
+          const link = documentLinks.get(el);
           const localRect = el.getBoundingClientRect();
-          window.__oyvyoTargets.set(counter, { el, observationId: ${JSON.stringify(observationId)}, rect: { x: localRect.x, y: localRect.y, width: localRect.width, height: localRect.height }, text: el.innerText, value: el.value });
+          window.__oyvyoTargets.set(counter, { el, href: el.tagName === 'A' ? el.href : undefined, label: el.getAttribute('aria-label'), observationId: ${JSON.stringify(observationId)}, rect: { x: localRect.x, y: localRect.y, width: localRect.width, height: localRect.height }, text: el.innerText, value: el.value });
           const centerX = rect.x + rect.width / 2;
           const centerY = rect.y + rect.height / 2;
 
@@ -471,16 +522,16 @@ export class VisualPerceptionLayer {
           marked.push({
             id: counter,
             targetIdentity,
+            ...(link ? { documentLink: { order: link.order, headingLevel: link.headingLevel, headingKind: link.headingKind, peerIndex: link.peerIndex, section: link.section || undefined, needsReveal: link.needsReveal } } : {}),
             observable,
             tagName: el.tagName ? el.tagName.toLowerCase() : 'element',
             inputType: el.getAttribute && el.getAttribute('type') ? el.getAttribute('type').toLowerCase() : undefined,
-            role: el.getAttribute ? el.getAttribute('role') || undefined : undefined,
-            ariaLabel: el.getAttribute ? el.getAttribute('aria-label') || undefined : undefined,
+            role: el.getAttribute?.('role') || (el.tagName?.toLowerCase() === 'a' && el.hasAttribute('href') ? 'link' : undefined),
+            ariaLabel: link?.title.slice(0,120) || (el.getAttribute ? el.getAttribute('aria-label') || undefined : undefined),
             ariaAutoComplete: el.getAttribute ? el.getAttribute('aria-autocomplete') || undefined : undefined,
             ariaExpanded: el.hasAttribute && el.hasAttribute('aria-expanded') ? el.getAttribute('aria-expanded') === 'true' : undefined,
             ariaHasPopup: el.getAttribute ? el.getAttribute('aria-haspopup') || undefined : undefined,
             autocomplete: el.getAttribute ? el.getAttribute('autocomplete') || undefined : undefined,
-            semanticHint: semanticHintOf(el),
             interactionContext,
             name: el.getAttribute ? el.getAttribute('name') || undefined : undefined,
             placeholder: el.getAttribute ? el.getAttribute('placeholder') || undefined : undefined,
@@ -567,9 +618,29 @@ export class VisualPerceptionLayer {
     }
   }
 
-  /**
-   * Retrieves a marked element by its ID.
-   */
+  /** Reveal the chosen anchor by identity, then hit-test its new position. */
+  public async revealObservedLink(id: number, observationId?: string): Promise<boolean> {
+    const mark = this.getElementById(id);
+    if (!mark?.documentLink?.needsReveal) return true;
+    if (!observationId || mark.observationId !== observationId) return false;
+    const position = await this.browserManager.evaluateAgent<MarkedElement['rect'] | null>(`(() => {
+      const target = window.__oyvyoTargets?.get(${id});
+      const el = target?.el;
+      if (target?.observationId !== ${JSON.stringify(observationId)} || !el?.isConnected ||
+          el.href !== target.href || el.innerText !== target.text || el.getAttribute('aria-label') !== target.label) return null;
+      el.scrollIntoView({block:'center', inline:'nearest', behavior:'instant'});
+      const {x,y,width,height} = el.getBoundingClientRect();
+      const rect = {x,y,width,height};
+      if (!${ACTIONABILITY_SOURCE}({...target,rect}, {x:x+width/2,y:y+height/2}, 'click')) return null;
+      target.rect = rect;
+      return rect;
+    })()`);
+    if (!position || this.getElementById(id) !== mark) return false;
+    mark.rect = position;
+    mark.center = { x: position.x + position.width / 2, y: position.y + position.height / 2 };
+    return true;
+  }
+
   /** Validate DOM identity and geometry after inference/permission latency. */
   public async isElementCurrent(id: number, operation: TargetOperation = 'click', observationId?: string): Promise<boolean> {
     if (!this.marksAreCurrent()) return false;

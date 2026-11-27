@@ -6,6 +6,7 @@ import { ChatPanel, getPlanCompletionState, type ChatMessage } from '../ui/ChatP
 import { I18nProvider, type Locale } from '../ui/i18n';
 const plan = [{ id: '1', action: 'click', description: 'Inspect', status: 'completed' as const, successCriteria: 'Public receipt' }];
 const labels = [
+  ['awaiting_clarification', 'Waiting for your answer', 'Aguardando sua resposta'],
   ['suspended', 'Task suspended', 'Tarefa suspensa'], ['cancelled', 'Task cancelled', 'Tarefa cancelada'],
   ['failed', 'Task failed', 'Falha na tarefa'], ['delivery_pending', 'Delivery not yet confirmed', 'Entrega ainda não confirmada'],
   ['completed', 'Task completed', 'Tarefa concluída'],
@@ -35,6 +36,12 @@ describe('chat task outcome presentation', () => {
     const html = render({ id: 'a', role: 'assistant', text: 'Public result', success: true, plan, taskOutcome: 'completed' }, locale);
     expect(html).toContain(locale === 'en' ? 'All goals achieved' : 'Todas as metas atingidas');
   });
+  it('reflects confirmed delivery even if a planning step still has an old status', () => {
+    const message: ChatMessage = { id: 'a', role: 'assistant', success: true, taskOutcome: 'completed',
+      plan: plan.map(step => ({ ...step, status: 'in_progress' })) };
+    expect(getPlanCompletionState(message)).toBe('completed');
+  });
+
   it('keeps recovered delivery pending while its receipt is attached, even with a completed proposal', () => {
     const message = { id: 'a', role: 'assistant' as const, text: 'Answer', success: true, plan, taskOutcome: 'completed' as const,
       recoveredDelivery: { messageId: 'a', token: '0'.repeat(64), textSha256: '1'.repeat(64) } };

@@ -1,14 +1,15 @@
 import { it, expect } from 'vitest';
 import vm from 'node:vm';
+import { sanitizeAgentObservation, agentPdfSourceAllowed } from '../security/agent_context_privacy';
 import { TASK_OBSERVATION } from '../core/browser_task_runtime';
 
 // Only DOM access is a fixture; execute the exact production source string.
 const field = (value = '', placeholder = '') => ({ id: '', name: '', value, placeholder, tagName: 'TEXTAREA',
   textContent: '', getAttribute: (name: string) => name === 'placeholder' ? placeholder : null,
   hasAttribute: () => false, getClientRects: () => [] });
-function read(fields: ReturnType<typeof field>[], childFields: ReturnType<typeof field>[] = []) {
+function read(fields: ReturnType<typeof field>[], childFields: ReturnType<typeof field>[] = [], metadata: { name: string; content: string }[] = []) {
   const root = (items: ReturnType<typeof field>[], children: any[] = []) => ({
-    querySelectorAll: (selector: string) => selector.startsWith('input,') ? items : selector === '*' ? children : [] });
+    querySelectorAll: (selector: string) => selector.startsWith('input,') ? items : selector === '*' ? children : selector === 'meta' ? metadata.map(meta => ({ getAttribute: (key: string) => meta[key as keyof typeof meta] })) : [] });
   const child = root(childFields), host = { shadowRoot: child, getClientRects: () => [] };
   const document = { ...root(fields, childFields.length ? [host] : []), body: { innerText: 'Public receipt' }, title: 'Public',
     documentElement: { outerHTML: '<html>Public receipt</html>', scrollHeight: 800 } };
@@ -39,4 +40,18 @@ it('counts field metadata rather than only its value', () => {
 });
 it('shares the aggregate budget with a child root', () => {
   expect(() => read([field('a'.repeat(65528))], [field('a'.repeat(65528)), field('a')])).toThrow('Agent field inspection capacity unavailable');
+});
+
+it('keeps a readable observation when public metadata exceeds export coverage and still protects later sensitive values', () => {
+  const data = read([], [], [...Array.from({ length: 129 }, () => ({ name: 'description', content: 'a'.repeat(4200) })),
+    { name: 'csrf-token', content: 'secret-value-1234' }]);
+  expect(data.rawExportInspection.metadataComplete).toBe(false);
+  data.title = 'Example secret-value-1234';
+  const safe = sanitizeAgentObservation(data);
+  expect(safe.title).toBe('Example [redacted]');
+  expect(agentPdfSourceAllowed(safe)).toBe(false);
+});
+it('withholds the observation if the missing metadata itself is sensitive', () => {
+  const data = read([], [], [{ name: 'access-token', content: 'a'.repeat(4200) }]);
+  expect(() => sanitizeAgentObservation(data)).toThrow('capacity');
 });

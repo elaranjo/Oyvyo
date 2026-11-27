@@ -611,17 +611,13 @@ fn ollama(
     // Some Ollama-hosted models do not reliably follow `format` alone. Supply
     // the same schema as explicit output guidance as well; the caller still
     // validates every response and never treats formatting as semantic proof.
-    let last_user = messages.iter().rposition(|message| message.role == "user");
-    let guided_messages: Vec<Value> = messages.iter().enumerate().map(|(index, message)| {
-        let content = match (schema, last_user == Some(index)) {
-            (Some(schema), true) => format!(
-                "{}\n\nReturn exactly one JSON object conforming to this JSON Schema; include all required fields and exact enum values: {}",
-                message.content, schema
-            ),
-            _ => message.content.clone(),
-        };
-        json!({"role": message.role, "content": content})
-    }).collect();
+    let mut guided_messages = Vec::with_capacity(messages.len() + usize::from(schema.is_some()));
+    if let Some(schema) = schema {
+        guided_messages.push(json!({"role":"system","content":format!(
+            "Return exactly one JSON object conforming to this JSON Schema; include all required fields and exact enum values: {schema}"
+        )}));
+    }
+    guided_messages.extend(messages.iter().map(|message| json!({"role":message.role,"content":message.content})));
     let mut request = client.post(ollama_api_url(endpoint, "chat")?).json(&json!({
         "model": model,
         "messages": guided_messages,

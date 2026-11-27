@@ -75,7 +75,7 @@ const image = fs.readFileSync('crates/oyvyo-agent-sidecar/tests/fixtures/showui-
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(operations.slice(panelStart).includes('model_get_download_status'), false);
     assert.equal(operations.slice(panelStart).includes('model_load'), false);
-    assert.equal(await client.classifyInstruction('Olá', false), 'direct_chat');
+    assert.equal(await client.classifyInstruction('Olá', false), 'unclassified');
     assert.equal((await client.getTaskState('unrelated')).status, 'Planning');
     report.panelReopen = { noMetadataOrLoadWithoutImage: true, unrelatedCheapRouteResponsive: true };
     model.setChatOpen(false); await client.unloadModel('showui-2b');

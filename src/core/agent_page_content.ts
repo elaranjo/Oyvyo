@@ -5,6 +5,7 @@ import { createHash } from 'crypto';
 
 /** Counts and digests describe the rendered text read, never document completeness. */
 export interface PageContentEvidence {
+  viewport?: { offset_y: number; height: number; document_height: number };
   native_tabs_baseline?: { tab_ids: string[]; active_tab_id: string };
   native_zoom_baseline?: { factor: number; default_factor: number };
   control_facts?: ControlFacts;
@@ -59,12 +60,11 @@ export function selectPageContent(text: string, query: string, stats: DocumentRe
     start = end;
   }
   const ranked = [...chunks].sort((a, b) => b.score - a.score || a.start - b.start);
-  const selected: string[] = [];
   const ranges: Array<{ start: number; end: number }> = [];
   let used = 0;
   for (const chunk of ranked) {
     if (ranges.some(range => chunk.start < range.end && chunk.start + chunk.text.length > range.start)) continue;
-    const remaining = maxBytes - used - (selected.length ? 2 : 0);
+    const remaining = maxBytes - used - (ranges.length ? 2 : 0);
     if (remaining <= 0) break;
     let value = chunk.text;
     if (Buffer.byteLength(value, 'utf8') > remaining) {
@@ -72,10 +72,11 @@ export function selectPageContent(text: string, query: string, stats: DocumentRe
     }
     if (!value) continue;
     ranges.push({ start: chunk.start, end: chunk.start + value.length });
-    selected.push(value); used += Buffer.byteLength(value, 'utf8') + (selected.length > 1 ? 2 : 0);
+    used += Buffer.byteLength(value, 'utf8') + (ranges.length > 1 ? 2 : 0);
   }
   // Preserve the original text when it fits, including exact quote boundaries.
-  let output = Buffer.byteLength(text, 'utf8') <= maxBytes ? text : selected.join('\n\n');
+  let output = Buffer.byteLength(text, 'utf8') <= maxBytes ? text : ranges.sort((a, b) => a.start - b.start)
+    .map(({ start, end }) => text.slice(start, end)).join('\n\n');
   if (output !== text && output.length >= text.length) output = output.slice(0, endAt(output, 0, Math.max(0, text.length - 1)));
   const sourceUnits = Number.isSafeInteger(stats.sourceTextUnits) && stats.sourceTextUnits! >= text.length ? stats.sourceTextUnits! : text.length;
   const limitations: PageContentEvidence['limitations'] = [];
@@ -97,6 +98,14 @@ export function validatePageContent(value: PageContentEvidence, text: string): v
     'document_sha256', 'query_sha256', 'limitations', 'omitted_fields'];
   const limits = ['text_limit', 'selection_limit', 'inaccessible_frames', 'possible_virtualization', 'shadow_text_unrepresented', 'fields_limit'];
   const uint = (n: unknown): boolean => Number.isSafeInteger(n) && Number(n) >= 0 && Number(n) <= 0xffff_ffff;
+  if (value && Object.hasOwn(value, 'viewport')) {
+    fields.push('viewport');
+    const view = value.viewport;
+    if (!view || Object.keys(view).length !== 3 || ![view.offset_y, view.height, view.document_height].every(uint) ||
+        view.height === 0 || view.offset_y > view.document_height || value.window?.status !== 'consistent') {
+      throw new Error('Invalid observed viewport');
+    }
+  }
   if (value && Object.hasOwn(value, 'structure')) fields.push('structure');
   if (value && Object.hasOwn(value, 'window')) fields.push('window');
   if (value && Object.hasOwn(value, 'control_facts')) fields.push('control_facts');

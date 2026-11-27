@@ -75,6 +75,8 @@ export interface NavigationState {
 }
 
 export interface BrowserTab {
+  /** HTTP status of the last committed top-level document in this view. */
+  documentResponseStatus?: number;
   id: string;
   view: WebContentsView;
   windowId?: string;
@@ -365,6 +367,19 @@ let currentPanelWidth = 0;
 const panelWidthByWindow = new Map<string, number>();
 const lastPublishedDomainSnapshots = new Map<string, TabDomainSnapshot>();
 export const tabDomain = new TabDomain();
+// The individual conversation lives exactly as long as its tab. A grouped
+// conversation is owned by its live members, never by a session or URL.
+const individualChats = new WeakMap<BrowserTab, ChatMessage[]>();
+function bindTabChat(tab: BrowserTab, groupId?: string): void {
+  const individual = individualChats.get(tab) ?? tab.messages;
+  individualChats.set(tab, individual);
+  const member = groupId && [...browserTabs.values()].find(other =>
+    other !== tab && other.groupId === groupId && other.windowId === tab.windowId &&
+    other.profileId === tab.profileId && other.partition === tab.partition);
+  tab.messages = groupId ? (member ? member.messages : []) : individual;
+  tab.groupId = groupId;
+}
+
 const tabCdpCoordinator = new TabCdpCoordinator();
 const beforeUnloadCoordinator = new BeforeUnloadCoordinator();
 const smokeBeforeUnloadChoices = process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS === '1'
@@ -569,6 +584,7 @@ export function transferTabToWindow(tabId: string, targetWindowId: string, expec
     const activeTargetId = tabDomain.getWindow(targetWindowId)?.activeTabId;
     if (activeTargetId === tabId && typeof targetWindow.focus === 'function') targetWindow.focus();
     void tabCdpCoordinator.retarget(bm, { tabId, webContents: tab.view.webContents, url: tab.url, title: tab.title });
+    if (tab.groupId) bindTabChat(tab);
     notifyTabsList();
     notifySessionChanged();
     return true;
@@ -857,6 +873,7 @@ export function notifyTabsList(): void {
         rendererState: t.rendererState,
         isPinned: Boolean(t.isPinned),
         groupId: t.groupId,
+        groupName: t.groupId ? currentDomainSnapshot.windows[0]?.groups.find(group => group.id === t.groupId)?.name : undefined,
         muted: Boolean(t.muted),
         audible: Boolean(t.audible),
         windowId: t.windowId,
@@ -868,7 +885,12 @@ export function notifyTabsList(): void {
     const activeId = effectiveContext
       ? (currentDomainSnapshot.windows[0]?.activeTabId ?? getActiveTabIdForWindow(windowId))
       : getActiveTabId();
+    const previous = previousSnapshot?.windows[0];
+    const current = activeId ? runtimeById.get(activeId) : undefined;
+    const changedChat = !previous || previous.activeTabId !== activeId ||
+      previous.tabs.find(item => item.id === activeId)?.groupId !== current?.groupId;
     targetWindow.webContents.send('tabs-list', { tabs, activeTabId: activeId });
+    if (changedChat && current) targetWindow.webContents.send('tab-messages-updated', { tabId: current.id, messages: current.messages });
     targetWindow.webContents.send('tabs-delta', delta);
   }
 }
@@ -1797,6 +1819,7 @@ export function createTab(
     popups,
   };
 
+  bindTabChat(tab, options.groupId);
   updateTabSnapshot(tab);
   browserTabs.set(tabId, tab);
   syncTabDomain(tab);
@@ -2242,7 +2265,8 @@ export function createTab(
   });
 
   // Listen for navigation events
-  view.webContents.on('did-navigate', (_event, url) => {
+  view.webContents.on('did-navigate', (_event, url, httpResponseCode) => {
+    tab.documentResponseStatus = httpResponseCode;
     tab.url = url;
     tab.pendingUrl = undefined;
     tab.attemptedUrl = undefined;
@@ -2516,8 +2540,10 @@ export function clearTabPendingSensitiveAction(tabId: string): boolean {
 export function setTabPinned(tabId: string, pinned: boolean, expectedRevision?: number): boolean {
   const tab = browserTabs.get(tabId);
   if (!tab) return false;
+  if (pinned && tab.groupId && rejectMutationWhileAgentBusy(tabId, 'desagrupar a aba ao fixar')) return false;
   const result = tabDomain.setPinned(tabId, pinned, expectedRevision);
   if (!result.success) return false;
+  if (pinned && tab.groupId) bindTabChat(tab);
   tab.isPinned = pinned;
   syncTabDomain(tab);
   notifyTabsList();
@@ -2588,6 +2614,7 @@ export function duplicateTab(tabId: string, activation: TabActivationMode = 'for
     (getMainWindow() ? windowContextRegistry.getContextForWindow(getMainWindow()!) : undefined);
   const duplicateId = createTab(source.url, sourceContext, {
     openerTabId: tabId,
+    groupId: source.groupId,
     activation,
     targetWindowId: source.windowId,
     pinned: Boolean(source.isPinned),
@@ -2600,7 +2627,6 @@ export function duplicateTab(tabId: string, activation: TabActivationMode = 'for
     duplicate.favicon = source.favicon;
     duplicate.isPinned = source.isPinned;
     duplicate.muted = source.muted;
-    duplicate.groupId = source.groupId;
     syncTabDomain(duplicate);
   }
   if (activation === 'foreground') switchToTab(duplicateId);
@@ -2722,6 +2748,9 @@ export function createTabGroup(name: string, color: string, windowId = getTabWin
 }
 
 export function restoreTabGroup(group: TabGroupMetadata, windowId = getTabWindowId()): boolean {
+  // Session restore recreates groups before creating the window's first tab.
+  const owner = tabsRuntime.getWindowById?.(windowId) ?? (windowId === getTabWindowId() ? getMainWindow() : null);
+  if (!owner || owner.isDestroyed() || ensureTabDomainWindow(owner) !== windowId) return false;
   const result = tabDomain.restoreGroup(windowId, group);
   if (!result.success) return false;
   notifyTabsList();
@@ -2742,7 +2771,7 @@ export function moveTabToGroup(tabId: string, groupId: string | null): boolean {
   if (!result.success) return false;
   const tab = browserTabs.get(tabId);
   if (tab) {
-    tab.groupId = groupId ?? undefined;
+    if (tab.groupId !== (groupId ?? undefined)) bindTabChat(tab, groupId ?? undefined);
     syncTabDomain(tab);
   }
   notifyTabsList();

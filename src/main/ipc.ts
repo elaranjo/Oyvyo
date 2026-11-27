@@ -43,6 +43,7 @@ import {
   getTabWindowIdForWebContents,
   getWindowRefForTab,
   getTabsForContext,
+  tabDomain,
   getTabPreferences,
   setTabPreferences,
   transferTabToWindow,
@@ -312,7 +313,10 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     if (!getAuthorizedTabContext(event)) return { success: false, tabs: [], activeTabId: null, error: 'UNAUTHORIZED_CONTEXT' };
     const context = getAuthorizedTabContext(event)!;
     const windowId = getTabWindowIdForWebContents(event.sender) ?? undefined;
-    const tabs = getTabsForContext(context.id, context.partition, windowId).map(t => ({
+    const ownedTabs = getTabsForContext(context.id, context.partition, windowId);
+    const tabs = ownedTabs.map(t => ({
+      groupId: t.groupId,
+      groupName: t.groupId ? tabDomain.getGroup(t.groupId)?.name : undefined,
       id: t.id,
       url: t.url,
       title: t.title,
@@ -320,7 +324,8 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       isLoading: t.isLoading,
       rendererState: t.rendererState,
     }));
-    return { tabs, activeTabId: getActiveTabIdForWindow(windowId) };
+    const activeTabId = getActiveTabIdForWindow(windowId);
+    return { tabs, activeTabId, activeMessages: ownedTabs.find(tab => tab.id === activeTabId)?.messages ?? [] };
   });
 
   ipcMain.handle('tab-domain-snapshot', async (event) => {

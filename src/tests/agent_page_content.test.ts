@@ -3,6 +3,20 @@ import { selectPageContent, validatePageContent } from '../core/agent_page_conte
 import { sanitizeAgentObservation } from '../security/agent_context_privacy';
 
 describe('rendered text selection and evidence coverage', () => {
+  it('presents selected excerpts in document order even when a later passage scores higher', () => {
+    const document = 'Start indigo. ' + 'neutral '.repeat(720) + 'End indigo copper.';
+    const result = selectPageContent(document, 'indigo copper', {}, false, 0, 1500);
+    expect(result.text).toMatch(/Start indigo[\s\S]+End indigo copper/);
+    expect(Buffer.byteLength(result.text)).toBeLessThanOrEqual(1500);
+  });
+  it('accepts a captured viewport only inside a consistent observation window', () => {
+    const { content, text } = selectPageContent('Public text', '');
+    const window = { schema_version: 1, document_id: 'a'.repeat(32), document_graph_sha256: 'b'.repeat(64), capture_epoch: 1, status: 'consistent', reason: null, attempts: 1, target_count: 0 } as const;
+    const viewport = { offset_y: 600, height: 700, document_height: 4800 };
+    expect(() => validatePageContent({ ...content, window, viewport }, text)).not.toThrow();
+    expect(() => validatePageContent({ ...content, viewport }, text)).toThrow();
+    expect(() => validatePageContent({ ...content, window, viewport: { ...viewport, offset_y: -1 } }, text)).toThrow();
+  });
   it('rejects incomplete or malformed scoped native tab inventories', () => {
     const result = selectPageContent('Public', '');
     const window = { schema_version: 1, document_id: 'a'.repeat(32), document_graph_sha256: 'b'.repeat(64), capture_epoch: 1, status: 'consistent', reason: null, attempts: 1, target_count: 0 } as const;

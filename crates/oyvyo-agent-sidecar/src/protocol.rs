@@ -200,6 +200,10 @@ pub enum Request {
         task_id: String,
         strategy: String,
         #[serde(default)]
+        conversation_references: Option<String>,
+        #[serde(default)]
+        navigation_requested: Option<bool>,
+        #[serde(default)]
         recovery_failure: Option<oyvyo_core::types::RecoveryFailureReport>,
     },
     AgentUpdateObjective {
@@ -207,6 +211,8 @@ pub enum Request {
         objective: String,
     },
     AgentPause {
+        #[serde(default)]
+        observation_only: bool,
         #[serde(default)]
         operational_failure: bool,
         task_id: String,
@@ -1890,7 +1896,15 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
         }
         _ => {}
     }
-    if let Request::AgentSetStrategy { strategy, .. } = &envelope.request {
+    if let Request::AgentSetStrategy { strategy, conversation_references, .. } = &envelope.request {
+        if let Some(references) = conversation_references {
+            if references.len() > 1400 || serde_json::from_str::<Vec<String>>(references).map_or(true, |items| {
+                items.is_empty() || items.len() > 4 || items.iter().any(|item| item.trim().is_empty())
+            }) {
+                return Err(ErrorEnvelope::new(Some(envelope.request_id.clone()), "invalid_conversation_references",
+                    "conversation references must contain up to four bounded excerpts"));
+            }
+        }
         if strategy.trim().is_empty() || strategy.len() > 24 * 1024 {
             return Err(ErrorEnvelope::new(
                 Some(envelope.request_id.clone()),

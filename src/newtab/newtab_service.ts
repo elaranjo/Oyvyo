@@ -70,10 +70,12 @@ export class NewTabService {
     }
 
     let searchEngineName = 'Google';
+    let searchUrlTemplate: string | undefined;
     if (this.getSearchEngineInfo) {
       try {
         const info = await this.getSearchEngineInfo(context);
         searchEngineName = info.name;
+        searchUrlTemplate = info.searchUrl;
       } catch {
         // default fallback
       }
@@ -84,6 +86,7 @@ export class NewTabService {
       preferences: data.preferences,
       recentVisits,
       searchEngineName,
+      searchUrlTemplate,
     };
   }
 

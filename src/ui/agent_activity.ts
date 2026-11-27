@@ -19,14 +19,14 @@ export function reduceAgentActivity(current: AgentActivity | null, envelope: unk
 }
 
 type ActivityLabelKey = `chat.activity.${AgentActivity | 'idle' | 'permission' | 'processing'}` |
-  'chat.interaction.status.task_tab_inactive' | 'chat.interaction.status.native_input_active';
+  'chat.interaction.status.task_tab_inactive' | 'chat.interaction.status.native_input_active' | 'chat.interaction.status.document_unavailable';
 
 export function agentActivityLabelKey(input: {
   busy: boolean; activity?: AgentActivity | null; waiting?: boolean; waitReason?: string;
   permissionPending?: boolean; hasAction?: boolean;
 }): ActivityLabelKey {
   if (!input.busy) return 'chat.activity.idle';
-  if (input.waiting && (input.waitReason === 'task_tab_inactive' || input.waitReason === 'native_input_active')) {
+  if (input.waiting && (input.waitReason === 'task_tab_inactive' || input.waitReason === 'native_input_active' || input.waitReason === 'document_unavailable')) {
     return `chat.interaction.status.${input.waitReason}`;
   }
   if (input.permissionPending) return 'chat.activity.permission';

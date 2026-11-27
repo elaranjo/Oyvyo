@@ -1,9 +1,35 @@
+import { EventEmitter } from 'node:events';
 import {crc32} from 'node:zlib';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrowserManager } from '../core/browser_manager';
 import { AgentInputInterruptedError, beginAgentInputFence } from '../core/agent_input_fence';
 
 describe('live agent source scope', () => {
+  it('only attributes a matching top-frame redirect chain to the selected anchor', () => {
+    const origin = 'https://catalog.example/edition';
+    const final = 'https://publisher.example/editions/42';
+    const contents = Object.assign(new EventEmitter(), { isDestroyed: () => false, getURL: () => final });
+    const manager = new BrowserManager();
+    Object.assign(manager, { currentTabId: 'catalog' });
+    manager.setActiveTabProvider(() => ({ tabId: 'catalog', webContents: contents }));
+    const witness = manager.watchSelectedLink(origin)!;
+    const start = (url: string) => contents.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false, url });
+    const redirect = (isMainFrame: boolean) => contents.emit('did-redirect-navigation', { isMainFrame, isSameDocument: false, url: final });
+    start(origin);
+    redirect(false);
+    contents.emit('did-navigate', {}, final);
+    expect(witness.matches(final)).toBe(false);
+    start(origin);
+    redirect(true);
+    contents.emit('did-navigate', {}, final);
+    expect(witness.matches(final)).toBe(true);
+    start('https://unrelated.example/');
+    contents.emit('did-navigate', {}, final);
+    expect(witness.matches(final)).toBe(false);
+    witness.close();
+    expect(contents.eventNames()).toEqual([]);
+  });
+
   it('rejects direct CDP retargets outside the task pin and permits an explicit task transfer', async () => {
     const manager = new BrowserManager();
     const provider = vi.fn((tabId?: string) => ({ webContents: { isDestroyed: () => false }, tabId: tabId ?? 'selected' }));

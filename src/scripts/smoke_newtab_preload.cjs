@@ -26,6 +26,7 @@ let owner;
       },
     }));
     ipcMain.handle('newtab:get-data', async () => ({
+      searchUrlTemplate: "https://catalog.example/lookup?term={searchTerms}",
       shortcuts: [],
       preferences: { showShortcuts: true, showRecent: true, showSearch: true },
       recentVisits: [],
@@ -46,9 +47,35 @@ let owner;
 
     const exposed = await view.webContents.executeJavaScript('typeof window.oyvyoNewTabAPI?.search');
     assert.equal(exposed, 'function', 'New Tab must expose its search bridge');
-    await view.webContents.executeJavaScript("(() => { const input = document.getElementById('search-input'); input.value = 'Artemis II'; document.getElementById('search-submit').click(); })()");
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    assert.deepEqual(calls, ['Artemis II']);
+    const navigations = [];
+    view.webContents.on('will-navigate', (event, url) => {
+      event.preventDefault();
+      navigations.push(url);
+    });
+    await view.webContents.executeJavaScript(`(async () => {
+      const input = document.getElementById('search-input');
+      input.value = 'A & B';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      document.getElementById('search-submit').click();
+    })()`);
+    const expected = 'https://catalog.example/lookup?term=A%20%26%20B';
+    await new Promise(resolve => setTimeout(resolve, 100));
+    assert.deepEqual(navigations, [expected]);
+    assert.deepEqual(calls, []);
+    await view.webContents.executeJavaScript(`document.getElementById('search-input')
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`);
+    await new Promise(resolve => setTimeout(resolve, 100));
+    assert.deepEqual(navigations, [expected, expected]);
+
+    const destinations = await view.webContents.executeJavaScript(`(() => {
+      const input = document.getElementById('search-input');
+      return ['oyvyo://settings/', 'ftp://files.example/'].map(value => {
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        return document.getElementById('search-submit').getAttribute('href');
+      });
+    })()`);
+    assert.deepEqual(destinations, ['oyvyo://settings/', null]);
 
     const remotePage = path.join(userData, 'remote.html');
     fs.writeFileSync(remotePage, '<!doctype html><title>External</title>');

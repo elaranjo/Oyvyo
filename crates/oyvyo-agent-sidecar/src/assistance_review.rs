@@ -289,6 +289,7 @@ mod tests {
     fn review_declares_each_prompt_cut_and_current_capture_limitations() {
         let evidence = "Public line with quote \" and Unicode 🦜. ".repeat(160);
         let content = crate::page_content::PageContentEvidence {
+            viewport: None,
             native_tabs_baseline: None,
             native_zoom_baseline: None,
             control_facts: None,

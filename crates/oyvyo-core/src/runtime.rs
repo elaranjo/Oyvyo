@@ -3,7 +3,6 @@ use crate::dom::DOMParserEngine;
 use crate::memory::{
     ActionProvenance, SessionMemoryL2, StepMemoryRecord, VerifiedExperience, WorkingMemoryL1,
 };
-use crate::router::{HeuristicIntentRouter, IntentRoute};
 use crate::state::{AgentState, AgentStateMachine};
 use crate::types::{AgentActionCommand, AgentRuntimeState, DOMNodePayload};
 use std::collections::HashSet;
@@ -134,7 +133,6 @@ pub struct AgentRuntimeCore {
     action_queue: ActionQueue,
     l1_memory: WorkingMemoryL1,
     l2_session: SessionMemoryL2,
-    router: HeuristicIntentRouter,
     active_url: String,
     targets: HashSet<u32>,
     current_nodes: Vec<DOMNodePayload>,
@@ -156,13 +154,12 @@ enum RecoveryGate {
 }
 
 impl AgentRuntimeCore {
-    pub fn new(task_id: impl Into<String>, max_steps: u32, cloud_enabled: bool) -> Self {
+    pub fn new(task_id: impl Into<String>, max_steps: u32, _cloud_enabled: bool) -> Self {
         Self {
             state_machine: AgentStateMachine::new(task_id, max_steps),
             action_queue: ActionQueue::new(SafetyPolicy::default()),
             l1_memory: WorkingMemoryL1::new(50),
             l2_session: SessionMemoryL2::in_memory().expect("in-memory SQLite should initialize"),
-            router: HeuristicIntentRouter::new(cloud_enabled),
             active_url: String::new(),
             targets: HashSet::new(),
             current_nodes: Vec::new(),
@@ -429,10 +426,6 @@ impl AgentRuntimeCore {
         // Remain suspended: a sidecar must check its preserved planning budget
         // and reconcile any unknown effect before allowing Planning.
         Ok(nodes)
-    }
-
-    pub fn classify_instruction(&self, instruction: &str) -> IntentRoute {
-        self.router.classify_instruction(instruction)
     }
 
     pub fn process_dom_nodes(&mut self, nodes: Vec<DOMNodePayload>) -> Vec<DOMNodePayload> {

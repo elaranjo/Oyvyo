@@ -184,13 +184,13 @@ export function sanitizeAgentEvidence<T>(value: T, fields: readonly FieldLike[])
 
 interface RawExportInspection {
   schemaVersion:1;documentId:string;mutationEpoch:number;markup:string;sourceUtf16Units:number;
-  metadata:Array<FieldLike>;metadataComplete:boolean;stylesText:string;stylesComplete:boolean;
+  metadata:Array<FieldLike>;metadataComplete:boolean;sensitiveMetadataComplete?:boolean;stylesText:string;stylesComplete:boolean;
 }
 function exportInspection(page:PageLike):RawExportInspection|undefined {
   const value=(page as PageLike&{rawExportInspection?:RawExportInspection}).rawExportInspection;
   if(!value||typeof value!=='object'||value.schemaVersion!==1||typeof value.markup!=='string'||value.markup.length>480000||Buffer.byteLength(value.markup)>1920000||
     !Number.isSafeInteger(value.sourceUtf16Units)||value.sourceUtf16Units<value.markup.length||!Number.isSafeInteger(value.mutationEpoch)||value.mutationEpoch<0)return undefined;
-  if(value.metadataComplete!==true||!Array.isArray(value.metadata)||value.metadata.length>128||value.metadata.some(m=>!m||typeof m.name!=='string'||m.name.length>512||typeof m.value!=='string'||m.value.length>4096))throw new Error('Raw export inspection capacity unavailable');
+  if((value.sensitiveMetadataComplete ?? value.metadataComplete)!==true||typeof value.metadataComplete!=='boolean'||!Array.isArray(value.metadata)||value.metadata.length>128||value.metadata.some(m=>!m||typeof m.name!=='string'||m.name.length>512||typeof m.value!=='string'||m.value.length>4096))throw new Error('Raw export inspection capacity unavailable');
   if(typeof value.stylesText!=='string'||typeof value.stylesComplete!=='boolean')return undefined;
   if(value.stylesText.length+value.markup.length>480000||Buffer.byteLength(value.stylesText)>1920000)throw new Error('Raw export inspection capacity unavailable');
   const stats=(page as PageLike&{documentStats?:{documentId?:unknown;mutationEpoch?:unknown}}).documentStats;
@@ -264,7 +264,7 @@ export function sanitizeAgentObservation<T extends PageLike>(page: T, additional
   }
   const sanitized = { ...page, fields, text, title, url, privacy };
   const priorEligibility = rawExportEligibility.get(page);
-  const rawSafe=Boolean(inspection&&inspection.stylesComplete&&inspection.sourceUtf16Units===inspection.markup.length&&inspectionFields.length===0&&redactAgentText(inspection.markup,secrets)===inspection.markup&&redactAgentText(inspection.stylesText,secrets)===inspection.stylesText);
+  const rawSafe=Boolean(inspection&&inspection.metadataComplete&&inspection.stylesComplete&&inspection.sourceUtf16Units===inspection.markup.length&&inspectionFields.length===0&&redactAgentText(inspection.markup,secrets)===inspection.markup&&redactAgentText(inspection.stylesText,secrets)===inspection.stylesText);
   const inspected = priorEligibility === undefined ? rawSourceInspectionComplete(page)&&rawSafe : priorEligibility&&(!hasInspection||rawSafe);
   rawExportEligibility.set(sanitized, inspected && privacy.redactedFieldCount === 0 && !privacy.textRedacted && !privacy.urlRedacted && !privacy.originRedacted && !privacy.imageBlocked);
   sanitizedObservations.add(sanitized);

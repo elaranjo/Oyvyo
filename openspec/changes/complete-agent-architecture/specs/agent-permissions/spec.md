@@ -58,6 +58,18 @@ A classificação SHALL considerar finalidade, efeito previsto, formulário/dest
 - **WHEN** o usuário solicita busca, abertura ou navegação pública a partir de `oyvyo://newtab/` e o destino é HTTP(S) válido sem dados protegidos
 - **THEN** o primeiro salto não exige um segundo prompt de autorização; recusas de esquema inválido, credenciais, marcador privado e finalidade sensível continuam valendo
 
+#### Scenario: Navegar a partir de um site já aberto
+- **WHEN** o usuário pede uma navegação ou pesquisa pública e o agente propõe visitar um destino HTTP(S) de outra origem
+- **THEN** a troca de origem, por si só, não exige aprovação. Regras explícitas do usuário e controles para transferência de dados protegidos continuam aplicáveis.
+
+#### Scenario: Começar uma busca externa a partir de uma página dinâmica
+- **WHEN** a pesquisa ou visita pública solicitada independe da página de partida e apenas o conteúdo dessa página muda durante o planejamento
+- **THEN** o agente pode navegar diretamente na aba vinculada, independentemente do buscador, domínio ou rota. A execução revalida o documento, a URL, o escopo da tarefa e a navegação proposta antes do despacho.
+
+#### Scenario: Escolher um link pela posição
+- **WHEN** o usuário pede o terceiro resultado e a lista muda antes de abrir o link
+- **THEN** o agente reobserva a lista para identificar o terceiro resultado atual. A aprovação de navegação não dispensa a identificação do alvo.
+
 #### Scenario: Abrir fonte de uma busca solicitada
 - **WHEN** o usuário pede para pesquisar e abrir um resultado/fonte, o agente ativa um link público observado nos resultados e o destino não contém dados protegidos
 - **THEN** a navegação do link não exige um prompt redundante; regras explícitas de negação e controles de esquema, credenciais, dados privados e formulários sensíveis continuam valendo

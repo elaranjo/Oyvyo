@@ -49,6 +49,12 @@ function registerChatRuntimeForTest(runtime: ChatRuntime): void {
 
 describe('chat image exposure boundary', () => {
   beforeEach(() => {
+    fixture.tab.id = crypto.randomUUID();
+    // Each test opens a new physical tab. Closing the previous one releases its checkpoint.
+    for (const [event, listener] of fixture.tab.view.webContents.once.mock.calls) {
+      if (event === 'destroyed') listener();
+    }
+    fixture.tab.view.webContents = { once: vi.fn(), isDestroyed: () => false };
     settingsCache.language = 'en';
     fixture.push.mockReset();
     fixture.run.mockReset().mockResolvedValue({ reply: 'Pending', mode: 'parsed', execution: [], success: false, parsed: null });
@@ -63,6 +69,58 @@ describe('chat image exposure boundary', () => {
       actionAgent: { visualPerception: { invalidateObservation: vi.fn(), unmarkElements: async () => {} } },
       embeddedModels: { pinActiveTask: () => {}, unpinActiveTask: () => {} },
     }) as any, appendSessionLog: () => {} });
+  });
+
+  it.each([true, false])('hands only the relevant user turns to the action runtime after clarification (continue=%s)', async continues => {
+    fixture.push.mockImplementation((_tab: string, message: any) => { fixture.tab.messages.push(message); return true; });
+    const original = 'Pesquise Opeth no buscador, abra o terceiro link e resuma a página.';
+    const preference = 'Apenas os resultados orgânicos.';
+    const last = continues ? 'Tanto faz.' : 'Abra o site do museu.';
+    const turns = [original, preference, last];
+    const questions = ['Quais resultados devo contar?', 'Qual domínio devo usar?', null];
+    let index = 0;
+    const planWithProvider = vi.fn(async (_provider, _model, messages, options) => {
+      const turn = index++;
+      expect(messages.at(-1).content).toBe(turns[turn]);
+      expect(Boolean(options.schema.properties.continues_pending_request)).toBe(turn > 0);
+      return JSON.stringify({ schema_version: 1, objective: turns[turn], deliveries: turn === 2 && !continues ? ['open_source'] : ['search_web','open_source','read_current_page'],
+        required_context: ['external_sources'], clarification: questions[turn],
+        ...(turn > 0 ? { continues_pending_request: turn === 1 || continues } : {}) });
+    });
+    const sidecar = { status: { state: 'ready', capabilities: ['providers.macro-planning'] }, planWithProvider };
+    registerChatRuntimeForTest({ getExtensions: () => ({ isBusy: false, aiControl: { getMode: () => 'AI' },
+      actionAgent: { visualPerception: { invalidateObservation: vi.fn() } } }) as any,
+      getSidecar: () => sidecar as any,
+      appendSessionLog: vi.fn() });
+    for (const turn of turns.slice(0, 2)) {
+      await handleChatInput(turn, fixture.tab.id);
+      expect(fixture.tab.messages.at(-1)).toMatchObject({ taskOutcome: 'awaiting_clarification' });
+      expect(fixture.run).not.toHaveBeenCalled();
+    }
+    await handleChatInput(last, fixture.tab.id);
+    expect(fixture.run).toHaveBeenCalledOnce();
+    expect(fixture.run.mock.calls[0][0].instruction).toBe(continues ? turns.join('\n\n') : last);
+  });
+
+  it('resolves an older reference for an action without replaying the old instruction as the new objective', async () => {
+    const url = 'https://museum.example/colecao';
+    const request = 'Abra o endereço da coleção que vimos no começo.';
+    fixture.tab.messages.push({ id: 'first', role: 'assistant', text: 'O endereço da coleção é ' + url });
+    for (let index = 0; index < 20; index++) {
+      fixture.tab.messages.push({ id: 'unrelated-' + index, role: 'user', text: 'Outro assunto ' + index });
+    }
+    const provider = { status: { state: 'ready', capabilities: ['providers.macro-planning'] },
+      planWithProvider: vi.fn(async (_provider, _model, messages, options) => {
+        expect(JSON.stringify(messages)).toContain(url);
+        if (options.schema.properties.excerpts) return JSON.stringify({ excerpts: [url] });
+        return JSON.stringify({ schema_version: 1, objective: request, deliveries: ['open_source'],
+          required_context: ['conversation_history', 'external_sources'], clarification: null });
+      }) };
+    registerChatRuntimeForTest({ getExtensions: () => ({ isBusy: false, aiControl: { getMode: () => 'AI' },
+      actionAgent: { visualPerception: { invalidateObservation: vi.fn() } } }) as any,
+      getSidecar: () => provider as any, appendSessionLog: vi.fn() });
+    await handleChatInput(request, fixture.tab.id);
+    expect(fixture.run.mock.calls[0][0]).toMatchObject({ instruction: request, webContentOnly: true, conversationReferences: JSON.stringify([url]) });
   });
 
   it.each(['other-window','lifecycle','partition','closing','cancel','resume'])('keeps wait snapshots scoped and ephemeral: %s', async scenario => {
@@ -284,6 +342,25 @@ describe('chat image exposure boundary', () => {
     });
     await handleChatInput('Inspect current public results', fixture.tab.id);
     expect(fixture.run).toHaveBeenCalledOnce(); expect(manager.released).toBe(1);
+  });
+
+  it.each([true, false])('uses context to distinguish resuming a task from discussing it (resume=%s)', async resume => {
+    const objective = 'Compare the two public notices.';
+    fixture.run.mockImplementationOnce(async options => {
+      options.deps.progress({ type: 'suspended', taskId: 'same-execution', objective, strategy: 'Read notices',
+        objectiveRevision: 1, stepCount: 2, reason: 'resource_unavailable' });
+      return { reply: 'Paused', mode: 'parsed', execution: [], success: false, suspended: true, parsed: null };
+    });
+    await handleChatInput(objective, fixture.tab.id);
+    const nextMessage = resume ? 'Pode pegar de onde a gente parou?' : 'Explique por que a tarefa parou.';
+    defaultIntentProvider.mockImplementationOnce(async (_provider, _model, messages) => {
+      const packet = JSON.parse(messages.at(-1)!.content);
+      expect(packet.suspendedObjective).toBe(objective);
+      expect(packet.message).toBe(nextMessage);
+      return JSON.stringify({resume});
+    });
+    await handleChatInput(nextMessage, fixture.tab.id);
+    expect(fixture.run.mock.calls[1]?.[0].resumeTaskId).toBe(resume ? 'same-execution' : undefined);
   });
 
   it('discards suspended private inputs on scoped cancellation before teardown or another continuation', async () => {

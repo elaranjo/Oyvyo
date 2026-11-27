@@ -58,6 +58,18 @@ pub fn evaluate_contextual_action_permission(
     rules: &[PermissionRule],
     objective: &str,
 ) -> (ActionRisk, PermissionDecision, Option<String>) {
+    evaluate_contextual_action_permission_for_intent(action, nodes, current_url, rules, objective,
+        false)
+}
+
+pub fn evaluate_contextual_action_permission_for_intent(
+    action: &AgentActionCommand,
+    nodes: &[DOMNodePayload],
+    current_url: &str,
+    rules: &[PermissionRule],
+    _objective: &str,
+    navigation_requested: bool,
+) -> (ActionRisk, PermissionDecision, Option<String>) {
     if action.action_type == "native_tool" {
         return match crate::browser_tools::action_command(action) {
             Ok(command) => crate::browser_tools::command_permission(&command, current_url, rules),
@@ -102,133 +114,11 @@ pub fn evaluate_contextual_action_permission(
             .map(|form| form.form_fields.join(" "))
             .unwrap_or_default()
     );
-    let consequential_control = target.is_some_and(|node| {
-        ["button", "submit"].contains(&node.role.to_ascii_lowercase().as_str())
-    }) || context
-        .is_some_and(|form| ["submit", "button"].contains(&form.control_type.as_str()));
-    let objective_signals_consequence = consequential_control
-        && normalized_words(objective).iter().any(|word| {
-            [
-                "password",
-                "senha",
-                "secret",
-                "segredo",
-                "token",
-                "cvv",
-                "cvc",
-                "cpf",
-                "ssn",
-                "card",
-                "credit",
-                "cc",
-                "cardnumber",
-                "cartao",
-                "creditcard",
-                "checkout",
-                "pagar",
-                "pagamento",
-                "pay",
-                "payment",
-                "purchase",
-                "comprar",
-                "compre",
-                "buy",
-                "delete",
-                "excluir",
-                "exclua",
-                "deletar",
-                "apagar",
-                "apague",
-                "transferir",
-                "transfira",
-                "transfer",
-                "pix",
-                "enviar",
-                "envie",
-                "send",
-                "submit",
-                "publicar",
-                "publique",
-                "publish",
-                "postar",
-            ]
-            .contains(&word.as_str())
-        });
-    let sensitive = objective_signals_consequence
-        || target.is_some_and(|node| {
-            node.role.eq_ignore_ascii_case("button")
-                && normalized_words(&format!(
-                    "{} {}",
-                    node.name.as_deref().unwrap_or_default(),
-                    node.description.as_deref().unwrap_or_default()
-                ))
-                .iter()
-                .any(|word| ["arquivar", "arquive", "archive", "archivar"].contains(&word.as_str()))
-        })
-        || normalized_words(&context_text).iter().any(|word| {
-            [
-                "password",
-                "senha",
-                "secret",
-                "segredo",
-                "token",
-                "cvv",
-                "cvc",
-                "cpf",
-                "ssn",
-                "card",
-                "credit",
-                "cc",
-                "cardnumber",
-                "cartao",
-                "creditcard",
-                "checkout",
-                "pagar",
-                "pagamento",
-                "pay",
-                "payment",
-                "purchase",
-                "comprar",
-                "compre",
-                "buy",
-                "delete",
-                "excluir",
-                "exclua",
-                "deletar",
-                "apagar",
-                "apague",
-                "transferir",
-                "transfira",
-                "transfer",
-                "pix",
-                "enviar",
-                "envie",
-                "send",
-                "submit",
-                "publicar",
-                "publique",
-                "publish",
-                "postar",
-            ]
-            .contains(&word.as_str())
-        });
+    let sensitive = has_protected_field(&context_text);
     if activation && sensitive {
         risk = ActionRisk::Sensitive;
     } else if activation && risk != ActionRisk::Sensitive {
-        let search_hint = target.is_some_and(|node| {
-            ["searchbox", "search"].contains(&node.role.to_lowercase().as_str())
-        }) || context.is_some_and(|form| {
-            form.control_type == "search" || form.form_role.as_deref() == Some("search")
-        });
-        let search_hint = search_hint
-            || target.is_some_and(|node| {
-                normalized_words(node.name.as_deref().unwrap_or_default())
-                    .iter()
-                    .any(|word| {
-                        ["search", "buscar", "pesquisar", "procurar", "find"]
-                            .contains(&word.as_str())
-                    })
-            });
+        let search_hint = target.is_some_and(is_search_control);
         let search = search_hint
             && context.is_none_or(|form| {
                 form.form_method
@@ -239,11 +129,7 @@ pub fn evaluate_contextual_action_permission(
             ["submit", "image", "button"].contains(&form.control_type.as_str())
                 && form.form_action.is_some()
         });
-        let requested_newtab_search = crate::action_destination::requested_newtab_search_control(
-            action, target, current_url, objective,
-        );
-        let cross_origin = !requested_newtab_search
-            && context
+        let cross_origin = context
                 .and_then(|form| form.form_action.as_deref().or(form.destination.as_deref()))
                 .is_some_and(|destination| {
                 let current = url::Url::parse(current_url).ok();
@@ -254,36 +140,11 @@ pub fn evaluate_contextual_action_permission(
                     .zip(destination)
                     .is_none_or(|(current, destination)| current.origin() != destination.origin())
                 });
-        let generic_button = target.is_some_and(|node| {
-            let label = node
-                .name
-                .as_deref()
-                .unwrap_or_default()
-                .trim()
-                .to_lowercase();
-            ["button", "submit"].contains(&node.role.to_lowercase().as_str())
-                && [
-                    "",
-                    "ok",
-                    "yes",
-                    "sim",
-                    "continue",
-                    "continuar",
-                    "next",
-                    "seguinte",
-                    "go",
-                    "confirm",
-                    "confirmar",
-                    "submit",
-                    "send",
-                    "enviar",
-                ]
-                .contains(&label.as_str())
-        });
-        let requested_source_open =
-            crate::action_destination::user_requested_public_source_open(action, target, objective);
-        if (cross_origin && !requested_source_open)
-            || (enter && !search)
+        let generic_button = target.is_some_and(|node| node.role.eq_ignore_ascii_case("button"));
+        let requested_link =
+            crate::action_destination::requested_link_navigation(action, target, navigation_requested);
+        if (cross_origin && !requested_link)
+            || (enter && (!search || context.is_none_or(|form| form.form_action.is_none())) && !requested_link)
             || (submits && !search)
             || (generic_button && !search)
         {
@@ -299,7 +160,7 @@ pub fn evaluate_contextual_action_permission(
         return policy;
     }
     if let Some((destination_risk, permission, reason)) =
-        crate::action_destination::destination_boundary(action, target, current_url, objective)
+        crate::action_destination::destination_boundary(action, target, current_url, navigation_requested)
     {
         let risk = if policy.0 == ActionRisk::Sensitive {
             policy.0
@@ -351,8 +212,21 @@ pub fn evaluate_protected_action_permission(
     objective: &str,
     protected_data: bool,
 ) -> (ActionRisk, PermissionDecision, Option<String>) {
+    evaluate_protected_action_permission_for_intent(action, nodes, current_url, rules, objective, protected_data,
+        false)
+}
+
+pub fn evaluate_protected_action_permission_for_intent(
+    action: &AgentActionCommand,
+    nodes: &[DOMNodePayload],
+    current_url: &str,
+    rules: &[PermissionRule],
+    objective: &str,
+    protected_data: bool,
+    navigation_requested: bool,
+) -> (ActionRisk, PermissionDecision, Option<String>) {
     let policy =
-        evaluate_contextual_action_permission(action, nodes, current_url, rules, objective);
+        evaluate_contextual_action_permission_for_intent(action, nodes, current_url, rules, objective, navigation_requested);
     if !protected_data || policy.1 == PermissionDecision::Deny {
         return policy;
     }
@@ -462,71 +336,14 @@ pub fn classify_action(
             )
         })
         .unwrap_or_default();
-    let target_tokens = normalized_words(&target_text);
-    let sensitive_terms = [
-        "password",
-        "passcode",
-        "senha",
-        "pwd",
-        "pass",
-        "cartao",
-        "credit",
-        "card",
-        "creditcard",
-        "cardnumber",
-        "cc",
-        "cvv",
-        "cvc",
-        "cpf",
-        "ssn",
-        "segredo",
-        "secret",
-        "token",
-        "excluir",
-        "deletar",
-        "delete",
-        "remover",
-        "remove",
-        "pagar",
-        "pay",
-        "comprar",
-        "buy",
-        "checkout",
-        "transferir",
-        "transfer",
-        "pix",
-    ];
-    let archival_activation = target.is_some_and(|node| node.role.eq_ignore_ascii_case("button"))
-        && target_tokens
-            .iter()
-            .any(|word| ["arquivar", "arquive", "archive", "archivar"].contains(&word.as_str()));
-    let sensitive = archival_activation
-        || target_tokens
-            .iter()
-            .any(|word| sensitive_terms.contains(&word.as_str()));
-    let search_terms = [
-        "search",
-        "busca",
-        "buscar",
-        "pesquisa",
-        "pesquisar",
-        "query",
-        "find",
-        "procurar",
-        "filter",
-        "filtro",
-    ];
-    let search = target_tokens
-        .iter()
-        .any(|word| search_terms.contains(&word.as_str()))
-        || target.is_some_and(|node| {
-            ["searchbox", "search"].contains(&node.role.to_ascii_lowercase().as_str())
-        });
+    let sensitive = has_protected_field(&target_text);
+    let search = target.is_some_and(is_search_control);
     let risk = match action.action_type.as_str() {
         "scroll" | "wait" => ActionRisk::Read,
         "visual_ground" => ActionRisk::Mutating,
         "back" | "navigate" => ActionRisk::Reversible,
         "click" if sensitive => ActionRisk::Sensitive,
+        "click" if target.is_some_and(|node| node.role.eq_ignore_ascii_case("button")) && !search => ActionRisk::Mutating,
         "click" if target.is_none() => ActionRisk::Mutating,
         "click" => ActionRisk::Reversible,
         "key"
@@ -559,6 +376,20 @@ pub fn classify_action(
         ActionRisk::Mutating | ActionRisk::Sensitive => PermissionDecision::Ask,
     };
     (risk, decision)
+}
+
+fn is_search_control(node: &DOMNodePayload) -> bool {
+    node.role.eq_ignore_ascii_case("searchbox") || node.interaction_context.as_ref().is_some_and(|form| {
+        form.control_type == "search" || form.form_role.as_deref() == Some("search")
+    })
+}
+
+// Data categories used by privacy policy. The goal and action labels cannot grant authority.
+fn has_protected_field(text: &str) -> bool {
+    normalized_words(text).iter().any(|word| matches!(word.as_str(),
+        "password" | "passcode" | "senha" | "pwd" | "pass" | "secret" | "segredo" | "token" |
+        "card" | "cartao" | "credit" | "creditcard" | "cardnumber" | "cc" | "cvv" | "cvc" |
+        "cpf" | "ssn" | "payment" | "pagamento" | "checkout" | "pix"))
 }
 
 fn normalized_words(value: &str) -> Vec<String> {
@@ -930,7 +761,7 @@ mod tests {
     }
 
     #[test]
-    fn generic_confirmation_and_enter_use_objective_and_form_context() {
+    fn generic_confirmation_and_enter_require_consent_regardless_of_objective() {
         for objective in [
             "Comprar o produto",
             "Excluir minha conta",
@@ -956,7 +787,7 @@ mod tests {
                 );
                 assert_eq!(
                     (risk, permission),
-                    (ActionRisk::Sensitive, PermissionDecision::Ask)
+                    (ActionRisk::Mutating, PermissionDecision::Ask)
                 );
             }
         }
@@ -1034,12 +865,12 @@ mod tests {
             ..Default::default()
         });
         let objective = "Pesquise como excluir uma conta, abra a fonte oficial e faça um resumo.";
-        let (risk, decision, reason) = evaluate_contextual_action_permission(
+        let (risk, decision, reason) = evaluate_contextual_action_permission_for_intent(
             &action("click", Some(7), None),
             std::slice::from_ref(&link),
             "https://www.google.com/search?q=jwst",
             &[],
-            objective,
+            objective, true,
         );
         assert_eq!(
             (risk, decision),
@@ -1054,12 +885,12 @@ mod tests {
             reason: "explicit user deny".into(),
         };
         assert_eq!(
-            evaluate_contextual_action_permission(
+            evaluate_contextual_action_permission_for_intent(
                 &action("click", Some(7), None),
                 &[link],
                 "https://www.google.com/search?q=jwst",
                 &[deny],
-                objective,
+                objective, true,
             )
             .1,
             PermissionDecision::Deny
@@ -1079,12 +910,12 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(
-            evaluate_contextual_action_permission(
+            evaluate_contextual_action_permission_for_intent(
                 &action("click", Some(7), None),
                 &[ask_link],
                 "https://www.google.com/search?q=jwst",
                 &[ask],
-                objective,
+                objective, true,
             )
             .1,
             PermissionDecision::Ask
@@ -1435,16 +1266,12 @@ mod tests {
             classify_action(&action("click", Some(7), None), Some(&passagens)),
             (ActionRisk::Reversible, PermissionDecision::Allow)
         );
-        let delete = target("Excluir conta", "button", None);
-        assert_eq!(
-            classify_action(&action("click", Some(7), None), Some(&delete)),
-            (ActionRisk::Sensitive, PermissionDecision::Ask)
-        );
-        let archive = target("Arquivar definitivamente", "button", None);
-        assert_eq!(
-            classify_action(&action("click", Some(7), None), Some(&archive)),
-            (ActionRisk::Sensitive, PermissionDecision::Ask)
-        );
+        for label in ["Excluir conta", "Arquivar definitivamente", "Δ", "実行"] {
+            let button = target(label, "button", None);
+            assert_eq!(classify_action(&action("click", Some(7), None), Some(&button)),
+                (ActionRisk::Mutating, PermissionDecision::Ask));
+        }
+        let archive = target("Δ", "button", None);
         let archive_link = target("Archive", "link", None);
         assert_eq!(
             classify_action(&action("click", Some(7), None), Some(&archive_link)),
@@ -1480,7 +1307,7 @@ mod tests {
 
     #[test]
     fn explicit_rules_use_deny_then_allow_then_ask_and_exact_host_matching() {
-        let target = target("Continue", "button", None);
+        let target = target("Continue", "link", None);
         let command = action("click", Some(7), None);
         let rules = [
             PermissionRule {

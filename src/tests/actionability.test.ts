@@ -19,6 +19,19 @@ function fixture() {
 }
 
 describe('current target actionability', () => {
+  it('invalidates the selected anchor when its destination or accessible label changes', () => {
+    const f = fixture();
+    f.element.tagName = 'A';
+    f.element.href = 'https://example.org/edition-a';
+    const target = { ...f.target, href: f.element.href, label: null };
+    expect(targetIsActionable(target, f.point, 'click')).toBe(true);
+    f.element.href = 'https://example.org/edition-b';
+    expect(targetIsActionable(target, f.point, 'click')).toBe(false);
+    f.element.href = target.href;
+    f.attributes['aria-label'] = 'Other edition';
+    expect(targetIsActionable(target, f.point, 'click')).toBe(false);
+  });
+
   it('accepts an unchanged reachable editable control', () => {
     const f = fixture();
     expect(targetIsActionable(f.target, f.point, 'text')).toBe(true);

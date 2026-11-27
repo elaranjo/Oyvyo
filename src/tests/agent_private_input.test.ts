@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { EventEmitter } from 'node:events';
-import { AgentPrivateInputs } from '../security/agent_private_input';
+import { AgentPrivateInputs, imageRestrictedByHistoryOnly } from '../security/agent_private_input';
 import type { SidecarAction } from '../core/rust_sidecar_client';
 const scope = { profileId: 'profile', tabId: 'tab', url: 'https://form.test/' };
 function fixture(value = 'PRIVATE_USER_INPUT_123456') {
@@ -432,9 +432,37 @@ describe('observed sensitive field redaction lifetime', () => {
     expect(prepared.instruction).toBe('Read [redacted]'); expect(prepared.instruction).not.toContain('[private-input:');
     expect(inputs.hasValues).toBe(false); inputs.clear();
   });
+  it('keeps long rotating hidden values private across a document replacement on the same view', () => {
+    const inputs = new AgentPrivateInputs(scope);
+    inputs.watchDestruction(new EventEmitter(), () => {});
+    for (const length of [4500, 8600]) {
+      const token = 'opaque'.repeat(length / 5);
+      const observed = inputs.sanitizeObservation(page([{ type: 'hidden', name: 'token', value: token }]));
+      expect(observed.fields[0].value).toBe('[redacted]');
+      expect(inputs.sanitizeText(token)).toBe('[redacted]');
+    }
+    const article = inputs.sanitizeObservation(page([], 'Public article'));
+    expect(article.text).toBe('Public article');
+    expect(article.privacy.imageBlocked).toBe(true);
+    expect(imageRestrictedByHistoryOnly(article.privacy)).toBe(true);
+    const echoed = inputs.sanitizeObservation(page([], 'opaque'.repeat(900)));
+    expect(imageRestrictedByHistoryOnly(echoed.privacy)).toBe(false);
+    expect(inputs.hasValues).toBe(false);
+    inputs.clear();
+  });
+  it('keeps the total byte budget when a page rotates long values', () => {
+    const inputs = new AgentPrivateInputs(scope);
+    inputs.watchDestruction(new EventEmitter(), () => {});
+    const fill = 'z'.repeat(65535);
+    for (let n = 0; n < 8; n++) {
+      inputs.sanitizeMarks([{ type: 'hidden', name: 'token', value: n + fill, id: n }]);
+    }
+    expect(() => inputs.sanitizeMarks([{ type: 'hidden', name: 'token', value: 'extra', id: 8 }])).toThrow('capacity');
+    inputs.clear();
+  });
   it('fails closed for an oversized observed secret and blocks later reads on the view', () => {
     const target = new EventEmitter(), inputs = new AgentPrivateInputs(scope); inputs.watchDestruction(target, () => {});
-    expect(() => inputs.sanitizeObservation(page([{ name: 'email', value: 'a'.repeat(4097) }]))).toThrow('capacity');
+    expect(() => inputs.sanitizeObservation(page([{ name: 'email', value: 'a'.repeat(65537) }]))).toThrow('capacity');
     expect(() => inputs.sanitizeObservation(page())).toThrow(); inputs.clear();
     expect(() => new AgentPrivateInputs(scope).watchDestruction(target, () => {})).toThrow(); target.emit('destroyed');
   });
@@ -485,7 +513,7 @@ describe('public navigation purpose guard', () => {
   });
   it('blocks structure reads after local observation redaction capacity failed',()=>{
     const inputs=new AgentPrivateInputs(scope);
-    expect(()=>inputs.sanitizeObservation({url:scope.url,title:'',text:'',fields:[{name:'apiToken',value:'x'.repeat(4097)}]})).toThrow('capacity');
+    expect(()=>inputs.sanitizeObservation({url:scope.url,title:'',text:'',fields:[{name:'apiToken',value:'x'.repeat(65537)}]})).toThrow('capacity');
     expect(()=>inputs.sanitizeObserved({text:'unknown echo'})).toThrow('capacity');inputs.clear();
   });
 });
@@ -513,7 +541,7 @@ describe('hidden inspection values remain private in the physical view',()=>{
   const next=new AgentPrivateInputs(scope);next.watchDestruction(target,()=>next.clear());const echo=next.sanitizeObservation({url:scope.url+'?q='+encodeURIComponent(value),title:'Public',text:'Echo '+Buffer.from(value).toString('base64'),fields:[]});expect(JSON.stringify(echo)).not.toContain(value);expect(JSON.stringify(echo)).not.toContain(Buffer.from(value).toString('base64'));expect(next.hasValues).toBe(false);target.emit('destroyed');
  });
  it('fails closed for an uninspected metadata capacity gap and does not emit the packet',()=>{
-  const target=new EventEmitter(),first=new AgentPrivateInputs(scope);first.watchDestruction(target,()=>first.clear());const raw=page({...packet(),metadataComplete:false});expect(()=>first.sanitizeObservation(raw)).toThrow('inspection');expect(Object.hasOwn(raw,'rawExportInspection')).toBe(false);const next=new AgentPrivateInputs(scope);expect(()=>next.watchDestruction(target,()=>{})).toThrow('scope');target.emit('destroyed');
+  const target=new EventEmitter(),first=new AgentPrivateInputs(scope);first.watchDestruction(target,()=>first.clear());const raw=page({...packet(),metadataComplete:false});expect(()=>first.sanitizeObservation(raw)).toThrow('inspection');expect(Object.hasOwn(raw,'rawExportInspection')).toBe(false);const next=new AgentPrivateInputs(scope);expect(()=>next.watchDestruction(target,()=>{})).toThrow('redaction capacity');target.emit('destroyed');
  });
 });
 

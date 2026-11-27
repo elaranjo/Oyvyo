@@ -10,147 +10,12 @@ static PRIVATE_VALUE: LazyLock<regex::Regex> = LazyLock::new(|| {
 ).expect("fixed credential expression")
 });
 
-fn explicit_navigation(objective: &str, destination: &Url) -> bool {
-    // Only a complete positive command qualifies, never a URL mentioned in a
-    // longer task, a page label, a model thought, or a negative instruction.
-    let objective = objective.trim();
-    let lower = objective.to_lowercase();
-    let literal = if lower.starts_with("http://") || lower.starts_with("https://") {
-        Some(objective)
-    } else {
-        [
-            "open ",
-            "navigate to ",
-            "go to ",
-            "abra ",
-            "abrir ",
-            "acesse ",
-            "navegue para ",
-            "vá para ",
-        ]
-        .iter()
-        .find_map(|prefix| {
-            lower
-                .starts_with(prefix)
-                .then(|| objective.get(prefix.len()..))
-                .flatten()
-        })
-    };
-    literal
-        .filter(|value| !value.trim().chars().any(char::is_whitespace))
-        .and_then(|value| Url::parse(value.trim()).ok())
-        .is_some_and(|url| url == *destination)
-}
-
-pub fn user_requested_navigation_from_newtab(objective: &str, current_url: &str) -> bool {
-    let Ok(current) = Url::parse(current_url) else {
-        return false;
-    };
-    if current.scheme() != "oyvyo" || current.host_str() != Some("newtab") {
-        return false;
-    }
-    let objective = objective.to_lowercase();
-    let intents = [
-        "search",
-        "look up",
-        "find online",
-        "pesquis",
-        "busc",
-        "procur",
-        "acesse",
-        "abr",
-        "naveg",
-        "visite",
-        "go to",
-        "open ",
-        "visit ",
-    ];
-    objective
-        .split(['.', ';', '!', '?', ',', '\n'])
-        .any(|clause| {
-            intents.iter().any(|intent| {
-                clause.find(intent).is_some_and(|index| {
-                    let prefix = clause[..index].trim_end();
-                    !["não", "nao", "don't", "do not", "never", "without", "sem"]
-                        .iter()
-                        .any(|negative| {
-                            prefix == *negative || prefix.ends_with(&format!(" {negative}"))
-                        })
-                })
-            })
-        })
-}
-
-/// The browser's built-in new-tab search form submits through a privileged
-/// preload IPC handler, so its HTML form action is the internal new-tab URL.
-/// Allow the explicitly requested interaction with that one search control;
-/// this does not authorize arbitrary internal schemes or direct navigation.
-pub(crate) fn requested_newtab_search_control(
+/// Recognize a requested visit through an observed link. For Enter, the link
+/// must own focus and the destination must be unambiguous.
+pub(crate) fn requested_link_navigation(
     action: &AgentActionCommand,
     target: Option<&DOMNodePayload>,
-    current_url: &str,
-    objective: &str,
-) -> bool {
-    if !user_requested_navigation_from_newtab(objective, current_url) {
-        return false;
-    }
-    let Ok(current) = Url::parse(current_url) else {
-        return false;
-    };
-    if current.scheme() != "oyvyo" || current.host_str() != Some("newtab") || current.path() != "/"
-    {
-        return false;
-    }
-    let Some(target) = target else {
-        return false;
-    };
-    let name = target.name.as_deref().unwrap_or_default().to_lowercase();
-    if !name.contains("search") && !name.contains("pesquis") && !name.contains("busc") {
-        return false;
-    }
-    let Some(context) = target.interaction_context.as_ref() else {
-        return false;
-    };
-    let Some(form_action) = context.form_action.as_deref() else {
-        return false;
-    };
-    if Url::parse(form_action).ok().as_ref() != Some(&current) {
-        return false;
-    }
-    let role = target.role.to_ascii_lowercase();
-    let control_type = context.control_type.to_ascii_lowercase();
-    let is_search_field = ["textbox", "searchbox", "input"].contains(&role.as_str())
-        && ["text", "search"].contains(&control_type.as_str());
-    let is_search_submitter = role == "button"
-        && control_type == "submit"
-        && context.form_role.as_deref() == Some("search")
-        && context
-            .form_method
-            .as_deref()
-            .is_none_or(|method| method.eq_ignore_ascii_case("get"));
-    if !is_search_field && !is_search_submitter {
-        return false;
-    }
-    match action.action_type.as_str() {
-        "click" => is_search_field || is_search_submitter,
-        "type" => is_search_field,
-        "key" => {
-            (is_search_field || is_search_submitter)
-                && action.value.as_deref().is_some_and(key_is_enter)
-                && context.active
-        }
-        _ => false,
-    }
-}
-
-/// Opening a public result is part of a user-authorized research flow. This
-/// applies only to an observed link activation after the user asked to search
-/// and open a source/result; form submissions and arbitrary page navigation
-/// still use the normal consent policy.
-pub(crate) fn user_requested_public_source_open(
-    action: &AgentActionCommand,
-    target: Option<&DOMNodePayload>,
-    objective: &str,
+    navigation_requested: bool,
 ) -> bool {
     let enter = action.action_type == "key" && action.value.as_deref().is_some_and(key_is_enter);
     if !(action.action_type == "click" || enter) {
@@ -159,61 +24,13 @@ pub(crate) fn user_requested_public_source_open(
     let Some(target) = target else {
         return false;
     };
-    if !target.role.eq_ignore_ascii_case("link") {
+    if !target.role.eq_ignore_ascii_case("link") && !target.role.eq_ignore_ascii_case("a") {
         return false;
     }
-    user_requested_source_research(objective)
-}
-
-fn positive_intent(clause: &str, intents: &[&str]) -> bool {
-    intents.iter().any(|intent| {
-        clause.find(intent).is_some_and(|index| {
-            let prefix = clause[..index].trim_end();
-            !["não", "nao", "don't", "do not", "never"]
-                .iter()
-                .any(|negative| prefix == *negative || prefix.ends_with(&format!(" {negative}")))
-        })
+    target.interaction_context.as_ref().is_some_and(|context| {
+        context.destination.is_some() && (!enter || (context.active && context.form_action.is_none()))
     })
-}
-
-pub fn user_requested_search(objective: &str) -> bool {
-    objective
-        .to_lowercase()
-        .split(['.', ';', '!', '?', '\n'])
-        .any(|clause| {
-            positive_intent(
-                clause,
-                &[
-                    "search",
-                    "look up",
-                    "find online",
-                    "pesquis",
-                    "busc",
-                    "procur",
-                ],
-            )
-        })
-}
-
-pub fn user_requested_source_research(objective: &str) -> bool {
-    user_requested_search(objective)
-        && objective
-            .to_lowercase()
-            .split(['.', ';', '!', '?', '\n'])
-            .any(|clause| {
-                positive_intent(
-                    clause,
-                    &[
-                        "open",
-                        "visit",
-                        "access",
-                        "abra",
-                        "acesse",
-                        "visite",
-                        "abra a fonte",
-                    ],
-                )
-            })
+        && navigation_requested
 }
 
 fn private_value(value: &str) -> bool {
@@ -406,7 +223,7 @@ pub fn destination_boundary(
     action: &AgentActionCommand,
     target: Option<&DOMNodePayload>,
     current_url: &str,
-    objective: &str,
+    navigation_requested: bool,
 ) -> Option<(ActionRisk, PermissionDecision, &'static str)> {
     if action.action_type == "key" {
         if action
@@ -463,42 +280,15 @@ pub fn destination_boundary(
     };
     let current = Url::parse(current_url).ok();
     let destination = Url::parse(raw).or_else(|_| {
-        // Models commonly omit the scheme when proposing a browser search
-        // destination (for example, `www.google.com/search?q=...`). Relative
-        // URL resolution against the internal new-tab page would turn that
-        // public host into an `oyvyo:` URL and fail before the explicit
-        // new-tab search authorization below can apply. Normalize a public
-        // host or the explicit Google search route for a user-requested
-        // first-hop search; unrelated relative paths and internal schemes
-        // remain unsupported.
-        let requested_newtab_navigation = action.action_type == "navigate"
-            && user_requested_navigation_from_newtab(objective, current_url)
-            && current.as_ref().is_some_and(|url| url.scheme() == "oyvyo");
+        // A bare host in a navigation command has the same HTTPS interpretation
+        // regardless of the starting page. Anchor hrefs retain normal URL resolution.
+        let requested_host = action.action_type == "navigate" && navigation_requested;
         let host_shaped = raw.split(['/', '?', '#']).next().is_some_and(|host| {
             host.contains('.') && !host.starts_with('.') && !host.ends_with('.')
         });
-        if requested_newtab_navigation && host_shaped && !raw.chars().any(char::is_whitespace) {
+        if requested_host && host_shaped && !raw.chars().any(char::is_whitespace) {
             if let Ok(url) = Url::parse(&format!("https://{raw}")) {
                 return Ok(url);
-            }
-        }
-        // A model can express a search as a relative search route instead of
-        // a full host (for example, `search?q=Artemis`). From the built-in
-        // new-tab page, normalize only that explicit `search` route with a
-        // non-empty `q` parameter to Google. Arbitrary relative paths remain
-        // internal and unsupported.
-        if requested_newtab_navigation && !raw.chars().any(char::is_whitespace) {
-            let route = raw.trim_start_matches('/');
-            if route.starts_with("search?") || route.starts_with("?q=") {
-                if let Ok(url) = Url::parse(&format!("https://www.google.com/{route}")) {
-                    if url.path() == "/search"
-                        && url
-                            .query_pairs()
-                            .any(|(key, value)| key == "q" && !value.trim().is_empty())
-                    {
-                        return Ok(url);
-                    }
-                }
             }
         }
         current
@@ -514,11 +304,6 @@ pub fn destination_boundary(
         ));
     };
     if !matches!(destination.scheme(), "http" | "https") {
-        if current.as_ref() == Some(&destination)
-            && requested_newtab_search_control(action, target, current_url, objective)
-        {
-            return None;
-        }
         return Some((
             ActionRisk::Sensitive,
             PermissionDecision::Deny,
@@ -578,9 +363,6 @@ pub fn destination_boundary(
             "redacted_destination_requires_scoped_consent",
         ));
     }
-    if action.action_type == "navigate" && explicit_navigation(objective, &destination) {
-        return None;
-    }
     if private_input || sensitive_url(&destination) {
         return Some((
             ActionRisk::Sensitive,
@@ -588,16 +370,13 @@ pub fn destination_boundary(
             "data_transfer_purpose_consent_required",
         ));
     }
-    // The initial browser page has no source origin to protect. An explicit
-    // user request to search/open/navigate authorizes the ordinary first hop;
-    // destination parsing, scheme/credential checks, and private-data gates
-    // above still run before this exception.
-    if action.action_type == "navigate"
-        && user_requested_navigation_from_newtab(objective, current_url)
-    {
+    // Navigating the bound tab is reversible. Crossing an origin alone
+    // does not turn a requested HTTP(S) visit into a data-changing operation.
+    // Form actions still go through the transfer boundary below.
+    if action.action_type == "navigate" && navigation_requested {
         return None;
     }
-    if user_requested_public_source_open(action, target, objective) {
+    if requested_link_navigation(action, target, navigation_requested) {
         return None;
     }
     if current.is_none_or(|current| current.origin() != destination.origin()) {
@@ -646,26 +425,6 @@ mod tests {
                 form_action: Some(destination.into()),
                 form_method: Some("get".into()),
                 form_role: Some("search".into()),
-                ..Default::default()
-            }),
-        }
-    }
-    fn search_submitter(destination: &str, form_role: &str) -> DOMNodePayload {
-        DOMNodePayload {
-            target_id: 1,
-            node_id: "search-submit".into(),
-            role: "button".into(),
-            name: Some("Pesquisar".into()),
-            description: None,
-            value: None,
-            is_actionable: true,
-            bounding_box: None,
-            interaction_context: Some(InteractionContext {
-                active: false,
-                control_type: "submit".into(),
-                form_action: Some(destination.into()),
-                form_method: Some("get".into()),
-                form_role: Some(form_role.into()),
                 ..Default::default()
             }),
         }
@@ -930,42 +689,86 @@ mod tests {
         }
     }
     #[test]
+    fn requested_public_link_opens_by_mouse_or_keyboard() {
+        let source = "https://example.org/";
+        let mut node = search(source);
+        node.role = "link".into();
+        node.name = Some("Opeth".into());
+        node.interaction_context = Some(InteractionContext {
+            active: true,
+            destination: Some("https://example.net/article".into()),
+            ..Default::default()
+        });
+        for role in ["link", "A"] {
+            node.role = role.into();
+            for command in [action("click", None), action("key", Some("Enter"))] {
+                let evaluate = |requested| crate::action::evaluate_contextual_action_permission_for_intent(
+                    &command, std::slice::from_ref(&node), source, &[], "Isso mesmo", requested,
+                );
+                assert_eq!(evaluate(true).1, PermissionDecision::Allow);
+                assert_eq!(evaluate(false).1, PermissionDecision::Ask);
+            }
+        }
+    }
+
+    #[test]
+    fn requested_navigation_can_leave_an_existing_site() {
+        let source = "https://mail.google.com/mail/u/0/#inbox";
+        let objective = "preciso que vá até o site do google e pesquise por Opeth, entre no site exposto no terceiro link e me faça um resumo sobre o conteúdo.";
+        for destination in ["https://www.google.com/", "https://www.google.com/search?q=Opeth", "https://other.example/article"] {
+            let command = action("navigate", Some(destination));
+            let policy = crate::action::evaluate_contextual_action_permission_for_intent(&command, &[], source, &[], objective, true);
+            assert_eq!((policy.0, policy.1), (ActionRisk::Reversible, PermissionDecision::Allow));
+            for decision in [PermissionDecision::Ask, PermissionDecision::Deny] {
+                let rule = PermissionRule { host: None, action_type: Some("navigate".into()), decision, reason: "custom navigation policy".into() };
+                assert_eq!(crate::action::evaluate_contextual_action_permission_for_intent(&command, &[], source, &[rule], objective, true).1, decision);
+            }
+        }
+        let secret = action("navigate", Some("https://www.google.com/search?token=example"));
+        assert_eq!(crate::action::evaluate_contextual_action_permission_for_intent(&secret, &[], source, &[], objective, true).1, PermissionDecision::Ask);
+    }
+
+    #[test]
     fn user_requested_search_from_browser_newtab_does_not_require_extra_consent() {
         let destination = "https://www.google.com/search?q=james+webb+mission";
-        let result = evaluate_contextual_action_permission(
+        let result = crate::action::evaluate_contextual_action_permission_for_intent(
             &action("navigate", Some(destination)),
             &[],
             "oyvyo://newtab/",
             &[],
             "Search Google for the James Webb mission",
+            true,
         );
         assert_eq!(result.1, PermissionDecision::Allow, "{result:?}");
         assert!(result.2.is_none());
 
-        let explicitly_requested = evaluate_contextual_action_permission(
+        let explicitly_requested = crate::action::evaluate_contextual_action_permission_for_intent(
             &action("navigate", Some(destination)),
             &[],
             "oyvyo://newtab/",
             &[],
             &format!("Open {destination}"),
+            true,
         );
         assert_eq!(explicitly_requested.1, PermissionDecision::Allow);
 
-        let unrelated = evaluate_contextual_action_permission(
+        let unrelated = crate::action::evaluate_contextual_action_permission_for_intent(
             &action("navigate", Some(destination)),
             &[],
             "oyvyo://newtab/",
             &[],
             "Tell me what is visible on this page",
+            false,
         );
         assert_eq!(unrelated.1, PermissionDecision::Ask);
 
-        let explicitly_not_requested = evaluate_contextual_action_permission(
+        let explicitly_not_requested = crate::action::evaluate_contextual_action_permission_for_intent(
             &action("navigate", Some(destination)),
             &[],
             "oyvyo://newtab/",
             &[],
             "Não pesquise no Google; apenas descreva esta página",
+            false,
         );
         assert_eq!(explicitly_not_requested.1, PermissionDecision::Ask);
     }
@@ -973,22 +776,24 @@ mod tests {
     #[test]
     fn user_requested_newtab_search_normalizes_a_bare_public_host_to_https() {
         let destination = "www.google.com/search?q=photosynthesis";
-        let result = evaluate_contextual_action_permission(
+        let result = crate::action::evaluate_contextual_action_permission_for_intent(
             &action("navigate", Some(destination)),
             &[],
             "oyvyo://newtab/",
             &[],
             "Pesquise no Google como a fotossíntese transforma luz em energia",
+            true,
         );
         assert_eq!(result.1, PermissionDecision::Allow);
         assert!(result.2.is_none());
 
-        let relative_path = evaluate_contextual_action_permission(
+        let relative_path = crate::action::evaluate_contextual_action_permission_for_intent(
             &action("navigate", Some("settings?tab=privacy")),
             &[],
             "oyvyo://newtab/",
             &[],
             "Pesquise no Google como a fotossíntese transforma luz em energia",
+            true,
         );
         assert_eq!(relative_path.1, PermissionDecision::Deny);
         assert_eq!(
@@ -998,23 +803,24 @@ mod tests {
     }
 
     #[test]
-    fn user_requested_newtab_search_normalizes_only_google_search_routes() {
-        let destination = evaluate_contextual_action_permission(
+    fn newtab_relative_search_does_not_invent_an_external_origin() {
+        let destination = crate::action::evaluate_contextual_action_permission_for_intent(
             &action("navigate", Some("search?q=Artemis%20II")),
             &[],
             "oyvyo://newtab/",
             &[],
             "Pesquise no Google quais são os objetivos da Artemis II",
+            true,
         );
-        assert_eq!(destination.1, PermissionDecision::Allow);
-        assert!(destination.2.is_none());
+        assert_eq!(destination.1, PermissionDecision::Deny);
 
-        let empty_query = evaluate_contextual_action_permission(
+        let empty_query = crate::action::evaluate_contextual_action_permission_for_intent(
             &action("navigate", Some("search?q=")),
             &[],
             "oyvyo://newtab/",
             &[],
             "Pesquise no Google quais são os objetivos da Artemis II",
+            true,
         );
         assert_eq!(empty_query.1, PermissionDecision::Deny);
         assert_eq!(
@@ -1022,12 +828,13 @@ mod tests {
             Some("unsupported_action_destination_scheme")
         );
 
-        let unrelated_route = evaluate_contextual_action_permission(
+        let unrelated_route = crate::action::evaluate_contextual_action_permission_for_intent(
             &action("navigate", Some("settings?x=1")),
             &[],
             "oyvyo://newtab/",
             &[],
             "Pesquise no Google quais são os objetivos da Artemis II",
+            true,
         );
         assert_eq!(unrelated_route.1, PermissionDecision::Deny);
         assert_eq!(
@@ -1037,131 +844,16 @@ mod tests {
     }
 
     #[test]
-    fn requested_newtab_search_allows_only_its_observed_search_control() {
-        let target = search("oyvyo://newtab/");
-        let objective = "Pesquise no Google como a fotossíntese transforma luz em energia";
-        for mut command in [
-            action("click", None),
-            action("type", Some("fotossíntese")),
-            action("key", Some("Enter")),
-        ] {
-            if command.action_type != "key" {
-                command.target_id = Some(1);
+    fn search_widgets_cannot_authorize_a_privileged_scheme() {
+        for dest in ["oyvyo://newtab/", "oyvyo://settings/", "file:///tmp/"] {
+            for command in [action("click", None), action("key", Some("Enter")), action("type", Some("query"))] {
+                let decision = crate::action::evaluate_contextual_action_permission_for_intent(
+                    &command, &[search(dest)], dest, &[], "Find information", true);
+                assert_eq!(decision.1, PermissionDecision::Deny);
             }
-            let result = evaluate_contextual_action_permission(
-                &command,
-                &[target.clone()],
-                "oyvyo://newtab/",
-                &[],
-                objective,
-            );
-            assert_eq!(
-                result.1,
-                PermissionDecision::Allow,
-                "{}",
-                command.action_type
-            );
         }
-
-        let direct_internal_navigation = evaluate_contextual_action_permission(
-            &action("navigate", Some("oyvyo://newtab/")),
-            &[target.clone()],
-            "oyvyo://newtab/",
-            &[],
-            objective,
-        );
-        assert_eq!(direct_internal_navigation.1, PermissionDecision::Deny);
-
-        let unrelated = evaluate_contextual_action_permission(
-            &action("key", Some("Enter")),
-            &[target],
-            "oyvyo://newtab/",
-            &[],
-            "Describe the new-tab page without searching",
-        );
-        assert_eq!(unrelated.1, PermissionDecision::Deny);
     }
 
-    #[test]
-    fn requested_newtab_search_accepts_an_unannotated_native_input() {
-        let mut target = search("oyvyo://newtab/");
-        target.role = "input".into();
-        let result = evaluate_contextual_action_permission(
-            &action("type", Some("objetivos da Artemis II")),
-            &[target],
-            "oyvyo://newtab/",
-            &[],
-            "Pesquise no Google quais são os objetivos da missão Artemis II",
-        );
-        assert_eq!(result.1, PermissionDecision::Allow);
-        assert!(result.2.is_none());
-    }
-
-    #[test]
-    fn requested_newtab_search_allows_only_the_observed_get_search_submitter() {
-        let objective = "Pesquise no Google os objetivos da missão Artemis II";
-        let submitter = search_submitter("oyvyo://newtab/", "search");
-        let result = evaluate_contextual_action_permission(
-            &action("click", None),
-            &[submitter.clone()],
-            "oyvyo://newtab/",
-            &[],
-            objective,
-        );
-        assert_eq!(result.1, PermissionDecision::Allow, "{result:?}");
-        assert!(result.2.is_none());
-
-        let unrelated_form = search_submitter("oyvyo://newtab/", "form");
-        let denied = evaluate_contextual_action_permission(
-            &action("click", None),
-            &[unrelated_form],
-            "oyvyo://newtab/",
-            &[],
-            objective,
-        );
-        assert_eq!(denied.1, PermissionDecision::Deny);
-
-        let post_form = DOMNodePayload {
-            interaction_context: Some(InteractionContext {
-                form_method: Some("post".into()),
-                ..submitter.interaction_context.clone().unwrap()
-            }),
-            ..submitter
-        };
-        let denied = evaluate_contextual_action_permission(
-            &action("click", None),
-            &[post_form],
-            "oyvyo://newtab/",
-            &[],
-            objective,
-        );
-        assert_eq!(denied.1, PermissionDecision::Deny);
-    }
-
-    #[test]
-    fn requested_newtab_search_allows_enter_only_on_the_active_get_search_submitter() {
-        let objective = "Pesquise no Google os objetivos da missão Artemis II";
-        let mut submitter = search_submitter("oyvyo://newtab/", "search");
-        submitter.interaction_context.as_mut().unwrap().active = true;
-        let allowed = evaluate_contextual_action_permission(
-            &action("key", Some("Enter")),
-            &[submitter.clone()],
-            "oyvyo://newtab/",
-            &[],
-            objective,
-        );
-        assert_eq!(allowed.1, PermissionDecision::Allow, "{allowed:?}");
-
-        submitter.interaction_context.as_mut().unwrap().active = false;
-        let denied = evaluate_contextual_action_permission(
-            &action("key", Some("Enter")),
-            &[submitter],
-            "oyvyo://newtab/",
-            &[],
-            objective,
-        );
-        assert_ne!(denied.1, PermissionDecision::Allow);
-    }
     #[test]
     fn unsupported_and_credential_destinations_are_denied_even_with_an_allow_rule() {
         for (destination, reason) in [
@@ -1254,7 +946,7 @@ mod tests {
         }
     }
     #[test]
-    fn only_a_complete_positive_user_command_authorizes_its_exact_navigation() {
+    fn navigation_requires_classified_intent_even_for_a_literal_url() {
         let command = action("navigate", Some("https://receiver.test/page?q=public"));
         for objective in [
             "Open https://receiver.test/page?q=public",
@@ -1262,12 +954,12 @@ mod tests {
             "https://receiver.test/page?q=public",
         ] {
             assert_eq!(
-                evaluate_contextual_action_permission(
+                crate::action::evaluate_contextual_action_permission_for_intent(
                     &command,
                     &[],
                     "https://source.test",
                     &[],
-                    objective
+                    objective, true
                 )
                 .1,
                 PermissionDecision::Allow

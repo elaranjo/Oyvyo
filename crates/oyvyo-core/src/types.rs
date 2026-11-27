@@ -371,6 +371,7 @@ pub struct TaskCompletionAssessment {
 pub struct CompletionObservationContext<'a> {
     pub fingerprint: &'a str,
     pub page_text: &'a str,
+    pub document_metadata: Option<[&'a str; 2]>,
     pub native_fingerprint: Option<&'a str>,
     /// One current, independently admitted structural read; never concatenate sources.
     pub structural_read_text: Option<&'a str>,
@@ -395,6 +396,7 @@ impl TaskCompletionAssessment {
                 fingerprint: observation_fingerprint,
                 page_text,
                 native_fingerprint: None,
+                document_metadata: None,
                 structural_read_text: None,
             },
         )
@@ -493,8 +495,10 @@ impl TaskCompletionAssessment {
                 .map(str::trim)
                 .filter(|quote| !quote.is_empty())
             {
+                let exact_metadata_answer = self.answer.as_ref().is_some_and(|answer| answer.text.trim() == quote)
+                    && context.document_metadata.is_some_and(|values| values.contains(&quote));
                 if quote.chars().count() < 3
-                    || !(page_text.to_lowercase().contains(&quote.to_lowercase())
+                    || !(exact_metadata_answer || page_text.to_lowercase().contains(&quote.to_lowercase())
                         || context.structural_read_text.is_some_and(|text| {
                             text.to_lowercase().contains(&quote.to_lowercase())
                         }))
@@ -715,6 +719,7 @@ mod tests {
                     fingerprint: &page,
                     page_text: "Public",
                     native_fingerprint: Some(&native),
+                    document_metadata: None,
                     structural_read_text: None
                 }
             )
@@ -735,6 +740,7 @@ mod tests {
                     fingerprint: &"c".repeat(64),
                     page_text: "Public index",
                     native_fingerprint: None,
+                    document_metadata: Some(["Atlas", "https://example.test/atlas"]),
                     structural_read_text: source,
                 },
             )
@@ -742,6 +748,12 @@ mod tests {
         assert!(valid(&goal, Some("Public row: Cobalto 37 café")).is_ok());
         assert!(valid(&goal, None).is_err());
         assert!(valid(&goal, Some("Cobalto 38 café")).is_err());
+        let mut metadata = goal.clone();
+        metadata.quote = Some("Atlas".into());
+        metadata.answer = Some(serde_json::from_value(serde_json::json!({"schema_version":1,"text":"Atlas"})).unwrap());
+        assert!(valid(&metadata, None).is_ok());
+        metadata.answer.as_mut().unwrap().text = "An unsupported summary".into();
+        assert!(valid(&metadata, None).is_err());
         goal.generation += 1;
         assert!(valid(&goal, Some("Cobalto 37 café")).is_err());
         goal.generation -= 1;

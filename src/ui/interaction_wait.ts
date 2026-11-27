@@ -2,7 +2,7 @@ import type { InteractionWaitProgress } from '../agents/task_contracts';
 const record = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object' && !Array.isArray(value));
 export function parseInteractionWaitProgress(value: unknown): InteractionWaitProgress | undefined {
   if (!record(value) || value.type !== 'interactionWait' || typeof value.waiting !== 'boolean' ||
-      (value.reason !== 'task_tab_inactive' && value.reason !== 'native_input_active') ||
+      (value.reason !== 'task_tab_inactive' && value.reason !== 'native_input_active' && value.reason !== 'document_unavailable') ||
       typeof value.taskId !== 'string' || !value.taskId || value.taskId.length > 128 ||
       !Number.isSafeInteger(value.objectiveRevision) || Number(value.objectiveRevision) < 1 ||
       !Number.isSafeInteger(value.generation) || Number(value.generation) < 0) return undefined;

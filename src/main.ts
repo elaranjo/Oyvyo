@@ -782,13 +782,16 @@ async function bootstrap(): Promise<void> {
     const mainWindowId = `window-${mainWindow?.id ?? 'primary'}`;
     const mainContext = mainWindow ? windowContextRegistry.getContextForWindow(mainWindow) : undefined;
     const canClaimPrimary = mainContext?.id === context.id && mainContext.partition === context.partition;
-    if (canClaimPrimary && (!persistedWindowId || persistedWindowId === 'window-primary' || persistedWindowId === mainWindowId || !restoredPrimaryClaimed)) {
-      if (persistedWindowId) restoredPrimaryClaimed = true;
-      return mainWindowId;
-    }
     const restoreKey = `${context.id}:${context.partition}:${persistedWindowId ?? 'window-primary'}`;
     const mapped = restoredWindowIds.get(restoreKey);
     if (mapped && BrowserWindow.fromId(Number(mapped.replace(/^window-/, '')))) return mapped;
+    if (canClaimPrimary && (!persistedWindowId || persistedWindowId === 'window-primary' || persistedWindowId === mainWindowId || !restoredPrimaryClaimed)) {
+      if (persistedWindowId) {
+        restoredPrimaryClaimed = true;
+        restoredWindowIds.set(restoreKey, mainWindowId);
+      }
+      return mainWindowId;
+    }
 
     const restoredWindow = new BrowserWindow(
       createSecureBrowserWindowOptions('main_window', {
@@ -869,6 +872,11 @@ async function bootstrap(): Promise<void> {
   newTabService = new NewTabService({
     storageFactory,
     historyService: historyService || undefined,
+    getSearchEngineInfo: async context => {
+      const { search } = await profileSettingsService.getSettings(context);
+      const provider = search.providers.find(item => item.id === search.defaultProviderId) ?? search.providers[0];
+      return { name: provider.name, searchUrl: provider.searchUrlTemplate };
+    },
   });
   registerNewTabIpcHandlers({
     newTabService,

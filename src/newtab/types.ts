@@ -37,4 +37,5 @@ export interface NewTabPagePayload {
   preferences: NewTabPreferences;
   recentVisits: NewTabRecentVisit[];
   searchEngineName?: string;
+  searchUrlTemplate?: string;
 }

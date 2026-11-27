@@ -23,15 +23,15 @@ describe('agent_permissions', () => {
       expect(isExplicitlySensitiveElement({ text: 'Pagar com PIX' })).toBe(true);
     });
 
-    it('identifies destructive actions as sensitive', () => {
-      expect(isExplicitlySensitiveElement({ text: 'Excluir conta permanentemente' })).toBe(true);
-      expect(isExplicitlySensitiveElement({ ariaLabel: 'Deletar registro' })).toBe(true);
+    it('does not infer a consequence from caption verbs alone', () => {
+      expect(isExplicitlySensitiveElement({ text: 'Excluir conta permanentemente' })).toBe(false);
+      expect(isExplicitlySensitiveElement({ ariaLabel: 'Deletar registro' })).toBe(false);
     });
 
     it('identifies search and navigation elements', () => {
       expect(isSearchOrNavigationElement({ inputType: 'search' })).toBe(true);
-      expect(isSearchOrNavigationElement({ placeholder: 'Buscar no site...' })).toBe(true);
-      expect(isSearchOrNavigationElement({ name: 'q' })).toBe(true);
+      expect(isSearchOrNavigationElement({ placeholder: 'Buscar no site...' })).toBe(false);
+      expect(isSearchOrNavigationElement({ name: 'q' })).toBe(false);
       expect(isSearchOrNavigationElement({ tagName: 'a' })).toBe(true);
       expect(isSearchOrNavigationElement({ role: 'link' })).toBe(true);
       expect(isSearchOrNavigationElement({ role: 'tab' })).toBe(true);
@@ -73,12 +73,12 @@ describe('agent_permissions', () => {
       expect(classifyCommand(command)).toBe('reversible');
     });
 
-    it('classifies click on sensitive delete button as sensitive', () => {
+    it('requires consent for a button with unknown effect', () => {
       const command: ActionCommand = { type: 'click', data: { x: 10, y: 10 } };
       const context = {
         targetElement: { text: 'Excluir Conta', tagName: 'button' }
       };
-      expect(classifyCommand(command, context)).toBe('sensitive');
+      expect(classifyCommand(command, context)).toBe('mutating');
     });
   });
 
@@ -216,7 +216,7 @@ describe('navigation permission regressions', () => {
   it.each(['Passagens', 'Passaporte', 'Accommodation', 'Accessibility', 'Compass', 'Payload'])('does not block %s by substring', text => {
     expect(evaluatePermission({ type: 'clickId', data: { id: 10 } }, [], { targetElement: { tagName: 'A', text } }).decision).toBe('allow');
   });
-  it.each(['current_password', 'creditCard', 'cc_number', 'CVV', 'Pagar com PIX', 'Excluir conta'])('still protects %s', name => {
+  it.each(['current_password', 'creditCard', 'cc_number', 'CVV', 'Pagar com PIX'])('still protects %s', name => {
     expect(isExplicitlySensitiveElement({ name })).toBe(true);
   });
   it('permits ordinary URL navigation without a confirmation deadlock', () => {

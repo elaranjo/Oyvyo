@@ -901,7 +901,7 @@ export class RustSidecarClient {
     return responsePromise.then(acceptResponse);
   }
 
-  async classifyInstruction(instruction: string, cloudEnabled: boolean): Promise<IntentRoute> {
+  async classifyInstruction(instruction: string, cloudEnabled: boolean): Promise<IntentRoute | 'unclassified'> {
     if (!this.status.capabilities.includes('agent.intent-routing')) {
       throw new Error('Rust sidecar does not provide agent.intent-routing');
     }
@@ -911,11 +911,11 @@ export class RustSidecarClient {
     }, 150);
     const route = result?.payload?.route;
     if (result?.type !== 'intent_classification' || ![
-      'direct_local_action', 'complex_cloud_escalation', 'direct_chat',
+      'direct_local_action', 'complex_cloud_escalation', 'direct_chat', 'unclassified',
     ].includes(route)) {
       throw new Error('Rust sidecar returned an invalid intent classification');
     }
-    return route as IntentRoute;
+    return route;
   }
 
   async startTask(taskId: string, instruction: string, cloudEnabled: boolean, profileId: string, tabId: string, routeOverride?: IntentRoute, maxSteps = 40, permissionRules: SidecarPermissionRule[] = [], verificationLimits?: SidecarEffectVerificationLimits, windowId?: string, storageScope?: CheckpointStorage): Promise<{ route: string; state: SidecarAgentState }> {
@@ -1460,7 +1460,7 @@ export class RustSidecarClient {
     return { bookmarks: payload.bookmarks, history: payload.history };
   }
 
-  async setTaskStrategy(taskId: string, strategy: string, recoveryFailure?: RecoveryFailureReport): Promise<void> {
+  async setTaskStrategy(taskId: string, strategy: string, recoveryFailure?: RecoveryFailureReport, conversationReferences?: string, navigationRequested?: boolean): Promise<void> {
     this.requireAgentLoop();
     if (recoveryFailure && (!this.status.capabilities.includes('agent.common-recovery.v1') || !this.status.capabilities.includes('agent.operation-ack.v1'))) throw new Error('Rust sidecar does not provide correlated common recovery');
     if (recoveryFailure) {
@@ -1472,7 +1472,7 @@ export class RustSidecarClient {
       if (recoveryFailure.dispatched !== false || !['completion_unavailable', 'grounding_unavailable', 'incompatible_target', 'target_deferred', 'goal_assessment_unavailable'].includes(recoveryFailure.kind) || !validActionReference || !known || recoveryFailure.objectiveRevision !== known.objective_revision || recoveryFailure.generation !== known.observation_generation ||
           recoveryFailure.observationFingerprint !== known.observation_fingerprint) throw new Error('Recovery failure report does not match the accepted task observation');
     }
-    const result = await this.request('agent_set_strategy', { task_id: taskId, strategy, ...(recoveryFailure ? { recovery_failure: {
+    const result = await this.request('agent_set_strategy', { task_id: taskId, strategy, ...(navigationRequested !== undefined ? { navigation_requested: navigationRequested } : {}), ...(conversationReferences ? { conversation_references: conversationReferences } : {}), ...(recoveryFailure ? { recovery_failure: {
       kind: recoveryFailure.kind, dispatched: false, action_id: recoveryFailure.actionId ?? null, objective_revision: recoveryFailure.objectiveRevision, generation: recoveryFailure.generation, observation_fingerprint: recoveryFailure.observationFingerprint
     } } : {}) });
     if (result?.type === 'agent_rejected') throw new Error(result.payload?.message ?? 'Rust rejected the task strategy');
@@ -1498,14 +1498,19 @@ export class RustSidecarClient {
     return { objectiveRevision: payload.objective_revision, changed: payload.changed, state: payload.state };
   }
 
-  async pauseTask(taskId: string, reason: string, operationalFailure = false): Promise<SidecarAgentState> {
+  async pauseTask(taskId: string, reason: string, suspension: boolean | 'observation' = false): Promise<SidecarAgentState> {
     this.requireAgentLoop();
-    const result = await this.request('agent_pause', { task_id: taskId, reason, ...(operationalFailure ? { operational_failure: true } : {}) });
+    const observationOnly = suspension === 'observation' && this.status.capabilities.includes('agent.observation-suspension.v1');
+    const result = await this.request('agent_pause', { task_id: taskId, reason, ...(observationOnly
+      ? { observation_only: true } : suspension ? { operational_failure: true } : {}) });
+    if (observationOnly && result?.type === 'agent_rejected' && result.payload?.code === 'reconciliation_required') {
+      return this.pauseTask(taskId, reason, true);
+    }
     if (result?.type === 'agent_rejected') throw new Error(result.payload?.message ?? 'Rust could not pause the task');
-    if (result?.type !== (operationalFailure ? 'agent_suspended' : 'agent_action_result_accepted') || !this.isTaskState(result?.payload?.state, taskId)) {
+    if (result?.type !== (suspension ? 'agent_suspended' : 'agent_action_result_accepted') || !this.isTaskState(result?.payload?.state, taskId)) {
       throw new Error('Rust sidecar returned an invalid task-pause acknowledgement');
     }
-    if (result.payload.state.status !== (operationalFailure ? 'Suspended' : 'Paused')) throw new Error('Rust sidecar returned an inconsistent pauseTask state');
+    if (result.payload.state.status !== (suspension ? 'Suspended' : 'Paused')) throw new Error('Rust sidecar returned an inconsistent pauseTask state');
     return result.payload.state;
   }
 
