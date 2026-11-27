@@ -814,6 +814,7 @@ mod tests {
     fn nonconsecutive_repeats_and_reworded_hypotheses_require_new_evidence() {
         let mut gate = RepetitionGate::default();
         let requirement = TaskNextRequirement {
+            source_id: None,
             read: None,
             kind: NextRequirementKind::Action,
             missing_delivery: "Details not open".into(),

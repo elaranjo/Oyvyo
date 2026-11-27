@@ -16,6 +16,16 @@ describe('Explicit verifier projection coverage', () => {
     expect(scrolled.text).toEqual(projection.text);
     expect(JSON.parse(compactEffectPage(source, 'Cobalto amount'))).toEqual(projection);
   });
+  it('preserves text across the document for native PDFs and expanded evidence reads', () => {
+    const text = 'Attribution near the beginning. ' + 'Middle of document. '.repeat(240) + 'Closing fact.';
+    const ordinary = page(text);
+    for (const source of [{ ...ordinary, isPdf: true }, { ...ordinary, ...selectPageContent(text, '', {}, true) }]) {
+      const projection = verificationPageContext(source, 'Closing fact');
+      expect(projection.text).toBe(text);
+      expect(completionQuoteSource(source, 'Attribution near the beginning.', false, 'Closing fact')).toBe('page_text');
+      expect(projection.summaryCoverage.text.partial).toBe(false);
+    }
+  });
   it('projects only current, same-control boolean evidence without native identities', () => {
     const doc = 'a'.repeat(32), identity = `agent-element-v1:${doc}:${'b'.repeat(32)}`;
     const window = { status: 'consistent', document_id: doc, capture_epoch: 1 } as any;

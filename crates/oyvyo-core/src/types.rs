@@ -277,6 +277,8 @@ impl StructureReadRequest {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct TaskNextRequirement {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_id: Option<u8>,
     pub kind: NextRequirementKind,
     pub missing_delivery: String,
     pub next_step: String,
@@ -286,6 +288,9 @@ pub struct TaskNextRequirement {
 
 impl TaskNextRequirement {
     pub fn validate(&self) -> Result<(), &'static str> {
+        if self.source_id.is_some_and(|id| !(1..=32).contains(&id)) {
+            return Err("invalid document reading reference");
+        }
         if let Some(read) = &self.read {
             if self.kind != NextRequirementKind::Observation {
                 return Err("structural read requires observation");
@@ -779,6 +784,7 @@ mod tests {
         };
         assert!(valid(&assessment).is_err());
         assessment.next_requirement = Some(TaskNextRequirement {
+            source_id: None,
             read: None,
             kind: NextRequirementKind::Action,
             missing_delivery: "Requested results are absent".into(),

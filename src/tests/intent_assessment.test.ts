@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INTENT_ASSESSMENT_SCHEMA, parseIntentAssessment } from '../agents/intent_assessment';
+import { INTENT_ASSESSMENT_SCHEMA, parseIntentAssessment, resolveIntentSource } from '../agents/intent_assessment';
 
 function wire(objective: string, deliveries: string[], required_context: string[], clarification: string | null = null): string {
   return JSON.stringify({ schema_version: 1, objective, deliveries, required_context, clarification });
@@ -75,4 +75,41 @@ describe('typed user intent assessment', () => {
     expect(() => parseIntentAssessment(wire('Escolha.', ['conversation'], [], '  '), 'Escolha.'))
       .toThrow('invalid_intent_assessment');
   });
+});
+
+describe('scope of a document selected from this conversation', () => {
+  const sources = [{ title: 'Caderno de campo', url: 'https://example.test/colecao' }];
+  const prompt = 'Confira a autoria do documento anterior.';
+  const selected = (id: number | null) => JSON.stringify({ ...JSON.parse(wire(prompt, ['read_current_page'], ['current_page'])),
+    reading_source_ids: id === null ? [] : [id], opening_source_id: id });
+  it('requires opening a different document before reading and preserves the original request', () => {
+    const { intent, readingSources } = resolveIntentSource(selected(1), prompt, false, sources, 'https://example.test/outro');
+    expect(readingSources).toEqual(sources);
+    expect(intent).toMatchObject({ objective: prompt, deliveries: ['open_source', 'read_current_page'],
+      required_context: ['external_sources', 'conversation_history'] });
+  });
+  it('reads in place when already at the source or when the user means the current page', () => {
+    expect(resolveIntentSource(selected(1), prompt, false, sources, sources[0].url).intent.deliveries).toEqual(['read_current_page']);
+    expect(resolveIntentSource(selected(null), prompt, false, sources, 'https://example.test/outro').intent.deliveries).toEqual(['read_current_page']);
+  });
+  it('rejects references that do not belong to the conversation', () => {
+    expect(() => resolveIntentSource(selected(2), prompt, false, sources, sources[0].url)).toThrow('invalid_intent_assessment');
+  });
+});
+
+it('keeps every selected document in a mixed plan, independent of the first delivery', () => {
+  const sources = [
+    { title: 'Diário', url: 'https://example.test/caderno?v=1' },
+    { title: 'Diário', url: 'https://example.test/caderno?v=2' },
+  ];
+  const prompt = 'Confirme o estado atual, consulte as duas edições e depois retorne ao catálogo.';
+  const steps = ['browser_action', 'open_source', 'read_current_page', 'open_source', 'read_current_page', 'open_source'];
+  const proposal = { ...JSON.parse(wire(prompt, steps, ['current_page', 'external_sources'])),
+    reading_source_ids: [2, 1], opening_source_id: null };
+  const { intent, readingSources, openingSource } = resolveIntentSource(JSON.stringify(proposal), prompt, false, sources, 'https://example.test/');
+  expect(intent.deliveries).toEqual(steps);
+  expect(intent.required_context).toContain('current_page');
+  expect(readingSources).toEqual([sources[1], sources[0]]);
+  expect(openingSource).toBeUndefined();
+  expect(() => resolveIntentSource(JSON.stringify({ ...proposal, reading_source_ids: [2, 2] }), prompt, false, sources, sources[0].url)).toThrow();
 });

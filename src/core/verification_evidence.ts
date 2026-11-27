@@ -9,6 +9,7 @@ import type { DecisionGateRequest } from '../ai/decision_gate';
 import type { SidecarEffectAssessment } from './rust_sidecar_client';
 
 export interface VerificationPageEvidence {
+  isPdf?: boolean;
   nativeTool?: NativeToolObservation;
   nativeToolFingerprint?: string;
   content?: PageContentEvidence;
@@ -109,7 +110,10 @@ export function typedControlAssessmentEvidence(proposal: TypedEffectProposal | u
 
 /** An additional model projection; original capture coverage is never rewritten. */
 export function verificationPageContext(page: VerificationPageEvidence, query = '') {
-  const selected = selectPageContent(page.text, query, {}, false, 0, 2400);
+  // The native PDF viewer exposes no alternate DOM text. On an explicit evidence
+  // read also preserve a wider slice instead of repeatedly projecting the same excerpt.
+  const textBudget = page.isPdf || page.content?.selection === 'requested_evidence' ? 12_000 : 2400;
+  const selected = selectPageContent(page.text, query, {}, false, 0, textBudget);
   const fieldCoverage: Array<{ index: number; namePartial: boolean; valuePartial: boolean; redacted: boolean }> = [];
   const selectedFields = selectEvidenceFields(page.fields, query, 12);
   const fields = selectedFields.items.map(({ field, index }) => {
@@ -127,7 +131,7 @@ export function verificationPageContext(page: VerificationPageEvidence, query = 
     viewport: { width: page.width, height: page.height, scrollY: page.scrollY, documentHeight: page.scrollHeight },
     summaryCoverage: {
       scope: 'model_context_projection' as const,
-      text: { receivedUTF16: page.text.length, selectedUTF16: selected.text.length, budgetUTF8: 2400,
+      text: { receivedUTF16: page.text.length, selectedUTF16: selected.text.length, budgetUTF8: textBudget,
         partial: selected.text !== page.text, selection: selected.content.selection, querySha256: selected.content.query_sha256 },
       fields: { received: page.fields.length, included: fields.length, omitted: page.fields.length - fields.length, selection: selectedFields.selection, items: fieldCoverage },
       urlPartial: url !== page.url, titlePartial: title !== page.title,
@@ -142,10 +146,11 @@ export function compactEffectPage(page: VerificationPageEvidence, query = ''): s
 
 /** Match one supplied source, never a join of fields/fragments or a reference ID.
  * Structural citations require the negotiated producer contract at the caller. */
-export function completionQuoteSource(page: VerificationPageEvidence, quote: string, allowStructureRead = false, query = '', answer?: string): 'page_text' | 'structure_read' | 'document_metadata' | undefined {
+export function completionQuoteSource(page: VerificationPageEvidence, quote: string, allowStructureRead = false, query = '', answer?: string, suppliedText?: string): 'page_text' | 'structure_read' | 'document_metadata' | undefined {
   const sought = quote.trim().toLowerCase();
   if (Array.from(quote.trim()).length < 3) return undefined;
-  if (page.text.toLowerCase().includes(sought) && verificationPageContext(page, query).text.toLowerCase().includes(sought)) return 'page_text';
+  if (page.text.toLowerCase().includes(sought) && (suppliedText?.toLowerCase().includes(sought) ||
+      verificationPageContext(page, query).text.toLowerCase().includes(sought))) return 'page_text';
   // Metadata can attest only its own exact value. It cannot support a synthesis.
   if (answer?.trim() === quote.trim() && [page.title, page.url].includes(quote.trim())) return 'document_metadata';
   const structure = page.content?.structure;

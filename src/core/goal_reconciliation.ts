@@ -5,6 +5,7 @@ export interface TaskNextRequirement {
   missing_delivery: string;
   next_step: string;
   read?: StructureReadRequest;
+  source_id?: number;
 }
 
 export const NEXT_REQUIREMENT_SCHEMA = {
@@ -30,6 +31,11 @@ export function parseNextRequirement(value: unknown, status: 'complete' | 'pendi
   const entry = value as Record<string, unknown>;
   const keys = ['kind', 'missing_delivery', 'next_step'];
   if (Object.hasOwn(entry, 'read')) keys.push('read');
+  if (Object.hasOwn(entry, 'source_id')) keys.push('source_id');
+  const sourceId = entry.source_id;
+  if (sourceId != null && (typeof sourceId !== 'number' || !Number.isInteger(sourceId) || sourceId < 1 || sourceId > 32)) {
+    throw new Error('Invalid document reading reference');
+  }
   if (Object.keys(entry).length !== keys.length || keys.some(key => !Object.hasOwn(entry, key)) ||
       !['action', 'observation'].includes(String(entry.kind)) ||
       (status === 'uncertain' && entry.kind !== 'observation') ||
@@ -39,5 +45,5 @@ export function parseNextRequirement(value: unknown, status: 'complete' | 'pendi
   }
   const read = entry.read == null ? undefined : parseStructureRead(entry.read);
   if (read && entry.kind !== 'observation') throw new Error('A structural read requires observation');
-  return { kind: entry.kind as TaskNextRequirement['kind'], missing_delivery: entry.missing_delivery as string, next_step: entry.next_step as string, ...(read ? { read } : {}) };
+  return { kind: entry.kind as TaskNextRequirement['kind'], missing_delivery: entry.missing_delivery as string, next_step: entry.next_step as string, ...(read ? { read } : {}), ...(typeof sourceId === 'number' ? { source_id: sourceId } : {}) };
 }

@@ -30,3 +30,13 @@ esbuild.build({
   console.error(error);
   process.exitCode = 1;
 });
+
+const pdfAssets = path.resolve('dist/pdf_reader');
+fs.cpSync(path.resolve('src/pdf_reader'), pdfAssets, { recursive: true });
+const pdfPackage = path.dirname(require.resolve('pdfjs-dist/package.json'));
+for (const name of ['pdf.min.mjs', 'pdf.worker.min.mjs']) {
+  fs.copyFileSync(path.join(pdfPackage, 'build', name), path.join(pdfAssets, name));
+}
+for (const name of ['cmaps', 'standard_fonts', 'LICENSE']) {
+  fs.cpSync(path.join(pdfPackage, name), path.join(pdfAssets, name), { recursive: true });
+}

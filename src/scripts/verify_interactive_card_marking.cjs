@@ -22,6 +22,27 @@ async function verifyDenseDocument(win, manager) {
   report.cases.push({ label: 'Dense document retains viewport controls and offscreen chapter links', passed: true });
 }
 
+async function verifyDisclosure(win, manager) {
+  const html = '<main><details><summary>Appendix B</summary><p>The sample contained eleven fragments.</p></details>' +
+    '<button><svg role="img" aria-label="Dismiss panel" width="20" height="20"><circle cx="10" cy="10" r="8"/></svg></button></main>';
+  await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  const layer = new VisualPerceptionLayer(manager);
+  const options = { renderMarkers: false, requireCurrent: true };
+  const before = await layer.markInteractiveElements(options);
+  const summary = before.find(mark => mark.tagName === 'summary');
+  assert.equal(summary?.ariaExpanded, false);
+  assert(before.some(mark => mark.tagName === 'button' && mark.text === 'Dismiss panel'));
+  assert(!(await win.webContents.executeJavaScript('document.body.innerText')).includes('eleven fragments'));
+  assert(await layer.isElementCurrent(summary.id, 'click', summary.observationId));
+  const position = { x: Math.round(summary.center.x), y: Math.round(summary.center.y), button: 'left', clickCount: 1 };
+  await win.webContents.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mousePressed', ...position });
+  await win.webContents.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mouseReleased', ...position });
+  const after = await layer.markInteractiveElements(options);
+  assert.equal(after.find(mark => mark.tagName === 'summary')?.ariaExpanded, true);
+  assert((await win.webContents.executeJavaScript('document.body.innerText')).includes('eleven fragments'));
+  report.cases.push({ label: 'Observed disclosure, verified expansion and icon-only control', passed: true });
+}
+
 async function verifyDialogScope(win, manager) {
   const contents = '<button>Read index</button><div style="height:120vh"></div><h2><a href="https://example.org/index">Field notes</a></h2>';
   for (const mode of ['floating', 'scrim', 'native']) {
@@ -43,4 +64,5 @@ async function verifyDialogScope(win, manager) {
 (async()=>{try{await app.whenReady();win=new BrowserWindow({show:true,width:800,height:600,webPreferences:{sandbox:true,contextIsolation:true,backgroundThrottling:false}});const html='<!doctype html><style>body{padding:20px}.card{display:block;width:500px;height:55px;margin:12px;background:#eee}.pointer{cursor:pointer}</style><div class="card" aria-label="Inert card">Static content</div><div data-testid="info-card" aria-label="Inert test card">Static information</div><div class="card pointer" aria-label="Pointer card">Clickable card</div><div class="card" role="button" aria-label="Role card">Role card</div><div class="card" onclick="window.fixtureClicked=true" aria-label="Handler card">Handler card</div><button class="card" aria-label="Button card">Button card</button>';await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html));manager=new BrowserManager({maxConnectAttempts:1});assert(await manager.attachToWebContents(win.webContents,'cards'));const marks=await new VisualPerceptionLayer(manager).markInteractiveElements({renderMarkers:false,requireCurrent:true});for(const [label,expected] of [['Inert card',false],['Inert test card',false],['Pointer card',true],['Role card',true],['Handler card',true],['Button card',true]]){const found=marks.some(m=>m.ariaLabel===label);report.cases.push({label,expected,found,passed:found===expected})}
 await verifyDenseDocument(win, manager);
 await verifyDialogScope(win, manager);
+await verifyDisclosure(win, manager);
 report.passed=report.cases.every(c=>c.passed);if(!report.passed)process.exitCode=1}catch(e){report.error=String(e.stack||e);process.exitCode=1}finally{await manager?.disconnect().catch(()=>{});if(win&&!win.isDestroyed())win.destroy();fs.rmSync(temp,{recursive:true,force:true});fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(report,null,2));console.log(JSON.stringify({passed:report.passed,cases:report.cases,error:report.error}));app.exit(process.exitCode||0)}})();

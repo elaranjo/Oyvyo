@@ -3,6 +3,13 @@ import { completionIntentPrompt, parseCompletionIntent, completionReviewAllowsTr
 
 describe('completion review contract', () => {
   const valid = { requested_delivery: 'obtain_or_change', observed_delivery: 'present', answer_accurate: true, verdict: 'supported', explanation: 'Evidence assessed.' };
+  it('requires a delivered source answer for either a report or an obtained result', () => {
+    for (const requested_delivery of ['status_report', 'obtain_or_change']) {
+      expect(parseCompletionReview(JSON.stringify({ ...valid, requested_delivery })).sourceAnswerSupported).toBe(true);
+    }
+    expect(parseCompletionReview(JSON.stringify({ ...valid, requested_delivery: 'status_report', observed_delivery: 'absent' })).sourceAnswerSupported).toBe(false);
+    expect(parseCompletionReview(JSON.stringify({ ...valid, requested_delivery: 'other' })).sourceAnswerSupported).toBe(false);
+  });
   it.each(['supported', 'contradicted', 'uncertain'])('accepts a closed, consistent verdict: %s', verdict => {
     expect(parseCompletionReview(JSON.stringify({ ...valid, verdict })).verdict).toBe(verdict);
   });

@@ -27,3 +27,11 @@ describe('advisory next requirement boundary', () => {
     expect(() => parseNextRequirement({ ...requirement, next_step: '😀'.repeat(401) }, 'pending')).toThrow();
   });
 });
+
+it('retains a source choice without accepting arbitrary destinations from the assessment', () => {
+  expect(parseNextRequirement({ ...requirement, source_id: 2 }, 'pending')?.source_id).toBe(2);
+  expect(parseNextRequirement({ ...requirement, source_id: null }, 'pending')).toEqual(requirement);
+  for (const id of [0, 33, 1.5, 'https://example.org']) {
+    expect(() => parseNextRequirement({ ...requirement, source_id: id }, 'pending')).toThrow();
+  }
+});

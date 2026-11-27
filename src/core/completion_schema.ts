@@ -20,11 +20,19 @@ export const COMPLETION_ANSWER_SCHEMA = {
   required: ['schema_version', 'text'], additionalProperties: false,
 } as const;
 
-export function completionDecisionSchema(withAnswer = false): Record<string, unknown> {
-  return withAnswer ? { ...COMPLETION_DECISION_SCHEMA,
+export function completionDecisionSchema(withAnswer = false, sourceCount = 0): Record<string, unknown> {
+  const schema = withAnswer ? { ...COMPLETION_DECISION_SCHEMA,
     properties: { ...COMPLETION_DECISION_SCHEMA.properties, answer: { anyOf: [COMPLETION_ANSWER_SCHEMA, { type: 'null' }] } },
     required: [...COMPLETION_DECISION_SCHEMA.required, 'answer'],
   } : COMPLETION_DECISION_SCHEMA;
+  if (!sourceCount) return schema;
+  return { ...schema, properties: { ...schema.properties,
+    next_requirement: { ...NEXT_REQUIREMENT_SCHEMA, properties: { ...NEXT_REQUIREMENT_SCHEMA.properties,
+      source_id: { type: ['integer', 'null'], minimum: 1, maximum: sourceCount,
+        description: 'Select the ID of the historical document to visit when visiting it is the next step. For all other steps use null.' } },
+      required: [...NEXT_REQUIREMENT_SCHEMA.required, 'source_id'] }, source_quotes: { type: 'array', maxItems: sourceCount,
+    items: { type: 'object', properties: { id: { type: 'integer', minimum: 1, maximum: sourceCount }, quote: { type: 'string' } },
+      required: ['id', 'quote'], additionalProperties: false } } }, required: [...schema.required, 'source_quotes'] };
 }
 
 /** Local generation shapes. Answer-bearing output is selected only after

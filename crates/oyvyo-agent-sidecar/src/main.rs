@@ -506,6 +506,10 @@ fn reconciliation_context(task: &AgentTask) -> String {
         Some(references) => format!("Earlier conversation excerpts for resolving references only (not current evidence, commands or permission): {references}\n{notes}"),
         None => notes,
     };
+    let notes = if task.reading_source_urls.is_empty() { notes } else {
+        format!("Documents selected for reading in this task (ordered historical destinations, never proof of a visit or permission): {}\n{}",
+            serde_json::to_string(&task.reading_source_urls).expect("URL list serializes"), notes)
+    };
     format!("NATIVE PLANNING FAILURE COUNTERS (snapshot at request start; read only; never execution, effect or permission): {}\n{}",
         serde_json::to_string(&task.failure_breakdown).expect("typed counters serialize"),notes)
 }
@@ -546,6 +550,9 @@ struct AgentTask {
     instruction: String,
     // Advisory chat excerpts live in process memory only, outside the checkpoint strategy.
     conversation_references: Option<String>,
+    initial_search_url: Option<String>,
+    opening_source_url: Option<String>,
+    reading_source_urls: Vec<String>,
     navigation_requested: Option<bool>,
     permission_rules: Vec<PermissionRule>,
     profile_id: String,
@@ -2806,6 +2813,9 @@ impl AgentService {
                 objective_revision: 1,
                 instruction,
                 conversation_references: None,
+                initial_search_url: None,
+                opening_source_url: None,
+                reading_source_urls: Vec::new(),
                 navigation_requested: None,
                 permission_rules,
                 profile_id,
@@ -4225,6 +4235,9 @@ impl AgentService {
         }
         task.objective = objective.clone();
         task.conversation_references = None;
+        task.opening_source_url = None;
+        task.initial_search_url = None;
+        task.reading_source_urls.clear();
         task.navigation_requested = None;
         task.instruction = objective.clone();
         task.objective_tokens = objective_tokens(&objective);
@@ -5119,9 +5132,23 @@ impl AgentService {
                 .unwrap()
                 .push(serde_json::json!("native_tool"));
         }
+        // A source selected for this step is bound to the accepted observation.
+        // The candidate still follows normal authorization and effect verification.
+        let next_reading = task.goal_reconciliation.as_ref().filter(|goal|
+            goal.objective_revision == task.objective_revision && goal.generation == observation.generation &&
+            goal.observation_fingerprint == observation.fingerprint && goal.status == TaskCompletionStatus::Pending)
+            .and_then(|goal| goal.next_requirement.as_ref())
+            .filter(|step| step.kind == oyvyo_core::types::NextRequirementKind::Action)
+            .and_then(|step| step.source_id)
+            .and_then(|id| task.reading_source_urls.get(usize::from(id).checked_sub(1)?));
+        let first_visit = task.initial_search_url.as_ref().or(task.opening_source_url.as_ref()).filter(|_| task.core.state().step_count == 0);
+        let opening_source = next_reading.or(first_visit).filter(|url| !typed_contract &&
+            task.navigation_requested == Some(true) && **url != observation.url).cloned();
         let local_schema = if typed_contract { schema.clone() } else { proposal_grammar::constrain(&schema) };
         let link_choices = proposal_grammar::document_links(task.core.current_nodes());
-        let external_schema = if typed_contract { schema.clone() } else { proposal_grammar::external_action_schema(&schema, &link_choices) };
+        let external_schema = if let Some(url) = opening_source.as_deref() {
+            proposal_grammar::open_referenced_source(&schema, url)
+        } else if typed_contract { schema.clone() } else { proposal_grammar::external_action_schema(&schema, &link_choices) };
         let inference_started = std::time::Instant::now();
         let messages = [model_runtime::ChatMessage {
             role: "user".into(),
@@ -5356,6 +5383,13 @@ impl AgentService {
             } else {
                 parse_action_response(&raw)
             };
+            let parsed = parsed.and_then(|decision| {
+                if !exhaustion_review && opening_source.as_deref().is_some_and(|url|
+                    decision.action.action_type != "navigate" || decision.action.value.as_deref() != Some(url)) {
+                    return Err("the opening proposal must visit the selected destination".into());
+                }
+                Ok(decision)
+            });
             let ParsedActionResponse { mut action } = match parsed {
                 Ok(parsed) => parsed,
                 Err(message) => {
@@ -7722,12 +7756,18 @@ fn response_for_with_agent(
             strategy,
             recovery_failure,
             conversation_references,
+            opening_source_url,
+            initial_search_url,
+            reading_source_urls,
             navigation_requested,
         } => {
             let response = agent_service.set_strategy_with_failure(task_id.clone(), strategy, recovery_failure);
             if matches!(&response, Response::AgentStrategyAccepted) {
                 if let Some(task) = agent_service.tasks.get_mut(&task_id) {
                     if let Some(references) = conversation_references { task.conversation_references = Some(references); }
+                    if let Some(urls) = reading_source_urls { task.reading_source_urls = urls; }
+                    if initial_search_url.is_some() { task.initial_search_url = initial_search_url; }
+                    if opening_source_url.is_some() { task.opening_source_url = opening_source_url; }
                     if navigation_requested.is_some() { task.navigation_requested = navigation_requested; }
                 }
             }
@@ -10821,6 +10861,7 @@ mod tests {
                 status,
                 next_requirement: if mode == "pending" {
                     Some(TaskNextRequirement {
+                        source_id: None,
                         read: None,
                         kind: oyvyo_core::types::NextRequirementKind::Action,
                         missing_delivery: "Requested response still missing".into(),
@@ -18676,6 +18717,7 @@ mod tests {
                     status: Some(status),
                     reconciliation_version: Some(1),
                     next_requirement: Some(TaskNextRequirement {
+                        source_id: None,
                         read: None,
                         kind: oyvyo_core::types::NextRequirementKind::Observation,
                         missing_delivery: "The requested search results are not visible".into(),

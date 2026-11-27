@@ -103,6 +103,8 @@ describe('chat image exposure boundary', () => {
   });
 
   it('resolves an older reference for an action without replaying the old instruction as the new objective', async () => {
+    fixture.push.mockImplementation((_tab, message) => { fixture.tab.messages.push(message); return true; });
+    const readAgentPdf = vi.fn(async () => ({ status: 'no_text' }));
     const url = 'https://museum.example/colecao';
     const request = 'Abra o endereço da coleção que vimos no começo.';
     fixture.tab.messages.push({ id: 'first', role: 'assistant', text: 'O endereço da coleção é ' + url });
@@ -117,9 +119,12 @@ describe('chat image exposure boundary', () => {
           required_context: ['conversation_history', 'external_sources'], clarification: null });
       }) };
     registerChatRuntimeForTest({ getExtensions: () => ({ isBusy: false, aiControl: { getMode: () => 'AI' },
-      actionAgent: { visualPerception: { invalidateObservation: vi.fn() } } }) as any,
+      browserManager: { readAgentPdf, getCurrentTabId: () => fixture.tab.id, disconnect: async () => {} },
+      actionAgent: { visualPerception: { invalidateObservation: vi.fn(), unmarkElements: async () => {} } } }) as any,
       getSidecar: () => provider as any, appendSessionLog: vi.fn() });
     await handleChatInput(request, fixture.tab.id);
+    await fixture.run.mock.calls[0][0].deps.browserManager.readAgentPdf(url);
+    expect(readAgentPdf).toHaveBeenCalledWith(url);
     expect(fixture.run.mock.calls[0][0]).toMatchObject({ instruction: request, webContentOnly: true, conversationReferences: JSON.stringify([url]) });
   });
 
@@ -453,15 +458,22 @@ describe('chat image exposure boundary', () => {
     expect(options.deps.requestApproval).toBeTypeOf('function');
   });
 
-  it('routes search and source-reading intent through the same scoped browser task runtime', async () => {
-    const objective = 'Pesquise no Google por que o céu é azul, abra uma fonte confiável e resuma o conteúdo.';
+  it.each([
+    [null, 'https://catalog.example/busca?texto=c%C3%A9u%20azul'],
+    ['Acervo', 'https://acervo.example/consulta/c%C3%A9u%20azul'],
+    ['Outro buscador', undefined],
+  ])('routes an initial search through the selected profile provider (%s)', async (engine, expectedUrl) => {
+    const objective = 'Pesquise por que o céu é azul, abra uma fonte e resuma o conteúdo.';
     const planWithProvider = vi.fn(async (_provider: string, _model: string, messages: Array<{ role: string; content: string }>) => {
       const requested = messages.at(-1)?.content ?? '';
       return JSON.stringify({ schema_version: 1, objective: requested, deliveries: ['search_web', 'open_source', 'read_current_page'],
-        required_context: ['external_sources', 'current_page'], clarification: null });
+        required_context: ['external_sources', 'current_page'], clarification: null, first_search: { query: 'céu azul', engine } });
     });
     const sidecar = { status: { state: 'ready', capabilities: ['providers.macro-planning'] }, planWithProvider };
-    registerChatRuntimeForTest({ getExtensions: () => ({ isBusy: false, aiControl: { getMode: () => 'AI' },
+    registerChatRuntimeForTest({ getSearchSettings: async () => ({ defaultProviderId: 'principal', providers: [
+      { id: 'principal', name: 'Catálogo', searchUrlTemplate: 'https://catalog.example/busca?texto={searchTerms}' },
+      { id: 'alternativo', name: 'Acervo', searchUrlTemplate: 'https://acervo.example/consulta/{searchTerms}' },
+    ] }), getExtensions: () => ({ isBusy: false, aiControl: { getMode: () => 'AI' },
       actionAgent: { visualPerception: { unmarkElements: async () => {} }, scheduleCursorDismissal: async () => {} } }) as any,
       getSidecar: () => sidecar as any, appendSessionLog: () => {} });
     fixture.run.mockResolvedValueOnce({ reply: 'Resumo baseado na fonte aberta.', mode: 'parsed', execution: [], success: true, parsed: null });
@@ -469,6 +481,7 @@ describe('chat image exposure boundary', () => {
     expect(result.success).toBe(true);
     expect(planWithProvider).toHaveBeenCalledOnce();
     expect(fixture.run).toHaveBeenCalledOnce();
+    expect(fixture.run.mock.calls[0][0].initialSearchUrl).toBe(expectedUrl);
     expect(fixture.run.mock.calls[0][0].instruction).toBe(objective);
     expect(fixture.run.mock.calls[0][0].browserScope).toMatchObject({ profileId: fixture.context.id, tabId: fixture.tab.id });
   });
@@ -506,6 +519,7 @@ describe('chat image exposure boundary', () => {
     const actual = await vi.importActual<typeof import('../core/browser_task_runtime')>('../core/browser_task_runtime');
     const frame = { documentStats: { documentId: 'a'.repeat(32), mutationEpoch: 0 }, url: fixture.tab.url, title: 'Fixture', text: 'Visible results', fields: [],
       width: 1000, height: 800, scrollY: 0, scrollHeight: 800 };
+    Object.assign(fixture.tab.view.webContents, { getURL: () => fixture.tab.url });
     const captureScreenshot = vi.fn(async () => 'sensitive-original-frame');
     const source = fixture.tab.view.webContents;
     const manager = { attachToTab: vi.fn(async () => {}), disconnect: vi.fn(async () => {}),

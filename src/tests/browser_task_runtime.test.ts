@@ -1369,6 +1369,92 @@ describe("Rust sidecar browser task integration", () => {
     if (result.success) expect(result.reply).toContain(url);
   });
 
+  it.each(['unchanged article', 'new article', 'uncertain effect'] as const)(
+    'reviews a late navigation against the current text when a frame is replaced: %s', async mode => {
+      const f = setup([{ action: 'click', target_id: 10, thought: 'Open the archive entry' }]);
+      const url = 'https://library.example/entry';
+      const quote = 'The archive holds nine letters.';
+      f.navigate('https://index.example/');
+      f.setMarks([{ ...f.element, tagName: 'a', text: 'Archive entry', interactionContext: { destination: url },
+        documentLink: { order: 6, headingKind: 'h2', peerIndex: 2 } }]);
+      f.execute.mockImplementation(async () => {});
+      f.sidecar.status.capabilities.push('agent.completion-answer.v1');
+      const reportAction = vi.mocked(f.sidecar.recordTaskActionResult);
+      const receipt = reportAction.getMockImplementation()!;
+      reportAction.mockImplementation(async (...args) => {
+        const result = await receipt(...args);
+        f.navigate(url);
+        f.setPage(quote, [], 'Archive entry');
+        return result;
+      });
+      const manager = f.deps.browserManager as any;
+      const read = manager.evaluateAgent.bind(manager);
+      let replaced = false;
+      manager.evaluateAgent = async (expression: string, ...args: any[]) => {
+        const raw = await read(expression, ...args);
+        if (expression !== TASK_OBSERVATION || raw?.url !== url) return raw;
+        const id = (replaced && mode === 'new article' ? 'd' : 'b').repeat(32);
+        return { ...raw, documentStats: { ...raw.documentStats, documentId: id,
+          documentRoots: [id, (replaced ? 'e' : 'c').repeat(32)] } };
+      };
+      let reviews = 0;
+      const sessionEvidence: import('../core/browser_task_runtime').BrowserTaskSessionEvidence = {};
+      const result = await runBrowserTask({ sessionEvidence,
+        browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, instruction: 'Read the selected archive entry.',
+        deps: f.deps, sidecar: f.sidecar, reasoningSource: 'external_reasoning',
+        reasoning: { ...testReasoning, chat: async (request: any) => {
+          if (request.schema?.properties?.answer_accurate) {
+            expect(request.messages[0].content).toContain('Archive entry');
+            reviews++;
+            replaced = true;
+            return { response: JSON.stringify({ requested_delivery: 'status_report', observed_delivery: 'present',
+              answer_accurate: true, verdict: 'supported', explanation: 'The entry contains the quoted text.' }) };
+          }
+          if (request.messages[0].content.includes('TASK COMPLETION ASSESSMENT')) return { response: JSON.stringify({
+            completed: true, status: 'complete', quote, confidence: 0.8, evidence: ['page_after'],
+            explanation: 'Read the entry.', next_requirement: null, answer: { schema_version: 1, text: quote } }) };
+          if (mode === 'uncertain effect') return { response: JSON.stringify({
+            effect: 'uncertain', impact: 'requires_adaptation', evidence: ['before_page', 'after_page'],
+            uncertainty: 'Landing is observable but the full requested delivery has not been inspected.',
+          }) };
+          return testReasoning.chat(request);
+        } },
+      });
+      expect(reviews).toBe(1);
+      expect(sessionEvidence.arrival).toMatchObject({ tabId: 'tab-test', url, documentId: 'b'.repeat(32) });
+      expect(Boolean(result.success)).toBe(mode !== 'new article');
+      if (result.success) expect(result.reply).toContain(quote);
+    });
+
+  it.each(['same checkpoint', 'other task', 'other tab', 'other document'] as const)(
+    'binds resumed selection evidence to its task, tab and document: %s', async mode => {
+      const f = setup([]);
+      f.sidecar.status.capabilities.push('agent.completion-answer.v1');
+      f.setPage('Five folios are on display.', [], 'Manuscripts');
+      const prompts: string[] = [];
+      const arrival = {
+        taskId: mode === 'other task' ? 'previous' : 'retained', profileId: 'profile-test',
+        tabId: mode === 'other tab' ? 'other' : 'tab-test', objectiveRevision: 3,
+        documentId: (mode === 'other document' ? 'b' : 'a').repeat(32),
+        url: 'https://example.com', title: 'Selected manuscript shelf', destinationMatched: true, redirectVerified: true,
+      };
+      await runBrowserTask({ browserScope: { profileId: 'profile-test', tabId: 'tab-test' },
+        instruction: 'Continue', resumeTaskId: 'retained', resumeObjective: 'Summarize the manuscript shelf.',
+        sessionEvidence: { arrival }, exerciseInitialAssessment: true,
+        deps: f.deps, sidecar: f.sidecar, reasoning: { ...testReasoning, chat: async (request: any) => {
+          const prompt = request.messages[0].content;
+          if (prompt.includes('TASK COMPLETION ASSESSMENT')) {
+            prompts.push(prompt);
+            return { response: JSON.stringify({ completed: true, status: 'complete', quote: 'Five folios',
+              confidence: 1, evidence: ['page_after'], explanation: 'Read the shelf.', next_requirement: null,
+              answer: { schema_version: 1, text: 'Five folios are on display.' } }) };
+          }
+          return testReasoning.chat(request);
+        } } });
+      expect(prompts.length).toBeGreaterThan(0);
+      expect(prompts[0].includes(arrival.title)).toBe(mode === 'same checkpoint');
+    });
+
   it('replans on a fresh reading when a live document changes during an incomplete assessment', async () => {
     const url = 'https://archive.example/edition';
     const f = setup([{ action: 'navigate', value: url, thought: 'Open the edition' }]);
@@ -3205,7 +3291,7 @@ describe("Rust sidecar browser task integration", () => {
     expect(result).toMatchObject({ success: false, suspended: true, mode: "suspended" });
     expect(result.reply).toContain("checkpoint permanece disponível");
     if (reason === 'global_planning_budget') expect(result.reply).toContain('limite acumulado de planejamento');
-    if (reason === 'resource_unavailable') { expect(result.reply).toContain('análise necessária'); expect(result.reply).toContain('não comprova dependência humana'); }
+    if (reason === 'resource_unavailable') expect(result.reply).toContain('validar um próximo passo');
     expect(sidecar.requestTaskHelp).not.toHaveBeenCalled();
     expect(progress).toHaveBeenCalledWith(expect.objectContaining({
       type: "suspended",
@@ -6449,4 +6535,20 @@ it('uses the owning cancellation flag when the native planner rejects with an op
   const outcome = await runBrowserTask({ browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, instruction: 'Inspect current public state', reasoning: textGroundedReasoning, sidecar: f.sidecar, deps: f.deps });
   expect(outcome.success).toBe(false); expect(outcome.reply).toBe('[cancelled] A tarefa foi cancelada.');
   expect(f.execute).not.toHaveBeenCalled(); expect(f.sidecar.cancelTask).toHaveBeenCalledOnce();
+});
+
+it('keeps a historical source read pending when a different document happens to support the proposed answer', async () => {
+  const quote = 'Atribuição confirmada pela editora.';
+  const f = setup([]);
+  f.navigate('https://press.example/catalogue?item=4');
+  f.setPage(quote);
+  const outcome = await runBrowserTask({ exerciseInitialAssessment: true, instruction: 'Confira a autoria na edição anterior.',
+    browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, readingSources: [{ title: 'Ed. 8', url: 'https://press.example/catalogue?item=8' }],
+    deps: f.deps, sidecar: f.sidecar, reasoning: { ...testReasoning, chat: async () => ({ response: JSON.stringify({
+      status: 'complete', completed: true, quote, confidence: 1, evidence: ['page_after'], explanation: quote, next_requirement: null, source_quotes: [],
+    }) }) } });
+  expect(outcome.success).toBe(false);
+  expect(vi.mocked(f.sidecar.assessTaskCompletion).mock.calls[0][0]).toMatchObject({
+    completed: false, status: 'pending', nextRequirement: { kind: 'action' },
+  });
 });

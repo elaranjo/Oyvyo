@@ -9,6 +9,7 @@ import { FOCUSED_CONTROL_SOURCE } from '../ai/focused_control';
 import { ACTIONABILITY_SOURCE, type TargetOperation } from '../ai/actionability';
 import type { AXNodeSnapshot } from '../ai/accessibility_tree';
 import { randomUUID } from 'node:crypto';
+import { decodePdf, type PdfRead } from './agent_pdf';
 import { AgentWorld, type AgentDocumentIdentity } from './agent_world';
 import { AgentPointerTargets, type AgentPointerReference } from './agent_pointer_target';
 import { readExactPointerHit } from './exact_pointer_hit';
@@ -78,6 +79,7 @@ export interface PageStateDivergence {
  */
 export class BrowserManager {
   private client?: Client;
+  private pdfDocument?: { client: Client; key: string; result: Promise<PdfRead> };
   private readonly agentWorld = new AgentWorld();
   private readonly agentPointerTargets = new AgentPointerTargets();
   private readonly agentNodeGraphs = new AgentNodeGraphs();
@@ -332,6 +334,7 @@ export class BrowserManager {
     // if the caller restores the original context before an awaited reply.
     if (context !== this.currentProfileContext) {
       const revision = ++this.agentScopeRevision;
+      this.pdfDocument = undefined;
       if (this.rendererWaitRetirements.size) {
         this.rendererWaitTransitionRevision = revision;
         void Promise.allSettled([...this.rendererWaitRetirements].map(retire => Promise.resolve().then(retire))).finally(() => {
@@ -348,6 +351,7 @@ export class BrowserManager {
   public async attachToWebContents(webContents: any, tabId: string, hintedUrl?: string): Promise<Client | undefined> {
     if (this.pinnedTaskTabId && this.pinnedTaskTabId !== tabId) return undefined;
     const revision = ++this.agentScopeRevision;
+    this.pdfDocument = undefined;
     this.rendererWaitTransitionRevision = revision;
     try {
     const currentUrl = typeof webContents?.getURL === 'function' ? webContents.getURL() : undefined;
@@ -391,6 +395,7 @@ export class BrowserManager {
   ): Promise<Client | undefined> {
     if (this.pinnedTaskTabId && this.pinnedTaskTabId !== tabId) return undefined;
     const revision = ++this.agentScopeRevision;
+    this.pdfDocument = undefined;
     this.rendererWaitTransitionRevision = revision;
     try {
     const hintedUrl = hint && typeof (hint as any).webSocketDebuggerUrl !== 'string'
@@ -633,6 +638,28 @@ export class BrowserManager {
     const targetId = this.currentTargetId;
     return this.agentWorld.evaluate<T>(client, expression, () =>
       readIsCurrent() && this.agentScopeRevision === revision && this.client === client && this.currentTabId === tabId && this.currentProfileContext?.id === profileId && this.currentTargetId === targetId, options);
+  }
+
+  public async readAgentPdf(url: string): Promise<PdfRead | undefined> {
+    const client = this.client;
+    const revision = this.agentScopeRevision;
+    if (!client) return undefined;
+    return this.agentWorld.withContext(client, async (_context, document) => {
+      const frame = (await client.Page.getFrameTree()).frameTree.frame;
+      if (frame.id !== document.frameId || frame.loaderId !== document.loaderId ||
+          frame.mimeType !== 'application/pdf' || frame.url.split('#')[0] !== url.split('#')[0]) return undefined;
+      const key = JSON.stringify([revision, document, frame.url]);
+      if (this.pdfDocument?.client !== client || this.pdfDocument.key !== key) {
+        const result = client.Page.getResourceContent({ frameId: frame.id, url: frame.url })
+          .then(resource => resource.base64Encoded ? decodePdf(resource.content) : { status: 'unavailable' } as const)
+          .catch((): PdfRead => ({ status: 'unavailable' }));
+        this.pdfDocument = { client, key, result };
+        void result.then(value => {
+          if (value.status === 'unavailable' && this.pdfDocument?.result === result) this.pdfDocument = undefined;
+        }, () => { if (this.pdfDocument?.result === result) this.pdfDocument = undefined; });
+      }
+      return this.pdfDocument.result;
+    }, () => this.client === client && this.agentScopeRevision === revision);
   }
 
   public async captureAgentDocument(client: Client): Promise<AgentDocumentReference | undefined> {
@@ -1280,6 +1307,7 @@ export class BrowserManager {
 
   public async disconnect(): Promise<void> {
     const revision = ++this.agentScopeRevision;
+    this.pdfDocument = undefined;
     this.rendererWaitTransitionRevision = revision;
     try {
     const disconnectedTabId = this.currentTabId;

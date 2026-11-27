@@ -114,6 +114,7 @@ export interface AssistantExecutionDeps {
   log: (entry: Record<string, unknown>) => void;
   browserManager?: Pick<BrowserManager, 'evaluate'> & {
     planningReadOwner?: object;
+    readAgentPdf?: BrowserManager['readAgentPdf'];
     evaluateAgent?: BrowserManager['evaluateAgent'];
     attachToTab?: (tabId: string) => Promise<unknown>;
     getCurrentTabId?: () => string | undefined;

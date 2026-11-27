@@ -1105,6 +1105,9 @@ pub(super) fn reconstruct(
         objective_revision: state.objective_revision,
         instruction: state.strategy.text.clone(),
         conversation_references: None,
+        initial_search_url: None,
+        opening_source_url: None,
+        reading_source_urls: Vec::new(),
         navigation_requested: h.navigation_requested,
         permission_rules: Vec::new(),
         profile_id: state.profile_id.clone(),
@@ -1297,6 +1300,7 @@ mod tests {
             observation_fingerprint: task.observation.as_ref().unwrap().fingerprint.clone(),
             status: TaskCompletionStatus::Pending,
             next_requirement: Some(TaskNextRequirement {
+                source_id: None,
                 read: None,
                 kind: oyvyo_core::types::NextRequirementKind::Observation,
                 missing_delivery: "Inspect raw-secret-sentinel".into(),

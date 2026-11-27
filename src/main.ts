@@ -1398,6 +1398,7 @@ async function bootstrap(): Promise<void> {
     }
   });
   registerChatRuntime({
+    getSearchSettings: async context => (await profileSettingsService.getSettings(context)).search,
     operationalCheckpointsEnabled: true,
     recoveredTaskDeliveries,
     terminalJournal,

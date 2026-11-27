@@ -223,7 +223,7 @@ export class VisualPerceptionLayer {
         }
 
         const selectors = [
-          'a[href]', 'button', 'input', 'textarea', 'select', 
+          'a[href]', 'button', 'summary', 'input', 'textarea', 'select',
           '[role="button"]', '[role="link"]', '[role="checkbox"]', '[role="menuitem"]',
           '[role="tab"]', '[role="switch"]', '[role="option"]', '[role="treeitem"]',
           '[role="gridcell"]', '[role="listbox"]',
@@ -248,7 +248,10 @@ export class VisualPerceptionLayer {
             (el.getAttribute && el.getAttribute('title')) ||
             (el.getAttribute && el.getAttribute('placeholder')) ||
             el.value ||
-            el.innerText ||
+            el.innerText?.trim() ||
+            el.querySelector?.('img[alt]')?.getAttribute('alt') ||
+            el.querySelector?.('svg[aria-label]')?.getAttribute('aria-label') ||
+            el.querySelector?.('svg title')?.textContent ||
             el.textContent ||
             ''
           );
@@ -509,11 +512,13 @@ export class VisualPerceptionLayer {
           const rawText = typeof el.innerText === 'string' ? el.innerText : undefined;
           const explicitBoolean = name => { const value = el.getAttribute && el.getAttribute(name); return value === 'true' ? true : value === 'false' ? false : undefined; };
           const tag = (el.tagName || '').toLowerCase(), inputType = (el.getAttribute && el.getAttribute('type') || '').toLowerCase();
+          const expanded = tag === 'summary' && el.parentElement?.tagName === 'DETAILS' &&
+            el.parentElement.querySelector(':scope > summary') === el ? el.parentElement.open : explicitBoolean('aria-expanded');
           const nativeEnabled = typeof el.matches === 'function' && el.matches(':enabled,:disabled') ? el.matches(':enabled') : undefined;
           const ariaDisabled = explicitBoolean('aria-disabled');
           const observable = { visible:typeof el.checkVisibility === 'function' ? el.checkVisibility({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true}) && isVisible(el,rect.x-localRect.left,rect.y-localRect.top) : undefined,
             enabled:nativeEnabled === false || ariaDisabled === true ? false : nativeEnabled === true || ariaDisabled === false ? true : undefined,
-            expanded:explicitBoolean('aria-expanded'),
+            expanded,
             checked:tag === 'input' && ['checkbox','radio'].includes(inputType) && typeof el.checked === 'boolean' ? el.checked : explicitBoolean('aria-checked'),
             selected:tag === 'option' && typeof el.selected === 'boolean' ? el.selected : explicitBoolean('aria-selected'),
             text:rawText === undefined ? undefined : rawText.slice(0,80),text_complete:rawText === undefined ? undefined : rawText.length <= 80,
@@ -529,7 +534,7 @@ export class VisualPerceptionLayer {
             role: el.getAttribute?.('role') || (el.tagName?.toLowerCase() === 'a' && el.hasAttribute('href') ? 'link' : undefined),
             ariaLabel: link?.title.slice(0,120) || (el.getAttribute ? el.getAttribute('aria-label') || undefined : undefined),
             ariaAutoComplete: el.getAttribute ? el.getAttribute('aria-autocomplete') || undefined : undefined,
-            ariaExpanded: el.hasAttribute && el.hasAttribute('aria-expanded') ? el.getAttribute('aria-expanded') === 'true' : undefined,
+            ariaExpanded: expanded,
             ariaHasPopup: el.getAttribute ? el.getAttribute('aria-haspopup') || undefined : undefined,
             autocomplete: el.getAttribute ? el.getAttribute('autocomplete') || undefined : undefined,
             interactionContext,

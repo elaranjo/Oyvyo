@@ -202,6 +202,12 @@ pub enum Request {
         #[serde(default)]
         conversation_references: Option<String>,
         #[serde(default)]
+        opening_source_url: Option<String>,
+        #[serde(default)]
+        initial_search_url: Option<String>,
+        #[serde(default)]
+        reading_source_urls: Option<Vec<String>>,
+        #[serde(default)]
         navigation_requested: Option<bool>,
         #[serde(default)]
         recovery_failure: Option<oyvyo_core::types::RecoveryFailureReport>,
@@ -1896,7 +1902,29 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
         }
         _ => {}
     }
-    if let Request::AgentSetStrategy { strategy, conversation_references, .. } = &envelope.request {
+    if let Request::AgentSetStrategy { strategy, conversation_references, opening_source_url, initial_search_url, reading_source_urls, navigation_requested, .. } = &envelope.request {
+        if let Some(search) = initial_search_url {
+            if opening_source_url.is_some() || *navigation_requested != Some(true) || search.len() > 8192 ||
+                !reqwest::Url::parse(search).is_ok_and(|url| url.scheme() == "https" && url.has_host() && url.username().is_empty() && url.password().is_none()) {
+                return Err(ErrorEnvelope::new(Some(envelope.request_id.clone()), "invalid_initial_search", "expected one HTTPS search destination for a requested navigation"));
+            }
+        }
+        if let Some(urls) = reading_source_urls {
+            if urls.len() > 32 || urls.iter().any(|value| value.len() > 8192 || !reqwest::Url::parse(value)
+                .is_ok_and(|url| matches!(url.scheme(), "http" | "https") && url.has_host() && url.username().is_empty() && url.password().is_none())) {
+                return Err(ErrorEnvelope::new(Some(envelope.request_id.clone()), "invalid_conversation_source", "invalid source reading catalog"));
+            }
+        }
+        if let Some(source) = opening_source_url {
+            let listed = conversation_references.as_ref().and_then(|text| serde_json::from_str::<Vec<String>>(text).ok())
+                .is_some_and(|items| items.contains(source)) || reading_source_urls.as_ref().is_some_and(|urls| urls.contains(source));
+            let valid_url = reqwest::Url::parse(source).is_ok_and(|url| matches!(url.scheme(), "http" | "https") &&
+                url.has_host() && url.username().is_empty() && url.password().is_none());
+            if !listed || *navigation_requested != Some(true) || !valid_url {
+                return Err(ErrorEnvelope::new(Some(envelope.request_id.clone()), "invalid_conversation_source",
+                    "initial source must be a referenced web document selected for navigation"));
+            }
+        }
         if let Some(references) = conversation_references {
             if references.len() > 1400 || serde_json::from_str::<Vec<String>>(references).map_or(true, |items| {
                 items.is_empty() || items.len() > 4 || items.iter().any(|item| item.trim().is_empty())
@@ -2653,6 +2681,52 @@ mod tests {
         changed["payload"]["proposal"]["command"]["filePath"] =
             serde_json::json!("/tmp/unauthorized");
         assert!(serde_json::from_value::<RequestEnvelope>(changed).is_err());
+    }
+
+    #[test]
+    fn referenced_departure_requires_an_observed_address_and_navigation_intent() {
+        let url = "https://example.org/doc?id=8";
+        let valid = serde_json::json!({"protocol_version":2,"request_id":"reference","type":"agent_set_strategy",
+            "payload":{"task_id":"task","strategy":"Visit the earlier document","opening_source_url":url,
+                "navigation_requested":true,"conversation_references":serde_json::to_string(&[url]).unwrap()}});
+        assert!(validate_request(&serde_json::from_value(valid.clone()).unwrap()).is_ok());
+        for (key, value) in [("navigation_requested", serde_json::json!(false)),
+            ("opening_source_url", serde_json::json!("https://example.org/doc?id=9")),
+            ("conversation_references", serde_json::json!(null))] {
+            let mut input = valid.clone();
+            input["payload"][key] = value;
+            assert!(validate_request(&serde_json::from_value(input).unwrap()).is_err());
+        }
+    }
+
+    #[test]
+    fn initial_search_requires_web_navigation_and_one_secure_destination() {
+        let url = "https://catalog.example/lookup?term=aurora";
+        let valid = serde_json::json!({"protocol_version":2,"request_id":"initial-search","type":"agent_set_strategy",
+            "payload":{"task_id":"task","strategy":"Research in the catalog","initial_search_url":url,"navigation_requested":true}});
+        assert!(validate_request(&serde_json::from_value(valid.clone()).unwrap()).is_ok());
+        for (key, value) in [("navigation_requested", serde_json::json!(false)),
+            ("initial_search_url", serde_json::json!("file:///tmp/test")), ("opening_source_url", serde_json::json!(url))] {
+            let mut invalid = valid.clone();
+            invalid["payload"][key] = value;
+            assert!(validate_request(&serde_json::from_value(invalid).unwrap()).is_err());
+        }
+    }
+
+    #[test]
+    fn reading_destinations_are_independent_from_transcript_excerpts() {
+        let first = "https://example.org/item?v=1";
+        let second = "https://example.org/item?v=2";
+        let valid = serde_json::json!({"protocol_version":2,"request_id":"readings","type":"agent_set_strategy",
+            "payload":{"task_id":"task","strategy":"Inspect selected sources","opening_source_url":second,
+                "navigation_requested":true,"reading_source_urls":[first,second]}});
+        assert!(validate_request(&serde_json::from_value(valid.clone()).unwrap()).is_ok());
+        for urls in [serde_json::json!([first]), serde_json::json!([second,"file:///doc"]),
+                     serde_json::json!([second,"https://user:pass@example.org/"])] {
+            let mut invalid = valid.clone();
+            invalid["payload"]["reading_source_urls"] = urls;
+            assert!(validate_request(&serde_json::from_value(invalid).unwrap()).is_err());
+        }
     }
 
     #[test]

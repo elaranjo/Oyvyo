@@ -1460,7 +1460,7 @@ export class RustSidecarClient {
     return { bookmarks: payload.bookmarks, history: payload.history };
   }
 
-  async setTaskStrategy(taskId: string, strategy: string, recoveryFailure?: RecoveryFailureReport, conversationReferences?: string, navigationRequested?: boolean): Promise<void> {
+  async setTaskStrategy(taskId: string, strategy: string, recoveryFailure?: RecoveryFailureReport, conversationReferences?: string, navigationRequested?: boolean, openingSourceUrl?: string, readingSourceUrls?: string[], initialSearchUrl?: string): Promise<void> {
     this.requireAgentLoop();
     if (recoveryFailure && (!this.status.capabilities.includes('agent.common-recovery.v1') || !this.status.capabilities.includes('agent.operation-ack.v1'))) throw new Error('Rust sidecar does not provide correlated common recovery');
     if (recoveryFailure) {
@@ -1472,7 +1472,7 @@ export class RustSidecarClient {
       if (recoveryFailure.dispatched !== false || !['completion_unavailable', 'grounding_unavailable', 'incompatible_target', 'target_deferred', 'goal_assessment_unavailable'].includes(recoveryFailure.kind) || !validActionReference || !known || recoveryFailure.objectiveRevision !== known.objective_revision || recoveryFailure.generation !== known.observation_generation ||
           recoveryFailure.observationFingerprint !== known.observation_fingerprint) throw new Error('Recovery failure report does not match the accepted task observation');
     }
-    const result = await this.request('agent_set_strategy', { task_id: taskId, strategy, ...(navigationRequested !== undefined ? { navigation_requested: navigationRequested } : {}), ...(conversationReferences ? { conversation_references: conversationReferences } : {}), ...(recoveryFailure ? { recovery_failure: {
+    const result = await this.request('agent_set_strategy', { task_id: taskId, strategy, ...(initialSearchUrl ? { initial_search_url: initialSearchUrl } : {}), ...(readingSourceUrls ? { reading_source_urls: readingSourceUrls } : {}), ...(openingSourceUrl ? { opening_source_url: openingSourceUrl } : {}), ...(navigationRequested !== undefined ? { navigation_requested: navigationRequested } : {}), ...(conversationReferences ? { conversation_references: conversationReferences } : {}), ...(recoveryFailure ? { recovery_failure: {
       kind: recoveryFailure.kind, dispatched: false, action_id: recoveryFailure.actionId ?? null, objective_revision: recoveryFailure.objectiveRevision, generation: recoveryFailure.generation, observation_fingerprint: recoveryFailure.observationFingerprint
     } } : {}) });
     if (result?.type === 'agent_rejected') throw new Error(result.payload?.message ?? 'Rust rejected the task strategy');

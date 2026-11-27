@@ -54,7 +54,7 @@ export const VISUAL_COMPLETION_REVIEW_SCHEMA = {
   required: [...COMPLETION_REVIEW_SCHEMA.required, 'independent_reading_consistent'],
 } as const;
 
-export function parseCompletionReview(raw: string, intent?: CompletionIntent, visualReadingRequired = false): { verdict: CompletionReviewVerdict; explanation: string } {
+export function parseCompletionReview(raw: string, intent?: CompletionIntent, visualReadingRequired = false): { verdict: CompletionReviewVerdict; explanation: string; sourceAnswerSupported: boolean } {
   const value: unknown = JSON.parse(raw);
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid completion review');
   const fields = value as Record<string, unknown>;
@@ -71,7 +71,9 @@ export function parseCompletionReview(raw: string, intent?: CompletionIntent, vi
         (fields.requested_delivery === 'obtain_or_change' && fields.observed_delivery !== 'present')))) {
     throw new Error('Invalid or internally inconsistent completion review');
   }
-  return { verdict: fields.verdict as CompletionReviewVerdict, explanation: fields.explanation.trim() };
+  return { verdict: fields.verdict as CompletionReviewVerdict, explanation: fields.explanation.trim(),
+    sourceAnswerSupported: fields.verdict === 'supported' && fields.observed_delivery === 'present' &&
+      (fields.requested_delivery === 'status_report' || fields.requested_delivery === 'obtain_or_change') };
 }
 
 /** Bind in host memory, never by trusting correlation fields returned by a model. */

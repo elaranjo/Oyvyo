@@ -5494,6 +5494,7 @@ mod tests {
             observation_fingerprint: task.observation.as_ref().unwrap().fingerprint.clone(),
             status: TaskCompletionStatus::Pending,
             next_requirement: Some(TaskNextRequirement {
+                source_id: None,
                 read: None,
                 kind: oyvyo_core::types::NextRequirementKind::Observation,
                 missing_delivery: format!("Need [private-input:v1:{}]", "6".repeat(32)),

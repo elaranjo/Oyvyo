@@ -349,7 +349,7 @@ describe('UI Feedback and Agent Controls', () => {
     } finally { settingsCache.provider = previousProvider; }
   });
 
-  it('answers page-reading requests from one sanitized observation without running browser actions', async () => {
+  it.each([false, true])('answers from one observation when the passage is visible (other controls present: %s)', async hasReadingControls => {
     const tabId = createTab('https://example.com/article'); switchToTab(tabId);
     const tab = getBrowserTabs().get(tabId)!;
     if (!windowContextRegistry.getContextForSender(tab.view.webContents)) {
@@ -358,7 +358,7 @@ describe('UI Feedback and Agent Controls', () => {
     const profileId = windowContextRegistry.getContextForSender(tab.view.webContents)?.id;
     const pageText = 'A página explica que a fotossíntese transforma luz solar em energia química.';
     const evaluateAgent = vi.fn(async () => ({
-      url: 'https://example.com/article', title: 'Fotossíntese', text: pageText, fields: [],
+      url: 'https://example.com/article', title: 'Fotossíntese', text: pageText, fields: [], hasReadingControls,
       width: 1200, height: 800, scrollY: 0, scrollHeight: 800,
       documentStats: { sourceTextUnits: pageText.length, inaccessibleFrames: 0, shadowRoots: 0, possibleVirtualization: false },
     }));
@@ -368,6 +368,10 @@ describe('UI Feedback and Agent Controls', () => {
     };
     mockExtensions.browserManager = manager;
     const planWithProvider = vi.fn(async (_provider: string, _model: string, messages: Array<{ role: string; content: string }>, options?: { schema?: unknown }) => {
+      if ((options?.schema as any)?.properties?.needs_reveal) {
+        expect(messages.at(-1)?.content).toContain(pageText);
+        return JSON.stringify({ needs_reveal: false, answer: 'A fotossíntese converte luz solar em energia química.' });
+      }
       if (options?.schema) {
         const objective = messages.at(-1)?.content ?? '';
         return JSON.stringify({ schema_version: 1, objective, deliveries: ['read_current_page'], required_context: ['current_page'], clarification: null });

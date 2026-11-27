@@ -85,6 +85,13 @@ pub fn resolve_link_selection(value: &Value, links: &[(String, u32)]) -> Result<
     index.and_then(|i| ordered.get(i)).copied().ok_or_else(|| "position outside the observed candidate set".into())
 }
 
+/// A reference resolved from this live conversation names an exact destination.
+pub fn open_referenced_source(flat: &Value, url: &str) -> Value {
+    let mut navigate = shape(flat, &["navigate"], json!({"type":"null"}), false, Some(1), 1);
+    navigate["properties"]["value"] = json!({"type":"string","enum":[url]});
+    navigate
+}
+
 /// External planners use the same signed pixel displacement consumed by the
 /// executor. Keep the other actions and their current target restrictions.
 pub fn external_action_schema(flat: &Value, links: &[(String, u32)]) -> Value {
@@ -232,6 +239,16 @@ mod tests {
             bounding_box: None,
         }
     }
+    #[test]
+    fn resolved_source_proposal_binds_the_whole_destination() {
+        let flat = crate::action_proposal_schema(&[]);
+        let url = "https://example.org/catalogue?entry=193";
+        let schema = open_referenced_source(&flat, url);
+        assert_eq!(schema["properties"]["action_type"]["enum"], json!(["navigate"]));
+        assert_eq!(schema["properties"]["value"]["enum"], json!([url]));
+        assert_eq!(schema["properties"]["target_id"], json!({"type":"null"}));
+    }
+
     #[test]
     fn link_selection_resolves_only_the_chosen_anchor_from_this_observation() {
         let mut a = node(7);
