@@ -159,7 +159,7 @@ export class PrivateWindowCoordinator {
   /**
    * Creates and registers a new private browser window backed by the ephemeral private partition.
    */
-  public createPrivateWindow(preloadPath?: string, profileId = 'default'): BrowserWindow {
+  public createPrivateWindow(preloadPath?: string, profileId = 'default', onCloseRefused?: () => void): BrowserWindow {
     const partition = this.getOrCreatePrivatePartition(profileId);
     if (!this.getPrivateSession(profileId)) {
       throw new Error('[PrivateWindowCoordinator] Private session policies must be registered before creating a window.');
@@ -205,7 +205,11 @@ export class PrivateWindowCoordinator {
           message: error instanceof Error ? error.message : 'unknown error',
         });
         this.pendingWindowCloses.delete(win);
-      }).finally(() => taskClose?.finish(this.authorizedWindowCloses.has(win)));
+      }).finally(() => {
+        const authorized = this.authorizedWindowCloses.has(win);
+        if (!authorized && !win.isDestroyed()) onCloseRefused?.();
+        taskClose?.finish(authorized);
+      });
     });
 
     win.on('closed', () => {

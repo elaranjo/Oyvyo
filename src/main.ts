@@ -300,6 +300,26 @@ function getWindowSessionInput(ownerWindow: BrowserWindow, context: ProfileConte
   };
 }
 
+function captureSessionByProfile() {
+  const profiles = new Map<string, { context: ProfileContext; windows: WindowInput[] }>();
+  for (const win of windowContextRegistry.getAllBrowserWindows()) {
+    const context = windowContextRegistry.getContextForWindow(win);
+    if (!context || context.partition.startsWith('private:')) continue;
+    const bucket = profiles.get(context.id) ?? { context, windows: [] };
+    bucket.windows.push(getWindowSessionInput(win, context));
+    profiles.set(context.id, bucket);
+  }
+  return profiles;
+}
+
+// Electron closes windows asynchronously. All saves for one quit must see
+// the same tabs, even after another window has already drained its views.
+let quitSession: ReturnType<typeof captureSessionByProfile> | undefined;
+
+function cancelQuitSession(): void {
+  quitSession = undefined;
+}
+
 function attachWindowCloseCoordinator(ownerWindow: BrowserWindow, context: ProfileContext): void {
   // The private coordinator owns tab draining, active-download decisions and
   // ephemeral-session cleanup for private windows. A second close listener
@@ -310,6 +330,11 @@ function attachWindowCloseCoordinator(ownerWindow: BrowserWindow, context: Profi
       const originalSnapshot = getWindowSessionInput(ownerWindow, context);
       return { tabIds: originalSnapshot.tabs.map(tab => tab.id), persist: async () => {
         if (shutdownCoordinator.completed || !sessionCoordinator) return;
+        const quitting = quitSession?.get(context.id);
+        if (quitting) {
+          await sessionCoordinator.saveSnapshotNow(context, quitting.windows);
+          return;
+        }
         const profileWindows: WindowInput[] = windowContextRegistry.getBrowserWindowsForProfile(context.id)
           .filter(candidate => candidate !== ownerWindow && !candidate.isDestroyed())
           .map(candidate => {
@@ -320,8 +345,12 @@ function attachWindowCloseCoordinator(ownerWindow: BrowserWindow, context: Profi
         await sessionCoordinator.saveSnapshotNow(context, profileWindows);
       } };
     },
-    onRefused: async () => { await sessionCoordinator?.flushPendingSaves(); },
+    onRefused: async () => {
+      cancelQuitSession();
+      await sessionCoordinator?.flushPendingSaves();
+    },
     onError: error => {
+      cancelQuitSession();
       if (!ownerWindow.isDestroyed()) ownerWindow.webContents.send('tab-operation-error', {
         code: 'WINDOW_CLOSE_PERSISTENCE_FAILED', message: 'Não foi possível salvar a sessão; a janela permanece aberta.',
       });
@@ -337,7 +366,7 @@ async function createMainWindow(): Promise<void> {
     createSecureBrowserWindowOptions('main_window', {
       width: 1200,
       height: 800,
-      fullscreenable: false,
+      fullscreenable: isMac,
       title: 'Oyvyo — AI-Powered Web Browser',
       ...(isMac
         ? {
@@ -354,14 +383,6 @@ async function createMainWindow(): Promise<void> {
       },
     })
   );
-
-  // Remove Electron application menu bar on all platforms
-  try {
-    mainWindow.setMenu(null);
-    Menu.setApplicationMenu(null);
-  } catch {
-    // The menu API is unavailable during some headless/test startup paths.
-  }
 
   // Emit window maximize / unmaximize state to renderer
   mainWindow.on('maximize', () => {
@@ -600,6 +621,10 @@ let newTabService: NewTabService | null = null;
 
 async function bootstrap(): Promise<void> {
   await app.whenReady();
+
+  Menu.setApplicationMenu(process.platform === 'darwin'
+    ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }])
+    : null);
 
   const userDataMigration = migrateLegacyUserData(app.getPath('userData'));
   if (userDataMigration.status === 'partial') {
@@ -1435,7 +1460,7 @@ async function bootstrap(): Promise<void> {
       if (extensions?.isBusy) return false;
       let win: BrowserWindow | null = null;
       try {
-        win = privateWindowCoordinator.createPrivateWindow(path.join(__dirname, 'preload.js'), sourceContext.id);
+        win = privateWindowCoordinator.createPrivateWindow(path.join(__dirname, 'preload.js'), sourceContext.id, cancelQuitSession);
         registerShellShortcuts(win);
         const partition = privateWindowCoordinator.getCurrentPartition(sourceContext.id);
         if (!partition) throw new Error('Private partition initialization failed.');
@@ -1573,6 +1598,7 @@ async function bootstrap(): Promise<void> {
       finalQuitAllowed = true;
       app.quit();
     } catch (error) {
+      cancelQuitSession();
       console.error('[Main] Shutdown persistence failed; application remains open:', error);
       if (BrowserWindow.getAllWindows().length === 0) {
         await createMainWindow().catch((restoreError) => {
@@ -1584,6 +1610,9 @@ async function bootstrap(): Promise<void> {
 
   app.on('before-quit', () => {
     quitWasRequested = true;
+    if (process.platform === 'darwin' && !finalQuitAllowed && !quitSession) {
+      quitSession = captureSessionByProfile();
+    }
   });
   app.on('will-quit', (event) => {
     if (finalQuitAllowed || shutdownCoordinator.completed) return;
@@ -1598,6 +1627,7 @@ async function bootstrap(): Promise<void> {
       app.quit();
     }).catch(async (error) => {
       finalQuitInProgress = false;
+      cancelQuitSession();
       console.error('[Main] Shutdown persistence failed; application remains open:', error);
       if (BrowserWindow.getAllWindows().length === 0) {
         await createMainWindow().catch((restoreError) => {
@@ -1625,31 +1655,11 @@ async function shutdownResources(): Promise<void> {
 
   if (sessionCoordinator) {
     await sessionCoordinator.flushPendingSaves();
-    const windowsByProfile = new Map<string, { context: ProfileContext; windows: Array<{ id: string; tabs: Array<{ id: string; url: string; title: string; favicon?: string }>; activeTabIndex: number; bounds?: Electron.Rectangle; isMaximized?: boolean }> }>();
-    for (const ownerWindow of windowContextRegistry.getAllBrowserWindows()) {
-      if (ownerWindow.isDestroyed()) continue;
-      const context = windowContextRegistry.getContextForWindow(ownerWindow);
-      if (!context || context.partition.startsWith('private:')) continue;
-      const windowId = `window-${ownerWindow.id}`;
-      const domainWindow = tabDomain.getWindow(windowId);
-      const ownedTabs = getTabsForContext(context.id, context.partition, windowId);
-      const byId = new Map(ownedTabs.map((tab) => [tab.id, tab]));
-      const orderedTabs = (domainWindow?.orderedTabIds ?? ownedTabs.map((tab) => tab.id))
-        .map((id) => byId.get(id)).filter((tab): tab is NonNullable<typeof tab> => Boolean(tab));
-      if (!orderedTabs.length) continue;
-      const activeId = domainWindow?.activeTabId ?? getActiveTabIdForWindow(windowId);
-      const bucket = windowsByProfile.get(context.id) ?? { context, windows: [] };
-      bucket.windows.push({
-        id: `win-${ownerWindow.id}`,
-        tabs: orderedTabs.map((tab) => ({ id: tab.id, url: tab.url, title: tab.title, favicon: tab.favicon })),
-        activeTabIndex: Math.max(0, orderedTabs.findIndex((tab) => tab.id === activeId)),
-        bounds: ownerWindow.getBounds(),
-        isMaximized: ownerWindow.isMaximized(),
-      });
-      windowsByProfile.set(context.id, bucket);
-    }
-    for (const { context, windows } of windowsByProfile.values()) {
-      await sessionCoordinator.handleCleanShutdown(context, windows);
+    const profiles = quitSession ?? captureSessionByProfile();
+    for (const { context, windows } of profiles.values()) {
+      if (windows.some(window => window.tabs.length)) {
+        await sessionCoordinator.handleCleanShutdown(context, windows);
+      }
     }
     await sessionCoordinator.markAllProfilesClean();
   }
