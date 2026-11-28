@@ -62,6 +62,7 @@
     "predev": "npm run build:sidecar && npm run build:ui:dev"
   },
   "build": {
+    "extends": "file:src/scripts/mac_build_version.cjs",
     "appId": "com.oyvyo.browser",
     "productName": "Oyvyo",
     "directories": {
