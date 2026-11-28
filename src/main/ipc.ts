@@ -43,6 +43,7 @@ import {
   getTabWindowIdForWebContents,
   getWindowRefForTab,
   getTabsForContext,
+  projectTabList,
   tabDomain,
   getTabPreferences,
   setTabPreferences,
@@ -314,16 +315,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     const context = getAuthorizedTabContext(event)!;
     const windowId = getTabWindowIdForWebContents(event.sender) ?? undefined;
     const ownedTabs = getTabsForContext(context.id, context.partition, windowId);
-    const tabs = ownedTabs.map(t => ({
-      groupId: t.groupId,
-      groupName: t.groupId ? tabDomain.getGroup(t.groupId)?.name : undefined,
-      id: t.id,
-      url: t.url,
-      title: t.title,
-      favicon: t.favicon,
-      isLoading: t.isLoading,
-      rendererState: t.rendererState,
-    }));
+    const tabs = projectTabList(ownedTabs, windowId ? tabDomain.getWindow(windowId)?.orderedTabIds : undefined);
     const activeTabId = getActiveTabIdForWindow(windowId);
     return { tabs, activeTabId, activeMessages: ownedTabs.find(tab => tab.id === activeTabId)?.messages ?? [] };
   });

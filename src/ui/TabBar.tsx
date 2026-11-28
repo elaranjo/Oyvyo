@@ -96,11 +96,15 @@ export const TabBar: React.FC<TabBarProps> = ({
 
   React.useEffect(() => {
     if (!contextMenu) return;
+    document.querySelector<HTMLButtonElement>('.tab-context-menu [role="menuitem"]')?.focus();
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setContextMenu(null);
+      if (event.key === 'Escape') {
+        setContextMenu(null);
+        tabElementRefs.current.get(contextMenu.tabId)?.focus();
+      }
     };
-    document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
+    document.addEventListener('keydown', closeOnEscape, true);
+    return () => document.removeEventListener('keydown', closeOnEscape, true);
   }, [contextMenu]);
 
   React.useEffect(() => {
@@ -209,6 +213,11 @@ export const TabBar: React.FC<TabBarProps> = ({
         (event.currentTarget.querySelector('input[aria-label="Buscar abas"]') as HTMLInputElement | null)?.focus();
       }
     }}>
+      {pinnedTabs.length > 0 && (
+        <div className="pinned-apps" role="tablist" aria-label="Abas fixadas">
+          {pinnedTabs.map(tab => renderTabItem(tab))}
+        </div>
+      )}
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8 }}>
         <input
           aria-label="Buscar abas"
@@ -223,21 +232,7 @@ export const TabBar: React.FC<TabBarProps> = ({
           </button>
         )}
       </div>
-      {/* Pinned Tabs Section (if any and not shown in grid) */}
-      {pinnedTabs.length > 0 && (
-        <>
-          <div className="sidebar-section-title">
-            <span>Fixadas</span>
-            <span style={{ fontSize: 10, color: 'var(--muted)' }}>{pinnedTabs.length}</span>
-          </div>
-          <div className="tabs-list tabs-list--pinned">
-            {pinnedTabs.map((tab) => renderTabItem(tab))}
-          </div>
-        </>
-      )}
-
-      {/* Regular Tabs Section (Hoje / Abertas) */}
-      <div className="sidebar-section-title" style={{ marginTop: pinnedTabs.length > 0 ? 8 : 0 }}>
+      <div className="sidebar-section-title">
         <span>Abas Abertas</span>
         <button
           type="button"
@@ -381,7 +376,9 @@ export const TabBar: React.FC<TabBarProps> = ({
     return (
       <div
         key={tab.id}
-        className={`tab-item ${isActive ? 'active' : ''}`}
+        className={`${tab.isPinned ? 'app-icon-tile' : 'tab-item'} ${isActive ? 'active' : ''}`}
+        aria-label={getTabTitle(tab)}
+        title={tab.isPinned ? getTabTitle(tab) : undefined}
         onMouseDown={(e) => {
           // Middle click closes tab
           if (e.button === 1) {
@@ -402,6 +399,12 @@ export const TabBar: React.FC<TabBarProps> = ({
           setContextMenu({ tabId: tab.id, x: event.clientX, y: event.clientY });
         }}
         onKeyDown={(event) => {
+          if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+            event.preventDefault();
+            const rect = event.currentTarget.getBoundingClientRect();
+            setSelectedTabIds([tab.id]);
+            setContextMenu({ tabId: tab.id, x: rect.left, y: rect.bottom });
+          }
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
             onTabClick(tab.id);
@@ -423,7 +426,12 @@ export const TabBar: React.FC<TabBarProps> = ({
         onDragOver={handleDragOver}
         onDrop={(e) => handleDrop(e, tab.id)}
       >
-        <div className="tab-icon">
+        {tab.isPinned ? (
+          <span className="pinned-tab-icon" aria-hidden="true">
+            {getTabTitle(tab).charAt(0).toUpperCase()}
+            {tab.favicon && <img key={tab.favicon} src={tab.favicon} alt="" onError={event => { event.currentTarget.hidden = true; }} />}
+          </span>
+        ) : <div className="tab-icon">
           {tab.isLoading ? (
             <span
               style={{
@@ -449,27 +457,28 @@ export const TabBar: React.FC<TabBarProps> = ({
               <circle cx="12" cy="12" r="10" />
             </svg>
           )}
-        </div>
-        <span className="tab-title">{getTabTitle(tab)}</span>
-        {tab.audible && <span className="tab-state-icon" title="Esta aba está reproduzindo áudio" aria-label="Áudio">🔊</span>}
-        {tab.muted && <span className="tab-state-icon" title="Esta aba está silenciada" aria-label="Silenciada">🔇</span>}
-        {tab.isPinned && <span className="tab-state-icon" title="Aba fixada" aria-label="Fixada">📌</span>}
-        {tab.agentActive && (
-          <span className="agent-status-indicator" title="Agente Oyvyo ativo nesta aba" />
-        )}
-        <button
-          type="button"
-          className="tab-close-btn"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            onTabClose(tab.id);
-          }}
-          title={t('tabs.closeTitle')}
-        >
-          <Icon name="close" size={10} />
-        </button>
+        </div>}
+        {!tab.isPinned && <>
+          <span className="tab-title">{getTabTitle(tab)}</span>
+          {tab.audible && <span className="tab-state-icon" title="Esta aba está reproduzindo áudio" aria-label="Áudio">🔊</span>}
+          {tab.muted && <span className="tab-state-icon" title="Esta aba está silenciada" aria-label="Silenciada">🔇</span>}
+          {tab.agentActive && (
+            <span className="agent-status-indicator" title="Agente Oyvyo ativo nesta aba" />
+          )}
+          <button
+            type="button"
+            className="tab-close-btn"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onTabClose(tab.id);
+            }}
+            title={t('tabs.closeTitle')}
+          >
+            <Icon name="close" size={10} />
+          </button>
+        </>}
       </div>
     );
   }

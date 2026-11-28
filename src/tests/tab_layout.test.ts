@@ -42,7 +42,10 @@ describe('tab layout projections', () => {
     const appSource = fs.readFileSync(path.resolve(process.cwd(), 'src/ui/App.tsx'), 'utf8');
     const styles = fs.readFileSync(path.resolve(process.cwd(), 'src/ui/styles.css'), 'utf8');
 
-    expect(appSource).toContain('className="pinned-apps"');
+    const tabBarSource = fs.readFileSync(path.resolve(process.cwd(), 'src/ui/TabBar.tsx'), 'utf8');
+    expect(tabBarSource).toContain('className="pinned-apps"');
+    expect(appSource).not.toContain('className="pinned-apps"');
+    expect(tabBarSource).not.toContain('tabs-list--pinned');
     expect(appSource).toContain('className="command-modal-overlay active"');
     expect(appSource).not.toContain('dockCommandBar');
     expect(appSource).not.toContain('commandDockWidth');

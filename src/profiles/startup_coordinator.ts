@@ -2,7 +2,7 @@ import type { ProfileContext } from './schemas';
 import type { BrowserDefaultSettings, StartupMode } from './settings_schemas';
 
 export interface NewTabProvider {
-  openNewTab(context: ProfileContext, url?: string): Promise<void> | void;
+  openNewTab(context: ProfileContext, url?: string, targetWindowId?: string, activate?: boolean): Promise<void> | void;
 }
 
 export interface SessionRestoreResult {
@@ -12,7 +12,8 @@ export interface SessionRestoreResult {
 }
 
 export interface SessionRestoreProvider {
-  restoreSession(context: ProfileContext): Promise<SessionRestoreResult> | SessionRestoreResult;
+  restorePinnedTabs?(context: ProfileContext, isCallerCurrent: () => boolean, primaryWindowId?: string): Promise<SessionRestoreResult>;
+  restoreSession(context: ProfileContext, isCallerCurrent?: () => boolean, primaryWindowId?: string): Promise<SessionRestoreResult> | SessionRestoreResult;
 }
 
 export type StartupResolvedAction = 'new-tab' | 'home-pages' | 'restore' | 'restore-fallback-new-tab';
@@ -55,18 +56,23 @@ export class StartupCoordinator {
    */
   public async dispatchStartup(
     context: ProfileContext,
-    settings: BrowserDefaultSettings
+    settings: BrowserDefaultSettings,
+    primaryWindowId?: string,
+    isCallerCurrent: () => boolean = () => true,
   ): Promise<StartupDispatchResult> {
     const startupConfig = settings.startup;
+
+    const openTab = async (url?: string, activate = true) => {
+      if (isCallerCurrent()) await this.newTabProvider?.openNewTab(context, url, primaryWindowId, activate);
+    };
+    if (startupConfig.mode !== 'restore' && !context.partition.startsWith('private:')) {
+      await this.sessionRestoreProvider?.restorePinnedTabs?.(context, isCallerCurrent, primaryWindowId);
+    }
 
     switch (startupConfig.mode) {
       case 'home-pages': {
         const pages = startupConfig.homePages.length > 0 ? startupConfig.homePages : ['about:blank'];
-        for (const pageUrl of pages) {
-          if (this.newTabProvider) {
-            await this.newTabProvider.openNewTab(context, pageUrl);
-          }
-        }
+        for (const [index, pageUrl] of pages.entries()) await openTab(pageUrl, index === 0);
         return {
           mode: 'home-pages',
           resolvedAction: 'home-pages',
@@ -77,9 +83,7 @@ export class StartupCoordinator {
       case 'restore': {
         if (!this.sessionRestoreProvider) {
           // Explicit fallback to new tab
-          if (this.newTabProvider) {
-            await this.newTabProvider.openNewTab(context);
-          }
+          await openTab();
           return {
             mode: 'restore',
             resolvedAction: 'restore-fallback-new-tab',
@@ -89,7 +93,7 @@ export class StartupCoordinator {
         }
 
         try {
-          const restoreResult = await this.sessionRestoreProvider.restoreSession(context);
+          const restoreResult = await this.sessionRestoreProvider.restoreSession(context, isCallerCurrent, primaryWindowId);
           if (restoreResult.success && restoreResult.restoredCount > 0) {
             return {
               mode: 'restore',
@@ -100,9 +104,7 @@ export class StartupCoordinator {
           }
 
           // Fallback to new tab if restore returned 0 tabs or failed
-          if (this.newTabProvider) {
-            await this.newTabProvider.openNewTab(context);
-          }
+          await openTab();
           return {
             mode: 'restore',
             resolvedAction: 'restore-fallback-new-tab',
@@ -113,9 +115,7 @@ export class StartupCoordinator {
           };
         } catch (error: any) {
           // Catch any unexpected exception in restore provider and fallback safely
-          if (this.newTabProvider) {
-            await this.newTabProvider.openNewTab(context);
-          }
+          await openTab();
           return {
             mode: 'restore',
             resolvedAction: 'restore-fallback-new-tab',
@@ -127,9 +127,7 @@ export class StartupCoordinator {
 
       case 'new-tab':
       default: {
-        if (this.newTabProvider) {
-          await this.newTabProvider.openNewTab(context);
-        }
+        await openTab();
         return {
           mode: 'new-tab',
           resolvedAction: 'new-tab',

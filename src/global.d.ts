@@ -91,7 +91,7 @@ declare global {
             createProfile?: (data: { name: string; color?: string; avatar?: string }) => Promise<{ success: boolean; profile?: ProfileContext; error?: string }>;
             renameProfile?: (data: { id: string; name: string }) => Promise<{ success: boolean; profile?: ProfileContext; error?: string }>;
             deleteProfile?: (profileId: string) => Promise<ProfileDeletionResult>;
-            switchProfile?: (profileId: string) => Promise<{ success: boolean; windowId?: number; message?: string }>;
+            switchProfile?: (profileId: string) => Promise<{ success: boolean; windowId?: number; message?: string; error?: string }>;
             checkDefaultBrowser?: () => Promise<DefaultBrowserCheckResult>;
             requestSetDefaultBrowser?: () => Promise<DefaultBrowserRequestResult>;
 

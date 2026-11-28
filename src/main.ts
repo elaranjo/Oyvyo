@@ -435,7 +435,7 @@ async function createMainWindow(): Promise<void> {
   if (profileSettingsService && defaultProfileContext) {
     try {
       const browserSettings = await profileSettingsService.getSettings(defaultProfileContext);
-      await startupCoordinator.dispatchStartup(defaultProfileContext, browserSettings);
+      await startupCoordinator.dispatchStartup(defaultProfileContext, browserSettings, `window-${mainWindow.id}`);
       const active = getActiveTab();
       initialTabId = active?.id || null;
     } catch (startupErr) {
@@ -845,6 +845,10 @@ async function bootstrap(): Promise<void> {
 
   sessionCoordinator = new SessionCoordinator({
     tabRestoreHandler: {
+      bindPrimaryWindow: (context, savedId, targetId) => {
+        restoredWindowIds.set(`${context.id}:${context.partition}:${savedId}`, targetId);
+        if (targetId === `window-${mainWindow?.id}`) restoredPrimaryClaimed = true;
+      },
       openTab: (url, ctx, activate, options) => {
         const targetWindowId = resolveRestoredWindowId(options?.windowId, ctx);
         if (options?.closingPolicy) tabDomain.setClosingPolicy(targetWindowId, options.closingPolicy);
@@ -1160,10 +1164,10 @@ async function bootstrap(): Promise<void> {
 
   // Register new tab provider with StartupCoordinator
   startupCoordinator.registerNewTabProvider({
-    openNewTab: async (context, url) => {
+    openNewTab: async (context, url, targetWindowId, activate = true) => {
       const targetUrl = url || 'oyvyo://newtab';
-      const tabId = createTab(targetUrl, context);
-      switchToTab(tabId);
+      const tabId = createTab(targetUrl, context, { targetWindowId, activation: activate ? 'foreground' : 'background' });
+      if (activate) switchToTab(tabId);
     },
   });
 
@@ -1368,40 +1372,10 @@ async function bootstrap(): Promise<void> {
         return { success: false, message: 'A troca de perfil foi substituída por uma solicitação mais recente.' };
       }
 
-      let openedTabIds: string[] = [];
-      if (settings.startup.mode === 'restore' && sessionCoordinator) {
-        const store = await sessionCoordinator.getStoreForProfile(context);
-        const snapshot = await store.getLatestSnapshot();
-        const firstPersistedWindow = snapshot?.windows[0];
-        if (firstPersistedWindow) {
-          restoredWindowIds.set(`${context.id}:${context.partition}:${firstPersistedWindow.id}`, ownedWindowId);
-        }
-        const restored = await sessionCoordinator.restoreSession(context);
-        if (restored.success) {
-          openedTabIds = tabDomain.getWindow(ownedWindowId)?.orderedTabIds ?? [];
-        }
-      } else {
-        const startupUrls = settings.startup.mode === 'home-pages' && settings.startup.homePages.length > 0
-          ? settings.startup.homePages
-          : ['oyvyo://newtab'];
-        openedTabIds = startupUrls.flatMap((url, index) => {
-          const tabId = createTab(url, context, {
-            targetWindowId: ownedWindowId,
-            activation: index === 0 ? 'foreground' : 'background',
-          });
-          return tabId ? [tabId] : [];
-        });
+      await startupCoordinator.dispatchStartup(context, settings, ownedWindowId, () => profileSwitchSequence.isCurrent(switchGeneration));
+      if (profileSwitchSequence.isCurrent(switchGeneration) && !tabDomain.getWindow(ownedWindowId)?.orderedTabIds.length) {
+        throw new Error('Não foi possível criar a aba inicial do perfil.');
       }
-      if (openedTabIds.length === 0) {
-        const tabId = createTab('oyvyo://newtab', context, {
-          targetWindowId: ownedWindowId,
-          activation: 'foreground',
-        });
-        if (tabId) openedTabIds = [tabId];
-      }
-      if (openedTabIds.length === 0) throw new Error('Não foi possível criar a aba inicial do perfil.');
-
-      switchToTab(openedTabIds[0]);
       if (!profileSwitchSequence.commitIfCurrent(switchGeneration, () => profileRegistry.setActiveProfile(targetProfileId))) {
         const lifecycle = windowCloseState.get(win);
         if (lifecycle) lifecycle.allowClose = true;

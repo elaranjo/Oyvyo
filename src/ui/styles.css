@@ -379,7 +379,7 @@ body {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-3) var(--space-3);
+  padding: var(--space-1) 0 var(--space-3);
   border-bottom: 1px solid var(--border-soft);
 }
 
@@ -396,6 +396,17 @@ body {
   transition: all var(--motion-fast) var(--ease-standard);
   color: var(--fg-2);
 }
+
+.pinned-tab-icon {
+  position: relative;
+  width: 18px;
+  line-height: 18px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.pinned-tab-icon:has(img:not([hidden])) { color: transparent; }
+.pinned-tab-icon img { position: absolute; inset: 0; width: 18px; height: 18px; border-radius: 4px; }
 
 .app-icon-tile:hover {
   background: var(--surface-hover);
@@ -464,10 +475,6 @@ body {
   min-width: 0;
 }
 
-.tabs-list--pinned {
-  padding-bottom: var(--space-1);
-  border-bottom: 1px solid var(--border-soft);
-}
 
 .tab-item {
   display: flex;
@@ -602,42 +609,6 @@ body {
   color: var(--danger);
 }
 
-/* Spaces Bar Switcher */
-.spaces-bar {
-  padding: var(--space-2) var(--space-3);
-  border-top: 1px solid var(--border-soft);
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  background: var(--control-bg-subtle);
-}
-
-.space-pill {
-  flex: 1;
-  padding: 6px 8px;
-  font-size: var(--text-xs);
-  font-weight: 500;
-  text-align: center;
-  border-radius: 8px;
-  cursor: pointer;
-  color: var(--muted);
-  transition: all var(--motion-fast) var(--ease-standard);
-  border: 1px solid transparent;
-}
-
-.space-pill:hover {
-  background: var(--control-bg);
-  color: var(--fg);
-}
-
-.space-pill.active {
-  background: var(--surface-hover);
-  color: var(--fg);
-  font-weight: 600;
-  border-color: var(--border);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
-}
-
 /* Sidebar Footer & User Workspace */
 .sidebar-footer {
   padding: var(--space-2) var(--space-3);
@@ -650,6 +621,11 @@ body {
 }
 
 .user-profile-badge {
+  anchor-name: --profile-button;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -659,6 +635,48 @@ body {
   transition: background var(--motion-fast) var(--ease-standard);
   flex: 1;
   overflow: hidden;
+}
+
+.profile-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-picker {
+  position: fixed;
+  position-anchor: --profile-button;
+  inset: auto;
+  left: anchor(left);
+  bottom: calc(anchor(top) + 6px);
+  width: anchor-size(width);
+  max-height: 50vh;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-solid);
+  box-shadow: var(--elev-modal);
+  color: var(--fg);
+}
+
+.profile-picker button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.profile-picker button:is(:hover, :focus-visible, [aria-current="true"]) {
+  background: var(--surface-hover);
 }
 
 .user-profile-badge:hover {

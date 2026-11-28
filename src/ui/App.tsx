@@ -397,10 +397,11 @@ export const App: React.FC = () => {
 
   const handleSwitchProfile = async (profileId: string) => {
     if (profileId === currentProfile?.id) return;
-    if (window.electronBrowser?.switchProfile) {
-      const result = await window.electronBrowser.switchProfile(profileId);
-      await loadProfiles();
-      showToast(result?.windowId ? 'Perfil aberto em uma nova janela' : 'Perfil alternado com sucesso');
+    try {
+      const result = await window.electronBrowser?.switchProfile?.(profileId);
+      if (!result?.success) showToast(result?.message || result?.error || 'Não foi possível trocar de perfil.');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Não foi possível trocar de perfil.');
     }
   };
 
@@ -845,27 +846,6 @@ export const App: React.FC = () => {
             <kbd>{isMac ? '⌘T' : 'Ctrl+T'}</kbd>
           </button>
 
-          {/* Pinned Web Apps Grid (shown alongside their entries in the tab list). */}
-          {tabs.filter((tab) => tab.isPinned).length > 0 && (
-            <div className="pinned-apps">
-              {tabs.filter((tab) => tab.isPinned).map((tab) => (
-                <div
-                  key={tab.id}
-                  className={`app-icon-tile ${activeTabId === tab.id ? 'active' : ''}`}
-                  title={tab.title || tab.url}
-                  onClick={() => handleTabClick(tab.id)}
-                >
-                  {tab.favicon ? (
-                    <img src={tab.favicon} alt="" style={{ width: 18, height: 18, borderRadius: 4 }} />
-                  ) : (
-                    <span style={{ fontSize: 12, fontWeight: 600 }}>{(tab.title || tab.url || 'A').charAt(0).toUpperCase()}</span>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Scrollable tabs list, including the original pinned section. */}
           <TabBar
             tabs={tabs}
             activeTabId={activeTabId}
@@ -890,37 +870,26 @@ export const App: React.FC = () => {
             onOpenWindow={handleOpenWindow}
           />
 
-          {/* Spaces Bar Switcher (Real Profile Switcher) */}
-          <div className="spaces-bar">
-            {profiles.length > 0 ? (
-              profiles.slice(0, 3).map((p) => (
-                <div
-                  key={p.id}
-                  className={`space-pill ${currentProfile?.id === p.id ? 'active' : ''}`}
-                  onClick={() => handleSwitchProfile(p.id)}
-                  title={`Espaço: ${p.name}`}
-                >
-                  {p.name}
-                </div>
-              ))
-            ) : (
-              <>
-                <div className="space-pill active">Pesquisa IA</div>
-                <div className="space-pill">Engenharia</div>
-                <div className="space-pill">Pessoal</div>
-              </>
-            )}
-          </div>
-
-          {/* Sidebar Footer */}
           <div className="sidebar-footer">
-            <div className="user-profile-badge" onClick={() => openSettings('tab-profiles-spaces')} title="Gerenciar Perfis & Espaços">
-              <div className="avatar-circle">
-                {currentProfile?.name ? currentProfile.name.charAt(0).toUpperCase() : 'O'}
-              </div>
-              <span style={{ fontSize: 11, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {currentProfile?.name || 'Workspace Oyvyo'}
-              </span>
+            <button type="button" className="user-profile-badge" popoverTarget="profile-picker"
+              aria-label={`Selecionar perfil: ${currentProfile?.name || 'Oyvyo'}`} onClick={() => void loadProfiles()}>
+              <span className="avatar-circle" aria-hidden="true">{currentProfile?.name.charAt(0).toUpperCase() || 'O'}</span>
+              <span className="profile-name">{currentProfile?.name || 'Oyvyo'}</span>
+            </button>
+            <div id="profile-picker" className="profile-picker" popover="auto" aria-label="Perfis disponíveis"
+              onToggle={event => {
+                const open = event.currentTarget.matches(':popover-open');
+                void window.electronBrowser?.setOverlayState?.('profile-picker', open);
+              }}>
+              {profiles.filter(profile => profile.status === 'active').map(profile => (
+                <button key={profile.id} type="button" aria-current={profile.id === currentProfile?.id}
+                  popoverTarget="profile-picker" popoverTargetAction="hide" onClick={() => void handleSwitchProfile(profile.id)}>
+                  <span className="profile-name">{profile.name}</span>
+                  {profile.id === currentProfile?.id && <span aria-hidden="true">✓</span>}
+                </button>
+              ))}
+              <button type="button" popoverTarget="profile-picker" popoverTargetAction="hide"
+                onClick={() => openSettings('tab-profiles-spaces')}>Gerenciar perfis</button>
             </div>
             <button
               type="button"

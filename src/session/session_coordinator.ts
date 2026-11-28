@@ -7,6 +7,7 @@ import { serializeSessionWindows, type WindowInput } from './session_serializer'
 import { type ClosedTabRecord, type ClosedWindowRecord, type SerializableGroup, type SessionSnapshot } from './types';
 
 export interface TabRestoreHandler {
+  bindPrimaryWindow?: (context: ProfileContext, savedWindowId: string, targetWindowId: string) => void;
   openTab: (url: string, context: ProfileContext, activate?: boolean, options?: { id?: string; title?: string; favicon?: string; pinned?: boolean; groupId?: string; muted?: boolean; windowId?: string; closingPolicy?: 'new-tab' | 'close-window' }) => Promise<string | null> | string | null;
   restoreGroup?: (group: SerializableGroup, context: ProfileContext, windowId: string) => Promise<boolean> | boolean;
   clearTabs?: (context: ProfileContext) => void;
@@ -187,7 +188,15 @@ export class SessionCoordinator implements SessionRestoreProvider {
   /**
    * Implements SessionRestoreProvider interface for StartupCoordinator.
    */
-  public async restoreSession(context: ProfileContext, isCallerCurrent: () => boolean = () => true): Promise<SessionRestoreResult> {
+  public restoreSession(context: ProfileContext, isCallerCurrent = () => true, primaryWindowId?: string): Promise<SessionRestoreResult> {
+    return this.restoreTabs(context, isCallerCurrent, primaryWindowId, false);
+  }
+
+  public restorePinnedTabs(context: ProfileContext, isCallerCurrent = () => true, primaryWindowId?: string): Promise<SessionRestoreResult> {
+    return this.restoreTabs(context, isCallerCurrent, primaryWindowId, true);
+  }
+
+  private async restoreTabs(context: ProfileContext, isCallerCurrent: () => boolean, primaryWindowId: string | undefined, pinnedOnly: boolean): Promise<SessionRestoreResult> {
     try {
       const store = await this.getStoreForProfile(context);
       if (!isCallerCurrent()) return { success: false, restoredCount: 0, error: 'UNAUTHORIZED_CONTEXT' };
@@ -200,18 +209,21 @@ export class SessionCoordinator implements SessionRestoreProvider {
 
       let restoredCount = 0;
       if (this.tabRestoreHandler) {
+        if (primaryWindowId) this.tabRestoreHandler.bindPrimaryWindow?.(context, snapshot.windows[0].id, primaryWindowId);
         for (const win of snapshot.windows) {
           if (!isCallerCurrent()) break;
-          if (this.tabRestoreHandler.restoreGroup) {
+          if (!pinnedOnly && this.tabRestoreHandler.restoreGroup) {
             for (const group of win.groups ?? []) {
               if (!isCallerCurrent()) break;
               try { await this.tabRestoreHandler.restoreGroup(group, context, win.id); } catch { /* keep valid tabs restorable */ }
             }
           }
-          for (let i = 0; i < win.tabs.length; i++) {
+          const tabs = pinnedOnly ? win.tabs.filter(tab => tab.pinned) : win.tabs;
+          const savedActiveId = win.tabs[win.activeTabIndex]?.id;
+          const activeId = tabs.find(tab => tab.id === savedActiveId)?.id ?? tabs[0]?.id;
+          for (const tab of tabs) {
             if (!isCallerCurrent()) break;
-            const tab = win.tabs[i];
-            const isTargetActive = i === win.activeTabIndex;
+            const isTargetActive = tab.id === activeId;
             try {
               const res = await this.tabRestoreHandler.openTab(tab.url, context, isTargetActive, {
                 id: tab.id,

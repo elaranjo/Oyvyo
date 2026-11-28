@@ -840,6 +840,34 @@ export function reorderTabs(orderedIds: string[], requestedWindowId?: string): b
   return true;
 }
 
+export function projectTabList(visibleTabs: BrowserTab[], orderedIds: string[] = []) {
+  const runtimeById = new Map(visibleTabs.map((tab) => [tab.id, tab]));
+  const orderedTabs = [
+    ...orderedIds.map((id) => runtimeById.get(id)).filter((tab): tab is BrowserTab => Boolean(tab)),
+    ...visibleTabs.filter((tab) => !orderedIds.includes(tab.id)),
+  ];
+  return orderedTabs.map(t => {
+    const snap = t.snapshot || updateTabSnapshot(t);
+    return {
+      id: t.id,
+      url: t.url,
+      title: t.title,
+      favicon: t.favicon,
+      isLoading: t.isLoading,
+      rendererState: t.rendererState,
+      isPinned: Boolean(t.isPinned),
+      groupId: t.groupId,
+      groupName: t.groupId ? tabDomain.getGroup(t.groupId)?.name : undefined,
+      muted: Boolean(t.muted),
+      audible: Boolean(t.audible),
+      windowId: t.windowId,
+      profileId: t.profileId,
+      lastAccessed: t.lastAccessed,
+      snapshot: snap,
+    };
+  });
+}
+
 export function notifyTabsList(): void {
   const mainWindow = getMainWindow();
   if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -869,37 +897,12 @@ export function notifyTabsList(): void {
     const visibleTabs = effectiveContext
       ? getTabsForContext(effectiveContext.id, effectiveContext.partition, windowId)
       : [...browserTabs.values()].filter((tab) => (tab.windowId ?? windowId) === windowId);
-    const runtimeById = new Map(visibleTabs.map((tab) => [tab.id, tab]));
-    const orderedIds = currentDomainSnapshot.windows.flatMap((window) => window.orderedTabIds);
-    const orderedTabs = [
-      ...orderedIds.map((id) => runtimeById.get(id)).filter((tab): tab is BrowserTab => Boolean(tab)),
-      ...visibleTabs.filter((tab) => !orderedIds.includes(tab.id)),
-    ];
-    const tabs = orderedTabs.map(t => {
-      const snap = t.snapshot || updateTabSnapshot(t);
-      return {
-        id: t.id,
-        url: t.url,
-        title: t.title,
-        favicon: t.favicon,
-        isLoading: t.isLoading,
-        rendererState: t.rendererState,
-        isPinned: Boolean(t.isPinned),
-        groupId: t.groupId,
-        groupName: t.groupId ? currentDomainSnapshot.windows[0]?.groups.find(group => group.id === t.groupId)?.name : undefined,
-        muted: Boolean(t.muted),
-        audible: Boolean(t.audible),
-        windowId: t.windowId,
-        profileId: t.profileId,
-        lastAccessed: t.lastAccessed,
-        snapshot: snap,
-      };
-    });
+    const tabs = projectTabList(visibleTabs, currentDomainSnapshot.windows[0]?.orderedTabIds);
     const activeId = effectiveContext
       ? (currentDomainSnapshot.windows[0]?.activeTabId ?? getActiveTabIdForWindow(windowId))
       : getActiveTabId();
     const previous = previousSnapshot?.windows[0];
-    const current = activeId ? runtimeById.get(activeId) : undefined;
+    const current = visibleTabs.find(tab => tab.id === activeId);
     const changedChat = !previous || previous.activeTabId !== activeId ||
       previous.tabs.find(item => item.id === activeId)?.groupId !== current?.groupId;
     targetWindow.webContents.send('tabs-list', { tabs, activeTabId: activeId });

@@ -41,7 +41,7 @@ describe('Startup and Crash Recovery (Group 5)', () => {
     } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
   });
 
-  it('5.1: Startup coordinator restores session through registered provider for restore mode', async () => {
+  it('restores the complete session or only its pinned tabs before opening startup pages', async () => {
     const openedTabs: string[] = [];
     const sessionCoordinator = new SessionCoordinator({
       storageFactory,
@@ -60,7 +60,7 @@ describe('Startup and Crash Recovery (Group 5)', () => {
         id: 'win-restored',
         tabs: [
           { id: 't1', url: 'https://saved-page-1.com', title: 'Page 1' },
-          { id: 't2', url: 'https://saved-page-2.com', title: 'Page 2' },
+          { id: 't2', url: 'https://saved-page-2.com', title: 'Page 2', pinned: true },
         ],
         activeTabIndex: 1,
       },
@@ -94,7 +94,7 @@ describe('Startup and Crash Recovery (Group 5)', () => {
       privacy: { clearHistoryOnExit: false },
     } as any);
     expect(res2.mode).toBe('home-pages');
-    expect(openedTabs).toEqual(['https://homepage.com']);
+    expect(openedTabs).toEqual(['https://saved-page-2.com/', 'https://homepage.com']);
 
     // 3. New-tab mode
     openedTabs.length = 0;
@@ -104,7 +104,7 @@ describe('Startup and Crash Recovery (Group 5)', () => {
       privacy: { clearHistoryOnExit: false },
     } as any);
     expect(res3.mode).toBe('new-tab');
-    expect(openedTabs).toEqual(['https://www.google.com']);
+    expect(openedTabs).toEqual(['https://saved-page-2.com/', 'https://www.google.com']);
 
     sessionCoordinator.close();
   });
