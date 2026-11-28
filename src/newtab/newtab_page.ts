@@ -227,6 +227,10 @@ export function renderNewTabHtml(): string {
       background: #ffffff;
       outline: none;
     }
+    .shortcut-card:focus-visible, .recent-item:focus-visible {
+      outline: 2px solid var(--card-focus, #075985);
+      outline-offset: 2px;
+    }
     .recent-info {
       display: flex;
       flex-direction: column;
@@ -301,6 +305,7 @@ export function renderNewTabHtml(): string {
     .btn-secondary { background: #e2e8f0; color: #334155; }
     @media (prefers-color-scheme: dark) {
       body {
+        --card-focus: #ff8a2b;
         background-color: #0b0908;
         background-image:
           radial-gradient(at 10% 20%, rgba(255, 122, 0, 0.14) 0px, transparent 50%),
@@ -324,18 +329,20 @@ export function renderNewTabHtml(): string {
       .search-submit:focus-visible { outline: 2px solid #ff8a2b; }
       .logo-title img.brand-light { display: none; }
       .brand-dark { display: inline-flex; }
-      .section-title, .empty-msg, .bookmark-url, .shortcut-remove { color: #94887e; }
-      .shortcut-card, .bookmark-item {
+      .section-title, .recent-url { color: #b9ada3; }
+      .shortcut-card, .recent-item {
         background: rgba(22, 18, 16, 0.74);
         border-color: rgba(255, 255, 255, 0.10);
         color: #f8f4f0;
       }
-      .shortcut-card:hover, .bookmark-item:hover {
+      .shortcut-card:is(:hover, :focus), .recent-item:is(:hover, :focus) {
         background: rgba(38, 30, 26, 0.88);
       }
       .shortcut-icon { background: rgba(255, 255, 255, 0.06); color: #f8f4f0; }
-      .shortcut-card.add-btn { border-color: rgba(255, 255, 255, 0.18); color: #d1c7be; }
-      .shortcut-card.add-btn:hover { background: rgba(38, 30, 26, 0.84); border-color: #ff6a00; color: #ff8a2b; }
+      .btn-remove-shortcut { background: #382e28; color: #f8f4f0; }
+      .btn-add-shortcut { border-color: #78685c; color: #d1c7be; }
+      .btn-add-shortcut .shortcut-icon { color: inherit; border-color: currentColor; }
+      .btn-add-shortcut:is(:hover, :focus) { border-color: #ff6a00; color: #ff8a2b; }
       .modal-card { background: #161210; color: #f8f4f0; border: 1px solid rgba(255, 255, 255, 0.12); }
       .form-group label { color: #d1c7be; }
       .form-group input { background: #0b0908; color: #f8f4f0; border-color: rgba(255, 255, 255, 0.14); }
