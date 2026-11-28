@@ -26,3 +26,50 @@ export async function historyForRequest(turns: Turn[], question: string,
   if (chunk) facts = await recall(chunk, facts, question);
   return [{ role: 'assistant', content: label + facts }];
 }
+
+type Passage = { id: number; role: Turn['role']; text: string };
+
+/** Rank references by intent. Only host-indexed text from this conversation
+ * reaches the executor, even when the model would paraphrase a citation. */
+export async function selectHistoryReferences(turns: Turn[],
+  choose: (candidates: Passage[]) => Promise<unknown>): Promise<string | undefined> {
+  let retained: Passage[] = [];
+  let batch: Passage[] = [];
+  let batchBytes = 0;
+  let id = 0;
+  const rank = async () => {
+    const candidates = [...retained, ...batch];
+    const selection = await choose(candidates);
+    if (!Array.isArray(selection) || selection.length > 4 ||
+        selection.some(n => !Number.isSafeInteger(n) || !candidates.some(p => p.id === n))) {
+      throw new Error('Invalid conversation reference selection');
+    }
+    retained = candidates.filter(p => selection.includes(p.id));
+    batch = [];
+    batchBytes = 0;
+  };
+  for (const turn of turns) {
+    let text = '';
+    let bytes = 2;
+    const append = async () => {
+      if (!text.trim()) return;
+      if (batchBytes >= PAGE_BYTES - 2048 || batch.length >= 160) await rank();
+      const passage = { id: ++id, role: turn.role, text };
+      batch.push(passage);
+      batchBytes += Buffer.byteLength(JSON.stringify(passage)) + 1;
+    };
+    for (const char of turn.content) {
+      const width = Buffer.byteLength(JSON.stringify(char)) - 2;
+      if (bytes + width > 340) {
+        await append();
+        text = '';
+        bytes = 2;
+      }
+      text += char;
+      bytes += width;
+    }
+    await append();
+  }
+  if (batch.length) await rank();
+  return retained.length ? JSON.stringify(retained.map(p => p.text)) : undefined;
+}

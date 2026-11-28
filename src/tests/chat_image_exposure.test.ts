@@ -114,7 +114,10 @@ describe('chat image exposure boundary', () => {
     const provider = { status: { state: 'ready', capabilities: ['providers.macro-planning'] },
       planWithProvider: vi.fn(async (_provider, _model, messages, options) => {
         expect(JSON.stringify(messages)).toContain(url);
-        if (options.schema.properties.excerpts) return JSON.stringify({ excerpts: [url] });
+        if (options.schema.properties.ids) {
+          const { candidates } = JSON.parse(messages.at(-1).content);
+          return JSON.stringify({ ids: candidates.filter((p: any) => p.text.includes(url)).map((p: any) => p.id) });
+        }
         return JSON.stringify({ schema_version: 1, objective: request, deliveries: ['open_source'],
           required_context: ['conversation_history', 'external_sources'], clarification: null });
       }) };
@@ -125,7 +128,7 @@ describe('chat image exposure boundary', () => {
     await handleChatInput(request, fixture.tab.id);
     await fixture.run.mock.calls[0][0].deps.browserManager.readAgentPdf(url);
     expect(readAgentPdf).toHaveBeenCalledWith(url);
-    expect(fixture.run.mock.calls[0][0]).toMatchObject({ instruction: request, webContentOnly: true, conversationReferences: JSON.stringify([url]) });
+    expect(fixture.run.mock.calls[0][0]).toMatchObject({ instruction: request, webContentOnly: true, conversationReferences: JSON.stringify(['O endereço da coleção é ' + url]) });
   });
 
   it.each(['other-window','lifecycle','partition','closing','cancel','resume'])('keeps wait snapshots scoped and ephemeral: %s', async scenario => {
