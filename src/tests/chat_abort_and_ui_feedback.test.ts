@@ -847,6 +847,23 @@ describe('UI Feedback and Agent Controls', () => {
     expect(()=>g.before('Input.insertText',{text:'public'})).toThrow('interrupted');
     expect(getTabInteractionSnapshot(id).sequence).toBe(baseline);end();
   });
+  it('keeps the task renderer available until the last input scope ends', () => {
+    const id = createTab('https://example.com');
+    const contents = getBrowserTabs().get(id)!.view.webContents;
+    contents.getBackgroundThrottling = vi.fn().mockReturnValue(true);
+    contents.setBackgroundThrottling = vi.fn();
+    const first = beginAgentTabAction(id);
+    const second = beginAgentTabAction(id);
+    first();
+    first();
+    expect(contents.setBackgroundThrottling).toHaveBeenCalledTimes(1);
+    expect(contents.setBackgroundThrottling).toHaveBeenCalledWith(false);
+    second();
+    expect(contents.setBackgroundThrottling).toHaveBeenLastCalledWith(true);
+    contents.getBackgroundThrottling = vi.fn().mockReturnValue(false);
+    beginAgentTabAction(id)();
+    expect(contents.setBackgroundThrottling).toHaveBeenCalledTimes(2);
+  });
   it('retains native keyboard activity while an agent action is in flight, including nested scopes', () => {
     const id = createTab('https://example.com'); const contents = getBrowserTabs().get(id)!.view.webContents as any;
     const outer = beginAgentTabAction(id), inner = beginAgentTabAction(id);

@@ -636,6 +636,7 @@ export type TabInteractionSnapshot = HumanActivitySnapshot;
 
 interface TrackedTabInteraction extends TabInteractionSnapshot {
   agentActionDepth: number;
+  restoreBackgroundThrottling?: () => void;
   lastAtMonotonic?: number;
 }
 const tabInteractions = new Map<string, TrackedTabInteraction>();
@@ -692,6 +693,14 @@ export function beginAgentTabAction(tabId: string, isCurrent: () => boolean = ()
   const sequence = tracked.sequence, profile = tab?.profileId, partition = tab?.partition,
     windowId = tab?.windowId, generation = tab?.documentGeneration;
   let ended = false;
+  // Chromium can acknowledge pointer dispatch to an occluded renderer while
+  // dropping the press and release. Keep only this task's renderer active.
+  if (tracked.agentActionDepth === 0 && contents?.getBackgroundThrottling?.()) {
+    contents.setBackgroundThrottling(false);
+    tracked.restoreBackgroundThrottling = () => {
+      if (!contents.isDestroyed()) contents.setBackgroundThrottling(true);
+    };
+  }
   const release = contents ? beginAgentInputFence(contents, () => !ended && isCurrent() &&
     tabInteractions.get(tabId) === tracked && tracked.sequence === sequence && browserTabs.get(tabId) === tab &&
     tab!.view.webContents === contents && !contents.isDestroyed() && !tab!.closing &&
@@ -702,6 +711,10 @@ export function beginAgentTabAction(tabId: string, isCurrent: () => boolean = ()
     if (ended) return;
     ended = true; release();
     tracked.agentActionDepth = Math.max(0, tracked.agentActionDepth - 1);
+    if (tracked.agentActionDepth === 0) {
+      tracked.restoreBackgroundThrottling?.();
+      delete tracked.restoreBackgroundThrottling;
+    }
   };
 }
 
