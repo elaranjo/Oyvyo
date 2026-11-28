@@ -392,8 +392,8 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                   background: isUser
                     ? 'var(--accent)'
                     : isSystem
-                    ? 'rgba(239, 68, 68, 0.08)'
-                    : 'rgba(255, 255, 255, 0.95)',
+                    ? 'var(--danger-soft)'
+                    : 'var(--modal-bg)',
                   color: isUser
                     ? '#ffffff'
                     : isSystem

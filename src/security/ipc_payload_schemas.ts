@@ -281,7 +281,7 @@ export function validateBrowserSettingsPatch(value: unknown): boolean {
     startup: ['mode', 'homePages'],
     search: ['defaultProviderId', 'providers'],
     downloads: ['downloadDirectory', 'askEveryTime'],
-    appearance: ['defaultZoomLevel', 'minFontSize', 'standardFontSize', 'fontFamily'],
+    appearance: ['defaultZoomLevel', 'minFontSize', 'standardFontSize', 'fontFamily', 'theme'],
     system: ['isDefaultBrowser'],
     tabs: ['lastTabPolicy', 'openLinksInBackground', 'cycleByRecentlyUsed', 'overflowBehavior', 'maxRecentlyClosed'],
     privacy: ['blockThirdPartyCookies'],
@@ -299,6 +299,7 @@ export function validateBrowserSettingsPatch(value: unknown): boolean {
     }
     if (section === 'downloads' && part.downloadDirectory !== undefined && (typeof part.downloadDirectory !== 'string' || part.downloadDirectory.length > 4096)) return false;
     if (section === 'appearance' && part.fontFamily !== undefined && (typeof part.fontFamily !== 'string' || part.fontFamily.length > 256)) return false;
+    if (section === 'appearance' && part.theme !== undefined && !['light', 'dark', 'system'].includes(String(part.theme))) return false;
   }
   return true;
 }
@@ -346,7 +347,7 @@ export function validateTabDuplicateOptions(value: unknown): boolean {
 export function validateAgentSettingsPayload(value: unknown): boolean {
   if (!isIpcRecord(value) || !hasOnlyIpcKeys(value, [
     'provider', 'ollamaUrl', 'models', 'laya', 'simulateHuman', 'aiControlEnabled', 'apiKey', 'anthropicApiKey',
-    'geminiApiKey', 'openaiApiKey', 'aiControlConsentAt', 'useEmbeddedModels', 'allowRemoteScreenshotAnalysis', 'language',
+    'geminiApiKey', 'openaiApiKey', 'aiControlConsentAt', 'useEmbeddedModels', 'allowRemoteScreenshotAnalysis', 'language', 'theme',
   ])) return false;
   const boundedString = (item: unknown, max: number) => typeof item === 'string' && item.length <= max;
   if (value.provider !== undefined && !['ollama', 'anthropic', 'gemini', 'openai', 'embedded'].includes(String(value.provider))) return false;
@@ -362,6 +363,7 @@ export function validateAgentSettingsPayload(value: unknown): boolean {
   if (value.useEmbeddedModels !== undefined && typeof value.useEmbeddedModels !== 'boolean') return false;
   if (value.allowRemoteScreenshotAnalysis !== undefined && typeof value.allowRemoteScreenshotAnalysis !== 'boolean') return false;
   if (value.language !== undefined && value.language !== 'en' && value.language !== 'pt-BR') return false;
+  if (value.theme !== undefined && value.theme !== 'light' && value.theme !== 'dark' && value.theme !== 'system') return false;
   if (value.laya !== undefined) {
     if (!isIpcRecord(value.laya) || !hasOnlyIpcKeys(value.laya, ['mode', 'checkpoint', 'thresholds']) ||
         (value.laya.mode !== undefined && !['off', 'shadow', 'active'].includes(String(value.laya.mode))) ||

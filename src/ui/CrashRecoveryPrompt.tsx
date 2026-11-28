@@ -67,16 +67,16 @@ export const CrashRecoveryPrompt: React.FC<CrashRecoveryPromptProps> = ({
           style={{
             padding: '5px 12px',
             borderRadius: '6px',
-            border: '1px solid #cbd5e1',
-            backgroundColor: '#ffffff',
-            color: '#475569',
+            border: '1px solid var(--border-subtle)',
+            backgroundColor: 'var(--surface-solid)',
+            color: 'var(--fg-2)',
             fontSize: '12px',
             fontWeight: 500,
             cursor: 'pointer',
             transition: 'all 0.15s ease',
           }}
-          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f1f5f9')}
-          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#ffffff')}
+          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--surface-hover)')}
+          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'var(--surface-solid)')}
         >
           {t('recovery.discard')}
         </button>
@@ -87,15 +87,15 @@ export const CrashRecoveryPrompt: React.FC<CrashRecoveryPromptProps> = ({
             padding: '5px 14px',
             borderRadius: '6px',
             border: 'none',
-            backgroundColor: '#2563eb',
-            color: '#ffffff',
+            backgroundColor: 'var(--accent)',
+            color: 'var(--accent-on)',
             fontSize: '12px',
             fontWeight: 500,
             cursor: 'pointer',
             transition: 'background-color 0.15s ease',
           }}
-          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#1d4ed8')}
-          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#2563eb')}
+          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--accent-hover)')}
+          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'var(--accent)')}
         >
           {t('recovery.restore')}
         </button>

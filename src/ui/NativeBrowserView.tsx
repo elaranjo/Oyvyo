@@ -683,11 +683,11 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
             maxWidth: 380,
             maxHeight: 340,
             overflowY: 'auto',
-            background: 'rgba(255, 255, 255, 0.98)',
+            background: 'var(--modal-bg)',
             backdropFilter: 'blur(20px) saturate(180%)',
             borderRadius: 10,
-            boxShadow: '0 10px 30px rgba(0, 0, 0, 0.2), 0 1px 3px rgba(0, 0, 0, 0.1)',
-            border: '1px solid rgba(0, 0, 0, 0.12)',
+            boxShadow: 'var(--elev-modal)',
+            border: '1px solid var(--border)',
             padding: '6px 0',
             zIndex: 9999,
           }}
@@ -709,16 +709,16 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
                 cursor: 'pointer',
                 transition: 'background 0.15s ease',
               }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(38, 198, 218, 0.15)')}
+              onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--accent-soft)')}
               onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
             >
-              <Icon name="globe" size={14} style={{ color: '#64748b', flexShrink: 0 }} />
+              <Icon name="globe" size={14} style={{ color: 'var(--muted)', flexShrink: 0 }} />
               <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', flex: 1 }}>
                 <span
                   style={{
                     fontSize: 13,
                     fontWeight: 500,
-                    color: '#1e293b',
+                    color: 'var(--fg)',
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -761,7 +761,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
               fontWeight: 500,
               color: '#0284c7',
             }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(38, 198, 218, 0.15)')}
+            onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--accent-soft)')}
             onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
           >
             <Icon name="water_drop" size={14} style={{ flexShrink: 0 }} />

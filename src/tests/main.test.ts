@@ -149,6 +149,7 @@ describe('settings.coerceSettings', () => {
     };
     expect(coerceSettings(base)).toBeNull();
     expect(coerceSettings({ ...base, provider: 'ollama', language: 'fr' })).toBeNull();
+    expect(coerceSettings({ ...base, provider: 'ollama', theme: 'neon' })).toBeNull();
   });
 
   it('accepts a valid payload and preserves key fields', () => {
@@ -159,10 +160,12 @@ describe('settings.coerceSettings', () => {
       aiControlEnabled: false,
       provider: 'ollama',
       language: 'pt-BR',
+      theme: 'dark',
     });
     expect(result).not.toBeNull();
     expect(result!.provider).toBe('ollama');
     expect(result!.language).toBe('pt-BR');
+    expect(result!.theme).toBe('dark');
     expect(result!.models.controller).toBe('m1');
     expect(result!.laya).toMatchObject({ mode: 'active', checkpoint: 'laya-english' });
     expect(result!.allowRemoteScreenshotAnalysis).toBe(false);

@@ -201,7 +201,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
           width: '100%',
           maxWidth: '820px',
           height: '85vh',
-          backgroundColor: '#ffffff',
+          backgroundColor: 'var(--surface-solid)',
           borderRadius: '16px',
           boxShadow: '0 20px 40px rgba(0, 0, 0, 0.2)',
           display: 'flex',
@@ -215,7 +215,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
         <div
           style={{
             padding: '20px 24px 16px',
-            borderBottom: '1px solid #e2e8f0',
+            borderBottom: '1px solid var(--border-subtle)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -228,8 +228,8 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                 width: '36px',
                 height: '36px',
                 borderRadius: '8px',
-                backgroundColor: '#eff6ff',
-                color: '#3b82f6',
+                backgroundColor: 'var(--accent-soft)',
+                color: 'var(--accent)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -238,10 +238,10 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
               <Icon name="refresh" size={20} />
             </div>
             <div>
-              <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600, color: '#0f172a' }}>
+              <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600, color: 'var(--fg)' }}>
                 Browsing History
               </h2>
-              <span style={{ fontSize: '12px', color: '#64748b' }}>
+              <span style={{ fontSize: '12px', color: 'var(--muted)' }}>
                 {totalCount} total {totalCount === 1 ? 'entry' : 'entries'}
               </span>
             </div>
@@ -275,8 +275,8 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                 height: '32px',
                 borderRadius: '8px',
                 border: 'none',
-                backgroundColor: '#f1f5f9',
-                color: '#64748b',
+                backgroundColor: 'var(--surface-subtle)',
+                color: 'var(--muted)',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
@@ -292,8 +292,8 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
         <div
           style={{
             padding: '12px 24px',
-            backgroundColor: '#f8fafc',
-            borderBottom: '1px solid #e2e8f0',
+            backgroundColor: 'var(--surface-subtle)',
+            borderBottom: '1px solid var(--border-subtle)',
             display: 'flex',
             alignItems: 'center',
             gap: '12px',
@@ -316,7 +316,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                 width: '100%',
                 padding: '8px 14px',
                 borderRadius: '8px',
-                border: '1px solid #cbd5e1',
+                border: '1px solid var(--border-subtle)',
                 fontSize: '13px',
                 outline: 'none',
               }}
@@ -329,7 +329,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                   right: '10px',
                   background: 'none',
                   border: 'none',
-                  color: '#94a3b8',
+                  color: 'var(--muted)',
                   cursor: 'pointer',
                 }}
               >
@@ -346,9 +346,9 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                 style={{
                   padding: '6px 12px',
                   borderRadius: '6px',
-                  border: filterRange === r ? '1px solid #3b82f6' : '1px solid #e2e8f0',
-                  backgroundColor: filterRange === r ? '#eff6ff' : '#ffffff',
-                  color: filterRange === r ? '#2563eb' : '#64748b',
+                  border: filterRange === r ? '1px solid var(--accent)' : '1px solid var(--border-subtle)',
+                  backgroundColor: filterRange === r ? 'var(--accent-soft)' : 'var(--surface-solid)',
+                  color: filterRange === r ? 'var(--accent)' : 'var(--muted)',
                   fontSize: '12px',
                   fontWeight: 500,
                   cursor: 'pointer',
@@ -364,16 +364,16 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
         {/* History Items List */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '16px 24px' }}>
           {isLoading && historyItems.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '48px 0', color: '#64748b' }}>
+            <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--muted)' }}>
               <p style={{ margin: 0, fontSize: '14px' }}>Loading history...</p>
             </div>
           ) : historyItems.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '48px 0', color: '#94a3b8' }}>
-              <Icon name="refresh" size={36} style={{ color: '#cbd5e1', marginBottom: '12px' }} />
-              <p style={{ margin: '0 0 4px', fontSize: '15px', fontWeight: 500, color: '#475569' }}>
+            <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--muted)' }}>
+              <Icon name="refresh" size={36} style={{ color: 'var(--border-subtle)', marginBottom: '12px' }} />
+              <p style={{ margin: '0 0 4px', fontSize: '15px', fontWeight: 500, color: 'var(--fg-2)' }}>
                 No history entries found
               </p>
-              <p style={{ margin: 0, fontSize: '13px', color: '#94a3b8' }}>
+              <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>
                 {searchTerm ? 'Try adjusting your search terms' : 'Visited pages will appear here'}
               </p>
             </div>
@@ -385,7 +385,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                     style={{
                       fontSize: '12px',
                       fontWeight: 600,
-                      color: '#475569',
+                      color: 'var(--fg-2)',
                       textTransform: 'uppercase',
                       letterSpacing: '0.05em',
                       marginBottom: '8px',
@@ -397,8 +397,8 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
 
                   <div
                     style={{
-                      backgroundColor: '#ffffff',
-                      border: '1px solid #e2e8f0',
+                      backgroundColor: 'var(--surface-solid)',
+                      border: '1px solid var(--border-subtle)',
                       borderRadius: '10px',
                       overflow: 'hidden',
                     }}
@@ -417,12 +417,12 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
-                            borderBottom: index < items.length - 1 ? '1px solid #f1f5f9' : 'none',
+                            borderBottom: index < items.length - 1 ? '1px solid var(--border-subtle)' : 'none',
                             cursor: 'pointer',
                             transition: 'background-color 0.1s ease',
                           }}
                           onMouseEnter={(e) => {
-                            e.currentTarget.style.backgroundColor = '#f8fafc';
+                            e.currentTarget.style.backgroundColor = 'var(--surface-subtle)';
                           }}
                           onMouseLeave={(e) => {
                             e.currentTarget.style.backgroundColor = 'transparent';
@@ -443,7 +443,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                                 width: '20px',
                                 height: '20px',
                                 borderRadius: '4px',
-                                backgroundColor: '#f1f5f9',
+                                backgroundColor: 'var(--surface-subtle)',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
@@ -458,7 +458,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                                   style={{ width: '16px', height: '16px', objectFit: 'contain' }}
                                 />
                               ) : (
-                                <span style={{ fontSize: '10px', color: '#94a3b8' }}>🌐</span>
+                                <span style={{ fontSize: '10px', color: 'var(--muted)' }}>🌐</span>
                               )}
                             </div>
 
@@ -467,7 +467,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                                 style={{
                                   fontSize: '13px',
                                   fontWeight: 500,
-                                  color: '#0f172a',
+                                  color: 'var(--fg)',
                                   whiteSpace: 'nowrap',
                                   overflow: 'hidden',
                                   textOverflow: 'ellipsis',
@@ -478,7 +478,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                               <div
                                 style={{
                                   fontSize: '11px',
-                                  color: '#64748b',
+                                  color: 'var(--muted)',
                                   whiteSpace: 'nowrap',
                                   overflow: 'hidden',
                                   textOverflow: 'ellipsis',
@@ -496,14 +496,14 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                                   fontSize: '11px',
                                   padding: '2px 6px',
                                   borderRadius: '10px',
-                                  backgroundColor: '#f1f5f9',
-                                  color: '#64748b',
+                                  backgroundColor: 'var(--surface-subtle)',
+                                  color: 'var(--muted)',
                                 }}
                               >
                                 {item.visitCount} visits
                               </span>
                             )}
-                            <span style={{ fontSize: '11px', color: '#94a3b8', minWidth: '40px', textAlign: 'right' }}>
+                            <span style={{ fontSize: '11px', color: 'var(--muted)', minWidth: '40px', textAlign: 'right' }}>
                               {timeStr}
                             </span>
                             <button
@@ -515,7 +515,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                                 borderRadius: '4px',
                                 border: 'none',
                                 backgroundColor: 'transparent',
-                                color: '#94a3b8',
+                                color: 'var(--muted)',
                                 cursor: 'pointer',
                                 display: 'flex',
                                 alignItems: 'center',
@@ -526,7 +526,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                                 e.currentTarget.style.backgroundColor = '#fff1f2';
                               }}
                               onMouseLeave={(e) => {
-                                e.currentTarget.style.color = '#94a3b8';
+                                e.currentTarget.style.color = 'var(--muted)';
                                 e.currentTarget.style.backgroundColor = 'transparent';
                               }}
                             >
@@ -548,9 +548,9 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                     style={{
                       padding: '8px 20px',
                       borderRadius: '8px',
-                      border: '1px solid #cbd5e1',
-                      backgroundColor: '#ffffff',
-                      color: '#475569',
+                      border: '1px solid var(--border-subtle)',
+                      backgroundColor: 'var(--surface-solid)',
+                      color: 'var(--fg-2)',
                       fontSize: '13px',
                       fontWeight: 500,
                       cursor: 'pointer',
@@ -584,22 +584,22 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
             <div
               style={{
                 width: '420px',
-                backgroundColor: '#ffffff',
+                backgroundColor: 'var(--surface-solid)',
                 borderRadius: '12px',
                 padding: '24px',
                 boxShadow: '0 20px 30px rgba(0,0,0,0.25)',
               }}
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 style={{ margin: '0 0 12px', fontSize: '16px', fontWeight: 600, color: '#0f172a' }}>
+              <h3 style={{ margin: '0 0 12px', fontSize: '16px', fontWeight: 600, color: 'var(--fg)' }}>
                 Clear Browsing Data
               </h3>
-              <p style={{ margin: '0 0 16px', fontSize: '13px', color: '#64748b' }}>
+              <p style={{ margin: '0 0 16px', fontSize: '13px', color: 'var(--muted)' }}>
                 Select the time range and categories to clear from your active profile.
               </p>
 
               <div style={{ marginBottom: '16px' }}>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#475569', marginBottom: '6px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--fg-2)', marginBottom: '6px' }}>
                   Time Range:
                 </label>
                 <select
@@ -609,7 +609,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                     width: '100%',
                     padding: '8px 10px',
                     borderRadius: '6px',
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid var(--border-subtle)',
                     fontSize: '13px',
                   }}
                 >
@@ -638,9 +638,9 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                   style={{
                     padding: '8px 14px',
                     borderRadius: '6px',
-                    border: '1px solid #cbd5e1',
-                    backgroundColor: '#ffffff',
-                    color: '#475569',
+                    border: '1px solid var(--border-subtle)',
+                    backgroundColor: 'var(--surface-solid)',
+                    color: 'var(--fg-2)',
                     fontSize: '13px',
                     cursor: 'pointer',
                   }}
@@ -655,7 +655,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
                     borderRadius: '6px',
                     border: 'none',
                     backgroundColor: '#e11d48',
-                    color: '#ffffff',
+                    color: 'var(--accent-on)',
                     fontSize: '13px',
                     fontWeight: 500,
                     cursor: 'pointer',

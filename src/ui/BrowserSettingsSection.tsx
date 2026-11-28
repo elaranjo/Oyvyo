@@ -567,7 +567,7 @@ export const BrowserSettingsSection: React.FC<BrowserSettingsSectionProps> = ({ 
       <fieldset className="settings-panel__fieldset">
         <legend>Privacy & Site Data</legend>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <p style={{ fontSize: 13, color: '#64748b', margin: 0 }}>
+          <p style={{ fontSize: 13, color: 'var(--muted)', margin: 0 }}>
             Gerencie cookies de terceiros, histórico de armazenamento e permissões concedidas a sites.
           </p>
           <button

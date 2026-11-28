@@ -34,7 +34,7 @@ if (sidecarPath !== builtSidecarPath) {
   console.info(`[dev:backend] Using freshly built Rust sidecar: ${sidecarPath}`);
 }
 
-const compiler = spawn(process.execPath, [require.resolve('typescript/bin/tsc'), '--watch', '--preserveWatchOutput', '--pretty', 'false'], { stdio: ['inherit', 'pipe', 'inherit'] });
+const compiler = spawn(process.execPath, [require.resolve('typescript/bin/tsc'), '-p', 'tsconfig.build.json', '--watch', '--preserveWatchOutput', '--pretty', 'false'], { stdio: ['inherit', 'pipe', 'inherit'] });
 let app;
 let restarting = Promise.resolve();
 let stopping = false;

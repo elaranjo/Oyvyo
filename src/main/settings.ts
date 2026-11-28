@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { app, safeStorage } from 'electron';
+import { app, nativeTheme, safeStorage } from 'electron';
 import type { ModelProvider } from '../ai/model_client';
 import type { LayaSettings, SettingsState } from '../ui/SettingsPanel';
 import { t } from '../i18n/i18n';
@@ -33,6 +33,7 @@ export const DEFAULT_AGENT_SETTINGS: SettingsState = {
   useEmbeddedModels: false,
   allowRemoteScreenshotAnalysis: false,
   language: 'en',
+  theme: 'light',
 };
 
 // --- Settings runtime (dependency injection) -------------------------------
@@ -245,6 +246,13 @@ export function loadMainSettings(): void {
     const parsed = coerceSettings(stored);
     if (parsed) {
       settingsCache = parsed;
+      try {
+        if (nativeTheme && typeof nativeTheme === 'object' && 'themeSource' in nativeTheme) {
+          nativeTheme.themeSource = settingsCache.theme ?? 'light';
+        }
+      } catch {
+        // Ignore in unit test environments without Electron nativeTheme.
+      }
       if (stored.laya?.mode !== 'active' || stored.ollamaUrl !== parsed.ollamaUrl) saveMainSettings();
     }
   } catch (error) {
@@ -275,6 +283,13 @@ export async function applyAgentSettings(next: SettingsState): Promise<void> {
   if (invalidatesImageExposure) getAgentDataPolicies().invalidateModelConfiguration();
   await saveApiKeys();
   saveMainSettings();
+  try {
+    if (nativeTheme && typeof nativeTheme === 'object' && 'themeSource' in nativeTheme) {
+      nativeTheme.themeSource = settingsCache.theme ?? 'light';
+    }
+  } catch {
+    // Ignore in unit test environments without Electron nativeTheme.
+  }
   settingsRuntime.onProviderCredentialsChanged?.();
 
   const decisionGate = settingsRuntime.getExtensions()?.decisionGate;
@@ -374,6 +389,10 @@ export function coerceSettings(payload: unknown): SettingsState | null {
   if (language !== undefined && language !== 'en' && language !== 'pt-BR') {
     return null;
   }
+  const theme = candidate.theme;
+  if (theme !== undefined && theme !== 'light' && theme !== 'dark' && theme !== 'system') {
+    return null;
+  }
 
   const layaInput = candidate.laya;
   const requestedLayaMode = layaInput?.mode ?? DEFAULT_AGENT_SETTINGS.laya!.mode;
@@ -433,6 +452,7 @@ export function coerceSettings(payload: unknown): SettingsState | null {
     useEmbeddedModels: resolvedProvider === 'embedded',
     allowRemoteScreenshotAnalysis: candidate.allowRemoteScreenshotAnalysis ?? false,
     language: language ?? 'en',
+    theme: theme ?? 'light',
   };
 }
 

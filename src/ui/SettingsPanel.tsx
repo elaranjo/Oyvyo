@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { BookmarkManager } from './BookmarkManager';
-import type { Locale } from './i18n';
+import { useTranslation, type Locale } from './i18n';
 import type { ProfileMetadata } from '../profiles/schemas';
 
 export interface AgentModelConfig {
@@ -21,6 +21,7 @@ export interface LayaSettings {
 }
 
 export type ModelProvider = 'ollama' | 'anthropic' | 'gemini' | 'openai' | 'embedded';
+export type ThemeMode = 'light' | 'dark' | 'system';
 
 export interface SettingsState {
   provider: ModelProvider;
@@ -37,6 +38,7 @@ export interface SettingsState {
   useEmbeddedModels?: boolean;
   allowRemoteScreenshotAnalysis?: boolean;
   language: Locale;
+  theme?: ThemeMode;
 }
 
 export interface SettingsPanelProps {
@@ -58,6 +60,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   onToggleSimulateHuman,
   activeTab = 'tab-ai-models',
 }) => {
+  const { t } = useTranslation();
   const [browsers, setBrowsers] = useState<any[]>([]);
   const [selectedBrowser, setSelectedBrowser] = useState<any>(null);
   const [importing, setImporting] = useState(false);
@@ -503,7 +506,19 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               </label>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginTop: '12px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginTop: '12px' }}>
+              <div className="form-group">
+                <label className="form-label">{t('settings.theme.label')}</label>
+                <select
+                  className="form-select"
+                  value={settings.theme ?? 'light'}
+                  onChange={(e) => onSettingsChange({ ...settings, theme: e.target.value as ThemeMode })}
+                >
+                  <option value="light">{t('settings.theme.light')}</option>
+                  <option value="dark">{t('settings.theme.dark')}</option>
+                  <option value="system">{t('settings.theme.system')}</option>
+                </select>
+              </div>
               <div className="form-group">
                 <label className="form-label">Idioma da Interface</label>
                 <select
@@ -632,17 +647,17 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           <div className="settings-card">
             <div className="settings-card-title">Atalhos de Busca Agênticos</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: 'rgba(255, 255, 255, 0.7)', borderRadius: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: 'var(--control-bg)', borderRadius: 10 }}>
                 <div><strong>@arxiv</strong> — Repositório de Pesquisas Científicas</div>
-                <kbd style={{ fontFamily: 'var(--font-mono)', fontSize: 11, background: 'rgba(0,0,0,0.06)', padding: '2px 6px', borderRadius: 4 }}>arxiv.org</kbd>
+                <kbd style={{ fontFamily: 'var(--font-mono)', fontSize: 11, background: 'var(--surface-subtle)', padding: '2px 6px', borderRadius: 4 }}>arxiv.org</kbd>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: 'rgba(255, 255, 255, 0.7)', borderRadius: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: 'var(--control-bg)', borderRadius: 10 }}>
                 <div><strong>@gh</strong> — Repositórios & Código no GitHub</div>
-                <kbd style={{ fontFamily: 'var(--font-mono)', fontSize: 11, background: 'rgba(0,0,0,0.06)', padding: '2px 6px', borderRadius: 4 }}>github.com</kbd>
+                <kbd style={{ fontFamily: 'var(--font-mono)', fontSize: 11, background: 'var(--surface-subtle)', padding: '2px 6px', borderRadius: 4 }}>github.com</kbd>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: 'rgba(255, 255, 255, 0.7)', borderRadius: 10 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 12px', background: 'var(--control-bg)', borderRadius: 10 }}>
                 <div><strong>@hf</strong> — Modelos & Datasets no Hugging Face</div>
-                <kbd style={{ fontFamily: 'var(--font-mono)', fontSize: 11, background: 'rgba(0,0,0,0.06)', padding: '2px 6px', borderRadius: 4 }}>huggingface.co</kbd>
+                <kbd style={{ fontFamily: 'var(--font-mono)', fontSize: 11, background: 'var(--surface-subtle)', padding: '2px 6px', borderRadius: 4 }}>huggingface.co</kbd>
               </div>
             </div>
           </div>
@@ -699,7 +714,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       padding: '10px 14px',
-                      background: 'rgba(255, 255, 255, 0.8)',
+                      background: 'var(--control-bg)',
                       borderRadius: 10,
                       border: '1px solid var(--border)',
                     }}

@@ -34,6 +34,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   aiControlConsentAt: undefined,
   allowRemoteScreenshotAnalysis: false,
   language: getDefaultLocale(),
+  theme: 'light',
 };
 
 const loadSettings = (): SettingsState => {
@@ -41,7 +42,12 @@ const loadSettings = (): SettingsState => {
     const raw = window.localStorage.getItem(SETTINGS_KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as SettingsState;
-    return { ...DEFAULT_SETTINGS, ...parsed, language: parsed.language ?? DEFAULT_SETTINGS.language };
+    return {
+      ...DEFAULT_SETTINGS,
+      ...parsed,
+      language: parsed.language ?? DEFAULT_SETTINGS.language,
+      theme: parsed.theme ?? DEFAULT_SETTINGS.theme,
+    };
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -111,7 +117,33 @@ export const App: React.FC = () => {
     } else {
       persistSettings(nextSettings);
     }
+
+    if (nextSettings.theme && nextSettings.theme !== previousSettings.theme) {
+      window.electronBrowser?.updateBrowserSettings?.({
+        appearance: { theme: nextSettings.theme },
+      }).catch(() => {});
+    }
   }, []);
+
+  // Aplicar tema (claro / escuro / sistema) no elemento raiz
+  useEffect(() => {
+    const mode = settings.theme ?? 'light';
+    const root = document.documentElement;
+    if (mode !== 'system') {
+      root.setAttribute('data-theme', mode);
+      return;
+    }
+    const mq = typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)')
+      : null;
+    const applySystemTheme = () => {
+      root.setAttribute('data-theme', mq?.matches ? 'dark' : 'light');
+    };
+    applySystemTheme();
+    if (!mq) return;
+    mq.addEventListener('change', applySystemTheme);
+    return () => mq.removeEventListener('change', applySystemTheme);
+  }, [settings.theme]);
 
   // Sincronizar configurações com o backend ao inicializar
   useEffect(() => {
@@ -120,10 +152,18 @@ export const App: React.FC = () => {
       setSettingsLoaded(true);
       return;
     }
-    api.getSettings().then((res: any) => {
+    Promise.all([
+      api.getSettings().catch(() => null),
+      api.getBrowserSettings?.().catch(() => null) ?? Promise.resolve(null),
+    ]).then(([res, browserRes]: [any, any]) => {
+      const profileTheme = browserRes?.success ? browserRes.settings?.appearance?.theme : undefined;
       if (res?.success && res.settings) {
         setSettings((prev) => {
-          const merged = { ...prev, ...res.settings };
+          const merged = {
+            ...prev,
+            ...res.settings,
+            ...(profileTheme ? { theme: profileTheme } : {}),
+          };
           settingsRef.current = merged;
           try {
             window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...merged, openaiApiKey: undefined }));
@@ -132,9 +172,18 @@ export const App: React.FC = () => {
           }
           return merged;
         });
+        if (profileTheme && res.settings.theme !== profileTheme) {
+          api.updateSettings?.({ ...res.settings, theme: profileTheme }).catch(() => {});
+        }
         setSettingsPersistenceError(res.credentialStorageError === 'CREDENTIAL_STORAGE_UNAVAILABLE'
           ? 'O macOS não autorizou a leitura da chave salva no Keychain. O arquivo criptografado foi preservado; a chave não está disponível para o agente nesta sessão.'
           : null);
+      } else if (profileTheme) {
+        setSettings((prev) => {
+          const merged = { ...prev, theme: profileTheme };
+          settingsRef.current = merged;
+          return merged;
+        });
       } else if (res?.error === 'CREDENTIAL_STORAGE_UNAVAILABLE') {
         setSettingsPersistenceError('O armazenamento seguro do sistema está indisponível. Não foi possível recuperar a chave salva.');
       }

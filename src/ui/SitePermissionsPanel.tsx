@@ -121,10 +121,10 @@ export const SitePermissionsPanel: React.FC<SitePermissionsPanelProps> = ({
         left: 0,
         marginTop: 6,
         width: 340,
-        background: '#ffffff',
+        background: 'var(--surface-solid)',
         borderRadius: 12,
         boxShadow: '0 10px 30px rgba(0, 0, 0, 0.15)',
-        border: '1px solid #e2e8f0',
+        border: '1px solid var(--border-subtle)',
         padding: '16px',
         zIndex: 1000,
         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
@@ -132,8 +132,8 @@ export const SitePermissionsPanel: React.FC<SitePermissionsPanelProps> = ({
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <div>
-          <div style={{ fontSize: 14, fontWeight: 600, color: '#0f172a' }}>Informações do site</div>
-          <div style={{ fontSize: 12, color: '#64748b', wordBreak: 'break-all' }}>{origin}</div>
+          <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--fg)' }}>Informações do site</div>
+          <div style={{ fontSize: 12, color: 'var(--muted)', wordBreak: 'break-all' }}>{origin}</div>
         </div>
         <button
           onClick={onClose}
@@ -141,7 +141,7 @@ export const SitePermissionsPanel: React.FC<SitePermissionsPanelProps> = ({
             background: 'transparent',
             border: 'none',
             cursor: 'pointer',
-            color: '#64748b',
+            color: 'var(--muted)',
             padding: 4,
           }}
         >
@@ -149,14 +149,14 @@ export const SitePermissionsPanel: React.FC<SitePermissionsPanelProps> = ({
         </button>
       </div>
 
-      <div style={{ height: 1, background: '#f1f5f9', margin: '8px 0 12px' }} />
+      <div style={{ height: 1, background: 'var(--surface-subtle)', margin: '8px 0 12px' }} />
 
-      <div style={{ fontSize: 12, fontWeight: 600, color: '#475569', marginBottom: 8, textTransform: 'uppercase' }}>
+      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--fg-2)', marginBottom: 8, textTransform: 'uppercase' }}>
         Permissões
       </div>
 
       {loading ? (
-        <div style={{ fontSize: 13, color: '#94a3b8', padding: '12px 0', textAlign: 'center' }}>Carregando...</div>
+        <div style={{ fontSize: 13, color: 'var(--muted)', padding: '12px 0', textAlign: 'center' }}>Carregando...</div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {COMMON_CAPABILITIES.map((cap) => {
@@ -174,9 +174,9 @@ export const SitePermissionsPanel: React.FC<SitePermissionsPanelProps> = ({
                     fontSize: 12,
                     padding: '4px 8px',
                     borderRadius: 6,
-                    border: '1px solid #cbd5e1',
-                    background: '#f8fafc',
-                    color: currentDecision === 'allow-always' ? '#16a34a' : currentDecision === 'deny' ? '#dc2626' : '#475569',
+                    border: '1px solid var(--border-subtle)',
+                    background: 'var(--surface-subtle)',
+                    color: currentDecision === 'allow-always' ? '#16a34a' : currentDecision === 'deny' ? '#dc2626' : 'var(--fg-2)',
                     cursor: 'pointer',
                   }}
                 >
@@ -190,7 +190,7 @@ export const SitePermissionsPanel: React.FC<SitePermissionsPanelProps> = ({
         </div>
       )}
 
-      <div style={{ height: 1, background: '#f1f5f9', margin: '14px 0 10px' }} />
+      <div style={{ height: 1, background: 'var(--surface-subtle)', margin: '14px 0 10px' }} />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <button
@@ -223,7 +223,7 @@ export const SitePermissionsPanel: React.FC<SitePermissionsPanelProps> = ({
               borderRadius: 6,
               border: 'none',
               background: 'transparent',
-              color: '#2563eb',
+              color: 'var(--accent)',
               cursor: 'pointer',
               textAlign: 'left',
             }}

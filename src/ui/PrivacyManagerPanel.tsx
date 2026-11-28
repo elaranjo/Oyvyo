@@ -139,7 +139,7 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
         style={{
           width: 620,
           maxHeight: '85vh',
-          background: '#ffffff',
+          background: 'var(--surface-solid)',
           borderRadius: 16,
           boxShadow: '0 20px 40px rgba(0, 0, 0, 0.2)',
           display: 'flex',
@@ -151,7 +151,7 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
         <div
           style={{
             padding: '20px 24px',
-            borderBottom: '1px solid #e2e8f0',
+            borderBottom: '1px solid var(--border-subtle)',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
@@ -163,8 +163,8 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
                 width: 32,
                 height: 32,
                 borderRadius: 8,
-                background: '#eff6ff',
-                color: '#2563eb',
+                background: 'var(--accent-soft)',
+                color: 'var(--accent)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -173,10 +173,10 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
               <Icon name="shield" size={18} />
             </div>
             <div>
-              <h2 style={{ fontSize: 16, fontWeight: 600, color: '#0f172a', margin: 0 }}>
+              <h2 style={{ fontSize: 16, fontWeight: 600, color: 'var(--fg)', margin: 0 }}>
                 Privacidade & Dados de Sites
               </h2>
-              <div style={{ fontSize: 12, color: '#64748b' }}>
+              <div style={{ fontSize: 12, color: 'var(--muted)' }}>
                 Gerencie cookies, rastreamento e armazenamento local
               </div>
             </div>
@@ -187,7 +187,7 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
               background: 'transparent',
               border: 'none',
               cursor: 'pointer',
-              color: '#64748b',
+              color: 'var(--muted)',
               padding: 6,
             }}
           >
@@ -201,8 +201,8 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
             display: 'flex',
             gap: 16,
             padding: '0 24px',
-            borderBottom: '1px solid #e2e8f0',
-            background: '#f8fafc',
+            borderBottom: '1px solid var(--border-subtle)',
+            background: 'var(--surface-subtle)',
           }}
         >
           <button
@@ -211,9 +211,9 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
               padding: '12px 0',
               fontSize: 13,
               fontWeight: 500,
-              color: activeTab === 'settings' ? '#2563eb' : '#64748b',
+              color: activeTab === 'settings' ? 'var(--accent)' : 'var(--muted)',
               border: 'none',
-              borderBottom: activeTab === 'settings' ? '2px solid #2563eb' : '2px solid transparent',
+              borderBottom: activeTab === 'settings' ? '2px solid var(--accent)' : '2px solid transparent',
               background: 'transparent',
               cursor: 'pointer',
             }}
@@ -226,9 +226,9 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
               padding: '12px 0',
               fontSize: 13,
               fontWeight: 500,
-              color: activeTab === 'clear' ? '#2563eb' : '#64748b',
+              color: activeTab === 'clear' ? 'var(--accent)' : 'var(--muted)',
               border: 'none',
-              borderBottom: activeTab === 'clear' ? '2px solid #2563eb' : '2px solid transparent',
+              borderBottom: activeTab === 'clear' ? '2px solid var(--accent)' : '2px solid transparent',
               background: 'transparent',
               cursor: 'pointer',
             }}
@@ -241,9 +241,9 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
               padding: '12px 0',
               fontSize: 13,
               fontWeight: 500,
-              color: activeTab === 'inventory' ? '#2563eb' : '#64748b',
+              color: activeTab === 'inventory' ? 'var(--accent)' : 'var(--muted)',
               border: 'none',
-              borderBottom: activeTab === 'inventory' ? '2px solid #2563eb' : '2px solid transparent',
+              borderBottom: activeTab === 'inventory' ? '2px solid var(--accent)' : '2px solid transparent',
               background: 'transparent',
               cursor: 'pointer',
             }}
@@ -260,16 +260,16 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
                 style={{
                   padding: 16,
                   borderRadius: 10,
-                  border: '1px solid #e2e8f0',
-                  background: '#ffffff',
+                  border: '1px solid var(--border-subtle)',
+                  background: 'var(--surface-solid)',
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: '#0f172a' }}>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--fg)' }}>
                       Bloquear cookies de terceiros
                     </div>
-                    <div style={{ fontSize: 13, color: '#64748b', marginTop: 4, maxWidth: 440 }}>
+                    <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 4, maxWidth: 440 }}>
                       Impede que scripts e rastreadores incorporados gravem ou enviem cookies entre sites diferentes.
                     </div>
                   </div>
@@ -285,10 +285,10 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
                   style={{
                     marginTop: 14,
                     padding: 10,
-                    background: '#f1f5f9',
+                    background: 'var(--surface-subtle)',
                     borderRadius: 6,
                     fontSize: 12,
-                    color: '#475569',
+                    color: 'var(--fg-2)',
                   }}
                 >
                   ℹ️ <strong>Nota:</strong> Ativar ou desativar esta opção afeta apenas novas solicitações de armazenamento. Cookies gravados anteriormente permanecem salvos até serem explicitamente limpos na aba <em>Limpar Dados</em>.
@@ -310,9 +310,9 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
                     width: '100%',
                     padding: '8px 12px',
                     borderRadius: 6,
-                    border: '1px solid #cbd5e1',
+                    border: '1px solid var(--border-subtle)',
                     fontSize: 13,
-                    background: '#ffffff',
+                    background: 'var(--surface-solid)',
                   }}
                 >
                   <option value="last-hour">Última hora</option>
@@ -343,7 +343,7 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
                         cursor: 'pointer',
                         padding: 8,
                         borderRadius: 6,
-                        border: '1px solid #f1f5f9',
+                        border: '1px solid var(--border-subtle)',
                       }}
                     >
                       <input
@@ -358,8 +358,8 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
                         style={{ marginTop: 2 }}
                       />
                       <div>
-                        <div style={{ fontSize: 13, fontWeight: 500, color: '#1e293b' }}>{cat.label}</div>
-                        <div style={{ fontSize: 12, color: '#64748b' }}>{cat.desc}</div>
+                        <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--fg)' }}>{cat.label}</div>
+                        <div style={{ fontSize: 12, color: 'var(--muted)' }}>{cat.desc}</div>
                       </div>
                     </label>
                   ))}
@@ -391,7 +391,7 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
                     borderRadius: 8,
                     border: 'none',
                     background: '#e11d48',
-                    color: '#ffffff',
+                    color: 'var(--accent-on)',
                     cursor: 'pointer',
                   }}
                 >
@@ -412,16 +412,16 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
                   width: '100%',
                   padding: '8px 12px',
                   borderRadius: 6,
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid var(--border-subtle)',
                   fontSize: 13,
                   boxSizing: 'border-box',
                 }}
               />
 
               {loading ? (
-                <div style={{ padding: 20, textAlign: 'center', color: '#94a3b8' }}>Carregando dados...</div>
+                <div style={{ padding: 20, textAlign: 'center', color: 'var(--muted)' }}>Carregando dados...</div>
               ) : filteredOrigins.length === 0 ? (
-                <div style={{ padding: 20, textAlign: 'center', color: '#94a3b8' }}>Nenhum dado encontrado.</div>
+                <div style={{ padding: 20, textAlign: 'center', color: 'var(--muted)' }}>Nenhum dado encontrado.</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {filteredOrigins.map((item) => (
@@ -433,13 +433,13 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
                         alignItems: 'center',
                         padding: '10px 14px',
                         borderRadius: 8,
-                        border: '1px solid #e2e8f0',
-                        background: '#ffffff',
+                        border: '1px solid var(--border-subtle)',
+                        background: 'var(--surface-solid)',
                       }}
                     >
                       <div>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: '#0f172a' }}>{item.origin}</div>
-                        <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--fg)' }}>{item.origin}</div>
+                        <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
                           {item.cookieCount} cookies • Categorias: {item.categories.join(', ')}
                         </div>
                       </div>

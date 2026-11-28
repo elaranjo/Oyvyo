@@ -140,7 +140,7 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
           width: '90%',
           maxWidth: 680,
           maxHeight: '85vh',
-          background: 'rgba(255, 255, 255, 0.98)',
+          background: 'var(--modal-bg)',
           borderRadius: 16,
           boxShadow: '0 20px 50px rgba(0, 0, 0, 0.2), 0 2px 8px rgba(0, 0, 0, 0.08)',
           border: '1px solid rgba(0, 0, 0, 0.12)',
@@ -157,20 +157,20 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
             alignItems: 'center',
             justifyContent: 'space-between',
             padding: '16px 20px',
-            borderBottom: '1px solid #e2e8f0',
-            background: '#f8fafc',
+            borderBottom: '1px solid var(--border-subtle)',
+            background: 'var(--surface-subtle)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Icon name="download" size={20} style={{ color: '#0284c7' }} />
-            <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600, color: '#0f172a' }}>
+            <Icon name="download" size={20} style={{ color: 'var(--accent)' }} />
+            <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600, color: 'var(--fg)' }}>
               {t('downloads.title')}
             </h2>
             <span
               style={{
                 fontSize: 12,
-                color: '#64748b',
-                background: '#e2e8f0',
+                color: 'var(--muted)',
+                background: 'var(--border-subtle)',
                 padding: '2px 8px',
                 borderRadius: 12,
                 fontWeight: 500,
@@ -185,12 +185,12 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
                 onClick={handleClearAll}
                 style={{
                   background: 'transparent',
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid var(--border-subtle)',
                   borderRadius: 6,
                   padding: '6px 12px',
                   fontSize: 12,
                   fontWeight: 500,
-                  color: '#475569',
+                  color: 'var(--fg-2)',
                   cursor: 'pointer',
                   transition: 'all 0.15s ease',
                 }}
@@ -204,7 +204,7 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
                 background: 'transparent',
                 border: 'none',
                 cursor: 'pointer',
-                color: '#64748b',
+                color: 'var(--muted)',
                 padding: 6,
                 display: 'flex',
                 alignItems: 'center',
@@ -224,8 +224,8 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
             display: 'flex',
             gap: 12,
             alignItems: 'center',
-            borderBottom: '1px solid #f1f5f9',
-            background: '#ffffff',
+            borderBottom: '1px solid var(--border-subtle)',
+            background: 'var(--surface-solid)',
           }}
         >
           <div style={{ position: 'relative', flex: 1 }}>
@@ -239,7 +239,7 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
                 boxSizing: 'border-box',
                 padding: '8px 12px',
                 borderRadius: 8,
-                border: '1px solid #cbd5e1',
+                border: '1px solid var(--border-subtle)',
                 fontSize: 13,
                 outline: 'none',
               }}
@@ -257,8 +257,8 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
                   fontSize: 12,
                   fontWeight: 500,
                   cursor: 'pointer',
-                  background: filterState === filter ? '#0284c7' : '#f1f5f9',
-                  color: filterState === filter ? '#ffffff' : '#475569',
+                  background: filterState === filter ? 'var(--accent)' : 'var(--surface-subtle)',
+                  color: filterState === filter ? 'var(--accent-on)' : 'var(--fg-2)',
                   transition: 'all 0.15s ease',
                 }}
               >
@@ -271,11 +271,11 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
         {/* Content list */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '12px 20px' }}>
           {isLoading && items.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '40px 0', color: '#64748b', fontSize: 14 }}>
+            <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--muted)', fontSize: 14 }}>
               Carregando downloads...
             </div>
           ) : filteredItems.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '48px 0', color: '#94a3b8' }}>
+            <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--muted)' }}>
               <Icon name="download" size={36} style={{ marginBottom: 10, opacity: 0.5 }} />
               <div style={{ fontSize: 14, fontWeight: 500 }}>{t('downloads.empty')}</div>
             </div>
@@ -298,8 +298,8 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
                     style={{
                       padding: 14,
                       borderRadius: 10,
-                      border: isBlocked ? '1px solid #fed7aa' : '1px solid #e2e8f0',
-                      background: isBlocked ? '#fffbeb' : '#ffffff',
+                      border: isBlocked ? '1px solid #fed7aa' : '1px solid var(--border-subtle)',
+                      background: isBlocked ? 'var(--warn-soft)' : 'var(--surface-solid)',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 8,
@@ -329,7 +329,7 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
                               ? '#ea580c'
                               : isFailed
                               ? '#dc2626'
-                              : '#0284c7',
+                              : 'var(--accent)',
                             flexShrink: 0,
                           }}
                         >
@@ -351,7 +351,7 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
                             style={{
                               fontSize: 14,
                               fontWeight: 600,
-                              color: '#0f172a',
+                              color: 'var(--fg)',
                               whiteSpace: 'nowrap',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
@@ -363,7 +363,7 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
                           <span
                             style={{
                               fontSize: 11,
-                              color: '#64748b',
+                              color: 'var(--muted)',
                               whiteSpace: 'nowrap',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
@@ -413,7 +413,7 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
                           style={{
                             height: 6,
                             borderRadius: 3,
-                            background: '#e2e8f0',
+                            background: 'var(--border-subtle)',
                             overflow: 'hidden',
                           }}
                         >
@@ -421,12 +421,12 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
                             style={{
                               height: '100%',
                               width: item.totalBytes > 0 ? `${percent}%` : '50%',
-                              background: isPaused ? '#f59e0b' : '#0284c7',
+                              background: isPaused ? '#f59e0b' : 'var(--accent)',
                               transition: 'width 0.2s ease',
                             }}
                           />
                         </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#64748b' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--muted)' }}>
                           <span>
                             {formatBytes(item.receivedBytes)}
                             {item.totalBytes > 0 ? ` / ${formatBytes(item.totalBytes)} (${percent}%)` : ''}
@@ -466,8 +466,8 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
                             style={{
                               padding: '4px 10px',
                               borderRadius: 6,
-                              border: '1px solid #cbd5e1',
-                              background: '#ffffff',
+                              border: '1px solid var(--border-subtle)',
+                              background: 'var(--surface-solid)',
                               fontSize: 12,
                               cursor: 'pointer',
                             }}
@@ -500,7 +500,7 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
                               borderRadius: 6,
                               border: '1px solid #38bdf8',
                               background: '#f0f9ff',
-                              color: '#0284c7',
+                              color: 'var(--accent)',
                               fontSize: 12,
                               cursor: 'pointer',
                             }}
@@ -533,7 +533,7 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
                               borderRadius: 6,
                               border: '1px solid #ea580c',
                               background: '#ea580c',
-                              color: '#ffffff',
+                              color: 'var(--accent-on)',
                               fontSize: 12,
                               fontWeight: 500,
                               cursor: 'pointer',
@@ -546,8 +546,8 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
                             style={{
                               padding: '4px 10px',
                               borderRadius: 6,
-                              border: '1px solid #cbd5e1',
-                              background: '#ffffff',
+                              border: '1px solid var(--border-subtle)',
+                              background: 'var(--surface-solid)',
                               fontSize: 12,
                               cursor: 'pointer',
                             }}
@@ -579,8 +579,8 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
                             style={{
                               padding: '4px 10px',
                               borderRadius: 6,
-                              border: '1px solid #cbd5e1',
-                              background: '#ffffff',
+                              border: '1px solid var(--border-subtle)',
+                              background: 'var(--surface-solid)',
                               fontSize: 12,
                               cursor: 'pointer',
                             }}
@@ -594,7 +594,7 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
                               borderRadius: 6,
                               border: 'none',
                               background: 'transparent',
-                              color: '#94a3b8',
+                              color: 'var(--muted)',
                               fontSize: 12,
                               cursor: 'pointer',
                             }}
@@ -613,7 +613,7 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
                               borderRadius: 6,
                               border: '1px solid #0284c7',
                               background: '#f0f9ff',
-                              color: '#0284c7',
+                              color: 'var(--accent)',
                               fontSize: 12,
                               cursor: 'pointer',
                             }}
@@ -627,7 +627,7 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
                               borderRadius: 6,
                               border: 'none',
                               background: 'transparent',
-                              color: '#94a3b8',
+                              color: 'var(--muted)',
                               fontSize: 12,
                               cursor: 'pointer',
                             }}

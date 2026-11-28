@@ -4,6 +4,7 @@ export const BROWSER_SETTINGS_STORE_KIND = 'browser-settings';
 export type StartupMode = 'new-tab' | 'home-pages' | 'restore';
 export type LastTabPolicy = 'new-tab' | 'close-window';
 export type TabOverflowBehavior = 'scroll' | 'search';
+export type ThemeMode = 'light' | 'dark' | 'system';
 
 export interface StartupSettings {
   mode: StartupMode;
@@ -33,6 +34,7 @@ export interface AppearanceSettings {
   minFontSize: number;
   standardFontSize: number;
   fontFamily?: string;
+  theme?: ThemeMode;
 }
 
 export interface SystemIntegrationSettings {
@@ -112,6 +114,7 @@ export const DEFAULT_BROWSER_SETTINGS: BrowserDefaultSettings = {
     minFontSize: 6,
     standardFontSize: 16,
     fontFamily: undefined,
+    theme: 'light',
   },
   system: {
     isDefaultBrowser: false,
@@ -332,11 +335,16 @@ export function validateAppearanceSettings(data: unknown): AppearanceSettings {
     throw new Error(`minFontSize (${a.minFontSize}) cannot exceed standardFontSize (${a.standardFontSize}).`);
   }
 
+  if (a.theme !== undefined && a.theme !== 'light' && a.theme !== 'dark' && a.theme !== 'system') {
+    throw new Error(`Appearance settings: theme must be light, dark, or system.`);
+  }
+
   return {
     defaultZoomLevel: Math.round(a.defaultZoomLevel * 100) / 100,
     minFontSize: Math.round(a.minFontSize),
     standardFontSize: Math.round(a.standardFontSize),
     fontFamily: typeof a.fontFamily === 'string' && a.fontFamily.trim() ? a.fontFamily.trim() : undefined,
+    theme: a.theme ?? 'light',
   };
 }
 

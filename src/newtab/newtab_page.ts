@@ -1,4 +1,4 @@
-import { NEW_TAB_BRAND_IMAGE } from './brand_image';
+import { NEW_TAB_BRAND_IMAGE, NEW_TAB_ICON_IMAGE } from './brand_image';
 import type { InternalPageDefinition } from '../security/internal_page_registry';
 
 /**
@@ -51,7 +51,16 @@ export function renderNewTabHtml(): string {
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
-    .logo-title img { display: block; width: min(360px, 75vw); height: auto; }
+    .logo-title img.brand-light { display: block; width: min(360px, 75vw); height: auto; }
+    .brand-dark { display: none; align-items: center; gap: 14px; }
+    .brand-dark img { width: 52px; height: 52px; border-radius: 12px; display: block; }
+    .brand-dark span {
+      font-size: 38px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      color: #f8f4f0;
+      -webkit-text-fill-color: #f8f4f0;
+    }
     .search-container {
       width: 100%;
       max-width: 600px;
@@ -290,12 +299,58 @@ export function renderNewTabHtml(): string {
     }
     .btn-primary { background: #0284c7; color: #ffffff; }
     .btn-secondary { background: #e2e8f0; color: #334155; }
+    @media (prefers-color-scheme: dark) {
+      body {
+        background-color: #0b0908;
+        background-image:
+          radial-gradient(at 10% 20%, rgba(255, 122, 0, 0.14) 0px, transparent 50%),
+          radial-gradient(at 90% 10%, rgba(255, 56, 0, 0.11) 0px, transparent 55%),
+          radial-gradient(at 50% 90%, rgba(255, 145, 0, 0.08) 0px, transparent 60%);
+        color: #f8f4f0;
+      }
+      .search-box {
+        background: rgba(22, 18, 16, 0.78);
+        border-color: rgba(255, 255, 255, 0.12);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.38);
+      }
+      .search-box:focus-within {
+        border-color: #ff6a00;
+        box-shadow: 0 6px 24px rgba(255, 106, 0, 0.28);
+      }
+      .search-input { color: #f8f4f0; }
+      .search-input::placeholder { color: #94887e; }
+      .search-submit { background: #ff6a00; color: #ffffff; }
+      .search-submit:hover { background: #ff8229; }
+      .search-submit:focus-visible { outline: 2px solid #ff8a2b; }
+      .logo-title img.brand-light { display: none; }
+      .brand-dark { display: inline-flex; }
+      .section-title, .empty-msg, .bookmark-url, .shortcut-remove { color: #94887e; }
+      .shortcut-card, .bookmark-item {
+        background: rgba(22, 18, 16, 0.74);
+        border-color: rgba(255, 255, 255, 0.10);
+        color: #f8f4f0;
+      }
+      .shortcut-card:hover, .bookmark-item:hover {
+        background: rgba(38, 30, 26, 0.88);
+      }
+      .shortcut-icon { background: rgba(255, 255, 255, 0.06); color: #f8f4f0; }
+      .shortcut-card.add-btn { border-color: rgba(255, 255, 255, 0.18); color: #d1c7be; }
+      .shortcut-card.add-btn:hover { background: rgba(38, 30, 26, 0.84); border-color: #ff6a00; color: #ff8a2b; }
+      .modal-card { background: #161210; color: #f8f4f0; border: 1px solid rgba(255, 255, 255, 0.12); }
+      .form-group label { color: #d1c7be; }
+      .form-group input { background: #0b0908; color: #f8f4f0; border-color: rgba(255, 255, 255, 0.14); }
+      .btn-primary { background: #ff6a00; }
+      .btn-secondary { background: rgba(255, 255, 255, 0.08); color: #f8f4f0; }
+    }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="header">
-      <h1 class="logo-title"><img src="${NEW_TAB_BRAND_IMAGE}" alt="Oyvyo"></h1>
+      <h1 class="logo-title">
+        <img class="brand-light" src="${NEW_TAB_BRAND_IMAGE}" alt="Oyvyo">
+        <span class="brand-dark" aria-label="Oyvyo"><img src="${NEW_TAB_ICON_IMAGE}" alt=""><span>OYVYO</span></span>
+      </h1>
     </div>
 
     <div class="search-container" id="search-section">

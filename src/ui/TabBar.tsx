@@ -247,7 +247,7 @@ export const TabBar: React.FC<TabBarProps> = ({
           }}
           style={{
             border: 'none',
-            background: 'rgba(79, 140, 255, 0.12)',
+            background: 'var(--accent-soft)',
             color: 'var(--accent)',
             cursor: 'pointer',
             display: 'flex',
@@ -358,7 +358,7 @@ export const TabBar: React.FC<TabBarProps> = ({
           onMouseEnter={(e) => {
             e.currentTarget.style.borderColor = 'var(--accent)';
             e.currentTarget.style.color = 'var(--accent)';
-            e.currentTarget.style.background = 'rgba(79, 140, 255, 0.08)';
+            e.currentTarget.style.background = 'var(--accent-soft)';
           }}
           onMouseLeave={(e) => {
             e.currentTarget.style.borderColor = 'var(--border-soft)';

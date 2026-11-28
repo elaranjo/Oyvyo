@@ -145,6 +145,8 @@ describe('BrowserDefaultSettings Schemas & Foundation Integration', () => {
       await settings.updateSettings(workContext, { privacy: { blockThirdPartyCookies: false } });
       await settings.updateSettings(defaultContext, { tabs: { lastTabPolicy: 'close-window', openLinksInBackground: false, cycleByRecentlyUsed: false, overflowBehavior: 'scroll', maxRecentlyClosed: 25 } });
       await settings.updateSettings(workContext, { tabs: { lastTabPolicy: 'new-tab', openLinksInBackground: true, cycleByRecentlyUsed: true, overflowBehavior: 'search', maxRecentlyClosed: 75 } });
+      await settings.updateSettings(defaultContext, { appearance: { defaultZoomLevel: 1, minFontSize: 6, standardFontSize: 16, theme: 'dark' } });
+      await settings.updateSettings(workContext, { appearance: { defaultZoomLevel: 1, minFontSize: 6, standardFontSize: 16, theme: 'light' } });
       expect(runtimePolicy.isBlockThirdPartyEnabled(defaultContext.partition)).toBe(true);
       expect(runtimePolicy.isBlockThirdPartyEnabled(workContext.partition)).toBe(false);
       expect(getTabPreferences(defaultContext.id)).toMatchObject({ lastTabPolicy: 'close-window', openLinksInBackground: false, cycleByRecentlyUsed: false, maxRecentlyClosed: 25 });
@@ -154,8 +156,11 @@ describe('BrowserDefaultSettings Schemas & Foundation Integration', () => {
       factory.closeAllHandlesForProfile(workContext.id);
       const restartedFactory = new ProfileStorageFactory({ baseDir: path.join(tempDir, 'storage-cookie') });
       const restartedSettings = new ProfileSettingsService(reg, restartedFactory, applyPolicy);
-      await restartedSettings.getSettings(defaultContext);
-      await restartedSettings.getSettings(workContext);
+      const restartedDefault = await restartedSettings.getSettings(defaultContext);
+      const restartedWork = await restartedSettings.getSettings(workContext);
+
+      expect(restartedDefault.appearance.theme).toBe('dark');
+      expect(restartedWork.appearance.theme).toBe('light');
 
       expect(runtimePolicy.isBlockThirdPartyEnabled(defaultContext.partition)).toBe(true);
       expect(runtimePolicy.isBlockThirdPartyEnabled(workContext.partition)).toBe(false);
