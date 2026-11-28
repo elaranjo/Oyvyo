@@ -622,6 +622,10 @@ let newTabService: NewTabService | null = null;
 async function bootstrap(): Promise<void> {
   await app.whenReady();
 
+  // Set the product identity before creating any profile or private session.
+  const engineUserAgent = app.userAgentFallback.replace(/\s+(?:oyvyo|electron)\/\S+/gi, '');
+  app.userAgentFallback = `${engineUserAgent} Oyvyo/${app.getVersion()}`;
+
   Menu.setApplicationMenu(process.platform === 'darwin'
     ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }])
     : null);

@@ -1787,8 +1787,7 @@ export function createTab(
   const browserSession = tabsRuntime.getBrowserSession
     ? tabsRuntime.getBrowserSession(partition)
     : session.defaultSession;
-  // Keep Electron's native user agent consistent across each profile. Some
-  // sign-in providers reject an Electron runtime presenting a Chrome-only UA.
+  // Every tab inherits the same Oyvyo identity, including sign-in pages.
   internalPageRegistry.initializeProtocolHandler(browserSession);
 
   const requestedId = typeof options.id === 'string' && /^[A-Za-z0-9_-]{3,128}$/.test(options.id) ? options.id : undefined;
