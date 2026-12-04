@@ -1034,15 +1034,16 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
           // These keys are the fixed progress protocol, not page-provided
           // names. Preserve them even if a private value equals a key; only
           // their contents are presentation data and need minimization.
-          const fields = new Set(['type', 'waiting', 'reason', 'taskId', 'objectiveRevision', 'generation', 'phase', 'round', 'before', 'after', 'plan', 'attempt', 'index', 'total', 'command', 'summary', 'execution', 'success', 'step', 'evidence', 'message', 'objective', 'strategy', 'stepCount', 'raw', 'stage', 'issue', 'waitFor']);
+          const fields = new Set(['type', 'waiting', 'reason', 'taskId', 'objectiveRevision', 'generation', 'phase', 'round', 'before', 'after', 'plan', 'attempt', 'retryAttempt', 'retryLimit', 'index', 'total', 'command', 'summary', 'execution', 'success', 'step', 'evidence', 'message', 'objective', 'strategy', 'stepCount', 'raw', 'stage', 'issue', 'waitFor']);
           event = Object.fromEntries(Object.entries(event).filter(([key]) => fields.has(key)).map(([key, value]) => [key, key === 'type' ? value : privateInputs.sanitize(value)])) as typeof event;
           const activity = activityFromProgress(event);
           if (activity) cancellationToken.activity = activity;
           const progressStages = new Set(['observation', 'planning', 'execution', 'verification', 'recovery', 'escalation', 'complete', 'waiting']);
-          const progressIssues = new Set(['effect_not_confirmed', 'effect_uncertain', 'repeated_action', 'invalid_model_output', 'provider_unavailable', 'provider_timeout', 'navigation_timeout', 'new_evidence_required', 'completion_review_pending', 'completion_answer_repair', 'completion_review_unqualified', 'completion_review_unavailable', 'completion_review_intent_mismatch', 'completion_review_invalid', 'completion_review_provider_failure', 'completion_assessment_inconclusive', 'visual_capability_check', 'visual_capability_unavailable', 'external_model_request']);
+          const progressIssues = new Set(['effect_not_confirmed', 'effect_uncertain', 'repeated_action', 'invalid_model_output', 'provider_unavailable', 'provider_timeout', 'navigation_timeout', 'new_evidence_required', 'completion_review_pending', 'completion_answer_repair', 'completion_review_unqualified', 'completion_review_unavailable', 'completion_review_intent_mismatch', 'completion_review_invalid', 'completion_review_provider_failure', 'completion_assessment_inconclusive', 'visual_capability_check', 'visual_capability_unavailable', 'external_model_request', 'observation_retrying']);
           let progressEntry: AgentProgressSummary | undefined;
           if (event.type === 'narration' && progressStages.has(event.stage) && (event.issue === undefined || progressIssues.has(event.issue))) {
-            progressEntry = { stage: event.stage as AgentProgressSummary['stage'], ...(event.issue ? { issue: event.issue as AgentProgressSummary['issue'] } : {}) };
+            progressEntry = { stage: event.stage as AgentProgressSummary['stage'], ...(event.issue ? { issue: event.issue as AgentProgressSummary['issue'] } : {}),
+              ...(Number.isSafeInteger(event.retryAttempt) && Number.isSafeInteger(event.retryLimit) ? { retryAttempt: event.retryAttempt as number, retryLimit: event.retryLimit as number } : {}) };
           } else if (event.type === 'waitingForRecovery' && progressIssues.has(event.issue)) {
             progressEntry = { stage: 'waiting', issue: event.issue };
           } else if (event.type === 'phase' && progressStages.has(event.phase)) {
@@ -1058,7 +1059,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
           if (progressEntry) {
             const log = assistantMessage.progressLog ?? (assistantMessage.progressLog = []);
             const previous = log[log.length - 1];
-            if (!previous || previous.stage !== progressEntry.stage || previous.issue !== progressEntry.issue || previous.action !== progressEntry.action || previous.result !== progressEntry.result) {
+            if (!previous || previous.stage !== progressEntry.stage || previous.issue !== progressEntry.issue || previous.action !== progressEntry.action || previous.result !== progressEntry.result || previous.retryAttempt !== progressEntry.retryAttempt || previous.retryLimit !== progressEntry.retryLimit) {
               log.push(progressEntry);
               if (log.length > 12) log.splice(0, log.length - 12);
             }
@@ -1413,6 +1414,8 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
     assistantMessage.text = displayText;
     assistantMessage.thinking = thinkingDetails;
     assistantMessage.plan = plan;
+    assistantMessage.goal = interaction.goal;
+    assistantMessage.failureDiagnostic = interaction.failureDiagnostic;
     assistantMessage.currentStep = currentStep;
     assistantMessage.mode = planMode;
     assistantMessage.execution = execution;

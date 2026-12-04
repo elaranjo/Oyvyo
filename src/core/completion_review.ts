@@ -3,15 +3,47 @@ import { safeAgentFailureDiagnosticCode } from '../security/agent_failure';
 /** A review is advisory until bound to the current host observation and qualified.
  * Page contents and model output are untrusted. */
 export type CompletionReviewVerdict = 'supported' | 'contradicted' | 'uncertain';
-export type CompletionReviewFailureReason = 'completion_review_unqualified' | 'completion_review_unavailable' | 'completion_review_intent_mismatch' | 'completion_review_invalid' | 'completion_review_provider_failure';
+export type CompletionReviewFailureReason = 'completion_review_unqualified' | 'completion_review_unavailable' | 'completion_review_intent_mismatch' | 'completion_review_invalid' | 'completion_review_invalid_json' | 'completion_review_invalid_fields' | 'completion_review_invalid_claims' | 'completion_review_evidence_unanchored' | 'completion_review_provider_failure' | 'completion_review_provider_timeout' | 'completion_review_provider_transport_failure' | 'completion_review_provider_authentication_failed' | 'completion_review_provider_rejected_request' | 'completion_review_provider_server_failure' | 'completion_review_provider_runtime_failure';
+
+export class CompletionReviewValidationError extends Error {
+  constructor(readonly safeCode: 'completion_review_invalid_json' | 'completion_review_invalid_fields' | 'completion_review_invalid_claims' | 'completion_review_evidence_unanchored') {
+    super(safeCode === 'completion_review_invalid_json' ? 'Invalid review JSON'
+      : safeCode === 'completion_review_invalid_fields' ? 'Invalid completion review'
+        : safeCode === 'completion_review_invalid_claims' ? 'Invalid claim review' : 'Invalid claim evidence');
+    this.name = 'CompletionReviewValidationError';
+  }
+}
+
+function parseReviewJson(raw: string): unknown {
+  try { return JSON.parse(raw) as unknown; }
+  catch { throw new CompletionReviewValidationError('completion_review_invalid_json'); }
+}
 
 export function completionReviewFailureExplanation(reason: CompletionReviewFailureReason | undefined): string {
   return reason === 'completion_review_unqualified'
     ? 'A revisão independente ainda não foi qualificada e não chegou a ser executada.'
-    : reason === 'completion_review_provider_failure'
+    : reason === 'completion_review_provider_timeout'
+      ? 'O provedor excedeu o tempo limite durante a revisão independente.'
+      : reason === 'completion_review_provider_authentication_failed'
+        ? 'A autenticação do provedor falhou durante a revisão independente.'
+        : reason === 'completion_review_provider_rejected_request'
+          ? 'O provedor recusou a solicitação da revisão independente.'
+          : reason === 'completion_review_provider_transport_failure'
+            ? 'A conexão com o provedor falhou durante a revisão independente.'
+            : reason === 'completion_review_provider_server_failure'
+              ? 'O serviço do provedor falhou durante a revisão independente.'
+              : reason === 'completion_review_provider_runtime_failure' || reason === 'completion_review_provider_failure'
       ? 'O provedor falhou durante a revisão independente.'
       : reason === 'completion_review_invalid'
         ? 'A resposta da revisão independente não passou pela validação do contrato.'
+        : reason === 'completion_review_invalid_json'
+          ? 'A revisão retornou JSON inválido.'
+          : reason === 'completion_review_invalid_fields'
+            ? 'A revisão retornou campos incompatíveis com o formato esperado.'
+            : reason === 'completion_review_invalid_claims'
+              ? 'As alegações da revisão não corresponderam à resposta avaliada.'
+              : reason === 'completion_review_evidence_unanchored'
+                ? 'A revisão citou evidência que não foi encontrada na observação.'
         : reason === 'completion_review_intent_mismatch'
           ? 'A revisão classificou o tipo de entrega de forma incompatível com o pedido.'
           : 'A revisão independente não pôde ser concluída.';
@@ -22,12 +54,18 @@ export class CompletionReviewIntentMismatchError extends Error {
   constructor() { super('Completion review intent mismatch'); this.name = 'CompletionReviewIntentMismatchError'; }
 }
 
-export function completionReviewFailureReason(error: unknown, validatingReview: boolean): 'completion_review_intent_mismatch' | 'completion_review_invalid' | 'completion_review_provider_failure' | 'completion_review_unavailable' {
+export function completionReviewFailureReason(error: unknown, validatingReview: boolean): CompletionReviewFailureReason {
   if (error instanceof CompletionReviewIntentMismatchError) return 'completion_review_intent_mismatch';
-  if (validatingReview) return 'completion_review_invalid';
+  if (error instanceof CompletionReviewValidationError) return error.safeCode;
   const code = safeAgentFailureDiagnosticCode(error);
-  return ['provider_timeout', 'provider_transport_failure', 'provider_authentication_failed', 'provider_rejected_request', 'provider_server_failure', 'provider_runtime_failure'].includes(code)
-    ? 'completion_review_provider_failure' : 'completion_review_unavailable';
+  if (code === 'provider_timeout') return 'completion_review_provider_timeout';
+  if (code === 'provider_transport_failure') return 'completion_review_provider_transport_failure';
+  if (code === 'provider_authentication_failed') return 'completion_review_provider_authentication_failed';
+  if (code === 'provider_rejected_request') return 'completion_review_provider_rejected_request';
+  if (code === 'provider_server_failure') return 'completion_review_provider_server_failure';
+  if (code === 'provider_runtime_failure') return 'completion_review_provider_runtime_failure';
+  if (validatingReview) return 'completion_review_invalid';
+  return 'completion_review_unavailable';
 }
 
 export type CompletionIntent = 'obtain_or_change' | 'status_report' | 'explicit_alternative' | 'other';
@@ -43,13 +81,13 @@ export function completionIntentPrompt(objective: string): string {
 }
 
 export function parseCompletionIntent(raw: string): CompletionIntent {
-  const value: unknown = JSON.parse(raw);
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid completion intent');
+  const value = parseReviewJson(raw);
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new CompletionReviewValidationError('completion_review_invalid_fields');
   const fields = value as Record<string, unknown>;
   if (Object.keys(fields).length !== 2 || !Object.hasOwn(fields, 'requested_delivery') || !Object.hasOwn(fields, 'explanation') ||
       !['obtain_or_change', 'status_report', 'explicit_alternative', 'other'].includes(fields.requested_delivery as string) ||
       typeof fields.explanation !== 'string' || !fields.explanation.trim() || [...fields.explanation].length > 300) {
-    throw new Error('Invalid completion intent');
+    throw new CompletionReviewValidationError('completion_review_invalid_fields');
   }
   return fields.requested_delivery as CompletionIntent;
 }
@@ -98,8 +136,8 @@ export const CLAIM_COMPLETION_REVIEW_SCHEMA = {
 } as const;
 
 export function parseCompletionReview(raw: string, intent?: CompletionIntent, visualReadingRequired = false): { verdict: CompletionReviewVerdict; explanation: string; sourceAnswerSupported: boolean; requestedDelivery: CompletionIntent; observedDelivery: 'present' | 'absent' | 'unknown'; answerAccurate: boolean; claimSupportCounts?: { supported: number; contradicted: number; uncertain: number }; intentMismatch?: true } {
-  const value: unknown = JSON.parse(raw);
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid completion review');
+  const value = parseReviewJson(raw);
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new CompletionReviewValidationError('completion_review_invalid_fields');
   const fields = value as Record<string, unknown>;
   const keys: readonly string[] = visualReadingRequired ? VISUAL_COMPLETION_REVIEW_SCHEMA.required : COMPLETION_REVIEW_SCHEMA.required;
   if (Object.keys(fields).length !== keys.length || keys.some(key => !Object.hasOwn(fields, key)) ||
@@ -111,7 +149,7 @@ export function parseCompletionReview(raw: string, intent?: CompletionIntent, vi
       typeof fields.explanation !== 'string' || !fields.explanation.trim() || [...fields.explanation].length > 500 ||
       (fields.verdict === 'supported' && (!fields.answer_accurate || (visualReadingRequired && fields.independent_reading_consistent !== true) ||
         (fields.requested_delivery === 'obtain_or_change' && fields.observed_delivery !== 'present')))) {
-    throw new Error('Invalid or internally inconsistent completion review');
+    throw new CompletionReviewValidationError('completion_review_invalid_fields');
   }
   if (intent !== undefined && (intent === 'other' || fields.requested_delivery !== intent)) {
     return { verdict: 'uncertain', explanation: 'The independent reviewers disagreed about the requested final deliverable.', sourceAnswerSupported: false,
@@ -138,35 +176,35 @@ export function completionReviewAnchorSources(input: { pageText: string; pageOri
 /** Check exact coverage and individual host-supplied anchors; these cannot
  * establish that the reviewer interpreted the evidence correctly. */
 export function parseClaimCompletionReview(raw: string, intent: CompletionIntent, answer: string, evidence: string | readonly CompletionReviewAnchor[]): { verdict: CompletionReviewVerdict; explanation: string; sourceAnswerSupported: boolean; requestedDelivery: CompletionIntent; observedDelivery: 'present' | 'absent' | 'unknown'; answerAccurate: boolean; claimSupportCounts?: { supported: number; contradicted: number; uncertain: number }; intentMismatch?: true } {
-  const value: unknown = JSON.parse(raw);
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid claim review');
+  const value = parseReviewJson(raw);
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new CompletionReviewValidationError('completion_review_invalid_claims');
   const fields = value as Record<string, unknown>;
   const keys = CLAIM_COMPLETION_REVIEW_SCHEMA.required;
   if (Object.keys(fields).length !== keys.length || keys.some(key => !Object.hasOwn(fields, key)) ||
       !Array.isArray(fields.claims) || fields.claims.length < 1 || fields.claims.length > 16 ||
-      !answer.trim() || answer.length > 8000) throw new Error('Invalid claim review');
+      !answer.trim() || answer.length > 8000) throw new CompletionReviewValidationError('completion_review_invalid_claims');
   const { claims, ...base } = fields;
   const review = parseCompletionReview(JSON.stringify(base), intent);
   let reconstructed = '', allSupported = true;
   const claimSupportCounts = { supported: 0, contradicted: 0, uncertain: 0 };
   for (const claim of claims as unknown[]) {
-    if (!claim || typeof claim !== 'object' || Array.isArray(claim)) throw new Error('Invalid claim review');
+    if (!claim || typeof claim !== 'object' || Array.isArray(claim)) throw new CompletionReviewValidationError('completion_review_invalid_claims');
     const item = claim as Record<string, unknown>;
     if (Object.keys(item).length !== 3 || !['answer_segment', 'evidence_quote', 'support'].every(key => Object.hasOwn(item, key)) ||
         typeof item.answer_segment !== 'string' || !item.answer_segment || item.answer_segment.length > 8000 ||
         !['supported', 'contradicted', 'uncertain'].includes(item.support as string) ||
-        !(item.evidence_quote === null || typeof item.evidence_quote === 'string' && item.evidence_quote.length <= 600)) throw new Error('Invalid claim review');
+        !(item.evidence_quote === null || typeof item.evidence_quote === 'string' && item.evidence_quote.length <= 600)) throw new CompletionReviewValidationError('completion_review_invalid_claims');
     reconstructed += item.answer_segment;
     claimSupportCounts[item.support as keyof typeof claimSupportCounts]++;
-    if (reconstructed.length > answer.length || !answer.startsWith(reconstructed)) throw new Error('Invalid claim review');
+    if (reconstructed.length > answer.length || !answer.startsWith(reconstructed)) throw new CompletionReviewValidationError('completion_review_invalid_claims');
     if (item.support === 'supported') {
       const anchors = typeof evidence === 'string' ? [evidence] : evidence;
       if (typeof item.evidence_quote !== 'string' || item.evidence_quote.trim().length < 4 || !anchors.some(source =>
         typeof source === 'string' ? source.includes(item.evidence_quote as string) :
-          source.supplied.includes(item.evidence_quote as string) && source.original.includes(item.evidence_quote as string))) throw new Error('Invalid claim evidence');
+        source.supplied.includes(item.evidence_quote as string) && source.original.includes(item.evidence_quote as string))) throw new CompletionReviewValidationError('completion_review_evidence_unanchored');
     } else allSupported = false;
   }
-  if (reconstructed !== answer) throw new Error('Incomplete claim review');
+  if (reconstructed !== answer) throw new CompletionReviewValidationError('completion_review_invalid_claims');
   const summarized = { ...review, claimSupportCounts };
   return review.verdict === 'supported' && !allSupported ? { ...summarized, verdict: 'uncertain', sourceAnswerSupported: false } : summarized;
 }
@@ -196,12 +234,12 @@ export function independentVisualReadingPrompt(objective: string, currentEvidenc
 }
 
 export function parseIndependentVisualReading(raw: string): string {
-  const value: unknown = JSON.parse(raw);
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid independent visual reading');
+  const value = parseReviewJson(raw);
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new CompletionReviewValidationError('completion_review_invalid_fields');
   const fields = value as Record<string, unknown>;
   if (Object.keys(fields).length !== 2 || !Object.hasOwn(fields, 'status') || !Object.hasOwn(fields, 'observation') ||
       fields.status !== 'observed' || typeof fields.observation !== 'string' || !fields.observation.trim() || [...fields.observation].length > 800) {
-    throw new Error('Unavailable or invalid independent visual reading');
+    throw new CompletionReviewValidationError('completion_review_invalid_fields');
   }
   return fields.observation.trim();
 }

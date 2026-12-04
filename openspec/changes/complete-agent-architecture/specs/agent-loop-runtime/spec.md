@@ -23,6 +23,14 @@ O runtime SHALL executar as fases de montar contexto, obter decisão estruturada
 - **WHEN** uma ação altera um componente sem mudar a URL
 - **THEN** o runtime atualiza o contexto e verifica a expectativa antes de pedir o próximo comando dependente
 
+#### Scenario: Recuperação limitada de uma observação transitória
+- **WHEN** uma captura de página falha por indisponibilidade transitória, inclusive na observação inicial
+- **THEN** o host tenta novamente somente a leitura, até cinco tentativas em um prazo total de 15 segundos, com prazo de dois segundos por tentativa e backoff exponencial com jitter
+- **AND** o host preserva o escopo e a geração, invalida alvos antigos e não repete uma ação do navegador
+- **AND** cancelamento, mudança de perfil/aba ou intervenção humana interrompem a tentativa sem usar evidência obsoleta
+- **AND** falhas de permissão ou privacidade não são repetidas
+- **AND** ao esgotar o orçamento sem evidência confiável, o runtime suspende e preserva a tarefa como não verificada
+
 ### Requirement: Resultado estruturado de ferramenta
 Cada comando executado SHALL produzir resultado com estado operacional, tentativa, timestamps, erro e evidência quando aplicável, disponível para a próxima decisão. A evidência SHALL distinguir execução confirmada, falha operacional e estado inconclusivo da página. A confirmação do efeito esperado e seu impacto SHALL ser registrados separadamente do resultado operacional.
 
@@ -311,6 +319,28 @@ O runtime SHALL permitir que uma resposta externa somente de leitura sobre conte
 #### Scenario: Contexto muda durante revisão
 - **WHEN** objetivo, escopo ou observação mudam antes do resultado da revisão
 - **THEN** o resultado é invalidado e não autoriza conclusão
+
+### Requirement: Meta estável, etapas substituíveis e diagnóstico de falha
+Cada tarefa SHALL manter uma meta de resultado vinculada à instrução atual do usuário e a uma revisão estável do objetivo. Cada etapa de execução SHALL referenciar o identificador dessa meta; replanejar pode substituir etapas sem transformar as etapas antigas em resultados pendentes. O estado da tarefa SHALL ser derivado da avaliação da entrega solicitada, separadamente dos estados operacionais das etapas.
+Quando uma revisão independente falhar, o runtime SHALL classificar a etapa e a causa em categorias fechadas. JSON inválido, campos incompatíveis, alegações inválidas, evidência sem âncora e falha do provider SHALL permanecer distinguíveis. Para falhas recuperáveis, o runtime pode fazer uma única tentativa adicional com a mesma meta e a mesma evidência, sem executar novamente cliques, digitação, teclas ou outra mutação. Se a revisão continuar indisponível ou inválida, SHALL suspender e preservar a tarefa, informando o resultado da ação de navegador anterior como executado, não executado ou incerto. Diagnósticos visíveis e logs SHALL incluir somente etapa, serviço/ferramenta, categoria fechada, resultado da ação, contagem de tentativas e próximo passo; prompts, resposta bruta, texto da página, credenciais e erro bruto são proibidos.
+
+#### Scenario: Replanejar mantém a meta original
+- **WHEN** uma etapa falha e o agente substitui o plano
+- **THEN** todas as novas etapas referenciam a mesma meta e revisão enquanto a instrução do usuário não mudar, e etapas removidas deixam de aparecer como resultados esperados
+
+#### Scenario: Resposta inválida da revisão recebe uma única correção
+- **WHEN** a revisão independente retorna JSON ou campos inválidos para a observação atual
+- **THEN** o agente tenta uma vez corrigir a avaliação usando a mesma meta e evidência, sem repetir ação de navegador
+- **AND** se a avaliação continuar inválida, suspende e preserva a tarefa com a causa segura, etapa e resultado da ação anterior
+
+#### Scenario: Provider indisponível durante a revisão
+- **WHEN** a revisão falha por timeout ou indisponibilidade transitória
+- **THEN** o agente faz no máximo uma tentativa adicional com a mesma evidência; autenticação, privacidade, cancelamento ou bloqueio de segurança não são repetidos automaticamente
+- **AND** uma segunda falha suspende a tarefa sem declarar conclusão e sem repetir a ação
+
+#### Scenario: Diagnóstico não expõe conteúdo privado
+- **WHEN** a revisão ou provider falha
+- **THEN** a interface e os logs apresentam somente campos allowlistados e não incluem prompts, conteúdo da página, resposta do provider, credenciais ou erro bruto
 
 ### Requirement: Intenção e execução proporcionais ao pedido
 O runtime SHALL determinar a entrega solicitada e a necessidade de contexto e de ações antes de escolher o percurso. Conversa independente SHALL NOT exigir observação da página; pedido de leitura SHALL produzir resposta baseada em conteúdo acessível sem ação desnecessária; pedido misto SHALL preservar suas etapas e uma intenção ambígua SHALL gerar esclarecimento ou resultado limitado. Ações necessárias SHALL continuar sujeitas à política nativa de escopo, risco e autorização.

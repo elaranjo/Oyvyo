@@ -17,7 +17,7 @@ import { AgentAssessmentInvalidatedError, withCurrentAgentAssessment } from './a
 import type { AgentNodeGraphReference } from './agent_node_graph';
 import { completionDecisionSchema, localCompletionSchema } from './completion_schema';
 import { ACTION_RELEVANCE_SCHEMA, actionRelevancePrompt, parseActionRelevance } from './action_relevance_review';
-import { completionAnswerRepairPrompt, completionReviewAnchorSources, completionReviewFailureExplanation, completionReviewFailureReason, COMPLETION_INTENT_SCHEMA, CLAIM_COMPLETION_REVIEW_SCHEMA, VISUAL_COMPLETION_REVIEW_SCHEMA, INDEPENDENT_VISUAL_READING_SCHEMA, completionIntentPrompt, completionReviewPrompt, independentVisualReadingPrompt, parseCompletionIntent, parseCompletionReview, parseClaimCompletionReview, parseIndependentVisualReading, type CompletionIntent, type CompletionReviewFailureReason } from './completion_review';
+import { CompletionReviewIntentMismatchError, CompletionReviewValidationError, completionAnswerRepairPrompt, completionReviewAnchorSources, completionReviewFailureExplanation, completionReviewFailureReason, COMPLETION_INTENT_SCHEMA, CLAIM_COMPLETION_REVIEW_SCHEMA, VISUAL_COMPLETION_REVIEW_SCHEMA, INDEPENDENT_VISUAL_READING_SCHEMA, completionIntentPrompt, completionReviewPrompt, independentVisualReadingPrompt, parseCompletionIntent, parseCompletionReview, parseClaimCompletionReview, parseIndependentVisualReading, type CompletionIntent, type CompletionReviewFailureReason } from './completion_review';
 import { extractiveMismatchKind, isOrderedExtractiveSynthesis, normalizeExtractivePresentation } from './extractive_synthesis';
 import { automaticOperationalCapture, OperationalCaptureError } from './automatic_operational_capture';
 import type { OperationalCaptureOwner } from './automatic_operational_capture';
@@ -32,7 +32,7 @@ import { nativeToolObservationDigest, type NativeToolObservation } from '../tool
 import type { NativeDocumentWitness } from '../tools/native_tool_readback';
 import { AgentPrivateInputs, imageRestrictedByHistoryOnly, hasPrivateInputReference, type RecoveryPrivateInputReference } from '../security/agent_private_input';
 import { agentCancellationMessage, agentFailureMessage, safeAgentFailure, safeAgentFailureDiagnosticCode, safeProviderRejectionDiagnostics } from '../security/agent_failure';
-import { acquireAgentObservation } from './agent_observation_window';
+import { acquireAgentObservation, OBSERVATION_CAPTURE_POLICY } from './agent_observation_window';
 import { scopedTargetNodeId } from './agent_target_identity';
 import { pageStructureEvidence, structureReadCaptureHint, type PageStructureEvidence } from './agent_page_structure';
 import type { StructureReadRequest } from './structure_read';
@@ -1070,6 +1070,7 @@ export async function runBrowserTask(
       "expectedIntent", "reviewedIntent", "observedDelivery", "answerAccurate",
       "supportedClaims", "contradictedClaims", "uncertainClaims",
       "diagnosticSequence", "controllerTimestampMs", "captureSequence", "base64Bytes", "retentionMs", "omitted", "lastInferenceFailure", "assistanceReason", "requiresIndependentRecovery", "repeatedWithoutProgress", "executionFailures", "cacheHit",
+      "category", "service", "actionOutcome", "nextStep", "attempts",
       "captureId", "captureRole", "captureReason", "releasePoint", "requestStage",
       "recoveryRound", "localAttempts", "localFailures", "externalAttempts", "externalFailures", "externalProviderFailures", "externalProposalRejections", "actionBudgetUsed", "actionBudgetLimit", "helpEligible"
     ]);
@@ -1142,11 +1143,14 @@ export async function runBrowserTask(
   let tabHandoverInProgress = false;
   let lastVisualGrounding: { x: number; y: number; previousPageText: string } | null = null;
   let activitySequence = options.getHumanInteraction?.().sequence ?? 0;
+  let failureDiagnostic: AssistantInteractionResult['failureDiagnostic'];
   const result = (success: boolean, reply: string, modeOverride?: AssistantInteractionResult["mode"]): AssistantInteractionResult => privateInputs.sanitize({
     raw: "",
     reply,
     execution,
     success,
+    goal: { id: `${sidecarTaskId}:${objectiveRevision}`, text: currentObjective },
+    ...(failureDiagnostic ? { failureDiagnostic } : {}),
     mode: modeOverride ?? (success ? "parsed" : "aborted"),
     parsed: {
       reply,
@@ -1331,7 +1335,7 @@ export async function runBrowserTask(
     if (!sidecar.status.capabilities.includes("agent.contextual-permissions.v1")) {
       throw new Error("O serviço Rust não oferece autorização contextual de ações; atualize o runtime antes de automatizar.");
     }
-    if (!sidecar.status.capabilities.includes('agent.observation-window.v1')) throw new Error('O serviço Rust não valida a janela de aquisição; atualize o runtime antes de automatizar.');
+    if (!sidecar.status.capabilities.includes('agent.observation-window.v2')) throw new Error('O serviço Rust não valida a política atual de aquisição da página; atualize o runtime antes de automatizar.');
     if (!sidecar.status.capabilities.includes('agent.target-identity.v1')) throw new Error('O serviço Rust não valida identidades de correlação dos alvos; atualize o runtime antes de automatizar.');
     if (deps.pageUnderstanding && !sidecar.status.capabilities.includes('agent.page-structure.v1')) {
       throw new Error('O serviço Rust não oferece evidência estruturada de página; atualize o runtime antes de automatizar.');
@@ -1849,7 +1853,7 @@ export async function runBrowserTask(
     options.onTaskStarted?.();
     let strategy = terminalCheckpoint?.context.strategy ?? options.resumeStrategy ?? currentObjective;
     const suspendUnqualifiedCompletionReview = async (): Promise<AssistantInteractionResult> => {
-      let suspensionConfirmed = false;
+      let suspensionConfirmed = options.recoverOperational?.entry.disposition === 'suspended' && execution.length === 0 && !pendingBrowserAction;
       try {
         suspensionConfirmed = (await sidecar.pauseTask(sidecarTaskId,
           'Independent completion review is not qualified for this task', true)).status === 'Suspended';
@@ -1862,6 +1866,42 @@ export async function runBrowserTask(
       return result(false, suspensionConfirmed
         ? 'A ação foi executada, mas não consegui validar a conclusão porque a revisão independente ainda não está qualificada. Não vou declarar sucesso nem repetir a ação; preservei a tarefa suspensa. A validação poderá continuar quando houver um revisor qualificado ou evidência nova.'
         : 'A ação foi executada, mas a revisão independente da conclusão não está qualificada. Não repeti a ação e não consegui confirmar a suspensão do checkpoint; confira o estado antes de retomar.', 'suspended');
+    };
+    const suspendForCompletionReviewFailure = async (reason: CompletionReviewFailureReason, attempts = 2): Promise<AssistantInteractionResult> => {
+      const lastAction = execution.at(-1);
+      const actionOutcome = pendingBrowserAction ? 'uncertain'
+        : lastAction?.result === 'success' || lastAction?.verification?.outcome === 'passed' ? 'executed'
+        : lastAction?.result === 'error' || lastAction?.result === 'denied' ? 'not_executed'
+          : 'not_executed';
+      const category = reason === 'completion_review_invalid_json' ? 'invalid_json'
+        : reason === 'completion_review_invalid_fields' || reason === 'completion_review_invalid_claims' ? 'invalid_fields'
+          : reason === 'completion_review_evidence_unanchored' ? 'invalid_evidence'
+            : reason === 'completion_review_provider_timeout' ? 'timeout'
+              : reason === 'completion_review_provider_authentication_failed' || reason === 'completion_review_provider_rejected_request' ? 'provider_rejected'
+                : reason.startsWith('completion_review_provider_') ? 'provider_unavailable' : 'unknown';
+      let service: NonNullable<AssistantInteractionResult['failureDiagnostic']>['service'] = 'unknown';
+      const provider = options.planner?.provider;
+      if (provider === 'openai' || provider === 'anthropic' || provider === 'gemini' || provider === 'ollama') service = provider;
+      let suspensionConfirmed = options.recoverOperational?.entry.disposition === 'suspended' && execution.length === 0 && !pendingBrowserAction;
+      if (!suspensionConfirmed) {
+        try {
+          suspensionConfirmed = (await sidecar.pauseTask(sidecarTaskId,
+            'Independent completion review failed after one safe retry', true)).status === 'Suspended';
+        } catch { /* Keep the checkpoint claim honest below. */ }
+      }
+      failureDiagnostic = { stage: 'completion_review', service, category, actionOutcome, attempts,
+        nextStep: suspensionConfirmed ? 'suspended' : 'unknown' };
+      traceAgentEvent({ event: 'verification-error', phase: 'completion', taskId: sidecarTaskId,
+        objectiveRevision, reasonCode: reason, category, attempts, actionOutcome,
+        stage: 'completion_independent_review', service, nextStep: suspensionConfirmed ? 'suspended' : 'unknown' });
+      if (suspensionConfirmed) deps.progress?.({ type: 'suspended', taskId: sidecarTaskId, objective: currentObjective, strategy,
+        objectiveRevision, stepCount: step, reason });
+      const actionText = actionOutcome === 'executed' ? 'A ação anterior foi executada.'
+        : actionOutcome === 'uncertain' ? 'O resultado da ação anterior permanece incerto.'
+          : 'Nenhuma ação de navegador foi executada nesta tentativa de revisão.';
+      return result(false, suspensionConfirmed
+        ? `${actionText} A revisão independente falhou${attempts > 1 ? ' nas duas tentativas' : ''} (${completionReviewFailureExplanation(reason)}). Suspendi e preservei a tarefa; não repeti a ação.`
+        : `${actionText} A revisão independente falhou (${completionReviewFailureExplanation(reason)}). Não repeti a ação, mas não consegui confirmar a suspensão do checkpoint; confira o estado antes de retomar.`, 'suspended');
     };
     const suspendForCompletionClarification = async (page: PageObservation, explanation: string, quote?: string): Promise<AssistantInteractionResult> => {
       let suspensionConfirmed = false;
@@ -2576,7 +2616,7 @@ export async function runBrowserTask(
       requireVisual = false,
       prepareDelivery = false,
       retryReason?: CompletionRetryReason
-    ): Promise<{ assessment?: SidecarTaskCompletionAssessment; stale: boolean; explanation: string; visualRequested?: boolean; reviewBlocked?: boolean; reviewNeedsClarification?: boolean; reviewFailureReason?: CompletionReviewFailureReason; replanFromCurrent?: boolean; retryGoalReconciliation?: boolean; invalidationReason?: AssessmentInvalidationReason; retryReason?: CompletionRetryReason }> => {
+    ): Promise<{ assessment?: SidecarTaskCompletionAssessment; stale: boolean; explanation: string; visualRequested?: boolean; reviewBlocked?: boolean; reviewNeedsClarification?: boolean; reviewFailureReason?: CompletionReviewFailureReason; reviewAttempts?: number; replanFromCurrent?: boolean; retryGoalReconciliation?: boolean; invalidationReason?: AssessmentInvalidationReason; retryReason?: CompletionRetryReason }> => {
       assessmentSignal.throwIfAborted();
       const exposure = imagePolicy();
       const objectiveRevisionAtStart = objectiveRevision;
@@ -3082,6 +3122,7 @@ export async function runBrowserTask(
       }
       let reviewBlocked = false;
       let reviewNeedsClarification = false;
+      let reviewAttempts = 1;
       let reviewFailureReason: CompletionReviewFailureReason = 'completion_review_unqualified';
       // A correlated, separate review is mandatory before an external model can
       // authorize completion. Existing context validation below runs *after*
@@ -3116,6 +3157,14 @@ export async function runBrowserTask(
         let reason = completionReviewFailureExplanation(reviewFailureReason);
         if (EXTERNAL_COMPLETION_REVIEW_ENABLED) {
           reviewFailureReason = 'completion_review_unavailable';
+          let retryIntentPrompt = '';
+          let retryEvidencePrompt = '';
+          let retryVisualReadingPrompt = '';
+          let retryAnswer = '';
+          let retryEvidence = '';
+          let reviewCorrectionAlreadyUsed = false;
+          let retryAnchors: ReturnType<typeof completionReviewAnchorSources> = [];
+          let retryVisualRequest: ((requestPrompt: string, schema: Record<string, unknown>, requestStage: 'independent_visual_reading' | 'independent_completion_review') => Promise<string>) | undefined;
           let validatingReview = false;
           let reviewStage: 'completion_review_intent' | 'completion_review_evidence' = 'completion_review_intent';
           let reviewStageStartedAt = performance.now();
@@ -3130,11 +3179,12 @@ export async function runBrowserTask(
             // Classify the original request without page or candidate answer to
             // reduce anchoring. This call is independent of the evidence review,
             // so run both in parallel without sharing their prompts or results.
+            retryIntentPrompt = privateInputs.sanitize(completionIntentPrompt(currentObjective));
             const intentStartedAt = performance.now();
             const intentRequest: Promise<{ intent: CompletionIntent; latencyMs: number } | { error: unknown; latencyMs: number }> =
               withTimeout(assessmentReasoningChat(assessmentSignal, {
               diagnosticPurpose: 'task_review_intent',
-              messages: [{ role: 'user', content: privateInputs.sanitize(completionIntentPrompt(currentObjective)) }],
+              messages: [{ role: 'user', content: retryIntentPrompt }],
               format: 'json', schema: COMPLETION_INTENT_SCHEMA,
               signal: AbortSignal.any([assessmentSignal, AbortSignal.timeout(externalReasoningTimeoutMs)]),
               options: { max_tokens: 240, temperature: 0 },
@@ -3146,10 +3196,13 @@ export async function runBrowserTask(
             const projectedPage = verificationPageContext(page, completionQuery);
             const nativeState = page.nativeTool ? JSON.stringify(nativeReadbackSummary(page.nativeTool, nativeReadback?.expectedTabId)) : undefined;
             const currentEvidence = `${JSON.stringify(readings)}\n${sourceArrival.join("")}\n${compactEffectPage(page, completionQuery)}\n${readingEvidence ?? ''}\n${nativeState ?? ''}`;
+            retryEvidence = currentEvidence;
             const originalPageText = rendered && page.content?.document_sha256 === createHash('sha256').update(rendered).digest('hex') ? rendered : undefined;
             const anchorSources = completionReviewAnchorSources({ pageText: projectedPage.text, pageOriginal: originalPageText, pageFields: projectedPage.fields,
               title: projectedPage.title, url: projectedPage.url, observedSources: readings.flatMap(reading => [...sourceReadingAnchors(reading)]),
               reading: sourceReading, nativeState });
+            retryAnchors = anchorSources;
+            retryAnswer = parsed.answer?.text ?? parsed.quote ?? '';
             let rawReview: string;
             let independentVisualReading: string | undefined;
             let requestVisualReview: ((requestPrompt: string, schema: Record<string, unknown>,
@@ -3193,9 +3246,11 @@ export async function runBrowserTask(
                   throw error;
                 }
               };
+              retryVisualRequest = requestVisualReview;
               // This first call sees the objective and original evidence, but
               // never the proposed answer or first assessor's conclusion.
               const readingPrompt = privateInputs.sanitize(independentVisualReadingPrompt(currentObjective, compactEffectPage(page, currentObjective)));
+              retryVisualReadingPrompt = readingPrompt;
               independentVisualReading = parseIndependentVisualReading(await requestVisualReview(readingPrompt, INDEPENDENT_VISUAL_READING_SCHEMA,
                 'independent_visual_reading'));
               if (!imagePolicyAllows(exposure) || privateInputs.sanitizeText(independentVisualReading) !== independentVisualReading) throw new Error('Visual reading unavailable or protected');
@@ -3212,6 +3267,7 @@ export async function runBrowserTask(
               const reviewPrompt = privateInputs.sanitize(completionReviewPrompt({
                 objective: currentObjective, currentEvidence, proposedAnswer: parsed.answer?.text ?? parsed.quote ?? '', requireClaimAnchors: true,
               }));
+              retryEvidencePrompt = reviewPrompt;
               reviewStage = 'completion_review_evidence';
               reviewStageStartedAt = performance.now();
               reviewStageRecorded = false;
@@ -3239,6 +3295,8 @@ export async function runBrowserTask(
             let review = useVisual ? parseCompletionReview(rawReview, intent, true) :
               parseClaimCompletionReview(rawReview, intent, parsed.answer?.text ?? parsed.quote ?? '', anchorSources);
             if (review.intentMismatch) {
+              reviewCorrectionAlreadyUsed = true;
+              reviewAttempts = 2;
               traceAgentEvent({ event: 'completion-review-step', phase: 'completion', generation, stage: 'completion_review_evidence',
                 outcome: 'failed', reasonCode: 'completion_review_intent_mismatch', attempt: 1,
                 expectedIntent: intent, reviewedIntent: review.requestedDelivery,
@@ -3342,8 +3400,69 @@ export async function runBrowserTask(
           } catch (error) {
             if (error instanceof ProviderCredentialsChangedError) throw error;
             reviewFailureReason = completionReviewFailureReason(error, validatingReview);
-            if (!reviewStageRecorded) recordReviewStage('failed', reviewFailureReason);
-            reason = completionReviewFailureExplanation(reviewFailureReason);
+            const providerCode = safeAgentFailureDiagnosticCode(error);
+            const retryableProviderFailure = ['provider_timeout', 'provider_transport_failure', 'provider_server_failure', 'provider_invalid_response', 'provider_runtime_failure'].includes(providerCode);
+            const retryableReviewFailure = error instanceof CompletionReviewValidationError || validatingReview || retryableProviderFailure;
+            if (!reviewStageRecorded) recordReviewStage('failed', reviewFailureReason, { attempt: 1 });
+            if (retryableReviewFailure && !reviewCorrectionAlreadyUsed && retryIntentPrompt && retryEvidence) {
+              reviewCorrectionAlreadyUsed = true;
+              reviewAttempts = 2;
+              deps.progress?.({ type: 'narration', stage: 'verification', issue: 'completion_review_pending', retryAttempt: 1, retryLimit: 1 });
+              reviewStage = 'completion_review_intent';
+              reviewStageStartedAt = performance.now();
+              reviewStageRecorded = false;
+              traceAgentEvent({ event: 'completion-review-step', phase: 'completion', generation,
+                stage: reviewStage, outcome: 'started', reasonCode: reviewFailureReason, attempt: 2 });
+              try {
+                const correction = '\nThis is one format-recovery attempt. Re-evaluate the same objective and the same evidence only. Return a single JSON object matching the provided schema. Do not infer missing evidence and do not propose or repeat any browser action.';
+                const intentResponse = await withTimeout(assessmentReasoningChat(assessmentSignal, {
+                  diagnosticPurpose: 'task_review_intent', messages: [{ role: 'user', content: retryIntentPrompt }],
+                  format: 'json', schema: COMPLETION_INTENT_SCHEMA,
+                  signal: AbortSignal.any([assessmentSignal, AbortSignal.timeout(externalReasoningTimeoutMs)]),
+                  options: { max_tokens: 240, temperature: 0 },
+                }), externalReasoningTimeoutMs, 'Independent completion intent retry');
+                const retryIntent = parseCompletionIntent(intentResponse.response);
+                if (retryIntent === 'other') throw new CompletionReviewIntentMismatchError();
+                let retryReview: ReturnType<typeof parseCompletionReview>;
+                if (useVisual) {
+                  if (!retryVisualRequest || !imagePolicyAllows(exposure) || !retryVisualReadingPrompt) throw new Error('Visual review retry unavailable');
+                  const reading = parseIndependentVisualReading(await retryVisualRequest(
+                    `${retryVisualReadingPrompt}${correction}`, INDEPENDENT_VISUAL_READING_SCHEMA, 'independent_visual_reading'));
+                  if (!imagePolicyAllows(exposure)) throw new Error('Visual review authorization changed');
+                  const reviewPrompt = `${privateInputs.sanitize(completionReviewPrompt({ objective: currentObjective,
+                    currentEvidence: retryEvidence, proposedAnswer: retryAnswer, independentVisualReading: reading }))}${correction}\nOriginal screenshot attached to this independent review: true`;
+                  const retryRaw = await retryVisualRequest(reviewPrompt, VISUAL_COMPLETION_REVIEW_SCHEMA, 'independent_completion_review');
+                  if (!imagePolicyAllows(exposure)) throw new Error('Visual review authorization changed');
+                  retryReview = parseCompletionReview(retryRaw, retryIntent, true);
+                } else {
+                  const retryPrompt = `${retryEvidencePrompt}${correction}`;
+                  const retryResponse = await withTimeout(assessmentReasoningChat(assessmentSignal, {
+                    diagnosticPurpose: 'task_review', messages: [{ role: 'user', content: retryPrompt }],
+                    format: 'json', schema: CLAIM_COMPLETION_REVIEW_SCHEMA,
+                    signal: AbortSignal.any([assessmentSignal, AbortSignal.timeout(externalReasoningTimeoutMs)]),
+                    options: { max_tokens: 1536, temperature: 0 },
+                  }), externalReasoningTimeoutMs, 'Independent completion review retry');
+                  retryReview = parseClaimCompletionReview(retryResponse.response, retryIntent, retryAnswer, retryAnchors);
+                }
+                supported = retryReview.verdict === 'supported' && !retryReview.intentMismatch;
+                reviewAvailable = true;
+                reviewNeedsClarification = retryReview.verdict === 'uncertain' || Boolean(retryReview.intentMismatch);
+                reviewFailureReason = retryReview.intentMismatch ? 'completion_review_intent_mismatch' : 'completion_review_unavailable';
+                reason = retryReview.explanation;
+                reviewStage = 'completion_review_evidence';
+                recordReviewStage(retryReview.verdict, retryReview.intentMismatch ? 'completion_review_intent_mismatch' : undefined,
+                  { attempt: 2, expectedIntent: retryIntent, reviewedIntent: retryReview.requestedDelivery,
+                    observedDelivery: retryReview.observedDelivery, answerAccurate: retryReview.answerAccurate,
+                    ...(retryReview.claimSupportCounts ? { supportedClaims: retryReview.claimSupportCounts.supported,
+                      contradictedClaims: retryReview.claimSupportCounts.contradicted, uncertainClaims: retryReview.claimSupportCounts.uncertain } : {}) });
+              } catch (retryError) {
+                if (retryError instanceof ProviderCredentialsChangedError) throw retryError;
+                reviewFailureReason = completionReviewFailureReason(retryError, true);
+                reason = completionReviewFailureExplanation(reviewFailureReason);
+                if (!reviewStageRecorded) recordReviewStage('failed', reviewFailureReason, { attempt: 2 });
+              }
+            }
+            if (!reviewAvailable) reason = completionReviewFailureExplanation(reviewFailureReason);
           } finally {
             reviewScreenshot = undefined;
             retireCompletionScreenshotReference();
@@ -3470,7 +3589,7 @@ export async function runBrowserTask(
         visualRequested: useVisual,
         reviewBlocked,
         ...(reviewNeedsClarification ? { reviewNeedsClarification: true } : {}),
-        ...(reviewBlocked ? { reviewFailureReason } : {}),
+        ...(reviewBlocked ? { reviewFailureReason, reviewAttempts } : {}),
         explanation: parsed.explanation,
         assessment: {
           taskId: sidecarTaskId,
@@ -3495,7 +3614,7 @@ export async function runBrowserTask(
       inCurrentAssessment(signal => assessEffectCurrent(pending, page, generation, fingerprint, signal));
     const assessCompletionProposal = async (decision: SidecarTaskDecision & { kind: 'action' } | undefined,
       page: PageObservation, generation: number, fingerprint: string, retryReason?: CompletionRetryReason): Promise<{
-        assessment?: SidecarTaskCompletionAssessment; stale: boolean; explanation: string; visualRequested?: boolean; reviewBlocked?: boolean; reviewNeedsClarification?: boolean; reviewFailureReason?: CompletionReviewFailureReason; replanFromCurrent?: boolean; retryGoalReconciliation?: boolean; retryReason?: CompletionRetryReason
+        assessment?: SidecarTaskCompletionAssessment; stale: boolean; explanation: string; visualRequested?: boolean; reviewBlocked?: boolean; reviewNeedsClarification?: boolean; reviewFailureReason?: CompletionReviewFailureReason; reviewAttempts?: number; replanFromCurrent?: boolean; retryGoalReconciliation?: boolean; retryReason?: CompletionRetryReason
       }> => {
       failurePhase = recoveryPending ? 'recovery' : 'verification';
       try {
@@ -3585,7 +3704,6 @@ export async function runBrowserTask(
     const vision = new VisualGroundingTool();
     vision.setAgentPanelState(true, options.vision);
     let feedback = "";
-    let unavailableObservationSince: number | undefined;
     let privacyObservationRetries = 0;
     let visualRecoveryRevision: number | undefined;
     let visualRecoveryReason: SidecarRecoveryImage['reason'] = 'grounding_unavailable';
@@ -3650,6 +3768,7 @@ export async function runBrowserTask(
       }
       const acquisitionRevision = objectiveRevision;
       const perception = deps.actionAgent.visualPerception;
+      let unavailableObservation: { attempts: number; reason: string; durationMs: number } | undefined;
       const acquisition = await acquireAgentObservation({
         read: rich => readTaskPage(deps.browserManager!, rich),
         targets: async () => privateInputs.sanitizeMarks(await perception.markInteractiveElements({
@@ -3658,35 +3777,34 @@ export async function runBrowserTask(
         current: () => !deps.isCancelled?.() && taskTabIsAvailable() && objectiveRevision === acquisitionRevision &&
           browserScopeIsCurrent(deps.browserManager, options.browserScope) &&
           (options.getHumanInteraction?.().sequence ?? activitySequence) === activitySequence,
-        signature
+        signature,
+        shouldRetry: error => !['cancelled', 'permission_denied', 'observation_privacy_unavailable', 'private_input_unavailable']
+          .includes(safeAgentFailure(error).code),
+        onRetry: (attempt, maxAttempts, reason) => {
+          traceAgentEvent({ event: 'agent-observation-window', status: 'retrying', reason, attempt, total: maxAttempts });
+          deps.progress?.({ type: 'narration', stage: 'observation', issue: 'observation_retrying',
+            retryAttempt: attempt, retryLimit: maxAttempts });
+        },
+        onUnavailable: failure => {
+          unavailableObservation = failure;
+          traceAgentEvent({ event: 'agent-observation-window', status: 'unavailable', reason: failure.reason,
+            attempt: failure.attempts, durationMs: failure.durationMs });
+        }
       });
       cancelled();
       if (!acquisition) {
         if (!taskTabIsAvailable() || !browserScopeIsCurrent(deps.browserManager, options.browserScope) ||
             (options.getHumanInteraction?.().sequence ?? activitySequence) !== activitySequence) {
-          unavailableObservationSince = undefined;
           continue;
         }
-        if (!pendingIntervention && (observationGeneration === 0 || recoveryPending)) throw new Error('A aquisição da página está indisponível; nenhum alvo foi encaminhado para execução.');
-        // A renderer can briefly have no readable document after human input or navigation.
-        // Retain the execution and reacquire fresh targets without charging an action.
-        if (options.documentLoading?.() || options.documentAccessPending?.()) {
-          unavailableObservationSince = undefined;
-          await delay(300);
-          continue;
-        }
-        unavailableObservationSince ??= performance.now();
-        if (performance.now() - unavailableObservationSince < 5000) {
-          await delay(250);
-          continue;
-        }
-        const paused = await sidecar.pauseTask(sidecarTaskId, 'Current task document cannot yet be observed', true);
+        const failure = unavailableObservation ?? { attempts: OBSERVATION_CAPTURE_POLICY.maxAttempts,
+          reason: 'capture_failed', durationMs: OBSERVATION_CAPTURE_POLICY.totalDeadlineMs };
+        const paused = await sidecar.pauseTask(sidecarTaskId, 'Current task document could not be observed within the bounded retry window', true);
         if (paused.status !== 'Suspended') throw new Error('Observation suspension was not confirmed');
         deps.progress?.({ type: 'suspended', taskId: sidecarTaskId, objective: currentObjective, strategy,
           objectiveRevision, stepCount: paused.step_count, reason: 'resource_unavailable' });
-        return result(false, 'A leitura da aba continua indisponível. A tarefa foi preservada para retomada na mesma aba.', 'suspended');
+        return result(false, `Não consegui confirmar o estado atual da aba após ${failure.attempts} tentativas de leitura (${failure.reason}). A tarefa foi suspensa e preservada; nenhuma ação do navegador foi repetida. Retome depois para uma nova observação.`, 'suspended');
       }
-      unavailableObservationSince = undefined;
       traceAgentEvent({ event: 'agent-observation-window', status: acquisition.window.status,
         reason: acquisition.window.reason ?? 'current_capture', attempt: acquisition.window.attempts });
       // The final observation can discover private values after targets were
@@ -3951,6 +4069,9 @@ export async function runBrowserTask(
         cancelled();
         if (goal.stale) continue;
         if (goal.reviewBlocked) deps.progress?.({ type: 'narration', stage: 'recovery', issue: goal.reviewFailureReason });
+        if (goal.reviewBlocked && goal.reviewFailureReason && goal.reviewFailureReason !== 'completion_review_unqualified') {
+          return await suspendForCompletionReviewFailure(goal.reviewFailureReason, goal.reviewAttempts);
+        }
         if (!goal.assessment) throw new Error(goal.explanation);
         // Do not silently drop unsupported image/native evidence to pass the native gate.
         if (goal.assessment.evidence.some(e => e.source !== 'page_observation')) throw new Error('Recovery evidence requires a bound visual/native witness');
@@ -4240,6 +4361,7 @@ export async function runBrowserTask(
           if (goal.reviewBlocked && goal.reviewFailureReason === 'completion_review_unqualified') {
             return await suspendUnqualifiedCompletionReview();
           }
+          if (goal.reviewBlocked && goal.reviewFailureReason) return await suspendForCompletionReviewFailure(goal.reviewFailureReason, goal.reviewAttempts);
           const recovery = `A entrega solicitada ainda não foi verificada (${goal.explanation}). Continue a partir do objetivo original e da observação atual; investigue ou escale antes de pedir ajuda.${visualAuthorizationFeedback(goal.visualRequested)}${visualCapabilityFeedback(options.plannerModel ?? options.actionPlannerModel)}`;
           strategy = strategyWithLatestRecoveryFeedback(strategy, recovery);
           await sidecar.setTaskStrategy(sidecarTaskId, strategy, {
@@ -4285,6 +4407,9 @@ export async function runBrowserTask(
               return result(true, acceptedCompletionReply(goal.assessment, page, sessionEvidence));
             }
             if (goal.reviewBlocked) deps.progress?.({ type: 'narration', stage: 'recovery', issue: goal.reviewFailureReason });
+            if (goal.reviewBlocked && goal.reviewFailureReason && goal.reviewFailureReason !== 'completion_review_unqualified') {
+              return await suspendForCompletionReviewFailure(goal.reviewFailureReason, goal.reviewAttempts);
+            }
             if (scheduleEvidenceRead(goal.assessment.nextRequirement, page, observed.generation)) {
               feedback = 'The accepted next requirement requests more page evidence. Read the current rendered document again using that requirement before proposing a mutation.';
               continue;
@@ -4968,6 +5093,7 @@ export async function runBrowserTask(
           if (completion.reviewBlocked && completion.reviewFailureReason === 'completion_review_unqualified') {
             return await suspendUnqualifiedCompletionReview();
           }
+          if (completion.reviewBlocked && completion.reviewFailureReason) return await suspendForCompletionReviewFailure(completion.reviewFailureReason, completion.reviewAttempts);
           const reviewReason = completion.reviewBlocked ? completionReviewFailureExplanation(completion.reviewFailureReason) : completion.explanation;
           const recovery = `A proposta de conclusão não foi confirmada: ${reviewReason} Reavalie a entrega solicitada e execute a próxima etapa segura e fundamentada; não peça ajuda enquanto ainda houver uma ação útil.${visualAuthorizationFeedback(completion.visualRequested)}${visualCapabilityFeedback(options.plannerModel ?? options.actionPlannerModel)}`;
           strategy = strategyWithLatestRecoveryFeedback(strategy, recovery);
@@ -5007,6 +5133,9 @@ export async function runBrowserTask(
           return result(true, acceptedCompletionReply(completion.assessment, page, sessionEvidence));
         }
         if (completion.reviewBlocked) deps.progress?.({ type: 'narration', stage: 'recovery', issue: completion.reviewFailureReason });
+        if (completion.reviewBlocked && completion.reviewFailureReason && completion.reviewFailureReason !== 'completion_review_unqualified') {
+          return await suspendForCompletionReviewFailure(completion.reviewFailureReason, completion.reviewAttempts);
+        }
         if (scheduleEvidenceRead(completion.assessment.nextRequirement, page, generation)) {
           feedback = 'The finish assessment requested current rendered evidence. Read it before another proposal.';
           continue;
@@ -5017,6 +5146,7 @@ export async function runBrowserTask(
         if (completion.reviewBlocked && completion.reviewFailureReason === 'completion_review_unqualified') {
           return await suspendUnqualifiedCompletionReview();
         }
+        if (completion.reviewBlocked && completion.reviewFailureReason) return await suspendForCompletionReviewFailure(completion.reviewFailureReason, completion.reviewAttempts);
         const recovery = `A avaliação final não encontrou a entrega solicitada: ${completion.explanation} Identifique o próximo passo que falta a partir da observação atual, execute-o e verifique seu efeito antes de avaliar a conclusão novamente.`;
         strategy = strategyWithLatestRecoveryFeedback(strategy, recovery);
         await sidecar.setTaskStrategy(sidecarTaskId, strategy);
@@ -5076,6 +5206,7 @@ export async function runBrowserTask(
         step += 1;
         const item: PlanStep = {
           id: String(plan.length + 1),
+          goalId: `${sidecarTaskId}:${objectiveRevision}`,
           description: action.thought || action.actionType,
           action: "wait",
           status: "in_progress",
@@ -5655,6 +5786,7 @@ export async function runBrowserTask(
       }
       const item: PlanStep = {
         id: String(plan.length + 1),
+        goalId: `${sidecarTaskId}:${objectiveRevision}`,
         description: action.thought || action.actionType,
         action: command.type,
         status: "in_progress",

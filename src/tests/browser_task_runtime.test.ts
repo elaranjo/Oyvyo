@@ -82,6 +82,30 @@ describe('provider credential changes during tasks', () => {
   });
 });
 
+describe('bounded page-observation recovery', () => {
+  it('suspends an initial read after transient failures without dispatching the planned action', async () => {
+    const { sidecar, deps, execute } = setup([click]);
+    const originalRead = deps.browserManager!.evaluateAgent;
+    let reads = 0;
+    deps.browserManager!.evaluateAgent = vi.fn(async (expression: string) => {
+      if (expression === TASK_OBSERVATION) { reads++; throw new Error('CDP disconnected'); }
+      return originalRead!(expression);
+    }) as any;
+    const progress: any[] = [];
+    deps.progress = event => progress.push(event);
+    const outcome = await runBrowserTask({ browserScope: { profileId: 'profile-test', tabId: 'tab-test' },
+      instruction: 'Open Passagens', reasoning: testReasoning, sidecar, deps });
+    expect(reads).toBe(5);
+    expect(execute).not.toHaveBeenCalled();
+    expect(sidecar.nextTaskAction).not.toHaveBeenCalled();
+    expect(sidecar.pauseTask).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('bounded retry window'), true);
+    expect(outcome).toMatchObject({ success: false, mode: 'suspended', suspended: true });
+    expect(outcome.reply).toContain('após 5 tentativas de leitura');
+    expect(progress.filter(event => event.type === 'narration' && event.issue === 'observation_retrying'))
+      .toEqual([2, 3, 4, 5].map(retryAttempt => ({ type: 'narration', stage: 'observation', issue: 'observation_retrying', retryAttempt, retryLimit: 5 })));
+  });
+});
+
 function completionResponse(prompt: string, completed = true, explanation = "The requested delivery is present in the current page text.") {
   const quote = prompt.match(/Proposed exact page quote: (.*)/)?.[1] ?? "result";
   return {
@@ -243,7 +267,7 @@ function setup(actions: Record<string, unknown>[]) {
   const sidecar = {
     status: {
       state: "ready",
-      capabilities: ["agent.action-loop", "agent.protected-data.v1", "agent.redacted-destination.v1", "agent.contextual-permissions.v1", "agent.destination-authorization.v1", "agent.reasoning-authority.v1", "agent.assessment-correlation.v1", "agent.goal-reconciliation.v1", "agent.task-scope.v1", "agent.operation-ack.v1", "agent.action-result.v2", "agent.recovery-context.v1", "agent.observation-window.v1", "agent.target-identity.v1", "agent.common-recovery.v1", "agent.common-recovery.v2", "agent.assistance-policy.v1", "models.effective-capabilities.v1", "agent.effect-verification.v1", "agent.objective-revision.v1", "agent.completion-assessment.v1", "agent.completion-assessment.v2", "agent.task-suspension.v1", "providers.macro-planning", "providers.action-planning", "providers.vision-assessment", "providers.vision-assessment.v2"]
+      capabilities: ["agent.action-loop", "agent.protected-data.v1", "agent.redacted-destination.v1", "agent.contextual-permissions.v1", "agent.destination-authorization.v1", "agent.reasoning-authority.v1", "agent.assessment-correlation.v1", "agent.goal-reconciliation.v1", "agent.task-scope.v1", "agent.operation-ack.v1", "agent.action-result.v2", "agent.recovery-context.v1", "agent.observation-window.v1", "agent.observation-window.v2", "agent.target-identity.v1", "agent.common-recovery.v1", "agent.common-recovery.v2", "agent.assistance-policy.v1", "models.effective-capabilities.v1", "agent.effect-verification.v1", "agent.objective-revision.v1", "agent.completion-assessment.v1", "agent.completion-assessment.v2", "agent.task-suspension.v1", "providers.macro-planning", "providers.action-planning", "providers.vision-assessment", "providers.vision-assessment.v2"]
     },
     classifyInstruction: vi.fn(async (instruction: string) =>
       instruction.includes("pesquise") ? "complex_cloud_escalation" : "direct_local_action"
@@ -5654,6 +5678,59 @@ describe("verification when Laya cannot decide", () => {
       outcome: 'failed', reasonCode: 'completion_review_intent_mismatch' }));
   });
 
+  it('retries an invalid independent review once with the same evidence and does not repeat browser actions', async () => {
+    const { sidecar, deps, execute } = setup([click, finish]);
+    deps.decisionGate = undefined;
+    let reviews = 0;
+    const reasoning = { ...testReasoning, chat: vi.fn(async (request: any) => {
+      if (request.diagnosticPurpose === 'task_review_intent') return independentIntentResponse('obtain_or_change');
+      if (request.diagnosticPurpose === 'task_review') {
+        reviews++;
+        return reviews === 1 ? { response: '{invalid json' } : independentReviewResponse('obtain_or_change');
+      }
+      return testReasoning.chat(request);
+    }) };
+    const result = await runBrowserTask({ instruction: 'Open flight results',
+      browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, reasoning,
+      reasoningSource: 'external_reasoning', deps, sidecar,
+      planner: { provider: 'openai' }, plannerModel: 'gpt-5-mini',
+      getImageExposurePolicy: () => ({ profileId: 'profile-test', revision: 'denied', allowRemoteScreenshots: false }) });
+    expect(result.success, result.reply).toBe(true);
+    expect(reviews).toBe(2);
+    expect(result.goal?.id).toMatch(/^task-.*:1$/);
+    expect(result.plan?.every(step => step.goalId === result.goal?.id) ?? true).toBe(true);
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(sidecar.pauseTask).not.toHaveBeenCalled();
+    expect(reasoning.chat.mock.calls.filter(([request]) => request.diagnosticPurpose === 'task_review_intent')).toHaveLength(2);
+    expect(deps.log).toHaveBeenCalledWith(expect.objectContaining({ event: 'completion-review-step', outcome: 'supported', attempt: 2 }));
+  });
+
+  it('suspends after the one review retry fails and reports safe cause and browser action outcome', async () => {
+    const { sidecar, deps, execute } = setup([click, finish]);
+    deps.decisionGate = undefined;
+    const reasoning = { ...testReasoning, chat: vi.fn(async (request: any) => {
+      if (request.diagnosticPurpose === 'task_review_intent') return independentIntentResponse('obtain_or_change');
+      if (request.diagnosticPurpose === 'task_review') return { response: '{INVALID_PRIVATE_REVIEW' };
+      return testReasoning.chat(request);
+    }) };
+    const result = await runBrowserTask({ instruction: 'Open flight results',
+      browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, reasoning,
+      reasoningSource: 'external_reasoning', deps, sidecar,
+      planner: { provider: 'openai' }, plannerModel: 'gpt-5-mini',
+      getImageExposurePolicy: () => ({ profileId: 'profile-test', revision: 'denied', allowRemoteScreenshots: false }) });
+    expect(result.success).toBe(false);
+    expect(result.mode).toBe('suspended');
+    expect(result.failureDiagnostic).toEqual({ stage: 'completion_review', service: 'openai', category: 'invalid_json',
+      actionOutcome: 'executed', attempts: 2, nextStep: 'suspended' });
+    expect(result.reply).toContain('A ação anterior foi executada.');
+    expect(result.reply).toContain('JSON inválido');
+    expect(result.reply).not.toContain('INVALID_PRIVATE_REVIEW');
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(sidecar.pauseTask).toHaveBeenCalledWith(expect.any(String), 'Independent completion review failed after one safe retry', true);
+    expect(deps.log).toHaveBeenCalledWith(expect.objectContaining({ event: 'verification-error', category: 'invalid_json',
+      service: 'openai', actionOutcome: 'executed', attempts: 2 }));
+  });
+
   it.each(['current', 'changed', 'protected'] as const)('keeps completion suspended and exposes only current public literal evidence: %s', async variant => {
     const f=setup([]), quote='Public source states the amount is 37.';
     f.setPage(quote, variant === 'protected' ? [{name:'password',type:'password',value:'SECRET_947'}] : [], 'Public source');
@@ -6263,7 +6340,7 @@ describe("verification when Laya cannot decide", () => {
       expect(input.content.window).toMatchObject({status:'consistent',attempts:2,target_count:1});
       expect(input.nodes.map((node:any)=>node.targetId)).toEqual([20]);expect(execute).toHaveBeenCalledTimes(1);
     } else {
-      expect(input.content.window).toMatchObject({status:'targets_unavailable',attempts:3,target_count:0});
+      expect(input.content.window).toMatchObject({status:'targets_unavailable',attempts:5,target_count:0});
       expect(input.nodes).toEqual([]);expect(execute).not.toHaveBeenCalled();
     }
     expect(perception.invalidateObservation).toHaveBeenCalled();
@@ -6803,7 +6880,7 @@ describe('operational recovery through the existing browser runtime', () => {
     expect(f.s.assessRecoveredTaskGoal).toHaveBeenCalledWith('window-test',expect.objectContaining({answer:{schemaVersion:1,text:answer}}),expect.any(AbortSignal));
     expect(f.options.onRecoveredTaskComplete).toHaveBeenCalled();expect(f.execute).not.toHaveBeenCalled();
   });
-  it('keeps recovery active when the independent completion review is unavailable', async () => {
+  it('suspends recovered work when the independent completion review remains unavailable', async () => {
     const f = recovered();
     f.deps.progress = vi.fn();
     const quote = 'Comprovante público: tarifa 37 unidades.';
@@ -6814,16 +6891,17 @@ describe('operational recovery through the existing browser runtime', () => {
       explanation: 'The visible receipt appears to match.', next_requirement: null
     }) })) };
 
-    await runBrowserTask(f.options);
+    const outcome = await runBrowserTask(f.options);
 
-    expect(f.s.assessRecoveredTaskGoal).toHaveBeenCalledWith('window-test', expect.objectContaining({
-      status: 'uncertain', completed: false, answer: undefined
-    }), expect.any(AbortSignal));
-    expect(f.s.finalizeOperationalRecovery).toHaveBeenCalled();
-    expect(f.events).toContain('bound');
+    expect(outcome.mode).toBe('suspended');
+    expect(f.s.assessRecoveredTaskGoal).not.toHaveBeenCalled();
+    expect(f.s.finalizeOperationalRecovery).not.toHaveBeenCalled();
+    expect(f.sidecar.pauseTask).not.toHaveBeenCalled();
+    expect(outcome.failureDiagnostic?.nextStep).toBe('suspended');
+    expect(f.events).not.toContain('bound');
     expect(f.options.onRecoveredTaskComplete).not.toHaveBeenCalled();
     expect(f.execute).not.toHaveBeenCalled();
-    expect(f.deps.progress).toHaveBeenCalledWith({ type: 'narration', stage: 'recovery', issue: 'completion_review_unavailable' });
+    expect(f.deps.progress).toHaveBeenCalledWith(expect.objectContaining({ type: 'suspended' }));
   });
   it('keeps inconclusive recovered completion text-only when no historical image witness exists', async () => {
     const f = recovered();

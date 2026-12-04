@@ -7,6 +7,10 @@ const completionStatuses = new Set(['complete', 'pending', 'uncertain']);
 const completionIntents = new Set(['obtain_or_change', 'status_report', 'explicit_alternative', 'other']);
 const deliveryStates = new Set(['present', 'absent', 'unknown']);
 const completionAssessors = new Set(['local_reasoning', 'external_reasoning']);
+const failureCategories = new Set(['invalid_json', 'invalid_fields', 'invalid_evidence', 'provider_unavailable', 'provider_rejected', 'timeout', 'unknown']);
+const failureServices = new Set(['openai', 'anthropic', 'gemini', 'ollama', 'browser', 'sidecar', 'unknown']);
+const actionOutcomes = new Set(['executed', 'not_executed', 'uncertain']);
+const failureNextSteps = new Set(['suspended', 'retrying', 'reobserve', 'review_configuration', 'unknown']);
 const capabilityStatuses = new Set(['ready', 'not_ready', 'unknown']);
 const capabilitySources = new Set(['local', 'remote', 'unverified', 'cached_task_failure', 'unavailable']);
 const recoveryDecisions = new Set(['proposed', 'investigate', 'ask', 'reject', 'retry', 'suspend', 'escalate']);
@@ -38,7 +42,7 @@ const reviewOutcomes = new Set(['resolved', 'supported', 'contradicted', 'uncert
 const reasons = new Set(['source_binding_eligible', 'source_binding_not_read_only', 'source_binding_arrival_missing', 'source_binding_action_unqualified', 'source_binding_visual', 'source_binding_answer_not_extract', 'source_binding_presentation_normalized', 'source_binding_other', 'extractive_missing_sentence', 'extractive_order_or_repetition', 'extractive_gap', 'extractive_diagnostic_unavailable', 'read_context_changed', 'read_projection_unchanged', 'read_projection_changed', 'external_assessment_unavailable', 'completion_confidence_insufficient', 'completion_quote_unmatched', 'completion_quote_field_projection',
   'completion_json_invalid', 'completion_fields_invalid', 'completion_status_conflict', 'completion_next_invalid', 'completion_next_missing', 'completion_next_status', 'completion_next_uncertain_action', 'completion_next_reference', 'completion_next_shape', 'completion_next_read', 'completion_next_read_invalid', 'completion_next_read_action', 'completion_answer_invalid', 'completion_evidence_invalid', 'completion_contract_other', 'completion_evidence_unavailable', 'completion_contract_invalid', 'operation_failed', 'provider_invalid_response', 'provider_timeout', 'provider_transport_failure',
   'provider_authentication_failed', 'provider_rejected_request', 'provider_server_failure', 'provider_runtime_failure',
-  'completion_review_unqualified', 'completion_review_unavailable', 'completion_review_intent_mismatch', 'completion_review_invalid', 'completion_review_provider_failure', 'completion_review_uncertain', 'goal_assessment_accepted',
+  'completion_review_unqualified', 'completion_review_unavailable', 'completion_review_intent_mismatch', 'completion_review_invalid', 'completion_review_invalid_json', 'completion_review_invalid_fields', 'completion_review_invalid_claims', 'completion_review_evidence_unanchored', 'completion_review_provider_failure', 'completion_review_provider_timeout', 'completion_review_provider_transport_failure', 'completion_review_provider_authentication_failed', 'completion_review_provider_rejected_request', 'completion_review_provider_server_failure', 'completion_review_provider_runtime_failure', 'completion_review_uncertain', 'goal_assessment_accepted',
   'three_synthetic_visual_reasoning_probes', 'probe_output_incompatible', 'authorization_required', 'confidence_at_least_threshold', 'confidence_below_threshold']);
 for (const reason of ['recovery_restricted', 'already_visual', 'already_complete', 'action_pending', 'consent_unavailable', 'planner_unavailable', 'model_unavailable', 'capability_unavailable', 'capability_resolution_failed', 'eligible']) reasons.add(reason);
 function selectCompletionDiagnostics(rows) {
@@ -78,6 +82,11 @@ function selectCompletionDiagnostics(rows) {
       ...(row.event === 'completion-review-step' && Number.isSafeInteger(row.contradictedClaims) && row.contradictedClaims >= 0 && row.contradictedClaims <= 16 ? { contradictedClaims: row.contradictedClaims } : {}),
       ...(row.event === 'completion-review-step' && Number.isSafeInteger(row.uncertainClaims) && row.uncertainClaims >= 0 && row.uncertainClaims <= 16 ? { uncertainClaims: row.uncertainClaims } : {}),
       ...(row.event === 'completion-review-step' && Number.isSafeInteger(row.attempt) && row.attempt >= 1 && row.attempt <= 2 ? { attempt: row.attempt } : {}),
+      ...(row.event === 'verification-error' && row.stage === 'completion_independent_review' && Number.isSafeInteger(row.attempts) && row.attempts >= 1 && row.attempts <= 2 ? { attempts: row.attempts } : {}),
+      ...(row.event === 'verification-error' && row.stage === 'completion_independent_review' && failureCategories.has(row.category) ? { category: row.category } : {}),
+      ...(row.event === 'verification-error' && row.stage === 'completion_independent_review' && failureServices.has(row.service) ? { service: row.service } : {}),
+      ...(row.event === 'verification-error' && row.stage === 'completion_independent_review' && actionOutcomes.has(row.actionOutcome) ? { actionOutcome: row.actionOutcome } : {}),
+      ...(row.event === 'verification-error' && row.stage === 'completion_independent_review' && failureNextSteps.has(row.nextStep) ? { nextStep: row.nextStep } : {}),
       ...(row.event === 'completion-review-step' && Number.isSafeInteger(row.latencyMs) && row.latencyMs >= 0 && row.latencyMs <= 300000 ? { latencyMs: row.latencyMs } : {}),
       ...(row.event === 'completion-answer-repair' && ['resolved', 'failed'].includes(row.outcome) ? { outcome: row.outcome } : {}),
       ...(row.event === 'completion-answer-repair' && Number.isSafeInteger(row.attempt) && row.attempt === 1 ? { attempt: 1 } : {}),

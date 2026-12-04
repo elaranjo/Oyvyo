@@ -17,6 +17,8 @@ const permissionRiskLabels = {
 
 export interface ChatMessage {
   taskOutcome?: ChatTaskOutcome;
+  goal?: { id: string; text: string };
+  failureDiagnostic?: import('../agents/task_contracts').AgentFailureDiagnostic;
   recoveredDelivery?: import('../tools/recovered_task_delivery').RecoveredTaskDeliveryReference;
   id: string;
   role: 'user' | 'assistant' | 'system';
@@ -32,6 +34,7 @@ export interface ChatMessage {
 
 export interface PlanStep {
   id: string;
+  goalId?: string;
   description: string;
   action: string;
   status: 'pending' | 'in_progress' | 'completed' | 'failed';
@@ -109,7 +112,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     const stage = t(`chat.progress.stage.${entry.stage}`);
     const action = entry.action ? t(`chat.progress.action.${entry.action}`) : undefined;
     const result = entry.result ? t(`chat.progress.result.${entry.result}`) : undefined;
-    const issue = entry.issue ? t(`chat.progress.issue.${entry.issue}`) : undefined;
+    const issue = entry.issue ? t(`chat.progress.issue.${entry.issue}`, entry.retryAttempt && entry.retryLimit ? { attempt: entry.retryAttempt, total: entry.retryLimit } : undefined) : undefined;
     return [stage, action, result, issue].filter(Boolean).join(' — ');
   };
   const permissionRisk = permissionRequest && typeof permissionRequest.risk === 'string' && Object.hasOwn(permissionRiskLabels, permissionRequest.risk)
@@ -299,6 +302,11 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                 </span>
               </div>
 
+              {activePlanMessage.goal?.text ? <div data-testid="agent-requested-goal" style={{ padding: '8px 10px', fontSize: 12, borderBottom: '1px solid var(--border)', lineHeight: 1.4 }}>
+                <strong>{t('chat.goals.requestedOutcome')}: </strong>{activePlanMessage.goal.text}
+              </div> : null}
+              <div style={{ padding: '6px 10px 2px', fontSize: 11, color: 'var(--muted)' }}>{t('chat.goals.steps')}</div>
+
               {/* Progress bar line */}
               <div style={{ width: '100%', height: 3, background: 'rgba(0,0,0,0.06)', borderRadius: 2, overflow: 'hidden' }}>
                 <div
@@ -439,6 +447,17 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                     </ol>
                   </details>}
                 </div> : null}
+                {!isUser && msg.failureDiagnostic ? <details data-testid="agent-failure-diagnostic" style={{ fontSize: 11, marginTop: 6, color: 'var(--muted)' }}>
+                  <summary style={{ cursor: 'pointer' }}>{t('chat.failure.details')}</summary>
+                  <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 8px', margin: '6px 0 0' }}>
+                    <dt>{t('chat.failure.stage')}</dt><dd>{t(`chat.failure.stage.${msg.failureDiagnostic.stage}`)}</dd>
+                    <dt>{t('chat.failure.service')}</dt><dd>{msg.failureDiagnostic.service}</dd>
+                    <dt>{t('chat.failure.category')}</dt><dd>{t(`chat.failure.category.${msg.failureDiagnostic.category}`)}</dd>
+                    <dt>{t('chat.failure.action')}</dt><dd>{t(`chat.failure.action.${msg.failureDiagnostic.actionOutcome}`)}</dd>
+                    <dt>{t('chat.failure.attempts')}</dt><dd>{msg.failureDiagnostic.attempts}</dd>
+                    <dt>{t('chat.failure.next')}</dt><dd>{t(`chat.failure.next.${msg.failureDiagnostic.nextStep}`)}</dd>
+                  </dl>
+                </details> : null}
                 <RecoveredMessageBody messageId={msg.id} body={body} delivery={msg.recoveredDelivery}/>
               </div>
             );

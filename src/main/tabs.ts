@@ -49,6 +49,8 @@ import { BeforeUnloadCoordinator } from './tab_close_coordinator';
 
 export interface ChatMessage {
   taskOutcome?: import('../agents/chat_outcome').ChatTaskOutcome;
+  goal?: { id: string; text: string };
+  failureDiagnostic?: import('../agents/task_contracts').AgentFailureDiagnostic;
   recoveredDelivery?: import('../tools/recovered_task_delivery').RecoveredTaskDeliveryReference;
   id: string;
   role: 'user' | 'assistant';

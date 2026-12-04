@@ -55,7 +55,7 @@ agent.request-cancellation.v1 negocia a interrupção independente de agent_next
 
 ## Janela comum de aquisição — incremento de 3.1
 
-`agent.observation-window.v1` negocia `content.window`, sem nova operação. A leitura de conteúdo e estrutura cerca a coleta de alvos; documento/grafo/epoch/estado material devem concordar. Até três tentativas limitadas descartam alvos obsoletos, sem inferência, despacho ou reset. Falha contínua com leitura final válida exporta zero alvos e limitação explícita; transporte indisponível não fabrica observação atual. SDK/serviço correlacionam a contagem aos nós e a epoch à estrutura antes de alterar estado. O cache de percepção cerca retornos tardios e o hit-test percorre shadow/frame ancestrais. Veja `observation-window-contract.md`; matriz integral, lookup, recursos, qualidade e distribuição continuam pendentes.
+`agent.observation-window.v2` negocia o limite atualizado de até cinco tentativas de aquisição por janela, sem nova operação. A leitura de conteúdo e estrutura cerca a coleta de alvos; documento/grafo/epoch/estado material devem concordar. O retry de observação tem prazo global de 15 segundos, limite por leitura de dois segundos e backoff com jitter; não solicita inferência nem repete ação. O esgotamento sem evidência válida suspende a tarefa; falha contínua com leitura final válida exporta zero alvos e limitação explícita. SDK/serviço correlacionam a contagem aos nós e a epoch à estrutura antes de alterar estado. O cache de percepção cerca retornos tardios e o hit-test percorre shadow/frame ancestrais. Veja `observation-window-contract.md`; matriz integral, lookup, recursos, qualidade e distribuição continuam pendentes.
 
 ## Repetição sobre evidência material — incremento de 6.1
 

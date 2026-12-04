@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CompletionReviewIntentMismatchError, completionAnswerRepairPrompt, completionReviewAnchorSources, completionReviewFailureReason, completionReviewFailureExplanation, completionIntentPrompt, parseCompletionIntent, completionReviewAllowsTransition, completionReviewIsCurrent, completionReviewPrompt, independentVisualReadingPrompt, parseIndependentVisualReading, parseCompletionReview, parseClaimCompletionReview, type CompletionReviewBinding } from '../core/completion_review';
+import { CompletionReviewIntentMismatchError, CompletionReviewValidationError, completionAnswerRepairPrompt, completionReviewAnchorSources, completionReviewFailureReason, completionReviewFailureExplanation, completionIntentPrompt, parseCompletionIntent, completionReviewAllowsTransition, completionReviewIsCurrent, completionReviewPrompt, independentVisualReadingPrompt, parseIndependentVisualReading, parseCompletionReview, parseClaimCompletionReview, type CompletionReviewBinding } from '../core/completion_review';
 
 describe('completion review contract', () => {
   const valid = { requested_delivery: 'obtain_or_change', observed_delivery: 'present', answer_accurate: true, verdict: 'supported', explanation: 'Evidence assessed.' };
@@ -62,8 +62,20 @@ describe('completion review contract', () => {
   it('classifies review failures using closed categories', () => {
     expect(completionReviewFailureReason(new CompletionReviewIntentMismatchError(), true)).toBe('completion_review_intent_mismatch');
     expect(completionReviewFailureReason(new Error('PRIVATE_MODEL_TEXT'), true)).toBe('completion_review_invalid');
-    expect(completionReviewFailureReason(new Error('provider request timed out'), false)).toBe('completion_review_provider_failure');
+    expect(completionReviewFailureReason(new Error('provider request timed out'), false)).toBe('completion_review_provider_timeout');
     expect(completionReviewFailureReason(new Error('PRIVATE_PROVIDER_ERROR'), false)).toBe('completion_review_unavailable');
+  });
+  it('distinguishes malformed JSON, fields, claims, and unanchored evidence without retaining model text', () => {
+    expect(() => parseCompletionReview('{bad')).toThrowError(CompletionReviewValidationError);
+    try { parseCompletionReview('{bad'); } catch (error) { expect((error as CompletionReviewValidationError).safeCode).toBe('completion_review_invalid_json'); }
+    const invalidFields = JSON.stringify({ ...valid, extra: 'PRIVATE_MODEL_TEXT' });
+    try { parseCompletionReview(invalidFields); } catch (error) {
+      expect((error as CompletionReviewValidationError).safeCode).toBe('completion_review_invalid_fields');
+      expect((error as Error).message).not.toContain('PRIVATE_MODEL_TEXT');
+    }
+    const unsupportedQuote = { ...valid, requested_delivery: 'status_report', claims: [{ answer_segment: 'A tarifa é 37.', evidence_quote: 'segredo privado', support: 'supported' }] };
+    try { parseClaimCompletionReview(JSON.stringify(unsupportedQuote), 'status_report', 'A tarifa é 37.', ['tarifa 37']); }
+    catch (error) { expect((error as CompletionReviewValidationError).safeCode).toBe('completion_review_evidence_unanchored'); }
   });
   it('explains review failure to the recovery planner using only the safe category', () => {
     expect(completionReviewFailureExplanation('completion_review_unqualified')).toContain('não chegou a ser executada');

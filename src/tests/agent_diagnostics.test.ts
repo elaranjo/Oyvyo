@@ -77,6 +77,16 @@ describe('diagnostic data boundary', () => {
     expect(JSON.stringify(invalid)).not.toContain('PRIVATE');
     expect(invalid).not.toHaveProperty('latencyMs');
   });
+  it('records safe completion review failure diagnosis and excludes raw inputs', () => {
+    const entry = sanitizeDiagnosticEntry({ event: 'verification-error', phase: 'completion',
+      stage: 'completion_independent_review', reasonCode: 'completion_review_invalid_json',
+      category: 'invalid_json', service: 'openai', actionOutcome: 'executed', attempts: 2, nextStep: 'suspended',
+      prompt: 'PRIVATE_PROMPT', pageText: 'PRIVATE_PAGE', response: 'PRIVATE_PROVIDER_RESPONSE', error: 'PRIVATE_ERROR' });
+    expect(entry).toEqual({ schemaVersion: 1, event: 'verification-error', phase: 'completion',
+      stage: 'completion_independent_review', reasonCode: 'completion_review_invalid_json', category: 'invalid_json',
+      service: 'openai', actionOutcome: 'executed', attempts: 2, nextStep: 'suspended' });
+    expect(JSON.stringify(entry)).not.toMatch(/PRIVATE/);
+  });
   it('retains only closed intent labels for a review disagreement', () => {
     const value = sanitizeDiagnosticEntry({ event: 'completion-review-step', phase: 'completion',
       stage: 'completion_review_evidence', outcome: 'failed', reasonCode: 'completion_review_intent_mismatch', attempt: 1,
@@ -121,6 +131,13 @@ describe('diagnostic data boundary', () => {
       reason: 'privacy_classification_changed', retryCount: 2, pageText: 'PRIVATE_PAGE', fieldValue: 'PRIVATE_VALUE' });
     expect(entry).toEqual({ schemaVersion: 1, event: 'agent-observation-rejected',
       phase: 'observation', reason: 'privacy_classification_changed', retryCount: 2 });
+  });
+  it('records bounded observation retries without retaining page or error text', () => {
+    expect(sanitizeDiagnosticEntry({ event: 'agent-observation-window', status: 'retrying', reason: 'capture_failed',
+      attempt: 3, total: 5, durationMs: 840, pageText: 'PRIVATE_PAGE', error: 'PRIVATE_ERROR' })).toEqual({
+      schemaVersion: 1, event: 'agent-observation-window', status: 'retrying', reason: 'capture_failed',
+      attempt: 3, total: 5, durationMs: 840
+    });
   });
   it('keeps a closed source-binding category without URL or page text', () => {
     expect(sanitizeDiagnosticEntry({event:'completion-source-binding',phase:'completion',reason:'source_binding_arrival_missing',

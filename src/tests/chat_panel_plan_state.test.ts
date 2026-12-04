@@ -40,6 +40,15 @@ describe('ChatPanel active plan selection', () => {
     expect(getActivePlanMessage([{ id: 'user', role: 'user', text: 'search' }, currentPlan])).toBe(currentPlan);
   });
 
+  it('keeps the requested outcome separate from replaceable execution steps', () => {
+    const task: ChatMessage = { id: 'assistant', role: 'assistant', text: 'Continuing',
+      goal: { id: 'task-1:2', text: 'Find the requested emails and summarize them' },
+      plan: [{ id: '3', goalId: 'task-1:2', description: 'Run the current search', action: 'pressKey',
+        status: 'in_progress', successCriteria: 'Current results appear' }] };
+    expect(getActivePlanMessage([task])?.goal).toEqual({ id: 'task-1:2', text: 'Find the requested emails and summarize them' });
+    expect(task.plan?.every(step => step.goalId === task.goal?.id)).toBe(true);
+  });
+
   it('does not report all action steps as achieved when the task itself failed', () => {
     const failedTask: ChatMessage = {
       id: 'assistant-failed',

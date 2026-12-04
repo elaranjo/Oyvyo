@@ -26,14 +26,13 @@ impl ObservationWindowEvidence {
                 .bytes()
                 .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
             || self.capture_epoch > 9_007_199_254_740_991
-            || !(1..=3).contains(&self.attempts)
+            || !(1..=5).contains(&self.attempts)
             || self.target_count > 120
             || targets.is_some_and(|count| count != self.target_count)
             || match self.status.as_str() {
                 "consistent" => self.reason.is_some(),
                 "targets_unavailable" => {
                     self.target_count != 0
-                        || self.attempts != 3
                         || !matches!(
                             self.reason.as_deref(),
                             Some("context_changed" | "capture_failed" | "deadline")
@@ -80,7 +79,7 @@ mod tests {
                 0 => invalid.status = "targets_unavailable".into(),
                 1 => invalid.reason = Some("context_changed".into()),
                 2 => invalid.document_id = "foreign".into(),
-                3 => invalid.attempts = 4,
+                3 => invalid.attempts = 6,
                 4 => invalid.capture_epoch = u64::MAX,
                 _ => invalid.target_count = 121,
             }
@@ -89,7 +88,7 @@ mod tests {
         let unavailable = ObservationWindowEvidence {
             status: "targets_unavailable".into(),
             reason: Some("context_changed".into()),
-            attempts: 3,
+            attempts: 5,
             target_count: 0,
             ..valid
         };

@@ -74,14 +74,25 @@ export type AgentProgressIssue =
   | 'completion_review_unavailable'
   | 'completion_review_intent_mismatch'
   | 'completion_review_invalid'
+  | 'completion_review_invalid_json'
+  | 'completion_review_invalid_fields'
+  | 'completion_review_invalid_claims'
+  | 'completion_review_evidence_unanchored'
   | 'completion_review_provider_failure'
+  | 'completion_review_provider_timeout'
+  | 'completion_review_provider_transport_failure'
+  | 'completion_review_provider_authentication_failed'
+  | 'completion_review_provider_rejected_request'
+  | 'completion_review_provider_server_failure'
+  | 'completion_review_provider_runtime_failure'
   | 'completion_review_uncertain'
   | 'completion_review_pending'
   | 'completion_answer_repair'
   | 'completion_assessment_inconclusive'
   | 'visual_capability_check'
   | 'visual_capability_unavailable'
-  | 'external_model_request';
+  | 'external_model_request'
+  | 'observation_retrying';
 export type AgentProgressAction = 'click' | 'fill' | 'select' | 'scroll' | 'navigate' | 'key_press' | 'pointer' | 'browser_tool' | 'visual_check';
 export type AgentProgressResult = 'started' | 'sent' | 'operation_checked' | 'not_confirmed' | 'uncertain' | 'failed' | 'blocked';
 export interface AgentProgressSummary {
@@ -89,6 +100,8 @@ export interface AgentProgressSummary {
   issue?: AgentProgressIssue;
   action?: AgentProgressAction;
   result?: AgentProgressResult;
+  retryAttempt?: number;
+  retryLimit?: number;
 }
 /** Main-owned, ephemeral presentation snapshot; never task authority. */
 export type AgentStatusProgress = InteractionWaitProgress | { type: 'activity'; activity: AgentActivity };
@@ -105,7 +118,7 @@ export type AssistantProgressEvent =
   | { type: 'stepCompleted'; step: number; total: number; evidence: ToolResult[] }
   | { type: 'nextStepRequested'; step: number; total: number }
   | { type: 'waitingForHelp'; message: string }
-  | { type: 'narration'; stage: AgentProgressSummary['stage']; issue?: AgentProgressIssue; waitFor?: 'page_change_or_guidance' | 'provider_retry' | 'planning_correction_retry' }
+  | { type: 'narration'; stage: AgentProgressSummary['stage']; issue?: AgentProgressIssue; retryAttempt?: number; retryLimit?: number; waitFor?: 'page_change_or_guidance' | 'provider_retry' | 'planning_correction_retry' }
   | { type: 'waitingForRecovery'; issue: AgentProgressIssue; waitFor: 'page_change_or_guidance' | 'provider_retry' | 'planning_correction_retry' }
   | { type: 'suspended'; taskId: string; objective: string; strategy: string; objectiveRevision: number; stepCount: number; reason: string }
   | { type: 'aborted'; reason: 'fallback' | 'no-commands'; raw: string };
@@ -114,12 +127,24 @@ type AssistantProgressCallback = (event: AssistantProgressEvent) => void;
 
 export interface PlanStep {
   id: string;
+  goalId: string;
   description: string;
   action: string;
   type?: 'action' | 'verify' | 'observe';
   status: 'pending' | 'in_progress' | 'completed' | 'failed';
   successCriteria: string;
   result?: string;
+}
+
+export type AgentFailureStage = 'triage' | 'observation' | 'planning' | 'execution' | 'verification' | 'completion_review' | 'navigation' | 'unknown';
+export type AgentFailureCategory = 'invalid_json' | 'invalid_fields' | 'invalid_evidence' | 'provider_unavailable' | 'provider_rejected' | 'timeout' | 'unknown';
+export interface AgentFailureDiagnostic {
+  stage: AgentFailureStage;
+  service: 'openai' | 'anthropic' | 'gemini' | 'ollama' | 'browser' | 'sidecar' | 'unknown';
+  category: AgentFailureCategory;
+  actionOutcome: 'executed' | 'not_executed' | 'uncertain';
+  attempts: number;
+  nextStep: 'suspended' | 'retrying' | 'reobserve' | 'review_configuration' | 'unknown';
 }
 
 export interface AssistantInteractionResult {
@@ -134,6 +159,8 @@ export interface AssistantInteractionResult {
   suspended?: boolean;
   plan?: PlanStep[];
   currentStep?: number;
+  goal?: { id: string; text: string };
+  failureDiagnostic?: AgentFailureDiagnostic;
 }
 
 export interface AssistantExecutionDeps {

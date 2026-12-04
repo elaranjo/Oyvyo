@@ -1898,7 +1898,7 @@ export class RustSidecarClient {
       if (!this.status.capabilities.includes('agent.page-content.v1')) throw new Error('Rust sidecar does not provide rendered text selection provenance');
       if (observation.content.structure && !this.status.capabilities.includes('agent.page-structure.v1')) throw new Error('Rust sidecar does not provide read-only page structure');
       if (observation.content.window) {
-        if (!this.status.capabilities.includes('agent.observation-window.v1')) throw new Error('Rust sidecar does not provide observation acquisition windows');
+        if (!this.status.capabilities.includes('agent.observation-window.v2')) throw new Error('Rust sidecar does not provide bounded observation retry windows');
         validateObservationWindow(observation.content.window, observation.nodes.length);
       }
       if (observation.content.structure?.read && !this.status.capabilities.includes('agent.structure-read.v1')) throw new Error('Rust sidecar does not provide structural reference reads');
