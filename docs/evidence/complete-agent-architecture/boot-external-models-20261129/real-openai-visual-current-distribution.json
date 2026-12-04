@@ -1,0 +1,254 @@
+{
+  "schemaVersion": 1,
+  "scenario": "synthetic-visual-canvas",
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "currentPackagedCandidate": true,
+  "consent": true,
+  "attempts": 3,
+  "outcomes": {
+    "completed": 0,
+    "failed": 0,
+    "suspended": 2,
+    "cancelled": 0,
+    "awaiting_clarification": 0,
+    "collectorTimeoutWithoutTerminal": 1
+  },
+  "correctVisibleDeliveries": 0,
+  "correctDeliveryLatency": null,
+  "terminalSuspensions": {
+    "samples": 2,
+    "p50Ms": 50424.60000002384,
+    "p95Ms": 51485.89999997616,
+    "minMs": 50424.60000002384,
+    "maxMs": 51485.89999997616,
+    "standardDeviationMs": 530.6499999761581
+  },
+  "timeoutObservationBoundsMs": [
+    120298.10000002384
+  ],
+  "screenshotsPerTask": {
+    "samples": 3,
+    "min": 1,
+    "max": 1,
+    "total": 3,
+    "bytes": [
+      16958,
+      16937,
+      16790
+    ]
+  },
+  "providerCallsPerTask": [
+    {
+      "evidence": "real-openai-visual-current-1.json",
+      "count": 4
+    },
+    {
+      "evidence": "real-openai-visual-current-2.json",
+      "count": 9
+    },
+    {
+      "evidence": "real-openai-visual-current-3.json",
+      "count": 4
+    }
+  ],
+  "records": [
+    {
+      "evidence": "real-openai-visual-current-1.json",
+      "sha256": "f8e4fcdb01561d08cf2a8b2c7af27dbe5e21190470233071850ab44b788180bb",
+      "collectorStatus": "passed",
+      "observedOutcome": "suspended",
+      "correctVisibleDelivery": false,
+      "terminalObservationUpperBoundMs": 51485.89999997616,
+      "observedAfterMs": null,
+      "statusBusyAtTimeout": null,
+      "screenshotCount": 1,
+      "screenshotBytes": [
+        16958
+      ],
+      "screenshotCaptureMs": [
+        16.00312500000291
+      ],
+      "providerTransportCount": 4,
+      "providerTransports": [
+        {
+          "requestSequence": 10,
+          "durationMs": 4899,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 11,
+          "durationMs": 3651,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 21,
+          "durationMs": 12820,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 22,
+          "durationMs": 2593,
+          "outcome": "ok"
+        }
+      ],
+      "visualProbeOutcomes": [
+        "matched",
+        "matched",
+        "matched"
+      ],
+      "observedPeakRssMb": 637.40625,
+      "cpuPercentMatchedProcesses": 55.28448773999704,
+      "matchedProcesses": 6,
+      "sampleSeconds": 51.533443041
+    },
+    {
+      "evidence": "real-openai-visual-current-2.json",
+      "sha256": "a97589a0df6668466afb806c658e3e540a266bc024847da98c4a56905bdc1770",
+      "collectorStatus": "failed",
+      "observedOutcome": "not_terminal_observed",
+      "correctVisibleDelivery": false,
+      "terminalObservationUpperBoundMs": null,
+      "observedAfterMs": 120298.10000002384,
+      "statusBusyAtTimeout": true,
+      "screenshotCount": 1,
+      "screenshotBytes": [
+        16937
+      ],
+      "screenshotCaptureMs": [
+        18.570584000000963
+      ],
+      "providerTransportCount": 9,
+      "providerTransports": [
+        {
+          "requestSequence": 10,
+          "durationMs": 4589,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 11,
+          "durationMs": 3444,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 21,
+          "durationMs": 14672,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 28,
+          "durationMs": 12115,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 29,
+          "durationMs": 2927,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 34,
+          "durationMs": 7538,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 55,
+          "durationMs": 11505,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 56,
+          "durationMs": 4594,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 60,
+          "durationMs": 9267,
+          "outcome": "ok"
+        }
+      ],
+      "visualProbeOutcomes": [
+        "matched",
+        "matched",
+        "visual_mismatch",
+        "matched",
+        "matched",
+        "matched"
+      ],
+      "observedPeakRssMb": 637.90625,
+      "cpuPercentMatchedProcesses": 55.237823501238545,
+      "matchedProcesses": 6,
+      "sampleSeconds": 120.298005584
+    },
+    {
+      "evidence": "real-openai-visual-current-3.json",
+      "sha256": "502d3249e7932bdcc05060d43e07b34f90f2504cc997263517bb3f33e1337f3a",
+      "collectorStatus": "passed",
+      "observedOutcome": "suspended",
+      "correctVisibleDelivery": false,
+      "terminalObservationUpperBoundMs": 50424.60000002384,
+      "observedAfterMs": null,
+      "statusBusyAtTimeout": null,
+      "screenshotCount": 1,
+      "screenshotBytes": [
+        16790
+      ],
+      "screenshotCaptureMs": [
+        18.941957999995793
+      ],
+      "providerTransportCount": 4,
+      "providerTransports": [
+        {
+          "requestSequence": 10,
+          "durationMs": 5372,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 11,
+          "durationMs": 3158,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 21,
+          "durationMs": 12134,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 22,
+          "durationMs": 3484,
+          "outcome": "ok"
+        }
+      ],
+      "visualProbeOutcomes": [
+        "matched",
+        "matched",
+        "matched"
+      ],
+      "observedPeakRssMb": 647.703125,
+      "cpuPercentMatchedProcesses": 56.71982288209912,
+      "matchedProcesses": 6,
+      "sampleSeconds": 50.493810708
+    }
+  ],
+  "method": {
+    "request": "identify the color of a square in a synthetic canvas on the current page",
+    "capture": "renderer/sidecar capture instrumentation; exactly one capture event per run; byte size is captured-frame size, not proof that provider received those exact bytes",
+    "terminal": "two runs reached a terminal suspended DOM after trusted idle; one remained busy at the collector 120s deadline and is a nonterminal observation bound",
+    "resources": "macOS process snapshots approximately every 200ms; CPU covers matched Oyvyo processes; RSS sums shared pages"
+  },
+  "limits": [
+    "zero correct visible deliveries; no successful visual delivery latency distribution",
+    "one timeout had no terminal outcome by 120.3s and must not be pooled as a terminal time",
+    "capture and visual-probe events do not prove that the exact frame bytes were received by the provider",
+    "three synthetic canvas runs do not establish visual quality or general capture necessity"
+  ],
+  "measurementEnvironment": {
+    "platform": "macOS",
+    "osVersion": "26.6.2",
+    "machineModel": "Mac14,9",
+    "logicalCpuCount": 10,
+    "physicalMemoryBytes": 17179869184
+  },
+  "candidate": {
+    "appAsarSha256": "af475b3523edbc3431f7c01a31e2af28ed863de93ea3d9fd2b37b677b7a8b2db"
+  }
+}

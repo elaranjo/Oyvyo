@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "provider": "OpenAI",
+  "model": "gpt-5-mini",
+  "task": "page-read",
+  "syntheticPageOnly": true,
+  "candidate": {
+    "platform": "darwin-arm64",
+    "appAsarSha256": "b52d170c76b45e887c65574b202085e5423c622bc8eeef01366422aae1dca9f3",
+    "sidecarSha256": "bd45fa85aa39f85dc0b6bc51cb2e4c141d9a9e8731f9731a8373fbd59a878028",
+    "signed": false
+  },
+  "hardware": {
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMb": 16384
+  },
+  "attempts": 3,
+  "outcomes": {
+    "completed": 3
+  },
+  "deliveryAssertionsPassed": 3,
+  "firstAnswerText": {
+    "n": 3,
+    "minMs": 14005.19999999972,
+    "p50Ms": 20174,
+    "p95Ms": 21533.399999999907,
+    "maxMs": 21533.399999999907,
+    "sdMs": 3275.767205132698
+  },
+  "renderOpportunity": {
+    "n": 3,
+    "minMs": 14035,
+    "p50Ms": 20203.899999999907,
+    "p95Ms": 21554.299999999814,
+    "maxMs": 21554.299999999814,
+    "sdMs": 3273.1021618980603
+  },
+  "terminalObservation": {
+    "n": 3,
+    "minMs": 14201.599999999627,
+    "p50Ms": 20437,
+    "p95Ms": 21570.69999999972,
+    "maxMs": 21570.69999999972,
+    "sdMs": 3239.8409367677536
+  },
+  "httpAttemptsPerRun": [
+    3,
+    3,
+    3
+  ],
+  "httpOutcomesPerRun": [
+    [
+      "ok",
+      "ok",
+      "ok"
+    ],
+    [
+      "ok",
+      "ok",
+      "ok"
+    ],
+    [
+      "ok",
+      "ok",
+      "ok"
+    ]
+  ],
+  "screenshotsPerRun": [
+    0,
+    0,
+    0
+  ],
+  "records": [
+    {
+      "file": "current-installed-build-openai-page-read-sample-1-20261201.json",
+      "sha256": "91f53945bf2b1461b4fec832bddbee18ca618e311fabbff470fc824f48e42822",
+      "firstAnswerTextMs": 14005.19999999972,
+      "renderOpportunityMs": 14035,
+      "terminalObservationMs": 14201.599999999627,
+      "httpAttempts": 3,
+      "httpOutcomes": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "screenshots": 0,
+      "outcome": "completed",
+      "answerAssertionPassed": true
+    },
+    {
+      "file": "current-installed-build-openai-page-read-sample-2-20261201.json",
+      "sha256": "01776e5361260119986bc528f76f9956440ec3eccdc40c1c0b25c35f8bf143d4",
+      "firstAnswerTextMs": 21533.399999999907,
+      "renderOpportunityMs": 21554.299999999814,
+      "terminalObservationMs": 21570.69999999972,
+      "httpAttempts": 3,
+      "httpOutcomes": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "screenshots": 0,
+      "outcome": "completed",
+      "answerAssertionPassed": true
+    },
+    {
+      "file": "current-installed-build-openai-page-read-sample-3-20261201.json",
+      "sha256": "a81b2cb9c3c4b54e974e2dd3848882427990d7458aaedfbb62637b5febf7300e",
+      "firstAnswerTextMs": 20174,
+      "renderOpportunityMs": 20203.899999999907,
+      "terminalObservationMs": 20437,
+      "httpAttempts": 3,
+      "httpOutcomes": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "screenshots": 0,
+      "outcome": "completed",
+      "answerAssertionPassed": true
+    }
+  ],
+  "limits": [
+    "Three fresh processes and temporary profiles on one host; p95 is the maximum observed, not a tail estimate.",
+    "The smoke asserts the expected synthetic value and completed outcome; no independent semantic evaluator was used.",
+    "Render timing is a two-requestAnimationFrame opportunity, not proof of physical display.",
+    "Operating system caches and network conditions were not controlled; this is not a cold/warm or concurrent-load comparison.",
+    "This covers textual page reading only; no action, visual task or other platform."
+  ]
+}

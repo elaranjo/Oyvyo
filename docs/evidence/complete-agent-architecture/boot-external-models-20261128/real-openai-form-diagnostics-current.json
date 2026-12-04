@@ -1,0 +1,29 @@
+{
+  "scope": "Closed diagnostic fields from synthetic isolated profiles; logs exist in temporary profiles. These events describe accepted effect assessment and quote rejection, not the rejected quote or why it failed.",
+  "runs": [
+    {
+      "run": 1,
+      "logSha256": "b1710e0edac0b060cb1fef9808af99ad47ede8f122a527cb2d01adc2c03e4735",
+      "effect": "confirmed",
+      "quoteUnmatched": 2,
+      "goalInconclusive": true,
+      "laterSuspension": null
+    },
+    {
+      "run": 2,
+      "logSha256": "b3568ae672b186b86fd98347967345c094988ba9ab4182ccd8f2825f43c00ad4",
+      "effect": "uncertain",
+      "quoteUnmatched": 2,
+      "goalInconclusive": true,
+      "laterSuspension": null
+    },
+    {
+      "run": 3,
+      "logSha256": "56abb52b5f1349534cde2d3a6d64b7c413ddbb2811165bf1d30cb65667478f3a",
+      "effect": "confirmed",
+      "quoteUnmatched": 2,
+      "goalInconclusive": true,
+      "laterSuspension": "resource_unavailable"
+    }
+  ]
+}

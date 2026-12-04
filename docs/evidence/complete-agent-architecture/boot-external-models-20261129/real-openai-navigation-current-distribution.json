@@ -1,0 +1,204 @@
+{
+  "schemaVersion": 1,
+  "scenario": "synthetic-navigation-to-source",
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "currentPackagedCandidate": true,
+  "attempts": 3,
+  "outcomes": {
+    "completed": 0,
+    "failed": 0,
+    "suspended": 3,
+    "cancelled": 0,
+    "awaiting_clarification": 0
+  },
+  "correctVisibleDeliveries": 0,
+  "deliveryRate": 0,
+  "correctDeliveryLatency": null,
+  "observedTerminalUpperBound": {
+    "samples": 3,
+    "p50Ms": 50152.10000002384,
+    "p95Ms": 50953.200000047684,
+    "minMs": 47479.799999952316,
+    "maxMs": 50953.200000047684,
+    "standardDeviationMs": 1485.0161264026347
+  },
+  "providerCallsPerTask": {
+    "samples": 3,
+    "p50": 5,
+    "p95": 5,
+    "min": 5,
+    "max": 5
+  },
+  "sourceRequestsPerTask": 1,
+  "screenshotCaptureEvents": 0,
+  "records": [
+    {
+      "evidence": "real-openai-navigation-current-1.json",
+      "sha256": "0622e073901e82ea9710d91743e647c710e1bca0c57da7869f0c4fcb66788e46",
+      "observedOutcome": "suspended",
+      "correctVisibleDelivery": false,
+      "terminalObservationUpperBoundMs": 47479.799999952316,
+      "sourceRequests": 1,
+      "sourceTabVisible": true,
+      "sourceBinding": "source_binding_other",
+      "providerCalls": [
+        {
+          "requestSequence": 10,
+          "durationMs": 11829,
+          "outcome": "ok",
+          "purpose": "intent"
+        },
+        {
+          "requestSequence": 20,
+          "durationMs": 9726,
+          "outcome": "ok",
+          "purpose": "task_completion"
+        },
+        {
+          "requestSequence": 27,
+          "durationMs": 6990,
+          "outcome": "ok",
+          "purpose": null
+        },
+        {
+          "requestSequence": 52,
+          "durationMs": 7048,
+          "outcome": "ok",
+          "purpose": "task_effect"
+        },
+        {
+          "requestSequence": 56,
+          "durationMs": 8191,
+          "outcome": "ok",
+          "purpose": "task_completion"
+        }
+      ],
+      "providerCallCount": 5,
+      "screenshotCaptureEvents": 0,
+      "observedPeakRssMb": 665.375,
+      "cpuPercentMatchedProcesses": 60.17830658692519,
+      "matchedProcesses": 6,
+      "sampleSeconds": 47.525431708000006
+    },
+    {
+      "evidence": "real-openai-navigation-current-2.json",
+      "sha256": "fe6a4a5c3c3e655c256bdf6e2c773e2ad26b7c215e2bc449cb0a84a0b2342c67",
+      "observedOutcome": "suspended",
+      "correctVisibleDelivery": false,
+      "terminalObservationUpperBoundMs": 50953.200000047684,
+      "sourceRequests": 1,
+      "sourceTabVisible": true,
+      "sourceBinding": "source_binding_answer_not_extract",
+      "providerCalls": [
+        {
+          "requestSequence": 10,
+          "durationMs": 10112,
+          "outcome": "ok",
+          "purpose": "intent"
+        },
+        {
+          "requestSequence": 20,
+          "durationMs": 10632,
+          "outcome": "ok",
+          "purpose": "task_completion"
+        },
+        {
+          "requestSequence": 27,
+          "durationMs": 7701,
+          "outcome": "ok",
+          "purpose": null
+        },
+        {
+          "requestSequence": 53,
+          "durationMs": 5288,
+          "outcome": "ok",
+          "purpose": "task_effect"
+        },
+        {
+          "requestSequence": 57,
+          "durationMs": 13644,
+          "outcome": "ok",
+          "purpose": "task_completion"
+        }
+      ],
+      "providerCallCount": 5,
+      "screenshotCaptureEvents": 0,
+      "observedPeakRssMb": 634.953125,
+      "cpuPercentMatchedProcesses": 54.686726658587645,
+      "matchedProcesses": 6,
+      "sampleSeconds": 50.999578333
+    },
+    {
+      "evidence": "real-openai-navigation-current-3.json",
+      "sha256": "8a07bb2767c3b84f9c7b73a0ddc4975c5af588b6238d3068f91dc3cd8c267a53",
+      "observedOutcome": "suspended",
+      "correctVisibleDelivery": false,
+      "terminalObservationUpperBoundMs": 50152.10000002384,
+      "sourceRequests": 1,
+      "sourceTabVisible": true,
+      "sourceBinding": "source_binding_answer_not_extract",
+      "providerCalls": [
+        {
+          "requestSequence": 10,
+          "durationMs": 10732,
+          "outcome": "ok",
+          "purpose": "intent"
+        },
+        {
+          "requestSequence": 20,
+          "durationMs": 10594,
+          "outcome": "ok",
+          "purpose": "task_completion"
+        },
+        {
+          "requestSequence": 27,
+          "durationMs": 5970,
+          "outcome": "ok",
+          "purpose": null
+        },
+        {
+          "requestSequence": 51,
+          "durationMs": 3514,
+          "outcome": "ok",
+          "purpose": "task_effect"
+        },
+        {
+          "requestSequence": 55,
+          "durationMs": 15695,
+          "outcome": "ok",
+          "purpose": "task_completion"
+        }
+      ],
+      "providerCallCount": 5,
+      "screenshotCaptureEvents": 0,
+      "observedPeakRssMb": 653.015625,
+      "cpuPercentMatchedProcesses": 54.7247834337542,
+      "matchedProcesses": 6,
+      "sampleSeconds": 50.196635375
+    }
+  ],
+  "method": {
+    "request": "Open the synthetic source linked from the current synthetic page, extract its specified fact and cite the source",
+    "evidence": "each run issued one source request and showed the source tab, but its final chat outcome suspended and the completion source-binding diagnostic rejected the answer; source visibility/request count alone is not treated as proof of reading or correctness",
+    "terminal": "trusted idle status, new terminal DOM and busy control disappearance; terminalMs is an observed upper bound after cleanup",
+    "provider": "five correlated OpenAI calls per run; duration includes setup/network/response parsing",
+    "resources": "macOS process snapshots approximately every 200ms; CPU covers matched Oyvyo processes; RSS sums shared pages"
+  },
+  "limits": [
+    "zero of three correct visible deliveries; no successful-task latency distribution can be reported",
+    "source request/tab visibility does not establish content extraction or answer correctness",
+    "three samples on one synthetic source cannot estimate general navigation quality",
+    "no screenshots occurred; this scenario did not require visual evidence"
+  ],
+  "measurementEnvironment": {
+    "platform": "macOS",
+    "osVersion": "26.6.2",
+    "machineModel": "Mac14,9",
+    "logicalCpuCount": 10,
+    "physicalMemoryBytes": 17179869184
+  },
+  "candidate": {
+    "appAsarSha256": "af475b3523edbc3431f7c01a31e2af28ed863de93ea3d9fd2b37b677b7a8b2db"
+  }
+}

@@ -36,6 +36,8 @@ jobs:
           target: ${{ matrix.target }}
       - name: Test Rust workspace on native target
         run: cargo test --workspace --locked --target ${{ matrix.target }} -- --test-threads=1
+      - name: Verify production sidecar dependency boundary
+        run: node src/scripts/verify_sidecar_dependencies.cjs ${{ matrix.target }}
       - name: Build release sidecar on native target
         run: cargo build --locked --release -p oyvyo-agent-sidecar --target ${{ matrix.target }}
       - name: Smoke sidecar protocol
@@ -122,8 +124,48 @@ jobs:
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run smoke:native
       - name: Exercise Electron browser view, session, popup, and unload APIs
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run smoke:electron
-      - name: Build unsigned package directory with pinned model runtimes
+      - name: Build unsigned package directory with external models
+        id: package
         run: npm run ${{ matrix.package_script }}
+      - name: Verify model discovery only when settings are opened
+        shell: bash
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node src/scripts/smoke_packaged_app.cjs "${{ matrix.app_executable }}" "${{ runner.temp }}/oyvyo-model-discovery-profile"
+        env:
+          OYVYO_SMOKE_DISCOVERY: '1'
+          OYVYO_SMOKE_REPORT_PATH: release/packaged-model-discovery.json
+      - name: Measure packaged boot, idle, and synthetic chat resources (run 1)
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node src/scripts/smoke_packaged_app.cjs "${{ matrix.app_executable }}" "${{ runner.temp }}/oyvyo-resource-metrics-profile"
+        continue-on-error: true
+        env:
+          OYVYO_SMOKE_CHAT_METRICS: '1'
+          OYVYO_SMOKE_RESOURCE_METRICS: '1'
+          OYVYO_SMOKE_IDLE_RESOURCE_MS: '5000'
+          OYVYO_SMOKE_CHAT_SCENARIO: conversation
+          OYVYO_SMOKE_REAL_OPENAI: '0'
+          OYVYO_SMOKE_PROVIDER_FAILURE: '0'
+          OYVYO_SMOKE_REPORT_PATH: release/packaged-agent-runtime-metrics-1.json
+      - name: Measure packaged boot, idle, and synthetic chat resources (run 2)
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node src/scripts/smoke_packaged_app.cjs "${{ matrix.app_executable }}" "${{ runner.temp }}/oyvyo-resource-metrics-profile-2"
+        continue-on-error: true
+        env:
+          OYVYO_SMOKE_CHAT_METRICS: '1'
+          OYVYO_SMOKE_RESOURCE_METRICS: '1'
+          OYVYO_SMOKE_IDLE_RESOURCE_MS: '5000'
+          OYVYO_SMOKE_CHAT_SCENARIO: conversation
+          OYVYO_SMOKE_REAL_OPENAI: '0'
+          OYVYO_SMOKE_PROVIDER_FAILURE: '0'
+          OYVYO_SMOKE_REPORT_PATH: release/packaged-agent-runtime-metrics-2.json
+      - name: Measure packaged boot, idle, and synthetic chat resources (run 3)
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node src/scripts/smoke_packaged_app.cjs "${{ matrix.app_executable }}" "${{ runner.temp }}/oyvyo-resource-metrics-profile-3"
+        continue-on-error: true
+        env:
+          OYVYO_SMOKE_CHAT_METRICS: '1'
+          OYVYO_SMOKE_RESOURCE_METRICS: '1'
+          OYVYO_SMOKE_IDLE_RESOURCE_MS: '5000'
+          OYVYO_SMOKE_CHAT_SCENARIO: conversation
+          OYVYO_SMOKE_REAL_OPENAI: '0'
+          OYVYO_SMOKE_PROVIDER_FAILURE: '0'
+          OYVYO_SMOKE_REPORT_PATH: release/packaged-agent-runtime-metrics-3.json
       - name: Verify production tab bar visibility with isolated profile
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node src/scripts/smoke_packaged_tab_bar.cjs "${{ matrix.app_executable }}"
         env:
@@ -136,6 +178,9 @@ jobs:
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run benchmark:browser
         env:
           OYVYO_BENCH_REPETITIONS: 3
+      - name: Summarize packaged runtime metrics for this target
+        if: always() && steps.package.outcome == 'success'
+        run: node src/scripts/summarize_packaged_runtime_metrics.cjs release/packaged-agent-runtime-metrics-summary.json --browser docs/performance/browser-runtime-${{ matrix.platform }}-${{ matrix.arch }}.json release/packaged-agent-runtime-metrics-1.json release/packaged-agent-runtime-metrics-2.json release/packaged-agent-runtime-metrics-3.json
       - name: Preserve per-target runtime measurements
         uses: actions/upload-artifact@v4
         with:
@@ -154,11 +199,25 @@ jobs:
       - name: Verify packaged sidecar protocol
         run: node src/scripts/smoke_sidecar_protocol.cjs "${{ matrix.sidecar }}"
       - name: Verify disabled embedded runtimes are absent from the package
+        env:
+          OYVYO_PACKAGED_RESOURCE_REPORT: release/packaged-resource-manifest.json
         run: node src/scripts/verify_packaged_resources.cjs ${{ matrix.platform }} ${{ matrix.arch }}
       - uses: actions/upload-artifact@v4
         with:
           name: dependency-sbom-${{ matrix.platform }}-${{ matrix.arch }}
           path: |
             release/dependency-sbom.cdx.json
+            release/packaged-resource-manifest.json
             release/packaged-tab-bar.png
+            release/packaged-model-discovery.json
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.package.outcome == 'success'
+        with:
+          name: packaged-agent-runtime-metrics-${{ matrix.platform }}-${{ matrix.arch }}
+          path: |
+            release/packaged-agent-runtime-metrics-1.json
+            release/packaged-agent-runtime-metrics-2.json
+            release/packaged-agent-runtime-metrics-3.json
+            release/packaged-agent-runtime-metrics-summary.json
+          if-no-files-found: warn

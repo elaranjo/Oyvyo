@@ -683,15 +683,19 @@ mod tests {
     }
     #[test]
     fn read_only_action_preflight_preserves_queue_budget_and_recovery_gate() {
-        let mut core=AgentRuntimeCore::new("preflight",4,false);
+        let mut core = AgentRuntimeCore::new("preflight", 4, false);
         core.process_dom_nodes(vec![node(7)]);
-        let action=click(7);let before=core.state();
+        let action = click(7);
+        let before = core.state();
         assert!(core.validate_action(&action).is_ok());
-        assert_eq!(core.state().step_count,before.step_count);assert!(core.pop_action().is_none());
+        assert_eq!(core.state().step_count, before.step_count);
+        assert!(core.pop_action().is_none());
         assert!(core.validate_action(&click(99)).is_err());
-        core.enqueue_action(action.clone()).unwrap();assert_eq!(core.pop_action().unwrap(),action);
-        core.recovery_gate=RecoveryGate::AwaitingObservation;
-        assert!(core.validate_action(&action).is_err());assert!(core.enqueue_action(action).is_err());assert!(core.pop_action().is_none());
+        core.enqueue_action(action.clone()).unwrap();
+        assert_eq!(core.pop_action().unwrap(), action);
+        core.recovery_gate = RecoveryGate::AwaitingObservation;
+        assert!(core.validate_action(&action).is_err());
+        assert!(core.enqueue_action(action).is_err());
+        assert!(core.pop_action().is_none());
     }
-
 }

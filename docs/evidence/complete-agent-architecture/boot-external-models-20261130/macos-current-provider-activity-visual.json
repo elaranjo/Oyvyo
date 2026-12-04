@@ -1,0 +1,436 @@
+{
+  "schemaVersion": 1,
+  "scenario": "synthetic-visual",
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "attempts": 3,
+  "correctVisibleDeliveries": 0,
+  "outcomes": {
+    "suspended": 3
+  },
+  "collectorStatuses": {
+    "passed": 3
+  },
+  "firstAssistantFeedback": {
+    "samples": 3,
+    "p50Ms": 12.100000023841858,
+    "p95Ms": 13,
+    "minMs": 11.700000047683716,
+    "maxMs": 13,
+    "standardDeviationMs": 0.543650195339441
+  },
+  "firstCorrectAnswerText": null,
+  "firstCorrectAnswerRenderOpportunity": null,
+  "answerTextToRenderOpportunity": null,
+  "terminalObservationUpperBound": null,
+  "answerToTerminalObservation": null,
+  "records": [
+    {
+      "evidence": "current-visual-run-1.json",
+      "sha256": "0f5a4dc1ff844f33810a02681ee5fff2dd84f7c5feed8d080112645cd8025b1e",
+      "collectorStatus": "passed",
+      "outcome": "suspended",
+      "answerPresent": false,
+      "validCorrectDelivery": false,
+      "answerTimingAvailable": false,
+      "firstAssistantTextMs": 11.700000047683716,
+      "firstAnswerTextMs": null,
+      "firstAnswerRenderFrameMs": null,
+      "answerTextToRenderFrameMs": null,
+      "terminalObservationUpperBoundMs": 59225.200000047684,
+      "answerToTerminalMs": null,
+      "providerCallCount": 8,
+      "providerActivity": {
+        "logicalProviderRequestCount": 6,
+        "providerTransportAttemptCount": 8,
+        "byPurpose": {
+          "intent": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          },
+          "page_answer": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          },
+          "provider": {
+            "logicalRequests": 2,
+            "transportAttempts": 4,
+            "transportOutcomes": {
+              "ok": 4
+            },
+            "queueWaitCoverage": {
+              "unique": 2,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 2,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          },
+          "task_completion": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          },
+          "task_visual_triage": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          }
+        },
+        "unmatchedTransportMetrics": {
+          "missingSequence": 0,
+          "noRequestRecord": 0,
+          "ambiguousRequestRecord": 0
+        },
+        "requestMetricEntries": 34,
+        "requestMetricCapacity": 1000,
+        "requestMetricsMayBeTruncated": false
+      },
+      "screenshotEvents": 1
+    },
+    {
+      "evidence": "current-visual-run-2.json",
+      "sha256": "e97d1e40338e0c46a07fce70e2919dcb40e39ff2cc80f33a49504adcfb21d291",
+      "collectorStatus": "passed",
+      "outcome": "suspended",
+      "answerPresent": false,
+      "validCorrectDelivery": false,
+      "answerTimingAvailable": false,
+      "firstAssistantTextMs": 13,
+      "firstAnswerTextMs": null,
+      "firstAnswerRenderFrameMs": null,
+      "answerTextToRenderFrameMs": null,
+      "terminalObservationUpperBoundMs": 52292.799999952316,
+      "answerToTerminalMs": null,
+      "providerCallCount": 8,
+      "providerActivity": {
+        "logicalProviderRequestCount": 6,
+        "providerTransportAttemptCount": 8,
+        "byPurpose": {
+          "intent": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          },
+          "page_answer": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          },
+          "provider": {
+            "logicalRequests": 2,
+            "transportAttempts": 4,
+            "transportOutcomes": {
+              "ok": 4
+            },
+            "queueWaitCoverage": {
+              "unique": 2,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 2,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          },
+          "task_completion": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          },
+          "task_visual_triage": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          }
+        },
+        "unmatchedTransportMetrics": {
+          "missingSequence": 0,
+          "noRequestRecord": 0,
+          "ambiguousRequestRecord": 0
+        },
+        "requestMetricEntries": 34,
+        "requestMetricCapacity": 1000,
+        "requestMetricsMayBeTruncated": false
+      },
+      "screenshotEvents": 1
+    },
+    {
+      "evidence": "current-visual-run-3.json",
+      "sha256": "e9590db98db678c230868019f959c1ed812d2308beebca48574befb5e9170d94",
+      "collectorStatus": "passed",
+      "outcome": "suspended",
+      "answerPresent": false,
+      "validCorrectDelivery": false,
+      "answerTimingAvailable": false,
+      "firstAssistantTextMs": 12.100000023841858,
+      "firstAnswerTextMs": null,
+      "firstAnswerRenderFrameMs": null,
+      "answerTextToRenderFrameMs": null,
+      "terminalObservationUpperBoundMs": 46158.39999997616,
+      "answerToTerminalMs": null,
+      "providerCallCount": 8,
+      "providerActivity": {
+        "logicalProviderRequestCount": 6,
+        "providerTransportAttemptCount": 8,
+        "byPurpose": {
+          "intent": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          },
+          "page_answer": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          },
+          "provider": {
+            "logicalRequests": 2,
+            "transportAttempts": 4,
+            "transportOutcomes": {
+              "ok": 4
+            },
+            "queueWaitCoverage": {
+              "unique": 2,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 2,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          },
+          "task_completion": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          },
+          "task_visual_triage": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          }
+        },
+        "unmatchedTransportMetrics": {
+          "missingSequence": 0,
+          "noRequestRecord": 0,
+          "ambiguousRequestRecord": 0
+        },
+        "requestMetricEntries": 34,
+        "requestMetricCapacity": 1000,
+        "requestMetricsMayBeTruncated": false
+      },
+      "screenshotEvents": 1
+    }
+  ],
+  "limits": [
+    "three samples from one task on one host; p95 is the maximum observed, not a tail estimate",
+    "firstAssistantTextMs includes the progress placeholder and is not answer latency",
+    "firstAnswerTextMs is a DOM mutation observation after a completed outcome; it does not prove physical display or first paint",
+    "firstAnswerRenderFrameMs is recorded after two requestAnimationFrame callbacks when CSS and viewport checks pass; it is a rendering opportunity proxy, not physical display or pixel-presentation proof",
+    "terminal observation includes bounded render scheduling and cleanup; provider durations include setup, network and parsing"
+  ],
+  "candidate": {
+    "platform": "darwin arm64",
+    "signed": false,
+    "appAsarSha256": "98a9a9915042f7782aff210a2b5dc41427bfa47a47e6243f479136369393771c",
+    "sidecarSha256": "f84748c0f5a89cb20b06de0b4777e913606ceb6956d3bf10e8fbd53891aa2127"
+  },
+  "excludedPriorRuns": []
+}

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { logUiError } from './safe_error_log';
 import type { Tab } from './TabBar';
 import BookmarkBar from './BookmarkBar';
 import { BookmarkManager } from './BookmarkManager';
@@ -100,7 +101,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
         const activeUrl = getActiveTabUrl(result.tabs, result.activeTabId);
         if (activeUrl !== null) setUrl(activeUrl);
       } catch (error) {
-        console.error('Failed to load tab list:', error);
+        logUiError('Failed to load tab list', error);
       }
     };
 
@@ -114,7 +115,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
             setNavState(res.state);
           }
         } catch (err) {
-          console.error('Failed to get navigation state:', err);
+          logUiError('Failed to get navigation state', err);
         }
       }
     };
@@ -231,10 +232,10 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
               console.warn('[BrowserView] Main process rejected native canvas bounds.', { left, top, width, height });
             }
           })
-          .catch((error) => console.warn('[BrowserView] Could not sync native canvas bounds:', error));
+          .catch((error) => logUiError('[BrowserView] Could not sync native canvas bounds', error, 'warn'));
       } else if (top > 0 && window.electronBrowser.setToolbarHeight) {
         void window.electronBrowser.setToolbarHeight(top)
-          .catch((error) => console.warn('[BrowserView] Could not sync toolbar height:', error));
+          .catch((error) => logUiError('[BrowserView] Could not sync toolbar height', error, 'warn'));
       }
     };
 
@@ -370,7 +371,7 @@ export const NativeBrowserView: React.FC<NativeBrowserViewProps> = ({
         await window.electronBrowser.navigate(dest);
       }
     } catch (error) {
-      console.error('Navigation failed:', error);
+      logUiError('Navigation failed', error);
     }
   };
 

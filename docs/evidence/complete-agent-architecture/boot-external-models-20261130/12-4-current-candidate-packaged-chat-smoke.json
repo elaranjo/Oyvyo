@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-01",
+  "task": "complete-agent-architecture:12.4",
+  "scope": "Current candidate packaged smoke after selective screenshot policy change",
+  "status": "passed",
+  "candidate": {
+    "target": "darwin-arm64",
+    "appAsarSha256": "2d9b247e75e34e0e71e201251d548fd30088e70431f9cd8b6a7d37563aacb9ac",
+    "sidecarSha256": "01a66493bb874f89c47f89b13abdb65a21c06c18c506768a86685206e31b6173",
+    "signed": false
+  },
+  "smoke": {
+    "scenario": "synthetic conversation",
+    "outcome": "completed",
+    "answerPresent": true,
+    "providerFixtureRequests": 2,
+    "screenshotCaptureEvents": 0,
+    "embeddedModelsDisabled": true,
+    "embeddedStatus": {
+      "qwen": "unavailable",
+      "showui": "unavailable",
+      "laya": "unavailable"
+    }
+  },
+  "verification": {
+    "command": "OYVYO_SMOKE_CHAT_METRICS=1 OYVYO_SMOKE_IPC_METRICS=1 node src/scripts/smoke_packaged_app.cjs release/mac-arm64/Oyvyo.app/Contents/MacOS/Oyvyo <isolated-profile>",
+    "packageResources": "passed",
+    "chatSmoke": "passed",
+    "rawReportSha256": "421b6e6185f942fbb014e75a6d70b0c55116317749fcd7c3b5b69f871c542143"
+  },
+  "limits": [
+    "Conversation fixture only; it does not exercise screenshot triage or visual provider egress.",
+    "No image or real page content was used; provider was the local synthetic fixture.",
+    "This is package and boot evidence, not visual acceptance. 12.4 remains open."
+  ]
+}

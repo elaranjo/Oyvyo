@@ -1,4 +1,5 @@
 import { reduceAgentActivity, type AgentActivity } from './agent_activity';
+import { logUiError } from './safe_error_log';
 import { observeAgentStatus, parseInteractionWaitProgress, reduceInteractionWait } from './interaction_wait';
 import type { InteractionWaitProgress } from '../agents/task_contracts';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -13,8 +14,22 @@ import './styles.css';
 import { getDefaultLocale, I18nProvider, translateForLocale } from './i18n';
 import { matchingCommandActions, resolveCommandInput, type CommandActionId } from './command_bar';
 import type { ProfileContext, ProfileMetadata } from '../profiles/schemas';
+import { rendererSettingsJson } from './settings_storage';
 
 const SETTINGS_KEY = 'abytu-browser-settings';
+const SETTINGS_READ_TIMEOUT_MS = 8_000;
+
+/** Only read-only startup calls use this deadline; writes must settle before editing. */
+async function readSettingsWithDeadline<T>(read: () => Promise<T>): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      Promise.resolve().then(read),
+      new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), SETTINGS_READ_TIMEOUT_MS); }),
+    ]);
+  } catch { return null; }
+  finally { if (timer) clearTimeout(timer); }
+}
 
 const DEFAULT_SETTINGS: SettingsState = {
   provider: 'ollama',
@@ -57,6 +72,8 @@ export const App: React.FC = () => {
   const [settings, setSettings] = useState<SettingsState>(() => loadSettings());
   const [settingsPersistenceError, setSettingsPersistenceError] = useState<string | null>(null);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [settingsLoadFailed, setSettingsLoadFailed] = useState(false);
+  const [settingsLoadAttempt, setSettingsLoadAttempt] = useState(0);
   const settingsRef = useRef(settings);
   const settingsSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const settingsSaveSequenceRef = useRef(0);
@@ -66,7 +83,7 @@ export const App: React.FC = () => {
     settingsRef.current = nextSettings;
     setSettings(nextSettings);
     try {
-      window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...nextSettings, openaiApiKey: undefined }));
+      window.localStorage.setItem(SETTINGS_KEY, rendererSettingsJson(nextSettings, window.localStorage.getItem(SETTINGS_KEY)));
     } catch {
       // Local settings will be synchronized with Electron on the next change.
     }
@@ -91,16 +108,40 @@ export const App: React.FC = () => {
     const persistSettings = (snapshot: SettingsState) => {
       if (!window.electronBrowser?.updateSettings) return;
       const requestSequence = ++settingsSaveSequenceRef.current;
+      const legacyAtRequest: Partial<Record<(typeof credentialFields)[number], string>> = {};
+      try {
+        const prior: unknown = JSON.parse(window.localStorage.getItem(SETTINGS_KEY) || '{}');
+        if (prior && typeof prior === 'object' && !Array.isArray(prior)) for (const field of credentialFields) {
+          const value = (prior as Record<string, unknown>)[field];
+          if (snapshot[field] === '' && typeof value === 'string' && value) legacyAtRequest[field] = value;
+        }
+      } catch { /* Do not remove a legacy value we cannot identify. */ }
       window.electronBrowser.updateSettings(snapshot).catch((err: any) => {
-        console.warn('[App] Erro ao sincronizar configurações com o backend:', err);
+        logUiError('[App] Erro ao sincronizar configurações com o backend', err, 'warn');
         if (requestSequence === settingsSaveSequenceRef.current) {
           setSettingsPersistenceError('Não foi possível confirmar a gravação das configurações. Verifique o acesso ao armazenamento seguro do sistema.');
         }
       }).then((result: any) => {
         if (requestSequence !== settingsSaveSequenceRef.current) return;
-        if (result?.success) setSettingsPersistenceError(null);
+        if (result?.success) {
+          setSettingsPersistenceError(null);
+          const cleared: typeof legacyAtRequest = {};
+          for (const field of credentialFields) if (settingsRef.current[field] === '' && legacyAtRequest[field]) cleared[field] = legacyAtRequest[field];
+          if (Object.keys(cleared).length) {
+            try {
+              window.localStorage.setItem(SETTINGS_KEY, rendererSettingsJson(settingsRef.current, window.localStorage.getItem(SETTINGS_KEY),
+                { settings: {}, fields: [], cleared }));
+            } catch {
+              setSettingsPersistenceError('A chave protegida foi removida, mas não foi possível apagar a cópia antiga no navegador.');
+            }
+          }
+        }
         else if (result?.error === 'CREDENTIAL_STORAGE_UNAVAILABLE') {
           setSettingsPersistenceError('O armazenamento seguro do sistema recusou a gravação. A chave funciona apenas nesta sessão e não foi gravada.');
+        } else if (result?.error === 'INVALID_OLLAMA_ENDPOINT') {
+          setSettingsPersistenceError('URL Ollama inválida: use HTTP(S) sem usuário, senha, parâmetros ou fragmento.');
+        } else if (result?.error === 'SCREENSHOT_POLICY_PERSISTENCE_FAILED') {
+          setSettingsPersistenceError('Não foi possível confirmar a autorização para envio de screenshots. Confira as configurações antes de continuar.');
         } else if (result && !result.success) {
           setSettingsPersistenceError('Não foi possível gravar as configurações. Tente novamente.');
         }
@@ -147,15 +188,19 @@ export const App: React.FC = () => {
 
   // Sincronizar configurações com o backend ao inicializar
   useEffect(() => {
+    let active = true;
+    let loaded = false;
+    setSettingsLoadFailed(false);
     const api = window.electronBrowser;
     if (!api?.getSettings) {
       setSettingsLoaded(true);
       return;
     }
     Promise.all([
-      api.getSettings().catch(() => null),
-      api.getBrowserSettings?.().catch(() => null) ?? Promise.resolve(null),
-    ]).then(([res, browserRes]: [any, any]) => {
+      readSettingsWithDeadline(() => api.getSettings()),
+      api.getBrowserSettings ? readSettingsWithDeadline(() => api.getBrowserSettings!()) : Promise.resolve(null),
+    ]).then(async ([res, browserRes]: [any, any]) => {
+      if (!active) return;
       const profileTheme = browserRes?.success ? browserRes.settings?.appearance?.theme : undefined;
       if (res?.success && res.settings) {
         setSettings((prev) => {
@@ -166,18 +211,50 @@ export const App: React.FC = () => {
           };
           settingsRef.current = merged;
           try {
-            window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...merged, openaiApiKey: undefined }));
+            window.localStorage.setItem(SETTINGS_KEY, rendererSettingsJson(merged, window.localStorage.getItem(SETTINGS_KEY),
+              { settings: res.settings, fields: Array.isArray(res.verifiedCredentialFields) ? res.verifiedCredentialFields : [] }));
           } catch {
             // Settings remain usable if the renderer storage quota is full.
           }
           return merged;
         });
         if (profileTheme && res.settings.theme !== profileTheme) {
-          api.updateSettings?.({ ...res.settings, theme: profileTheme }).catch(() => {});
+          await api.updateSettings?.({ ...res.settings, theme: profileTheme }).catch(() => {});
         }
+        if (!active) return;
         setSettingsPersistenceError(res.credentialStorageError === 'CREDENTIAL_STORAGE_UNAVAILABLE'
           ? 'O macOS não autorizou a leitura da chave salva no Keychain. O arquivo criptografado foi preservado; a chave não está disponível para o agente nesta sessão.'
           : null);
+        if (!res.credentialStorageError && api.migrateLegacyCredentials) {
+          const fields = ['apiKey', 'anthropicApiKey', 'geminiApiKey', 'openaiApiKey'] as const;
+          let legacy: Record<string, unknown> = {};
+          try { legacy = JSON.parse(window.localStorage.getItem(SETTINGS_KEY) || '{}'); } catch { /* Preserve invalid storage. */ }
+          const candidates: Record<string, string> = {};
+          for (const field of fields) {
+            if (!res.settings[field] && typeof legacy?.[field] === 'string' && legacy[field] && (legacy[field] as string).length <= 8192) candidates[field] = legacy[field] as string;
+          }
+          if (Object.keys(candidates).length) {
+            const result = await api.migrateLegacyCredentials(candidates).catch(() => null);
+            if (!active) return;
+            if (result?.success && Array.isArray(result.migrated) && result.migrated.length) {
+              setSettings(prev => {
+                const next = { ...prev };
+                const confirmed: string[] = [];
+                for (const field of fields) {
+                  if (result.migrated!.includes(field) && candidates[field] && (!prev[field] || prev[field] === candidates[field])) {
+                    next[field] = candidates[field]; confirmed.push(field);
+                  }
+                }
+                settingsRef.current = next;
+                try {
+                  window.localStorage.setItem(SETTINGS_KEY, rendererSettingsJson(next, window.localStorage.getItem(SETTINGS_KEY), { settings: next, fields: confirmed }));
+                } catch { /* Keep the old copy if storage cannot be updated. */ }
+                return next;
+              });
+            }
+          }
+        }
+        loaded = true;
       } else if (profileTheme) {
         setSettings((prev) => {
           const merged = { ...prev, theme: profileTheme };
@@ -187,8 +264,9 @@ export const App: React.FC = () => {
       } else if (res?.error === 'CREDENTIAL_STORAGE_UNAVAILABLE') {
         setSettingsPersistenceError('O armazenamento seguro do sistema está indisponível. Não foi possível recuperar a chave salva.');
       }
-    }).catch(() => {}).finally(() => setSettingsLoaded(true));
-  }, []);
+    }).catch(() => {}).finally(() => { if (active) { setSettingsLoaded(loaded); setSettingsLoadFailed(!loaded); } });
+    return () => { active = false; };
+  }, [settingsLoadAttempt]);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [tabs, setTabs] = useState<Tab[]>([]);
@@ -387,7 +465,7 @@ export const App: React.FC = () => {
         }
       }
     } catch (err) {
-      console.warn('[Profiles] Erro ao carregar perfis:', err);
+      logUiError('[Profiles] Erro ao carregar perfis', err, 'warn');
     }
   }, []);
 
@@ -591,13 +669,13 @@ export const App: React.FC = () => {
   // Handle Tab clicks
   const handleTabClick = (tabId: string) => {
     if (window.electronBrowser?.switchTab) {
-      window.electronBrowser.switchTab(tabId).catch(console.error);
+      window.electronBrowser.switchTab(tabId).catch(error => logUiError('[Tabs] Switch failed', error));
     }
   };
 
   const handleTabClose = (tabId: string) => {
     if (window.electronBrowser?.closeTab) {
-      window.electronBrowser.closeTab(tabId).catch(console.error);
+      window.electronBrowser.closeTab(tabId).catch(error => logUiError('[Tabs] Close failed', error));
     }
   };
 
@@ -606,7 +684,7 @@ export const App: React.FC = () => {
       void window.electronBrowser.createTab().then((result) => {
         if (!result.success) showToast('Não foi possível criar a nova aba.');
       }).catch((error) => {
-        console.error('Failed to create tab:', error);
+        logUiError('Failed to create tab', error);
         showToast('Não foi possível criar a nova aba.');
       });
     }
@@ -616,14 +694,14 @@ export const App: React.FC = () => {
     void window.electronBrowser?.openPrivateWindow?.().then((result: any) => {
       if (!result?.success) showToast('Não foi possível abrir a janela privada.');
     }).catch((error: unknown) => {
-      console.error('Failed to open private window:', error);
+        logUiError('Failed to open private window', error);
       showToast('Não foi possível abrir a janela privada.');
     });
   };
 
   const handleReorderTabs = (orderedTabIds: string[]) => {
     if (window.electronBrowser?.reorderTabs) {
-      window.electronBrowser.reorderTabs(orderedTabIds).catch(console.error);
+      window.electronBrowser.reorderTabs(orderedTabIds).catch(error => logUiError('[Tabs] Reorder failed', error));
     }
   };
 
@@ -1119,15 +1197,22 @@ export const App: React.FC = () => {
               </nav>
 
               <div className="settings-content-pane">
+                {settingsLoaded ? (
                 <SettingsPanel
                   settings={settings}
-                  settingsReady={settingsLoaded}
+                  settingsReady={settingsLoaded && isSettingsModalOpen && settingsActiveTab === 'tab-ai-models'}
                   onSettingsChange={handleSettingsChange}
                   settingsError={settingsPersistenceError}
                   onToggleAiControl={(en) => handleSettingsChange({ ...settings, aiControlEnabled: en })}
                   onToggleSimulateHuman={(en) => handleSettingsChange({ ...settings, simulateHuman: en })}
                   activeTab={settingsActiveTab}
                 />
+                ) : (
+                  <div role={settingsLoadFailed ? 'alert' : 'status'}>
+                    {translateForLocale(settings.language, settingsLoadFailed ? 'settings.loadFailed' : 'settings.loading')}
+                    {settingsLoadFailed && <button type="button" onClick={() => setSettingsLoadAttempt(attempt => attempt + 1)}>{translateForLocale(settings.language, 'settings.retry')}</button>}
+                  </div>
+                )}
               </div>
             </div>
           </div>

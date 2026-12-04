@@ -62,6 +62,21 @@ describe('AIControl', () => {
     expect(robot.mouseClick).toHaveBeenCalledWith('right');
   });
 
+  it('logs only a safe error category when a native mouse command fails', () => {
+    const marker = 'PRIVATE-ROBOT-ERROR-MARKER';
+    const error = new Error(`failed at https://example.test/?token=${marker}`);
+    const robot = makeRobotMock();
+    robot.getMousePos.mockImplementation(() => { throw error; });
+    const injected = new AIControl(robot);
+    const warn = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    injected.moveMouseRel(1, 1);
+
+    expect(warn).toHaveBeenCalledWith('[AIControl] moveMouseRel failed', 'Error');
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(marker);
+    warn.mockRestore();
+  });
+
   it('shutdown clears the robot reference', async () => {
     const injected = makeRobotControl();
     await injected.shutdown();

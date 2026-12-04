@@ -1,0 +1,496 @@
+{
+  "schemaVersion": 1,
+  "runDate": "2026-11-29",
+  "change": "complete-agent-architecture",
+  "task": "4.7 external-provider image lifecycle",
+  "acceptance": "not-attested",
+  "method": {
+    "script": "src/scripts/verify_runtime_image_retirement.cjs",
+    "mode": "pair",
+    "captureBackend": "native-provider",
+    "actualChromiumPixels": true,
+    "actualRuntimeSdkRustHttp": true,
+    "syntheticPlannerAssessorAndCapabilityProbe": true,
+    "realModel": false,
+    "providerEndpoint": "loopback synthetic HTTP server",
+    "repeatCount": 4,
+    "modes": [
+      "pair",
+      "cancel",
+      "provider-error",
+      "completion-success"
+    ]
+  },
+  "assertions": {
+    "passed": true,
+    "frozenInputsUnchanged": true,
+    "closedNativeSurfaces": true,
+    "fixtureErrors": [],
+    "physicalCommands": [
+      "clickId"
+    ],
+    "runtimeOutcome": {
+      "mode": "suspended",
+      "success": false,
+      "suspended": true
+    },
+    "capturedFrames": 4,
+    "providerRequests": [
+      {
+        "phase": "effect",
+        "bodyBytes": 21214,
+        "imageCount": 2
+      },
+      {
+        "phase": "goal",
+        "bodyBytes": 20606,
+        "imageCount": 1
+      }
+    ]
+  },
+  "frameBytes": [
+    {
+      "order": 2,
+      "pngBytes": 4586,
+      "base64Bytes": 6116,
+      "width": 640,
+      "height": 440,
+      "sha256": "c1540a66ecea30f3b8953d82cce9a2faa37ee8c4e069e75e4e2ec4ba788c5916"
+    },
+    {
+      "order": 3,
+      "pngBytes": 4563,
+      "base64Bytes": 6084,
+      "width": 640,
+      "height": 440,
+      "sha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842"
+    },
+    {
+      "order": 4,
+      "pngBytes": 4563,
+      "base64Bytes": 6084,
+      "width": 640,
+      "height": 440,
+      "sha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842"
+    },
+    {
+      "order": 5,
+      "pngBytes": 4563,
+      "base64Bytes": 6084,
+      "width": 640,
+      "height": 440,
+      "sha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842"
+    }
+  ],
+  "weakReferenceSnapshots": [
+    {
+      "name": "native-buffer-owned-positive",
+      "heapSnapshotBytes": 49618417,
+      "heapSnapshotSha256": "8e096a9e8f6c36a2de65b6e31d0145630284e41e58cbe5310bbb018428280e68",
+      "nativeWrappers": {
+        "trackedImages": 1,
+        "trackedBuffers": 1,
+        "liveImages": 1,
+        "liveBuffers": 1
+      }
+    },
+    {
+      "name": "caller-owned-positive",
+      "heapSnapshotBytes": 49625591,
+      "heapSnapshotSha256": "feb92088917a030eb5b359dbf3cf4a4a361d6be1c33f110637ac2550946af181",
+      "nativeWrappers": {
+        "trackedImages": 1,
+        "trackedBuffers": 1,
+        "liveImages": 0,
+        "liveBuffers": 0
+      }
+    },
+    {
+      "name": "after-task",
+      "heapSnapshotBytes": 50105633,
+      "heapSnapshotSha256": "2f9dfb8d000207ac6e5fe41c728f93085d795fbfa051bc960639549ee0582472",
+      "nativeWrappers": {
+        "trackedImages": 4,
+        "trackedBuffers": 4,
+        "liveImages": 0,
+        "liveBuffers": 0
+      }
+    },
+    {
+      "name": "after-teardown",
+      "heapSnapshotBytes": 50146144,
+      "heapSnapshotSha256": "49dce32b1e11f3be7a66dbd10c5e4927997d4997b8f06139b5e50637bee3399c",
+      "nativeWrappers": {
+        "trackedImages": 4,
+        "trackedBuffers": 4,
+        "liveImages": 0,
+        "liveBuffers": 0
+      }
+    }
+  ],
+  "inputSha256": {
+    "src/core/browser_manager.ts": "c8986f418f2a1373124577da70430cbc9cec550edd97e40521067fe3f22e2d74",
+    "dist/core/browser_manager.js": "76178bb07147264d669130c207c8a5b7095ba492c23d5a09578897c91ffe36dd",
+    "src/core/browser_task_runtime.ts": "5a89cb55e77ede8fd40c4cdcb3afab1f82f4e07cc55c6788cf3bfde0a71e2329",
+    "dist/core/browser_task_runtime.js": "25d705fc949147c69e30769cdb6ba75f46b1863ee2c67bf64149f5c10a52ae26",
+    "src/core/rust_sidecar_client.ts": "728f5fc082020983106e6c293e4d318d7570deb31136850bd4ae013b30969c31",
+    "dist/core/rust_sidecar_client.js": "334280c534c414eedab186c21ba102954df07562d59e973292c6d18e96b9b3cd",
+    "src/core/verification_evidence.ts": "c6249b6b98117aff0236b35ebb24d32db261cbacec40c8868745277bc8af2ce5",
+    "dist/core/verification_evidence.js": "1e47b872ee1c165b5fa0b3e052413b7b5b555d8c61177b057aa8e2e9fbb321bf",
+    "src/agents/action_agent.ts": "528648304c926d4369734b5f4284e9d8767ac3ac2a9262bbbf4c7ce2ef08dadc",
+    "dist/agents/action_agent.js": "996c99714df649678cac1287cc31fd68f84704bc7db7c0f72caef9680d4c1abc",
+    "src/ai/visual_perception.ts": "aa328a6a41e31ac8a36dab39c434c6f1566029ccc490bfb83fff5cb66ef594e2",
+    "dist/ai/visual_perception.js": "119937d575f6ec29395b490f03e0bfe1b1a95422566220039ba3cded551104aa",
+    "src/ai/human_interaction.ts": "70ac73f725e9e15ef3d290718d111c09a6a2aad385ea8306ae29d1929ae5e505",
+    "dist/ai/human_interaction.js": "c4c479a43f10b35b2311341867833c4f125ab828b4c05e545e2e0bfb337663c6",
+    "src/ai/visual_grounding_tool.ts": "e301eaadf4d434c990b83638f174091329c68295053895834c831eeb1579f3a9",
+    "dist/ai/visual_grounding_tool.js": "0730dcfb677ce21121bb8a10436a574a14bc6a82c11b597bdd1cebaf29853533",
+    "/private/tmp/oyvyo-image-retirement-candidate-current.json": "9b4e78b35289f72b9648739ecc01927f6caaad477cb1b30883e883facd0d33d2",
+    "/Users/ernanelaranjo/Projects/Aether-Browser/crates/oyvyo-agent-sidecar/src/protocol.rs": "ad178dea80beec2e05a149d3ddaf48a87e3668fffac5cf9a63d062e7ea0b075b",
+    "/Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/verify_runtime_image_retirement.cjs": "14c888a99eda891f859afcc89b740c6c9389d8cbae0fe8b9f759e36e8b39e07b",
+    "/Users/ernanelaranjo/Projects/Aether-Browser/target/release/oyvyo-agent": "f84748c0f5a89cb20b06de0b4777e913606ceb6956d3bf10e8fbd53891aa2127"
+  },
+  "limits": [
+    "No peak RSS measurement; weak references and forced GC show wrapper reachability only.",
+    "Task suspended at independent completion review; no task delivery success is claimed.",
+    "One transient Chromium UnknownVizError was logged on capture and the run continued to successful frame delivery.",
+    "Four single-run scenarios include a successful synthetic completion with the review gate enabled only in a temporary compiled runtime; this is memory-lifecycle evidence, not provider quality or production-gate evidence."
+  ],
+  "additionalScenarios": [
+    {
+      "name": "cancel",
+      "passed": true,
+      "mode": "cancel",
+      "captureBackend": "native-provider",
+      "captures": 2,
+      "providerRequests": [
+        {
+          "phase": "effect",
+          "imageCount": 2
+        }
+      ],
+      "outcome": {
+        "mode": "aborted",
+        "success": false
+      },
+      "closedNativeSurfaces": true,
+      "frozenInputsUnchanged": true,
+      "fixtureErrors": [],
+      "weakReferenceSnapshots": [
+        {
+          "name": "native-buffer-owned-positive",
+          "heapSnapshotBytes": 49613612,
+          "heapSnapshotSha256": "6becdec10b3f0798e09088cd37307f89bf29ad0804455137d82f6f9ac3d59497",
+          "nativeWrappers": {
+            "trackedImages": 1,
+            "trackedBuffers": 1,
+            "liveImages": 1,
+            "liveBuffers": 1
+          }
+        },
+        {
+          "name": "caller-owned-positive",
+          "heapSnapshotBytes": 49620605,
+          "heapSnapshotSha256": "ca75ae720ecfcd7c1b783cb4564a2f5a4ca067957097b8954e5b29f9dde2956b",
+          "nativeWrappers": {
+            "trackedImages": 1,
+            "trackedBuffers": 1,
+            "liveImages": 0,
+            "liveBuffers": 0
+          }
+        },
+        {
+          "name": "after-task",
+          "heapSnapshotBytes": 49996776,
+          "heapSnapshotSha256": "2ebb200aeaa86b4bb63610d3a3c374c2351f7414808499be034fd1d50c6123ba",
+          "nativeWrappers": {
+            "trackedImages": 2,
+            "trackedBuffers": 2,
+            "liveImages": 0,
+            "liveBuffers": 0
+          }
+        },
+        {
+          "name": "after-teardown",
+          "heapSnapshotBytes": 50113260,
+          "heapSnapshotSha256": "3c22e77bf549d698c16feca150129f7852a2427a2c38ba842ddcbfb0edcfb6ff",
+          "nativeWrappers": {
+            "trackedImages": 2,
+            "trackedBuffers": 2,
+            "liveImages": 0,
+            "liveBuffers": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "provider-error",
+      "passed": true,
+      "mode": "provider-error",
+      "captureBackend": "native-provider",
+      "captures": 2,
+      "providerRequests": [
+        {
+          "phase": "effect",
+          "imageCount": 2
+        },
+        {
+          "phase": "effect",
+          "imageCount": 2
+        }
+      ],
+      "outcome": {
+        "mode": "aborted",
+        "success": false
+      },
+      "closedNativeSurfaces": true,
+      "frozenInputsUnchanged": true,
+      "fixtureErrors": [],
+      "weakReferenceSnapshots": [
+        {
+          "name": "native-buffer-owned-positive",
+          "heapSnapshotBytes": 49671000,
+          "heapSnapshotSha256": "f09b0962b778a1fc08e72d5d5fd351b434b47a21f988eed1489f935c8ae72341",
+          "nativeWrappers": {
+            "trackedImages": 1,
+            "trackedBuffers": 1,
+            "liveImages": 1,
+            "liveBuffers": 1
+          }
+        },
+        {
+          "name": "caller-owned-positive",
+          "heapSnapshotBytes": 49678784,
+          "heapSnapshotSha256": "93deb871a579367c19d016da97842a362a9a988268d073571d5f0fecff78e68c",
+          "nativeWrappers": {
+            "trackedImages": 1,
+            "trackedBuffers": 1,
+            "liveImages": 0,
+            "liveBuffers": 0
+          }
+        },
+        {
+          "name": "after-task",
+          "heapSnapshotBytes": 50032209,
+          "heapSnapshotSha256": "8b01f8c9ee31da650150dd8e76cff82047f5f75c362557bf92b7cac24885dbfa",
+          "nativeWrappers": {
+            "trackedImages": 2,
+            "trackedBuffers": 2,
+            "liveImages": 0,
+            "liveBuffers": 0
+          }
+        },
+        {
+          "name": "after-teardown",
+          "heapSnapshotBytes": 50078022,
+          "heapSnapshotSha256": "844a1ebd294d4831b12ca3ab1db552dd810720dc291a71b05b16e6da168622fc",
+          "nativeWrappers": {
+            "trackedImages": 2,
+            "trackedBuffers": 2,
+            "liveImages": 0,
+            "liveBuffers": 0
+          }
+        }
+      ]
+    }
+  ],
+  "successfulCompletionScenario": {
+    "passed": true,
+    "mode": "completion-success",
+    "actualChromiumPixels": true,
+    "actualRuntimeSdkRustHttp": true,
+    "externalCompletionReviewGate": "enabled only in temporary compiled runtime for this synthetic test; source gate remains false",
+    "realModel": false,
+    "successfulTaskDelivery": true,
+    "resultMode": "parsed",
+    "physicalCommands": [
+      "clickId"
+    ],
+    "capturedFrameCount": 5,
+    "providerRequests": [
+      {
+        "phase": "effect",
+        "requestBodyBytes": 25234,
+        "images": [
+          {
+            "bytes": 4586,
+            "sha256": "c1540a66ecea30f3b8953d82cce9a2faa37ee8c4e069e75e4e2ec4ba788c5916",
+            "green": false
+          },
+          {
+            "bytes": 7577,
+            "sha256": "b125bb124ec7039a02fd056cb4c4d4877b160c55a6a482f3098707ff1b33d410",
+            "green": true
+          }
+        ]
+      },
+      {
+        "phase": "goal",
+        "requestBodyBytes": 20604,
+        "images": [
+          {
+            "bytes": 4563,
+            "sha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842",
+            "green": true
+          }
+        ]
+      },
+      {
+        "phase": "visual-reading",
+        "requestBodyBytes": 11069,
+        "images": [
+          {
+            "bytes": 4563,
+            "sha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842",
+            "green": true
+          }
+        ]
+      },
+      {
+        "phase": "visual-review",
+        "requestBodyBytes": 15722,
+        "images": [
+          {
+            "bytes": 4563,
+            "sha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842",
+            "green": true
+          }
+        ]
+      }
+    ],
+    "weakReferenceSnapshots": [
+      {
+        "name": "native-buffer-owned-positive",
+        "heapSnapshotBytes": 49666585,
+        "heapSnapshotSha256": "86b62e1aba3c37214d2cf08f03c5c0a07fcbf82b46d25a8a1c5cf7a37c9930ed",
+        "nativeWrappers": {
+          "trackedImages": 1,
+          "trackedBuffers": 1,
+          "liveImages": 1,
+          "liveBuffers": 1
+        }
+      },
+      {
+        "name": "caller-owned-positive",
+        "heapSnapshotBytes": 49673376,
+        "heapSnapshotSha256": "7e47d6d8c1dd86d56fe1e6b7a58b68129f1d73a7a996f8b7804b411b95b99bc3",
+        "nativeWrappers": {
+          "trackedImages": 1,
+          "trackedBuffers": 1,
+          "liveImages": 0,
+          "liveBuffers": 0
+        }
+      },
+      {
+        "name": "after-task",
+        "heapSnapshotBytes": 50370127,
+        "heapSnapshotSha256": "05268396339fc81d4bfeb34ddb4a738114f4886aa0d4766314af4e70add91011",
+        "nativeWrappers": {
+          "trackedImages": 5,
+          "trackedBuffers": 5,
+          "liveImages": 0,
+          "liveBuffers": 0
+        }
+      },
+      {
+        "name": "after-teardown",
+        "heapSnapshotBytes": 50421049,
+        "heapSnapshotSha256": "cfe4e901d053194c525d3f1113f1ef2739f024f1aae75d7fdc6275fde39dc6f4",
+        "nativeWrappers": {
+          "trackedImages": 5,
+          "trackedBuffers": 5,
+          "liveImages": 0,
+          "liveBuffers": 0
+        }
+      }
+    ],
+    "closedNativeSurfaces": true,
+    "frozenInputsUnchanged": true,
+    "fixtureErrors": [],
+    "inputSha256": {
+      "src/core/browser_manager.ts": "c8986f418f2a1373124577da70430cbc9cec550edd97e40521067fe3f22e2d74",
+      "dist/core/browser_manager.js": "76178bb07147264d669130c207c8a5b7095ba492c23d5a09578897c91ffe36dd",
+      "src/core/browser_task_runtime.ts": "5a89cb55e77ede8fd40c4cdcb3afab1f82f4e07cc55c6788cf3bfde0a71e2329",
+      "dist/core/browser_task_runtime.js": "25d705fc949147c69e30769cdb6ba75f46b1863ee2c67bf64149f5c10a52ae26",
+      "src/core/rust_sidecar_client.ts": "728f5fc082020983106e6c293e4d318d7570deb31136850bd4ae013b30969c31",
+      "dist/core/rust_sidecar_client.js": "334280c534c414eedab186c21ba102954df07562d59e973292c6d18e96b9b3cd",
+      "src/core/verification_evidence.ts": "c6249b6b98117aff0236b35ebb24d32db261cbacec40c8868745277bc8af2ce5",
+      "dist/core/verification_evidence.js": "1e47b872ee1c165b5fa0b3e052413b7b5b555d8c61177b057aa8e2e9fbb321bf",
+      "src/agents/action_agent.ts": "528648304c926d4369734b5f4284e9d8767ac3ac2a9262bbbf4c7ce2ef08dadc",
+      "dist/agents/action_agent.js": "996c99714df649678cac1287cc31fd68f84704bc7db7c0f72caef9680d4c1abc",
+      "src/ai/visual_perception.ts": "aa328a6a41e31ac8a36dab39c434c6f1566029ccc490bfb83fff5cb66ef594e2",
+      "dist/ai/visual_perception.js": "119937d575f6ec29395b490f03e0bfe1b1a95422566220039ba3cded551104aa",
+      "src/ai/human_interaction.ts": "70ac73f725e9e15ef3d290718d111c09a6a2aad385ea8306ae29d1929ae5e505",
+      "dist/ai/human_interaction.js": "c4c479a43f10b35b2311341867833c4f125ab828b4c05e545e2e0bfb337663c6",
+      "src/ai/visual_grounding_tool.ts": "e301eaadf4d434c990b83638f174091329c68295053895834c831eeb1579f3a9",
+      "dist/ai/visual_grounding_tool.js": "0730dcfb677ce21121bb8a10436a574a14bc6a82c11b597bdd1cebaf29853533",
+      "dist/core/browser_task_runtime.experiment.js": "475348b3133e2e406617f016de33ff674389f982abbe30a88ef7121312988791",
+      "/private/tmp/oyvyo-image-retirement-success-candidate.json": "012322a0fa679a19a4937b5d3478a33fdac49c54e82fa8865b7bf219a521f018",
+      "/Users/ernanelaranjo/Projects/Aether-Browser/crates/oyvyo-agent-sidecar/src/protocol.rs": "ad178dea80beec2e05a149d3ddaf48a87e3668fffac5cf9a63d062e7ea0b075b",
+      "/Users/ernanelaranjo/Projects/Aether-Browser/src/scripts/verify_runtime_image_retirement.cjs": "438ecc69c5f0daf28de1e8df5d1015ab40137e4269c1371f1a5a78c6023771a0",
+      "/Users/ernanelaranjo/Projects/Aether-Browser/target/release/oyvyo-agent": "f84748c0f5a89cb20b06de0b4777e913606ceb6956d3bf10e8fbd53891aa2127",
+      "/Users/ernanelaranjo/Projects/Aether-Browser/dist/core/browser_task_runtime.experiment.js": "475348b3133e2e406617f016de33ff674389f982abbe30a88ef7121312988791"
+    },
+    "testScriptSha256": "c00b0b8a189605d2d23323d6e5cc7a8a106cba028034b049be0a528d186fff33",
+    "limits": [
+      "Provider, independent visual reading and independent review are synthetic fixtures; no external provider/model quality is verified.",
+      "Temporary runtime differs from checkout build only by enabling the existing EXTERNAL_COMPLETION_REVIEW_QUALIFIED gate; production source and compiled dist remain unchanged.",
+      "A single successful synthetic run does not measure RSS, peak retained bytes, release builds or model correctness.",
+      "Transient Chromium UnknownVizError was logged on capture and recovered."
+    ],
+    "captureSequence": [
+      {
+        "order": 2,
+        "pngBytes": 4586,
+        "sha256": "c1540a66ecea30f3b8953d82cce9a2faa37ee8c4e069e75e4e2ec4ba788c5916",
+        "captureSite": "at async Object.request (/Users/ernanelaranjo/Projects/Aether-Browser/dist/core/browser_task_runtime.experiment.js:1832:32)"
+      },
+      {
+        "order": 3,
+        "pngBytes": 7577,
+        "sha256": "b125bb124ec7039a02fd056cb4c4d4877b160c55a6a482f3098707ff1b33d410",
+        "captureSite": "at async assessEffectCurrent (/Users/ernanelaranjo/Projects/Aether-Browser/dist/core/browser_task_runtime.experiment.js:1921:38)"
+      },
+      {
+        "order": 4,
+        "pngBytes": 4563,
+        "sha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842",
+        "captureSite": "at async visualFrameMatchesCurrent (/Users/ernanelaranjo/Projects/Aether-Browser/dist/core/browser_task_runtime.experiment.js:1265:36)"
+      },
+      {
+        "order": 5,
+        "pngBytes": 4563,
+        "sha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842",
+        "captureSite": "at async assessCompletionCurrent (/Users/ernanelaranjo/Projects/Aether-Browser/dist/core/browser_task_runtime.experiment.js:2396:34)"
+      },
+      {
+        "order": 6,
+        "pngBytes": 4563,
+        "sha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842",
+        "captureSite": "at async visualFrameMatchesCurrent (/Users/ernanelaranjo/Projects/Aether-Browser/dist/core/browser_task_runtime.experiment.js:1265:36)"
+      }
+    ],
+    "captureSequenceScriptSha256": "c00b0b8a189605d2d23323d6e5cc7a8a106cba028034b049be0a528d186fff33",
+    "captureSequenceRuntimeSha256": "475348b3133e2e406617f016de33ff674389f982abbe30a88ef7121312988791"
+  },
+  "performanceFinding": {
+    "sameFinalFrameSha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842",
+    "finalFrameBytes": 4563,
+    "requests": [
+      {
+        "phase": "goal",
+        "requestBodyBytes": 20604
+      },
+      {
+        "phase": "visual-reading",
+        "requestBodyBytes": 11069
+      },
+      {
+        "phase": "visual-review",
+        "requestBodyBytes": 15722
+      }
+    ],
+    "interpretation": "The final assessment screenshot is sent in three separate requests to preserve distinct decision, reading and review stages. Guard captures on either side of assessment/review are used locally for freshness and do not become separate image payloads. This separates required freshness checks from repeated remote egress; collapsing independent reviews would need a design that preserves their independence."
+  },
+  "originalRetentionRunsScriptSha256": "14c888a99eda891f859afcc89b740c6c9389d8cbae0fe8b9f759e36e8b39e07b"
+}

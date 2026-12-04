@@ -25,6 +25,7 @@
  */
 
 import { t } from '../i18n/i18n';
+import { safeErrorNameForLog } from '../security/log_redaction';
 
 export type ControlMode = 'USER' | 'AI';
 
@@ -68,7 +69,7 @@ export class AIControl implements VirtualDeviceController {
       this.robot.setKeyboardDelay(2);
 
     } catch (error) {
-      console.error('[AIControl] Failed to initialize robotjs:', error);
+      console.error('[AIControl] Failed to initialize robotjs:', safeErrorNameForLog(error));
       this.robot = null;
     }
   }
@@ -89,7 +90,7 @@ export class AIControl implements VirtualDeviceController {
       this.robot.moveMouse(mouse.x + dx, mouse.y + dy);
       console.info('[AIControl] moveMouseRel', { dx, dy, to: { x: mouse.x + dx, y: mouse.y + dy } });
     } catch (err) {
-      console.error('[AIControl] moveMouseRel failed', err);
+      console.error('[AIControl] moveMouseRel failed', safeErrorNameForLog(err));
     }
   }
 
@@ -101,7 +102,7 @@ export class AIControl implements VirtualDeviceController {
       this.robot.mouseClick(button);
       console.info('[AIControl] click', { button });
     } catch (err) {
-      console.error('[AIControl] click failed', err);
+      console.error('[AIControl] click failed', safeErrorNameForLog(err));
     }
   }
 

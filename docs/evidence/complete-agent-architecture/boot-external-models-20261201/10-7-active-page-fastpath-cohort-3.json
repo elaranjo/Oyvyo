@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "measurement": "request-to-correct-answer-observed-in-DOM",
+  "scenario": "active-page-read",
+  "provider": "OpenAI gpt-5-mini",
+  "fixture": "synthetic local page only",
+  "n": 3,
+  "method": "three fresh app processes and isolated temporary profiles; OS file caches and provider/network variance uncontrolled; no production page or user profile",
+  "statistics": {
+    "minMs": 20264.099999997765,
+    "medianMs": 21254.199999999255,
+    "maxMs": 21728.599999997765,
+    "p95Ms": null,
+    "p95Note": "not estimated; n=3 is insufficient for a useful tail-latency estimate"
+  },
+  "invariants": {
+    "completedCorrectAnswer": true,
+    "groundedInCurrentPage": true,
+    "urlUnchanged": true,
+    "pageTargetsUnchanged": true,
+    "screenshotCaptures": 0,
+    "providerTransportsPerRun": 2
+  },
+  "samples": [
+    {
+      "file": "10-7-real-openai-active-page-fastpath.json",
+      "answerMs": 20264.099999997765,
+      "renderOpportunityMs": 20268,
+      "terminalMs": 20351,
+      "transports": 2,
+      "screenshots": 0,
+      "grounded": true,
+      "urlUnchanged": true,
+      "pageTargetsUnchanged": true,
+      "asarSha256": "ba54cbea2211ba31de74a43fe672b927cef6e429093f51014a11f885a7142f94"
+    },
+    {
+      "file": "10-7-real-openai-active-page-fastpath-2.json",
+      "answerMs": 21728.599999997765,
+      "renderOpportunityMs": 21738,
+      "terminalMs": 21971,
+      "transports": 2,
+      "screenshots": 0,
+      "grounded": true,
+      "urlUnchanged": true,
+      "pageTargetsUnchanged": true,
+      "asarSha256": "ba54cbea2211ba31de74a43fe672b927cef6e429093f51014a11f885a7142f94"
+    },
+    {
+      "file": "10-7-real-openai-active-page-fastpath-3.json",
+      "answerMs": 21254.199999999255,
+      "renderOpportunityMs": 21265.29999999702,
+      "terminalMs": 21381.199999999255,
+      "transports": 2,
+      "screenshots": 0,
+      "grounded": true,
+      "urlUnchanged": true,
+      "pageTargetsUnchanged": true,
+      "asarSha256": "ba54cbea2211ba31de74a43fe672b927cef6e429093f51014a11f885a7142f94"
+    }
+  ],
+  "limitations": [
+    "Small diagnostic cohort; not a release performance acceptance.",
+    "The prior pre-fast-path run is a single uncontrolled sample and is not a valid comparative baseline.",
+    "DOM observation and two animation frames are rendering-opportunity proxies, not physical-display proof.",
+    "No CPU/RAM window or cross-platform measurements in this cohort."
+  ]
+}

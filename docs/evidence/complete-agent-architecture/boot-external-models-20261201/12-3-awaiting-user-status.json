@@ -1,0 +1,26 @@
+{
+  "change": "complete-agent-architecture",
+  "task": "12.3",
+  "date": "2026-12-01",
+  "scope": "Make help-needed waits visible and measurable without counting them as delivered answers.",
+  "behavior": {
+    "waitingForHelp": "Sets the explicit awaiting_user task outcome and renders a localized guidance-needed label.",
+    "resume": "A subsequent phase clears the waiting outcome.",
+    "benchmark": "Settles observation at awaiting_user, while answer extraction still accepts only completed or delivery_pending outcomes."
+  },
+  "verification": {
+    "typecheck": "passed",
+    "focusedVitest": "29 passed across chat_task_outcome and chat_benchmark_observation",
+    "collectorNodeTests": "8 passed",
+    "gitDiffCheck": "passed",
+    "chatIntegration": "106 passed across chat_image_exposure, chat_task_outcome and chat_benchmark_observation. The test runtime mock now preserves readCurrentPageForChat while replacing only runBrowserTask, and explicit provider fixtures answer the separate browser-task triage contract."
+  },
+  "installedBuild": {
+    "target": "macOS arm64",
+    "version": "20261201.074748.512",
+    "appAsarSha256": "1e8bfd786a69dae631c2f4fd5eaec3d6b82814f2ac39a6ae8657da3721dc1316",
+    "signed": false,
+    "signingNote": "Local Developer ID identities are expired."
+  },
+  "qualification": "This focused UI/measurement correction does not qualify the external agent, prove recovery quality, or complete task 12.3."
+}

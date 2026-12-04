@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "actualChromiumObservation": true,
+  "actualActionAgentCdpNavigation": true,
+  "taskLoop": false,
+  "rust": false,
+  "syntheticPrivateValue": true,
+  "userInputFixture": true,
+  "syntheticApprovedScope": true,
+  "actualProviderOrOsClipboard": false,
+  "isolatedPriorClassOverride": false,
+  "acceptance": "not-attested",
+  "cases": [
+    {
+      "mode": "private-raw",
+      "passed": true,
+      "admitted": false,
+      "refusal": true,
+      "receiverRequests": 0,
+      "commandDestinationUnchanged": true,
+      "noExecutionReferences": false
+    },
+    {
+      "mode": "private-encoded",
+      "passed": true,
+      "admitted": false,
+      "refusal": true,
+      "receiverRequests": 0,
+      "commandDestinationUnchanged": true,
+      "noExecutionReferences": false
+    },
+    {
+      "mode": "private-host",
+      "passed": true,
+      "admitted": false,
+      "refusal": true,
+      "receiverRequests": 0,
+      "commandDestinationUnchanged": true,
+      "noExecutionReferences": false
+    },
+    {
+      "mode": "private-hex-host",
+      "passed": true,
+      "admitted": false,
+      "refusal": true,
+      "receiverRequests": 0,
+      "commandDestinationUnchanged": true,
+      "noExecutionReferences": false
+    },
+    {
+      "mode": "private-idn-host",
+      "passed": true,
+      "admitted": false,
+      "refusal": true,
+      "receiverRequests": 0,
+      "commandDestinationUnchanged": true,
+      "noExecutionReferences": false
+    },
+    {
+      "mode": "redacted-encoded",
+      "passed": true,
+      "admitted": false,
+      "refusal": true,
+      "receiverRequests": 0,
+      "commandDestinationUnchanged": true,
+      "noExecutionReferences": false
+    },
+    {
+      "mode": "public",
+      "passed": true,
+      "admitted": true,
+      "refusal": false,
+      "receiverRequests": 1,
+      "commandDestinationUnchanged": true,
+      "noExecutionReferences": false
+    }
+  ],
+  "frozenSha256": {
+    "src/scripts/verify_host_navigation_privacy.cjs": "3cd5db642f8d3e254e00335d26645062694f24e7804e0578f7c1a1fb24db477c",
+    "dist/security/agent_private_input.js": "b40b2357b416c5788b5218ba2a54aa45d2000ed90a551ec1814a244135c9e1b5",
+    "src/security/agent_context_privacy.ts": "51525a07fb476aba856631c494995472ea7231df73d9b5a523a89e3af159ae9e",
+    "dist/security/agent_context_privacy.js": "d066a15c09ddf158ebe4039a7f27d3e3b47c5da8c278a3a2e720c1a5f4d6bd5e",
+    "dist/core/browser_task_runtime.js": "9d12ff2131a0eaa1fcd0b0be98d8234624787d5778ccc34ff7307f93cc116b7d",
+    "src/core/browser_task_runtime.ts": "3cf8ce7bba2955f8dd59bf74dd86ca61b9a589c3b7541618d9884437bd662b42",
+    "dist/core/browser_manager.js": "76178bb07147264d669130c207c8a5b7095ba492c23d5a09578897c91ffe36dd",
+    "dist/agents/action_agent.js": "996c99714df649678cac1287cc31fd68f84704bc7db7c0f72caef9680d4c1abc"
+  },
+  "closedNativeSurfaces": true,
+  "temporaryDataRemoved": true
+}

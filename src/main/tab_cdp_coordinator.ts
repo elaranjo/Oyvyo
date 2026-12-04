@@ -99,8 +99,8 @@ export class TabCdpCoordinator {
           return { success: false, tabId: target.tabId, generation, error: 'CDP_ATTACH_FAILED' };
         }
         return { success: true, tabId: target.tabId, generation };
-      } catch (error) {
-        return { success: false, tabId: target.tabId, generation, error: error instanceof Error ? error.message : String(error) };
+      } catch {
+        return { success: false, tabId: target.tabId, generation, error: 'CDP_ATTACH_FAILED' };
       }
     };
     const next = this.operation.then(run, run);

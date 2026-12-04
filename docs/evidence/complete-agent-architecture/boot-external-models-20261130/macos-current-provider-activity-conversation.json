@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 1,
+  "scenario": "synthetic-conversation",
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "attempts": 3,
+  "correctVisibleDeliveries": 3,
+  "outcomes": {
+    "completed": 3
+  },
+  "collectorStatuses": {
+    "passed": 3
+  },
+  "firstAssistantFeedback": {
+    "samples": 3,
+    "p50Ms": 10.199999928474426,
+    "p95Ms": 11.600000023841858,
+    "minMs": 9.300000071525574,
+    "maxMs": 11.600000023841858,
+    "standardDeviationMs": 0.9463379587882546
+  },
+  "firstCorrectAnswerText": null,
+  "firstCorrectAnswerRenderOpportunity": null,
+  "answerTextToRenderOpportunity": null,
+  "terminalObservationUpperBound": {
+    "samples": 3,
+    "p50Ms": 6159.899999976158,
+    "p95Ms": 7224.799999952316,
+    "minMs": 4553.5,
+    "maxMs": 7224.799999952316,
+    "standardDeviationMs": 1097.996997547902
+  },
+  "answerToTerminalObservation": null,
+  "records": [
+    {
+      "evidence": "current-conversation-run-1.json",
+      "sha256": "4faee6a3f4eb4d23c0ec24845eef5d69b8c11ca8ccf5ffa139f90a3a9be38711",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "validCorrectDelivery": true,
+      "answerTimingAvailable": false,
+      "firstAssistantTextMs": 11.600000023841858,
+      "firstAnswerTextMs": null,
+      "firstAnswerRenderFrameMs": null,
+      "answerTextToRenderFrameMs": null,
+      "terminalObservationUpperBoundMs": 7224.799999952316,
+      "answerToTerminalMs": null,
+      "providerCallCount": 2,
+      "providerActivity": {
+        "logicalProviderRequestCount": 2,
+        "providerTransportAttemptCount": 2,
+        "byPurpose": {
+          "conversation": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          },
+          "intent": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          }
+        },
+        "unmatchedTransportMetrics": {
+          "missingSequence": 0,
+          "noRequestRecord": 0,
+          "ambiguousRequestRecord": 0
+        },
+        "requestMetricEntries": 18,
+        "requestMetricCapacity": 1000,
+        "requestMetricsMayBeTruncated": false
+      },
+      "screenshotEvents": 0
+    },
+    {
+      "evidence": "current-conversation-run-2.json",
+      "sha256": "b566586ca0bbd8a82bbc8cc18f547e5d7829112e459debb2c42fb319f19e667f",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "validCorrectDelivery": true,
+      "answerTimingAvailable": false,
+      "firstAssistantTextMs": 9.300000071525574,
+      "firstAnswerTextMs": null,
+      "firstAnswerRenderFrameMs": null,
+      "answerTextToRenderFrameMs": null,
+      "terminalObservationUpperBoundMs": 6159.899999976158,
+      "answerToTerminalMs": null,
+      "providerCallCount": 2,
+      "providerActivity": {
+        "logicalProviderRequestCount": 2,
+        "providerTransportAttemptCount": 2,
+        "byPurpose": {
+          "conversation": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          },
+          "intent": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          }
+        },
+        "unmatchedTransportMetrics": {
+          "missingSequence": 0,
+          "noRequestRecord": 0,
+          "ambiguousRequestRecord": 0
+        },
+        "requestMetricEntries": 18,
+        "requestMetricCapacity": 1000,
+        "requestMetricsMayBeTruncated": false
+      },
+      "screenshotEvents": 0
+    },
+    {
+      "evidence": "current-conversation-run-3.json",
+      "sha256": "609d7789c22d544b08a31eb219a327577d8f67e3656fb2c0027078f27ebc4341",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "validCorrectDelivery": true,
+      "answerTimingAvailable": false,
+      "firstAssistantTextMs": 10.199999928474426,
+      "firstAnswerTextMs": null,
+      "firstAnswerRenderFrameMs": null,
+      "answerTextToRenderFrameMs": null,
+      "terminalObservationUpperBoundMs": 4553.5,
+      "answerToTerminalMs": null,
+      "providerCallCount": 2,
+      "providerActivity": {
+        "logicalProviderRequestCount": 2,
+        "providerTransportAttemptCount": 2,
+        "byPurpose": {
+          "conversation": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          },
+          "intent": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            }
+          }
+        },
+        "unmatchedTransportMetrics": {
+          "missingSequence": 0,
+          "noRequestRecord": 0,
+          "ambiguousRequestRecord": 0
+        },
+        "requestMetricEntries": 18,
+        "requestMetricCapacity": 1000,
+        "requestMetricsMayBeTruncated": false
+      },
+      "screenshotEvents": 0
+    }
+  ],
+  "limits": [
+    "three samples from one task on one host; p95 is the maximum observed, not a tail estimate",
+    "firstAssistantTextMs includes the progress placeholder and is not answer latency",
+    "firstAnswerTextMs is a DOM mutation observation after a completed outcome; it does not prove physical display or first paint",
+    "firstAnswerRenderFrameMs is recorded after two requestAnimationFrame callbacks when CSS and viewport checks pass; it is a rendering opportunity proxy, not physical display or pixel-presentation proof",
+    "terminal observation includes bounded render scheduling and cleanup; provider durations include setup, network and parsing"
+  ],
+  "candidate": {
+    "platform": "darwin arm64",
+    "signed": false,
+    "appAsarSha256": "98a9a9915042f7782aff210a2b5dc41427bfa47a47e6243f479136369393771c",
+    "sidecarSha256": "f84748c0f5a89cb20b06de0b4777e913606ceb6956d3bf10e8fbd53891aa2127"
+  },
+  "excludedPriorRuns": []
+}

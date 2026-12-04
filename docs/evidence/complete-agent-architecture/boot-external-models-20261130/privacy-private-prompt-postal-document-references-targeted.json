@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-30",
+  "scope": "user-provided postal, passport, and address values in reasoning prompts",
+  "finding": "The private-input parser redacted several labeled PII classes from user instructions but did not register CEP/postal, passport, or compound street-address assignments as host-only references. Such values were withheld from reasoning, but the agent could not later use the user's explicit value in a consent-gated form action.",
+  "change": {
+    "labels": ["CEP", "postal code", "postcode", "ZIP code", "passport number", "street address", "addressLineN"],
+    "behavior": "Quoted values under these labels are captured in the volatile private-input registry and replaced with opaque references in provider instructions and display placeholders in chat. The host can later insert the value only through existing sensitive-action authorization."
+  },
+  "verification": {
+    "command": "npx vitest run src/tests/agent_private_input.test.ts -t 'postal and document assignments'",
+    "passed": 1,
+    "failed": 0,
+    "filtered_out": 116,
+    "assertions": ["three explicit values become host-only references", "raw values are absent from model instruction and display", "subsequent sanitization removes each value"]
+  },
+  "typecheck": { "command": "npm run typecheck", "result": "passed" },
+  "source_sha256": {
+    "src/security/agent_private_input.ts": "5d80c631b159f160a0a399f6a42f406845fe62827c27a6a8e2410c148f589d34",
+    "src/tests/agent_private_input.test.ts": "dd7ea7c3de793a3669f76f61b3502d49d4d4138e982ec3f15b43d13145cdedbb"
+  },
+  "limits": [
+    "Only explicitly labeled, quoted assignments are registered by this increment; free-form or ambiguously delimited values remain subject to conservative redaction.",
+    "Synthetic local test only; no provider request or real user data was used.",
+    "The complete prompt/log/export audit and remaining data classes in task 2.6 are still pending."
+  ]
+}

@@ -1,0 +1,716 @@
+{
+  "schemaVersion": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "appExecutable": "Oyvyo",
+  "status": "failed",
+  "pathRestricted": true,
+  "terminalObservationMethod": "A new terminal DOM outcome after trusted agent status becomes idle and the busy control disappears; paint scheduling is bounded and may fall back to a timer, so visibility on screen is not established. terminalMs is an observed upper bound after cleanup; provisionalTerminalMs is the first terminal label and may precede the final message.",
+  "startedAt": "2026-11-29T12:31:08.006Z",
+  "syntheticHttps": {
+    "pinnedTestCertificate": true,
+    "note": "Isolated Chromium trusts only the generated fixture key via a test-only SPKI exception; does not test normal certificate trust."
+  },
+  "browserUiMs": 3624,
+  "protectedCredentialStatus": {
+    "success": true,
+    "storageError": null,
+    "openaiLoaded": true
+  },
+  "browserNavigationMs": 4213,
+  "realProviderChat": {
+    "userEchoMs": 62.10000002384186,
+    "assistantFeedbackMs": 62.10000002384186,
+    "provisionalTerminalMs": 54084.699999928474,
+    "terminalMs": 55799.199999928474,
+    "deliveryPendingMs": null,
+    "outcome": "suspended",
+    "answerPresent": true,
+    "fixtureAnswer": "Task suspended\nA tarefa foi suspensa porque a conclusão ainda não pôde ser confirmada de forma independente. O contexto foi preservado.\nTrecho observado na página (não confirma a conclusão): Cobalto custa 37 unidades.\n\nSafira custa 51 unidades.\nFonte: Ficha do observatório — https://127.0.0.1:56954/source",
+    "scenario": "navigation",
+    "syntheticPageOnly": true
+  },
+  "realProviderCheck": {
+    "provider": "openai",
+    "model": "gpt-5-mini",
+    "syntheticPageOnly": true,
+    "sourceRequests": 1,
+    "sourceTabVisible": true,
+    "expectedExtractMentioned": true,
+    "outcome": "suspended",
+    "note": "Requests or color mentions alone do not prove source reading or a correct answer"
+  },
+  "error": "Extractive navigation requires a completed delivery; a suspended excerpt is not success\n+ actual - expected\n\n+ 'suspended'\n- 'completed'\n",
+  "lastObservedChat": {
+    "observedAfterMs": 55803.10000002384,
+    "userEchoMs": 62.10000002384186,
+    "assistantFeedbackMs": 62.10000002384186,
+    "deliveryPendingMs": null,
+    "terminalMs": 55799.199999928474,
+    "observedOutcome": "suspended",
+    "terminalOutcome": "suspended",
+    "roleTaggedAssistantCount": 1,
+    "unscopedOutcomeCount": 1,
+    "statusBusy": false,
+    "statusHasError": false,
+    "busyControlVisible": false,
+    "fixtureAnswer": "Task suspended\nA tarefa foi suspensa porque a conclusão ainda não pôde ser confirmada de forma independente. O contexto foi preservado.\nTrecho observado na página (não confirma a conclusão): Cobalto custa 37 unidades.\n\nSafira custa 51 unidades.\nFonte: Ficha do observatório — https://127.0.0.1:56954/source"
+  },
+  "formPhaseTrace": [
+    {
+      "type": "phase",
+      "phase": "observation",
+      "elapsedMs": 7597.600000023842
+    },
+    {
+      "type": "phase",
+      "phase": "verification",
+      "elapsedMs": 7639
+    },
+    {
+      "type": "phase",
+      "phase": "planning",
+      "elapsedMs": 16256.399999976158
+    },
+    {
+      "type": "phase",
+      "phase": "planning",
+      "elapsedMs": 16460.899999976158
+    },
+    {
+      "type": "commandStart",
+      "phase": null,
+      "elapsedMs": 21404.100000023842
+    },
+    {
+      "type": "commandEnd",
+      "phase": null,
+      "elapsedMs": 23729
+    },
+    {
+      "type": "phase",
+      "phase": "observation",
+      "elapsedMs": 23746.699999928474
+    },
+    {
+      "type": "phase",
+      "phase": "verification",
+      "elapsedMs": 24568.899999976158
+    },
+    {
+      "type": "phase",
+      "phase": "verification",
+      "elapsedMs": 37014.60000002384
+    },
+    {
+      "type": "suspended",
+      "phase": null,
+      "reason": "completion_review_unavailable",
+      "elapsedMs": 54085.10000002384
+    }
+  ],
+  "completionDiagnostics": {
+    "files": 1,
+    "events": [
+      {
+        "event": "chat-intent-assessment",
+        "timestamp": "2026-11-29T12:31:19.865Z",
+        "deliveries": [
+          "open_source",
+          "read_current_page",
+          "conversation"
+        ],
+        "requiredContext": [
+          "current_page",
+          "conversation_history"
+        ],
+        "needsClarification": false
+      },
+      {
+        "event": "completion-schema-context",
+        "timestamp": "2026-11-29T12:31:19.958Z",
+        "generation": 1,
+        "total": 5
+      },
+      {
+        "event": "completion-decision-diagnostic",
+        "timestamp": "2026-11-29T12:31:28.558Z",
+        "generation": 1,
+        "decision": "pending",
+        "total": 0,
+        "reason": "confidence_below_threshold"
+      },
+      {
+        "event": "rust-task-completion-assessed",
+        "timestamp": "2026-11-29T12:31:28.569Z",
+        "generation": 1,
+        "reason": "goal_assessment_accepted"
+      },
+      {
+        "event": "completion-schema-context",
+        "timestamp": "2026-11-29T12:31:49.333Z",
+        "generation": 2,
+        "total": 4
+      },
+      {
+        "event": "completion-decision-diagnostic",
+        "timestamp": "2026-11-29T12:32:06.373Z",
+        "generation": 2,
+        "decision": "complete",
+        "total": 0,
+        "reason": "confidence_at_least_threshold"
+      },
+      {
+        "event": "completion-source-binding",
+        "timestamp": "2026-11-29T12:32:06.378Z",
+        "generation": 2,
+        "reason": "source_binding_answer_not_extract"
+      },
+      {
+        "event": "completion-source-binding",
+        "timestamp": "2026-11-29T12:32:06.379Z",
+        "generation": 2,
+        "reason": "extractive_missing_sentence"
+      },
+      {
+        "event": "verification-error",
+        "timestamp": "2026-11-29T12:32:06.379Z",
+        "generation": 2,
+        "stage": "completion_independent_review",
+        "reasonCode": "completion_review_unqualified"
+      }
+    ]
+  },
+  "recoveryDiagnostics": {
+    "files": 1,
+    "events": [
+      {
+        "decision": "escalate",
+        "reason": "external_planning_requested",
+        "sequence": 1,
+        "controllerTimestampMs": 1795955488582
+      }
+    ],
+    "scope": "Closed Rust decision codes and controller timestamps; timestamps establish event order, not individual provider call boundaries."
+  },
+  "planningActivity": {
+    "events": [
+      {
+        "phase": "external_planning",
+        "timestamp": "2026-11-29T12:31:28.778Z",
+        "generation": 1
+      }
+    ],
+    "scope": "Sampled phase changes at host receipt time, not exact inference boundaries; phases can be missed between polls."
+  },
+  "syntheticSourceRequests": 1,
+  "sidecarRequestMetrics": {
+    "entries": [
+      {
+        "category": "other",
+        "requestSequence": 1,
+        "requestBytes": 101,
+        "responseBytes": 3506,
+        "durationMs": 169.41645800000003,
+        "outcome": "resolved",
+        "observedAtMs": 3758.424458
+      },
+      {
+        "category": "other",
+        "requestSequence": 2,
+        "requestBytes": 67,
+        "responseBytes": 101,
+        "durationMs": 5.786667000000023,
+        "outcome": "resolved",
+        "observedAtMs": 3758.555583
+      },
+      {
+        "category": "other",
+        "requestSequence": 3,
+        "requestBytes": 101,
+        "responseBytes": 3506,
+        "durationMs": 16.625541,
+        "outcome": "resolved",
+        "observedAtMs": 3946.96525
+      },
+      {
+        "category": "other",
+        "requestSequence": 4,
+        "requestBytes": 159,
+        "responseBytes": 218,
+        "durationMs": 15.970833000000084,
+        "outcome": "resolved",
+        "observedAtMs": 3946.98925
+      },
+      {
+        "category": "other",
+        "requestSequence": 5,
+        "requestBytes": 167,
+        "responseBytes": 226,
+        "durationMs": 1.637583999999947,
+        "outcome": "resolved",
+        "observedAtMs": 3946.990583
+      },
+      {
+        "category": "other",
+        "requestSequence": 6,
+        "requestBytes": 159,
+        "responseBytes": 218,
+        "durationMs": 0.47766599999999926,
+        "outcome": "resolved",
+        "observedAtMs": 4075.088625
+      },
+      {
+        "category": "other",
+        "requestSequence": 7,
+        "requestBytes": 149,
+        "responseBytes": 221,
+        "durationMs": 8.164792000000034,
+        "outcome": "resolved",
+        "observedAtMs": 4357.991416
+      },
+      {
+        "category": "provider",
+        "purpose": "intent",
+        "requestSequence": 8,
+        "requestBytes": 4563,
+        "responseBytes": 562,
+        "durationMs": 7538.881416,
+        "outcome": "resolved",
+        "observedAtMs": 11920.525333
+      },
+      {
+        "category": "other",
+        "requestSequence": 9,
+        "requestBytes": 888,
+        "responseBytes": 1863,
+        "durationMs": 9.14233299999978,
+        "outcome": "resolved",
+        "observedAtMs": 11955.460416
+      },
+      {
+        "category": "other",
+        "requestSequence": 10,
+        "requestBytes": 341,
+        "responseBytes": 1946,
+        "durationMs": 1.4715830000004644,
+        "outcome": "resolved",
+        "observedAtMs": 11957.832916
+      },
+      {
+        "category": "other",
+        "requestSequence": 11,
+        "requestBytes": 793,
+        "responseBytes": 1741,
+        "durationMs": 5.099582999999257,
+        "outcome": "resolved",
+        "observedAtMs": 11964.266583
+      },
+      {
+        "category": "other",
+        "requestSequence": 12,
+        "requestBytes": 403,
+        "responseBytes": 1212,
+        "durationMs": 0.42641700000058336,
+        "outcome": "resolved",
+        "observedAtMs": 11966.975291
+      },
+      {
+        "category": "other",
+        "requestSequence": 13,
+        "requestBytes": 341,
+        "responseBytes": 1946,
+        "durationMs": 0.9647920000006707,
+        "outcome": "resolved",
+        "observedAtMs": 11968.113791
+      },
+      {
+        "category": "other",
+        "requestSequence": 14,
+        "requestBytes": 793,
+        "responseBytes": 1741,
+        "durationMs": 2.347041999999419,
+        "outcome": "resolved",
+        "observedAtMs": 11970.55675
+      },
+      {
+        "category": "observation",
+        "requestSequence": 15,
+        "requestBytes": 4536,
+        "responseBytes": 1760,
+        "durationMs": 0.8852079999996931,
+        "outcome": "resolved",
+        "observedAtMs": 12011.0215
+      },
+      {
+        "category": "other",
+        "requestSequence": 16,
+        "requestBytes": 341,
+        "responseBytes": 2070,
+        "durationMs": 0.4053750000002765,
+        "outcome": "resolved",
+        "observedAtMs": 12011.45325
+      },
+      {
+        "category": "other",
+        "requestSequence": 17,
+        "requestBytes": 793,
+        "responseBytes": 1865,
+        "durationMs": 1.1249159999988478,
+        "outcome": "resolved",
+        "observedAtMs": 12012.63575
+      },
+      {
+        "category": "provider",
+        "purpose": "task_completion",
+        "requestSequence": 18,
+        "requestBytes": 12221,
+        "responseBytes": 1204,
+        "durationMs": 8597.387082999998,
+        "outcome": "resolved",
+        "observedAtMs": 20613.00525
+      },
+      {
+        "category": "assessment",
+        "requestSequence": 19,
+        "requestBytes": 1553,
+        "responseBytes": 1769,
+        "durationMs": 1.144458000002487,
+        "outcome": "resolved",
+        "observedAtMs": 20621.129791
+      },
+      {
+        "category": "other",
+        "requestSequence": 20,
+        "requestBytes": 341,
+        "responseBytes": 2367,
+        "durationMs": 0.7491660000014235,
+        "outcome": "resolved",
+        "observedAtMs": 20622.092
+      },
+      {
+        "category": "other",
+        "requestSequence": 21,
+        "requestBytes": 1158,
+        "responseBytes": 1865,
+        "durationMs": 2.484290999997029,
+        "outcome": "resolved",
+        "observedAtMs": 20624.749833
+      },
+      {
+        "category": "other",
+        "requestSequence": 22,
+        "requestBytes": 1218,
+        "responseBytes": 1274,
+        "durationMs": 0.38445900000078836,
+        "outcome": "resolved",
+        "observedAtMs": 20626.828208
+      },
+      {
+        "category": "other",
+        "requestSequence": 23,
+        "requestBytes": 341,
+        "responseBytes": 3210,
+        "durationMs": 0.6544170000015583,
+        "outcome": "resolved",
+        "observedAtMs": 20627.53575
+      },
+      {
+        "category": "other",
+        "requestSequence": 24,
+        "requestBytes": 2001,
+        "responseBytes": 1865,
+        "durationMs": 2.1435420000016165,
+        "outcome": "resolved",
+        "observedAtMs": 20629.880083
+      },
+      {
+        "category": "other",
+        "requestSequence": 26,
+        "requestBytes": 127,
+        "responseBytes": 450,
+        "durationMs": 0.2203750000007858,
+        "outcome": "resolved",
+        "observedAtMs": 20834.393291
+      },
+      {
+        "category": "other",
+        "requestSequence": 27,
+        "requestBytes": 127,
+        "responseBytes": 450,
+        "durationMs": 0.2311249999984284,
+        "outcome": "resolved",
+        "observedAtMs": 21035.96825
+      },
+      {
+        "category": "other",
+        "requestSequence": 28,
+        "requestBytes": 127,
+        "responseBytes": 450,
+        "durationMs": 0.8618750000023283,
+        "outcome": "resolved",
+        "observedAtMs": 21437.818625
+      },
+      {
+        "category": "other",
+        "requestSequence": 29,
+        "requestBytes": 127,
+        "responseBytes": 450,
+        "durationMs": 0.1955420000012964,
+        "outcome": "resolved",
+        "observedAtMs": 22238.30775
+      },
+      {
+        "category": "other",
+        "requestSequence": 30,
+        "requestBytes": 127,
+        "responseBytes": 450,
+        "durationMs": 0.5236250000016298,
+        "outcome": "resolved",
+        "observedAtMs": 23241.056291
+      },
+      {
+        "category": "other",
+        "requestSequence": 31,
+        "requestBytes": 127,
+        "responseBytes": 450,
+        "durationMs": 0.6180840000015451,
+        "outcome": "resolved",
+        "observedAtMs": 24242.259583
+      },
+      {
+        "category": "planning",
+        "requestSequence": 25,
+        "requestBytes": 324,
+        "responseBytes": 2462,
+        "durationMs": 4565.653166,
+        "outcome": "resolved",
+        "observedAtMs": 25199.680208
+      },
+      {
+        "category": "other",
+        "requestSequence": 32,
+        "requestBytes": 341,
+        "responseBytes": 3486,
+        "durationMs": 2.4410419999985606,
+        "outcome": "resolved",
+        "observedAtMs": 25202.986083
+      },
+      {
+        "category": "other",
+        "requestSequence": 33,
+        "requestBytes": 2409,
+        "responseBytes": 1869,
+        "durationMs": 11.516250000000582,
+        "outcome": "resolved",
+        "observedAtMs": 25215.306708
+      },
+      {
+        "category": "other",
+        "requestSequence": 34,
+        "requestBytes": 375,
+        "responseBytes": 3525,
+        "durationMs": 0.840582999997423,
+        "outcome": "resolved",
+        "observedAtMs": 25234.886333
+      },
+      {
+        "category": "other",
+        "requestSequence": 35,
+        "requestBytes": 2443,
+        "responseBytes": 1908,
+        "durationMs": 2.037499999998545,
+        "outcome": "resolved",
+        "observedAtMs": 25237.130416
+      },
+      {
+        "category": "other",
+        "requestSequence": 36,
+        "requestBytes": 150,
+        "responseBytes": 710,
+        "durationMs": 2.0551249999989523,
+        "outcome": "resolved",
+        "observedAtMs": 26236.317791
+      },
+      {
+        "category": "action",
+        "requestSequence": 37,
+        "requestBytes": 736,
+        "responseBytes": 1976,
+        "durationMs": 2.4012499999989814,
+        "outcome": "resolved",
+        "observedAtMs": 28114.103791
+      },
+      {
+        "category": "other",
+        "requestSequence": 38,
+        "requestBytes": 341,
+        "responseBytes": 3486,
+        "durationMs": 1.4027919999971346,
+        "outcome": "resolved",
+        "observedAtMs": 28115.493875
+      },
+      {
+        "category": "other",
+        "requestSequence": 39,
+        "requestBytes": 2409,
+        "responseBytes": 1869,
+        "durationMs": 3.412333000000217,
+        "outcome": "resolved",
+        "observedAtMs": 28119.3685
+      },
+      {
+        "category": "observation",
+        "requestSequence": 40,
+        "requestBytes": 3625,
+        "responseBytes": 1764,
+        "durationMs": 0.5560000000004948,
+        "outcome": "resolved",
+        "observedAtMs": 28939.779708
+      },
+      {
+        "category": "other",
+        "requestSequence": 41,
+        "requestBytes": 341,
+        "responseBytes": 3486,
+        "durationMs": 0.4972079999970447,
+        "outcome": "resolved",
+        "observedAtMs": 28940.2425
+      },
+      {
+        "category": "other",
+        "requestSequence": 42,
+        "requestBytes": 2409,
+        "responseBytes": 1870,
+        "durationMs": 2.1008750000000873,
+        "outcome": "resolved",
+        "observedAtMs": 28942.663
+      },
+      {
+        "category": "provider",
+        "purpose": "task_effect",
+        "requestSequence": 43,
+        "requestBytes": 8261,
+        "responseBytes": 676,
+        "durationMs": 12428.589667,
+        "outcome": "resolved",
+        "observedAtMs": 41374.276875
+      },
+      {
+        "category": "assessment",
+        "requestSequence": 44,
+        "requestBytes": 1127,
+        "responseBytes": 1892,
+        "durationMs": 1.0788749999992433,
+        "outcome": "resolved",
+        "observedAtMs": 41380.674208
+      },
+      {
+        "category": "other",
+        "requestSequence": 45,
+        "requestBytes": 341,
+        "responseBytes": 3402,
+        "durationMs": 1.2286669999957667,
+        "outcome": "resolved",
+        "observedAtMs": 41381.842333
+      },
+      {
+        "category": "other",
+        "requestSequence": 46,
+        "requestBytes": 2292,
+        "responseBytes": 1869,
+        "durationMs": 1.9375,
+        "outcome": "resolved",
+        "observedAtMs": 41384.124625
+      },
+      {
+        "category": "other",
+        "requestSequence": 47,
+        "requestBytes": 1554,
+        "responseBytes": 1277,
+        "durationMs": 0.2409159999951953,
+        "outcome": "resolved",
+        "observedAtMs": 41385.579583
+      },
+      {
+        "category": "other",
+        "requestSequence": 48,
+        "requestBytes": 341,
+        "responseBytes": 3738,
+        "durationMs": 0.5113750000018626,
+        "outcome": "resolved",
+        "observedAtMs": 41386.164791
+      },
+      {
+        "category": "other",
+        "requestSequence": 49,
+        "requestBytes": 2628,
+        "responseBytes": 1869,
+        "durationMs": 1.7043750000011642,
+        "outcome": "resolved",
+        "observedAtMs": 41388.049666
+      },
+      {
+        "category": "provider",
+        "purpose": "task_completion",
+        "requestSequence": 50,
+        "requestBytes": 12216,
+        "responseBytes": 857,
+        "durationMs": 17038.598958000002,
+        "outcome": "resolved",
+        "observedAtMs": 58428.461708
+      },
+      {
+        "category": "other",
+        "requestSequence": 51,
+        "requestBytes": 308,
+        "responseBytes": 1826,
+        "durationMs": 3.9956250000032014,
+        "outcome": "resolved",
+        "observedAtMs": 58444.1165
+      },
+      {
+        "category": "other",
+        "requestSequence": 52,
+        "requestBytes": 341,
+        "responseBytes": 3738,
+        "durationMs": 0.939209000003757,
+        "outcome": "resolved",
+        "observedAtMs": 58445.110791
+      },
+      {
+        "category": "other",
+        "requestSequence": 53,
+        "requestBytes": 2628,
+        "responseBytes": 1869,
+        "durationMs": 3.3149170000033337,
+        "outcome": "resolved",
+        "observedAtMs": 58449.019666
+      },
+      {
+        "category": "other",
+        "requestSequence": 54,
+        "requestBytes": 150,
+        "responseBytes": 712,
+        "durationMs": 1.2630410000056145,
+        "outcome": "resolved",
+        "observedAtMs": 58478.444
+      },
+      {
+        "category": "other",
+        "requestSequence": 55,
+        "requestBytes": 68,
+        "responseBytes": 102,
+        "durationMs": 6.762582999996084,
+        "outcome": "resolved",
+        "observedAtMs": 60405.679333
+      }
+    ],
+    "transport": [],
+    "queue": [],
+    "screenshots": [],
+    "visualProbes": [],
+    "cappedAt": 1000,
+    "scope": "Whole app process; request durations include queue and provider; observedAtMs is collector receipt time and includes log delivery delay; optional numeric requestSequence correlates text transport within one client process; transport includes client setup, network and response parsing; no visual transport"
+  }
+}

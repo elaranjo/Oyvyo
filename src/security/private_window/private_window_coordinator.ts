@@ -2,6 +2,7 @@ import type { TaskWindowCloseCoordinator } from '../../main/tabs';
 import { BrowserWindow, type Session, type WebContents } from 'electron';
 import { SitePermissionStore } from '../../permissions/permission_store';
 import { createSecureBrowserWindowOptions } from '../web_content_config';
+import { safeErrorNameForLog } from '../safe_error_name';
 
 export type DownloadClosureChoice = 'cancel' | 'continue';
 
@@ -202,7 +203,7 @@ export class PrivateWindowCoordinator {
       void this.preparePrivateWindowClose(win, profileId, partition, `window-${windowId}`, taskClose).catch((error) => {
         console.error('[PrivateWindowCoordinator] Could not prepare private window close.', {
           profileId,
-          message: error instanceof Error ? error.message : 'unknown error',
+          errorName: safeErrorNameForLog(error),
         });
         this.pendingWindowCloses.delete(win);
       }).finally(() => {
@@ -234,7 +235,7 @@ export class PrivateWindowCoordinator {
         void this.teardownPrivateSession(profileId).catch((error) => {
           console.error('[PrivateWindowCoordinator] Private session cleanup failed; partition remains blocked.', {
             profileId,
-            message: error instanceof Error ? error.message : 'unknown error',
+            errorName: safeErrorNameForLog(error),
           });
         });
       };
@@ -473,7 +474,7 @@ export class PrivateWindowCoordinator {
     } catch (error) {
       console.error('[PrivateWindowCoordinator] Could not close private tabs before session cleanup.', {
         profileId,
-        message: error instanceof Error ? error.message : 'unknown error',
+        errorName: safeErrorNameForLog(error),
       });
       return false;
     }

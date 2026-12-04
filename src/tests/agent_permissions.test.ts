@@ -23,6 +23,20 @@ describe('agent_permissions', () => {
       expect(isExplicitlySensitiveElement({ text: 'Pagar com PIX' })).toBe(true);
     });
 
+    it('identifies postal location fields as sensitive without password input type', () => {
+      expect(isExplicitlySensitiveElement({ name: 'postalCode', inputType: 'text' })).toBe(true);
+      expect(classifyCommand({ type: 'type', data: { text: 'synthetic-cep' } }, {
+        targetElement: { name: 'postalCode', inputType: 'text' },
+      })).toBe('sensitive');
+    });
+
+    it.each(['emailAddress', 'phoneNumber', 'addressLine1', 'userId', 'passportNumber', 'nationalId', 'medicalRecord', 'dob'])('identifies personal field %s as sensitive without password input type', name => {
+      expect(isExplicitlySensitiveElement({ name, inputType: 'text' })).toBe(true);
+      expect(classifyCommand({ type: 'type', data: { text: 'synthetic-private-value' } }, {
+        targetElement: { name, inputType: 'text' },
+      })).toBe('sensitive');
+    });
+
     it('does not infer a consequence from caption verbs alone', () => {
       expect(isExplicitlySensitiveElement({ text: 'Excluir conta permanentemente' })).toBe(false);
       expect(isExplicitlySensitiveElement({ ariaLabel: 'Deletar registro' })).toBe(false);
@@ -71,6 +85,27 @@ describe('agent_permissions', () => {
     it('classifies Enter keypress as reversible', () => {
       const command: ActionCommand = { type: 'keyPress', data: { key: 'Enter' } };
       expect(classifyCommand(command)).toBe('reversible');
+    });
+
+    it.each([
+      [{ type: 'keyPress', data: { key: 'v', modifiers: 2 } } as ActionCommand, 'clipboard_paste' as const],
+      [{ type: 'nativeTool', data: { tool: 'save_pdf' } } as ActionCommand, 'file_export' as const],
+      [{ type: 'nativeTool', data: { tool: 'share_page' } } as ActionCommand, 'native_share' as const],
+    ])('classifies %s by its transfer purpose', (command, transferPurpose) => {
+      expect(classifyCommand(command, { transferPurpose })).toBe('sensitive');
+      expect(evaluatePermission(command, [], { transferPurpose }).decision).toBe('ask');
+    });
+
+    it('keeps requested search submission contextual rather than automatically sensitive', () => {
+      const command: ActionCommand = { type: 'keyPress', data: { key: 'Enter' } };
+      const context = { transferPurpose: 'form_submission' as const, targetElement: { inputType: 'search' } };
+      expect(evaluatePermission(command, [], context)).toMatchObject({ decision: 'allow', risk: 'reversible' });
+    });
+
+    it('does not let a search-field exception bypass clipboard-paste consent', () => {
+      const command: ActionCommand = { type: 'keyPress', data: { key: 'v', modifiers: 2 } };
+      const context = { transferPurpose: 'clipboard_paste' as const, targetElement: { inputType: 'search' } };
+      expect(evaluatePermission(command, [], context)).toMatchObject({ decision: 'ask', risk: 'sensitive' });
     });
 
     it('requires consent for a button with unknown effect', () => {

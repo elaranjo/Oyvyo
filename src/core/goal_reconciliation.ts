@@ -16,7 +16,9 @@ export const NEXT_REQUIREMENT_SCHEMA = {
     next_step: { type: 'string', minLength: 1, maxLength: 400 },
     read: STRUCTURE_READ_SCHEMA,
   },
-  required: ['kind', 'missing_delivery', 'next_step'],
+  // Structured Outputs requires every declared field to be required. A null
+  // read retains the previous meaning of an omitted optional evidence read.
+  required: ['kind', 'missing_delivery', 'next_step', 'read'],
   additionalProperties: false,
 } as const;
 
@@ -36,9 +38,9 @@ export function parseNextRequirement(value: unknown, status: 'complete' | 'pendi
   if (sourceId != null && (typeof sourceId !== 'number' || !Number.isInteger(sourceId) || sourceId < 1 || sourceId > 32)) {
     throw new Error('Invalid document reading reference');
   }
+  if (status === 'uncertain' && entry.kind === 'action') throw new Error('Uncertain delivery requires observation instead of action');
   if (Object.keys(entry).length !== keys.length || keys.some(key => !Object.hasOwn(entry, key)) ||
       !['action', 'observation'].includes(String(entry.kind)) ||
-      (status === 'uncertain' && entry.kind !== 'observation') ||
       ['missing_delivery', 'next_step'].some(key => typeof entry[key] !== 'string' ||
         !(entry[key] as string).trim() || Array.from(entry[key] as string).length > 400 || (entry[key] as string).includes('\0'))) {
     throw new Error('Invalid next requirement contract');

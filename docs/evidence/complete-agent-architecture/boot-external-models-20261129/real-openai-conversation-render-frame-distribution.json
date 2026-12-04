@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "scenario": "synthetic-conversation",
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "attempts": 3,
+  "correctVisibleDeliveries": 3,
+  "outcomes": {
+    "completed": 3
+  },
+  "collectorStatuses": {
+    "passed": 3
+  },
+  "firstAssistantFeedback": {
+    "samples": 3,
+    "p50Ms": 7.700000047683716,
+    "p95Ms": 15.099999904632568,
+    "minMs": 6.199999928474426,
+    "maxMs": 15.099999904632568,
+    "standardDeviationMs": 3.890444102271414
+  },
+  "firstCorrectAnswerText": {
+    "samples": 3,
+    "p50Ms": 7217,
+    "p95Ms": 7998.899999976158,
+    "minMs": 7122.899999976158,
+    "maxMs": 7998.899999976158,
+    "standardDeviationMs": 392.6545583825281
+  },
+  "firstCorrectAnswerRenderOpportunity": {
+    "samples": 3,
+    "p50Ms": 7228.299999952316,
+    "p95Ms": 8009.799999952316,
+    "minMs": 7136.200000047684,
+    "maxMs": 8009.799999952316,
+    "standardDeviationMs": 391.9185884587948
+  },
+  "answerTextToRenderOpportunity": {
+    "samples": 3,
+    "p50Ms": 11.299999952316284,
+    "p95Ms": 13.300000071525574,
+    "minMs": 10.899999976158142,
+    "maxMs": 13.300000071525574,
+    "standardDeviationMs": 1.049867764981612
+  },
+  "terminalObservationUpperBound": {
+    "samples": 3,
+    "p50Ms": 7486.599999904633,
+    "p95Ms": 8017.799999952316,
+    "minMs": 7219.600000023842,
+    "maxMs": 8017.799999952316,
+    "standardDeviationMs": 331.7605696001624
+  },
+  "answerToTerminalObservation": {
+    "samples": 3,
+    "p50Ms": 96.70000004768372,
+    "p95Ms": 269.59999990463257,
+    "minMs": 18.899999976158142,
+    "maxMs": 269.59999990463257,
+    "standardDeviationMs": 104.7736925875105
+  },
+  "records": [
+    {
+      "evidence": "real-openai-conversation-render-frame-1.json",
+      "sha256": "5e64bd7280c01af90f655081b428654b08d78a1c5a35c69db78a9d005d9a9399",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "validCorrectDelivery": true,
+      "firstAssistantTextMs": 6.199999928474426,
+      "firstAnswerTextMs": 7998.899999976158,
+      "firstAnswerRenderFrameMs": 8009.799999952316,
+      "answerTextToRenderFrameMs": 10.899999976158142,
+      "terminalObservationUpperBoundMs": 8017.799999952316,
+      "answerToTerminalMs": 18.899999976158142,
+      "providerCallCount": 2,
+      "screenshotEvents": 0
+    },
+    {
+      "evidence": "real-openai-conversation-render-frame-2.json",
+      "sha256": "1d0e0ef5f66151f3501069216f0629af8b0e0e4ba1bb06599ba4ad12e94a174a",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "validCorrectDelivery": true,
+      "firstAssistantTextMs": 7.700000047683716,
+      "firstAnswerTextMs": 7122.899999976158,
+      "firstAnswerRenderFrameMs": 7136.200000047684,
+      "answerTextToRenderFrameMs": 13.300000071525574,
+      "terminalObservationUpperBoundMs": 7219.600000023842,
+      "answerToTerminalMs": 96.70000004768372,
+      "providerCallCount": 2,
+      "screenshotEvents": 0
+    },
+    {
+      "evidence": "real-openai-conversation-render-frame-3.json",
+      "sha256": "45a324ab06ff597c75e55a3c6cb677289797989485cb9191c601f1940528e5a5",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "validCorrectDelivery": true,
+      "firstAssistantTextMs": 15.099999904632568,
+      "firstAnswerTextMs": 7217,
+      "firstAnswerRenderFrameMs": 7228.299999952316,
+      "answerTextToRenderFrameMs": 11.299999952316284,
+      "terminalObservationUpperBoundMs": 7486.599999904633,
+      "answerToTerminalMs": 269.59999990463257,
+      "providerCallCount": 2,
+      "screenshotEvents": 0
+    }
+  ],
+  "limits": [
+    "three samples from one task on one host; p95 is the maximum observed, not a tail estimate",
+    "firstAssistantTextMs includes the progress placeholder and is not answer latency",
+    "firstAnswerTextMs is a DOM mutation observation after a completed outcome; it does not prove physical display or first paint",
+    "firstAnswerRenderFrameMs is recorded after two requestAnimationFrame callbacks when CSS and viewport checks pass; it is a rendering opportunity proxy, not physical display or pixel-presentation proof",
+    "terminal observation includes bounded render scheduling and cleanup; provider durations include setup, network and parsing"
+  ],
+  "candidate": {
+    "platform": "darwin arm64",
+    "signed": false,
+    "appAsarSha256": "84120dbcc64b5a53a5043e2ca1c782317e2ea7158bddf2b9ac721444270c40f4",
+    "sidecarSha256": "f84748c0f5a89cb20b06de0b4777e913606ceb6956d3bf10e8fbd53891aa2127"
+  },
+  "excludedPriorRuns": []
+}

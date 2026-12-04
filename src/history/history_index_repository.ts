@@ -69,6 +69,11 @@ export class HistoryIndexRepository {
     fs.chmodSync(filePath, 0o600);
   }
 
+  /** SQLite changes made by another connection since this connection opened. */
+  public dataVersion(): number {
+    return this.db.pragma('data_version', { simple: true }) as number;
+  }
+
   public migrateLegacy(snapshot: HistoryData, sourceChecksum: string, batchSize = 500, maxBatches = Number.POSITIVE_INFINITY): HistoryIndexMigrationResult {
     const migration = this.db.prepare(
       'SELECT source_checksum, cursor_url, imported_count, complete FROM history_index_migrations WHERE profile_id = ?',

@@ -9,6 +9,7 @@ import {
   type NewTabShortcut,
 } from './types';
 import { createDefaultNewTabData, validateNewTabData } from './schemas';
+import { safeErrorNameForLog } from '../security/log_redaction';
 
 export function registerNewTabStoreManifest(): void {
   if (!storeManifestRegistry.hasStore(NEWTAB_STORE_KIND)) {
@@ -69,10 +70,7 @@ export class NewTabStore {
         await this.handle.write(this.inMemoryData);
       }
     } catch (err) {
-      console.warn(
-        `[NewTabStore] Failed to read store for profile '${this.profileContext.id}', using default:`,
-        err
-      );
+      console.warn('[NewTabStore] Failed to read store; using default:', safeErrorNameForLog(err));
       this.inMemoryData = createDefaultNewTabData(this.profileContext.id);
       try {
         await this.handle.write(this.inMemoryData);

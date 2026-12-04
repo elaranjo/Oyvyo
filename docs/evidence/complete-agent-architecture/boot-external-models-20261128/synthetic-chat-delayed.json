@@ -1,0 +1,88 @@
+{
+  "scenario": "synthetic-direct-conversation-delayed",
+  "syntheticProvider": true,
+  "actualPackagedApp": true,
+  "hardware": "arm64",
+  "os": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "candidateAsarSha256": "118153a22a718783da2a3fb7b37f84b9e89884261972159eff8b80ee472078ad",
+  "candidateSidecarSha256": "d928cf014491bc8c66a56bf1ac06ca464655973e6a9f72f45a6b2aa4c5c1c5ec",
+  "scriptSha256": "ba63555b083b124e7314e896a0a9d092bb0543620876501d48b35523e3bd1442",
+  "method": "Three independent fresh profiles. Renderer MutationObserver measures user echo, new assistant message and completed reply. Loopback server adds 400 ms per request and records its request/response byte counts and elapsed service time. Renderer and server clocks are not directly subtracted.",
+  "runs": [
+    {
+      "status": "passed",
+      "syntheticChat": {
+        "userEchoMs": 9.899999976158142,
+        "assistantFeedbackMs": 9.899999976158142,
+        "deliveryMs": 817.7000000476837,
+        "providerRequests": 2,
+        "providerDelayMs": 400,
+        "providerCalls": [
+          {
+            "phase": "intent",
+            "requestBytes": 5985,
+            "responseBytes": 258,
+            "serviceMs": 403.13358300000004
+          },
+          {
+            "phase": "answer",
+            "requestBytes": 1150,
+            "responseBytes": 76,
+            "serviceMs": 400.875084
+          }
+        ],
+        "outcome": "completed"
+      }
+    },
+    {
+      "status": "passed",
+      "syntheticChat": {
+        "userEchoMs": 8.400000095367432,
+        "assistantFeedbackMs": 8.400000095367432,
+        "deliveryMs": 822.9000000953674,
+        "providerRequests": 2,
+        "providerDelayMs": 400,
+        "providerCalls": [
+          {
+            "phase": "intent",
+            "requestBytes": 5985,
+            "responseBytes": 258,
+            "serviceMs": 402.68325000000004
+          },
+          {
+            "phase": "answer",
+            "requestBytes": 1150,
+            "responseBytes": 76,
+            "serviceMs": 402.5801670000001
+          }
+        ],
+        "outcome": "completed"
+      }
+    },
+    {
+      "status": "passed",
+      "syntheticChat": {
+        "userEchoMs": 15.699999928474426,
+        "assistantFeedbackMs": 15.699999928474426,
+        "deliveryMs": 823.7999999523163,
+        "providerRequests": 2,
+        "providerDelayMs": 400,
+        "providerCalls": [
+          {
+            "phase": "intent",
+            "requestBytes": 5985,
+            "responseBytes": 258,
+            "serviceMs": 402.75187500000004
+          },
+          {
+            "phase": "answer",
+            "requestBytes": 1150,
+            "responseBytes": 76,
+            "serviceMs": 403.342208
+          }
+        ],
+        "outcome": "completed"
+      }
+    }
+  ]
+}

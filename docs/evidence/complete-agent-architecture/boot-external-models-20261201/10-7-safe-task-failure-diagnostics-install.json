@@ -1,0 +1,24 @@
+{
+  "evidenceType": "macOS arm64 package installation for task failure diagnostic smoke",
+  "status": "installed_and_process_observed",
+  "buildVersion": "20261201.064546.168",
+  "platform": "darwin-arm64",
+  "buildCommand": "npm run package:dir:mac",
+  "installedPath": "/Applications/Oyvyo.app",
+  "rollbackBundle": "/Applications/Oyvyo.app.previous-codex-install-20261201-034720",
+  "installedProcessObserved": true,
+  "installedBundleMatchesPackagedCandidate": true,
+  "syntheticPackagedSmoke": "10-7-safe-task-failure-diagnostics-packaged-smoke.json",
+  "sha256": {
+    "app.asar": "5132a6bb69586244537b126fa4ea40cc9c41f38ccefb0a7f6b55c9462243b2f5",
+    "oyvyo-agent": "33fcd91617e5a02cd73269820d7a662ad546ffe759b41ce3dcc957760e0249de"
+  },
+  "signing": {
+    "status": "not signed or notarized",
+    "reason": "The available Developer ID certificates were expired."
+  },
+  "limitations": [
+    "The packaged smoke used a synthetic conversation and emitted an empty task failure diagnostics list; it did not exercise a real failure cause.",
+    "Process launch and bundle hashes were checked; visible UI state was not verified."
+  ]
+}

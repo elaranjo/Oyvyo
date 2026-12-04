@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-01",
+  "purpose": "Measure whether a slow standalone MacroPlan blocks a normal ProviderVisionAssessment request in the sidecar data inbox.",
+  "method": {
+    "provider": "synthetic Ollama-compatible HTTP fixture bound to 127.0.0.1",
+    "fixtureResponseDelayMs": 450,
+    "sequence": "Start MacroPlan and wait until its provider request is in flight; send ProviderVisionAssessment with allow_remote_screenshots=false; observe denial response while MacroPlan is still pending.",
+    "remoteNetworkUsed": false,
+    "imageTransmitted": false,
+    "normalUserProfileTouched": false,
+    "temporaryProfilesRemoved": true
+  },
+  "results": [
+    {
+      "candidate": "preserved previous bundle",
+      "sidecarSha256": "0c4974d7c53b6f5bbfd772b82623747a94c5ae7f1225deb3e79327d9ac141139",
+      "visionDenialAckMs": 461,
+      "macroPlanCompleted": true,
+      "denialCorrect": true,
+      "providerRequests": 1,
+      "providerConcurrency": 1,
+      "sidecarExitCode": 0
+    },
+    {
+      "candidate": "installed bundle",
+      "sidecarSha256": "8f66145a2ebd5ba7e60a6e2b292b9a092fd6c3ae8bacb540eb4914ddc2833d40",
+      "visionDenialAckMs": 9,
+      "macroPlanCompleted": true,
+      "denialCorrect": true,
+      "providerRequests": 1,
+      "providerConcurrency": 1,
+      "sidecarExitCode": 0
+    }
+  ],
+  "interpretation": "The previous sidecar serialized MacroPlan inside the request actor and delayed the normal vision-denial request until provider completion. The installed sidecar dispatched MacroPlan to its bounded worker lane; the request actor processed and denied the vision request before that provider call completed.",
+  "limits": [
+    "One run per sidecar build; synthetic localhost transport, not a real model or network.",
+    "The vision request was intentionally denied before egress; this tests inbox responsiveness and policy refusal, not visual reasoning or authorized image transport.",
+    "Does not measure complete browser-task delivery, CPU/RAM, saturation, or a p50/p95 distribution.",
+    "OpenSpec task 10.7 remains open."
+  ]
+}

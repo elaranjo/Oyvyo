@@ -1,0 +1,121 @@
+{
+  "passed": true,
+  "sdkRustHttp": true,
+  "fixtureProvider": true,
+  "realModel": false,
+  "browserUi": false,
+  "cancellationAcknowledged": true,
+  "holdCancellation": false,
+  "queuedCancelledReachedProvider": false,
+  "secondArrivedBeforeAbort": false,
+  "peerClosed": true,
+  "exactCorrelation": true,
+  "candidateSha256": "105a0b471acd434bf91268d7775555f975e0f863eac438d6202eba52a1a7c3a1",
+  "requests": [
+    {
+      "category": "other",
+      "requestSequence": 1,
+      "requestBytes": 101,
+      "responseBytes": 3656,
+      "durationMs": 968.2295839999999,
+      "outcome": "resolved"
+    },
+    {
+      "category": "other",
+      "requestSequence": 4,
+      "requestBytes": 110,
+      "responseBytes": 144,
+      "durationMs": 266.32441700000004,
+      "outcome": "resolved"
+    },
+    {
+      "category": "provider",
+      "purpose": "task_effect",
+      "requestSequence": 3,
+      "requestBytes": 236,
+      "responseBytes": 0,
+      "durationMs": 369.6010410000001,
+      "outcome": "rejected"
+    },
+    {
+      "category": "provider",
+      "purpose": "conversation",
+      "requestSequence": 5,
+      "requestBytes": 221,
+      "responseBytes": 176,
+      "durationMs": 275.88404200000014,
+      "outcome": "resolved"
+    },
+    {
+      "category": "other",
+      "requestSequence": 6,
+      "requestBytes": 110,
+      "responseBytes": 144,
+      "durationMs": 24.03862499999991,
+      "outcome": "resolved"
+    },
+    {
+      "category": "provider",
+      "purpose": "task_reasoning",
+      "requestSequence": 2,
+      "requestBytes": 224,
+      "responseBytes": 0,
+      "durationMs": 384.1550830000001,
+      "outcome": "rejected"
+    }
+  ],
+  "transport": [
+    {
+      "durationMs": 369,
+      "outcome": "cancelled",
+      "requestSequence": 2,
+      "requestBodyBytes": 931,
+      "responseBodyBytes": 0,
+      "imageCount": 0,
+      "imageBase64Bytes": 0
+    },
+    {
+      "durationMs": 10,
+      "outcome": "ok",
+      "requestSequence": 5,
+      "requestBodyBytes": 928,
+      "responseBodyBytes": 67,
+      "imageCount": 0,
+      "imageBase64Bytes": 0
+    }
+  ],
+  "queue": [
+    {
+      "durationMs": 0,
+      "requestSequence": 1
+    },
+    {
+      "durationMs": 0,
+      "requestSequence": 2
+    },
+    {
+      "durationMs": 366,
+      "requestSequence": 3
+    },
+    {
+      "durationMs": 263,
+      "requestSequence": 4
+    },
+    {
+      "durationMs": 262,
+      "requestSequence": 5
+    },
+    {
+      "durationMs": 22,
+      "requestSequence": 6
+    }
+  ],
+  "sourceSha256": {
+    "src/scripts/verify_transport_metric_cancellation.cjs": "cebd7f038c40d06b198d678fa65de1080c9706fa7eb0b19180da9abf568431a5",
+    "src/core/rust_sidecar_client.ts": "972658702120d29731ce35e4807f09db265012b27a0de0519a992fa1c6f4901d",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "8b1ec17462adb0853ec07d872f1aefb0d82fa21c4e331ba024446f172cb17941",
+    "crates/oyvyo-agent-sidecar/src/providers.rs": "45b9142c98100874e4f852d451453589485c308c2bc17303071803baadd4cfc3",
+    "dist/core/rust_sidecar_client.js": "14fa96e629fcb6f162c3a81b221a2137e3d3cf5b5f1670ea3a088393539d2b90",
+    "target/release/oyvyo-agent": "105a0b471acd434bf91268d7775555f975e0f863eac438d6202eba52a1a7c3a1"
+  }
+}

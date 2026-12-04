@@ -12,6 +12,14 @@ function sha256(bytes) {
   return crypto.createHash('sha256').update(bytes).digest('hex');
 }
 
+function spdxExpression(value) {
+  if (typeof value !== 'string') return undefined;
+  const expression = value.trim();
+  return /^[A-Za-z0-9.-]+(?:\s+(?:AND|OR|WITH)\s+[A-Za-z0-9.-]+)*$/.test(expression)
+    ? expression
+    : undefined;
+}
+
 function purlName(name) {
   return name.split('/').map((part) => encodeURIComponent(part)).join('/');
 }
@@ -38,7 +46,7 @@ function addDependency(ref, targets) {
   dependencies.set(ref, current);
 }
 
-function component(ref, name, version, type, properties = [], hashes = []) {
+function component(ref, name, version, type, properties = [], hashes = [], licenseExpression) {
   components.push({
     type: type ?? 'library',
     'bom-ref': ref,
@@ -46,6 +54,7 @@ function component(ref, name, version, type, properties = [], hashes = []) {
     version,
     purl: ref.split('#')[0],
     hashes,
+    ...(spdxExpression(licenseExpression) ? { licenses: [{ expression: spdxExpression(licenseExpression) }] } : {}),
     properties: properties.map(([nameValue, value]) => ({ name: nameValue, value: String(value) })),
   });
 }
@@ -87,6 +96,7 @@ function collectNpm(lock, rootPackage) {
       ['ecosystem', 'npm'],
       ['lockfilePath', packagePath],
       ['dependencyScope', scope],
+      ['declaredLicense', typeof entry.license === 'string' ? entry.license : 'unspecified'],
       ['integrity', entry.integrity ?? 'not recorded'],
     ], npmIntegrityHash(entry.integrity));
   }
@@ -219,8 +229,10 @@ function collectCargo(metadata) {
       ['ecosystem', 'cargo'],
       ['source', pkg.source ?? 'workspace'],
       ['packageRole', isWorkspace ? 'workspace sidecar or core' : 'resolved dependency'],
+      ['declaredLicense', pkg.license ?? 'unspecified'],
+      ['licenseFile', pkg.license_file ? path.basename(pkg.license_file) : 'unspecified'],
       ['features', (nodesById.get(pkg.id)?.features ?? []).join(', ')],
-    ], hashes);
+    ], hashes, pkg.license);
   }
 
   const reachable = new Map();
@@ -270,7 +282,8 @@ function collectCargo(metadata) {
     addDependency(sourceRef, childRefs);
   }
   const workspaceRefs = metadata.workspace_members.map((id) => refs.get(id)).filter(Boolean);
-  return { refs, workspaceRefs };
+  const packagesByName = new Map(metadata.packages.map((pkg) => [pkg.name, pkg]));
+  return { refs, workspaceRefs, packagesByName };
 }
 
 function findFiles(directory, rootDirectory = directory) {
@@ -295,7 +308,7 @@ function platformTarget() {
 }
 
 function resourceDirectory(target) {
-  const release = path.join(root, 'release');
+  const release = path.resolve(root, process.env.OYVYO_SBOM_RELEASE_DIR || 'release');
   if (target.platform === 'darwin') return path.join(release, 'mac-arm64', 'Oyvyo.app', 'Contents', 'Resources');
   return path.join(release, target.platform === 'win32' ? 'win-unpacked' : 'linux-unpacked', 'resources');
 }
@@ -308,7 +321,7 @@ function asarModule() {
   }
 }
 
-function addPackagedApplicationEvidence(target, npmData) {
+function addPackagedApplicationEvidence(target, npmData, cargoData) {
   const resources = resourceDirectory(target);
   const archivePath = path.join(resources, 'app.asar');
   if (!fs.existsSync(archivePath)) throw new Error('Packaged app.asar was not found at ' + archivePath);
@@ -352,21 +365,24 @@ function addPackagedApplicationEvidence(target, npmData) {
     ['asarSha256', sha256(asarBytes)],
     ['runtimeDependenciesInAsar', directRuntime.join(', ')],
     ['nativeAddonsUnpacked', nativeRuntimePackages.join(', ')],
-  ], [{ alg: 'SHA-256', content: sha256(asarBytes) }]);
+  ], [{ alg: 'SHA-256', content: sha256(asarBytes) }], packagedJson.license);
   const rootRuntimeRefs = directRuntime.map((name) => npmData.refs.get('node_modules/' + name)).filter(Boolean);
   addDependency(appRef, rootRuntimeRefs);
 
   const binRoot = path.join(resources, 'bin');
   const sidecarPath = path.join(binRoot, target.platform === 'win32' ? 'oyvyo-agent.exe' : 'oyvyo-agent');
   if (!fs.existsSync(sidecarPath)) throw new Error('Packaged Rust sidecar is missing: ' + sidecarPath);
+  const sidecarPackage = cargoData.packagesByName.get('oyvyo-agent-sidecar');
+  if (!sidecarPackage?.version) throw new Error('Cargo metadata does not include the sidecar package version.');
   const sidecarBytes = fs.readFileSync(sidecarPath);
-  const sidecarRef = 'pkg:generic/oyvyo-agent@' + encodeURIComponent(packagedJson.version) +
+  const sidecarRef = 'pkg:generic/oyvyo-agent@' + encodeURIComponent(sidecarPackage.version) +
     '?platform=' + target.platform + '&arch=' + target.arch;
-  component(sidecarRef, 'oyvyo-agent', packagedJson.version, 'application', [
+  component(sidecarRef, 'oyvyo-agent', sidecarPackage.version, 'application', [
     ['platform', target.platform],
     ['architecture', target.arch],
     ['path', path.relative(root, sidecarPath)],
-  ], [{ alg: 'SHA-256', content: sha256(sidecarBytes) }]);
+    ['declaredLicense', sidecarPackage.license ?? 'unspecified'],
+  ], [{ alg: 'SHA-256', content: sha256(sidecarBytes) }], sidecarPackage.license);
   addDependency(appRef, [sidecarRef]);
 
   for (const runtimeName of ['llama', 'onnxruntime']) {
@@ -384,7 +400,7 @@ function buildBom(outputPath) {
   const npmData = collectNpm(lock, packageJson);
   const cargo = collectCargo(runCargoMetadata());
   const target = platformTarget();
-  const application = addPackagedApplicationEvidence(target, npmData);
+  const application = addPackagedApplicationEvidence(target, npmData, cargo);
   const rootRef = application.appRef;
   addDependency(rootRef, cargo.workspaceRefs);
 
@@ -426,7 +442,7 @@ function buildBom(outputPath) {
   fs.writeFileSync(outputPath, JSON.stringify(bom, null, 2) + '\n');
   console.log('CycloneDX SBOM written to ' + outputPath + ' with ' + bom.components.length + ' components.');
   console.log('Verified ' + application.directRuntime.length + ' runtime dependencies in app.asar and native addons in app.asar.unpacked.');
-  console.log('Verified llama.cpp, ONNX Runtime, and Rust sidecar extraResources for ' + target.platform + '-' + target.arch + '.');
+  console.log('Verified Rust sidecar and absence of disabled model runtime directories for ' + target.platform + '-' + target.arch + '.');
 }
 
 function outputPathFromArgs(args) {

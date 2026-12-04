@@ -1,0 +1,40 @@
+{
+  "date": "2026-11-30",
+  "scope": "permission risk derived from transfer purpose",
+  "finding": "Transfer purpose was displayed in approval requests but did not strengthen local permission classification. Reversible clipboard commands could remain eligible for a search/navigation allow exception.",
+  "change": {
+    "sensitive_purposes": [
+      "clipboard_paste",
+      "clipboard_copy",
+      "clipboard_cut",
+      "file_export",
+      "native_share"
+    ],
+    "behavior": "These explicit clipboard, file, and OS-share boundaries now classify as sensitive before reversible-command classification, and the search/navigation exception cannot downgrade sensitive risk. Form submission remains contextual so a requested search is not mislabeled. Explicit deny and configured allow rules retain their existing precedence."
+  },
+  "verification": {
+    "focused_tests": {
+      "command": "npx vitest run src/tests/agent_permissions.test.ts",
+      "passed": 40,
+      "failed": 0,
+      "assertions": [
+        "form submission, clipboard paste, file export, and native share purposes classify as sensitive and require ask",
+        "clipboard paste into a search input cannot use the benign search-field exception",
+        "a requested search form submission remains allowed as reversible in search context"
+      ]
+    },
+    "typecheck": {
+      "command": "npm run typecheck",
+      "result": "passed"
+    },
+    "source_sha256": {
+      "src/agents/agent_permissions.ts": "7cc6ff0fb09c814890de30160262b5afca9a3a00b63b727645294bc2bbf6c473",
+      "src/tests/agent_permissions.test.ts": "b5dabb598430bd3d4b27e2c425268f1f2235ebac4fc38f5ec317fc1d877b6108"
+    }
+  },
+  "limits": [
+    "This is a focused local authorization check, not a full end-to-end test of every transfer boundary.",
+    "No page, clipboard, file, or provider data was sent externally.",
+    "The OpenSpec task 2.6 remains open; this increment does not complete its broader adversarial privacy audit."
+  ]
+}

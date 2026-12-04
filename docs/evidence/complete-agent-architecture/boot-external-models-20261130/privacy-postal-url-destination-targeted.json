@@ -1,0 +1,34 @@
+{
+  "date": "2026-11-30",
+  "scope": "postal location values in URL destinations",
+  "finding": "Postal codes in URL query parameters were not consistently treated as sensitive destinations. They could remain in the observed URL and did not trigger the Rust destination-purpose consent classification when no DOM field exposed the value.",
+  "change": {
+    "typescript": "postalCode, postal_code, postcode, zipCode, and CEP query names now redact their values, preserve unrelated public parameters, and make raw URL copy/share ineligible.",
+    "rust": "The authoritative destination classifier treats postalCode, zip_code, postcode, zipcode, zip, and CEP query names as sensitive and requires data-purpose consent."
+  },
+  "verification": {
+    "typescript_tests": {
+      "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'postal.*query|query data and withholds'",
+      "passed": 5,
+      "failed": 0,
+      "filtered_out": 197,
+      "assertions": ["postal query values are redacted", "raw copy/share are blocked", "unrelated public query parameter is preserved"]
+    },
+    "rust_test": {
+      "command": "cargo test -p oyvyo-core sensitive_url_parameters_and_encoded_values_require_data_purpose_consent",
+      "passed": 1,
+      "failed": 0
+    },
+    "typecheck": { "command": "npm run typecheck", "result": "passed" },
+    "source_sha256": {
+      "crates/oyvyo-core/src/action_destination.rs": "ed3dd06a45ef61a505709967c63e057b22a446d98722a370f4e8ea484c10b606",
+      "src/security/agent_context_privacy.ts": "ed633fa97a20a8ff6137b149c8b361cf85c9caa003a4f875081826d2c375f9ce",
+      "src/tests/agent_context_privacy.test.ts": "4bfb7ccd8a4a4268e8b8d85a94ec82065b46f045092b3f9bc081a260e1bf5c7d"
+    }
+  },
+  "limits": [
+    "Synthetic URLs only; no provider request or browser interaction.",
+    "Label-based URL classification does not detect arbitrary unlabelled postal values.",
+    "This covers one destination data category and does not complete OpenSpec task 2.6."
+  ]
+}

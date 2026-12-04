@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "inputSha256": "3f4e472075a783d495be3fae9fd2f82d896553ccfeecd5987d68d85ece884cf0",
+  "outcome": "completed",
+  "terminalObservationUpperBoundMs": 95927.19999992847,
+  "metricsCappedAt": 1000,
+  "requests": [
+    {
+      "sequence": 8,
+      "category": "provider",
+      "purpose": "intent",
+      "durationMs": 21971.326833,
+      "outcome": "resolved"
+    },
+    {
+      "sequence": 19,
+      "category": "provider",
+      "purpose": "task_completion",
+      "durationMs": 18210.715958,
+      "outcome": "resolved"
+    },
+    {
+      "sequence": 26,
+      "category": "planning",
+      "purpose": null,
+      "durationMs": 25185.027333000005,
+      "outcome": "resolved"
+    },
+    {
+      "sequence": 65,
+      "category": "provider",
+      "purpose": "task_effect",
+      "durationMs": 9619.574917000005,
+      "outcome": "resolved"
+    },
+    {
+      "sequence": 72,
+      "category": "provider",
+      "purpose": "task_completion",
+      "durationMs": 16121.993833,
+      "outcome": "resolved"
+    },
+    {
+      "sequence": 80,
+      "category": "provider",
+      "purpose": null,
+      "durationMs": 1326.1855829999986,
+      "outcome": "resolved"
+    }
+  ],
+  "scope": "App-process request durations include queue and transport; request and chat clocks are not aligned. Calls can overlap or belong to other app activity. Do not sum as task time or infer a critical path."
+}

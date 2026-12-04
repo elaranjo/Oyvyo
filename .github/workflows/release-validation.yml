@@ -19,9 +19,14 @@ on:
         description: Run containing individually attested native gate reports
         type: string
         required: false
+      baseline_run_id:
+        description: Earlier signed candidate run required for native upgrade and rollback acceptance
+        type: string
+        required: false
 
 permissions:
   contents: read
+  actions: read
   id-token: write
   attestations: write
 
@@ -32,13 +37,28 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Require earlier signed baseline for lifecycle acceptance
+        if: inputs.baseline_run_id == ''
+        run: |
+          echo "baseline_run_id is required to verify upgrade and rollback."
+          exit 1
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+      - name: Verify macOS signing credentials are available
+        run: node src/scripts/assert_release_credentials.cjs darwin-arm64
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       - name: Install pinned npm
         run: npm install --global npm@11.19.1
       - uses: actions-rust-lang/setup-rust-toolchain@v1
       - run: npm ci
+      - name: Validate macOS runtime baseline before building
+        run: npm run performance:budget:browser -- validate docs/performance/browser-runtime-darwin-arm64.json darwin-arm64
       - name: Build, sign, notarize, and verify
         run: npm run dist:mac
         env:
@@ -49,6 +69,45 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           GH_TOKEN: ${{ github.token }}
+      - name: Download earlier signed macOS candidate for lifecycle check
+        if: inputs.baseline_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: signed-release-macos-arm64
+          run-id: ${{ inputs.baseline_run_id }}
+          github-token: ${{ github.token }}
+          path: baseline-candidate
+      - name: Install and smoke the exact signed macOS package
+        env:
+          OYVYO_USER_DATA_DIR: ${{ runner.temp }}/oyvyo-install-profile
+          OYVYO_SMOKE_REPORT_PATH: ${{ github.workspace }}/release/installation-smoke.json
+          OYVYO_INSTALL_REINSTALL: '1'
+          OYVYO_BASELINE_RELEASE_DIR: ${{ inputs.baseline_run_id != '' && 'baseline-candidate/artifacts' || '' }}
+        run: node src/scripts/install_smoke_packaged_app.cjs darwin release "$OYVYO_USER_DATA_DIR"
+      - name: Bind macOS installation receipt to the release package
+        env:
+          OYVYO_BASELINE_RELEASE_DIR: ${{ inputs.baseline_run_id != '' && 'baseline-candidate/artifacts' || '' }}
+        run: npm run verify:install-smoke -- release release/installation-smoke.json darwin-arm64 "$OYVYO_BASELINE_RELEASE_DIR"
+      - name: Preserve macOS installation receipt on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-install-smoke-darwin-arm64
+          path: release/installation-smoke.json
+          if-no-files-found: warn
+      - name: Measure the exact signed macOS candidate
+        run: npm run benchmark:browser
+        env:
+          OYVYO_BENCH_REPETITIONS: '3'
+          OYVYO_BENCH_OUTPUT: release/browser-runtime-candidate.json
+      - name: Block a macOS runtime budget regression
+        run: npm run performance:budget:browser -- compare docs/performance/browser-runtime-darwin-arm64.json release/browser-runtime-candidate.json release/browser-runtime-budget-gate.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-runtime-budget-darwin-arm64
+          path: release/browser-runtime-budget-gate.json
+          if-no-files-found: warn
       - name: Generate packaged dependency SBOM
         run: npm run dependency:sbom -- --output release/dependency-sbom.cdx.json
       - name: Freeze the exact signed distributable candidate
@@ -69,18 +128,70 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Require earlier signed baseline for lifecycle acceptance
+        if: inputs.baseline_run_id == ''
+        run: |
+          echo "baseline_run_id is required to verify upgrade and rollback."
+          exit 1
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+      - name: Verify Windows signing credentials are available
+        run: node src/scripts/assert_release_credentials.cjs win32-x64
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
       - name: Install pinned npm
         run: npm install --global npm@11.19.1
       - uses: actions-rust-lang/setup-rust-toolchain@v1
       - run: npm ci
+      - name: Validate Windows runtime baseline before building
+        run: npm run performance:budget:browser -- validate docs/performance/browser-runtime-win32-x64.json win32-x64
       - name: Build and verify Authenticode signatures
         run: npm run dist:win
         env:
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+      - name: Download earlier signed Windows candidate for lifecycle check
+        if: inputs.baseline_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: signed-release-windows-x64
+          run-id: ${{ inputs.baseline_run_id }}
+          github-token: ${{ github.token }}
+          path: baseline-candidate
+      - name: Install and smoke the exact signed Windows package
+        shell: bash
+        env:
+          OYVYO_USER_DATA_DIR: ${{ runner.temp }}/oyvyo-install-profile
+          OYVYO_SMOKE_REPORT_PATH: ${{ github.workspace }}/release/installation-smoke.json
+          OYVYO_INSTALL_REINSTALL: '1'
+          OYVYO_BASELINE_RELEASE_DIR: ${{ inputs.baseline_run_id != '' && 'baseline-candidate/artifacts' || '' }}
+        run: node src/scripts/install_smoke_packaged_app.cjs win32 release "$OYVYO_USER_DATA_DIR"
+      - name: Bind Windows installation receipt to the release package
+        shell: bash
+        env:
+          OYVYO_BASELINE_RELEASE_DIR: ${{ inputs.baseline_run_id != '' && 'baseline-candidate/artifacts' || '' }}
+        run: npm run verify:install-smoke -- release release/installation-smoke.json win32-x64 "$OYVYO_BASELINE_RELEASE_DIR"
+      - name: Preserve Windows installation receipt on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-install-smoke-win32-x64
+          path: release/installation-smoke.json
+          if-no-files-found: warn
+      - name: Measure the exact signed Windows candidate
+        run: npm run benchmark:browser
+        env:
+          OYVYO_BENCH_REPETITIONS: '3'
+          OYVYO_BENCH_OUTPUT: release/browser-runtime-candidate.json
+      - name: Block a Windows runtime budget regression
+        run: npm run performance:budget:browser -- compare docs/performance/browser-runtime-win32-x64.json release/browser-runtime-candidate.json release/browser-runtime-budget-gate.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-runtime-budget-win32-x64
+          path: release/browser-runtime-budget-gate.json
+          if-no-files-found: warn
       - name: Generate packaged dependency SBOM
         run: npm run dependency:sbom -- --output release/dependency-sbom.cdx.json
       - name: Freeze the exact signed distributable candidate
@@ -101,24 +212,78 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Require earlier signed baseline for lifecycle acceptance
+        if: inputs.baseline_run_id == ''
+        run: |
+          echo "baseline_run_id is required to verify upgrade and rollback."
+          exit 1
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+      - name: Verify Linux signing credentials are available
+        run: node src/scripts/assert_release_credentials.cjs linux-x64
+        env:
+          LINUX_GPG_PRIVATE_KEY_B64: ${{ secrets.LINUX_GPG_PRIVATE_KEY_B64 }}
+          OYVYO_RELEASE_GPG_KEY: ${{ secrets.LINUX_GPG_KEY_ID }}
+          OYVYO_RELEASE_GPG_PASSPHRASE: ${{ secrets.LINUX_GPG_PASSPHRASE }}
+          OYVYO_RELEASE_GPG_FINGERPRINT: ${{ secrets.LINUX_GPG_FINGERPRINT }}
       - name: Install pinned npm
         run: npm install --global npm@11.19.1
       - uses: actions-rust-lang/setup-rust-toolchain@v1
       - name: Install native build dependencies
-        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxtst-dev libpng++-dev
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxtst-dev libpng++-dev xvfb
       - name: Import release signing key
         env:
           LINUX_GPG_PRIVATE_KEY_B64: ${{ secrets.LINUX_GPG_PRIVATE_KEY_B64 }}
         run: printf '%s' "$LINUX_GPG_PRIVATE_KEY_B64" | base64 --decode | gpg --batch --import
       - run: npm ci
+      - name: Validate Linux runtime baseline before building
+        run: npm run performance:budget:browser -- validate docs/performance/browser-runtime-linux-x64.json linux-x64
       - name: Build and sign Linux artifacts
         run: npm run dist:linux
         env:
           OYVYO_RELEASE_GPG_KEY: ${{ secrets.LINUX_GPG_KEY_ID }}
           OYVYO_RELEASE_GPG_PASSPHRASE: ${{ secrets.LINUX_GPG_PASSPHRASE }}
+          OYVYO_RELEASE_GPG_FINGERPRINT: ${{ secrets.LINUX_GPG_FINGERPRINT }}
+      - name: Download earlier signed Linux candidate for lifecycle check
+        if: inputs.baseline_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: signed-release-linux-x64
+          run-id: ${{ inputs.baseline_run_id }}
+          github-token: ${{ github.token }}
+          path: baseline-candidate
+      - name: Install and smoke the exact signed Linux package
+        env:
+          OYVYO_USER_DATA_DIR: ${{ runner.temp }}/oyvyo-install-profile
+          OYVYO_SMOKE_REPORT_PATH: ${{ github.workspace }}/release/installation-smoke.json
+          OYVYO_INSTALL_REINSTALL: '1'
+          OYVYO_BASELINE_RELEASE_DIR: ${{ inputs.baseline_run_id != '' && 'baseline-candidate/artifacts' || '' }}
+        run: xvfb-run -a node src/scripts/install_smoke_packaged_app.cjs linux release "$OYVYO_USER_DATA_DIR"
+      - name: Bind Linux installation receipt to the release package
+        env:
+          OYVYO_BASELINE_RELEASE_DIR: ${{ inputs.baseline_run_id != '' && 'baseline-candidate/artifacts' || '' }}
+        run: npm run verify:install-smoke -- release release/installation-smoke.json linux-x64 "$OYVYO_BASELINE_RELEASE_DIR"
+      - name: Preserve Linux installation receipt on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-install-smoke-linux-x64
+          path: release/installation-smoke.json
+          if-no-files-found: warn
+      - name: Measure the exact signed Linux candidate
+        run: xvfb-run -a npm run benchmark:browser
+        env:
+          OYVYO_BENCH_REPETITIONS: '3'
+          OYVYO_BENCH_OUTPUT: release/browser-runtime-candidate.json
+      - name: Block a Linux runtime budget regression
+        run: npm run performance:budget:browser -- compare docs/performance/browser-runtime-linux-x64.json release/browser-runtime-candidate.json release/browser-runtime-budget-gate.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-runtime-budget-linux-x64
+          path: release/browser-runtime-budget-gate.json
+          if-no-files-found: warn
       - name: Generate packaged dependency SBOM
         run: npm run dependency:sbom -- --output release/dependency-sbom.cdx.json
       - name: Freeze the exact signed distributable candidate

@@ -1,0 +1,41 @@
+{
+  "date": "2026-11-30",
+  "scope": "targeted privacy hardening for runtime error logs",
+  "change": {
+    "policy": "Use safeErrorNameForLog so error messages, URLs, page data, paths, and custom error names are not copied into runtime logs.",
+    "surfaces": [
+      "browser capture, CDP evaluation, and debugger attach/detach",
+      "main bootstrap, window lifecycle, migration, provider credential loading, and sidecar shutdown",
+      "settings decryption and loading",
+      "omnibox, navigation suggestions, new-tab history, and browser import",
+      "native mouse control and internal navigation error-page registration",
+      "session, history, download, profile migration, and permission persistence"
+    ],
+    "session_log": "Unexpected bootstrap errors now store only the safe built-in error category."
+  },
+  "verification": {
+    "targeted_tests": {
+      "command": "npx vitest run src/tests/browser_manager.test.ts src/tests/main.test.ts src/tests/navigation_suggestions_ranking.test.ts src/tests/ai_control.test.ts -t 'logs only a safe error category|does not log page data returned in a CDP evaluation error|preserves an unreadable key if explicit deletion fails|does not log private search data returned in a history source error|logs only a safe error category when a native mouse command fails'",
+      "passed": 5,
+      "skipped_by_filter": 163,
+      "failed": 0
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    },
+    "scoped_diff_check": {
+      "command": "git diff --check on the source and test files listed in this change",
+      "result": "passed"
+    },
+    "renderer_bundle": {
+      "command": "npm run build:ui",
+      "result": "passed; safeErrorNameForLog is imported from a renderer-safe module without Node-only privacy dependencies"
+    }
+  },
+  "limits": [
+    "This is targeted coverage of selected runtime log call sites, not an exhaustive audit of every console, prompt, IPC result, diagnostic, or exported artifact.",
+    "No prompts or generated export files were captured or scanned in this verification.",
+    "The installed macOS app predates these source edits; they are not present in the installed build."
+  ]
+}

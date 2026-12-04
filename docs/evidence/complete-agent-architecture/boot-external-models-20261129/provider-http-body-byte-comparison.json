@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "runDate": "2026-11-29",
+  "purpose": "Compare serialized provider body bytes with screenshot capture size and the no-consent visual control on one packaged candidate.",
+  "candidate": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "provider": "openai",
+    "model": "gpt-5-mini",
+    "appAsarSha256": "98a9a9915042f7782aff210a2b5dc41427bfa47a47e6243f479136369393771c",
+    "sidecarSha256": "f84748c0f5a89cb20b06de0b4777e913606ceb6956d3bf10e8fbd53891aa2127"
+  },
+  "measurement": {
+    "enabledOnlyForBenchmark": true,
+    "metricDefinition": "requestBodyBytes is the prepared JSON HTTP body byte length at the Rust provider transport boundary; responseBodyBytes is body bytes observed while reading that HTTP response. Neither count includes TLS/network framing.",
+    "contentPolicy": "Metrics contain only duration, closed outcome, bounded host request sequence and numeric byte counts; no body, prompt, response, URL, header or credential.",
+    "evidenceInputs": [
+      {
+        "file": "real-openai-visual-egress-bytes-current-1.json",
+        "sha256": "ffb91040ff7f4256c8273387aa38919a87354eeebabc26ec2ab6866284a921de"
+      },
+      {
+        "file": "real-openai-visual-egress-bytes-no-consent-current-1.json",
+        "sha256": "376849725aeb05691146ee0e9ea9b3f7d65a335376c8ebeab9aec459f59b9f65"
+      }
+    ]
+  },
+  "consentEnabled": {
+    "collectorStatus": "passed",
+    "taskOutcome": "suspended",
+    "terminalObservationUpperBoundMs": 51980.299999952316,
+    "capture": {
+      "count": 1,
+      "bytes": 16489,
+      "durationMs": 24.562958999995317
+    },
+    "visionOperation": {
+      "requestSequence": 24,
+      "outcome": "resolved",
+      "ipcRequestBytes": 33924,
+      "ipcResponseBytes": 1058,
+      "httpRequestBodyBytes": 36761,
+      "httpResponseBodyBytes": 1324,
+      "httpOutcome": "ok"
+    },
+    "finalTaskDelivery": false
+  },
+  "consentDisabled": {
+    "collectorStatus": "passed",
+    "taskOutcome": "failed",
+    "terminalObservationUpperBoundMs": 11783.5,
+    "explicitDenial": true,
+    "captures": 0,
+    "visionOperations": 0,
+    "visionHttpTransports": 0,
+    "textProviderTransports": 2,
+    "finalTaskDelivery": false
+  },
+  "limits": [
+    "The consent-enabled visual task still suspended during independent completion review; this is transport evidence, not successful task completion.",
+    "The endpoint returned a response to the vision request, but the metric reports prepared body bytes, not TLS framing or packet-level bytes.",
+    "The no-consent control still made text-only provider requests to classify and explain the refusal.",
+    "One run per consent state on one synthetic canvas and one macOS arm64 candidate does not estimate general quality or latency."
+  ]
+}

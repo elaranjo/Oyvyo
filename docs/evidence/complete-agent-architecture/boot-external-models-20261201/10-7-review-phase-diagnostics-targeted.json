@@ -1,0 +1,24 @@
+{
+  "change": "complete-agent-architecture",
+  "task": "10.7",
+  "result": "targeted_checks_passed",
+  "instrumentation": {
+    "event": "completion-review-step",
+    "stages": ["completion_review_intent", "completion_review_evidence"],
+    "outcomes": ["resolved", "supported", "contradicted", "uncertain", "failed"],
+    "fields": ["stage", "outcome", "latencyMs", "reasonCode"],
+    "excluded": ["prompt", "answer", "page_content", "provider_response", "credentials"]
+  },
+  "checks": {
+    "runtime_privacy_and_uncertain_review": "passed",
+    "completion_diagnostic_projection": "19_passed",
+    "typescript_build_typecheck": "passed",
+    "git_diff_check": "passed",
+    "openspec_strict_validation": "passed"
+  },
+  "limits": [
+    "No new provider request or packaged smoke was run.",
+    "The checks verify diagnostic projection, not measured provider latency.",
+    "Task 10.7 remains open pending repeated comparable runtime/resource measurements by target."
+  ]
+}

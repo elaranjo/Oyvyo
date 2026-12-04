@@ -1,0 +1,34 @@
+{
+  "date": "2026-11-30",
+  "scope": "post-print content verification for agent-generated PDFs",
+  "implementation": {
+    "order": "After Chromium creates the PDF and before the host writes the selected destination, a sandboxed PDF.js reader checks the artifact's text, metadata, and annotations.",
+    "fail_closed_cases": [
+      "unreadable, encrypted, form-based, empty, oversized, or partial PDF",
+      "recognized credential-like values or sensitive URL parameters in extracted page text, metadata, or annotations",
+      "raster image operators that cannot be verified by text extraction"
+    ],
+    "scope": "The additional gate runs for agent-authorized PDF exports. Manual user PDF export retains its existing behavior."
+  },
+  "verification": {
+    "targeted_tests": {
+      "commands": [
+        "npx vitest run src/tests/agent_pdf_export_privacy.test.ts src/tests/page_tools_print_and_pdf.test.ts -t 'agent PDF export privacy readback|does not write a generated task PDF when artifact privacy inspection fails|discovers PDF only with the host opt-in|rechecks the privacy/task guard during'"
+      ],
+      "passed": 15,
+      "skipped_by_filter": 47,
+      "failed": 0,
+      "coverage": "Readback rejects credential text, sensitive URL, metadata, raster content, non-readable states, and partial output; dispatcher does not write when its artifact check fails."
+    },
+    "typecheck": "npm run typecheck -- --pretty false: passed",
+    "reader_syntax": "node --check src/pdf_reader/reader.mjs: passed",
+    "pdfjs_image_operator_constants": "verified available in the installed pdfjs-dist module",
+    "renderer_bundle": "npm run build:ui passed after isolating the shared error-name helper from Node-only modules"
+  },
+  "limits": [
+    "This is a targeted source and dispatcher check; no live Electron print run was performed in this turn.",
+    "Raster-bearing PDFs are rejected; vector content that is semantically sensitive but does not match known credential patterns is not classified by a model.",
+    "Actual HTMLOnly, HTMLComplete, and MHTML output artifacts are not yet checked after capture; task 2.6 remains open.",
+    "The installed Oyvyo build predates these source changes."
+  ]
+}

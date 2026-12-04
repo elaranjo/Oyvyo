@@ -57,6 +57,8 @@ describe('New Tab Foundation & Experience (Phases 4 & 5)', () => {
     expect(html).toContain('<a id="search-submit"');
     expect(html).toContain("searchInput.addEventListener('input', updateSearchDestination)");
     expect(html).toContain("searchLink.removeAttribute('href')");
+    expect(html).toContain("console.error('Failed to load newtab data.')");
+    expect(html).not.toContain("console.error('Failed to load newtab data:', e)");
   });
 
   it('4.3 & 5.3: isolates shortcuts and preferences between two ProfileContexts', async () => {
@@ -101,6 +103,23 @@ describe('New Tab Foundation & Experience (Phases 4 & 5)', () => {
 
     storeA.close();
     storeB.close();
+  });
+
+  it('logs only a safe error category when the new-tab store fails to read', async () => {
+    const marker = 'SYNTHETIC_SHORTCUT_URL_TOKEN_183';
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(storageFactory, 'openStore').mockResolvedValue({
+      read: async () => { throw new Error(`https://private.test/?token=${marker}`); },
+      write: async () => {},
+    } as any);
+    const store = new NewTabStore({ storageFactory, profileContext: profileA });
+
+    await store.initialize();
+
+    expect(warn).toHaveBeenCalledWith('[NewTabStore] Failed to read store; using default:', 'Error');
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(marker);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(profileA.id);
+    warn.mockRestore();
   });
 
   it('4.4 & 5.4: preference toggles persist and govern recent visits projection', async () => {

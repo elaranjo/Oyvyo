@@ -5,6 +5,7 @@ use oyvyo_core::types::{
     EffectVerificationLimits, TaskCompletionAssessment, TaskCompletionStatus, TaskImpact,
 };
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroize;
 
 pub const PROTOCOL_VERSION: u16 = 2;
 // Keep false until typed runtime, private/native resources, recovery and real
@@ -75,6 +76,20 @@ pub struct RecoveryImage {
     pub capability_proof_id: String,
     pub image_exposure: ImageExposure,
 }
+impl RecoveryImage {
+    fn zeroize_frame_data(&mut self) {
+        self.image_base64.zeroize();
+        self.image_sha256.zeroize();
+        if let Some(previous) = self.previous.as_mut() {
+            previous.zeroize_frame_data();
+        }
+    }
+}
+impl Drop for RecoveryImage {
+    fn drop(&mut self) {
+        self.zeroize_frame_data();
+    }
+}
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PreviousRecoveryFrame {
@@ -83,6 +98,17 @@ pub struct PreviousRecoveryFrame {
     pub observation_fingerprint: String,
     pub image_base64: String,
     pub image_sha256: String,
+}
+impl PreviousRecoveryFrame {
+    fn zeroize_frame_data(&mut self) {
+        self.image_base64.zeroize();
+        self.image_sha256.zeroize();
+    }
+}
+impl Drop for PreviousRecoveryFrame {
+    fn drop(&mut self) {
+        self.zeroize_frame_data();
+    }
 }
 
 /// Main-process profile-scoped consent. Missing/legacy envelopes never grant egress.
@@ -146,6 +172,9 @@ pub enum Request {
     },
     OperationalRecoveryList {
         profile_id: String,
+    },
+    OperationalRecoveryDiscard {
+        selection: crate::operational_persistence::RecoveryDiscardSelection,
     },
     OperationalRecoveryInputs {
         selection: crate::operational_recovery_inputs::InputSelection,
@@ -272,6 +301,10 @@ pub enum Request {
     AgentNextAction {
         task_id: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        grounding_available: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        visual_hint_contract: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         expectation_contract: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         native_tools: Option<oyvyo_core::browser_tools::BrowserToolPlanningContext>,
@@ -395,6 +428,10 @@ pub enum Request {
         before_generation: Option<u64>,
         #[serde(default)]
         before_fingerprint: Option<String>,
+        #[serde(default)]
+        visual_capture_id: Option<String>,
+        #[serde(default)]
+        visual_request_stage: Option<String>,
         prompt: String,
         image_base64: String,
         #[serde(default)]
@@ -529,6 +566,9 @@ pub enum Response {
     OperationalRecoveryCatalog {
         catalog: crate::operational_persistence::RecoveryCatalog,
     },
+    OperationalRecoveryDiscarded {
+        selection: crate::operational_persistence::RecoveryDiscardSelection,
+    },
     OperationalRecoveryInputs {
         inputs: crate::operational_recovery_inputs::InputCatalog,
     },
@@ -623,6 +663,8 @@ pub enum Response {
         state: AgentRuntimeState,
     },
     AgentAction {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        visual_comparison_hint: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
         typed_expectation: Option<oyvyo_core::observable_expectation::BoundExpectationReceipt>,
         action: oyvyo_core::types::AgentActionCommand,
@@ -1077,12 +1119,14 @@ impl ErrorEnvelope {
 /// parser diagnostic is reflected back to the caller.
 pub fn malformed_request_id(line: &[u8]) -> Option<String> {
     #[derive(Deserialize)]
-    struct Identity { request_id: String }
+    struct Identity {
+        request_id: String,
+    }
     if line.iter().copied().find(|b| !b.is_ascii_whitespace()) != Some(b'{') {
         return None;
     }
-    let id=serde_json::from_slice::<Identity>(line).ok()?.request_id;
-    (!id.is_empty() && id.len()<=MAX_REQUEST_ID_BYTES).then_some(id)
+    let id = serde_json::from_slice::<Identity>(line).ok()?.request_id;
+    (!id.is_empty() && id.len() <= MAX_REQUEST_ID_BYTES).then_some(id)
 }
 
 pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope> {
@@ -1330,6 +1374,15 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
             ));
         }
     }
+    if let Request::OperationalRecoveryDiscard { selection } = &envelope.request {
+        if selection.validate().is_err() {
+            return Err(ErrorEnvelope::new(
+                Some(envelope.request_id.clone()),
+                "invalid_recovery_discard_selection",
+                "invalid operational recovery discard selection",
+            ));
+        }
+    }
     if let Request::OperationalStorageRelease { storage } = &envelope.request {
         if storage.validate().is_err() {
             return Err(ErrorEnvelope::new(
@@ -1436,13 +1489,21 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
             ));
         }
     }
-    if let Request::AgentNextAction { expectation_contract, .. } = &envelope.request {
-        let supported=expectation_contract.as_deref()==Some(oyvyo_core::observable_expectation::CAPABILITY);
+    if let Request::AgentNextAction {
+        expectation_contract,
+        ..
+    } = &envelope.request
+    {
+        let supported =
+            expectation_contract.as_deref() == Some(oyvyo_core::observable_expectation::CAPABILITY);
         if (expectation_contract.is_some() && (!TYPED_EFFECT_WIRE_READY || !supported))
-            || (TYPED_EFFECT_WIRE_READY && !supported) {
-            return Err(ErrorEnvelope::new(Some(envelope.request_id.clone()),
+            || (TYPED_EFFECT_WIRE_READY && !supported)
+        {
+            return Err(ErrorEnvelope::new(
+                Some(envelope.request_id.clone()),
                 "typed_expectation_contract_unavailable",
-                "Typed expectation contract is unavailable or not negotiated"));
+                "Typed expectation contract is unavailable or not negotiated",
+            ));
         }
     }
     if let Request::AgentNextAction {
@@ -1789,8 +1850,10 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
         ..
     } = &envelope.request
     {
-        let provider_supported =
-            matches!(planner.provider.as_str(), "ollama" | "anthropic" | "gemini" | "openai");
+        let provider_supported = matches!(
+            planner.provider.as_str(),
+            "ollama" | "anthropic" | "gemini" | "openai"
+        );
         let endpoint_valid = planner.endpoint.as_ref().map_or(true, |value| {
             value.len() <= 2048
                 && (value.starts_with("http://") || value.starts_with("https://"))
@@ -1902,35 +1965,88 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
         }
         _ => {}
     }
-    if let Request::AgentSetStrategy { strategy, conversation_references, opening_source_url, initial_search_url, reading_source_urls, navigation_requested, .. } = &envelope.request {
+    if let Request::AgentSetStrategy {
+        strategy,
+        conversation_references,
+        opening_source_url,
+        initial_search_url,
+        reading_source_urls,
+        navigation_requested,
+        ..
+    } = &envelope.request
+    {
         if let Some(search) = initial_search_url {
-            if opening_source_url.is_some() || *navigation_requested != Some(true) || search.len() > 8192 ||
-                !reqwest::Url::parse(search).is_ok_and(|url| url.scheme() == "https" && url.has_host() && url.username().is_empty() && url.password().is_none()) {
-                return Err(ErrorEnvelope::new(Some(envelope.request_id.clone()), "invalid_initial_search", "expected one HTTPS search destination for a requested navigation"));
+            if opening_source_url.is_some()
+                || *navigation_requested != Some(true)
+                || search.len() > 8192
+                || !reqwest::Url::parse(search).is_ok_and(|url| {
+                    url.scheme() == "https"
+                        && url.has_host()
+                        && url.username().is_empty()
+                        && url.password().is_none()
+                })
+            {
+                return Err(ErrorEnvelope::new(
+                    Some(envelope.request_id.clone()),
+                    "invalid_initial_search",
+                    "expected one HTTPS search destination for a requested navigation",
+                ));
             }
         }
         if let Some(urls) = reading_source_urls {
-            if urls.len() > 32 || urls.iter().any(|value| value.len() > 8192 || !reqwest::Url::parse(value)
-                .is_ok_and(|url| matches!(url.scheme(), "http" | "https") && url.has_host() && url.username().is_empty() && url.password().is_none())) {
-                return Err(ErrorEnvelope::new(Some(envelope.request_id.clone()), "invalid_conversation_source", "invalid source reading catalog"));
+            if urls.len() > 32
+                || urls.iter().any(|value| {
+                    value.len() > 8192
+                        || !reqwest::Url::parse(value).is_ok_and(|url| {
+                            matches!(url.scheme(), "http" | "https")
+                                && url.has_host()
+                                && url.username().is_empty()
+                                && url.password().is_none()
+                        })
+                })
+            {
+                return Err(ErrorEnvelope::new(
+                    Some(envelope.request_id.clone()),
+                    "invalid_conversation_source",
+                    "invalid source reading catalog",
+                ));
             }
         }
         if let Some(source) = opening_source_url {
-            let listed = conversation_references.as_ref().and_then(|text| serde_json::from_str::<Vec<String>>(text).ok())
-                .is_some_and(|items| items.contains(source)) || reading_source_urls.as_ref().is_some_and(|urls| urls.contains(source));
-            let valid_url = reqwest::Url::parse(source).is_ok_and(|url| matches!(url.scheme(), "http" | "https") &&
-                url.has_host() && url.username().is_empty() && url.password().is_none());
+            let listed = conversation_references
+                .as_ref()
+                .and_then(|text| serde_json::from_str::<Vec<String>>(text).ok())
+                .is_some_and(|items| items.contains(source))
+                || reading_source_urls
+                    .as_ref()
+                    .is_some_and(|urls| urls.contains(source));
+            let valid_url = reqwest::Url::parse(source).is_ok_and(|url| {
+                matches!(url.scheme(), "http" | "https")
+                    && url.has_host()
+                    && url.username().is_empty()
+                    && url.password().is_none()
+            });
             if !listed || *navigation_requested != Some(true) || !valid_url {
-                return Err(ErrorEnvelope::new(Some(envelope.request_id.clone()), "invalid_conversation_source",
-                    "initial source must be a referenced web document selected for navigation"));
+                return Err(ErrorEnvelope::new(
+                    Some(envelope.request_id.clone()),
+                    "invalid_conversation_source",
+                    "initial source must be a referenced web document selected for navigation",
+                ));
             }
         }
         if let Some(references) = conversation_references {
-            if references.len() > 1400 || serde_json::from_str::<Vec<String>>(references).map_or(true, |items| {
-                items.is_empty() || items.len() > 4 || items.iter().any(|item| item.trim().is_empty())
-            }) {
-                return Err(ErrorEnvelope::new(Some(envelope.request_id.clone()), "invalid_conversation_references",
-                    "conversation references must contain up to four bounded excerpts"));
+            if references.len() > 1400
+                || serde_json::from_str::<Vec<String>>(references).map_or(true, |items| {
+                    items.is_empty()
+                        || items.len() > 4
+                        || items.iter().any(|item| item.trim().is_empty())
+                })
+            {
+                return Err(ErrorEnvelope::new(
+                    Some(envelope.request_id.clone()),
+                    "invalid_conversation_references",
+                    "conversation references must contain up to four bounded excerpts",
+                ));
             }
         }
         if strategy.trim().is_empty() || strategy.len() > 24 * 1024 {
@@ -2193,7 +2309,10 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
         schema,
     } = &envelope.request
     {
-        let provider_supported = matches!(provider.as_str(), "ollama" | "anthropic" | "gemini" | "openai");
+        let provider_supported = matches!(
+            provider.as_str(),
+            "ollama" | "anthropic" | "gemini" | "openai"
+        );
         let endpoint_valid = endpoint.as_ref().map_or(true, |value| {
             value.len() <= 2048
                 && (value.starts_with("http://") || value.starts_with("https://"))
@@ -2238,6 +2357,8 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
         generation,
         before_generation,
         before_fingerprint,
+        visual_capture_id,
+        visual_request_stage,
         prompt,
         image_base64,
         before_image_base64,
@@ -2307,6 +2428,28 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
                 (None, None, None) => true,
                 _ => false,
             };
+        let valid_visual_capture_id = visual_capture_id.as_ref().map_or(true, |value| {
+            value.len() == 36
+                && value.bytes().enumerate().all(|(index, byte)| {
+                    if [8, 13, 18, 23].contains(&index) {
+                        byte == b'-'
+                    } else if index == 14 {
+                        byte == b'4'
+                    } else if index == 19 {
+                        matches!(byte, b'8' | b'9' | b'a' | b'b')
+                    } else {
+                        byte.is_ascii_hexdigit()
+                    }
+                })
+        });
+        let valid_visual_request_stage = visual_request_stage.as_ref().map_or(true, |value| {
+            matches!(
+                value.as_str(),
+                "primary_assessment"
+                    | "independent_visual_reading"
+                    | "independent_completion_review"
+            )
+        });
         let schema_bytes = schema.as_ref().map_or(0, |value| {
             serde_json::to_vec(value).map_or(usize::MAX, |bytes| bytes.len())
         });
@@ -2320,8 +2463,12 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
             objective_revision,
             action_id,
             generation,
-            before_generation,
-            before_fingerprint,
+            (
+                before_generation,
+                before_fingerprint,
+                visual_capture_id,
+                visual_request_stage,
+            ),
             prompt,
             image_base64,
             before_image_base64,
@@ -2329,8 +2476,10 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
             timeout_ms,
         ))
         .map_or(usize::MAX, |bytes| bytes.len());
-        if !matches!(provider.as_str(), "ollama" | "anthropic" | "gemini" | "openai")
-            || !endpoint_valid
+        if !matches!(
+            provider.as_str(),
+            "ollama" | "anthropic" | "gemini" | "openai"
+        ) || !endpoint_valid
             || model.trim().is_empty()
             || model.len() > 256
             || task_id.is_empty()
@@ -2354,6 +2503,8 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
             || !image_chars_valid
             || !before_image_valid
             || !valid_before_provenance
+            || !valid_visual_capture_id
+            || !valid_visual_request_stage
             || schema_bytes > 16 * 1024
             || !(1_000..=90_000).contains(timeout_ms)
             || request_bytes > MAX_PROVIDER_VISION_PAYLOAD_BYTES
@@ -2407,7 +2558,11 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
                 && (value.starts_with("http://") || value.starts_with("https://"))
                 && !value.chars().any(char::is_control)
         });
-        if !matches!(provider.as_str(), "ollama" | "anthropic" | "gemini" | "openai") || !endpoint_valid {
+        if !matches!(
+            provider.as_str(),
+            "ollama" | "anthropic" | "gemini" | "openai"
+        ) || !endpoint_valid
+        {
             return Err(ErrorEnvelope::new(
                 Some(envelope.request_id.clone()),
                 "invalid_provider_model_list_request",
@@ -2463,29 +2618,44 @@ mod tests {
 
     #[test]
     fn malformed_request_id_requires_complete_unambiguous_bounded_json() {
-        for (raw,expected) in [
-            (r#"{"request_id":"ok","payload":{"secret":"hidden"}}"#,Some("ok")),
-            (r#"{"request_id":"first","request_id":"second"}"#,None),
-            (r#"{"request_id":null}"#,None),
-            (r#"{"request_id":""}"#,None),
-            (r#"{"request_id":"partial""#,None),
-            (r#"["not-an-object"]"#,None),
-        ] {assert_eq!(malformed_request_id(raw.as_bytes()).as_deref(),expected);}
-        let oversized=serde_json::json!({"request_id":"a".repeat(MAX_REQUEST_ID_BYTES+1)}).to_string();
+        for (raw, expected) in [
+            (
+                r#"{"request_id":"ok","payload":{"secret":"hidden"}}"#,
+                Some("ok"),
+            ),
+            (r#"{"request_id":"first","request_id":"second"}"#, None),
+            (r#"{"request_id":null}"#, None),
+            (r#"{"request_id":""}"#, None),
+            (r#"{"request_id":"partial""#, None),
+            (r#"["not-an-object"]"#, None),
+        ] {
+            assert_eq!(malformed_request_id(raw.as_bytes()).as_deref(), expected);
+        }
+        let oversized =
+            serde_json::json!({"request_id":"a".repeat(MAX_REQUEST_ID_BYTES+1)}).to_string();
         assert!(malformed_request_id(oversized.as_bytes()).is_none());
     }
 
     #[test]
     fn typed_effect_wire_request_is_rejected_until_capability_is_ready() {
-        let base=serde_json::json!({"protocol_version":2,"request_id":"typed-wire-test","type":"agent_next_action","payload":{"task_id":"task"}});
-        let legacy:RequestEnvelope=serde_json::from_value(base.clone()).unwrap();
+        let base = serde_json::json!({"protocol_version":2,"request_id":"typed-wire-test","type":"agent_next_action","payload":{"task_id":"task"}});
+        let legacy: RequestEnvelope = serde_json::from_value(base.clone()).unwrap();
         assert!(validate_request(&legacy).is_ok());
-        for marker in [oyvyo_core::observable_expectation::CAPABILITY,"invented-capability",""] {
-            let mut row=base.clone();row["payload"]["expectation_contract"]=serde_json::json!(marker);
-            let request:RequestEnvelope=serde_json::from_value(row).unwrap();
-            assert_eq!(validate_request(&request).unwrap_err().error.code,"typed_expectation_contract_unavailable");
+        for marker in [
+            oyvyo_core::observable_expectation::CAPABILITY,
+            "invented-capability",
+            "",
+        ] {
+            let mut row = base.clone();
+            row["payload"]["expectation_contract"] = serde_json::json!(marker);
+            let request: RequestEnvelope = serde_json::from_value(row).unwrap();
+            assert_eq!(
+                validate_request(&request).unwrap_err().error.code,
+                "typed_expectation_contract_unavailable"
+            );
         }
-        let mut row=base;row["payload"]["expectation_contract"]=serde_json::json!({"forged":true});
+        let mut row = base;
+        row["payload"]["expectation_contract"] = serde_json::json!({"forged":true});
         assert!(serde_json::from_value::<RequestEnvelope>(row).is_err());
     }
 
@@ -2690,9 +2860,14 @@ mod tests {
             "payload":{"task_id":"task","strategy":"Visit the earlier document","opening_source_url":url,
                 "navigation_requested":true,"conversation_references":serde_json::to_string(&[url]).unwrap()}});
         assert!(validate_request(&serde_json::from_value(valid.clone()).unwrap()).is_ok());
-        for (key, value) in [("navigation_requested", serde_json::json!(false)),
-            ("opening_source_url", serde_json::json!("https://example.org/doc?id=9")),
-            ("conversation_references", serde_json::json!(null))] {
+        for (key, value) in [
+            ("navigation_requested", serde_json::json!(false)),
+            (
+                "opening_source_url",
+                serde_json::json!("https://example.org/doc?id=9"),
+            ),
+            ("conversation_references", serde_json::json!(null)),
+        ] {
             let mut input = valid.clone();
             input["payload"][key] = value;
             assert!(validate_request(&serde_json::from_value(input).unwrap()).is_err());
@@ -2705,8 +2880,11 @@ mod tests {
         let valid = serde_json::json!({"protocol_version":2,"request_id":"initial-search","type":"agent_set_strategy",
             "payload":{"task_id":"task","strategy":"Research in the catalog","initial_search_url":url,"navigation_requested":true}});
         assert!(validate_request(&serde_json::from_value(valid.clone()).unwrap()).is_ok());
-        for (key, value) in [("navigation_requested", serde_json::json!(false)),
-            ("initial_search_url", serde_json::json!("file:///tmp/test")), ("opening_source_url", serde_json::json!(url))] {
+        for (key, value) in [
+            ("navigation_requested", serde_json::json!(false)),
+            ("initial_search_url", serde_json::json!("file:///tmp/test")),
+            ("opening_source_url", serde_json::json!(url)),
+        ] {
             let mut invalid = valid.clone();
             invalid["payload"][key] = value;
             assert!(validate_request(&serde_json::from_value(invalid).unwrap()).is_err());
@@ -2721,8 +2899,11 @@ mod tests {
             "payload":{"task_id":"task","strategy":"Inspect selected sources","opening_source_url":second,
                 "navigation_requested":true,"reading_source_urls":[first,second]}});
         assert!(validate_request(&serde_json::from_value(valid.clone()).unwrap()).is_ok());
-        for urls in [serde_json::json!([first]), serde_json::json!([second,"file:///doc"]),
-                     serde_json::json!([second,"https://user:pass@example.org/"])] {
+        for urls in [
+            serde_json::json!([first]),
+            serde_json::json!([second, "file:///doc"]),
+            serde_json::json!([second, "https://user:pass@example.org/"]),
+        ] {
             let mut invalid = valid.clone();
             invalid["payload"]["reading_source_urls"] = urls;
             assert!(validate_request(&serde_json::from_value(invalid).unwrap()).is_err());
@@ -3526,6 +3707,14 @@ mod tests {
         ).unwrap();
         assert!(validate_request(&legacy).is_ok());
 
+        let invalid_stage: RequestEnvelope = serde_json::from_str(
+            r#"{"protocol_version":2,"request_id":"vision-invalid-stage","type":"provider_vision_assessment","payload":{"provider":"ollama","model":"vision-model","task_id":"task-1","objective_revision":1,"action_id":"action-1","generation":2,"prompt":"Assess the expected effect.","image_base64":"YWZ0ZXI=","visual_request_stage":"private_stage","schema":{"type":"object"},"timeout_ms":5000}}"#,
+        ).unwrap();
+        assert_eq!(
+            validate_request(&invalid_stage).unwrap_err().error.code,
+            "invalid_provider_vision_request"
+        );
+
         let paired = RequestEnvelope {
             include_recovery_context: false,
             include_recovery_diagnostics: false,
@@ -3548,6 +3737,8 @@ mod tests {
                 generation: 2,
                 before_generation: Some(1),
                 before_fingerprint: Some("a".repeat(64)),
+                visual_capture_id: Some("550e8400-e29b-41d4-a716-446655440000".into()),
+                visual_request_stage: Some("independent_visual_reading".into()),
                 prompt: "Compare before and after against the expected effect.".into(),
                 image_base64: "YWZ0ZXI=".into(),
                 before_image_base64: Some("YmVmb3Jl".into()),
@@ -3579,6 +3770,8 @@ mod tests {
                 generation: 2,
                 before_generation: Some(1),
                 before_fingerprint: Some("a".repeat(64)),
+                visual_capture_id: Some("550e8400-e29b-11d4-a716-446655440000".into()),
+                visual_request_stage: None,
                 prompt: "Compare frames.".into(),
                 image_base64: "YWZ0ZXI=".into(),
                 before_image_base64: Some("not@base64".into()),
@@ -3613,6 +3806,8 @@ mod tests {
                 generation: 2,
                 before_generation: Some(1),
                 before_fingerprint: Some("a".repeat(64)),
+                visual_capture_id: None,
+                visual_request_stage: None,
                 prompt: "Compare frames.".into(),
                 image_base64: "a".repeat(3 * 1024 * 1024),
                 before_image_base64: Some("b".repeat(3 * 1024 * 1024)),
@@ -3647,6 +3842,8 @@ mod tests {
             protocol_version: PROTOCOL_VERSION,
             request_id: "next-3".into(),
             request: Request::AgentNextAction {
+                grounding_available: None,
+                visual_hint_contract: None,
                 expectation_contract: None,
                 native_tools: None,
                 recovery_image: None,
@@ -3913,6 +4110,30 @@ mod tests {
         let mut bad = valid;
         bad["payload"]["recovery_image"]["permission"] = serde_json::json!("allow");
         assert!(serde_json::from_value::<RequestEnvelope>(bad).is_err());
+    }
+    #[test]
+    fn recovery_image_frame_data_can_be_wiped_in_place() {
+        let mut image: RecoveryImage = serde_json::from_value(serde_json::json!({
+            "image_base64":"CURRENT_FRAME",
+            "image_sha256":"current-hash",
+            "profile_id":"profile",
+            "tab_id":"tab",
+            "objective_revision":1,
+            "generation":2,
+            "observation_fingerprint":"b".repeat(64),
+            "capability_proof_id":"c".repeat(64),
+            "image_exposure":{"profile_id":"profile","revision":"policy","allow_remote_screenshots":true},
+            "previous":{"action_id":"prior","generation":1,"observation_fingerprint":"d".repeat(64),
+                "image_base64":"PREVIOUS_FRAME","image_sha256":"previous-hash"}
+        })).unwrap();
+
+        image.zeroize_frame_data();
+
+        assert!(image.image_base64.is_empty());
+        assert!(image.image_sha256.is_empty());
+        let previous = image.previous.as_ref().unwrap();
+        assert!(previous.image_base64.is_empty());
+        assert!(previous.image_sha256.is_empty());
     }
     #[test]
     fn ordinary_completion_delivery_requires_explicit_normal_window_route_and_preserves_legacy_default(

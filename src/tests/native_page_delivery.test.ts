@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {createHash} from 'node:crypto';
 import {saveVerifiedNativePage,readVerifiedNativePage,NativePageDeliveryError,type NativePageFormat} from '../tools/native_page_delivery';
+import {isAgentNativePageArtifactSafe} from '../tools/native_page_privacy';
 async function fixture(run:(root:string,destination:string)=>Promise<void>){
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'oyvyo-page-test-'));
  try{await run(root,path.join(root,'selected.html'));}finally{await fs.rm(root,{recursive:true,force:true});}
@@ -32,6 +33,15 @@ it('publishes a complete HTML bundle with unique related resources and preserves
 }));
 it('allows complete HTML with no resources without fabricating a directory',()=>fixture(async(root,dest)=>{
  expect(await saveVerifiedNativePage(dest,'HTMLComplete',file=>fs.writeFile(file,html),()=>true)).toMatchObject({status:'delivered',assetFiles:0,assetBytes:0});expect(await fs.readdir(root)).toEqual(['selected.html']);
+}));
+it('withholds agent page delivery when captured HTML or a related resource contains credential material',()=>fixture(async(root,dest)=>{
+ await fs.writeFile(dest,'ORIGINAL');let folder='';
+ await expect(saveVerifiedNativePage(dest,'HTMLComplete',async file=>{
+  folder=path.basename(assetsFor(file));await fs.mkdir(assetsFor(file));
+  await fs.writeFile(path.join(assetsFor(file),'style.css'),'.x{--access_token:synthetic-export-secret}');
+  await fs.writeFile(file,Buffer.from('<!doctype html><html><link rel=\"stylesheet\" href=\"'+folder+'/style.css\"><p>Public receipt</p></html>'));
+ },()=>true,undefined,isAgentNativePageArtifactSafe)).rejects.toMatchObject({name:'NativePageDeliveryError',committed:false,assetsPublished:false});
+ expect(await fs.readFile(dest,'utf8')).toBe('ORIGINAL');expect(await fs.readdir(root)).toEqual(['selected.html']);
 }));
 it.each(['initial','capture'])('does not replace an existing document if context retires at %s',phase=>fixture(async(root,dest)=>{
  await fs.writeFile(dest,'ORIGINAL');let captured=false,valid=phase!=='initial';

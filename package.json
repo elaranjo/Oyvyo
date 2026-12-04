@@ -20,7 +20,7 @@
     "generate:icons": "ts-node src/scripts/generate_icons.ts",
     "watch:icons": "ts-node src/scripts/watch_icons.ts",
     "build:sidecar": "cargo build --locked --manifest-path crates/oyvyo-agent-sidecar/Cargo.toml",
-    "build:sidecar:release": "cargo build --locked --release --manifest-path crates/oyvyo-agent-sidecar/Cargo.toml",
+    "build:sidecar:release": "node src/scripts/verify_sidecar_dependencies.cjs && cargo build --locked --release --manifest-path crates/oyvyo-agent-sidecar/Cargo.toml",
     "smoke:sidecar": "node src/scripts/smoke_sidecar_protocol.cjs",
     "smoke:showui": "node src/scripts/smoke_showui_sidecar.cjs",
     "smoke:models": "node src/scripts/smoke_showui_sidecar.cjs",
@@ -31,6 +31,10 @@
     "smoke:packaged-profile-isolation": "node src/scripts/smoke_packaged_profile_isolation.cjs",
     "smoke:packaged-https": "node src/scripts/smoke_packaged_https_security.cjs",
     "benchmark:browser": "node src/scripts/benchmark_browser_runtime.cjs",
+    "performance:budget:browser": "node src/scripts/browser_runtime_regression_gate.cjs",
+    "performance:evidence:agent": "node src/scripts/agent_performance_evidence.cjs",
+    "verify:install-smoke": "node src/scripts/verify_installation_receipt.cjs",
+    "verify:linux-signatures": "node src/scripts/verify_linux_signatures.cjs release",
     "install:electron": "node node_modules/electron/install.js",
     "stage:onnx-runtime": "node src/scripts/stage_onnx_runtime.cjs",
     "build:ui": "npm run build:ui:release",
@@ -44,8 +48,8 @@
     "start": "electron .",
     "prestart": "npm run build:preload",
     "dist:mac": "node src/scripts/assert_release_host.cjs darwin arm64 && npm run build && electron-builder --mac --arm64 --publish never && node src/scripts/verify_packaged_resources.cjs darwin arm64 && node src/scripts/verify_macos_release.cjs release/mac-arm64/Oyvyo.app",
-    "dist:win": "node src/scripts/assert_release_host.cjs win32 x64 && npm run build && electron-builder --win --x64 --publish never && node src/scripts/verify_packaged_resources.cjs win32 x64 && node src/scripts/verify_windows_signatures.cjs release/win-unpacked/Oyvyo.exe \"release/Oyvyo Setup 0.1.0.exe\"",
-    "dist:linux": "node src/scripts/assert_release_host.cjs linux x64 && npm run build && electron-builder --linux --x64 --publish never && node src/scripts/verify_packaged_resources.cjs linux x64 && node src/scripts/sign_linux_artifacts.cjs release",
+    "dist:win": "node src/scripts/assert_release_host.cjs win32 x64 && npm run build && electron-builder --win --x64 --publish never && node src/scripts/verify_packaged_resources.cjs win32 x64 && node src/scripts/verify_windows_signatures.cjs release/win-unpacked/Oyvyo.exe \"release/Oyvyo Setup 0.1.0.exe\" release/win-unpacked/resources/bin/oyvyo-agent.exe",
+    "dist:linux": "node src/scripts/assert_release_host.cjs linux x64 && npm run build && electron-builder --linux --x64 --publish never && node src/scripts/verify_packaged_resources.cjs linux x64 && node src/scripts/sign_linux_artifacts.cjs release && npm run verify:linux-signatures",
     "package:dir:mac": "node src/scripts/assert_release_host.cjs darwin arm64 && npm run build && electron-builder --mac --arm64 --dir --publish never --config.mac.forceCodeSigning=false && node src/scripts/verify_packaged_resources.cjs darwin arm64",
     "package:dir:win": "node src/scripts/assert_release_host.cjs win32 x64 && npm run build && electron-builder --win --x64 --dir --publish never --config.win.forceCodeSigning=false && node src/scripts/verify_packaged_resources.cjs win32 x64",
     "package:dir:linux": "node src/scripts/assert_release_host.cjs linux x64 && npm run build && electron-builder --linux --x64 --dir --publish never && node src/scripts/verify_packaged_resources.cjs linux x64",
@@ -70,7 +74,8 @@
     },
     "files": [
       "dist/**/*",
-      "package.json"
+      "package.json",
+      "LICENSE"
     ],
     "extraResources": [
       {
@@ -91,6 +96,9 @@
       },
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.inherit.plist",
+      "binaries": [
+        "Resources/bin/oyvyo-agent"
+      ],
       "notarize": true,
       "forceCodeSigning": true,
       "target": [
@@ -122,7 +130,9 @@
   "dependencies": {
     "better-sqlite3": "13.0.3",
     "chrome-remote-interface": "0.34.0",
+    "parse5": "7.3.0",
     "plist": "5.0.0",
+    "postcss": "8.5.31",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "robotjs": "0.9.1",

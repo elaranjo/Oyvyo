@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseNextRequirement } from '../core/goal_reconciliation';
+import { NEXT_REQUIREMENT_SCHEMA, parseNextRequirement } from '../core/goal_reconciliation';
 
 const requirement = { kind: 'action', missing_delivery: 'Search results are absent', next_step: 'Submit the observed query using its current control' };
 
@@ -34,4 +34,10 @@ it('retains a source choice without accepting arbitrary destinations from the as
   for (const id of [0, 33, 1.5, 'https://example.org']) {
     expect(() => parseNextRequirement({ ...requirement, source_id: id }, 'pending')).toThrow();
   }
+});
+it('requires a nullable read in the generation schema while accepting older omitted reads', () => {
+  expect(NEXT_REQUIREMENT_SCHEMA.required).toEqual(expect.arrayContaining(Object.keys(NEXT_REQUIREMENT_SCHEMA.properties)));
+  const base = { kind: 'action', missing_delivery: 'Needed', next_step: 'Inspect' };
+  expect(parseNextRequirement({ ...base, read: null }, 'pending')).toEqual(base);
+  expect(parseNextRequirement(base, 'pending')).toEqual(base);
 });

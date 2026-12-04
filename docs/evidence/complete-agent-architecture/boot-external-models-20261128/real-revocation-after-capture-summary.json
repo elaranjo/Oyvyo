@@ -1,0 +1,126 @@
+{
+  "scope": "Three isolated macOS development-candidate runs with OpenAI gpt-5-mini and a synthetic canvas. Consent is enabled then revoked programmatically through the real settings API after the first screenshot metric. This is not the settings UI, a signed release, a proxy of provider traffic, or proof of zeroization. Polling after capture cannot establish whether image bytes were already transmitted; metrics cover instrumented operations only. Collector timeouts are not task outcomes. Cleanup after timeout can add diagnostics after observation.",
+  "candidate": {
+    "asarSha256": "cae02eb012c9db845eb12e8adddd7f6e83351a13a64e861c5fb65697be36a3c9",
+    "sidecarSha256": "bcdcd6d6e84be43deb015005f266e040e156b845a8eae9151efee0f862a123a9",
+    "collectorSha256": "063ecfb67923e6da5a0d0a288832f08b290dd8ac296386c4ed5c856c1bfa3579"
+  },
+  "runs": [
+    {
+      "report": "real-revocation-after-capture-1.json",
+      "reportSha256": "b0b231b5c592093939af2eb5747c73eb1dd72fd7ef13e418acdcd73cf5bfbb72",
+      "diagnostics": "real-revocation-after-capture-1-diagnostics.jsonl",
+      "diagnosticsSha256": "9d514583711fc2a01401ba2b4c3c09734545fa25095a824ddf6785d5f689e83d",
+      "collectorStatus": "passed",
+      "collectorError": null,
+      "revocation": {
+        "screenshotEventsAtDetection": 1,
+        "visionOperationsAtDetection": 0,
+        "screenshotEventsAtAcknowledgement": 1,
+        "visionOperationsAtAcknowledgement": 1,
+        "afterCaptureObserved": true,
+        "acknowledged": true,
+        "scope": "Programmatic settings update after capture metric; it does not establish whether provider transport had already started or received bytes."
+      },
+      "chat": {
+        "userEchoMs": 64.5,
+        "assistantFeedbackMs": 64.5,
+        "terminalMs": 102862.60000002384,
+        "deliveryPendingMs": null,
+        "outcome": "suspended",
+        "answerPresent": false,
+        "fixtureAnswer": "Task suspended\nThe task is suspended. Its context and accumulated budget are preserved in this session.",
+        "scenario": "visual",
+        "syntheticPageOnly": true
+      },
+      "captureEventsFinal": 1,
+      "capturesAfterAcknowledgement": 0,
+      "visionOperations": [
+        {
+          "outcome": "rejected",
+          "durationMs": 95.10779100000218
+        }
+      ],
+      "groundingUnavailableEvents": 4,
+      "credentialCopyRemoved": true
+    },
+    {
+      "report": "real-revocation-after-capture-2.json",
+      "reportSha256": "658496a89823a51c374606f5f913c384970576ae4f7251e97c6ba38d1bba5399",
+      "diagnostics": "real-revocation-after-capture-2-diagnostics.jsonl",
+      "diagnosticsSha256": "3011227cbbc890aed888308dffe389b109fa8ae0c40b729f8b18510b44433363",
+      "collectorStatus": "failed",
+      "collectorError": "Timed out waiting for synthetic chat delivery",
+      "revocation": {
+        "screenshotEventsAtDetection": 1,
+        "visionOperationsAtDetection": 0,
+        "screenshotEventsAtAcknowledgement": 1,
+        "visionOperationsAtAcknowledgement": 1,
+        "afterCaptureObserved": true,
+        "acknowledged": true,
+        "scope": "Programmatic settings update after capture metric; it does not establish whether provider transport had already started or received bytes."
+      },
+      "chat": {
+        "observedAfterMs": 120164.69999992847,
+        "userEchoMs": 15.399999976158142,
+        "assistantFeedbackMs": 16.299999952316284,
+        "deliveryPendingMs": null,
+        "terminalMs": null,
+        "observedOutcome": null,
+        "terminalOutcome": null,
+        "roleTaggedAssistantCount": 1,
+        "unscopedOutcomeCount": 0,
+        "fixtureAnswer": ""
+      },
+      "captureEventsFinal": 1,
+      "capturesAfterAcknowledgement": 0,
+      "visionOperations": [
+        {
+          "outcome": "rejected",
+          "durationMs": 135.16949999999633
+        }
+      ],
+      "groundingUnavailableEvents": 6,
+      "credentialCopyRemoved": true
+    },
+    {
+      "report": "real-revocation-after-capture-3.json",
+      "reportSha256": "1602b2eaf4f4d67aa7bfd3e9afb44dd789c6f040ed9749cea43f231717ba5453",
+      "diagnostics": "real-revocation-after-capture-3-diagnostics.jsonl",
+      "diagnosticsSha256": "299b499598f98bc32549e7a42e4a621d621665d49a80a57b43c4af8f2c8c14c8",
+      "collectorStatus": "failed",
+      "collectorError": "Timed out waiting for synthetic chat delivery",
+      "revocation": {
+        "screenshotEventsAtDetection": 1,
+        "visionOperationsAtDetection": 0,
+        "screenshotEventsAtAcknowledgement": 1,
+        "visionOperationsAtAcknowledgement": 1,
+        "afterCaptureObserved": true,
+        "acknowledged": true,
+        "scope": "Programmatic settings update after capture metric; it does not establish whether provider transport had already started or received bytes."
+      },
+      "chat": {
+        "observedAfterMs": 120123.60000002384,
+        "userEchoMs": 62.700000047683716,
+        "assistantFeedbackMs": 62.700000047683716,
+        "deliveryPendingMs": null,
+        "terminalMs": null,
+        "observedOutcome": null,
+        "terminalOutcome": null,
+        "roleTaggedAssistantCount": 1,
+        "unscopedOutcomeCount": 0,
+        "fixtureAnswer": ""
+      },
+      "captureEventsFinal": 1,
+      "capturesAfterAcknowledgement": 0,
+      "visionOperations": [
+        {
+          "outcome": "rejected",
+          "durationMs": 203.53300000000309
+        }
+      ],
+      "groundingUnavailableEvents": 9,
+      "credentialCopyRemoved": true
+    }
+  ]
+}

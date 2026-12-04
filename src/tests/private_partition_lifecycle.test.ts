@@ -71,6 +71,44 @@ describe('Private Partition Lifecycle & Security Isolation (Group 6)', () => {
     });
   });
 
+  it('redacts exception details from private-window lifecycle error logs', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const secret = 'SYNTHETIC_PRIVATE_URL_TOKEN_9481';
+    const waitForSafeLog = async (marker: string) => {
+      await vi.waitFor(() => expect(error.mock.calls.some(call => String(call[0]).includes(marker)), JSON.stringify(error.mock.calls)).toBe(true));
+      expect(JSON.stringify(error.mock.calls)).not.toContain(secret);
+      expect(error.mock.calls.some(call => JSON.stringify(call).includes('errorName') && JSON.stringify(call).includes('Error'))).toBe(true);
+    };
+    try {
+      coordinator.setPrivateTabsCleanupHandler(async () => { throw new Error(`https://private.test/?token=${secret}`); });
+      coordinator.setSessionRegistry(() => ({} as any));
+      const closingWindow = coordinator.createPrivateWindow() as any;
+      closingWindow.close();
+      await waitForSafeLog('Could not prepare private window close');
+
+      error.mockClear();
+      coordinator = new PrivateWindowCoordinator({ permissionStore,
+        closePrivateTabs: async () => { throw new Error(`https://private.test/?token=${secret}`); } });
+      coordinator.getOrCreatePrivatePartition();
+      await coordinator.teardownPrivateSession();
+      await waitForSafeLog('Could not close private tabs before session cleanup');
+
+      error.mockClear();
+      const privateSession = { clearStorageData: vi.fn(async () => { throw new Error(`https://private.test/?token=${secret}`); }) } as any;
+      coordinator = new PrivateWindowCoordinator({ permissionStore, resolveSession: () => privateSession });
+      const partition = coordinator.getOrCreatePrivatePartition();
+      coordinator.setPrivateTabsCleanupHandler(async () => true);
+      const closedWindow = coordinator.createPrivateWindow() as any;
+      closedWindow.emit('closed');
+      closedWindow.webContentsIsDestroyed = true;
+      closedWindow.shellWebContents.emit('destroyed');
+      await waitForSafeLog('Private session cleanup failed');
+      expect(partition).toContain('private:session-');
+    } finally {
+      error.mockRestore();
+    }
+  });
+
   describe('Partition Isolation and Ephemeral Lifecycle', () => {
     it('creates an ephemeral private partition separate from default partition', () => {
       const p1 = coordinator.getOrCreatePrivatePartition();

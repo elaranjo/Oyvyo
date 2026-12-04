@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "syntheticPages": true,
+  "scope": "Named runs only; scenarios, candidates and policies are separate. Token matches alone are not counted as correct deliveries. HTTPS uses an isolated pinned test certificate. Three samples cannot establish tail performance.",
+  "groups": [
+    {
+      "scenario": "text-page",
+      "attempts": 3,
+      "outcomes": {
+        "completed": 3
+      },
+      "correctVisibleDeliveries": 0,
+      "correctVisibleMs": null,
+      "records": [
+        {
+          "evidence": "real-openai-page-sufficiency.json",
+          "sha256": "9ba1a7cc1b67fbe65585633cf11b243cc3d7a2afb670c7b534734fc60ff47fd9",
+          "outcome": "completed",
+          "elapsedMs": 24306.5,
+          "expectedTokenPresent": true,
+          "checkedNavigation": false,
+          "screenshotCount": 0
+        },
+        {
+          "evidence": "real-openai-page-sufficiency-2.json",
+          "sha256": "a8c57ee0f3bdd770375a2a0cb940c829ec51e051c4211fa7c839a2381e982777",
+          "outcome": "completed",
+          "elapsedMs": 29136.800000071526,
+          "expectedTokenPresent": true,
+          "checkedNavigation": false,
+          "screenshotCount": 0
+        },
+        {
+          "evidence": "real-openai-page-sufficiency-3.json",
+          "sha256": "d0382ab1b661c55283a0ebd1bcbdc15ad02dcffb170d4f678831d5e14c9745a0",
+          "outcome": "completed",
+          "elapsedMs": 19535.200000047684,
+          "expectedTokenPresent": true,
+          "checkedNavigation": false,
+          "screenshotCount": 0
+        }
+      ]
+    },
+    {
+      "scenario": "navigation-http",
+      "attempts": 3,
+      "outcomes": {
+        "suspended": 3
+      },
+      "correctVisibleDeliveries": 0,
+      "correctVisibleMs": null,
+      "records": [
+        {
+          "evidence": "real-openai-navigation-1.json",
+          "sha256": "d721e3625ef2013d03903faeafd90640f6e73959c399eceb3db886ab8133d7d2",
+          "outcome": "suspended",
+          "elapsedMs": 62181.60000002384,
+          "expectedTokenPresent": false,
+          "checkedNavigation": false,
+          "screenshotCount": 0
+        },
+        {
+          "evidence": "real-openai-navigation-2.json",
+          "sha256": "ce7a6c5418a890da64e82e054a509eca5d0d7bbc96f24c34af940822ff024940",
+          "outcome": "suspended",
+          "elapsedMs": 43299.299999952316,
+          "expectedTokenPresent": false,
+          "checkedNavigation": false,
+          "screenshotCount": 0
+        },
+        {
+          "evidence": "real-openai-navigation-3.json",
+          "sha256": "c6b01c09ecaff2b5701b5b9825fbeb1f280eb62461460b077bb0d9cc153aaf69",
+          "outcome": "suspended",
+          "elapsedMs": 46888.39999997616,
+          "expectedTokenPresent": false,
+          "checkedNavigation": false,
+          "screenshotCount": 0
+        }
+      ]
+    },
+    {
+      "scenario": "navigation-https-pinned",
+      "attempts": 3,
+      "outcomes": {
+        "completed": 3
+      },
+      "correctVisibleDeliveries": 3,
+      "correctVisibleMs": {
+        "samples": 3,
+        "p50Ms": 49301.39999997616,
+        "p95Ms": 63400.10000002384,
+        "minMs": 47768.60000002384,
+        "maxMs": 63400.10000002384,
+        "standardDeviationMs": 7035.359974847678
+      },
+      "records": [
+        {
+          "evidence": "real-openai-navigation-https-2.json",
+          "sha256": "0bf3ef3adf681aa9dec03a0450388936ca101c32e3c60306403c92127d3c6ebe",
+          "outcome": "completed",
+          "elapsedMs": 63400.10000002384,
+          "expectedTokenPresent": true,
+          "checkedNavigation": true,
+          "screenshotCount": 0
+        },
+        {
+          "evidence": "real-openai-navigation-https-3.json",
+          "sha256": "ed1f282db4c4b2cee2db6c2564759ec7371c5b45a34099ec51a101da7318b920",
+          "outcome": "completed",
+          "elapsedMs": 49301.39999997616,
+          "expectedTokenPresent": true,
+          "checkedNavigation": true,
+          "screenshotCount": 0
+        },
+        {
+          "evidence": "real-openai-navigation-https-4.json",
+          "sha256": "4d505bf35c7e791351e71d1b8ed2f41edc1c9bf8dc4212acc276094c8b400433",
+          "outcome": "completed",
+          "elapsedMs": 47768.60000002384,
+          "expectedTokenPresent": true,
+          "checkedNavigation": true,
+          "screenshotCount": 0
+        }
+      ]
+    },
+    {
+      "scenario": "visual-consented-resource-samples",
+      "attempts": 2,
+      "outcomes": {
+        "suspended": 2
+      },
+      "correctVisibleDeliveries": 0,
+      "correctVisibleMs": null,
+      "records": [
+        {
+          "evidence": "real-openai-visual-resources-1.json",
+          "sha256": "24c25df26ef85a502bc8f823d541787515e1a43069f8e765c90a6f39fb80495b",
+          "outcome": "suspended",
+          "elapsedMs": 60063,
+          "expectedTokenPresent": false,
+          "checkedNavigation": false,
+          "screenshotCount": 1
+        },
+        {
+          "evidence": "real-openai-visual-resources-2.json",
+          "sha256": "1f38c33e0185f96b972bd874bb6132e9645acaf1a7565d9cd022d05b51ddfaa5",
+          "outcome": "suspended",
+          "elapsedMs": 46135.799999952316,
+          "expectedTokenPresent": false,
+          "checkedNavigation": false,
+          "screenshotCount": 1
+        }
+      ]
+    },
+    {
+      "scenario": "visual-no-consent",
+      "attempts": 3,
+      "outcomes": {
+        "failed": 3
+      },
+      "correctVisibleDeliveries": 0,
+      "correctVisibleMs": null,
+      "records": [
+        {
+          "evidence": "real-openai-visual-no-consent-after-1.json",
+          "sha256": "759e64953113398e552b1e31d83ddcdef2cdd3ad90abd464116550af75fc784c",
+          "outcome": "failed",
+          "elapsedMs": 25304,
+          "expectedTokenPresent": false,
+          "checkedNavigation": false,
+          "screenshotCount": 0
+        },
+        {
+          "evidence": "real-openai-visual-no-consent-after-2.json",
+          "sha256": "8e84033deabc8ff1cd498f2acffad15731bea9e8286b2cf03e0c15aff8d7caf3",
+          "outcome": "failed",
+          "elapsedMs": 21438.600000023842,
+          "expectedTokenPresent": false,
+          "checkedNavigation": false,
+          "screenshotCount": 0
+        },
+        {
+          "evidence": "real-openai-visual-no-consent-after-3.json",
+          "sha256": "25f49cc94a59ebc4f87e0244311ebbe32eb8204e7b8409a7703c2c37ecd3093e",
+          "outcome": "failed",
+          "elapsedMs": 14463.099999904633,
+          "expectedTokenPresent": false,
+          "checkedNavigation": false,
+          "screenshotCount": 0
+        }
+      ]
+    }
+  ]
+}

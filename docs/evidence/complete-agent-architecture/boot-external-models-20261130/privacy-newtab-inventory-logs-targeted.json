@@ -1,0 +1,28 @@
+{
+  "date": "2026-11-30",
+  "scope": "cookie inventory and new-tab persistence error logs",
+  "finding": "Cookie inventory and new-tab storage catches logged raw exception objects; the new-tab store also logged a profile identifier, while the internal new-tab page printed the raw IPC rejection.",
+  "change": "These paths now emit only a built-in error name or a fixed message, without cookie errors, profile IDs, URLs, or storage details.",
+  "verification": {
+    "targeted_tests": {
+      "command": "npx vitest run src/tests/privacy_data_inventory_cleaner.test.ts src/tests/newtab_foundation_and_experience.test.ts -t 'does not log raw cookie API errors|logs only a safe error category when the new-tab store fails to read|4.1: registers internal page descriptor'",
+      "passed": 3,
+      "skipped_by_filter": 7,
+      "failed": 0,
+      "assertions": [
+        "synthetic cookie URL token is absent from log arguments",
+        "synthetic new-tab URL token and profile ID are absent from log arguments",
+        "rendered internal page does not log the raw IPC rejection"
+      ]
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    },
+    "diff_check": "git diff --check passed"
+  },
+  "limits": [
+    "This covers the named inventory and new-tab error paths, not every application log or diagnostic channel.",
+    "No actual profile data or browser session was used."
+  ]
+}

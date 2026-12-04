@@ -1,0 +1,152 @@
+{
+  "scope": "Three local fixture runs only. Request and queue timers are independently monotonic durations; one millisecond tolerance accounts for queue truncation. Ordering cannot be inferred from a shorter queue duration. No latency subtraction or aggregation of rejected and resolved requests.",
+  "source": "synthetic-queued-cancellation-unconfirmed.json",
+  "sourceSha256": "9d81ecc335e3d4816acb8d7bb4b7ee0264cb986a5e14cefc7f88a72b804eecfe",
+  "analyzerSha256": "fa365802ab3eb105bbe23f81031e70527d48f99232d40ced7ca1c752a1a70291",
+  "runs": [
+    {
+      "queueRecords": 6,
+      "matched": [
+        {
+          "requestSequence": 1,
+          "requestOutcome": "resolved",
+          "requestMs": 33.543541999999995,
+          "queueMs": 0,
+          "timing": "ordering_unknown"
+        },
+        {
+          "requestSequence": 2,
+          "requestOutcome": "rejected",
+          "requestMs": 1408.658042,
+          "queueMs": 0,
+          "timing": "ordering_unknown"
+        },
+        {
+          "requestSequence": 3,
+          "requestOutcome": "rejected",
+          "requestMs": 1105.910583,
+          "queueMs": 1378,
+          "timing": "dequeue_after_settlement"
+        },
+        {
+          "requestSequence": 4,
+          "requestOutcome": "rejected",
+          "requestMs": 1002.739875,
+          "queueMs": 1276,
+          "timing": "dequeue_after_settlement"
+        },
+        {
+          "requestSequence": 5,
+          "requestOutcome": "resolved",
+          "requestMs": 286.60166700000013,
+          "queueMs": 272,
+          "timing": "ordering_unknown"
+        },
+        {
+          "requestSequence": 6,
+          "requestOutcome": "resolved",
+          "requestMs": 34.41445799999997,
+          "queueMs": 32,
+          "timing": "ordering_unknown"
+        }
+      ],
+      "excluded": []
+    },
+    {
+      "queueRecords": 6,
+      "matched": [
+        {
+          "requestSequence": 1,
+          "requestOutcome": "resolved",
+          "requestMs": 8.163165999999997,
+          "queueMs": 0,
+          "timing": "ordering_unknown"
+        },
+        {
+          "requestSequence": 2,
+          "requestOutcome": "rejected",
+          "requestMs": 1387.260333,
+          "queueMs": 0,
+          "timing": "ordering_unknown"
+        },
+        {
+          "requestSequence": 3,
+          "requestOutcome": "rejected",
+          "requestMs": 1109.3704579999999,
+          "queueMs": 1381,
+          "timing": "dequeue_after_settlement"
+        },
+        {
+          "requestSequence": 4,
+          "requestOutcome": "rejected",
+          "requestMs": 1006.6510420000001,
+          "queueMs": 1279,
+          "timing": "dequeue_after_settlement"
+        },
+        {
+          "requestSequence": 5,
+          "requestOutcome": "resolved",
+          "requestMs": 275.84087499999987,
+          "queueMs": 272,
+          "timing": "ordering_unknown"
+        },
+        {
+          "requestSequence": 6,
+          "requestOutcome": "resolved",
+          "requestMs": 23.476499999999987,
+          "queueMs": 23,
+          "timing": "ordering_unknown"
+        }
+      ],
+      "excluded": []
+    },
+    {
+      "queueRecords": 6,
+      "matched": [
+        {
+          "requestSequence": 1,
+          "requestOutcome": "resolved",
+          "requestMs": 8.317583999999997,
+          "queueMs": 0,
+          "timing": "ordering_unknown"
+        },
+        {
+          "requestSequence": 2,
+          "requestOutcome": "rejected",
+          "requestMs": 1387.541417,
+          "queueMs": 0,
+          "timing": "ordering_unknown"
+        },
+        {
+          "requestSequence": 3,
+          "requestOutcome": "rejected",
+          "requestMs": 1109.2478330000001,
+          "queueMs": 1381,
+          "timing": "dequeue_after_settlement"
+        },
+        {
+          "requestSequence": 4,
+          "requestOutcome": "rejected",
+          "requestMs": 1006.404833,
+          "queueMs": 1279,
+          "timing": "dequeue_after_settlement"
+        },
+        {
+          "requestSequence": 5,
+          "requestOutcome": "resolved",
+          "requestMs": 276.12683300000003,
+          "queueMs": 272,
+          "timing": "ordering_unknown"
+        },
+        {
+          "requestSequence": 6,
+          "requestOutcome": "resolved",
+          "requestMs": 23.801500000000033,
+          "queueMs": 23,
+          "timing": "ordering_unknown"
+        }
+      ],
+      "excluded": []
+    }
+  ]
+}

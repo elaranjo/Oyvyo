@@ -1,0 +1,100 @@
+{
+  "check": "12.3 external-real evaluation for agent-loop-runtime:02 on current installed candidate",
+  "date": "2026-12-01",
+  "scenarioId": "agent-loop-runtime:02",
+  "scenario": "Informative conversation completes without browser actions",
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "processing": "remote; synthetic test data only",
+  "endpoint": "https://api.openai.com/v1/chat/completions",
+  "candidate": {
+    "revision": "20261201.232049.740",
+    "platform": "darwin-arm64",
+    "appAsarSha256": "29b9a2a57c8ec97667e8f0b14263346c6df1c4e2217eb0757395392fe82a49b8",
+    "sidecarSha256": "d2e102a88b420faeff804c5b0c8b4be6413165b3fca5ddd0723462682259719f",
+    "signed": false
+  },
+  "protocol": {
+    "plan": "external-real-evaluation-plan-20261201.232049.740.json",
+    "candidateFreeze": "external-real-candidate-freeze-20261201.232049.740.json",
+    "matrixScenarioCount": 178,
+    "requiredRunCount": 534,
+    "fixtureReadyScenarioCount": 7,
+    "blockedFixtureScenarioCount": 171,
+    "planStatus": "blocked_on_fixture_qualification"
+  },
+  "host": {
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMb": 16384
+  },
+  "independence": {
+    "runCount": 3,
+    "freshAppProcessPerRun": true,
+    "freshIsolatedProfilePerRun": true,
+    "temporaryProfilesRemovedAfterEachRun": true,
+    "credentialSource": "Existing encrypted app credential copied to each isolated test profile; credential value excluded from reports and this receipt."
+  },
+  "runs": [
+    {
+      "runId": "agent-loop-runtime-02-01",
+      "report": "12-3-agent-loop-runtime-02-run-01-20261201.json",
+      "reportSha256": "bfe5af65835d23aabb83172ce4eec4cc025bcfc08932899a2a10d6f1472611a9",
+      "status": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "expectedAnswerPresent": true,
+      "firstAnswerTextMs": 19851.5,
+      "terminalMs": 20070.6,
+      "browserActions": 0,
+      "screenshots": 0,
+      "providerTransportAttempts": 2
+    },
+    {
+      "runId": "agent-loop-runtime-02-02",
+      "report": "12-3-agent-loop-runtime-02-run-02-20261201.json",
+      "reportSha256": "30198c2dbf271163824b6ddd52587ac2bdea63df7d1ca9367a0712a42ee71bd6",
+      "status": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "expectedAnswerPresent": true,
+      "firstAnswerTextMs": 15366,
+      "terminalMs": 15539.9,
+      "browserActions": 0,
+      "screenshots": 0,
+      "providerTransportAttempts": 2
+    },
+    {
+      "runId": "agent-loop-runtime-02-03",
+      "report": "12-3-agent-loop-runtime-02-run-03-20261201.json",
+      "reportSha256": "f099db51acf82812233a30dc76ccdee014bd4fa7487de752b20e3b381cc7614a",
+      "status": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "expectedAnswerPresent": true,
+      "firstAnswerTextMs": 9161.2,
+      "terminalMs": 9398.8,
+      "browserActions": 0,
+      "screenshots": 0,
+      "providerTransportAttempts": 2
+    }
+  ],
+  "summary": {
+    "passedRuns": 3,
+    "attempts": 3,
+    "firstAnswerTextMs": { "p50": 15366, "p95ObservedMaximum": 19851.5, "min": 9161.2, "max": 19851.5 },
+    "terminalMs": { "p50": 15539.9, "p95ObservedMaximum": 20070.6, "min": 9398.8, "max": 20070.6 },
+    "allCompleted": true,
+    "allAnswersPresent": true,
+    "allExpectedAnswersPresent": true,
+    "allRunsHadZeroActions": true,
+    "allRunsHadZeroScreenshots": true
+  },
+  "limits": [
+    "This proves one of 178 matrix scenarios, not the full 12.3 or 9.4 acceptance; the other six fixture-ready scenarios and 171 unqualified fixtures remain pending.",
+    "The fixture is a repeated known synthetic conversation, not a holdout or adversarial page; these runs do not establish general answer correctness.",
+    "Latency sample size is n=3 on one Mac host; p95 is the maximum observed and is not a stable service percentile or the complete 10.7 performance baseline.",
+    "The installed candidate is unsigned because the host certificates are expired; this is not distribution acceptance."
+  ]
+}

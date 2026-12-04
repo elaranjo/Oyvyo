@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-30",
+  "scope": "recognizable third-party credential formats in user and conversation prompt text",
+  "finding": "The host-only prompt preparer recognized several credential families, but common Google API, Slack, Stripe, and npm token formats were not covered unless separately labeled.",
+  "change": {
+    "formats": ["Google API keys with AIza prefix", "Slack xox tokens", "Stripe sk_live/sk_test and rk_live/rk_test keys", "npm tokens"],
+    "behavior": "Matched values are retained only in the host-only volatile private-input registry and replaced by opaque references before provider reasoning; later echoes are redacted."
+  },
+  "verification": {
+    "command": "npx vitest run src/tests/agent_private_input.test.ts -t 'recognizable .* values out of reasoning prompts'",
+    "passed": 4,
+    "failed": 0,
+    "filtered_out": 117,
+    "typecheck": "npm run typecheck passed",
+    "diff_check": "git diff --check passed"
+  },
+  "source_sha256": {
+    "src/security/agent_private_input.ts": "d64d66c9b981c40efbbbc436617cbe8bc65cca83155e0dd401cc4e66fcc4d34f",
+    "src/tests/agent_private_input.test.ts": "fbe0aa61e900f6c8662248f7e95d265770e1a9f1e4b7321f82ab69e555131bdb"
+  },
+  "limits": [
+    "Recognition is limited to these token signatures and does not detect arbitrary or novel secrets.",
+    "Synthetic fixtures only; no real credentials or provider requests were used.",
+    "The installed macOS package predates this source increment; the full prompt/log/export audit in task 2.6 remains open."
+  ]
+}

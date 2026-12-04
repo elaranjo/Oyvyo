@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "scenario": "action-execution:01 completion reasoning after unrelated page mutation",
+  "status": "implementation_increment_only",
+  "rootCause": "Completion assessment invalidation compared the complete document text digest. A changing, task-irrelevant counter could invalidate a still-grounded assessment after the requested action, causing repeated reasoning and planning.",
+  "change": {
+    "file": "src/core/browser_task_runtime.ts",
+    "behavior": "Completion revalidation uses a transient task-relevant text projection only when document identity, objective revision, browser scope, activity sequence, visual/structural evidence constraints, fields, and the grounded completion quote remain current. If no task-relevant text anchor exists, whole-document comparison remains strict."
+  },
+  "localEvidence": {
+    "focusedTests": "2 passed: unrelated text mutation preserves a grounded completion; task-relevant text mutation invalidates and triggers a fresh assessment.",
+    "typecheck": "npx tsc -p tsconfig.build.json --noEmit passed.",
+    "macArm64Package": "npm run package:dir:mac passed; app.asar SHA-256 04ccad500e0b35bdf350c8ca2296368d2c786ea0589924ca55b865a598cce990; sidecar SHA-256 04efef8c5a5091bbca40ac5af90cc6319fc2d6febd2725f619950b363c8090a1.",
+    "installed": "Copied to /Applications/Oyvyo.app, hash matched the package, and opened with the existing user data directory."
+  },
+  "realProviderSmoke": {
+    "report": "12-3-action-execution-01-openai-fix1-20261201.json",
+    "result": "Timed out at 90 seconds before the browser action. Five completion assessments remained pending; target clicks 0, irrelevant counter mutations 67, screenshots 0.",
+    "qualification": "Not counted. This run did not reach the post-action mutation condition and does not verify the correction with a real model."
+  },
+  "limitations": [
+    "The real-model action scenario remains unqualified and requires three completed independent runs.",
+    "12.3 remains open: broader manipulation, recovery, holdout, delivery, screenshot, and safety scenarios are incomplete."
+  ]
+}

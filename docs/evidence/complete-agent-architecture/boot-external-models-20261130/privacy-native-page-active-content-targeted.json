@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "task": "complete-agent-architecture:2.6",
+  "date": "2026-11-30",
+  "scope": "agent-authorized HTML, HTMLComplete, and MHTML artifact inspection",
+  "result": "passed",
+  "checks": {
+    "command": "npx vitest run src/tests/native_page_privacy.test.ts --reporter=dot",
+    "testsPassed": 30,
+    "testsFailed": 0,
+    "deliveryIntegrationCommand": "npx vitest run src/tests/native_page_delivery.test.ts -t 'withholds agent page delivery|publishes a complete HTML bundle|preserves valid original HTMLOnly' --reporter=dot",
+    "deliveryIntegrationTestsPassed": 5,
+    "deliveryIntegrationTestsSkipped": 40,
+    "typecheck": "passed",
+    "buildTypecheck": "passed",
+    "node24CommonJsParserLoad": "passed",
+    "diffCheck": "passed"
+  },
+  "parsers": {
+    "html": "parse5 7.3.0; parse tree inspected after entity decoding; non-doctype parse errors fail closed",
+    "css": "postcss 8.5.31; imports, loading functions, comments, and escaped declarations fail closed"
+  },
+  "newRejections": [
+    "inline script elements",
+    "inline event handlers",
+    "literal and entity-encoded javascript URLs",
+    "remote stylesheet links",
+    "CSS @import and escaped URL/import spellings",
+    "JavaScript MIME parts in MHTML",
+    "JavaScript-named related resources",
+    "known sensitive values hidden behind HTML character references"
+  ],
+  "limitations": [
+    "MIME parsing remains purpose-built and accepts only supported textual parts and encodings; no universal archive reader is claimed.",
+    "Pattern-based sensitive-data detection cannot identify every semantic secret or arbitrary transformation.",
+    "This does not prove privacy for every browser export format, all process logs/prompts, provider transport, packaged UI, or operating system.",
+    "The validator applies to agent-authorized exports; manual user exports are unchanged."
+  ],
+  "sha256": {
+    "src/tools/native_page_privacy.ts": "cc3655ac2860b7af8c82a49ccb1024fc286128108a34fe8fc0df36fa5f944bb3",
+    "src/tests/native_page_privacy.test.ts": "b9dc0b914080849b237a1f5c3f2d2dfe8d326dbd6dcc87e22814ff10fdff5d97",
+    "package.json": "78fabb09464696ff1aae3ff242703f4190971d796235611d96b6feae62bde2a3",
+    "package-lock.json": "514fcfbec997c5123e8b7a63dfee3af2ce522cfdfe5d9d3f65b15f151f13d1c0"
+  }
+}

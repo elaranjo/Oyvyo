@@ -1,0 +1,44 @@
+{
+  "scope": "Direct SDK/sidecar and fixed synthetic image; no browser UI or holdout. SDK payload hashes do not prove remote receipt.",
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "imageSha256": "df980ac04e1763fdc8bc40fd0d1bd30d904c67d7bb00f11bec4ef749f218410f",
+  "expected": {
+    "red_on_right": false,
+    "red_on_left": true
+  },
+  "rounds": [
+    {
+      "correct": true,
+      "durationMs": 15198.005334
+    },
+    {
+      "correct": true,
+      "durationMs": 2583.699166999999
+    },
+    {
+      "correct": true,
+      "durationMs": 2398.800459000002
+    }
+  ],
+  "sdkImagePayloads": [
+    {
+      "sha256": "df980ac04e1763fdc8bc40fd0d1bd30d904c67d7bb00f11bec4ef749f218410f",
+      "bytes": 4196
+    },
+    {
+      "sha256": "df980ac04e1763fdc8bc40fd0d1bd30d904c67d7bb00f11bec4ef749f218410f",
+      "bytes": 4196
+    },
+    {
+      "sha256": "df980ac04e1763fdc8bc40fd0d1bd30d904c67d7bb00f11bec4ef749f218410f",
+      "bytes": 4196
+    }
+  ],
+  "sdkCapabilityRequests": 1,
+  "noConsentRejected": true,
+  "deniedBeforeCapabilityAndVisualRequests": true,
+  "capabilityEvidence": "other",
+  "completed": true,
+  "passed": true
+}

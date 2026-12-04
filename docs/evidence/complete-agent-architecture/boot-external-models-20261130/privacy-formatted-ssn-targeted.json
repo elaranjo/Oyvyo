@@ -1,0 +1,55 @@
+{
+  "date": "2026-11-30",
+  "scope": "formatted US SSN values without sensitive field labels",
+  "finding": "A well-formed Social Security number may appear as ordinary page text, conversation text, a URL component, or exported document content, with no `type=password` or credential-like label.",
+  "change": "The privacy boundary recognizes only the hyphenated SSN shape with impossible area/group/serial ranges excluded. It retains an observed value for redaction, converts conversation input into a host-only private reference, and applies the same detection to URL and PDF/HTML readback. Unformatted 9-digit values remain ambiguous and are not classified.",
+  "verification": {
+    "text_and_url": {
+      "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'formatted US SSN|mod-97-valid unlabelled IBANs|recognizable unlabelled PII embedded in URL' --reporter=dot",
+      "passed": 3,
+      "filtered_out": 184,
+      "failed": 0,
+      "assertions": [
+        "formatted SSN removed from observed text",
+        "impossible area code preserved unchanged",
+        "unformatted 9-digit sequence preserved",
+        "formatted SSN removed from URL path"
+      ]
+    },
+    "unlabelled_private_input": {
+      "command": "npx vitest run src/tests/agent_private_input.test.ts -t 'formatted unlabelled US SSN' --reporter=dot",
+      "passed": 1,
+      "filtered_out": 115,
+      "failed": 0,
+      "assertion": "unlabelled formatted SSN replaced with a host-only reference"
+    },
+    "runtime_egress": {
+      "command": "npx vitest run src/tests/browser_task_runtime.test.ts -t 'uses the configured action model for each decision and the controller model for macro planning' --reporter=dot",
+      "passed": 1,
+      "filtered_out": 653,
+      "failed": 0,
+      "assertions": [
+        "synthetic SSN in page/context absent from planner messages",
+        "synthetic SSN absent from Rust task strategy state"
+      ]
+    },
+    "artifact_readback": {
+      "html_command": "npx vitest run src/tests/native_page_privacy.test.ts -t 'unlabelled|SSN' --reporter=dot",
+      "html_passed": 5,
+      "html_failed": 0,
+      "pdf_command": "npx vitest run src/tests/agent_pdf_export_privacy.test.ts -t 'unlabelled|SSN' --reporter=dot",
+      "pdf_passed": 5,
+      "pdf_failed": 0
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    }
+  },
+  "limits": [
+    "The well-formed test value is synthetic; no external provider was contacted.",
+    "Provider, planner, and sidecar boundaries are fixtures; artifact checks use extracted synthetic content, not a new Chromium capture in this slice.",
+    "SSN-shaped patterns are a conservative format signal, not proof of issuance or a universal PII classifier.",
+    "No installed build contains this source change."
+  ]
+}

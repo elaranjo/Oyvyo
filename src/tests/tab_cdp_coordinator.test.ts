@@ -81,6 +81,15 @@ describe('TabCdpCoordinator', () => {
     expect(coordinator.getGeneration()).toBe(2);
   });
 
+  it('does not return debugger exception details to callers', async () => {
+    const secret = 'SYNTHETIC_CDP_TOKEN_1502';
+    const adapter = { attachToTab: async () => { throw new Error(`debugger target included ${secret}`); } };
+    const coordinator = new TabCdpCoordinator();
+    const result = await coordinator.retarget(adapter, { tabId: 'tab-1' });
+    expect(result).toMatchObject({ success: false, error: 'CDP_ATTACH_FAILED' });
+    expect(JSON.stringify(result)).not.toContain(secret);
+  });
+
   it('detaches immediately when a closing target has a pending CDP attach', async () => {
     const calls: string[] = [];
     let resolveAttach!: (value: { tabId: string }) => void;

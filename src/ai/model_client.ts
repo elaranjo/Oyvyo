@@ -13,6 +13,8 @@ export interface ModelChatMessage {
 
 export interface ModelChatRequest {
   signal?: AbortSignal;
+  /** Closed, content-free label for optional local timing diagnostics. */
+  diagnosticPurpose?: 'task_effect' | 'task_completion' | 'task_completion_repair' | 'task_review_intent' | 'task_review' | 'task_visual_triage';
   messages: ModelChatMessage[];
   model?: string;
   /** 'json' pede saída JSON estruturada quando o provider suportar. */

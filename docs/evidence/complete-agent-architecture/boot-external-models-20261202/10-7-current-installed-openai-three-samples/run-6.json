@@ -1,0 +1,621 @@
+{
+  "schemaVersion": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "appExecutable": "Oyvyo",
+  "candidate": {
+    "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "asarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+    "appAsarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+    "sidecarSha256": "05aa5bc845a61cb5b53ae8ff23426cf1f12524b72991d31e1ac8e20e77f7fb95"
+  },
+  "host": {
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMb": 16384
+  },
+  "cacheMethod": "fresh app process and profile; operating-system file caches are uncontrolled",
+  "status": "passed",
+  "pathRestricted": true,
+  "terminalObservationMethod": "A new terminal DOM outcome after trusted agent status becomes idle and the busy control disappears; firstAnswerRenderFrameMs records two animation-frame callbacks after answer DOM mutation when its block intersects the viewport and is not CSS-hidden; it is a rendering opportunity proxy, not proof of physical display. firstAssistantTextMs is the first non-empty assistant text (including progress placeholder); firstAnswerTextMs requires visible body text with completed or delivery_pending outcome. assistantFeedbackMs only marks the message bubble. terminalMs is an observed upper bound after cleanup; provisionalTerminalMs is the first terminal label and may precede the final message.",
+  "requestToDeliveryMethod": "Elapsed time begins at the renderer monotonic timestamp captured on non-shift Enter keydown in the agent composer. Correct-delivery end is the first MutationObserver timestamp for non-empty assistant answer text under completed/delivery_pending, counted in the cohort only when the final observed outcome is completed and the synthetic answer check passes. A separate two-requestAnimationFrame opportunity is reported when the answer block is visible and intersects the viewport; neither DOM observation nor that opportunity proves physical pixel presentation.",
+  "startedAt": "2026-12-02T13:13:30.599Z",
+  "browserUiMs": 395,
+  "startupResourceMetrics": {
+    "method": "ps process-tree samples at approximately 100ms from app spawn until CDP page readiness; CPU covers matched processes only; RSS sums shared pages and is not image retention",
+    "sampleCount": 4,
+    "sampleIntervalTargetMs": 100,
+    "sampleSeconds": 0.3075599579999999,
+    "beforeRssMb": 54.75,
+    "afterRssMb": 389.1875,
+    "observedPeakRssMb": 389.1875,
+    "observedPeakRssMbByProcessType": {
+      "main": 183.453125,
+      "gpu-process": 67.921875,
+      "utility": 47.890625,
+      "native-sidecar": 9.65625,
+      "renderer": 84.453125
+    },
+    "beforeRssMbByProcessType": {
+      "main": 54.75
+    },
+    "afterRssMbByProcessType": {
+      "main": 183.453125,
+      "gpu-process": 67.921875,
+      "utility": 47.890625,
+      "renderer": 84.453125,
+      "native-sidecar": 5.46875
+    },
+    "cpuPercent": 162.56992725951673,
+    "cpuPercentByProcessType": {
+      "main": 104.04475344609068,
+      "gpu-process": 32.513985451903345,
+      "utility": 19.50839127114201,
+      "renderer": 6.50279709038067
+    },
+    "cpuCoverage": {
+      "observedProcessPids": 6,
+      "measuredProcessPids": 4,
+      "unmatchedOrShortLivedPids": 2
+    },
+    "cpuSampleSeconds": 0.3075599579999999,
+    "cpuSource": "ps per-process cumulative CPU time; process contributes only after it appears in at least two samples"
+  },
+  "nativeWindowActivation": {
+    "requested": true,
+    "activationRequestAccepted": true,
+    "success": true,
+    "method": "NSRunningApplication.activate",
+    "documentVisible": true
+  },
+  "rendererVisibilityAtMeasurementStart": "visible",
+  "protectedCredentialStatus": {
+    "success": true,
+    "storageError": null,
+    "openaiLoaded": true
+  },
+  "browserNavigationMs": 1477,
+  "realProviderChatResources": {
+    "method": "ps snapshots at approximately 200ms and boundaries including polling delay; CPU covers matched processes only; RSS sums shared pages and is not image retention",
+    "sampleSeconds": 15.028588875,
+    "beforeRssMb": 748.078125,
+    "afterRssMb": 574.078125,
+    "observedSampleCount": 76,
+    "sampleIntervalTargetMs": 200,
+    "observedPeakRssMb": 773.40625,
+    "observedPeakRssMbByProcessType": {
+      "main": 212.796875,
+      "gpu-process": 131.703125,
+      "utility": 52.25,
+      "renderer": 361.203125,
+      "native-sidecar": 15.53125
+    },
+    "beforeRssMbByProcessType": {
+      "main": 209.234375,
+      "gpu-process": 125.125,
+      "utility": 52.25,
+      "renderer": 351.734375,
+      "native-sidecar": 9.734375
+    },
+    "afterRssMbByProcessType": {
+      "main": 156.15625,
+      "gpu-process": 85.375,
+      "utility": 43.25,
+      "renderer": 274.53125,
+      "native-sidecar": 14.765625
+    },
+    "cpuPercent": 3.992390802559631,
+    "cpuPercentByProcessType": {
+      "main": 0.731938313802599,
+      "gpu-process": 1.7300360144425067,
+      "utility": 0.06653984670932717,
+      "renderer": 1.1977172407678895,
+      "native-sidecar": 0.2661593868373088
+    },
+    "cpuCoverage": {
+      "matchedProcesses": 7,
+      "observedProcesses": 7,
+      "unmatchedProcesses": 0,
+      "chromiumCounters": 0,
+      "osCounters": 7,
+      "counterRegressions": 0
+    },
+    "cpuSampleSeconds": {
+      "osSeconds": 15.028588875,
+      "chromiumSeconds": 15.028588875
+    }
+  },
+  "realProviderChat": {
+    "userEchoMs": 12.599999994039536,
+    "assistantFeedbackMs": 12.599999994039536,
+    "firstAssistantTextMs": 12.700000002980232,
+    "firstAnswerTextMs": 13608.20000000298,
+    "firstAnswerRenderFrameMs": null,
+    "firstAnswerRenderFrameCheck": {
+      "eligible": false,
+      "sampledAtTerminalFallback": true,
+      "documentVisible": false,
+      "connected": true,
+      "rect": {
+        "left": 869,
+        "top": 140.6875,
+        "right": 1138.265625,
+        "bottom": 254,
+        "width": 269.265625,
+        "height": 113.3125
+      },
+      "viewport": {
+        "width": 1200,
+        "height": 800
+      },
+      "clipRect": {
+        "left": 853,
+        "top": 57,
+        "right": 1191,
+        "bottom": 697
+      },
+      "scrollTop": 0,
+      "scrollHeight": 640,
+      "clientHeight": 640
+    },
+    "firstAnswerToRenderFrameMs": null,
+    "provisionalTerminalMs": 13608.20000000298,
+    "terminalMs": 14986.90000000596,
+    "rendererBusy": false,
+    "rendererHasError": false,
+    "cancelControlVisible": false,
+    "deliveryPendingMs": null,
+    "outcome": "completed",
+    "answerPresent": true,
+    "fixtureAnswer": "Task completed\nO observatório abre às nove horas.\n\nFonte lida: oyvyo packaged navigation 18385 — http://127.0.0.1:63924/",
+    "scenario": "page-read",
+    "syntheticPageOnly": true
+  },
+  "answerRenderOpportunity": {
+    "eligible": false,
+    "reason": "document_hidden"
+  },
+  "answerRenderFrameMethod": "Two requestAnimationFrame callbacks after answer DOM observation; CSS visibility and viewport intersection checked; physical display not verified. Missing opportunity excludes the sample from render-opportunity metrics, but does not erase a correct completed answer observed in the DOM.",
+  "realProviderCheck": {
+    "provider": "openai",
+    "model": "gpt-5-mini",
+    "syntheticPageOnly": true,
+    "success": true
+  },
+  "embeddedModelsDisabled": true,
+  "disabledStatus": {
+    "qwen": "unavailable",
+    "showui": "unavailable",
+    "laya": "unavailable"
+  },
+  "embeddedOperations": {
+    "status": {
+      "qwen": "unavailable",
+      "showui": "unavailable"
+    },
+    "download": {
+      "qwen": "EMBEDDED_MODELS_DISABLED",
+      "showui": "EMBEDDED_MODELS_DISABLED"
+    },
+    "cancel": {
+      "showui": "EMBEDDED_MODELS_DISABLED"
+    }
+  },
+  "externalProviderTested": true,
+  "modelDiscoveryRequests": 0,
+  "providerTransportCount": 2,
+  "screenshotCaptureEvents": 0,
+  "modelsDirectoryCreated": false,
+  "completionDiagnostics": {
+    "files": 1,
+    "events": [
+      {
+        "event": "chat-intent-assessment",
+        "timestamp": "2026-12-02T13:13:42.546Z",
+        "deliveries": [
+          "read_current_page",
+          "conversation"
+        ],
+        "requiredContext": [
+          "current_page"
+        ],
+        "needsClarification": false
+      }
+    ]
+  },
+  "recoveryDiagnostics": {
+    "files": 1,
+    "events": [],
+    "scope": "Closed Rust decision codes and controller timestamps; timestamps establish event order, not individual provider call boundaries."
+  },
+  "taskFailureDiagnostics": {
+    "files": 1,
+    "events": [],
+    "scope": "Closed failure phase, planning substage and reason code only; error text, page content, prompt and provider response are excluded."
+  },
+  "planningActivity": {
+    "events": [],
+    "scope": "Sampled phase changes at host receipt time, not exact inference boundaries; phases can be missed between polls."
+  },
+  "visualEvidenceTriage": {
+    "events": [],
+    "scope": "Closed decision/reason categories and measured triage duration; prompt, response, page content and image are excluded."
+  },
+  "visualFrameCaptures": {
+    "events": [],
+    "scope": "Phase/generation/sequence and bounded capture metadata only; image, page content and URL are excluded. Capture outcome does not prove provider receipt or buffer release."
+  },
+  "visualFrameReleases": {
+    "events": [],
+    "scope": "Explicit host-reference retirement only; byte lengths and hold duration are not heap measurements, zeroization, native-copy release or endpoint receipt."
+  },
+  "visualProviderAssessments": {
+    "events": [],
+    "scope": "Call-site start/result correlated to accepted capture sequence; this is not proof of endpoint receipt."
+  },
+  "visualCaptureFlow": {
+    "capturesByRole": {},
+    "localFreshness": {
+      "captured": 0,
+      "purpose": "Local frame fingerprint check after provider latency; not sent to the provider."
+    },
+    "providerBinding": {
+      "providerStarts": 0,
+      "matchedStarts": 0,
+      "unmatchedStarts": 0,
+      "ambiguousStarts": 0,
+      "uncorrelatedStarts": 0,
+      "unmatchedSettlements": 0,
+      "uncorrelatedSettlements": 0,
+      "malformedCaptureEvents": 0
+    },
+    "releaseMeasurement": {
+      "matchedReferenceRetirements": 0,
+      "unmatchedReferenceRetirements": 0,
+      "instrumentedPaths": [
+        "local_freshness_check",
+        "effect.assessment",
+        "completion.assessment",
+        "pre_action_effect",
+        "recovery.planning"
+      ],
+      "byRole": {},
+      "scope": "The local freshness check, effect/completion assessment, pre-action effect-frame and recovery-planning image host paths emit retirement events. Byte lengths and hold duration are not heap measurements, zeroization, native-copy release or endpoint receipt. Untracked copies beyond these host leases are not measured; absence of an event does not prove absence of a retained reference."
+    },
+    "scope": "Aggregated event counts, capture roles and byte totals only. Captured provider frames are evidence candidates, not proof of endpoint receipt. Local freshness frames are excluded from provider frame counts."
+  },
+  "sidecarRequestMetrics": {
+    "entries": [
+      {
+        "category": "other",
+        "requestSequence": 1,
+        "requestBytes": 101,
+        "responseBytes": 3656,
+        "durationMs": 12.407583000000017,
+        "outcome": "resolved",
+        "observedAtMs": 351.249875
+      },
+      {
+        "category": "other",
+        "requestSequence": 2,
+        "requestBytes": 67,
+        "responseBytes": 101,
+        "durationMs": 49.348333999999966,
+        "outcome": "resolved",
+        "observedAtMs": 510.993916
+      },
+      {
+        "category": "other",
+        "requestSequence": 3,
+        "requestBytes": 101,
+        "responseBytes": 3656,
+        "durationMs": 12.84166700000003,
+        "outcome": "resolved",
+        "observedAtMs": 515.87225
+      },
+      {
+        "category": "other",
+        "requestSequence": 4,
+        "requestBytes": 159,
+        "responseBytes": 218,
+        "durationMs": 0.4127500000000168,
+        "outcome": "resolved",
+        "observedAtMs": 532.247375
+      },
+      {
+        "category": "other",
+        "requestSequence": 5,
+        "requestBytes": 167,
+        "responseBytes": 226,
+        "durationMs": 0.36204100000003336,
+        "outcome": "resolved",
+        "observedAtMs": 532.573625
+      },
+      {
+        "category": "other",
+        "requestSequence": 6,
+        "requestBytes": 159,
+        "responseBytes": 218,
+        "durationMs": 0.3822499999999991,
+        "outcome": "resolved",
+        "observedAtMs": 623.193791
+      },
+      {
+        "category": "other",
+        "requestSequence": 7,
+        "requestBytes": 406,
+        "responseBytes": 187,
+        "durationMs": 0.5874169999999594,
+        "outcome": "resolved",
+        "observedAtMs": 920.694375
+      },
+      {
+        "category": "other",
+        "requestSequence": 9,
+        "requestBytes": 563,
+        "responseBytes": 187,
+        "durationMs": 0.5749580000001515,
+        "outcome": "resolved",
+        "observedAtMs": 1757.1925
+      },
+      {
+        "category": "other",
+        "requestSequence": 10,
+        "requestBytes": 774,
+        "responseBytes": 188,
+        "durationMs": 0.5985840000000735,
+        "outcome": "resolved",
+        "observedAtMs": 1862.149041
+      },
+      {
+        "category": "provider",
+        "purpose": "intent",
+        "provider": "openai",
+        "model": "gpt-5-mini",
+        "endpointClass": "fixed_remote",
+        "endpointFingerprint": "693471b8220d868f68e982cb4e3f2ea5185dd726d5c769c71f43ec1f2632fb96",
+        "processing": "remote",
+        "schemaConfigured": true,
+        "requestTimeoutMs": 90000,
+        "requestSequence": 8,
+        "requestBytes": 5089,
+        "responseBytes": 499,
+        "durationMs": 10396.789541999999,
+        "outcome": "resolved",
+        "observedAtMs": 12040.7475
+      },
+      {
+        "category": "provider",
+        "purpose": "page_answer",
+        "provider": "openai",
+        "model": "gpt-5-mini",
+        "endpointClass": "fixed_remote",
+        "endpointFingerprint": "693471b8220d868f68e982cb4e3f2ea5185dd726d5c769c71f43ec1f2632fb96",
+        "processing": "remote",
+        "schemaConfigured": true,
+        "requestTimeoutMs": 90000,
+        "requestSequence": 11,
+        "requestBytes": 1897,
+        "responseBytes": 242,
+        "durationMs": 3176.277709,
+        "outcome": "resolved",
+        "observedAtMs": 15223.53875
+      },
+      {
+        "category": "other",
+        "requestSequence": 12,
+        "requestBytes": 64,
+        "responseBytes": 89,
+        "durationMs": 0.2178749999984575,
+        "outcome": "resolved",
+        "observedAtMs": 15517.353458
+      },
+      {
+        "category": "provider",
+        "provider": "openai",
+        "endpointClass": "fixed_remote",
+        "processing": "remote",
+        "schemaConfigured": false,
+        "requestTimeoutMs": 50000,
+        "requestSequence": 13,
+        "requestBytes": 112,
+        "responseBytes": 2102,
+        "durationMs": 898.1592090000013,
+        "outcome": "resolved",
+        "observedAtMs": 17557.164875
+      },
+      {
+        "category": "other",
+        "requestSequence": 14,
+        "requestBytes": 526,
+        "responseBytes": 196,
+        "durationMs": 776.7608749999999,
+        "outcome": "resolved",
+        "observedAtMs": 17557.3735
+      },
+      {
+        "category": "other",
+        "requestSequence": 15,
+        "requestBytes": 821,
+        "responseBytes": 188,
+        "durationMs": 777.6261670000022,
+        "outcome": "resolved",
+        "observedAtMs": 17558.397625
+      },
+      {
+        "category": "other",
+        "requestSequence": 16,
+        "requestBytes": 820,
+        "responseBytes": 188,
+        "durationMs": 5.2120840000025055,
+        "outcome": "resolved",
+        "observedAtMs": 17672.606291
+      },
+      {
+        "category": "other",
+        "requestSequence": 17,
+        "requestBytes": 820,
+        "responseBytes": 188,
+        "durationMs": 2.8758339999985765,
+        "outcome": "resolved",
+        "observedAtMs": 17678.4395
+      },
+      {
+        "category": "other",
+        "requestSequence": 18,
+        "requestBytes": 68,
+        "responseBytes": 102,
+        "durationMs": 1.240416999997251,
+        "outcome": "resolved",
+        "observedAtMs": 17684.53675
+      }
+    ],
+    "transport": [
+      {
+        "durationMs": 10392,
+        "outcome": "ok",
+        "requestSequence": 8,
+        "requestBodyBytes": 7753,
+        "responseBodyBytes": 1113,
+        "imageCount": 0,
+        "imageBase64Bytes": 0,
+        "providerHttpTimeoutMs": 85000
+      },
+      {
+        "durationMs": 3175,
+        "outcome": "ok",
+        "requestSequence": 11,
+        "requestBodyBytes": 2980,
+        "responseBodyBytes": 853,
+        "imageCount": 0,
+        "imageBase64Bytes": 0,
+        "providerHttpTimeoutMs": 85000
+      }
+    ],
+    "queue": [
+      {
+        "durationMs": 0,
+        "requestSequence": 1,
+        "stage": "inbox"
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 2,
+        "stage": "inbox"
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 3,
+        "stage": "inbox"
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 4,
+        "stage": "inbox"
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 5,
+        "stage": "inbox"
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 6,
+        "stage": "inbox"
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 7,
+        "stage": "inbox"
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 8,
+        "stage": "inbox"
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 8,
+        "stage": "provider_worker"
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 9,
+        "stage": "inbox"
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 10,
+        "stage": "inbox"
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 11,
+        "stage": "inbox"
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 11,
+        "stage": "provider_worker"
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 13,
+        "stage": "inbox"
+      },
+      {
+        "durationMs": 775,
+        "requestSequence": 14,
+        "stage": "inbox"
+      },
+      {
+        "durationMs": 776,
+        "requestSequence": 15,
+        "stage": "inbox"
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 16,
+        "stage": "inbox"
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 17,
+        "stage": "inbox"
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 18,
+        "stage": "inbox"
+      }
+    ],
+    "screenshots": [],
+    "visualProbes": [],
+    "cappedAt": 1000,
+    "capture": {
+      "capacities": {
+        "entries": 1000,
+        "transport": 1000,
+        "queue": 1000,
+        "screenshots": 1000,
+        "visualProbes": 1000
+      },
+      "dropped": {
+        "entries": 0,
+        "transport": 0,
+        "queue": 0,
+        "screenshots": 0,
+        "visualProbes": 0
+      },
+      "invalid": {
+        "entries": 0,
+        "transport": 0,
+        "queue": 0,
+        "screenshots": 0,
+        "visualProbes": 0
+      }
+    },
+    "scope": "Whole app process; request durations include queue and provider; observedAtMs is collector receipt time and includes log delivery delay; optional numeric requestSequence correlates text transport within one client process; transport includes client setup, network and response parsing; no visual transport"
+  }
+}

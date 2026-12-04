@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "task": "10.8",
+  "scope": "optional confirmed cancellation acknowledgment metric and safe aggregation",
+  "checks": [
+    {
+      "command": "npx vitest run src/tests/rust_sidecar_client.test.ts -t measures-confirmed-cancellation-acknowledgment",
+      "status": "passed",
+      "result": "1 test passed; 1056 skipped"
+    },
+    {
+      "command": "node --test src/scripts/summarize_delivery_request_costs.test.cjs",
+      "status": "passed",
+      "result": "3 tests passed"
+    },
+    {
+      "command": "npm run typecheck",
+      "status": "passed"
+    },
+    {
+      "command": "git diff --check",
+      "status": "passed"
+    },
+    {
+      "command": "openspec validate complete-agent-architecture --strict",
+      "status": "passed"
+    }
+  ],
+  "behaviors": [
+    "cancelAckMs starts when caller AbortSignal fires and ends only at confirmed AbortError rejection",
+    "unconfirmed cancellation and resolved requests omit cancelAckMs",
+    "request summary preserves cancelAckMs separately from total duration",
+    "no prompts, page data, or credentials are recorded by this metric"
+  ],
+  "limitations": [
+    "contract tests use a fake sidecar",
+    "no native installed queue-cancel or prolonged-release series was collected",
+    "task 10.8 remains open"
+  ],
+  "sourceSha256": {
+    "src/core/rust_sidecar_client.ts": "2621d64784f3a6e13de916cab74ad0dba0a92942eccf8c152952d3aad3ef9dfb",
+    "src/main.ts": "07ada703d98a1d0484c0a0a83235bb3e89c40f0f688076f0ecad15362bfb9223",
+    "src/scripts/summarize_delivery_request_costs.cjs": "8b70654cec61564d6e865ff86cbfa0b1ecd06891d35d049e34ce21d442302b52",
+    "src/tests/rust_sidecar_client.test.ts": "bbeea8898784a05d5c0764b8399959fe16c73bd6436402a24e4efb466679f2b9",
+    "src/scripts/summarize_delivery_request_costs.test.cjs": "c73ac65263107da6f8a88ddf92767b7fb829de816fea77beb6dd103fdaed881c",
+    "docs/performance/agent-performance-evidence.md": "8b8ec8e7a0cd917692234a360acd81a5a02366fa60375eed62fa316287e53dee",
+    "openspec/changes/complete-agent-architecture/tasks.md": "5b65f8e6ba5b369401d2f8d598460a869069fa3be8d28d21109bb56bee294bfd"
+  }
+}

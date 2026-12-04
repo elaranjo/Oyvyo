@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "generatedAtDate": "2026-12-02",
+  "candidate": {
+    "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "appAsarSha256": "ec8c8449919c7ad4c356f979038f136b7292d20c5c2e367901fd7c3707c32f39",
+    "sidecarSha256": "21844e61f7ff3e75a6590d31bd50d8f9d29617aa4f429652a648046b2f4b2405"
+  },
+  "platform": "darwin",
+  "architecture": "arm64",
+  "host": {
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "memoryTotalMb": 16384,
+    "osRelease": "25.6.0"
+  },
+  "method": {
+    "repetitionsPerTabScenario": 1,
+    "tabs": [5, 15, 30],
+    "fixture": "synthetic loopback page; no user data or external network",
+    "agentPanel": "closed",
+    "providerRequests": 0,
+    "rendererWorkload": "10 ms JavaScript busy interval every 50 ms; benchmark-only Chromium switches disable timer throttling, renderer backgrounding, and occlusion backgrounding",
+    "startup": "fresh application process and profile per run; first launch distinguished from later launches; operating-system file cache not controlled"
+  },
+  "startupMs": {
+    "firstProcessLaunch": {
+      "samples": 1,
+      "value": 814.86125,
+      "tabs": 5
+    },
+    "subsequentFreshProcesses": {
+      "samples": 2,
+      "p50": 403.91,
+      "p95": 419.380625,
+      "mean": 411.6453125,
+      "standardDeviation": 7.7353125
+    }
+  },
+  "underRendererCpuLoad": [
+    {
+      "tabs": 5,
+      "workloadTicks": 90,
+      "cpuPercentOfOneLogicalCore": { "samples": 3, "p50": 20.461157, "p95": 20.79934 },
+      "aggregateRssMb": { "samples": 3, "p50": 754.046875, "p95": 754.140625 },
+      "processCount": { "samples": 3, "p50": 10, "p95": 10 },
+      "descendantsObservedExited": 10,
+      "temporaryProfileRemoved": true
+    },
+    {
+      "tabs": 15,
+      "workloadTicks": 112,
+      "cpuPercentOfOneLogicalCore": { "samples": 3, "p50": 19.919346, "p95": 20.108567 },
+      "aggregateRssMb": { "samples": 3, "p50": 1592.109375, "p95": 1592.390625 },
+      "processCount": { "samples": 3, "p50": 20, "p95": 20 },
+      "descendantsObservedExited": 20,
+      "temporaryProfileRemoved": true
+    },
+    {
+      "tabs": 30,
+      "workloadTicks": 149,
+      "cpuPercentOfOneLogicalCore": { "samples": 3, "p50": 20.776389, "p95": 30.670837 },
+      "aggregateRssMb": { "samples": 3, "p50": 2894.0625, "p95": 2918.5625 },
+      "processCount": { "samples": 3, "p50": 35, "p95": 35 },
+      "descendantsObservedExited": 35,
+      "temporaryProfileRemoved": true
+    }
+  ],
+  "temporaryProgressFileRemoved": true,
+  "externalProviderTested": false,
+  "packageBuilt": false,
+  "limitations": [
+    "One process per tab-count scenario; resource p95 values are maxima over only three short one-second samples, not a repeated-run tail estimate.",
+    "The first launch differs from later launches but operating-system cache is uncontrolled; these are not controlled cold/warm measurements.",
+    "The renderer workload is synthetic and disables background throttling; it does not represent agent inference, network latency, or concurrent user activity.",
+    "Aggregate RSS can count shared pages more than once; process sampling may miss short-lived processes.",
+    "Only the macOS arm64 package was measured."
+  ],
+  "sourceSha256": {
+    "src/scripts/benchmark_browser_runtime.cjs": "31da8463f56b5941b88dd8e7cd05908205a8dabe5c89f275a3f12798c67682b1",
+    "src/scripts/summarize_packaged_runtime_metrics.cjs": "143aaeaedc9ee3b7c4272115ebd387bc87368ccf3e12059d36ba47ed8cb33b2d",
+    "src/scripts/summarize_packaged_runtime_metrics.test.cjs": "6a56e0749d54ab4a74c0efff0ba008ba26199d34087b4056879263f64d2159f4"
+  }
+}

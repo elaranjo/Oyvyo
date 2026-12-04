@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "task": "10.6",
+  "scenario": "authorized macOS app bundle upgrade",
+  "target": "darwin-arm64",
+  "previousBundle": {
+    "retainedForRollback": true,
+    "appAsarSha256": "f86aba062f304ae2d6ffa1bf0d3d48163d7586c8787ac74543deb177b0de0ab8",
+    "sidecarSha256": "04efef8c5a5091bbca40ac5af90cc6319fc2d6febd2725f619950b363c8090a1"
+  },
+  "installedBundle": {
+    "releaseCandidate": "20261201.195319.402",
+    "appAsarSha256": "8e770d31cf56bca23bc1469cc8cfc0d75e4593cd552ca30e6637a29c904611b8",
+    "sidecarSha256": "0c4974d7c53b6f5bbfd772b82623747a94c5ae7f1225deb3e79327d9ac141139",
+    "processObserved": true
+  },
+  "checks": {
+    "bundleIdentifiersMatch": true,
+    "installedPackageMatchesBuiltCandidate": true,
+    "previousBundleRetained": true,
+    "rollbackExecuted": false,
+    "profileDataReadOrModifiedByInstaller": false,
+    "beforeAfterProfileDataComparison": false
+  },
+  "acceptance": "partial macOS upgrade evidence only; not clean install, reinstall, uninstall, executed rollback, profile data preservation proof, signature, or cross-platform acceptance"
+}

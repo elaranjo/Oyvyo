@@ -1,0 +1,43 @@
+{
+  "scenario": "synthetic-direct-conversation",
+  "syntheticProvider": true,
+  "actualPackagedApp": true,
+  "hardware": "arm64",
+  "os": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "candidateAsarSha256": "118153a22a718783da2a3fb7b37f84b9e89884261972159eff8b80ee472078ad",
+  "candidateSidecarSha256": "d928cf014491bc8c66a56bf1ac06ca464655973e6a9f72f45a6b2aa4c5c1c5ec",
+  "scriptSha256": "1a09274c3f9b6858ee5ef176e2a6a1e3320ff90872afaeef9a3ddd97a8037539",
+  "method": "MutationObserver from Enter dispatch to user echo, newly added assistant message, and completed response. Three fresh profiles. Synthetic loopback provider. Events may be coalesced by renderer.",
+  "runs": [
+    {
+      "status": "passed",
+      "syntheticChat": {
+        "userEchoMs": 15.600000023841858,
+        "assistantFeedbackMs": 15.600000023841858,
+        "deliveryMs": 15.600000023841858,
+        "providerRequests": 2,
+        "outcome": "completed"
+      }
+    },
+    {
+      "status": "passed",
+      "syntheticChat": {
+        "userEchoMs": 15.899999976158142,
+        "assistantFeedbackMs": 15.899999976158142,
+        "deliveryMs": 15.899999976158142,
+        "providerRequests": 2,
+        "outcome": "completed"
+      }
+    },
+    {
+      "status": "passed",
+      "syntheticChat": {
+        "userEchoMs": 15.299999952316284,
+        "assistantFeedbackMs": 15.299999952316284,
+        "deliveryMs": 15.299999952316284,
+        "providerRequests": 2,
+        "outcome": "completed"
+      }
+    }
+  ]
+}

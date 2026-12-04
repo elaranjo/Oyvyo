@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import { safeErrorNameForLog } from '../security/log_redaction';
 import type { ProfileContext } from '../profiles/schemas';
 import { ProfileStorageFactory, type ProfileStoreHandle } from '../profiles/storage_factory';
 import { storeManifestRegistry } from '../profiles/store_manifest_registry';
@@ -279,7 +280,7 @@ export class DownloadStore {
       try {
         await this.handle!.write(dataToSave);
       } catch (err) {
-        console.error('[DownloadStore] Failed to write download history:', err);
+        console.error('[DownloadStore] Failed to write download history:', safeErrorNameForLog(err));
       }
     });
     await this.writeQueue;

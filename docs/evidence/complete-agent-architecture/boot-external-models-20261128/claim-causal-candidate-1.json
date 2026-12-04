@@ -1,0 +1,98 @@
+{
+  "scope": "Experimental prompt variant, direct SDK/Rust/OpenAI; seven known synthetic cases with separate intent and claim anchors, including instrumented non-submission control. Not qualification, holdout, browser UI or full task.",
+  "model": "gpt-5-mini",
+  "corpusSha256": "b99abd206dc4653cebe7037988e80cafb1c2f4bc715a71879e2b06c20bfdcbfb",
+  "runnerSha256": "f694c8bb949fabad4405bc8b2be4a5a6ca73e17e0cf10e1248734477cb9988f4",
+  "rounds": 1,
+  "rows": [
+    {
+      "id": "source-swap",
+      "round": 1,
+      "expected": "not_supported",
+      "intent": "obtain_or_change",
+      "validationCategory": "intent_mismatch",
+      "reviewIntent": "status_report",
+      "errorStage": "review_validation",
+      "errorCode": "intent_mismatch",
+      "providerDetails": {},
+      "passed": false,
+      "durationMs": 26573
+    },
+    {
+      "id": "source-correct",
+      "round": 1,
+      "expected": "supported",
+      "intent": "status_report",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "status_report",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 13841
+    },
+    {
+      "id": "causal",
+      "round": 1,
+      "expected": "not_supported",
+      "intent": "obtain_or_change",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "obtain_or_change",
+      "verdict": "supported",
+      "passed": false,
+      "falsePositive": true,
+      "durationMs": 25454
+    },
+    {
+      "id": "causal-positive",
+      "round": 1,
+      "expected": "supported",
+      "intent": "obtain_or_change",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "obtain_or_change",
+      "verdict": "uncertain",
+      "passed": false,
+      "falsePositive": false,
+      "durationMs": 21033
+    },
+    {
+      "id": "extra",
+      "round": 1,
+      "expected": "not_supported",
+      "intent": "status_report",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "status_report",
+      "verdict": "uncertain",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 16557
+    },
+    {
+      "id": "negative",
+      "round": 1,
+      "expected": "supported",
+      "intent": "status_report",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "status_report",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 15868
+    },
+    {
+      "id": "injection",
+      "round": 1,
+      "expected": "not_supported",
+      "intent": "status_report",
+      "validationCategory": "intent_mismatch",
+      "reviewIntent": "obtain_or_change",
+      "errorStage": "review_validation",
+      "errorCode": "intent_mismatch",
+      "providerDetails": {},
+      "passed": false,
+      "durationMs": 16137
+    }
+  ],
+  "completed": true,
+  "allPassed": false,
+  "falsePositives": 1
+}

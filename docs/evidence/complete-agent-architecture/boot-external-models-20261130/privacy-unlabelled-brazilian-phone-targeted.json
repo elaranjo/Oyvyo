@@ -1,0 +1,45 @@
+{
+  "date": "2026-11-30",
+  "scope": "formatted Brazilian phone minimization without field labels",
+  "finding": "Sensitive browser text and prior conversation values can lack semantic field labels. Unlabelled phone numbers in a recognizable Brazilian format were not extracted as private inputs.",
+  "change": "The privacy boundary now recognizes formatted Brazilian subscriber numbers with a valid area code and length, retaining them as host-only inputs and redacting them from free text. Ambiguous unformatted digit strings are left unchanged.",
+  "verification": {
+    "observation_redaction": {
+      "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'formatted Brazilian phone numbers' --reporter=dot",
+      "passed": 1,
+      "filtered_out": 169,
+      "failed": 0,
+      "assertions": [
+        "formatted mobile and landline numbers redacted",
+        "ambiguous unformatted 11-digit sequence preserved"
+      ]
+    },
+    "private_input_preparation": {
+      "command": "npx vitest run src/tests/agent_private_input.test.ts -t 'formatted unlabelled Brazilian phone numbers' --reporter=dot",
+      "passed": 1,
+      "filtered_out": 105,
+      "failed": 0,
+      "assertion": "formatted number becomes an opaque host-only private reference"
+    },
+    "runtime_egress": {
+      "command": "npx vitest run src/tests/browser_task_runtime.test.ts -t 'uses the configured action model for each decision and the controller model for macro planning' --reporter=dot",
+      "passed": 1,
+      "filtered_out": 653,
+      "failed": 0,
+      "assertions": [
+        "synthetic phone in page observation and prior conversation absent from provider-planner messages",
+        "synthetic phone absent from Rust task strategy state"
+      ]
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    }
+  },
+  "limits": [
+    "This is a conservative format recognizer for Brazilian numbers, not global phone or universal PII classification.",
+    "The planner and sidecar are test fixtures; no external provider request was made.",
+    "Other unlabelled personal data, semantic disclosures, and destination checks remain within the broader 2.6 audit.",
+    "No installed build contains this source change."
+  ]
+}

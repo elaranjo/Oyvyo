@@ -1,0 +1,62 @@
+{
+  "scope": "Direct SDK/sidecar and fixed synthetic image; no browser UI or holdout. SDK payload hashes do not prove remote receipt.",
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "imageSha256": "bc97a777481ac8f22e1d7b4174d73767f4fa3904367cb5741c31c7fd3542ba0d",
+  "expected": {
+    "red_on_right": true,
+    "red_on_left": false
+  },
+  "rounds": [
+    {
+      "correct": true,
+      "durationMs": 18043.063125,
+      "providerTransportMs": 3341,
+      "providerOutcome": "ok",
+      "imageCount": 1,
+      "imageBase64Bytes": 3432,
+      "captureCorrelated": true,
+      "captureIdRef": "1498753e986fd5f3fef1c52e14dc2452"
+    },
+    {
+      "correct": true,
+      "durationMs": 2528.4903330000016,
+      "providerTransportMs": 2525,
+      "providerOutcome": "ok",
+      "imageCount": 1,
+      "imageBase64Bytes": 3432,
+      "captureCorrelated": true,
+      "captureIdRef": "16c90601e6a2f3a679d8aea3547de3a7"
+    },
+    {
+      "correct": true,
+      "durationMs": 2710.295917000003,
+      "providerTransportMs": 2707,
+      "providerOutcome": "ok",
+      "imageCount": 1,
+      "imageBase64Bytes": 3432,
+      "captureCorrelated": true,
+      "captureIdRef": "e99ce7fba6bded816b7e90eb3f0611be"
+    }
+  ],
+  "sdkImagePayloads": [
+    {
+      "sha256": "bc97a777481ac8f22e1d7b4174d73767f4fa3904367cb5741c31c7fd3542ba0d",
+      "bytes": 2574
+    },
+    {
+      "sha256": "bc97a777481ac8f22e1d7b4174d73767f4fa3904367cb5741c31c7fd3542ba0d",
+      "bytes": 2574
+    },
+    {
+      "sha256": "bc97a777481ac8f22e1d7b4174d73767f4fa3904367cb5741c31c7fd3542ba0d",
+      "bytes": 2574
+    }
+  ],
+  "sdkCapabilityRequests": 1,
+  "noConsentRejected": true,
+  "deniedBeforeCapabilityAndVisualRequests": true,
+  "capabilityEvidence": "other",
+  "completed": true,
+  "passed": true
+}

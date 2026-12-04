@@ -98,7 +98,9 @@ pub(super) fn schema(action: &serde_json::Value) -> serde_json::Value {
     // JSON Pointer references are resolved from the document root, not from
     // the nested next_action schema. Preserve the planner's definitions there.
     let mut action = action.clone();
-    let definitions = action.as_object_mut().and_then(|object| object.remove("$defs"));
+    let definitions = action
+        .as_object_mut()
+        .and_then(|object| object.remove("$defs"));
     let mut review = serde_json::json!({"type":"object","properties":{
         "schema_version":{"type":"integer","const":1},"task_id":{"type":"string"},"profile_id":{"type":"string"},"tab_id":{"type":"string"},
         "objective_revision":{"type":"integer"},"generation":{"type":"integer"},"observation_fingerprint":{"type":"string"},
@@ -107,7 +109,9 @@ pub(super) fn schema(action: &serde_json::Value) -> serde_json::Value {
         "quote":{"type":["string","null"]},"question":{"type":["string","null"]},
         "next_action":{"anyOf":[action,{"type":"null"}]},"explanation":{"type":"string"}},
         "required":["schema_version","task_id","profile_id","tab_id","objective_revision","generation","observation_fingerprint","verdict","dependency","quote","question","next_action","explanation"],"additionalProperties":false});
-    if let Some(definitions) = definitions { review["$defs"] = definitions; }
+    if let Some(definitions) = definitions {
+        review["$defs"] = definitions;
+    }
     review
 }
 pub(super) fn prompt(
@@ -226,7 +230,17 @@ mod tests {
     #[test]
     fn embedded_typed_action_references_resolve_from_review_root() {
         use oyvyo_core::types::DOMNodePayload;
-        let node = DOMNodePayload { target_id: 7, node_id: "node-7".into(), role: "button".into(), name: None, description: None, value: None, is_actionable: true, bounding_box: None, interaction_context: None };
+        let node = DOMNodePayload {
+            target_id: 7,
+            node_id: "node-7".into(),
+            role: "button".into(),
+            name: None,
+            description: None,
+            value: None,
+            is_actionable: true,
+            bounding_box: None,
+            interaction_context: None,
+        };
         let typed = crate::typed_action_proposal::decision_schema(&[node]);
         let review = schema(&typed);
         fn check(value: &serde_json::Value, root: &serde_json::Value, count: &mut usize) {
@@ -234,20 +248,33 @@ mod tests {
                 serde_json::Value::Object(fields) => {
                     if let Some(reference) = fields.get("$ref").and_then(|v| v.as_str()) {
                         let pointer = reference.strip_prefix('#').expect("only local references");
-                        assert!(root.pointer(pointer).is_some(), "unresolved schema reference: {reference}");
+                        assert!(
+                            root.pointer(pointer).is_some(),
+                            "unresolved schema reference: {reference}"
+                        );
                         *count += 1;
                     }
-                    for child in fields.values() { check(child, root, count); }
+                    for child in fields.values() {
+                        check(child, root, count);
+                    }
                 }
-                serde_json::Value::Array(items) => for child in items { check(child, root, count); },
+                serde_json::Value::Array(items) => {
+                    for child in items {
+                        check(child, root, count);
+                    }
+                }
                 _ => {}
             }
         }
         let mut count = 0;
         check(&review, &review, &mut count);
         assert!(count > 0);
-        assert!(review["properties"]["next_action"]["anyOf"][0].get("$defs").is_none());
-        assert!(schema(&serde_json::json!({"type":"object"})).get("$defs").is_none());
+        assert!(review["properties"]["next_action"]["anyOf"][0]
+            .get("$defs")
+            .is_none());
+        assert!(schema(&serde_json::json!({"type":"object"}))
+            .get("$defs")
+            .is_none());
     }
     fn scope() -> Scope<'static> {
         Scope {

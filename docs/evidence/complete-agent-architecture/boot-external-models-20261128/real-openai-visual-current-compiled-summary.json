@@ -1,0 +1,59 @@
+{
+  "scope": "Three sequential synthetic canvas requests with real OpenAI gpt-5-mini and programmatic image consent. Development candidate assembled from existing app and current compiled dist plus development sidecar, not a signed release. IPC vision metrics do not prove provider receipt. CPU and RSS cover matched processes and sampling, RSS includes shared pages and is not image retention.",
+  "hardware": {
+    "cpu": "Apple M2 Pro",
+    "memoryBytes": 17179869184
+  },
+  "artifacts": {
+    "asarSha256": "ae8608f86c10cfac7c0904f97a7874438f8c2bdf711a5afc38e25e7489ce30ec",
+    "sidecarSha256": "da5c319c53b5f97109144147a9253bc8b8a9b2f71ddcd3ea7030a67f2b8c64e9",
+    "collectorSha256": "3bce3d4c05514accf9839d93f2adaae61c94d5595611124749afccb630fcfe6a",
+    "helperSha256": "bb60800dfae4f6ebf74eafe00d5e7ce41bb2fa4441e535bd9dd4a5517d3d0c4f"
+  },
+  "runs": [
+    {
+      "file": "real-openai-visual-current-compiled-1.json",
+      "sha256": "710e79d34f81b506dbaac935a53c7fb838db7e3f2da6e6b7ca56315e8f516712",
+      "collectorStatus": "passed",
+      "outcome": "suspended",
+      "terminalMs": 73119.10000002384,
+      "expectedColorMentioned": false,
+      "screenshotBytes": [
+        16503
+      ],
+      "visionOperations": 1,
+      "observedPeakRssMiB": 602.453125,
+      "cpuPercent": 3.9096745815162475
+    },
+    {
+      "file": "real-openai-visual-current-compiled-2.json",
+      "sha256": "292b1b60b4fa181e9550263e8ae16108590cd1a7c9d187c9e75418f01b073cc0",
+      "collectorStatus": "passed",
+      "outcome": "suspended",
+      "terminalMs": 54600.10000002384,
+      "expectedColorMentioned": false,
+      "screenshotBytes": [
+        17013
+      ],
+      "visionOperations": 1,
+      "observedPeakRssMiB": 600.875,
+      "cpuPercent": 56.17530781182931
+    },
+    {
+      "file": "real-openai-visual-current-compiled-3.json",
+      "sha256": "ca4457a44629667679c3a6c2a3eced352f9160556dac61903a6e352087ae6d57",
+      "collectorStatus": "passed",
+      "outcome": "suspended",
+      "terminalMs": 56622.800000071526,
+      "expectedColorMentioned": false,
+      "screenshotBytes": [
+        17146
+      ],
+      "visionOperations": 1,
+      "observedPeakRssMiB": 606.71875,
+      "cpuPercent": 23.838264463619012
+    }
+  ],
+  "correctVisibleDeliveriesProven": 0,
+  "correctDeliveryMs": null
+}

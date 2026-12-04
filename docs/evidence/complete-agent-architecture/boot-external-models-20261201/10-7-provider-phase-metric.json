@@ -1,0 +1,51 @@
+{
+  "change": "complete-agent-architecture",
+  "task": "10.7",
+  "kind": "focused_timing_instrumentation",
+  "purpose": "Correlate each opted-in HTTP transport to the sidecar inference phase that encloses it.",
+  "planningPhases": [
+    "local_planning",
+    "external_planning",
+    "local_assistance_review",
+    "external_assistance_review"
+  ],
+  "privacy": {
+    "onlyClosedLabels": true,
+    "enabledOnlyWithBenchmarkNetworkMetrics": true,
+    "contentLogged": false
+  },
+  "verification": {
+    "rustTest": {
+      "command": "cargo test -p oyvyo-agent-sidecar --bin oyvyo-agent metric_phase_is_scoped_and_restores_after_out_of_order_lease_drop",
+      "passed": 2,
+      "commands": [
+        "cargo test -p oyvyo-agent-sidecar --bin oyvyo-agent metric_phase_is_scoped_and_restores_after_out_of_order_lease_drop",
+        "cargo test -p oyvyo-agent-sidecar --bin oyvyo-agent planning_phase_metric_is_closed_and_lease_scoped"
+      ],
+      "defaultMetricTracking": "disabled; the scoped phase stack is only pushed when OYVYO_BENCHMARK_NETWORK_METRICS=1"
+    },
+    "typescriptTest": {
+      "command": "npx vitest run src/tests/rust_sidecar_client.test.ts -t 'accepts only bounded transport metric frames'",
+      "passed": 1,
+      "filtered": 1057
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "passed": true
+    },
+    "format": {
+      "command": "rustfmt --edition 2021 --check crates/oyvyo-agent-sidecar/src/planning_activity.rs crates/oyvyo-agent-sidecar/src/providers.rs",
+      "passed": true
+    }
+  },
+  "sourceHashes": {
+    "crates/oyvyo-agent-sidecar/src/planning_activity.rs": "34b5d0cccc4893a3393cef82847f91e47518a04a6b1b40e6fe28bc1af7d1627e",
+    "crates/oyvyo-agent-sidecar/src/providers.rs": "aa22ff5377fe158d7f14455f47048e7baba3b7a3a18002eb14a13a16ed4c051e",
+    "src/core/rust_sidecar_client.ts": "8e27e5c57250be51f67711ef0512398b14873f52a7049897476ea0af41b2a450",
+    "src/main.ts": "7c1a264b083b89a23844b9a054d8cb0af4579a8bf41baf648899d4fd0dc67dd4",
+    "src/tests/rust_sidecar_client.test.ts": "a8e42261eaebf2a40e8834b00c32c2366d0401cbf271b0a8412ca84d4c6cf3a3",
+    "crates/oyvyo-agent-sidecar/src/main.rs": "ac914e420069b24ef83ac065aa887d06590fa05eade226d13365ecaf1b0d1fee"
+  },
+  "packagedSmoke": "not run; next package rebuild must verify emitted labels in a real synthetic action flow",
+  "acceptance": "instrumentation implemented; 10.7 remains open pending comparable repeated measurements and platform/resource criteria"
+}

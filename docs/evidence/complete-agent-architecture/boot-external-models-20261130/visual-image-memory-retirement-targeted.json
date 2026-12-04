@@ -1,0 +1,46 @@
+{
+  "date": "2026-11-30",
+  "scope": "best-effort retirement of sidecar-owned visual IPC buffers",
+  "implementation": {
+    "ipc_line_buffer": "read_bounded_line returns Zeroizing<Vec<u8>>; accepted, malformed, and oversized line copies are wiped when dropped",
+    "protocol_reader": "An 8 KiB reader buffer wipes consumed bytes before refill and wipes its contents on drop",
+    "provider_image_strings": "ProviderVisionAssessment wraps current and optional before-frame Base64 strings in Zeroizing<String> for all return paths",
+    "provider_json": "Visual provider Value strings are wiped on adapter exit; the serialized body is transferred once into Bytes::from_owner(Zeroizing<Vec<u8>>) and wiped after the last shared Bytes reference drops",
+    "dependency": "zeroize 1.9.1 and bytes 1.12.1"
+  },
+  "verification": {
+    "commands": [
+      "cargo test -p oyvyo-agent-sidecar line --offline",
+      "cargo test -p oyvyo-agent-sidecar scrubs_consumed_input_before_refill --offline",
+      "cargo test -p oyvyo-agent-sidecar providers::tests --offline"
+    ],
+    "result": "passed",
+    "passed": 43,
+    "failed": 0,
+    "breakdown": "9 line-filtered tests, 1 focused IPC buffer test, and 33 provider tests including JSON clearing, wipe-on-drop Bytes ownership, and all visual adapters",
+    "rustc": "1.93.1 (01f6ddf75 2026-02-11) (Homebrew)",
+    "cargo_fmt_all_check": "passed",
+    "git_diff_check": "passed"
+  },
+  "installed_package": {
+    "version": "20261130.212610.160",
+    "app_asar_sha256": "be1499cb6dfec063ae9df98bde5d192e85c5d46688e8a6f2b8a67404fdac3cb4",
+    "sidecar_sha256": "105a0b471acd434bf91268d7775555f975e0f863eac438d6202eba52a1a7c3a1",
+    "path": "/Applications/Oyvyo.app",
+    "packaged_resource_verification": "passed against build candidate; installed app.asar and sidecar hashes exactly match candidate",
+    "installed_ui_smoke": "launched /Applications/Oyvyo.app and inspected its visible accessibility tree; new-tab UI rendered and four pinned tabs plus restored authenticated tabs were present. No page interaction, provider request, or screenshot capture was triggered.",
+    "signing": "unsigned; local Developer ID certificates are expired",
+    "source_revision_note": "This installed candidate includes the zeroizing protocol-reader and owned wipe-on-drop HTTP request body changes. It predates the later task 2.6 error-log sanitization source edits. The smoke verifies app launch/session display only, not visual task delivery or buffer erasure in a live provider request."
+  },
+  "source_sha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "8b1ec17462adb0853ec07d872f1aefb0d82fa21c4e331ba024446f172cb17941",
+    "crates/oyvyo-agent-sidecar/src/providers.rs": "45b9142c98100874e4f852d451453589485c308c2bc17303071803baadd4cfc3",
+    "crates/oyvyo-agent-sidecar/Cargo.toml": "c976b5f50548d7143f427191aa0d2b98a9c299139f3308f009b5ab744e037b14",
+    "Cargo.lock": "98c44a924b5a74e17ed5798b7332811cbc5ce45edbe751dcebddc4396d62428e"
+  },
+  "limits": [
+    "This verifies source-level ownership and targeted protocol/provider behavior; it is not a heap or physical-memory erasure measurement.",
+    "The JSON body is serialized once into the owned Bytes buffer; the standard library stdin buffer and copies made by TLS, the OS, or GPU/native components are outside this ownership guarantee.",
+    "No real provider/model or full runtime suite was used; the installed smoke used only a synthetic provider and synthetic page."
+  ]
+}

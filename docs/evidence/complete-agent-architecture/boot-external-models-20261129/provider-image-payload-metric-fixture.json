@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "startedAt": "2026-11-30",
+  "scenario": "synthetic-openai-visual-transport",
+  "provider": "openai",
+  "externalNetwork": false,
+  "test": "providers::tests::openai_visual_transport_sends_only_authorized_synthetic_frames_to_fixed_endpoint",
+  "command": "OYVYO_BENCHMARK_NETWORK_METRICS=1 cargo test -p oyvyo-agent-sidecar openai_visual_transport_sends_only_authorized_synthetic_frames_to_fixed_endpoint -- --nocapture",
+  "testBinary": {
+    "path": "target/debug/deps/oyvyo_agent-c886a02e2299baed",
+    "sha256": "2628747ab1fe0ac5f417932fef08fe1c2378149ab38ef262ca41d1588a6bb475"
+  },
+  "observedMetric": {
+    "durationMs": 9,
+    "outcome": "ok",
+    "requestSequence": null,
+    "requestBodyBytes": 246,
+    "responseBodyBytes": 48,
+    "imageCount": 2,
+    "imageBase64Bytes": 16
+  },
+  "scope": "Rust test fixture intercepts provider transport and uses synthetic image strings; metric reports counts and encoded payload bytes only. Does not prove packaged Electron parsing, real endpoint receipt, physical buffer release, or visual task delivery."
+}

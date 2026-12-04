@@ -1,0 +1,138 @@
+{
+  "scope": "Three synthetic form requests after synthetic canvas priming within each same profile and conversation, real OpenAI gpt-5-mini, programmatic consent and development macOS candidates with ad hoc linker signature. Runs 3 and 4 include additional sanitized source instrumentation. Warmup changes context; no proxy; capture and IPC counts cover instrumented points only. A collector timeout is not an agent outcome. This is not installed, signed release or broad performance evidence.",
+  "candidates": {
+    "run2AsarSha256": "89eba6261b52b1b23b4ec33ead6c820ed1c86cabb8bdb1e32c99a01edc4f05cc",
+    "runs3and4AsarSha256": "7c42756b682342d6f1aa8a6f77c301f2f5835030e2910edafc6b17b1ab6d79a5",
+    "sidecarSha256": "bcdcd6d6e84be43deb015005f266e040e156b845a8eae9151efee0f862a123a9",
+    "collectorSha256": "2dfa305bac0b7f7d3e134f3b0a733046b93ae32d5581e469d7f4a990a39bdbe0"
+  },
+  "runs": [
+    {
+      "file": "planner-hint-openai-2.json",
+      "sha256": "b1877538578ea04e3c02fa9cbff711d8298cc5bdbe42b3efd33d45ff87fceb2a",
+      "diagnostic": "planner-hint-openai-2-diagnostics.jsonl",
+      "diagnosticSha256": "aa4df8d1c2d35c76e16708cb6e64ae85ffe38ee3dac018ed5c945afed2728e17",
+      "collectorStatus": "passed",
+      "prime": {
+        "outcome": "suspended",
+        "screenshotEvents": 1,
+        "resolvedVisionOperations": 1,
+        "scope": "Same synthetic page and conversation, before measured form request; operation is not proof of cache contents or provider image receipt."
+      },
+      "form": {
+        "userEchoMs": 3381.399999976158,
+        "assistantFeedbackMs": 3382.100000023842,
+        "terminalMs": 70557.60000002384,
+        "deliveryPendingMs": null,
+        "outcome": "suspended",
+        "answerPresent": false,
+        "scenario": "form",
+        "syntheticPageOnly": true
+      },
+      "field": {
+        "provider": "openai",
+        "model": "gpt-5-mini",
+        "syntheticPageOnly": true,
+        "fieldCorrect": true,
+        "decoyUnchanged": true,
+        "inputEvents": 1,
+        "formApprovals": 1,
+        "evidence": "fixture input events observed by local server"
+      },
+      "screens": 0,
+      "visionOperations": 0,
+      "textTransportRecords": 9,
+      "triage": [
+        {
+          "decision": "structured_or_current",
+          "source": "rust_runtime",
+          "latencyMs": 2
+        }
+      ]
+    },
+    {
+      "file": "planner-hint-openai-3.json",
+      "sha256": "facb7fb1e4f2832316494d816aed72dc3f5cb4b615bc4bf0cf2b0c1473e9a1d2",
+      "diagnostic": "planner-hint-openai-3-diagnostics.jsonl",
+      "diagnosticSha256": "c156f0db555aee51a27981d4365ce9f233bf68659451c1ca27cb6137a12a776d",
+      "collectorStatus": "failed",
+      "prime": {
+        "outcome": "suspended",
+        "screenshotEvents": 1,
+        "resolvedVisionOperations": 1,
+        "scope": "Same synthetic page and conversation, before measured form request; operation is not proof of cache contents or provider image receipt."
+      },
+      "form": {
+        "observedAfterMs": 120141.5,
+        "userEchoMs": 2475.8000000715256,
+        "assistantFeedbackMs": 2476.899999976158,
+        "deliveryPendingMs": null,
+        "terminalMs": null,
+        "observedOutcome": null,
+        "terminalOutcome": null,
+        "roleTaggedAssistantCount": 2,
+        "unscopedOutcomeCount": 1
+      },
+      "field": {
+        "fieldCorrect": true,
+        "decoyUnchanged": true,
+        "inputEvents": 1,
+        "formApprovals": 1,
+        "evidence": "fixture input events received before failure"
+      },
+      "screens": 0,
+      "visionOperations": 0,
+      "textTransportRecords": 14,
+      "triage": [
+        {
+          "decision": "structured_or_current",
+          "source": "planner_hint",
+          "latencyMs": 1
+        }
+      ]
+    },
+    {
+      "file": "planner-hint-openai-4.json",
+      "sha256": "ffca1e5b9bd27d7b90397d54cfbacd7d23cf33f2bb8d80077ae248fb52dd937b",
+      "diagnostic": "planner-hint-openai-4-diagnostics.jsonl",
+      "diagnosticSha256": "141d1fcf2e39ab8a6018f4778d888996446691cb7e7fcce5d6f453a1541d04f4",
+      "collectorStatus": "passed",
+      "prime": {
+        "outcome": "suspended",
+        "screenshotEvents": 1,
+        "resolvedVisionOperations": 1,
+        "scope": "Same synthetic page and conversation, before measured form request; operation is not proof of cache contents or provider image receipt."
+      },
+      "form": {
+        "userEchoMs": 3068.8000000715256,
+        "assistantFeedbackMs": 3069.3000000715256,
+        "terminalMs": 81420.70000004768,
+        "deliveryPendingMs": null,
+        "outcome": "suspended",
+        "answerPresent": false,
+        "scenario": "form",
+        "syntheticPageOnly": true
+      },
+      "field": {
+        "provider": "openai",
+        "model": "gpt-5-mini",
+        "syntheticPageOnly": true,
+        "fieldCorrect": true,
+        "decoyUnchanged": true,
+        "inputEvents": 1,
+        "formApprovals": 1,
+        "evidence": "fixture input events observed by local server"
+      },
+      "screens": 0,
+      "visionOperations": 0,
+      "textTransportRecords": 10,
+      "triage": [
+        {
+          "decision": "structured_or_current",
+          "source": "planner_hint",
+          "latencyMs": 2
+        }
+      ]
+    }
+  ]
+}

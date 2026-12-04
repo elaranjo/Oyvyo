@@ -7,6 +7,7 @@ import type {
 import { canonicalizeOrigin, validatePartition } from './origin_resolver';
 import type { ProfileStorageFactory, ProfileStoreHandle } from '../profiles/storage_factory';
 import type { ProfileContext } from '../profiles/schemas';
+import { safeErrorNameForLog } from '../security/log_redaction';
 
 export interface PermissionStoreOptions {
   storageFactory?: ProfileStorageFactory;
@@ -40,7 +41,7 @@ export class SitePermissionStore {
         );
         await this.loadPersistentDecisionCache();
       } catch (err) {
-        console.warn('[SitePermissionStore] Could not open persistent permissions store, using memory fallback:', err);
+        console.warn('[SitePermissionStore] Could not open persistent permissions store, using memory fallback:', safeErrorNameForLog(err));
       }
     }
   }

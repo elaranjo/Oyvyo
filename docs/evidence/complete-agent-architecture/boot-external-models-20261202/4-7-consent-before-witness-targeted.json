@@ -1,0 +1,44 @@
+{
+  "change": "complete-agent-architecture",
+  "task": "4.7",
+  "checks": [
+    {
+      "name": "unauthorized vision does not prepare a before-frame witness",
+      "command": "cargo test --locked --manifest-path crates/oyvyo-agent-sidecar/Cargo.toml unauthorized_vision_does_not_prepare_before_frame_witness -- --nocapture",
+      "passed": 1,
+      "failed": 0,
+      "filtered": 655
+    },
+    {
+      "name": "queued provider request cancellation skips transport and preserves the next request",
+      "command": "cargo test --quiet --locked --manifest-path crates/oyvyo-agent-sidecar/Cargo.toml queued_macro_plan_cancellation_skips_provider_and_preserves_following_request",
+      "passed": 1,
+      "failed": 0,
+      "filtered": 655
+    },
+    {
+      "name": "cancelled visual requests do not connect for any provider",
+      "command": "cargo test --quiet --locked --manifest-path crates/oyvyo-agent-sidecar/Cargo.toml cancelled_visual_requests_do_not_connect_for_any_provider",
+      "passed": 1,
+      "failed": 0,
+      "filtered": 655
+    },
+    {
+      "name": "embedded model execution and download operations return an explicit disabled error",
+      "command": "cargo test --quiet --locked --manifest-path crates/oyvyo-agent-sidecar/Cargo.toml embedded_model_execution_and_download_return_explicit_disabled_errors",
+      "passed": 1,
+      "failed": 0,
+      "filtered": 656
+    }
+  ],
+  "additional_checks": {
+    "cargo_fmt_check": "passed",
+    "git_diff_check": "passed"
+  },
+  "scope": "four focused synthetic unit tests; cover authorization-before-inspection, queued cancellation, cancellation before provider connection, and explicit disabled responses for six embedded operations",
+  "limitations": [
+    "does not observe copies outside Oyvyo-controlled memory, such as allocator internals, TLS, or provider-side copies",
+    "does not cover Windows/Linux packaging or the broader acceptance rounds assigned to tasks 9.x, 10.x, and 11.3"
+  ],
+  "task_status": "complete_for_current_macos_runtime_scope"
+}

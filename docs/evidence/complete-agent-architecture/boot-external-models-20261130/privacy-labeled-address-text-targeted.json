@@ -1,0 +1,28 @@
+{
+  "date": "2026-11-30",
+  "scope": "residential address values in unstructured page text",
+  "finding": "An address displayed as labeled free text, without a DOM field value, could remain in the observation sent to reasoning and did not invalidate screenshot or raw export eligibility.",
+  "change": {
+    "labels": ["address", "home address", "billing address", "shipping address", "residential address", "street address", "endereço", "logradouro"],
+    "behavior": "The labeled value is withheld through the line or semicolon delimiter. Public text after the delimiter is preserved; the changed text causes screenshots and raw exports to be withheld by existing policy gates."
+  },
+  "verification": {
+    "focused_tests": {
+      "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'residential address text'",
+      "passed": 3,
+      "failed": 0,
+      "filtered_out": 209,
+      "assertions": ["English and Portuguese labeled addresses are redacted", "public text after newline/semicolon is preserved", "screenshot eligibility is blocked after redaction"]
+    },
+    "typecheck": { "command": "npm run typecheck", "result": "passed" },
+    "source_sha256": {
+      "src/security/agent_context_privacy.ts": "88b8a25d6e53e219e1cd0fc91886a4417a1a33dbd5a1a69743fa764004153f8a",
+      "src/tests/agent_context_privacy.test.ts": "f69b5dbcb1e3f242dc146e2d5dfa83c847f03cbc41f9ab26f4eb257b61244cf1"
+    }
+  },
+  "limits": [
+    "Synthetic examples only; no browser UI, provider, or real user data was used.",
+    "The rule is label-based and deliberately redacts the remainder of the labeled line, which can hide adjacent same-line content.",
+    "Unlabeled free-text addresses remain difficult to distinguish from public location descriptions; task 2.6 remains open."
+  ]
+}

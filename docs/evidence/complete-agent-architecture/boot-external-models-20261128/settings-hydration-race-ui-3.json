@@ -1,0 +1,45 @@
+{
+  "passed": true,
+  "actualElectronChromium": true,
+  "actualReactBundle": true,
+  "syntheticValuesOnly": true,
+  "settingsIpcAndSecureStore": "fixtures",
+  "realKeychain": false,
+  "packagedApp": false,
+  "scenarios": {
+    "same": {
+      "rendered": true,
+      "legacyPreserved": false
+    },
+    "different": {
+      "rendered": true,
+      "legacyPreserved": true
+    },
+    "unverified": {
+      "rendered": true,
+      "legacyPreserved": true
+    },
+    "migrate": {
+      "rendered": true,
+      "legacyPreserved": false
+    },
+    "failed": {
+      "rendered": true,
+      "legacyPreserved": true
+    },
+    "loading": {
+      "rendered": true,
+      "legacyPreserved": false,
+      "editingBlockedUntilHydrated": true,
+      "failedReadRetry": false
+    },
+    "retry": {
+      "rendered": true,
+      "legacyPreserved": false,
+      "editingBlockedUntilHydrated": true,
+      "failedReadRetry": true
+    }
+  },
+  "sourceSha256": "efd569f299acb41db9a55579ba08648ff6ec0693075d362528615e590ee43094",
+  "bundleSha256": "29a8dc9dbe8c8e3c401cd6cadec16c37cb13ed59651f9c346e6a60f302cff1c2"
+}

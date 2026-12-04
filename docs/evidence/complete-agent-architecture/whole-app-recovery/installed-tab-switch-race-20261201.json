@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "task": "9.3",
+  "recordedAt": "2026-12-01T10:22:00Z",
+  "scope": "one packaged macOS arm64 E2E run with a synthetic local provider and synthetic page; foreground tab changed while the answer request was in flight",
+  "diagnosis": {
+    "beforeFix": {
+      "appAsarSha256": "d933f6bfc1db96edae33dc04cc7ca130ee486a3629d7af9f1a2289a5f280aa0d",
+      "reproducedRuns": 2,
+      "behavior": "valid delayed answer was discarded after foreground selection changed, although task tab/document remained valid",
+      "sourceCause": "post-answer freshness check incorrectly required the task tab to remain the manager current tab"
+    },
+    "fix": "after the initial observation, bind the answer to the original task WebContents, profile, URL, revision and human-interaction sequence; foreground tab changes alone no longer invalidate it. Navigation, profile/document change and human page interaction still invalidate it."
+  },
+  "package": {
+    "platform": "darwin",
+    "architecture": "arm64",
+    "appAsarSha256": "f0d1800f5458344bac4b084e31c0d3b7ebd1ccdf79345968a30a0ebc6ecfefc1",
+    "sidecarSha256": "bd45fa85aa39f85dc0b6bc51cb2e4c141d9a9e8731f9731a8373fbd59a878028",
+    "smokeScriptSha256": "acb4db2182f985ba882108cce41795c3d9a41e6930621c10e445dac54f1a03d5",
+    "installedPath": "/Applications/Oyvyo.app",
+    "preservedPreviousInstall": "/Applications/Oyvyo.pre-tab-switch-fix-20261201.app",
+    "runningPid": 13122,
+    "signature": "unsigned; local signing identities expired",
+    "resourcesVerification": "passed"
+  },
+  "scenario": {
+    "provider": "synthetic loopback fixture; not a real OpenAI request",
+    "page": "synthetic local page; no real page content recorded",
+    "answerRequestStarted": true,
+    "newTabActivated": true,
+    "originalTabRestored": true,
+    "answerCompletedOnOriginalTask": true,
+    "answerPresent": true,
+    "outcome": "completed",
+    "newTabRemainedOpen": true,
+    "providerCalls": 3,
+    "screenshots": 0
+  },
+  "timingsMs": {
+    "uiReady": 488,
+    "navigation": 918,
+    "assistantFeedback": 13.5,
+    "firstAnswerText": 4586.2,
+    "terminal": 4609
+  },
+  "focusedChecks": {
+    "vitest": "src/tests/chat_abort_and_ui_feedback.test.ts -t \"answers from one observation when the passage is visible\"; 2 passed, 48 skipped",
+    "typecheck": "passed",
+    "packageBuild": "npm run package:dir:mac passed",
+    "packagedResourceVerification": "passed"
+  },
+  "installedUiInspection": {
+    "windowVisible": true,
+    "pinnedTabsVisible": 4,
+    "otherOpenTabsVisible": true,
+    "selectedTab": "new tab",
+    "settingsPanelOpen": true,
+    "profileFilesTouchedByInstaller": false
+  },
+  "rawReportSha256": "03ab096d095e95deada3341117a74151871a632b74adf3a341a06235909273d0",
+  "limitations": [
+    "single synthetic foreground-tab race run; not a real-provider quality or reliability result",
+    "does not cover generation races, human page intervention, crash/restart continuation, or external provider authorization",
+    "this evidence adds one slice to 9.3 and does not complete that task"
+  ]
+}

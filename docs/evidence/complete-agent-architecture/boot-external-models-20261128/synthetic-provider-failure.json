@@ -1,0 +1,78 @@
+{
+  "scenario": "synthetic-provider-failure",
+  "syntheticProvider": true,
+  "actualPackagedApp": true,
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "candidateAsarSha256": "118153a22a718783da2a3fb7b37f84b9e89884261972159eff8b80ee472078ad",
+  "candidateSidecarSha256": "d928cf014491bc8c66a56bf1ac06ca464655973e6a9f72f45a6b2aa4c5c1c5ec",
+  "scriptSha256": "e8b9b2a5e47bc79d9a9b5b580a240accb338038c88c1813687f7ac0cf67dbafc",
+  "method": "Fresh profile per run. Provider returns HTTP 503 after 200 ms for intent. The renderer observation reports failed without answer.",
+  "runs": [
+    {
+      "status": "passed",
+      "syntheticChat": {
+        "userEchoMs": 8.699999928474426,
+        "assistantFeedbackMs": 8.699999928474426,
+        "terminalMs": 210.5,
+        "outcome": "failed",
+        "answerPresent": false,
+        "providerRequests": 1,
+        "providerDelayMs": 200,
+        "providerCalls": [
+          {
+            "phase": "intent",
+            "status": 503,
+            "requestBytes": 5985,
+            "responseBytes": 42,
+            "serviceMs": 201.74283300000013
+          }
+        ],
+        "scenario": "conversation"
+      }
+    },
+    {
+      "status": "passed",
+      "syntheticChat": {
+        "userEchoMs": 7.200000047683716,
+        "assistantFeedbackMs": 7.200000047683716,
+        "terminalMs": 212.39999997615814,
+        "outcome": "failed",
+        "answerPresent": false,
+        "providerRequests": 1,
+        "providerDelayMs": 200,
+        "providerCalls": [
+          {
+            "phase": "intent",
+            "status": 503,
+            "requestBytes": 5985,
+            "responseBytes": 42,
+            "serviceMs": 202.414084
+          }
+        ],
+        "scenario": "conversation"
+      }
+    },
+    {
+      "status": "passed",
+      "syntheticChat": {
+        "userEchoMs": 9.399999976158142,
+        "assistantFeedbackMs": 9.399999976158142,
+        "terminalMs": 210.80000007152557,
+        "outcome": "failed",
+        "answerPresent": false,
+        "providerRequests": 1,
+        "providerDelayMs": 200,
+        "providerCalls": [
+          {
+            "phase": "intent",
+            "status": 503,
+            "requestBytes": 5985,
+            "responseBytes": 42,
+            "serviceMs": 202.00270899999998
+          }
+        ],
+        "scenario": "conversation"
+      }
+    }
+  ]
+}

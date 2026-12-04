@@ -6,7 +6,8 @@ import type { ModelProvider } from '../ai/model_client';
 import { detectBrowsers, importAndPersistBrowserData, BrowserProfile } from '../browserImporter';
 import { windowContextRegistry } from '../profiles/window_context_registry';
 import { isTrustedBrowserCallerCurrent, resolveTrustedBrowserCaller } from '../security/trusted_browser_caller';
-import { settingsCache, getSettingsCache, applyAgentSettings, coerceSettings, waitForApiKeysLoaded, ProtectedCredentialStorageError } from './settings';
+import { settingsCache, getSettingsCache, applyAgentSettings, coerceSettings, waitForApiKeysLoaded, verifiedPersistedApiKeyFields, migrateLegacyApiKeys, ProtectedCredentialStorageError } from './settings';
+import { isValidOllamaEndpoint } from '../security/ollama_endpoint';
 import type { RustSidecarClient } from '../core/rust_sidecar_client';
 import { handleChatInput, abortCurrentChat, getChatStatusProgress } from './chat';
 import {
@@ -59,6 +60,8 @@ import { sharedPermissionManager } from '../agents/agent_permissions';
 import { validateChatPayload, streamLifecycleManager } from '../security/ipc_contracts';
 import { getNavigableUrl, resolveOmniboxInput } from '../navigation/input_resolver';
 import { normalizeTabOpenIntent, TabIntentDeduper } from './tab_intent';
+import { agentFailureMessage } from '../security/agent_failure';
+import { safeErrorNameForLog } from '../security/log_redaction';
 import { registerWindowIpcHandlers } from './window_ipc';
 import { registerPrivateWindowIpcHandler } from '../security/private_window/private_window_ipc';
 import { AgentPermissionRouter } from './agent_permission_router';
@@ -98,7 +101,6 @@ let currentGetExtensions: (() => AgentExtensions | null) | null = null;
 let panelExtensions: AgentExtensions | null = null;
 let publishedPanelExtensions: AgentExtensions | null = null;
 let publishedPanelState: boolean | undefined;
-let activeEmbeddedModelDownloadOwner: { modelId: string; window: BrowserWindow } | null = null;
 const tabCreateIntents = new TabIntentDeduper<{ success: boolean; tabId: string }>();
 function publishPanelState(anyOpen: boolean): void {
   const ext = currentGetExtensions?.() ?? panelExtensions;
@@ -492,7 +494,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       return { success: true, models };
     } catch (error) {
       if (!isTrustedBrowserCallerCurrent(event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
-      return { success: false, error: error instanceof Error ? error.message : 'Provider model listing failed' };
+      return { success: false, error: `Provider model listing failed (${safeErrorNameForLog(error)}).` };
     }
   });
 
@@ -515,7 +517,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       return { success: true, provider: target, models };
     } catch (error) {
       if (!isTrustedBrowserCallerCurrent(_event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
-      return { success: false, provider: target, error: error instanceof Error ? error.message : 'Provider model listing failed' };
+      return { success: false, provider: target, error: `Provider model listing failed (${safeErrorNameForLog(error)}).` };
     }
   });
 
@@ -536,21 +538,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     const caller = resolveTrustedBrowserCaller(_event);
     if (!caller) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     if (!validateEmbeddedModelId(modelId)) return { success: false, error: 'INVALID_ARGUMENT' };
-    if (activeEmbeddedModelDownloadOwner?.modelId === modelId && activeEmbeddedModelDownloadOwner.window !== caller.window) {
-      return { success: false, error: 'DOWNLOAD_OWNED_BY_ANOTHER_WINDOW' };
-    }
-    const embedded = getExtensions()?.embeddedModels;
-    if (!embedded) return { success: false, error: 'Embedded models not initialized' };
-    try {
-      await embedded.cancelDownload(modelId);
-      if (!isTrustedBrowserCallerCurrent(_event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
-      const status = await embedded.getVerifiedModelStatus(modelId, true);
-      if (!isTrustedBrowserCallerCurrent(_event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
-      return { success: true, status };
-    } catch (error) {
-      if (!isTrustedBrowserCallerCurrent(_event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
-      return { success: false, error: String(error) };
-    }
+    return { success: false, error: 'EMBEDDED_MODELS_DISABLED' };
   });
 
   ipcMain.handle('laya-status', async (event) => {
@@ -584,8 +572,22 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     return {
       success: true,
       settings: { ...getSettingsCache(), allowRemoteScreenshotAnalysis: policy.allowRemoteScreenshots },
+      verifiedCredentialFields: verifiedPersistedApiKeyFields(),
       ...(!credentialStorageAvailable ? { credentialStorageError: 'CREDENTIAL_STORAGE_UNAVAILABLE' } : {}),
     };
+  });
+
+  ipcMain.handle('settings-migrate-legacy-credentials', async (event, value: unknown) => {
+    const caller = resolveTrustedBrowserCaller(event);
+    if (!caller) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    const fields = ['apiKey', 'anthropicApiKey', 'geminiApiKey', 'openaiApiKey'];
+    if (!value || typeof value !== 'object' || Array.isArray(value) || Object.entries(value).some(([key, item]) =>
+      !fields.includes(key) || typeof item !== 'string' || !item.length || item.length > 8192)) return { success: false, error: 'INVALID_ARGUMENT' };
+    try {
+      const migrated = await migrateLegacyApiKeys(value, () => isTrustedBrowserCallerCurrent(event, caller));
+      if (!isTrustedBrowserCallerCurrent(event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+      return { success: true, migrated };
+    } catch { return { success: false, error: 'CREDENTIAL_STORAGE_UNAVAILABLE' }; }
   });
 
   ipcMain.handle('settings-update', async (_event, nextSettings: any) => {
@@ -595,20 +597,40 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     if (!coerced) {
       return { success: false, error: 'Invalid settings payload' };
     }
+    // Keep existing legacy configuration available for repair, but do not
+    // persist a newly introduced URL containing credentials or parameters.
+    if (coerced.ollamaUrl !== settingsCache.ollamaUrl && !isValidOllamaEndpoint(coerced.ollamaUrl)) {
+      return { success: false, error: 'INVALID_OLLAMA_ENDPOINT' };
+    }
     const caller = resolveTrustedBrowserCaller(_event);
     if (!caller) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     if (coerced.provider === 'embedded' && settingsCache.provider !== 'embedded') return { success: false, error: 'EMBEDDED_MODELS_DISABLED' };
-    await getAgentDataPolicies().get(caller.context);
-    if (!isTrustedBrowserCallerCurrent(_event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
-    await getAgentDataPolicies().set(caller.context, coerced.allowRemoteScreenshotAnalysis === true, () => isTrustedBrowserCallerCurrent(_event, caller));
+    const grantScreenshots = coerced.allowRemoteScreenshotAnalysis === true;
+    const updateScreenshotPolicy = async (allowed: boolean) => {
+      await getAgentDataPolicies().get(caller.context);
+      if (!isTrustedBrowserCallerCurrent(_event, caller)) throw new Error('Policy caller unavailable');
+      await getAgentDataPolicies().set(caller.context, allowed, () => isTrustedBrowserCallerCurrent(_event, caller));
+    };
+    // Revocations must take effect before other disk work. New grants wait
+    // until the requested settings have been persisted successfully.
+    if (!grantScreenshots) {
+      try { await updateScreenshotPolicy(false); }
+      catch { return { success: false, error: 'SCREENSHOT_POLICY_PERSISTENCE_FAILED' }; }
+    }
     if (!isTrustedBrowserCallerCurrent(_event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     try {
-      await applyAgentSettings({ ...coerced, allowRemoteScreenshotAnalysis: false });
+      const explicitlyCleared = (['apiKey', 'anthropicApiKey', 'geminiApiKey', 'openaiApiKey'] as const)
+        .filter(field => typeof nextSettings[field] === 'string' && nextSettings[field].trim() === '');
+      await applyAgentSettings({ ...coerced, allowRemoteScreenshotAnalysis: false }, explicitlyCleared);
     } catch (error) {
       if (error instanceof ProtectedCredentialStorageError) {
         return { success: false, error: 'CREDENTIAL_STORAGE_UNAVAILABLE' };
       }
       return { success: false, error: 'SETTINGS_PERSISTENCE_FAILED' };
+    }
+    if (grantScreenshots) {
+      try { await updateScreenshotPolicy(true); }
+      catch { return { success: false, error: 'SCREENSHOT_POLICY_PERSISTENCE_FAILED' }; }
     }
     if (!isTrustedBrowserCallerCurrent(_event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     return { success: true, settings: { ...getSettingsCache(), allowRemoteScreenshotAnalysis: getAgentDataPolicies().current(caller.context).allowRemoteScreenshots } };
@@ -630,7 +652,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       } catch (error) {
         return {
           success: false,
-          error: error instanceof Error ? error.message : String(error),
+          error: `Navigation failed (${safeErrorNameForLog(error)}).`,
         };
       }
     }
@@ -790,8 +812,8 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       const browsers = detectBrowsers();
       return { success: true, browsers };
     } catch (error) {
-      console.error('[BrowserImport] Error detecting browsers:', error);
-      return { success: false, error: String(error) };
+      console.error('[BrowserImport] Error detecting browsers:', safeErrorNameForLog(error));
+      return { success: false, error: `Browser detection failed (${safeErrorNameForLog(error)}).` };
     }
   });
 
@@ -821,8 +843,8 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       const data = await importAndPersistBrowserData(detectedProfile, historyStore, deps.getSidecar?.());
       return { success: true, data };
     } catch (error) {
-      console.error('[BrowserImport] Error importing data:', error);
-      return { success: false, error: String(error) };
+      console.error('[BrowserImport] Error importing data:', safeErrorNameForLog(error));
+      return { success: false, error: `Browser data import failed (${safeErrorNameForLog(error)}).` };
     }
   });
 
@@ -855,7 +877,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       return { ...result, requestId };
     } catch (error) {
       streamLifecycleManager.terminateStream(requestId, 'error');
-      return { success: false, error: String(error), requestId };
+    return { success: false, error: agentFailureMessage(error, 'pt'), requestId };
     }
   });
 

@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "candidate": {
+    "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "appAsarSha256": "ec8c8449919c7ad4c356f979038f136b7292d20c5c2e367901fd7c3707c32f39",
+    "sidecarSha256": "21844e61f7ff3e75a6590d31bd50d8f9d29617aa4f429652a648046b2f4b2405"
+  },
+  "platform": "darwin",
+  "architecture": "arm64",
+  "host": {
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "memoryTotalMb": 16384,
+    "osRelease": "25.6.0"
+  },
+  "repetitionsPerTabScenario": 3,
+  "scenarios": [5, 15, 30],
+  "runCount": 9,
+  "startupMs": {
+    "firstProcessLaunch": { "samples": 1, "value": 550.42075, "tabs": 5 },
+    "subsequentFreshProcesses": {
+      "samples": 8,
+      "p50": 369.239917,
+      "p95Observed": 392.433208,
+      "mean": 373.674224,
+      "standardDeviation": 11.626975,
+      "scope": "Later process starts pooled across 5/15/30-tab scenarios; OS file cache not controlled."
+    }
+  },
+  "shutdowns": {
+    "allExitCodeZero": true,
+    "descendantsObservedExitedByScenario": { "5": 10, "15": 20, "30": 35 },
+    "temporaryProfilesRemoved": 9,
+    "progressFileRemoved": true
+  },
+  "providerRequests": 0,
+  "packageBuilt": false,
+  "limitations": [
+    "This receipt records successful repetition and cleanup; use the single-run metrics receipt for explicit load measurements retained separately.",
+    "Three process repetitions are a small smoke distribution; p95 is the maximum observed, not a tail estimate.",
+    "Later startup samples combine different tab counts and do not control OS file cache.",
+    "The synthetic renderer load does not model agent inference or provider/network load.",
+    "Only macOS arm64 was measured."
+  ]
+}

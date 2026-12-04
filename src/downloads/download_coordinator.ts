@@ -21,6 +21,7 @@ import {
   sanitizeFilename,
 } from './safety';
 import { DownloadStore } from './download_store';
+import { safeErrorNameForLog } from '../security/log_redaction';
 
 function isPrivateContext(context?: ProfileContext): boolean {
   if (!context) return false;
@@ -183,7 +184,7 @@ export class DownloadCoordinator {
         }
         askEveryTime = Boolean(prefs.askEveryTime);
       } catch (err) {
-        console.warn('[DownloadCoordinator] Failed to fetch download preferences:', err);
+        console.warn('[DownloadCoordinator] Failed to fetch download preferences:', safeErrorNameForLog(err));
       }
     }
 
@@ -257,7 +258,7 @@ export class DownloadCoordinator {
         if (store) await store.upsertDownload(snapshot);
       })
       .catch((error) => {
-        console.warn('[DownloadCoordinator] Failed to persist download state:', error);
+        console.warn('[DownloadCoordinator] Failed to persist download state:', safeErrorNameForLog(error));
       });
   }
 

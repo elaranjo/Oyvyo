@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "appExecutable": "Oyvyo",
+  "status": "passed",
+  "pathRestricted": true,
+  "terminalObservationMethod": "A new terminal DOM outcome after trusted agent status becomes idle and the busy control disappears; firstAnswerRenderFrameMs records two animation-frame callbacks after answer DOM mutation when its block intersects the viewport and is not CSS-hidden; it is a rendering opportunity proxy, not proof of physical display. firstAssistantTextMs is the first non-empty assistant text (including progress placeholder); firstAnswerTextMs requires visible body text with completed or delivery_pending outcome. assistantFeedbackMs only marks the message bubble. terminalMs is an observed upper bound after cleanup; provisionalTerminalMs is the first terminal label and may precede the final message.",
+  "startedAt": "2026-11-30T20:50:00.896Z",
+  "browserUiMs": 1043,
+  "browserNavigationMs": 1535,
+  "syntheticChat": {
+    "userEchoMs": 13.899999976158142,
+    "assistantFeedbackMs": 33,
+    "firstAssistantTextMs": 33,
+    "firstAnswerTextMs": 36.60000002384186,
+    "firstAnswerRenderFrameMs": 63.200000047683716,
+    "firstAnswerRenderFrameCheck": {
+      "eligible": true,
+      "documentVisible": true,
+      "connected": true,
+      "rect": {
+        "left": 945.578125,
+        "top": 140.6875,
+        "right": 1079.9375,
+        "bottom": 197.46875,
+        "width": 134.359375,
+        "height": 56.78125
+      },
+      "viewport": {
+        "width": 1200,
+        "height": 800
+      },
+      "clipRect": {
+        "left": 929.578125,
+        "top": 57,
+        "right": 1191,
+        "bottom": 690
+      },
+      "scrollTop": 0,
+      "scrollHeight": 633,
+      "clientHeight": 633
+    },
+    "firstAnswerToRenderFrameMs": 26.600000023841858,
+    "provisionalTerminalMs": 36.60000002384186,
+    "terminalMs": 326.2999999523163,
+    "deliveryPendingMs": null,
+    "outcome": "completed",
+    "answerPresent": true,
+    "fixtureAnswer": "Task completed\nOlá, estou pronto.",
+    "providerRequests": 2,
+    "providerDelayMs": 0,
+    "providerCalls": [
+      {
+        "phase": "intent_triage",
+        "status": 200,
+        "requestBytes": 1712,
+        "responseBytes": 84,
+        "serviceMs": 1.6663330000001224
+      },
+      {
+        "phase": "answer",
+        "status": 200,
+        "requestBytes": 2026,
+        "responseBytes": 76,
+        "serviceMs": 1.4442090000000007
+      }
+    ],
+    "scenario": "conversation"
+  },
+  "idleDiscoveryRequests": 0,
+  "settingsDiscoveryRequests": 1,
+  "embeddedModelsDisabled": true,
+  "disabledStatus": {
+    "qwen": "unavailable",
+    "showui": "unavailable",
+    "laya": "unavailable"
+  },
+  "embeddedOperations": {
+    "status": {
+      "qwen": "unavailable",
+      "showui": "unavailable"
+    },
+    "download": {
+      "qwen": "EMBEDDED_MODELS_DISABLED",
+      "showui": "EMBEDDED_MODELS_DISABLED"
+    },
+    "cancel": {
+      "showui": "EMBEDDED_MODELS_DISABLED"
+    }
+  },
+  "externalProviderTested": false,
+  "modelDiscoveryRequests": 1,
+  "providerTransportCount": 0,
+  "screenshotCaptureEvents": 0,
+  "syntheticProviderObservation": {
+    "requestsAccepted": 2,
+    "requestsRejected": 0,
+    "responsesSent": 2,
+    "calls": [
+      {
+        "phase": "intent_triage",
+        "status": 200,
+        "requestBytes": 1712,
+        "responseBytes": 84,
+        "serviceMs": 1.6663330000001224
+      },
+      {
+        "phase": "answer",
+        "status": 200,
+        "requestBytes": 2026,
+        "responseBytes": 76,
+        "serviceMs": 1.4442090000000007
+      }
+    ]
+  },
+  "modelsDirectoryCreated": false
+}

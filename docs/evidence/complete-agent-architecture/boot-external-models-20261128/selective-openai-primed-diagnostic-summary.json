@@ -1,0 +1,125 @@
+{
+  "scope": "One synthetic form request after a synthetic canvas request in the same conversation, using real OpenAI gpt-5-mini and programmatic consent. Priming changes context relative to cold baseline. Screenshot and vision-operation counts are instrumented process events, not proof of provider receipt. Closed diagnostic timeline has no page or model text.",
+  "artifact": {
+    "report": "selective-openai-primed-diagnostic-1.json",
+    "reportSha256": "7bbbe4dcd4ebb2853456d7b47b361f1118acebe19bc96f0f016cb8022ca055ca",
+    "temporaryLogSha256": "6e6ca577d7f2bb11f7d1a2944bc304d9be9b231c897de23dee7452f0b2d30dce",
+    "asarSha256": "7aa57ea3affc46d9479747f480994219943e9187373d04b81c490d0b5f90c52b",
+    "sidecarSha256": "da5c319c53b5f97109144147a9253bc8b8a9b2f71ddcd3ea7030a67f2b8c64e9",
+    "collectorSha256": "2dfa305bac0b7f7d3e134f3b0a733046b93ae32d5581e469d7f4a990a39bdbe0"
+  },
+  "prime": {
+    "outcome": "suspended",
+    "screenshotEvents": 1,
+    "resolvedVisionOperations": 1,
+    "scope": "Same synthetic page and conversation, before measured form request; operation is not proof of cache contents or provider image receipt."
+  },
+  "form": {
+    "outcome": "suspended",
+    "terminalMs": 108490.60000002384,
+    "fieldCorrect": true,
+    "decoyUnchanged": true,
+    "screenshotEvents": 2,
+    "visionOperations": 2
+  },
+  "diagnosticTimeline": [
+    {
+      "timestamp": "2026-11-28T19:13:33.648Z",
+      "event": "rust-task-start",
+      "decision": "start",
+      "reason": "task_admitted"
+    },
+    {
+      "timestamp": "2026-11-28T19:13:45.398Z",
+      "event": "verification-evidence-escalated",
+      "phase": "completion",
+      "reason": "structured_reasoning_inconclusive"
+    },
+    {
+      "timestamp": "2026-11-28T19:14:15.027Z",
+      "event": "verification-error",
+      "phase": "completion",
+      "stage": "completion_independent_review",
+      "reasonCode": "completion_review_unqualified"
+    },
+    {
+      "timestamp": "2026-11-28T19:14:15.053Z",
+      "event": "agent-task-suspended",
+      "reason": "completion_review_unavailable"
+    },
+    {
+      "timestamp": "2026-11-28T19:14:25.719Z",
+      "event": "rust-task-start",
+      "decision": "start",
+      "reason": "task_admitted"
+    },
+    {
+      "timestamp": "2026-11-28T19:14:36.645Z",
+      "event": "verification-error",
+      "phase": "completion",
+      "stage": "completion_external_reasoning",
+      "reasonCode": "operation_failed"
+    },
+    {
+      "timestamp": "2026-11-28T19:14:36.645Z",
+      "event": "verification-evidence-escalated",
+      "phase": "completion",
+      "reason": "structured_reasoning_inconclusive"
+    },
+    {
+      "timestamp": "2026-11-28T19:15:05.656Z",
+      "event": "verification-error",
+      "phase": "completion",
+      "stage": "completion_external_vision",
+      "reasonCode": "operation_failed"
+    },
+    {
+      "timestamp": "2026-11-28T19:15:14.466Z",
+      "event": "pre-action-visual-triage",
+      "phase": "verification",
+      "actionType": "type",
+      "decision": "structured_or_current",
+      "reason": "applied",
+      "latencyMs": 3398
+    },
+    {
+      "timestamp": "2026-11-28T19:15:16.117Z",
+      "event": "rust-task-step",
+      "decision": "operation_reported",
+      "reason": "operation_result_acknowledged",
+      "actionType": "type"
+    },
+    {
+      "timestamp": "2026-11-28T19:15:23.510Z",
+      "event": "rust-effect-assessed",
+      "decision": "confirmed",
+      "reason": "effect_assessment_accepted",
+      "effect": "confirmed"
+    },
+    {
+      "timestamp": "2026-11-28T19:15:34.645Z",
+      "event": "verification-error",
+      "phase": "completion",
+      "stage": "completion_assessment_unavailable",
+      "reasonCode": "completion_quote_unmatched"
+    },
+    {
+      "timestamp": "2026-11-28T19:15:34.646Z",
+      "event": "verification-evidence-escalated",
+      "phase": "completion",
+      "reason": "structured_reasoning_inconclusive"
+    },
+    {
+      "timestamp": "2026-11-28T19:16:03.816Z",
+      "event": "verification-error",
+      "phase": "completion",
+      "stage": "completion_independent_review",
+      "reasonCode": "completion_review_unqualified"
+    },
+    {
+      "timestamp": "2026-11-28T19:16:03.829Z",
+      "event": "agent-task-suspended",
+      "reason": "completion_review_unavailable"
+    }
+  ]
+}

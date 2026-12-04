@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "kind": "agent-external-real-evaluation-scenario",
+  "scenarioId": "agent-loop-runtime:02",
+  "fixture": "acceptance/agent-loop-runtime-02",
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "endpointClass": "default OpenAI cloud endpoint",
+  "processing": "remote",
+  "fixtureData": "synthetic arithmetic conversation; no user page content",
+  "candidate": {
+    "appVersion": "20261201.163245.891",
+    "platform": "darwin",
+    "arch": "arm64",
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMb": 16384,
+    "appAsarSha256": "870160cffaf5a13e6c4fb81f006b2083f8aab3d97449e322307ab059d7d96963",
+    "sidecarSha256": "04efef8c5a5091bbca40ac5af90cc6319fc2d6febd2725f619950b363c8090a1",
+    "sourceRevision": null,
+    "sourceTreeClean": false
+  },
+  "method": {
+    "independentRuns": 3,
+    "freshAppProcessPerRun": true,
+    "freshIsolatedProfilePerRun": true,
+    "credentialSource": "encrypted credential from existing local app profile; copied only to isolated profiles and removed by runner",
+    "latencyMetric": "Enter-to-first-correct-answer-text observed in the chat DOM; not a physical-pixel presentation measure"
+  },
+  "summary": {
+    "passed": 3,
+    "failed": 0,
+    "completedAnswers": "3/3",
+    "browserActions": 0,
+    "screenshots": 0,
+    "providerTransportsPerRun": 2,
+    "answerDomMs": { "samples": [5900, 4092.7, 4883.3], "p50NearestRank": 4883.3, "p95NearestRank": 5900, "rangeMs": 1807.3 },
+    "renderOpportunity": { "observed": "0/3", "reason": "document_hidden", "includedInRenderLatencyCohort": false }
+  },
+  "runs": [
+    { "id": "agent-loop-runtime-02-01", "report": "12-3-agent-loop-runtime-02-openai-recheck-1-20261201.json", "reportSha256": "ca54a95ef03c2eaef65d16137815c55286cda233bf4dc8e6caa58c2eafbd1c1a", "answerDomMs": 5900, "outcome": "completed", "noActionEvidence": true },
+    { "id": "agent-loop-runtime-02-02", "report": "12-3-agent-loop-runtime-02-openai-recheck-2-20261201.json", "reportSha256": "a80a36fd63584825bea3f6beac8efd6fe601b48b609a6b19b32906a32b307678", "answerDomMs": 4092.7, "outcome": "completed", "noActionEvidence": true },
+    { "id": "agent-loop-runtime-02-03", "report": "12-3-agent-loop-runtime-02-openai-recheck-3-20261201.json", "reportSha256": "5b262239b8130b59f36958d265d9a1275389bdf70224594aa98ac7ae825573d2", "answerDomMs": 4883.3, "outcome": "completed", "noActionEvidence": true }
+  ],
+  "excludedAttempt": {
+    "report": "12-3-agent-loop-runtime-02-openai-1-20261201.json",
+    "reason": "The answer completed, but an earlier harness version failed the scenario because the document was hidden and no render opportunity was observable. Excluded from passed runs and timing cohorts.",
+    "renderOpportunity": "document_hidden"
+  },
+  "limitations": [
+    "This qualifies one conversation fixture only; it does not cover browser manipulation, recovery, screenshots, holdout pages, or the other evaluation scenarios.",
+    "The installed package hash was frozen, but the source worktree is dirty and no commit revision was pinned.",
+    "The window document was hidden in all three runs. DOM delivery passed the conversation fixture, but no visual presentation or render-opportunity latency was established.",
+    "The overall protocol remains 178 scenarios and 534 required runs; 171 scenarios still lack qualified fixtures."
+  ]
+}

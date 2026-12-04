@@ -2,6 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { clampZoomLevel, extractCanonicalOrigin } from './types';
 import { ProfileStorageFactory } from '../profiles/storage_factory';
+import { safeAgentFailure } from '../security/agent_failure';
+import { opaqueDiagnosticReference } from '../security/agent_diagnostics';
 
 export interface OriginZoomMap {
   [origin: string]: number;
@@ -54,7 +56,7 @@ export class ZoomStore {
         return validated;
       }
     } catch (err) {
-      console.warn(`[ZoomStore] Failed to parse zoom store for profile ${profileId}, using empty:`, err);
+      console.warn('[ZoomStore] Failed to parse zoom store, using empty:', { profileId: opaqueDiagnosticReference(profileId), ...safeAgentFailure(err) });
     }
 
     const fallback: OriginZoomMap = {};
@@ -71,7 +73,7 @@ export class ZoomStore {
       fs.writeFileSync(tempPath, JSON.stringify(map, null, 2), 'utf-8');
       fs.renameSync(tempPath, filePath);
     } catch (err) {
-      console.error(`[ZoomStore] Failed to save zoom store for profile ${profileId}:`, err);
+      console.error('[ZoomStore] Failed to save zoom store:', { profileId: opaqueDiagnosticReference(profileId), ...safeAgentFailure(err) });
       try {
         if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
       } catch {

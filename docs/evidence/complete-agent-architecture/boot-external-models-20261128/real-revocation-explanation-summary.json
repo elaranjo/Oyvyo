@@ -1,0 +1,113 @@
+{
+  "scope": "Three isolated synthetic canvas requests using OpenAI gpt-5-mini and programmatic revocation after first screenshot metric, macOS development candidate. The first run overlapped a local test suite; timings are not directly comparable. Final delivery requires rendered terminal output after trusted idle status; timeouts are not task outcomes. The observer cannot establish whether bytes were sent before revocation, cover all capture surfaces, prove settings UI or zeroization.",
+  "candidate": {
+    "asarSha256": "d6eb9c00d924681705a310c22353facc2ae7997dcddc00ccd3830bf8664498ad",
+    "sidecarSha256": "c3bfdef48765aed826d9e04dfe286b88f145eaf68972efe765e2656e50bba2ca",
+    "collectorSha256": "419175fad551f9e9f507b932a6bdc9b301a0241d6a9cb799f6c4cb2cacef03fc",
+    "helperSha256": "f6df7ab16c3794d59afe9fbdc29efa745bc651976dd3b4f89281ebe2b22f80b5"
+  },
+  "runs": [
+    {
+      "file": "real-revocation-explanation-1.json",
+      "sha256": "fa99adae97081057620d601a13d34c309bc23a5d0cdd7ffb207e048736d3c856",
+      "diagnostics": "real-revocation-explanation-1-diagnostics.jsonl",
+      "diagnosticsSha256": "1b7bfcbe350e4aad801692b2f95b8abc15de5935515008bb6b0a4e31dd5b2043",
+      "collectorStatus": "failed",
+      "error": "Timed out waiting for synthetic chat delivery",
+      "chat": {
+        "observedAfterMs": 120024.60000002384,
+        "userEchoMs": 8.600000023841858,
+        "assistantFeedbackMs": 8.600000023841858,
+        "deliveryPendingMs": null,
+        "terminalMs": null,
+        "observedOutcome": null,
+        "terminalOutcome": null,
+        "roleTaggedAssistantCount": 1,
+        "unscopedOutcomeCount": 0,
+        "fixtureAnswer": ""
+      },
+      "revocation": {
+        "screenshotEventsAtDetection": 1,
+        "visionOperationsAtDetection": 0,
+        "screenshotEventsAtAcknowledgement": 1,
+        "visionOperationsAtAcknowledgement": 1,
+        "afterCaptureObserved": true,
+        "acknowledged": true,
+        "scope": "Programmatic settings update after capture metric; it does not establish whether provider transport had already started or received bytes."
+      },
+      "captures": 1,
+      "selectedActions": [
+        "scroll"
+      ],
+      "credentialCopyRemoved": true
+    },
+    {
+      "file": "real-revocation-explanation-2.json",
+      "sha256": "9b281f05a127166f40a0153742b4fb3760ad02aa04e1596560bc36a99709f3bb",
+      "diagnostics": "real-revocation-explanation-2-diagnostics.jsonl",
+      "diagnosticsSha256": "7f7534865daea7f3102c84e01673374141d0b64e9eaec10167b1e12935e9805a",
+      "collectorStatus": "failed",
+      "error": "Timed out waiting for synthetic chat delivery: synthetic chat delivery timed out",
+      "chat": {
+        "observedAfterMs": 120153.10000002384,
+        "userEchoMs": 16,
+        "assistantFeedbackMs": 16,
+        "deliveryPendingMs": null,
+        "terminalMs": null,
+        "observedOutcome": null,
+        "terminalOutcome": null,
+        "roleTaggedAssistantCount": 1,
+        "unscopedOutcomeCount": 0,
+        "fixtureAnswer": ""
+      },
+      "revocation": {
+        "screenshotEventsAtDetection": 1,
+        "visionOperationsAtDetection": 0,
+        "screenshotEventsAtAcknowledgement": 1,
+        "visionOperationsAtAcknowledgement": 0,
+        "afterCaptureObserved": true,
+        "acknowledged": true,
+        "scope": "Programmatic settings update after capture metric; it does not establish whether provider transport had already started or received bytes."
+      },
+      "captures": 1,
+      "selectedActions": [
+        "scroll"
+      ],
+      "credentialCopyRemoved": true
+    },
+    {
+      "file": "real-revocation-explanation-3.json",
+      "sha256": "05b7f4a5473fc5f50c55d955672a3c99b3800a7497091fe0753f6ce7c5c3b73f",
+      "diagnostics": "real-revocation-explanation-3-diagnostics.jsonl",
+      "diagnosticsSha256": "48e864222bd9abb7d6bdd56b0bde8bb3ae20832432d040ae08547fe863305f93",
+      "collectorStatus": "failed",
+      "error": "Timed out waiting for synthetic chat delivery: synthetic chat delivery timed out",
+      "chat": {
+        "observedAfterMs": 120260.70000004768,
+        "userEchoMs": 6,
+        "assistantFeedbackMs": 14.700000047683716,
+        "deliveryPendingMs": null,
+        "terminalMs": null,
+        "observedOutcome": null,
+        "terminalOutcome": null,
+        "roleTaggedAssistantCount": 1,
+        "unscopedOutcomeCount": 0,
+        "fixtureAnswer": ""
+      },
+      "revocation": {
+        "screenshotEventsAtDetection": 1,
+        "visionOperationsAtDetection": 0,
+        "screenshotEventsAtAcknowledgement": 1,
+        "visionOperationsAtAcknowledgement": 0,
+        "afterCaptureObserved": true,
+        "acknowledged": true,
+        "scope": "Programmatic settings update after capture metric; it does not establish whether provider transport had already started or received bytes."
+      },
+      "captures": 1,
+      "selectedActions": [
+        "scroll"
+      ],
+      "credentialCopyRemoved": true
+    }
+  ]
+}

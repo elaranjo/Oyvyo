@@ -1,0 +1,91 @@
+{
+  "createdAt": "2026-11-28T14:49:24.511511+00:00",
+  "scriptSha256": "054d2c03759ccb052538603bf0d3c5d1d228e93d4b819d148dc4cb66dd8d3b5f",
+  "asarSha256": "118153a22a718783da2a3fb7b37f84b9e89884261972159eff8b80ee472078ad",
+  "sidecarSha256": "d928cf014491bc8c66a56bf1ac06ca464655973e6a9f72f45a6b2aa4c5c1c5ec",
+  "scope": "macOS packaged app; loopback synthetic provider; 400ms delay per call; ps samples targeted 200ms plus boundary snapshots, includes polling delay; RSS sums shared pages and observed maxima can miss actual peak; no real model/network; background activity uncontrolled",
+  "priorRunReport": "synthetic-chat-sampled-resources.json",
+  "attempts": 4,
+  "successfulAttempts": 3,
+  "failedAttempts": 1,
+  "failureNote": "Third attempt failed before producing metrics; wrapper preserved failed status but did not persist error reason",
+  "retry": {
+    "status": "passed",
+    "chat": {
+      "userEchoMs": 12.299999952316284,
+      "assistantFeedbackMs": 12.299999952316284,
+      "terminalMs": 825.5,
+      "outcome": "completed",
+      "answerPresent": true,
+      "providerRequests": 2,
+      "providerDelayMs": 400,
+      "providerCalls": [
+        {
+          "phase": "intent",
+          "status": 200,
+          "requestBytes": 5985,
+          "responseBytes": 258,
+          "serviceMs": 401.11912500000017
+        },
+        {
+          "phase": "answer",
+          "status": 200,
+          "requestBytes": 1150,
+          "responseBytes": 76,
+          "serviceMs": 400.0925
+        }
+      ],
+      "scenario": "conversation"
+    },
+    "resources": {
+      "method": "ps snapshots at approximately 200ms and boundaries including polling delay; CPU covers matched processes only",
+      "sampleSeconds": 1.102048917,
+      "beforeRssMb": 637.859375,
+      "afterRssMb": 658.046875,
+      "observedSampleCount": 7,
+      "sampleIntervalTargetMs": 200,
+      "observedPeakRssMb": 661.859375,
+      "observedPeakRssMbByProcessType": {
+        "main": 212.921875,
+        "gpu-process": 140.484375,
+        "utility": 52.046875,
+        "native-sidecar": 11.859375,
+        "renderer": 244.703125
+      },
+      "beforeRssMbByProcessType": {
+        "main": 205.640625,
+        "gpu-process": 133.328125,
+        "utility": 51.84375,
+        "native-sidecar": 9.8125,
+        "renderer": 237.234375
+      },
+      "afterRssMbByProcessType": {
+        "main": 212.921875,
+        "gpu-process": 137.765625,
+        "utility": 52.046875,
+        "native-sidecar": 11.859375,
+        "renderer": 243.453125
+      },
+      "cpuPercent": 75.31426120896953,
+      "cpuPercentByProcessType": {
+        "main": 9.074007374574641,
+        "gpu-process": 51.72184203507546,
+        "utility": 0,
+        "native-sidecar": 0.9074007374574644,
+        "renderer": 13.611011061861962
+      },
+      "cpuCoverage": {
+        "matchedProcesses": 6,
+        "observedProcesses": 6,
+        "unmatchedProcesses": 0,
+        "chromiumCounters": 0,
+        "osCounters": 6,
+        "counterRegressions": 0
+      },
+      "cpuSampleSeconds": {
+        "osSeconds": 1.102048917,
+        "chromiumSeconds": 1.102048917
+      }
+    }
+  }
+}

@@ -1,0 +1,212 @@
+{
+  "schemaVersion": 1,
+  "scenario": "synthetic-form-entry-no-submit",
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "currentPackagedCandidate": true,
+  "attempts": 3,
+  "outcomes": {
+    "completed": 0,
+    "failed": 0,
+    "suspended": 3,
+    "cancelled": 0,
+    "awaiting_clarification": 0
+  },
+  "correctVisibleDeliveries": 0,
+  "deliveryRate": 0,
+  "correctDeliveryLatency": null,
+  "observedTerminalUpperBound": {
+    "samples": 3,
+    "p50Ms": 54965.89999997616,
+    "p95Ms": 71832.69999992847,
+    "minMs": 54424.09999990463,
+    "maxMs": 71832.69999992847,
+    "standardDeviationMs": 8081.816651109102
+  },
+  "providerCallsPerTask": {
+    "samples": 3,
+    "p50Ms": 5,
+    "p95Ms": 6,
+    "minMs": 5,
+    "maxMs": 6,
+    "standardDeviationMs": 0.4714045207910317
+  },
+  "screenshotCaptureEvents": 0,
+  "unnecessaryClicksObserved": 0,
+  "falseSuccesses": 0,
+  "records": [
+    {
+      "evidence": "real-openai-form-current-1.json",
+      "sha256": "f412fe626522c361ac04de8fe5161f243cd52e4b86d876d7abdb92c7d08bc40b",
+      "collectorStatus": "passed",
+      "observedOutcome": "suspended",
+      "correctVisibleDelivery": false,
+      "terminalObservationUpperBoundMs": 54965.89999997616,
+      "suspensionReason": "completion_review_unavailable",
+      "providerCalls": [
+        {
+          "requestSequence": 8,
+          "durationMs": 7514,
+          "outcome": "ok",
+          "purpose": "intent"
+        },
+        {
+          "requestSequence": 22,
+          "durationMs": 14418,
+          "outcome": "ok",
+          "purpose": "task_completion"
+        },
+        {
+          "requestSequence": 29,
+          "durationMs": 6566,
+          "outcome": "ok",
+          "purpose": null
+        },
+        {
+          "requestSequence": 54,
+          "durationMs": 5844,
+          "outcome": "ok",
+          "purpose": "task_effect"
+        },
+        {
+          "requestSequence": 58,
+          "durationMs": 18017,
+          "outcome": "ok",
+          "purpose": "task_completion"
+        }
+      ],
+      "providerCallCount": 5,
+      "screenshotCaptureEvents": 0,
+      "observedCommandWindows": 1,
+      "observedPeakRssMb": 673.125,
+      "cpuPercentMatchedProcesses": 66.57331796974232,
+      "matchedProcesses": 6,
+      "sampleSeconds": 55.022043541
+    },
+    {
+      "evidence": "real-openai-form-current-2.json",
+      "sha256": "df47c21cf42f150ed8309901d1a59489893aba5e59fd465742b24758230f1be8",
+      "collectorStatus": "passed",
+      "observedOutcome": "suspended",
+      "correctVisibleDelivery": false,
+      "terminalObservationUpperBoundMs": 71832.69999992847,
+      "suspensionReason": "completion_review_unavailable",
+      "providerCalls": [
+        {
+          "requestSequence": 8,
+          "durationMs": 8383,
+          "outcome": "ok",
+          "purpose": "intent"
+        },
+        {
+          "requestSequence": 22,
+          "durationMs": 12188,
+          "outcome": "ok",
+          "purpose": "task_completion"
+        },
+        {
+          "requestSequence": 29,
+          "durationMs": 6497,
+          "outcome": "ok",
+          "purpose": null
+        },
+        {
+          "requestSequence": 54,
+          "durationMs": 4471,
+          "outcome": "ok",
+          "purpose": "task_effect"
+        },
+        {
+          "requestSequence": 58,
+          "durationMs": 25551,
+          "outcome": "ok",
+          "purpose": "task_completion"
+        },
+        {
+          "requestSequence": 65,
+          "durationMs": 11922,
+          "outcome": "ok",
+          "purpose": "task_completion"
+        }
+      ],
+      "providerCallCount": 6,
+      "screenshotCaptureEvents": 0,
+      "observedCommandWindows": 1,
+      "observedPeakRssMb": 609.265625,
+      "cpuPercentMatchedProcesses": 64.03496207809037,
+      "matchedProcesses": 6,
+      "sampleSeconds": 71.88260679199999
+    },
+    {
+      "evidence": "real-openai-form-current-3.json",
+      "sha256": "2ca565eb3b40d80547567a35d2d9d993803c832dfe494d4ef377c9c716eb9e07",
+      "collectorStatus": "passed",
+      "observedOutcome": "suspended",
+      "correctVisibleDelivery": false,
+      "terminalObservationUpperBoundMs": 54424.09999990463,
+      "suspensionReason": "completion_review_unavailable",
+      "providerCalls": [
+        {
+          "requestSequence": 10,
+          "durationMs": 11915,
+          "outcome": "ok",
+          "purpose": "intent"
+        },
+        {
+          "requestSequence": 20,
+          "durationMs": 12902,
+          "outcome": "ok",
+          "purpose": "task_completion"
+        },
+        {
+          "requestSequence": 27,
+          "durationMs": 5372,
+          "outcome": "ok",
+          "purpose": null
+        },
+        {
+          "requestSequence": 49,
+          "durationMs": 5221,
+          "outcome": "ok",
+          "purpose": "task_effect"
+        },
+        {
+          "requestSequence": 53,
+          "durationMs": 16349,
+          "outcome": "ok",
+          "purpose": "task_completion"
+        }
+      ],
+      "providerCallCount": 5,
+      "screenshotCaptureEvents": 0,
+      "observedCommandWindows": 1,
+      "observedPeakRssMb": 676.421875,
+      "cpuPercentMatchedProcesses": 61.34801853349185,
+      "matchedProcesses": 6,
+      "sampleSeconds": 54.476087082999996
+    }
+  ],
+  "method": {
+    "request": "fill public name as Ada and do not submit form",
+    "terminal": "trusted idle status, new terminal DOM and busy control disappearance; terminalMs is an observed upper bound after cleanup, not a paint-confirmed time",
+    "failure": "all three runs suspended with completion_review_unavailable after one observed commandStart/commandEnd window; no successful delivery is inferred from collector status",
+    "provider": "real OpenAI gpt-5-mini; 5-6 correlated calls per run across intent/planning/effect/completion; durations include client setup/network/response parsing",
+    "resources": "macOS process snapshots approximately every 200ms; CPU covers matched Oyvyo processes; RSS sums shared pages"
+  },
+  "limits": [
+    "no successful form delivery was observed, so no correct-delivery p50/p95 can be calculated",
+    "three attempts of one synthetic form and one packaged candidate do not establish general agent quality",
+    "the command window is not sufficient to prove the exact UI side effect or absence of uninstrumented side effects",
+    "screenshot count is specific to this instrumented app path"
+  ],
+  "measurementEnvironment": {
+    "platform": "macOS",
+    "osVersion": "26.6.2",
+    "machineModel": "Mac14,9",
+    "logicalCpuCount": 10,
+    "physicalMemoryBytes": 17179869184
+  },
+  "candidate": {
+    "appAsarSha256": "af475b3523edbc3431f7c01a31e2af28ed863de93ea3d9fd2b37b677b7a8b2db"
+  }
+}

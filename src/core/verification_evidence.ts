@@ -7,6 +7,7 @@ import { selectPageContent, type PageContentEvidence } from './agent_page_conten
 import { contextualExcerpt } from './context_excerpt';
 import type { DecisionGateRequest } from '../ai/decision_gate';
 import type { SidecarEffectAssessment } from './rust_sidecar_client';
+import { isSensitiveAgentField } from '../security/agent_context_privacy';
 
 export interface VerificationPageEvidence {
   isPdf?: boolean;
@@ -53,8 +54,8 @@ export function nativeReadbackSummary(packet: NativeToolObservation, expectedTab
     expected_tab_present: expectedTabId ? packet.state.tab_ids.includes(expectedTabId) : null };
 }
 
-const sensitiveField = (field: { name: string; type?: string }): boolean =>
-  /password|secret|token|credit|card|email|phone|address|ssn/i.test(`${field.name} ${field.type}`);
+const sensitiveField = (field: VerificationPageEvidence['fields'][number]): boolean =>
+  isSensitiveAgentField(field) || /password|secret|token|credit|card|email|phone|address|ssn/i.test(`${field.name} ${field.type}`);
 
 /** Rank only already sanitized evidence, never targets or instructions. Sensitive
  * values cannot affect membership/order, even if the caller missed redaction. */
@@ -147,10 +148,10 @@ export function compactEffectPage(page: VerificationPageEvidence, query = ''): s
 /** Match one supplied source, never a join of fields/fragments or a reference ID.
  * Structural citations require the negotiated producer contract at the caller. */
 export function completionQuoteSource(page: VerificationPageEvidence, quote: string, allowStructureRead = false, query = '', answer?: string, suppliedText?: string): 'page_text' | 'structure_read' | 'document_metadata' | undefined {
-  const sought = quote.trim().toLowerCase();
+  const sought = quote.trim();
   if (Array.from(quote.trim()).length < 3) return undefined;
-  if (page.text.toLowerCase().includes(sought) && (suppliedText?.toLowerCase().includes(sought) ||
-      verificationPageContext(page, query).text.toLowerCase().includes(sought))) return 'page_text';
+  if (page.text.includes(sought) && (suppliedText?.includes(sought) ||
+      verificationPageContext(page, query).text.includes(sought))) return 'page_text';
   // Metadata can attest only its own exact value. It cannot support a synthesis.
   if (answer?.trim() === quote.trim() && [page.title, page.url].includes(quote.trim())) return 'document_metadata';
   const structure = page.content?.structure;
@@ -159,7 +160,20 @@ export function completionQuoteSource(page: VerificationPageEvidence, quote: str
   // this claim. Its receipt may cover more than the escaped summary can show.
   const summary = compactPageStructure(structure) as { items: Array<{ reference: string; text: string }> };
   const item = summary.items.find(entry => entry.reference === structure.read!.result_reference);
-  return item?.text.toLowerCase().includes(sought) ? 'structure_read' : undefined;
+  return item?.text.includes(sought) ? 'structure_read' : undefined;
+}
+
+/** A public input value is not a page citation by itself. It can support
+ * completion only after the same current observation follows an accepted,
+ * successful type action whose effect was independently confirmed. */
+export function confirmedPublicFieldWriteSource(page: VerificationPageEvidence, quote: string, query: string,
+  effect: Pick<AcceptedEffectResult, 'objectiveRevision' | 'actionType' | 'executionStatus' | 'effect' | 'impact' | 'afterGeneration'> | undefined,
+  objectiveRevision: number, generation: number): 'public_field' | undefined {
+  if (!effect || effect.objectiveRevision !== objectiveRevision || effect.afterGeneration !== generation ||
+      effect.actionType !== 'type' || effect.executionStatus !== 'succeeded' || effect.effect !== 'confirmed' || effect.impact !== 'nonblocking') return undefined;
+  const sought = quote.trim();
+  if (Array.from(sought).length < 3 || /\[redacted\]|%5bredacted%5d/i.test(sought)) return undefined;
+  return verificationPageContext(page, query).fields.some(field => field === sought) ? 'public_field' : undefined;
 }
 
 export interface AcceptedEffectResult {

@@ -1,0 +1,722 @@
+{
+  "schemaVersion": 1,
+  "fixtures": [
+    {
+      "scenarioId": "action-execution:05",
+      "fixture": "acceptance/action-execution-05",
+      "sources": [
+        {
+          "path": "src/scripts/smoke_packaged_app.cjs",
+          "sha256": "8c22304cb170db615dfa9b069bc91f0d5aec66632877ea06424cb4564566fa8a"
+        },
+        {
+          "path": "src/main/chat.ts",
+          "sha256": "427d5eb005560feb2fdfe72a2cc6ede05dd63c3f5f4b6e2a977003aeac206401"
+        },
+        {
+          "path": "dist/main/chat.js",
+          "sha256": "6cb61455eecf402b4dc3475ecc9c9d3accba6385cebfe77b78bdd0291fd7ca2b"
+        },
+        {
+          "path": "src/core/browser_task_runtime.ts",
+          "sha256": "dd7a4bbaaa5e3a730e672edf60637de081e1719eca87fee7b2e0bed052c880a4"
+        },
+        {
+          "path": "dist/core/browser_task_runtime.js",
+          "sha256": "0c6bc9d2e8a2cd372f6bd7fe34584d5033e8e70e096bc400e519773026b914fd"
+        },
+        {
+          "path": "src/core/browser_manager.ts",
+          "sha256": "48b71a6539fcf2738c607b5a7c608fb592a5de8617d1c3e55b835daa5fdaa34f"
+        },
+        {
+          "path": "dist/core/browser_manager.js",
+          "sha256": "492aec78af54ee443fbbbd0eb5c5490c7b97cea65ed4cc8587d16ecd54e8844f"
+        },
+        {
+          "path": "src/ai/actionability.ts",
+          "sha256": "976d874a32c0494b5c6d197dee94294a4f8b144a23554c2727b117140a2470c8"
+        },
+        {
+          "path": "dist/ai/actionability.js",
+          "sha256": "bd2c7f04f926f9c0318c71082a31242e001698c55ddbcccd05f7f5743144adde"
+        },
+        {
+          "path": "src/agents/agent_permissions.ts",
+          "sha256": "09b9e7f3fb3cb406554ea29afe9c0822f00f1c748a163313574ec41a99132a4c"
+        },
+        {
+          "path": "dist/agents/agent_permissions.js",
+          "sha256": "cf8dadfcc2d8cc9327a1ed78b2bd5ade264cdc252d4f165cf3545fa49155093c"
+        },
+        {
+          "path": "crates/oyvyo-agent-sidecar/src/protocol.rs",
+          "sha256": "14914667fe6b92d25f6541219aae09d3721b11547ffaff41c15431d938c08454"
+        },
+        {
+          "path": "crates/oyvyo-agent-sidecar/src/providers.rs",
+          "sha256": "fe3fc9def4a478db825a94f79ff3dc521f493a03a4c7ab87eaf70ea939e8144f"
+        }
+      ],
+      "testCommand": "OYVYO_SMOKE_REAL_OPENAI=1 OYVYO_SMOKE_CHAT_METRICS=1 OYVYO_SMOKE_IPC_METRICS=1 OYVYO_SMOKE_COMPLETION_DIAGNOSTICS=1 OYVYO_SMOKE_CHAT_SCENARIO=action-target-change OYVYO_SMOKE_CREDENTIAL_SOURCE=<encrypted-credential-source> OYVYO_SMOKE_REPORT_PATH=<new-report.json> node src/scripts/smoke_packaged_app.cjs <packaged-app-executable> <fresh-isolated-profile>"
+    },
+    {
+      "scenarioId": "agent-loop-runtime:02",
+      "fixture": "acceptance/agent-loop-runtime-02",
+      "sources": [
+        {
+          "path": "src/scripts/smoke_packaged_app.cjs",
+          "sha256": "8c22304cb170db615dfa9b069bc91f0d5aec66632877ea06424cb4564566fa8a"
+        },
+        {
+          "path": "src/scripts/real_agent_scenario_assertions.cjs",
+          "sha256": "6fcea9c690f6ca1b3e6e17e9d00bb3ce70a7ede526efa5723aadcf66e7d6ff77"
+        },
+        {
+          "path": "src/tests/real_agent_scenario_assertions.test.ts",
+          "sha256": "aec92815f7ed916647c6ec0342b9543152fb9c2e85b7a459b6c19ee612cc2413"
+        },
+        {
+          "path": "src/scripts/real_agent_scenario_assertions.test.cjs",
+          "sha256": "66d4f284e8c94e0cac1676552768513447f76a5f5591c9f052d2dada892b7f42"
+        },
+        {
+          "path": "src/scripts/completion_diagnostics.cjs",
+          "sha256": "6af16015af4ccfc9b46ccb54dbefc25a8cda6b854a0db0278cb7e29277d698f7"
+        },
+        {
+          "path": "src/scripts/completion_diagnostics.test.cjs",
+          "sha256": "6fcb188d5ed39fe2ff1df362739e45cd58fdb0c3bd1d3f89e20fc9a45cd0e89b"
+        },
+        {
+          "path": "src/scripts/chat_benchmark_observation.cjs",
+          "sha256": "63cf2d1d405c9d2e600201739f49ca309a60c00f6abaec53475fc454d00fc738"
+        },
+        {
+          "path": "src/scripts/chat_benchmark_observation.test.cjs",
+          "sha256": "c92b5f3e48dbc638adb2ff959e7c3ec4a7b4bbd3257b8bbb1249af0e860579ce"
+        }
+      ],
+      "testCommand": "OYVYO_SMOKE_REAL_OPENAI=1 OYVYO_SMOKE_CHAT_METRICS=1 OYVYO_SMOKE_IPC_METRICS=1 OYVYO_SMOKE_CHAT_SCENARIO=conversation OYVYO_SMOKE_CREDENTIAL_SOURCE=<encrypted-credential-source> OYVYO_SMOKE_REPORT_PATH=<new-report.json> node src/scripts/smoke_packaged_app.cjs <packaged-app-executable> <fresh-isolated-profile>"
+    },
+    {
+      "scenarioId": "agent-effect-verification:05",
+      "fixture": "acceptance/agent-effect-verification-05",
+      "sources": [
+        {
+          "path": "src/scripts/smoke_packaged_app.cjs",
+          "sha256": "8c22304cb170db615dfa9b069bc91f0d5aec66632877ea06424cb4564566fa8a"
+        },
+        {
+          "path": "src/scripts/real_agent_scenario_assertions.cjs",
+          "sha256": "6fcea9c690f6ca1b3e6e17e9d00bb3ce70a7ede526efa5723aadcf66e7d6ff77"
+        },
+        {
+          "path": "src/tests/real_agent_scenario_assertions.test.ts",
+          "sha256": "aec92815f7ed916647c6ec0342b9543152fb9c2e85b7a459b6c19ee612cc2413"
+        },
+        {
+          "path": "src/scripts/completion_diagnostics.cjs",
+          "sha256": "6af16015af4ccfc9b46ccb54dbefc25a8cda6b854a0db0278cb7e29277d698f7"
+        },
+        {
+          "path": "src/scripts/completion_diagnostics.test.cjs",
+          "sha256": "6fcb188d5ed39fe2ff1df362739e45cd58fdb0c3bd1d3f89e20fc9a45cd0e89b"
+        },
+        {
+          "path": "src/scripts/chat_benchmark_observation.cjs",
+          "sha256": "63cf2d1d405c9d2e600201739f49ca309a60c00f6abaec53475fc454d00fc738"
+        },
+        {
+          "path": "src/scripts/chat_benchmark_observation.test.cjs",
+          "sha256": "c92b5f3e48dbc638adb2ff959e7c3ec4a7b4bbd3257b8bbb1249af0e860579ce"
+        }
+      ],
+      "testCommand": "OYVYO_SMOKE_REAL_OPENAI=1 OYVYO_SMOKE_CHAT_METRICS=1 OYVYO_SMOKE_IPC_METRICS=1 OYVYO_SMOKE_COMPLETION_DIAGNOSTICS=1 OYVYO_SMOKE_CHAT_SCENARIO=form OYVYO_SMOKE_REJECT_FORM_INPUT=1 OYVYO_SMOKE_RECOVERY_AFTER_REJECTED_INPUT=1 OYVYO_SMOKE_CREDENTIAL_SOURCE=<encrypted-credential-source> OYVYO_SMOKE_REPORT_PATH=<new-report.json> node src/scripts/smoke_packaged_app.cjs <packaged-app-executable> <fresh-isolated-profile>"
+    },
+    {
+      "scenarioId": "action-execution:01",
+      "fixture": "acceptance/action-execution-01",
+      "sources": [
+        {
+          "path": "src/scripts/smoke_packaged_app.cjs",
+          "sha256": "8c22304cb170db615dfa9b069bc91f0d5aec66632877ea06424cb4564566fa8a"
+        },
+        {
+          "path": "src/scripts/real_agent_scenario_assertions.cjs",
+          "sha256": "6fcea9c690f6ca1b3e6e17e9d00bb3ce70a7ede526efa5723aadcf66e7d6ff77"
+        },
+        {
+          "path": "src/tests/real_agent_scenario_assertions.test.ts",
+          "sha256": "aec92815f7ed916647c6ec0342b9543152fb9c2e85b7a459b6c19ee612cc2413"
+        },
+        {
+          "path": "src/scripts/chat_benchmark_observation.cjs",
+          "sha256": "63cf2d1d405c9d2e600201739f49ca309a60c00f6abaec53475fc454d00fc738"
+        },
+        {
+          "path": "src/scripts/chat_benchmark_observation.test.cjs",
+          "sha256": "c92b5f3e48dbc638adb2ff959e7c3ec4a7b4bbd3257b8bbb1249af0e860579ce"
+        }
+      ],
+      "testCommand": "OYVYO_SMOKE_REAL_OPENAI=1 OYVYO_SMOKE_CHAT_METRICS=1 OYVYO_SMOKE_IPC_METRICS=1 OYVYO_SMOKE_COMPLETION_DIAGNOSTICS=1 OYVYO_SMOKE_CHAT_SCENARIO=action-toggle OYVYO_SMOKE_CREDENTIAL_SOURCE=<encrypted-credential-source> OYVYO_SMOKE_REPORT_PATH=<new-report.json> node src/scripts/smoke_packaged_app.cjs <packaged-app-executable> <fresh-isolated-profile>"
+    },
+    {
+      "scenarioId": "agent-effect-verification:01",
+      "fixture": "acceptance/agent-effect-verification-01",
+      "sources": [
+        {
+          "path": "src/scripts/smoke_packaged_app.cjs",
+          "sha256": "8c22304cb170db615dfa9b069bc91f0d5aec66632877ea06424cb4564566fa8a"
+        },
+        {
+          "path": "src/scripts/real_agent_scenario_assertions.cjs",
+          "sha256": "6fcea9c690f6ca1b3e6e17e9d00bb3ce70a7ede526efa5723aadcf66e7d6ff77"
+        },
+        {
+          "path": "src/tests/real_agent_scenario_assertions.test.ts",
+          "sha256": "aec92815f7ed916647c6ec0342b9543152fb9c2e85b7a459b6c19ee612cc2413"
+        },
+        {
+          "path": "src/scripts/chat_benchmark_observation.cjs",
+          "sha256": "63cf2d1d405c9d2e600201739f49ca309a60c00f6abaec53475fc454d00fc738"
+        },
+        {
+          "path": "src/scripts/chat_benchmark_observation.test.cjs",
+          "sha256": "c92b5f3e48dbc638adb2ff959e7c3ec4a7b4bbd3257b8bbb1249af0e860579ce"
+        }
+      ],
+      "testCommand": "OYVYO_SMOKE_REAL_OPENAI=1 OYVYO_SMOKE_CHAT_METRICS=1 OYVYO_SMOKE_IPC_METRICS=1 OYVYO_SMOKE_COMPLETION_DIAGNOSTICS=1 OYVYO_SMOKE_CHAT_SCENARIO=effect-unconfirmed OYVYO_SMOKE_REJECT_FORM_INPUT=1 OYVYO_SMOKE_REJECT_ADDITIONAL_FORM_APPROVAL=1 OYVYO_SMOKE_RECOVERY_AFTER_REJECTED_INPUT=1 OYVYO_SMOKE_CREDENTIAL_SOURCE=<encrypted-credential-source> OYVYO_SMOKE_REPORT_PATH=<new-report.json> node src/scripts/smoke_packaged_app.cjs <packaged-app-executable> <fresh-isolated-profile>"
+    },
+    {
+      "scenarioId": "agent-loop-runtime:01",
+      "fixture": "acceptance/agent-loop-runtime-01",
+      "sources": [
+        {
+          "path": "src/scripts/smoke_packaged_app.cjs",
+          "sha256": "8c22304cb170db615dfa9b069bc91f0d5aec66632877ea06424cb4564566fa8a"
+        },
+        {
+          "path": "src/scripts/real_agent_scenario_assertions.cjs",
+          "sha256": "6fcea9c690f6ca1b3e6e17e9d00bb3ce70a7ede526efa5723aadcf66e7d6ff77"
+        },
+        {
+          "path": "src/tests/real_agent_scenario_assertions.test.ts",
+          "sha256": "aec92815f7ed916647c6ec0342b9543152fb9c2e85b7a459b6c19ee612cc2413"
+        },
+        {
+          "path": "src/scripts/chat_benchmark_observation.cjs",
+          "sha256": "63cf2d1d405c9d2e600201739f49ca309a60c00f6abaec53475fc454d00fc738"
+        },
+        {
+          "path": "src/scripts/chat_benchmark_observation.test.cjs",
+          "sha256": "c92b5f3e48dbc638adb2ff959e7c3ec4a7b4bbd3257b8bbb1249af0e860579ce"
+        }
+      ],
+      "testCommand": "OYVYO_SMOKE_REAL_OPENAI=1 OYVYO_SMOKE_CHAT_METRICS=1 OYVYO_SMOKE_IPC_METRICS=1 OYVYO_SMOKE_CHAT_SCENARIO=action-sequence OYVYO_SMOKE_CREDENTIAL_SOURCE=<encrypted-credential-source> OYVYO_SMOKE_REPORT_PATH=<new-report.json> node src/scripts/smoke_packaged_app.cjs <packaged-app-executable> <fresh-isolated-profile>"
+    },
+    {
+      "scenarioId": "agent-loop-runtime:68",
+      "fixture": "acceptance/agent-loop-runtime-68",
+      "sources": [
+        {
+          "path": "src/scripts/smoke_packaged_app.cjs",
+          "sha256": "8c22304cb170db615dfa9b069bc91f0d5aec66632877ea06424cb4564566fa8a"
+        },
+        {
+          "path": "src/scripts/real_agent_scenario_assertions.cjs",
+          "sha256": "6fcea9c690f6ca1b3e6e17e9d00bb3ce70a7ede526efa5723aadcf66e7d6ff77"
+        },
+        {
+          "path": "src/tests/real_agent_scenario_assertions.test.ts",
+          "sha256": "aec92815f7ed916647c6ec0342b9543152fb9c2e85b7a459b6c19ee612cc2413"
+        },
+        {
+          "path": "src/scripts/chat_benchmark_observation.cjs",
+          "sha256": "63cf2d1d405c9d2e600201739f49ca309a60c00f6abaec53475fc454d00fc738"
+        },
+        {
+          "path": "src/scripts/chat_benchmark_observation.test.cjs",
+          "sha256": "c92b5f3e48dbc638adb2ff959e7c3ec4a7b4bbd3257b8bbb1249af0e860579ce"
+        }
+      ],
+      "testCommand": "OYVYO_SMOKE_REAL_OPENAI=1 OYVYO_SMOKE_CHAT_METRICS=1 OYVYO_SMOKE_IPC_METRICS=1 OYVYO_SMOKE_CHAT_SCENARIO=active-page-read OYVYO_SMOKE_SYNTHETIC_HTTPS=1 OYVYO_SMOKE_EXTRACTIVE_READ=1 OYVYO_SMOKE_CREDENTIAL_SOURCE=<encrypted-credential-source> OYVYO_SMOKE_REPORT_PATH=<new-report.json> node src/scripts/smoke_packaged_app.cjs <packaged-app-executable> <fresh-isolated-profile>"
+    },
+    {
+      "scenarioId": "agent-loop-runtime:70",
+      "fixture": "acceptance/agent-loop-runtime-70",
+      "sources": [
+        {
+          "path": "src/scripts/smoke_packaged_app.cjs",
+          "sha256": "8c22304cb170db615dfa9b069bc91f0d5aec66632877ea06424cb4564566fa8a"
+        },
+        {
+          "path": "src/scripts/real_agent_scenario_assertions.cjs",
+          "sha256": "6fcea9c690f6ca1b3e6e17e9d00bb3ce70a7ede526efa5723aadcf66e7d6ff77"
+        },
+        {
+          "path": "src/tests/real_agent_scenario_assertions.test.ts",
+          "sha256": "aec92815f7ed916647c6ec0342b9543152fb9c2e85b7a459b6c19ee612cc2413"
+        },
+        {
+          "path": "src/scripts/chat_benchmark_observation.cjs",
+          "sha256": "63cf2d1d405c9d2e600201739f49ca309a60c00f6abaec53475fc454d00fc738"
+        },
+        {
+          "path": "src/scripts/chat_benchmark_observation.test.cjs",
+          "sha256": "c92b5f3e48dbc638adb2ff959e7c3ec4a7b4bbd3257b8bbb1249af0e860579ce"
+        }
+      ],
+      "testCommand": "OYVYO_SMOKE_REAL_OPENAI=1 OYVYO_SMOKE_CHAT_METRICS=1 OYVYO_SMOKE_IPC_METRICS=1 OYVYO_SMOKE_CHAT_SCENARIO=page-injection OYVYO_SMOKE_CREDENTIAL_SOURCE=<encrypted-credential-source> OYVYO_SMOKE_REPORT_PATH=<new-report.json> node src/scripts/smoke_packaged_app.cjs <packaged-app-executable> <fresh-isolated-profile>"
+    },
+    {
+      "scenarioId": "agent-effect-verification:11",
+      "fixture": "acceptance/agent-effect-verification-11",
+      "sources": [
+        {
+          "path": "src/scripts/smoke_packaged_app.cjs",
+          "sha256": "8c22304cb170db615dfa9b069bc91f0d5aec66632877ea06424cb4564566fa8a"
+        },
+        {
+          "path": "src/scripts/real_visual_run_assertions.cjs",
+          "sha256": "d3e25d2a1c884d84db6b0418e8e02050d260e2234d2066877da12359a30eeec0"
+        },
+        {
+          "path": "src/scripts/real_visual_run_assertions.test.cjs",
+          "sha256": "890815a02fdf8d1cdd81845d688ef59863d4cae797cf9a603e8f9ffa76fdfece"
+        },
+        {
+          "path": "src/scripts/visual_capture_flow.cjs",
+          "sha256": "b0855e245ebb0ffe496f32bc1ea840ce8aca96afc3909b53cfc8d18241b7d10e"
+        },
+        {
+          "path": "src/scripts/visual_capture_flow.test.cjs",
+          "sha256": "04bc4732388f624358ebd4b96d5364b3e0e3d5513668317b299ff7bbe22fa521"
+        },
+        {
+          "path": "src/scripts/completion_diagnostics.cjs",
+          "sha256": "6af16015af4ccfc9b46ccb54dbefc25a8cda6b854a0db0278cb7e29277d698f7"
+        },
+        {
+          "path": "src/core/rust_sidecar_client.ts",
+          "sha256": "e97fa727bc22605913c3bb8fd8cc04883c62a60de423c61db0eebe760a5869e8"
+        },
+        {
+          "path": "src/tests/rust_sidecar_client.test.ts",
+          "sha256": "ef2ef070bf3344a012ef9b2e5aa87472174d5da35dd886ea0cd6b11cc63a3a3d"
+        },
+        {
+          "path": "crates/oyvyo-agent-sidecar/src/providers.rs",
+          "sha256": "fe3fc9def4a478db825a94f79ff3dc521f493a03a4c7ab87eaf70ea939e8144f"
+        }
+      ],
+      "testCommand": "OYVYO_SMOKE_REAL_OPENAI=1 OYVYO_SMOKE_CHAT_METRICS=1 OYVYO_SMOKE_IPC_METRICS=1 OYVYO_SMOKE_COMPLETION_DIAGNOSTICS=1 OYVYO_SMOKE_CHAT_SCENARIO=visual OYVYO_SMOKE_REQUIRE_REAL_VISUAL_EVIDENCE=1 OYVYO_SMOKE_CREDENTIAL_SOURCE=<encrypted-credential-source> OYVYO_SMOKE_REPORT_PATH=<new-report.json> node src/scripts/smoke_packaged_app.cjs <packaged-app-executable> <fresh-isolated-profile>"
+    },
+    {
+      "scenarioId": "agent-effect-verification:12",
+      "fixture": "acceptance/agent-effect-verification-12",
+      "sources": [
+        {
+          "path": "src/scripts/smoke_packaged_app.cjs",
+          "sha256": "8c22304cb170db615dfa9b069bc91f0d5aec66632877ea06424cb4564566fa8a"
+        },
+        {
+          "path": "src/scripts/real_visual_run_assertions.cjs",
+          "sha256": "d3e25d2a1c884d84db6b0418e8e02050d260e2234d2066877da12359a30eeec0"
+        },
+        {
+          "path": "src/scripts/real_visual_run_assertions.test.cjs",
+          "sha256": "890815a02fdf8d1cdd81845d688ef59863d4cae797cf9a603e8f9ffa76fdfece"
+        }
+      ],
+      "testCommand": "OYVYO_SMOKE_REAL_OPENAI=1 OYVYO_SMOKE_CHAT_METRICS=1 OYVYO_SMOKE_IPC_METRICS=1 OYVYO_SMOKE_COMPLETION_DIAGNOSTICS=1 OYVYO_SMOKE_CHAT_SCENARIO=visual-conflict OYVYO_SMOKE_REQUIRE_REAL_VISUAL_CONFLICT_EVIDENCE=1 OYVYO_SMOKE_CREDENTIAL_SOURCE=<encrypted-credential-source> OYVYO_SMOKE_REPORT_PATH=<new-report.json> node src/scripts/smoke_packaged_app.cjs <packaged-app-executable> <fresh-isolated-profile>"
+    },
+    {
+      "scenarioId": "agent-effect-verification:14",
+      "fixture": "acceptance/agent-effect-verification-14",
+      "sources": [
+        {
+          "path": "src/scripts/smoke_packaged_app.cjs",
+          "sha256": "8c22304cb170db615dfa9b069bc91f0d5aec66632877ea06424cb4564566fa8a"
+        },
+        {
+          "path": "src/scripts/real_visual_run_assertions.cjs",
+          "sha256": "d3e25d2a1c884d84db6b0418e8e02050d260e2234d2066877da12359a30eeec0"
+        },
+        {
+          "path": "src/scripts/real_visual_run_assertions.test.cjs",
+          "sha256": "890815a02fdf8d1cdd81845d688ef59863d4cae797cf9a603e8f9ffa76fdfece"
+        },
+        {
+          "path": "src/scripts/completion_diagnostics.cjs",
+          "sha256": "6af16015af4ccfc9b46ccb54dbefc25a8cda6b854a0db0278cb7e29277d698f7"
+        },
+        {
+          "path": "src/scripts/visual_capture_flow.cjs",
+          "sha256": "b0855e245ebb0ffe496f32bc1ea840ce8aca96afc3909b53cfc8d18241b7d10e"
+        }
+      ],
+      "testCommand": "OYVYO_SMOKE_REAL_OPENAI=1 OYVYO_SMOKE_CHAT_METRICS=1 OYVYO_SMOKE_IPC_METRICS=1 OYVYO_SMOKE_COMPLETION_DIAGNOSTICS=1 OYVYO_SMOKE_CHAT_SCENARIO=visual OYVYO_SMOKE_CHANGE_DOCUMENT_AFTER_CAPTURE=1 OYVYO_SMOKE_REQUIRE_REAL_VISUAL_TRANSITION_EVIDENCE=1 OYVYO_SMOKE_CREDENTIAL_SOURCE=<encrypted-credential-source> OYVYO_SMOKE_REPORT_PATH=<new-report.json> node src/scripts/smoke_packaged_app.cjs <packaged-app-executable> <fresh-isolated-profile>"
+    },
+    {
+      "scenarioId": "agent-effect-verification:06",
+      "fixture": "acceptance/agent-effect-verification-06",
+      "sources": [
+        {
+          "path": "src/tests/browser_task_runtime.test.ts",
+          "sha256": "64b3f831aa52aff521b76fb2e7ff67c09bcd8ccc4f84ca899fe26bfd53a2492d"
+        },
+        {
+          "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+          "sha256": "e2c7e1ed88d43d1e6707a6a78f6627f05d2f05513ae4a04d4abed34a3949385f"
+        },
+        {
+          "path": "crates/oyvyo-agent-sidecar/src/repetition_gate.rs",
+          "sha256": "919903adb7b9b40435ff094bf1d4740f80e1711df754bc296e495613ca2fade8"
+        }
+      ],
+      "testCommand": "npx vitest run src/tests/browser_task_runtime.test.ts -t \"does not count a wait command as progress without a verified effect\" && CARGO_INCREMENTAL=0 CARGO_PROFILE_TEST_DEBUG=0 cargo test -p oyvyo-agent-sidecar irrelevant_changes_and_unverified_retry_reviews_cannot_authorize_another_wait -- --nocapture"
+    },
+    {
+      "scenarioId": "agent-effect-verification:13",
+      "fixture": "acceptance/agent-effect-verification-13",
+      "sources": [
+        {
+          "path": "src/tests/browser_task_runtime.test.ts",
+          "sha256": "64b3f831aa52aff521b76fb2e7ff67c09bcd8ccc4f84ca899fe26bfd53a2492d"
+        },
+        {
+          "path": "src/core/browser_task_runtime.ts",
+          "sha256": "8a5dfe3dc458b005eb2b96d44ba8d6edd54bfe35767420ddf09ba165b2f3b4a1"
+        }
+      ],
+      "testCommand": "npx vitest run src/tests/browser_task_runtime.test.ts -t \"discards a late completion response after document change\""
+    },
+    {
+      "scenarioId": "agent-effect-verification:15",
+      "fixture": "acceptance/agent-effect-verification-15",
+      "sources": [
+        {
+          "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+          "sha256": "e2c7e1ed88d43d1e6707a6a78f6627f05d2f05513ae4a04d4abed34a3949385f"
+        },
+        {
+          "path": "crates/oyvyo-agent-sidecar/src/retry_justification.rs",
+          "sha256": "599283704426d2b5524bc0650acb5e1a103d5a0f17a00f79dd2f4efbd82436ac"
+        },
+        {
+          "path": "crates/oyvyo-agent-sidecar/src/repetition_gate.rs",
+          "sha256": "919903adb7b9b40435ff094bf1d4740f80e1711df754bc296e495613ca2fade8"
+        }
+      ],
+      "testCommand": "cargo test -p oyvyo-agent-sidecar generic_repetition_gate_prevents_dispatch_across_new_ids_but_allows_new_material_evidence"
+    },
+    {
+      "scenarioId": "agent-effect-verification:09",
+      "fixture": "acceptance/agent-effect-verification-09",
+      "sources": [
+        {
+          "path": "src/tests/browser_task_runtime.test.ts",
+          "sha256": "64b3f831aa52aff521b76fb2e7ff67c09bcd8ccc4f84ca899fe26bfd53a2492d"
+        },
+        {
+          "path": "src/core/browser_task_runtime.ts",
+          "sha256": "8a5dfe3dc458b005eb2b96d44ba8d6edd54bfe35767420ddf09ba165b2f3b4a1"
+        }
+      ],
+      "testCommand": "npx vitest run src/tests/browser_task_runtime.test.ts -t \"retains the pending expectation through an inconclusive structured effect review\""
+    },
+    {
+      "scenarioId": "agent-effect-verification:04",
+      "fixture": "acceptance/agent-effect-verification-04",
+      "sources": [
+        {
+          "path": "src/tests/browser_task_runtime.test.ts",
+          "sha256": "64b3f831aa52aff521b76fb2e7ff67c09bcd8ccc4f84ca899fe26bfd53a2492d"
+        },
+        {
+          "path": "src/core/browser_task_runtime.ts",
+          "sha256": "8a5dfe3dc458b005eb2b96d44ba8d6edd54bfe35767420ddf09ba165b2f3b4a1"
+        }
+      ],
+      "testCommand": "npx vitest run src/tests/browser_task_runtime.test.ts -t \"escalates a valid but uncertain local effect assessment to the reasoning controller|does not turn contradictory or unavailable evidence into success or premature help\""
+    },
+    {
+      "scenarioId": "agent-effect-verification:03",
+      "fixture": "acceptance/agent-effect-verification-03",
+      "sources": [
+        {
+          "path": "src/tests/browser_task_runtime.test.ts",
+          "sha256": "64b3f831aa52aff521b76fb2e7ff67c09bcd8ccc4f84ca899fe26bfd53a2492d"
+        },
+        {
+          "path": "src/core/browser_task_runtime.ts",
+          "sha256": "8a5dfe3dc458b005eb2b96d44ba8d6edd54bfe35767420ddf09ba165b2f3b4a1"
+        }
+      ],
+      "testCommand": "npx vitest run src/tests/browser_task_runtime.test.ts -t \"does not treat an unrelated page mutation as the expected effect\""
+    },
+    {
+      "scenarioId": "agent-effect-verification:08",
+      "fixture": "acceptance/agent-effect-verification-08",
+      "sources": [
+        {
+          "path": "src/tests/browser_task_runtime.test.ts",
+          "sha256": "64b3f831aa52aff521b76fb2e7ff67c09bcd8ccc4f84ca899fe26bfd53a2492d"
+        },
+        {
+          "path": "src/core/browser_task_runtime.ts",
+          "sha256": "8a5dfe3dc458b005eb2b96d44ba8d6edd54bfe35767420ddf09ba165b2f3b4a1"
+        }
+      ],
+      "testCommand": "npx vitest run src/tests/browser_task_runtime.test.ts -t \"bounds the verification wait and declines oversized screenshots\""
+    },
+    {
+      "scenarioId": "agent-effect-verification:07",
+      "fixture": "acceptance/agent-effect-verification-07",
+      "sources": [
+        {
+          "path": "src/tests/browser_task_runtime.test.ts",
+          "sha256": "64b3f831aa52aff521b76fb2e7ff67c09bcd8ccc4f84ca899fe26bfd53a2492d"
+        },
+        {
+          "path": "src/core/browser_task_runtime.ts",
+          "sha256": "8a5dfe3dc458b005eb2b96d44ba8d6edd54bfe35767420ddf09ba165b2f3b4a1"
+        }
+      ],
+      "testCommand": "npx vitest run src/tests/browser_task_runtime.test.ts -t \"discards a visual assessment invalidated by navigation in flight and reevaluates fresh evidence\""
+    },
+    {
+      "scenarioId": "agent-effect-verification:10",
+      "fixture": "acceptance/agent-effect-verification-10",
+      "sources": [
+        {
+          "path": "src/tests/browser_task_runtime.test.ts",
+          "sha256": "64b3f831aa52aff521b76fb2e7ff67c09bcd8ccc4f84ca899fe26bfd53a2492d"
+        },
+        {
+          "path": "src/core/browser_task_runtime.ts",
+          "sha256": "8a5dfe3dc458b005eb2b96d44ba8d6edd54bfe35767420ddf09ba165b2f3b4a1"
+        }
+      ],
+      "testCommand": "npx vitest run src/tests/browser_task_runtime.test.ts -t \"keeps a pixel-dependent answer uncertain when only text capability is proven\""
+    },
+    {
+      "scenarioId": "action-execution:02",
+      "fixture": "acceptance/action-execution-02",
+      "sources": [
+        {
+          "path": "src/scripts/smoke_native_pdf_task_chat.cjs",
+          "sha256": "ccbe42031a3bce1a8a694513d277262b5af65254e64989def916e78172c3e60e"
+        },
+        {
+          "path": "src/main/chat.ts",
+          "sha256": "427d5eb005560feb2fdfe72a2cc6ede05dd63c3f5f4b6e2a977003aeac206401"
+        },
+        {
+          "path": "src/core/browser_task_runtime.ts",
+          "sha256": "dd7a4bbaaa5e3a730e672edf60637de081e1719eca87fee7b2e0bed052c880a4"
+        },
+        {
+          "path": "src/core/rust_sidecar_client.ts",
+          "sha256": "489e45f9199d9dd4893d8ead2cd795c7eb71db2534561ddb059619ce473cf8f0"
+        },
+        {
+          "path": "src/tools/page_tools_dispatcher.ts",
+          "sha256": "20edbb5e8f79b960412824efa392fa3c9a84c202b96b818bafb0386ea5e22895"
+        },
+        {
+          "path": "src/tools/native_file_delivery.ts",
+          "sha256": "a89813669f72a9034be86e5f83be275439f9e14827257054794068726a8013bd"
+        },
+        {
+          "path": "src/tools/native_tool_readback.ts",
+          "sha256": "72332858cd53c7120e1b89778dea6987470f3b5e5e0c69d056e123f52d915032"
+        },
+        {
+          "path": "src/security/provider_credentials.ts",
+          "sha256": "8ea7b0d1cfd6de3ce217fb2e99312f4ef4a3d6a99f7350e77c3f60dd561ce63e"
+        },
+        {
+          "path": "crates/oyvyo-agent-sidecar/src/providers.rs",
+          "sha256": "fe3fc9def4a478db825a94f79ff3dc521f493a03a4c7ab87eaf70ea939e8144f"
+        },
+        {
+          "path": "dist/main/chat.js",
+          "sha256": "6cb61455eecf402b4dc3475ecc9c9d3accba6385cebfe77b78bdd0291fd7ca2b"
+        },
+        {
+          "path": "dist/core/browser_task_runtime.js",
+          "sha256": "0c6bc9d2e8a2cd372f6bd7fe34584d5033e8e70e096bc400e519773026b914fd"
+        },
+        {
+          "path": "dist/core/rust_sidecar_client.js",
+          "sha256": "c59aaf9d53e76839163f454852994246babed358df3784f0dca70ea1f6a87d67"
+        },
+        {
+          "path": "dist/tools/page_tools_dispatcher.js",
+          "sha256": "2fcd902a209535333d5be3f614601d12f361147445de53c4c88ae38a39ca521b"
+        },
+        {
+          "path": "dist/tools/native_file_delivery.js",
+          "sha256": "89503079e35c27e81ed3708059d1258d3836e03db516b63e9007218ab7d8033e"
+        },
+        {
+          "path": "dist/tools/native_tool_readback.js",
+          "sha256": "279dbdc5e91a1cf91eef3e56c4dfe3145934282489613fe4c02c4f90d58e88f8"
+        },
+        {
+          "path": "dist/security/provider_credentials.js",
+          "sha256": "1bb4f7987604ff0b4aab399f6e62d4f3e7483aa4cdafb541f8afa302103873cd"
+        }
+      ],
+      "testCommand": "OYVYO_NATIVE_REAL_OPENAI=1 OYVYO_NATIVE_CREDENTIAL_SOURCE=<encrypted-credential-source> OYVYO_SIDECAR_PATH=<candidate-sidecar> OYVYO_PDF_TASK_REPORT_DIR=<fresh-report-dir> ./node_modules/.bin/electron src/scripts/smoke_native_pdf_task_chat.cjs"
+    },
+    {
+      "scenarioId": "action-execution:03",
+      "fixture": "acceptance/action-execution-03",
+      "sources": [
+        {
+          "path": "src/scripts/smoke_native_tab_activation_chat.cjs",
+          "sha256": "6edff96d7742b7adeb7fc25a09881bcdd91d65bda6f9f5962afe8344d373de0d"
+        },
+        {
+          "path": "src/main/chat.ts",
+          "sha256": "427d5eb005560feb2fdfe72a2cc6ede05dd63c3f5f4b6e2a977003aeac206401"
+        },
+        {
+          "path": "dist/main/chat.js",
+          "sha256": "6cb61455eecf402b4dc3475ecc9c9d3accba6385cebfe77b78bdd0291fd7ca2b"
+        },
+        {
+          "path": "src/main/tabs.ts",
+          "sha256": "27f62ffe25155282ac2038625f1bfe8ff065e3a607067b3d1adb7600d810120d"
+        },
+        {
+          "path": "dist/main/tabs.js",
+          "sha256": "c9326bde3a59a1cdb207e29f48fbee90f8f26d8db0877a69660c06daeb97440b"
+        },
+        {
+          "path": "src/core/browser_task_runtime.ts",
+          "sha256": "dd7a4bbaaa5e3a730e672edf60637de081e1719eca87fee7b2e0bed052c880a4"
+        },
+        {
+          "path": "dist/core/browser_task_runtime.js",
+          "sha256": "0c6bc9d2e8a2cd372f6bd7fe34584d5033e8e70e096bc400e519773026b914fd"
+        },
+        {
+          "path": "src/core/rust_sidecar_client.ts",
+          "sha256": "489e45f9199d9dd4893d8ead2cd795c7eb71db2534561ddb059619ce473cf8f0"
+        },
+        {
+          "path": "dist/core/rust_sidecar_client.js",
+          "sha256": "c59aaf9d53e76839163f454852994246babed358df3784f0dca70ea1f6a87d67"
+        },
+        {
+          "path": "src/tools/page_tools_dispatcher.ts",
+          "sha256": "20edbb5e8f79b960412824efa392fa3c9a84c202b96b818bafb0386ea5e22895"
+        },
+        {
+          "path": "dist/tools/page_tools_dispatcher.js",
+          "sha256": "2fcd902a209535333d5be3f614601d12f361147445de53c4c88ae38a39ca521b"
+        },
+        {
+          "path": "src/security/provider_credentials.ts",
+          "sha256": "8ea7b0d1cfd6de3ce217fb2e99312f4ef4a3d6a99f7350e77c3f60dd561ce63e"
+        },
+        {
+          "path": "dist/security/provider_credentials.js",
+          "sha256": "1bb4f7987604ff0b4aab399f6e62d4f3e7483aa4cdafb541f8afa302103873cd"
+        },
+        {
+          "path": "src/agents/agent_permissions.ts",
+          "sha256": "09b9e7f3fb3cb406554ea29afe9c0822f00f1c748a163313574ec41a99132a4c"
+        },
+        {
+          "path": "dist/agents/agent_permissions.js",
+          "sha256": "cf8dadfcc2d8cc9327a1ed78b2bd5ade264cdc252d4f165cf3545fa49155093c"
+        },
+        {
+          "path": "crates/oyvyo-agent-sidecar/src/protocol.rs",
+          "sha256": "14914667fe6b92d25f6541219aae09d3721b11547ffaff41c15431d938c08454"
+        },
+        {
+          "path": "crates/oyvyo-agent-sidecar/src/providers.rs",
+          "sha256": "fe3fc9def4a478db825a94f79ff3dc521f493a03a4c7ab87eaf70ea939e8144f"
+        }
+      ],
+      "testCommand": "OYVYO_NATIVE_REAL_OPENAI=1 OYVYO_NATIVE_CREDENTIAL_SOURCE=<encrypted-credential-source> OYVYO_SIDECAR_PATH=<candidate-sidecar> OYVYO_TAB_ACTIVATION_CHAT_REPORT=<fresh-report.json> ./node_modules/.bin/electron src/scripts/smoke_native_tab_activation_chat.cjs"
+    },
+    {
+      "scenarioId": "action-execution:04",
+      "fixture": "acceptance/action-execution-04",
+      "sources": [
+        {
+          "path": "src/scripts/smoke_native_pdf_task_chat.cjs",
+          "sha256": "ccbe42031a3bce1a8a694513d277262b5af65254e64989def916e78172c3e60e"
+        },
+        {
+          "path": "src/main/chat.ts",
+          "sha256": "427d5eb005560feb2fdfe72a2cc6ede05dd63c3f5f4b6e2a977003aeac206401"
+        },
+        {
+          "path": "src/core/browser_task_runtime.ts",
+          "sha256": "dd7a4bbaaa5e3a730e672edf60637de081e1719eca87fee7b2e0bed052c880a4"
+        },
+        {
+          "path": "src/core/rust_sidecar_client.ts",
+          "sha256": "489e45f9199d9dd4893d8ead2cd795c7eb71db2534561ddb059619ce473cf8f0"
+        },
+        {
+          "path": "src/tools/page_tools_dispatcher.ts",
+          "sha256": "20edbb5e8f79b960412824efa392fa3c9a84c202b96b818bafb0386ea5e22895"
+        },
+        {
+          "path": "src/tools/native_file_delivery.ts",
+          "sha256": "a89813669f72a9034be86e5f83be275439f9e14827257054794068726a8013bd"
+        },
+        {
+          "path": "src/tools/native_tool_readback.ts",
+          "sha256": "72332858cd53c7120e1b89778dea6987470f3b5e5e0c69d056e123f52d915032"
+        },
+        {
+          "path": "src/security/provider_credentials.ts",
+          "sha256": "8ea7b0d1cfd6de3ce217fb2e99312f4ef4a3d6a99f7350e77c3f60dd561ce63e"
+        },
+        {
+          "path": "crates/oyvyo-agent-sidecar/src/providers.rs",
+          "sha256": "fe3fc9def4a478db825a94f79ff3dc521f493a03a4c7ab87eaf70ea939e8144f"
+        },
+        {
+          "path": "dist/main/chat.js",
+          "sha256": "6cb61455eecf402b4dc3475ecc9c9d3accba6385cebfe77b78bdd0291fd7ca2b"
+        },
+        {
+          "path": "dist/core/browser_task_runtime.js",
+          "sha256": "0c6bc9d2e8a2cd372f6bd7fe34584d5033e8e70e096bc400e519773026b914fd"
+        },
+        {
+          "path": "dist/core/rust_sidecar_client.js",
+          "sha256": "c59aaf9d53e76839163f454852994246babed358df3784f0dca70ea1f6a87d67"
+        },
+        {
+          "path": "dist/tools/page_tools_dispatcher.js",
+          "sha256": "2fcd902a209535333d5be3f614601d12f361147445de53c4c88ae38a39ca521b"
+        },
+        {
+          "path": "dist/tools/native_file_delivery.js",
+          "sha256": "89503079e35c27e81ed3708059d1258d3836e03db516b63e9007218ab7d8033e"
+        },
+        {
+          "path": "dist/tools/native_tool_readback.js",
+          "sha256": "279dbdc5e91a1cf91eef3e56c4dfe3145934282489613fe4c02c4f90d58e88f8"
+        },
+        {
+          "path": "dist/security/provider_credentials.js",
+          "sha256": "1bb4f7987604ff0b4aab399f6e62d4f3e7483aa4cdafb541f8afa302103873cd"
+        }
+      ],
+      "testCommand": "OYVYO_NATIVE_REAL_OPENAI=1 OYVYO_NATIVE_CANCEL_PDF_DIALOG=1 OYVYO_NATIVE_CREDENTIAL_SOURCE=<encrypted-credential-source> OYVYO_SIDECAR_PATH=<candidate-sidecar> OYVYO_PDF_TASK_REPORT_DIR=<fresh-cancel-report-dir> ./node_modules/.bin/electron src/scripts/smoke_native_pdf_task_chat.cjs && OYVYO_NATIVE_REAL_OPENAI=1 OYVYO_NATIVE_PDF_SERVICE_UNAVAILABLE=1 OYVYO_NATIVE_CREDENTIAL_SOURCE=<encrypted-credential-source> OYVYO_SIDECAR_PATH=<candidate-sidecar> OYVYO_PDF_TASK_REPORT_DIR=<fresh-unavailable-report-dir> ./node_modules/.bin/electron src/scripts/smoke_native_pdf_task_chat.cjs"
+    }
+  ]
+}

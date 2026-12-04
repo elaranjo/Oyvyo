@@ -51,7 +51,9 @@ impl WorkerCommand {
     }
 
     #[cfg(unix)]
-    pub(crate) fn command(&self) -> &Command { &self.inner }
+    pub(crate) fn command(&self) -> &Command {
+        &self.inner
+    }
 }
 
 pub(crate) struct WorkerProcess {

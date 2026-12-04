@@ -1,0 +1,62 @@
+{
+  "scope": "Closed diagnostic categories only; synthetic session.",
+  "events": [
+    {
+      "event": "rust-recovery-decision",
+      "generation": 1,
+      "decision": "escalate",
+      "reason": "external_planning_requested"
+    },
+    {
+      "event": "agent-action-authorization",
+      "generation": 1,
+      "reason": "approved"
+    },
+    {
+      "event": "command-executed",
+      "generation": 1
+    },
+    {
+      "event": "rust-recovery-decision",
+      "generation": 2,
+      "decision": "escalate",
+      "reason": "external_planning_requested"
+    },
+    {
+      "event": "rust-recovery-decision",
+      "generation": 2,
+      "decision": "reject",
+      "reason": "repeated_action"
+    },
+    {
+      "event": "rust-recovery-decision",
+      "generation": 2,
+      "decision": "reject",
+      "reason": "repeated_action"
+    },
+    {
+      "event": "rust-recovery-decision",
+      "generation": 2,
+      "decision": "proposed",
+      "reason": "assistance_proposal"
+    },
+    {
+      "event": "rust-recovery-decision",
+      "generation": 2,
+      "decision": "reject",
+      "reason": "unproven_human_dependency"
+    },
+    {
+      "event": "rust-recovery-decision",
+      "generation": 2,
+      "decision": "reject",
+      "reason": "invalid_enqueue"
+    },
+    {
+      "event": "rust-recovery-decision",
+      "generation": 2,
+      "decision": "suspend",
+      "reason": "unproven_human_dependency"
+    }
+  ]
+}

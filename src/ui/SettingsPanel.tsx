@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { BookmarkManager } from './BookmarkManager';
 import { useTranslation, type Locale } from './i18n';
 import type { ProfileMetadata } from '../profiles/schemas';
+import { isValidOllamaEndpoint } from '../security/ollama_endpoint';
 
 export interface AgentModelConfig {
   controller: string;
@@ -178,7 +179,10 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
 
   useEffect(() => {
     if (!settingsReady) return;
-    fetchAvailableModels();
+    void fetchAvailableModels();
+    return () => {
+      modelRequestGeneration.current += 1;
+    };
   }, [fetchAvailableModels, settingsReady]);
 
   const handleImport = async () => {
@@ -273,7 +277,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     value={settings.ollamaUrl}
                     onChange={(e) => handleOllamaUrlChange(e.target.value)}
                     placeholder="http://localhost:11434"
+                    aria-invalid={!isValidOllamaEndpoint(settings.ollamaUrl)}
+                    aria-describedby={!isValidOllamaEndpoint(settings.ollamaUrl) ? 'ollama-endpoint-error' : undefined}
                   />
+                  {!isValidOllamaEndpoint(settings.ollamaUrl) && <span id="ollama-endpoint-error" role="alert" style={{ color: 'var(--danger)' }}>
+                    Use uma URL HTTP(S) sem usuário, senha, parâmetros ou fragmento. Informe a chave no campo abaixo.
+                  </span>}
                 </div>
                 <div className="form-group">
                   <label className="form-label">Chave API (obrigatória para Ollama Cloud; opcional no servidor local)</label>
@@ -281,7 +290,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     type="password"
                     className="form-input"
                     value={settings.apiKey ?? ''}
-                    onChange={(e) => onSettingsChange({ ...settings, apiKey: e.target.value.trim() || undefined })}
+                    onChange={(e) => onSettingsChange({ ...settings, apiKey: e.target.value.trim() })}
                     placeholder="sk-local-... (deixe em branco se padrão)"
                   />
                 </div>
@@ -295,7 +304,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   type="password"
                   className="form-input"
                   value={settings.anthropicApiKey ?? ''}
-                  onChange={(e) => onSettingsChange({ ...settings, anthropicApiKey: e.target.value.trim() || undefined })}
+                  onChange={(e) => onSettingsChange({ ...settings, anthropicApiKey: e.target.value.trim() })}
                   placeholder="sk-ant-..."
                 />
               </div>
@@ -306,7 +315,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 <label className="form-label" htmlFor="openai-api-key">Chave de API OpenAI</label>
                 <input id="openai-api-key" type="password" className="form-input" autoComplete="off"
                   value={settings.openaiApiKey ?? ''}
-                  onChange={(e) => { setModelFetchError(null); onSettingsChange({ ...settings, openaiApiKey: e.target.value.trim() || undefined }); }}
+                  onChange={(e) => { setModelFetchError(null); onSettingsChange({ ...settings, openaiApiKey: e.target.value.trim() }); }}
                   placeholder="sk-..." />
               </div>
             )}
@@ -318,7 +327,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                   type="password"
                   className="form-input"
                   value={settings.geminiApiKey ?? ''}
-                  onChange={(e) => onSettingsChange({ ...settings, geminiApiKey: e.target.value.trim() || undefined })}
+                  onChange={(e) => onSettingsChange({ ...settings, geminiApiKey: e.target.value.trim() })}
                   placeholder="AIza..."
                 />
               </div>

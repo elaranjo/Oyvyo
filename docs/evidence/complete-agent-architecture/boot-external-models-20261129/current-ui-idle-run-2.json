@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "appExecutable": "Oyvyo",
+  "status": "passed",
+  "pathRestricted": true,
+  "terminalObservationMethod": "A new terminal DOM outcome after trusted agent status becomes idle and the busy control disappears; paint scheduling is bounded and may fall back to a timer, so visibility on screen is not established. terminalMs is an observed upper bound after cleanup; provisionalTerminalMs is the first terminal label and may precede the final message.",
+  "startedAt": "2026-11-30T01:01:32.558Z",
+  "browserUiMs": 524,
+  "startupResourceMetrics": {
+    "method": "ps process-tree samples at approximately 100ms from app spawn until CDP page readiness; CPU covers matched processes only; RSS sums shared pages and is not image retention",
+    "sampleCount": 6,
+    "sampleIntervalTargetMs": 100,
+    "sampleSeconds": 0.49485795800000004,
+    "beforeRssMb": 43.109375,
+    "afterRssMb": 585.21875,
+    "observedPeakRssMb": 585.21875,
+    "observedPeakRssMbByProcessType": {
+      "main": 182.5,
+      "gpu-process": 119.328125,
+      "utility": 48.46875,
+      "native-sidecar": 9.625,
+      "renderer": 225.296875
+    },
+    "beforeRssMbByProcessType": {
+      "main": 43.109375
+    },
+    "afterRssMbByProcessType": {
+      "main": 182.5,
+      "gpu-process": 119.328125,
+      "utility": 48.46875,
+      "native-sidecar": 9.625,
+      "renderer": 225.296875
+    },
+    "cpuPercent": 169.74567881961798,
+    "cpuPercentByProcessType": {
+      "main": 80.8312756283895,
+      "gpu-process": 50.51954726774344,
+      "utility": 6.062345672129213,
+      "native-sidecar": 0,
+      "renderer": 32.3325102513558
+    },
+    "cpuCoverage": {
+      "observedProcessPids": 6,
+      "measuredProcessPids": 6,
+      "unmatchedOrShortLivedPids": 0
+    },
+    "cpuSampleSeconds": 0.49485795800000004,
+    "cpuSource": "ps per-process cumulative CPU time; process contributes only after it appears in at least two samples"
+  },
+  "browserNavigationMs": 1017,
+  "idleResourceMetrics": {
+    "scenario": "synthetic page loaded; chat panel closed; no agent task dispatched",
+    "targetWindowMs": 10000,
+    "targetSampleIntervalMs": 2000,
+    "sampleCount": 6,
+    "intervalCount": 5,
+    "windowSeconds": 10.045695375,
+    "rssMb": {
+      "samples": 6,
+      "p50": 614.7890625,
+      "p95": 625.38671875,
+      "min": 546.765625,
+      "max": 628.890625,
+      "standardDeviation": 26.901978066350036
+    },
+    "rssMbByProcessType": {
+      "main": {
+        "samples": 6,
+        "p50": 195.8125,
+        "p95": 195.84375,
+        "min": 171.265625,
+        "max": 195.84375,
+        "standardDeviation": 9.141316821516297
+      },
+      "gpu-process": {
+        "samples": 6,
+        "p50": 123.703125,
+        "p95": 132.8515625,
+        "min": 100.390625,
+        "max": 135.875,
+        "standardDeviation": 10.57568114772194
+      },
+      "utility": {
+        "samples": 6,
+        "p50": 52.078125,
+        "p95": 52.078125,
+        "min": 46.828125,
+        "max": 52.078125,
+        "standardDeviation": 1.9447616076279048
+      },
+      "native-sidecar": {
+        "samples": 6,
+        "p50": 9.890625,
+        "p95": 9.890625,
+        "min": 8.796875,
+        "max": 9.890625,
+        "standardDeviation": 0.4054479261672618
+      },
+      "renderer": {
+        "samples": 6,
+        "p50": 233.3125,
+        "p95": 235.03515625,
+        "min": 219.484375,
+        "max": 235.59375,
+        "standardDeviation": 5.383887698010766
+      }
+    },
+    "cpuPercent": {
+      "samples": 5,
+      "p50": 60.78996313939795,
+      "p95": 63.49075131686603,
+      "min": 52.69975648364776,
+      "max": 63.49115777790654,
+      "standardDeviation": 4.045400130351725
+    },
+    "cpuCoverage": [
+      {
+        "matchedProcesses": 6,
+        "observedProcesses": 6,
+        "unmatchedProcesses": 0,
+        "chromiumCounters": 0,
+        "osCounters": 6,
+        "counterRegressions": 0
+      },
+      {
+        "matchedProcesses": 6,
+        "observedProcesses": 6,
+        "unmatchedProcesses": 0,
+        "chromiumCounters": 0,
+        "osCounters": 6,
+        "counterRegressions": 0
+      },
+      {
+        "matchedProcesses": 6,
+        "observedProcesses": 6,
+        "unmatchedProcesses": 0,
+        "chromiumCounters": 0,
+        "osCounters": 6,
+        "counterRegressions": 0
+      },
+      {
+        "matchedProcesses": 6,
+        "observedProcesses": 6,
+        "unmatchedProcesses": 0,
+        "chromiumCounters": 0,
+        "osCounters": 6,
+        "counterRegressions": 0
+      },
+      {
+        "matchedProcesses": 6,
+        "observedProcesses": 6,
+        "unmatchedProcesses": 0,
+        "chromiumCounters": 0,
+        "osCounters": 6,
+        "counterRegressions": 0
+      }
+    ],
+    "cpuSource": "ps per-process cumulative CPU deltas between adjacent process-tree samples; short-lived and unmatched processes can be omitted",
+    "limits": "macOS ps process-tree sampling; RSS sums shared pages, CPU may omit short-lived/unmatched processes; synthetic page only; this is an idle control, not a cold-start or provider measurement"
+  },
+  "embeddedModelsDisabled": true,
+  "disabledStatus": {
+    "qwen": "unavailable",
+    "showui": "unavailable",
+    "laya": "unavailable"
+  },
+  "embeddedOperations": {
+    "status": {
+      "qwen": "unavailable",
+      "showui": "unavailable"
+    },
+    "download": {
+      "qwen": "EMBEDDED_MODELS_DISABLED",
+      "showui": "EMBEDDED_MODELS_DISABLED"
+    },
+    "cancel": {
+      "showui": "EMBEDDED_MODELS_DISABLED"
+    }
+  },
+  "externalProviderTested": false,
+  "modelDiscoveryRequests": 0,
+  "providerTransportCount": 0,
+  "screenshotCaptureEvents": 0,
+  "modelsDirectoryCreated": false
+}

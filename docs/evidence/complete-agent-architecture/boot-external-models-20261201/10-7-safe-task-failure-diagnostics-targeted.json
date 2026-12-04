@@ -1,0 +1,47 @@
+{
+  "evidenceType": "targeted request-to-delivery failure-diagnostic projection",
+  "status": "passed",
+  "scope": "Local helper tests and TypeScript typecheck only; no app run, provider request, or performance sample",
+  "checks": {
+    "diagnosticProjectionTests": {
+      "command": "node --test src/scripts/completion_diagnostics.test.cjs src/scripts/summarize_first_answer_delivery.test.cjs",
+      "passed": 30,
+      "failed": 0
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "passed": true
+    },
+    "syntaxAndDiff": {
+      "passed": true,
+      "checks": [
+        "node --check src/scripts/completion_diagnostics.cjs",
+        "node --check src/scripts/smoke_packaged_app.cjs",
+        "node --check src/scripts/summarize_first_answer_delivery.cjs",
+        "git diff --check"
+      ]
+    }
+  },
+  "behavior": {
+    "recordedFields": [
+      "failure phase",
+      "planning substage when applicable",
+      "closed failure reason code"
+    ],
+    "rawErrorOrPageContentRetained": false,
+    "reportIncludesPerAttemptDiagnostics": true,
+    "reportIncludesAggregatedPhaseStageReasonCounts": true
+  },
+  "sourceSha256": {
+    "src/core/browser_task_runtime.ts": "93d95cc09515510351d8ae0fb55f0adcdb813e219a3852c43c5ea8e4805468bd",
+    "src/scripts/completion_diagnostics.cjs": "ebc011691c3c9e9a80f8701185d2b7878b6a8aeff3a5eb0e83b67e49a92f1722",
+    "src/scripts/completion_diagnostics.test.cjs": "f19b3b3fcb238e8a40fa2ff0a3893d107e0fcf188596aacfed10aba9c3cdd6fe",
+    "src/scripts/smoke_packaged_app.cjs": "8f87a1da418727b6d1ce6c929eaa3fcdca378f9c7e335e262822d4c8c55f57a1",
+    "src/scripts/summarize_first_answer_delivery.cjs": "451cce3eaee18514bee53d92f1183a9dad913db03d8999d8f2b07595c2ca121b",
+    "src/scripts/summarize_first_answer_delivery.test.cjs": "94a6d2855a31100b9e0f9edebdf805221e109544edc11f6f032009e6e395387f"
+  },
+  "limitations": [
+    "This verifies safe collection and aggregation contracts, not the presence or accuracy of failure diagnostics in a packaged run.",
+    "No latency distribution or baseline is produced by this targeted check; 10.7 remains open."
+  ]
+}

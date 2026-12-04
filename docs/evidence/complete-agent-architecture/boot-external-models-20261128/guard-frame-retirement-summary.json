@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "scope": "Synthetic pixels and HTTP/model/consent fixtures, real Chromium/SDK/Rust. Prefix search in V8 strings after explicit GC; no proof of native/Rust/GPU zeroization or production peak. Cancellation was injected after capture returned, before its result was accepted.",
+  "runs": [
+    {
+      "mode": "change",
+      "functionalPassed": true,
+      "resultMode": "aborted",
+      "acceptedEffect": "uncertain",
+      "cancelledAtGuard": false,
+      "guardFrameSha256": "3ca64719ed54e9bc22f3214817eaa2c1d3637be6de6ccc89c51c7753767f61e5",
+      "guardMatchesPreviouslyReceivedFrame": false,
+      "receivedVisualRequests": 2,
+      "snapshots": [
+        {
+          "name": "caller-owned-positive",
+          "sha256": "5cbb8fb73942a566dd260d6412c78684d6425c8013ba5dd576c34ac1567ea8c7",
+          "matchingStrings": 0
+        },
+        {
+          "name": "effect-http-received",
+          "sha256": "3b25944e22516ed3880d33102c6240b981537035b27842378c53491765556869",
+          "matchingStrings": 0
+        },
+        {
+          "name": "guard-owned-positive",
+          "sha256": "a44026a0821c874147257885713072ce578094810bb275245d2d13387a3bee1b",
+          "matchingStrings": 1
+        },
+        {
+          "name": "after-task",
+          "sha256": "1f094e9f40c5c2444d1feb35db83a9c64def6ccb76f859cdab6972eb33ac3f93",
+          "matchingStrings": 0
+        },
+        {
+          "name": "after-teardown",
+          "sha256": "fd9c7bd148e197638f7806a87345c2616d2b649b71fbf1adaf6dcd3f81831930",
+          "matchingStrings": 0
+        }
+      ],
+      "positiveDetected": true,
+      "guardPrefixAbsentAfterTaskAndTeardown": true
+    },
+    {
+      "mode": "cancel",
+      "functionalPassed": true,
+      "resultMode": "aborted",
+      "acceptedEffect": null,
+      "cancelledAtGuard": true,
+      "guardFrameSha256": "6a449111c5474acbcc66c7a699c9317eab8be5afb1073b95e406f087d07e1842",
+      "guardMatchesPreviouslyReceivedFrame": true,
+      "receivedVisualRequests": 2,
+      "snapshots": [
+        {
+          "name": "caller-owned-positive",
+          "sha256": "d706587697aaf9af9a687ac620829438de6b9667ab9a6133b57b3610a746b833",
+          "matchingStrings": 0
+        },
+        {
+          "name": "effect-http-received",
+          "sha256": "b96fafc5743404063fbad11750ed445fd3d4d51d834d0784fca7c8abbbd73f9f",
+          "matchingStrings": 1
+        },
+        {
+          "name": "guard-owned-positive",
+          "sha256": "4396d673b136793805686236b0dfecb87050d0b6d788af649e9921900a0fea79",
+          "matchingStrings": 1
+        },
+        {
+          "name": "after-task",
+          "sha256": "44fd66e1d242b8ab0cb652da58a704392b9d019f556f20f8bf095180064820a0",
+          "matchingStrings": 0
+        },
+        {
+          "name": "after-teardown",
+          "sha256": "5b772e6fe4b8a2dec352970155481d90922dd6a40c76e97cfb9fa2cf5b2fd024",
+          "matchingStrings": 0
+        }
+      ],
+      "positiveDetected": true,
+      "guardPrefixAbsentAfterTaskAndTeardown": true
+    }
+  ],
+  "temporaryHeapsAndProfilesRemovedAfterExit": true
+}

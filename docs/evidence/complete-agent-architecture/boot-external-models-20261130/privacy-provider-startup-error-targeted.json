@@ -1,0 +1,30 @@
+{
+  "date": "2026-11-30",
+  "scope": "Ollama startup discovery failure logging",
+  "change": {
+    "before": "configureModelsOnStartup interpolated provider exception messages into console output, including arbitrary endpoint and query text returned by transport errors.",
+    "after": "Startup discovery logs now emit only a built-in safe error category; the original message is used locally only to distinguish deferred sidecar unavailability and is never persisted or displayed."
+  },
+  "verification": {
+    "targeted_test": {
+      "command": "npx vitest run src/tests/main.test.ts -t 'does not write provider error details or endpoint secrets to startup logs'",
+      "passed": 1,
+      "skipped_by_filter": 49,
+      "failed": 0,
+      "assertions": [
+        "synthetic endpoint userinfo and query token absent from captured startup logs",
+        "endpoint host absent from captured startup logs",
+        "built-in error category retained"
+      ]
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    }
+  },
+  "limits": [
+    "This closes one startup logging call site and is not an exhaustive provider diagnostics or prompt audit.",
+    "No external model request was made.",
+    "The installed macOS build predates this source change."
+  ]
+}

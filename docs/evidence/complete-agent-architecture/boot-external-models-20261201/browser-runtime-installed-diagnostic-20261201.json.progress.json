@@ -1,0 +1,629 @@
+{
+  "complete": false,
+  "selectedPackage": {
+    "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "asarSha256": "d5bf5f9da73b05dfc421d6440ef8797099e14504cfb8040ab43c1f3ec8623c6f",
+    "appAsarSha256": "d5bf5f9da73b05dfc421d6440ef8797099e14504cfb8040ab43c1f3ec8623c6f",
+    "sidecarSha256": "bd45fa85aa39f85dc0b6bc51cb2e4c141d9a9e8731f9731a8373fbd59a878028"
+  },
+  "runs": [
+    {
+      "targetCount": 5,
+      "startupMs": 2672.169459,
+      "layaStatus": "unavailable",
+      "modelsSeeded": false,
+      "timings": {
+        "tabOpenMs": [
+          85.37820800000009,
+          90.40899999999965,
+          86.53933300000017,
+          81.47533299999986
+        ],
+        "tabSwitchMs": [
+          3.30724999999984,
+          3.1213339999999334,
+          4.170749999999771,
+          3.794332999999824
+        ],
+        "tabCloseMs": [
+          4.990874999999505,
+          2.755541999998968,
+          2.3583340000004682,
+          5.69879199999923
+        ]
+      },
+      "idleResourceSamples": [
+        {
+          "rssMb": 971.8125,
+          "cpuPercent": 46.048885434823575,
+          "cpuPercentByProcessType": {
+            "main": 0.05229052864774975,
+            "gpu-process": 42.06737884119405,
+            "utility:network": 0,
+            "native-sidecar": 0,
+            "renderer": 3.9292160649817753
+          },
+          "cpuCoverage": {
+            "matchedProcesses": 10,
+            "observedProcesses": 10,
+            "unmatchedProcesses": 0,
+            "chromiumCounters": 9,
+            "osCounters": 1,
+            "counterRegressions": 0
+          },
+          "cpuSampleSeconds": {
+            "osSeconds": 3.2752706660000004,
+            "chromiumSeconds": 3.272103083
+          },
+          "processCount": 10,
+          "handles": 479,
+          "rssMbByProcessType": {
+            "main": 180.8125,
+            "gpu-process": 120.25,
+            "utility:network": 47.921875,
+            "native-sidecar": 8.734375,
+            "renderer": 614.09375
+          }
+        },
+        {
+          "rssMb": 972.15625,
+          "cpuPercent": 48.0759639371931,
+          "cpuPercentByProcessType": {
+            "main": 0.20632135162200219,
+            "gpu-process": 43.403241028282245,
+            "utility:network": 0.0934043000079443,
+            "native-sidecar": 0,
+            "renderer": 4.372997257280905
+          },
+          "cpuCoverage": {
+            "matchedProcesses": 10,
+            "observedProcesses": 10,
+            "unmatchedProcesses": 0,
+            "chromiumCounters": 9,
+            "osCounters": 1,
+            "counterRegressions": 0
+          },
+          "cpuSampleSeconds": {
+            "osSeconds": 3.2549205000000003,
+            "chromiumSeconds": 3.2696567500000002
+          },
+          "processCount": 10,
+          "handles": 479,
+          "rssMbByProcessType": {
+            "main": 180.859375,
+            "gpu-process": 120.265625,
+            "utility:network": 48.03125,
+            "native-sidecar": 8.734375,
+            "renderer": 614.265625
+          }
+        },
+        {
+          "rssMb": 972.453125,
+          "cpuPercent": 44.358012104165766,
+          "cpuPercentByProcessType": {
+            "main": 0.25089065136242905,
+            "gpu-process": 40.38766677228814,
+            "utility:network": 0,
+            "native-sidecar": 0,
+            "renderer": 3.7194546805151925
+          },
+          "cpuCoverage": {
+            "matchedProcesses": 10,
+            "observedProcesses": 10,
+            "unmatchedProcesses": 0,
+            "chromiumCounters": 9,
+            "osCounters": 1,
+            "counterRegressions": 0
+          },
+          "cpuSampleSeconds": {
+            "osSeconds": 3.2261867920000022,
+            "chromiumSeconds": 3.229693874999999
+          },
+          "processCount": 10,
+          "handles": 479,
+          "rssMbByProcessType": {
+            "main": 181.171875,
+            "gpu-process": 120.234375,
+            "utility:network": 48.03125,
+            "native-sidecar": 8.734375,
+            "renderer": 614.28125
+          }
+        }
+      ],
+      "postCloseResources": {
+        "rssMb": 621.8125,
+        "cpuPercent": 47.91399482427029,
+        "cpuPercentByProcessType": {
+          "main": 0.03507137722300513,
+          "gpu-process": 43.590741762225676,
+          "utility:network": 0,
+          "native-sidecar": 0,
+          "renderer": 4.288181684821607
+        },
+        "cpuCoverage": {
+          "matchedProcesses": 6,
+          "observedProcesses": 6,
+          "unmatchedProcesses": 0,
+          "chromiumCounters": 5,
+          "osCounters": 1,
+          "counterRegressions": 0
+        },
+        "cpuSampleSeconds": {
+          "osSeconds": 3.1882341249999993,
+          "chromiumSeconds": 3.1877847079999992
+        },
+        "processCount": 6,
+        "handles": 351,
+        "rssMbByProcessType": {
+          "main": 180.578125,
+          "gpu-process": 120.390625,
+          "utility:network": 47.953125,
+          "native-sidecar": 8.828125,
+          "renderer": 264.0625
+        }
+      },
+      "browserVersion": {
+        "protocolVersion": "1.3",
+        "product": "Chrome/156.0.8078.49",
+        "revision": "@6b7dd4cf6f57110a3828ac35e77c711bbab6b1fd",
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.8078.49 Safari/537.36 Oyvyo/0.1.0",
+        "jsVersion": "15.6.75.19"
+      },
+      "shutdown": {
+        "exitConfirmed": true,
+        "forced": false,
+        "exitCode": 0,
+        "signalCode": null,
+        "observedProcessesExited": 10
+      },
+      "temporaryProfileRemovedAfterExit": true
+    },
+    {
+      "targetCount": 15,
+      "startupMs": 334.25491599999805,
+      "layaStatus": "unavailable",
+      "modelsSeeded": false,
+      "timings": {
+        "tabOpenMs": [
+          80.76229199999943,
+          79.14258300000074,
+          77.01737499999945,
+          76.68354199999885,
+          77.53216599999723,
+          79.4991250000021,
+          77.52295799999774,
+          75.74108400000114,
+          75.88724999999977,
+          77.68945800000074,
+          76.65962500000023,
+          77.64462500000081,
+          78.24849999999788,
+          76.86949999999706
+        ],
+        "tabSwitchMs": [
+          3.9887089999974705,
+          4.0610409999972035,
+          3.4336250000014843,
+          2.936083000000508,
+          2.8883329999989655,
+          3.092458999999508,
+          3.564083000001119,
+          3.648165999999037,
+          3.549957999999606,
+          2.759208999999828,
+          2.771874999998545,
+          6.94866600000023,
+          3.320791999998619,
+          2.866915999999037
+        ],
+        "tabCloseMs": [
+          10.21574999999575,
+          2.964208999997936,
+          4.072082999999111,
+          3.1242499999934807,
+          3.5414590000000317,
+          2.597417000004498,
+          2.4930830000012065,
+          2.801666999999725,
+          3.2992080000040005,
+          2.9911660000070697,
+          2.212375000002794,
+          2.3205420000012964,
+          2.9237910000010743,
+          6.022083000003477
+        ]
+      },
+      "idleResourceSamples": [
+        {
+          "rssMb": 1588.296875,
+          "cpuPercent": 38.24589862819365,
+          "cpuPercentByProcessType": {
+            "main": 0.13515017766307708,
+            "gpu-process": 34.733042361980125,
+            "utility:network": 0.051893474810515795,
+            "native-sidecar": 0,
+            "renderer": 3.325812613739932
+          },
+          "cpuCoverage": {
+            "matchedProcesses": 20,
+            "observedProcesses": 20,
+            "unmatchedProcesses": 0,
+            "chromiumCounters": 19,
+            "osCounters": 1,
+            "counterRegressions": 0
+          },
+          "cpuSampleSeconds": {
+            "osSeconds": 3.4268642919999985,
+            "chromiumSeconds": 3.4339577500000016
+          },
+          "processCount": 20,
+          "handles": 799,
+          "rssMbByProcessType": {
+            "main": 168.40625,
+            "gpu-process": 91.796875,
+            "utility:network": 46.84375,
+            "native-sidecar": 8.5625,
+            "renderer": 1272.6875
+          }
+        },
+        {
+          "rssMb": 1621.453125,
+          "cpuPercent": 33.32865915847795,
+          "cpuPercentByProcessType": {
+            "main": 0.08758609137755222,
+            "gpu-process": 30.110613901359553,
+            "utility:network": 0.0023390944284805088,
+            "native-sidecar": 0,
+            "renderer": 3.1281200713123614
+          },
+          "cpuCoverage": {
+            "matchedProcesses": 20,
+            "observedProcesses": 20,
+            "unmatchedProcesses": 0,
+            "chromiumCounters": 19,
+            "osCounters": 1,
+            "counterRegressions": 0
+          },
+          "cpuSampleSeconds": {
+            "osSeconds": 3.4674726250000023,
+            "chromiumSeconds": 3.462878582999998
+          },
+          "processCount": 20,
+          "handles": 799,
+          "rssMbByProcessType": {
+            "main": 168.640625,
+            "gpu-process": 91.84375,
+            "utility:network": 47.109375,
+            "native-sidecar": 8.5625,
+            "renderer": 1305.296875
+          }
+        },
+        {
+          "rssMb": 1624,
+          "cpuPercent": 33.389015456796464,
+          "cpuPercentByProcessType": {
+            "main": 0.33285749862451686,
+            "gpu-process": 30.364232765374332,
+            "utility:network": 0,
+            "native-sidecar": 0,
+            "renderer": 2.6919251927976187
+          },
+          "cpuCoverage": {
+            "matchedProcesses": 20,
+            "observedProcesses": 20,
+            "unmatchedProcesses": 0,
+            "chromiumCounters": 19,
+            "osCounters": 1,
+            "counterRegressions": 0
+          },
+          "cpuSampleSeconds": {
+            "osSeconds": 3.4358612920000016,
+            "chromiumSeconds": 3.4474212079999997
+          },
+          "processCount": 20,
+          "handles": 799,
+          "rssMbByProcessType": {
+            "main": 171.0625,
+            "gpu-process": 91.84375,
+            "utility:network": 47.09375,
+            "native-sidecar": 8.5625,
+            "renderer": 1305.4375
+          }
+        }
+      ],
+      "postCloseResources": {
+        "rssMb": 566.390625,
+        "cpuPercent": 37.24572628867269,
+        "cpuPercentByProcessType": {
+          "main": 0.037821216168131215,
+          "gpu-process": 34.26129419630627,
+          "utility:network": 0,
+          "native-sidecar": 0,
+          "renderer": 2.946610876198292
+        },
+        "cpuCoverage": {
+          "matchedProcesses": 6,
+          "observedProcesses": 6,
+          "unmatchedProcesses": 0,
+          "chromiumCounters": 5,
+          "osCounters": 1,
+          "counterRegressions": 0
+        },
+        "cpuSampleSeconds": {
+          "osSeconds": 3.182638666999999,
+          "chromiumSeconds": 3.193974499999997
+        },
+        "processCount": 6,
+        "handles": 351,
+        "rssMbByProcessType": {
+          "main": 181.859375,
+          "gpu-process": 93.234375,
+          "utility:network": 47.9375,
+          "native-sidecar": 9,
+          "renderer": 234.359375
+        }
+      },
+      "browserVersion": {
+        "protocolVersion": "1.3",
+        "product": "Chrome/156.0.8078.49",
+        "revision": "@6b7dd4cf6f57110a3828ac35e77c711bbab6b1fd",
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.8078.49 Safari/537.36 Oyvyo/0.1.0",
+        "jsVersion": "15.6.75.19"
+      },
+      "shutdown": {
+        "exitConfirmed": true,
+        "forced": false,
+        "exitCode": 0,
+        "signalCode": null,
+        "observedProcessesExited": 20
+      },
+      "temporaryProfileRemovedAfterExit": true
+    },
+    {
+      "targetCount": 30,
+      "startupMs": 355.30791700000555,
+      "layaStatus": "unavailable",
+      "modelsSeeded": false,
+      "timings": {
+        "tabOpenMs": [
+          82.9776669999992,
+          78.75420799999847,
+          83.49554099999659,
+          82.84441699999297,
+          79.3060420000038,
+          85.16233300000022,
+          83.27883300000394,
+          94.20929199999955,
+          81.33279200000106,
+          80.83008300000074,
+          77.94233299999905,
+          87.10754199999792,
+          96.99733299999934,
+          141.39199999999983,
+          84.43216699999903,
+          98.41825000000244,
+          78.52404100000422,
+          78.37037500000588,
+          80.44295799999963,
+          79.8359580000033,
+          78.02812499999709,
+          77.33112499999697,
+          79.73812500000349,
+          90.68820899999992,
+          104.71862500000134,
+          105.68500000000495,
+          93.71466700000019,
+          93.66383399999904,
+          89.82412499999919
+        ],
+        "tabSwitchMs": [
+          6.6284579999992275,
+          6.539124999995693,
+          4.139792000001762,
+          3.563041000001249,
+          3.3857499999940046,
+          4.997624999996333,
+          3.699958000004699,
+          5.090582999997423,
+          3.4607079999987036,
+          4.68458400000236,
+          4.342957999993814,
+          3.662124999995285,
+          3.39970799999719,
+          6.9256250000034925,
+          6.033708999995724,
+          4.186000000001513,
+          4.788958000004641,
+          4.462834000005387,
+          3.9288330000053975,
+          3.428875000005064,
+          4.991749999993772,
+          4.250541000001249,
+          3.82587500000227,
+          3.3306249999950523,
+          5.224833000000217,
+          3.713917000000947,
+          3.7387499999967986,
+          3.7795830000031856,
+          5.179583000004641
+        ],
+        "tabCloseMs": [
+          6.636499999993248,
+          4.457041000001482,
+          3.4368329999997513,
+          2.8221250000060536,
+          2.685209000002942,
+          2.9766660000022966,
+          4.258874999999534,
+          2.796667000002344,
+          2.6210830000054557,
+          2.3994589999929303,
+          2.186167000007117,
+          2.4162499999947613,
+          4.228957999992417,
+          2.4923330000019632,
+          2.5335829999967245,
+          2.55283299999428,
+          2.1485000000102445,
+          3.349207999999635,
+          3.0314999999973224,
+          2.2871670000022277,
+          2.8217080000031274,
+          2.1888749999925494,
+          2.1877499999973224,
+          2.453458000003593,
+          3.538709000000381,
+          2.454250000009779,
+          2.0449590000062017,
+          2.6941660000011325,
+          4.728000000002794
+        ]
+      },
+      "idleResourceSamples": [
+        {
+          "rssMb": 2944.6875,
+          "cpuPercent": 36.46422008189262,
+          "cpuPercentByProcessType": {
+            "main": 0.2127996161117113,
+            "gpu-process": 32.01433253268716,
+            "utility:network": 0.06346285168887093,
+            "native-sidecar": 0,
+            "renderer": 4.173625081404878
+          },
+          "cpuCoverage": {
+            "matchedProcesses": 35,
+            "observedProcesses": 35,
+            "unmatchedProcesses": 0,
+            "chromiumCounters": 34,
+            "osCounters": 1,
+            "counterRegressions": 0
+          },
+          "cpuSampleSeconds": {
+            "osSeconds": 3.7590988330000035,
+            "chromiumSeconds": 3.792770000000004
+          },
+          "processCount": 35,
+          "handles": 1279,
+          "rssMbByProcessType": {
+            "main": 202.9375,
+            "gpu-process": 97.046875,
+            "utility:network": 48.875,
+            "native-sidecar": 9.171875,
+            "renderer": 2586.65625
+          }
+        },
+        {
+          "rssMb": 2959.609375,
+          "cpuPercent": 41.649250136270595,
+          "cpuPercentByProcessType": {
+            "main": 0.2295814865254604,
+            "gpu-process": 37.75033880138481,
+            "utility:network": 0,
+            "native-sidecar": 0,
+            "renderer": 3.669329848360326
+          },
+          "cpuCoverage": {
+            "matchedProcesses": 35,
+            "observedProcesses": 35,
+            "unmatchedProcesses": 0,
+            "chromiumCounters": 34,
+            "osCounters": 1,
+            "counterRegressions": 0
+          },
+          "cpuSampleSeconds": {
+            "osSeconds": 3.7704354170000007,
+            "chromiumSeconds": 3.7494312500000087
+          },
+          "processCount": 35,
+          "handles": 1279,
+          "rssMbByProcessType": {
+            "main": 202.953125,
+            "gpu-process": 97.0625,
+            "utility:network": 48.875,
+            "native-sidecar": 9.171875,
+            "renderer": 2601.546875
+          }
+        },
+        {
+          "rssMb": 2959.578125,
+          "cpuPercent": 29.651817800101735,
+          "cpuPercentByProcessType": {
+            "main": 0.05603203311397461,
+            "gpu-process": 27.111787358144753,
+            "utility:network": 0,
+            "native-sidecar": 0,
+            "renderer": 2.483998408843007
+          },
+          "cpuCoverage": {
+            "matchedProcesses": 35,
+            "observedProcesses": 35,
+            "unmatchedProcesses": 0,
+            "chromiumCounters": 34,
+            "osCounters": 1,
+            "counterRegressions": 0
+          },
+          "cpuSampleSeconds": {
+            "osSeconds": 3.7395144579999906,
+            "chromiumSeconds": 3.7710571659999985
+          },
+          "processCount": 35,
+          "handles": 1279,
+          "rssMbByProcessType": {
+            "main": 202.9375,
+            "gpu-process": 97.03125,
+            "utility:network": 48.875,
+            "native-sidecar": 9.171875,
+            "renderer": 2601.5625
+          }
+        }
+      ],
+      "postCloseResources": {
+        "rssMb": 668.5625,
+        "cpuPercent": 47.271381727857815,
+        "cpuPercentByProcessType": {
+          "main": 0.02162256423073665,
+          "gpu-process": 43.123615299342084,
+          "utility:network": 0,
+          "native-sidecar": 0,
+          "renderer": 4.126143864284992
+        },
+        "cpuCoverage": {
+          "matchedProcesses": 6,
+          "observedProcesses": 6,
+          "unmatchedProcesses": 0,
+          "chromiumCounters": 5,
+          "osCounters": 1,
+          "counterRegressions": 0
+        },
+        "cpuSampleSeconds": {
+          "osSeconds": 3.177201499999996,
+          "chromiumSeconds": 3.186486083000011
+        },
+        "processCount": 6,
+        "handles": 351,
+        "rssMbByProcessType": {
+          "main": 204.71875,
+          "gpu-process": 97.078125,
+          "utility:network": 49.046875,
+          "native-sidecar": 9.59375,
+          "renderer": 308.125
+        }
+      },
+      "browserVersion": {
+        "protocolVersion": "1.3",
+        "product": "Chrome/156.0.8078.49",
+        "revision": "@6b7dd4cf6f57110a3828ac35e77c711bbab6b1fd",
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.8078.49 Safari/537.36 Oyvyo/0.1.0",
+        "jsVersion": "15.6.75.19"
+      },
+      "shutdown": {
+        "exitConfirmed": true,
+        "forced": false,
+        "exitCode": 0,
+        "signalCode": null,
+        "observedProcessesExited": 35
+      },
+      "temporaryProfileRemovedAfterExit": true
+    }
+  ]
+}

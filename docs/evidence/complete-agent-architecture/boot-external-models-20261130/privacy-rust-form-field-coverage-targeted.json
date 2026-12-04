@@ -1,0 +1,22 @@
+{
+  "date": "2026-11-30",
+  "scope": "authoritative Rust classification of sensitive form fields without password input types",
+  "finding": "The Rust contextual classifier already covered many identity and health labels, but omitted common bank, account, routing, IBAN/SWIFT, tax and insurance field terms. TypeScript redaction alone must not be the only signal for a data-transfer decision.",
+  "change": "The Rust protected-field vocabulary now treats those labels as sensitive. The form submission remains consent-gated for these fields while a public GET search form with only q remains allowed.",
+  "verification": {
+    "command": "cargo test --locked -p oyvyo-core google_query_button_accepts_public_get_and_rechecks_sensitive_fields",
+    "passed": 1,
+    "failed": 0,
+    "filtered_out": 155,
+    "format": "cargo fmt --all --check passed",
+    "diff_check": "git diff --check passed"
+  },
+  "source_sha256": {
+    "crates/oyvyo-core/src/action.rs": "4ac1072e6120e87804ddaa986ba22523a483984ceea0ec316bd49ce89ab51912"
+  },
+  "limits": [
+    "A focused synthetic unit test covers the fields and public search control; no live form or provider was used.",
+    "This vocabulary is label-based and does not identify every arbitrary field schema.",
+    "Task 2.6 remains open pending its full adversarial boundary audit."
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "task": "10.5 signature verification implementation",
+  "recordedAt": "2026-12-02T18:01:04.815Z",
+  "status": "targeted-contract-tests-passed",
+  "command": "node --test src/scripts/verify_windows_signatures.test.cjs src/scripts/verify_macos_release.test.cjs",
+  "result": {
+    "tests": 8,
+    "passed": 8,
+    "failed": 0,
+    "simulatedCertificates": true
+  },
+  "implementation": {
+    "macos": {
+      "sidecarExplicitlySignedByElectronBuilder": true,
+      "appAndSidecarTeamIdCompared": true
+    },
+    "windows": {
+      "packagedSidecarRequired": true,
+      "appInstallerAndSidecarThumbprintCompared": true
+    }
+  },
+  "nativeSigningPerformed": false,
+  "nativeWindowsRun": false,
+  "packageBuildPerformed": false,
+  "backupCreated": false,
+  "limitations": [
+    "Synthetic verifier tests do not prove an artifact signature, certificate chain, notarization, or native Windows execution."
+  ],
+  "sourceSha256": {
+    "package.json": "1e10ca46fba48c01bfc71cfb50e82d16da32b995580197d29ac44b87a66dda93",
+    "src/scripts/verify_macos_release.cjs": "e082e31e17f648bc14d0bb0699ee0b0d60ebd51f681cfc985d77b309f0695fc7",
+    "src/scripts/verify_macos_release.test.cjs": "b47e04a6e16b80dfd4280e343026d36161dbf826d383f647bbaa622bb851bf1d",
+    "src/scripts/verify_windows_signatures.cjs": "5c75057cd84a52c8065d39d8dba392b50078a11ba71c6141eb3abc8aa5ded652",
+    "src/scripts/verify_windows_signatures.test.cjs": "0202f0e32d4729500c7e878813ff56ed8508a881bfa7e6733ea47b6b72960904"
+  }
+}

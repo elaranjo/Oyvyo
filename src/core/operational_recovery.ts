@@ -31,7 +31,7 @@ function isEntry(v: unknown): v is OperationalRecoveryEntry {
 }
 export function parseOperationalRecoveryCatalog(value: unknown, profileId: string): OperationalRecoveryCatalog {
   if (!isRecoveryProfile(profileId) || !object(value) || !keys(value, ['schema_version', 'profile_id', 'entries']) || value.schema_version !== 1 || value.profile_id !== profileId ||
-      !Array.isArray(value.entries) || value.entries.length > 32 || !value.entries.every(isEntry) || new Set(value.entries.map(e => e.task_id)).size !== value.entries.length) {
+      !Array.isArray(value.entries) || value.entries.length > 128 || !value.entries.every(isEntry) || new Set(value.entries.map(e => e.task_id)).size !== value.entries.length) {
     throw new Error('Invalid operational recovery catalog');
   }
   return structuredClone(value) as unknown as OperationalRecoveryCatalog;

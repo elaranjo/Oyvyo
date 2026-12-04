@@ -1,0 +1,20 @@
+{
+  "check": "10.8 independent baseline and candidate run identifiers",
+  "date": "2026-12-01",
+  "command": "npx vitest run src/tests/agent_performance_evidence.test.ts",
+  "result": "passed",
+  "tests": {
+    "passed": 13,
+    "failed": 0
+  },
+  "assertion": "The performance evidence producer rejects candidate measurements that reuse a runId present in the baseline cohort.",
+  "diagnostic": "cold_warm_run_ids_overlap_baseline",
+  "additional_checks": {
+    "node_check": "passed",
+    "git_diff_check": "passed"
+  },
+  "limits": [
+    "Synthetic unit fixture only; no baseline, candidate benchmark, or release evidence was produced.",
+    "Disjoint labels prevent accidental ID reuse but do not authenticate the provenance or independence of numeric observations."
+  ]
+}

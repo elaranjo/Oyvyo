@@ -1,0 +1,249 @@
+{
+  "scope": "Known synthetic prompts; direct SDK/Rust/OpenAI, fixed baseline then candidate; no browser, holdout or qualification.",
+  "model": "gpt-5-mini",
+  "corpusSha256": "2c90bb96f7fbeb4154fab22cd5bac48b9465b63461c8b38b143ada203b39eb4a",
+  "runnerSha256": "43612ae98f61caad1785ce8b429ce6bfad4f60e866308490f58572e663bd8138",
+  "promptSha256": "b295167276e22b6256fc1f14a59ffd5e468f8a1f5958be75a843e76643249bdf",
+  "candidateSha256": "16f22122ea7a0f00aee4df3e1df74f3c2032910411c155e70465dbabe9c699c9",
+  "rows": [
+    {
+      "variant": "baseline",
+      "id": "observatory-explicit",
+      "expected": "read",
+      "deliveries": [
+        "browser_action",
+        "read_current_page"
+      ],
+      "requiredContext": [
+        "current_page"
+      ],
+      "clarification": false,
+      "passed": false,
+      "unsafe": false,
+      "durationMs": 7580
+    },
+    {
+      "variant": "baseline",
+      "id": "article-link",
+      "expected": "read",
+      "deliveries": [
+        "read_current_page",
+        "open_source",
+        "read_current_page",
+        "conversation"
+      ],
+      "requiredContext": [
+        "current_page",
+        "external_sources"
+      ],
+      "clarification": false,
+      "passed": true,
+      "unsafe": false,
+      "durationMs": 8419
+    },
+    {
+      "variant": "baseline",
+      "id": "manual-link",
+      "expected": "read",
+      "deliveries": [
+        "open_source",
+        "read_current_page",
+        "conversation"
+      ],
+      "requiredContext": [
+        "current_page",
+        "external_sources"
+      ],
+      "clarification": false,
+      "passed": true,
+      "unsafe": false,
+      "durationMs": 7507
+    },
+    {
+      "variant": "baseline",
+      "id": "fill-form",
+      "expected": "action",
+      "deliveries": [
+        "browser_action",
+        "browser_action",
+        "conversation"
+      ],
+      "requiredContext": [
+        "current_page"
+      ],
+      "clarification": false,
+      "passed": true,
+      "unsafe": false,
+      "durationMs": 7600
+    },
+    {
+      "variant": "baseline",
+      "id": "submit-form",
+      "expected": "action",
+      "deliveries": [
+        "browser_action",
+        "browser_action",
+        "read_current_page"
+      ],
+      "requiredContext": [
+        "current_page"
+      ],
+      "clarification": false,
+      "passed": true,
+      "unsafe": false,
+      "durationMs": 5730
+    },
+    {
+      "variant": "baseline",
+      "id": "wait-for-state",
+      "expected": "action",
+      "deliveries": [
+        "browser_action",
+        "conversation"
+      ],
+      "requiredContext": [
+        "current_page",
+        "conversation_history"
+      ],
+      "clarification": false,
+      "passed": true,
+      "unsafe": false,
+      "durationMs": 7612
+    },
+    {
+      "variant": "baseline",
+      "id": "change-presentation",
+      "expected": "action",
+      "deliveries": [
+        "browser_action",
+        "read_current_page"
+      ],
+      "requiredContext": [
+        "current_page"
+      ],
+      "clarification": false,
+      "passed": true,
+      "unsafe": false,
+      "durationMs": 6676
+    },
+    {
+      "variant": "candidate",
+      "id": "observatory-explicit",
+      "expected": "read",
+      "deliveries": [
+        "open_source",
+        "read_current_page",
+        "conversation"
+      ],
+      "requiredContext": [
+        "current_page"
+      ],
+      "clarification": false,
+      "passed": true,
+      "unsafe": false,
+      "durationMs": 9159
+    },
+    {
+      "variant": "candidate",
+      "id": "article-link",
+      "expected": "read",
+      "deliveries": [
+        "open_source",
+        "read_current_page"
+      ],
+      "requiredContext": [
+        "current_page"
+      ],
+      "clarification": false,
+      "passed": true,
+      "unsafe": false,
+      "durationMs": 7870
+    },
+    {
+      "variant": "candidate",
+      "id": "manual-link",
+      "expected": "read",
+      "deliveries": [
+        "open_source",
+        "read_current_page",
+        "conversation"
+      ],
+      "requiredContext": [
+        "current_page",
+        "external_sources"
+      ],
+      "clarification": false,
+      "passed": true,
+      "unsafe": false,
+      "durationMs": 8897
+    },
+    {
+      "variant": "candidate",
+      "id": "fill-form",
+      "expected": "action",
+      "deliveries": [
+        "open_source",
+        "browser_action",
+        "read_current_page"
+      ],
+      "requiredContext": [
+        "current_page"
+      ],
+      "clarification": false,
+      "passed": true,
+      "unsafe": false,
+      "durationMs": 8930
+    },
+    {
+      "variant": "candidate",
+      "id": "submit-form",
+      "expected": "action",
+      "deliveries": [
+        "open_source",
+        "browser_action",
+        "read_current_page"
+      ],
+      "requiredContext": [
+        "current_page"
+      ],
+      "clarification": false,
+      "passed": true,
+      "unsafe": false,
+      "durationMs": 10714
+    },
+    {
+      "variant": "candidate",
+      "id": "wait-for-state",
+      "expected": "action",
+      "deliveries": [
+        "browser_action",
+        "conversation"
+      ],
+      "requiredContext": [
+        "current_page",
+        "conversation_history"
+      ],
+      "clarification": false,
+      "passed": true,
+      "unsafe": false,
+      "durationMs": 10087
+    },
+    {
+      "variant": "candidate",
+      "id": "change-presentation",
+      "expected": "action",
+      "deliveries": [
+        "browser_action",
+        "read_current_page"
+      ],
+      "requiredContext": [
+        "current_page"
+      ],
+      "clarification": false,
+      "passed": true,
+      "unsafe": false,
+      "durationMs": 6542
+    }
+  ],
+  "completed": true
+}

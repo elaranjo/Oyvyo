@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "change": "complete-agent-architecture",
+  "result": "built, installed, and launched",
+  "platform": "darwin-arm64",
+  "version": "20261201.182928.392",
+  "installPath": "/Applications/Oyvyo.app",
+  "rollbackBundle": "/Applications/Oyvyo.pre-capture-role-fix-20261201.app",
+  "candidate": {
+    "appAsarSha256": "4942972fe540b847f9ec3cdc35e263d45ad349259d58f97421b2507eacf86bb6",
+    "sidecarSha256": "04efef8c5a5091bbca40ac5af90cc6319fc2d6febd2725f619950b363c8090a1",
+    "signed": false,
+    "signingNote": "electron-builder skipped signing because available local Apple certificates are expired"
+  },
+  "packageValidation": "npm run package:dir:mac completed, including verify_packaged_resources.cjs; disabled inference artifacts were excluded",
+  "launchEvidence": "The installed Oyvyo main process was observed running after open -a.",
+  "userData": {
+    "profilePath": "/Users/ernanelaranjo/Library/Application Support/oyvyo",
+    "action": "preserved; installer replaced only /Applications/Oyvyo.app"
+  },
+  "scope": "Build, package-resource verification, installation, and process launch verified. No in-app visual acceptance flow was run in this turn."
+}

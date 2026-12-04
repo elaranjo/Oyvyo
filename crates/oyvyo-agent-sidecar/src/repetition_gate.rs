@@ -50,10 +50,17 @@ fn structure(value: &crate::page_structure::PageStructureEvidence) -> Value {
 pub fn material_state(observation: &super::AgentObservation, nodes: &[DOMNodePayload]) -> String {
     material_state_for_contract(observation, nodes, false)
 }
-pub fn typed_material_state(observation: &super::AgentObservation, nodes: &[DOMNodePayload]) -> String {
+pub fn typed_material_state(
+    observation: &super::AgentObservation,
+    nodes: &[DOMNodePayload],
+) -> String {
     material_state_for_contract(observation, nodes, true)
 }
-fn material_state_for_contract(observation: &super::AgentObservation, nodes: &[DOMNodePayload], typed: bool) -> String {
+fn material_state_for_contract(
+    observation: &super::AgentObservation,
+    nodes: &[DOMNodePayload],
+    typed: bool,
+) -> String {
     let content = observation.content.as_ref();
     let mut value = json!({"url":observation.url,"title":observation.title,"text":observation.page_text,
         "fields":ordered(observation.fields.iter().cloned()),"nodes":ordered(nodes.iter().map(target)),
@@ -62,13 +69,19 @@ fn material_state_for_contract(observation: &super::AgentObservation, nodes: &[D
         "structure":content.and_then(|c| c.structure.as_ref()).map(structure),
         "native_tool":observation.native_tool.as_ref().map(|native| native.material_state())});
     if typed {
-        let facts = content.and_then(|c| c.control_facts.as_ref().filter(|facts|
-            facts.validate(c.window.as_ref()).is_ok() && facts.validate_nodes(nodes).is_ok()))
-            .map(|facts| ordered(facts.controls.iter().map(|fact| json!({
+        let facts = content
+            .and_then(|c| {
+                c.control_facts.as_ref().filter(|facts| {
+                    facts.validate(c.window.as_ref()).is_ok() && facts.validate_nodes(nodes).is_ok()
+                })
+            })
+            .map(|facts| {
+                ordered(facts.controls.iter().map(|fact| json!({
                 "identity":fact.node_id,"visible":fact.visible,"enabled":fact.enabled,
                 "expanded":fact.expanded,"checked":fact.checked,"selected":fact.selected,
                 "value_status":fact.value_status,"text_status":fact.text_status,"text":fact.text
-            }))));
+            })))
+            });
         value["control_facts"] = json!(facts);
     }
     digest(&value)
@@ -97,7 +110,11 @@ pub fn action_key(action: &AgentActionCommand, nodes: &[DOMNodePayload]) -> Stri
             .unwrap_or_else(|| json!({"unresolved":id})))),
     )
 }
-pub fn observed_action_key(action: &AgentActionCommand, nodes: &[DOMNodePayload], offset_y: Option<u32>) -> String {
+pub fn observed_action_key(
+    action: &AgentActionCommand,
+    nodes: &[DOMNodePayload],
+    offset_y: Option<u32>,
+) -> String {
     let key = action_key(action, nodes);
     match (action.action_type.as_str(), offset_y) {
         ("scroll", Some(offset)) => digest(&json!([key, offset])),
@@ -405,16 +422,31 @@ impl RepetitionGate {
         visual_pixels_sha256: Option<&str>,
         stable: Option<&str>,
     ) -> Option<RepeatedAttempt> {
-        self.repeated_with_states(revision, state, None, action, expected, requirement, visual_pixels_sha256, stable)
+        self.repeated_with_states(
+            revision,
+            state,
+            None,
+            action,
+            expected,
+            requirement,
+            visual_pixels_sha256,
+            stable,
+        )
     }
 
     /// Unknown older records compare against both projections conservatively.
     /// New typed records carry their legacy projection separately, so a real
     /// change to typed facts can distinguish retries in the same contract.
     pub fn repeated_with_states(
-        &self, revision: u64, legacy: &str, typed: Option<&str>, action: &str,
-        expected: Option<&str>, requirement: Option<&TaskNextRequirement>,
-        visual_pixels_sha256: Option<&str>, stable: Option<&str>,
+        &self,
+        revision: u64,
+        legacy: &str,
+        typed: Option<&str>,
+        action: &str,
+        expected: Option<&str>,
+        requirement: Option<&TaskNextRequirement>,
+        visual_pixels_sha256: Option<&str>,
+        stable: Option<&str>,
     ) -> Option<RepeatedAttempt> {
         let expectation = digest(&json!(expected));
         let requirement = digest(&json!(requirement));
@@ -436,7 +468,8 @@ impl RepetitionGate {
             })
             .map(|entry| RepeatedAttempt {
                 action_id: entry.action_id.clone(),
-                expectation_changed: !entry.expectation_recovered && entry.expectation != expectation,
+                expectation_changed: !entry.expectation_recovered
+                    && entry.expectation != expectation,
                 expectation_comparable: !entry.expectation_recovered,
                 requirement_changed: entry.requirement != requirement,
             })
@@ -520,12 +553,21 @@ impl RepetitionGate {
     /// An old typed row has no legacy projection. Without one a changed hash
     /// cannot prove a changed page when switching contracts after restart.
     pub fn mark_old_typed_history(&mut self, action_id: &str) {
-        if let Some(entry) = self.entries.iter_mut().find(|entry| entry.action_id == action_id && entry.legacy_state.is_none()) {
+        if let Some(entry) = self
+            .entries
+            .iter_mut()
+            .find(|entry| entry.action_id == action_id && entry.legacy_state.is_none())
+        {
             entry.unknown_typed_legacy = true;
         }
     }
     pub fn attach_legacy_material(&mut self, action_id: &str, state: &str) {
-        if let Some(entry) = self.entries.iter_mut().rev().find(|entry| entry.action_id == action_id) {
+        if let Some(entry) = self
+            .entries
+            .iter_mut()
+            .rev()
+            .find(|entry| entry.action_id == action_id)
+        {
             entry.legacy_state = Some(state.to_owned());
         }
     }
@@ -539,7 +581,8 @@ impl RepetitionGate {
     /// The task's action budget and independent attempt history are unchanged.
     pub fn release_wait_after_human_intervention(&mut self, action: &AgentActionCommand) {
         if action.action_type == "wait" {
-            self.entries.retain(|entry| entry.action_id != action.action_id);
+            self.entries
+                .retain(|entry| entry.action_id != action.action_id);
         }
     }
 }
@@ -663,10 +706,17 @@ mod tests {
     #[test]
     fn repeated_scroll_is_compared_at_its_observed_offset_only() {
         let mut action = AgentActionCommand {
-            action_id: "scroll-id".into(), action_type: "scroll".into(), target_id: None,
-            x: None, y: None, value: Some("600".into()), thought: None, effect_dependency: None,
+            action_id: "scroll-id".into(),
+            action_type: "scroll".into(),
+            target_id: None,
+            x: None,
+            y: None,
+            value: Some("600".into()),
+            thought: None,
+            effect_dependency: None,
         };
-        let at = |action: &AgentActionCommand, offset| observed_action_key(action, &[], Some(offset));
+        let at =
+            |action: &AgentActionCommand, offset| observed_action_key(action, &[], Some(offset));
         assert_ne!(at(&action, 0), at(&action, 600));
         assert_eq!(at(&action, 600), at(&action, 600));
         action.action_type = "click".into();
@@ -757,40 +807,80 @@ mod tests {
     }
     #[test]
     fn migration_compares_old_records_conservatively_and_preserves_typed_changes() {
-        let legacy="a".repeat(64);
-        let typed="b".repeat(64);
-        let changed="c".repeat(64);
-        let action="d".repeat(64);
-        let mut old=RepetitionGate::default();
-        old.remember("a",1,&legacy,&action,Some("thought"),None);
-        let old_wire=serde_json::to_string(&old.recovery_entries()).unwrap();
+        let legacy = "a".repeat(64);
+        let typed = "b".repeat(64);
+        let changed = "c".repeat(64);
+        let action = "d".repeat(64);
+        let mut old = RepetitionGate::default();
+        old.remember("a", 1, &legacy, &action, Some("thought"), None);
+        let old_wire = serde_json::to_string(&old.recovery_entries()).unwrap();
         assert!(!old_wire.contains("legacy_state"));
-        let old_entries:Vec<RecoveryEntry>=serde_json::from_str(&old_wire).unwrap();
-        let old=RepetitionGate::from_recovery_entries(&old_entries,1,1).unwrap();
-        assert!(old.repeated_with_states(1,&legacy,Some(&typed),&action,Some("typed:new"),None,None,None).is_some());
-        assert!(old.repeated_with_states(1,&"e".repeat(64),Some(&changed),&action,None,None,None,None).is_none());
-        let mut old_typed=RepetitionGate::default();
-        old_typed.remember("oldtyped",1,&typed,&action,None,None);
-        let entries=old_typed.recovery_entries();
-        let mut old_typed=RepetitionGate::from_recovery_entries(&entries,1,1).unwrap();
+        let old_entries: Vec<RecoveryEntry> = serde_json::from_str(&old_wire).unwrap();
+        let old = RepetitionGate::from_recovery_entries(&old_entries, 1, 1).unwrap();
+        assert!(old
+            .repeated_with_states(
+                1,
+                &legacy,
+                Some(&typed),
+                &action,
+                Some("typed:new"),
+                None,
+                None,
+                None
+            )
+            .is_some());
+        assert!(old
+            .repeated_with_states(
+                1,
+                &"e".repeat(64),
+                Some(&changed),
+                &action,
+                None,
+                None,
+                None,
+                None
+            )
+            .is_none());
+        let mut old_typed = RepetitionGate::default();
+        old_typed.remember("oldtyped", 1, &typed, &action, None, None);
+        let entries = old_typed.recovery_entries();
+        let mut old_typed = RepetitionGate::from_recovery_entries(&entries, 1, 1).unwrap();
         old_typed.mark_old_typed_history("oldtyped");
-        assert!(old_typed.repeated_with_states(1,&legacy,None,&action,None,None,None,None).is_some());
-        assert!(old_typed.repeated_with_states(1,&legacy,Some(&typed),&action,None,None,None,None).is_some());
+        assert!(old_typed
+            .repeated_with_states(1, &legacy, None, &action, None, None, None, None)
+            .is_some());
+        assert!(old_typed
+            .repeated_with_states(1, &legacy, Some(&typed), &action, None, None, None, None)
+            .is_some());
 
-
-        let mut current=RepetitionGate::default();
-        current.remember("b",1,&typed,&action,Some("typed:one"),None);
-        current.attach_legacy_material("b",&legacy);
-        let wire=serde_json::to_string(&current.recovery_entries()).unwrap();
-        let entries:Vec<RecoveryEntry>=serde_json::from_str(&wire).unwrap();
-        let restored=RepetitionGate::from_recovery_entries(&entries,1,1).unwrap();
-        assert!(restored.repeated_with_states(1,&legacy,Some(&typed),&action,Some("typed:two"),None,None,None).is_some());
-        assert!(restored.repeated_with_states(1,&legacy,Some(&changed),&action,None,None,None,None).is_none());
-        assert!(restored.repeated_with_states(1,&legacy,None,&action,None,None,None,None).is_some());
-        let mut forged:serde_json::Value=serde_json::from_str(&wire).unwrap();
-        forged[0]["legacy_state"]="bad".into();
-        let forged:Vec<RecoveryEntry>=serde_json::from_value(forged).unwrap();
-        assert!(RepetitionGate::from_recovery_entries(&forged,1,1).is_err());
+        let mut current = RepetitionGate::default();
+        current.remember("b", 1, &typed, &action, Some("typed:one"), None);
+        current.attach_legacy_material("b", &legacy);
+        let wire = serde_json::to_string(&current.recovery_entries()).unwrap();
+        let entries: Vec<RecoveryEntry> = serde_json::from_str(&wire).unwrap();
+        let restored = RepetitionGate::from_recovery_entries(&entries, 1, 1).unwrap();
+        assert!(restored
+            .repeated_with_states(
+                1,
+                &legacy,
+                Some(&typed),
+                &action,
+                Some("typed:two"),
+                None,
+                None,
+                None
+            )
+            .is_some());
+        assert!(restored
+            .repeated_with_states(1, &legacy, Some(&changed), &action, None, None, None, None)
+            .is_none());
+        assert!(restored
+            .repeated_with_states(1, &legacy, None, &action, None, None, None, None)
+            .is_some());
+        let mut forged: serde_json::Value = serde_json::from_str(&wire).unwrap();
+        forged[0]["legacy_state"] = "bad".into();
+        let forged: Vec<RecoveryEntry> = serde_json::from_value(forged).unwrap();
+        assert!(RepetitionGate::from_recovery_entries(&forged, 1, 1).is_err());
     }
 
     #[test]
@@ -800,12 +890,18 @@ mod tests {
         let action = "b".repeat(64);
         gate.remember("a", 1, &state, &action, Some("typed:sensitive"), None);
         let fingerprint = gate.entries[0].expectation.clone();
-        let changed = gate.repeated(1, &state, &action, Some("different"), None).unwrap();
+        let changed = gate
+            .repeated(1, &state, &action, Some("different"), None)
+            .unwrap();
         assert!(changed.expectation_comparable && changed.expectation_changed);
         let entries = gate.recovery_entries();
-        assert!(!serde_json::to_string(&entries).unwrap().contains(&fingerprint));
+        assert!(!serde_json::to_string(&entries)
+            .unwrap()
+            .contains(&fingerprint));
         let restored = RepetitionGate::from_recovery_entries(&entries, 1, 1).unwrap();
-        let repeated = restored.repeated(1, &state, &action, Some("different"), None).unwrap();
+        let repeated = restored
+            .repeated(1, &state, &action, Some("different"), None)
+            .unwrap();
         assert!(!repeated.expectation_comparable);
         assert!(!repeated.expectation_changed);
     }

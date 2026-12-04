@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "criterion": "12.3",
+  "status": "targeted_fix_verified",
+  "change": "The chat shows a closed, localized progress category when completion could not be confirmed and the runtime starts its bounded correction retry. It also identifies when live Rust planning activity is waiting on the configured external model, without exposing page or prompt content.",
+  "diagnosis": {
+    "source": "12-3-real-openai-form-pilot.json",
+    "observation": "The synthetic form field was filled once and verified by the fixture. Two completion assessments were rejected for confidence below threshold; the runtime then began another planning request. The smoke harness ended at 120 seconds while the chat was still busy, so this does not establish an infinite loop or the eventual outcome."
+  },
+  "verification": {
+    "focusedVitest": {
+      "command": "npx vitest run src/tests/browser_task_runtime.test.ts src/tests/chat_image_exposure.test.ts src/tests/agent_activity.test.ts -t 'gives a closed correction for a rejected|stores a bounded safe progress trail|shows recoverable waiting separately' --reporter=dot",
+      "result": "passed",
+      "passed": 6,
+      "skipped": 744
+    },
+    "typecheck": "passed",
+    "gitDiffCheck": "passed"
+  },
+  "limits": [
+    "This change improves user-visible diagnosis; it does not shorten provider or planning timeouts, qualify the independent completion reviewer, or open the completion gate.",
+    "No full OpenAI acceptance matrix, holdout runs, screenshot evaluation, or packaged build was performed for this change."
+  ],
+  "filesSha256": {
+    "src/agents/task_contracts.ts": "a7614f6769826b6c1fa0f5f29b13711c2956bfdeeea9cde6dd08af24617e3339",
+    "src/main/chat.ts": "b4f6e5f09f2b9afae81040959f21566d83e72d62e7730cf5a6ba3b5bd56a8426",
+    "src/ui/i18n.tsx": "91fa6c57809f90214950c38e15560f43b21f571b1eb94f86d86af45efad7b073",
+    "src/core/browser_task_runtime.ts": "4513b1987f273b377d4f58a7740b4b2e31e1f73554c854737ae93a05f5b692c5",
+    "src/tests/browser_task_runtime.test.ts": "a5cbb2765939a3f1b76316adcf73f048e3dab52a394017dbbb023697639070ba",
+    "src/tests/chat_image_exposure.test.ts": "68f0f2243a4f990e520c2c6cfffc07067cf8361eca180b7eaa010850e8b4867e",
+    "src/tests/agent_activity.test.ts": "cf2935958e4e019f82bc00dcfdb9864929600945a2f16c4705af9c04ccf0c35d"
+  }
+}

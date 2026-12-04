@@ -7,6 +7,14 @@ export interface RecoveryDiagnosticTrace {
       'effect_unconfirmed' | 'grounding_unavailable' | 'goal_assessment_unavailable' | 'target_deferred' }>;
   omitted: number;
 }
+/** Attribute a rejected repeated action only when the complete bounded trace
+ * ends with that diagnosis. Older or truncated entries cannot explain the
+ * current suspension. */
+export function latestFailureIsRepeatedAction(trace: RecoveryDiagnosticTrace | undefined): boolean {
+  if (!trace || trace.omitted !== 0 || trace.events.length === 0) return false;
+  const latest = trace.events[trace.events.length - 1];
+  return latest.sequence === trace.events.length && latest.decision === 'reject' && latest.reason === 'repeated_action';
+}
 import type { TaskAcknowledgement } from './task_acknowledgement';
 
 export interface RecoveryFailureBreakdown {

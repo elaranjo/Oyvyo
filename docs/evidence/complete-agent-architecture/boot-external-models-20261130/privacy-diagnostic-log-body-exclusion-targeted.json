@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-30",
+  "scope": "persistent agent diagnostic session log",
+  "finding": "Session logging receives chat text, commands, page data, URLs, provider failures, and exception details from callers. Persisting the raw entry would retain private content beyond the task.",
+  "control": {
+    "sink": "The main process routes session entries through appendSanitizedDiagnostic. The sanitizer writes only an allowlisted event schema, bounded categories, opaque HMAC references, and numeric/boolean metadata; it does not serialize free-text fields such as text, detail, message, URL, command, evidence, image, or password.",
+    "file_permissions": "The diagnostic append uses mode 0600; the existing test also asserts this on non-Windows hosts."
+  },
+  "verification": {
+    "command": "npx vitest run src/tests/agent_diagnostics.test.ts -t 'persists metadata without chat, page, URL, command, credential or exception content'",
+    "passed": 1,
+    "failed": 0,
+    "filtered_out": 38,
+    "assertion": "synthetic secret, URL, command, page evidence, image, and credential are absent from the persisted diagnostic file while event metadata remains"
+  },
+  "source_sha256": {
+    "src/security/agent_diagnostics.ts": "56b1c9d07a79da0a9a274213fae40cbcbbddc2fd715a618497ee2469aeb10f20",
+    "src/main.ts": "249bb0343d66dffac07d2557ba1fc194835e9aa787d1957eb8a18a5e46c83ae7",
+    "src/tests/agent_diagnostics.test.ts": "93a0f98e29e0fe4b3d4c0abab859a3378874a76ff8a6c79ddf92f52930fa534a"
+  },
+  "limits": [
+    "This verifies the structured session diagnostic sink only; it does not audit every console, provider request, crash report, or user-visible chat history store.",
+    "Synthetic local test only; no external provider or real user data was used.",
+    "The prompt, other log channels, and all exported artifact paths still need reconciliation before OpenSpec task 2.6 can close."
+  ]
+}

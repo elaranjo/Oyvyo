@@ -1,0 +1,40 @@
+{
+  "change": "complete-agent-architecture",
+  "task": "12.3",
+  "date": "2026-12-01",
+  "scope": "Show a safe, explicit progress state while independent completion review is in flight.",
+  "result": "passed",
+  "command": "npx vitest run src/tests/browser_task_runtime.test.ts -t 'keeps even a plausible paraphrase pending when independent review is uncertain'",
+  "tests": {
+    "passed": 1,
+    "skipped": 663
+  },
+  "checks": {
+    "typescript": "npx tsc -p tsconfig.build.json --noEmit passed",
+    "openspec": "openspec validate complete-agent-architecture --strict --type change passed",
+    "diff": "git diff --check passed"
+  },
+  "behavior": "Runtime emits completion_review_pending before independent review. Main accepts the fixed issue code, and pt-BR/en chat labels describe the review without exposing prompts, page content, or private reasoning. The focused uncertainty scenario observed the progress event and still did not accept completion.",
+  "initial_test_attempt": "The first focused attempt failed because its fixture had no progress spy; the fixture was corrected and the same test then passed.",
+  "source_sha256": {
+    "src/agents/task_contracts.ts": "093b17b65c838c5c2cff23665054f489b88d982b1d2142cd55d07306874ad8e9",
+    "src/core/browser_task_runtime.ts": "3e6ad5d4c18002742091d52ea61e0aa6f2cafda15d875e03e71b5db038d4984b",
+    "src/main/chat.ts": "d2a00956653b960f7fa0ee48aa21a7a327e4f162824bf87b3f6c02971874bb02",
+    "src/ui/i18n.tsx": "f856afd867818ee9d5e6aef3d47423d80974719d283575bbfc0f582a6b43031d",
+    "src/tests/browser_task_runtime.test.ts": "becea13f867435aebfdc74d2fb604a7d8c3e340c03a9a9e32cbab71c469ba73e"
+  },
+  "macos_arm64_install": {
+    "version": "20261201.180445.927",
+    "path": "/Applications/Oyvyo.app",
+    "process_started": true,
+    "app_asar_sha256": "053af90249f124c30688894dfc65727b9cc009a22a55185d6fa0e78fa405a036",
+    "sidecar_sha256": "04efef8c5a5091bbca40ac5af90cc6319fc2d6febd2725f619950b363c8090a1",
+    "resource_verifier": "passed",
+    "previous_bundle_rollback": "/Applications/Oyvyo.pre-review-progress-20261201.app",
+    "signing": "unsigned; installed certificates are expired"
+  },
+  "limits": [
+    "Focused test only; no full suite or packaged interaction smoke was run.",
+    "This increment does not qualify an external-provider evaluation scenario or close task 12.3."
+  ]
+}

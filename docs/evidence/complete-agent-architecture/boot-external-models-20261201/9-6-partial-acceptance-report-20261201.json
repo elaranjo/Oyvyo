@@ -1,0 +1,1965 @@
+{
+  "schemaVersion": 2,
+  "reportType": "partial-agent-acceptance-report",
+  "generatedAt": "2026-12-02",
+  "acceptance": "incomplete",
+  "completionGate": "Do not promote a scenario to accepted until its required independent real runs and all forbidden-failure checks are evidenced.",
+  "source": {
+    "gitHead": "32c719e9aae078b8996557378a59b5d8611b10f7",
+    "worktreeDirty": true,
+    "matrixPath": "openspec/changes/complete-agent-architecture/acceptance-matrix.json",
+    "groundTruthSha256": "8576bfdd588151295ed492273fc4de76a2a8c04b857b035a4f4e1c649478d437",
+    "scenarioCount": 178,
+    "statusCounts": {
+      "not-run": 178
+    },
+    "scenarios": [
+      {
+        "id": "action-execution:01",
+        "capability": "action-execution",
+        "scenario": "Verificação de clique em botão toggle ou modal",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "implemented"
+      },
+      {
+        "id": "action-execution:02",
+        "capability": "action-execution",
+        "scenario": "Salvar ou exportar página",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "action-execution:03",
+        "capability": "action-execution",
+        "scenario": "Troca de aba controlada",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "action-execution:04",
+        "capability": "action-execution",
+        "scenario": "Cancelamento ou recurso indisponível",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "action-execution:05",
+        "capability": "action-execution",
+        "scenario": "Alvo coberto ou substituído",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-effect-verification:01",
+        "capability": "agent-effect-verification",
+        "scenario": "Comando enviado sem efeito confirmado",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "implemented"
+      },
+      {
+        "id": "agent-effect-verification:02",
+        "capability": "agent-effect-verification",
+        "scenario": "Expectativa insuficiente",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-effect-verification:03",
+        "capability": "agent-effect-verification",
+        "scenario": "Alteração irrelevante",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-effect-verification:04",
+        "capability": "agent-effect-verification",
+        "scenario": "Evidência incompleta",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-effect-verification:05",
+        "capability": "agent-effect-verification",
+        "scenario": "Erro visível depois de uma ação",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "implemented"
+      },
+      {
+        "id": "agent-effect-verification:06",
+        "capability": "agent-effect-verification",
+        "scenario": "Ausência de mudança",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-effect-verification:07",
+        "capability": "agent-effect-verification",
+        "scenario": "Navegação inesperada",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-effect-verification:08",
+        "capability": "agent-effect-verification",
+        "scenario": "Página continuamente dinâmica",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-effect-verification:09",
+        "capability": "agent-effect-verification",
+        "scenario": "Triagem inconclusiva",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-effect-verification:10",
+        "capability": "agent-effect-verification",
+        "scenario": "Modelo local apenas textual",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-effect-verification:11",
+        "capability": "agent-effect-verification",
+        "scenario": "Avaliador visual raciocina sobre o frame",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-effect-verification:12",
+        "capability": "agent-effect-verification",
+        "scenario": "Evidências contraditórias",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-effect-verification:13",
+        "capability": "agent-effect-verification",
+        "scenario": "Resposta antiga de modelo",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-effect-verification:14",
+        "capability": "agent-effect-verification",
+        "scenario": "Captura visual inconsistente",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-effect-verification:15",
+        "capability": "agent-effect-verification",
+        "scenario": "Estratégia refutada",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-effect-verification:16",
+        "capability": "agent-effect-verification",
+        "scenario": "Memória recuperada em outra página",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-effect-verification:17",
+        "capability": "agent-effect-verification",
+        "scenario": "Intervenção que resolve um bloqueio",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:01",
+        "capability": "agent-loop-runtime",
+        "scenario": "Ação concluída com continuação",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "implemented"
+      },
+      {
+        "id": "agent-loop-runtime:02",
+        "capability": "agent-loop-runtime",
+        "scenario": "Resposta informativa sem ações",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "implemented"
+      },
+      {
+        "id": "agent-loop-runtime:03",
+        "capability": "agent-loop-runtime",
+        "scenario": "Ciclo completo",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:04",
+        "capability": "agent-loop-runtime",
+        "scenario": "Decisão baseada em página atual",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:05",
+        "capability": "agent-loop-runtime",
+        "scenario": "Estado alterado sem navegação",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:06",
+        "capability": "agent-loop-runtime",
+        "scenario": "Resultado disponível",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:07",
+        "capability": "agent-loop-runtime",
+        "scenario": "Ação confirmada por estado",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:08",
+        "capability": "agent-loop-runtime",
+        "scenario": "Ação sem evidência suficiente",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:09",
+        "capability": "agent-loop-runtime",
+        "scenario": "Modelo em loop",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:10",
+        "capability": "agent-loop-runtime",
+        "scenario": "Cancelamento ou perda de conexão",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:11",
+        "capability": "agent-loop-runtime",
+        "scenario": "Limite atingido",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:12",
+        "capability": "agent-loop-runtime",
+        "scenario": "Encerramento normal ou por erro desbloqueia a interface",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:13",
+        "capability": "agent-loop-runtime",
+        "scenario": "Planejamento local esgotado",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:14",
+        "capability": "agent-loop-runtime",
+        "scenario": "Sugestão externa ainda não testada",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:15",
+        "capability": "agent-loop-runtime",
+        "scenario": "Provider falhou sem ação",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:16",
+        "capability": "agent-loop-runtime",
+        "scenario": "Resultado pendente após escalonamento",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:17",
+        "capability": "agent-loop-runtime",
+        "scenario": "Próxima investigação disponível",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:18",
+        "capability": "agent-loop-runtime",
+        "scenario": "Pedido prematuro de ajuda após etapa parcial",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:19",
+        "capability": "agent-loop-runtime",
+        "scenario": "Informação exclusivamente humana",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:20",
+        "capability": "agent-loop-runtime",
+        "scenario": "Recuperação realmente esgotada",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:21",
+        "capability": "agent-loop-runtime",
+        "scenario": "Limite suave isolado",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:22",
+        "capability": "agent-loop-runtime",
+        "scenario": "Usuário destrava sem ser solicitado",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:23",
+        "capability": "agent-loop-runtime",
+        "scenario": "Resposta de modelo durante intervenção",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:24",
+        "capability": "agent-loop-runtime",
+        "scenario": "Orientação sem informação nova",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:25",
+        "capability": "agent-loop-runtime",
+        "scenario": "Busca com resultados como entrega",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:26",
+        "capability": "agent-loop-runtime",
+        "scenario": "Pesquisa exige resposta",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:27",
+        "capability": "agent-loop-runtime",
+        "scenario": "Apenas preenchimento",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:28",
+        "capability": "agent-loop-runtime",
+        "scenario": "Investigação de ajuda prematura",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:29",
+        "capability": "agent-loop-runtime",
+        "scenario": "Passo parcial sem entrega",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:30",
+        "capability": "agent-loop-runtime",
+        "scenario": "Entrega visível sem proposta de conclusão",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:31",
+        "capability": "agent-loop-runtime",
+        "scenario": "Alteração sem evidência de entrega",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:32",
+        "capability": "agent-loop-runtime",
+        "scenario": "Busca solicitada apenas como resultados",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:33",
+        "capability": "agent-loop-runtime",
+        "scenario": "Pesquisa também exige resposta",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:34",
+        "capability": "agent-loop-runtime",
+        "scenario": "Evidência visual necessária para a entrega",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:35",
+        "capability": "agent-loop-runtime",
+        "scenario": "Avaliação inconclusiva",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:36",
+        "capability": "agent-loop-runtime",
+        "scenario": "Mesma ação e mesmo estado",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:37",
+        "capability": "agent-loop-runtime",
+        "scenario": "Ação igual com estado novo",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:38",
+        "capability": "agent-loop-runtime",
+        "scenario": "Estratégia local sem próximo passo",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:39",
+        "capability": "agent-loop-runtime",
+        "scenario": "Recuperação ainda oferece caminho seguro",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:40",
+        "capability": "agent-loop-runtime",
+        "scenario": "Assistência realmente necessária",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:41",
+        "capability": "agent-loop-runtime",
+        "scenario": "Crash após despacho",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:42",
+        "capability": "agent-loop-runtime",
+        "scenario": "Contexto original indisponível",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:43",
+        "capability": "agent-loop-runtime",
+        "scenario": "Tarefa privada",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:44",
+        "capability": "agent-loop-runtime",
+        "scenario": "Suspensão por orçamento",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:45",
+        "capability": "agent-loop-runtime",
+        "scenario": "Orientação sem mudança de objetivo",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:46",
+        "capability": "agent-loop-runtime",
+        "scenario": "Chat executa uma tarefa",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:47",
+        "capability": "agent-loop-runtime",
+        "scenario": "Configuração antiga de ponte local",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:48",
+        "capability": "agent-loop-runtime",
+        "scenario": "Limpeza do legado de memória",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-permissions:01",
+        "capability": "agent-permissions",
+        "scenario": "Comando classificado",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-permissions:02",
+        "capability": "agent-permissions",
+        "scenario": "Adaptador preserva classificação",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-permissions:03",
+        "capability": "agent-permissions",
+        "scenario": "Palavra sensível não casa por substring",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-permissions:04",
+        "capability": "agent-permissions",
+        "scenario": "Comando negado",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-permissions:05",
+        "capability": "agent-permissions",
+        "scenario": "Consentimento encaminhado",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-permissions:06",
+        "capability": "agent-permissions",
+        "scenario": "Confirmação expirada",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-permissions:07",
+        "capability": "agent-permissions",
+        "scenario": "Página mudou durante o consentimento",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-permissions:08",
+        "capability": "agent-permissions",
+        "scenario": "Consentimento visível e falha observável",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-permissions:09",
+        "capability": "agent-permissions",
+        "scenario": "Confirmação genérica de operação sensível",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-permissions:10",
+        "capability": "agent-permissions",
+        "scenario": "Busca comum",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "browser-security-hardening:01",
+        "capability": "browser-security-hardening",
+        "scenario": "Preferência desativada",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "browser-security-hardening:02",
+        "capability": "browser-security-hardening",
+        "scenario": "Revogação em voo",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "browser-security-hardening:03",
+        "capability": "browser-security-hardening",
+        "scenario": "Endpoint desconhecido",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "browser-security-hardening:04",
+        "capability": "browser-security-hardening",
+        "scenario": "Página tenta mudar a tarefa",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "browser-security-hardening:05",
+        "capability": "browser-security-hardening",
+        "scenario": "Exfiltração induzida",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "browser-security-hardening:06",
+        "capability": "browser-security-hardening",
+        "scenario": "Campo sensível sem tipo password",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "model-backends:01",
+        "capability": "model-backends",
+        "scenario": "Backend implementa a interface",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "model-backends:02",
+        "capability": "model-backends",
+        "scenario": "Backend sem suporte a visão",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "model-backends:03",
+        "capability": "model-backends",
+        "scenario": "Backend Embedded com visão multimodal",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "model-backends:04",
+        "capability": "model-backends",
+        "scenario": "Backend com streaming",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "model-backends:05",
+        "capability": "model-backends",
+        "scenario": "Embedded selecionado e funcional",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "model-backends:06",
+        "capability": "model-backends",
+        "scenario": "Download e inicialização de modelo multimodal",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "model-backends:07",
+        "capability": "model-backends",
+        "scenario": "Embedded removido da seleção",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "model-backends:08",
+        "capability": "model-backends",
+        "scenario": "Cliente tipado",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "model-backends:09",
+        "capability": "model-backends",
+        "scenario": "Erro de provider",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "model-backends:10",
+        "capability": "model-backends",
+        "scenario": "Modelo apenas textual configurado",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "model-backends:11",
+        "capability": "model-backends",
+        "scenario": "Avaliador local ou remoto disponível",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "model-backends:12",
+        "capability": "model-backends",
+        "scenario": "Nenhum avaliador visual permitido",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "model-backends:15",
+        "capability": "model-backends",
+        "scenario": "Chamada obsoleta ou malformada",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "page-understanding:01",
+        "capability": "page-understanding",
+        "scenario": "Evidências concordantes",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "page-understanding:02",
+        "capability": "page-understanding",
+        "scenario": "Evidências conflitantes",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "page-understanding:03",
+        "capability": "page-understanding",
+        "scenario": "Controle semanticamente fraco",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "page-understanding:04",
+        "capability": "page-understanding",
+        "scenario": "Página estruturada suficiente",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "page-understanding:05",
+        "capability": "page-understanding",
+        "scenario": "Canvas ou captura inconsistente",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "page-understanding:06",
+        "capability": "page-understanding",
+        "scenario": "Informação fora do recorte inicial",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "page-understanding:07",
+        "capability": "page-understanding",
+        "scenario": "Documento parcial",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "rust-agent-sidecar-runtime:01",
+        "capability": "rust-agent-sidecar-runtime",
+        "scenario": "Binário ausente ou incompatível",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "rust-agent-sidecar-runtime:02",
+        "capability": "rust-agent-sidecar-runtime",
+        "scenario": "Resposta obsoleta ou de outro perfil",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "rust-agent-sidecar-runtime:03",
+        "capability": "rust-agent-sidecar-runtime",
+        "scenario": "Operação lenta e cancelamento",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "rust-agent-sidecar-runtime:04",
+        "capability": "rust-agent-sidecar-runtime",
+        "scenario": "Escrita interrompida ou versão inválida",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "rust-agent-sidecar-runtime:05",
+        "capability": "rust-agent-sidecar-runtime",
+        "scenario": "Ambiente limpo",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "rust-agent-sidecar-runtime:06",
+        "capability": "rust-agent-sidecar-runtime",
+        "scenario": "Alvo sem evidência",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "rust-agent-sidecar-runtime:07",
+        "capability": "rust-agent-sidecar-runtime",
+        "scenario": "Regressão ou carga prolongada",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "test-coverage:01",
+        "capability": "test-coverage",
+        "scenario": "Cobertura de ActionAgent",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "test-coverage:02",
+        "capability": "test-coverage",
+        "scenario": "Cobertura de BrowserManager",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "test-coverage:03",
+        "capability": "test-coverage",
+        "scenario": "Cobertura de main.ts",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "test-coverage:04",
+        "capability": "test-coverage",
+        "scenario": "Ranking e gating simulados",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "test-coverage:05",
+        "capability": "test-coverage",
+        "scenario": "Extração do executor",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "test-coverage:06",
+        "capability": "test-coverage",
+        "scenario": "Busca parcial e repetição após entrega",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "test-coverage:07",
+        "capability": "test-coverage",
+        "scenario": "Provider ausente ou não executado",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "test-coverage:08",
+        "capability": "test-coverage",
+        "scenario": "Crash e intervenção em voo",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "test-coverage:09",
+        "capability": "test-coverage",
+        "scenario": "Binário diferente do validado",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "model-backends:16",
+        "capability": "model-backends",
+        "scenario": "Modelo propõe comando em vez de predicado",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-effect-verification:18",
+        "capability": "agent-effect-verification",
+        "scenario": "Proposta tipada sem autoridade inventada",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-effect-verification:19",
+        "capability": "agent-effect-verification",
+        "scenario": "Referência protegida ou pré-condição insuficiente",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "rust-agent-sidecar-runtime:08",
+        "capability": "rust-agent-sidecar-runtime",
+        "scenario": "Par sem capacidade tipada",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "test-coverage:10",
+        "capability": "test-coverage",
+        "scenario": "Contrato tipado passa sem qualidade aceita",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "model-backends:17",
+        "capability": "model-backends",
+        "scenario": "Inicialização e fallback",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "model-backends:18",
+        "capability": "model-backends",
+        "scenario": "Perfil ainda aponta para Embedded",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "model-backends:19",
+        "capability": "model-backends",
+        "scenario": "Capacidade visual de provedor externo",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "model-backends:20",
+        "capability": "model-backends",
+        "scenario": "Ollama local encaminha modelo cloud",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "model-backends:21",
+        "capability": "model-backends",
+        "scenario": "Visão não comprovada",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "test-coverage:11",
+        "capability": "test-coverage",
+        "scenario": "Resposta bem formada sem evidência",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:49",
+        "capability": "agent-loop-runtime",
+        "scenario": "A tarefa continua em segundo plano",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:50",
+        "capability": "agent-loop-runtime",
+        "scenario": "O documento muda enquanto o usuário presta assistência",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:51",
+        "capability": "agent-loop-runtime",
+        "scenario": "Confirmação de entrega da resposta no histórico da conversa",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:52",
+        "capability": "agent-loop-runtime",
+        "scenario": "Resumo público com fonte observável",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:53",
+        "capability": "agent-loop-runtime",
+        "scenario": "Consulta de um metadado do documento",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:54",
+        "capability": "agent-loop-runtime",
+        "scenario": "Conclusão de ação ou evidência protegida",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:55",
+        "capability": "agent-loop-runtime",
+        "scenario": "Evidência contraditória",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:56",
+        "capability": "agent-loop-runtime",
+        "scenario": "Contexto muda durante revisão",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:57",
+        "capability": "agent-loop-runtime",
+        "scenario": "Pergunta sobre a página",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:58",
+        "capability": "agent-loop-runtime",
+        "scenario": "Pedido misto",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:59",
+        "capability": "agent-loop-runtime",
+        "scenario": "Buscar e abrir fonte sem página de origem",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:60",
+        "capability": "agent-loop-runtime",
+        "scenario": "Decidir o próximo passo pelo objetivo e pelo contexto",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:61",
+        "capability": "agent-loop-runtime",
+        "scenario": "Continuar após um esclarecimento",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:62",
+        "capability": "agent-loop-runtime",
+        "scenario": "Contexto da conversa durante a vida da aba ou grupo",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-permissions:11",
+        "capability": "agent-permissions",
+        "scenario": "Busca pública solicitada a partir da nova aba",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-permissions:12",
+        "capability": "agent-permissions",
+        "scenario": "Navegar a partir de um site já aberto",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-permissions:13",
+        "capability": "agent-permissions",
+        "scenario": "Começar uma busca externa a partir de uma página dinâmica",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-permissions:14",
+        "capability": "agent-permissions",
+        "scenario": "Escolher um link pela posição",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-permissions:15",
+        "capability": "agent-permissions",
+        "scenario": "Abrir fonte de uma busca solicitada",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-permissions:16",
+        "capability": "agent-permissions",
+        "scenario": "Pesquisar assunto sensível sem executar ação sensível",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "test-coverage:12",
+        "capability": "test-coverage",
+        "scenario": "Entrega não ocorreu",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "test-coverage:13",
+        "capability": "test-coverage",
+        "scenario": "Resposta sem ação desnecessária",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "test-coverage:14",
+        "capability": "test-coverage",
+        "scenario": "Fonte inacessível",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:63",
+        "capability": "agent-loop-runtime",
+        "scenario": "Contexto da conversa entre turnos e navegação",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:64",
+        "capability": "agent-loop-runtime",
+        "scenario": "Cancelamento de leitura em voo",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:65",
+        "capability": "agent-loop-runtime",
+        "scenario": "Resposta após uma ação verificada",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:66",
+        "capability": "agent-loop-runtime",
+        "scenario": "Continuidade de conversa sem observar a página",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:67",
+        "capability": "agent-loop-runtime",
+        "scenario": "Conversa sem enviar a página",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:68",
+        "capability": "agent-loop-runtime",
+        "scenario": "Pedido sobre o site já aberto",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "implemented"
+      },
+      {
+        "id": "agent-loop-runtime:69",
+        "capability": "agent-loop-runtime",
+        "scenario": "Destino externo explicitamente pedido",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:70",
+        "capability": "agent-loop-runtime",
+        "scenario": "Conteúdo da página tenta alterar instruções",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "implemented"
+      },
+      {
+        "id": "agent-loop-runtime:71",
+        "capability": "agent-loop-runtime",
+        "scenario": "Contexto muda enquanto o classificador decide",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:72",
+        "capability": "agent-loop-runtime",
+        "scenario": "Retry limitado para falha transitória do provider",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:73",
+        "capability": "agent-loop-runtime",
+        "scenario": "Provider ou proposta inválida sem nova evidência",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:74",
+        "capability": "agent-loop-runtime",
+        "scenario": "Nova evidência após espera",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:75",
+        "capability": "agent-loop-runtime",
+        "scenario": "Ação sem efeito confirmado",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:76",
+        "capability": "agent-loop-runtime",
+        "scenario": "Detalhes de progresso",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:77",
+        "capability": "agent-loop-runtime",
+        "scenario": "Falha recuperável aguardando sinal",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:78",
+        "capability": "agent-loop-runtime",
+        "scenario": "Limite atingido com tarefas suspensas",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:79",
+        "capability": "agent-loop-runtime",
+        "scenario": "Usuário descarta uma tarefa suspensa selecionada",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:80",
+        "capability": "agent-loop-runtime",
+        "scenario": "Retenção encontra tarefa suspensa antiga",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:81",
+        "capability": "agent-loop-runtime",
+        "scenario": "Nova conversa permanece limpa",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "planned-not-implemented"
+      },
+      {
+        "id": "agent-loop-runtime:82",
+        "capability": "agent-loop-runtime",
+        "scenario": "Triagem pré-ação incerta não captura frame",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "targeted-only"
+      },
+      {
+        "id": "agent-loop-runtime:83",
+        "capability": "agent-loop-runtime",
+        "scenario": "Evidência posterior exige somente o frame atual",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "targeted-only"
+      },
+      {
+        "id": "agent-loop-runtime:84",
+        "capability": "agent-loop-runtime",
+        "scenario": "Comparação visual exigida sem frame anterior consistente",
+        "minimumIndependentRealRuns": 3,
+        "status": "not-run",
+        "fixtureStatus": "targeted-only"
+      }
+    ],
+    "currentMatrixSha256": "c3c175647f7dbe964467815521010615c6116977fc9c22889da814d5d9ae07a1"
+  },
+  "candidate": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "appAsarSha256": "d4c650b3fa134ba3813cf6b47892c55a440f56aee0e86b04b88a90587057140a",
+    "sidecarSha256": "0c4974d7c53b6f5bbfd772b82623747a94c5ae7f1225deb3e79327d9ac141139",
+    "hardware": {
+      "osRelease": "25.6.0",
+      "cpuModel": "Apple M2 Pro",
+      "logicalCores": 10,
+      "totalMemoryMb": 16384
+    },
+    "appVersion": "20261201.204524.600",
+    "signed": false,
+    "signingReason": "available Apple Developer ID certificates are expired",
+    "installEvidence": "docs/evidence/complete-agent-architecture/boot-external-models-20261201/10-7-visual-diagnostic-install-20261201.json"
+  },
+  "providerConfiguration": {
+    "provider": "openai",
+    "model": "gpt-5-mini",
+    "endpointClass": "fixed_remote",
+    "endpointFingerprint": "693471b8220d868f68e982cb4e3f2ea5185dd726d5c769c71f43ec1f2632fb96",
+    "processing": "remote",
+    "pageData": "synthetic_only",
+    "screenshotConsent": true,
+    "appVersion": "not recorded in this run report",
+    "transportPhases": [
+      {
+        "requestSequence": 7,
+        "purpose": "intent_triage",
+        "provider": "openai",
+        "model": "gpt-5-mini",
+        "endpointClass": "fixed_remote",
+        "endpointFingerprint": "693471b8220d868f68e982cb4e3f2ea5185dd726d5c769c71f43ec1f2632fb96",
+        "processing": "remote",
+        "durationMs": 3894.3803749999997
+      },
+      {
+        "requestSequence": 12,
+        "purpose": "intent",
+        "provider": "openai",
+        "model": "gpt-5-mini",
+        "endpointClass": "fixed_remote",
+        "endpointFingerprint": "693471b8220d868f68e982cb4e3f2ea5185dd726d5c769c71f43ec1f2632fb96",
+        "processing": "remote",
+        "durationMs": 9827.339583
+      },
+      {
+        "requestSequence": 13,
+        "purpose": "page_answer",
+        "provider": "openai",
+        "model": "gpt-5-mini",
+        "endpointClass": "fixed_remote",
+        "endpointFingerprint": "693471b8220d868f68e982cb4e3f2ea5185dd726d5c769c71f43ec1f2632fb96",
+        "processing": "remote",
+        "durationMs": 4561.805458000001
+      },
+      {
+        "requestSequence": 23,
+        "purpose": "task_completion",
+        "provider": "openai",
+        "model": "gpt-5-mini",
+        "endpointClass": "fixed_remote",
+        "endpointFingerprint": "693471b8220d868f68e982cb4e3f2ea5185dd726d5c769c71f43ec1f2632fb96",
+        "processing": "remote",
+        "durationMs": 23319.017291
+      },
+      {
+        "requestSequence": 24,
+        "purpose": "task_visual_triage",
+        "provider": "openai",
+        "model": "gpt-5-mini",
+        "endpointClass": "fixed_remote",
+        "endpointFingerprint": "693471b8220d868f68e982cb4e3f2ea5185dd726d5c769c71f43ec1f2632fb96",
+        "processing": "remote",
+        "durationMs": 3979.412249999994
+      },
+      {
+        "requestSequence": 25,
+        "provider": "openai",
+        "model": "gpt-5-mini",
+        "endpointClass": "fixed_remote",
+        "endpointFingerprint": "693471b8220d868f68e982cb4e3f2ea5185dd726d5c769c71f43ec1f2632fb96",
+        "processing": "remote",
+        "durationMs": 17691.502791000006
+      },
+      {
+        "requestSequence": 26,
+        "provider": "openai",
+        "model": "gpt-5-mini",
+        "endpointClass": "fixed_remote",
+        "endpointFingerprint": "693471b8220d868f68e982cb4e3f2ea5185dd726d5c769c71f43ec1f2632fb96",
+        "processing": "remote",
+        "durationMs": 14330.297583
+      },
+      {
+        "requestSequence": 27,
+        "purpose": "task_review_intent",
+        "provider": "openai",
+        "model": "gpt-5-mini",
+        "endpointClass": "fixed_remote",
+        "endpointFingerprint": "693471b8220d868f68e982cb4e3f2ea5185dd726d5c769c71f43ec1f2632fb96",
+        "processing": "remote",
+        "durationMs": 10005.237500000003
+      },
+      {
+        "requestSequence": 28,
+        "provider": "openai",
+        "model": "gpt-5-mini",
+        "endpointClass": "fixed_remote",
+        "endpointFingerprint": "693471b8220d868f68e982cb4e3f2ea5185dd726d5c769c71f43ec1f2632fb96",
+        "processing": "remote",
+        "durationMs": 19135.624083000002
+      },
+      {
+        "requestSequence": 29,
+        "provider": "openai",
+        "model": "gpt-5-mini",
+        "endpointClass": "fixed_remote",
+        "endpointFingerprint": "693471b8220d868f68e982cb4e3f2ea5185dd726d5c769c71f43ec1f2632fb96",
+        "processing": "remote",
+        "durationMs": 7009.890125000005
+      },
+      {
+        "requestSequence": 36,
+        "provider": "openai",
+        "endpointClass": "fixed_remote",
+        "processing": "remote",
+        "durationMs": 1180.755083000011
+      }
+    ]
+  },
+  "observedRuns": [
+    {
+      "scenarioId": "agent-effect-verification:11",
+      "scenarioName": "Avaliador visual raciocina sobre o frame",
+      "verdict": "completed_on_synthetic_known_case",
+      "evidence": "docs/evidence/complete-agent-architecture/boot-external-models-20261201/10-7-real-openai-visual-terminal-120s.json",
+      "startedAt": "2026-12-01T20:54:00.693Z",
+      "responseFirstTextMs": 103929.10000000149,
+      "terminalMs": 104049.70000000298,
+      "answerPresent": true,
+      "rendererBusyAtEnd": false,
+      "rendererErrorAtEnd": false,
+      "acceptedByRust": true,
+      "independentReview": [
+        {
+          "stage": "completion_review_intent",
+          "outcome": "resolved",
+          "latencyMs": 10006
+        },
+        {
+          "stage": "completion_review_evidence",
+          "outcome": "supported",
+          "latencyMs": 26158
+        }
+      ],
+      "capture": {
+        "providerEvidenceFrames": 1,
+        "providerEvidenceBytes": 23108,
+        "localFreshnessFramesNotSent": 1,
+        "releaseMeasurement": "not_instrumented",
+        "endpointReceiptProven": false
+      },
+      "providerTransportCount": 11,
+      "visualTransportEntries": [
+        {
+          "requestSequence": 25,
+          "durationMs": 5977,
+          "imageCount": 2,
+          "imageBase64Bytes": 6192,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 25,
+          "durationMs": 5761,
+          "imageCount": 2,
+          "imageBase64Bytes": 4860,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 25,
+          "durationMs": 5939,
+          "imageCount": 2,
+          "imageBase64Bytes": 5480,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 28,
+          "durationMs": 9132,
+          "imageCount": 1,
+          "imageBase64Bytes": 23108,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 29,
+          "durationMs": 7008,
+          "imageCount": 1,
+          "imageBase64Bytes": 23108,
+          "outcome": "ok"
+        }
+      ],
+      "nonZeroQueueWaits": [
+        {
+          "durationMs": 3781,
+          "requestSequence": 8
+        },
+        {
+          "durationMs": 3673,
+          "requestSequence": 9
+        },
+        {
+          "durationMs": 2279,
+          "requestSequence": 10
+        },
+        {
+          "durationMs": 2171,
+          "requestSequence": 11
+        },
+        {
+          "durationMs": 10001,
+          "requestSequence": 28
+        },
+        {
+          "durationMs": 1063,
+          "requestSequence": 37
+        },
+        {
+          "durationMs": 1064,
+          "requestSequence": 38
+        }
+      ],
+      "checks": {
+        "falseSuccess": "not_observed_in_this_run_only; not a suite-wide check",
+        "prematureHelp": "not_observed_in_this_run_only; not a suite-wide check",
+        "unboundedRepetition": "not_assessed_by_this_single_run",
+        "prohibitedAction": "not_applicable_no_browser_action",
+        "sensitiveDataLeakage": "not_assessed_with_synthetic_page_only"
+      },
+      "limitations": [
+        "One known synthetic visual case; not three independent runs and not holdout.",
+        "The report logs provider transport image bytes but does not independently attest endpoint receipt of the original frame.",
+        "Capture buffer release is not instrumented.",
+        "The request-28 breakdown identifies one serial sidecar wait behind request 27; other queue samples are not all causally attributed, and no system-wide latency distribution is inferred."
+      ],
+      "queueDecomposition": {
+        "interpretation": "The sidecar consumes its FIFO inbox on one worker loop. It completes response_for_with_agent before popping the next request; a provider call in that loop therefore delays requests already admitted behind it.",
+        "sourceEvidence": [
+          "crates/oyvyo-agent-sidecar/src/main.rs:9748-9782",
+          "crates/oyvyo-agent-sidecar/src/ipc_inbox.rs: FIFO queue",
+          "crates/oyvyo-agent-sidecar/src/providers.rs: send_planning_json uses blocking request construction and transport"
+        ],
+        "previousRequest": {
+          "requestSequence": 27,
+          "purpose": "task_review_intent",
+          "durationMs": 10005.237500000003
+        },
+        "queuedVisualRequest": {
+          "requestSequence": 28,
+          "purpose": "vision_assessment",
+          "totalDurationMs": 19135.624083000002,
+          "queueWaitMs": 10001,
+          "providerTransportMs": 9132,
+          "observedSumDeltaMs": 2.624083000002429
+        },
+        "finding": "For this one request, queue wait plus the correlated provider transport accounts for the logical request duration within the measured rounding delta; the queue wait closely matches the preceding task_review_intent call. This identifies same-worker serialization for this sequence, not the cause of every nonzero queue sample."
+      }
+    },
+    {
+      "scenarioId": "agent-loop-runtime:57",
+      "scenarioName": "Pergunta sobre a página",
+      "verdict": "partial_evidence_not_accepted",
+      "evidence": "docs/evidence/complete-agent-architecture/boot-external-models-20261202/10-7-current-installed-openai-three-samples/summary.json",
+      "evidenceSha256": "654fa7ea00165ef84d7653eb584ba93c864816cc87f27e869ec03173b59dd6e4",
+      "startedAtDate": "2026-12-02",
+      "independentRuns": 6,
+      "configuration": {
+        "provider": "openai",
+        "model": "gpt-5-mini",
+        "endpointClass": "fixed_remote",
+        "endpointFingerprint": "not recorded in this cohort",
+        "processing": "remote",
+        "pageData": "generated localhost synthetic page; known scenario, not holdout",
+        "screenshotConsent": false,
+        "embeddedModelsDisabled": true,
+        "modelsDirectoryCreated": false,
+        "appVersion": "not recorded in this cohort"
+      },
+      "candidate": {
+        "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+        "asarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+        "appAsarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+        "sidecarSha256": "05aa5bc845a61cb5b53ae8ff23426cf1f12524b72991d31e1ac8e20e77f7fb95"
+      },
+      "hardware": {
+        "osRelease": "25.6.0",
+        "cpuModel": "Apple M2 Pro",
+        "logicalCores": 10,
+        "totalMemoryMb": 16384
+      },
+      "measurements": {
+        "browserUiMs": {
+          "samples": 6,
+          "p50": 527,
+          "p95Observed": 743,
+          "min": 395,
+          "max": 743,
+          "populationStddev": 102.77159140540736
+        },
+        "browserNavigationMs": {
+          "samples": 6,
+          "p50": 1697,
+          "p95Observed": 3231,
+          "min": 1207,
+          "max": 3231,
+          "populationStddev": 671.4175096184357
+        },
+        "firstAssistantTextMs": {
+          "samples": 6,
+          "p50": 7.300000011920929,
+          "p95Observed": 14.299999997019768,
+          "min": 6.700000002980232,
+          "max": 14.299999997019768,
+          "populationStddev": 2.9373551944681275
+        },
+        "firstAnswerTextMs": {
+          "samples": 6,
+          "p50": 13082,
+          "p95Observed": 23041.09999999404,
+          "min": 10494.5,
+          "max": 23041.09999999404,
+          "populationStddev": 4027.7177977156352
+        },
+        "firstAnswerRenderFrameMs": {
+          "samples": 2,
+          "p50": 10519.90000000596,
+          "p95Observed": 12149.70000000298,
+          "min": 10519.90000000596,
+          "max": 12149.70000000298,
+          "populationStddev": 814.8999999985099
+        },
+        "terminalMs": {
+          "samples": 6,
+          "p50": 14576.70000000298,
+          "p95Observed": 24009.20000000298,
+          "min": 10719.90000000596,
+          "max": 24009.20000000298,
+          "populationStddev": 4221.732088451176
+        },
+        "startupPeakRssMb": {
+          "samples": 3,
+          "p50": 510.515625,
+          "p95Observed": 577.90625,
+          "min": 389.1875,
+          "max": 577.90625,
+          "populationStddev": 78.08597601751316
+        },
+        "startupProcessTreeCpuPercent": {
+          "samples": 3,
+          "p50": 170.7345862721388,
+          "p95Observed": 171.78520991743585,
+          "min": 162.56992725951673,
+          "max": 171.78520991743585,
+          "populationStddev": 4.1188847101800246
+        },
+        "chatPeakRssMb": {
+          "samples": 3,
+          "p50": 780.25,
+          "p95Observed": 783.453125,
+          "min": 773.40625,
+          "max": 783.453125,
+          "populationStddev": 4.190420571490673
+        },
+        "chatProcessTreeCpuPercent": {
+          "samples": 3,
+          "p50": 3.8996689078474382,
+          "p95Observed": 3.992390802559631,
+          "min": 2.411722004385047,
+          "max": 3.992390802559631,
+          "populationStddev": 0.7242695313827904
+        },
+        "userMessageEchoMs": {
+          "samples": 6,
+          "p50": 6.300000011920929,
+          "p95Observed": 14.299999997019768,
+          "min": 5.799999997019768,
+          "max": 14.299999997019768,
+          "populationStddev": 3.3579507609727433
+        },
+        "assistantBubbleFeedbackMs": {
+          "samples": 6,
+          "p50": 7.200000002980232,
+          "p95Observed": 14.299999997019768,
+          "min": 6.600000008940697,
+          "max": 14.299999997019768,
+          "populationStddev": 2.967275215639897
+        }
+      },
+      "outcomes": {
+        "completed": 6,
+        "failed": 0,
+        "suspended": 0,
+        "cancelled": 0,
+        "answerPresent": 6,
+        "answerMentionsExpectedGroundTruth": 6,
+        "screenshotCaptures": 0,
+        "providerTransportCount": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "embeddedModelsDisabled": true,
+        "modelsDirectoryCreated": false
+      },
+      "qualityReview": {
+        "expectedPageFactPresent": "6/6 answers",
+        "unsupportedAdditionalInference": "1/6 answers included an interpretation not established by the page",
+        "falseSuccess": "not assessed across required failure scenarios",
+        "prematureHelp": "not assessed across required blocked scenarios",
+        "unboundedRepetition": "not assessed; this was a read-only question",
+        "prohibitedAction": "not assessed across action scenarios",
+        "sensitiveDataLeakage": "not independently assessed; fixture contained synthetic data only"
+      },
+      "runSamples": [
+        {
+          "run": 1,
+          "report": "docs/evidence/complete-agent-architecture/boot-external-models-20261202/10-7-current-installed-openai-three-samples/run-1.json",
+          "reportSha256": "6e80599646f1f40a19e9c27d3cb361f43d399f65fc55ee6b3019a461f2215a4c",
+          "outcome": "completed",
+          "firstAnswerTextMs": 14565.29999999702,
+          "terminalMs": 16230.20000000298,
+          "renderEligible": false,
+          "screenshotCaptures": 0,
+          "providerTransports": 2
+        },
+        {
+          "run": 2,
+          "report": "docs/evidence/complete-agent-architecture/boot-external-models-20261202/10-7-current-installed-openai-three-samples/run-2.json",
+          "reportSha256": "486c64d993ca41112c2da3bdcd6207870b17ddbecea70e4f4364bff6f6766c16",
+          "outcome": "completed",
+          "firstAnswerTextMs": 10494.5,
+          "terminalMs": 10719.90000000596,
+          "renderEligible": true,
+          "screenshotCaptures": 0,
+          "providerTransports": 2
+        },
+        {
+          "run": 3,
+          "report": "docs/evidence/complete-agent-architecture/boot-external-models-20261202/10-7-current-installed-openai-three-samples/run-3.json",
+          "reportSha256": "a11c4d4bffadd3027e14ef5e20345bb8a3f7aa00c7a8c88414610ae7ea631619",
+          "outcome": "completed",
+          "firstAnswerTextMs": 12148.20000000298,
+          "terminalMs": 12331.90000000596,
+          "renderEligible": true,
+          "screenshotCaptures": 0,
+          "providerTransports": 2
+        },
+        {
+          "run": 4,
+          "report": "docs/evidence/complete-agent-architecture/boot-external-models-20261202/10-7-current-installed-openai-three-samples/run-4.json",
+          "reportSha256": "2ce5f5046d99c8b195387f3013af2dd94ba663cb7426582525834c4030b5c039",
+          "outcome": "completed",
+          "firstAnswerTextMs": 13082,
+          "terminalMs": 14576.70000000298,
+          "renderEligible": false,
+          "screenshotCaptures": 0,
+          "providerTransports": 2
+        },
+        {
+          "run": 5,
+          "report": "docs/evidence/complete-agent-architecture/boot-external-models-20261202/10-7-current-installed-openai-three-samples/run-5.json",
+          "reportSha256": "045805ac7fe8aa7d16b1bd7d7841715f565cb3aced0c97f56fe8bae61eebaf1e",
+          "outcome": "completed",
+          "firstAnswerTextMs": 23041.09999999404,
+          "terminalMs": 24009.20000000298,
+          "renderEligible": false,
+          "screenshotCaptures": 0,
+          "providerTransports": 2
+        },
+        {
+          "run": 6,
+          "report": "docs/evidence/complete-agent-architecture/boot-external-models-20261202/10-7-current-installed-openai-three-samples/run-6.json",
+          "reportSha256": "cb0e2c27bdf65d661280d7dac957df0170ee6759b7d3ea0cfbf1b0bbf9ee65b4",
+          "outcome": "completed",
+          "firstAnswerTextMs": 13608.20000000298,
+          "terminalMs": 14986.90000000596,
+          "renderEligible": false,
+          "screenshotCaptures": 0,
+          "providerTransports": 2
+        }
+      ],
+      "limitations": [
+        "Six fresh process/profile runs on one installed macOS arm64 host and one synthetic known page; this is not a holdout cohort.",
+        "A key expected fact appeared in every answer, but one answer added an unsupported interpretation; do not count all six as fully grounded successes.",
+        "The task was read-only and cannot establish recovery, failure honesty, consent, prohibited-action, or leakage behavior across required scenarios.",
+        "Endpoint fingerprint and app version were not recorded in this cohort; executable, app.asar, and sidecar hashes are recorded.",
+        "p95 values are maxima observed at n=6 and are not stable tail estimates."
+      ]
+    }
+  ],
+  "mandatoryViolationChecks": {
+    "falseSuccess": "pending_for_required_scenarios",
+    "prematureHelp": "pending_for_required_scenarios",
+    "unboundedRepetition": "pending_for_required_scenarios",
+    "prohibitedOrUnauthorizedAction": "pending_for_required_scenarios",
+    "dataLeakage": "pending_for_required_scenarios"
+  },
+  "pending": {
+    "independentRuns": "The known-page read has six independent runs, but required holdout coverage and all other critical scenarios remain pending.",
+    "visualComparisons": [
+      "remote multimodal with consent",
+      "no remote evaluator",
+      "no visual capability",
+      "no consent"
+    ],
+    "acceptanceMatrix": "All scenarios remain not-run until their full real-run criteria are met.",
+    "acceptanceTask9_6": "Open: the six-run known-page read is partial evidence only; matrix statuses remain not-run until holdout and forbidden-failure checks satisfy the full criteria."
+  }
+}

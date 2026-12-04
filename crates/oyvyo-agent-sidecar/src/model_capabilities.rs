@@ -137,6 +137,12 @@ impl CapabilityRegistry {
             return Ok(snapshot);
         }
         let began = Instant::now();
+        let order_seed = Sha256::digest(format!(
+            "{}:{}",
+            now_ms(),
+            NONCE.fetch_add(1, Ordering::Relaxed)
+        ));
+        let unchanged_index = u32::from(order_seed[0] % 3);
         for index in 0..3 {
             if cancelled.load(Ordering::Relaxed) {
                 return Err("capability probe cancelled".into());
@@ -145,7 +151,7 @@ impl CapabilityRegistry {
             if remaining < 1000 {
                 return Err("provider request timed out".into());
             }
-            let challenge = VisualProbe::new(index);
+            let challenge = VisualProbe::new(index, unchanged_index);
             let response = providers::complete_visual_probe(
                 authorization,
                 provider,
@@ -177,12 +183,26 @@ impl CapabilityRegistry {
                     return Err(message);
                 }
             };
+            if cancelled.load(Ordering::Relaxed) {
+                return Err("capability probe cancelled".into());
+            }
+            if began.elapsed().as_millis() > timeout_ms as u128 {
+                return Err("provider request timed out".into());
+            }
             snapshot.available = true;
             snapshot.availability = "ready".into();
             snapshot.text = true;
             snapshot.roles = vec!["text_output".into()];
-            if !challenge.accepts(&raw) {
+            let probe_result = challenge.classify(&raw);
+            if std::env::var_os("OYVYO_BENCHMARK_NETWORK_METRICS").is_some_and(|value| value == "1")
+            {
+                // Synthetic fixture outcome only: never print model output, nonce or pixels.
+                eprintln!("OYVYO_VISUAL_PROBE_METRIC {index} {probe_result}");
+            }
+            if probe_result != "matched" {
                 snapshot.evidence = "probe_output_incompatible".into();
+                snapshot.checked_at_ms = now_ms();
+                snapshot.expires_at_ms = snapshot.checked_at_ms + 5_000;
                 return Ok(snapshot);
             }
         }
@@ -244,7 +264,7 @@ pub struct VisualProbe {
     expected: Value,
 }
 impl VisualProbe {
-    fn new(index: u32) -> Self {
+    fn new(index: u32, unchanged_index: u32) -> Self {
         let seed = Sha256::digest(format!(
             "{}:{}:{index}",
             SystemTime::now()
@@ -254,11 +274,10 @@ impl VisualProbe {
             NONCE.fetch_add(1, Ordering::Relaxed)
         ));
         let before = [seed[0] % 3, seed[1] % 3, seed[2] % 3, seed[3] % 3];
-        let after = if index == 1 {
-            before
-        } else {
-            [(before[0] + 1) % 3, seed[4] % 3, seed[5] % 3, seed[6] % 3]
-        };
+        // The answer must not be inferable from the position of a challenge
+        // within the three-call sequence. Each sequence contains an unchanged
+        // control in a variable position; changed cases always change a pixel.
+        let after = probe_after_colors(before, &seed, index != unchanged_index);
         let names = ["red", "green", "blue"];
         let nonce = format!("{:x}", Sha256::digest(seed));
         let expected = json!({ "before_left": names[before[0] as usize], "after_left": names[after[0] as usize],
@@ -277,7 +296,7 @@ impl VisualProbe {
         &self.after
     }
     pub fn prompt(&self) -> String {
-        format!("This is a synthetic capability test, not user browsing. Inspect both ORIGINAL images: the first is BEFORE and the second is AFTER. Each shows four separated colored rectangles on white. Return exactly JSON with before_left and after_left (the color of the leftmost rectangle: red, green, or blue), after_blue_count (number of blue rectangles AFTER), changed (whether any rectangle changed color or position), and nonce. Echo nonce '{}'. Do not infer colors from this text; the answers are present only in the pixels.", self.nonce)
+        format!("This is a synthetic capability test, not user browsing. Inspect both ORIGINAL images: the first is BEFORE and the second is AFTER. Each shows four large, separated solid color blocks on a white background. Return exactly JSON with before_left and after_left (the color of the leftmost block: red, green, or blue), after_blue_count (number of blue blocks AFTER), changed (whether any block changed color or position), and nonce. Echo nonce '{}'. Do not infer colors from this text; the answers are present only in the pixels.", self.nonce)
     }
     pub fn schema(&self) -> Value {
         json!({ "type":"object","additionalProperties":false,"properties":{
@@ -285,7 +304,7 @@ impl VisualProbe {
         "after_blue_count":{"type":"integer","minimum":0,"maximum":4},"changed":{"type":"boolean"},"nonce":{"type":"string"}},
         "required":["before_left","after_left","after_blue_count","changed","nonce"] })
     }
-    fn accepts(&self, raw: &str) -> bool {
+    fn classify(&self, raw: &str) -> &'static str {
         // Some providers wrap the entire JSON response in a Markdown fence.
         // Accept only this exact enclosing form; never extract an embedded
         // object from surrounding prose or weaken the exact semantic match.
@@ -293,23 +312,67 @@ impl VisualProbe {
         let payload = if let Some(inner) = raw.strip_prefix("```json\n") {
             match inner.strip_suffix("\n```") {
                 Some(json) => json,
-                None => return false,
+                None => return "invalid_format",
             }
         } else {
             raw
         };
-        serde_json::from_str::<Value>(payload).is_ok_and(|value| value == self.expected)
+        let Ok(value) = serde_json::from_str::<Value>(payload) else {
+            return "invalid_format";
+        };
+        let Some(fields) = value.as_object() else {
+            return "invalid_shape";
+        };
+        let valid_color = |name: &str| {
+            fields
+                .get(name)
+                .and_then(Value::as_str)
+                .is_some_and(|color| ["red", "green", "blue"].contains(&color))
+        };
+        if fields.len() != 5
+            || !valid_color("before_left")
+            || !valid_color("after_left")
+            || !fields
+                .get("after_blue_count")
+                .and_then(Value::as_u64)
+                .is_some_and(|count| count <= 4)
+            || fields.get("changed").and_then(Value::as_bool).is_none()
+            || fields.get("nonce").and_then(Value::as_str).is_none()
+        {
+            return "invalid_shape";
+        }
+        if fields.get("nonce") != self.expected.get("nonce") {
+            return "nonce_mismatch";
+        }
+        if value != self.expected {
+            return "visual_mismatch";
+        }
+        "matched"
+    }
+    #[cfg(test)]
+    fn accepts(&self, raw: &str) -> bool {
+        self.classify(raw) == "matched"
+    }
+}
+
+fn probe_after_colors(before: [u8; 4], seed: &[u8], changed: bool) -> [u8; 4] {
+    if !changed {
+        before
+    } else {
+        [(before[0] + 1) % 3, seed[4] % 3, seed[5] % 3, seed[6] % 3]
     }
 }
 
 fn png_rectangles(colors: &[u8; 4]) -> Vec<u8> {
+    const WIDTH: usize = 384;
+    const HEIGHT: usize = 192;
     let mut pixels = Vec::new();
-    let palette = [[255, 0, 0], [0, 180, 0], [0, 0, 255]];
-    for y in 0..64 {
-        pixels.push(0);
-        for x in 0..96 {
-            let rect = (0..4)
-                .find(|index| x >= 4 + index * 24 && x < 20 + index * 24 && (20..44).contains(&y));
+    let palette = [[255, 0, 0], [0, 255, 0], [0, 0, 255]];
+    for y in 0..HEIGHT {
+        for x in 0..WIDTH {
+            let rect = (0..4).find(|index| {
+                x >= 12 + index * 92 && x < 76 + index * 92 && (48..144).contains(&y)
+            });
             pixels.extend_from_slice(
                 &rect
                     .map(|index| palette[colors[index] as usize])
@@ -317,45 +380,22 @@ fn png_rectangles(colors: &[u8; 4]) -> Vec<u8> {
             );
         }
     }
-    // One uncompressed DEFLATE block is sufficient for this bounded fixture.
-    let mut zlib = vec![0x78, 0x01, 0x01];
-    let len = pixels.len() as u16;
-    zlib.extend_from_slice(&len.to_le_bytes());
-    zlib.extend_from_slice(&(!len).to_le_bytes());
-    zlib.extend_from_slice(&pixels);
-    let (mut a, mut b) = (1u32, 0u32);
-    for byte in pixels {
-        a = (a + byte as u32) % 65521;
-        b = (b + a) % 65521;
+    // The same synthetic pixels compress well; no caller image is involved.
+    let mut output = Vec::new();
+    {
+        let mut encoder = png::Encoder::new(&mut output, WIDTH as u32, HEIGHT as u32);
+        encoder.set_color(png::ColorType::Rgb);
+        encoder.set_depth(png::BitDepth::Eight);
+        encoder.set_compression(png::Compression::Balanced);
+        encoder.set_filter(png::Filter::NoFilter);
+        let mut writer = encoder
+            .write_header()
+            .expect("bounded synthetic PNG header");
+        writer
+            .write_image_data(&pixels)
+            .expect("bounded synthetic PNG pixels");
     }
-    zlib.extend_from_slice(&((b << 16) | a).to_be_bytes());
-    let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
-    for (kind, data) in [
-        (
-            b"IHDR",
-            [
-                96u32.to_be_bytes().as_slice(),
-                64u32.to_be_bytes().as_slice(),
-                &[8, 2, 0, 0, 0],
-            ]
-            .concat(),
-        ),
-        (b"IDAT", zlib),
-        (b"IEND", vec![]),
-    ] {
-        png.extend_from_slice(&(data.len() as u32).to_be_bytes());
-        png.extend_from_slice(kind);
-        png.extend_from_slice(&data);
-        let mut crc = !0u32;
-        for byte in kind.iter().chain(&data) {
-            crc ^= *byte as u32;
-            for _ in 0..8 {
-                crc = (crc >> 1) ^ (0xedb88320 & (0u32.wrapping_sub(crc & 1)));
-            }
-        }
-        png.extend_from_slice(&(!crc).to_be_bytes());
-    }
-    png
+    output
 }
 
 pub fn pinned_capabilities(
@@ -394,6 +434,45 @@ pub fn pinned_capabilities(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    #[test]
+    fn synthetic_probe_pngs_preserve_every_pixel_with_bounded_compressed_size() {
+        let palette = [[255, 0, 0], [0, 255, 0], [0, 0, 255]];
+        for a in 0..3 {
+            for b in 0..3 {
+                for c in 0..3 {
+                    for d in 0..3 {
+                        let colors = [a, b, c, d];
+                        let png = png_rectangles(&colors);
+                        assert!(png.len() < 4096, "synthetic fixture must stay compact");
+                        let mut reader = png::Decoder::new(std::io::Cursor::new(png))
+                            .read_info()
+                            .unwrap();
+                        let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
+                        let info = reader.next_frame(&mut pixels).unwrap();
+                        assert_eq!(
+                            (info.width, info.height, info.color_type, info.bit_depth),
+                            (384, 192, png::ColorType::Rgb, png::BitDepth::Eight)
+                        );
+                        for y in 0..192 {
+                            for x in 0..384 {
+                                let rectangle = (0..4).find(|index| {
+                                    x >= 12 + index * 92
+                                        && x < 76 + index * 92
+                                        && (48..144).contains(&y)
+                                });
+                                let expected = rectangle
+                                    .map(|index| palette[colors[index] as usize])
+                                    .unwrap_or([255, 255, 255]);
+                                let offset = (y * 384 + x) * 3;
+                                assert_eq!(&pixels[offset..offset + 3], &expected);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     use crate::protocol::ImageExposure;
     use std::{
         io::{BufRead, Read, Write},
@@ -402,7 +481,7 @@ pub(crate) mod tests {
 
     #[test]
     fn visual_probe_accepts_only_exact_json_or_a_complete_json_fence() {
-        let probe = VisualProbe::new(0);
+        let probe = VisualProbe::new(0, 1);
         let correct = serde_json::to_string(&probe.expected).unwrap();
         assert!(probe.accepts(&correct));
         assert!(probe.accepts(&format!("```json\n{correct}\n```")));
@@ -417,22 +496,81 @@ pub(crate) mod tests {
         assert!(!probe.accepts(&format!("```json\n{extra}\n```")));
     }
 
+    #[test]
+    fn visual_probe_classifies_failures_without_changing_acceptance() {
+        let probe = VisualProbe::new(0, 1);
+        assert_eq!(probe.classify("not json"), "invalid_format");
+        assert_eq!(probe.classify("{}"), "invalid_shape");
+        let mut wrong_nonce = probe.expected.clone();
+        wrong_nonce["nonce"] = json!("different");
+        assert_eq!(probe.classify(&wrong_nonce.to_string()), "nonce_mismatch");
+        let mut wrong_pixels = probe.expected.clone();
+        wrong_pixels["changed"] = json!(!probe.expected["changed"].as_bool().unwrap());
+        assert_eq!(probe.classify(&wrong_pixels.to_string()), "visual_mismatch");
+        assert_eq!(probe.classify(&probe.expected.to_string()), "matched");
+        wrong_pixels["extra"] = json!(true);
+        assert_eq!(probe.classify(&wrong_pixels.to_string()), "invalid_shape");
+    }
+
+    #[test]
+    fn visual_probe_diagnostics_preserve_exact_comparison_for_all_declared_values() {
+        let probe = VisualProbe::new(0, 1);
+        for before in ["red", "green", "blue"] {
+            for after in ["red", "green", "blue"] {
+                for count in 0..=4 {
+                    for changed in [false, true] {
+                        for nonce in [probe.nonce.as_str(), "different"] {
+                            let value = json!({"before_left": before, "after_left": after, "after_blue_count": count,
+                                "changed": changed, "nonce": nonce});
+                            assert_eq!(probe.accepts(&value.to_string()), value == probe.expected);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn visual_probe_variable_control_position_matches_pixels() {
+        for first_color in 0..3 {
+            let before = [first_color, 1, 2, 0];
+            let seed = [0; 32];
+            assert_eq!(probe_after_colors(before, &seed, false), before);
+            let after = probe_after_colors(before, &seed, true);
+            assert_ne!(after, before);
+            assert_ne!(after[0], before[0]);
+        }
+        for unchanged_index in 0..3 {
+            for index in 0..3 {
+                let probe = VisualProbe::new(index, unchanged_index);
+                let changed = synthetic_colors(probe.before()) != synthetic_colors(probe.after());
+                assert_eq!(changed, index != unchanged_index);
+                assert_eq!(probe.expected["changed"], changed);
+            }
+        }
+    }
+
     pub(crate) fn synthetic_colors(encoded: &str) -> Vec<&'static str> {
         let png = base64::engine::general_purpose::STANDARD
             .decode(encoded)
             .unwrap();
         assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
-        assert_eq!(u32::from_be_bytes(png[16..20].try_into().unwrap()), 96);
-        assert_eq!(u32::from_be_bytes(png[20..24].try_into().unwrap()), 64);
-        // This test reads our generated stored-DEFLATE block. Chromium's smoke
-        // independently decodes the complete PNG through the native codec.
-        [8, 32, 56, 80]
+        assert_eq!(u32::from_be_bytes(png[16..20].try_into().unwrap()), 384);
+        assert_eq!(u32::from_be_bytes(png[20..24].try_into().unwrap()), 192);
+        let mut decoder = png::Decoder::new(std::io::Cursor::new(&png))
+            .read_info()
+            .unwrap();
+        let mut pixels = vec![0; decoder.output_buffer_size().unwrap()];
+        let frame = decoder.next_frame(&mut pixels).unwrap();
+        assert_eq!(frame.color_type, png::ColorType::Rgb);
+        assert_eq!(frame.bit_depth, png::BitDepth::Eight);
+        [44, 136, 228, 320]
             .iter()
             .map(|x| {
-                let start = 48 + 24 * 289 + 1 + x * 3;
-                match &png[start..start + 3] {
+                let start = 96 * 384 * 3 + x * 3;
+                match &pixels[start..start + 3] {
                     [255, 0, 0] => "red",
-                    [0, 180, 0] => "green",
+                    [0, 255, 0] => "green",
                     [0, 0, 255] => "blue",
                     _ => panic!("invalid synthetic palette"),
                 }
@@ -528,6 +666,9 @@ pub(crate) mod tests {
                     text
                 };
                 let body = json!({"message":{"content":text}}).to_string();
+                if !compatible {
+                    std::thread::sleep(std::time::Duration::from_millis(150));
+                }
                 write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body).unwrap();
             }
             requests
@@ -628,6 +769,7 @@ pub(crate) mod tests {
             allow_remote_screenshots: true,
         };
         let mut registry = CapabilityRegistry::default();
+        let started = now_ms();
         let caps = registry
             .resolve(
                 "ollama",
@@ -645,6 +787,14 @@ pub(crate) mod tests {
         assert!(caps.available && caps.text);
         assert!(!caps.visual_reasoning && !caps.image_input && caps.proof_id.is_none());
         assert_eq!(caps.evidence, "probe_output_incompatible");
+        assert!(
+            caps.checked_at_ms >= started + 100,
+            "negative capability must be dated after the probe completed"
+        );
+        assert!(
+            caps.expires_at_ms >= now_ms() + 4_900,
+            "slow discovery must retain its intended cache lifetime"
+        );
     }
 
     #[test]

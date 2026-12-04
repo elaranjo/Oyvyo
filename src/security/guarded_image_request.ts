@@ -16,13 +16,21 @@ export async function guardedImageRequest<T>(options: {
   if (options.signal.aborted) abort();
   const deadline = setTimeout(abort, Math.max(0, deadlineAt - performance.now()));
   let polling = false;
+  const readTimers = new Set<ReturnType<typeof setTimeout>>();
   const checkDeadline = () => {
     if (performance.now() >= deadlineAt) abort();
   };
   const check = async () => {
     checkDeadline();
     if (controller.signal.aborted) throw new DOMException('Image assessment invalidated', 'AbortError');
-    if (!await options.isCurrent()) {
+    const readDeadlineAt = Math.min(deadlineAt, performance.now() + 1000);
+    const timer = setTimeout(abort, Math.max(0, readDeadlineAt - performance.now()));
+    readTimers.add(timer);
+    let current: boolean;
+    try { current = await options.isCurrent(); }
+    finally { clearTimeout(timer); readTimers.delete(timer); }
+    if (performance.now() >= readDeadlineAt) abort();
+    if (!current) {
       abort();
       throw new DOMException('Image assessment provenance changed', 'AbortError');
     }
@@ -43,12 +51,22 @@ export async function guardedImageRequest<T>(options: {
   }, 50);
   try {
     await Promise.race([check(), interrupted]);
+    // The owner can revoke after the admission promise wins the race but
+    // before this continuation runs. Do not invoke a transport in that gap.
+    checkDeadline();
+    if (controller.signal.aborted) throw new DOMException('Image assessment invalidated', 'AbortError');
     const value = await Promise.race([options.request(controller.signal), interrupted]);
     await Promise.race([check(), interrupted]);
+    // Revocation or the monotonic deadline may win after the final check's
+    // promise settles but before this continuation can publish its value.
+    checkDeadline();
+    if (controller.signal.aborted) throw new DOMException('Image assessment invalidated', 'AbortError');
     return value;
   } finally {
     clearInterval(watch);
     clearTimeout(deadline);
+    for (const timer of readTimers) clearTimeout(timer);
+    readTimers.clear();
     options.signal.removeEventListener('abort', abort);
     if (rejectAbort) controller.signal.removeEventListener('abort', rejectAbort);
     controller.abort();

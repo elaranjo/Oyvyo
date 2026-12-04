@@ -1,0 +1,24 @@
+{
+  "evidenceType": "macOS arm64 directory package and local installation",
+  "buildVersion": "20261201.042837.116",
+  "buildCommand": "npm run package:dir:mac",
+  "buildResult": "passed",
+  "packagedResourcesVerification": "passed",
+  "installedPath": "/Applications/Oyvyo.app",
+  "rollbackBundle": "/Applications/Oyvyo.app.previous-codex-install-20261201-agent-recovery",
+  "installedBundleMatchesBuild": true,
+  "installedProcessObserved": true,
+  "visualSessionVerification": "not confirmed; macOS was locked during the UI inspection",
+  "signing": {
+    "status": "not signed or notarized",
+    "reason": "available Developer ID certificates were expired"
+  },
+  "sha256": {
+    "app.asar": "74d5b7fe884150aa96e3d7f4a59bbc2cd09cace578e3a9fb02bf4c591c47e400",
+    "oyvyo-agent": "33fcd91617e5a02cd73269820d7a662ad546ffe759b41ce3dcc957760e0249de"
+  },
+  "limitations": [
+    "This verifies the installed bundle hashes and process launch, not visible restoration of tabs or a real-provider agent task.",
+    "The preserved rollback bundle is the prior application bundle; browser profile data was not modified by the installation."
+  ]
+}

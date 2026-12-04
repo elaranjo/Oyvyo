@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "scenario": "single synthetic finish proposal; no browser dispatch or hosted model inference",
+  "platform": "darwin",
+  "arch": "arm64",
+  "appAsarSha256": "8e770d31cf56bca23bc1469cc8cfc0d75e4593cd552ca30e6637a29c904611b8",
+  "sidecarSha256": "0c4974d7c53b6f5bbfd772b82623747a94c5ae7f1225deb3e79327d9ac141139",
+  "localProviderRequests": 1,
+  "transportMetrics": [
+    {
+      "durationMs": 3,
+      "outcome": "ok",
+      "requestSequence": 4,
+      "requestBodyBytes": 6902,
+      "responseBodyBytes": 276,
+      "imageCount": 0,
+      "imageBase64Bytes": 0,
+      "planningPhase": "external_planning"
+    }
+  ],
+  "normalShutdown": true,
+  "temporaryProfileRemoved": true,
+  "acceptance": "focused packaged telemetry verification only"
+}

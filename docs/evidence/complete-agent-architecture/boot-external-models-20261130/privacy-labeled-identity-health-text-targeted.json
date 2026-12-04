@@ -1,0 +1,42 @@
+{
+  "date": "2026-11-30",
+  "scope": "birth, identity document, and health data in free text and form authorization",
+  "finding": "DOB, passport/document identifiers, and health labels in free page text without DOM fields were not consistently redacted. The TypeScript target risk classifier and Rust form classifier also lacked several of these data classes.",
+  "change": {
+    "text_minimization": "Labeled birth date, passport/document ID, RG/CNH/PIS/PASEP/NIT, medical record, health insurance, diagnosis, and allergy values are redacted through the line or semicolon/pipe delimiter. Public text after delimiters is preserved; changed text blocks screenshots and raw exports under existing gates.",
+    "authorization": "TypeScript and Rust target/form classifiers now mark matching identity and health fields sensitive without requiring password input type. A public search GET containing only q remains allowed; sensitive fields require ask."
+  },
+  "verification": {
+    "free_text_privacy_tests": {
+      "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'identity, birth, or health data|residential address text'",
+      "passed": 8,
+      "failed": 0,
+      "filtered_out": 209,
+      "assertions": ["DOB and health/document values are redacted", "public text after separators is preserved", "screenshots are withheld after redaction"]
+    },
+    "typescript_permission_tests": {
+      "command": "npx vitest run src/tests/agent_permissions.test.ts -t 'personal field|postal location'",
+      "passed": 9,
+      "failed": 0,
+      "filtered_out": 40
+    },
+    "rust_permission_test": {
+      "command": "cargo test -p oyvyo-core google_query_button_accepts_public_get_and_rechecks_sensitive_fields",
+      "passed": 1,
+      "failed": 0
+    },
+    "typecheck": { "command": "npm run typecheck", "result": "passed" },
+    "source_sha256": {
+      "src/security/agent_context_privacy.ts": "5f77a86ba61d3440033af868fd453c94e066db213f3719a4e11d14bd96fd8a0b",
+      "src/tests/agent_context_privacy.test.ts": "46f218bc1d526be53fa2bfcdb6f7961ec3547d5f8f11d3658865c460b107781f",
+      "src/agents/agent_permissions.ts": "09b9e7f3fb3cb406554ea29afe9c0822f00f1c748a163313574ec41a99132a4c",
+      "src/tests/agent_permissions.test.ts": "cd2caf20b0b22cb4f7907de7a63204e396d327ae63b39c07c65fa00213dc7ead",
+      "crates/oyvyo-core/src/action.rs": "c9162d7757c9250da668668d796a187656a281372fb2ee0717c1f5cdb56cbca5"
+    }
+  },
+  "limits": [
+    "Synthetic fixtures only; no provider request, browser UI, or real personal data was used.",
+    "The rules use explicit labels and may hide same-line context; they do not infer unlabeled identity or health data.",
+    "This increment does not finish the complete prompt/log/export audit required by OpenSpec task 2.6."
+  ]
+}

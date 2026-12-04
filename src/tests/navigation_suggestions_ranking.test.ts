@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { OmniboxSuggestionService, normalizeUrlForDeduplication, calculateMatchScore } from '../navigation/suggestions';
 import type { ProfileContext } from '../profiles/schemas';
 import type { SearchProvider } from '../profiles/settings_schemas';
@@ -90,6 +90,19 @@ describe('Omnibox Suggestions and Deterministic Ranking (Tasks 1.5, 3.1, 3.2, 3.
     expect(res.suggestions.some((s) => s.url === 'https://vitest.dev')).toBe(true);
     // Search item should always be present at the end
     expect(res.suggestions.some((s) => s.source === 'search')).toBe(true);
+  });
+
+  it('does not log private search data returned in a history source error', async () => {
+    const secret = 'synthetic-private-search-43bd';
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const suggestionService = new OmniboxSuggestionService({ getHistory: async () => {
+      throw new Error(`query failed for https://example.test/?token=${secret}`);
+    } });
+    try {
+      await suggestionService.getSuggestions(profileContextA, { query: secret, sequenceId: 3 }, defaultSearchProvider);
+      expect(warning).toHaveBeenCalledWith('[Omnibox] History suggestion query failed:', 'Error');
+      expect(JSON.stringify(warning.mock.calls)).not.toContain(secret);
+    } finally { warning.mockRestore(); }
   });
 
   it('deduplicates identical URLs favoring open-tab over bookmark and history', async () => {

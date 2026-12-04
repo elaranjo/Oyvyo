@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "task": "complete-agent-architecture:10.7",
+  "date": "2026-11-30",
+  "scope": "purpose-aware request-to-delivery metric summarizer",
+  "result": "passed",
+  "implementation": [
+    "Counts logical provider requests separately from multiple physical HTTP transport attempts.",
+    "Groups transport outcomes by a closed provider purpose or request category using exact numeric request-sequence correlation.",
+    "Counts queue wait once per logical request and reports missing or ambiguous queue attribution separately.",
+    "Reports unmatched transport sequences and only signals possible collector truncation when entries reach the configured capacity."
+  ],
+  "verification": {
+    "command": "node --test src/scripts/summarize_first_answer_delivery.test.cjs",
+    "testsPassed": 10,
+    "testsFailed": 0,
+    "strictOpenSpec": "passed",
+    "diffCheck": "passed"
+  },
+  "existingCandidateSample": {
+    "artifact": "macos-current-page-read-provider-attribution.json",
+    "attempts": 3,
+    "correctVisibleDeliveries": 3,
+    "logicalProviderRequestsPerAttempt": 2,
+    "transportAttemptsPerRequest": 1,
+    "unmatchedTransportMetricsPerAttempt": 0,
+    "requestMetricEntriesPerAttempt": 21,
+    "requestMetricCapacity": 1000,
+    "requestMetricsMayBeTruncated": false,
+    "candidateAppAsarSha256": "dce2d03c7705ebb8c1bfbc6d00acdaed0c96903208a6c3f52f5b3e3070afb2f2",
+    "candidateSidecarSha256": "743c5635d19a3e0a7528e6e9db3ec508e6f23c83f34971160d5b6c0dfc0597e6",
+    "newProviderCallsPerformed": false
+  },
+  "limitations": [
+    "The sample summarizes three existing macOS arm64 page-read runs; it is not a new benchmark or current installed-build result.",
+    "Three observations do not estimate a stable p95 tail or characterize other task types, loads, caches, or platforms.",
+    "Provider request durations include work beyond network latency and may overlap with task-level phases."
+  ],
+  "sha256": {
+    "src/scripts/summarize_first_answer_delivery.cjs": "773bb0d6cb92a130e6eefa5f6d8709aea4f1296c977d4384bb51f98035dd69d6",
+    "src/scripts/summarize_first_answer_delivery.test.cjs": "e86af664aa8aae681043eabd6759160c0f6668607ea7e6bad03386a7765daeed",
+    "docs/evidence/complete-agent-architecture/boot-external-models-20261130/macos-current-page-read-provider-attribution.json": "23aaf4a1c04e28fcdb67a196b8acdb37cf8756c0ef38321d3dd67c8716fcf053"
+  }
+}

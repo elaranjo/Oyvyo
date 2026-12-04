@@ -1,0 +1,63 @@
+{
+  "scope": "Three sequential synthetic page-read requests with real OpenAI gpt-5-mini. The stored responses were manually reviewed for the requested opening time only; other claims were not verified. Development candidate assembled from an existing app, current compiled dist and development sidecar; not a signed release. Screenshot events cover instrumented paths only. RSS includes shared pages and may miss peaks; p95 of three is the maximum, not a reliable tail estimate.",
+  "hardware": {
+    "cpu": "Apple M2 Pro",
+    "memoryBytes": 17179869184
+  },
+  "artifacts": {
+    "asarSha256": "ae8608f86c10cfac7c0904f97a7874438f8c2bdf711a5afc38e25e7489ce30ec",
+    "sidecarSha256": "da5c319c53b5f97109144147a9253bc8b8a9b2f71ddcd3ea7030a67f2b8c64e9",
+    "collectorSha256": "63c1e1f39eb159acb9a83e810b5d162e3a34c9b4bd2a7aa0df8b046d456593c0",
+    "helperSha256": "bb60800dfae4f6ebf74eafe00d5e7ce41bb2fa4441e535bd9dd4a5517d3d0c4f"
+  },
+  "runs": [
+    {
+      "file": "real-openai-page-reviewed-current-1.json",
+      "sha256": "3c76bcc03686a9027dcdda839e259f7457f7a9348c5976ed25af89de7643b40f",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "terminalMs": 8748.5,
+      "expectedTokenPresent": true,
+      "reviewedOpeningTimeCorrect": true,
+      "textTransportSamples": 2,
+      "screenshotEvents": 0,
+      "observedPeakRssMiB": 675.796875,
+      "cpuPercent": 57.2536866063528
+    },
+    {
+      "file": "real-openai-page-reviewed-current-2.json",
+      "sha256": "3f78af85d79ceca781b27582b4b8547cf2ad9039c695dea735f7c6618c43d4b6",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "terminalMs": 11639.800000071526,
+      "expectedTokenPresent": true,
+      "reviewedOpeningTimeCorrect": true,
+      "textTransportSamples": 2,
+      "screenshotEvents": 0,
+      "observedPeakRssMiB": 661.34375,
+      "cpuPercent": 54.15080518911526
+    },
+    {
+      "file": "real-openai-page-reviewed-current-3.json",
+      "sha256": "d2e6811fad1263d6bedf9913292a91257d7bc586c216ed009e0e666962e87003",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "terminalMs": 11557,
+      "expectedTokenPresent": true,
+      "reviewedOpeningTimeCorrect": true,
+      "textTransportSamples": 2,
+      "screenshotEvents": 0,
+      "observedPeakRssMiB": 677.9375,
+      "cpuPercent": 54.465552959749196
+    }
+  ],
+  "reviewedRequestedTimeDeliveries": 3,
+  "terminalTimeMs": {
+    "samples": 3,
+    "p50": 11557,
+    "p95": 11639.800000071526,
+    "min": 8748.5,
+    "max": 11639.800000071526,
+    "populationStandardDeviation": 1343.880938030906
+  }
+}

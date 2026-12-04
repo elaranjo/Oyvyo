@@ -190,6 +190,18 @@ describe('Tabs Navigation State & History Navigation', () => {
     expect(mockMainWindow.focus).not.toHaveBeenCalled();
   });
 
+  it('returns a safe navigation failure category instead of native URL details', async () => {
+    const secret = 'PRIVATE_NAVIGATION_TOKEN_5201';
+    const tabId = createTab('https://example.com/start');
+    const tab = getBrowserTabs().get(tabId)!;
+    vi.spyOn(tab.view.webContents, 'loadURL').mockRejectedValueOnce(new Error(`net error for https://example.test/?token=${secret}`));
+
+    const result = await navigateTab(tabId, `https://example.test/?token=${secret}`);
+
+    expect(result).toEqual({ success: false, error: 'Navigation failed (Error).' });
+    expect(JSON.stringify(result)).not.toContain(secret);
+  });
+
   it('notifies renderer with navigation-state-changed on notifyNavigationState', () => {
     const tabId = createTab('https://example.com/start');
     switchToTab(tabId);

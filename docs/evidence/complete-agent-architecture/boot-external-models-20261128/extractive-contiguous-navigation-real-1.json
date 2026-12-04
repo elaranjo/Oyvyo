@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "appExecutable": "Oyvyo",
+  "status": "failed",
+  "pathRestricted": true,
+  "terminalObservationMethod": "A new terminal DOM outcome after trusted agent status becomes idle and the busy control disappears; paint scheduling is bounded and may fall back to a timer, so visibility on screen is not established. terminalMs is an observed upper bound after cleanup; provisionalTerminalMs is the first terminal label and may precede the final message.",
+  "startedAt": "2026-11-29T12:04:18.672Z",
+  "syntheticHttps": {
+    "pinnedTestCertificate": true,
+    "note": "Isolated Chromium trusts only the generated fixture key via a test-only SPKI exception; does not test normal certificate trust."
+  },
+  "browserUiMs": 3557,
+  "protectedCredentialStatus": {
+    "success": true,
+    "storageError": null,
+    "openaiLoaded": true
+  },
+  "browserNavigationMs": 4173,
+  "realProviderChat": {
+    "userEchoMs": 58.90000009536743,
+    "assistantFeedbackMs": 58.90000009536743,
+    "provisionalTerminalMs": 12900.100000023842,
+    "terminalMs": 14121.400000095367,
+    "deliveryPendingMs": null,
+    "outcome": "awaiting_clarification",
+    "answerPresent": false,
+    "fixtureAnswer": "Waiting for your answer\nQual ficha do observatório devo abrir? Envie o link (URL) ou diga o nome/localização exata da ficha para que eu a abra.",
+    "scenario": "navigation",
+    "syntheticPageOnly": true
+  },
+  "realProviderCheck": {
+    "provider": "openai",
+    "model": "gpt-5-mini",
+    "syntheticPageOnly": true,
+    "sourceRequests": 0,
+    "sourceTabVisible": false,
+    "expectedExtractMentioned": false,
+    "outcome": "awaiting_clarification",
+    "note": "Requests or color mentions alone do not prove source reading or a correct answer"
+  },
+  "error": "Extractive navigation requires a completed delivery; a suspended excerpt is not success\n+ actual - expected\n\n+ 'awaiting_clarification'\n- 'completed'\n",
+  "lastObservedChat": {
+    "observedAfterMs": 14130,
+    "userEchoMs": 58.90000009536743,
+    "assistantFeedbackMs": 58.90000009536743,
+    "deliveryPendingMs": null,
+    "terminalMs": 14121.400000095367,
+    "observedOutcome": "awaiting_clarification",
+    "terminalOutcome": "awaiting_clarification",
+    "roleTaggedAssistantCount": 1,
+    "unscopedOutcomeCount": 1,
+    "statusBusy": false,
+    "statusHasError": false,
+    "busyControlVisible": false,
+    "fixtureAnswer": "Waiting for your answer\nQual ficha do observatório devo abrir? Envie o link (URL) ou diga o nome/localização exata da ficha para que eu a abra."
+  },
+  "formPhaseTrace": [],
+  "syntheticSourceRequests": 0,
+  "sidecarRequestMetrics": {
+    "entries": [
+      {
+        "category": "other",
+        "requestSequence": 1,
+        "requestBytes": 101,
+        "responseBytes": 3506,
+        "durationMs": 186.380916,
+        "outcome": "resolved",
+        "observedAtMs": 3777.773916
+      },
+      {
+        "category": "other",
+        "requestSequence": 2,
+        "requestBytes": 67,
+        "responseBytes": 101,
+        "durationMs": 3.643542000000025,
+        "outcome": "resolved",
+        "observedAtMs": 3777.809583
+      },
+      {
+        "category": "other",
+        "requestSequence": 3,
+        "requestBytes": 101,
+        "responseBytes": 3506,
+        "durationMs": 20.337540999999987,
+        "outcome": "resolved",
+        "observedAtMs": 3841.499875
+      },
+      {
+        "category": "other",
+        "requestSequence": 4,
+        "requestBytes": 159,
+        "responseBytes": 218,
+        "durationMs": 0.5203329999999937,
+        "outcome": "resolved",
+        "observedAtMs": 3841.557875
+      },
+      {
+        "category": "other",
+        "requestSequence": 5,
+        "requestBytes": 167,
+        "responseBytes": 226,
+        "durationMs": 0.3680409999999483,
+        "outcome": "resolved",
+        "observedAtMs": 3841.56075
+      },
+      {
+        "category": "other",
+        "requestSequence": 6,
+        "requestBytes": 159,
+        "responseBytes": 218,
+        "durationMs": 4.196459000000004,
+        "outcome": "resolved",
+        "observedAtMs": 4044.677666
+      },
+      {
+        "category": "other",
+        "requestSequence": 7,
+        "requestBytes": 149,
+        "responseBytes": 221,
+        "durationMs": 0.33320800000001327,
+        "outcome": "resolved",
+        "observedAtMs": 4411.989
+      },
+      {
+        "category": "provider",
+        "purpose": "intent",
+        "requestSequence": 8,
+        "requestBytes": 3973,
+        "responseBytes": 650,
+        "durationMs": 12876.968708,
+        "outcome": "resolved",
+        "observedAtMs": 17302.865041
+      },
+      {
+        "category": "other",
+        "requestSequence": 9,
+        "requestBytes": 149,
+        "responseBytes": 221,
+        "durationMs": 1.0643749999999272,
+        "outcome": "resolved",
+        "observedAtMs": 17329.187291
+      },
+      {
+        "category": "other",
+        "requestSequence": 10,
+        "requestBytes": 68,
+        "responseBytes": 102,
+        "durationMs": 12.427207999999155,
+        "outcome": "resolved",
+        "observedAtMs": 18802.136291
+      }
+    ],
+    "transport": [],
+    "queue": [],
+    "screenshots": [],
+    "visualProbes": [],
+    "cappedAt": 1000,
+    "scope": "Whole app process; request durations include queue and provider; observedAtMs is collector receipt time and includes log delivery delay; optional numeric requestSequence correlates text transport within one client process; transport includes client setup, network and response parsing; no visual transport"
+  }
+}

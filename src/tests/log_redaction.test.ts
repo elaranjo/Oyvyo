@@ -12,6 +12,14 @@ describe('sanitizeUrlForLog', () => {
       .toBe('[private-url-redacted]');
   });
 
+  it.each(['sk-syntheticcredential123456', 'ghp_syntheticCredential123456789', 'AKIA1234567890ABCDEF'])('does not log a credential-like hostname (%s)', hostname => {
+    expect(sanitizeUrlForLog(`https://${hostname}.example.test/path`)).toBe('[sensitive-host-redacted]');
+  });
+
+  it('keeps a normal hostname and port useful for diagnostics', () => {
+    expect(sanitizeUrlForLog('https://public.example:8443/path?username=private')).toBe('https://public.example:8443/');
+  });
+
   it('does not log non-web or malformed URLs', () => {
     expect(sanitizeUrlForLog('file:///Users/person/private.pdf')).toBe('[non-web-url-redacted]');
     expect(sanitizeUrlForLog('not a url?code=secret')).toBe('[invalid-url-redacted]');

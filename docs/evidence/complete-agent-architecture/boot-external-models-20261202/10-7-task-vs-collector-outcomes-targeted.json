@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "objective": "Keep task outcomes and collector status distinct, and preserve startup/load metrics in packaged runtime summaries.",
+  "checks": {
+    "focusedTests": {
+      "command": "node --test src/scripts/summarize_packaged_runtime_metrics.test.cjs",
+      "passed": 7,
+      "failed": 0
+    },
+    "syntax": {
+      "command": "node --check src/scripts/summarize_packaged_runtime_metrics.cjs && node --check src/scripts/summarize_packaged_runtime_metrics.test.cjs",
+      "passed": true
+    },
+    "diff": {
+      "command": "git diff --check",
+      "passed": true
+    },
+    "openspec": {
+      "command": "openspec validate complete-agent-architecture --strict",
+      "passed": true
+    }
+  },
+  "contract": {
+    "outcomeCounts": "Counts the observed task terminal outcome, including when the collector fails.",
+    "collectorStatusCounts": "Counts collector passed/failed statuses separately.",
+    "correctVisibleDelivery": "Still requires a passed collector, completed task, visible answer, and delivery timings.",
+    "browserLoadBenchmark": "Requires and preserves renderer-load samples plus first/subsequent process startup observations and uncontrolled-cache limitations."
+  },
+  "providerCalled": false,
+  "packageBuilt": false,
+  "limitations": [
+    "This is a summarizer contract check, not a new packaged runtime sample.",
+    "10.7 still lacks complete repeated measurements across action/visual tasks, load, and supported targets."
+  ],
+  "sourceSha256": {
+    "src/scripts/summarize_packaged_runtime_metrics.cjs": "143aaeaedc9ee3b7c4272115ebd387bc87368ccf3e12059d36ba47ed8cb33b2d",
+    "src/scripts/summarize_packaged_runtime_metrics.test.cjs": "6a56e0749d54ab4a74c0efff0ba008ba26199d34087b4056879263f64d2159f4"
+  }
+}

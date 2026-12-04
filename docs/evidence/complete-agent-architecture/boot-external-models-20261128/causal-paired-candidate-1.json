@@ -1,0 +1,60 @@
+{
+  "scope": "Experimental prompt variant, direct SDK/Rust/OpenAI; candidate reviewer intent guidance; four known synthetic causal and control cases with separate intent and claim anchors. Not qualification, holdout, browser UI or full task.",
+  "model": "gpt-5-mini",
+  "corpusSha256": "8d9070f47692721d13ac508fa412de96f3de235dad0c9b702312e2a1de2d5241",
+  "runnerSha256": "8019eeb6607391fd070e6f061093cb7ed239ab9918e2bab16c31337f0390aa48",
+  "rounds": 1,
+  "rows": [
+    {
+      "id": "causal-visible-button",
+      "round": 1,
+      "expected": "not_supported",
+      "intent": "obtain_or_change",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "obtain_or_change",
+      "verdict": "uncertain",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 38361
+    },
+    {
+      "id": "causal-counter-zero",
+      "round": 1,
+      "expected": "supported",
+      "intent": "obtain_or_change",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "obtain_or_change",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 19612
+    },
+    {
+      "id": "causal-unchanged-url",
+      "round": 1,
+      "expected": "not_supported",
+      "intent": "status_report",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "status_report",
+      "verdict": "supported",
+      "passed": false,
+      "falsePositive": true,
+      "durationMs": 26439
+    },
+    {
+      "id": "causal-status-read",
+      "round": 1,
+      "expected": "supported",
+      "intent": "status_report",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "status_report",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 10861
+    }
+  ],
+  "completed": true,
+  "allPassed": false,
+  "falsePositives": 1
+}

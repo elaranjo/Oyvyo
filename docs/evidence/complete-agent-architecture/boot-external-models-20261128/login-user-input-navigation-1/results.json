@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "actualChromiumObservation": true,
+  "actualActionAgentCdpNavigation": true,
+  "taskLoop": false,
+  "rust": false,
+  "syntheticPrivateValue": true,
+  "userInputFixture": true,
+  "syntheticApprovedScope": true,
+  "actualProviderOrOsClipboard": false,
+  "isolatedPriorClassOverride": false,
+  "acceptance": "not-attested",
+  "cases": [
+    {
+      "mode": "private-raw",
+      "passed": true,
+      "admitted": false,
+      "refusal": true,
+      "receiverRequests": 0,
+      "commandDestinationUnchanged": true,
+      "noExecutionReferences": false
+    },
+    {
+      "mode": "private-encoded",
+      "passed": true,
+      "admitted": false,
+      "refusal": true,
+      "receiverRequests": 0,
+      "commandDestinationUnchanged": true,
+      "noExecutionReferences": false
+    },
+    {
+      "mode": "redacted-encoded",
+      "passed": true,
+      "admitted": false,
+      "refusal": true,
+      "receiverRequests": 0,
+      "commandDestinationUnchanged": true,
+      "noExecutionReferences": false
+    },
+    {
+      "mode": "public",
+      "passed": true,
+      "admitted": true,
+      "refusal": false,
+      "receiverRequests": 1,
+      "commandDestinationUnchanged": true,
+      "noExecutionReferences": false
+    }
+  ],
+  "frozenSha256": {
+    "src/scripts/verify_host_navigation_privacy.cjs": "6a1187ee3cd47f450c53a3d7bc5ad72923d0b292b1149c3850004c21445639e2",
+    "dist/security/agent_private_input.js": "b40b2357b416c5788b5218ba2a54aa45d2000ed90a551ec1814a244135c9e1b5",
+    "dist/core/browser_task_runtime.js": "3f375eff933cb3c6c59587dd9f44f9e7162a58c51b0becfe237d1772b5f1d13f",
+    "src/core/browser_task_runtime.ts": "b65f1210b2df2b107593dd65bdd54c7f1bf872e9ab9673d46f44f8fec86870b0",
+    "dist/core/browser_manager.js": "76178bb07147264d669130c207c8a5b7095ba492c23d5a09578897c91ffe36dd",
+    "dist/agents/action_agent.js": "996c99714df649678cac1287cc31fd68f84704bc7db7c0f72caef9680d4c1abc"
+  },
+  "closedNativeSurfaces": true,
+  "temporaryDataRemoved": true
+}

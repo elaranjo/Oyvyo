@@ -24,9 +24,7 @@ export class HistoryDiagnosticsLogger {
     }
 
     if (event.status === 'failed') {
-      console.warn(
-        `[HistoryDiagnostics] Op '${event.operation}' failed for profile '${event.profileId}'. Category: ${event.errorCategory || 'unknown'}`
-      );
+      console.warn(`[HistoryDiagnostics] Op '${event.operation}' failed. Category: ${event.errorCategory || 'unknown'}`);
     }
   }
 

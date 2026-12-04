@@ -4,7 +4,7 @@ import type { InteractionWaitProgress } from '../agents/task_contracts';
 import { OperationalRecovery } from './OperationalRecovery';
 import { RecoveredMessageBody } from './RecoveredMessageBody';
 import { TerminalResults } from './TerminalResults';
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Icon from './Icon';
 import WindowControls from './WindowControls';
 import { useTranslation } from './i18n';
@@ -23,6 +23,7 @@ export interface ChatMessage {
   content?: string;
   text?: string;
   thinking?: string;
+  progressLog?: import('../agents/task_contracts').AgentProgressSummary[];
   plan?: PlanStep[];
   currentStep?: number;
   mode?: string;
@@ -104,12 +105,26 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   currentModel,
 }) => {
   const { t, locale } = useTranslation();
+  const progressText = (entry: NonNullable<ChatMessage['progressLog']>[number]) => {
+    const stage = t(`chat.progress.stage.${entry.stage}`);
+    const action = entry.action ? t(`chat.progress.action.${entry.action}`) : undefined;
+    const result = entry.result ? t(`chat.progress.result.${entry.result}`) : undefined;
+    const issue = entry.issue ? t(`chat.progress.issue.${entry.issue}`) : undefined;
+    return [stage, action, result, issue].filter(Boolean).join(' — ');
+  };
   const permissionRisk = permissionRequest && typeof permissionRequest.risk === 'string' && Object.hasOwn(permissionRiskLabels, permissionRequest.risk)
     ? permissionRequest.risk as keyof typeof permissionRiskLabels : 'unknown';
   const [message, setMessage] = useState('');
+  const [savedTasksOpen, setSavedTasksOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const followLatest = useRef(true);
+  useEffect(()=>{
+    if(!savedTasksOpen)return;
+    const closeOnEscape=(event:KeyboardEvent)=>{if(event.key==='Escape')setSavedTasksOpen(false);};
+    window.addEventListener('keydown',closeOnEscape);
+    return()=>window.removeEventListener('keydown',closeOnEscape);
+  },[savedTasksOpen]);
   // Follow new replies only while the reader is already near the bottom.
   // This also allows the renderer to acknowledge a visible delivery receipt.
   useLayoutEffect(() => {
@@ -182,6 +197,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, WebkitAppRegion: 'no-drag' } as any}>
+          <button type="button" className="btn" data-testid="open-saved-tasks" onClick={()=>setSavedTasksOpen(true)} title={t('chat.recovery.title')}>
+            {t('chat.recovery.openManager')}
+          </button>
           <div className="agent-status-tag">
             <span
               style={{
@@ -202,8 +220,6 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
       {/* Main Agent Scroll Area */}
       <div className="agent-scroll" ref={scrollRef} onScroll={trackScroll}>
-        <TerminalResults profileKey={profileKey}/>
-        <OperationalRecovery profileKey={profileKey} busy={agentBusy}/>
         {/* Decision Gate Card (Permission Interception) */}
         {permissionRequest && (
           <div className="decision-gate-card" role="alertdialog" aria-labelledby={`permission-title-${permissionRequest.id}`}>
@@ -251,7 +267,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           const completionState = getPlanCompletionState(activePlanMessage);
           const isAllCompleted = completionState === 'completed';
           const hasFailed = completionState === 'failed';
-          const pausedOutcome = completionState === 'suspended' || completionState === 'cancelled' || completionState === 'delivery_pending' ? completionState : undefined;
+          const pausedOutcome = completionState === 'waiting' || completionState === 'suspended' || completionState === 'cancelled' || completionState === 'delivery_pending' ? completionState : undefined;
           const progressPercent = Math.round((completedGoals / totalGoals) * 100);
 
           return (
@@ -376,7 +392,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 4 }}>
           {messages.map((msg) => {
             const body = msg.text || msg.content || '';
-            if (!body && !msg.plan?.length && !msg.thinking) return null;
+            if (!body && !msg.plan?.length && !msg.thinking && !msg.progressLog?.length) return null;
             const isUser = msg.role === 'user';
             const isSystem = msg.role === 'system';
             const outcome = msg.role === 'assistant' ? visibleChatTaskOutcome(msg) : undefined;
@@ -384,6 +400,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
             return (
               <div
                 key={msg.id}
+                data-message-role={msg.role}
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
@@ -413,6 +430,15 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                 }}
               >
                 {outcome && <div data-task-outcome={outcome} style={{ fontSize: 11, fontWeight: 600, marginBottom: 4, color: outcome === 'completed' ? 'var(--success)' : outcome === 'failed' ? 'var(--danger)' : 'var(--muted)' }}>{t(`chat.outcome.${outcome}`)}</div>}
+                {!isUser && msg.progressLog?.length ? <div data-testid="agent-progress-log" style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 4 }}>
+                  <div aria-live="polite">{progressText(msg.progressLog[msg.progressLog.length - 1])}</div>
+                  {msg.progressLog.length > 1 && <details open={outcome === 'suspended' || outcome === 'permission_denied' || outcome === 'failed'}>
+                    <summary style={{ cursor: 'pointer' }}>{t('chat.progress.details', { count: msg.progressLog.length })}</summary>
+                    <ol style={{ margin: '4px 0', paddingLeft: 18 }}>
+                      {msg.progressLog.map((entry, index) => <li key={`${entry.stage}-${entry.issue ?? 'none'}-${index}`}>{progressText(entry)}</li>)}
+                    </ol>
+                  </details>}
+                </div> : null}
                 <RecoveredMessageBody messageId={msg.id} body={body} delivery={msg.recoveredDelivery}/>
               </div>
             );
@@ -462,6 +488,18 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           <span>Shift+Enter para nova linha</span>
         </div>
       </div>
+      {savedTasksOpen ? <div role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setSavedTasksOpen(false);}} style={{position:'fixed',inset:0,zIndex:10000,display:'flex',justifyContent:'center',alignItems:'center',padding:16,background:'rgba(0,0,0,.62)'}}>
+        <section role="dialog" aria-modal="true" aria-labelledby="saved-tasks-title" data-testid="saved-tasks-manager" style={{width:'min(720px,100%)',maxHeight:'min(84vh,900px)',display:'flex',flexDirection:'column',overflow:'hidden',background:'var(--panel)',color:'var(--fg)',border:'1px solid var(--border)',borderRadius:12,boxShadow:'0 24px 80px rgba(0,0,0,.5)'}}>
+          <header style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,padding:'14px 18px',borderBottom:'1px solid var(--border)'}}>
+            <h2 id="saved-tasks-title" style={{fontSize:16,margin:0}}>{t('chat.recovery.title')}</h2>
+            <button type="button" className="btn" autoFocus data-testid="close-saved-tasks" onClick={()=>setSavedTasksOpen(false)}>{t('chat.recovery.closeManager')}</button>
+          </header>
+          <div style={{overflowY:'auto',padding:18}}>
+            <TerminalResults profileKey={profileKey}/>
+            <OperationalRecovery profileKey={profileKey} busy={agentBusy}/>
+          </div>
+        </section>
+      </div> : null}
     </div>
   );
 };

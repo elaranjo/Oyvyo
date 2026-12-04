@@ -16,7 +16,7 @@ describe('operational recovery catalog boundary', () => {
     if (kind === 'profile') v.profile_id = 'other';
     if (kind === 'version') v.schema_version = 2;
     if (kind === 'duplicate') v.entries.push(structuredClone(e));
-    if (kind === 'overflow') v.entries = Array.from({ length: 33 }, (_, i) => ({ ...e, task_id: `task-${i}` }));
+    if (kind === 'overflow') v.entries = Array.from({ length: 129 }, (_, i) => ({ ...e, task_id: `task-${i}` }));
     if (kind === 'unknown-command') e.command = { type: 'click' };
     if (kind === 'budget') e.budget.planning_used = 33;
     if (kind === 'fraction') e.revision = 1.5;

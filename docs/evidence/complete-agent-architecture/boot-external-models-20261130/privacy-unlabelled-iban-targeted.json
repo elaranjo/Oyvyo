@@ -1,0 +1,54 @@
+{
+  "date": "2026-11-30",
+  "scope": "unlabelled international bank account values",
+  "finding": "An IBAN can appear in observed text, conversation context, URLs, or exported documents without a sensitive label; this format has a high-confidence public checksum that can be validated without contacting a bank.",
+  "change": "A bounded mod-97 validator recognizes IBAN values with optional spaces/hyphens, retains valid conversation assignments as host-only references, redacts them from text and URL components, and causes PDF/HTML readback to refuse artifacts containing them. Invalid check digits remain unredacted.",
+  "verification": {
+    "text_and_url": {
+      "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'mod-97-valid unlabelled IBANs|recognizable unlabelled PII embedded in URL' --reporter=dot",
+      "passed": 2,
+      "filtered_out": 184,
+      "failed": 0,
+      "assertions": [
+        "valid synthetic IBAN redacted from free text",
+        "invalid check digit preserved",
+        "valid IBAN absent from URL path while unrelated public query data remains"
+      ]
+    },
+    "private_assignment": {
+      "command": "npx vitest run src/tests/agent_private_input.test.ts -t 'birth, bank, and health values' --reporter=dot",
+      "passed": 1,
+      "filtered_out": 114,
+      "failed": 0,
+      "assertion": "quoted IBAN assignment becomes one of four private references with birth, bank, and health values"
+    },
+    "runtime_egress": {
+      "command": "npx vitest run src/tests/browser_task_runtime.test.ts -t 'uses the configured action model for each decision and the controller model for macro planning' --reporter=dot",
+      "passed": 1,
+      "filtered_out": 653,
+      "failed": 0,
+      "assertions": [
+        "synthetic IBAN in page/context absent from provider-planner messages",
+        "synthetic IBAN absent from Rust task strategy state"
+      ]
+    },
+    "artifact_readback": {
+      "html_command": "npx vitest run src/tests/native_page_privacy.test.ts -t 'unlabelled' --reporter=dot",
+      "html_passed": 4,
+      "html_failed": 0,
+      "pdf_command": "npx vitest run src/tests/agent_pdf_export_privacy.test.ts -t 'unlabelled' --reporter=dot",
+      "pdf_passed": 4,
+      "pdf_failed": 0
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    }
+  },
+  "limits": [
+    "This uses the synthetic public-format test IBAN GB82 WEST 1234 5698 7654 32; no bank or provider was contacted.",
+    "Planner/sidecar are fixtures; artifact readbacks use synthetic extracted content, not a new Chromium capture in this slice.",
+    "This does not classify other free-form account numbers or all international PII.",
+    "No installed build contains this source change."
+  ]
+}

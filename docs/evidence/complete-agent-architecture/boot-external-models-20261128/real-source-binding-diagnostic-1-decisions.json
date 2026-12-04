@@ -1,0 +1,33 @@
+{
+  "events": [
+    {
+      "event": "rust-action-selected",
+      "actionType": "click",
+      "decision": "allow",
+      "reason": "action_policy_evaluated"
+    },
+    {
+      "event": "rust-task-step",
+      "actionType": "click",
+      "decision": "operation_reported",
+      "reason": "operation_result_acknowledged",
+      "executionStatus": "succeeded"
+    },
+    {
+      "event": "rust-effect-assessed",
+      "decision": "uncertain",
+      "reason": "effect_assessment_accepted",
+      "executionStatus": "succeeded",
+      "effect": "uncertain"
+    },
+    {
+      "event": "completion-source-binding",
+      "reason": "source_binding_not_read_only"
+    },
+    {
+      "event": "verification-error",
+      "reasonCode": "completion_review_unqualified",
+      "stage": "completion_independent_review"
+    }
+  ]
+}

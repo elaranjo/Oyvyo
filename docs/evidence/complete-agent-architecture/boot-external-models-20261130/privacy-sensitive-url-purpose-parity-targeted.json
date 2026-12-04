@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-30",
+  "scope": "sensitive destination parameters for passport, identity, birth, banking and health data",
+  "finding": "The TypeScript URL projection and authoritative Rust destination gate recognized credentials, contact details and postal data, but omitted several named sensitive-data classes already recognized in fields and observations.",
+  "change": "Both layers now recognize common passport/document/identity/tax, birth, bank, IBAN/SWIFT and medical/health query names. TS redacts their values and disables raw URL copy/share; Rust classifies a destination containing one of them as sensitive and requires purpose-specific consent.",
+  "verification": [
+    {
+      "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'redacts .* query data and withholds raw URL copy/share'",
+      "passed": 22,
+      "failed": 0,
+      "filtered_out": 216
+    },
+    {
+      "command": "cargo test --locked -p oyvyo-core sensitive_url_parameters_and_encoded_values_require_data_purpose_consent",
+      "passed": 1,
+      "failed": 0,
+      "filtered_out": 155
+    },
+    "npm run typecheck passed",
+    "cargo fmt --all --check passed",
+    "git diff --check passed"
+  ],
+  "source_sha256": {
+    "src/security/agent_context_privacy.ts": "0c07c2273bdd6b771ad733bef06735c41ac814d158eb0af931da3c0c8178caad",
+    "src/tests/agent_context_privacy.test.ts": "b3ca00b73afba8105d9888420f1d9cf491a21a228cd6a2ae961f8f550824a192",
+    "crates/oyvyo-core/src/action_destination.rs": "7c201d78c10df52bb89269532fa1a22446a6e0110be53dd0095717889314e4a0"
+  },
+  "limits": [
+    "Fixtures cover common parameter names; arbitrary API schemas and private values without labels or known signatures remain ambiguous.",
+    "No real destination or provider request was used.",
+    "The installed macOS package predates this source increment; full task 2.6 remains open."
+  ]
+}

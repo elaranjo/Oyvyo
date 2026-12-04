@@ -1,5 +1,6 @@
 import React, { useCallback, useState, useEffect } from 'react';
 import Icon from './Icon';
+import { logUiError } from './safe_error_log';
 
 
 interface OriginDataSummary {
@@ -51,7 +52,7 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
         setInventory(invRes.inventory);
       }
     } catch (err) {
-      console.warn('[PrivacyManagerPanel] Failed to load data:', err);
+      logUiError('[PrivacyManagerPanel] Failed to load data', err, 'warn');
     } finally {
       setLoading(false);
     }
@@ -68,7 +69,7 @@ export const PrivacyManagerPanel: React.FC<PrivacyManagerPanelProps> = ({
         blockThirdPartyCookies: checked,
       });
     } catch (err) {
-      console.error('[PrivacyManagerPanel] Error setting cookie policy:', err);
+      logUiError('[PrivacyManagerPanel] Error setting cookie policy', err);
     }
   };
 

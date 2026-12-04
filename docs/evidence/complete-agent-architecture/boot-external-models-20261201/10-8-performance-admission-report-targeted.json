@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "task": "10.8",
+  "scope": "performance gate receipt assembly",
+  "checks": [
+    {
+      "command": "node --check src/scripts/agent_performance_evidence.cjs",
+      "status": "passed"
+    },
+    {
+      "command": "npx vitest run src/tests/agent_performance_evidence.test.ts",
+      "status": "passed",
+      "result": "6 tests passed"
+    },
+    {
+      "command": "npm run typecheck",
+      "status": "passed"
+    },
+    {
+      "command": "git diff --check",
+      "status": "passed"
+    },
+    {
+      "command": "openspec validate complete-agent-architecture --strict",
+      "status": "passed"
+    }
+  ],
+  "behaviors": [
+    "outputs the candidate admission performance.json with hashed receipt references",
+    "preserves sanitized measurement inputs in the report bundle",
+    "rejects inputs declared synthetic or mismatched to the native target",
+    "writes blocked reports for runtime regression, over-budget values, or failed operational assertions",
+    "failed checks remain diagnostically visible"
+  ],
+  "limitations": [
+    "nativeTarget and synthetic flags are producer inputs, not independent attestation",
+    "measurement fixtures are synthetic unit fixtures",
+    "real native baselines and prolonged release measurements remain required; task 10.8 remains open"
+  ],
+  "sourceSha256": {
+    "src/scripts/agent_performance_evidence.cjs": "2fef5073cd323b38a8d747152644472b5b1528f0fd1fd27c44ae3b1dc32e8e7b",
+    "src/scripts/agent_candidate_gate.cjs": "74a6157cbbace4f55a845ecaf0e3b7708eef106cec8626502a995395851fa971",
+    "src/tests/agent_performance_evidence.test.ts": "a309a0d6e0ce09c2c7a4e2d509f3426a0357e9aec170a4aaaad6edc5b0fb6481",
+    "docs/performance/agent-performance-evidence.md": "b5e6773e5cd51faba9974d9b24ab72e433f4cec9397fe3f12838baef5e4c9746",
+    "package.json": "099e011f48946a421aa349097ca1a32692ef3af0e9ca4f695c245fea0046a34c",
+    "openspec/changes/complete-agent-architecture/tasks.md": "087a44b145cb96c54e75b11e0ca1dba4f6e7054f0c744351e1b08d7749310014"
+  }
+}

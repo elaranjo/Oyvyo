@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "task": "complete-agent-architecture:12.5",
+  "date": "2026-12-01",
+  "scope": "Opt-in Rust HTTP transport metrics for effective timeout and explicitly serialized generation settings",
+  "status": "complete",
+  "implemented": [
+    "The cancellable Rust provider transport records its effective HTTP timeout and extracts explicit temperature/output-token limits from the serialized request body.",
+    "Ollama options, Gemini generationConfig, and top-level provider fields are supported; temperature is recorded as milli-units and unknown/default values remain absent.",
+    "A small serde projection ignores prompt, page, schema, and image fields without allocating their contents into a JSON value; only bounded numeric fields are emitted.",
+    "The TypeScript sidecar parser validates the appended fields and reports providerHttpTimeoutMs separately from the existing caller-to-sidecar IPC deadline."
+  ],
+  "verification": {
+    "commands": [
+      { "command": "cargo test -p oyvyo-agent-sidecar provider_request_metrics_extract_only_bounded_wire_settings", "result": "1 passed; 642 filtered out" },
+      { "command": "npx vitest run src/tests/rust_sidecar_client.test.ts -t 'accepts only bounded transport metric frames and isolates observers'", "result": "1 passed; 1055 skipped by focused name filter" },
+      { "command": "npm run typecheck -- --pretty false", "result": "passed" },
+      { "command": "cargo fmt --check --manifest-path crates/oyvyo-agent-sidecar/Cargo.toml", "result": "passed" },
+      { "command": "git diff --check", "result": "passed" }
+    ],
+    "rustCompilerWarnings": "Existing unused/dead-code warnings remain outside this change."
+  },
+  "packagedInstallation": {
+    "platform": "macOS arm64",
+    "version": "0.1.0",
+    "appAsarSha256": "3d4930a7c774be8651347ad2333f1b16c791dc5bfb405846124161ec14df5922",
+    "sidecarSha256": "33fcd91617e5a02cd73269820d7a662ad546ffe759b41ce3dcc957760e0249de",
+    "installedPath": "/Applications/Oyvyo.app",
+    "launchObserved": true,
+    "signature": "unsigned; available Developer ID certificates are expired"
+  },
+  "packagedFixtureSmoke": {
+    "report": "12-5-rust-wire-settings-packaged-smoke.json",
+    "candidateBound": true,
+    "scenario": "synthetic conversation",
+    "result": "completed",
+    "providerRequests": 2,
+    "transportMetrics": [
+      { "requestSequence": 5, "outcome": "ok", "providerHttpTimeoutMs": 85000, "temperatureMilli": 0, "maxOutputTokens": 256 },
+      { "requestSequence": 6, "outcome": "ok", "providerHttpTimeoutMs": 85000, "temperatureMilli": 0, "maxOutputTokens": 256 }
+    ],
+    "provider": "Ollama-compatible local synthetic fixture; no external model call"
+  },
+  "realProviderConversation": {
+    "report": "12-5-real-openai-conversation-smoke.json",
+    "candidateBound": true,
+    "provider": "openai",
+    "configuredModel": "gpt-5-mini",
+    "endpointClass": "fixed_remote",
+    "processing": "remote",
+    "endpointFingerprint": "693471b8220d868f68e982cb4e3f2ea5185dd726d5c769c71f43ec1f2632fb96",
+    "scenario": "synthetic conversation",
+    "outcome": "completed",
+    "providerRequests": 2,
+    "transport": [
+      { "requestSequence": 7, "durationMs": 4463, "outcome": "ok", "requestBytes": 1696, "responseBytes": 803, "providerHttpTimeoutMs": 85000, "temperatureExplicit": false, "maxOutputTokensExplicit": false },
+      { "requestSequence": 12, "durationMs": 2374, "outcome": "ok", "requestBytes": 1967, "responseBytes": 776, "providerHttpTimeoutMs": 85000, "temperatureExplicit": false, "maxOutputTokensExplicit": false }
+    ],
+    "settings": { "ipcDeadlineMs": 90000, "schemaConfigured": [true, false], "temperature": "not-explicitly-sent", "maxOutputTokens": "not-explicitly-sent" },
+    "credentialValueRecorded": false
+  },
+  "limits": [
+    "Metrics remain opt-in and the Rust HTTP timeout is emitted for the cancellable transport path; legacy non-cancellable requests retain their older reduced metric.",
+    "One synthetic conversation was evaluated with OpenAI gpt-5-mini; this single scenario does not satisfy the repeated critical-scenario evaluations in task 12.3 or establish general quality.",
+    "The provider model is recorded as the configured alias gpt-5-mini; the report does not establish an immutable upstream model revision.",
+    "These transport settings do not identify immutable upstream model revisions and do not establish full agent acceptance."
+  ],
+  "sourceSha256": {
+    "crates/oyvyo-agent-sidecar/src/providers.rs": "e90c33aad67f32ec8dea53fba5ef88282e27f8e6a62548d648903a4e76536845",
+    "src/core/rust_sidecar_client.ts": "23dae47375e776f263e5d4b74260f2970c46c1ad9f0ac5e4950f70bc161b3ee9",
+    "src/main.ts": "f35003d284a429a4277bc8c5c6f3bc7716b71613ae749c6e625b1bba500cc834",
+    "src/tests/rust_sidecar_client.test.ts": "593cd54bf228a25abb8a999f98d214b6627b20276ece9cbd09d4191067c5d49c"
+  }
+}

@@ -33,6 +33,11 @@ export interface DocumentReadStats {
 const terms = (text: string, limit = Number.POSITIVE_INFINITY): Set<string> => new Set(text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .split(/[^\p{L}\p{N}]+/u).filter(word => word.length >= 3).slice(0, limit));
 const normalize = (text: string): string => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Scope the bounded reread history to the actual document, not just its text. */
+export function evidenceReadSourceKey(revision: number, url: string, documentId: string | undefined, documentSha256: string): string {
+  return createHash('sha256').update(JSON.stringify([revision, url, documentId ?? null, documentSha256])).digest('hex');
+}
 function endAt(text: string, start: number, size: number): number {
   let end = Math.min(text.length, start + size);
   if (end < text.length && /[\uD800-\uDBFF]/.test(text[end - 1])) end--;
@@ -128,6 +133,8 @@ export function validatePageContent(value: PageContentEvidence, text: string): v
     if (!tabs || typeof tabs !== 'object' || Array.isArray(tabs) || Object.keys(tabs).length !== 2 ||
         !Object.hasOwn(tabs, 'tab_ids') || !Object.hasOwn(tabs, 'active_tab_id') || value.window?.status !== 'consistent' ||
         !Array.isArray(tabs.tab_ids) || tabs.tab_ids.length > 128 ||
+        // Control characters are deliberately rejected in tab identities.
+        // eslint-disable-next-line no-control-regex
         tabs.tab_ids.some(id => typeof id !== 'string' || !id.trim() || Buffer.byteLength(id, 'utf8') > 128 || /[\u0000-\u001f\u007f-\u009f]/u.test(id)) ||
         new Set(tabs.tab_ids).size !== tabs.tab_ids.length || typeof tabs.active_tab_id !== 'string' || !tabs.tab_ids.includes(tabs.active_tab_id)) throw new Error('Invalid scoped native tabs baseline');
   }

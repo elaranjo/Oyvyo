@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "actualChromiumObservation": true,
+  "actualDispatcherAndFiles": true,
+  "authorityFixture": true,
+  "saveDialogFixture": true,
+  "documentWitnessFixture": true,
+  "actualChatOrModel": false,
+  "cases": [
+    {
+      "tool": "save_pdf",
+      "kind": "public",
+      "status": "dispatched",
+      "policyCalls": 31,
+      "authorityCalls": 1,
+      "pickerCalls": 1,
+      "fileCreated": true
+    },
+    {
+      "tool": "save_pdf",
+      "kind": "protected",
+      "status": "denied",
+      "policyCalls": 1,
+      "authorityCalls": 0,
+      "pickerCalls": 0,
+      "fileCreated": false
+    },
+    {
+      "tool": "save_pdf",
+      "kind": "late-protected",
+      "status": "failed",
+      "policyCalls": 5,
+      "authorityCalls": 1,
+      "pickerCalls": 1,
+      "fileCreated": false
+    },
+    {
+      "tool": "save_page",
+      "kind": "public",
+      "status": "dispatched",
+      "policyCalls": 46,
+      "authorityCalls": 1,
+      "pickerCalls": 1,
+      "fileCreated": true
+    },
+    {
+      "tool": "save_page",
+      "kind": "protected",
+      "status": "denied",
+      "policyCalls": 1,
+      "authorityCalls": 0,
+      "pickerCalls": 0,
+      "fileCreated": false
+    },
+    {
+      "tool": "save_page",
+      "kind": "late-protected",
+      "status": "failed",
+      "policyCalls": 5,
+      "authorityCalls": 1,
+      "pickerCalls": 1,
+      "fileCreated": false
+    }
+  ],
+  "sourceSha256": {
+    "src/scripts/verify_encoded_export_dispatch.cjs": "eb17764ed37961cd078506a8a719be176465d274f4e1eebb4792878b430d6db4",
+    "src/security/agent_context_privacy.ts": "8ee172c62845e3f6a78898e23401c1ee434c7a3779938377e75f6aa0aa5a8272",
+    "src/core/browser_task_runtime.ts": "dfa6d8474462fda78ea008413b0f46d555e377606fb1e982fd1aa412b429b49a",
+    "src/tools/page_tools_dispatcher.ts": "26a9d6856c9f8d45e361dbb9ec00c004da7a1dd9efaf3e58574204cba9cd19aa"
+  }
+}

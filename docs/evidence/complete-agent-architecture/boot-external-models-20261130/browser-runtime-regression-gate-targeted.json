@@ -1,0 +1,38 @@
+{
+  "change": "complete-agent-architecture",
+  "task": "10.8",
+  "date": "2026-11-30",
+  "scope": "Partial implementation; synthetic policy checks and manual release workflow integration",
+  "implemented": [
+    "versioned browser benchmark baseline produces deterministic p50/p95/max limits with a fixed 20-percent-or-three-standard-deviations margin",
+    "baseline and candidate must have at least three repetitions, clean source identity, exact target/hardware/browser/method match, and complete 5/15/30-tab metric coverage",
+    "simulated p95 regression is reported as regression; edited thresholds, changed host, dirty baseline, or incomplete report are blocked",
+    "report explicitly says release acceptance and publication are not authorized",
+    "candidate admission requires a valid within-budget receipt for the same native target; regression, missing hashes, wrong target, or publication authority block admission",
+    "the evidence bundle copies the referenced budget receipt transitively and attests it with the other candidate evidence"
+  ],
+  "checks": [
+    { "command": "npx vitest run src/tests/browser_runtime_regression_gate.test.ts", "result": "5 passed" },
+    { "command": "npx vitest run src/tests/agent_candidate_gate.test.ts src/tests/candidate_evidence_bundle.test.ts", "result": "95 passed" },
+    { "command": "npm run typecheck", "result": "passed" },
+    { "command": "git diff --check", "result": "passed" },
+    { "command": "makePolicy(docs/performance/browser-runtime-darwin-arm64.json)", "result": "blocked: source_not_clean" }
+  ],
+  "remaining": [
+    "The existing macOS baseline records sourceDirty=true and is stale; its measurements were deliberately not converted into budgets.",
+    "The manual signed-release workflow now measures the exact packaged candidate three times and runs this gate before candidate freeze on macOS arm64, Windows x64, and Linux x64. It blocks admission when the baseline is absent, dirty, or the candidate regresses.",
+    "No clean native baseline was produced because that would require the broader repeated benchmark run deferred by the user's test-scope instruction.",
+    "The comparator currently covers browser/tab startup, operations, aggregate RSS/CPU, and handles only; request-to-delivery, queue/cancellation, and prolonged resource-release budgets remain required.",
+    "The existing macOS baseline is invalid for this gate and Windows/Linux baselines are absent; no release run was launched."
+  ],
+  "source_sha256": {
+    "src/scripts/browser_runtime_regression_gate.cjs": "f0efc096b3550593aff554e957b7a820884946d266884fb96a1dd7dcafe6d4d4",
+    "src/tests/browser_runtime_regression_gate.test.ts": "7c456a9f47483873b2fde0faf318d3bf38b2e41ac2a95c6e4760361f800710e8",
+    "docs/performance/browser-runtime-darwin-arm64.json": "b05f0714edb5fdba0e84acbec443b40ddf4b74ea8d8b6a141ebe825dcdee0b29",
+    ".github/workflows/release-validation.yml": "b1910f843620ec16d65f82a01e56ab72c38a72f41a3a42974d0ae30c96140130",
+    "package.json": "3f9f875d37bac83601cdfed6621fbf9c9dffca5bc715633198fbf4123f73a715",
+    "src/scripts/agent_candidate_gate.cjs": "7a0612a500ee508cd8392a41dfc60196fa540fe8c8cdc52effdb67cd752e92c1",
+    "src/tests/agent_candidate_gate.test.ts": "547b83d07d477ba727244c4fa2e4ec335e05881c16e4c1b2edc41cc3b56ad139",
+    "src/tests/candidate_evidence_bundle.test.ts": "519cb799caad76a84612aaa827dba9d3a57c20e9adc882dcd54ce9e4aee9313d"
+  }
+}

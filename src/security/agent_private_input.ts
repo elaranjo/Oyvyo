@@ -3,7 +3,7 @@ import { parseOperationalRecoveryCatalog, recoveryReentryMatchesObjective, type 
 import { minimizeCheckpointText, type CheckpointText } from '../core/operational_checkpoint';
 import { isBrowserTabTransitionReceipt, type BrowserTabTransitionReceipt } from '../tools/browser_task_contracts';
 import { randomUUID } from 'crypto';
-import { rawExportInspectionFields, isSensitiveAgentField, redactAgentUrl, redactAgentText, redactKnownValues, redactClippedAgentText, sanitizeAgentEvidence, sanitizeAgentMarks, sanitizeAgentObservation } from './agent_context_privacy';
+import { rawExportInspectionFields, isSensitiveAgentField, isValidBrazilianCpf, isValidBrazilianCnpj, isValidPaymentCardNumber, isValidFormattedBrazilianPhone, isValidIban, isValidFormattedUsSsn, redactAgentUrl, redactAgentText, redactAgentPropertyName, propertyNameContainsProtectedValue, redactKnownValues, redactClippedAgentText, sanitizeAgentEvidence, sanitizeAgentMarks, sanitizeAgentObservation, sanitizeObjectKeys } from './agent_context_privacy';
 import type { SidecarAction } from '../core/rust_sidecar_client';
 import type { ActionCommand } from '../agents/action_agent';
 
@@ -194,7 +194,7 @@ export class AgentPrivateInputs {
     if (this.#closed || Buffer.byteLength(text) > 64 * 1024) throw new Error('Private input is unavailable or exceeds its bound');
     // Explicit credential/PII assignments and recognizable credential formats.
     // This is conservative extraction, not universal secret detection.
-    const assignment = /\b(password|passwd|senha|api[_ -]?key|access[_ -]?token|refresh[_ -]?token|token|secret|segredo|cpf|cnpj|ssn|email|e-mail|phone|telefone|address|endereço|endereco)\s*(?::|=|\bis\b|é(?=\s))\s*/giu;
+    const assignment = /\b(password|passwd|senha|user[_ -]?name|user[_ -]?id|login|usu[aá]rio|api[_ -]?key|access[_ -]?token|refresh[_ -]?token|token|secret|segredo|cpf|cnpj|ssn|social security(?: number)?|tax(?:payer)? id|national id|identity number|rg|cnh|pis|pasep|nit|email(?:[_ -]?address)?|e-mail|phone(?:[_ -]?number)?|telefone|celular|address(?:[_ -]?line\d?)?|street[_ -]?address|home[_ -]?address|endereço|endereco|postal(?:[_ -]?code)?|post[_ -]?code|postcode|zip(?:[_ -]?code)?|cep|passport(?:[_ -]?(?:number|no))?|passaporte(?:[_ -]?numero)?|document[_ -]?number|date of birth|birth date|birthday|dob|data de nascimento|bank account|account number|bank routing|routing number|iban|swift code|medical|health|patient|diagnosis|diagnóstico|health insurance|insurance number|medical record|prontuario|saude|doenca|alergia)\s*(?::|=|\bis\b|é(?=\s))\s*/giu;
     for (const match of text.matchAll(assignment)) {
       const start = match.index! + match[0].length, quote = text[start];
       let value: string;
@@ -212,7 +212,30 @@ export class AgentPrivateInputs {
       }
       this.#add(value, match[1].toLowerCase().normalize('NFD').replace(/[^a-z]/g, ''));
     }
-    for (const pattern of [/\bBearer\s+([A-Za-z0-9._~+/-]{8,})/gi, /\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16})\b/g,
+    // Email addresses remain private even when they arrive in unlabelled
+    // conversation excerpts rather than an explicitly named form field.
+    for (const match of text.matchAll(/\b[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+\b/gi)) {
+      this.#add(match[0], 'email');
+    }
+    for (const match of text.matchAll(/(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/g)) {
+      if (isValidBrazilianCpf(match[0])) this.#add(match[0], 'cpf');
+    }
+    for (const match of text.matchAll(/(?<!\d)\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}(?!\d)/g)) {
+      if (isValidBrazilianCnpj(match[0])) this.#add(match[0], 'cnpj');
+    }
+    for (const match of text.matchAll(/(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)/g)) {
+      if (isValidPaymentCardNumber(match[0])) this.#add(match[0], 'payment_card');
+    }
+    for (const match of text.matchAll(/(?<!\d)(?:\+55[ -]?)?(?:\([1-9]\d\)|[1-9]\d[ -])\s*(?:9\d{4}|[2-5]\d{3})[ -]?\d{4}(?!\d)/g)) {
+      if (isValidFormattedBrazilianPhone(match[0])) this.#add(match[0], 'phone');
+    }
+    for (const match of text.matchAll(/(?<![A-Z0-9])[A-Z]{2}\d{2}(?:[ -]?[A-Z0-9]){11,30}(?![A-Z0-9])/gi)) {
+      if (isValidIban(match[0])) this.#add(match[0], 'iban');
+    }
+    for (const match of text.matchAll(/(?<!\d)\d{3}-\d{2}-\d{4}(?!\d)/g)) {
+      if (isValidFormattedUsSsn(match[0])) this.#add(match[0], 'ssn');
+    }
+    for (const pattern of [/\bBearer\s+([A-Za-z0-9._~+/-]{8,})/gi, /\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16}|AIza[A-Za-z0-9_-]{30,}|xox[baprs]-[A-Za-z0-9-]{10,}|(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{12,}|npm_[A-Za-z0-9]{30,})\b/g,
       /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g,
       /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z]+ )?PRIVATE KEY-----/g]) {
       for (const match of text.matchAll(pattern)) this.#add(match[1] ?? match[0], 'credential');
@@ -370,30 +393,61 @@ export class AgentPrivateInputs {
     if (this.#observationBlocked) throw new Error('Private observation redaction capacity is unavailable');
     if (!this.#surface) return;
     if (this.#surface.observationBlocked) throw new Error('Private observation redaction capacity is unavailable');
-    const strings: string[] = [], clipped: string[] = [], visited = new WeakSet<object>();
+    const strings: string[] = [], keys: string[] = [], clipped: string[] = [], visited = new WeakSet<object>();
     const collect = (item: unknown): void => {
       if (typeof item === 'string') { strings.push(item); try { const decoded = decodeURIComponent(item); if (decoded !== item) strings.push(decoded); } catch { /* literal text */ } }
-      else if (item && typeof item === 'object' && !visited.has(item)) { visited.add(item); if ((item as any).textPartial === true && typeof (item as any).text === 'string') clipped.push((item as any).text); for (const child of Object.values(item)) collect(child); }
+      else if (item && typeof item === 'object' && !visited.has(item)) { visited.add(item); if ((item as any).textPartial === true && typeof (item as any).text === 'string') clipped.push((item as any).text); for (const [key, child] of Object.entries(item)) { keys.push(key); collect(key); collect(child); } }
     };
     collect(value);
-    for (const secret of this.#protectedValues()) if (strings.some(text => redactKnownValues(text, [secret]) !== text) || clipped.some(text => redactClippedAgentText(text, [secret]) !== text)) this.#surface.retainObserved(secret);
+    for (const secret of this.#protectedValues()) if (strings.some(text => redactKnownValues(text, [secret]) !== text || (/%[a-f\d]{2}/i.test(text) && propertyNameContainsProtectedValue(text, secret))) || keys.some(key => propertyNameContainsProtectedValue(key, secret)) || clipped.some(text => redactClippedAgentText(text, [secret]) !== text)) this.#surface.retainObserved(secret);
   }
   /** Only current-view evidence, never arbitrary logs or old conversation. */
   sanitizeObserved<T>(value: T): T { this.#retainObserved(value); return sanitizeAgentEvidence(this.sanitize(value), this.#protectedValues().map(value => ({ type: 'password', value }))); }
-  sanitize<T>(value: T): T {
+  #stringSanitizer(): (item: string) => string {
     const protectedValues = this.#protectedValues();
     const fields = protectedValues.map(value => ({ type: 'password', value }));
     const reservedSecrets = protectedValues.filter(hasPrivateInputReference);
+    return item => redactKnownValues(item, reservedSecrets).split(/(\[private-input:v1:[a-f0-9]{32}\])/g)
+      .map(part => REFERENCE.test(part) && this.#entries.has(part) && !protectedValues.includes(part) ? part : sanitizeAgentEvidence(part, fields)).join('');
+  }
+  sanitize<T>(value: T): T {
+    const sanitizeString = this.#stringSanitizer();
+    const protectedValues = this.#protectedValues();
+    const sanitizeKey = (key: string) => redactAgentPropertyName(sanitizeString(key), protectedValues);
     const visit = (item: unknown): unknown => {
       // Remove complete/truncated secret spans before splitting references:
       // a secret can itself contain reference syntax plus a prefix/suffix.
-      if (typeof item === 'string') return redactKnownValues(item, reservedSecrets).split(/(\[private-input:v1:[a-f0-9]{32}\])/g)
-        .map(part => REFERENCE.test(part) && this.#entries.has(part) && !protectedValues.includes(part) ? part : sanitizeAgentEvidence(part, fields)).join('');
+      if (typeof item === 'string') return sanitizeString(item);
       if (Array.isArray(item)) return item.map(visit);
-      if (item && typeof item === 'object') return Object.fromEntries(Object.entries(item).map(([key, child]) => [key, visit(child)]));
+      if (item && typeof item === 'object') return Object.fromEntries(sanitizeObjectKeys(Object.entries(item).map(([key, child]) => [key, visit(child)]), sanitizeKey));
       return item;
     };
     return visit(value) as T;
+  }
+  /** Check a plain wire object without retaining a second copy of its content. */
+  isSanitized(value: unknown): boolean {
+    const sanitizeString = this.#stringSanitizer(), active = new WeakSet<object>();
+    const protectedValues = this.#protectedValues();
+    const visit = (item: unknown, trustedScopeId = false): boolean => {
+      if (typeof item === 'string') {
+        if (sanitizeString(item) === item) return true;
+        // Browser scope identifiers are host-generated opaque IDs, not page
+        // prose. Generic PII heuristics can mistake the timestamp in a tab ID
+        // for a valid payment number. Only exempt the exact host-bound IDs.
+        return trustedScopeId && /^[A-Za-z0-9_-]{3,128}$/.test(item) &&
+          (item === this.#scope.tabId || item === this.#scope.profileId);
+      }
+      if (['function', 'symbol', 'bigint'].includes(typeof item)) return false;
+      if (!item || typeof item !== 'object') return true;
+      if (active.has(item) || (!Array.isArray(item) && Object.getPrototypeOf(item) !== Object.prototype && Object.getPrototypeOf(item) !== null)) return false;
+      active.add(item);
+      try {
+        if (Array.isArray(item)) return item.every(child => visit(child));
+        return Object.entries(item).every(([key, child]) => redactAgentPropertyName(sanitizeString(key), protectedValues) === key &&
+          visit(child, item === value && ['tabId', 'profileId', 'windowId'].includes(key)));
+      } finally { active.delete(item); }
+    };
+    return visit(value);
   }
   sanitizeText(value: string): string { return redactAgentText(this.sanitize(value)); }
   /** Bound once to task identity, but consult the live protected-value registry

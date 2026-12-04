@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "kind": "request-to-correct-delivery-conversation-reanalysis-evidence",
+  "date": "2026-12-01",
+  "cohort": {
+    "scenario": "synthetic-conversation",
+    "provider": "OpenAI",
+    "model": "gpt-5-mini",
+    "candidate": {
+      "platform": "macOS arm64",
+      "appAsarSha256": "b52d170c76b45e887c65574b202085e5423c622bc8eeef01366422aae1dca9f3",
+      "sidecarSha256": "bd45fa85aa39f85dc0b6bc51cb2e4c141d9a9e8731f9731a8373fbd59a878028"
+    },
+    "hardware": {
+      "osRelease": "25.6.0",
+      "cpuModel": "Apple M2 Pro",
+      "logicalCores": 10,
+      "totalMemoryMb": 16384
+    },
+    "attempts": 3,
+    "correctVisibleDeliveries": 3,
+    "providerLogicalRequestsPerAttempt": [2, 2, 2],
+    "requestToCorrectDeliveryMs": {
+      "p50": 5162.2,
+      "p95": 5167.5,
+      "min": 3559.9,
+      "max": 5167.5,
+      "populationStandardDeviation": 756.6
+    },
+    "renderOpportunityMs": {
+      "p50": 5188.1,
+      "p95": 5190.5
+    }
+  },
+  "timing": {
+    "start": "renderer monotonic clock at non-shift Enter keydown in the agent composer",
+    "delivery": "first MutationObserver observation of non-empty answer text; included only after completed outcome and synthetic correctness check",
+    "renderOpportunity": "separate two-requestAnimationFrame observation with visibility and viewport intersection checks",
+    "physicalPixelPresentationProven": false
+  },
+  "aggregation": {
+    "reportPath": "docs/evidence/complete-agent-architecture/boot-external-models-20261201/10-7-request-to-correct-delivery-current-installed-conversation-three-samples.json",
+    "reportSha256": "059b79869999fc1f1c66d0c908a7d5693765af3ab079d8f38b6b2f36fbdbc652",
+    "newProviderCallsMade": false,
+    "sourceReports": [
+      {
+        "path": "docs/evidence/complete-agent-architecture/boot-external-models-20261201/current-installed-build-openai-conversation-smoke-20261201.json",
+        "sha256": "027077cf14acedd1cf68ca7f2b886107c90857dc28b71f18884908612e61eca3"
+      },
+      {
+        "path": "docs/evidence/complete-agent-architecture/boot-external-models-20261201/current-installed-build-openai-conversation-smoke-20261201-2.json",
+        "sha256": "c67d6e7cddd5c17f8aa3311cd9f5566c83959568686f51ce4e22cd4aa1a2eabf"
+      },
+      {
+        "path": "docs/evidence/complete-agent-architecture/boot-external-models-20261201/current-installed-build-openai-conversation-smoke-20261201-3.json",
+        "sha256": "6565a06bb5b3aef2fe54788503c56deaa2ef8f98d644bfec9d022cba4614e124"
+      }
+    ],
+    "summarizerSha256": "c1a4b136e0a23d1764fa6da608f40765c147adc5101305a9580c7b8105fef707"
+  },
+  "limitations": [
+    "three samples from one conversation scenario on one macOS host; p95 is the maximum observed, not a tail estimate",
+    "re-analysis of existing run reports, not a new experiment",
+    "signature state was not recorded in the source reports",
+    "does not satisfy task 10.7 cold/warm, load, resource and per-target measurements"
+  ]
+}

@@ -1,6 +1,7 @@
 import type { ProfileContext } from '../profiles/schemas';
 import { ProfileStorageFactory } from '../profiles/storage_factory';
 import type { HistoryService } from '../history/history_service';
+import { safeErrorNameForLog } from '../security/log_redaction';
 import { NewTabStore } from './newtab_store';
 import type {
   NewTabPagePayload,
@@ -65,7 +66,7 @@ export class NewTabService {
           }
         }
       } catch (err) {
-        console.warn('[NewTabService] Failed to load recent visits from history:', err);
+        console.warn('[NewTabService] Failed to load recent visits from history:', safeErrorNameForLog(err));
       }
     }
 

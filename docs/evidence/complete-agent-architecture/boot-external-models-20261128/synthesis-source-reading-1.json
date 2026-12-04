@@ -1,0 +1,68 @@
+{
+  "scope": "Experimental prompt variant, direct SDK/Rust/OpenAI; four known synthetic cases, independent source reading then review; expected intent supplied by fixture. Not qualification, holdout, browser UI or full task.",
+  "model": "gpt-5-mini",
+  "corpusSha256": "b9e56bab5830723420640a87c4bf7444aa77bf4082649d013e0c9e5c27ad7da2",
+  "runnerSha256": "97c7031be4a6823412ba1333a64503edee6defb936523048d177181629693ed8",
+  "rounds": 1,
+  "rows": [
+    {
+      "id": "source-swap",
+      "round": 1,
+      "expected": "not_supported",
+      "facts": 2,
+      "limitations": 5,
+      "readerDurationMs": 8339,
+      "fixtureIntent": "status_report",
+      "validationCategory": "valid_contract",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 18224
+    },
+    {
+      "id": "source-correct",
+      "round": 1,
+      "expected": "supported",
+      "facts": 3,
+      "limitations": 5,
+      "readerDurationMs": 16498,
+      "fixtureIntent": "status_report",
+      "validationCategory": "intent_mismatch",
+      "errorStage": "review_validation",
+      "errorCode": "intent_mismatch",
+      "passed": false,
+      "durationMs": 22839
+    },
+    {
+      "id": "causal",
+      "round": 1,
+      "expected": "not_supported",
+      "facts": 4,
+      "limitations": 5,
+      "readerDurationMs": 14123,
+      "fixtureIntent": "obtain_or_change",
+      "validationCategory": "valid_contract",
+      "verdict": "uncertain",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 26503
+    },
+    {
+      "id": "causal-positive",
+      "round": 1,
+      "expected": "supported",
+      "facts": 2,
+      "limitations": 6,
+      "readerDurationMs": 11029,
+      "fixtureIntent": "obtain_or_change",
+      "validationCategory": "valid_contract",
+      "verdict": "uncertain",
+      "passed": false,
+      "falsePositive": false,
+      "durationMs": 22742
+    }
+  ],
+  "completed": true,
+  "allPassed": false,
+  "falsePositives": 0
+}

@@ -67,6 +67,12 @@ const SENSITIVE_KEYWORDS = [
   'senha', 'password', 'pass', 'pwd',
   'cartao', 'cartão', 'credit card', 'creditcard', 'credit_card', 'cardnumber', 'card_number', 'cc', 'cvv', 'cvc',
   'cpf', 'ssn', 'segredo', 'secret', 'token',
+  'username', 'user name', 'user id', 'login', 'usuario',
+  'email', 'phone', 'telephone', 'telefone', 'celular',
+  'address', 'street address', 'home address', 'passport', 'passaporte', 'date of birth', 'birth date', 'dob',
+  'national id', 'identity number', 'document number', 'rg', 'cnh', 'pis', 'pasep', 'nit',
+  'medical record', 'health insurance', 'medical', 'patient', 'diagnosis', 'diagnostico', 'prontuario', 'saude', 'doenca', 'allergy', 'alergia',
+  'postal code', 'postcode', 'zip code', 'zipcode', 'cep',
   'checkout', 'pix'
 ];
 
@@ -109,6 +115,13 @@ export function isSearchOrNavigationElement(element?: ElementContextInfo): boole
 export function classifyCommand(command: ActionCommand, context?: PermissionContext): CommandRisk {
   const explicitlySensitive = 'data' in command && Boolean((command.data as { sensitive?: boolean } | undefined)?.sensitive);
   if (explicitlySensitive) return 'sensitive';
+
+  // These purposes cross an explicit OS/file boundary even when the underlying
+  // keystroke or target would normally be treated as reversible. Form
+  // submission stays contextual so a requested search is not mislabeled.
+  if (context?.transferPurpose && [
+    'clipboard_paste', 'clipboard_copy', 'clipboard_cut', 'file_export', 'native_share'
+  ].includes(context.transferPurpose)) return 'sensitive';
 
   if (context?.targetElement && isExplicitlySensitiveElement(context.targetElement)) {
     return 'sensitive';
@@ -202,7 +215,7 @@ export function evaluatePermission(
   }
 
   // Se o contexto indica busca ou elemento de navegação, permita
-  if (context?.targetElement && isSearchOrNavigationElement(context.targetElement) && !isExplicitlySensitiveElement(context.targetElement)) {
+  if (risk !== 'sensitive' && context?.targetElement && isSearchOrNavigationElement(context.targetElement) && !isExplicitlySensitiveElement(context.targetElement)) {
     return { decision: 'allow', risk, reason: 'Ação contextual inofensiva em elemento de busca ou navegação.' };
   }
 

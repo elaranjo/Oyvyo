@@ -1,5 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { selectPageContent, validatePageContent } from '../core/agent_page_content';
+import { evidenceReadSourceKey, selectPageContent, validatePageContent } from '../core/agent_page_content';
+
+it('keeps reread history within the current document and objective even when pages have identical text', () => {
+  const textHash = selectPageContent('Same rendered text', '').content.document_sha256;
+  const key = (revision: number, url: string, id?: string, hash = textHash) => evidenceReadSourceKey(revision, url, id, hash);
+  const first = key(1, 'https://example.test/first', 'document-1');
+  expect(key(1, 'https://example.test/first', 'document-1')).toBe(first);
+  expect(key(1, 'https://example.test/second', 'document-2')).not.toBe(first);
+  expect(key(1, 'https://example.test/first', 'document-2')).not.toBe(first);
+  expect(key(2, 'https://example.test/first', 'document-1')).not.toBe(first);
+  expect(key(1, 'https://example.test/first', 'document-1', selectPageContent('Changed text', '').content.document_sha256)).not.toBe(first);
+  expect(key(1, 'https://example.test/first')).not.toBe(key(1, 'https://example.test/second'));
+});
 import { sanitizeAgentObservation } from '../security/agent_context_privacy';
 
 describe('rendered text selection and evidence coverage', () => {

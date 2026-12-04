@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "scenario": "synthetic-page-read",
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "attempts": 3,
+  "correctVisibleDeliveries": 3,
+  "outcomes": {
+    "completed": 3
+  },
+  "collectorStatuses": {
+    "passed": 3
+  },
+  "firstAssistantFeedback": {
+    "samples": 3,
+    "p50Ms": 9.700000047683716,
+    "p95Ms": 18.799999952316284,
+    "minMs": 9.100000023841858,
+    "maxMs": 18.799999952316284,
+    "standardDeviationMs": 4.437967464020324
+  },
+  "firstCorrectAnswerText": {
+    "samples": 3,
+    "p50Ms": 11187.799999952316,
+    "p95Ms": 12663.799999952316,
+    "minMs": 9831.5,
+    "maxMs": 12663.799999952316,
+    "standardDeviationMs": 1156.6257908051402
+  },
+  "terminalObservationUpperBound": {
+    "samples": 3,
+    "p50Ms": 11223.700000047684,
+    "p95Ms": 12823.599999904633,
+    "minMs": 9888.100000023842,
+    "maxMs": 12823.599999904633,
+    "standardDeviationMs": 1200.030907884648
+  },
+  "answerToTerminalObservation": {
+    "samples": 3,
+    "p50Ms": 56.60000002384186,
+    "p95Ms": 159.79999995231628,
+    "minMs": 35.90000009536743,
+    "maxMs": 159.79999995231628,
+    "standardDeviationMs": 54.19095860096948
+  },
+  "records": [
+    {
+      "evidence": "real-openai-page-read-first-answer-1.json",
+      "sha256": "7ca7f56911e3ed9ce158a2d8f6cdc69d9ea16b67be4e61ecdde2bef99e323a10",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "validCorrectDelivery": true,
+      "firstAssistantTextMs": 9.700000047683716,
+      "firstAnswerTextMs": 11187.799999952316,
+      "terminalObservationUpperBoundMs": 11223.700000047684,
+      "answerToTerminalMs": 35.90000009536743,
+      "providerCallCount": 2,
+      "screenshotEvents": 0
+    },
+    {
+      "evidence": "real-openai-page-read-first-answer-2.json",
+      "sha256": "a0c5589395a69b23cf2ecf5fa83825b087a7de43bf39e1c8918e74846ec4e13d",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "validCorrectDelivery": true,
+      "firstAssistantTextMs": 9.100000023841858,
+      "firstAnswerTextMs": 9831.5,
+      "terminalObservationUpperBoundMs": 9888.100000023842,
+      "answerToTerminalMs": 56.60000002384186,
+      "providerCallCount": 2,
+      "screenshotEvents": 0
+    },
+    {
+      "evidence": "real-openai-page-read-first-answer-3.json",
+      "sha256": "22813b0de68813aa8d9ead989fb25b2ca05949fa777a72041f51b17277163c14",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "validCorrectDelivery": true,
+      "firstAssistantTextMs": 18.799999952316284,
+      "firstAnswerTextMs": 12663.799999952316,
+      "terminalObservationUpperBoundMs": 12823.599999904633,
+      "answerToTerminalMs": 159.79999995231628,
+      "providerCallCount": 2,
+      "screenshotEvents": 0
+    }
+  ],
+  "limits": [
+    "three samples from one task on one host; p95 is the maximum observed, not a tail estimate",
+    "firstAssistantTextMs includes the progress placeholder and is not answer latency",
+    "firstAnswerTextMs is a DOM mutation observation after a completed outcome; it does not prove physical display or first paint",
+    "terminal observation includes bounded render scheduling and cleanup; provider durations include setup, network and parsing"
+  ],
+  "candidate": {
+    "platform": "macOS arm64",
+    "signed": false,
+    "appAsarSha256": "e69e0342b201aca9f6d277954eb1bd344e6441da489fa0b4e703f466016fee48",
+    "sidecarSha256": "f84748c0f5a89cb20b06de0b4777e913606ceb6956d3bf10e8fbd53891aa2127"
+  },
+  "excludedPriorRuns": []
+}

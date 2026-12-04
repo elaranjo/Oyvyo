@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "captured_at": "2026-11-30",
+  "scope": "local macOS arm64 installation smoke; no page, provider, or profile-data inspection",
+  "platform": {
+    "os": "macOS",
+    "version": "26.6.2",
+    "arch": "arm64"
+  },
+  "app": {
+    "path": "/Applications/Oyvyo.app",
+    "version": "0.1.0",
+    "build": "20261130.194234.250",
+    "app_asar_sha256": "4df395590a969647d55992be4f5ca7e2e909a6982fca5305411de416e4c2bee7",
+    "sidecar_sha256": "c254f55d7b8f8d1973eb8446ebe92daba923562a0e62b1e73618da90eb853a67",
+    "signature": "adhoc; no Developer ID identity available",
+    "resources_verifier": "passed during package:dir:mac"
+  },
+  "installation": {
+    "previous_bundle_backup": "/Applications/Oyvyo.app.backup-20261130-2",
+    "previous_bundle_restored_to_active_path": false
+  },
+  "launch": {
+    "open_command": "open -n /Applications/Oyvyo.app",
+    "new_bundle_main_process_spawn_observed": true,
+    "new_bundle_process_pid": 26620,
+    "new_bundle_process_terminated_after_smoke": true,
+    "older_process_pid_still_running": 23509,
+    "older_process_started_before_current_install": true,
+    "visible_window_belongs_to_current_bundle": "unverified",
+    "ui_render_or_page_navigation_attributable_to_current_bundle": false
+  },
+  "limitations": [
+    "Single local host and process-spawn check; no clean-install or upgrade matrix.",
+    "Does not prove first paint, provider behavior, model-directory filesystem access, or agent delivery.",
+    "Does not prove notarization or release-signature validity."
+  ]
+}

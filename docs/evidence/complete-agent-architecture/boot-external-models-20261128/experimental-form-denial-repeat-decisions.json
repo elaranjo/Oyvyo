@@ -1,0 +1,39 @@
+{
+  "scope": "Selected closed event categories; synthetic sessions only.",
+  "runs": [
+    {
+      "run": 2,
+      "events": [
+        {
+          "event": "agent-action-authorization",
+          "reason": "approved"
+        },
+        {
+          "event": "command-executed",
+          "commandType": "replaceText"
+        },
+        {
+          "event": "agent-action-authorization",
+          "reason": "denied"
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "events": [
+        {
+          "event": "agent-action-authorization",
+          "reason": "approved"
+        },
+        {
+          "event": "command-executed",
+          "commandType": "replaceText"
+        },
+        {
+          "event": "agent-action-authorization",
+          "reason": "denied"
+        }
+      ]
+    }
+  ]
+}

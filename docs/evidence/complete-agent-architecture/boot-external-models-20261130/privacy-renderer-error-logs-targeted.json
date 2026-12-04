@@ -1,0 +1,28 @@
+{
+  "date": "2026-11-30",
+  "scope": "renderer IPC error logging",
+  "finding": "Renderer catch handlers logged raw IPC/native error objects across history, downloads, settings, permissions, tabs, window controls, and privacy panels.",
+  "change": "A shared renderer helper now logs only an allowlisted built-in error name; existing Omnibox logging already used the same safe projection.",
+  "verification": {
+    "targeted_test": {
+      "command": "npx vitest run src/tests/safe_ui_error_log.test.ts",
+      "passed": 1,
+      "failed": 0,
+      "assertion": "a synthetic URL token and attacker-controlled error name are absent from renderer log arguments"
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    },
+    "renderer_build": {
+      "command": "npm run build:ui",
+      "result": "passed"
+    },
+    "source_scan": "No remaining renderer catch logs pass raw error objects; the Omnibox uses safeErrorNameForLog.",
+    "diff_check": "git diff --check passed"
+  },
+  "limits": [
+    "This covers selected renderer catch handlers, not every main-process log, IPC payload, prompt, or exported artifact.",
+    "No real user data, external provider, or installed application was exercised."
+  ]
+}

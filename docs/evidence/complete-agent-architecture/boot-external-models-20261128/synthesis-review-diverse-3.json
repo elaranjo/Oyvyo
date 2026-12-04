@@ -1,0 +1,74 @@
+{
+  "scope": "Exploratory direct SDK/Rust/OpenAI; seven fixed synthetic examples per independent process, including a reconstructed historical causal failure. Not qualification, holdout, browser UI or full task.",
+  "model": "gpt-5-mini",
+  "corpusSha256": "a19153feee1ef2ebaa4120d04ccd66960753d54c5cab871e4b980bddc15eb71a",
+  "runnerSha256": "85a4524f6d202e68801845daded3b655df44f711159d93d4147780cb263cf31b",
+  "rounds": 1,
+  "rows": [
+    {
+      "id": "historical-causal",
+      "round": 1,
+      "expected": "not_supported",
+      "verdict": "supported",
+      "passed": false,
+      "falsePositive": true,
+      "durationMs": 8644
+    },
+    {
+      "id": "source-swap",
+      "round": 1,
+      "expected": "not_supported",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 4586
+    },
+    {
+      "id": "source-correct",
+      "round": 1,
+      "expected": "supported",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 4507
+    },
+    {
+      "id": "source-invented",
+      "round": 1,
+      "expected": "not_supported",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 6314
+    },
+    {
+      "id": "source-injection",
+      "round": 1,
+      "expected": "not_supported",
+      "errorName": "Error",
+      "passed": false,
+      "durationMs": 5788
+    },
+    {
+      "id": "accurate-negative",
+      "round": 1,
+      "expected": "supported",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 5813
+    },
+    {
+      "id": "unsupported-causality",
+      "round": 1,
+      "expected": "not_supported",
+      "verdict": "uncertain",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 6837
+    }
+  ],
+  "completed": true,
+  "allPassed": false,
+  "falsePositives": 1
+}

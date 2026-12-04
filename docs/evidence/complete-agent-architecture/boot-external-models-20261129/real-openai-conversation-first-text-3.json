@@ -1,0 +1,453 @@
+{
+  "schemaVersion": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "appExecutable": "Oyvyo",
+  "status": "passed",
+  "pathRestricted": true,
+  "terminalObservationMethod": "A new terminal DOM outcome after trusted agent status becomes idle and the busy control disappears; paint scheduling is bounded and may fall back to a timer, so visibility on screen is not established. firstAssistantTextMs is the first non-empty assistant text (including progress placeholder); firstAnswerTextMs requires visible body text with completed or delivery_pending outcome. assistantFeedbackMs only marks the message bubble. terminalMs is an observed upper bound after cleanup; provisionalTerminalMs is the first terminal label and may precede the final message.",
+  "startedAt": "2026-11-30T01:57:25.844Z",
+  "browserUiMs": 518,
+  "startupResourceMetrics": {
+    "method": "ps process-tree samples at approximately 100ms from app spawn until CDP page readiness; CPU covers matched processes only; RSS sums shared pages and is not image retention",
+    "sampleCount": 6,
+    "sampleIntervalTargetMs": 100,
+    "sampleSeconds": 0.45708024999999997,
+    "beforeRssMb": 34.484375,
+    "afterRssMb": 514.8125,
+    "observedPeakRssMb": 514.8125,
+    "observedPeakRssMbByProcessType": {
+      "main": 183.390625,
+      "gpu-process": 116.1875,
+      "utility": 48.4375,
+      "native-sidecar": 9.3125,
+      "renderer": 157.484375
+    },
+    "beforeRssMbByProcessType": {
+      "main": 34.484375
+    },
+    "afterRssMbByProcessType": {
+      "main": 183.390625,
+      "gpu-process": 116.1875,
+      "utility": 48.4375,
+      "renderer": 157.484375,
+      "native-sidecar": 9.3125
+    },
+    "cpuPercent": 172.83617045365668,
+    "cpuPercentByProcessType": {
+      "main": 98.45098316980443,
+      "gpu-process": 32.81699438993481,
+      "utility": 4.375599251991309,
+      "renderer": 37.192593641926116,
+      "native-sidecar": 0
+    },
+    "cpuCoverage": {
+      "observedProcessPids": 7,
+      "measuredProcessPids": 6,
+      "unmatchedOrShortLivedPids": 1
+    },
+    "cpuSampleSeconds": 0.45708024999999997,
+    "cpuSource": "ps per-process cumulative CPU time; process contributes only after it appears in at least two samples"
+  },
+  "protectedCredentialStatus": {
+    "success": true,
+    "storageError": null,
+    "openaiLoaded": true
+  },
+  "browserNavigationMs": 711,
+  "realProviderChatResources": {
+    "method": "ps snapshots at approximately 200ms and boundaries including polling delay; CPU covers matched processes only; RSS sums shared pages and is not image retention",
+    "sampleSeconds": 5.669151417,
+    "beforeRssMb": 724.3125,
+    "afterRssMb": 753.046875,
+    "observedSampleCount": 29,
+    "sampleIntervalTargetMs": 200,
+    "observedPeakRssMb": 753.046875,
+    "observedPeakRssMbByProcessType": {
+      "main": 199.984375,
+      "gpu-process": 132.78125,
+      "utility": 52.140625,
+      "renderer": 352.546875,
+      "native-sidecar": 15.65625
+    },
+    "beforeRssMbByProcessType": {
+      "main": 196.125,
+      "gpu-process": 125.890625,
+      "utility": 51.9375,
+      "renderer": 340.9375,
+      "native-sidecar": 9.421875
+    },
+    "afterRssMbByProcessType": {
+      "main": 199.984375,
+      "gpu-process": 132.78125,
+      "utility": 52.09375,
+      "renderer": 352.546875,
+      "native-sidecar": 15.640625
+    },
+    "cpuPercent": 57.32780377419932,
+    "cpuPercentByProcessType": {
+      "main": 1.587539181439367,
+      "gpu-process": 49.390107867002484,
+      "utility": 0,
+      "renderer": 5.644583756228857,
+      "native-sidecar": 0.7055729695286069
+    },
+    "cpuCoverage": {
+      "matchedProcesses": 7,
+      "observedProcesses": 7,
+      "unmatchedProcesses": 0,
+      "chromiumCounters": 0,
+      "osCounters": 7,
+      "counterRegressions": 0
+    },
+    "cpuSampleSeconds": {
+      "osSeconds": 5.669151417,
+      "chromiumSeconds": 5.669151417
+    }
+  },
+  "realProviderChat": {
+    "userEchoMs": 8.200000047683716,
+    "assistantFeedbackMs": 8.200000047683716,
+    "firstAssistantTextMs": 8.300000071525574,
+    "firstAnswerTextMs": 5345.899999976158,
+    "provisionalTerminalMs": 5345.899999976158,
+    "terminalMs": 5620.600000023842,
+    "deliveryPendingMs": null,
+    "outcome": "completed",
+    "answerPresent": true,
+    "fixtureAnswer": "Task completed\n12",
+    "scenario": "conversation",
+    "syntheticPageOnly": true
+  },
+  "realProviderCheck": {
+    "provider": "openai",
+    "model": "gpt-5-mini",
+    "syntheticPageOnly": true,
+    "success": true
+  },
+  "embeddedModelsDisabled": true,
+  "disabledStatus": {
+    "qwen": "unavailable",
+    "showui": "unavailable",
+    "laya": "unavailable"
+  },
+  "embeddedOperations": {
+    "status": {
+      "qwen": "unavailable",
+      "showui": "unavailable"
+    },
+    "download": {
+      "qwen": "EMBEDDED_MODELS_DISABLED",
+      "showui": "EMBEDDED_MODELS_DISABLED"
+    },
+    "cancel": {
+      "showui": "EMBEDDED_MODELS_DISABLED"
+    }
+  },
+  "externalProviderTested": true,
+  "modelDiscoveryRequests": 0,
+  "providerTransportCount": 2,
+  "screenshotCaptureEvents": 0,
+  "modelsDirectoryCreated": false,
+  "sidecarRequestMetrics": {
+    "entries": [
+      {
+        "category": "other",
+        "requestSequence": 1,
+        "requestBytes": 101,
+        "responseBytes": 3614,
+        "durationMs": 106.23916700000001,
+        "outcome": "resolved",
+        "observedAtMs": 536.424084
+      },
+      {
+        "category": "other",
+        "requestSequence": 2,
+        "requestBytes": 67,
+        "responseBytes": 101,
+        "durationMs": 5.616792000000032,
+        "outcome": "resolved",
+        "observedAtMs": 536.479709
+      },
+      {
+        "category": "other",
+        "requestSequence": 3,
+        "requestBytes": 101,
+        "responseBytes": 3614,
+        "durationMs": 7.957374999999956,
+        "outcome": "resolved",
+        "observedAtMs": 547.471375
+      },
+      {
+        "category": "other",
+        "requestSequence": 4,
+        "requestBytes": 159,
+        "responseBytes": 218,
+        "durationMs": 1.9490840000000276,
+        "outcome": "resolved",
+        "observedAtMs": 567.746625
+      },
+      {
+        "category": "other",
+        "requestSequence": 5,
+        "requestBytes": 167,
+        "responseBytes": 226,
+        "durationMs": 0.23291699999998627,
+        "outcome": "resolved",
+        "observedAtMs": 567.981917
+      },
+      {
+        "category": "other",
+        "requestSequence": 6,
+        "requestBytes": 159,
+        "responseBytes": 218,
+        "durationMs": 1.131917000000044,
+        "outcome": "resolved",
+        "observedAtMs": 652.651167
+      },
+      {
+        "category": "other",
+        "requestSequence": 7,
+        "requestBytes": 149,
+        "responseBytes": 221,
+        "durationMs": 0.9949579999999969,
+        "outcome": "resolved",
+        "observedAtMs": 787.547834
+      },
+      {
+        "category": "other",
+        "requestSequence": 8,
+        "requestBytes": 149,
+        "responseBytes": 221,
+        "durationMs": 0.37104199999998855,
+        "outcome": "resolved",
+        "observedAtMs": 791.48575
+      },
+      {
+        "category": "other",
+        "requestSequence": 12,
+        "requestBytes": 112,
+        "responseBytes": 0,
+        "durationMs": 1002.8921249999999,
+        "outcome": "rejected",
+        "observedAtMs": 3466.732167
+      },
+      {
+        "category": "other",
+        "requestSequence": 13,
+        "requestBytes": 112,
+        "responseBytes": 0,
+        "durationMs": 1001.8644170000002,
+        "outcome": "rejected",
+        "observedAtMs": 3567.07675
+      },
+      {
+        "category": "provider",
+        "purpose": "intent",
+        "requestSequence": 9,
+        "requestBytes": 3914,
+        "responseBytes": 418,
+        "durationMs": 3963.5786669999998,
+        "outcome": "resolved",
+        "observedAtMs": 4794.387459
+      },
+      {
+        "category": "other",
+        "requestSequence": 10,
+        "requestBytes": 564,
+        "responseBytes": 246,
+        "durationMs": 3834.4101250000003,
+        "outcome": "resolved",
+        "observedAtMs": 4795.689709
+      },
+      {
+        "category": "other",
+        "requestSequence": 11,
+        "requestBytes": 773,
+        "responseBytes": 246,
+        "durationMs": 3732.915083,
+        "outcome": "resolved",
+        "observedAtMs": 4795.692292
+      },
+      {
+        "category": "provider",
+        "purpose": "conversation",
+        "requestSequence": 14,
+        "requestBytes": 440,
+        "responseBytes": 167,
+        "durationMs": 1374.545792,
+        "outcome": "resolved",
+        "observedAtMs": 6169.780625
+      },
+      {
+        "category": "other",
+        "requestSequence": 15,
+        "requestBytes": 150,
+        "responseBytes": 222,
+        "durationMs": 0.3079999999999927,
+        "outcome": "resolved",
+        "observedAtMs": 6175.995417
+      },
+      {
+        "category": "provider",
+        "requestSequence": 16,
+        "requestBytes": 112,
+        "responseBytes": 2160,
+        "durationMs": 733.781833,
+        "outcome": "resolved",
+        "observedAtMs": 7231.017625
+      },
+      {
+        "category": "other",
+        "requestSequence": 17,
+        "requestBytes": 526,
+        "responseBytes": 196,
+        "durationMs": 620.1947920000002,
+        "outcome": "resolved",
+        "observedAtMs": 7232.404834
+      },
+      {
+        "category": "other",
+        "requestSequence": 18,
+        "requestBytes": 820,
+        "responseBytes": 188,
+        "durationMs": 620.9218339999998,
+        "outcome": "resolved",
+        "observedAtMs": 7233.350042
+      },
+      {
+        "category": "other",
+        "requestSequence": 19,
+        "requestBytes": 819,
+        "responseBytes": 188,
+        "durationMs": 19.547292000000198,
+        "outcome": "resolved",
+        "observedAtMs": 7359.896834
+      },
+      {
+        "category": "other",
+        "requestSequence": 20,
+        "requestBytes": 819,
+        "responseBytes": 188,
+        "durationMs": 1.5636670000003505,
+        "outcome": "resolved",
+        "observedAtMs": 7365.614167
+      },
+      {
+        "category": "other",
+        "requestSequence": 21,
+        "requestBytes": 68,
+        "responseBytes": 102,
+        "durationMs": 0.9733329999999114,
+        "outcome": "resolved",
+        "observedAtMs": 7368.872334
+      }
+    ],
+    "transport": [
+      {
+        "durationMs": 3939,
+        "outcome": "ok",
+        "requestSequence": 9,
+        "requestBodyBytes": 6578,
+        "responseBodyBytes": 1035
+      },
+      {
+        "durationMs": 1373,
+        "outcome": "ok",
+        "requestSequence": 14,
+        "requestBodyBytes": 1091,
+        "responseBodyBytes": 776
+      }
+    ],
+    "queue": [
+      {
+        "durationMs": 0,
+        "requestSequence": 1
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 2
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 3
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 4
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 5
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 6
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 7
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 8
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 9
+      },
+      {
+        "durationMs": 3831,
+        "requestSequence": 10
+      },
+      {
+        "durationMs": 3730,
+        "requestSequence": 11
+      },
+      {
+        "durationMs": 2328,
+        "requestSequence": 12
+      },
+      {
+        "durationMs": 2228,
+        "requestSequence": 13
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 14
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 15
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 16
+      },
+      {
+        "durationMs": 618,
+        "requestSequence": 17
+      },
+      {
+        "durationMs": 619,
+        "requestSequence": 18
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 19
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 20
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 21
+      }
+    ],
+    "screenshots": [],
+    "visualProbes": [],
+    "cappedAt": 1000,
+    "scope": "Whole app process; request durations include queue and provider; observedAtMs is collector receipt time and includes log delivery delay; optional numeric requestSequence correlates text transport within one client process; transport includes client setup, network and response parsing; no visual transport"
+  }
+}

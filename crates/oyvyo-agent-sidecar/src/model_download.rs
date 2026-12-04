@@ -528,7 +528,7 @@ impl ModelDownloadManager {
                 });
                 manager.finish_job(&id, &cancellation, &files, result, true, None);
             });
-        if let Err(error) = spawn {
+        if let Err(_error) = spawn {
             if let Ok(mut cancel) = self.cancel.lock() {
                 cancel.remove(model_id);
                 self.done.notify_all();
@@ -539,9 +539,9 @@ impl ModelDownloadManager {
                 file: None,
                 received: 0,
                 total: 0,
-                error: Some(format!("could not start model download: {error}")),
+                error: Some("MODEL_DOWNLOAD_START_FAILED".into()),
             });
-            return Err(error.to_string());
+            return Err("MODEL_DOWNLOAD_START_FAILED".into());
         }
         drop(_gate);
         Ok(self.status(model_id))

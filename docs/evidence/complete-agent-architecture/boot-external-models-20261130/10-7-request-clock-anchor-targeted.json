@@ -1,0 +1,24 @@
+{
+  "date": "2026-11-30",
+  "scope": "request-to-rendered-delivery benchmark clock anchor",
+  "finding": "The packaged-chat collector started its monotonic timer before installing observation hooks and before submitting the message, adding setup time to request latency.",
+  "change": "The timer now starts once on the renderer's capturing keydown for Enter in the chat textarea, immediately before the UI handles request submission. Later terminal and answer observations use the same renderer performance clock.",
+  "verification": {
+    "unit_test": {
+      "command": "node --test src/scripts/chat_benchmark_observation.test.cjs",
+      "passed": 8,
+      "failed": 0,
+      "assertion": "clock starts at the submission event, cannot be reset, and rejects invalid timestamps"
+    },
+    "syntax_check": {
+      "command": "node --check src/scripts/smoke_packaged_app.cjs",
+      "result": "passed"
+    },
+    "diff_check": "git diff --check passed"
+  },
+  "limits": [
+    "The change corrects the benchmark clock anchor but no packaged-app or external-provider run was performed in this increment.",
+    "A renderer keydown timestamp precedes the app's submit handler by event-dispatch time; it is a request-submission anchor, not a network receipt timestamp.",
+    "10.7 still requires repeated scenario measurements, resource sampling, and cross-target evidence."
+  ]
+}

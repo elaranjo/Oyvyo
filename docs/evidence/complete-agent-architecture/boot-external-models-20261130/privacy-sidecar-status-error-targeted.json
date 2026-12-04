@@ -1,0 +1,28 @@
+{
+  "date": "2026-11-30",
+  "scope": "Rust sidecar status exposed to the renderer",
+  "finding": "Sidecar startup, heartbeat, and protocol failures could place raw exception text in SidecarStatus, which is returned to the renderer over IPC.",
+  "change": "Public error statuses now retain only the closed safeAgentFailure category; internal request failures remain available to the owning host-side flow.",
+  "verification": {
+    "targeted_tests": {
+      "command": "npx vitest run src/tests/rust_sidecar_client.test.ts -t 'missing packaged or development executable|missed heartbeats|oversized response' --reporter=dot",
+      "passed": 3,
+      "filtered_out": 1051,
+      "failed": 0,
+      "assertions": [
+        "synthetic startup path marker is absent from the returned status",
+        "heartbeat timeout retains the safe timeout classification",
+        "oversized protocol response exposes only a safe failure category"
+      ]
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    }
+  },
+  "limits": [
+    "This verifies renderer-facing sidecar status, not every provider rejection, task error, log, or diagnostic payload.",
+    "Tests use synthetic failures and make no external provider request.",
+    "No installed build contains this source change."
+  ]
+}

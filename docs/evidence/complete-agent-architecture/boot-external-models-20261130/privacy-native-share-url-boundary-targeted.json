@@ -1,0 +1,29 @@
+{
+  "date": "2026-11-30",
+  "scope": "native page-share URL validation",
+  "finding": "The native share service accepted HTTP(S) URLs containing userinfo, a redacted placeholder host, or credential-like query parameters when invoked outside the browser-task page policy gate.",
+  "change": "The native service now rejects a source URL if userinfo is present, the hostname is the redaction placeholder, or the shared URL sanitizer would redact it. It never rewrites the URL sent to the operating-system share menu.",
+  "verification": {
+    "targeted_test": {
+      "command": "npx vitest run src/tests/native_page_share.test.ts -t 'does not construct a menu for unsupported source'",
+      "passed": 8,
+      "skipped_by_filter": 15,
+      "failed": 0,
+      "assertion": "invalid scheme, controls, oversized URL, userinfo, credential query, and redacted placeholder never construct a share menu"
+    },
+    "share_service_suite": {
+      "command": "npx vitest run src/tests/native_page_share.test.ts",
+      "passed": 23,
+      "failed": 0
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    },
+    "diff_check": "git diff --check passed"
+  },
+  "limits": [
+    "This test exercises the native share service with a menu fixture; it does not open the OS share sheet.",
+    "The sanitizer recognizes known credential patterns and cannot identify every arbitrary secret value."
+  ]
+}

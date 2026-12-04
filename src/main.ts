@@ -8,14 +8,15 @@ import { registerTerminalResultIpc } from './main/terminal_result_ipc';
 import { AsyncTerminalTaskJournal } from './main/async_terminal_task_journal';
 import { attachNormalWindowCloseCoordinator } from './main/window_close_coordinator';
 import { agentShutdownBarrier } from './main/agent_shutdown_barrier';
-import { appendSanitizedDiagnostic } from './security/agent_diagnostics';
-import { configureAgentDataPolicies } from './security/agent_data_policy';
+import { appendSanitizedDiagnostic, opaqueDiagnosticReference } from './security/agent_diagnostics';
+import { safeErrorNameForLog } from './security/log_redaction';
+import { configureAgentDataPolicies, getAgentDataPolicies, registerAgentDataPolicyManifest } from './security/agent_data_policy';
 import { providerCredentialEnvironment } from './security/provider_credentials';
 import fs from 'fs';
 import path from 'path';
 import { app, BrowserWindow, Menu, session, desktopCapturer, dialog, webContents } from 'electron';
 import { BrowserManager } from './core/browser_manager';
-import { RustSidecarClient } from './core/rust_sidecar_client';
+import { RustSidecarClient, type PlanningMetricPhase, type ProviderTransportOutcome, type QueueMetricStage } from './core/rust_sidecar_client';
 import { ShutdownCoordinator } from './main/shutdown_coordinator';
 import { AIControl } from './ai/ai_control_mode';
 import { HumanInteraction } from './ai/human_interaction';
@@ -24,15 +25,14 @@ import { sharedPermissionManager } from './agents/agent_permissions';
 
 import { VisualPerceptionLayer } from './ai/visual_perception';
 import { PageUnderstandingService } from './ai/page_understanding_service';
-import { EmbeddedModels } from './ai/embedded_models';
-import { DEFAULT_DECISION_TIMEOUT_MS, DecisionGate } from './ai/decision_gate';
-import { RustLayaDecisionClient } from './ai/rust_laya_client';
+import type { EmbeddedModels } from './ai/embedded_models';
+import type { DecisionGate } from './ai/decision_gate';
+import type { RustLayaDecisionClient } from './ai/rust_laya_client';
 import { t } from './i18n/i18n';
 import {
   settingsCache,
   loadMainSettings,
   loadApiKeys,
-  configureModelsOnStartup,
   registerSettingsRuntime,
 } from './main/settings';
 import {
@@ -137,23 +137,31 @@ export interface AgentExtensions {
   humanInteraction: HumanInteraction;
   pageUnderstanding: PageUnderstandingService;
 
-  embeddedModels: EmbeddedModels;
+  embeddedModels?: EmbeddedModels;
   layaDecisionClient?: RustLayaDecisionClient;
-  decisionGate: DecisionGate;
+  decisionGate?: DecisionGate;
   isBusy: boolean;
 }
 
 let extensions: AgentExtensions | null = null;
 let mainWindow: BrowserWindow | null = null;
 let rustSidecar: RustSidecarClient | null = null;
+let benchmarkResourceMetricsTimer: NodeJS.Timeout | undefined;
 let providerCredentialFingerprint = '';
 let pendingProviderCredentialEnv: Record<string, string | undefined> | undefined;
 let providerCredentialRestartTimer: NodeJS.Timeout | undefined;
 let providerCredentialSyncQueue: Promise<void> = Promise.resolve();
+let providerCredentialSyncCount = 0;
+let providerCredentialRefreshNeeded = false;
 
 const browserManager = new BrowserManager({
   host: '127.0.0.1',
   port: REMOTE_DEBUG_PORT,
+  ...(process.env.OYVYO_BENCHMARK_IPC_METRICS === '1' ? {
+    onScreenshotMetrics: (metric: { outcome: 'captured' | 'unavailable' | 'failed'; bytes: number; durationMs: number }) => {
+      console.info('[OyvyoScreenshotMetric]', JSON.stringify(metric));
+    },
+  } : {}),
 });
 browserManager.setActiveTabProvider((tabId?: string) => {
   const tab = tabId ? getBrowserTabs().get(tabId) : getActiveTab();
@@ -206,7 +214,7 @@ browserManager.setScreenshotProvider(async (tabId, captureOptions) => {
       }
       return undefined;
     } catch (err) {
-      console.warn('[BrowserManager] Native capturePage failed:', err);
+      console.warn('[BrowserManager] Native capturePage failed:', safeErrorNameForLog(err));
     }
   }
   return undefined;
@@ -354,7 +362,7 @@ function attachWindowCloseCoordinator(ownerWindow: BrowserWindow, context: Profi
       if (!ownerWindow.isDestroyed()) ownerWindow.webContents.send('tab-operation-error', {
         code: 'WINDOW_CLOSE_PERSISTENCE_FAILED', message: 'Não foi possível salvar a sessão; a janela permanece aberta.',
       });
-      console.warn(`[Main] Could not complete close for window-${ownerWindow.id}:`, error instanceof Error ? error.message : 'unknown error');
+      console.warn('[Main] Could not complete window close:', safeErrorNameForLog(error));
     },
   });
   windowCloseState.set(ownerWindow, state);
@@ -439,7 +447,7 @@ async function createMainWindow(): Promise<void> {
       const active = getActiveTab();
       initialTabId = active?.id || null;
     } catch (startupErr) {
-      console.warn('[Main] StartupCoordinator dispatch error, falling back to default new tab:', startupErr);
+      console.warn('[Main] StartupCoordinator dispatch failed; falling back to default new tab:', safeErrorNameForLog(startupErr));
       initialTabId = createTab('oyvyo://newtab', defaultProfileContext);
       switchToTab(initialTabId);
     }
@@ -537,38 +545,6 @@ async function initialiseAgents(): Promise<void> {
   const visualPerception = new VisualPerceptionLayer(browserManager);
   const pageUnderstanding = new PageUnderstandingService(browserManager);
 
-  // Inicializar modelos embarcados
-  const embeddedModels = new EmbeddedModels({ getSidecar: () => rustSidecar });
-  // Laya is part of the browser core, not an optional agent-panel model.
-  // Construct it with the application services and warm it as soon as the
-  // extension graph is available below.
-  let onLayaReady: () => void = () => {};
-  const layaDecisionClient = new RustLayaDecisionClient(() => rustSidecar, (event) => {
-      if (event.state === 'ready') onLayaReady();
-      if (event.received === undefined) {
-        appendSessionLog({ event: 'laya-lifecycle', ...event });
-        console.log(`[Laya] Ciclo de vida: ${event.state}`);
-      }
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('laya-progress', event);
-      }
-  });
-  const decisionGate = new DecisionGate(layaDecisionClient, {
-    mode: settingsCache.laya?.mode ?? 'active',
-    // The pinned ONNX model needs ~0.9 s per warm two-question inference on
-    // the reference Apple Silicon host; 100 ms made every active gate time out.
-    // This remains bounded, and Laya initialization itself is still detached
-    // from browser startup above.
-    timeoutMs: DEFAULT_DECISION_TIMEOUT_MS,
-    thresholds: settingsCache.laya ? {
-      'pre-execution': settingsCache.laya.thresholds.preExecution,
-      'post-observation': settingsCache.laya.thresholds.postObservation,
-      'loop-recovery': settingsCache.laya.thresholds.loopRecovery,
-    } : undefined,
-    onEvent: (event) => appendSessionLog({ event: 'laya-decision', ...event }),
-  });
-  onLayaReady = () => decisionGate.resetCircuit();
-
   // Re-inicializar ActionAgent com dependências
   actionAgent.visualPerception = visualPerception;
   // Qwen loads on task demand; ShowUI loads only when visual grounding is needed.
@@ -580,24 +556,9 @@ async function initialiseAgents(): Promise<void> {
     humanInteraction,
     pageUnderstanding,
 
-    embeddedModels,
-    layaDecisionClient,
-    decisionGate,
     isBusy: false,
   };
 
-  // Tentar configurar modelos automaticamente (só faz sentido para Ollama;
-  // outros providers têm seus próprios modelos e não podem ser sobrescritos
-  // pela lista do Ollama).
-  setTimeout(() => {
-    if (settingsCache.provider === 'ollama') {
-      configureModelsOnStartup(async () => {
-        const sidecar = rustSidecar;
-        if (!sidecar) throw new Error('Rust sidecar is unavailable');
-        return sidecar.listProviderModels('ollama', settingsCache.ollamaUrl);
-      });
-    }
-  }, 1000);
 
 
 }
@@ -632,7 +593,7 @@ async function bootstrap(): Promise<void> {
 
   const userDataMigration = migrateLegacyUserData(app.getPath('userData'));
   if (userDataMigration.status === 'partial') {
-    console.warn('[UserDataMigration] Migração de dados ybytu incompleta; o diretório original foi preservado:', userDataMigration.error);
+      console.warn('[UserDataMigration] Migração de dados ybytu incompleta; o diretório original foi preservado:', safeErrorNameForLog(userDataMigration.error));
   } else if (userDataMigration.status === 'migrated') {
     console.info('[UserDataMigration] Dados existentes preservados no diretório Oyvyo.', {
       filesCopied: userDataMigration.filesCopied,
@@ -653,9 +614,26 @@ async function bootstrap(): Promise<void> {
     resourcesPath: process.resourcesPath, cwd: process.cwd(), environment: process.env });
   const sidecarPath = runtimePaths.sidecar;
   console.info('[RustSidecar] Executable selected:', sidecarPath);
-  const layaRevision = '68f27dfe5a27a54fb2b1fefc432f43f972e90868';
   rustSidecar = new RustSidecarClient({
     executablePath: sidecarPath,
+    ...(process.env.OYVYO_BENCHMARK_IPC_METRICS === '1' ? {
+      onRequestMetrics: (metric: { category: string; requestBytes: number; responseBytes: number; durationMs: number; cancelAckMs?: number; outcome: string }) => {
+        console.info('[OyvyoIpcMetric]', JSON.stringify(metric));
+      },
+      onProviderTransportMetrics: (metric: { durationMs: number; outcome: ProviderTransportOutcome; requestSequence?: number; requestBodyBytes?: number; responseBodyBytes?: number; imageCount?: number; imageBase64Bytes?: number; visualCaptureId?: string; visualCapturePresent?: boolean; visualPayloadMatchesFrame?: boolean; visualRequestStage?: 'primary_assessment' | 'independent_visual_reading' | 'independent_completion_review'; providerHttpTimeoutMs?: number; temperatureMilli?: number; maxOutputTokens?: number; planningPhase?: PlanningMetricPhase }) => {
+        console.info('[OyvyoProviderTransportMetric]', JSON.stringify({ ...metric,
+          ...(metric.visualCaptureId ? { visualCaptureId: opaqueDiagnosticReference(metric.visualCaptureId) } : {}) }));
+      },
+      onVisualProbeMetrics: (metric: { index: number; outcome: string }) => {
+        console.info('[OyvyoVisualProbeMetric]', JSON.stringify(metric));
+      },
+      onVisualAssessmentPhaseMetrics: (metric: { requestSequence?: number; phase: string; outcome: string }) => {
+        console.info('[OyvyoVisualAssessmentPhaseMetric]', JSON.stringify(metric));
+      },
+      onQueueMetrics: (metric: { durationMs: number; requestSequence: number; stage: QueueMetricStage }) => {
+        console.info('[OyvyoQueueMetric]', JSON.stringify(metric));
+      },
+    } : {}),
     env: {
       PATH: process.env.PATH,
       HOME: process.env.HOME,
@@ -664,16 +642,13 @@ async function bootstrap(): Promise<void> {
       TEMP: process.env.TEMP,
       TMP: process.env.TMP,
       SystemRoot: process.env.SystemRoot,
-      OYVYO_MODELS_DIR: path.join(app.getPath('userData'), 'models'),
       OYVYO_USER_DATA_DIR: app.getPath('userData'),
-      OYVYO_LLAMA_SERVER: runtimePaths.llama,
-      OYVYO_LAYA_MODEL_DIR: path.join(app.getPath('userData'), 'models', 'laya', 'laya-english', layaRevision),
-      OYVYO_ONNXRUNTIME: runtimePaths.onnx,
+      ...(process.env.OYVYO_BENCHMARK_IPC_METRICS === '1' ? { OYVYO_BENCHMARK_NETWORK_METRICS: '1' } : {}),
       ...providerCredentialEnvironment(settingsCache),
     },
     onStatus: (status) => {
       if (['starting','stopping','stopped','error'].includes(status.state)) { terminalContinuations?.clear(); recoveredTaskDeliveries.clear(); }
-      if (status.state === 'error') console.warn('[RustSidecar] Agente Rust indisponível:', status.error);
+      if (status.state === 'error') console.warn('[RustSidecar] Agente Rust indisponível:', safeErrorNameForLog(status.error));
       if (status.state === 'ready' || status.state === 'warming') {
         console.info('[RustSidecar] Handshake:', {
           buildVersion: status.buildVersion ?? 'unknown',
@@ -687,6 +662,30 @@ async function bootstrap(): Promise<void> {
     },
   });
   void rustSidecar.start();
+  if (process.env.OYVYO_BENCHMARK_RESOURCE_METRICS === '1') {
+    const emitResourceSample = () => {
+      try {
+        const memory = process.memoryUsage();
+        const sidecar = rustSidecar?.getResourceDiagnostics();
+        if (!sidecar) return;
+        const mebibytes = (bytes: number) => bytes / (1024 * 1024);
+        console.info('[OyvyoResourceSample]', JSON.stringify({
+          sampledAtEpochMs: Date.now(),
+          processRssMiB: mebibytes(memory.rss),
+          heapUsedMiB: mebibytes(memory.heapUsed),
+          externalMiB: mebibytes(memory.external),
+          arrayBuffersMiB: mebibytes(memory.arrayBuffers),
+          sidecarState: sidecar.state,
+          pendingRequestCount: sidecar.pendingRequestCount,
+          pendingTaskRequestCount: sidecar.pendingTaskRequestCount,
+          activeProviderRequestCount: sidecar.activeProviderRequestCount,
+        }));
+      } catch { /* Optional resource telemetry must not affect browser or sidecar operation. */ }
+    };
+    emitResourceSample();
+    benchmarkResourceMetricsTimer = setInterval(emitResourceSample, 1000);
+    benchmarkResourceMetricsTimer.unref();
+  }
 
   // 1. Verify security prerequisites from restore-browser-security-boundaries
   assertSecurityPrerequisites();
@@ -698,9 +697,7 @@ async function bootstrap(): Promise<void> {
   registerBookmarksStoreManifest();
   registerNewTabStoreManifest();
 
-  if (!storeManifestRegistry.hasStore('agent-data-policy')) {
-    storeManifestRegistry.registerStore({ kind: 'agent-data-policy', version: 1, description: 'Profile agent image exposure consent', validate: (data: unknown) => Boolean(data && typeof data === 'object' && typeof (data as { allowRemoteScreenshots?: unknown }).allowRemoteScreenshots === 'boolean') });
-  }
+  registerAgentDataPolicyManifest();
 
   if (!storeManifestRegistry.hasStore('settings')) {
     storeManifestRegistry.registerStore({ kind: 'settings', version: 1, description: 'Application settings' });
@@ -750,6 +747,7 @@ async function bootstrap(): Promise<void> {
       await terminalJournal.releasePrivatePartition({...context,partition},30000);
       if(!rustSidecar)throw new Error('Operational storage service is unavailable');
       await rustSidecar.releaseOperationalStorage({kind:'private',profile_id:profileId,partition});
+      getAgentDataPolicies().releasePrivate({...context,partition});
       terminalResultInbox?.discardPrivate({...context,partition});
       terminalContinuations?.discardPrivate({...context,partition});
     });
@@ -760,6 +758,7 @@ async function bootstrap(): Promise<void> {
     beforeProfileStorageRemoval: async(context)=>{
       await agentShutdownBarrier.runAfterScopeDrain({profileId:context.id},async()=>{
         if(!terminalJournal)throw new Error('Terminal journal is unavailable');
+        await getAgentDataPolicies().retireProfile(context.id);
         terminalResultInbox?.discardProfile(context.id);
         terminalContinuations?.discardProfile(context.id);
         recoveredTaskDeliveries.clear(context.id);
@@ -1185,7 +1184,7 @@ async function bootstrap(): Promise<void> {
   try {
     await migrationCoordinator.migrateDefaultProfile(defaultProfileContext);
   } catch (migErr) {
-    console.warn('[Main] Legacy migration check for Default profile:', migErr);
+    console.warn('[Main] Legacy migration check for Default profile:', safeErrorNameForLog(migErr));
   }
 
   // Inicializar páginas internas e rotas seguras
@@ -1211,9 +1210,12 @@ async function bootstrap(): Promise<void> {
   const onProviderCredentialsChanged = (): Promise<void> => {
     const keys = providerCredentialEnvironment(settingsCache);
     const fingerprint = JSON.stringify(Object.values(keys));
-    if (fingerprint === providerCredentialFingerprint) return providerCredentialSyncQueue;
+    if (fingerprint === providerCredentialFingerprint && (!providerCredentialRefreshNeeded || providerCredentialSyncCount > 0)) return providerCredentialSyncQueue;
     providerCredentialFingerprint = fingerprint;
+    providerCredentialRefreshNeeded = true;
     pendingProviderCredentialEnv = keys;
+    rustSidecar?.suspendProviderRequests();
+    providerCredentialSyncCount++;
     providerCredentialSyncQueue = providerCredentialSyncQueue.catch(() => {}).then(async () => {
       while (pendingProviderCredentialEnv) {
         if (extensions?.isBusy) {
@@ -1229,12 +1231,16 @@ async function bootstrap(): Promise<void> {
         const latestCredentials = pendingProviderCredentialEnv;
         pendingProviderCredentialEnv = undefined;
         try {
-          await rustSidecar?.restartWithEnvironment(latestCredentials);
+          const status = await rustSidecar?.restartWithEnvironment(latestCredentials);
+          if (status?.state === 'ready' && !pendingProviderCredentialEnv) {
+            providerCredentialRefreshNeeded = false;
+            rustSidecar?.resumeProviderRequests();
+          }
         } catch (error: unknown) {
-          console.warn('[RustSidecar] Provider credentials refresh failed:', error instanceof Error ? error.name : 'unknown');
+          console.warn('[RustSidecar] Provider credentials refresh failed:', safeErrorNameForLog(error));
         }
       }
-    });
+    }).finally(() => { providerCredentialSyncCount--; });
     return providerCredentialSyncQueue;
   };
 
@@ -1243,7 +1249,7 @@ async function bootstrap(): Promise<void> {
     onProviderCredentialsChanged,
   });
   void storedApiKeysLoaded.then(onProviderCredentialsChanged).catch((error: unknown) => {
-    console.warn('[Main] Could not load stored provider credentials:', error instanceof Error ? error.name : 'unknown');
+    console.warn('[Main] Could not load stored provider credentials:', safeErrorNameForLog(error));
   });
   registerTabsRuntime({
     getMainWindow: () => mainWindow,
@@ -1299,7 +1305,7 @@ async function bootstrap(): Promise<void> {
         if (fs.existsSync(htmlPath)) await win.loadFile(htmlPath);
         return true;
       } catch (error) {
-        console.warn('[Main] Failed to open tab in a new window:', error);
+        console.warn('[Main] Failed to open tab in a new window:', safeErrorNameForLog(error));
         try { win.close(); } catch { /* best effort */ }
         return false;
       }
@@ -1391,7 +1397,7 @@ async function bootstrap(): Promise<void> {
       win.focus();
       return { success: true, windowId: win.id };
     } catch (error) {
-      console.warn('[Main] Failed to open profile window:', error instanceof Error ? error.name : 'unknown');
+        console.warn('[Main] Failed to open profile window:', safeErrorNameForLog(error));
       try { win?.close(); } catch { /* best effort */ }
       if (registeredWindowId && !win?.isDestroyed()) {
         windowContextRegistry.unbindWindow(win!);
@@ -1466,7 +1472,7 @@ async function bootstrap(): Promise<void> {
         notifyTabsList();
         return true;
       } catch (error) {
-        console.warn('[Main] Failed to open a private window:', error instanceof Error ? error.message : 'unknown');
+        console.warn('[Main] Failed to open a private window:', safeErrorNameForLog(error));
         try { win?.close(); } catch { /* best effort */ }
         return false;
       }
@@ -1549,7 +1555,7 @@ async function bootstrap(): Promise<void> {
         '[Main] initVirtualDevices executado (aiControlEnabled=true) — robotjs ativo',
       );
     } catch (error) {
-      console.error('[Main] initVirtualDevices falhou:', error);
+      console.error('[Main] initVirtualDevices falhou:', safeErrorNameForLog(error));
     }
   } else {
     console.info(
@@ -1577,10 +1583,10 @@ async function bootstrap(): Promise<void> {
       app.quit();
     } catch (error) {
       cancelQuitSession();
-      console.error('[Main] Shutdown persistence failed; application remains open:', error);
+      console.error('[Main] Shutdown persistence failed; application remains open:', safeErrorNameForLog(error));
       if (BrowserWindow.getAllWindows().length === 0) {
         await createMainWindow().catch((restoreError) => {
-          console.error('[Main] Could not restore a window after shutdown failure:', restoreError);
+          console.error('[Main] Could not restore a window after shutdown failure:', safeErrorNameForLog(restoreError));
         });
       }
     }
@@ -1593,6 +1599,7 @@ async function bootstrap(): Promise<void> {
     }
   });
   app.on('will-quit', (event) => {
+    if (benchmarkResourceMetricsTimer) clearInterval(benchmarkResourceMetricsTimer);
     if (finalQuitAllowed || shutdownCoordinator.completed) return;
     event.preventDefault();
     if (finalQuitInProgress) return;
@@ -1606,10 +1613,10 @@ async function bootstrap(): Promise<void> {
     }).catch(async (error) => {
       finalQuitInProgress = false;
       cancelQuitSession();
-      console.error('[Main] Shutdown persistence failed; application remains open:', error);
+      console.error('[Main] Shutdown persistence failed; application remains open:', safeErrorNameForLog(error));
       if (BrowserWindow.getAllWindows().length === 0) {
         await createMainWindow().catch((restoreError) => {
-          console.error('[Main] Could not restore a window after shutdown failure:', restoreError);
+          console.error('[Main] Could not restore a window after shutdown failure:', safeErrorNameForLog(restoreError));
         });
       }
     });
@@ -1657,20 +1664,20 @@ async function shutdownResources(): Promise<void> {
 
   if (extensions?.embeddedModels) {
     await extensions.embeddedModels.unload(true).catch((error) => {
-      console.warn('[Main] Error unloading embedded models:', error);
+      console.warn('[Main] Error unloading embedded models:', safeErrorNameForLog(error));
     });
   }
 
   if (extensions?.layaDecisionClient) {
     await extensions.layaDecisionClient.unload(true).catch((error) => {
-      console.warn('[Main] Error unloading Laya decision model:', error);
+      console.warn('[Main] Error unloading Laya decision model:', safeErrorNameForLog(error));
     });
   }
 
   await aiControl.shutdown();
   await browserManager.disconnect();
   await rustSidecar?.stop().catch((error) => {
-    console.warn('[RustSidecar] Falha ao encerrar sidecar:', error);
+    console.warn('[RustSidecar] Falha ao encerrar sidecar:', safeErrorNameForLog(error));
   });
   await terminalJournal?.close();
   terminalResultInbox?.close();
@@ -1687,7 +1694,8 @@ export function getAgentExtensions(): AgentExtensions {
 }
 
 void bootstrap().catch((error) => {
+  const errorCategory = safeErrorNameForLog(error);
   // eslint-disable-next-line no-console
-  console.error('[main] bootstrap failed', error);
-  appendSessionLog({ event: 'error', message: String(error) });
+  console.error('[main] bootstrap failed', errorCategory);
+  appendSessionLog({ event: 'error', message: errorCategory });
 });

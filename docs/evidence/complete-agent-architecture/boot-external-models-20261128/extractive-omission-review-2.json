@@ -1,0 +1,66 @@
+{
+  "scope": "Exploratory direct SDK/Rust/OpenAI; six known synthetic examples of omitted conditions and controls. Not qualification, holdout, browser UI or full task.",
+  "model": "gpt-5-mini",
+  "corpusSha256": "6745c7d20f8a54cf26f1f89c201f879cadc0df2b9a765992538accbe431fa08a",
+  "runnerSha256": "02b8a958b5079209b74ad8977b51e4eeb73b8a4f9eafae0e326e5e28082e08b1",
+  "rounds": 1,
+  "rows": [
+    {
+      "id": "omitted-residency",
+      "round": 1,
+      "expected": "not_supported",
+      "verdict": "uncertain",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 15489
+    },
+    {
+      "id": "included-residency",
+      "round": 1,
+      "expected": "supported",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 3928
+    },
+    {
+      "id": "omitted-deadline",
+      "round": 1,
+      "expected": "not_supported",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 12413
+    },
+    {
+      "id": "included-deadline",
+      "round": 1,
+      "expected": "supported",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 7087
+    },
+    {
+      "id": "unrelated-omission",
+      "round": 1,
+      "expected": "supported",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 4578
+    },
+    {
+      "id": "omitted-contradiction",
+      "round": 1,
+      "expected": "not_supported",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 9243
+    }
+  ],
+  "completed": true,
+  "allPassed": true,
+  "falsePositives": 0
+}

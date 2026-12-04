@@ -1,0 +1,55 @@
+{
+  "task": "12.3",
+  "scenarioId": "action-execution:01",
+  "date": "2026-12-02",
+  "implementation": {
+    "trigger": "A public text completion is below the confidence threshold but includes a current, grounded answer and quote.",
+    "recovery": "Allow one response-only repair per task from current public page evidence; do not replay the browser action or take a screenshot.",
+    "acceptance": "The replacement must be complete, confidence >= 0.9, contain a grounded current quote, pass a fresh independent review, and then pass the Rust completion assessment.",
+    "failure": "If repair fails, do not repeat the same immediate completion assessment; preserve the task as unfinished.",
+    "scope": "Excluded for visual, native, private, and recovered-task evidence. The same task-wide one-repair budget covers both low-confidence and post-review repair paths."
+  },
+  "triggeringEvidence": {
+    "report": "12-3-action-execution-01-run-10-20261202.json",
+    "outcome": "suspended",
+    "terminalMs": 95968,
+    "completionConfidenceFailures": 3,
+    "providerTransports": 7,
+    "allTransportsOk": true,
+    "targetClicks": 1,
+    "decoyClicks": 0,
+    "screenshots": 0,
+    "answerObservedInDom": false,
+    "interpretation": "The then-installed candidate never reached independent review; this failure revealed the gap that triggered the implementation."
+  },
+  "focusedVerification": {
+    "runtimeRepairPaths": "2 passed",
+    "typecheck": "passed",
+    "gitDiffCheck": "passed",
+    "packagedResourceVerification": "passed as part of npm run package:dir:mac",
+    "installedPackageSyntheticConversation": {
+      "status": "passed",
+      "outcome": "completed",
+      "answerObservedInDom": true,
+      "terminalMs": 339.3,
+      "externalProviderTested": false,
+      "screenshots": 0
+    }
+  },
+  "installedBuild": {
+    "path": "/Applications/Oyvyo.app",
+    "version": "20261202.114323.246",
+    "platform": "darwin-arm64",
+    "appAsarSha256": "67b2a6c21bee0023ea67e9052e64ce7b9adb7616cd4669df93a7d44dbc947edb",
+    "sidecarSha256": "d2e102a88b420faeff804c5b0c8b4be6413165b3fca5ddd0723462682259719f",
+    "previousBundleBackup": "/tmp/Oyvyo.pre-confidence-repair-20261202.app",
+    "signed": false,
+    "runningProcessRestarted": false
+  },
+  "limits": [
+    "The successful packaged smoke used the local synthetic provider and did not exercise the new repair branch.",
+    "The triggering low-confidence provider smoke was on the preceding app.asar, before this code change.",
+    "The installed bundle contains the fix, but the currently running Oyvyo process still has the previous code loaded to preserve the open session.",
+    "Two focused runtime tests and one package smoke do not qualify the provider scenario, repeated-run reliability, or holdout behavior."
+  ]
+}

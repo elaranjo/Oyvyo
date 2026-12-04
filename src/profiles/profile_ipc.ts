@@ -1,6 +1,7 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import type { ProfileContext } from './schemas';
 import { isTrustedBrowserCallerCurrent, resolveTrustedBrowserCaller } from '../security/trusted_browser_caller';
+import { safeErrorNameForLog } from '../security/log_redaction';
 
 export type ProfileScopedHandler<TReq = unknown, TRes = unknown> = (
   context: ProfileContext,
@@ -69,11 +70,11 @@ export class ProfileIpcManager {
           };
         }
         return result;
-      } catch (error: any) {
-        console.error(`[ProfileIPC] Error in channel '${channel}':`, error);
+      } catch (error: unknown) {
+        console.error(`[ProfileIPC] Error in channel '${channel}':`, safeErrorNameForLog(error));
         return {
           success: false,
-          error: String(error?.message || error),
+          error: 'Profile request failed.',
           code: 'PROFILE_HANDLER_ERROR',
         };
       }
@@ -101,11 +102,11 @@ export class ProfileIpcManager {
     ipcMain.handle(channel, async (event, payload: TReq) => {
       try {
         return await handler(payload, event);
-      } catch (error: any) {
-        console.error(`[ProfileIPC] Error in global channel '${channel}':`, error);
+      } catch (error: unknown) {
+        console.error(`[ProfileIPC] Error in global channel '${channel}':`, safeErrorNameForLog(error));
         return {
           success: false,
-          error: String(error?.message || error),
+          error: 'Global request failed.',
           code: 'GLOBAL_HANDLER_ERROR',
         };
       }

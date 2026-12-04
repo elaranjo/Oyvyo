@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "task": "10.6 signed-package installation receipt implementation",
+  "recordedAt": "2026-12-02T18:45:12.492Z",
+  "status": "targeted-contract-tests-passed",
+  "command": "node --test src/scripts/installation_artifact_identity.test.cjs src/scripts/verify_installation_receipt.test.cjs src/scripts/merge_install_smoke_report.test.cjs",
+  "result": {
+    "tests": 9,
+    "passed": 9,
+    "failed": 0,
+    "syntheticArtifacts": true
+  },
+  "pipeline": {
+    "signedPackageInstallationRunsOnNativeReleaseRunner": true,
+    "sourceArtifactHashBoundToInstalledExecutableAsarAndSidecar": true,
+    "receiptIncludedInCandidateFreeze": true,
+    "sameCandidateReinstallSupported": true,
+    "nativeRemovalAndProfileSettingsCheckImplemented": true,
+    "optionalEarlierSignedCandidateUpgradeAndRollbackSupported": true,
+    "lifecycleReceiptRequiresBaselineUpgradeRollbackIdentityConsistency": true,
+    "baselineArtifactHashRecheckedAgainstDownloadedPackage": true,
+    "sessionRestoreSmokeReusesIsolatedProfileAcrossVersions": true,
+    "privateProfileIsolationSmokeRunsAgainstInstalledCandidate": true,
+    "appSmokeUsesEmptyPathAndRemovesExternalRuntimeOverrides": true,
+    "installedCandidateHashesBoundToRuntimeIsolationSmoke": true
+  },
+  "nativeInstallationPerformed": false,
+  "upgradeReinstallRemovalRollbackPerformed": false,
+  "backupCreated": false,
+  "limitations": [
+    "Nine focused synthetic tests validate artifact hashing, receipt binding, lifecycle identity consistency, runtime-isolation evidence and failure-status precedence only.",
+    "The native signed workflow and install, upgrade, reinstall, rollback, uninstall, private isolation and session-preservation commands have not been executed.",
+    "The empty PATH proves executable lookup isolation for the smoke only; it does not prove runtime files are absent from the host filesystem. Cross-version restoration remains unverified until native lifecycle runs."
+  ],
+  "sourceSha256": {
+    ".github/workflows/release-validation.yml": "6cdd93abdaae281c801ab1de2ddc8d158264c9d85cfdeac67918d8192e77c7eb",
+    "package.json": "47227c7ed143f4a18e7c08ebc56a2b1b49a99088433c625ddadc843aad426adf",
+    "src/scripts/install_smoke_packaged_app.cjs": "03d053a028b78ec701b00c15460975b8629f3887f2e1173364e8d18312b6eb7d",
+    "src/scripts/smoke_packaged_app.cjs": "1cc9791aac8b0591f14ce896858cb9222a27a311112e9f8d1024ca36eae1d5e2",
+    "src/scripts/smoke_packaged_session_shutdown.cjs": "2b64c056a969d5bff069f9c458e43b951e0812a4f4d7f9b94a950ec5f4189035",
+    "src/scripts/smoke_packaged_profile_isolation.cjs": "554c31c0db97a6599f23a532efa5189c89b9cc80e5779d30fce506ce9e46ef53",
+    "src/scripts/installation_artifact_identity.cjs": "1dc14c3f1d8bb4b3587f95f70a17f3e2883d1a3b469f17a0add7425fc747b0f5",
+    "src/scripts/installation_artifact_identity.test.cjs": "41ff403cdaf01de171dedddafbad0374d7b4f7b0734414e01889f476c4b4de00",
+    "src/scripts/merge_install_smoke_report.cjs": "181f0fb622b64de4c6f9a70082621a9231eb0d844721a6c886a1e850c714234a",
+    "src/scripts/merge_install_smoke_report.test.cjs": "fde2e89a95a72d581e52f7958b9c4eaea1b75b7703a4af088ead34849a23aefc",
+    "src/scripts/verify_installation_receipt.cjs": "8418f0847cbf42e4ba925081f3e329303e0ce94a0ecea7537a25380dead9bb47",
+    "src/scripts/verify_installation_receipt.test.cjs": "0925924e6a6ebd8095b09eb3114add79280a38bd24b15eb80fd879bb70bd918d"
+  }
+}

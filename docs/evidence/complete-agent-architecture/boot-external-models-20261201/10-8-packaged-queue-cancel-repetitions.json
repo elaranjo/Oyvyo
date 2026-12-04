@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "status": "observed",
+  "target": "darwin-arm64",
+  "nativeSidecar": true,
+  "realModel": false,
+  "syntheticProvider": true,
+  "candidateSidecarSha256": "33fcd91617e5a02cd73269820d7a662ad546ffe759b41ce3dcc957760e0249de",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro"
+  },
+  "method": "Three fresh RustSidecarClient processes with isolated profiles and a loopback HTTP fixture. Each run holds one provider request, cancels a second request while queued, enqueues a following request, cancels the active request, then verifies the queued cancel was never sent and the following request completed.",
+  "assertions": {
+    "queuedCancellationNotDispatched": true,
+    "followingRequestCompleted": true,
+    "exactSequenceCorrelation": true
+  },
+  "metrics": {
+    "activeCancelAckMs": {
+      "samples": 3,
+      "p50": 37.189166,
+      "p95": 37.300416999999925,
+      "max": 37.300416999999925,
+      "stddev": 11.160908632942125
+    },
+    "queuedCancelAckMs": {
+      "samples": 3,
+      "p50": 278.64433299999996,
+      "p95": 278.646125,
+      "max": 278.646125,
+      "stddev": 9.955680254110854
+    },
+    "cancelledRequestQueueWaitMs": {
+      "samples": 3,
+      "p50": 377,
+      "p95": 377,
+      "max": 377,
+      "stddev": 8.48528137423857
+    },
+    "followingRequestQueueWaitMs": {
+      "samples": 3,
+      "p50": 276,
+      "p95": 276,
+      "max": 276,
+      "stddev": 9.899494936611665
+    }
+  },
+  "runs": [
+    {
+      "runId": "queue_cancel_1",
+      "sourceReport": "10-8-packaged-queue-cancel.json",
+      "activeCancelAckMs": 13.569125000000042,
+      "queuedCancelAckMs": 257.52604199999996,
+      "cancelledRequestQueueWaitMs": 359,
+      "followingRequestQueueWaitMs": 255,
+      "followingRequestDurationMs": 264.145083,
+      "queuedCancellationNotDispatched": true,
+      "followingRequestCompleted": true,
+      "exactCorrelation": true
+    },
+    {
+      "runId": "queue_cancel_2",
+      "sourceReport": "10-8-packaged-queue-cancel-2.json",
+      "activeCancelAckMs": 37.300416999999925,
+      "queuedCancelAckMs": 278.64433299999996,
+      "cancelledRequestQueueWaitMs": 377,
+      "followingRequestQueueWaitMs": 276,
+      "followingRequestDurationMs": 289.46970799999997,
+      "queuedCancellationNotDispatched": true,
+      "followingRequestCompleted": true,
+      "exactCorrelation": true
+    },
+    {
+      "runId": "queue_cancel_3",
+      "sourceReport": "10-8-packaged-queue-cancel-3.json",
+      "activeCancelAckMs": 37.189166,
+      "queuedCancelAckMs": 278.646125,
+      "cancelledRequestQueueWaitMs": 377,
+      "followingRequestQueueWaitMs": 276,
+      "followingRequestDurationMs": 289.28820800000005,
+      "queuedCancellationNotDispatched": true,
+      "followingRequestCompleted": true,
+      "exactCorrelation": true
+    }
+  ],
+  "sourceFiles": {
+    "verifierSha256": "23b38343c13f10a745dbfeaf93d4f35b9f7cbc5d1ab9b858669cbd8f43cb80c3"
+  },
+  "limitations": [
+    "Synthetic loopback provider, not model latency or page-to-delivery latency.",
+    "Three samples are a focused diagnostic, not a stable release budget or complete native performance baseline.",
+    "This run set does not prove queue capacity under saturation or prolonged-session resource release."
+  ]
+}

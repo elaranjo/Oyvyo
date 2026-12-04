@@ -31,6 +31,7 @@ import { PageToolsDispatcher,pageToolsDispatcher } from '../tools/page_tools_dis
 import * as tabsModule from '../main/tabs';
 import { windowContextRegistry } from '../profiles/window_context_registry';
 import { clipboard } from 'electron';
+import { isAgentNativePageArtifactSafe } from '../tools/native_page_privacy';
 
 function pageSource(){
  const contents={isDestroyed:()=>false,getURL:()=> 'https://example.test/public',isLoadingMainFrame:()=>false,savePage:vi.fn(async()=>undefined)};
@@ -145,6 +146,7 @@ describe('authorized page task service with owned capture',()=>{
    expect(f.dispatcher.getTaskToolExecutionCapabilities(f.scope,false,false,false,false,false,false,true).capabilities.find(c=>c.tool==='save_page')?.available).toBe(true);
    expect((await f.dispatcher.executeCommand('save-page',f.contents as any)).status).toBe('error');expect(mockDialog.showSaveDialog).not.toHaveBeenCalled();
    const result=await f.dispatcher.executeTaskTool(f.request);expect(result.executionStatus).toBe('dispatched');expect(result.tool).toBe('save_page');expect(JSON.stringify(result)).not.toContain('/selected/');expect(f.authority.beginNativeToolAction).toHaveBeenCalledOnce();expect(f.dispatcher.isAgentControlActive()).toBe(true);
+   expect(mockPageDelivery.mock.calls.at(-1)?.[5]).toBe(isAgentNativePageArtifactSafe);
    expect(f.contents.savePage).toHaveBeenCalledWith('/fixture/staged.html',{html_only:'HTMLOnly',html_complete:'HTMLComplete',mhtml:'MHTML'}[format]);
   }finally{f.controller.abort();await f.dispatcher.waitForNativeExportIdle(f.contents as any);}
  });

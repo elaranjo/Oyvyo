@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "kind": "request-to-correct-delivery-metric-targeted-evidence",
+  "date": "2026-12-01",
+  "sources": {
+    "smokeRunner": {
+      "path": "src/scripts/smoke_packaged_app.cjs",
+      "sha256": "f4edd19da0c965daa748ac8756a39996e6e6d5dae252e5c6ecd08462b5af4d63"
+    },
+    "summarizer": {
+      "path": "src/scripts/summarize_first_answer_delivery.cjs",
+      "sha256": "c1a4b136e0a23d1764fa6da608f40765c147adc5101305a9580c7b8105fef707"
+    },
+    "targetedTests": {
+      "path": "src/scripts/summarize_first_answer_delivery.test.cjs",
+      "sha256": "e386e61d89cc8d82c9548681295c1a80be7355520f500ee2df9a9ae391417c95"
+    }
+  },
+  "metric": {
+    "start": "renderer monotonic timestamp at non-shift Enter keydown in the agent composer",
+    "deliveryEnd": "first MutationObserver observation of non-empty answer text, only counted when final outcome is completed and the synthetic correctness check passes",
+    "renderOpportunity": "separate two-requestAnimationFrame opportunity after visibility and viewport-intersection checks",
+    "physicalDisplayProven": false
+  },
+  "checks": {
+    "summarizerTests": "14 passed",
+    "runnerSyntax": "passed",
+    "summarizerSyntax": "passed",
+    "gitDiffCheck": "passed",
+    "openspecStrictValidation": "passed"
+  },
+  "packagedSmokeExecutedAfterChange": false,
+  "externalProviderCallsMade": false,
+  "limitations": [
+    "this adds explicit timing semantics and report fields but does not create new latency samples",
+    "p50/p95 still require repeated comparable packaged runs on the same candidate and hardware",
+    "one-host macOS diagnostics do not satisfy per-target resource measurements in task 10.7",
+    "10.7 remains open"
+  ]
+}

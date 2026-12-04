@@ -1,0 +1,76 @@
+{
+  "scope": "Three synthetic form requests after synthetic canvas priming in the same conversation, real OpenAI gpt-5-mini, programmatic consent and an unsigned development candidate. Priming changes context relative to a cold baseline. Capture and IPC metrics do not cover all surfaces or prove provider receipt. Timeouts are not agent outcomes. No successful delivery was observed.",
+  "artifacts": {
+    "asarSha256": "999a04fd2cfc60062df795f02b861a9396176d90ea66d53d4cd0fcf393aabc61",
+    "sidecarSha256": "da5c319c53b5f97109144147a9253bc8b8a9b2f71ddcd3ea7030a67f2b8c64e9",
+    "collectorSha256": "2dfa305bac0b7f7d3e134f3b0a733046b93ae32d5581e469d7f4a990a39bdbe0"
+  },
+  "runs": [
+    {
+      "file": "selective-openai-escalation-1.json",
+      "sha256": "7a6a85e739d724f3ebc58064acd634e9eab8b70ce6d248d3f6f65d4e32164566",
+      "temporaryDiagnosticSha256": "e525addea4dfde1cdc6dbe239e8b11b124951a3c144db052af61a3dbcac302ae",
+      "primeOutcome": "suspended",
+      "primeScreens": 1,
+      "collectorStatus": "failed",
+      "outcome": null,
+      "terminalMs": null,
+      "lastObservedMs": 120263.19999992847,
+      "fieldCorrect": true,
+      "decoyUnchanged": true,
+      "formScreenshotEvents": 0,
+      "formVisionOperations": 0,
+      "preActionTriage": [
+        {
+          "decision": "structured_or_current",
+          "reason": "applied",
+          "latencyMs": 4659
+        }
+      ]
+    },
+    {
+      "file": "selective-openai-escalation-2.json",
+      "sha256": "1766c1b3810f6ce08747020b120edffb6da7dc199501fda34eeb7c6b706ff8a6",
+      "temporaryDiagnosticSha256": "dffa3e5073c11155347c2d4f5604982569aa82b788775da9c20637682bbecb1d",
+      "primeOutcome": "suspended",
+      "primeScreens": 1,
+      "collectorStatus": "passed",
+      "outcome": "suspended",
+      "terminalMs": 56991.800000071526,
+      "lastObservedMs": null,
+      "fieldCorrect": true,
+      "decoyUnchanged": true,
+      "formScreenshotEvents": 0,
+      "formVisionOperations": 0,
+      "preActionTriage": [
+        {
+          "decision": "structured_or_current",
+          "reason": "applied",
+          "latencyMs": 3041
+        }
+      ]
+    },
+    {
+      "file": "selective-openai-escalation-3.json",
+      "sha256": "8aecd6b69ef51a1561e66cda6b6ef1fa122965ec37a60c5b82dc282e02d310f1",
+      "temporaryDiagnosticSha256": "b7e68a384531c0e9846d9b38a044d05f5bd168f8fb9b32591559962dde24e099",
+      "primeOutcome": "suspended",
+      "primeScreens": 1,
+      "collectorStatus": "passed",
+      "outcome": "suspended",
+      "terminalMs": 105347.5,
+      "lastObservedMs": null,
+      "fieldCorrect": true,
+      "decoyUnchanged": true,
+      "formScreenshotEvents": 0,
+      "formVisionOperations": 0,
+      "preActionTriage": [
+        {
+          "decision": "structured_or_current",
+          "reason": "applied",
+          "latencyMs": 2686
+        }
+      ]
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import type { ProfileContext } from '../profiles/schemas';
-import { sanitizeUrlForLog } from '../security/log_redaction';
+import { safeErrorNameForLog, sanitizeUrlForLog } from '../security/log_redaction';
 import { ProfileStorageFactory } from '../profiles/storage_factory';
 import type { SessionRestoreProvider, SessionRestoreResult } from '../profiles/startup_coordinator';
 import { SessionStore } from './session_store';
@@ -122,7 +122,7 @@ export class SessionCoordinator implements SessionRestoreProvider {
     try {
       await operation();
     } catch (err) {
-      console.warn(`[SessionCoordinator] Failed to save debounced snapshot for profile ${profileId}:`, err);
+      console.warn('[SessionCoordinator] Failed to save debounced snapshot:', safeErrorNameForLog(err));
       throw err;
     }
   }
@@ -147,7 +147,7 @@ export class SessionCoordinator implements SessionRestoreProvider {
       const serialized = serializeSessionWindows(windows);
       await store.saveSnapshot(serialized, true);
     } catch (err) {
-      console.warn(`[SessionCoordinator] Failed to write clean shutdown snapshot for ${context.id}:`, err);
+      console.warn('[SessionCoordinator] Failed to write clean shutdown snapshot:', safeErrorNameForLog(err));
       throw err;
     }
   }
@@ -239,7 +239,7 @@ export class SessionCoordinator implements SessionRestoreProvider {
             } catch (tabErr) {
               console.warn(
                 `[SessionCoordinator] Failed restoring tab ${sanitizeUrlForLog(tab.url, { privateContext: context.partition.startsWith('private:') })}:`,
-                tabErr instanceof Error ? tabErr.name : 'unknown error',
+                safeErrorNameForLog(tabErr),
               );
             }
           }

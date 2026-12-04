@@ -1,15 +1,18 @@
 /* Actual checkout private task lifecycle with pre-existing normal checkpoint isolation.
  * Loopback provider deliberately stalls; no real model, action or package claim. */
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net');
+const crypto=require('node:crypto');
 const assert=require('node:assert/strict');
 const {spawn,execFileSync}=require('node:child_process');
 const CDP=require('chrome-remote-interface');
 const electron=require('electron');
 const {RustSidecarClient}=require('../../dist/core/rust_sidecar_client');
 const http=require('node:http');
+const {syntheticIntentAssessment}=require('./chat_benchmark_observation.cjs');
 const secret='PRIVATE_ACTIVE_CHAT_DRAIN_SENTINEL';
 const conversation=process.env.OYVYO_ACTIVE_CHAT_KIND==='conversation';
-let providerServer,receivedProvider;const providerBodies=[],heldResponses=new Set(),receivedPaths=[];
+const policyFixture=process.env.OYVYO_PRIVATE_POLICY_FIXTURE==='1';
+let providerServer,receivedProvider;const providerBodies=[],heldResponses=new Set(),receivedPaths=[],requestDiagnostics=[];
 const diagnostics=()=>{const dir=path.join(root,'logs');return fs.existsSync(dir)?fs.readdirSync(dir).flatMap(name=>fs.readFileSync(path.join(dir,name),'utf8').split('\n').filter(Boolean).map(line=>JSON.parse(line))):[];};
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'oyvyo-private-normal-isolation-'));
 let child,connection;const logs=[];let sidecarPid;
@@ -28,7 +31,17 @@ function processRows(){return execFileSync('ps',['-axo','pid=,ppid=,command='],{
   let body='';request.on('data',chunk=>body+=chunk);request.on('end',()=>{
    if(request.url==='/api/show'){response.end(JSON.stringify({capabilities:['completion'],details:{families:['llama']},model_info:{}}));return;}
    if(request.url!=='/api/chat'){response.statusCode=404;response.end('{}');return;}
-   assert.ok(!body.includes(secret),'Raw private assignment must not reach the provider');providerBodies.push(JSON.parse(body));heldResponses.add(response);response.on('close',()=>heldResponses.delete(response));receivedProvider?.();
+   assert.ok(!body.includes(secret),'Raw private assignment must not reach the provider');
+   const input=JSON.parse(body),messages=input.messages||[];
+   requestDiagnostics.push({intent:messages.some(message=>String(message.content).includes('Identify the requested deliveries in order')),
+    schemaFields:Object.keys(input.format?.properties||{}).filter(key=>['route','intent','deliveries','needs_clarification','status','completed'].includes(key))});
+   if(messages.some(message=>String(message.content).includes('Identify the requested deliveries in order'))){
+    const objective=messages.at(-1)?.content;
+    const intent=syntheticIntentAssessment(objective,conversation?'conversation':'page-read',input.format);
+    if(!conversation){intent.deliveries=['browser_action'];intent.required_context=['current_page'];if('reading_scope' in intent)intent.reading_scope='none';}
+    response.end(JSON.stringify({message:{role:'assistant',content:JSON.stringify(intent)},done:true}));return;
+   }
+   providerBodies.push(input);heldResponses.add(response);response.on('close',()=>heldResponses.delete(response));receivedProvider?.();
   });
  });
  await new Promise(resolve=>providerServer.listen(0,'127.0.0.1',resolve));const endpoint=`http://127.0.0.1:${providerServer.address().port}`;const pageUrl=endpoint.replace('127.0.0.1','localhost')+'/fixture';
@@ -56,6 +69,7 @@ function processRows(){return execFileSync('ps',['-axo','pid=,ppid=,command='],{
  const privateConnection=await CDP({host:'127.0.0.1',port,target:privateTarget});
  const privateEval=async expression=>{const result=await privateConnection.Runtime.evaluate({expression,awaitPromise:true,returnByValue:true});if(result.exceptionDetails)throw new Error(result.exceptionDetails.text);return result.result.value;};
  const context=await waitFor(async()=>{const data=await privateEval('window.electronBrowser?.getCurrentProfile()');return data?.success?data.profile:null;});assert.ok(context.partition.startsWith('private:'));assert.equal(context.id,normal.profile.id);const privateCatalog=await privateEval('window.electronBrowser.listOperationalRecoveryTasks()');assert.equal(privateCatalog.availability,'private_context');assert.deepEqual(privateCatalog.entries,[]);
+ if(policyFixture){const settings=await privateEval('window.electronBrowser.getSettings()');assert.equal(settings.settings.allowRemoteScreenshotAnalysis,false);const granted=await privateEval(`window.electronBrowser.updateSettings({...(${JSON.stringify(settings.settings)}),allowRemoteScreenshotAnalysis:true})`);assert.equal(granted.success,true);assert.equal((await privateEval('window.electronBrowser.getSettings()')).settings.allowRemoteScreenshotAnalysis,true);assert.equal((await evaluate('window.electronBrowser.getSettings()')).settings.allowRemoteScreenshotAnalysis,false);}
  const navigate=await privateEval(`window.electronBrowser.navigate(${JSON.stringify(pageUrl)})`);assert.equal(navigate.success,true,JSON.stringify(navigate));
  const pageTarget=await waitFor(async()=>{const list=await CDP.List({host:'127.0.0.1',port});return list.find(item=>item.url===pageUrl);});
  const page=await CDP({host:'127.0.0.1',port,target:pageTarget});await waitFor(async()=>{const state=await page.Runtime.evaluate({expression:"!!document.getElementById('generic')",returnByValue:true});return state.result.value;}).catch(async error=>{console.error('Page fixture diagnostics',receivedPaths,(await page.Runtime.evaluate({expression:'({url:location.href,title:document.title,text:document.body?.innerText?.slice(0,200)})',returnByValue:true})).result.value);throw error;});
@@ -74,6 +88,7 @@ function processRows(){return execFileSync('ps',['-axo','pid=,ppid=,command='],{
  const reopened=await CDP({host:'127.0.0.1',port,target:reopenedTarget});
  const evaluateReopened=async expression=>(await reopened.Runtime.evaluate({expression,awaitPromise:true,returnByValue:true})).result.value;
  const next=await waitFor(async()=>{const result=await evaluateReopened('window.electronBrowser?.getCurrentProfile()');return result?.success?result.profile:null;});assert.notEqual(next.partition,context.partition);
+ if(policyFixture){assert.equal((await evaluateReopened('window.electronBrowser.getSettings()')).settings.allowRemoteScreenshotAnalysis,false);assert.equal((await evaluate('window.electronBrowser.getSettings()')).settings.allowRemoteScreenshotAnalysis,false);}
  const results=await evaluateReopened('window.electronBrowser.getTerminalTaskResults()');assert.equal(results.items.length,0);assert.equal(results.continuations.length,0);
  assert.equal((await evaluateReopened('window.electronBrowser.getAgentStatus()')).busy,false);
  await evaluateReopened('window.electronBrowser.closeWindow()').catch(()=>{});await waitFor(async()=>!(await CDP.List({host:'127.0.0.1',port})).some(item=>item.id===reopenedTarget.id));await reopened.close().catch(()=>{});
@@ -87,8 +102,9 @@ function processRows(){return execFileSync('ps',['-axo','pid=,ppid=,command='],{
  const files=[];const list=directory=>{for(const entry of fs.readdirSync(directory,{withFileTypes:true})){const file=path.join(directory,entry.name);if(entry.isDirectory())list(file);else files.push(file);}};list(path.join(root,'user-data'));assert.deepEqual(files.filter(file=>path.basename(file)==='agent-operational.sqlite3'),[normalDb]);assert.deepEqual(readNormal(),normalBefore);
  const rows=JSON.parse(execFileSync('python3',['-c',"import sqlite3,json,sys\nc=sqlite3.connect(sys.argv[1])\nresult={}\nfor name in ['session_checkpoints','verified_agent_experiences']:\n exists=c.execute(\"select count(*) from sqlite_master where type='table' and name=?\",(name,)).fetchone()[0]\n result[name]=c.execute('select count(*) from '+name).fetchone()[0] if exists else 0\nprint(json.dumps(result))",path.join(root,'user-data/state/browser-state.sqlite3')],{encoding:'utf8'}));assert.deepEqual(rows,{session_checkpoints:0,verified_agent_experiences:0});
  scan(path.join(root,'user-data'));scan(path.join(root,'logs'));assert.ok(!logs.join('').includes(secret));assert.ok(!diagnostics().some(item=>item.event==='command-executed'));
- const report={passed:true,actualCheckoutMainBootstrap:true,actualReactSurfaceVisible:true,actualPreloadBridge:surface.bridge,actualPrivateChatIpc:true,actualRuntimeNativeTaskAdmission:!conversation,actualPrivateOperationalCaptureCommits:true,route:conversation?'direct-chat':'browser-task',privateInputAssignmentExercised:!conversation,actualProviderRequestObserved:true,providerIsStalledFixture:true,rawPrivateAssignmentAbsentFromProvider:true,noPageActionDispatched:true,manualPrivateCloseWhilePlanning:true,hostBusyFalseAfterClear:true,providerStreamClosed:true,noPlanningRetry:true,reopenedPartitionDistinct:true,noTerminalContinuationInvented:true,knownPrivateValueAbsentFromUserDataAndLogs:true,onlyExternalSeedNormalJournal:true,normalCheckpointRowsUnchanged:true,normalCatalogPreservedPrivateCatalogHidden:true,externalNormalSeedFixture:true,noPersistentL2TaskRows:true,actualManualMainShutdown:true,actualSidecarStopped:true,terminalAgentWindowClose:false,modelInference:false,packagedApp:false,acceptance:'not-attested',platform:process.platform,arch:process.arch};
+ const report={passed:true,actualCheckoutMainBootstrap:true,actualReactSurfaceVisible:true,actualPreloadBridge:surface.bridge,actualPrivateChatIpc:true,actualRuntimeNativeTaskAdmission:!conversation,actualPrivateOperationalCaptureCommits:true,route:conversation?'direct-chat':'browser-task',privateInputAssignmentExercised:!conversation,actualProviderRequestObserved:true,providerIsStalledFixture:true,rawPrivateAssignmentAbsentFromProvider:true,noPageActionDispatched:true,manualPrivateCloseWhilePlanning:true,hostBusyFalseAfterClear:true,providerStreamClosed:true,noPlanningRetry:true,reopenedPartitionDistinct:true,privatePolicyFixture:policyFixture,privatePolicyNotInheritedOnReopen:policyFixture,normalPolicyUnchanged:policyFixture,noTerminalContinuationInvented:true,knownPrivateValueAbsentFromUserDataAndLogs:true,onlyExternalSeedNormalJournal:true,normalCheckpointRowsUnchanged:true,normalCatalogPreservedPrivateCatalogHidden:true,externalNormalSeedFixture:true,noPersistentL2TaskRows:true,actualManualMainShutdown:true,actualSidecarStopped:true,terminalAgentWindowClose:false,modelInference:false,packagedApp:false,acceptance:'not-attested',platform:process.platform,arch:process.arch};
+ report.sha256=Object.fromEntries([__filename,'src/main.ts','src/security/agent_data_policy.ts','dist/electron-main.js','dist/security/agent_data_policy.js',env.OYVYO_AGENT_BIN].map(file=>[file,crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')]));
  if(process.env.OYVYO_PRIVATE_NORMAL_ISOLATION_REPORT)fs.writeFileSync(process.env.OYVYO_PRIVATE_NORMAL_ISOLATION_REPORT,JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report));
-}catch(error){console.error('Real main active chat drain failed:',error);process.exitCode=1;fs.writeFileSync('/tmp/oyvyo-private-normal-isolation-failure.log',logs.join(''));}
+}catch(error){console.error('Real main active chat drain failed:',error);console.error('Synthetic request diagnostics:',JSON.stringify(requestDiagnostics));process.exitCode=1;fs.writeFileSync('/tmp/oyvyo-private-normal-isolation-failure.log',logs.join(''));}
 finally{await connection?.close().catch(()=>{});if(child&&child.exitCode===null){child.kill('SIGTERM');await Promise.race([new Promise(resolve=>child.once('exit',resolve)),delay(5000)]);if(child.exitCode===null)child.kill('SIGKILL');}if(sidecarPid){const row=processRows().find(row=>row.pid===sidecarPid);if(row?.command.includes('oyvyo-agent'))try{process.kill(sidecarPid,'SIGTERM');}catch{}}for(const response of heldResponses)response.destroy();providerServer?.closeAllConnections();await new Promise(resolve=>providerServer?.close(resolve)??resolve());fs.rmSync(root,{recursive:true,force:true});}
 })().catch(error=>{console.error(error);process.exitCode=1;});

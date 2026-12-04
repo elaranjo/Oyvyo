@@ -20,6 +20,7 @@ import { AgentInputInterruptedError, isAgentInputFenceCurrent } from './agent_in
 import type { ProfileContext } from '../profiles/schemas';
 import { windowContextRegistry } from '../profiles/window_context_registry';
 import { isProtectedAuthUrl } from '../security/protected_auth';
+import { safeErrorNameForLog } from '../security/log_redaction';
 
 export type TargetDescriptor = Awaited<ReturnType<typeof CDP.List>> extends (infer U)[]
   ? U
@@ -32,6 +33,11 @@ export interface BrowserManagerOptions {
   port?: number;
   maxConnectAttempts?: number;
   connectRetryDelayMs?: number;
+  onScreenshotMetrics?: (metrics: {
+    outcome: 'captured' | 'unavailable' | 'failed';
+    bytes: number;
+    durationMs: number;
+  }) => void;
 }
 
 export interface TargetHint {
@@ -98,6 +104,7 @@ export class BrowserManager {
   private readonly port: number;
   private readonly maxConnectAttempts: number;
   private readonly connectRetryDelayMs: number;
+  private readonly onScreenshotMetrics?: BrowserManagerOptions['onScreenshotMetrics'];
   private lastWatchedUrl?: string;
   private expectedNavigationUrl?: string;
   private targetLifecycleHandler?: (event: { type: 'destroyed' | 'disconnected'; tabId?: string; targetId?: string }) => void;
@@ -107,6 +114,7 @@ export class BrowserManager {
     this.port = options.port ?? 9222;
     this.maxConnectAttempts = options.maxConnectAttempts ?? 20;
     this.connectRetryDelayMs = options.connectRetryDelayMs ?? 250;
+    this.onScreenshotMetrics = options.onScreenshotMetrics;
   }
 
   public setActiveTabProvider(provider: TabInfoProvider): void {
@@ -208,7 +216,7 @@ export class BrowserManager {
       })) as TargetDescriptor[];
       return Array.isArray(targets) ? targets : [];
     } catch (error) {
-      console.warn('[BrowserManager] Failed to list targets:', error);
+      console.warn('[BrowserManager] Failed to list targets:', safeErrorNameForLog(error));
       return [];
     }
   }
@@ -256,7 +264,7 @@ export class BrowserManager {
         // An invalidated action fence prevents the ping; it does not mean the
         // debugger disconnected. Preserve the client until the action unwinds.
         if (err instanceof AgentInputInterruptedError) return undefined;
-        console.warn('[BrowserManager] Existing client unresponsive, reconnecting...', err);
+        console.warn('[BrowserManager] Existing client unresponsive, reconnecting...', safeErrorNameForLog(err));
         this.client = undefined;
       }
     }
@@ -272,7 +280,7 @@ export class BrowserManager {
           }
         }
       } catch (error) {
-        console.warn('[BrowserManager] Failed to attach in-process debugger via activeTabProvider:', error);
+        console.warn('[BrowserManager] Failed to attach in-process debugger via activeTabProvider:', safeErrorNameForLog(error));
       }
     }
 
@@ -318,10 +326,10 @@ export class BrowserManager {
       }
     }
 
-    console.warn(
-      `[BrowserManager] Failed to connect to CDP at ws://${this.host}:${this.port} after ${this.maxConnectAttempts} attempts`,
-      lastError,
-    );
+    console.warn('[BrowserManager] Failed to connect to CDP.', {
+      attempts: this.maxConnectAttempts,
+      errorName: safeErrorNameForLog(lastError),
+    });
     return undefined;
   }
 
@@ -492,7 +500,7 @@ export class BrowserManager {
       try {
         await this.client.close();
       } catch (err) {
-        console.warn('[BrowserManager] Error closing previous tab client:', err);
+        console.warn('[BrowserManager] Error closing previous tab client:', safeErrorNameForLog(err));
       }
       this.client = undefined;
     }
@@ -514,7 +522,7 @@ export class BrowserManager {
       await this.setupTargetListeners();
       return this.client;
     } catch (error) {
-      console.error(`[BrowserManager] Failed to attach to tab ${tabId}:`, error);
+      console.error(`[BrowserManager] Failed to attach to tab ${tabId}:`, safeErrorNameForLog(error));
       this.client = undefined;
       return undefined;
     }
@@ -622,7 +630,7 @@ export class BrowserManager {
       });
       return result.result.value as T;
     } catch (error) {
-      console.error('[BrowserManager] evaluate failed:', error);
+      console.error('[BrowserManager] evaluate failed:', safeErrorNameForLog(error));
       return undefined;
     }
   }
@@ -768,7 +776,7 @@ export class BrowserManager {
       });
 
       if (!nodeId) {
-        console.warn(`[BrowserManager] Selector not found: ${selector}`);
+        console.warn('[BrowserManager] Selector did not match an element.');
         return undefined;
       }
 
@@ -788,7 +796,7 @@ export class BrowserManager {
         });
         await new Promise((r) => setTimeout(r, 50));
       } catch (scrollError) {
-        console.warn('[BrowserManager] Failed to scroll element into view:', scrollError);
+        console.warn('[BrowserManager] Failed to scroll element into view:', safeErrorNameForLog(scrollError));
       }
 
       try {
@@ -813,7 +821,7 @@ export class BrowserManager {
         if (rect && rect.result && rect.result.value) {
           const res = rect.result.value as { x: number; y: number; width: number; height: number };
           if (!res || (res.width === 0 && res.height === 0)) {
-            console.warn(`[BrowserManager] Element "${selector}" has 0 dimensions (hidden/detached).`);
+            console.warn('[BrowserManager] Element selector has 0 dimensions (hidden/detached).');
             return undefined;
           }
           return { x: res.x, y: res.y };
@@ -822,7 +830,7 @@ export class BrowserManager {
         throw boxError;
       }
     } catch (error) {
-      console.error(t('browserManager.resolve_selector_failed'), error);
+      console.error(t('browserManager.resolve_selector_failed'), safeErrorNameForLog(error));
       return undefined;
     }
   }
@@ -835,8 +843,28 @@ export class BrowserManager {
   private readonly screenshotCapture = new BoundedCapture();
 
   public async captureScreenshot(tabId?: string, options?: ScreenshotCaptureOptions): Promise<string | undefined> {
-    if (this.rendererWaitTransitionRevision === this.agentScopeRevision) return undefined;
-    return this.screenshotCapture.run(lease => this.captureScreenshotCurrent(lease, tabId, options), options?.signal, options?.timeoutMs);
+    const observer = this.onScreenshotMetrics;
+    if (!observer) {
+      if (this.rendererWaitTransitionRevision === this.agentScopeRevision) return undefined;
+      return this.screenshotCapture.run(lease => this.captureScreenshotCurrent(lease, tabId, options), options?.signal, options?.timeoutMs);
+    }
+    const started = performance.now();
+    const record = (outcome: 'captured' | 'unavailable' | 'failed', bytes = 0) => {
+      try { observer({ outcome, bytes, durationMs: Math.max(0, performance.now() - started) }); }
+      catch { /* Diagnostic observers cannot change capture behavior. */ }
+    };
+    if (this.rendererWaitTransitionRevision === this.agentScopeRevision) {
+      record('unavailable');
+      return undefined;
+    }
+    try {
+      const frame = await this.screenshotCapture.run(lease => this.captureScreenshotCurrent(lease, tabId, options), options?.signal, options?.timeoutMs);
+      record(frame ? 'captured' : 'unavailable', frame ? Buffer.byteLength(frame, 'base64') : 0);
+      return frame;
+    } catch (error) {
+      record('failed');
+      throw error;
+    }
   }
 
   private async captureScreenshotCurrent(lease: CaptureLease, tabId?: string, options?: ScreenshotCaptureOptions): Promise<string | undefined> {
@@ -917,7 +945,7 @@ export class BrowserManager {
             // requested limits, do not fall back to an unbounded CDP capture.
             return data && capturePngFitsLimits(data, options) ? data : undefined;
           } catch (err) {
-            console.warn('[BrowserManager] screenshotProvider falhou:', err);
+            console.warn('[BrowserManager] screenshotProvider falhou:', safeErrorNameForLog(err));
             return undefined;
           }
         }
@@ -959,7 +987,7 @@ export class BrowserManager {
         }
         return undefined;
       } catch (error) {
-        console.error('[BrowserManager] captureScreenshot failed:', error);
+        console.error('[BrowserManager] captureScreenshot failed:', safeErrorNameForLog(error));
         return undefined;
       }
     };

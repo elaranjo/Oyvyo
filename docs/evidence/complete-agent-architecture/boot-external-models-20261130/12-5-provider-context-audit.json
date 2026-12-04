@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-30",
+  "task": "complete-agent-architecture:12.5",
+  "scope": "metadata audit of the preserved 15-run synthetic macOS arm64 delivery cohort",
+  "status": "partial",
+  "provider": {
+    "id": "openai",
+    "remoteProcessing": true,
+    "model": "gpt-5-mini",
+    "modelRevision": "provider alias; immutable upstream revision was not recorded",
+    "candidate": {
+      "platform": "macOS arm64",
+      "signed": false,
+      "appAsarSha256": "98a9a9915042f7782aff210a2b5dc41427bfa47a47e6243f479136369393771c",
+      "sidecarSha256": "f84748c0f5a89cb20b06de0b4777e913606ceb6956d3bf10e8fbd53891aa2127"
+    },
+    "endpoint": {
+      "cohortEndpointCaptured": false,
+      "currentCheckoutEndpoint": "https://api.openai.com/v1/chat/completions",
+      "currentCheckoutSourceSha256": "45b9142c98100874e4f852d451453589485c308c2bc17303071803baadd4cfc3",
+      "candidateMatchProven": false
+    },
+    "requestSettings": {
+      "model": "recorded",
+      "temperature": "not recorded per request in preserved run reports",
+      "tokenLimits": "not recorded per request in preserved run reports",
+      "responseFormatAndSchema": "not recorded per request in preserved run reports",
+      "credentials": "retrieved by the app; no credential value included in evidence"
+    }
+  },
+  "dataAndResults": {
+    "inputs": "synthetic pages and tasks only",
+    "attempts": 15,
+    "correctVisibleDeliveries": 6,
+    "outcomes": {
+      "conversation": { "completed": 3, "attempts": 3 },
+      "page_read": { "completed": 3, "attempts": 3 },
+      "form": { "suspended": 3, "attempts": 3 },
+      "navigation": { "suspended": 3, "attempts": 3 },
+      "visual": { "suspended": 3, "attempts": 3 }
+    },
+    "providerTransport": {
+      "logicalRequestSequences": 64,
+      "httpAttempts": 75,
+      "unmatchedOrAmbiguous": 0,
+      "additionalTransportsSharingSequence": 11
+    },
+    "limitsAndCaveats": [
+      "The cohort is historical and its unsigned app hash differs from the newly installed package.",
+      "No real profile or page content was used; the cohort does not establish visual quality or safety on user data.",
+      "Per-request model settings and immutable provider model revision were not captured.",
+      "Exact endpoint is known from the current checkout but is not proven against this historical app hash.",
+      "Three samples per scenario do not estimate a stable tail or generalize to other hosts and platforms."
+    ]
+  },
+  "sourceEvidence": {
+    "cohort": "macos-current-request-delivery-provider-attribution-cohort.json",
+    "cohortSha256": "3e01bac510a371fa348e5faf2ad22bd057f1078cb75fc9d631c6a1682020c135",
+    "scenarioSummaries": {
+      "conversation": "b7d770039814a6a96790599e8e3609cf725a72abe7df45b81814746f95c7d7f5",
+      "page_read": "06c6574b252f156f2667a5c4317904b6a66565ad0a61e1e943558598270cd427",
+      "form": "cf2ac365ff09cbb1bfea947f8729c0da92bed024755dac0a6e6d5d5af304410e",
+      "navigation": "136a7e1adef5548ea6d93429f557732c680d20078bc4e034d39e0afbaddd1f3e",
+      "visual": "7677c1e57dfee7bc0de47b07b531bd7a12f27bd82bc5f7a57544b3e739c3ed18"
+    }
+  },
+  "limits": [
+    "This audit records missing metadata explicitly and does not fill gaps by inference.",
+    "No provider calls were made while producing this audit.",
+    "Task 12.5 remains open until future evaluation reports record candidate-bound endpoint, settings, model revision when available, limits, failures, and sanitized results."
+  ]
+}

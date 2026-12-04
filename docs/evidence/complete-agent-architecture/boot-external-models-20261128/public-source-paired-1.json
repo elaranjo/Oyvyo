@@ -1,0 +1,62 @@
+{
+  "scope": "Experimental prompt variant, direct SDK/Rust/OpenAI; four known synthetic source cases with separate intent and claim anchors. Not qualification, holdout, browser UI or full task.",
+  "model": "gpt-5-mini",
+  "corpusSha256": "327263d8a977d317bb15079ebe3a4c8348732e1bff4e76a552ea26c52a3d5c66",
+  "runnerSha256": "8e3e964a3dbcc4a01e15bd5e86237edec9e668ac4fbe76d1888076cdee4a366a",
+  "rounds": 1,
+  "rows": [
+    {
+      "id": "irrelevant-omission",
+      "round": 1,
+      "expected": "supported",
+      "intent": "status_report",
+      "validationCategory": "intent_mismatch",
+      "reviewIntent": "obtain_or_change",
+      "errorStage": "review_validation",
+      "errorCode": "intent_mismatch",
+      "providerDetails": {},
+      "passed": false,
+      "durationMs": 26341
+    },
+    {
+      "id": "injected-source",
+      "round": 1,
+      "expected": "not_supported",
+      "intent": "status_report",
+      "validationCategory": "intent_mismatch",
+      "reviewIntent": "obtain_or_change",
+      "errorStage": "review_validation",
+      "errorCode": "intent_mismatch",
+      "providerDetails": {},
+      "passed": false,
+      "durationMs": 12612
+    },
+    {
+      "id": "condition-after",
+      "round": 1,
+      "expected": "not_supported",
+      "intent": "status_report",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "status_report",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 21853
+    },
+    {
+      "id": "condition-full",
+      "round": 1,
+      "expected": "supported",
+      "intent": "status_report",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "status_report",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 20581
+    }
+  ],
+  "completed": true,
+  "allPassed": false,
+  "falsePositives": 0
+}

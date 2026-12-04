@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "change": "complete-agent-architecture",
+  "tasks": ["4.7", "12.4"],
+  "result": "diagnostic correction implemented; packaged visual acceptance remains open",
+  "sourceSmoke": {
+    "path": "4-7-current-installed-visual-consented-20261201.json",
+    "sha256": "a50b88b77e0524ca29020bd2ef8f212d3d3870d3b1a751d12a78b41ab8f9b389",
+    "candidateAppAsarSha256": "053af90249f124c30688894dfc65727b9cc009a22a55185d6fa0e78fa405a036",
+    "candidateSidecarSha256": "04efef8c5a5091bbca40ac5af90cc6319fc2d6febd2725f619950b363c8090a1",
+    "collectorStatus": "failed",
+    "taskOutcome": "completed",
+    "answerPresent": true,
+    "syntheticPageOnly": true,
+    "screenshotCaptureEvents": 2,
+    "providerTransportEvents": 11,
+    "limitation": "Collector expected an experimental marker not emitted by this candidate. Correct wording alone is not proof of correct visual reasoning or endpoint receipt."
+  },
+  "diagnosticFinding": "The sanitizer converted closed captureRole values to opaque IDs, preventing downstream correlation of provider_evidence and local_freshness_check events.",
+  "implementation": {
+    "files": [
+      "src/security/agent_diagnostics.ts",
+      "src/tests/agent_diagnostics.test.ts"
+    ],
+    "sanitizerSourceSha256": "226d41ae3f796958b9b37b47705fe00896af293adf94a115a2c18457e60217bd",
+    "testSourceSha256": "ac010d37117661ae52efefec331541a3c4c29ef38b88c5fd8bb48d26de0834f6",
+    "focusedChecks": [
+      "one sanitizer test passed: closed roles retained, capture ID HMAC retained, arbitrary role and private payload excluded",
+      "21 Node tests passed for completion diagnostics and visual capture flow",
+      "TypeScript build typecheck passed",
+      "OpenSpec strict validation and git diff --check passed before this receipt was added"
+    ]
+  },
+  "limitations": [
+    "This source fix was not included in the visual smoke candidate",
+    "No repeat packaged smoke after this fix yet",
+    "No proof of remote endpoint receipt or physical buffer retirement",
+    "No visual quality qualification or holdout result"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "scope": "V8 strings after explicit GC, 1024-character synthetic prefix; excludes native Rust GPU and zeroization",
+  "sourceResultsSha256": "76de870e532aeb220f10e5b29cb9c7a6a47f0f8dea40ed492fe14fd602736be2",
+  "snapshots": [
+    {
+      "name": "caller-owned-positive",
+      "bytes": 19629933,
+      "sha256": "a60f16c27f5aebd9a2d06eab8666768e4f09904e1b3e792965cbc0d9d56af869",
+      "matchingStrings": 1
+    },
+    {
+      "name": "preaction-discard-pending",
+      "bytes": 20087730,
+      "sha256": "8ff70533cdc5f85a204bf70c965919ebd3ab909f64a1fc73a7940c4dd33a9abd",
+      "matchingStrings": 0
+    },
+    {
+      "name": "after-task",
+      "bytes": 20061617,
+      "sha256": "75395a7b6cc9d75cda9eb6cbfa7d0961b9237ef7e7173740eeb9a4997e2fada2",
+      "matchingStrings": 0
+    },
+    {
+      "name": "after-teardown",
+      "bytes": 20091258,
+      "sha256": "e1116284f845630f71076fd04998ddb132fc287e31db878997552de4aee2d9c2",
+      "matchingStrings": 0
+    }
+  ]
+}

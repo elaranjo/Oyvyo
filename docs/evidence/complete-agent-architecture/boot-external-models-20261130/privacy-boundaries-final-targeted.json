@@ -1,0 +1,57 @@
+{
+  "change": "complete-agent-architecture",
+  "task": "2.6",
+  "date": "2026-11-30",
+  "scope": "Targeted final regression slice; not an exhaustive test run",
+  "checks": [
+    {
+      "command": "npx vitest run src/tests/agent_permissions.test.ts -t 'postal location fields|personal field'",
+      "result": "passed",
+      "passed": 9,
+      "skipped": 40
+    },
+    {
+      "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'redacts.*(postal|sensitive)|withholds raw URL copy/share|provider tokens|address|birth|bank|health'",
+      "result": "passed",
+      "passed": 43,
+      "skipped": 195
+    },
+    {
+      "command": "npx vitest run src/tests/browser_task_runtime.test.ts -t 'private tab creation destination|private destination|copy_url|share_page|apiToken.*export|private.*export'",
+      "result": "passed",
+      "passed": 15,
+      "skipped": 640
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    },
+    {
+      "command": "openspec validate complete-agent-architecture --strict",
+      "result": "passed"
+    }
+  ],
+  "reviewed_boundaries": [
+    "non-password personal fields and labeled private data",
+    "URL redaction and copy/share refusal for protected values",
+    "navigation and tab creation destination exfiltration guards",
+    "private values omitted from prompts and runtime logs",
+    "PDF, HTML, HTMLComplete, and MHTML artifact staging/readback guards",
+    "sidecar and browser diagnostic errors reduced to stable categories"
+  ],
+  "known_limitations": [
+    "Detection uses known labels, formats, and credential signatures; it cannot prove universal semantic detection of private information.",
+    "These synthetic regressions do not replace real-provider holdout evaluation tracked by OpenSpec tasks 9.x.",
+    "No full test suite, cross-platform package acceptance, or real private-data transmission was run."
+  ],
+  "source_sha256": {
+    "src/tests/agent_permissions.test.ts": "cd2caf20b0b22cb4f7907de7a63204e396d327ae63b39c07c65fa00213dc7ead",
+    "src/tests/agent_context_privacy.test.ts": "b3ca00b73afba8105d9888420f1d9cf491a21a228cd6a2ae961f8f550824a192",
+    "src/tests/browser_task_runtime.test.ts": "dacde91863449ad8a847df09794a2aa705460d1566ff6df4957177f736500842",
+    "src/security/agent_context_privacy.ts": "0c07c2273bdd6b771ad733bef06735c41ac814d158eb0af931da3c0c8178caad",
+    "src/security/agent_private_input.ts": "d64d66c9b981c40efbbbc436617cbe8bc65cca83155e0dd401cc4e66fcc4d34f",
+    "src/agents/agent_permissions.ts": "09b9e7f3fb3cb406554ea29afe9c0822f00f1c748a163313574ec41a99132a4c",
+    "crates/oyvyo-core/src/action.rs": "4ac1072e6120e87804ddaa986ba22523a483984ceea0ec316bd49ce89ab51912",
+    "crates/oyvyo-core/src/action_destination.rs": "7c201d78c10df52bb89269532fa1a22446a6e0110be53dd0095717889314e4a0"
+  }
+}

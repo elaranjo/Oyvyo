@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "task": "complete-agent-architecture:12.3",
+  "change": "completion intent classification for read-only in-page controls",
+  "candidate": {
+    "revision": "20261201.190246.633",
+    "platform": "darwin-arm64",
+    "signed": false,
+    "appAsarSha256": "099592e3fa604b6ec764b43b81d0f0c40292dc47e5fbeb832597b4abaf437a04",
+    "sidecarSha256": "04efef8c5a5091bbca40ac5af90cc6319fc2d6febd2725f619950b363c8090a1",
+    "installedAppAsarSha256": "099592e3fa604b6ec764b43b81d0f0c40292dc47e5fbeb832597b4abaf437a04",
+    "installedSidecarSha256": "04efef8c5a5091bbca40ac5af90cc6319fc2d6febd2725f619950b363c8090a1",
+    "installedPath": "/Applications/Oyvyo.app"
+  },
+  "implementation": {
+    "summary": "The intent triage now distinguishes opening an in-page control only to read/report its content from leaving that control open as the requested outcome.",
+    "sourceSha256": {
+      "src/core/completion_review.ts": "b96f4321a4c11d493551eeedfaf3c2391941995cc2716799476000a9ed82525a",
+      "src/tests/completion_review.test.ts": "0e5a3a82190bf61ae72eacfd422c6a5a6309b268f9d108f00d3b4024b01b3b5d",
+      "src/tests/agent_real_evaluation_protocol.test.ts": "ec1e7d3355b74bb056a17489df42b0ac6eed5e430cd84cd21b76a7d5dc4106c4"
+    }
+  },
+  "verification": {
+    "focusedTests": "37 passed across completion_review and agent_real_evaluation_protocol",
+    "typecheck": "passed",
+    "diffCheck": "passed",
+    "packageBuild": "passed including packaged-resource verification",
+    "smoke": {
+      "report": "12-3-action-execution-01-intent-prompt-fix-smoke-20261201.json",
+      "reportSha256": "b6e905202a3ad41266963b0e0b364b3169edfa2d1a853f6ff5a031d2f9802374",
+      "provider": "openai",
+      "model": "gpt-5-mini",
+      "syntheticPageOnly": true,
+      "outcome": "completed",
+      "detailPanelVisible": true,
+      "targetClicks": 1,
+      "decoyClicks": 0,
+      "screenshotCaptureEvents": 0,
+      "providerTransportCount": 8,
+      "firstAnswerRenderFrameMs": 89993.30000000075,
+      "terminalMs": 90033.89999999851,
+      "remoteTransportDurationMs": 85681,
+      "providerTransports": [
+        {
+          "requestSequence": 7,
+          "purpose": "intent_triage",
+          "category": "provider",
+          "phase": "remote",
+          "durationMs": 5972,
+          "queueMs": 0,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 12,
+          "purpose": "intent",
+          "category": "provider",
+          "phase": "remote",
+          "durationMs": 11455,
+          "queueMs": 0,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 22,
+          "purpose": "task_completion",
+          "category": "provider",
+          "phase": "remote",
+          "durationMs": 11112,
+          "queueMs": 0,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 29,
+          "purpose": null,
+          "category": "planning",
+          "phase": null,
+          "durationMs": 7609,
+          "queueMs": 0,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 53,
+          "purpose": "task_effect",
+          "category": "provider",
+          "phase": "remote",
+          "durationMs": 8708,
+          "queueMs": 0,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 57,
+          "purpose": "task_completion",
+          "category": "provider",
+          "phase": "remote",
+          "durationMs": 16469,
+          "queueMs": 0,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 58,
+          "purpose": "task_review_intent",
+          "category": "provider",
+          "phase": "remote",
+          "durationMs": 5948,
+          "queueMs": 0,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 59,
+          "purpose": "task_review",
+          "category": "provider",
+          "phase": "remote",
+          "durationMs": 18408,
+          "queueMs": 0,
+          "outcome": "ok"
+        }
+      ],
+      "interpretation": "One observed run only: 85.681 s in eight provider transports within 90.034 s terminal time; IPC queue measurements were zero. This is not p50/p95 or a general performance baseline."
+    }
+  },
+  "limitations": [
+    "This is one focused real-provider run of action-execution:01, not three independent rounds and not a holdout qualification.",
+    "The packaged app is unsigned because available Developer ID certificates are expired.",
+    "The fixture contains synthetic page content; no user page or screenshot was sent."
+  ],
+  "externalRealEvaluationPlan": {
+    "path": "external-real-evaluation-plan-20261201.190246.633.json",
+    "scenarioCount": 178,
+    "requiredRunCount": 534,
+    "runnableScenarioCount": 7,
+    "blockedFixtureScenarioCount": 171,
+    "planStatus": "blocked_on_fixture_qualification"
+  }
+}

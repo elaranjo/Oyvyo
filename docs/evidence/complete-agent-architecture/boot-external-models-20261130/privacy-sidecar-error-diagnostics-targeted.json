@@ -1,0 +1,34 @@
+{
+  "date": "2026-11-30",
+  "scope": "dynamic Rust error text in sidecar persistence, model lifecycle, and process diagnostics",
+  "finding": "Several sidecar logs and Laya/model status fields interpolated error Display text, which can include paths or other implementation details and is not an allowlisted diagnostic contract.",
+  "change": {
+    "sites": [
+      "Laya bundle and runtime initialization",
+      "Laya worker startup",
+      "session-memory open and experience lookup",
+      "checkpoint and verified-experience writes",
+      "profile database startup",
+      "legacy checklist migration",
+      "model download worker startup",
+      "sidecar supervisor and IPC termination"
+    ],
+    "behavior": "These sinks now emit stable operation categories or fixed user-safe status text; raw Error::Display text is discarded."
+  },
+  "verification": {
+    "build": "npm run build:sidecar:release passed; release sidecar compiled",
+    "format": "cargo fmt --all --check passed",
+    "diff_check": "git diff --check passed for the three changed Rust files",
+    "static_scan": "No matching dynamic error interpolation remained in the audited sidecar diagnostic sinks"
+  },
+  "source_sha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "11feb9b17558bf25b9c0f0e2a242ad0fc6bdaa5cd0277887dae595957db0f5dd",
+    "crates/oyvyo-agent-sidecar/src/session_storage.rs": "e30353e68753f14ea5ee0d22291e14873a6119904ba2850fb6ee7c398cbcde44",
+    "crates/oyvyo-agent-sidecar/src/model_download.rs": "50764c4620c9161aceeacdfd2d07f1d12a4c03cac9f40827db4ed08ef30c5ffe"
+  },
+  "limits": [
+    "The scan covered the named sinks in these three Rust files, not every process, renderer, operating-system, or provider diagnostic channel.",
+    "No runtime failure was injected to capture emitted stderr or UI status; verification is source scan, formatting, and release compilation.",
+    "Task 2.6 still requires complete adversarial coverage across prompts, destinations, clipboard, files, sharing, logs, and exported artifacts."
+  ]
+}

@@ -1,0 +1,553 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-02T14:23:06.616Z",
+  "scope": "Three independent packaged page-read runs against synthetic localhost content; real OpenAI gpt-5-mini; isolated temporary profiles; current installed macOS arm64 candidate.",
+  "candidate": {
+    "appAsarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+    "sidecarSha256": "9ce84726ab0c085da1448249ceaaef47880ffdce939049256ca8e009c60b5aff"
+  },
+  "host": {
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMb": 16384
+  },
+  "provider": {
+    "name": "openai",
+    "model": "gpt-5-mini",
+    "syntheticPageOnly": true
+  },
+  "samples": [
+    {
+      "run": "run_1",
+      "status": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "firstFeedbackMs": 11.400000005960464,
+      "correctAnswerDomMs": 15350.20000000298,
+      "renderOpportunityMs": null,
+      "renderOpportunityEligible": false,
+      "terminalObservedMs": 16911.10000000894,
+      "browserUiReadyMs": 706,
+      "browserNavigationMs": 1127,
+      "providerTransportCount": 2,
+      "screenshotCaptureEvents": 0,
+      "transportDurationsMs": [
+        9033,
+        6272
+      ],
+      "appAsarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+      "sidecarSha256": "9ce84726ab0c085da1448249ceaaef47880ffdce939049256ca8e009c60b5aff"
+    },
+    {
+      "run": "run_2",
+      "status": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "firstFeedbackMs": 67.79999999701977,
+      "correctAnswerDomMs": 13632.29999999702,
+      "renderOpportunityMs": null,
+      "renderOpportunityEligible": false,
+      "terminalObservedMs": 14979.5,
+      "browserUiReadyMs": 397,
+      "browserNavigationMs": 598,
+      "providerTransportCount": 2,
+      "screenshotCaptureEvents": 0,
+      "transportDurationsMs": [
+        6112,
+        7487
+      ],
+      "appAsarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+      "sidecarSha256": "9ce84726ab0c085da1448249ceaaef47880ffdce939049256ca8e009c60b5aff"
+    },
+    {
+      "run": "run_3",
+      "status": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "firstFeedbackMs": 9.799999997019768,
+      "correctAnswerDomMs": 10629.59999999404,
+      "renderOpportunityMs": null,
+      "renderOpportunityEligible": false,
+      "terminalObservedMs": 11612.90000000596,
+      "browserUiReadyMs": 389,
+      "browserNavigationMs": 645,
+      "providerTransportCount": 2,
+      "screenshotCaptureEvents": 0,
+      "transportDurationsMs": [
+        4673,
+        5918
+      ],
+      "appAsarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+      "sidecarSha256": "9ce84726ab0c085da1448249ceaaef47880ffdce939049256ca8e009c60b5aff"
+    }
+  ],
+  "timingMs": {
+    "firstFeedback": {
+      "n": 3,
+      "min": 9.799999997019768,
+      "max": 67.79999999701977,
+      "p50": 11.400000005960464,
+      "p95": 67.79999999701977,
+      "stddevPopulation": 26.972249111139107,
+      "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+    },
+    "correctAnswerDom": {
+      "n": 3,
+      "min": 10629.59999999404,
+      "max": 15350.20000000298,
+      "p50": 13632.29999999702,
+      "p95": 15350.20000000298,
+      "stddevPopulation": 1950.8246706378304,
+      "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+    },
+    "terminalObserved": {
+      "n": 3,
+      "min": 11612.90000000596,
+      "max": 16911.10000000894,
+      "p50": 14979.5,
+      "p95": 16911.10000000894,
+      "stddevPopulation": 2189.266679863018,
+      "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+    },
+    "browserUiReady": {
+      "n": 3,
+      "min": 389,
+      "max": 706,
+      "p50": 397,
+      "p95": 706,
+      "stddevPopulation": 147.58575661477485,
+      "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+    },
+    "browserNavigation": {
+      "n": 3,
+      "min": 598,
+      "max": 1127,
+      "p50": 645,
+      "p95": 1127,
+      "stddevPopulation": 239.06623907751313,
+      "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+    }
+  },
+  "providerTransports": {
+    "perRun": [
+      2,
+      2,
+      2
+    ],
+    "total": 6,
+    "screenshotCaptureEvents": [
+      0,
+      0,
+      0
+    ]
+  },
+  "method": "Request start is the composer Enter keydown monotonic timestamp; correct delivery is the first non-empty assistant answer DOM mutation with completed outcome and passing synthetic answer check. Render opportunity uses two animation frames only when visible/intersecting; it is not proof of physical display. Fresh process/profile per run; OS cache uncontrolled.",
+  "limitations": [
+    "n=3 on one Mac does not establish general performance or tail latency; p95 is maximum observed",
+    "one synthetic text-only read scenario; no cold OS cache control, concurrent load, multi-target sample, or prolonged soak",
+    "resource metrics are not part of this receipt",
+    "answer is validated against the local synthetic fact; no private user page or content was used",
+    "credentials and page text are omitted"
+  ],
+  "renderOpportunityCheck": {
+    "scope": "Separate single visible-window run; excluded from n=3 delivery quantiles.",
+    "smokeStatus": "passed",
+    "smokeExitCode": 0,
+    "outcome": "completed",
+    "answerPresent": true,
+    "correctAnswerDomMs": 16843.20000000298,
+    "renderOpportunityMs": 16856.09999999404,
+    "renderOpportunity": {
+      "eligible": true,
+      "reason": "observed"
+    },
+    "nativeWindowActivation": {
+      "requested": true,
+      "activationRequestAccepted": true,
+      "success": true,
+      "method": "NSRunningApplication.activate",
+      "documentVisible": true,
+      "taskStartActivationAccepted": true,
+      "taskStartDocumentVisible": true
+    },
+    "screenshotCaptureEvents": 0,
+    "candidate": {
+      "appAsarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+      "sidecarSha256": "9ce84726ab0c085da1448249ceaaef47880ffdce939049256ca8e009c60b5aff"
+    },
+    "method": "Synthetic localhost page; macOS native window activation requested at startup and immediately before task submission; an eligible render opportunity requires the answer block to intersect the visible UI and two animation frames; not proof of physical pixels."
+  },
+  "resourceControls": {
+    "idleUi": {
+      "status": "passed",
+      "browserUiReadyMs": 543,
+      "navigationMs": 820,
+      "startup": {
+        "sampleCount": 6,
+        "sampleSeconds": 0.491719125,
+        "beforeRssMb": 29.53125,
+        "afterRssMb": 479.71875,
+        "observedPeakRssMb": 479.71875,
+        "observedPeakRssMbByProcessType": {
+          "main": 197.140625,
+          "gpu-process": 102.296875,
+          "utility": 48.5625,
+          "native-sidecar": 9.59375,
+          "renderer": 122.125
+        },
+        "cpuPercent": 156.593461765393,
+        "cpuPercentByProcessType": {
+          "main": 87.44829683002466,
+          "gpu-process": 30.50521982442721,
+          "utility": 6.1010439648854415,
+          "native-sidecar": 0,
+          "renderer": 32.538901146055686
+        },
+        "cpuCoverage": {
+          "observedProcessPids": 6,
+          "measuredProcessPids": 5,
+          "unmatchedOrShortLivedPids": 1
+        },
+        "cpuSource": "ps per-process cumulative CPU time; process contributes only after it appears in at least two samples",
+        "method": "ps process-tree samples at approximately 100ms from app spawn until CDP page readiness; CPU covers matched processes only; RSS sums shared pages and is not image retention"
+      },
+      "idleWindow": {
+        "sampleCount": 4,
+        "intervalCount": 3,
+        "windowSeconds": 5.05960225,
+        "targetWindowMs": 5000,
+        "rssMb": {
+          "samples": 4,
+          "p50": 636.8359375,
+          "p95": 721.3617187499999,
+          "min": 635.90625,
+          "max": 736.125,
+          "standardDeviation": 43.13364295042565
+        },
+        "rssMbByProcessType": {
+          "main": {
+            "samples": 4,
+            "p50": 182.9921875,
+            "p95": 199.96015624999998,
+            "min": 182.96875,
+            "max": 202.953125,
+            "standardDeviation": 8.646729449669467
+          },
+          "gpu-process": {
+            "samples": 4,
+            "p50": 96.2265625,
+            "p95": 123.14140624999999,
+            "min": 95.765625,
+            "max": 127.8125,
+            "standardDeviation": 13.748537297910321
+          },
+          "utility": {
+            "samples": 4,
+            "p50": 47.03125,
+            "p95": 51.28125,
+            "min": 47.015625,
+            "max": 52.03125,
+            "standardDeviation": 2.1673281711284953
+          },
+          "native-sidecar": {
+            "samples": 4,
+            "p50": 8.578125,
+            "p95": 9.4546875,
+            "min": 8.5625,
+            "max": 9.609375,
+            "standardDeviation": 0.44884495317669276
+          },
+          "renderer": {
+            "samples": 4,
+            "p50": 302.03125,
+            "p95": 337.52890625,
+            "min": 301.546875,
+            "max": 343.71875,
+            "standardDeviation": 18.12466451400183
+          }
+        },
+        "cpuPercent": {
+          "samples": 3,
+          "p50": 1.9376875999498635,
+          "p95": 5.865606985486574,
+          "min": 0,
+          "max": 6.302042472768431,
+          "standardDeviation": 2.6356101132053293
+        },
+        "cpuCoverage": [
+          {
+            "matchedProcesses": 7,
+            "observedProcesses": 7,
+            "unmatchedProcesses": 0,
+            "chromiumCounters": 0,
+            "osCounters": 7,
+            "counterRegressions": 0
+          },
+          {
+            "matchedProcesses": 7,
+            "observedProcesses": 7,
+            "unmatchedProcesses": 0,
+            "chromiumCounters": 0,
+            "osCounters": 7,
+            "counterRegressions": 0
+          },
+          {
+            "matchedProcesses": 7,
+            "observedProcesses": 7,
+            "unmatchedProcesses": 0,
+            "chromiumCounters": 0,
+            "osCounters": 7,
+            "counterRegressions": 0
+          }
+        ],
+        "cpuSource": "ps per-process cumulative CPU deltas between adjacent process-tree samples; short-lived and unmatched processes can be omitted",
+        "limits": "macOS ps process-tree sampling; RSS sums shared pages, CPU may omit short-lived/unmatched processes; synthetic page only; this is an idle control, not a cold-start or provider measurement"
+      },
+      "scope": "Current packaged app, synthetic localhost page, chat panel closed, no agent task dispatched."
+    },
+    "syntheticAgentLoad": {
+      "status": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "browserUiReadyMs": 409,
+      "navigationMs": 680,
+      "providerTransportCount": 2,
+      "externalProviderCalls": 0,
+      "screenshotCaptureEvents": 0,
+      "startup": {
+        "sampleCount": 4,
+        "sampleSeconds": 0.36631808299999996,
+        "beforeRssMb": 48.265625,
+        "afterRssMb": 386.5625,
+        "observedPeakRssMb": 386.5625,
+        "observedPeakRssMbByProcessType": {
+          "main": 180.890625,
+          "gpu-process": 67.578125,
+          "utility": 47.9375,
+          "native-sidecar": 9.5625,
+          "renderer": 80.59375
+        },
+        "cpuPercent": 122.84405845179093,
+        "cpuPercentByProcessType": {
+          "main": 76.43630303666991,
+          "gpu-process": 27.298679655953542,
+          "utility": 13.649339827976771,
+          "native-sidecar": 0,
+          "renderer": 5.45973593119071
+        },
+        "cpuCoverage": {
+          "observedProcessPids": 5,
+          "measuredProcessPids": 5,
+          "unmatchedOrShortLivedPids": 0
+        },
+        "cpuSource": "ps per-process cumulative CPU time; process contributes only after it appears in at least two samples",
+        "method": "ps process-tree samples at approximately 100ms from app spawn until CDP page readiness; CPU covers matched processes only; RSS sums shared pages and is not image retention"
+      },
+      "taskResources": {
+        "cpuPercent": 107.20096829917821,
+        "cpuCoverage": {
+          "matchedProcesses": 7,
+          "observedProcesses": 7,
+          "unmatchedProcesses": 0,
+          "chromiumCounters": 0,
+          "osCounters": 7,
+          "counterRegressions": 0
+        }
+      },
+      "scope": "One page-read through the packaged agent using the deterministic local Ollama-compatible fixture; this resource sample is synthetic-provider load and is not external-model latency."
+    },
+    "candidate": {
+      "appAsarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+      "sidecarSha256": "9ce84726ab0c085da1448249ceaaef47880ffdce939049256ca8e009c60b5aff"
+    },
+    "method": "macOS ps process-tree samples. RSS is summed process RSS and may double-count shared pages; CPU covers matched processes and may omit short-lived processes. One run per control; not a baseline.",
+    "realOpenAIAgentLoad": {
+      "status": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "correctAnswerDomMs": 20617.29999999702,
+      "renderOpportunityMs": 20645.70000000298,
+      "renderOpportunity": {
+        "eligible": true,
+        "reason": "observed"
+      },
+      "provider": {
+        "name": "openai",
+        "model": "gpt-5-mini",
+        "syntheticPageOnly": true
+      },
+      "providerTransportCount": 2,
+      "screenshotCaptureEvents": 0,
+      "startup": {
+        "sampleCount": 5,
+        "sampleSeconds": 0.404325333,
+        "beforeRssMb": 40.875,
+        "afterRssMb": 416.890625,
+        "observedPeakRssMb": 416.890625,
+        "observedPeakRssMbByProcessType": {
+          "main": 183.5625,
+          "gpu-process": 81.6875,
+          "utility": 47.796875,
+          "native-sidecar": 9.578125,
+          "renderer": 94.640625,
+          "other": 9.578125
+        },
+        "cpuPercent": 131.0825606863471,
+        "cpuPercentByProcessType": {
+          "main": 74.19767586019647,
+          "gpu-process": 29.679070344078593,
+          "utility": 14.839535172039295,
+          "other": 0,
+          "renderer": 12.366279310032745
+        },
+        "cpuCoverage": {
+          "observedProcessPids": 6,
+          "measuredProcessPids": 5,
+          "unmatchedOrShortLivedPids": 1
+        },
+        "cpuSource": "ps per-process cumulative CPU time; process contributes only after it appears in at least two samples"
+      },
+      "taskResources": {
+        "sampleSeconds": 20.897566209,
+        "beforeRssMb": 716.671875,
+        "afterRssMb": 705.53125,
+        "observedSampleCount": 105,
+        "sampleIntervalTargetMs": 200,
+        "observedPeakRssMb": 731.109375,
+        "observedPeakRssMbByProcessType": {
+          "main": 188.265625,
+          "gpu-process": 130.578125,
+          "utility": 47.265625,
+          "renderer": 350.90625,
+          "native-sidecar": 15.40625
+        },
+        "cpuPercent": 4.354574072879781,
+        "cpuCoverage": {
+          "matchedProcesses": 7,
+          "observedProcesses": 7,
+          "unmatchedProcesses": 0,
+          "chromiumCounters": 0,
+          "osCounters": 7,
+          "counterRegressions": 0
+        },
+        "method": "ps snapshots at approximately 200ms and boundaries including polling delay; CPU covers matched processes only; RSS sums shared pages and is not image retention"
+      },
+      "candidate": {
+        "appAsarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+        "sidecarSha256": "9ce84726ab0c085da1448249ceaaef47880ffdce939049256ca8e009c60b5aff"
+      },
+      "scope": "One packaged read of synthetic localhost content with real OpenAI provider; not a real user page. Resource sampling includes whole app process tree, provider waits and polling delays."
+    },
+    "realOpenAIAgentLoadRepeated": {
+      "scope": "Three independent fresh-process/profile reads on the same installed macOS arm64 candidate; synthetic localhost page, real OpenAI gpt-5-mini.",
+      "provider": {
+        "name": "openai",
+        "model": "gpt-5-mini",
+        "syntheticPageOnly": true
+      },
+      "candidate": {
+        "appAsarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+        "sidecarSha256": "9ce84726ab0c085da1448249ceaaef47880ffdce939049256ca8e009c60b5aff"
+      },
+      "host": {
+        "osRelease": "25.6.0",
+        "cpuModel": "Apple M2 Pro",
+        "logicalCores": 10,
+        "totalMemoryMb": 16384
+      },
+      "runs": [
+        {
+          "run": "resource-run-1",
+          "correctAnswerDomMs": 20617.29999999702,
+          "terminalMs": null,
+          "cpuPercent": 4.354574072879781,
+          "peakRssMb": 731.109375,
+          "resourceSamples": 105,
+          "providerTransportCount": 2,
+          "screenshots": 0,
+          "renderOpportunity": {
+            "eligible": true,
+            "reason": "observed"
+          }
+        },
+        {
+          "run": "resource-run-2",
+          "correctAnswerDomMs": 19432.40000000596,
+          "terminalMs": 19544.30000001192,
+          "cpuPercent": 4.2900771227639325,
+          "peakRssMb": 771.171875,
+          "resourceSamples": 99,
+          "providerTransportCount": 2,
+          "screenshots": 0,
+          "renderOpportunity": {
+            "eligible": true,
+            "reason": "observed"
+          }
+        },
+        {
+          "run": "resource-run-3",
+          "correctAnswerDomMs": 10447,
+          "terminalMs": 10711.70000000298,
+          "cpuPercent": 6.79268637837183,
+          "peakRssMb": 765.890625,
+          "resourceSamples": 55,
+          "providerTransportCount": 2,
+          "screenshots": 0,
+          "renderOpportunity": {
+            "eligible": true,
+            "reason": "observed"
+          }
+        }
+      ],
+      "metrics": {
+        "correctAnswerDomMs": {
+          "n": 3,
+          "min": 10447,
+          "max": 20617.29999999702,
+          "p50": 19432.40000000596,
+          "p95": 20617.29999999702,
+          "stddevPopulation": 4540.8810116787945,
+          "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+        },
+        "taskCpuPercent": {
+          "n": 3,
+          "min": 4.2900771227639325,
+          "max": 6.79268637837183,
+          "p50": 4.354574072879781,
+          "p95": 6.79268637837183,
+          "stddevPopulation": 1.1648368773266216,
+          "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+        },
+        "peakRssMb": {
+          "n": 3,
+          "min": 731.109375,
+          "max": 771.171875,
+          "p50": 765.890625,
+          "p95": 771.171875,
+          "stddevPopulation": 17.772109420771887,
+          "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+        }
+      },
+      "providerTransports": {
+        "perRun": [
+          2,
+          2,
+          2
+        ],
+        "total": 6
+      },
+      "screenshots": [
+        0,
+        0,
+        0
+      ],
+      "method": "Packaged smoke task metrics use renderer monotonic send timestamp to first correct answer DOM mutation, matched process-tree CPU sampling across the task (includes network wait and collector polling), and observed peak process-tree RSS. RSS may double-count shared pages; short-lived processes may be omitted.",
+      "limitations": [
+        "Three samples on one host; p95 is the maximum observed, not a tail estimate.",
+        "One text-only synthetic page-read scenario; no concurrent load, cold/warm OS cache control, prolonged-session soak, or cross-target data.",
+        "No private page content or credentials are included."
+      ]
+    }
+  }
+}

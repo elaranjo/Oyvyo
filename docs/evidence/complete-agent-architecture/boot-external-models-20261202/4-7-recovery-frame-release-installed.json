@@ -1,0 +1,25 @@
+{
+  "check": "Install package containing recovery-frame cleanup",
+  "date": "2026-12-02",
+  "buildVersion": "20261202.125953.508",
+  "buildCommand": "npm run package:dir:mac",
+  "packageVerification": "passed",
+  "installedPath": "/Applications/Oyvyo.app",
+  "profile": "/Users/ernanelaranjo/Library/Application Support/oyvyo",
+  "profileHandling": "The app was quit gracefully for replacement and reopened using the existing profile path; profile files were not touched.",
+  "candidate": {
+    "platform": "darwin-arm64",
+    "appAsarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+    "sidecarSha256": "05aa5bc845a61cb5b53ae8ff23426cf1f12524b72991d31e1ac8e20e77f7fb95"
+  },
+  "verification": [
+    "Packaged-resource verifier passed and confirmed disabled inference artifacts were absent.",
+    "Installed app.asar and sidecar hashes exactly matched the packaged candidate.",
+    "The installed Oyvyo main process was observed running after reopening.",
+    "The existing profile directory remained present."
+  ],
+  "limitations": [
+    "The build is unsigned because available Apple signing identities are expired; notarization is not claimed.",
+    "This is a local package/install/open check, not an end-to-end agent or visual-provider acceptance run."
+  ]
+}

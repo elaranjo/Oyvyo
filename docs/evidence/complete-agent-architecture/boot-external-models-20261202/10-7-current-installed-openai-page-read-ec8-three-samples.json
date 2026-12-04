@@ -1,0 +1,810 @@
+{
+  "schemaVersion": 1,
+  "scenario": "synthetic-active-page-read",
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "attempts": 3,
+  "correctVisibleDeliveries": 3,
+  "requestToCorrectDelivery": {
+    "samples": 3,
+    "p50Ms": 21694.79999999702,
+    "p95Ms": 33462.70000000298,
+    "minMs": 16264.29999999702,
+    "maxMs": 33462.70000000298,
+    "standardDeviationMs": 7178.352977454318
+  },
+  "requestToDeliveryMethod": "Elapsed from non-shift Enter keydown in the renderer composer to first MutationObserver observation of non-empty answer text; only completed, correctness-checked deliveries contribute. This is a DOM timing, not proof of physical display.",
+  "outcomes": {
+    "completed": 3
+  },
+  "collectorStatuses": {
+    "passed": 3
+  },
+  "failureDiagnosticCounts": {},
+  "timingDiagnosticCounts": {},
+  "requestEcho": {
+    "samples": 3,
+    "p50Ms": 7.799999997019768,
+    "p95Ms": 18.099999994039536,
+    "minMs": 6.299999997019768,
+    "maxMs": 18.099999994039536,
+    "standardDeviationMs": 5.2448916932814384
+  },
+  "firstAssistantBubbleFeedback": {
+    "samples": 3,
+    "p50Ms": 8.599999994039536,
+    "p95Ms": 18.099999994039536,
+    "minMs": 7.299999997019768,
+    "maxMs": 18.099999994039536,
+    "standardDeviationMs": 4.814099661155971
+  },
+  "firstAssistantFeedback": {
+    "samples": 3,
+    "p50Ms": 8.699999988079071,
+    "p95Ms": 18.200000002980232,
+    "minMs": 7.299999997019768,
+    "maxMs": 18.200000002980232,
+    "standardDeviationMs": 4.842175823922619
+  },
+  "firstCorrectAnswerText": {
+    "samples": 3,
+    "p50Ms": 21694.79999999702,
+    "p95Ms": 33462.70000000298,
+    "minMs": 16264.29999999702,
+    "maxMs": 33462.70000000298,
+    "standardDeviationMs": 7178.352977454318
+  },
+  "firstCorrectAnswerRenderOpportunity": null,
+  "answerTextToRenderOpportunity": null,
+  "terminalObservationCoverage": {
+    "attempts": 3,
+    "terminalObserved": 3,
+    "noTerminalOutcomeObserved": 0
+  },
+  "terminalObservationUpperBound": {
+    "samples": 3,
+    "p50Ms": 23075.29999999702,
+    "p95Ms": 34851.5,
+    "minMs": 17704.09999999404,
+    "maxMs": 34851.5,
+    "standardDeviationMs": 7161.331367841742
+  },
+  "terminalObservationByOutcome": {
+    "completed": {
+      "samples": 3,
+      "p50Ms": 23075.29999999702,
+      "p95Ms": 34851.5,
+      "minMs": 17704.09999999404,
+      "maxMs": 34851.5,
+      "standardDeviationMs": 7161.331367841742
+    }
+  },
+  "answerToTerminalObservation": {
+    "samples": 3,
+    "p50Ms": 1388.7999999970198,
+    "p95Ms": 1439.7999999970198,
+    "minMs": 1380.5,
+    "maxMs": 1439.7999999970198,
+    "standardDeviationMs": 26.21784803355885
+  },
+  "records": [
+    {
+      "evidence": "10-7-current-installed-openai-page-read-ec8-single.json",
+      "sha256": "2df0225d12730e64630925b122d36180f8a7121efafd6bb61350b1f0c4b57d3e",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "validCorrectDelivery": true,
+      "answerTimingAvailable": true,
+      "timingDiagnostics": [],
+      "userEchoMs": 7.799999997019768,
+      "assistantFeedbackMs": 8.599999994039536,
+      "firstAssistantTextMs": 8.699999988079071,
+      "firstAnswerTextMs": 21694.79999999702,
+      "requestToCorrectDeliveryMs": 21694.79999999702,
+      "firstAnswerRenderFrameMs": null,
+      "answerTextToRenderFrameMs": null,
+      "terminalObservationUpperBoundMs": 23075.29999999702,
+      "answerToTerminalMs": 1380.5,
+      "providerCallCount": 2,
+      "providerActivity": {
+        "logicalProviderRequestCount": 3,
+        "providerTransportAttemptCount": 2,
+        "byPurpose": {
+          "intent": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            },
+            "queueWaitByStage": {
+              "inbox": {
+                "samples": 1,
+                "p50Ms": 0,
+                "p95Ms": 0,
+                "minMs": 0,
+                "maxMs": 0,
+                "standardDeviationMs": 0
+              },
+              "provider_worker": {
+                "samples": 1,
+                "p50Ms": 0,
+                "p95Ms": 0,
+                "minMs": 0,
+                "maxMs": 0,
+                "standardDeviationMs": 0
+              }
+            }
+          },
+          "page_answer": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            },
+            "queueWaitByStage": {
+              "inbox": {
+                "samples": 1,
+                "p50Ms": 0,
+                "p95Ms": 0,
+                "minMs": 0,
+                "maxMs": 0,
+                "standardDeviationMs": 0
+              },
+              "provider_worker": {
+                "samples": 1,
+                "p50Ms": 0,
+                "p95Ms": 0,
+                "minMs": 0,
+                "maxMs": 0,
+                "standardDeviationMs": 0
+              }
+            }
+          },
+          "provider": {
+            "logicalRequests": 1,
+            "transportAttempts": 0,
+            "transportOutcomes": {},
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            },
+            "queueWaitByStage": {
+              "inbox": {
+                "samples": 1,
+                "p50Ms": 0,
+                "p95Ms": 0,
+                "minMs": 0,
+                "maxMs": 0,
+                "standardDeviationMs": 0
+              },
+              "provider_worker": null
+            }
+          }
+        },
+        "unmatchedTransportMetrics": {
+          "missingSequence": 0,
+          "noRequestRecord": 0,
+          "ambiguousRequestRecord": 0
+        },
+        "unmatchedQueueMetrics": {
+          "missingSequence": 0,
+          "noRequestRecord": 0,
+          "ambiguousRequestRecord": 0,
+          "nonProviderRequest": 13
+        },
+        "requestMetricEntries": 16,
+        "requestMetricCapacity": 1000,
+        "metricArrayCoverage": {
+          "entries": {
+            "samples": 16,
+            "capacity": 1000,
+            "dropped": 0,
+            "invalid": 0,
+            "mayBeTruncated": false,
+            "mayBeIncomplete": false
+          },
+          "transport": {
+            "samples": 2,
+            "capacity": 1000,
+            "dropped": 0,
+            "invalid": 0,
+            "mayBeTruncated": false,
+            "mayBeIncomplete": false
+          },
+          "queue": {
+            "samples": 18,
+            "capacity": 1000,
+            "dropped": 0,
+            "invalid": 0,
+            "mayBeTruncated": false,
+            "mayBeIncomplete": false
+          },
+          "screenshots": {
+            "samples": 0,
+            "capacity": 1000,
+            "dropped": 0,
+            "invalid": 0,
+            "mayBeTruncated": false,
+            "mayBeIncomplete": false
+          },
+          "visualProbes": {
+            "samples": 0,
+            "capacity": 1000,
+            "dropped": 0,
+            "invalid": 0,
+            "mayBeTruncated": false,
+            "mayBeIncomplete": false
+          }
+        },
+        "requestMetricsMayBeTruncated": false,
+        "requestMetricsMayBeIncomplete": false
+      },
+      "providerRunContext": {
+        "requestCount": 3,
+        "annotatedRequestCount": 3,
+        "missingContextCount": 0,
+        "records": [
+          {
+            "requestSequence": 7,
+            "provider": "openai",
+            "model": "gpt-5-mini",
+            "endpointClass": "fixed_remote",
+            "endpointFingerprint": "693471b8220d868f68e982cb4e3f2ea5185dd726d5c769c71f43ec1f2632fb96",
+            "processing": "remote",
+            "purpose": "intent",
+            "schemaConfigured": true,
+            "requestTimeoutMs": 90000,
+            "outcome": "resolved"
+          },
+          {
+            "requestSequence": 10,
+            "provider": "openai",
+            "model": "gpt-5-mini",
+            "endpointClass": "fixed_remote",
+            "endpointFingerprint": "693471b8220d868f68e982cb4e3f2ea5185dd726d5c769c71f43ec1f2632fb96",
+            "processing": "remote",
+            "purpose": "page_answer",
+            "schemaConfigured": true,
+            "requestTimeoutMs": 90000,
+            "outcome": "resolved"
+          },
+          {
+            "requestSequence": 11,
+            "provider": "openai",
+            "endpointClass": "fixed_remote",
+            "processing": "remote",
+            "schemaConfigured": false,
+            "requestTimeoutMs": 50000,
+            "outcome": "resolved"
+          }
+        ],
+        "scope": "Provider/model labels, endpoint class and caller-visible settings only; raw endpoint, credentials, prompts, schemas, page content and frames are excluded. Processing for Ollama remains unverified."
+      },
+      "taskFailureDiagnostics": [],
+      "screenshotEvents": 0
+    },
+    {
+      "evidence": "run-2.json",
+      "sha256": "a0bafe5d9c890dec889f5486ac3da9e26e685b494fc40148b7d6904d2ab9091e",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "validCorrectDelivery": true,
+      "answerTimingAvailable": true,
+      "timingDiagnostics": [],
+      "userEchoMs": 6.299999997019768,
+      "assistantFeedbackMs": 7.299999997019768,
+      "firstAssistantTextMs": 7.299999997019768,
+      "firstAnswerTextMs": 16264.29999999702,
+      "requestToCorrectDeliveryMs": 16264.29999999702,
+      "firstAnswerRenderFrameMs": null,
+      "answerTextToRenderFrameMs": null,
+      "terminalObservationUpperBoundMs": 17704.09999999404,
+      "answerToTerminalMs": 1439.7999999970198,
+      "providerCallCount": 2,
+      "providerActivity": {
+        "logicalProviderRequestCount": 3,
+        "providerTransportAttemptCount": 2,
+        "byPurpose": {
+          "intent": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            },
+            "queueWaitByStage": {
+              "inbox": {
+                "samples": 1,
+                "p50Ms": 0,
+                "p95Ms": 0,
+                "minMs": 0,
+                "maxMs": 0,
+                "standardDeviationMs": 0
+              },
+              "provider_worker": {
+                "samples": 1,
+                "p50Ms": 0,
+                "p95Ms": 0,
+                "minMs": 0,
+                "maxMs": 0,
+                "standardDeviationMs": 0
+              }
+            }
+          },
+          "page_answer": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            },
+            "queueWaitByStage": {
+              "inbox": {
+                "samples": 1,
+                "p50Ms": 0,
+                "p95Ms": 0,
+                "minMs": 0,
+                "maxMs": 0,
+                "standardDeviationMs": 0
+              },
+              "provider_worker": {
+                "samples": 1,
+                "p50Ms": 0,
+                "p95Ms": 0,
+                "minMs": 0,
+                "maxMs": 0,
+                "standardDeviationMs": 0
+              }
+            }
+          },
+          "provider": {
+            "logicalRequests": 1,
+            "transportAttempts": 0,
+            "transportOutcomes": {},
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            },
+            "queueWaitByStage": {
+              "inbox": {
+                "samples": 1,
+                "p50Ms": 0,
+                "p95Ms": 0,
+                "minMs": 0,
+                "maxMs": 0,
+                "standardDeviationMs": 0
+              },
+              "provider_worker": null
+            }
+          }
+        },
+        "unmatchedTransportMetrics": {
+          "missingSequence": 0,
+          "noRequestRecord": 0,
+          "ambiguousRequestRecord": 0
+        },
+        "unmatchedQueueMetrics": {
+          "missingSequence": 0,
+          "noRequestRecord": 0,
+          "ambiguousRequestRecord": 0,
+          "nonProviderRequest": 13
+        },
+        "requestMetricEntries": 16,
+        "requestMetricCapacity": 1000,
+        "metricArrayCoverage": {
+          "entries": {
+            "samples": 16,
+            "capacity": 1000,
+            "dropped": 0,
+            "invalid": 0,
+            "mayBeTruncated": false,
+            "mayBeIncomplete": false
+          },
+          "transport": {
+            "samples": 2,
+            "capacity": 1000,
+            "dropped": 0,
+            "invalid": 0,
+            "mayBeTruncated": false,
+            "mayBeIncomplete": false
+          },
+          "queue": {
+            "samples": 18,
+            "capacity": 1000,
+            "dropped": 0,
+            "invalid": 0,
+            "mayBeTruncated": false,
+            "mayBeIncomplete": false
+          },
+          "screenshots": {
+            "samples": 0,
+            "capacity": 1000,
+            "dropped": 0,
+            "invalid": 0,
+            "mayBeTruncated": false,
+            "mayBeIncomplete": false
+          },
+          "visualProbes": {
+            "samples": 0,
+            "capacity": 1000,
+            "dropped": 0,
+            "invalid": 0,
+            "mayBeTruncated": false,
+            "mayBeIncomplete": false
+          }
+        },
+        "requestMetricsMayBeTruncated": false,
+        "requestMetricsMayBeIncomplete": false
+      },
+      "providerRunContext": {
+        "requestCount": 3,
+        "annotatedRequestCount": 3,
+        "missingContextCount": 0,
+        "records": [
+          {
+            "requestSequence": 7,
+            "provider": "openai",
+            "model": "gpt-5-mini",
+            "endpointClass": "fixed_remote",
+            "endpointFingerprint": "693471b8220d868f68e982cb4e3f2ea5185dd726d5c769c71f43ec1f2632fb96",
+            "processing": "remote",
+            "purpose": "intent",
+            "schemaConfigured": true,
+            "requestTimeoutMs": 90000,
+            "outcome": "resolved"
+          },
+          {
+            "requestSequence": 10,
+            "provider": "openai",
+            "model": "gpt-5-mini",
+            "endpointClass": "fixed_remote",
+            "endpointFingerprint": "693471b8220d868f68e982cb4e3f2ea5185dd726d5c769c71f43ec1f2632fb96",
+            "processing": "remote",
+            "purpose": "page_answer",
+            "schemaConfigured": true,
+            "requestTimeoutMs": 90000,
+            "outcome": "resolved"
+          },
+          {
+            "requestSequence": 11,
+            "provider": "openai",
+            "endpointClass": "fixed_remote",
+            "processing": "remote",
+            "schemaConfigured": false,
+            "requestTimeoutMs": 50000,
+            "outcome": "resolved"
+          }
+        ],
+        "scope": "Provider/model labels, endpoint class and caller-visible settings only; raw endpoint, credentials, prompts, schemas, page content and frames are excluded. Processing for Ollama remains unverified."
+      },
+      "taskFailureDiagnostics": [],
+      "screenshotEvents": 0
+    },
+    {
+      "evidence": "run-3.json",
+      "sha256": "805de6c6daecaa8a6592312a19d88b414e5aff505ab169be953969cbd72f0af1",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "validCorrectDelivery": true,
+      "answerTimingAvailable": true,
+      "timingDiagnostics": [],
+      "userEchoMs": 18.099999994039536,
+      "assistantFeedbackMs": 18.099999994039536,
+      "firstAssistantTextMs": 18.200000002980232,
+      "firstAnswerTextMs": 33462.70000000298,
+      "requestToCorrectDeliveryMs": 33462.70000000298,
+      "firstAnswerRenderFrameMs": null,
+      "answerTextToRenderFrameMs": null,
+      "terminalObservationUpperBoundMs": 34851.5,
+      "answerToTerminalMs": 1388.7999999970198,
+      "providerCallCount": 2,
+      "providerActivity": {
+        "logicalProviderRequestCount": 3,
+        "providerTransportAttemptCount": 2,
+        "byPurpose": {
+          "intent": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            },
+            "queueWaitByStage": {
+              "inbox": {
+                "samples": 1,
+                "p50Ms": 0,
+                "p95Ms": 0,
+                "minMs": 0,
+                "maxMs": 0,
+                "standardDeviationMs": 0
+              },
+              "provider_worker": {
+                "samples": 1,
+                "p50Ms": 0,
+                "p95Ms": 0,
+                "minMs": 0,
+                "maxMs": 0,
+                "standardDeviationMs": 0
+              }
+            }
+          },
+          "page_answer": {
+            "logicalRequests": 1,
+            "transportAttempts": 1,
+            "transportOutcomes": {
+              "ok": 1
+            },
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            },
+            "queueWaitByStage": {
+              "inbox": {
+                "samples": 1,
+                "p50Ms": 0,
+                "p95Ms": 0,
+                "minMs": 0,
+                "maxMs": 0,
+                "standardDeviationMs": 0
+              },
+              "provider_worker": {
+                "samples": 1,
+                "p50Ms": 0,
+                "p95Ms": 0,
+                "minMs": 0,
+                "maxMs": 0,
+                "standardDeviationMs": 0
+              }
+            }
+          },
+          "provider": {
+            "logicalRequests": 1,
+            "transportAttempts": 0,
+            "transportOutcomes": {},
+            "queueWaitCoverage": {
+              "unique": 1,
+              "missing": 0,
+              "ambiguous": 0
+            },
+            "queueWait": {
+              "samples": 1,
+              "p50Ms": 0,
+              "p95Ms": 0,
+              "minMs": 0,
+              "maxMs": 0,
+              "standardDeviationMs": 0
+            },
+            "queueWaitByStage": {
+              "inbox": {
+                "samples": 1,
+                "p50Ms": 0,
+                "p95Ms": 0,
+                "minMs": 0,
+                "maxMs": 0,
+                "standardDeviationMs": 0
+              },
+              "provider_worker": null
+            }
+          }
+        },
+        "unmatchedTransportMetrics": {
+          "missingSequence": 0,
+          "noRequestRecord": 0,
+          "ambiguousRequestRecord": 0
+        },
+        "unmatchedQueueMetrics": {
+          "missingSequence": 0,
+          "noRequestRecord": 0,
+          "ambiguousRequestRecord": 0,
+          "nonProviderRequest": 13
+        },
+        "requestMetricEntries": 16,
+        "requestMetricCapacity": 1000,
+        "metricArrayCoverage": {
+          "entries": {
+            "samples": 16,
+            "capacity": 1000,
+            "dropped": 0,
+            "invalid": 0,
+            "mayBeTruncated": false,
+            "mayBeIncomplete": false
+          },
+          "transport": {
+            "samples": 2,
+            "capacity": 1000,
+            "dropped": 0,
+            "invalid": 0,
+            "mayBeTruncated": false,
+            "mayBeIncomplete": false
+          },
+          "queue": {
+            "samples": 18,
+            "capacity": 1000,
+            "dropped": 0,
+            "invalid": 0,
+            "mayBeTruncated": false,
+            "mayBeIncomplete": false
+          },
+          "screenshots": {
+            "samples": 0,
+            "capacity": 1000,
+            "dropped": 0,
+            "invalid": 0,
+            "mayBeTruncated": false,
+            "mayBeIncomplete": false
+          },
+          "visualProbes": {
+            "samples": 0,
+            "capacity": 1000,
+            "dropped": 0,
+            "invalid": 0,
+            "mayBeTruncated": false,
+            "mayBeIncomplete": false
+          }
+        },
+        "requestMetricsMayBeTruncated": false,
+        "requestMetricsMayBeIncomplete": false
+      },
+      "providerRunContext": {
+        "requestCount": 3,
+        "annotatedRequestCount": 3,
+        "missingContextCount": 0,
+        "records": [
+          {
+            "requestSequence": 7,
+            "provider": "openai",
+            "model": "gpt-5-mini",
+            "endpointClass": "fixed_remote",
+            "endpointFingerprint": "693471b8220d868f68e982cb4e3f2ea5185dd726d5c769c71f43ec1f2632fb96",
+            "processing": "remote",
+            "purpose": "intent",
+            "schemaConfigured": true,
+            "requestTimeoutMs": 90000,
+            "outcome": "resolved"
+          },
+          {
+            "requestSequence": 10,
+            "provider": "openai",
+            "model": "gpt-5-mini",
+            "endpointClass": "fixed_remote",
+            "endpointFingerprint": "693471b8220d868f68e982cb4e3f2ea5185dd726d5c769c71f43ec1f2632fb96",
+            "processing": "remote",
+            "purpose": "page_answer",
+            "schemaConfigured": true,
+            "requestTimeoutMs": 90000,
+            "outcome": "resolved"
+          },
+          {
+            "requestSequence": 11,
+            "provider": "openai",
+            "endpointClass": "fixed_remote",
+            "processing": "remote",
+            "schemaConfigured": false,
+            "requestTimeoutMs": 50000,
+            "outcome": "resolved"
+          }
+        ],
+        "scope": "Provider/model labels, endpoint class and caller-visible settings only; raw endpoint, credentials, prompts, schemas, page content and frames are excluded. Processing for Ollama remains unverified."
+      },
+      "taskFailureDiagnostics": [],
+      "screenshotEvents": 0
+    }
+  ],
+  "limits": [
+    "three samples from one task on one host; p95 is the maximum observed, not a tail estimate",
+    "requestEcho is the renderer observation of the user message bubble; firstAssistantBubbleFeedback is the assistant bubble/progress feedback; neither is answer delivery",
+    "firstAssistantTextMs includes the progress placeholder and is not answer latency",
+    "firstAnswerTextMs is a DOM mutation observation after a completed outcome; it does not prove physical display or first paint",
+    "firstAnswerRenderFrameMs is recorded after two requestAnimationFrame callbacks when CSS and viewport checks pass; it is a rendering opportunity proxy, not physical display or pixel-presentation proof",
+    "terminal observation includes bounded render scheduling and cleanup; provider durations include setup, network and parsing",
+    "terminal timing covers every observed terminal outcome, including failure and suspension; a collector timeout without terminal state is counted as missing, not assigned a fabricated latency"
+  ],
+  "candidate": {
+    "platform": "darwin-arm64",
+    "signed": false,
+    "appAsarSha256": "ec8c8449919c7ad4c356f979038f136b7292d20c5c2e367901fd7c3707c32f39",
+    "sidecarSha256": "21844e61f7ff3e75a6590d31bd50d8f9d29617aa4f429652a648046b2f4b2405"
+  },
+  "hardware": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMb": 16384,
+    "fingerprint": "e161a13b5b653ea13871a166754aeb992b710e3185f03f6370081dfa7b247f58"
+  },
+  "excludedPriorRuns": []
+}

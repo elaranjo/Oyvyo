@@ -1,4 +1,6 @@
 import type { ProfileContext } from '../profiles/schemas';
+import { isProfileStoreWriteOutcomeUnknown } from '../profiles/profile_store_outcome';
+import { isDeepStrictEqual } from 'node:util';
 import { ProfileStorageFactory, type ProfileStoreHandle } from '../profiles/storage_factory';
 import { storeManifestRegistry } from '../profiles/store_manifest_registry';
 import {
@@ -20,6 +22,7 @@ import fs from 'fs';
 import path from 'path';
 import { historyDiagnostics } from './history_diagnostics';
 import { HistoryIndexRepository, type HistoryIndexMutation } from './history_index_repository';
+import { safeErrorNameForLog } from '../security/log_redaction';
 
 /**
  * Registers the history store manifest with the global StoreManifestRegistry.
@@ -62,6 +65,15 @@ export interface HistoryStoreOptions {
   };
 }
 
+function historiesEquivalent(left: HistoryData, right: HistoryData): boolean {
+  // The index returns these checksums in database order; their order does not
+  // change which imported batches are represented in the current snapshot.
+  return isDeepStrictEqual(
+    { ...left, importBatchReceipts: [...(left.importBatchReceipts ?? [])].sort() },
+    { ...right, importBatchReceipts: [...(right.importBatchReceipts ?? [])].sort() },
+  );
+}
+
 export class HistoryStore {
   private storageFactory: ProfileStorageFactory;
   private profileContext: ProfileContext;
@@ -69,6 +81,7 @@ export class HistoryStore {
   private handle: ProfileStoreHandle<HistoryData> | null = null;
   private inMemoryData: HistoryData | null = null;
   private writeQueue: Promise<void> = Promise.resolve();
+  private unknownWriteOutcome: Error | undefined;
   private pendingSaveTimeout: NodeJS.Timeout | null = null;
   private isDirty = false;
   private mutationRevision = 0;
@@ -91,6 +104,7 @@ export class HistoryStore {
   }
 
   public async initialize(): Promise<void> {
+    if (this.unknownWriteOutcome) throw this.unknownWriteOutcome;
     if (this.isClosed) return;
 
     this.handle = await this.storageFactory.openStore<HistoryData>(
@@ -104,13 +118,6 @@ export class HistoryStore {
       const stored = await this.handle.read();
       if (stored) {
         legacy = validateHistoryData(stored);
-      } else {
-        legacy = {
-          schemaVersion: CURRENT_HISTORY_SCHEMA_VERSION,
-          profileId: this.profileContext.id,
-          visits: {},
-          lastUpdated: Date.now(),
-        };
       }
     } catch {
       historyDiagnostics.log({
@@ -119,12 +126,7 @@ export class HistoryStore {
         profileId: this.profileContext.id,
         errorCategory: 'store_corrupt_or_unreadable',
       });
-      legacy = {
-        schemaVersion: CURRENT_HISTORY_SCHEMA_VERSION,
-        profileId: this.profileContext.id,
-        visits: {},
-        lastUpdated: Date.now(),
-      };
+      legacy = null;
     }
     if (!this.profileContext.partition.startsWith('private:')) {
       try { this.backupLegacyStore(); } catch (error) {
@@ -132,30 +134,102 @@ export class HistoryStore {
         throw error;
       }
     }
-    this.inMemoryData = legacy;
+    this.inMemoryData = legacy ?? {
+      schemaVersion: CURRENT_HISTORY_SCHEMA_VERSION,
+      profileId: this.profileContext.id,
+      visits: {},
+      // No snapshot was observed. Do not let a synthetic timestamp outrank
+      // an existing index when primary storage is unavailable.
+      lastUpdated: 0,
+    };
+    const openIndexGuard = (candidate: HistoryData): { indexed?: HistoryData; verify: () => void; close: () => void } => {
+      const noGuard = { verify: () => {}, close: () => {} };
+      if (this.profileContext.partition.startsWith('private:') || candidate.lastUpdated <= 0) return noGuard;
+      const indexPath = path.join(this.storageFactory.getProfileDirectory(this.profileContext.id), 'history-index.sqlite3');
+      if (!fs.existsSync(indexPath)) return {
+        verify: () => { if (fs.existsSync(indexPath)) throw new Error('HISTORY_SNAPSHOT_CHANGED: index appeared during synchronization'); },
+        close: () => {},
+      };
+      let index: HistoryIndexRepository | undefined;
+      try {
+        const initialStat = fs.statSync(indexPath);
+        index = new HistoryIndexRepository(indexPath, this.profileContext.id);
+        const versionBeforeRead = index.dataVersion();
+        const indexed = index.loadSnapshot();
+        const version = index.dataVersion();
+        const afterReadStat = fs.statSync(indexPath);
+        if (versionBeforeRead !== version || afterReadStat.dev !== initialStat.dev || afterReadStat.ino !== initialStat.ino) {
+          throw new Error('HISTORY_SNAPSHOT_CHANGED: index changed while reading');
+        }
+        if (indexed && indexed.lastUpdated === candidate.lastUpdated && !historiesEquivalent(indexed, candidate)) {
+          throw new Error('HISTORY_SNAPSHOT_CONFLICT: index and snapshot differ at the same timestamp');
+        }
+        const openIndex = index;
+        index = undefined;
+        return {
+          ...(indexed ? { indexed } : {}),
+          verify: () => {
+            let currentStat: fs.Stats;
+            try { currentStat = fs.statSync(indexPath); }
+            catch { throw new Error('HISTORY_SNAPSHOT_CHANGED: index disappeared during synchronization'); }
+            let currentVersion: number;
+            try { currentVersion = openIndex.dataVersion(); }
+            catch { throw new Error('HISTORY_SNAPSHOT_CHANGED: index could not be rechecked'); }
+            if (currentStat.dev !== initialStat.dev || currentStat.ino !== initialStat.ino || currentVersion !== version) {
+              throw new Error('HISTORY_SNAPSHOT_CHANGED: index changed during synchronization');
+            }
+          },
+          close: () => openIndex.close(),
+        };
+      } catch (error) {
+        if (error instanceof Error && error.message.startsWith('HISTORY_SNAPSHOT_CONFLICT:')) throw error;
+        throw new Error('HISTORY_SNAPSHOT_CHANGED: index could not be checked before synchronization');
+      } finally { index?.close(); }
+    };
     if (this.persistence) {
       try {
         const stored = await this.persistence.read(this.profileContext.id, 'history');
         if (stored) {
           const primary = validateHistoryData(stored.data);
           if (primary.profileId !== this.profileContext.id) throw new Error('SQLite history belongs to a different profile');
-          const newest = legacy && legacy.lastUpdated >= primary.lastUpdated ? legacy : primary;
-          this.inMemoryData = newest;
-          if (newest !== primary) {
-            await this.persistence.write(this.profileContext.id, 'history', CURRENT_HISTORY_SCHEMA_VERSION, newest);
+          if (legacy && legacy.lastUpdated === primary.lastUpdated && !historiesEquivalent(legacy, primary)) {
+            throw new Error('HISTORY_SNAPSHOT_CONFLICT: matching timestamp has different contents');
           }
-          if (this.handle) await this.handle.write(newest);
+          const newest = legacy && legacy.lastUpdated > primary.lastUpdated ? legacy : primary;
+          const guard = openIndexGuard(newest);
+          const selected = guard.indexed && guard.indexed.lastUpdated > newest.lastUpdated ? guard.indexed : newest;
+          this.inMemoryData = selected;
+          try {
+            if (selected !== primary) {
+              await this.persistence.write(this.profileContext.id, 'history', CURRENT_HISTORY_SCHEMA_VERSION, selected);
+            }
+            guard.verify();
+            if (this.handle) await this.handle.write(selected);
+          } finally { guard.close(); }
         } else if (legacy) {
+          const guard = openIndexGuard(legacy);
+          const selected = guard.indexed && guard.indexed.lastUpdated > legacy.lastUpdated ? guard.indexed : legacy;
           this.backupLegacyStore();
-          await this.persistence.write(this.profileContext.id, 'history', CURRENT_HISTORY_SCHEMA_VERSION, legacy);
-          this.inMemoryData = legacy;
+          try {
+            await this.persistence.write(this.profileContext.id, 'history', CURRENT_HISTORY_SCHEMA_VERSION, selected);
+            guard.verify();
+            if (selected !== legacy && this.handle) await this.handle.write(selected);
+          }
+          finally { guard.close(); }
+          this.inMemoryData = selected;
         }
       } catch (error) {
+        if (isProfileStoreWriteOutcomeUnknown(error)) { this.unknownWriteOutcome = error as Error; throw error; }
+        if (error instanceof Error && (error.message.startsWith('HISTORY_SNAPSHOT_CONFLICT:') || error.message.startsWith('HISTORY_SNAPSHOT_CHANGED:'))) throw error;
         historyDiagnostics.log({ operation: 'record_visit', status: 'failed', profileId: this.profileContext.id, errorCategory: 'rust_sqlite_unavailable' });
-        console.warn('[HistoryStore] Rust SQLite unavailable; using profile JSON:', error instanceof Error ? error.message : 'unknown error');
+        console.warn('[HistoryStore] Rust SQLite unavailable; using profile JSON:', safeErrorNameForLog(error));
       }
     } else if (legacy && !this.handle.isClosed()) {
-      await this.handle.write(legacy).catch(() => undefined);
+      const guard = openIndexGuard(legacy);
+      const selected = guard.indexed && guard.indexed.lastUpdated > legacy.lastUpdated ? guard.indexed : legacy;
+      this.inMemoryData = selected;
+      try { guard.verify(); await this.handle.write(selected).catch(() => undefined); }
+      finally { guard.close(); }
     }
 
     if (!this.profileContext.partition.startsWith('private:') && this.inMemoryData) {
@@ -163,6 +237,9 @@ export class HistoryStore {
         const indexPath = path.join(this.storageFactory.getProfileDirectory(this.profileContext.id), 'history-index.sqlite3');
         this.indexRepository = new HistoryIndexRepository(indexPath, this.profileContext.id);
         const indexed = this.indexRepository.loadSnapshot();
+        if (indexed && indexed.lastUpdated === this.inMemoryData.lastUpdated && this.inMemoryData.lastUpdated > 0 && !historiesEquivalent(indexed, this.inMemoryData)) {
+          throw new Error('HISTORY_SNAPSHOT_CONFLICT: index and snapshot differ at the same timestamp');
+        }
         if (indexed && indexed.lastUpdated >= this.inMemoryData.lastUpdated) {
           this.inMemoryData = indexed;
         } else {
@@ -179,7 +256,8 @@ export class HistoryStore {
       } catch (error) {
         this.indexRepository?.close();
         this.indexRepository = null;
-        console.warn('[HistoryStore] Indexed history unavailable; using profile store:', error instanceof Error ? error.message : 'unknown error');
+        if (error instanceof Error && error.message.startsWith('HISTORY_SNAPSHOT_CONFLICT:')) throw error;
+        console.warn('[HistoryStore] Indexed history unavailable; using profile store:', safeErrorNameForLog(error));
       }
     }
   }
@@ -308,7 +386,7 @@ export class HistoryStore {
       try {
         return this.indexRepository.query(options);
       } catch (error) {
-        console.warn('[HistoryStore] Indexed query failed; using in-memory history:', error instanceof Error ? error.message : 'unknown error');
+        console.warn('[HistoryStore] Indexed query failed; using in-memory history:', safeErrorNameForLog(error));
         this.indexRepository.close();
         this.indexRepository = null;
       }
@@ -524,7 +602,7 @@ export class HistoryStore {
     if (this.pendingSaveTimeout) return;
     this.pendingSaveTimeout = setTimeout(() => {
       this.pendingSaveTimeout = null;
-      void this.flush().catch((error) => console.warn('[HistoryStore] Scheduled flush failed:', error));
+      void this.flush().catch((error) => console.warn('[HistoryStore] Scheduled flush failed:', safeErrorNameForLog(error)));
     }, 200);
   }
 
@@ -543,14 +621,15 @@ export class HistoryStore {
     const writeRevision = this.mutationRevision;
     const indexMutations = this.pendingIndexMutations.splice(0);
 
+    let indexedCommit = false;
     this.writeQueue = this.writeQueue.catch(() => undefined).then(async () => {
-      let indexedCommit = false;
+      if (this.unknownWriteOutcome) throw this.unknownWriteOutcome;
       if (this.indexRepository && indexMutations.length) {
         try {
           this.indexRepository.apply(indexMutations, payload.lastUpdated);
           indexedCommit = true;
         } catch (error) {
-          console.warn('[HistoryStore] Indexed write failed; falling back to profile snapshot:', error instanceof Error ? error.message : 'unknown error');
+          console.warn('[HistoryStore] Indexed write failed; falling back to profile snapshot:', safeErrorNameForLog(error));
           this.indexRepository.close();
           this.indexRepository = null;
         }
@@ -560,18 +639,20 @@ export class HistoryStore {
           try {
             await this.persistence.write(this.profileContext.id, 'history', CURRENT_HISTORY_SCHEMA_VERSION, payload);
           } catch (error) {
-            console.warn('[HistoryStore] Rust SQLite history write failed; persisting the profile JSON copy:', error instanceof Error ? error.message : 'unknown error');
+            if (isProfileStoreWriteOutcomeUnknown(error)) { this.unknownWriteOutcome = error as Error; throw error; }
+            console.warn('[HistoryStore] Rust SQLite history write failed; persisting the profile JSON copy:', safeErrorNameForLog(error));
           }
         }
         if (!this.handle) throw new Error('Profile history fallback is unavailable.');
         await this.handle.write(payload);
       } catch (error) {
+        if (isProfileStoreWriteOutcomeUnknown(error)) throw error;
         if (!indexedCommit) throw error;
-        console.warn('[HistoryStore] Indexed history committed; compatibility snapshot could not be refreshed:', error instanceof Error ? error.message : 'unknown error');
+        console.warn('[HistoryStore] Indexed history committed; compatibility snapshot could not be refreshed:', safeErrorNameForLog(error));
       }
       if (this.mutationRevision === writeRevision) this.isDirty = false;
     }).catch((error) => {
-        this.pendingIndexMutations = [...indexMutations, ...this.pendingIndexMutations];
+        if (!indexedCommit) this.pendingIndexMutations = [...indexMutations, ...this.pendingIndexMutations];
         historyDiagnostics.log({
           operation: 'record_visit',
           status: 'failed',
@@ -697,13 +778,15 @@ export class HistoryStore {
       clearTimeout(this.pendingSaveTimeout);
       this.pendingSaveTimeout = null;
     }
-    await this.flush();
-    this.isClosed = true;
-    this.indexRepository?.close();
-    this.indexRepository = null;
-    if (this.handle) {
-      this.handle.close();
-      this.handle = null;
+    try { await this.flush(); }
+    finally {
+      this.isClosed = true;
+      this.indexRepository?.close();
+      this.indexRepository = null;
+      if (this.handle) {
+        this.handle.close();
+        this.handle = null;
+      }
     }
   }
 

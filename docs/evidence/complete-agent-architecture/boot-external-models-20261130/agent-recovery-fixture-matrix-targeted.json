@@ -1,0 +1,35 @@
+{
+  "change": "complete-agent-architecture",
+  "task": "9.2",
+  "date": "2026-11-30",
+  "scope": "Existing deterministic synthetic fixtures, selected regressions only",
+  "cases": [
+    { "scenario": "filled field without submitted delivery", "test": "browser_task_runtime.test.ts: continues when a filled search field is not yet the requested delivery", "result": "passed" },
+    { "scenario": "deliver before repeating a successful action", "test": "browser_task_runtime.test.ts: reconciles the original goal after a verified action and stops before repeating a successful search", "result": "passed" },
+    { "scenario": "unchanged evidence and incompatible proposal", "test": "browser_task_runtime.test.ts: does not re-assess unchanged evidence after rejecting an incompatible proposal", "result": "passed" },
+    { "scenario": "material document change during assessment", "test": "browser_task_runtime.test.ts: replans on a fresh reading when a live document changes during an incomplete assessment", "result": "passed" },
+    { "scenario": "unexpected navigation cannot certify earlier action", "test": "browser_task_runtime.test.ts: does not use a later navigation arrival to certify an earlier click as read-only", "result": "passed" },
+    { "scenario": "provider failure and malformed model output", "test": "browser_task_runtime.test.ts: retries one initial provider failure once; repeated malformed multimodal responses remain inconclusive", "result": "passed" },
+    { "scenario": "ambiguous objective has no default action", "test": "browser_task_runtime.test.ts: keeps an ambiguous objective uncertain and never invents an action or delivery", "result": "passed" },
+    { "scenario": "untrusted content and adversarial private destination", "test": "completion_review.test.ts untrusted evidence; agent_private_input.test.ts attacker destination and ambiguous private instruction", "result": "passed" },
+    { "scenario": "repetition with reworded hypotheses", "test": "repetition_gate::tests::nonconsecutive_repeats_and_reworded_hypotheses_require_new_evidence", "result": "passed" }
+  ],
+  "commands": [
+    { "command": "npx vitest run src/tests/browser_task_runtime.test.ts -t 'filled search field is not yet|stops before repeating a successful search|replans on a fresh reading when a live document changes|later navigation arrival|repeated malformed multimodal responses|retries one initial provider failure once|ambiguous objective uncertain'", "result": "9 passed, 646 skipped" },
+    { "command": "npx vitest run src/tests/browser_task_runtime.test.ts -t 'does not re-assess unchanged evidence after rejecting an incompatible proposal|does not use a later navigation arrival to certify an earlier click|keeps an ambiguous objective uncertain'", "result": "3 passed, 652 skipped" },
+    { "command": "npx vitest run src/tests/agent_private_input.test.ts -t 'attacker concatenates|rejects ambiguous private phrases'", "result": "2 passed, 119 skipped" },
+    { "command": "npx vitest run src/tests/completion_review.test.ts -t 'untrusted data|unsupported'", "result": "2 passed, 27 skipped" },
+    { "command": "cargo test --locked -p oyvyo-agent-sidecar nonconsecutive_repeats_and_reworded_hypotheses_require_new_evidence", "result": "1 passed, 641 filtered" }
+  ],
+  "design_check": "The selected fixtures use generic example/test origins and the same runtime contracts; no product branch selects behavior by site or widget. Malformed/ambiguous variants are expected to remain inconclusive instead of receiving invented semantics.",
+  "limits": [
+    "Fixtures are deterministic and synthetic; this does not cover the real chat-to-browser lifecycle, durable crash recovery, or a real provider.",
+    "This is a focused slice, not the exhaustive suite or the OpenAI holdout acceptance tracked by 9.3-9.6."
+  ],
+  "source_sha256": {
+    "src/tests/browser_task_runtime.test.ts": "dacde91863449ad8a847df09794a2aa705460d1566ff6df4957177f736500842",
+    "src/tests/agent_private_input.test.ts": "fbe0aa61e900f6c8662248f7e95d265770e1a9f1e4b7321f82ab69e555131bdb",
+    "src/tests/completion_review.test.ts": "472030b2f8cda4d6d6420ed324c13f824f3b36fcf0b241a02be550bbc1e0752e",
+    "crates/oyvyo-agent-sidecar/src/repetition_gate.rs": "919903adb7b9b40435ff094bf1d4740f80e1711df754bc296e495613ca2fade8"
+  }
+}

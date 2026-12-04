@@ -3,7 +3,7 @@ import { reconcileTerminalWindow } from '../core/terminal_window_reconciliation'
 import { terminalWindowCloseDigest, type TerminalWindowCloseEvidence } from '../tools/terminal_window_close';
 const evidence: TerminalWindowCloseEvidence = {schema_version:1,before:{task_id:'task',profile_id:'profile',window_id:'window',tab_id:'tab',objective_revision:1,generation:1,observation_fingerprint:'a'.repeat(64)},action_id:'close',command_sha256:'b'.repeat(64),state:{kind:'window_close_observed',tab_ids:[],active_tab_id:null,window_destroyed:true,closing_tab_destroyed:true}};
 function fixture(responses: unknown[] = [{effect:'confirmed',impact:'nonblocking',uncertainty:null},{status:'complete',next_requirement:null}]) {
-  const chat = vi.fn(async (_request: { messages: Array<{ content: unknown }> }) => ({response:JSON.stringify(responses.shift())}));
+  const chat = vi.fn(async (request: { messages: Array<{ content: unknown }> }) => { void request; return {response:JSON.stringify(responses.shift())}; });
   const sidecar = {
     recordTerminalWindowClose: vi.fn(async () => ({closed:true})),
     assessTerminalWindowClose: vi.fn(async (_action: unknown,_evidence: unknown,decision: any) => decision.kind==='effect'

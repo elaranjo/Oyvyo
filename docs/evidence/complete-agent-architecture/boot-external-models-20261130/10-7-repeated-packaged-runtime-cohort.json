@@ -1,0 +1,25 @@
+{
+  "date": "2026-11-30",
+  "scope": "three-attempt packaged synthetic runtime cohort per native target",
+  "change": "The native CI matrix now performs three fresh-process/profile runs per target with startup, five-second idle, and synthetic conversation resource sampling. A separate packaged browser benchmark performs three repetitions at 5, 15, and 30 tabs with the agent panel closed and no inference. Both reports now record matching application/archive/sidecar identity and hardware metadata; the combined cohort summarizer joins browser load metrics only when candidate and host match, preserves suspended/failed chat attempts, reports distributions for eligible metrics, and counts only completed visible answers as deliveries.",
+  "verification": {
+    "targeted_tests": {
+      "command": "node --test src/scripts/browser_benchmark_process.test.cjs src/scripts/summarize_packaged_runtime_metrics.test.cjs",
+      "passed": 11,
+      "failed": 0,
+      "assertion": "package identity by target layout, Windows process snapshot privacy, repeated distributions, delivery outcome separation, browser-load join only for matching package/hardware, and candidate/hardware cohort guards"
+    },
+    "syntax_checks": {
+      "command": "node --check src/scripts/summarize_packaged_runtime_metrics.cjs && node --check src/scripts/smoke_packaged_app.cjs && node --check src/scripts/browser_benchmark_process.cjs && node --check src/scripts/benchmark_browser_runtime.cjs",
+      "result": "passed"
+    },
+    "diff_check": "git diff --check passed"
+  },
+  "limits": [
+    "The native matrix has not run with the new steps, so no per-target measurement reports are claimed.",
+    "The configured chat cohort measures startup, a five-second idle window with the sidecar active, and one synthetic conversation. The browser benchmark is a separate no-inference tab-load scenario; neither native job has produced a current-candidate report yet.",
+    "Fresh processes and profiles do not control cold or warm operating-system and disk caches, so the cohort cannot classify cold-start versus warm-start latency.",
+    "The local packaged app is currently open with the user's normal profile; no second smoke window was launched.",
+    "The three-run p95 is the maximum observed and is not a reliable tail estimate; the local synthetic provider is not real-provider latency."
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "change": "complete-agent-architecture",
+  "task": "12.3",
+  "status": "implementation_increment_only",
+  "date": "2026-12-01",
+  "diagnosis": {
+    "priorRun": "12-3-action-execution-01-openai-fix3-20261201.json",
+    "observed": {
+      "targetClicks": 0,
+      "decoyClicks": 0,
+      "irrelevantMutationCount": 73,
+      "assistantDelivery": "waiting",
+      "recoveryReasons": ["repeated_action", "unproven_human_dependency"]
+    },
+    "cause": "The runtime compared the full document digest while a user authorization was pending and again before action dispatch. An unrelated background text update invalidated the action and caused repeated replanning."
+  },
+  "changeSummary": "For an accepted action, transient page text is now compared using the task and action context projection during sensitive-action review, consent waiting, and final dispatch checks. Page identity, scope, fields, viewport, target/destination checks, human-intervention checks, and strict whole-document fallback when no text anchor exists remain enforced. The action's permission/risk policy is unchanged; mutating buttons still require user approval.",
+  "focusedValidation": {
+    "command": "npx vitest run src/tests/browser_task_runtime.test.ts -t 'keeps requested consent|cancels pending consent'",
+    "result": "passed",
+    "passed": 2,
+    "skipped": 661
+  },
+  "typecheck": {
+    "command": "npx tsc -p tsconfig.build.json --noEmit",
+    "result": "passed"
+  },
+  "diffCheck": {
+    "command": "git diff --check",
+    "result": "passed"
+  },
+  "openSpecValidation": {
+    "command": "openspec validate complete-agent-architecture --strict --type change",
+    "result": "passed"
+  },
+  "sourceSha256": {
+    "src/core/browser_task_runtime.ts": "e0c7bc98322b181175c2471964c34b5b673c745dfade503edc0dcb1f588293ef",
+    "src/tests/browser_task_runtime.test.ts": "1f587d80f0ba690739aa29c329c104cf568de18ef2bd3618b2a9d7c619eda624"
+  },
+  "limitations": [
+    "No OpenAI call was made for this increment.",
+    "No post-fix packaged-app run has confirmed action delivery.",
+    "No holdout or repeated scenario is qualified; task 12.3 remains open."
+  ]
+}

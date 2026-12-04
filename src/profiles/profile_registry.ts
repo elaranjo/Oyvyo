@@ -16,6 +16,7 @@ import {
   createProfileContext,
 } from './schemas';
 import { resolveProfilePartition } from './partition_resolver';
+import { safeErrorNameForLog } from '../security/log_redaction';
 
 export interface ProfileRegistryOptions {
   storageDir?: string;
@@ -71,7 +72,7 @@ export class ProfileRegistry {
         this.data = this.readRegistryFile(this.registryFilePath);
         return this.data;
       } catch (primaryError) {
-        console.warn('[ProfileRegistry] Primary registry corrupted or invalid. Attempting backup recovery...', primaryError);
+        console.warn('[ProfileRegistry] Primary registry corrupted or invalid. Attempting backup recovery...', safeErrorNameForLog(primaryError));
         if (fs.existsSync(this.backupFilePath)) {
           try {
             this.data = this.readRegistryFile(this.backupFilePath);
@@ -80,8 +81,8 @@ export class ProfileRegistry {
             console.info('[ProfileRegistry] Restored registry successfully from backup.');
             return this.data;
           } catch (backupError) {
-            console.error('[ProfileRegistry] Backup registry also corrupted:', backupError);
-            throw new Error(`[ProfileRegistry] Fatal: Failed to recover profiles registry: ${primaryError}`);
+            console.error('[ProfileRegistry] Backup registry also corrupted:', safeErrorNameForLog(backupError));
+            throw new Error('[ProfileRegistry] Fatal: Failed to recover profiles registry.');
           }
         }
         throw primaryError;
@@ -135,7 +136,7 @@ export class ProfileRegistry {
       try {
         fs.copyFileSync(this.registryFilePath, this.backupFilePath);
       } catch (err) {
-        console.warn('[ProfileRegistry] Failed to update backup file:', err);
+        console.warn('[ProfileRegistry] Failed to update backup file:', safeErrorNameForLog(err));
       }
     }
 

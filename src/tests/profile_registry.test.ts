@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
@@ -57,6 +57,25 @@ describe('Profile Foundation - Profile Registry (Task 1.3)', () => {
 
     expect(recovered.profiles[initial.defaultProfileId]).toBeDefined();
     expect(registry2.getProfile(initial.defaultProfileId)?.name).toBe('Default');
+  });
+
+  it('redacts registry exception details from recovery logs', async () => {
+    const secret = 'PRIVATE_REGISTRY_PATH_TOKEN_9044';
+    const registry = new ProfileRegistry({ storageDir: tempDir });
+    await registry.initialize();
+    fs.writeFileSync(path.join(tempDir, 'profiles.json'), '{}', 'utf-8');
+    fs.writeFileSync(path.join(tempDir, 'profiles.json.bak'), '{}', 'utf-8');
+    vi.spyOn(registry as any, 'readRegistryFile').mockImplementationOnce(() => { throw new Error(`primary ${secret}`); })
+      .mockImplementationOnce(() => { throw new Error(`backup ${secret}`); });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await expect(registry.initialize()).rejects.toThrow('Failed to recover profiles registry.');
+      expect(JSON.stringify([...warn.mock.calls, ...error.mock.calls])).not.toContain(secret);
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+    }
   });
 
   it('creates and lists multiple independent profiles with opaque IDs', async () => {

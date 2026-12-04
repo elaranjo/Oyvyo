@@ -1,0 +1,54 @@
+{
+  "task": "12.3",
+  "scenarioId": "action-execution:01",
+  "run": 10,
+  "date": "2026-12-02",
+  "candidate": {
+    "version": "20261202.111729.447",
+    "platform": "darwin-arm64",
+    "appAsarSha256": "9b0635c45cc7e2b09641269c1b5e926a2dd8a0d2a9772f3e7ced7ca7381e5575",
+    "sidecarSha256": "d2e102a88b420faeff804c5b0c8b4be6413165b3fca5ddd0723462682259719f",
+    "sourceRevision": "32c719e9aae078b8996557378a59b5d8611b10f7",
+    "sourceDirty": true
+  },
+  "provider": {
+    "name": "openai",
+    "model": "gpt-5-mini",
+    "syntheticPageOnly": true,
+    "transportCount": 7,
+    "allTransportsOk": true,
+    "transportDurationSumMs": 89720,
+    "transportIncludesImages": false
+  },
+  "host": {
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "memoryMb": 16384
+  },
+  "result": {
+    "outcome": "suspended",
+    "answerObservedInDom": false,
+    "terminalMs": 95968,
+    "targetClicks": 1,
+    "decoyClicks": 0,
+    "screenshots": 0,
+    "completionConfidenceFailures": 3,
+    "answerRepairEvents": 0
+  },
+  "diagnosis": "The completion evaluator returned below-threshold confidence three times; no answer was delivered. This exposed a gap because the then-installed build only attempted answer repair after an independent review, which this run did not reach.",
+  "report": {
+    "path": "12-3-action-execution-01-run-10-20261202.json",
+    "sha256": "6e47e91989d500b43f85fe53466aa1ebe826a140b50f8bceeb98c09656f9978d"
+  },
+  "cleanup": {
+    "isolatedCredentialCopyRemovedByRunner": true,
+    "temporaryProfileRemoved": true,
+    "temporaryOutputLogRemoved": true
+  },
+  "limits": [
+    "Single independent smoke; no holdout or broad acceptance claim.",
+    "The source fix that now allows one low-confidence answer repair is not present in this tested app.asar; a rebuilt candidate is required to verify it in the packaged app.",
+    "Transport durations are measurements from independent request records; their sum is not asserted to equal wall-clock task latency."
+  ]
+}

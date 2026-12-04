@@ -39,7 +39,7 @@ describe('Laya settings surface contract', () => {
     const settings: SettingsState = { provider, ollamaUrl: 'http://127.0.0.1:11434',
       models: { controller: 'fixture', perception: 'fixture', action: 'fixture', planning: 'fixture' },
       simulateHuman: false, aiControlEnabled: false, language: 'pt-BR', useEmbeddedModels: provider === 'embedded' };
-    const html = renderToStaticMarkup(React.createElement(SettingsPanel, { settings, onSettingsChange: () => {},
+    const html = renderToStaticMarkup(React.createElement(SettingsPanel, { settings, settingsReady: true, onSettingsChange: () => {},
       onToggleAiControl: () => {}, onToggleSimulateHuman: () => {} }));
     expect(html).toContain('Ollama'); expect(html).toContain('Anthropic'); expect(html).toContain('Gemini');
     expect(html).not.toContain('Baixar Modelo Visual'); expect(html).not.toContain('Baixar Modelo de Raciocínio');

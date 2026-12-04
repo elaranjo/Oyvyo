@@ -1,0 +1,47 @@
+{
+  "date": "2026-11-30",
+  "scope": "sensitive form metadata without password input types",
+  "finding": "The observation boundary recognized credentials, CPF/CNPJ, payment cards, contact fields, and passport metadata, but did not classify common birth, bank, and health field labels as sensitive.",
+  "change": "Expanded English and Portuguese metadata labels for date of birth, tax/national IDs, banking identifiers, and medical/health records. Sensitive values are retained in host-only redaction state even when the form control uses type=text; conversation assignments using these labels become private references before planning.",
+  "verification": {
+    "field_label_classification": {
+      "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'recognizes sensitive|ordinary search' --reporter=dot",
+      "passed": 24,
+      "filtered_out": 161,
+      "failed": 0,
+      "assertions": [
+        "sensitive identity, banking, birth, and health labels recognized on type=text fields",
+        "ordinary search, origin, and destination fields remain usable"
+      ]
+    },
+    "private_field_retention_and_assignment": {
+      "command": "npx vitest run src/tests/agent_private_input.test.ts -t 'birth, bank, and health values' --reporter=dot",
+      "passed": 1,
+      "filtered_out": 114,
+      "failed": 0,
+      "assertions": [
+        "sensitive values remain redacted after fields disappear",
+        "quoted birth, bank, health, IBAN, and SSN assignments become five private references"
+      ]
+    },
+    "runtime_egress": {
+      "command": "npx vitest run src/tests/browser_task_runtime.test.ts -t 'uses the configured action model for each decision and the controller model for macro planning' --reporter=dot",
+      "passed": 1,
+      "filtered_out": 653,
+      "failed": 0,
+      "assertions": [
+        "synthetic birth date, bank account, health record, IBAN and SSN from page and conversation absent from planner messages",
+        "same values absent from Rust task strategy state"
+      ]
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    }
+  },
+  "limits": [
+    "Values are synthetic; provider, planner, and sidecar are fixtures and no external request was made.",
+    "Unlabelled free-form dates, account numbers, and semantic medical details without recognizable field labels are not universally classified.",
+    "No installed build contains these source changes."
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "task": "10.6",
+  "scenario": "authorized macOS app bundle upgrade after explicit intent fast path",
+  "target": "darwin-arm64",
+  "installedBundleVersion": "20261201.201629.817",
+  "installedBundle": {
+    "appAsarSha256": "ba54cbea2211ba31de74a43fe672b927cef6e429093f51014a11f885a7142f94",
+    "sidecarSha256": "0c4974d7c53b6f5bbfd772b82623747a94c5ae7f1225deb3e79327d9ac141139",
+    "processObserved": true
+  },
+  "previousBundle": {
+    "retainedForRollback": true,
+    "appAsarSha256": "8e770d31cf56bca23bc1469cc8cfc0d75e4593cd552ca30e6637a29c904611b8",
+    "sidecarSha256": "0c4974d7c53b6f5bbfd772b82623747a94c5ae7f1225deb3e79327d9ac141139"
+  },
+  "checks": {
+    "installedPackageMatchesBuiltCandidate": true,
+    "previousBundleRetained": true,
+    "rollbackExecuted": false,
+    "profileDataReadOrModifiedByInstaller": false,
+    "beforeAfterProfileDataComparison": false,
+    "signatureValid": false
+  },
+  "acceptance": "partial macOS upgrade evidence only; not clean install, reinstall, uninstall, executed rollback, profile data preservation proof, signature, or cross-platform acceptance"
+}

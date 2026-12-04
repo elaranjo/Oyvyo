@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "sourceResultsSha256": "ecefa318c1d27b52c9555aa68d74708f35eec3f0b7260e41485088cd4d072b67",
+  "prefixCharacters": 1024,
+  "scope": "V8 heap strings after explicit GC, includes fixture; excludes native Rust GPU, fragments and zeroization",
+  "snapshots": [
+    {
+      "name": "caller-owned-positive",
+      "bytes": 19621442,
+      "sha256": "276f8f63ce67a0901a05b195acf43083feafb08f711fa223cee88e82476f29ae",
+      "matchingStrings": {
+        "capture-2": 1,
+        "capture-3": 0
+      }
+    },
+    {
+      "name": "effect-http-received",
+      "bytes": 20554429,
+      "sha256": "bd240e51dab7472017cf39d1939d6b460e6a095b78960bb9df379c57d41ac449",
+      "matchingStrings": {
+        "capture-2": 1,
+        "capture-3": 1
+      }
+    },
+    {
+      "name": "visual-failure-text-fallback",
+      "bytes": 20525084,
+      "sha256": "a72bb925a0e90cff6d03828665b72b21aa57dabf0a4796436ed068da7d865357",
+      "matchingStrings": {
+        "capture-2": 1,
+        "capture-3": 0
+      }
+    },
+    {
+      "name": "after-task",
+      "bytes": 20385387,
+      "sha256": "f1628d5170e30b05257c60d2c8a5d687b7a1c5d3349a5135ad30c3a72b24f1a3",
+      "matchingStrings": {
+        "capture-2": 0,
+        "capture-3": 0
+      }
+    },
+    {
+      "name": "after-teardown",
+      "bytes": 20423555,
+      "sha256": "ae4197254fbea5d622aec19bc1243843d9479fb82beed8d7a79440ef92fa87da",
+      "matchingStrings": {
+        "capture-2": 0,
+        "capture-3": 0
+      }
+    }
+  ],
+  "inflightPositiveObserved": true
+}

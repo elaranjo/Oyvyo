@@ -143,6 +143,9 @@ describe('preload', () => {
     await exposed.getSettings();
     expect(invokeMock).toHaveBeenCalledWith('settings-get');
 
+    await exposed.migrateLegacyCredentials({ openaiApiKey: 'synthetic' });
+    expect(invokeMock).toHaveBeenCalledWith('settings-migrate-legacy-credentials', { openaiApiKey: 'synthetic' });
+
     await exposed.updateSettings({ provider: 'ollama' });
     expect(invokeMock).toHaveBeenCalledWith('settings-update', { provider: 'ollama' });
   });

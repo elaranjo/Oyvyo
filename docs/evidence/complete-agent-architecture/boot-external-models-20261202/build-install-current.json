@@ -1,0 +1,25 @@
+{
+  "check": "Current macOS arm64 build installed at user request",
+  "date": "2026-12-02",
+  "buildVersion": "20261202.124048.501",
+  "command": "npm run package:dir:mac",
+  "result": "passed",
+  "installedPath": "/Applications/Oyvyo.app",
+  "profile": "/Users/ernanelaranjo/Library/Application Support/oyvyo",
+  "profileHandling": "Existing profile directory was left untouched; the app was quit gracefully for replacement and reopened with the same profile path.",
+  "candidate": {
+    "platform": "darwin-arm64",
+    "appAsarSha256": "7df015ea1f71b83bebb43857799fa5fa643bee22689481b392e9a02879ef4d58",
+    "sidecarSha256": "d2e102a88b420faeff804c5b0c8b4be6413165b3fca5ddd0723462682259719f"
+  },
+  "verification": [
+    "Packaged-resource verification passed for darwin-arm64; disabled inference artifacts were absent.",
+    "Installed app.asar and sidecar hashes match the packaged candidate.",
+    "The installed Oyvyo main process was observed running after reopening.",
+    "The existing user profile directory remained present."
+  ],
+  "limitations": [
+    "Build is unsigned because available Apple signing identities are expired; notarization is not claimed.",
+    "This is a local package/install/open check, not end-to-end acceptance of browser or agent behavior."
+  ]
+}

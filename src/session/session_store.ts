@@ -1,4 +1,5 @@
 import type { ProfileContext } from '../profiles/schemas';
+import { isProfileStoreWriteOutcomeUnknown } from '../profiles/profile_store_outcome';
 import { ProfileStorageFactory, type ProfileStoreHandle } from '../profiles/storage_factory';
 import { storeManifestRegistry } from '../profiles/store_manifest_registry';
 import {
@@ -19,6 +20,7 @@ import {
 import fs from 'fs';
 import { createHash } from 'crypto';
 import { canonicalizeUrl, isEligibleForHistory } from '../history/url_sanitizer';
+import { safeErrorNameForLog } from '../security/log_redaction';
 
 export function registerSessionStoreManifests(): void {
   if (!storeManifestRegistry.hasStore(SESSION_STORE_KIND)) {
@@ -87,6 +89,7 @@ export class SessionStore {
   private isUncleanShutdownDetected = false;
   private recoverableSnapshot: SessionSnapshot | null = null;
   private isClosed = false;
+  private readonly unknownWriteKinds = new Set<'session' | 'recently_closed'>();
 
   constructor(options: SessionStoreOptions) {
     this.storageFactory = options.storageFactory;
@@ -98,6 +101,7 @@ export class SessionStore {
 
   public async initialize(): Promise<void> {
     if (this.isClosed) return;
+    if (this.unknownWriteKinds.size) throw new Error('Profile write outcome is unresolved; reconciliation is required before retrying');
 
     this.sessionHandle = await this.storageFactory.openStore<SessionSnapshot>(
       this.profileContext,
@@ -135,7 +139,7 @@ export class SessionStore {
           }
           selectedSnapshot = legacySnapshot && (
             (legacySnapshot.revision ?? 0) > (primary.revision ?? 0) ||
-            (legacySnapshot.revision === primary.revision && legacySnapshot.timestamp >= primary.timestamp)
+            (legacySnapshot.revision === primary.revision && legacySnapshot.timestamp > primary.timestamp)
           ) ? legacySnapshot : primary;
           if (selectedSnapshot !== primary) {
             await this.persistence.write(this.profileContext.id, 'session', CURRENT_SESSION_SCHEMA_VERSION, selectedSnapshot);
@@ -147,8 +151,9 @@ export class SessionStore {
           await this.persistence.write(this.profileContext.id, 'session', CURRENT_SESSION_SCHEMA_VERSION, legacySnapshot);
         }
       } catch (error) {
+        if (isProfileStoreWriteOutcomeUnknown(error)) { this.unknownWriteKinds.add('session'); throw error; }
         if (error instanceof Error && error.message.startsWith('SESSION_SNAPSHOT_CONFLICT:')) throw error;
-        console.warn('[SessionStore] Rust SQLite unavailable; using recoverable profile snapshot:', error instanceof Error ? error.message : 'unknown error');
+        console.warn('[SessionStore] Rust SQLite unavailable; using recoverable profile snapshot:', safeErrorNameForLog(error));
       }
     }
     this.recoverableSnapshot = selectedSnapshot;
@@ -182,7 +187,8 @@ export class SessionStore {
           await this.persistence.write(this.profileContext.id, 'recently_closed', CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION, legacyRecentlyClosed);
         }
       } catch (error) {
-        console.warn('[SessionStore] Rust SQLite recently-closed store unavailable; using profile JSON:', error instanceof Error ? error.message : 'unknown error');
+        if (isProfileStoreWriteOutcomeUnknown(error)) { this.unknownWriteKinds.add('recently_closed'); throw error; }
+        console.warn('[SessionStore] Rust SQLite recently-closed store unavailable; using profile JSON:', safeErrorNameForLog(error));
       }
     }
     this.inMemoryRecentlyClosed = selectedRecentlyClosed ?? {
@@ -418,6 +424,7 @@ export class SessionStore {
   }
 
   private async writeStore(kind: 'session' | 'recently_closed', schemaVersion: number, data: unknown): Promise<void> {
+    if (this.unknownWriteKinds.has(kind)) throw new Error(`Profile ${kind} write outcome is unresolved; reconciliation is required before retrying`);
     if (this.persistence) {
       try {
         await this.persistence.write(this.profileContext.id, kind, schemaVersion, data);
@@ -426,7 +433,8 @@ export class SessionStore {
         else throw new Error(`Profile ${kind} fallback is unavailable.`);
         return;
       } catch (error) {
-        console.warn(`[SessionStore] Rust SQLite write failed for ${kind}; preserving profile JSON fallback:`, error instanceof Error ? error.message : 'unknown error');
+        if (isProfileStoreWriteOutcomeUnknown(error)) { this.unknownWriteKinds.add(kind); throw error; }
+        console.warn(`[SessionStore] Rust SQLite write failed for ${kind}; preserving profile JSON fallback:`, safeErrorNameForLog(error));
       }
     }
     const handle = kind === 'session' ? this.sessionHandle : this.recentlyClosedHandle;

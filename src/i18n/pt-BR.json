@@ -1,11 +1,15 @@
 {
   "chat.task.suspended": "A tarefa está suspensa. O contexto e o orçamento acumulado foram preservados nesta sessão.",
+  "chat.task.waitingForRecovery": "O agente encontrou uma falha recuperável. A tarefa continua aberta e será reavaliada quando a página mudar ou você enviar orientação.",
+  "chat.intent.repairing": "A resposta de planejamento veio fora do formato esperado. Vou corrigir e tentar mais uma vez.",
+  "chat.intent.repairFailed": "O provedor continuou retornando uma resposta de intenção inválida após uma tentativa de correção. Nenhuma ação foi executada. Tente novamente ou use outro modelo.",
   "app.title": "Oyvyo — Navegador Web com IA",
   "ui.bundle_missing.title": "Bundle da UI do Oyvyo ausente",
   "ui.bundle_missing.hint": "Execute: npm run build:ui",
   "tab.new": "Nova Aba",
   "example.hello": "Olá do loop de exemplo Oyvyo!",
   "analyzing.page": "Analisando a página...",
+  "chat.pageAnswer.repair": "A resposta trouxe um período do dia que não aparece na página. Vou conferir a mesma evidência antes de responder.",
   "analyzing.visual": "Analisando conteúdo visual...",
   "overlay.busy": "Agente em execução...",
   "generating.plan": "Gerando plano de ação...",
@@ -69,6 +73,16 @@
   "chat.interaction.document_unavailable": "Aguardando acesso à página. A tarefa continuará quando a página estiver disponível.",
   "chat.interaction.native_input_active": "Aguardando você terminar de interagir com a página.",
   "chat.interaction.rechecking": "Reavaliando a página antes de continuar.",
+  "chat.recovery.waiting.page_change_or_guidance": "O agente está aguardando uma mudança observável na página ou uma orientação sua. Ele não vai repetir a mesma chamada sem novas informações.",
+  "chat.recovery.waiting.provider_retry": "O provedor falhou antes de qualquer ação no navegador. Vou tentar mais uma vez após uma breve pausa; se falhar de novo, preservarei a tarefa e explicarei como continuar.",
+  "chat.recovery.waiting.planning_correction_retry": "O modelo não retornou um plano válido. Vou reavaliar a página e procurar um próximo passo válido, respeitando o limite de planejamento desta tarefa.",
+  "chat.recovery.waiting.planning_correction_retry.repeated_action": "A página não mudou o suficiente para justificar repetir a ação. Vou analisar por que ela foi rejeitada, rever as evidências e tentar alternativas seguras, até três vezes nesta sequência e dentro do limite da tarefa.",
+  "chat.recovery.waiting.question.repeated_action": "A mesma ação foi proposta novamente e não encontrei outro passo sustentado pela página. Não vou repeti-la. O que mudou na página ou qual alternativa você quer que eu considere?",
+  "chat.recovery.waiting.question.effect_not_confirmed": "A página não confirmou a mudança esperada. Para evitar duplicar a ação, preciso saber: você vê o resultado na página ou quer que eu confira outro sinal?",
+  "chat.recovery.waiting.question.effect_uncertain": "Não consegui determinar se a ação teve efeito. Não vou repeti-la sem nova evidência. O que você está vendo na página agora?",
+  "chat.recovery.waiting.question.invalid_model_output": "O modelo configurado não retornou um próximo passo que eu pudesse validar. Quer reformular a instrução ou verificar a configuração do modelo?",
   "chat.task.suspended.actionBudget": "A tarefa foi suspensa no limite global de ações ({count}). O checkpoint permanece disponível nesta sessão; envie “continuar” para retomar do mesmo objetivo e orçamento acumulado.",
-  "chat.task.suspended.planningBudget": "A tarefa foi suspensa no limite acumulado de planejamento e revisão. O checkpoint permanece disponível nesta sessão; uma retomada explícita pode ampliar o limite, preservando o objetivo, o histórico e o orçamento já consumido."
+  "chat.task.suspended.planningBudget": "A tarefa foi suspensa no limite acumulado de planejamento e revisão. O checkpoint permanece disponível nesta sessão; uma retomada explícita pode ampliar o limite, preservando o objetivo, o histórico e o orçamento já consumido.",
+  "chat.task.suspended.planningBudget.repeatedAction": "A tarefa foi suspensa porque o agente esgotou o limite de planejamento ao tentar corrigir uma ação já rejeitada por repetição. Nenhuma ação recusada foi executada. O checkpoint continua disponível para retomada.",
+  "chat.task.suspended.planningBudget.invalidModelOutput": "A tarefa foi suspensa porque o agente esgotou o limite de planejamento sem obter um próximo passo que passasse pela validação. Nenhuma proposta inválida foi executada. O checkpoint continua disponível para retomada."
 }

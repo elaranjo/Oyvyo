@@ -1,0 +1,20 @@
+{
+  "check": "10.7 bounded telemetry overflow accounting",
+  "date": "2026-12-01",
+  "commands": [
+    "node --test src/scripts/bounded_metric_capture.test.cjs src/scripts/summarize_first_answer_delivery.test.cjs",
+    "node --check src/scripts/smoke_packaged_app.cjs",
+    "node --check src/scripts/summarize_first_answer_delivery.cjs",
+    "git diff --check"
+  ],
+  "result": "passed",
+  "tests": {
+    "passed": 20,
+    "failed": 0
+  },
+  "assertion": "The packaged smoke records capacity and dropped counts independently for IPC, provider transport, queue, screenshot and visual-probe telemetry; the delivery summarizer flags possible truncation for any affected array.",
+  "limits": [
+    "Synthetic helper and summarizer tests only; no packaged browser or provider workload was measured.",
+    "Reports generated before per-array overflow metadata use the shared legacy capacity and cannot identify the exact dropped array when that capacity was reached."
+  ]
+}

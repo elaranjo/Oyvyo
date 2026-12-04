@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "appExecutable": "Oyvyo",
+  "status": "passed",
+  "pathRestricted": true,
+  "terminalObservationMethod": "A new terminal DOM outcome after trusted agent status becomes idle and the busy control disappears; paint scheduling is bounded and may fall back to a timer, so visibility on screen is not established. terminalMs is an observed upper bound after cleanup; provisionalTerminalMs is the first terminal label and may precede the final message.",
+  "startedAt": "2026-11-29T00:04:15.239Z",
+  "browserUiMs": 912,
+  "browserNavigationMs": 1465,
+  "syntheticChat": {
+    "userEchoMs": 25,
+    "assistantFeedbackMs": 30.799999952316284,
+    "provisionalTerminalMs": 30.799999952316284,
+    "terminalMs": 40.09999990463257,
+    "deliveryPendingMs": null,
+    "outcome": "completed",
+    "answerPresent": true,
+    "fixtureAnswer": "Task completed\nOlá, estou pronto.",
+    "providerRequests": 2,
+    "providerDelayMs": 0,
+    "providerCalls": [
+      {
+        "phase": "intent",
+        "status": 200,
+        "requestBytes": 6254,
+        "responseBytes": 258,
+        "serviceMs": 1.7914580000001479
+      },
+      {
+        "phase": "answer",
+        "status": 200,
+        "requestBytes": 1150,
+        "responseBytes": 76,
+        "serviceMs": 1.640625
+      }
+    ],
+    "scenario": "conversation"
+  },
+  "embeddedModelsDisabled": true,
+  "disabledStatus": {
+    "qwen": "unavailable",
+    "showui": "unavailable",
+    "laya": "unavailable"
+  },
+  "externalProviderTested": false,
+  "syntheticProviderObservation": {
+    "requestsAccepted": 2,
+    "requestsRejected": 0,
+    "responsesSent": 2,
+    "calls": [
+      {
+        "phase": "intent",
+        "status": 200,
+        "requestBytes": 6254,
+        "responseBytes": 258,
+        "serviceMs": 1.7914580000001479
+      },
+      {
+        "phase": "answer",
+        "status": 200,
+        "requestBytes": 1150,
+        "responseBytes": 76,
+        "serviceMs": 1.640625
+      }
+    ]
+  }
+}

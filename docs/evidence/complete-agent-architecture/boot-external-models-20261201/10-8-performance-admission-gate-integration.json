@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "task": "10.8",
+  "scope": "performance report producer exercised through the actual admission performance verifier",
+  "checks": [
+    {
+      "command": "npx vitest run src/tests/agent_performance_evidence.test.ts",
+      "status": "passed",
+      "result": "6 tests passed"
+    },
+    {
+      "command": "npm run typecheck",
+      "status": "passed"
+    },
+    {
+      "command": "git diff --check",
+      "status": "passed"
+    },
+    {
+      "command": "openspec validate complete-agent-architecture --strict",
+      "status": "passed"
+    }
+  ],
+  "behaviors": [
+    "assembled performance.json is accepted by verifyPerformanceChecks with hashed references resolving",
+    "a false queue-cancellation assertion is preserved and rejected by the admission verifier",
+    "browser runtime regression creates a blocked report",
+    "synthetic measurement inputs are rejected"
+  ],
+  "limitations": [
+    "unit measurements are fixtures",
+    "native origin is declared by inputs and not independently attested",
+    "native baselines, repeated queue/cancel measurements and prolonged release soak remain pending"
+  ],
+  "sourceSha256": {
+    "src/scripts/agent_performance_evidence.cjs": "2fef5073cd323b38a8d747152644472b5b1528f0fd1fd27c44ae3b1dc32e8e7b",
+    "src/scripts/agent_candidate_gate.cjs": "6c11967357cebdfbd8ab782de7f94402dfa131ea6acb34738e6b6793874c277e",
+    "src/tests/agent_performance_evidence.test.ts": "c7cd12d0cb7ef4eba9bf2491a157a722e7d6b90be28081490f9acb2023638c08",
+    "docs/performance/agent-performance-evidence.md": "b5e6773e5cd51faba9974d9b24ab72e433f4cec9397fe3f12838baef5e4c9746",
+    "package.json": "099e011f48946a421aa349097ca1a32692ef3af0e9ca4f695c245fea0046a34c",
+    "openspec/changes/complete-agent-architecture/tasks.md": "c09361ee1f6298c8299e10150845bfb55d9293fea8c5d71eda082e83f81a2bed"
+  }
+}

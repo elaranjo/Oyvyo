@@ -1,0 +1,24 @@
+{
+  "date": "2026-11-30",
+  "scope": "clipboard paste consent destination binding",
+  "scenario": "The focused field initially belongs to the approved page origin, then its document origin changes to another site while the approval callback is pending.",
+  "result": "The runtime discards the action after rechecking the live receiver; it does not approve the sidecar action or dispatch the paste.",
+  "verification": {
+    "targeted_test": {
+      "command": "npx vitest run src/tests/browser_task_runtime.test.ts -t 'discards clipboard consent when the receiving origin changes while approval is pending'",
+      "passed": 1,
+      "skipped_by_filter": 654,
+      "failed": 0,
+      "assertions": [
+        "approval displayed the original receiver origin and clipboard_paste purpose",
+        "no positive sidecar authorization was sent after the origin change",
+        "no clipboard action was dispatched"
+      ]
+    },
+    "diff_check": "git diff --check passed"
+  },
+  "limits": [
+    "The runtime test uses a controlled page and authorization fixture; it does not write to the operating system clipboard or call an external provider.",
+    "This proves one clipboard paste destination-change case, not all transfer surfaces."
+  ]
+}

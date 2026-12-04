@@ -427,7 +427,7 @@ export function renderNewTabHtml(): string {
             render();
             updateSearchDestination();
           } catch (e) {
-            console.error('Failed to load newtab data:', e);
+            console.error('Failed to load newtab data.');
           }
         }
       }

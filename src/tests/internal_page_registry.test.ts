@@ -7,6 +7,31 @@ describe('Internal Page Registry & Security Policies', () => {
     internalPageRegistry.reset();
   });
 
+  it('does not write private exception details when an internal protocol handler fails', () => {
+    const marker = 'SYNTHETIC_PRIVATE_HANDLER_947';
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      internalPageRegistry.initializeProtocolHandler({ protocol: { handle: () => { throw new Error(marker); } } } as any);
+      expect(error).toHaveBeenCalledOnce();
+      expect(JSON.stringify(error.mock.calls)).not.toContain(marker);
+      expect(error.mock.calls[0][1]).toMatchObject({ code: 'operation_failed', name: 'Error' });
+    } finally { error.mockRestore(); }
+  });
+
+  it('allows protocol initialization to be retried after a failed first registration', () => {
+    const handle = vi.fn().mockImplementationOnce(() => { throw new Error('synthetic failure'); });
+    const session = { protocol: { handle } } as any;
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      internalPageRegistry.initializeProtocolHandler(session);
+      internalPageRegistry.registerPage({ id: 'retry', route: 'retry', csp: "default-src 'none'", renderHtml: () => 'ok' });
+      internalPageRegistry.initializeProtocolHandler(session);
+      internalPageRegistry.initializeProtocolHandler(session);
+      expect(handle).toHaveBeenCalledTimes(2);
+      expect(() => internalPageRegistry.registerPage({ id: 'late', route: 'late', csp: '', renderHtml: () => '' })).toThrow(/Cannot register page/);
+    } finally { error.mockRestore(); }
+  });
+
   describe('Route Registration & Path Traversal Rejection', () => {
     it('serves known registered routes with declared CSP and HTML', () => {
       internalPageRegistry.registerPage({
@@ -69,7 +94,7 @@ describe('Internal Page Registry & Security Policies', () => {
     });
 
     it('rejects late registration after protocol handler is initialized', () => {
-      internalPageRegistry.initializeProtocolHandler();
+      internalPageRegistry.initializeProtocolHandler({ protocol: { handle: vi.fn() } } as any);
       expect(() => {
         internalPageRegistry.registerPage({
           id: 'late-page',

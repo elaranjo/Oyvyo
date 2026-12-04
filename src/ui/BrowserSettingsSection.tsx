@@ -6,6 +6,7 @@ import type { DefaultBrowserCheckResult } from '../profiles/default_browser_adap
 import ProfileSelector from './ProfileSelector';
 import TextInput from './TextInput';
 import SelectInput from './SelectInput';
+import { logUiError } from './safe_error_log';
 
 export interface BrowserSettingsSectionProps {
   onSettingsSaved?: (settings: BrowserDefaultSettings) => void;
@@ -45,7 +46,7 @@ export const BrowserSettingsSection: React.FC<BrowserSettingsSectionProps> = ({ 
         setDefaultBrowserStatus(dRes);
       }
     } catch (err: any) {
-      console.warn('[BrowserSettingsSection] Failed to load settings:', err);
+      logUiError('[BrowserSettingsSection] Failed to load settings', err, 'warn');
     }
   }, []);
 

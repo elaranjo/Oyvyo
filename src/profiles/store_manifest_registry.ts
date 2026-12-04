@@ -6,6 +6,10 @@ export type StoreValidatorFn = (data: unknown) => boolean;
 export interface RegisteredStoreDefinition extends StoreManifest {
   migrate?: StoreMigrationFn;
   validate?: StoreValidatorFn;
+  /** Some authorization stores must fail closed instead of restoring an older grant. */
+  recoverFromBackup?: boolean;
+  /** Authority-bearing stores must reject envelopes from another scope. */
+  requireMatchingEnvelopeIdentity?: boolean;
 }
 
 /**

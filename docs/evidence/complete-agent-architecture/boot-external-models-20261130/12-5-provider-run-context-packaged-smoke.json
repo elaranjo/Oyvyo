@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "task": "complete-agent-architecture:12.5",
+  "date": "2026-12-01",
+  "scope": "One synthetic packaged-chat smoke for candidate-bound provider context instrumentation",
+  "status": "passed",
+  "candidate": {
+    "target": "darwin-arm64",
+    "build": "20261201.025439.689",
+    "appAsarSha256": "36926fec2d76223e2efdc1b578f468202dc67902ee3a758834e22a0f939770f2",
+    "sidecarSha256": "01a66493bb874f89c47f89b13abdb65a21c06c18c506768a86685206e31b6173",
+    "signed": false
+  },
+  "flow": {
+    "packagedBrowser": true,
+    "visibleChat": true,
+    "nativeSidecar": true,
+    "provider": "ollama-compatible synthetic fixture",
+    "model": "fixture",
+    "endpointClass": "loopback",
+    "processing": "unverified",
+    "scenario": "conversation",
+    "outcome": "completed",
+    "syntheticAnswerCorrect": true
+  },
+  "providerRunContext": {
+    "requestCount": 3,
+    "annotatedRequestCount": 3,
+    "missingContextCount": 0,
+    "purposes": ["intent_triage", "conversation", "unclassified provider operation"],
+    "endpointFingerprintSha256": "9092c361b74dfd7d05731be8522c6fb3939c75a2e9a6b8a439da0422a480a081",
+    "schemaConfigured": [true, false],
+    "requestTimeoutMs": [50000, 90000],
+    "rawEndpointPromptSchemaCredentialOrPageRecorded": false
+  },
+  "verification": {
+    "command": "OYVYO_SMOKE_CHAT_METRICS=1 OYVYO_SMOKE_IPC_METRICS=1 node src/scripts/smoke_packaged_app.cjs release/mac-arm64/Oyvyo.app/Contents/MacOS/Oyvyo <isolated-profile>",
+    "result": "passed; packaged navigation and chat fixture completed",
+    "rawReportSha256": "eb1a678e222c5daa0aaa3485720458ee4064e562e3b763b01f00ab78dad66591",
+    "focusedClientTest": "1 passed",
+    "cohortSummarizerTests": "11 passed",
+    "typecheck": "passed",
+    "openspecStrictAndDiffCheck": "passed"
+  },
+  "sourceSha256": {
+    "src/core/rust_sidecar_client.ts": "97f99848d67abbd49b37873f4d282e8036f97b071eff920ec7b5572168fe709e",
+    "src/tests/rust_sidecar_client.test.ts": "7a9723f662f6eb94622c652b5ab957e75217b87375fe458020ec0e6aedad1a34",
+    "src/scripts/summarize_first_answer_delivery.cjs": "3d181a9345709788506489f8356ce7b42e9f0a5573c0ba268ab16527ea899631",
+    "src/scripts/summarize_first_answer_delivery.test.cjs": "af85d2a961eeaae7444bb7ac56cad6e56ca07b722857a18dc8a4743e644e9a6b"
+  },
+  "limits": [
+    "This uses a local synthetic provider fixture and does not measure or claim remote model behavior.",
+    "Ollama processing remains unverified even though the fixture endpoint is loopback.",
+    "The report proves metadata collection and candidate binding for this smoke, not immutable upstream model revision or full agent acceptance.",
+    "No screenshot or real page content was used."
+  ]
+}

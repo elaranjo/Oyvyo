@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "task": "9.3",
+  "recordedAt": "2026-12-01T10:07:58Z",
+  "scope": "one packaged macOS arm64 E2E cancellation run using a synthetic page and provider",
+  "package": {
+    "appAsarSha256": "d933f6bfc1db96edae33dc04cc7ca130ee486a3629d7af9f1a2289a5f280aa0d",
+    "sidecarSha256": "bd45fa85aa39f85dc0b6bc51cb2e4c141d9a9e8731f9731a8373fbd59a878028",
+    "smokeScriptSha256": "8f87a1da418727b6d1ce6c929eaa3fcdca378f9c7e335e262822d4c8c55f57a1"
+  },
+  "host": {
+    "os": "darwin",
+    "architecture": "arm64",
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMb": 16384
+  },
+  "scenario": {
+    "kind": "page-read",
+    "provider": "synthetic loopback fixture",
+    "renderedCancelControlClickedInFlight": true,
+    "outcome": "cancelled",
+    "answerPresent": false,
+    "lateSyntheticAnswerAbsent": true,
+    "chatUnlockedAfterLateResponse": true,
+    "screenshotCaptures": 0
+  },
+  "timingsMs": {
+    "browserUiReady": 698,
+    "navigation": 1181,
+    "assistantFeedback": 7.6,
+    "terminalObservation": 2599.6,
+    "confirmedProviderCancelAck": 21.831
+  },
+  "requestCounts": {
+    "sidecarMetrics": 18,
+    "providerTransportAttempts": 3,
+    "providerCalls": 3,
+    "screenshots": 0
+  },
+  "smokeStatus": "passed",
+  "rawReportSha256": "30e1abea0ae14dafafa94b731a9c6eb99e9050445e35128232a2b806ba19ddc5",
+  "limitations": [
+    "single run with a synthetic provider; it does not establish cancellation behavior with a real remote provider",
+    "does not cover generation/tab races, human page intervention, crash/restart, or continuation",
+    "this is one criterion-level slice and does not complete task 9.3"
+  ]
+}

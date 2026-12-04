@@ -28,9 +28,9 @@ pub(crate) fn requested_link_navigation(
         return false;
     }
     target.interaction_context.as_ref().is_some_and(|context| {
-        context.destination.is_some() && (!enter || (context.active && context.form_action.is_none()))
-    })
-        && navigation_requested
+        context.destination.is_some()
+            && (!enter || (context.active && context.form_action.is_none()))
+    }) && navigation_requested
 }
 
 fn private_value(value: &str) -> bool {
@@ -208,9 +208,54 @@ fn sensitive_url(url: &Url) -> bool {
                 | "sessionid"
                 | "code"
                 | "email"
+                | "emailaddress"
                 | "phone"
+                | "phonenumber"
                 | "cpf"
                 | "ssn"
+                | "address"
+                | "addressline1"
+                | "street"
+                | "streetaddress"
+                | "homeaddress"
+                | "postalcode"
+                | "postcode"
+                | "zipcode"
+                | "zip"
+                | "cep"
+                | "passport"
+                | "passportnumber"
+                | "passaportenumero"
+                | "documentnumber"
+                | "nationalid"
+                | "identitynumber"
+                | "rg"
+                | "cnh"
+                | "pis"
+                | "pasep"
+                | "nit"
+                | "taxid"
+                | "taxpayerid"
+                | "dateofbirth"
+                | "birthdate"
+                | "birthday"
+                | "dob"
+                | "datadenascimento"
+                | "bankaccount"
+                | "accountnumber"
+                | "bankrouting"
+                | "routingnumber"
+                | "iban"
+                | "swiftcode"
+                | "medicalrecord"
+                | "healthinsurance"
+                | "insurancenumber"
+                | "diagnosis"
+                | "diagnostico"
+                | "patient"
+                | "allergy"
+                | "allergies"
+                | "alergia"
         ) || private_value(&value)
     }) || private_value(url.path())
         || url.fragment().is_some_and(private_value)
@@ -702,9 +747,16 @@ mod tests {
         for role in ["link", "A"] {
             node.role = role.into();
             for command in [action("click", None), action("key", Some("Enter"))] {
-                let evaluate = |requested| crate::action::evaluate_contextual_action_permission_for_intent(
-                    &command, std::slice::from_ref(&node), source, &[], "Isso mesmo", requested,
-                );
+                let evaluate = |requested| {
+                    crate::action::evaluate_contextual_action_permission_for_intent(
+                        &command,
+                        std::slice::from_ref(&node),
+                        source,
+                        &[],
+                        "Isso mesmo",
+                        requested,
+                    )
+                };
                 assert_eq!(evaluate(true).1, PermissionDecision::Allow);
                 assert_eq!(evaluate(false).1, PermissionDecision::Ask);
             }
@@ -715,17 +767,61 @@ mod tests {
     fn requested_navigation_can_leave_an_existing_site() {
         let source = "https://mail.google.com/mail/u/0/#inbox";
         let objective = "preciso que vá até o site do google e pesquise por Opeth, entre no site exposto no terceiro link e me faça um resumo sobre o conteúdo.";
-        for destination in ["https://www.google.com/", "https://www.google.com/search?q=Opeth", "https://other.example/article"] {
+        for destination in [
+            "https://www.google.com/",
+            "https://www.google.com/search?q=Opeth",
+            "https://other.example/article",
+        ] {
             let command = action("navigate", Some(destination));
-            let policy = crate::action::evaluate_contextual_action_permission_for_intent(&command, &[], source, &[], objective, true);
-            assert_eq!((policy.0, policy.1), (ActionRisk::Reversible, PermissionDecision::Allow));
+            let policy = crate::action::evaluate_contextual_action_permission_for_intent(
+                &command,
+                &[],
+                source,
+                &[],
+                objective,
+                true,
+            );
+            assert_eq!(
+                (policy.0, policy.1),
+                (ActionRisk::Reversible, PermissionDecision::Allow)
+            );
             for decision in [PermissionDecision::Ask, PermissionDecision::Deny] {
-                let rule = PermissionRule { host: None, action_type: Some("navigate".into()), decision, reason: "custom navigation policy".into() };
-                assert_eq!(crate::action::evaluate_contextual_action_permission_for_intent(&command, &[], source, &[rule], objective, true).1, decision);
+                let rule = PermissionRule {
+                    host: None,
+                    action_type: Some("navigate".into()),
+                    decision,
+                    reason: "custom navigation policy".into(),
+                };
+                assert_eq!(
+                    crate::action::evaluate_contextual_action_permission_for_intent(
+                        &command,
+                        &[],
+                        source,
+                        &[rule],
+                        objective,
+                        true
+                    )
+                    .1,
+                    decision
+                );
             }
         }
-        let secret = action("navigate", Some("https://www.google.com/search?token=example"));
-        assert_eq!(crate::action::evaluate_contextual_action_permission_for_intent(&secret, &[], source, &[], objective, true).1, PermissionDecision::Ask);
+        let secret = action(
+            "navigate",
+            Some("https://www.google.com/search?token=example"),
+        );
+        assert_eq!(
+            crate::action::evaluate_contextual_action_permission_for_intent(
+                &secret,
+                &[],
+                source,
+                &[],
+                objective,
+                true
+            )
+            .1,
+            PermissionDecision::Ask
+        );
     }
 
     #[test]
@@ -762,14 +858,15 @@ mod tests {
         );
         assert_eq!(unrelated.1, PermissionDecision::Ask);
 
-        let explicitly_not_requested = crate::action::evaluate_contextual_action_permission_for_intent(
-            &action("navigate", Some(destination)),
-            &[],
-            "oyvyo://newtab/",
-            &[],
-            "Não pesquise no Google; apenas descreva esta página",
-            false,
-        );
+        let explicitly_not_requested =
+            crate::action::evaluate_contextual_action_permission_for_intent(
+                &action("navigate", Some(destination)),
+                &[],
+                "oyvyo://newtab/",
+                &[],
+                "Não pesquise no Google; apenas descreva esta página",
+                false,
+            );
         assert_eq!(explicitly_not_requested.1, PermissionDecision::Ask);
     }
 
@@ -846,9 +943,19 @@ mod tests {
     #[test]
     fn search_widgets_cannot_authorize_a_privileged_scheme() {
         for dest in ["oyvyo://newtab/", "oyvyo://settings/", "file:///tmp/"] {
-            for command in [action("click", None), action("key", Some("Enter")), action("type", Some("query"))] {
+            for command in [
+                action("click", None),
+                action("key", Some("Enter")),
+                action("type", Some("query")),
+            ] {
                 let decision = crate::action::evaluate_contextual_action_permission_for_intent(
-                    &command, &[search(dest)], dest, &[], "Find information", true);
+                    &command,
+                    &[search(dest)],
+                    dest,
+                    &[],
+                    "Find information",
+                    true,
+                );
                 assert_eq!(decision.1, PermissionDecision::Deny);
             }
         }
@@ -959,7 +1066,8 @@ mod tests {
                     &[],
                     "https://source.test",
                     &[],
-                    objective, true
+                    objective,
+                    true
                 )
                 .1,
                 PermissionDecision::Allow
@@ -1004,6 +1112,23 @@ mod tests {
     fn sensitive_url_parameters_and_encoded_values_require_data_purpose_consent() {
         for destination in [
             "https://source.test/?api-key=synthetic",
+            "https://source.test/?emailAddress=synthetic",
+            "https://source.test/?phone_number=synthetic",
+            "https://source.test/?addressLine1=synthetic",
+            "https://source.test/?street_address=synthetic",
+            "https://source.test/?postalCode=synthetic",
+            "https://source.test/?zip_code=synthetic",
+            "https://source.test/?cep=synthetic",
+            "https://source.test/?passportNumber=synthetic",
+            "https://source.test/?document_number=synthetic",
+            "https://source.test/?nationalId=synthetic",
+            "https://source.test/?taxId=synthetic",
+            "https://source.test/?date_of_birth=synthetic",
+            "https://source.test/?bankAccount=synthetic",
+            "https://source.test/?routing_number=synthetic",
+            "https://source.test/?medicalRecord=synthetic",
+            "https://source.test/?health_insurance=synthetic",
+            "https://source.test/?allergy=synthetic",
             "https://source.test/?q=%73%6b-syntheticCredentialMaterial123456",
             "https://source.test/path#Bearer%20syntheticCredentialMaterial",
         ] {

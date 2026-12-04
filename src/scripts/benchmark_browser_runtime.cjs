@@ -13,9 +13,10 @@ const HOST = '127.0.0.1';
 const TARGET_TAB_COUNTS = [5, 15, 30];
 const repetitions = Number(process.env.OYVYO_BENCH_REPETITIONS || 3);
 const fixtureTimeoutMs = Number(process.env.OYVYO_BENCH_FIXTURE_TIMEOUT_MS || 20000);
-const executable = process.argv[2] || defaultExecutable();
+const executable = path.resolve(process.argv[2] || defaultExecutable());
 const selectedPackage = packagedIdentity(executable);
 const outputPath = path.resolve(process.env.OYVYO_BENCH_OUTPUT || path.join('docs', 'performance', `browser-runtime-${process.platform}-${process.arch}.json`));
+const progressPath = `${outputPath}.progress.json`;
 const fixture = `<!doctype html><html><head><meta charset="utf-8"><title>Oyvyo local benchmark</title><style>body{font:16px sans-serif;margin:2rem}input{padding:.5rem}</style></head><body><h1>Local browser fixture</h1><form><label>Search <input aria-label="Search" value="fixture"></label><button>Submit</button></form><main id="ready">READY</main><script>document.documentElement.dataset.ready='true'</script></body></html>`;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const observedProcessTrees = new Map();
@@ -187,8 +188,10 @@ function summarizeByKey(samples, key) {
 async function waitUntil(label, check, timeoutMs, app) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
+    if (app.spawnError) throw new Error(`App failed to start while waiting for ${label} (${app.spawnError.code || 'unknown'}).`);
     const result = await check().catch(() => undefined);
     if (result) return result;
+    if (app.spawnError) throw new Error(`App failed to start while waiting for ${label} (${app.spawnError.code || 'unknown'}).`);
     if (app.exitCode !== null) throw new Error(`App exited with code ${app.exitCode} while waiting for ${label}.`);
     await sleep(100);
   }
@@ -201,7 +204,7 @@ async function evaluate(client, expression) {
   return result.value;
 }
 
-async function launchScenario(serverPort, targetCount) {
+async function launchScenario(serverPort, targetCount, processLaunchOrdinal) {
   const cdpPort = 19400 + Math.floor(Math.random() * 1000);
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-runtime-bench-'));
   let modelsSeeded;
@@ -218,14 +221,19 @@ async function launchScenario(serverPort, targetCount) {
     `--user-data-dir=${userData}`,
     `--remote-debugging-port=${cdpPort}`,
     `--remote-debugging-address=${HOST}`,
+    '--disable-background-timer-throttling',
+    '--disable-renderer-backgrounding',
+    '--disable-backgrounding-occluded-windows',
     '--no-first-run',
     '--no-default-browser-check',
   ], { cwd: os.tmpdir(), env, stdio: ['ignore', 'ignore', 'ignore'] });
+  app.once('error', error => { app.spawnError = error; });
   let client;
   let browserClient;
   let browserVersion;
   const timings = { tabOpenMs: [], tabSwitchMs: [], tabCloseMs: [] };
   const idleResourceSamples = [];
+  const activeLoadResourceSamples = [];
   let postCloseResources;
   let startupMs;
   let result;
@@ -281,6 +289,26 @@ async function launchScenario(serverPort, targetCount) {
     await sleep(5000);
     for (let sample = 0; sample < 3; sample++) idleResourceSamples.push(await sampleResources(app.pid, browserClient));
 
+    const loadStart = await evaluate(client, `(() => {
+      if (window.__oyvyoBenchmarkLoadTimer) return false;
+      window.__oyvyoBenchmarkLoadTicks = 0;
+      window.__oyvyoBenchmarkLoadTimer = setInterval(() => {
+        const until = performance.now() + 10;
+        while (performance.now() < until) { /* bounded local renderer workload */ }
+        window.__oyvyoBenchmarkLoadTicks += 1;
+      }, 50);
+      return true;
+    })()`);
+    if (loadStart !== true) throw new Error('Could not start the bounded renderer load fixture.');
+    let activeLoadTicks;
+    try {
+      for (let sample = 0; sample < 3; sample++) activeLoadResourceSamples.push(await sampleResources(app.pid, browserClient, 1000));
+      activeLoadTicks = await evaluate(client, 'window.__oyvyoBenchmarkLoadTicks');
+      if (!Number.isSafeInteger(activeLoadTicks) || activeLoadTicks < 15) throw new Error(`Bounded renderer load fixture sustained only ${Number.isSafeInteger(activeLoadTicks) ? activeLoadTicks : 'an invalid number of'} ticks.`);
+    } finally {
+      await evaluate(client, `(() => { clearInterval(window.__oyvyoBenchmarkLoadTimer); delete window.__oyvyoBenchmarkLoadTimer; delete window.__oyvyoBenchmarkLoadTicks; return true; })()`);
+    }
+
     for (const tabId of createdTabIds) {
       const closeStarted = performance.now();
       const result = await evaluate(client, `window.electronBrowser.closeTab(${JSON.stringify(tabId)}).then(value => value)`);
@@ -290,7 +318,10 @@ async function launchScenario(serverPort, targetCount) {
     }
     await sleep(5000);
     postCloseResources = await sampleResources(app.pid, browserClient);
-    result = { targetCount, startupMs, layaStatus, modelsSeeded, timings, idleResourceSamples, postCloseResources, browserVersion };
+    result = { targetCount, processLaunchOrdinal,
+      processLaunchPhase: processLaunchOrdinal === 1 ? 'first-process-launch' : 'subsequent-process-launch',
+      startupMs, layaStatus, modelsSeeded, timings, idleResourceSamples, activeLoadResourceSamples, activeLoadTicks,
+      postCloseResources, browserVersion };
     return result;
   } finally {
     try { await client?.close(); } catch { /* best-effort */ }
@@ -327,9 +358,9 @@ async function main() {
   try {
     for (const targetCount of TARGET_TAB_COUNTS) {
       for (let repetition = 0; repetition < repetitions; repetition++) {
-        runs.push(await launchScenario(serverPort, targetCount));
+        runs.push(await launchScenario(serverPort, targetCount, runs.length + 1));
         fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-        fs.writeFileSync(`${outputPath}.progress.json`, JSON.stringify({ complete: false, selectedPackage, runs }, null, 2), { mode: 0o600 });
+        fs.writeFileSync(progressPath, JSON.stringify({ complete: false, selectedPackage, runs }, null, 2), { mode: 0o600 });
         console.error(`Completed ${targetCount}-tab run ${repetition + 1}/${repetitions}.`);
       }
     }
@@ -348,10 +379,17 @@ async function main() {
     generatedAt: new Date().toISOString(),
     sourceRevision: (() => { try { return execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { return null; } })(),
     sourceDirty,
+    candidate: selectedPackage,
     packagedAsarSha256,
     packagedExecutableSha256: selectedPackage.executableSha256,
     platform: process.platform,
     architecture: process.arch,
+    host: {
+      osRelease: os.release(),
+      cpuModel: cpu[0]?.model || 'unknown',
+      logicalCores: cpu.length,
+      totalMemoryMb: Math.round(os.totalmem() / (1024 * 1024)),
+    },
     operatingSystem: getOperatingSystem(),
     osRelease: os.release(),
     cpuModel: cpu[0]?.model || 'unknown',
@@ -363,17 +401,25 @@ async function main() {
       userAgent: runs[0].browserVersion.userAgent,
     } : null,
     repetitions,
+    startupByProcessLaunchPhase: {
+      firstProcessLaunch: runs[0] ? { samples: 1, startupMs: runs[0].startupMs, targetTabs: runs[0].targetCount } : null,
+      subsequentFreshProcesses: summarize(runs.slice(1).map(run => run.startupMs)),
+      classification: 'first versus later packaged process launch in this job; every run has a fresh app process and profile',
+      limitations: 'OS disk caches are uncontrolled and not cleared. This is not a cold-boot measurement; subsequent samples may differ by tab scenario and system load.',
+    },
     processShutdowns: runs.map(run => ({ targetCount: run.targetCount, ...run.shutdown, temporaryProfileRemovedAfterExit: run.temporaryProfileRemovedAfterExit })),
     methodology: {
       app: 'packaged production build',
       fixture: 'deterministic loopback HTTP page; no external network or user data',
+      agent: 'agent panel closed; no model inference requested; browser tab workload is measured separately from chat delivery',
       startup: 'spawn to first packaged index.html CDP target',
       modelProfile: process.env.OYVYO_BENCH_MODELS_DIR ? 'Installed Qwen0.5B/ShowUI/Laya files cloned into fresh private profiles; Laya ready before tab scenarios, agent panel closed; no agent inference' : 'Fresh profile without staged models',
-      cacheState: 'Fresh process and profile; OS file cache is uncontrolled, not a cold operating-system boot',
+      cacheState: 'Every measurement uses a fresh process and profile. The first process launch is reported separately from later launches; OS file cache is uncontrolled, not a cold operating-system boot.',
       tabOpen: 'preload createTab invocation through fixture DOM ready',
       tabSwitch: 'preload switchTab invocation round trip',
       tabClose: 'preload closeTab invocation through tab list count update',
       resourceSampling: 'Five-second settle after tab creation and closure; three 3-second idle samples and one post-close sample. RSS/process count/handles cover the OS descendant tree; shared RSS pages may be counted more than once. CPU sums per-PID deltas, using Chromium high-resolution counters where available and OS counters for native sidecar/workers, with separate elapsed clocks for each counter source. CPU is percent of one logical core and may exceed 100. Endpoint sampling can miss short-lived processes; raw coverage is retained in the progress report.',
+      activeLoad: 'After idle samples, one bounded 10ms/50ms JavaScript workload runs in the browser UI renderer while three 1-second OS/Chromium process-tree samples are collected. Benchmark-only Chromium switches disable timer throttling, renderer backgrounding, and occlusion backgrounding so hidden-window scheduling does not erase the fixture; the agent panel stays closed and no provider request is made. This is a controlled renderer CPU stress fixture, not normal idle behavior or agent/network workload.',
       processProfiles: 'RSS and CPU share OS-derived labels, including native-sidecar and native-model-worker. OS CPU precision and classification depend on host; process churn/counter resets are reported rather than imputed.',
       reportPrivacy: 'No fixture URL, profile identifier, credentials, or page content is recorded.',
     },
@@ -381,6 +427,7 @@ async function main() {
       const scenarioRuns = runs.filter((run) => run.targetCount === targetCount);
       const all = (selector) => scenarioRuns.flatMap(selector);
       const resources = all((run) => run.idleResourceSamples);
+      const activeLoad = all((run) => run.activeLoadResourceSamples);
       const postClose = scenarioRuns.map((run) => run.postCloseResources);
       return {
         tabs: targetCount,
@@ -396,6 +443,14 @@ async function main() {
           rssMbByProcessType: summarizeByKey(resources, 'rssMbByProcessType'),
           cpuPercentByProcessType: summarizeByKey(resources, 'cpuPercentByProcessType'),
         },
+        underRendererCpuLoad: {
+          workloadTicks: summarize(scenarioRuns.map((run) => run.activeLoadTicks)),
+          rssMb: summarize(activeLoad.map((sample) => sample.rssMb)),
+          cpuPercent: summarize(activeLoad.map((sample) => sample.cpuPercent)),
+          processCount: summarize(activeLoad.map((sample) => sample.processCount)),
+          rssMbByProcessType: summarizeByKey(activeLoad, 'rssMbByProcessType'),
+          cpuPercentByProcessType: summarizeByKey(activeLoad, 'cpuPercentByProcessType'),
+        },
         afterClosingTabs: {
           rssMb: summarize(postClose.map((sample) => sample.rssMb)),
           cpuPercent: summarize(postClose.map((sample) => sample.cpuPercent)),
@@ -409,6 +464,7 @@ async function main() {
 
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   fs.writeFileSync(outputPath, `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 });
+  fs.rmSync(progressPath, { force: true });
   console.log(JSON.stringify({ status: 'passed', reportPath: outputPath, platform: process.platform, repetitions }, null, 2));
 }
 

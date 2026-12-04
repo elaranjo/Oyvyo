@@ -93,10 +93,11 @@ import { agentShutdownBarrier } from '../main/agent_shutdown_barrier';
 import { windowContextRegistry } from '../profiles/window_context_registry';
 
 function conversationProvider(classify: (objective: string) => Promise<unknown>, reply: () => Promise<string>) {
-  return async (_provider: string, _model: string, messages: { content: string }[], options: { schema?: unknown }) => {
+  return async (_provider: string, _model: string, messages: { content: string }[], options: { schema?: any }) => {
     if (!options.schema) return reply();
     const objective = messages.at(-1)!.content;
     await classify(objective);
+    if (options.schema?.properties?.kind) return JSON.stringify({ kind: 'conversation' });
     return JSON.stringify({ schema_version: 1, objective, deliveries: ['conversation'], required_context: [], clarification: null });
   };
 }
@@ -207,17 +208,17 @@ describe('UI Feedback and Agent Controls', () => {
   it('routes a direct conversation through the configured external provider without loading embedded models', async () => {
     const tabId = createTab('https://example.com'); switchToTab(tabId);
     const embedded = { setChatOpen: vi.fn(), ensureReady: vi.fn(), chat: vi.fn() };
-    const attachToTab = vi.fn(); const planWithProvider = vi.fn(async () => 'Olá!');
+    const attachToTab = vi.fn(); const planWithProvider = vi.fn(async (_provider: string, _model: string, _messages: unknown[], options?: { schema?: any }) => options?.schema?.properties?.kind ? '{"kind":"conversation"}' : 'Olá!');
     mockExtensions.browserManager = { attachToTab }; mockExtensions.embeddedModels = embedded;
     const sidecar = {
-      status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, planWithProvider: conversationProvider(async () => {}, planWithProvider),
+      status: { state: 'ready', capabilities: ['agent.intent-routing', 'providers.macro-planning'] }, planWithProvider,
     };
     registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog: vi.fn(), getSidecar: () => sidecar as any });
     const previousProvider = settingsCache.provider; settingsCache.provider = 'ollama';
     try {
       const result = await handleChatInput('Oi');
       expect(result).toEqual({ success: true });
-      expect(planWithProvider).toHaveBeenCalledOnce(); expect(attachToTab).not.toHaveBeenCalled();
+      expect(planWithProvider).toHaveBeenCalledTimes(2); expect(attachToTab).not.toHaveBeenCalled();
       expect(embedded.ensureReady).not.toHaveBeenCalled(); expect(embedded.chat).not.toHaveBeenCalled();
     } finally { settingsCache.provider = previousProvider; }
   });
@@ -227,6 +228,7 @@ describe('UI Feedback and Agent Controls', () => {
     const attachToTab = vi.fn();
     const planWithProvider = vi.fn(async (_provider: string, _model: string, messages: Array<{ role: string; content: string }>, options?: { schema?: unknown }) => {
       if (options?.schema) {
+        if ((options.schema as any)?.properties?.kind) return '{"kind":"conversation"}';
         const objective = messages.at(-1)?.content ?? '';
         return JSON.stringify({ schema_version: 1, objective, deliveries: ['conversation'], required_context: [], clarification: null });
       }
@@ -244,6 +246,8 @@ describe('UI Feedback and Agent Controls', () => {
     const previousProvider = settingsCache.provider; settingsCache.provider = 'openai';
     try {
       expect((await handleChatInput('Explique em termos simples o que é uma API.', tabId)).success).toBe(true);
+      const secret = 'synthetic.history.secret@example.test';
+      getBrowserTabs().get(tabId)!.messages.push({ id: 'synthetic-private-history', role: 'assistant', text: `Email citado: ${secret}` });
       expect((await handleChatInput('E por que isso ajuda no exemplo anterior?', tabId)).success).toBe(true);
       const tab = getBrowserTabs().get(tabId)!;
       expect(tab.messages.filter(message => message.role === 'assistant').map(message => message.text)).toEqual(expect.arrayContaining([
@@ -252,6 +256,7 @@ describe('UI Feedback and Agent Controls', () => {
       ]));
       const answerCalls = planWithProvider.mock.calls.filter((call: any[]) => !call[3]?.schema);
       expect(answerCalls[1][2].some((message: any) => message.content === 'É uma explicação simples.')).toBe(true);
+      expect(JSON.stringify(planWithProvider.mock.calls)).not.toContain(secret);
       expect(attachToTab).not.toHaveBeenCalled();
       expect(planWithProvider).toHaveBeenCalledTimes(4);
       expect(appendSessionLog.mock.calls.filter(([entry]) => entry.event === 'chat-intent-assessment')).toHaveLength(2);
@@ -322,7 +327,42 @@ describe('UI Feedback and Agent Controls', () => {
       expect(getBrowserTabs().get(tabId)?.messages.at(-1)?.text).toBe('Qual página você quer que eu abra?');
       expect(attachToTab).not.toHaveBeenCalled();
       expect(action).not.toHaveBeenCalled();
-      expect(planWithProvider).toHaveBeenCalledOnce();
+      expect(planWithProvider).toHaveBeenCalledTimes(1);
+    } finally { settingsCache.provider = previousProvider; }
+  });
+
+  it('skips provider triage for an explicit browser request and still grounds the decision in the active page', async () => {
+    const tabId = createTab('https://example.com/flights'); switchToTab(tabId);
+    const tab = getBrowserTabs().get(tabId)!;
+    if (!windowContextRegistry.getContextForSender(tab.view.webContents)) {
+      windowContextRegistry.bindWebContents(tab.view.webContents, { id: 'default01', name: 'Default', partition: 'persist:default', isDefault: true, status: 'active' });
+    }
+    const profileId = windowContextRegistry.getContextForSender(tab.view.webContents)?.id;
+    const pageText = 'Formulário de voos: origem São Paulo, destino Maceió.';
+    const evaluateAgent = vi.fn(async () => ({ url: tab.url, title: 'Passagens', text: pageText, fields: [],
+      width: 1200, height: 800, scrollY: 0, scrollHeight: 800,
+      documentStats: { sourceTextUnits: pageText.length, inaccessibleFrames: 0, shadowRoots: 0, possibleVirtualization: false } }));
+    const manager = { attachToTab: vi.fn(async () => ({})), evaluateAgent, disconnect: vi.fn(async () => undefined),
+      getCurrentTabId: vi.fn(() => tabId), getCurrentProfileId: vi.fn(() => profileId) };
+    mockExtensions.browserManager = manager;
+    const planWithProvider = vi.fn(async (_provider: string, _model: string, messages: Array<{ role: string; content: string }>, options?: { schema?: any }) => {
+      if (options?.schema?.properties?.kind) return '{"kind":"conversation"}';
+      if (options?.schema?.properties?.status) return JSON.stringify({ status: 'answered', answer: 'A página exibe um formulário de voos.' });
+      expect(messages.slice(0, -1).map(message => message.content).join('\n')).toContain(pageText);
+      const objective = messages.at(-1)?.content ?? '';
+      return JSON.stringify({ schema_version: 1, objective, deliveries: ['read_current_page'], required_context: ['current_page'], clarification: null });
+    });
+    const sidecar = { status: { state: 'ready', capabilities: ['providers.macro-planning'] }, planWithProvider };
+    const appendSessionLog = vi.fn();
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog, getSidecar: () => sidecar as any });
+    const previousProvider = settingsCache.provider; settingsCache.provider = 'openai';
+    try {
+      const result = await handleChatInput('Pesquise a passagem exibida nesta página.', tabId);
+      expect(result.success, tab.messages.at(-1)?.text).toBe(true);
+      expect(manager.attachToTab).toHaveBeenCalledOnce();
+      expect(evaluateAgent).toHaveBeenCalledTimes(2);
+      expect(tab.messages.at(-1)?.text).toContain('A página exibe um formulário de voos.');
+      expect(appendSessionLog).toHaveBeenCalledWith(expect.objectContaining({ event: 'chat-intent-triage', kind: 'browser_task', reason: 'explicit_browser_request', providerCallSkipped: true }));
     } finally { settingsCache.provider = previousProvider; }
   });
 
@@ -343,41 +383,69 @@ describe('UI Feedback and Agent Controls', () => {
       const result = await handleChatInput('Abra a página correta.', tabId);
       expect(result.success).toBe(false);
       expect(attachToTab).not.toHaveBeenCalled();
-      expect(planWithProvider).toHaveBeenCalledOnce();
+      expect(getBrowserTabs().get(tabId)?.url).toBe('https://example.com/');
+      expect(getBrowserTabs().get(tabId)?.messages.at(-1)?.text).toContain('No browser action was executed');
+      expect(planWithProvider).toHaveBeenCalledTimes(2);
       expect(appendSessionLog.mock.calls.some(([event]) =>
         event.event === 'chat-intent-assessment-failed' && event.reasonCode === 'invalid_intent_assessment')).toBe(true);
+      expect(appendSessionLog.mock.calls.filter(([event]) => event.event === 'chat-intent-assessment-retry')).toHaveLength(1);
     } finally { settingsCache.provider = previousProvider; }
   });
 
-  it.each([false, true])('answers from one observation when the passage is visible (other controls present: %s)', async hasReadingControls => {
+  it.each([
+    { hasReadingControls: false, repairFails: false },
+    { hasReadingControls: true, repairFails: false },
+    { hasReadingControls: false, repairFails: true },
+  ])('grounds or rejects a one-shot temporal repair (controls: $hasReadingControls, repeat: $repairFails)', async ({ hasReadingControls, repairFails }) => {
     const tabId = createTab('https://example.com/article'); switchToTab(tabId);
     const tab = getBrowserTabs().get(tabId)!;
     if (!windowContextRegistry.getContextForSender(tab.view.webContents)) {
       windowContextRegistry.bindWebContents(tab.view.webContents, { id: 'default01', name: 'Default', partition: 'persist:default', isDefault: true, status: 'active' });
     }
     const profileId = windowContextRegistry.getContextForSender(tab.view.webContents)?.id;
-    const pageText = 'A página explica que a fotossíntese transforma luz solar em energia química.';
+    let foregroundTabId = tabId;
+    const pageText = 'O observatório abre às nove horas.';
     const evaluateAgent = vi.fn(async () => ({
-      url: 'https://example.com/article', title: 'Fotossíntese', text: pageText, fields: [], hasReadingControls,
+      url: 'https://example.com/article', title: 'Observatório', text: pageText, fields: [], hasReadingControls,
       width: 1200, height: 800, scrollY: 0, scrollHeight: 800,
       documentStats: { sourceTextUnits: pageText.length, inaccessibleFrames: 0, shadowRoots: 0, possibleVirtualization: false },
     }));
     const manager = {
       attachToTab: vi.fn(async () => ({})), evaluateAgent, disconnect: vi.fn(async () => undefined),
-      getCurrentTabId: vi.fn(() => tabId), getCurrentProfileId: vi.fn(() => profileId),
+      getCurrentTabId: vi.fn(() => foregroundTabId), getCurrentProfileId: vi.fn(() => profileId),
     };
     mockExtensions.browserManager = manager;
+    let intentAttempts = 0, answerAttempts = 0;
     const planWithProvider = vi.fn(async (_provider: string, _model: string, messages: Array<{ role: string; content: string }>, options?: { schema?: unknown }) => {
-      if ((options?.schema as any)?.properties?.needs_reveal) {
+      if ((options?.schema as any)?.properties?.kind) return '{"kind":"browser_task"}';
+      if ((options?.schema as any)?.properties?.status) {
         expect(messages.at(-1)?.content).toContain(pageText);
-        return JSON.stringify({ needs_reveal: false, answer: 'A fotossíntese converte luz solar em energia química.' });
+        answerAttempts += 1;
+        if (answerAttempts === 1) {
+          expect(messages[0]?.content).toContain('Never resolve an ambiguity from convention or outside knowledge');
+          expect(messages[0]?.content).toContain('Review every factual claim in the final answer');
+          return JSON.stringify({ status: 'answered', answer: 'O observatório abre às nove horas. Normalmente, isso quer dizer nove da manhã.' });
+        }
+        expect(messages[0]?.content).toContain('never infer morning, afternoon, evening, night, AM, or PM from convention');
+        expect(messages.at(-1)?.content).toContain('Resposta anterior rejeitada por precisão temporal sem suporte');
+        expect(tab.messages.at(-1)?.text).toMatch(/same evidence|mesma evidência/i);
+        if (repairFails) return JSON.stringify({ status: 'answered', answer: 'O observatório abre às nove horas. Normalmente, isso quer dizer nove da manhã.' });
+        // Simulate the user selecting another browser tab while the remote
+        // answer is in flight. The answer remains bound to this tab's snapshot.
+        foregroundTabId = 'another-foreground-tab';
+        return JSON.stringify({ status: 'answered', answer: 'O observatório abre às nove horas.' });
       }
-      if (options?.schema) {
-        const objective = messages.at(-1)?.content ?? '';
+      if (options?.schema && !(options.schema as any)?.properties?.status) {
+        expect(messages.map(message => message.content).join('\n')).toContain(pageText);
+        const objective = messages.filter(message => message.role === 'user').at(-1)?.content ?? '';
+        intentAttempts += 1;
+        if (intentAttempts === 1) return JSON.stringify({ schema_version: 1, objective,
+          deliveries: ['invalid_delivery'], required_context: ['current_page'], clarification: null });
+        if (intentAttempts === 2) expect(messages.at(-1)?.content).toContain('did not satisfy the required schema');
         return JSON.stringify({ schema_version: 1, objective, deliveries: ['read_current_page'], required_context: ['current_page'], clarification: null });
       }
       expect(messages.at(-1)?.content).toContain(pageText);
-      return 'A fotossíntese converte luz solar em energia química.';
+      return 'O observatório abre às nove horas.';
     });
     const actionRun = vi.fn(); mockExtensions.actionAgent.execute = actionRun;
     const sidecar = { status: { state: 'ready', capabilities: ['providers.macro-planning'] }, planWithProvider };
@@ -385,19 +453,130 @@ describe('UI Feedback and Agent Controls', () => {
     registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog, getSidecar: () => sidecar as any });
     const previousProvider = settingsCache.provider; settingsCache.provider = 'openai';
     try {
-      const result = await handleChatInput('O que a página diz sobre fotossíntese?', tabId);
-      expect(result.success, tab.messages.at(-1)?.text).toBe(true);
-      expect(planWithProvider).toHaveBeenCalledTimes(2);
+      const result = await handleChatInput('A que horas o observatório abre nesta página?', tabId);
+      expect(planWithProvider).toHaveBeenCalledTimes(4);
+      expect(planWithProvider.mock.calls.some((call: any[]) => call[3]?.schema?.properties?.kind)).toBe(false);
+      const intentMessages = planWithProvider.mock.calls[0][2].map((message: any) => message.content).join('\n');
+      expect(intentMessages).toContain(pageText);
+      const repairMessages = planWithProvider.mock.calls[1][2].map((message: any) => message.content).join('\n');
+      expect(repairMessages).toContain(pageText);
+      const answerRepairMessages = planWithProvider.mock.calls[3][2].map((message: any) => message.content).join('\n');
+      expect(answerRepairMessages).toContain('Resposta anterior rejeitada por precisão temporal sem suporte');
       expect(manager.attachToTab).toHaveBeenCalledOnce();
-      expect(evaluateAgent).toHaveBeenCalledOnce();
+      expect(evaluateAgent).toHaveBeenCalledTimes(2);
       expect(actionRun).not.toHaveBeenCalled();
-      expect(tab.messages.at(-1)?.text).toContain('A fotossíntese converte luz solar');
-      expect(tab.messages.at(-1)?.text).toContain('Fonte lida: Fotossíntese — https://example.com/article');
+      if (repairFails) {
+        expect(result.success, tab.messages.at(-1)?.text).toBe(false);
+        expect(tab.messages.at(-1)?.text).toContain('não informa');
+        expect(tab.messages.at(-1)?.taskOutcome).not.toBe('completed');
+        expect(appendSessionLog).toHaveBeenCalledWith(expect.objectContaining({ event: 'chat-page-read-phase', phase: 'answer', outcome: 'failed', reason: 'answer_repair_rejected' }));
+      } else {
+        expect(result.success, tab.messages.at(-1)?.text).toBe(true);
+        expect(tab.messages.at(-1)?.text).toContain('O observatório abre às nove horas.');
+        expect(tab.messages.at(-1)?.text).not.toContain('Normalmente');
+        expect(tab.messages.at(-1)?.text).toContain('Fonte lida: Observatório — https://example.com/article');
+        expect(appendSessionLog).toHaveBeenCalledWith(expect.objectContaining({ event: 'chat-page-answer-repair', reason: 'unsupported_time_of_day', attempt: 1, outcome: 'corrected' }));
+      }
+      expect(appendSessionLog).toHaveBeenCalledWith(expect.objectContaining({ event: 'chat-intent-triage', kind: 'browser_task', reason: 'explicit_browser_request', providerCallSkipped: true }));
+      expect(appendSessionLog.mock.calls.some(([event]) => event.event === 'chat-intent-assessment-retry' && event.outcome === 'corrected')).toBe(true);
       const phases = appendSessionLog.mock.calls.map(([event]) => event).filter((event: any) => event.event === 'chat-page-read-phase');
       expect(phases.map((event: any) => `${event.phase}:${event.outcome}`)).toEqual([
-        'attach:started', 'attach:completed', 'observation:started', 'observation:completed', 'answer:started', 'answer:completed',
+        'attach:started', 'attach:completed', 'observation:started', 'observation:completed', 'observation:started', 'observation:completed', 'answer:started', repairFails ? 'answer:failed' : 'answer:completed',
       ]);
-      expect(phases.filter((event: any) => event.phase === 'observation' && event.outcome === 'started')).toHaveLength(1);
+      expect(phases.filter((event: any) => event.phase === 'observation' && event.outcome === 'started')).toHaveLength(2);
+    } finally { settingsCache.provider = previousProvider; }
+  });
+
+  it('discards an active-page observation when the document changes during classification', async () => {
+    const tabId = createTab('https://example.com/article'); switchToTab(tabId);
+    const tab = getBrowserTabs().get(tabId)!;
+    if (!windowContextRegistry.getContextForSender(tab.view.webContents)) {
+      windowContextRegistry.bindWebContents(tab.view.webContents, { id: 'default01', name: 'Default', partition: 'persist:default', isDefault: true, status: 'active' });
+    }
+    const profileId = windowContextRegistry.getContextForSender(tab.view.webContents)?.id;
+    let reads = 0;
+    const manager = {
+      attachToTab: vi.fn(async () => ({})), disconnect: vi.fn(async () => undefined),
+      getCurrentTabId: vi.fn(() => tabId), getCurrentProfileId: vi.fn(() => profileId),
+      evaluateAgent: vi.fn(async () => ({ url: tab.url, title: 'Artigo', text: `Conteúdo ${++reads}`, fields: [],
+        width: 1200, height: 800, scrollY: 0, scrollHeight: 800,
+        documentStats: { documentId: reads === 1 ? 'document-original' : 'document-replaced', mutationEpoch: 1,
+          sourceTextUnits: 10, inaccessibleFrames: 0, shadowRoots: 0, possibleVirtualization: false } })),
+    };
+    mockExtensions.browserManager = manager;
+    const planWithProvider = vi.fn(async (_provider: string, _model: string, messages: Array<{ role: string; content: string }>, options?: { schema?: any }) => {
+      if (options?.schema?.properties?.kind) return '{"kind":"browser_task"}';
+      if (options?.schema) return JSON.stringify({ schema_version: 1, objective: messages.at(-1)?.content ?? '',
+        deliveries: ['read_current_page'], required_context: ['current_page'], clarification: null });
+      return 'Resposta baseada em documento obsoleto.';
+    });
+    const sidecar = { status: { state: 'ready', capabilities: ['providers.macro-planning'] }, planWithProvider };
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog: vi.fn(), getSidecar: () => sidecar as any });
+    const previousProvider = settingsCache.provider; settingsCache.provider = 'openai';
+    try {
+      const result = await handleChatInput('Resuma esta página.', tabId);
+      expect(result.success).toBe(false);
+      expect(tab.messages.at(-1)?.text).toContain('documento ativo mudou');
+      expect(manager.evaluateAgent).toHaveBeenCalledTimes(2);
+      expect(planWithProvider.mock.calls.some(call => !call[3]?.schema)).toBe(false);
+    } finally { settingsCache.provider = previousProvider; }
+  });
+
+  it.each([
+    ['insufficient', JSON.stringify({ status: 'insufficient', answer: 'A evidência não permite responder.' })],
+    ['clarification request', JSON.stringify({ status: 'clarification_required', answer: 'Você quer saber o horário local ou o horário de Brasília?' })],
+    ['malformed', JSON.stringify({ status: 'answered', answer: '' })],
+    ['interaction without visible controls', JSON.stringify({ status: 'interaction_required', answer: '' })],
+    ['visual evidence without consent', JSON.stringify({ status: 'visual_required', answer: '' })],
+  ])('does not mark a page read completed for %s', async (_case, response) => {
+    const tabId = createTab('https://example.com/article'); switchToTab(tabId);
+    const tab = getBrowserTabs().get(tabId)!;
+    if (!windowContextRegistry.getContextForSender(tab.view.webContents)) {
+      windowContextRegistry.bindWebContents(tab.view.webContents, { id: 'default01', name: 'Default', partition: 'persist:default', isDefault: true, status: 'active' });
+    }
+    const profileId = windowContextRegistry.getContextForSender(tab.view.webContents)?.id;
+    let answerAttempts = 0;
+    const manager = { attachToTab: vi.fn(async () => ({})), disconnect: vi.fn(async () => undefined),
+      evaluateAgent: vi.fn(async () => ({ url: tab.url, title: 'Artigo', text: 'Texto observado.', fields: [], width: 1200, height: 800,
+        scrollY: 0, scrollHeight: 800, documentStats: { sourceTextUnits: 16, inaccessibleFrames: 0, shadowRoots: 0, possibleVirtualization: false } })),
+      getCurrentTabId: () => tabId, getCurrentProfileId: () => profileId };
+    mockExtensions.browserManager = manager;
+    const planWithProvider = vi.fn(async (_provider: string, _model: string, messages: Array<{ role: string; content: string }>, options?: { schema?: any }) => {
+      if (options?.schema?.properties?.kind) return JSON.stringify({ kind: 'browser_task' });
+      if (options?.schema?.properties?.status) {
+        answerAttempts += 1;
+        return _case === 'clarification request' && answerAttempts > 1
+          ? JSON.stringify({ status: 'answered', answer: 'A página informa o horário local: 9h.' }) : response;
+      }
+      return JSON.stringify({ schema_version: 1, objective: messages.at(-1)?.content ?? '',
+        deliveries: ['read_current_page'], required_context: ['current_page'], clarification: null,
+        ...(options?.schema?.properties?.continues_pending_request ? { continues_pending_request: true } : {}) });
+    });
+    const sidecar = { status: { state: 'ready', capabilities: ['providers.macro-planning'] }, planWithProvider };
+    const appendSessionLog = vi.fn();
+    registerChatRuntime({ getExtensions: () => mockExtensions, appendSessionLog, getSidecar: () => sidecar as any });
+    const previousProvider = settingsCache.provider; settingsCache.provider = 'openai';
+    try {
+      const result = await handleChatInput('Resuma esta página.', tabId);
+      expect(planWithProvider, tab.messages.at(-1)?.text).toHaveBeenCalledTimes(2);
+      if (_case === 'clarification request') {
+        expect(result.success).toBe(true);
+        expect(tab.messages.at(-1)?.taskOutcome).toBe('awaiting_clarification');
+        expect(tab.messages.at(-1)?.text).toContain('horário local');
+        const continuation = await handleChatInput('Horário de Brasília, por favor.', tabId);
+        expect(continuation.success).toBe(true);
+        expect(tab.messages.at(-1)?.taskOutcome).toBe('completed');
+        expect(tab.messages.at(-1)?.text).toContain('A página informa o horário local: 9h.');
+        expect(answerAttempts).toBe(2);
+        expect(manager.attachToTab).toHaveBeenCalledTimes(2);
+      } else {
+        expect(result.success).toBe(false);
+        expect(tab.messages.at(-1)?.taskOutcome).not.toBe('completed');
+      }
+      if (_case === 'interaction without visible controls') {
+        expect(appendSessionLog).toHaveBeenCalledWith(expect.objectContaining({ event: 'chat-page-read-phase', outcome: 'completed', reason: 'interaction_needed' }));
+      }
+      if (_case === 'visual evidence without consent') expect(tab.messages.at(-1)?.text).toContain('não está autorizada');
     } finally { settingsCache.provider = previousProvider; }
   });
 
@@ -427,11 +606,11 @@ describe('UI Feedback and Agent Controls', () => {
       expect(result.success).toBe(false);
       expect(tab.messages.at(-1)?.text).toContain('frames inacessíveis');
       expect(planWithProvider).toHaveBeenCalledOnce();
-      expect(evaluateAgent).toHaveBeenCalledOnce();
+      expect(evaluateAgent).toHaveBeenCalledTimes(2);
     } finally { settingsCache.provider = previousProvider; }
   });
 
-  it('interrupts a pending page answer on user cancellation without repeating the observation', async () => {
+  it.each(['abort', 'late'] as const)('interrupts a pending page answer on user cancellation without repeating the observation: %s', async behavior => {
     const tabId = createTab('https://example.com/article'); switchToTab(tabId);
     const tab = getBrowserTabs().get(tabId)!;
     if (!windowContextRegistry.getContextForSender(tab.view.webContents)) {
@@ -443,12 +622,14 @@ describe('UI Feedback and Agent Controls', () => {
     mockExtensions.browserManager = { attachToTab: vi.fn(async () => ({})), evaluateAgent, disconnect: vi.fn(async () => undefined),
       getCurrentTabId: () => tabId, getCurrentProfileId: () => profileId };
     const planWithProvider = vi.fn(async (_provider: string, _model: string, messages: Array<{ role: string; content: string }>, options?: { schema?: unknown; signal?: AbortSignal }) => {
-      if (options?.schema) {
+      if (options?.schema && !(options.schema as any)?.properties?.status) {
         const objective = messages.at(-1)?.content ?? '';
         return JSON.stringify({ schema_version: 1, objective, deliveries: ['read_current_page'], required_context: ['current_page'], clarification: null });
       }
-      return await new Promise<string>((_resolve, reject) => {
-        options?.signal?.addEventListener('abort', () => reject(new Error('provider interrupted')), { once: true });
+      return await new Promise<string>((resolve, reject) => {
+        options?.signal?.addEventListener('abort', () => behavior === 'late'
+          ? resolve(JSON.stringify({ status: 'answered', answer: 'LATE_CANCELLED_ANSWER' }))
+          : reject(new Error('provider interrupted')), { once: true });
       });
     });
     const appendSessionLog = vi.fn();
@@ -460,9 +641,10 @@ describe('UI Feedback and Agent Controls', () => {
       await vi.waitFor(() => expect(planWithProvider).toHaveBeenCalledTimes(2));
       expect(abortCurrentChat(tab.windowId!)).toBe(true);
       expect((await pending).success).toBe(false);
-      expect(evaluateAgent).toHaveBeenCalledOnce();
+      expect(evaluateAgent).toHaveBeenCalledTimes(2);
       expect(appendSessionLog.mock.calls.map(([event]) => event).some((event: any) => event.event === 'chat-page-read-phase' && event.outcome === 'cancelled')).toBe(true);
       expect(tab.messages.at(-1)?.text).toContain('cancelada');
+      expect(tab.messages.some(message => message.text.includes('LATE_CANCELLED_ANSWER'))).toBe(false);
     } finally { settingsCache.provider = previousProvider; }
   });
 
@@ -479,7 +661,7 @@ describe('UI Feedback and Agent Controls', () => {
       getCurrentTabId: () => tabId, getCurrentProfileId: () => profileId };
     let releaseAnswer!: (answer: string) => void;
     const planWithProvider = vi.fn(async (_provider: string, _model: string, messages: Array<{ role: string; content: string }>, options?: { schema?: unknown }) => {
-      if (options?.schema) {
+      if (options?.schema && !(options.schema as any)?.properties?.status) {
         const objective = messages.at(-1)?.content ?? '';
         return JSON.stringify({ schema_version: 1, objective, deliveries: ['read_current_page'], required_context: ['current_page'], clarification: null });
       }
@@ -495,7 +677,7 @@ describe('UI Feedback and Agent Controls', () => {
       tab.url = 'https://example.com/other';
       releaseAnswer('Resposta velha');
       expect((await pending).success).toBe(false);
-      expect(evaluateAgent).toHaveBeenCalledOnce();
+      expect(evaluateAgent).toHaveBeenCalledTimes(2);
       expect(tab.messages.at(-1)?.text).toContain('mudou durante a resposta');
       expect(appendSessionLog.mock.calls.map(([event]) => event).some((event: any) => event.event === 'chat-page-read-phase' && event.outcome === 'invalidated')).toBe(true);
     } finally { settingsCache.provider = previousProvider; }
@@ -679,7 +861,7 @@ describe('UI Feedback and Agent Controls', () => {
 
   it('does not store or display a reflected model exception in the chat error placeholder', async () => {
     const tabId = createTab('https://example.com'); switchToTab(tabId);
-    const marker = 'PRIVATE_CHAT_FAILURE_123456'; const failure = new Error(`provider response ${marker}`); failure.name = marker;
+    const marker = 'PRIVATE_CHAT_FAILURE_123456'; const failure = new Error(`provider returned HTTP 429 code=rate_limit_exceeded type=rate_limit_error param=messages ${marker}`); failure.name = marker;
     mockExtensions.embeddedModels = { setChatOpen: vi.fn(), pinActiveTask: vi.fn(), unpinActiveTask: vi.fn(),
       ensureReady: vi.fn(async () => true), chat: vi.fn(async () => { throw failure; }) };
     const appendSessionLog = vi.fn();
@@ -690,7 +872,8 @@ describe('UI Feedback and Agent Controls', () => {
     const previousProvider = settingsCache.provider; settingsCache.provider = 'ollama';
     try {
       expect((await handleChatInput('Oi')).success).toBe(false);
-      expect(getBrowserTabs().get(tabId)?.messages.at(-1)?.text).toContain('[operation_failed]');
+      expect(getBrowserTabs().get(tabId)?.messages.at(-1)?.text).toContain('etapa triagem');
+      expect(getBrowserTabs().get(tabId)?.messages.at(-1)?.text).toContain('HTTP 429, rate_limit_exceeded');
       expect(JSON.stringify(getBrowserTabs().get(tabId)?.messages)).not.toContain(marker);
       expect(JSON.stringify(appendSessionLog.mock.calls)).not.toContain(marker);
     } finally { settingsCache.provider = previousProvider; }

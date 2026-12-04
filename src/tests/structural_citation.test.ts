@@ -18,7 +18,8 @@ describe('Current supplied structural citation', () => {
   it('accepts a complete contiguous quote only from the current supplied read with negotiated support', () => {
     const f = fixture();
     expect(completionQuoteSource(f.page, f.text)).toBeUndefined();
-    expect(completionQuoteSource(f.page, f.text.toUpperCase(), true)).toBe('structure_read');
+    expect(completionQuoteSource(f.page, f.text.toUpperCase(), true)).toBeUndefined();
+    expect(completionQuoteSource(f.page, f.text, true)).toBe('structure_read');
     expect(completionQuoteSource(f.page, 'Public archive', true)).toBe('page_text');
   });
   it.each(['metadata', 'join', 'invented', 'unrequested', 'unavailable', 'old-reference'])('rejects %s as a structural citation source', variant => {

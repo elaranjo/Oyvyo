@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-01",
+  "scope": "Capture-flow reporting increment for OpenSpec 4.7. The packaged smoke now emits an aggregate summary alongside sanitized capture and visual-provider events. No packaged app was launched and no provider was called.",
+  "implementation": {
+    "src/scripts/visual_capture_flow.cjs": "d47d7bf764f40db90cdfc24d26acbe9134fd0df79268338c21f3f74e9612a0a2",
+    "src/scripts/visual_capture_flow.test.cjs": "60588c0e074df2609a88ee82829039a8cd2d30d13eba7d51548ef73e58119746",
+    "src/scripts/smoke_packaged_app.cjs": "c92e237dffed850175f467f88f77d39c137b07a92109cf8d1065af586b58defd",
+    "src/scripts/completion_diagnostics.cjs": "e7f70c53578111e9e407a8c02a20d47d11298910760e50124e8f88a1982cd855"
+  },
+  "reportedFields": [
+    "capture count and bytes by closed role: provider_evidence, local_freshness_check, or unclassified",
+    "provider assessment starts matched to accepted provider_evidence capture IDs, with unmatched, ambiguous and uncorrelated counts",
+    "settlement correlation coverage",
+    "explicit releaseMeasurement=not_instrumented"
+  ],
+  "checks": {
+    "focusedNodeTests": "node --test src/scripts/visual_capture_flow.test.cjs src/scripts/completion_diagnostics.test.cjs",
+    "passed": 20,
+    "failed": 0,
+    "syntax": "node --check for visual_capture_flow.cjs and smoke_packaged_app.cjs passed",
+    "typecheck": "npm run typecheck -- --pretty false passed",
+    "diffCheck": "passed"
+  },
+  "limitations": [
+    "Tests use synthetic event rows; the smoke integration has not yet been run in a packaged app.",
+    "A capture ID binding is host-side correlation, not proof of exact endpoint receipt or semantic image use.",
+    "Memory release remains unmeasured, and the 4.7 paired capture-policy comparison is still open."
+  ]
+}

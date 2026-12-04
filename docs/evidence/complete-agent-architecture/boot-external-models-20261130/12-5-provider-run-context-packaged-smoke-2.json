@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "task": "complete-agent-architecture:12.5",
+  "date": "2026-12-01",
+  "scope": "One candidate-bound packaged synthetic chat smoke after provider failure telemetry update",
+  "status": "passed",
+  "candidate": {
+    "target": "darwin-arm64",
+    "build": "20261201",
+    "appAsarSha256": "b207d1c6473e402751f4a149dbff5761611cd118d6658adb310feddaf68be007",
+    "sidecarSha256": "01a66493bb874f89c47f89b13abdb65a21c06c18c506768a86685206e31b6173",
+    "signed": false
+  },
+  "flow": {
+    "packagedBrowser": true,
+    "visibleChat": true,
+    "nativeSidecar": true,
+    "provider": "ollama-compatible synthetic fixture",
+    "model": "fixture",
+    "endpointClass": "loopback",
+    "processing": "unverified",
+    "scenario": "conversation",
+    "outcome": "completed",
+    "syntheticAnswerCorrect": true
+  },
+  "providerRunContext": {
+    "requestCount": 3,
+    "annotatedRequestCount": 3,
+    "missingContextCount": 0,
+    "records": [
+      {
+        "requestSequence": 5,
+        "provider": "ollama",
+        "model": "fixture",
+        "endpointClass": "loopback",
+        "endpointFingerprint": "f0c27f221b5ddc4c98a1b73f5f449de1f74d6b01b2461cab85354cfda654eaaa",
+        "processing": "unverified",
+        "purpose": "intent_triage",
+        "schemaConfigured": true,
+        "requestTimeoutMs": 90000,
+        "outcome": "resolved"
+      },
+      {
+        "requestSequence": 6,
+        "provider": "ollama",
+        "model": "fixture",
+        "endpointClass": "loopback",
+        "endpointFingerprint": "f0c27f221b5ddc4c98a1b73f5f449de1f74d6b01b2461cab85354cfda654eaaa",
+        "processing": "unverified",
+        "purpose": "conversation",
+        "schemaConfigured": false,
+        "requestTimeoutMs": 90000,
+        "outcome": "resolved"
+      },
+      {
+        "requestSequence": 9,
+        "provider": "ollama",
+        "endpointClass": "loopback",
+        "processing": "unverified",
+        "schemaConfigured": false,
+        "requestTimeoutMs": 50000,
+        "outcome": "resolved"
+      }
+    ],
+    "scope": "Provider/model labels, endpoint class and caller-visible settings only; raw endpoint, credentials, prompts, schemas, page content and frames are excluded. Processing for Ollama remains unverified."
+  },
+  "transport": {
+    "attempts": 2,
+    "outcomes": [
+      "ok",
+      "ok"
+    ],
+    "screenshotCaptureEvents": 0,
+    "rawReportSha256": "5295ea784013ebf81286b78a682aa8abf7c33271eb12c5da7fd280a4f6b271b7"
+  },
+  "verification": {
+    "command": "OYVYO_SMOKE_CHAT_METRICS=1 OYVYO_SMOKE_IPC_METRICS=1 node src/scripts/smoke_packaged_app.cjs release/mac-arm64/Oyvyo.app/Contents/MacOS/Oyvyo <isolated-profile>",
+    "result": "passed; packaged navigation and synthetic visible chat completed",
+    "providerFailureMetricUnit": "focused sidecar test passed; outcome provider_failed with safe metadata",
+    "typecheck": "passed",
+    "openspecStrict": "passed",
+    "packageResourceVerification": "passed"
+  },
+  "sourceSha256": {
+    "src/core/rust_sidecar_client.ts": "36219ee70f375100cfae95d5f8597f2790df4b2a5ea24108d94f65fda46f921c",
+    "src/tests/rust_sidecar_client.test.ts": "6a0821ab0b3e981ed989435cef9cc522dbf60973d4ad63c997fad1e477ebf6a5",
+    "src/scripts/summarize_first_answer_delivery.cjs": "ae5edd365523e6dae69e2ff13b45c48bd99cfd22ee2440497b4c153b4b42daa5",
+    "src/scripts/summarize_first_answer_delivery.test.cjs": "af85d2a961eeaae7444bb7ac56cad6e56ca07b722857a18dc8a4743e644e9a6b"
+  },
+  "limits": [
+    "Local fixture only; no external provider or real page data was used.",
+    "Ollama execution remains unverified despite loopback endpoint.",
+    "The smoke has two successful synthetic provider HTTP attempts; failure behavior is covered by a focused fake-sidecar test, not by this smoke.",
+    "Model is fixture alias, not an upstream model revision; temperature/token caps are recorded only when supplied by the caller.",
+    "This is instrumentation evidence and does not claim full task acceptance or quality."
+  ]
+}

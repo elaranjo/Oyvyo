@@ -1,0 +1,65 @@
+{
+  "scope": "Three sequential synthetic form requests with real OpenAI gpt-5-mini and restricted programmatic approval. Development candidate assembled from an existing app, current compiled dist and a development sidecar; not a signed release. Collector timeouts are not agent outcomes. Resource samples cover matched processes, RSS includes shared pages and can miss peaks.",
+  "hardware": {
+    "cpu": "Apple M2 Pro",
+    "memoryBytes": 17179869184
+  },
+  "artifacts": {
+    "asarSha256": "ae8608f86c10cfac7c0904f97a7874438f8c2bdf711a5afc38e25e7489ce30ec",
+    "sidecarSha256": "da5c319c53b5f97109144147a9253bc8b8a9b2f71ddcd3ea7030a67f2b8c64e9",
+    "collectorSha256": "3bce3d4c05514accf9839d93f2adaae61c94d5595611124749afccb630fcfe6a",
+    "helperSha256": "bb60800dfae4f6ebf74eafe00d5e7ce41bb2fa4441e535bd9dd4a5517d3d0c4f"
+  },
+  "runs": [
+    {
+      "file": "real-openai-form-current-compiled-1.json",
+      "sha256": "1608b00345460130b7e62c30ce8119db392360fa645bb2c0fd8402f138afd03d",
+      "collectorStatus": "failed",
+      "outcome": null,
+      "terminalMs": null,
+      "lastObservedAfterMs": 120271.39999997616,
+      "fieldCorrect": true,
+      "decoyUnchanged": true,
+      "inputEvents": 1,
+      "formApprovals": 1,
+      "textTransportSamples": 9,
+      "screenshotEvents": 0,
+      "observedPeakRssMiB": 622.921875,
+      "cpuPercent": 15.049436515526638
+    },
+    {
+      "file": "real-openai-form-current-compiled-2.json",
+      "sha256": "488ebec570db2bb8878fd148facf48b21f074c091f4aacb8e66cd12061b9062d",
+      "collectorStatus": "failed",
+      "outcome": null,
+      "terminalMs": null,
+      "lastObservedAfterMs": 120105.70000004768,
+      "fieldCorrect": true,
+      "decoyUnchanged": true,
+      "inputEvents": 1,
+      "formApprovals": 1,
+      "textTransportSamples": 10,
+      "screenshotEvents": 0,
+      "observedPeakRssMiB": 685.109375,
+      "cpuPercent": 31.888602404557364
+    },
+    {
+      "file": "real-openai-form-current-compiled-3.json",
+      "sha256": "8f9b7e59c202df624f57888c1e4345927964d860e298e51f36e06364d57132c6",
+      "collectorStatus": "passed",
+      "outcome": "suspended",
+      "terminalMs": 61218.59999990463,
+      "lastObservedAfterMs": null,
+      "fieldCorrect": true,
+      "decoyUnchanged": true,
+      "inputEvents": 1,
+      "formApprovals": 1,
+      "textTransportSamples": 6,
+      "screenshotEvents": 0,
+      "observedPeakRssMiB": 651.96875,
+      "cpuPercent": 55.12533995039541
+    }
+  ],
+  "completedDeliveriesObserved": 0,
+  "correctDeliveryMs": null
+}

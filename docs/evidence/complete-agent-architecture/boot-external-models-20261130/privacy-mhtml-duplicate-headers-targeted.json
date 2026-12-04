@@ -1,0 +1,22 @@
+{
+  "date": "2026-11-30",
+  "scope": "MHTML privacy validation with duplicate MIME headers",
+  "finding": "The saved-page privacy parser accepted duplicate MIME headers and retained the last value, while MIME readers can resolve duplicated headers differently.",
+  "change": "MIME header parsing now rejects duplicates before interpreting outer archive or part metadata.",
+  "verification": {
+    "targeted_test": {
+      "command": "npx vitest run src/tests/native_page_privacy.test.ts",
+      "passed": 20,
+      "failed": 0,
+      "assertion": "duplicate outer Content-Type and duplicate part Content-Transfer-Encoding are rejected"
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    }
+  },
+  "limits": [
+    "This validates synthetic MHTML fixtures through the privacy parser; it does not compare every browser or MIME reader implementation.",
+    "The broader prompt, diagnostic, and export privacy audit remains open, and the installed build predates this source change."
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "change": "complete-agent-architecture",
+  "task": "10.8",
+  "evidenceType": "targeted synthetic gate test",
+  "scope": "Candidate admission now requires internally consistent, candidate-bound performance receipts tied to one clean versioned baseline whose declared source fingerprint matches the immutable Git tree.",
+  "implemented": [
+    "baseline hash, target, clean source, hardware/method fingerprints and at least three run IDs are required",
+    "baseline source fingerprint is recomputed from the commit tree through git ls-tree and git cat-file; a mismatched declared fingerprint is rejected",
+    "cold/warm startup, first feedback/correct delivery, CPU/RSS, queue/cancel and post-release metrics require at least three samples and ordered quantiles",
+    "candidate limits must exactly match limits derived from the baseline with the frozen 20-percent-or-three-standard-deviations margin",
+    "queue evidence requires cancellation before dispatch, completion of the following request and a bounded queue",
+    "prolonged-release evidence requires completed soak, confirmed capability release and post-release growth within budget",
+    "existing browser runtime budget receipt remains separately required"
+  ],
+  "checks": [
+    {
+      "command": "npx vitest run src/tests/agent_candidate_gate.test.ts -t \"performance|queues-cancel|prolonged-release|request-to-delivery|dirty source baseline\"",
+      "result": "9 passed; 56 unrelated tests skipped"
+    },
+    { "command": "npm run typecheck", "result": "passed" },
+    { "command": "git diff --check", "result": "passed" },
+    { "command": "openspec validate complete-agent-architecture --strict", "result": "passed" }
+  ],
+  "limitations": [
+    "The fixtures validate fail-closed admission logic only; they are not real measurements.",
+    "The checked-in macOS browser baseline is dirty and Windows/Linux baselines are absent, so no release budget was frozen or accepted.",
+    "Actual queue/cancel latency and prolonged-release measurements remain pending."
+  ],
+  "sourceSha256": {
+    "src/scripts/agent_candidate_gate.cjs": "162830eb25283a5b590d2c4f51534dfd8822f2f8a920a1383bc67eb80d698b90",
+    "src/tests/agent_candidate_gate.test.ts": "255e83bf7f53556aea7cbef13b9a7fbcfd7af27bb16118f858c079abc7db795f",
+    "src/core/browser_task_runtime.ts": "cd13641cd6a9c824e68f2c59a6f6e2f2c89469cb1500c22a024034cf6ccdb68e",
+    "src/tests/browser_task_runtime.test.ts": "d0e745ace58aa764e391549e71772e51ee58b31c3a8d653d88357b524ab180d5",
+    "openspec/changes/complete-agent-architecture/tasks.md": "b21c5c667202e36369d5d988c304aaf2f7de9606e5766da6f577eeb4e287133f"
+  }
+}

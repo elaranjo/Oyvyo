@@ -3,8 +3,11 @@ import {copyVerifiedNativeUrl,readVerifiedNativeClipboard,type ClipboardDelivery
 import {NativeExportCapture,type NativeExportLease} from './native_export_capture';
 import { saveVerifiedNativePage, readVerifiedNativePage, NativePageDeliveryError, type NativePageFormat } from './native_page_delivery';
 import { writeVerifiedNativeFile, readVerifiedNativeFile, NativeFileDeliveryError } from './native_file_delivery';
+import { isAgentPdfExportArtifactSafe } from '../core/agent_pdf';
+import { isAgentNativePageArtifactSafe } from './native_page_privacy';
 import { isNativeToolObservation, type NativeToolObservation } from './native_tool_observation';
 import { isProtectedAuthUrl } from '../security/protected_auth';
+import { safeAgentFailure } from '../security/agent_failure';
 import { NativeToolReadbackStore, isNativeDocumentWitness, type NativeReadbackRequest } from './native_tool_readback';
 import { createHash } from 'crypto';
 import type { BrowserTaskToolExecutionRequest, BrowserTaskToolExecutionResult, TerminalWindowTaskExecutionRequest, TerminalWindowTaskExecutionResult } from './browser_task_execution';
@@ -280,6 +283,8 @@ export class PageToolsDispatcher {
       const tabs = [...getBrowserTabs().values()].filter(tab => tab.windowId === scope.windowId);
       if (tabs.length > 128 || tabs.some(tab => {
         const wc = tab.view?.webContents, context = wc && windowContextRegistry.getContextForSender(wc);
+        // Control characters are deliberately rejected in tab identities.
+        // eslint-disable-next-line no-control-regex
         return !tab.id || !tab.id.trim() || Buffer.byteLength(tab.id, 'utf8') > 128 || /[\u0000-\u001f\u007f-\u009f]/u.test(tab.id) ||
           tab.profileId !== scope.profileId || tab.partition !== source.partition || tab.closing || getWindowRefForTab(tab.id) !== owner || !wc || wc.isDestroyed() ||
           context?.id !== scope.profileId || context.partition !== source.partition || context.status !== 'active';
@@ -900,6 +905,10 @@ export class PageToolsDispatcher {
           if (!Buffer.isBuffer(pdfBuffer) || pdfBuffer.length < 8 || pdfBuffer.subarray(0, 5).toString('ascii') !== '%PDF-') {
             return { status: 'error', error: 'A captura não produziu um PDF válido.', tabId: tab.id };
           }
+          if (fileTaskCurrent && !await isAgentPdfExportArtifactSafe(pdfBuffer)) {
+            return { status: 'error', error: 'O PDF gerado continha conteúdo que não pôde ser validado; nenhum arquivo foi salvo.', tabId: tab.id };
+          }
+          if (!await exportCurrent()) return { status: 'error', error: 'O documento ou contexto de origem mudou durante a verificação do PDF.', tabId: tab.id };
           const delivery = await writeVerifiedNativeFile(filePath, pdfBuffer,
             exportCurrent,assertExportCurrent);
           if (delivery.status !== 'delivered') return { status: 'error',
@@ -937,7 +946,10 @@ export class PageToolsDispatcher {
           if(!await sourceCurrent())return {status:'error',error:'O documento ou contexto de origem mudou antes da captura.',tabId:tab.id};
           const format:NativePageFormat=requested??(/\.(?:mhtml|mht)$/i.test(filePath)?'MHTML':'HTMLComplete');
           assertExportCurrent();nativeExport?.beginNative();
-          const delivery=await saveVerifiedNativePage(filePath,format,(source,type)=>webContents.savePage(source,type),sourceCurrent,assertExportCurrent);
+          const savePage = (source: string, type: NativePageFormat) => webContents.savePage(source, type);
+          const delivery = fileTaskCurrent
+            ? await saveVerifiedNativePage(filePath, format, savePage, sourceCurrent, assertExportCurrent, isAgentNativePageArtifactSafe)
+            : await saveVerifiedNativePage(filePath, format, savePage, sourceCurrent, assertExportCurrent);
           if(delivery.status!=='delivered')return {status:'error',error:'O contexto mudou durante o salvamento da página.',
             data:{deliveryUncertain:delivery.committed||delivery.assetsPublished,documentCommitted:delivery.committed,resourcesPublished:delivery.assetsPublished}as any,tabId:tab.id};
           if(!await sourceCurrent())return {status:'error',error:'A página foi gravada, mas o contexto mudou antes da confirmação.',data:{deliveryUncertain:true,documentCommitted:true,resourcesPublished:delivery.assetFiles>0}as any,tabId:tab.id};
@@ -990,7 +1002,7 @@ export class PageToolsDispatcher {
         tab.view.webContents.setZoomFactor(resolved.zoomLevel);
       }
     } catch (err) {
-      console.warn('[PageTools] Error applying effective zoom:', err);
+      console.warn('[PageTools] Error applying effective zoom:', safeAgentFailure(err));
     }
   }
 

@@ -1,0 +1,24 @@
+{
+  "date": "2026-11-30",
+  "scope": "tab-domain error result minimization",
+  "finding": "Tab command failures returned caller-interpolated identifiers and unexpected exception messages through the command result.",
+  "change": "Tab command results now preserve the stable error code and use a fixed user-facing message for each error category; raw exception details remain local.",
+  "verification": {
+    "targeted_test": {
+      "command": "npx vitest run src/tests/tab_domain.test.ts -t 'stable error categories without echoing caller supplied identifiers'",
+      "passed": 1,
+      "skipped_by_filter": 14,
+      "failed": 0,
+      "assertion": "a duplicate synthetic tab identifier is absent from the serialized error result"
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    },
+    "diff_check": "git diff --check passed"
+  },
+  "limits": [
+    "This covers tab-domain command errors only, not every IPC result or diagnostic surface.",
+    "No browser session, provider, or exported artifact was exercised."
+  ]
+}

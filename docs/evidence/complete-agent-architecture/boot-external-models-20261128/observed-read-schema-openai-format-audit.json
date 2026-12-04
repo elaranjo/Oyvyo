@@ -1,0 +1,28 @@
+{
+  "source": "observed-read-schema-openai-1.json",
+  "sourceSha256": "afdb11d29f4c05d661556582e168da9d126469f4980b226aa799e9999709ec0e",
+  "correlation": [
+    {
+      "requestSequence": 21,
+      "requestOutcome": "resolved",
+      "transports": [
+        {
+          "outcome": "ok",
+          "durationMs": 11185
+        }
+      ]
+    },
+    {
+      "requestSequence": 54,
+      "requestOutcome": "resolved",
+      "transports": [
+        {
+          "outcome": "ok",
+          "durationMs": 18237
+        }
+      ]
+    }
+  ],
+  "formatRejectionsObserved": 0,
+  "scope": "Two task_completion requests in one synthetic-form run; recorded transport only. Dynamic nonempty-reference branch not established."
+}

@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-01",
+  "scope": "Request-to-terminal measurement refinement for OpenSpec 10.7. Existing synthetic-page OpenAI reports were reanalyzed; no browser launch or provider call was made in this increment.",
+  "implementation": {
+    "source": "src/scripts/summarize_first_answer_delivery.cjs",
+    "sourceSha256": "6e5d9bbfeef9d230cd726708391b29324479f0b1f811a0a4fc41359e5ff79150",
+    "test": "src/scripts/summarize_first_answer_delivery.test.cjs",
+    "testSha256": "ba57812a9dd0603533452f468d5c8cf9eaeaa90c0c531734bd8de8a957dde229",
+    "behavior": [
+      "Terminal-observation latency includes all observed terminal outcomes, grouped by outcome.",
+      "Collector timeouts without an observed terminal outcome count toward missing coverage and receive no fabricated latency.",
+      "Correct answer latency remains restricted to adjudicated correct visible deliveries."
+    ]
+  },
+  "checks": {
+    "syntax": "node --check src/scripts/summarize_first_answer_delivery.cjs",
+    "focusedTests": "node --test src/scripts/summarize_first_answer_delivery.test.cjs",
+    "focusedTestCount": 14,
+    "passed": 14,
+    "failed": 0,
+    "gitDiffCheck": "passed"
+  },
+  "reanalyzedExistingCohorts": {
+    "artifact": "10-7-terminal-outcome-reanalysis.json",
+    "sha256": "0d89d67bd2236aae3d62c39c666354953f1abfb0621e47fb825865088e023594",
+    "attempts": 15,
+    "cohorts": 5,
+    "outcomes": {
+      "completed": 6,
+      "suspended": 8,
+      "not_terminal_observed": 1
+    },
+    "visualTerminalCoverage": {
+      "attempts": 3,
+      "terminalObserved": 2,
+      "noTerminalOutcomeObserved": 1
+    }
+  },
+  "limitations": [
+    "The reanalysis uses historical reports from one macOS arm64 host, synthetic pages and an unsigned candidate; it is not a new candidate baseline.",
+    "Three runs per cohort make p95 the maximum observed, not a tail estimate.",
+    "The timeout's terminal latency is unknown and intentionally excluded.",
+    "Cold/warm comparison, agent load, other platforms, full resource attribution and release budgets remain open; task 10.7 is not complete."
+  ]
+}

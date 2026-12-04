@@ -1,0 +1,199 @@
+{
+  "createdAt": "2026-11-28T16:04:06.040248+00:00",
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "scriptSha256": "b59584550f4c3582a0b4a8ab2a70294d1bef7b8c7ac7efb92d5b4f05ad13e66f",
+  "compiledClientSha256": "cba74a89098278c3a2442481d0ed4af356e3663ffce536e431ab7b7de9c6ae9b",
+  "sidecarSha256": "e23c0111f64d3b7827b5d79f22929a8888f6d031cf9c1b3b6705c320152f938b",
+  "scope": "local synthetic provider; real SDK and Rust sidecar; first transport aborted and next queued request succeeds; no browser UI or model inference",
+  "runs": [
+    {
+      "exitCode": 0,
+      "report": {
+        "passed": true,
+        "sdkRustHttp": true,
+        "fixtureProvider": true,
+        "realModel": false,
+        "browserUi": false,
+        "cancellationAcknowledged": true,
+        "secondArrivedBeforeAbort": false,
+        "peerClosed": true,
+        "exactCorrelation": true,
+        "candidateSha256": "e23c0111f64d3b7827b5d79f22929a8888f6d031cf9c1b3b6705c320152f938b",
+        "requests": [
+          {
+            "category": "other",
+            "requestSequence": 1,
+            "requestBytes": 101,
+            "responseBytes": 3506,
+            "durationMs": 40.242125,
+            "outcome": "resolved"
+          },
+          {
+            "category": "provider",
+            "purpose": "conversation",
+            "requestSequence": 3,
+            "requestBytes": 221,
+            "responseBytes": 176,
+            "durationMs": 25.09058299999998,
+            "outcome": "resolved"
+          },
+          {
+            "category": "other",
+            "requestSequence": 4,
+            "requestBytes": 110,
+            "responseBytes": 144,
+            "durationMs": 24.283541000000014,
+            "outcome": "resolved"
+          },
+          {
+            "category": "provider",
+            "purpose": "task_reasoning",
+            "requestSequence": 2,
+            "requestBytes": 224,
+            "responseBytes": 0,
+            "durationMs": 39.314415999999994,
+            "outcome": "rejected"
+          }
+        ],
+        "transport": [
+          {
+            "durationMs": 23,
+            "outcome": "cancelled",
+            "requestSequence": 2
+          },
+          {
+            "durationMs": 4,
+            "outcome": "ok",
+            "requestSequence": 3
+          }
+        ]
+      }
+    },
+    {
+      "exitCode": 0,
+      "report": {
+        "passed": true,
+        "sdkRustHttp": true,
+        "fixtureProvider": true,
+        "realModel": false,
+        "browserUi": false,
+        "cancellationAcknowledged": true,
+        "secondArrivedBeforeAbort": false,
+        "peerClosed": true,
+        "exactCorrelation": true,
+        "candidateSha256": "e23c0111f64d3b7827b5d79f22929a8888f6d031cf9c1b3b6705c320152f938b",
+        "requests": [
+          {
+            "category": "other",
+            "requestSequence": 1,
+            "requestBytes": 101,
+            "responseBytes": 3506,
+            "durationMs": 10.794083,
+            "outcome": "resolved"
+          },
+          {
+            "category": "provider",
+            "purpose": "conversation",
+            "requestSequence": 3,
+            "requestBytes": 221,
+            "responseBytes": 176,
+            "durationMs": 24.353833999999992,
+            "outcome": "resolved"
+          },
+          {
+            "category": "other",
+            "requestSequence": 4,
+            "requestBytes": 110,
+            "responseBytes": 144,
+            "durationMs": 23.942875,
+            "outcome": "resolved"
+          },
+          {
+            "category": "provider",
+            "purpose": "task_reasoning",
+            "requestSequence": 2,
+            "requestBytes": 224,
+            "responseBytes": 0,
+            "durationMs": 27.26462500000001,
+            "outcome": "rejected"
+          }
+        ],
+        "transport": [
+          {
+            "durationMs": 22,
+            "outcome": "cancelled",
+            "requestSequence": 2
+          },
+          {
+            "durationMs": 3,
+            "outcome": "ok",
+            "requestSequence": 3
+          }
+        ]
+      }
+    },
+    {
+      "exitCode": 0,
+      "report": {
+        "passed": true,
+        "sdkRustHttp": true,
+        "fixtureProvider": true,
+        "realModel": false,
+        "browserUi": false,
+        "cancellationAcknowledged": true,
+        "secondArrivedBeforeAbort": false,
+        "peerClosed": true,
+        "exactCorrelation": true,
+        "candidateSha256": "e23c0111f64d3b7827b5d79f22929a8888f6d031cf9c1b3b6705c320152f938b",
+        "requests": [
+          {
+            "category": "other",
+            "requestSequence": 1,
+            "requestBytes": 101,
+            "responseBytes": 3506,
+            "durationMs": 8.584208000000004,
+            "outcome": "resolved"
+          },
+          {
+            "category": "provider",
+            "purpose": "conversation",
+            "requestSequence": 3,
+            "requestBytes": 221,
+            "responseBytes": 176,
+            "durationMs": 25.110792000000004,
+            "outcome": "resolved"
+          },
+          {
+            "category": "other",
+            "requestSequence": 4,
+            "requestBytes": 110,
+            "responseBytes": 144,
+            "durationMs": 24.730082999999993,
+            "outcome": "resolved"
+          },
+          {
+            "category": "provider",
+            "purpose": "task_reasoning",
+            "requestSequence": 2,
+            "requestBytes": 224,
+            "responseBytes": 0,
+            "durationMs": 27.252207999999996,
+            "outcome": "rejected"
+          }
+        ],
+        "transport": [
+          {
+            "durationMs": 22,
+            "outcome": "cancelled",
+            "requestSequence": 2
+          },
+          {
+            "durationMs": 3,
+            "outcome": "ok",
+            "requestSequence": 3
+          }
+        ]
+      }
+    }
+  ]
+}

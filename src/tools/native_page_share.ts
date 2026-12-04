@@ -1,10 +1,11 @@
 import type {NativeExportLease} from './native_export_capture';
+import { redactAgentUrl } from '../security/agent_context_privacy';
 export interface NativePageShareMenu<Owner extends object=object> {popup:(options:{window:Owner;callback:()=>void})=>void;closePopup:(window:Owner)=>void}
 export type NativePageShareResult={state:'unavailable'|'closed_unconfirmed'|'context_changed';menuOpened:boolean;menuClosed:boolean;deliveryConfirmed:false};
 export function nativePageShareAvailable(platform:string,constructor:unknown):boolean{return platform==='darwin'&&typeof constructor==='function';}
 function validUrl(value:unknown):value is string{
-  if(typeof value!=='string'||!value||Buffer.byteLength(value)>8192||/[\p{Cc}\uD800-\uDFFF]/u.test(value))return false;
-  try{const url=new URL(value);return ['http:','https:'].includes(url.protocol)&&Boolean(url.hostname);}catch{return false;}
+  if(typeof value!=='string'||!value||Buffer.byteLength(value)>8192||/[\p{Cc}\uD800-\uDFFF]/u.test(value)||redactAgentUrl(value)!==value)return false;
+  try{const url=new URL(value);return ['http:','https:'].includes(url.protocol)&&Boolean(url.hostname)&&!url.username&&!url.password&&url.hostname!=='redacted.invalid';}catch{return false;}
 }
 /** The OS menu only acknowledges closure, never destination or delivery. This
  * service cannot issue a delivery receipt, even after an apparently normal close. */

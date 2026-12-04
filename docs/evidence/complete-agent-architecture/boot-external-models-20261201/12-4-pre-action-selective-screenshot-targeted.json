@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "kind": "pre-action-selective-screenshot-targeted-evidence",
+  "date": "2026-12-01",
+  "scenario": "agent-loop-runtime:82",
+  "test": "captures a pre-action frame only when triage explicitly requires comparison",
+  "result": "passed",
+  "cases": {
+    "uncertain": { "preActionCapture": false, "visualAssessment": false },
+    "before_after": { "preActionCapture": true, "visualAssessment": true },
+    "malformed": { "preActionCapture": false, "visualAssessment": false },
+    "unavailable": { "preActionCapture": false, "visualAssessment": false }
+  },
+  "execution": {
+    "command": "npx vitest run src/tests/browser_task_runtime.test.ts -t 'captures a pre-action frame only when triage explicitly requires comparison' --reporter=dot",
+    "testsPassed": 4,
+    "testsSkippedByFilter": 655,
+    "durationSeconds": 1.76
+  },
+  "source": {
+    "path": "src/core/browser_task_runtime.ts",
+    "sha256": "c2e93869435db807acc355b5e703aab1f364bf007a3cb33772e51c7e80410621"
+  },
+  "testSource": {
+    "path": "src/tests/browser_task_runtime.test.ts",
+    "sha256": "45137102c6f9ec4735d6d0cfc54ac385d9799eb956727c8487daec5636c9fa9f"
+  },
+  "externalProviderCallsMade": false,
+  "limitations": [
+    "mocked browser and vision boundaries; not an installed-app or hosted-provider run",
+    "covers pre-action screenshot suppression only, not selective post-action capture, image byte receipt, physical buffer release or final answer quality",
+    "does not satisfy the three independent real runs required by the acceptance matrix"
+  ]
+}

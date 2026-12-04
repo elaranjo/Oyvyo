@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "scope": "One process per scenario; Electron main heap includes fixture HTTP server. V8 snapshots after explicit GC at selected points, not continuous peak; matching full-prefix string node self_size only. Excludes native, Rust, renderer, GPU, compressed or fragmented copies. Synthetic HTTP/model/consent; no real provider or chat.",
+  "runs": [
+    {
+      "mode": "pair",
+      "functionalPassed": true,
+      "frozenInputsUnchanged": true,
+      "resultMode": "suspended",
+      "successfulCaptures": 4,
+      "captureDecodedBytes": 18298,
+      "received": [
+        {
+          "phase": "goal",
+          "requestBodyBytes": 18834,
+          "frames": 1,
+          "encodedFrameBytes": 6116,
+          "decodedFrameBytes": 4586
+        },
+        {
+          "phase": "effect",
+          "requestBodyBytes": 21214,
+          "frames": 2,
+          "encodedFrameBytes": 12200,
+          "decodedFrameBytes": 9149
+        },
+        {
+          "phase": "goal",
+          "requestBodyBytes": 19232,
+          "frames": 1,
+          "encodedFrameBytes": 6084,
+          "decodedFrameBytes": 4563
+        }
+      ],
+      "snapshots": [
+        {
+          "name": "caller-owned-positive",
+          "snapshotSha256": "ed3194d7e35675e3ff276db4060394bde81f1ab95dde6b41f0d4c763a6bf9242",
+          "matchingNodeCount": 1,
+          "matchingStringNodeBytes": 6128,
+          "matchingNodeTypes": [
+            "string"
+          ]
+        },
+        {
+          "name": "effect-http-received",
+          "snapshotSha256": "e3eea8adc89c50962ce3c22030758037e025aa91f2f1f97f6de7c8bd7e47e80b",
+          "matchingNodeCount": 4,
+          "matchingStringNodeBytes": 24448,
+          "matchingNodeTypes": [
+            "string"
+          ]
+        },
+        {
+          "name": "after-task",
+          "snapshotSha256": "6e70d5e7eedf7bf9d20efdc3289d4ef755a65ac4835ee4d332e90b6af9e9d00c",
+          "matchingNodeCount": 0,
+          "matchingStringNodeBytes": 0,
+          "matchingNodeTypes": []
+        },
+        {
+          "name": "after-teardown",
+          "snapshotSha256": "e3c6e419d58d21f533c1b5cc7ac425f44fada88d7aef210fb45c3d6dbb7c30d1",
+          "matchingNodeCount": 0,
+          "matchingStringNodeBytes": 0,
+          "matchingNodeTypes": []
+        }
+      ],
+      "positiveControlDetected": true,
+      "afterTaskNoMatchingNodes": true,
+      "afterTeardownNoMatchingNodes": true
+    },
+    {
+      "mode": "after-only",
+      "functionalPassed": true,
+      "frozenInputsUnchanged": true,
+      "resultMode": "suspended",
+      "successfulCaptures": 3,
+      "captureDecodedBytes": 13712,
+      "received": [
+        {
+          "phase": "goal",
+          "requestBodyBytes": 18834,
+          "frames": 1,
+          "encodedFrameBytes": 6116,
+          "decodedFrameBytes": 4586
+        },
+        {
+          "phase": "effect",
+          "requestBodyBytes": 14969,
+          "frames": 1,
+          "encodedFrameBytes": 6084,
+          "decodedFrameBytes": 4563
+        },
+        {
+          "phase": "goal",
+          "requestBodyBytes": 19232,
+          "frames": 1,
+          "encodedFrameBytes": 6084,
+          "decodedFrameBytes": 4563
+        }
+      ],
+      "snapshots": [
+        {
+          "name": "caller-owned-positive",
+          "snapshotSha256": "117d00d7b0f98d31d42075ef59bb0b4c3316cb8bb5a22f859064a86112694b45",
+          "matchingNodeCount": 1,
+          "matchingStringNodeBytes": 6128,
+          "matchingNodeTypes": [
+            "string"
+          ]
+        },
+        {
+          "name": "effect-http-received",
+          "snapshotSha256": "abce22686463c13b2112fb30e06c18eb6717ac86bdd190f70ad3a64eeecb4367",
+          "matchingNodeCount": 2,
+          "matchingStringNodeBytes": 12192,
+          "matchingNodeTypes": [
+            "string"
+          ]
+        },
+        {
+          "name": "after-task",
+          "snapshotSha256": "98f193f50d6fc2ce00f60b6246f0f7c40da6bbe6f27cc74f14e4888c4762b5d3",
+          "matchingNodeCount": 0,
+          "matchingStringNodeBytes": 0,
+          "matchingNodeTypes": []
+        },
+        {
+          "name": "after-teardown",
+          "snapshotSha256": "844a24ed72248e7cc50f955070e96392822e2297c536c121e2f3ea2182d768b1",
+          "matchingNodeCount": 0,
+          "matchingStringNodeBytes": 0,
+          "matchingNodeTypes": []
+        }
+      ],
+      "positiveControlDetected": true,
+      "afterTaskNoMatchingNodes": true,
+      "afterTeardownNoMatchingNodes": true
+    }
+  ],
+  "rawSyntheticHeapsAndProfilesRemovedAfterExit": true
+}

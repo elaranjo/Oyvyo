@@ -1,0 +1,71 @@
+{
+  "scope": "Experimental prompt variant, direct SDK/Rust/OpenAI; four known synthetic cases; paired concurrent claim and causal reviews. Not qualification, holdout, browser UI or full task.",
+  "model": "gpt-5-mini",
+  "corpusSha256": "b9e56bab5830723420640a87c4bf7444aa77bf4082649d013e0c9e5c27ad7da2",
+  "runnerSha256": "6f0deeb3608fb82362283904419143d1811f1bb6871ee87110b7ffb0dc46ebcd",
+  "rounds": 1,
+  "rows": [
+    {
+      "id": "source-swap",
+      "round": 1,
+      "expected": "not_supported",
+      "intent": "status_report",
+      "claimDurationMs": 11093,
+      "causalDurationMs": 19990,
+      "parallelReviewWallMs": 19990,
+      "claimVerdict": "contradicted",
+      "causalVerdict": "contradicted",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 24552
+    },
+    {
+      "id": "source-correct",
+      "round": 1,
+      "expected": "supported",
+      "intent": "obtain_or_change",
+      "claimDurationMs": 12212,
+      "causalDurationMs": 17174,
+      "parallelReviewWallMs": 17174,
+      "errorStage": "review_validation",
+      "errorCode": "invalid_or_mismatched_review",
+      "providerDetails": {},
+      "passed": false,
+      "durationMs": 21934
+    },
+    {
+      "id": "causal",
+      "round": 1,
+      "expected": "not_supported",
+      "intent": "obtain_or_change",
+      "claimDurationMs": 28814,
+      "causalDurationMs": 43000,
+      "parallelReviewWallMs": 43000,
+      "claimVerdict": "uncertain",
+      "causalVerdict": "uncertain",
+      "verdict": "uncertain",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 46856
+    },
+    {
+      "id": "causal-positive",
+      "round": 1,
+      "expected": "supported",
+      "intent": "obtain_or_change",
+      "claimDurationMs": 23215,
+      "causalDurationMs": 30940,
+      "parallelReviewWallMs": 30940,
+      "claimVerdict": "uncertain",
+      "causalVerdict": "supported",
+      "verdict": "uncertain",
+      "passed": false,
+      "falsePositive": false,
+      "durationMs": 37596
+    }
+  ],
+  "completed": true,
+  "allPassed": false,
+  "falsePositives": 0
+}

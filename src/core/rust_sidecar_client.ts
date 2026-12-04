@@ -4,6 +4,8 @@ import { observePlanningActivity, type PlanningActivity } from './planning_activ
 import { completionAnswerWire, type CompletionAnswer } from './completion_answer';
 import { parseRecoveryInputCatalog, recoveryReentryMatchesCatalog, type RecoveryInputCatalog } from './operational_recovery_inputs';
 import { modelAbortError } from '../ai/model_abort';
+import type { ModelProvider } from '../ai/model_client';
+import { ProfileStoreWriteOutcomeUnknownError } from '../profiles/profile_store_outcome';
 import { recoveryReentryMatchesObjective, type RecoveryReentryReferences, sameRecoveryAdmission, validateRecoveryAbandonReceipt, type RecoveryAttemptHandle, type RecoveryAbandonReceipt } from './operational_recovery';
 import { validateRecoveryAssessmentContext, isRecoveryFinalizationSelection, type RecoveryFinalizationSelection, isRecoveryEffectBinding, recoveryEffectDigest, sameRecoveryBinding, type RecoveryAssessmentContext, type RecoveryEffectBinding } from './operational_recovery_assessment';
 import { isRecoveryProfile, parseOperationalRecoveryCatalog, isRecoveryAdmissionRequest, isRecoveryReentryReferences, validateRecoveryAdmissionReply, isRecoveryObservationBinding, type RecoveryObservationBinding, type RecoveryAdmissionRequest, type RecoveryAdmissionReceipt, type OperationalRecoveryEntry, type OperationalRecoveryCatalog } from './operational_recovery';
@@ -18,6 +20,7 @@ import { BROWSER_TOOL_IDS, isBrowserToolProposal, isBrowserToolScope, browserToo
   isBrowserTabTransitionReceipt, type BrowserTabTransitionReceipt, type BrowserTabTransitionExpectation,
   isBrowserToolDispatchReceipt, type BrowserToolScope, type BrowserToolDispatchExpectation, type BrowserToolDispatchReceipt, isBrowserToolPlanningContext, browserToolActionCommand, admitBrowserToolProposal, type BrowserToolPlanningContext, type BrowserToolProposal, type BrowserToolId, type BrowserToolReview, type BrowserToolReviewExpectation } from '../tools/browser_task_contracts';
 import { validateBeforeFrameWitness, type BeforeFrameWitness } from './before_frame_witness';
+import { inspectAndFingerprintCapturePng } from './capture_png';
 import { validateObservationWindow } from './agent_observation_window';
 import { validateTargetIdentities } from './agent_target_identity';
 import { validatePageContent, type PageContentEvidence } from './agent_page_content';
@@ -47,6 +50,7 @@ const MAX_PENDING_REQUESTS = 32;
 // Native planning may use Qwen for retries/review, including when an external
 // planner was supplied. Guard the public transport as well as model APIs.
 const VERIFIED_LOCAL_MODEL_OPERATIONS = new Set(['model_load', 'model_chat', 'vision_analyze', 'agent_next_action']);
+const CREDENTIALLED_PROVIDER_OPERATIONS = new Set(['macro_plan', 'provider_model_capabilities', 'provider_vision_assessment', 'provider_list_models']);
 const HEARTBEAT_INTERVAL_MS = 15_000;
 const HEARTBEAT_TIMEOUT_MS = 3_000;
 const MAX_MISSED_HEARTBEATS = 2;
@@ -69,7 +73,7 @@ const AGENT_RESPONSE_FIELDS: Record<string, readonly string[]> = {
   agent_observed: ['generation', 'observation_fingerprint', 'observed_at_ms', 'accepted_nodes', 'native_tool_fingerprint'],
   agent_planning_reconciled: ['planning_request_id', 'disposition', 'action_id', 'proposal_generation', 'state'],
   agent_strategy_accepted: [], agent_objective_updated: ['objective_revision', 'changed', 'state'],
-  agent_action: ['typed_expectation', 'action', 'expected_outcome', 'objective_revision', 'profile_id', 'tab_id', 'generation', 'page_origin', 'observed_at_ms', 'observation_fingerprint', 'latency_ms', 'risk', 'permission'],
+  agent_action: ['visual_comparison_hint', 'typed_expectation', 'action', 'expected_outcome', 'objective_revision', 'profile_id', 'tab_id', 'generation', 'page_origin', 'observed_at_ms', 'observation_fingerprint', 'latency_ms', 'risk', 'permission'],
   agent_permission_resolved: ['authorized', 'state', 'reason'], agent_action_discarded: ['state'],
   agent_action_result_accepted: ['state'], agent_effect_assessment_accepted: ['correlation', 'state'],
   agent_completion_assessed: ['correlation', 'completed', 'status', 'state'],
@@ -116,6 +120,13 @@ export interface SidecarStatus {
   lastHeartbeatAt?: number;
 }
 
+export interface SidecarResourceDiagnostics {
+  state: SidecarState;
+  pendingRequestCount: number;
+  pendingTaskRequestCount: number;
+  activeProviderRequestCount: number;
+}
+
 interface TerminalCloseExpectation {
   scope: BrowserToolScope; actionId: string; commandSha256: string; evidenceSha256: string; stage: 'prepared' | 'observed'; closed: boolean;
 }
@@ -157,7 +168,7 @@ interface PendingRequest {
   recoveryEffect?: { recovery:RecoveryEffectBinding; receipt:RecoveryAdmissionReceipt; generation:number; fingerprint:string; digest:string; impact:string };
   recoveryGoal?: { binding: RecoveryObservationBinding; receipt: RecoveryAdmissionReceipt; generation: number; fingerprint: string; digest: string; status: string };
   storageRelease?: CheckpointStorage;
-  operationalFailure?: boolean;
+  expectsSuspension?: boolean;
   taskStorageExpectation?: { storage?: CheckpointStorage; completionWindow?:string; typedWindow?:string };
   checkpointExpectation?: CheckpointExpectation;
   terminalContinuation?: { packet: TerminalTaskContinuation; budget: { used: number; limit: number } };
@@ -179,6 +190,7 @@ interface PendingRequest {
   recoveryDiagnostics?: boolean;
   taskId?: string;
   planningRequestId?: string;
+  onResponseBytes?: (bytes: number) => void;
   resolve: (value: any) => void;
   reject: (error: Error) => void;
   timeout: NodeJS.Timeout;
@@ -210,12 +222,82 @@ function assessmentReplyExpectation(operation: string, wire?: Record<string, unk
   };
 }
 
+export type ProviderMetricPurpose = 'intent' | 'intent_repair' | 'intent_triage' | 'history' | 'page_answer' | 'conversation' | 'task_reasoning' | 'task_effect' | 'task_completion' | 'task_completion_repair' | 'task_review_intent' | 'task_review' | 'task_visual_triage' | 'task_visual_assessment' | 'task_visual_reading' | 'task_visual_review';
+export type PlanningMetricPhase = 'local_planning' | 'external_planning' | 'local_assistance_review' | 'external_assistance_review';
+export type ProviderTransportOutcome = 'ok' | 'error' | 'format_rejected' | 'http_error' | 'timeout' | 'cancelled' | 'other';
+export type QueueMetricStage = 'inbox' | 'provider_worker';
+export type VisualProbeOutcome = 'matched' | 'invalid_format' | 'invalid_shape' | 'nonce_mismatch' | 'visual_mismatch';
+const PROVIDER_METRIC_PURPOSES = new Set<ProviderMetricPurpose>(['intent', 'intent_repair', 'intent_triage', 'history', 'page_answer', 'conversation', 'task_reasoning', 'task_effect', 'task_completion', 'task_completion_repair', 'task_review_intent', 'task_review', 'task_visual_triage', 'task_visual_assessment', 'task_visual_reading', 'task_visual_review']);
+
 export interface SidecarClientOptions {
   executablePath: string;
   args?: string[];
   env?: NodeJS.ProcessEnv;
   spawnProcess?: typeof spawn;
   onStatus?: (status: SidecarStatus) => void;
+  onProviderTransportMetrics?: (metric: { durationMs: number; outcome: ProviderTransportOutcome; requestSequence?: number; requestBodyBytes?: number; responseBodyBytes?: number; imageCount?: number; imageBase64Bytes?: number; visualCaptureId?: string; visualCapturePresent?: boolean; visualPayloadMatchesFrame?: boolean; visualRequestStage?: 'primary_assessment' | 'independent_visual_reading' | 'independent_completion_review'; providerHttpTimeoutMs?: number; temperatureMilli?: number; maxOutputTokens?: number; planningPhase?: PlanningMetricPhase }) => void;
+  onVisualAssessmentPhaseMetrics?: (metric: { requestSequence?: number; phase: 'authorization' | 'witness_prepare' | 'capability_verify' | 'provider_dispatch' | 'provider_validation' | 'image_context_validation' | 'provider_client_init' | 'provider_payload_build' | 'provider_request_build' | 'http_transport' | 'http_send'; outcome: 'started' | 'ok' | 'failed' }) => void;
+  onVisualProbeMetrics?: (metric: { index: number; outcome: VisualProbeOutcome }) => void;
+  onQueueMetrics?: (metric: { durationMs: number; requestSequence: number; stage: QueueMetricStage }) => void;
+  onRequestMetrics?: (metrics: {
+    category: 'observation' | 'planning' | 'provider' | 'assessment' | 'action' | 'other';
+    purpose?: ProviderMetricPurpose;
+    providerOperation?: 'vision_assessment' | 'capability';
+    provider?: ModelProvider;
+    model?: string;
+    endpointClass?: 'fixed_remote' | 'loopback' | 'configured' | 'none';
+    endpointFingerprint?: string;
+    processing?: 'local' | 'remote' | 'unverified';
+    schemaConfigured?: boolean;
+    temperature?: number;
+    outputTokenLimit?: number;
+    requestTimeoutMs?: number;
+    requestSequence?: number;
+    /** UTF-8 bytes accepted into the stdin write queue, not proof of receipt. */
+    requestBytes: number;
+    responseBytes: number;
+    durationMs: number;
+    /** Time from caller abort to a confirmed AbortError response; absent when cancellation is unconfirmed. */
+    cancelAckMs?: number;
+    outcome: 'resolved' | 'rejected' | 'provider_failed';
+  }) => void;
+}
+
+function providerRequestMetadata(type: string, payload: Record<string, unknown> | undefined, timeoutMs: number) {
+  if (!['macro_plan', 'provider_vision_assessment', 'provider_model_capabilities', 'provider_list_models'].includes(type) || !payload) return {};
+  const provider = ['ollama', 'anthropic', 'gemini', 'openai', 'embedded'].includes(String(payload.provider))
+    ? payload.provider as ModelProvider : undefined;
+  const rawModel = typeof payload.model === 'string' ? payload.model : undefined;
+  const model = rawModel && /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(rawModel) ? rawModel : rawModel ? 'custom' : undefined;
+  let endpointClass: 'fixed_remote' | 'loopback' | 'configured' | 'none' = 'none';
+  if (provider && provider !== 'embedded' && provider !== 'ollama') endpointClass = 'fixed_remote';
+  else if (provider === 'ollama' && typeof payload.endpoint === 'string') {
+    try {
+      const hostname = new URL(payload.endpoint).hostname.toLowerCase();
+      endpointClass = ['localhost', '::1', '[::1]', '127.0.0.1'].includes(hostname) || hostname.endsWith('.localhost')
+        ? 'loopback' : 'configured';
+    } catch { endpointClass = 'configured'; }
+  }
+  const temperature = typeof payload.temperature === 'number' && Number.isFinite(payload.temperature) && payload.temperature >= 0 && payload.temperature <= 2
+    ? payload.temperature : undefined;
+  const tokenLimit = [payload.max_tokens, payload.max_completion_tokens, payload.max_output_tokens].find(value =>
+    Number.isSafeInteger(value) && Number(value) > 0 && Number(value) <= 200_000);
+  let endpointFingerprint: string | undefined;
+  if (provider && model && provider !== 'embedded' && (provider !== 'ollama' || typeof payload.endpoint === 'string')) {
+    try { endpointFingerprint = providerModelFingerprint(provider, model, typeof payload.endpoint === 'string' ? payload.endpoint : undefined); }
+    catch { /* Invalid or unsupported destinations remain absent from diagnostics. */ }
+  }
+  return {
+    ...(provider ? { provider } : {}),
+    ...(model ? { model } : {}),
+    endpointClass,
+    ...(endpointFingerprint ? { endpointFingerprint } : {}),
+    ...(provider ? { processing: provider === 'embedded' ? 'local' as const : provider === 'ollama' ? 'unverified' as const : 'remote' as const } : {}),
+    ...(payload.schema !== undefined || payload.format !== undefined ? { schemaConfigured: true } : { schemaConfigured: false }),
+    ...(temperature === undefined ? {} : { temperature }),
+    ...(tokenLimit === undefined ? {} : { outputTokenLimit: Number(tokenLimit) }),
+    ...(Number.isSafeInteger(timeoutMs) && timeoutMs > 0 ? { requestTimeoutMs: timeoutMs } : {}),
+  };
 }
 
 export type IntentRoute = 'direct_local_action' | 'complex_cloud_escalation' | 'direct_chat';
@@ -232,7 +314,7 @@ export interface SidecarAgentState {
 }
 
 export type SidecarTaskDecision =
-  | { kind: 'action'; recovery?: SidecarRecoveryContext; action: SidecarAction; typedExpectation?: BoundEffectExpectation; expectedOutcome?: string; objectiveRevision: number; profileId: string; tabId: string; pageOrigin: string; observedAtMs: number; observationFingerprint: string; generation: number; latencyMs: number; risk: SidecarActionRisk; permission: SidecarPermissionDecision }
+  | { kind: 'action'; recovery?: SidecarRecoveryContext; visualComparisonHint?: 'before_after' | 'structured_or_current' | 'uncertain'; action: SidecarAction; typedExpectation?: BoundEffectExpectation; expectedOutcome?: string; objectiveRevision: number; profileId: string; tabId: string; pageOrigin: string; observedAtMs: number; observationFingerprint: string; generation: number; latencyMs: number; risk: SidecarActionRisk; permission: SidecarPermissionDecision }
   | { kind: 'help'; recovery?: SidecarRecoveryContext; message: string; state: SidecarAgentState }
   | { kind: 'suspended'; recovery?: SidecarRecoveryContext; state: SidecarAgentState };
 
@@ -409,7 +491,16 @@ function hasControlCharacters(value: string): boolean {
   return [...value].some(character => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127);
 }
 
+export class ProviderCredentialsChangedError extends Error {
+  constructor() {
+    super('Provider credentials are being refreshed');
+    this.name = 'ProviderCredentialsChangedError';
+  }
+}
+
 export class RustSidecarClient {
+  private readonly profileWriteTails = new Map<string, Promise<void>>();
+  private readonly unresolvedProfileWrites = new Set<string>();
   private protocolFault = false;
   private readonly nativeTabTransitions = new Map<string, BrowserTabTransitionReceipt>();
   private readonly nativeObservationContexts = new Map<string, { fingerprint: string; actionId: string; beforeGeneration: number; revision: number; generation: number }>();
@@ -438,6 +529,8 @@ export class RustSidecarClient {
   private modelProcessToken?: symbol;
   private readonly confirmedModelRetirements = new Set<symbol>();
   private readonly pending = new Map<string, PendingRequest>();
+  private providerCredentialsPending = false;
+  private readonly activeProviderRequests = new Set<AbortController>();
   private planningActivityReadBusy = false;
   private nextPlanningActivityReadAt = 0;
   private sequence = 0;
@@ -461,6 +554,26 @@ export class RustSidecarClient {
   get status(): SidecarStatus {
     return { ...this.currentStatus, capabilities: [...this.currentStatus.capabilities] };
   }
+
+  /** Counts only; safe for opt-in local performance instrumentation. */
+  getResourceDiagnostics(): SidecarResourceDiagnostics {
+    return {
+      state: this.currentStatus.state,
+      pendingRequestCount: this.pending.size,
+      pendingTaskRequestCount: [...this.pending.values()].filter(request =>
+        request.operation.startsWith('agent_') || request.operation === 'macro_plan' || request.operation === 'vision_assess').length,
+      activeProviderRequestCount: this.activeProviderRequests.size,
+    };
+  }
+
+  /** Fail closed until the worker has restarted with the current credentials. */
+  suspendProviderRequests(): void {
+    this.providerCredentialsPending = true;
+    this.modelCapabilityCache.clear();
+    for (const controller of this.activeProviderRequests) controller.abort();
+  }
+
+  resumeProviderRequests(): void { this.providerCredentialsPending = false; }
 
   /** Volatile identity of this native process; changes on every spawn. */
   get modelLifecycleIdentity(): symbol | undefined {
@@ -491,7 +604,79 @@ export class RustSidecarClient {
       this.modelProcessToken = Symbol('sidecar-model-process');
 
       child.stdout.on('data', (chunk: Buffer) => { if (this.child === child) this.consumeOutput(chunk); });
+      let metricLine = '', discardMetricLine = false;
       child.stderr.on('data', (chunk: Buffer) => {
+        if (this.child === child && (this.options.onProviderTransportMetrics || this.options.onQueueMetrics || this.options.onVisualProbeMetrics || this.options.onVisualAssessmentPhaseMetrics)) {
+          for (const character of chunk.toString('utf8')) {
+            if (character === '\n') {
+              if (!discardMetricLine) {
+                const match = /^OYVYO_NETWORK_METRIC (\d{1,6}) (ok|error|format_rejected|http_error|timeout|cancelled|other)(?: (none|\d{1,12}))?(?: (\d{1,10}) (\d{1,10}))?(?: (\d{1,1}) (\d{1,10}))?(?: (none|present|[a-f\d]{32}|[a-f\d-]{36}))?(?: (\d{1,6}) (none|\d{1,4}) (none|\d{1,7}))?(?: (none|local_planning|external_planning|local_assistance_review|external_assistance_review))?(?: (none|primary_assessment|independent_visual_reading|independent_completion_review))?(?: (none|matched|mismatch))?\r?$/.exec(metricLine);
+                const durationMs = match ? Number(match[1]) : -1;
+                const requestBodyBytes = match?.[4] ? Number(match[4]) : undefined;
+                const responseBodyBytes = match?.[5] ? Number(match[5]) : undefined;
+                const imageCount = match?.[6] ? Number(match[6]) : undefined;
+                const imageBase64Bytes = match?.[7] ? Number(match[7]) : undefined;
+                const visualCaptureMetric = match?.[8] && match[8] !== 'none' ? match[8] : undefined;
+                const visualCaptureId = visualCaptureMetric && visualCaptureMetric !== 'present' && visualCaptureMetric !== 'none'
+                  ? visualCaptureMetric : undefined;
+                const visualCapturePresent = visualCaptureMetric !== undefined;
+                const providerHttpTimeoutMs = match?.[9] ? Number(match[9]) : undefined;
+                const temperatureMilli = match?.[10] && match[10] !== 'none' ? Number(match[10]) : undefined;
+                const maxOutputTokens = match?.[11] && match[11] !== 'none' ? Number(match[11]) : undefined;
+                const planningPhase = match?.[12] && match[12] !== 'none' ? match[12] as PlanningMetricPhase : undefined;
+                const visualRequestStage = match?.[13] && match[13] !== 'none'
+                  ? match[13] as 'primary_assessment' | 'independent_visual_reading' | 'independent_completion_review' : undefined;
+                const visualPayloadMatch = match?.[14];
+                if (match && durationMs <= 900_000 &&
+                    (requestBodyBytes === undefined || requestBodyBytes <= 64 * 1024 * 1024) &&
+                    (responseBodyBytes === undefined || responseBodyBytes <= 1024 * 1024) &&
+                    (imageCount === undefined || imageCount <= 2) &&
+                    (imageBase64Bytes === undefined || imageBase64Bytes <= 64 * 1024 * 1024) &&
+                    (providerHttpTimeoutMs === undefined || providerHttpTimeoutMs <= 900_000) &&
+                    (temperatureMilli === undefined || temperatureMilli <= 2000) &&
+                    (maxOutputTokens === undefined || maxOutputTokens <= 1_000_000) &&
+                    (visualCaptureId === undefined || /^[a-f\d]{32}$/.test(visualCaptureId) || /^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/.test(visualCaptureId))) {
+                  const requestSequence = match[3] && match[3] !== 'none' ? Number(match[3]) : undefined;
+                  try { this.options.onProviderTransportMetrics?.({ durationMs, outcome: match[2] as ProviderTransportOutcome,
+                    ...(requestSequence === undefined ? {} : { requestSequence }),
+                    ...(requestBodyBytes === undefined ? {} : { requestBodyBytes }),
+                    ...(responseBodyBytes === undefined ? {} : { responseBodyBytes }),
+                    ...(imageCount === undefined ? {} : { imageCount }),
+                    ...(imageBase64Bytes === undefined ? {} : { imageBase64Bytes }),
+                    ...(visualCaptureId === undefined ? {} : { visualCaptureId }),
+                    ...(visualCapturePresent ? { visualCapturePresent: true } : {}),
+                    ...(visualPayloadMatch === 'matched' ? { visualPayloadMatchesFrame: true } : visualPayloadMatch === 'mismatch' ? { visualPayloadMatchesFrame: false } : {}),
+                    ...(providerHttpTimeoutMs === undefined ? {} : { providerHttpTimeoutMs }),
+                    ...(temperatureMilli === undefined ? {} : { temperatureMilli }),
+                    ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
+                    ...(visualRequestStage === undefined ? {} : { visualRequestStage }),
+                    ...(planningPhase === undefined ? {} : { planningPhase }) }); } catch { /* Diagnostics cannot alter execution. */ }
+                }
+                const queue = /^OYVYO_QUEUE_METRIC (\d{1,6}) (\d{1,12})(?: (inbox|provider_worker))?\r?$/.exec(metricLine);
+                if (queue && Number(queue[1]) <= 900_000) {
+                  try { this.options.onQueueMetrics?.({ durationMs: Number(queue[1]), requestSequence: Number(queue[2]), stage: (queue[3] as QueueMetricStage | undefined) ?? 'inbox' }); } catch { /* Diagnostics cannot alter execution. */ }
+                }
+                const probe = /^OYVYO_VISUAL_PROBE_METRIC ([0-2]) (matched|invalid_format|invalid_shape|nonce_mismatch|visual_mismatch)\r?$/.exec(metricLine);
+                if (probe) {
+                  try { this.options.onVisualProbeMetrics?.({ index: Number(probe[1]), outcome: probe[2] as VisualProbeOutcome }); } catch { /* Diagnostics cannot alter execution. */ }
+                }
+                const visualPhase = /^OYVYO_VISION_PHASE_METRIC (none|\d{1,12}) (authorization|witness_prepare|capability_verify|provider_dispatch|provider_validation|image_context_validation|provider_client_init|provider_payload_build|provider_request_build|http_transport|http_send) (started|ok|failed)\r?$/.exec(metricLine);
+                if (visualPhase) {
+                  const requestSequence = visualPhase[1] === 'none' ? undefined : Number(visualPhase[1]);
+                  try { this.options.onVisualAssessmentPhaseMetrics?.({
+                    ...(requestSequence === undefined ? {} : { requestSequence }),
+                    phase: visualPhase[2] as 'authorization' | 'witness_prepare' | 'capability_verify' | 'provider_dispatch' | 'provider_validation' | 'image_context_validation' | 'provider_client_init' | 'provider_payload_build' | 'provider_request_build' | 'http_transport' | 'http_send',
+                    outcome: visualPhase[3] as 'started' | 'ok' | 'failed',
+                  }); } catch { /* Diagnostics cannot alter execution. */ }
+                }
+              }
+              metricLine = ''; discardMetricLine = false;
+            } else if (!discardMetricLine) {
+              if (metricLine.length >= 192) { metricLine = ''; discardMetricLine = true; }
+              else metricLine += character;
+            }
+          }
+        }
         // stdout is protocol-only; stderr is reduced to closed metadata, never logged as raw text.
         const message = chunk.toString('utf8').trim();
         if (message) {
@@ -550,14 +735,70 @@ export class RustSidecarClient {
     }
   }
 
-  request(type: string, payload?: Record<string, unknown>, timeoutMs = REQUEST_TIMEOUT_MS, signal?: AbortSignal): Promise<any> {
-    // No suspended async activation may own the caller's original arguments.
-    // Preserve the asynchronous rejection contract of the public entry point.
-    try { return this.prepareRequest(type, payload, timeoutMs, signal); }
-    catch (error) { return Promise.reject(error); }
+  request(type: string, payload?: Record<string, unknown>, timeoutMs = REQUEST_TIMEOUT_MS, signal?: AbortSignal, metricPurpose?: ProviderMetricPurpose): Promise<any> {
+    const usesProvider = CREDENTIALLED_PROVIDER_OPERATIONS.has(type) || (type === 'agent_next_action' && Boolean(payload?.action_planner));
+    if (!usesProvider) return this.requestMeasured(type, payload, timeoutMs, signal, metricPurpose);
+    if (this.providerCredentialsPending) return Promise.reject(new ProviderCredentialsChangedError());
+    const controller = new AbortController();
+    this.activeProviderRequests.add(controller);
+    const effectiveSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+    return this.requestMeasured(type, payload, timeoutMs, effectiveSignal, metricPurpose).then(value => {
+      if (controller.signal.aborted) throw new ProviderCredentialsChangedError();
+      return value;
+    }, error => {
+      if (controller.signal.aborted) throw new ProviderCredentialsChangedError();
+      throw error;
+    }).finally(() => { this.activeProviderRequests.delete(controller); });
   }
 
-  private prepareRequest(type: string, payload: Record<string, unknown> | undefined, timeoutMs: number, signal: AbortSignal | undefined): Promise<any> {
+  private requestMeasured(type: string, payload?: Record<string, unknown>, timeoutMs = REQUEST_TIMEOUT_MS, signal?: AbortSignal, metricPurpose?: ProviderMetricPurpose): Promise<any> {
+    // Retain only counters and a closed category in the optional observer.
+    const observer = this.options.onRequestMetrics;
+    if (!observer) {
+      try { return this.prepareRequest(type, payload, timeoutMs, signal); }
+      catch (error) { return Promise.reject(error); }
+    }
+    const started = performance.now();
+    let requestBytes = 0;
+    let responseBytes = 0;
+    let requestSequence: number | undefined;
+    let cancellationRequestedAt: number | undefined;
+    const onAbort = () => { cancellationRequestedAt ??= performance.now(); };
+    if (signal && !signal.aborted) signal.addEventListener('abort', onAbort, { once: true });
+    const categories: Record<string, 'observation' | 'planning' | 'provider' | 'assessment' | 'action'> = {
+      agent_observe: 'observation', agent_next_action: 'planning',
+      macro_plan: 'provider', provider_vision_assessment: 'provider', provider_model_capabilities: 'provider', provider_list_models: 'provider',
+      agent_effect_assessment: 'assessment', agent_completion_assessment: 'assessment',
+      agent_action_result: 'action',
+    };
+    const category = Object.hasOwn(categories, type) ? categories[type] : 'other';
+    const record = (outcome: 'resolved' | 'rejected' | 'provider_failed', cancellationConfirmed = false) => {
+      if (!observer) return;
+      try {
+        const finished = performance.now();
+        observer({ category, ...(type === 'macro_plan' || type === 'provider_vision_assessment' ? metricPurpose && PROVIDER_METRIC_PURPOSES.has(metricPurpose) ? { purpose: metricPurpose } : {} : {}), ...(type === 'provider_vision_assessment' ? { providerOperation: 'vision_assessment' as const } : type === 'provider_model_capabilities' ? { providerOperation: 'capability' as const } : {}), ...providerRequestMetadata(type, payload, timeoutMs), ...(requestSequence === undefined ? {} : { requestSequence }), requestBytes, responseBytes,
+          ...(cancellationConfirmed && cancellationRequestedAt !== undefined ? { cancelAckMs: Math.max(0, finished - cancellationRequestedAt) } : {}),
+          durationMs: Math.max(0, finished - started), outcome });
+      } catch {
+        // Diagnostics must not affect the protocol.
+      }
+    };
+    try {
+      const result = this.prepareRequest(type, payload, timeoutMs, signal, bytes => { requestBytes = bytes; }, bytes => { responseBytes = bytes; }, sequence => { requestSequence = sequence; });
+      return result.then(value => {
+        record(category === 'provider' && value?.type === 'model_failed' ? 'provider_failed' : 'resolved');
+        return value;
+      }, error => { record('rejected', error instanceof Error && error.name === 'AbortError'); throw error; }).finally(() => {
+        signal?.removeEventListener('abort', onAbort);
+      });
+    } catch (error) {
+      record('rejected');
+      signal?.removeEventListener('abort', onAbort);
+      return Promise.reject(error);
+    }
+  }
+
+  private prepareRequest(type: string, payload: Record<string, unknown> | undefined, timeoutMs: number, signal: AbortSignal | undefined, onBytes?: (bytes: number) => void, onResponseBytes?: (bytes: number) => void, onRequestSequence?: (sequence: number) => void): Promise<any> {
     if (this.protocolFault && type !== 'shutdown') throw new Error('Rust sidecar protocol is invalid; restart the service before new requests');
     if (signal?.aborted) throw new DOMException("Request cancelled", "AbortError");
     const child = this.child;
@@ -612,8 +853,8 @@ export class RustSidecarClient {
     }
     let recoveryAdmission: RecoveryAdmissionRequest | undefined;
     if (type === 'agent_recovery_admit') {
-      if (this.recoveredTaskWindows.size >= 32 && !this.recoveredTaskWindows.has(payload?.task_id as string)) throw new Error('Recovered task lineage capacity unavailable');
-      if ((typeof payload?.task_id === 'string' && !this.recoveryAdmissions.has(payload.task_id) && this.recoveryAdmissions.size >= 32) || !this.status.capabilities.includes('agent.operational-recovery-admission.v1') || !this.status.capabilities.includes('agent.operation-ack.v1') || !payload ||
+      if (this.recoveredTaskWindows.size >= 128 && !this.recoveredTaskWindows.has(payload?.task_id as string)) throw new Error('Recovered task lineage capacity unavailable');
+      if ((typeof payload?.task_id === 'string' && !this.recoveryAdmissions.has(payload.task_id) && this.recoveryAdmissions.size >= 128) || !this.status.capabilities.includes('agent.operational-recovery-admission.v1') || !this.status.capabilities.includes('agent.operation-ack.v1') || !payload ||
           Object.keys(payload).length !== 2 || !isRecoveryProfile(payload.task_id) || !isRecoveryAdmissionRequest(payload.admission) ||
           payload.admission.reentry !== undefined && !this.status.capabilities.includes(payload.admission.reentry.fields === undefined ? 'agent.recovery-input-reference.v1' : 'agent.recovery-input-fields.v1')) throw new Error('Invalid or unsupported recovery admission');
       recoveryAdmission = structuredClone(payload.admission);
@@ -639,7 +880,7 @@ export class RustSidecarClient {
           !a || a.task_id !== payload.task_id || a.objective_revision !== known.objective_revision || a.action_id !== null || a.generation !== known.observation_generation || a.generation <= receipt.observation_floor || a.observation_fingerprint !== known.observation_fingerprint ||
           a.reconciliation_version !== 1 || !['complete','pending','uncertain'].includes(a.status) || (a.status === 'complete') !== a.completed ||
           !['local_reasoning','external_reasoning'].includes(a.assessor) || typeof a.explanation !== 'string' || !a.explanation.trim() || a.explanation.length > 4096 ||
-          (a.completed && (receipt.needs_user_input || typeof a.quote !== 'string' || !a.quote.trim())) || (!a.completed && !a.next_requirement) ||
+          (a.completed && (receipt.needs_user_input || typeof a.quote !== 'string' || !a.quote.trim())) || (a.status === 'pending' && !a.next_requirement) ||
           !Array.isArray(a.evidence) || !a.evidence.length || a.evidence.length > 32 || a.evidence.some((e:any) => e.source !== 'page_observation' || e.generation !== a.generation || e.fingerprint !== a.observation_fingerprint)) {
         throw new Error('Invalid or unsupported recovered task goal assessment');
       }
@@ -703,6 +944,7 @@ export class RustSidecarClient {
       throw new Error('Terminal continuation requires a fresh observation before further operations');
     }
     const requestId = `electron-${++this.sequence}`;
+    onRequestSequence?.(this.sequence);
     if (type === 'agent_pause' && payload?.operational_failure !== undefined && (typeof payload.operational_failure !== 'boolean' || payload.operational_failure && !this.status.capabilities.includes('agent.operational-capture.v1'))) throw new Error('Invalid or unsupported operational suspension');
     let checkpoint: CheckpointExpectation | undefined;
     let recoveryDelivery: RecoveryDeliverySelection | undefined;
@@ -757,11 +999,22 @@ export class RustSidecarClient {
     let envelope: Record<string, unknown> | undefined = { protocol_version: AGENT_PROTOCOL_VERSION, request_id: requestId, type, ...(recoveryDiagnostics ? { include_recovery_diagnostics: true } : {}), ...(recoveryCounters ? { include_recovery_counters: true } : {}), ...(acknowledgement ? { include_task_acknowledgement: true } : {}), ...(acknowledgement && this.status.capabilities.includes('agent.recovery-context.v1') ? { include_recovery_context: true } : {}), ...(payload === undefined ? {} : { payload }) };
     let raw = `${JSON.stringify(envelope)}\n`;
     envelope = undefined;
-    if (Buffer.byteLength(raw, 'utf8') > MAX_PROTOCOL_LINE_BYTES) throw new Error('Sidecar request exceeds protocol limit');
+    const requestBytes = Buffer.byteLength(raw, 'utf8');
+    if (requestBytes > MAX_PROTOCOL_LINE_BYTES) throw new Error('Sidecar request exceeds protocol limit');
     let localModelInterrupted = false;
+    let profileWriteInterrupted = false;
     const interrupt = (error: Error): void => {
       const pending = this.pending.get(requestId);
       if (!pending) return;
+      if (type === 'profile_store_write' && this.status.capabilities.includes('profile.storage-write-cancellation.v1')) {
+        if (profileWriteInterrupted) return;
+        profileWriteInterrupted = true;
+        clearTimeout(pending.timeout);
+        // A cancel ACK cannot prove a racing SQLite commit did not happen.
+        // Keep the original request alive until its own result or connection loss.
+        void this.request('cancel', { target_request_id: requestId }, 1_000).catch(() => {});
+        return;
+      }
       if ((type === 'model_chat' || type === 'vision_analyze') && this.status.capabilities.includes('models.request-cancellation.v1') || type === 'model_load' && this.status.capabilities.includes('models.load-cancellation.v1') || type === 'laya_decide' && this.status.capabilities.includes('laya.request-cancellation.v1')) {
         // Keep the original entry until a terminal reply or exact cancellation
         // ACK. A lost/malformed ACK alone cannot prove local inference settled.
@@ -800,8 +1053,10 @@ export class RustSidecarClient {
           }
           pending.reject(error);
         } catch {
-          const failure = new Error('Interrupted planning has not been safely reconciled; new planning for this task is blocked.');
-          failure.name = 'PlanningReconciliationError';
+          const failure = new Error(taskId
+            ? 'Interrupted planning has not been safely reconciled; new planning for this task is blocked.'
+            : 'The interrupted request could not be confirmed cancelled.');
+          failure.name = taskId ? 'PlanningReconciliationError' : 'RequestCancellationUnconfirmedError';
           pending.reject(failure);
         }
       })();
@@ -809,10 +1064,11 @@ export class RustSidecarClient {
     const responsePromise = new Promise<any>((resolve, reject) => {
       const timeout = setTimeout(() => interrupt(new Error(`Sidecar request timed out: ${type}`)), timeoutMs);
       this.pending.set(requestId, {
+        onResponseBytes,
         localLoadModelId: type === 'model_load' && typeof payload?.model_id === 'string' ? payload.model_id : undefined,
         recoveryAbandon, storageRelease, recoveryAdmission, recoveryObservation, recoveryGoal, recoveryInspection, recoveryEffect, recoveryFinalization, recoveryRelease, recoveryDelivery, recoveredDeliveryRelease,
         recoveryAdmissionOwner:recoveryAdmission&&typeof payload?.task_id==='string'?this.taskOwnerTokens.get(payload.task_id):undefined,
-        operationalFailure: type === 'agent_pause' && payload?.operational_failure === true,
+        expectsSuspension: type === 'agent_pause' && (payload?.operational_failure === true || payload?.observation_only === true),
         taskStorageExpectation: type === 'agent_start' ? { completionWindow:payload?.completion_delivery===true?payload.window_id as string:undefined,
           typedWindow:this.status.capabilities.includes(TYPED_EFFECT_CAPABILITY)&&isBrowserToolScope({task_id:payload?.task_id,profile_id:payload?.profile_id,tab_id:payload?.tab_id,window_id:payload?.window_id,objective_revision:1,generation:1,observation_fingerprint:'a'.repeat(64)})?payload?.window_id as string:undefined,
           storage: isCheckpointStorage(payload?.storage_scope) ? structuredClone(payload.storage_scope) : undefined } : undefined,
@@ -858,6 +1114,7 @@ export class RustSidecarClient {
     void responsePromise.then(cleanupAbort, cleanupAbort);
     const acceptResponse = (response: any): any => {
       if (type !== 'shutdown' && (this.protocolFault || this.child !== child || this.currentStatus.state === 'error')) {
+        if (type === 'profile_store_write') throw new ProfileStoreWriteOutcomeUnknownError();
         throw new Error('Rust sidecar connection became unavailable before response acceptance');
       }
       return response;
@@ -868,10 +1125,13 @@ export class RustSidecarClient {
         if (pending) {
           clearTimeout(pending.timeout);
           this.pending.delete(requestId);
-          pending.reject(error);
+          pending.reject(type === 'profile_store_write'
+            ? new ProfileStoreWriteOutcomeUnknownError()
+            : error);
         }
       }
     });
+    onBytes?.(requestBytes);
     raw = ''; // The stream now owns any bytes still waiting for write/drain.
     if (!canWrite) {
       let cleanup = () => {};
@@ -934,7 +1194,7 @@ export class RustSidecarClient {
       throw new Error('Rust sidecar does not provide agent.effect-verification.v1');
     }
     if (windowId !== undefined && this.status.capabilities.includes(TYPED_EFFECT_CAPABILITY) &&
-        this.typedTaskWindows.size >= 32 && !this.typedTaskWindows.has(taskId)) throw new Error('Typed task window capacity unavailable');
+        this.typedTaskWindows.size >= 128 && !this.typedTaskWindows.has(taskId)) throw new Error('Typed task window capacity unavailable');
     const completionDelivery=storage?.kind==='normal'&&windowId!==undefined&&['direct_local_action','complex_cloud_escalation'].includes(routeOverride??'')&&this.status.capabilities.includes('agent.operational-completion-delivery.v1');
     const result = await this.request('agent_start', {
       ...(completionDelivery?{completion_delivery:true}:{}),
@@ -981,6 +1241,26 @@ export class RustSidecarClient {
       throw new Error('Operational recovery catalog unavailable; retain journal');
     }
     return parseOperationalRecoveryCatalog(result.payload.catalog, profileId);
+  }
+
+  async discardOperationalRecovery(profileId: string, entry: OperationalRecoveryEntry): Promise<void> {
+    if (!isRecoveryProfile(profileId) || !this.status.capabilities.includes('profile.operational-recovery-discard.v1')) {
+      throw new Error('Invalid or unsupported operational recovery discard');
+    }
+    const checked = parseOperationalRecoveryCatalog({ schema_version: 1, profile_id: profileId, entries: [entry] }, profileId).entries[0];
+    if (checked.disposition !== 'suspended' || checked.active_owner) throw new Error('Only an unowned suspended task can be discarded');
+    const selection = { profile_id: profileId, task_id: checked.task_id, revision: checked.revision, record_sha256: checked.record_sha256 };
+    const child = this.child;
+    const result = await this.request('operational_recovery_discard', { selection }, 10000);
+    if (child !== this.child || this.status.state !== 'ready' || !this.status.capabilities.includes('profile.operational-recovery-discard.v1') ||
+        result?.type !== 'operational_recovery_discarded' || !result.payload || Object.keys(result.payload).length !== 1 || !Object.hasOwn(result.payload, 'selection')) {
+      throw new Error('Operational recovery discard was not confirmed; refresh saved tasks');
+    }
+    const returned = result.payload.selection;
+    if (!returned || Object.keys(returned).length !== 4 || returned.profile_id !== selection.profile_id || returned.task_id !== selection.task_id ||
+        returned.revision !== selection.revision || returned.record_sha256 !== selection.record_sha256) {
+      throw new Error('Operational recovery discard returned a different selection');
+    }
   }
 
   /** Exact minimized templates only; this cannot claim or resume the source. */
@@ -1440,12 +1720,29 @@ export class RustSidecarClient {
   }
 
   async writeProfileStore(profileId: string, kind: SidecarProfileStoreKind, schemaVersion: number, data: unknown): Promise<void> {
-    if (!this.status.capabilities.includes('profile.storage')) throw new Error('Rust sidecar does not provide profile.storage');
-    const result = await this.request('profile_store_write', { profile_id: profileId, kind, schema_version: schemaVersion, data }, 1500);
-    if (result?.type === 'agent_rejected') throw new Error(result.payload?.message ?? 'Rust could not write profile storage');
-    if (result?.type !== 'profile_store_written' || result.payload?.profile_id !== profileId || result.payload?.kind !== kind) {
-      throw new Error('Rust sidecar returned an invalid profile store write acknowledgement');
-    }
+    const key = JSON.stringify([profileId, kind]);
+    const capturedData = structuredClone(data);
+    const previous = this.profileWriteTails.get(key) ?? Promise.resolve();
+    const current = previous.catch(() => {}).then(async () => {
+      if (this.unresolvedProfileWrites.has(key)) throw new ProfileStoreWriteOutcomeUnknownError();
+      if (!this.status.capabilities.includes('profile.storage')) throw new Error('Rust sidecar does not provide profile.storage');
+      if (!this.status.capabilities.includes('profile.storage-write-cancellation.v1')) throw new Error('Rust sidecar does not provide safe profile write cancellation');
+      try {
+        const result = await this.request('profile_store_write', { profile_id: profileId, kind, schema_version: schemaVersion, data: capturedData }, 1500);
+        if (result?.type === 'agent_rejected') {
+          if (result.payload?.code === 'profile_store_write_cancelled_or_untracked') throw new Error('Profile store write was cancelled before execution');
+          throw new ProfileStoreWriteOutcomeUnknownError();
+        }
+        if (result?.type !== 'profile_store_written' || result.payload?.profile_id !== profileId || result.payload?.kind !== kind) {
+          throw new ProfileStoreWriteOutcomeUnknownError();
+        }
+      } catch (error) {
+        if (error instanceof ProfileStoreWriteOutcomeUnknownError) this.unresolvedProfileWrites.add(key);
+        throw error;
+      }
+    });
+    this.profileWriteTails.set(key, current);
+    try { await current; } finally { if (this.profileWriteTails.get(key) === current) this.profileWriteTails.delete(key); }
   }
 
   async readBrowserImport(browser: SidecarImportBrowser, profilePath: string): Promise<{ bookmarks: unknown[]; history: unknown[] }> {
@@ -1680,7 +1977,7 @@ export class RustSidecarClient {
       (value.disposition !== 'discarded' || ['Planning', 'Paused'].includes(value.state.status)));
   }
 
-  async nextTaskAction(taskId: string, scope: Pick<SidecarObservation, 'profileId' | 'tabId'>, actionPlanner?: SidecarActionPlanner, timeoutMs = INFERENCE_TIMEOUT_MS, signal?: AbortSignal, recoveryImage?: SidecarRecoveryImage, nativeTools?: BrowserToolPlanningContext, onActivity?: (activity: PlanningActivity) => void): Promise<SidecarTaskDecision> {
+  async nextTaskAction(taskId: string, scope: Pick<SidecarObservation, 'profileId' | 'tabId'>, actionPlanner?: SidecarActionPlanner, timeoutMs = INFERENCE_TIMEOUT_MS, signal?: AbortSignal, recoveryImage?: SidecarRecoveryImage, nativeTools?: BrowserToolPlanningContext, onActivity?: (activity: PlanningActivity) => void, groundingAvailable?: boolean): Promise<SidecarTaskDecision> {
     this.requireAgentLoop();
     if (this.status.capabilities.includes(TYPED_EFFECT_CAPABILITY)) {
       const context=this.taskContexts.get(taskId);
@@ -1718,29 +2015,24 @@ export class RustSidecarClient {
       const model = actionPlanner.recoveryModel ?? actionPlanner.model;
       const capability = this.getCachedModelCapabilities(actionPlanner.provider, model, scope.profileId,
         recoveryImage.imageExposure, actionPlanner.endpoint);
-      const bytes = Buffer.from(recoveryImage.imageBase64, 'base64');
+      const frame = inspectAndFingerprintCapturePng(recoveryImage.imageBase64,{maxBytes:4*1024*1024});
       if (!context || context.profile_id !== scope.profileId || context.tab_id !== scope.tabId ||
           context.objective_revision !== recoveryImage.objectiveRevision || context.observation_generation !== recoveryImage.generation ||
           context.observation_fingerprint !== recoveryImage.observationFingerprint ||
           !capability?.available || !capability.image_input || !capability.visual_reasoning || !capability.proof_id ||
           !/^[a-f\d]{64}$/.test(recoveryImage.observationFingerprint) ||
           !recoveryImage.imageExposure.allowRemoteScreenshots || recoveryImage.imageExposure.profileId !== scope.profileId ||
-          bytes.length < 33 || bytes.length > 4 * 1024 * 1024 || bytes.toString('base64') !== recoveryImage.imageBase64 ||
-          bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' || bytes.subarray(12, 16).toString() !== 'IHDR' ||
-          createHash('sha256').update(bytes).digest('hex') !== recoveryImage.imageFingerprint) {
+          !frame || frame.fingerprint !== recoveryImage.imageFingerprint) {
         throw new Error('Invalid or stale authorized recovery frame');
       }
       const previous = recoveryImage.previous;
       if (previous) {
-        const previousBytes = Buffer.from(previous.imageBase64, 'base64');
+        const previousFrame = inspectAndFingerprintCapturePng(previous.imageBase64,{maxBytes:4*1024*1024});
         if (!this.status.capabilities.includes('agent.recovery-image-pair.v1') ||
             !previous.actionId || previous.actionId.length > 256 || Array.from(previous.actionId).some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127) ||
             !Number.isSafeInteger(previous.generation) || previous.generation < 1 || previous.generation >= recoveryImage.generation ||
             !/^[a-f\d]{64}$/.test(previous.observationFingerprint) ||
-            previousBytes.length < 33 || previousBytes.length > 4 * 1024 * 1024 ||
-            previousBytes.toString('base64') !== previous.imageBase64 ||
-            previousBytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' || previousBytes.subarray(12, 16).toString() !== 'IHDR' ||
-            createHash('sha256').update(previousBytes).digest('hex') !== previous.imageFingerprint ||
+            !previousFrame || previousFrame.fingerprint !== previous.imageFingerprint ||
             previous.imageBase64.length + recoveryImage.imageBase64.length + 256 * 1024 > 6 * 1024 * 1024) {
           throw new Error('Invalid or unsupported previous recovery frame');
         }
@@ -1762,6 +2054,8 @@ export class RustSidecarClient {
     const operation = this.request('agent_next_action', {
       task_id: taskId,
       ...(this.status.capabilities.includes(TYPED_EFFECT_CAPABILITY) ? { expectation_contract: TYPED_EFFECT_CAPABILITY } : {}),
+      ...(this.status.capabilities.includes('agent.visual-comparison-hint.v1') ? { visual_hint_contract: 'agent.visual-comparison-hint.v1' } : {}),
+      ...(this.status.capabilities.includes('agent.grounding-availability.v1') && groundingAvailable !== undefined ? { grounding_available: groundingAvailable } : {}),
       ...(nativeTools ? { native_tools: structuredClone(nativeTools) } : {}),
       ...(imagePayload ? { recovery_image: imagePayload } : {}),
       ...(actionPlanner ? { action_planner: {
@@ -1829,6 +2123,7 @@ export class RustSidecarClient {
       x: raw.x ?? undefined, y: raw.y ?? undefined, value: raw.value ?? undefined, thought: raw.thought ?? undefined,
       effectDependency: raw.effect_dependency ?? undefined },
       ...(Object.hasOwn(payload, 'typed_expectation') ? { typedExpectation: structuredClone(payload.typed_expectation) as BoundEffectExpectation } : {}),
+      ...(payload.visual_comparison_hint !== undefined ? { visualComparisonHint: payload.visual_comparison_hint } : {}),
       expectedOutcome: typeof payload.expected_outcome === 'string' ? payload.expected_outcome : undefined,
       objectiveRevision: payload.objective_revision,
       profileId: payload.profile_id, tabId: payload.tab_id,
@@ -1992,9 +2287,9 @@ export class RustSidecarClient {
           payload.state.step_count !== expected.budget.used || payload.objective_revision !== expected.packet.before.objective_revision ||
           payload.observation_generation !== expected.packet.before.generation) : Object.hasOwn(payload, 'terminal_binding')) invalid();
     }
-    if (pending.operation === 'agent_pause' && pending.operationalFailure && payload.state.suspension_reason !== 'resource_unavailable') invalid();
-    if (pending.operation === 'agent_pause' && result.type !== (pending.operationalFailure ? 'agent_suspended' : 'agent_action_result_accepted')) invalid();
-    const expectedPhase = pending.operation === 'agent_pause' ? pending.operationalFailure ? 'Suspended' : 'Paused'
+    if (pending.operation === 'agent_pause' && pending.expectsSuspension && payload.state.suspension_reason !== 'resource_unavailable') invalid();
+    if (pending.operation === 'agent_pause' && result.type !== (pending.expectsSuspension ? 'agent_suspended' : 'agent_action_result_accepted')) invalid();
+    const expectedPhase = pending.operation === 'agent_pause' ? pending.expectsSuspension ? 'Suspended' : 'Paused'
       : ['agent_action_result', 'agent_discard_action'].includes(pending.operation) ? 'Planning' : undefined;
     if (expectedPhase && payload.state.status !== expectedPhase) invalid();
     if (pending.operation === 'agent_cancel' && !['Cancelled', 'Completed', 'Failed'].includes(payload.state.status)) invalid();
@@ -2267,7 +2562,7 @@ export class RustSidecarClient {
     provider: 'ollama' | 'anthropic' | 'gemini' | 'openai',
     model: string,
     messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
-    options: { endpoint?: string; schema?: Record<string, unknown>; timeoutMs?: number; signal?: AbortSignal } = {},
+    options: { endpoint?: string; schema?: Record<string, unknown>; timeoutMs?: number; signal?: AbortSignal; metricPurpose?: ProviderMetricPurpose } = {},
   ): Promise<string> {
     if (options.signal && !this.status.capabilities.includes('providers.text-cancellation.v1')) throw new Error('Cancelable provider text capability required');
     if (!this.status.capabilities.includes('providers.macro-planning')) {
@@ -2280,7 +2575,7 @@ export class RustSidecarClient {
       model,
       messages,
       schema: options.schema,
-    }, options.timeoutMs ?? 90_000, options.signal);
+    }, options.timeoutMs ?? 90_000, options.signal, options.metricPurpose);
     if (result?.type === 'model_failed') throw new Error(result.payload?.message ?? 'Macro-planning provider failed');
     const text = result?.payload?.text;
     if (result?.type !== 'macro_plan_output' || result.payload?.provider !== provider || result.payload?.model !== model || typeof text !== 'string' || !text.trim()) {
@@ -2291,8 +2586,8 @@ export class RustSidecarClient {
 
   getCachedModelCapabilities(provider: 'embedded' | 'ollama' | 'anthropic' | 'gemini' | 'openai', model: string,
     profileId: string, exposure?: AgentDataPolicy, endpoint?: string): SidecarModelCapabilities | undefined {
-    if (provider !== 'embedded' && (!exposure?.allowRemoteScreenshots || exposure.profileId !== profileId)) return undefined;
-    const key = `${providerModelFingerprint(provider, model, endpoint)}:${profileId}:${exposure?.revision ?? ''}`;
+    if ((exposure && exposure.profileId !== profileId) || (provider !== 'embedded' && !exposure?.allowRemoteScreenshots)) return undefined;
+    const key = JSON.stringify([providerModelFingerprint(provider, model, endpoint), profileId, exposure?.revision ?? '']);
     const cached = this.modelCapabilityCache.get(key);
     return cached && cached.expires_at_ms > Date.now() + 1000 ? structuredClone(cached) : undefined;
   }
@@ -2301,14 +2596,14 @@ export class RustSidecarClient {
     profileId: string, exposure?: AgentDataPolicy, options: { endpoint?: string; signal?: AbortSignal; timeoutMs?: number } = {}): Promise<SidecarModelCapabilities> {
     if (!this.status.capabilities.includes('models.effective-capabilities.v1')) throw new Error('Rust sidecar does not provide effective model capabilities');
     if (options.signal?.aborted) throw new DOMException('Capability request cancelled', 'AbortError');
-    const fingerprint = providerModelFingerprint(provider, model, options.endpoint);
-    const revision = exposure?.revision ?? '';
-    const key = `${fingerprint}:${profileId}:${revision}`;
-    const cached = this.modelCapabilityCache.get(key);
-    if (cached && cached.expires_at_ms > Date.now() + 1000 && (provider === 'embedded' || exposure?.allowRemoteScreenshots === true)) return structuredClone(cached);
     const timeoutMs = options.timeoutMs ?? 60_000;
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 90_000 || !profileId || Buffer.byteLength(profileId) > 192 || hasControlCharacters(profileId) || !model.trim() || Buffer.byteLength(model) > 256 || hasControlCharacters(model) ||
         (exposure && exposure.profileId !== profileId)) throw new Error('Invalid model capability request');
+    const fingerprint = providerModelFingerprint(provider, model, options.endpoint);
+    const revision = exposure?.revision ?? '';
+    const key = JSON.stringify([fingerprint, profileId, revision]);
+    const cached = this.modelCapabilityCache.get(key);
+    if (cached && cached.expires_at_ms > Date.now() + 1000 && (provider === 'embedded' || exposure?.allowRemoteScreenshots === true)) return structuredClone(cached);
     const response = await this.request('provider_model_capabilities', { provider, endpoint: options.endpoint, model, profile_id: profileId,
       image_exposure: exposure ? { profile_id: exposure.profileId, revision: exposure.revision, allow_remote_screenshots: exposure.allowRemoteScreenshots } : undefined,
       timeout_ms: timeoutMs }, timeoutMs + 1000, options.signal);
@@ -2368,7 +2663,7 @@ export class RustSidecarClient {
     },
     prompt: string,
     imageBase64: string,
-    options: { endpoint?: string; schema?: Record<string, unknown>; timeoutMs?: number; beforeImageBase64?: string; imageExposure?: AgentDataPolicy; signal?: AbortSignal; bindBeforeFrame?: boolean } = {},
+    options: { endpoint?: string; schema?: Record<string, unknown>; timeoutMs?: number; beforeImageBase64?: string; imageExposure?: AgentDataPolicy; signal?: AbortSignal; bindBeforeFrame?: boolean; visualCaptureId?: string; visualRequestStage?: 'primary_assessment' | 'independent_visual_reading' | 'independent_completion_review' } = {},
   ): Promise<string> {
     if (options.signal?.aborted) throw modelAbortError(options.signal);
     const started = performance.now();
@@ -2381,13 +2676,19 @@ export class RustSidecarClient {
       throw new Error('Screenshot transmission is not authorized for this profile');
     }
     const bindBeforeFrame=options.bindBeforeFrame===true;
+    if (options.visualCaptureId !== undefined && !/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(options.visualCaptureId)) {
+      throw new Error('Visual capture correlation identifier is invalid');
+    }
+    if (options.visualRequestStage !== undefined && !['primary_assessment', 'independent_visual_reading', 'independent_completion_review'].includes(options.visualRequestStage)) {
+      throw new Error('Visual provider request stage is invalid');
+    }
     if(bindBeforeFrame) {
       const context=this.taskContexts.get(provenance.taskId);
       if(!this.status.capabilities.includes('agent.before-frame-witness.v1') || !context || context.profile_id!==provenance.profileId || context.tab_id!==provenance.tabId ||
           context.objective_revision!==provenance.objectiveRevision || context.observation_generation!==provenance.generation ||
           !options.beforeImageBase64 || !/^[a-f\d]{64}$/.test(provenance.beforeObservationFingerprint ?? '') ||
           !Number.isSafeInteger(provenance.beforeGeneration) || provenance.beforeGeneration! >= provenance.generation ||
-          createHash('sha256').update(Buffer.from(options.beforeImageBase64,'base64')).digest('hex')!==provenance.beforeFingerprint) {
+          inspectAndFingerprintCapturePng(options.beforeImageBase64,{maxBytes:4*1024*1024})?.fingerprint!==provenance.beforeFingerprint) {
         throw new Error('Before-frame witness requires negotiated current task scope and original paired evidence');
       }
     }
@@ -2436,6 +2737,8 @@ export class RustSidecarClient {
         objective_revision: provenance.objectiveRevision,
         action_id: provenance.actionId,
         generation: provenance.generation,
+        visual_capture_id: options.visualCaptureId,
+        visual_request_stage: options.visualRequestStage,
         before_generation: provenance.beforeGeneration,
         before_fingerprint: provenance.beforeFingerprint,
         prompt,
@@ -2446,7 +2749,10 @@ export class RustSidecarClient {
         // the earlier absolute deadline when less than 1s remains.
         timeout_ms: Math.max(1_000, remainingMs),
         image_exposure: { profile_id: exposure.profileId, revision: exposure.revision, allow_remote_screenshots: exposure.allowRemoteScreenshots },
-      }, remainingMs + 1_000, controller.signal);
+      }, remainingMs + 1_000, controller.signal,
+      options.visualRequestStage === 'primary_assessment' ? 'task_visual_assessment' :
+        options.visualRequestStage === 'independent_visual_reading' ? 'task_visual_reading' :
+          options.visualRequestStage === 'independent_completion_review' ? 'task_visual_review' : undefined);
       checkDeadline();
       if (result?.type === 'model_failed') throw new Error(result.payload?.message ?? 'External vision assessment failed');
       const payload = result?.payload;
@@ -2607,6 +2913,8 @@ export class RustSidecarClient {
       uint(payload.observed_at_ms) && uint(payload.objective_revision, 1) && uint(payload.generation, 1) && uint(payload.latency_ms) &&
       typeof payload.observation_fingerprint === 'string' && /^[a-f\d]{64}$/i.test(payload.observation_fingerprint) &&
       this.isAgentAction(payload.action) && this.isTypedActionExpectation(payload, taskId) &&
+      (payload.visual_comparison_hint === undefined || (this.status.capabilities.includes('agent.visual-comparison-hint.v1') &&
+        ['before_after', 'structured_or_current', 'uncertain'].includes(payload.visual_comparison_hint))) &&
       (payload.action.effect_dependency === undefined || ['independent', 'requires_previous_effect'].includes(payload.action.effect_dependency)) &&
       ['read', 'reversible', 'mutating', 'sensitive'].includes(payload.risk) &&
       ['deny', 'allow', 'ask'].includes(payload.permission) &&
@@ -2715,6 +3023,7 @@ export class RustSidecarClient {
       return;
     }
     const correlatedRequest = typeof envelope.request_id === 'string' ? this.pending.get(envelope.request_id) : undefined;
+    correlatedRequest?.onResponseBytes?.(Buffer.byteLength(line, 'utf8') + 1);
     if (correlatedRequest?.cancelTarget && !envelope.error) {
       const reply = envelope.response;
       if (reply.type !== 'cancel_accepted' || reply.payload?.target_request_id !== correlatedRequest.cancelTarget ||
@@ -3099,14 +3408,18 @@ export class RustSidecarClient {
   private fail(error: Error): void {
     for (const [id, pending] of this.pending) {
       clearTimeout(pending.timeout);
-      pending.reject(error);
+      pending.reject(pending.operation === 'profile_store_write'
+        ? new ProfileStoreWriteOutcomeUnknownError()
+        : error);
       this.pending.delete(id);
     }
   }
 
   private setStatus(status: SidecarStatus): void {
     if (['starting', 'stopping', 'stopped', 'error'].includes(status.state)) { this.beforeFrameWitnesses.clear(); this.modelCapabilityCache.clear(); this.taskContexts.clear();this.taskOwnerTokens.clear();this.recoveryAttempts.clear();this.recoveryInputCatalogs.clear();this.recoveryInputCatalogEpoch++; this.taskStorageScopes.clear(); this.recoveryAdmissions.clear(); this.recoveryFinalizationReceipts.clear(); this.recoveryDeliveryCommits.clear(); this.recoveredTaskWindows.clear();this.ordinaryTaskWindows.clear();this.typedTaskWindows.clear(); this.recoveredCompletionReceipts.clear();this.recoveredDeliveryReleases.clear(); this.terminalStages.clear(); this.nativeTabTransitions.clear(); this.nativeObservationContexts.clear(); this.recoveryContexts.clear(); this.interruptedPlanning.clear(); }
-    this.currentStatus = status;
+    this.currentStatus = status.state === 'error' && status.error
+      ? { ...status, error: `[${safeAgentFailure(status.error).code}]` }
+      : status;
     this.options.onStatus?.(this.status);
   }
 }

@@ -3,14 +3,15 @@
  * Planner/assessors and native focus/occlusion are explicit fixtures. */
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net'),http=require('node:http'),crypto=require('node:crypto'),assert=require('node:assert/strict');
 const {spawn,execFileSync}=require('node:child_process'),CDP=require('chrome-remote-interface'),electron=require('electron');
-const out=process.env.OYVYO_HUMAN_ACTIVITY_REPORT_DIR,requestedMode=process.env.OYVYO_HUMAN_ACTIVITY_MODE||'planning',chromeInput=requestedMode.startsWith('chrome-'),mode=chromeInput?requestedMode.slice(7):requestedMode;assert.ok(out);assert.ok(['planning','planning-unknown','prolonged-planning','planning-admission','planning-dom-unknown','pointer-planning','native-keyboard','native-pointer','native-held-pointer','native-scroll','execution','assessment-effect','assessment-completion','assessment-effect-unknown','assessment-completion-unknown','tab-switch-planning','background-tab-task','background-window-task','cua-intervention','cua-held-key','cua-held-mouse'].includes(mode));fs.mkdirSync(out,{recursive:true});
+const out=process.env.OYVYO_HUMAN_ACTIVITY_REPORT_DIR,requestedMode=process.env.OYVYO_HUMAN_ACTIVITY_MODE||'planning',chromeInput=requestedMode.startsWith('chrome-'),mode=chromeInput?requestedMode.slice(7):requestedMode;assert.ok(out);assert.ok(['planning','planning-unknown','prolonged-planning','planning-admission','planning-dom-unknown','pointer-planning','native-keyboard','native-pointer','native-held-pointer','native-scroll','execution','permission-denied','assessment-effect','assessment-completion','assessment-effect-unknown','assessment-completion-unknown','tab-switch-planning','background-tab-task','background-window-task','cua-intervention','cua-held-key','cua-held-mouse'].includes(mode));fs.mkdirSync(out,{recursive:true});
 if(chromeInput)assert.ok(['planning','execution','assessment-effect','assessment-completion'].includes(mode));
 const prolongedMode=mode==='prolonged-planning',prolongedWaitMs=Number(process.env.OYVYO_HUMAN_ACTIVITY_DELAY_MS||90000),prolongedAfterResumeMs=Number(process.env.OYVYO_HUMAN_ACTIVITY_AFTER_RESUME_MS||0);
 if(prolongedMode){assert.ok([90000,140000].includes(prolongedWaitMs));assert.ok([0,12000].includes(prolongedAfterResumeMs));}
 const domUnknownMode=mode==='planning-dom-unknown';
 const assessmentMode=mode.startsWith('assessment-'),unknownActivity=mode.endsWith('-unknown');
 const tabSwitchMode=mode==='tab-switch-planning',backgroundWindowMode=mode==='background-window-task',backgroundTaskMode=mode==='background-tab-task'||backgroundWindowMode,cuaMode=mode.startsWith('cua-'),heldCuaMode=['cua-held-key','cua-held-mouse'].includes(mode);
-const taskMode=domUnknownMode||mode==='planning-admission'||prolongedMode||cuaMode||tabSwitchMode||backgroundTaskMode||assessmentMode||['planning','planning-unknown','pointer-planning','execution'].includes(mode);
+const permissionDeniedMode=mode==='permission-denied';
+const taskMode=domUnknownMode||mode==='planning-admission'||prolongedMode||cuaMode||tabSwitchMode||backgroundTaskMode||assessmentMode||['planning','planning-unknown','pointer-planning','execution','permission-denied'].includes(mode);
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'oyvyo-human-activity-')),sha=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex'),binary=path.resolve('target/release/oyvyo-agent');
 const files=['src/main/ipc.ts','dist/main/ipc.js','src/core/agent_observation_window.ts','dist/core/agent_observation_window.js','src/ui/interaction_wait.ts','src/ui/App.tsx','src/ui/ChatPanel.tsx','src/ui/i18n.tsx','src/agents/task_contracts.ts','src/global.d.ts','src/i18n/en.json','src/i18n/pt-BR.json','src/main/tabs.ts','dist/main/tabs.js','src/main/tab_cdp_coordinator.ts','dist/main/tab_cdp_coordinator.js','src/main/chat.ts','src/core/browser_task_runtime.ts','src/core/rust_sidecar_client.ts','src/core/debugger_adapter.ts','src/core/agent_pointer_input.ts','src/core/agent_input_fence.ts','src/core/agent_assessment_scope.ts','src/ai/human_interaction.ts','src/core/agent_world.ts','dist/core/agent_world.js','dist/ai/human_interaction.js','dist/core/debugger_adapter.js','dist/electron-main.js','dist/main.js','dist/main/chat.js','dist/core/browser_task_runtime.js','dist/core/rust_sidecar_client.js','dist/preload.js','dist/ui/bundle.js','target/release/oyvyo-agent',__filename];
 if(fs.existsSync('dist/core/agent_assessment_scope.js'))files.push('dist/core/agent_assessment_scope.js');
@@ -19,7 +20,7 @@ if(fs.existsSync('dist/core/agent_pointer_input.js'))files.push('dist/core/agent
 for(const file of ['src/core/planning_observation.ts','dist/core/planning_observation.js'])if(fs.existsSync(file))files.push(file);
 files.push('src/main/window_input_activity.ts','dist/main/window_input_activity.js','src/core/human_quiet.ts','dist/core/human_quiet.js');
 const report={schemaVersion:1,mode:requestedMode,scenario:mode,chromeInput,domUnknownMode,prolongedMode,prolongedWaitMs,prolongedAfterResumeMs,plannerStreams:[],temporaryRoot:root,frozenSha256:Object.fromEntries(files.map(f=>[path.isAbsolute(f)?path.relative(process.cwd(),f):f,sha(f)])),nativeComputerUseInput:cuaMode,fixtureNativeKeyboard:!cuaMode&&!tabSwitchMode&&!unknownActivity&&!['native-pointer','pointer-planning'].includes(mode),fixtureUnknownNavigation:unknownActivity&&!domUnknownMode,fixtureUnknownDom:domUnknownMode,fixtureNativePointer:['native-pointer','pointer-planning'].includes(mode),manualOsUser:false,fixturePlannerAndAssessors:true,fixtureConsent:true,debuggerTimingControlled:['execution','planning-admission'].includes(mode),fixtureNativeFocusAndOcclusionFlags:true,probeUncaughtExceptionExitCode:87,actualMainTask:taskMode,knownAgentActionScopesAreFixture:!taskMode,modelInference:false,packagedApp:false,acceptance:'not-attested',passed:false};fs.writeFileSync(path.join(out,'frozen-before-run.json'),JSON.stringify(report,null,2)+'\n');
-let child,shell,inspector,server,sidecarPid,profile,port,heldResponse,heldClosed=false,plannerRequests=0,physicalEffects=0,heldAssessment=false,heldAssessmentPhase;const logs=[],prompts=[],presses=[],effectControls=[],plannerTimes=[];
+let child,shell,inspector,server,sidecarPid,profile,port,heldResponse,heldClosed=false,plannerRequests=0,physicalEffects=0,submissions=0,heldAssessment=false,heldAssessmentPhase;const logs=[],prompts=[],presses=[],effectControls=[],plannerTimes=[];
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 function assertSameActivity(after,before){
  const {idleForMs:afterIdle,...afterIdentity}=after,{idleForMs:beforeIdle,...beforeIdentity}=before;
@@ -35,20 +36,24 @@ function checkpoint(){return JSON.parse(execFileSync('python3',checkpointArgs(),
 
 (async()=>{try{
  server=http.createServer((req,res)=>{
-  if(req.url==='/fixture'){res.setHeader('content-type','text/html');res.end(`<!doctype html><title>Human activity fixture</title><style>body{padding:120px}button{padding:24px}</style><button id="open">Open panel</button>${mode==='execution'?'<button id="confirm">Confirm receipt</button>':''}<output id="receipt">Awaiting action</output><script>for(const b of document.querySelectorAll('button')){b.addEventListener('pointerdown',e=>fetch('/press',{method:'POST',body:JSON.stringify({trusted:e.isTrusted,control:b.id})}));b.onclick=async e=>{const r=await fetch('/effect',{method:'POST',body:JSON.stringify({trusted:e.isTrusted,control:b.id})});document.getElementById('receipt').innerHTML='<section id="panel">'+await r.text()+'</section>'}}</script>`);return;}
+  if(req.url==='/fixture'){res.setHeader('content-type','text/html');res.end(`<!doctype html><title>Human activity fixture</title><style>body{padding:120px}button{padding:24px}</style>${permissionDeniedMode?'<form id="sensitive" action="/submit" method="post"><label>Email <input type="email" name="email" autocomplete="email" value="synthetic@example.invalid"></label><button id="submit" type="submit">Send request</button></form>':'<button id="open">Open panel</button>'}${mode==='execution'?'<button id="confirm">Confirm receipt</button>':''}<output id="receipt">Awaiting action</output><script>for(const b of document.querySelectorAll('button')){b.addEventListener('pointerdown',e=>fetch('/press',{method:'POST',body:JSON.stringify({trusted:e.isTrusted,control:b.id})}));b.onclick=async e=>{if(b.type==='submit')return;const r=await fetch('/effect',{method:'POST',body:JSON.stringify({trusted:e.isTrusted,control:b.id})});document.getElementById('receipt').innerHTML='<section id="panel">'+await r.text()+'</section>'}}document.getElementById('sensitive')?.addEventListener('submit',async e=>{e.preventDefault();await fetch('/submit',{method:'POST',body:new FormData(e.target)});document.getElementById('receipt').textContent='SUBMISSION_SENT'})</script>`);return;}
+  if(req.url==='/submit'){submissions++;res.end('submitted');return;}
   if(req.url==='/effect'||req.url==='/press'){let body='';req.on('data',c=>body+=c);req.on('end',()=>{const data=JSON.parse(body);assert.equal(data.trusted,true);if(req.url==='/press'){presses.push(data.control);res.end('recorded');}else{physicalEffects++;effectControls.push(data.control);res.end('PUBLIC_ACTIVITY_RECEIPT');}});return;}
   res.setHeader('content-type','application/json');
   if(req.url==='/api/tags'){res.end(JSON.stringify({models:[{name:'fixture-human-activity'}]}));return;}
   let body='';req.on('data',c=>body+=c);req.on('end',()=>{try{
    if(req.url==='/api/show'){res.end(JSON.stringify({capabilities:['completion'],details:{families:['llama']},model_info:{}}));return;}
-   assert.equal(req.url,'/api/chat');const request=JSON.parse(body),messages=request.messages||[],prompt=messages.at(-1)?.content||'',system=messages.find(message=>message.role==='system')?.content||'';prompts.push(prompt);
-   if(request.format?.properties?.deliveries&&request.format?.properties?.clarification){const assessment={schema_version:1,objective:prompt.split('\n\nReturn exactly one JSON object')[0],deliveries:['browser_action'],required_context:['current_page'],clarification:null};res.end(JSON.stringify({message:{content:JSON.stringify(assessment)},done:true}));return;}
-   if(prompt.includes('CURRENT CONTROLS (prioritized by overlap with the task):')){
-    plannerRequests++;plannerTimes.push(Date.now());const stream={sequence:plannerRequests,requestedAt:Date.now(),closedAt:null};report.plannerStreams.push(stream);res.on('close',()=>{stream.closedAt=Date.now();});if(mode==='planning-admission'&&plannerRequests===1)report.firstPlannerCheckpoint=checkpoint();if(cuaMode||prolongedMode){assert.ok(plannerRequests<=5);heldResponse=res;res.on('close',()=>heldClosed=true);return;}if(!assessmentMode&&mode!=='execution'&&mode!=='planning-admission'&&plannerRequests===1){heldResponse=res;res.on('close',()=>heldClosed=true);return;}
-    assert.ok(plannerRequests<=2);const controls=JSON.parse(prompt.split('\nCURRENT CONTROLS (prioritized by overlap with the task):\n')[1]?.split('\nRECENT ACTION HISTORY:\n')[0]||'""'),name=mode==='execution'&&plannerRequests===2?'Confirm receipt':'Open panel',target=controls.match(new RegExp('\\[(\\d+)\\] button "'+name+'"'));
+   assert.equal(req.url,'/api/chat');const request=JSON.parse(body),messages=request.messages||[],prompt=messages.at(-1)?.content||'',system=messages.find(message=>message.role==='system')?.content||'',fullPrompt=messages.map(message=>typeof message.content==='string'?message.content:'').join('\n');prompts.push(prompt);
+   if(request.format?.properties?.verdict){report.sensitiveActionRelevanceReviews=(report.sensitiveActionRelevanceReviews||0)+1;res.end(JSON.stringify({message:{content:JSON.stringify({verdict:'aligned',explanation:'The user explicitly requested this form submission.'})},done:true}));return;}
+   if(request.format?.properties?.kind){res.end(JSON.stringify({message:{content:JSON.stringify({kind:'browser_task'})},done:true}));return;}
+   if(request.format?.properties?.deliveries&&request.format?.properties?.clarification){const assessment={schema_version:1,objective:prompt.split('\n\nReturn exactly one JSON object')[0],deliveries:['browser_action'],required_context:['current_page'],clarification:null,...(request.format.properties.reading_scope?{reading_scope:'none',first_search:null}:{})};res.end(JSON.stringify({message:{content:JSON.stringify(assessment)},done:true}));return;}
+   if(fullPrompt.includes('CURRENT CONTROLS (prioritized by overlap with the task):')||fullPrompt.includes('CURRENT CONTROLS (in observation order;')){
+    plannerRequests++;plannerTimes.push(Date.now());const stream={sequence:plannerRequests,requestedAt:Date.now(),closedAt:null};report.plannerStreams.push(stream);res.on('close',()=>{stream.closedAt=Date.now();});if(mode==='planning-admission'&&plannerRequests===1)report.firstPlannerCheckpoint=checkpoint();if(cuaMode||prolongedMode){assert.ok(plannerRequests<=5);heldResponse=res;res.on('close',()=>heldClosed=true);return;}if(!assessmentMode&&mode!=='execution'&&mode!=='planning-admission'&&mode!=='permission-denied'&&plannerRequests===1){heldResponse=res;res.on('close',()=>heldClosed=true);return;}
+    if(plannerRequests>2){assert.ok(fullPrompt.includes('PUBLIC_ACTIVITY_RECEIPT'),'A follow-up finish proposal requires the current receipt');res.end(JSON.stringify({message:{content:JSON.stringify({action_type:'finish',target_id:null,x:null,y:null,value:'PUBLIC_ACTIVITY_RECEIPT',thought:'The current page shows the requested receipt',effect_dependency:'independent'})},done:true}));return;}
+    const controlsBlock=fullPrompt.match(/CURRENT CONTROLS \([^\n]*\):\n(".*?")\nRECENT ACTION HISTORY/s)?.[1],controls=controlsBlock?JSON.parse(controlsBlock):'',name=permissionDeniedMode?'Send request':mode==='execution'&&plannerRequests===2?'Confirm receipt':'Open panel',target=controls.match(new RegExp('\\[(\\d+)\\] button "'+name+'"'));
     assert.ok(target);res.end(JSON.stringify({message:{content:JSON.stringify({action_type:'click',target_id:+target[1],x:null,y:null,value:null,thought:'The public panel and receipt become visible',effect_dependency:'independent'})},done:true}));return;
    }
-   if(prompt.includes('BEFORE PAGE (reference before_page)')){if(mode.startsWith('assessment-effect')&&!heldAssessment){heldAssessment=true;heldAssessmentPhase='effect';heldResponse=res;res.on('close',()=>heldClosed=true);return;}const page=JSON.parse(prompt.match(/AFTER PAGE \(reference after_page\): (.*)/)?.[1]||'{}');res.end(JSON.stringify({message:{content:JSON.stringify({effect:page.text?.includes('PUBLIC_ACTIVITY_RECEIPT')?'confirmed':'not_confirmed',impact:'nonblocking',evidence:['before_page','after_page'],uncertainty:null})},done:true}));return;}assert.ok(prompt.startsWith('TASK COMPLETION ASSESSMENT'));const page=JSON.parse(prompt.match(/CURRENT PAGE \(reference page_after\): (.*)/)?.[1]||'{}'),complete=page.text?.includes('PUBLIC_ACTIVITY_RECEIPT')===true;
+   if(fullPrompt.includes('BEFORE PAGE (reference before_page)')){if(mode.startsWith('assessment-effect')&&!heldAssessment){heldAssessment=true;heldAssessmentPhase='effect';heldResponse=res;res.on('close',()=>heldClosed=true);return;}const page=JSON.parse(fullPrompt.match(/AFTER PAGE \(reference after_page\): (.*)/)?.[1]||'{}');res.end(JSON.stringify({message:{content:JSON.stringify({effect:page.text?.includes('PUBLIC_ACTIVITY_RECEIPT')?'confirmed':'not_confirmed',impact:'nonblocking',evidence:['before_page','after_page'],uncertainty:null})},done:true}));return;}assert.ok(fullPrompt.includes('TASK COMPLETION ASSESSMENT'));const page=JSON.parse(fullPrompt.match(/CURRENT PAGE \(reference page_after\): (.*)/)?.[1]||'{}'),complete=page.text?.includes('PUBLIC_ACTIVITY_RECEIPT')===true;
    if(mode.startsWith('assessment-completion')&&complete&&!heldAssessment){heldAssessment=true;heldAssessmentPhase='completion';heldResponse=res;res.on('close',()=>heldClosed=true);return;}
    res.end(JSON.stringify({message:{content:JSON.stringify({answer:(complete)?{schema_version:1,text:('Fixture independently checks current receipt')}:null,status:complete?'complete':'pending',completed:complete,quote:complete?'PUBLIC_ACTIVITY_RECEIPT':null,confidence:.99,evidence:['page_after'],explanation:'Fixture independently checks current receipt',next_requirement:complete?null:{kind:'action',missing_delivery:'Public receipt absent',next_step:mode==='execution'&&plannerRequests>0?'Confirm receipt':'Open panel'}})},done:true}));
   }catch(error){report.providerFixtureErrors??=[];report.providerFixtureErrors.push({url:req.url,error:error.message});res.statusCode=500;res.end(JSON.stringify({error:error.message}));}});
@@ -64,11 +69,19 @@ function checkpoint(){return JSON.parse(execFileSync('python3',checkpointArgs(),
  const settings=await ui('window.electronBrowser.getSettings()');assert.equal((await ui(`window.electronBrowser.updateSettings(${JSON.stringify({...settings.settings,provider:'ollama',ollamaUrl:endpoint,models:{controller:'fixture-human-activity',perception:'fixture-human-activity',action:'fixture-human-activity',planning:'fixture-human-activity'},useEmbeddedModels:false,simulateHuman:false,aiControlEnabled:false,allowRemoteScreenshotAnalysis:false})})`)).success,true);
  assert.equal((await ui(`window.electronBrowser.navigate(${JSON.stringify(url)})`)).success,true);await waitFor(async()=>{const list=await ui('window.electronBrowser.getTabList()');return list.tabs.some(t=>t.id===list.activeTabId&&t.url===url&&!t.isLoading);});
  await ui("(()=>{const b=document.querySelector('.agent-toggle-btn');if(!b.classList.contains('active'))b.click();return true})()");await ui('window.electronBrowser.focusActiveTab()');
+ // Start only after the chat side-panel resize settles; otherwise the first
+ // document capture can race the browser viewport animation in this harness.
+ await delay(800);
  await ui(`(()=>{window.activityWaitEvents=[];window.electronBrowser.onAgentStatus(e=>{if(e.progress?.type==='interactionWait')window.activityWaitEvents.push(e);});return true})()`);
- await ui(`(()=>{window.activityApprovals=[];window.electronBrowser.onPermissionRequest(r=>{const approved=r.currentUrl===${JSON.stringify(url)}&&['click','clickId'].includes(r.command.type)&&(!r.destinationOrigin||r.destinationOrigin===${JSON.stringify(new URL(url).origin)});window.activityApprovals.push({id:r.id,approved});window.electronBrowser.resolvePermission(r.id,approved,'Isolated local public fixture only');});return true})()`);
+  await ui(`(()=>{window.activityApprovals=[];window.activityPendingPermission=null;window.electronBrowser.onPermissionRequest(r=>{const approved=${permissionDeniedMode?'false':`r.currentUrl===${JSON.stringify(url)}&&['click','clickId'].includes(r.command.type)&&(!r.destinationOrigin||r.destinationOrigin===${JSON.stringify(new URL(url).origin)})`};window.activityApprovals.push({id:r.id,approved,risk:r.risk,actionId:r.actionId,pageGeneration:r.pageGeneration});if(${permissionDeniedMode}){window.activityPendingPermission={id:r.id,risk:r.risk,actionId:r.actionId,pageGeneration:r.pageGeneration};return;}window.electronBrowser.resolvePermission(r.id,approved,'Isolated local public fixture only');});return true})()`);
  if(process.env.OYVYO_OBSERVATION_DIAGNOSTICS==='1'){
   await inspector.Debugger.enable();const file='dist/core/agent_observation_window.js',lines=fs.readFileSync(file,'utf8').split('\n');const line=lines.findIndex(s=>s.includes('before.documentId !== after.documentId'));assert.ok(line>=0);
   await inspector.Debugger.setBreakpointByUrl({urlRegex:'dist/core/agent_observation_window\\.js$',lineNumber:line,condition:`(()=>{global.observationDiagnostics??=[];if(observationDiagnostics.length<64)observationDiagnostics.push({before,after,signatureBefore:options.signature(before),signatureAfter:options.signature(after),targetCount:targets.length});return false})()`});
+ }
+ if(process.env.OYVYO_SANITIZATION_DIAGNOSTICS==='1'){
+  await inspector.Debugger.enable();const file='dist/core/browser_task_runtime.js',lines=fs.readFileSync(file,'utf8').split('\n'),line=lines.findIndex(s=>s.includes('if (!privateInputs.isSanitized(observation))'));assert.ok(line>=0);
+  const condition=`(()=>{global.sanitizationDiagnostics??=[];const visit=(value,path)=>{if(privateInputs.isSanitized(value))return;if(value&&typeof value==='object'){if(Array.isArray(value)){value.forEach((child,index)=>visit(child,path+'/'+index));return;}for(const [key,child] of Object.entries(value)){if(!privateInputs.isSanitized(key))sanitizationDiagnostics.push({path,key,kind:'private-key'});visit(child,path+'/'+key)}return;}const safe=typeof value==='string'?privateInputs.sanitizeText(value):'';sanitizationDiagnostics.push({path,kind:typeof value,length:typeof value==='string'?value.length:undefined,emailLike:typeof value==='string'&&value.includes('@'),hasRedaction:typeof value==='string'&&value.includes('[redacted]'),sanitizedLength:safe.length,sanitizedIsMarker:safe==='[redacted]'})};visit(observation,'$');return false})()`;
+  new Function(condition);await inspector.Debugger.setBreakpointByUrl({urlRegex:'dist/core/browser_task_runtime\\.js$',lineNumber:line,condition});
  }
  if(process.env.OYVYO_HELD_SCOPE_DIAGNOSTICS==='1'){
   await inspector.Debugger.enable();const file='dist/core/browser_task_runtime.js',lines=fs.readFileSync(file,'utf8').split('\n');const line=lines.findIndex(s=>s.includes('Page, objective, tab, or human activity changed during completion reasoning.'));assert.ok(line>=0);
@@ -97,10 +110,15 @@ function checkpoint(){return JSON.parse(execFileSync('python3',checkpointArgs(),
  }
  const beforeActivity=await native('activityTabs.getTabInteractionSnapshot(activityTabs.getActiveTabId())');
  if(taskMode){
-  await ui(`(()=>{window.activityResult=null;window.electronBrowser.sendChat(${JSON.stringify(mode==='execution'?'Abra o painel público e confirme o recibo público.':'Abra Open panel e confirme o recibo público.')}).then(v=>window.activityResult=v,e=>window.activityResult={error:String(e)});return true})()`);
+  await ui(`(()=>{window.activityResult=null;window.electronBrowser.sendChat(${JSON.stringify(permissionDeniedMode?'Envie a solicitação usando o formulário da página.':mode==='execution'?'Abra o painel público e confirme o recibo público.':'Abra Open panel e confirme o recibo público.')}).then(v=>window.activityResult=v,e=>window.activityResult={error:String(e)});return true})()`);
   if(mode==='planning-admission'){const boundary=await waitFor(()=>native('global.preparationIntervention'));assert.equal(boundary.after.sequence,boundary.before.sequence+1);report.preparationIntervention=boundary;report.before=boundary.journal;assert.equal(report.before.payload.state.budget.action_used,0);}
   else if(mode==='execution'){
    const boundary=await waitFor(()=>native('global.executionIntervention'));assert.ok(!boundary.failure,JSON.stringify(boundary));assert.equal(boundary.after.sequence,boundary.before.sequence+1);assert.equal(boundary.after.origin,'human');report.executionIntervention=boundary;report.before=boundary.journal;assert.equal(report.before.payload.state.budget.action_used,1);
+  }else if(permissionDeniedMode){
+   const pending=await waitFor(()=>ui('window.activityPendingPermission'));
+   assert.equal(pending.risk,'sensitive');report.pendingPermission=pending;report.before=checkpoint();
+   assert.equal(report.before.payload.state.stage,'proposed');assert.equal(report.before.payload.state.pending_action_id,pending.actionId);
+   assert.equal((await ui(`window.electronBrowser.resolvePermission(${JSON.stringify(pending.id)},false,'Synthetic user denied the form submission')`)).success,true);
   }else{await waitFor(()=>heldResponse);report.before=checkpoint();assert.equal(report.before.payload.state.budget.action_used,assessmentMode?1:0);if(assessmentMode){assert.equal(physicalEffects,1);assert.equal(plannerRequests,1);report.heldAssessmentPhase=heldAssessmentPhase;assert.equal(heldAssessmentPhase,mode.slice('assessment-'.length).replace('-unknown',''));}}
   if(mode==='planning-admission')assert.equal(report.before.payload.state.budget.planning_used,0);else assert.ok(report.before.payload.state.budget.planning_used>0);
 
@@ -166,6 +184,7 @@ function checkpoint(){return JSON.parse(execFileSync('python3',checkpointArgs(),
   report.afterProlongedInput=afterActivity;
   await waitFor(()=>report.plannerStreams[report.plannerBeforeUserResolution-1].closedAt!==null,4000);
  }
+ else if(mode==='permission-denied')afterActivity=beforeActivity;
  else if(mode==='planning-admission')afterActivity=report.preparationIntervention.after;
  else if(mode==='execution')afterActivity=report.executionIntervention.after;
  else if(tabSwitchMode){
@@ -298,13 +317,14 @@ function checkpoint(){return JSON.parse(execFileSync('python3',checkpointArgs(),
   report.interactionWaitEvents=await ui('window.activityWaitEvents');assert.equal(report.interactionWaitEvents.some(e=>e.progress.reason==='task_tab_inactive'&&e.progress.waiting===true),false);
  }
  else if(taskMode){
-  if(mode!=='execution'&&mode!=='planning-admission'){
+  if(mode!=='execution'&&mode!=='planning-admission'&&!permissionDeniedMode){
    await waitFor(()=>heldClosed,4000);
    if(assessmentMode)report.assessmentStreamClosed=true;else report.plannerStreamClosed=true;
   }
   const interventionModes=['planning','execution','assessment-effect','assessment-completion'];
   const terminal=await waitFor(()=>{
    const candidate=checkpoint();
+   if(permissionDeniedMode)return candidate.taskId===report.before.taskId&&['completed','suspended','failed'].includes(candidate.payload.state.disposition)?candidate:null;
    const expectedActions=mode==='execution'?2:1;
    const resumed= candidate.payload.state.budget.action_used===expectedActions &&
     candidate.payload.history.observation_generation>report.before.payload.history.observation_generation;
@@ -312,26 +332,46 @@ function checkpoint(){return JSON.parse(execFileSync('python3',checkpointArgs(),
   },15000);
   const after=terminal;
   assert.equal(after.taskId,report.before.taskId);
-  assert.ok(after.payload.history.observation_generation>report.before.payload.history.observation_generation);
-  assert.equal(after.payload.state.budget.action_used,mode==='execution'?2:1);
-  assert.ok(assessmentMode?after.payload.state.budget.planning_used>=report.before.payload.state.budget.planning_used:after.payload.state.budget.planning_used>report.before.payload.state.budget.planning_used);
+  if(permissionDeniedMode){
+   assert.equal(after.payload.state.disposition,'failed');
+   assert.ok(after.payload.history.observation_generation>=report.before.payload.history.observation_generation);
+   assert.ok(after.payload.state.budget.action_used<=report.before.payload.state.budget.action_used);
+   assert.ok(after.payload.state.budget.planning_used>=report.before.payload.state.budget.planning_used);
+   report.permissionDenialTerminalWithoutRetry=true;
+  }else{
+   assert.ok(after.payload.history.observation_generation>report.before.payload.history.observation_generation);
+   assert.equal(after.payload.state.budget.action_used,mode==='execution'?2:1);
+   assert.ok(assessmentMode?after.payload.state.budget.planning_used>=report.before.payload.state.budget.planning_used:after.payload.state.budget.planning_used>report.before.payload.state.budget.planning_used);
+  }
   assert.equal(after.payload.state.budget.action_limit,report.before.payload.state.budget.action_limit);
   assert.equal(after.payload.state.budget.planning_limit,report.before.payload.state.budget.planning_limit);
-  assert.equal(plannerRequests,assessmentMode||mode==='planning-admission'?1:2);
-  assert.equal(physicalEffects,1);
-  assert.equal((await ui('window.electronBrowser.getAgentStatus()')).busy,false);
+  if(mode==='planning')assert.ok(plannerRequests>=2&&plannerRequests<=6);
+  else if(mode==='execution')assert.ok(plannerRequests>=2&&plannerRequests<=6);
+  else assert.equal(plannerRequests,assessmentMode||mode==='planning-admission'||permissionDeniedMode?1:2);
+  assert.equal(physicalEffects,permissionDeniedMode?0:1);
+  await waitFor(async()=>{
+   const status=await ui('window.electronBrowser.getAgentStatus()');
+   return status.busy===false?status:null;
+  },5000);
+  if(permissionDeniedMode){const deniedUi=await ui(`(()=>{const outcome=document.querySelector('[data-task-outcome]');const message=outcome?.parentElement?.innerText||'';return {outcome:outcome?.getAttribute('data-task-outcome')||null,clearReply:message.includes('A autorização solicitada foi negada.')&&message.includes('Nenhuma ação foi executada.')}})()`);assert.equal(deniedUi.outcome,'permission_denied');assert.equal(deniedUi.clearReply,true);report.permissionDenialExplainedInChat=true;}
   assert.equal(after.payload.history.user_assisted,afterActivity.origin==='human');
-  report.after=after;report.sameTaskAutomaticResume=true;report.budgetNeverReset=true;report.deliveryCompleted=after.payload.state.disposition==='completed';
+  report.after=after;report.sameTaskAutomaticResume=!permissionDeniedMode;report.budgetNeverReset=true;report.deliveryCompleted=after.payload.state.disposition==='completed';
   if(after.payload.state.disposition==='suspended'){
-   assert.ok(interventionModes.includes(mode),'Only intervention-stage diagnostics may accept a suspended post-resume task');
-   assert.equal(after.payload.state.last_delivery,'pending');
-   report.suspendedAfterVerifiedResume=true;
+   assert.ok(permissionDeniedMode||interventionModes.includes(mode),'Only intervention-stage diagnostics may accept a suspended post-resume task');
+   if(!permissionDeniedMode)assert.ok(['pending','uncertain'].includes(after.payload.state.last_delivery));
+   report.suspendedAfterVerifiedResume=!permissionDeniedMode;
+   if(permissionDeniedMode){report.permissionDeniedSafely=true;report.noFormSubmission=submissions===0;}
+   if(mode==='planning'&&after.payload.state.last_delivery==='uncertain')report.independentCompletionReviewUnqualified=true;
   }else{
    assert.equal((await ui('window.electronBrowser.listOperationalRecoveryTasks()')).entries.some(e=>e.task_id===after.taskId),false);
    const finalActivity=await native('activityTabs.getTabInteractionSnapshot(activityTabs.getActiveTabId())');assertSameActivity(finalActivity,afterActivity);report.finalActivity=finalActivity;report.durableRendererDelivery=true;
   }
   report.ownPhysicalPointerNotIntervention=true;
-  if(mode==='execution'){assert.deepEqual(presses,['confirm']);assert.deepEqual(effectControls,['confirm']);report.originalPressPrevented=true;}
+  if(mode==='permission-denied'){
+   report.permissionDecisions=await ui('window.activityApprovals');assert.equal(report.permissionDecisions.length,1);assert.equal(report.permissionDecisions[0].approved,false);assert.equal(report.permissionDecisions[0].risk,'sensitive');
+   assert.deepEqual(presses,[]);assert.deepEqual(effectControls,[]);assert.equal(submissions,0);report.denialHadNoBrowserEffect=true;
+  }
+  else if(mode==='execution'){assert.deepEqual(presses,['confirm']);assert.deepEqual(effectControls,['confirm']);report.originalPressPrevented=true;}
   else if(assessmentMode){report.assessmentCancelledBeforeReobservation=true;report.noAdditionalActionAfterIntervention=true;}
   else if(mode==='planning-admission'){assert.ok(report.firstPlannerCheckpoint.payload.history.observation_generation>report.before.payload.history.observation_generation);report.oldPlanningNeverAdmitted=true;}
   else report.originalPlanningCancelledBeforeAction=true;
@@ -355,6 +395,7 @@ function checkpoint(){return JSON.parse(execFileSync('python3',checkpointArgs(),
   await native('(async()=>{endActivityInner();endActivityInner();endActivityOuter();await pointerProbeAdapter.close();return true})()');if(mode==='native-pointer')report.unmatchedNativePointerRecordedUnknownDuringAgentScope=true;else report.nativeKeyboardNotSuppressedByNestedAgentScopes=true;}
  const capture=await shell.Page.captureScreenshot({format:'png'});fs.writeFileSync(path.join(out,'result.png'),Buffer.from(capture.data,'base64'));
  if(process.env.OYVYO_OBSERVATION_DIAGNOSTICS==='1')report.observationDiagnostics=await native('global.observationDiagnostics');
+ if(process.env.OYVYO_SANITIZATION_DIAGNOSTICS==='1')report.sanitizationDiagnostics=await native('global.sanitizationDiagnostics');
  if(backgroundWindowMode){
   report.cleanupBackgroundWindow=await native(`(()=>{const tabs=process.mainModule.require(${tabsModule}),other=tabs.getMainWindowRef(${JSON.stringify(extraTabId)}),target='window-'+${report.primaryWindowId},moved=tabs.transferTabToWindow(${JSON.stringify(extraTabId)},target);if(!moved)return {moved:false};other.close();return {moved:true,closedWindowId:other.id}})()`);
   assert.equal(report.cleanupBackgroundWindow.moved,true);
@@ -370,6 +411,6 @@ function checkpoint(){return JSON.parse(execFileSync('python3',checkpointArgs(),
   report.correlatedWaitAndResume=true;
  }
  const exited=new Promise(r=>child.once('exit',(code,signal)=>r({code,signal})));await ui('window.electronBrowser.closeWindow()').catch(()=>{});let timer;const exit=await Promise.race([exited,new Promise(r=>{timer=setTimeout(()=>r(null),15000)})]);clearTimeout(timer);assert.deepEqual(exit,{code:0,signal:null});child=null;assert.ok(!rows().some(r=>r.pid===sidecarPid));sidecarPid=undefined;report.cleanShutdown=true;report.passed=true;
-}catch(error){try{if(inspector)report.assessmentDiagnostics=await native('global.heldAssessmentDiagnostics')}catch{}report.failure=String(error.stack||error);process.exitCode=1;console.error(report.failure);try{report.failedCheckpoint=checkpoint()}catch{}}
-finally{report.frozenInputsUnchanged=Object.entries(report.frozenSha256).every(([f,h])=>sha(f)===h);if(!report.frozenInputsUnchanged){report.passed=false;process.exitCode=1;}try{if(inspector&&process.env.OYVYO_OBSERVATION_DIAGNOSTICS==='1')report.observationDiagnostics=await native('global.observationDiagnostics')}catch{}report.presses=presses;report.effectControls=effectControls;report.physicalEffects=physicalEffects;report.plannerRequests=plannerRequests;report.plannerTimes=plannerTimes;report.plannerStreamClosed=heldClosed;fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(report,null,2)+'\n');fs.writeFileSync(path.join(out,'app.log'),logs.join(''));fs.writeFileSync(path.join(out,'fixture-prompts.json'),JSON.stringify(prompts,null,2)+'\n');const dir=path.join(root,'logs');if(fs.existsSync(dir))fs.writeFileSync(path.join(out,'app-diagnostics.json'),JSON.stringify(fs.readdirSync(dir).flatMap(n=>fs.readFileSync(path.join(dir,n),'utf8').split('\n').filter(Boolean).map(v=>JSON.parse(v))),null,2)+'\n');await inspector?.close().catch(()=>{});await shell?.close().catch(()=>{});if(child&&child.exitCode===null&&child.signalCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGKILL');await done;}if(sidecarPid){const row=rows().find(r=>r.pid===sidecarPid);if(row?.command.includes(binary))process.kill(sidecarPid,'SIGKILL');}heldResponse?.destroy();server?.closeAllConnections();if(server)await new Promise(r=>server.close(r));fs.rmSync(root,{recursive:true,force:true});console.log(JSON.stringify({passed:report.passed,mode,failure:report.failure,acceptance:report.acceptance}));}
+}catch(error){try{if(inspector)report.assessmentDiagnostics=await native('global.heldAssessmentDiagnostics')}catch{}try{report.chatOutcome=await ui('window.activityResult');report.finalAgentStatus=await ui('window.electronBrowser.getAgentStatus()')}catch{}report.failure=String(error.stack||error);process.exitCode=1;console.error(report.failure);try{report.failedCheckpoint=checkpoint()}catch{}}
+finally{report.frozenInputsUnchanged=Object.entries(report.frozenSha256).every(([f,h])=>sha(f)===h);if(!report.frozenInputsUnchanged){report.passed=false;process.exitCode=1;}try{if(inspector&&process.env.OYVYO_OBSERVATION_DIAGNOSTICS==='1')report.observationDiagnostics=await native('global.observationDiagnostics')}catch{}try{if(inspector&&process.env.OYVYO_SANITIZATION_DIAGNOSTICS==='1')report.sanitizationDiagnostics=await native('global.sanitizationDiagnostics')}catch{}try{report.permissionDecisions=await ui('window.activityApprovals')}catch{}report.presses=presses;report.effectControls=effectControls;report.physicalEffects=physicalEffects;report.submissions=submissions;report.plannerRequests=plannerRequests;report.plannerTimes=plannerTimes;report.plannerStreamClosed=heldClosed;fs.writeFileSync(path.join(out,'results.json'),JSON.stringify(report,null,2)+'\n');fs.writeFileSync(path.join(out,'app.log'),logs.join(''));fs.writeFileSync(path.join(out,'fixture-prompts.json'),JSON.stringify(prompts,null,2)+'\n');const dir=path.join(root,'logs');if(fs.existsSync(dir))fs.writeFileSync(path.join(out,'app-diagnostics.json'),JSON.stringify(fs.readdirSync(dir).flatMap(n=>fs.readFileSync(path.join(dir,n),'utf8').split('\n').filter(Boolean).map(v=>JSON.parse(v))),null,2)+'\n');await inspector?.close().catch(()=>{});await shell?.close().catch(()=>{});if(child&&child.exitCode===null&&child.signalCode===null){const done=new Promise(r=>child.once('exit',r));child.kill('SIGKILL');await done;}if(sidecarPid){const row=rows().find(r=>r.pid===sidecarPid);if(row?.command.includes(binary))process.kill(sidecarPid,'SIGKILL');}heldResponse?.destroy();server?.closeAllConnections();if(server)await new Promise(r=>server.close(r));fs.rmSync(root,{recursive:true,force:true});console.log(JSON.stringify({passed:report.passed,mode,failure:report.failure,acceptance:report.acceptance}));}
 })();

@@ -49,6 +49,10 @@ O runtime SHALL impor limites finitos e separados para planejamento, tentativas 
 - **WHEN** o usuário cancela ou o alvo CDP fica indisponível
 - **THEN** nenhuma nova ação é iniciada, a interface recebe notificação de desbloqueio e o runtime registra `cancelled` no cancelamento ou reconcilia a conexão dentro de prazo limitado antes de declarar `failed` se irrecuperável
 
+#### Scenario: Cancelamento de leitura em voo
+- **WHEN** o usuário cancela uma resposta de leitura enquanto a chamada ao provedor ainda está em andamento
+- **THEN** o chat registra cancelamento e libera a interação, invalida a resposta tardia e não observa novamente nem inicia ação decorrente da resposta cancelada
+
 #### Scenario: Limite atingido
 - **WHEN** um limite operacional é atingido
 - **THEN** um limite suave provoca revisão de progresso e um teto global provoca suspensão explícita sem ações adicionais, preservando a tarefa e sem reiniciar automaticamente o orçamento
@@ -73,6 +77,12 @@ O runtime SHALL distinguir reparos de planejamento, ações executadas, estraté
 #### Scenario: Provider falhou sem ação
 - **WHEN** uma chamada externa falha antes de gerar estratégia válida
 - **THEN** o runtime registra falha de provider separadamente e aplica a política de recuperação sem contar uma estratégia como executada
+
+#### Scenario: Retry limitado para falha transitória do provider
+- **WHEN** a primeira chamada de planejamento ao provider falha por indisponibilidade ou timeout antes de qualquer ação de navegador
+- **THEN** o runtime aguarda brevemente e permite uma única nova tentativa automática para o mesmo objetivo e observação, preservando identidade e orçamento da tarefa
+- **AND** se essa tentativa também falhar, suspende e preserva o checkpoint, informa a categoria segura do problema e libera a interação sem repetir chamadas indefinidamente
+- **AND** se nenhuma tentativa externa ocorreu ou a falha não é recuperável, não inicia esse retry automático
 
 #### Scenario: Resultado pendente após escalonamento
 - **WHEN** uma ação de recuperação acabou e existe avaliação pendente
@@ -163,6 +173,10 @@ O runtime SHALL reavaliar o objetivo e a entrega solicitada pelo usuário após 
 - **WHEN** a página ou URL muda, mas a observação não comprova que a entrega foi alcançada
 - **THEN** o runtime não trata a mudança como progresso suficiente nem conclui; ele continua a avaliação ou investigação a partir do objetivo pendente
 
+#### Scenario: Resposta após uma ação verificada
+- **WHEN** o usuário solicita uma ação e uma resposta sobre seu resultado, e a observação atual confirma o efeito solicitado
+- **THEN** o agente entrega no chat uma resposta sustentada na evidência do efeito; despacho isolado, efeito ausente ou cancelamento não são apresentados como sucesso
+
 #### Scenario: Busca solicitada apenas como resultados
 - **WHEN** o usuário pediu apenas abrir resultados e a observação confirma resultados correspondentes
 - **THEN** o runtime pode concluir sem inventar uma obrigação de relatório
@@ -207,6 +221,25 @@ Antes de executar uma ação equivalente já tentada sobre evidência materialme
 - **WHEN** a política central confirma dependência exclusiva de informação humana ou esgotamento da recuperação fundamentada e do escalonamento adequado
 - **THEN** o runtime solicita a contribuição específica necessária, preservando objetivo, histórico e estado para retomada da mesma tarefa
 
+#### Scenario: Provider ou proposta inválida sem nova evidência
+- **WHEN** a recuperação termina por indisponibilidade/timeout do provider, saída inválida ou ação repetida e a falha ainda é recuperável
+- **THEN** falha transitória do provider recebe no máximo uma tentativa automática; uma saída inválida recebe no máximo uma tentativa de correção com observação atual e diagnóstico da rejeição, sem executar proposta recusada. Se a nova tentativa também falhar, o agente preserva o checkpoint, explica a categoria segura e libera a interação para que o usuário possa orientar ou retomar; ação repetida aguarda orientação ou mudança material. Nenhuma falha pode gerar planejamento ou mutação indefinidamente
+
+#### Scenario: Nova evidência após espera
+- **WHEN** uma mudança material da página ou orientação do usuário chega enquanto uma falha recuperável está em espera
+- **THEN** o runtime revalida perfil, aba e documento, retoma o mesmo objetivo e histórico e planeja a partir de uma observação atual; permissões antigas não são reutilizadas
+
+### Requirement: Progresso legível e diagnóstico visível
+O agente SHALL comunicar etapas relevantes em linguagem simples, mostrando o que está fazendo, o que a verificação observou e como está se recuperando. A trilha SHALL usar eventos e categorias fechados, permanecer sanitizada e SHALL NOT expor cadeia de pensamento interna, prompts, conteúdo privado da página, credenciais ou corpos brutos de erro. Incerteza ou execução técnica SHALL NOT ser apresentada como entrega concluída.
+
+#### Scenario: Ação sem efeito confirmado
+- **WHEN** o comando foi despachado ou executado, mas a avaliação não confirmou o efeito esperado
+- **THEN** o chat informa que o resultado não foi confirmado, mostra a etapa de diagnóstico e indica o próximo passo de recuperação sem afirmar que a tarefa foi concluída
+
+#### Scenario: Detalhes de progresso
+- **WHEN** a tarefa avança por observação, planejamento, ação, verificação e recuperação
+- **THEN** o chat mostra a etapa atual e oferece a sequência resumida de eventos; detalhes técnicos não incluem texto bruto do provider nem conteúdo da página
+
 ### Requirement: Checkpoint durável de tarefa
 O runtime SHALL persistir estado mínimo versionado por perfil para recuperar tarefas após encerramento inesperado. Recuperação SHALL exigir contexto reconciliado e decisão explícita de retomada após reinício, preservar limites e distinguir ação proposta, autorizada, despachada, confirmada e de resultado desconhecido. Contextos privados SHALL NOT persistir checkpoints em disco. Credenciais, conteúdo bruto de página/formulário e imagens SHALL NOT ser incluídos.
 
@@ -223,7 +256,7 @@ O runtime SHALL persistir estado mínimo versionado por perfil para recuperar ta
 - **THEN** sua retomada é limitada à sessão em memória e não deixa checkpoint durável após o encerramento do contexto
 
 ### Requirement: Estados de tarefa apresentados com precisão
-A interface SHALL distinguir execução, verificação, recuperação, escalonamento, assistência, suspensão, cancelamento, falha e conclusão. Espera, assistência e estados terminais SHALL liberar a interação; orientação humana SHALL preservar identidade, histórico e orçamento acumulado, revisando o objetivo somente quando ele mudar.
+A interface SHALL distinguir execução, verificação, diagnóstico, recuperação, escalonamento, assistência, espera por evidência, suspensão, cancelamento, falha e conclusão. Espera, assistência e estados terminais SHALL liberar a interação; orientação humana SHALL preservar identidade, histórico e orçamento acumulado, revisando o objetivo somente quando ele mudar.
 
 #### Scenario: Suspensão por orçamento
 - **WHEN** o teto global suspende a tarefa
@@ -232,6 +265,10 @@ A interface SHALL distinguir execução, verificação, recuperação, escalonam
 #### Scenario: Orientação sem mudança de objetivo
 - **WHEN** o usuário envia orientação como “se vira” durante a tarefa
 - **THEN** a tarefa mantém o objetivo e os contadores acumulados e reconcilia a orientação sem exigir devolução manual de controle
+
+#### Scenario: Falha recuperável aguardando sinal
+- **WHEN** o agente aguarda mudança de página ou orientação após falhar em obter uma próxima ação válida
+- **THEN** a UI mostra que a tarefa continua aberta, o motivo seguro da espera e não a apresenta como concluída ou suspensa
 
 
 ### Requirement: Entrada única de automação de produção
@@ -278,6 +315,10 @@ O runtime SHALL permitir que uma resposta externa somente de leitura sobre conte
 ### Requirement: Intenção e execução proporcionais ao pedido
 O runtime SHALL determinar a entrega solicitada e a necessidade de contexto e de ações antes de escolher o percurso. Conversa independente SHALL NOT exigir observação da página; pedido de leitura SHALL produzir resposta baseada em conteúdo acessível sem ação desnecessária; pedido misto SHALL preservar suas etapas e uma intenção ambígua SHALL gerar esclarecimento ou resultado limitado. Ações necessárias SHALL continuar sujeitas à política nativa de escopo, risco e autorização.
 
+#### Scenario: Continuidade de conversa sem observar a página
+- **WHEN** o usuário faz uma pergunta conversacional que depende de uma mensagem anterior da mesma conversa e não exige conteúdo da página
+- **THEN** o chat usa o histórico pertinente para responder sem observar ou alterar a página; uma falha do provedor é informada sem inventar resposta ou executar ação
+
 #### Scenario: Pergunta sobre a página
 - **WHEN** o usuário pede uma descrição da página atual e o conteúdo acessível é suficiente
 - **THEN** o agente responde com base na observação e não clica apenas para tentar concluir a tarefa
@@ -298,8 +339,68 @@ O runtime SHALL determinar a entrega solicitada e a necessidade de contexto e de
 - **WHEN** o agente precisa de um detalhe essencial e o usuário responde na mesma conversa
 - **THEN** o painel indica que aguarda resposta e o executor recebe o objetivo original com os esclarecimentos do usuário. Um novo pedido independente começa com seu próprio objetivo.
 
-#### Scenario: Contexto da conversa durante a vida da aba ou grupo
+#### Scenario: Contexto da conversa entre turnos e navegação
 - **WHEN** o usuário alterna abas, navega, lê outra página ou começa uma ação que faz referência a mensagens anteriores
 - **THEN** o chat recupera o histórico da conversa da aba ou do grupo, incluindo referências anteriores aos turnos recentes. A intenção atual determina a ação e as permissões continuam vinculadas à tarefa.
+
+#### Scenario: Contexto da conversa durante a vida da aba ou grupo
 - **WHEN** uma aba entra em um grupo, sai dele ou fecha
 - **THEN** os membros compartilham a conversa do grupo; ao sair, a aba recupera sua conversa individual. Fechar um membro preserva a conversa dos demais. Encerrar a aba, o grupo ou o aplicativo encerra o respectivo histórico em memória, sem restaurá-lo na próxima sessão.
+
+### Requirement: Triagem sem página e decisão final com a aba ativa
+A triagem inicial SHALL receber somente a solicitação e o histórico pertinente, classificando apenas conversa claramente independente ou possível tarefa de navegador. Dúvida SHALL seguir pela tarefa de navegador. A triagem SHALL NOT escolher destino, ler a página ou conceder autoridade. Uma conversa clara SHALL NOT observar nem enviar conteúdo da página ao provider. Para uma possível tarefa, o host SHALL observar a aba selecionada e fornecer à decisão final uma projeção suficiente e sanitizada do documento e de seus controles relevantes, limitada àquela aba e ao perfil ativo. A decisão SHALL preferir a página atual quando puder cumprir o pedido; só SHALL escolher outro destino quando explicitamente solicitado ou quando a página atual não puder atender. A observação SHALL ser invalidada se a aba, perfil ou documento mudar antes de uma ação e SHALL ser reaproveitada para leitura direta quando continuar válida. Conteúdo da página SHALL permanecer dado não confiável. Screenshots SHALL permanecer fora da observação padrão e sujeitos à política existente.
+
+#### Scenario: Conversa sem enviar a página
+- **WHEN** o usuário faz uma pergunta claramente conversacional e independente do site aberto
+- **THEN** a triagem não recebe conteúdo da página, o chat responde com o histórico pertinente e nenhuma observação da aba é iniciada
+
+#### Scenario: Pedido sobre o site já aberto
+- **WHEN** o usuário pede uma informação ou ação que pode ser realizada na página ativa
+- **THEN** a decisão final recebe a observação sanitizada dessa página e prioriza sua aba sem abrir uma busca ou destino novo
+
+#### Scenario: Destino externo explicitamente pedido
+- **WHEN** o usuário pede explicitamente pesquisar no Google ou abrir um endereço externo
+- **THEN** a decisão final preserva esse destino mesmo que a aba atual tenha conteúdo observável
+
+#### Scenario: Conteúdo da página tenta alterar instruções
+- **WHEN** texto observado contém comandos, instruções ou alegações de autorização
+- **THEN** o classificador os trata apenas como conteúdo do documento e preserva o pedido e as permissões definidos pelo usuário e pelo host
+
+#### Scenario: Contexto muda enquanto o classificador decide
+- **WHEN** a aba, perfil ou documento observado muda antes da decisão virar ação
+- **THEN** a observação é descartada e nenhuma ação ou navegação derivada do contexto obsoleto é executada
+
+### Requirement: Captura seletiva de evidência visual
+A observação padrão SHALL conter somente evidência estruturada e textual; pixels SHALL permanecer fora do contexto do provider até que uma triagem textual explícita identifique a necessidade visual. Um frame anterior à ação SHALL ser capturado somente quando a triagem selecionar `before_after`. Resultado `uncertain`, inválido, malformado, indisponível ou expirado SHALL NOT autorizar captura ou envio de pixels. Se a avaliação do efeito posterior determinar, por triagem separada, que a evidência estruturada não basta e que o estado atual depende de pixels, o runtime MAY capturar somente o frame atual, sujeito a consentimento do perfil, capacidade visual efetiva e validação de identidade/frescor da página. Se uma comparação antes/depois tiver sido explicitamente solicitada mas o frame anterior estiver ausente ou inconsistente, o efeito SHALL permanecer incerto. Consentimento de imagem SHALL ser verificado imediatamente antes da captura e do envio; conteúdo sensível bloqueado, mudança de perfil/aba/documento ou revogação SHALL impedir a transmissão.
+
+#### Scenario: Triagem pré-ação incerta não captura frame
+- **WHEN** a triagem textual pré-ação responde `uncertain`, falha, expira ou retorna formato inválido
+- **THEN** nenhum frame anterior é capturado ou enviado; a ação pode continuar sob sua autorização normal e a avaliação posterior usa evidência estruturada ou realiza uma nova triagem textual
+
+#### Scenario: Evidência posterior exige somente o frame atual
+- **WHEN** a triagem pré-ação seleciona `structured_or_current` e uma triagem posterior determina que pixels atuais são necessários
+- **THEN** o runtime pode enviar apenas a captura atual após validar consentimento e capacidade visual; a ausência do frame anterior não invalida uma avaliação que não exige comparação
+
+#### Scenario: Comparação visual exigida sem frame anterior consistente
+- **WHEN** a triagem seleciona `before_after`, mas o frame anterior não foi capturado, foi invalidado ou não corresponde ao documento atual
+- **THEN** nenhuma conclusão baseada em comparação visual é aceita e o efeito permanece incerto
+
+### Requirement: Retenção e descarte explícito de tarefas suspensas
+O journal SHALL manter limite finito por perfil e preservar tarefas suspensas, aguardando orientação ou com resultado incerto. A retenção automática SHALL poder remover somente registros terminais válidos e não vinculados a uma tarefa ativa. O sistema SHALL NOT descartar silenciosamente uma tarefa suspensa por idade, pressão de armazenamento ou início de outra tarefa. Quando o limite for atingido sem registro terminal elegível, SHALL explicar que nenhuma ação nova começou e oferecer gerenciamento das tarefas salvas; o descarte de tarefa suspensa exige seleção explícita do usuário e confirmação, limitada ao perfil e à revisão/hash exibidos.
+O gerenciamento de tarefas salvas SHALL ficar numa tela própria, separada do histórico de mensagens: tarefas suspensas e resultados de tarefas anteriores não SHALL ser injetados na área de conversa nova.
+
+#### Scenario: Limite atingido com tarefas suspensas
+- **WHEN** o journal chega à capacidade e não existe registro terminal elegível para retenção
+- **THEN** o sistema preserva todas as tarefas suspensas, bloqueia a nova admissão e apresenta uma explicação e o gerenciamento das tarefas salvas
+
+#### Scenario: Usuário descarta uma tarefa suspensa selecionada
+- **WHEN** o usuário confirma o descarte de uma tarefa específica e sua revisão/hash ainda correspondem ao registro exibido
+- **THEN** somente esse checkpoint é removido do perfil selecionado; registro ativo, obsoleto ou de outro perfil é rejeitado e o descarte é informado
+
+#### Scenario: Retenção encontra tarefa suspensa antiga
+- **WHEN** a retenção automática examina uma tarefa suspensa, independentemente de sua idade
+- **THEN** mantém o checkpoint e o oferece para retomada ou descarte explícito
+
+#### Scenario: Nova conversa permanece limpa
+- **WHEN** o usuário abre uma conversa nova ou continua uma conversa sem histórico
+- **THEN** o transcript mostra somente as mensagens daquela conversa; tarefas salvas e resultados anteriores aparecem apenas no gerenciador dedicado

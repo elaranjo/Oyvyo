@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "task": "10.7",
+  "scope": "Skip remote coarse triage only when the request explicitly asks about the current page; preserve page observation and full page-aware intent classification.",
+  "priorSingleSample": {
+    "report": "docs/evidence/complete-agent-architecture/boot-external-models-20261201/10-7-post-install-current-build-openai-page-read-smoke.json",
+    "candidate": {
+      "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+      "asarSha256": "c071c82a42fa7a21c2e52251162dbd9b7c6e0132eb52da24be3aee27661e9ebe",
+      "appAsarSha256": "c071c82a42fa7a21c2e52251162dbd9b7c6e0132eb52da24be3aee27661e9ebe",
+      "sidecarSha256": "d2e102a88b420faeff804c5b0c8b4be6413165b3fca5ddd0723462682259719f"
+    },
+    "scenario": "page-read",
+    "outcome": "completed",
+    "firstAnswerTextMs": 20448.29999999702,
+    "intentTriageMs": 4711.864125,
+    "screenshots": 0,
+    "sampleCount": 1
+  },
+  "implementation": {
+    "routeMatch": "Natural Portuguese references such as “O que a página diz…” and explicit current-page/site questions select browser_task locally.",
+    "skipped": "intent_triage provider request only",
+    "retained": [
+      "observe selected page",
+      "send sanitized observation to final intent decision",
+      "final answer/verification flow",
+      "ambiguous requests still use provider triage"
+    ],
+    "measuredAfterChange": false
+  },
+  "checks": [
+    {
+      "command": "npx vitest run src/tests/intent_assessment.test.ts src/tests/chat_abort_and_ui_feedback.test.ts",
+      "result": "passed",
+      "tests": 69
+    },
+    {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    }
+  ],
+  "sha256": {
+    "src/agents/intent_assessment.ts": "ad9f218d86ba94be0050e751ccd75755f56ff9f61f44597e202f5ad874acf8b7",
+    "src/main/chat.ts": "7aa220dc62485593fb80052b1be3e59367bdfb0b2856383534edc191528370be",
+    "src/tests/intent_assessment.test.ts": "c3947dea5931b9a95111d289e568917c582ff29252c1a507a561d39d14f74269",
+    "src/tests/chat_abort_and_ui_feedback.test.ts": "65bb861b7d68a4741306f1ecf82db24673bc13fdb260fa054cd3f6e92497ffd3"
+  },
+  "limits": [
+    "The 4.712 ms triage latency is one pre-change observation, not a stable estimate or guaranteed savings.",
+    "The modified code has not yet been packaged and measured in the installed app.",
+    "No repeated performance cohort, load test, or cross-platform test was run."
+  ]
+}

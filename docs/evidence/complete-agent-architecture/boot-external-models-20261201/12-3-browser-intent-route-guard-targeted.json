@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-01",
+  "kind": "targeted-implementation-evidence",
+  "change": "complete-agent-architecture",
+  "scope": "Prevent a valid but incorrect conversation-only provider classification from bypassing an explicit browser request or an affirmative answer to a pending browser clarification.",
+  "implementation": {
+    "files": [
+      "src/agents/intent_assessment.ts",
+      "src/main/chat.ts",
+      "src/tests/intent_assessment.test.ts"
+    ],
+    "behavior": [
+      "An explicit browser action request is routed through page-aware classification and observation even when coarse triage says conversation.",
+      "An affirmative default/start answer to a pending browser clarification remains attached to that browser task if the follow-up classifier returns conversation only.",
+      "Status and capability questions remain eligible for the conversation route; this guard does not select a destination or grant action permission."
+    ]
+  },
+  "verification": {
+    "command": "npx vitest run src/tests/intent_assessment.test.ts",
+    "result": "passed",
+    "testFiles": 1,
+    "testsPassed": 17,
+    "typecheck": {
+      "command": "npx tsc -p tsconfig.build.json --noEmit",
+      "result": "passed"
+    },
+    "diffCheck": "passed",
+    "package": {
+      "command": "npm run package:dir:mac",
+      "result": "passed",
+      "bundleVersion": "20261201.130235.447",
+      "platform": "darwin-arm64",
+      "appAsarSha256": "6886490cedbe0859376455757c291364f4fa10be65fd24c50c31a63402fe61ae",
+      "sidecarSha256": "bd45fa85aa39f85dc0b6bc51cb2e4c141d9a9e8731f9731a8373fbd59a878028",
+      "installed": true,
+      "signed": false
+    }
+  },
+  "limitations": [
+    "Synthetic intent tests and packaging do not prove behavior with a real provider or successful completion of a browser task.",
+    "The OpenAI multi-scenario evaluation for task 12.3 remains pending."
+  ]
+}

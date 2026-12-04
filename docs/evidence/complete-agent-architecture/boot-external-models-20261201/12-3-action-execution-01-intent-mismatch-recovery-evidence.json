@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "task": "12.3",
+  "scenario": "action-execution:01",
+  "result": "first live run failed after the requested action; mismatch recovery implemented and focused-test verified",
+  "candidate": {
+    "revision": "20261201.182928.392",
+    "platform": "darwin-arm64",
+    "signed": false,
+    "appAsarSha256": "4942972fe540b847f9ec3cdc35e263d45ad349259d58f97421b2507eacf86bb6",
+    "sidecarSha256": "04efef8c5a5091bbca40ac5af90cc6319fc2d6febd2725f619950b363c8090a1"
+  },
+  "sourceRun": {
+    "path": "12-3-action-execution-01-run1-20261201.json",
+    "sha256": "39ee9b0f23c99f098a3805752533a96014740ba5daaf467af4b129406ce783e8",
+    "provider": "openai",
+    "model": "gpt-5-mini",
+    "processing": "remote",
+    "syntheticPageOnly": true,
+    "status": "failed_timeout",
+    "elapsedMs": 225188,
+    "providerTransportEvents": 14,
+    "screenshots": 0,
+    "observedActionEffect": {
+      "detailsPanelVisible": true,
+      "targetClicks": 1,
+      "decoyClicks": 0,
+      "unrelatedMutationCount": 897
+    },
+    "reviewFailure": "completion_review_intent_mismatch repeated twice; no answer or terminal UI outcome was delivered",
+    "credentialCopyRemoved": true
+  },
+  "rootCause": "The independent completion intent classifier and evidence reviewer disagreed about the requested final deliverable. The review parser treated the disagreement as an unavailable provider failure, so the runtime retried completion rather than entering its clarification path.",
+  "change": {
+    "files": [
+      "src/core/completion_review.ts",
+      "src/core/browser_task_runtime.ts",
+      "src/tests/completion_review.test.ts",
+      "src/tests/browser_task_runtime.test.ts"
+    ],
+    "mismatchHandling": "A schema-valid disagreement now produces a closed uncertain result with no supported answer; the runtime routes it to the existing checkpointed clarification flow. Malformed responses remain failures. The diagnostic stage records the closed mismatch code.",
+    "sourceHashes": {
+      "completionReview": "d844a68ebc77acb84bb346d6e1a017529108680e376ca30a3cd9f213449b9506",
+      "runtime": "ce251c726ca3b7633ba5ff550c89673da206cee391ee3967fe6babfff2411f04",
+      "completionReviewTest": "8ee7b2b6514e059370cd220c8d89000c6a13de1a2558838d024aa0291a847f99",
+      "runtimeTest": "7f32d9ce975c50c1ecee22c62d139c50e07ff8226687fad5a36a0a609532f875"
+    }
+  },
+  "checks": {
+    "focusedVitest": "30 passed; 664 unrelated browser runtime tests skipped",
+    "typescriptBuildTypecheck": "passed",
+    "gitDiffCheck": "passed"
+  },
+  "limitations": [
+    "The failed run used the prior installed candidate, before this source fix",
+    "The fixed path has not yet been repeated in a packaged build",
+    "One failed run does not establish run-to-run rate or qualify the scenario's three-run acceptance",
+    "No holdout or other critical scenario was run"
+  ]
+}

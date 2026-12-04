@@ -1,5 +1,9 @@
 /** Optional display progress. It never carries an ACK, decision or task state. */
 export type PlanningActivityPhase = 'local_planning' | 'external_planning' | 'local_assistance_review' | 'external_assistance_review';
+/** Transport location does not by itself mean escalation to another assessor. */
+export function planningActivityProgressPhase(phase: PlanningActivityPhase): 'planning' | 'recovery' {
+  return phase === 'local_assistance_review' || phase === 'external_assistance_review' ? 'recovery' : 'planning';
+}
 export interface PlanningActivityScope {
   task_id: string; profile_id: string; tab_id: string; objective_revision: number; generation: number; observation_fingerprint: string;
 }
@@ -26,21 +30,27 @@ export function observePlanningActivity(options: {
   read: () => Promise<unknown>; receive: (activity: PlanningActivity) => void;
 }): () => void {
   const scope = Object.freeze({ ...options.scope });
-  let closed = false, busy = false, lastPhase: PlanningActivityPhase | undefined;
+  let closed = false, lastPhase: PlanningActivityPhase | undefined, delayMs = 200;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const schedule = () => {
+    if (closed) return;
+    timer = setTimeout(() => { void tick(); }, delayMs);
+    timer.unref?.();
+  };
   const tick = async () => {
-    if (closed || busy) return;
-    busy = true;
+    if (closed) return;
     try {
-      if (!options.isCurrent()) { closed = true; clearInterval(timer); return; }
+      if (!options.isCurrent()) { closed = true; return; }
       const raw = await options.read();
       if (closed) return;
-      if (!options.isCurrent()) { closed = true; clearInterval(timer); return; }
+      if (!options.isCurrent()) { closed = true; return; }
       const activity = parsePlanningActivity(raw, options.requestId, scope);
-      if (activity && activity.phase !== lastPhase) { lastPhase = activity.phase; options.receive(activity); }
-    } catch { /* Missing display progress never authorizes or retries a task. */ }
-    finally { busy = false; }
+      if (activity && activity.phase !== lastPhase) {
+        lastPhase = activity.phase; delayMs = 200; options.receive(activity);
+      } else delayMs = Math.min(delayMs * 2, 1000);
+    } catch { delayMs = Math.min(delayMs * 2, 1000); /* Display progress cannot retry task work. */ }
+    finally { schedule(); }
   };
-  const timer = setInterval(() => { void tick(); }, 200);
-  timer.unref?.();
-  return () => { closed = true; clearInterval(timer); };
+  schedule();
+  return () => { closed = true; if (timer) clearTimeout(timer); };
 }

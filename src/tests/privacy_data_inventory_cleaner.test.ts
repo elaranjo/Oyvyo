@@ -46,6 +46,18 @@ describe('Privacy Data Inventory & Cleaner (Group 5)', () => {
       expect(exampleSummary?.cookieCount).toBe(2);
       expect(exampleSummary?.categories).toContain('cookies');
     });
+
+    it('does not log raw cookie API errors that may contain private data', async () => {
+      const marker = 'SYNTHETIC_COOKIE_URL_TOKEN_592';
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      mockSession.cookies.get.mockRejectedValueOnce(new Error(`cookie failure https://private.test/?token=${marker}`));
+
+      await inventoryService.buildInventory(mockSession, 'default');
+
+      expect(warn).toHaveBeenCalledWith('[DataInventoryService] Failed to read cookies:', 'Error');
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(marker);
+      warn.mockRestore();
+    });
   });
 
   describe('Data Cleaning', () => {

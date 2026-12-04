@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "check": "Three packaged current-page read deliveries on current macOS arm64 candidate",
+  "date": "2026-12-02",
+  "status": "passed",
+  "platform": "darwin",
+  "arch": "arm64",
+  "host": {
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMb": 16384
+  },
+  "candidate": {
+    "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "asarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+    "appAsarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+    "sidecarSha256": "05aa5bc845a61cb5b53ae8ff23426cf1f12524b72991d31e1ac8e20e77f7fb95"
+  },
+  "scenario": "synthetic page-read with local Ollama-compatible loopback fixture",
+  "realProviderTested": false,
+  "independentFreshProcessesAndProfiles": true,
+  "rendererVisibility": [
+    "visible",
+    "visible",
+    "visible"
+  ],
+  "outcomes": [
+    "completed",
+    "completed",
+    "completed"
+  ],
+  "screenshotCaptureEvents": [
+    0,
+    0,
+    0
+  ],
+  "providerCallsPerRun": [
+    2,
+    2,
+    2
+  ],
+  "providerPhases": [
+    [
+      {
+        "phase": "intent",
+        "status": 200,
+        "serviceMs": 2.0449160000000575
+      },
+      {
+        "phase": "page_answer",
+        "status": 200,
+        "serviceMs": 0.29883300000005875
+      }
+    ],
+    [
+      {
+        "phase": "intent",
+        "status": 200,
+        "serviceMs": 2.953375000000051
+      },
+      {
+        "phase": "page_answer",
+        "status": 200,
+        "serviceMs": 2.0006250000001273
+      }
+    ],
+    [
+      {
+        "phase": "intent",
+        "status": 200,
+        "serviceMs": 1.6896659999999883
+      },
+      {
+        "phase": "page_answer",
+        "status": 200,
+        "serviceMs": 2.1647089999999025
+      }
+    ]
+  ],
+  "metrics": {
+    "browserUiMs": {
+      "samples": 3,
+      "p50": 516,
+      "p95": 616,
+      "min": 410,
+      "max": 616,
+      "populationStddev": 84.11103772197004
+    },
+    "browserNavigationMs": {
+      "samples": 3,
+      "p50": 915,
+      "p95": 989,
+      "min": 817,
+      "max": 989,
+      "populationStddev": 70.44619696382955
+    },
+    "firstAnswerTextMs": {
+      "samples": 3,
+      "p50": 33.29999999701977,
+      "p95": 34.5,
+      "min": 30.799999997019768,
+      "max": 34.5,
+      "populationStddev": 1.541283737278992
+    },
+    "firstAnswerRenderFrameMs": {
+      "samples": 3,
+      "p50": 56.8999999910593,
+      "p95": 63.69999998807907,
+      "min": 52.599999994039536,
+      "max": 63.69999998807907,
+      "populationStddev": 4.56970701469673
+    },
+    "terminalMs": {
+      "samples": 3,
+      "p50": 302.40000000596046,
+      "p95": 304.8999999910593,
+      "min": 294.19999998807907,
+      "max": 304.8999999910593,
+      "populationStddev": 4.570193288916613
+    },
+    "startupPeakRssMb": {
+      "samples": 3,
+      "p50": 441.765625,
+      "p95": 542.734375,
+      "min": 380.953125,
+      "max": 542.734375,
+      "populationStddev": 66.72166188675575
+    },
+    "chatPeakRssMb": {
+      "samples": 3,
+      "p50": 711.296875,
+      "p95": 726.90625,
+      "min": 705.125,
+      "max": 726.90625,
+      "populationStddev": 9.16616653465189
+    },
+    "chatCpuPercent": {
+      "samples": 3,
+      "p50": 117.87711944534222,
+      "p95": 129.14821371876906,
+      "min": 109.28468151804728,
+      "max": 129.14821371876906,
+      "populationStddev": 8.13379416142582
+    }
+  },
+  "records": [
+    {
+      "report": "run-1.json",
+      "sha256": "5381290d3eda7cb5be7c3f7649eb183978592c440e1e5af90da5929be1253ba4"
+    },
+    {
+      "report": "run-2.json",
+      "sha256": "b220450511bc6938b4762d2bec0739a43a49f230f9f0518e7a00c5f216356375"
+    },
+    {
+      "report": "run-3.json",
+      "sha256": "94faefcdad5baadbf206b99d19e47474ea0fb08178f4fc5078ae2c3ad46830a6"
+    }
+  ],
+  "limits": [
+    "n=3 is a short smoke distribution; p95 is the maximum observed, not a stable tail estimate.",
+    "The provider is a zero-network-latency fixture; these times do not estimate a real model or network.",
+    "Two-frame callback time is a render opportunity, not proof that physical pixels were displayed.",
+    "RSS sums shared pages; short sampling can miss transient processes and is not a screenshot-retention measurement."
+  ]
+}

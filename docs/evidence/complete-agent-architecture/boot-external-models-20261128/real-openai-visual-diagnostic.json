@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "appExecutable": "Oyvyo",
+  "status": "passed",
+  "pathRestricted": true,
+  "startedAt": "2026-11-28T16:10:35.129Z",
+  "browserUiMs": 1098,
+  "protectedCredentialStatus": {
+    "success": true,
+    "storageError": null,
+    "openaiLoaded": true
+  },
+  "syntheticImageConsent": true,
+  "browserNavigationMs": 1747,
+  "realProviderChat": {
+    "userEchoMs": 51,
+    "assistantFeedbackMs": 51,
+    "terminalMs": 23258.100000023842,
+    "outcome": "completed",
+    "answerPresent": false,
+    "visualAnswer": "Task completed\nNão é possível dizer a cor do quadrado apenas com o texto que foi fornecido. O texto da página apenas diz \"Observe o quadrado abaixo.\" — não há descrição do quadro nem captura da imagem/canvas nos dados recebidos.\n\nLimitação específica: a evidência disponível cobre só o texto renderizado; nenhum conteúdo gráfico (pixels do canvas, imagem ou código-fonte do canvas) foi incluído, por isso não há informação suficiente para identificar a cor.\n\nComo obter a cor (opções fáceis):\n- Tire e envie um screenshot do quadrado.\n- Ou copie e cole o HTML/CSS/JS relacionado ao canvas.\n- Ou, no console do navegador (Inspector → Console), execute um destes trechos para ler o pixel central (substitua seletores se necessário):\n\n  - Para obter a cor de um pixel central (RGBA):\n    var c = document.querySelector('canvas');\n    var ctx = c.getContext('2d');\n    var x = Math.floor(c.width/2), y = Math.floor(c.height/2);\n    var d = ctx.getImageData(x,y,1,1).data;\n    console.log('rgba('+d[0]+','+d[1]+','+d[2]+','+ (d[3]/255) +')');\n\n  - Para obter a imagem inteira (data URL):\n    document.querySelector('canvas').toDataURL();\n\nObservação: se o canvas estiver \"tainted\" por conteúdo cross-origin, getImageData() / toDataURL() podem falhar por razões de segurança; nesse caso envie um screenshot.\n\nSe quiser, envie um screenshot ou execute um dos comandos acima e cole o resultado — eu então digo a cor.\n\n",
+    "scenario": "visual",
+    "syntheticPageOnly": true
+  },
+  "realProviderCheck": {
+    "provider": "openai",
+    "model": "gpt-5-mini",
+    "syntheticPageOnly": true,
+    "expectedColorMentioned": false,
+    "outcome": "completed",
+    "note": "Color mention does not establish visual evidence or correct delivery"
+  },
+  "embeddedModelsDisabled": true,
+  "disabledStatus": {
+    "qwen": "unavailable",
+    "showui": "unavailable",
+    "laya": "unavailable"
+  },
+  "externalProviderTested": true,
+  "formPhaseTrace": [],
+  "sidecarRequestMetrics": {
+    "entries": [
+      {
+        "category": "other",
+        "requestSequence": 1,
+        "requestBytes": 101,
+        "responseBytes": 3506,
+        "durationMs": 302.8530830000001,
+        "outcome": "resolved"
+      },
+      {
+        "category": "other",
+        "requestSequence": 2,
+        "requestBytes": 67,
+        "responseBytes": 101,
+        "durationMs": 85.59670800000004,
+        "outcome": "resolved"
+      },
+      {
+        "category": "other",
+        "requestSequence": 3,
+        "requestBytes": 101,
+        "responseBytes": 3506,
+        "durationMs": 12.93116699999996,
+        "outcome": "resolved"
+      },
+      {
+        "category": "other",
+        "requestSequence": 4,
+        "requestBytes": 159,
+        "responseBytes": 218,
+        "durationMs": 1.078457999999955,
+        "outcome": "resolved"
+      },
+      {
+        "category": "other",
+        "requestSequence": 5,
+        "requestBytes": 167,
+        "responseBytes": 226,
+        "durationMs": 0.17554199999995035,
+        "outcome": "resolved"
+      },
+      {
+        "category": "other",
+        "requestSequence": 6,
+        "requestBytes": 159,
+        "responseBytes": 218,
+        "durationMs": 1.0099579999998696,
+        "outcome": "resolved"
+      },
+      {
+        "category": "other",
+        "requestSequence": 7,
+        "requestBytes": 298,
+        "responseBytes": 187,
+        "durationMs": 2.949999999999818,
+        "outcome": "resolved"
+      },
+      {
+        "category": "other",
+        "requestSequence": 8,
+        "requestBytes": 563,
+        "responseBytes": 187,
+        "durationMs": 0.6146250000001601,
+        "outcome": "resolved"
+      },
+      {
+        "category": "other",
+        "requestSequence": 9,
+        "requestBytes": 149,
+        "responseBytes": 221,
+        "durationMs": 1.717834000000039,
+        "outcome": "resolved"
+      },
+      {
+        "category": "other",
+        "requestSequence": 11,
+        "requestBytes": 773,
+        "responseBytes": 0,
+        "durationMs": 1501.81775,
+        "outcome": "rejected"
+      },
+      {
+        "category": "provider",
+        "purpose": "intent",
+        "requestSequence": 10,
+        "requestBytes": 3309,
+        "responseBytes": 433,
+        "durationMs": 13703.711334000001,
+        "outcome": "resolved"
+      },
+      {
+        "category": "provider",
+        "purpose": "page_answer",
+        "requestSequence": 12,
+        "requestBytes": 1097,
+        "responseBytes": 1621,
+        "durationMs": 9530.110125000001,
+        "outcome": "resolved"
+      },
+      {
+        "category": "other",
+        "requestSequence": 13,
+        "requestBytes": 150,
+        "responseBytes": 222,
+        "durationMs": 0.4568330000001879,
+        "outcome": "resolved"
+      },
+      {
+        "category": "provider",
+        "requestSequence": 14,
+        "requestBytes": 112,
+        "responseBytes": 2160,
+        "durationMs": 1305.7936249999984,
+        "outcome": "resolved"
+      },
+      {
+        "category": "other",
+        "requestSequence": 15,
+        "requestBytes": 526,
+        "responseBytes": 196,
+        "durationMs": 1191.9872920000016,
+        "outcome": "resolved"
+      },
+      {
+        "category": "other",
+        "requestSequence": 16,
+        "requestBytes": 820,
+        "responseBytes": 188,
+        "durationMs": 1192.2792919999993,
+        "outcome": "resolved"
+      },
+      {
+        "category": "other",
+        "requestSequence": 17,
+        "requestBytes": 819,
+        "responseBytes": 188,
+        "durationMs": 9.74370799999815,
+        "outcome": "resolved"
+      },
+      {
+        "category": "other",
+        "requestSequence": 18,
+        "requestBytes": 819,
+        "responseBytes": 188,
+        "durationMs": 0.9324169999999867,
+        "outcome": "resolved"
+      },
+      {
+        "category": "other",
+        "requestSequence": 19,
+        "requestBytes": 68,
+        "responseBytes": 102,
+        "durationMs": 0.27229199999783305,
+        "outcome": "resolved"
+      }
+    ],
+    "transport": [
+      {
+        "durationMs": 13687,
+        "outcome": "ok",
+        "requestSequence": 10
+      },
+      {
+        "durationMs": 9528,
+        "outcome": "ok",
+        "requestSequence": 12
+      }
+    ],
+    "screenshots": [],
+    "cappedAt": 1000,
+    "scope": "Whole app process; request durations include queue and provider; optional numeric requestSequence correlates text transport within one client process; transport includes client setup, network and response parsing; no visual transport"
+  }
+}

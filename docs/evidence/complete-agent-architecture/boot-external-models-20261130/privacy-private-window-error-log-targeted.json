@@ -1,0 +1,29 @@
+{
+  "date": "2026-11-30",
+  "scope": "private-window lifecycle error logging",
+  "finding": "Three private-window cleanup branches logged error.message directly, which could contain private URLs, credentials, or other exception context.",
+  "change": "All three branches now retain only safeErrorNameForLog(error) alongside the existing lifecycle event and profile metadata.",
+  "verification": {
+    "targeted_test": {
+      "command": "npx vitest run src/tests/private_partition_lifecycle.test.ts -t 'redacts exception details from private-window lifecycle error logs'",
+      "passed": 1,
+      "filtered_out": 19,
+      "failed": 0,
+      "failure_paths": [
+        "private window close preparation",
+        "private tab cleanup before session teardown",
+        "private session storage cleanup"
+      ],
+      "assertion": "synthetic URL token absent from captured error logs; built-in Error category retained"
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    }
+  },
+  "limits": [
+    "This verifies the three identified private-window lifecycle log branches, not every application diagnostic or provider prompt.",
+    "The test uses synthetic errors and makes no external provider request.",
+    "No installed build contains this source change."
+  ]
+}

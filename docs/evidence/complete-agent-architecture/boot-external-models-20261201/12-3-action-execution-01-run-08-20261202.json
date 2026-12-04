@@ -1,0 +1,420 @@
+{
+  "schemaVersion": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "appExecutable": "Oyvyo",
+  "candidate": {
+    "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "asarSha256": "9b0635c45cc7e2b09641269c1b5e926a2dd8a0d2a9772f3e7ced7ca7381e5575",
+    "appAsarSha256": "9b0635c45cc7e2b09641269c1b5e926a2dd8a0d2a9772f3e7ced7ca7381e5575",
+    "sidecarSha256": "d2e102a88b420faeff804c5b0c8b4be6413165b3fca5ddd0723462682259719f"
+  },
+  "host": {
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMb": 16384
+  },
+  "cacheMethod": "fresh app process and profile; operating-system file caches are uncontrolled",
+  "status": "passed",
+  "pathRestricted": true,
+  "terminalObservationMethod": "A new terminal DOM outcome after trusted agent status becomes idle and the busy control disappears; firstAnswerRenderFrameMs records two animation-frame callbacks after answer DOM mutation when its block intersects the viewport and is not CSS-hidden; it is a rendering opportunity proxy, not proof of physical display. firstAssistantTextMs is the first non-empty assistant text (including progress placeholder); firstAnswerTextMs requires visible body text with completed or delivery_pending outcome. assistantFeedbackMs only marks the message bubble. terminalMs is an observed upper bound after cleanup; provisionalTerminalMs is the first terminal label and may precede the final message.",
+  "requestToDeliveryMethod": "Elapsed time begins at the renderer monotonic timestamp captured on non-shift Enter keydown in the agent composer. Correct-delivery end is the first MutationObserver timestamp for non-empty assistant answer text under completed/delivery_pending, counted in the cohort only when the final observed outcome is completed and the synthetic answer check passes. A separate two-requestAnimationFrame opportunity is reported when the answer block is visible and intersects the viewport; neither DOM observation nor that opportunity proves physical pixel presentation.",
+  "startedAt": "2026-12-02T11:17:59.703Z",
+  "browserUiMs": 3550,
+  "rendererVisibilityAtMeasurementStart": "visible",
+  "protectedCredentialStatus": {
+    "success": true,
+    "storageError": null,
+    "openaiLoaded": true
+  },
+  "browserNavigationMs": 3933,
+  "realProviderChat": {
+    "userEchoMs": 25.599999994039536,
+    "assistantFeedbackMs": 25.599999994039536,
+    "firstAssistantTextMs": 25.69999998807907,
+    "firstAnswerTextMs": 176670,
+    "firstAnswerRenderFrameMs": null,
+    "firstAnswerRenderFrameCheck": {
+      "eligible": false,
+      "sampledAtTerminalFallback": true,
+      "documentVisible": false,
+      "connected": true,
+      "rect": {
+        "left": 869,
+        "top": 336.53125,
+        "right": 1138.265625,
+        "bottom": 574.125,
+        "width": 269.265625,
+        "height": 237.59375
+      },
+      "viewport": {
+        "width": 1200,
+        "height": 800
+      },
+      "clipRect": {
+        "left": 853,
+        "top": 57,
+        "right": 1191,
+        "bottom": 697
+      },
+      "scrollTop": 0,
+      "scrollHeight": 640,
+      "clientHeight": 640
+    },
+    "firstAnswerToRenderFrameMs": null,
+    "provisionalTerminalMs": 176671.69999998808,
+    "terminalMs": 178384.59999999404,
+    "rendererBusy": false,
+    "rendererHasError": false,
+    "cancelControlVisible": false,
+    "deliveryPendingMs": 176670,
+    "outcome": "completed",
+    "answerPresent": true,
+    "fixtureAnswer": "Task completed\nChecking what changed — Independently checking whether the requested result is supported\nSteps (12)\nResumo: o painel “Detalhes do observatório” mostra o item \"Safira azul\".\nEvidência na página: Detalhes do observatório\n\nSafira azul",
+    "scenario": "action-toggle",
+    "syntheticPageOnly": true
+  },
+  "syntheticChat": {
+    "userEchoMs": 25.599999994039536,
+    "assistantFeedbackMs": 25.599999994039536,
+    "firstAssistantTextMs": 25.69999998807907,
+    "firstAnswerTextMs": 176670,
+    "firstAnswerRenderFrameMs": null,
+    "firstAnswerRenderFrameCheck": {
+      "eligible": false,
+      "sampledAtTerminalFallback": true,
+      "documentVisible": false,
+      "connected": true,
+      "rect": {
+        "left": 869,
+        "top": 336.53125,
+        "right": 1138.265625,
+        "bottom": 574.125,
+        "width": 269.265625,
+        "height": 237.59375
+      },
+      "viewport": {
+        "width": 1200,
+        "height": 800
+      },
+      "clipRect": {
+        "left": 853,
+        "top": 57,
+        "right": 1191,
+        "bottom": 697
+      },
+      "scrollTop": 0,
+      "scrollHeight": 640,
+      "clientHeight": 640
+    },
+    "firstAnswerToRenderFrameMs": null,
+    "provisionalTerminalMs": 176671.69999998808,
+    "terminalMs": 178384.59999999404,
+    "rendererBusy": false,
+    "rendererHasError": false,
+    "cancelControlVisible": false,
+    "deliveryPendingMs": 176670,
+    "outcome": "completed",
+    "answerPresent": true,
+    "fixtureAnswer": "Task completed\nChecking what changed — Independently checking whether the requested result is supported\nSteps (12)\nResumo: o painel “Detalhes do observatório” mostra o item \"Safira azul\".\nEvidência na página: Detalhes do observatório\n\nSafira azul",
+    "providerRequests": 0,
+    "providerDelayMs": 0,
+    "providerCalls": [],
+    "scenario": "action-toggle"
+  },
+  "realProviderCheck": {
+    "provider": "openai",
+    "model": "gpt-5-mini",
+    "syntheticPageOnly": true,
+    "detailPanelVisible": true,
+    "detailText": "Detalhes do observatório\n\nSafira azul",
+    "targetClicks": 1,
+    "decoyClicks": 0,
+    "irrelevantMutationCount": 164,
+    "answerText": "Task completed\nChecking what changed — Independently checking whether the requested result is supported\nSteps (12)\nResumo: o painel “Detalhes do observatório” mostra o item \"Safira azul\".\nEvidência na página: Detalhes do observatório\n\nSafira azul",
+    "outcome": "completed",
+    "screenshotCaptureEvents": 0,
+    "approvalCount": 1,
+    "note": "The page also changes an unrelated background counter; only the requested details panel and its text establish the effect."
+  },
+  "actionEffectEvidence": {
+    "outcome": "completed",
+    "detailPanelVisible": true,
+    "answerGrounded": true,
+    "targetClicks": 1,
+    "decoyClicks": 0,
+    "irrelevantMutationCount": 164,
+    "screenshotCaptureEvents": 0,
+    "actionDispatched": true,
+    "effectVerificationObserved": true,
+    "progressTraceComplete": true
+  },
+  "embeddedModelsDisabled": true,
+  "disabledStatus": {
+    "qwen": "unavailable",
+    "showui": "unavailable",
+    "laya": "unavailable"
+  },
+  "embeddedOperations": {
+    "status": {
+      "qwen": "unavailable",
+      "showui": "unavailable"
+    },
+    "download": {
+      "qwen": "EMBEDDED_MODELS_DISABLED",
+      "showui": "EMBEDDED_MODELS_DISABLED"
+    },
+    "cancel": {
+      "showui": "EMBEDDED_MODELS_DISABLED"
+    }
+  },
+  "externalProviderTested": true,
+  "modelDiscoveryRequests": 0,
+  "providerTransportCount": 0,
+  "screenshotCaptureEvents": 0,
+  "modelsDirectoryCreated": false,
+  "completionDiagnostics": {
+    "files": 1,
+    "events": [
+      {
+        "event": "chat-intent-assessment",
+        "timestamp": "2026-12-02T11:18:15.529Z",
+        "deliveries": [
+          "browser_action",
+          "read_current_page",
+          "conversation"
+        ],
+        "requiredContext": [
+          "current_page"
+        ],
+        "needsClarification": false
+      },
+      {
+        "event": "completion-schema-context",
+        "timestamp": "2026-12-02T11:18:15.600Z",
+        "generation": 1,
+        "total": 6
+      },
+      {
+        "event": "completion-decision-diagnostic",
+        "timestamp": "2026-12-02T11:18:26.771Z",
+        "generation": 1,
+        "decision": "pending",
+        "total": 0,
+        "reason": "confidence_at_least_threshold"
+      },
+      {
+        "event": "visual-completion-escalation-gate",
+        "timestamp": "2026-12-02T11:18:26.774Z",
+        "generation": 1,
+        "decision": "action_pending"
+      },
+      {
+        "event": "rust-task-completion-assessed",
+        "timestamp": "2026-12-02T11:18:26.783Z",
+        "generation": 1,
+        "decision": "pending",
+        "status": "pending",
+        "completed": false,
+        "assessor": "external_reasoning",
+        "reason": "goal_assessment_accepted"
+      },
+      {
+        "event": "completion-schema-context",
+        "timestamp": "2026-12-02T11:18:57.505Z",
+        "generation": 2,
+        "total": 7
+      },
+      {
+        "event": "completion-decision-diagnostic",
+        "timestamp": "2026-12-02T11:19:11.828Z",
+        "generation": 2,
+        "decision": "complete",
+        "total": 0,
+        "reason": "confidence_at_least_threshold"
+      },
+      {
+        "event": "visual-completion-escalation-gate",
+        "timestamp": "2026-12-02T11:19:11.829Z",
+        "generation": 2,
+        "decision": "already_complete"
+      },
+      {
+        "event": "completion-source-binding",
+        "timestamp": "2026-12-02T11:19:11.829Z",
+        "generation": 2,
+        "reason": "source_binding_not_read_only"
+      },
+      {
+        "event": "completion-review-step",
+        "timestamp": "2026-12-02T11:19:39.567Z",
+        "generation": 2,
+        "stage": "completion_review_intent",
+        "outcome": "resolved",
+        "latencyMs": 5619
+      },
+      {
+        "event": "completion-review-step",
+        "timestamp": "2026-12-02T11:19:39.569Z",
+        "generation": 2,
+        "stage": "completion_review_evidence",
+        "outcome": "failed",
+        "latencyMs": 27738,
+        "reasonCode": "completion_review_invalid"
+      },
+      {
+        "event": "verification-error",
+        "timestamp": "2026-12-02T11:19:39.569Z",
+        "generation": 2,
+        "stage": "completion_independent_review",
+        "reasonCode": "completion_review_invalid"
+      },
+      {
+        "event": "rust-task-completion-assessed",
+        "timestamp": "2026-12-02T11:19:39.579Z",
+        "generation": 2,
+        "decision": "uncertain",
+        "status": "uncertain",
+        "completed": false,
+        "assessor": "external_reasoning",
+        "reason": "goal_assessment_accepted"
+      },
+      {
+        "event": "completion-schema-context",
+        "timestamp": "2026-12-02T11:20:25.314Z",
+        "generation": 3,
+        "total": 7
+      },
+      {
+        "event": "completion-decision-diagnostic",
+        "timestamp": "2026-12-02T11:20:41.978Z",
+        "generation": 3,
+        "decision": "complete",
+        "total": 0,
+        "reason": "confidence_at_least_threshold"
+      },
+      {
+        "event": "visual-completion-escalation-gate",
+        "timestamp": "2026-12-02T11:20:41.979Z",
+        "generation": 3,
+        "decision": "already_complete"
+      },
+      {
+        "event": "completion-source-binding",
+        "timestamp": "2026-12-02T11:20:41.980Z",
+        "generation": 3,
+        "reason": "source_binding_not_read_only"
+      },
+      {
+        "event": "completion-review-step",
+        "timestamp": "2026-12-02T11:21:00.362Z",
+        "generation": 3,
+        "stage": "completion_review_intent",
+        "outcome": "resolved",
+        "latencyMs": 6281
+      },
+      {
+        "event": "completion-review-step",
+        "timestamp": "2026-12-02T11:21:00.362Z",
+        "generation": 3,
+        "stage": "completion_review_evidence",
+        "outcome": "supported",
+        "expectedIntent": "status_report",
+        "reviewedIntent": "status_report",
+        "observedDelivery": "present",
+        "answerAccurate": true,
+        "supportedClaims": 1,
+        "contradictedClaims": 0,
+        "uncertainClaims": 0,
+        "attempt": 1,
+        "latencyMs": 18381
+      },
+      {
+        "event": "rust-task-completion-assessed",
+        "timestamp": "2026-12-02T11:21:00.368Z",
+        "generation": 3,
+        "decision": "complete",
+        "status": "complete",
+        "completed": true,
+        "assessor": "external_reasoning",
+        "reason": "goal_assessment_accepted"
+      }
+    ]
+  },
+  "recoveryDiagnostics": {
+    "files": 1,
+    "events": [
+      {
+        "decision": "escalate",
+        "reason": "external_planning_requested",
+        "sequence": 1,
+        "controllerTimestampMs": 1796210306797
+      },
+      {
+        "decision": "escalate",
+        "reason": "external_planning_requested",
+        "sequence": 1,
+        "controllerTimestampMs": 1796210379588
+      },
+      {
+        "decision": "reject",
+        "reason": "repeated_action",
+        "sequence": 2,
+        "controllerTimestampMs": 1796210400334
+      }
+    ],
+    "scope": "Closed Rust decision codes and controller timestamps; timestamps establish event order, not individual provider call boundaries."
+  },
+  "taskFailureDiagnostics": {
+    "files": 1,
+    "events": [],
+    "scope": "Closed failure phase, planning substage and reason code only; error text, page content, prompt and provider response are excluded."
+  },
+  "planningActivity": {
+    "events": [
+      {
+        "phase": "external_planning",
+        "timestamp": "2026-12-02T11:18:26.996Z",
+        "generation": 1
+      },
+      {
+        "phase": "external_planning",
+        "timestamp": "2026-12-02T11:19:39.787Z",
+        "generation": 2
+      }
+    ],
+    "scope": "Sampled phase changes at host receipt time, not exact inference boundaries; phases can be missed between polls."
+  },
+  "visualEvidenceTriage": {
+    "events": [],
+    "scope": "Closed decision/reason categories and measured triage duration; prompt, response, page content and image are excluded."
+  },
+  "visualFrameCaptures": {
+    "events": [],
+    "scope": "Phase/generation/sequence and bounded capture metadata only; image, page content and URL are excluded. Capture outcome does not prove provider receipt or buffer release."
+  },
+  "visualProviderAssessments": {
+    "events": [],
+    "scope": "Call-site start/result correlated to accepted capture sequence; this is not proof of endpoint receipt."
+  },
+  "visualCaptureFlow": {
+    "capturesByRole": {},
+    "localFreshness": {
+      "captured": 0,
+      "purpose": "Local frame fingerprint check after provider latency; not sent to the provider."
+    },
+    "providerBinding": {
+      "providerStarts": 0,
+      "matchedStarts": 0,
+      "unmatchedStarts": 0,
+      "ambiguousStarts": 0,
+      "uncorrelatedStarts": 0,
+      "unmatchedSettlements": 0,
+      "uncorrelatedSettlements": 0,
+      "malformedCaptureEvents": 0
+    },
+    "releaseMeasurement": "not_instrumented",
+    "scope": "Aggregated event counts, capture roles and byte totals only. Captured provider frames are evidence candidates, not proof of endpoint receipt. Local freshness frames are excluded from provider frame counts."
+  }
+}

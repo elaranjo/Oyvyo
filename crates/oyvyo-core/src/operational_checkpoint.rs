@@ -12,7 +12,10 @@ use sha2::{Digest, Sha256};
 use std::path::Path;
 
 const MAX_RECORD_BYTES: usize = 128 * 1024;
-const MAX_TASKS: i64 = 32;
+// Suspended checkpoints are user work and are never evicted automatically.
+// Keep a finite but practical per-profile ceiling; only terminal records may
+// be selected by the retention path below.
+const MAX_TASKS: i64 = 128;
 const MAX_TEXT_BYTES: usize = 16 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -300,7 +303,7 @@ fn v1_snapshot(connection: &Connection, profile: &str) -> Result<String, &'stati
     if count != 1 || scope.0 != profile || scope.1 != 0 {
         return Err("legacy journal profile unavailable");
     }
-    let mut statement=connection.prepare("SELECT task_id,revision,payload,checksum,previous_payload,previous_checksum FROM checkpoints ORDER BY task_id LIMIT 33").map_err(|_|"legacy checkpoints unavailable")?;
+    let mut statement=connection.prepare("SELECT task_id,revision,payload,checksum,previous_payload,previous_checksum FROM checkpoints ORDER BY task_id LIMIT 129").map_err(|_|"legacy checkpoints unavailable")?;
     type Row = (String, i64, String, String, Option<String>, Option<String>);
     let rows: Vec<Row> = statement
         .query_map([], |r| {
@@ -834,7 +837,7 @@ impl<T: CheckpointRecord> CheckpointJournal<T> {
             if count == MAX_TASKS {
                 let protected = protected_tasks.ok_or("operational journal full")?;
                 let candidates: Vec<(String, i64, String, String)> = {
-                    let mut statement = tx.prepare("SELECT task_id,revision,payload,checksum FROM checkpoints WHERE length(CAST(payload AS BLOB))<=?1 AND length(checksum)=64 ORDER BY task_id LIMIT 33")
+                    let mut statement = tx.prepare("SELECT task_id,revision,payload,checksum FROM checkpoints WHERE length(CAST(payload AS BLOB))<=?1 AND length(checksum)=64 ORDER BY task_id LIMIT 129")
                         .map_err(|_| "retention scan unavailable")?;
                     let rows = statement
                         .query_map([T::max_record_bytes() as i64], |row| {
@@ -901,7 +904,7 @@ impl<T: CheckpointRecord> CheckpointJournal<T> {
         self.available()?;
         let mut statement = self
             .connection
-            .prepare("SELECT task_id FROM checkpoints ORDER BY task_id LIMIT 33")
+            .prepare("SELECT task_id FROM checkpoints ORDER BY task_id LIMIT 129")
             .map_err(|_| "journal list unavailable")?;
         let rows = statement
             .query_map([], |r| r.get::<_, String>(0))
@@ -920,15 +923,43 @@ impl<T: CheckpointRecord> CheckpointJournal<T> {
         &mut self,
         task_id: &str,
         expected_revision: u64,
+        expected_record_sha256: &str,
     ) -> Result<(), &'static str> {
         self.available()?;
-        if !identity(task_id) || expected_revision == 0 || expected_revision > i64::MAX as u64 {
+        if !identity(task_id)
+            || expected_revision == 0
+            || expected_revision > i64::MAX as u64
+            || !hash(expected_record_sha256)
+        {
             return Err("invalid checkpoint discard");
         }
-        let count = self.connection.execute("DELETE FROM checkpoints WHERE task_id=?1 AND revision=?2 AND EXISTS(SELECT 1 FROM scope WHERE profile_id=?3 AND deleted=0)", params![task_id, expected_revision as i64,self.profile_id]).map_err(|_| "checkpoint discard failed")?;
+        let tx = self
+            .connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|_| "checkpoint discard unavailable")?;
+        let row: Option<StoredRow> = tx.query_row(
+            "SELECT revision,payload,checksum,previous_payload,previous_checksum FROM checkpoints WHERE task_id=?1",
+            [task_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+        ).optional().map_err(|_| "checkpoint discard read failed")?;
+        let Some((revision, payload, checksum, _, _)) = row else {
+            return Err("stale checkpoint discard");
+        };
+        if revision != expected_revision as i64 {
+            return Err("stale checkpoint discard");
+        }
+        let checkpoint = decode::<T>(&payload, &checksum, &self.profile_id, task_id)?;
+        let serialized =
+            serde_json::to_vec(&checkpoint).map_err(|_| "checkpoint discard hash unavailable")?;
+        if digest(&serialized) != expected_record_sha256 {
+            return Err("stale checkpoint discard");
+        }
+        let count = tx.execute("DELETE FROM checkpoints WHERE task_id=?1 AND revision=?2 AND checksum=?3 AND EXISTS(SELECT 1 FROM scope WHERE profile_id=?4 AND deleted=0)", params![task_id, expected_revision as i64, checksum, self.profile_id]).map_err(|_| "checkpoint discard failed")?;
         if count != 1 {
             return Err("stale checkpoint discard");
         }
+        tx.commit()
+            .map_err(|_| "checkpoint discard commit failed")?;
         Ok(())
     }
 
@@ -1082,7 +1113,8 @@ mod tests {
         core.transition(AgentState::Executing).unwrap();
         assert_eq!(core.state().step_count, 8);
         assert!(core.extend_action_budget(0).is_err());
-        journal.discard_task("task-1", 1).unwrap();
+        let expected_hash = digest(&serde_json::to_vec(&original).unwrap());
+        journal.discard_task("task-1", 1, &expected_hash).unwrap();
         assert!(journal.load("task-1").unwrap().is_none());
         drop(journal);
         std::fs::remove_dir_all(root).unwrap();
@@ -1135,7 +1167,8 @@ mod tests {
             .unwrap();
         assert_eq!(one.save(&record, 1).unwrap(), 2);
         assert!(two.save(&record, 1).is_err());
-        assert!(two.discard_task("task-1", 1).is_err());
+        let stale_hash = digest(&serde_json::to_vec(&checkpoint("task-1")).unwrap());
+        assert!(two.discard_task("task-1", 1, &stale_hash).is_err());
         let row: (String, String) = one
             .connection
             .query_row(
@@ -1186,7 +1219,7 @@ mod tests {
     }
 
     fn fill_retention_fixture(journal: &mut OperationalJournal, terminal: CheckpointDisposition) {
-        for n in 0..32 {
+        for n in 0..128 {
             let mut row = checkpoint(&format!("retained-{n:02}"));
             row.disposition = if n < 2 {
                 terminal
@@ -1216,7 +1249,7 @@ mod tests {
             assert!(journal.load("retained-00").unwrap().is_some());
             assert!(journal.load("retained-01").unwrap().is_none());
             assert!(journal.load("retained-02").unwrap().is_some());
-            assert_eq!(journal.task_ids().unwrap().len(), 32);
+            assert_eq!(journal.task_ids().unwrap().len(), 128);
             // The only remaining terminal is bound; unresolved state is never evicted.
             assert!(journal
                 .save_with_terminal_retention(
@@ -1287,7 +1320,7 @@ mod tests {
         assert!(journal
             .save_with_terminal_retention(&checkpoint("incoming"), 0, Some(&[]))
             .is_err());
-        assert_eq!(journal.task_ids().unwrap().len(), 32);
+        assert_eq!(journal.task_ids().unwrap().len(), 128);
         assert!(journal.load("retained-00").unwrap().is_some());
         journal
             .connection
@@ -1310,7 +1343,7 @@ mod tests {
             .save_with_terminal_retention(
                 &checkpoint("incoming"),
                 0,
-                Some(&vec!["bound".into(); 33])
+                Some(&vec!["bound".into(); 129])
             )
             .is_err());
         assert!(journal
@@ -1321,7 +1354,7 @@ mod tests {
             .unwrap();
         drop(journal);
         let journal = OperationalJournal::open_normal(&path, "profile-a").unwrap();
-        assert_eq!(journal.task_ids().unwrap().len(), 32);
+        assert_eq!(journal.task_ids().unwrap().len(), 128);
         assert!(journal.load("retained-00").unwrap().is_none());
         assert_eq!(journal.load("incoming").unwrap().unwrap().revision, 1);
         assert_eq!(
@@ -1350,12 +1383,13 @@ mod tests {
             )
             .unwrap();
         assert!(db.is_empty());
-        for n in 0..32 {
+        for n in 0..128 {
             private.save(&checkpoint(&format!("task-{n}")), 0).unwrap();
         }
-        assert_eq!(private.task_ids().unwrap().len(), 32);
+        assert_eq!(private.task_ids().unwrap().len(), 128);
         assert!(private.save(&checkpoint("extra"), 0).is_err());
-        private.discard_task("task-0", 1).unwrap();
+        let expected_hash = digest(&serde_json::to_vec(&checkpoint("task-0")).unwrap());
+        private.discard_task("task-0", 1, &expected_hash).unwrap();
         private.save(&checkpoint("extra"), 0).unwrap();
         let mut other = checkpoint("foreign");
         other.profile_id = "profile-b".into();

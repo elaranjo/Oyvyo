@@ -42,15 +42,16 @@ export const OperationalRecovery: React.FC<{ profileKey: string | null; busy: bo
   const { t } = useTranslation();
   const [snapshot, setSnapshot] = useState<Snapshot>({ profileKey: null, error: false });
   const [pending, setPending] = useState<{ profileKey: string; taskId: string } | null>(null);
-  const [notice, setNotice] = useState<{ profileKey: string; kind: 'started' | 'failed' | 'input' } | null>(null);
+  const [notice, setNotice] = useState<{ profileKey: string; kind: 'started' | 'failed' | 'input' | 'discarded' | 'discardFailed' } | null>(null);
+  const [confirming, setConfirming] = useState<{profileKey:string;taskId:string;revision:number;hash:string}|null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const inputRequest = useRef(0);
   const epoch = useRef(0), refresh = useRef<() => Promise<void>>(async () => {}), inFlight = useRef(false);
   useEffect(() => {
     const generation = ++epoch.current, api = window.electronBrowser;
-    let request = 0;
+    let request = 0, ready = true;
     const load = async () => {
-      if (!profileKey || !api?.listOperationalRecoveryTasks) return;
+      if (!ready || !profileKey || !api?.listOperationalRecoveryTasks) return;
       const current = ++request;
       try {
         const response = await api.listOperationalRecoveryTasks();
@@ -61,8 +62,17 @@ export const OperationalRecovery: React.FC<{ profileKey: string | null; busy: bo
     };
     refresh.current = load; void load();
     const focus = () => { void load(); };
+    const unsubscribe = api?.onRustSidecarStatus?.(status => {
+      if (epoch.current !== generation) return;
+      ready = status.state === 'ready';
+      if (ready) { void load(); return; }
+      // A catalog from the old process can still claim ownership after a
+      // restart. Invalidate both it and any older in-flight response.
+      request++;
+      if (profileKey) setSnapshot({ profileKey, error: status.state === 'error' });
+    });
     window.addEventListener('focus', focus);
-    return () => { epoch.current = generation + 1; window.removeEventListener('focus', focus); };
+    return () => { epoch.current = generation + 1; unsubscribe?.(); window.removeEventListener('focus', focus); };
   }, [profileKey]);
   useEffect(()=>{inputRequest.current++;setEditing(null);},[profileKey,busy,snapshot]);
   const wasBusy = useRef(busy);
@@ -87,16 +97,28 @@ export const OperationalRecovery: React.FC<{ profileKey: string | null; busy: bo
     } catch { if (epoch.current === generation) setNotice({ profileKey: owner, kind: 'failed' }); }
     finally { clearRecoveryReentry(input); inFlight.current = false; setPending(previous => previous === operation ? null : previous); }
   };
+  const discard = async (entry: OperationalRecoveryEntry) => {
+    if (!profileKey || busy || inFlight.current || entry.active_owner || entry.disposition !== 'suspended') return;
+    const generation=epoch.current, owner=profileKey, operation={profileKey:owner,taskId:entry.task_id};
+    inFlight.current=true;setPending(operation);setNotice(null);
+    try {
+      const response=await window.electronBrowser?.discardOperationalRecoveryTask?.({taskId:entry.task_id,revision:entry.revision,recordSha256:entry.record_sha256});
+      if(epoch.current!==generation)return;
+      if(!response?.success||`${response.profileId}:${response.partition}`!==owner)throw new Error();
+      setNotice({profileKey:owner,kind:'discarded'});setConfirming(null);await refresh.current();
+    } catch {if(epoch.current===generation)setNotice({profileKey:owner,kind:'discardFailed'});}
+    finally {inFlight.current=false;setPending(previous=>previous===operation?null:previous);}
+  };
   const current = snapshot.profileKey === profileKey ? snapshot : undefined;
   const currentNotice = notice?.profileKey === profileKey ? notice : undefined;
   const pendingTask = pending?.profileKey === profileKey ? pending.taskId : undefined;
   if (!current || current.response?.availability === 'private_context') return null;
   const entries = current.response?.entries ?? [], destination = current.response?.destination;
-  if (!current.error && !entries.length && !currentNotice) return null;
   return <section aria-label={t('chat.recovery.title')} data-testid="operational-recovery" aria-busy={busy || pending !== null} style={{ marginBottom: 16 }}>
     <h3 style={{ fontSize: 12, color: 'var(--muted)', margin: '0 0 8px' }}>{t('chat.recovery.title')}</h3>
     {current.error ? <p role="alert">{t('chat.recovery.loadError')}</p> : null}
-    {currentNotice ? <p role={currentNotice.kind === 'started' ? 'status' : 'alert'}>{t(`chat.recovery.${currentNotice.kind}`)}</p> : null}
+    {currentNotice ? <p role={currentNotice.kind === 'started' || currentNotice.kind === 'discarded' ? 'status' : 'alert'}>{t(`chat.recovery.${currentNotice.kind}`)}</p> : null}
+    {!current.error && !entries.length && !currentNotice ? <p data-testid="saved-tasks-empty">{t('chat.recovery.empty')}</p> : null}
     {pending !== null && pendingTask === undefined ? <p role="status">{t('chat.recovery.wait')}</p> : null}
     {entries.length ? <p style={{ fontSize: 12, color: 'var(--muted)' }}>{t('chat.recovery.hint')}</p> : null}
     {entries.length > 0 && !destination ? <p role="status">{t('chat.recovery.noDestination')}</p> : null}
@@ -109,6 +131,7 @@ export const OperationalRecovery: React.FC<{ profileKey: string | null; busy: bo
       const templates = editing?.inputs?.fields.filter(field=>field.needs_user_input).map(field=>({id:field.id,text:field.text,count:field.text.match(/\[redacted\]/g)?.length??0}));
       const inputCount = templates?.reduce((sum,field)=>sum+field.count,0)??slots;
       const disabled = busy || pending !== null || entry.active_owner || !destination || (entry.needs_user_input ? !canReenter : !window.electronBrowser?.resumeOperationalRecoveryTask);
+      const selectedForDiscard=confirming?.profileKey===profileKey&&confirming.taskId===entry.task_id&&confirming.revision===entry.revision&&confirming.hash===entry.record_sha256;
       const showForm = !disabled && entry.needs_user_input && editing?.profileKey === profileKey && editing.taskId === entry.task_id && editing.revision === entry.revision && editing.hash === entry.record_sha256 && destination && sameRecoveryDestination(editing.destination, destination);
       return <article key={entry.task_id} data-recovery-task={entry.task_id} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 12, marginBottom: 8 }}>
         <p style={{ margin: '0 0 8px', overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{displayedObjective}</p>
@@ -129,6 +152,13 @@ export const OperationalRecovery: React.FC<{ profileKey: string | null; busy: bo
               }
               else void resume(entry);
             }}>{t(pendingTask === entry.task_id ? 'chat.recovery.resuming' : entry.needs_user_input ? 'chat.recovery.inputOpen' : 'chat.recovery.resume')}</button>}
+        {entry.disposition==='suspended'&&!entry.active_owner ? <div style={{marginTop:8}}>
+          {selectedForDiscard ? <div role="group" aria-label={t('chat.recovery.discardConfirmLabel')}>
+            <p role="alert">{t('chat.recovery.discardWarning')}</p>
+            <button type="button" className="btn" data-recovery-discard-confirm={entry.task_id} disabled={busy||pending!==null} onClick={()=>void discard(entry)}>{t(pendingTask===entry.task_id?'chat.recovery.discarding':'chat.recovery.discardConfirm')}</button>
+            <button type="button" className="btn" disabled={pending!==null} onClick={()=>setConfirming(null)}>{t('chat.recovery.discardCancel')}</button>
+          </div> : <button type="button" className="btn" data-recovery-discard={entry.task_id} disabled={busy||pending!==null} onClick={()=>setConfirming({profileKey:profileKey!,taskId:entry.task_id,revision:entry.revision,hash:entry.record_sha256})}>{t('chat.recovery.discard')}</button>}
+        </div>:null}
       </article>;
     })}
     <button type="button" className="btn" onClick={() => { void refresh.current(); }}>{t('chat.recovery.reload')}</button>

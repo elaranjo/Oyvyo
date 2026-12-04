@@ -1,0 +1,53 @@
+{
+  "scope": "Three independent synthetic form runs using real OpenAI gpt-5-mini and restricted simulated approval, unsigned macOS candidate. Collector timeout is not an agent terminal outcome. No latency percentiles for completed deliveries when none was observed.",
+  "hardware": {
+    "cpu": "Apple M2 Pro",
+    "memoryBytes": 17179869184
+  },
+  "artifacts": {
+    "asarSha256": "3049541a86e9ce5d56f47423c3b57bc9e33096775f27b0fdfda81fc6d50273d0",
+    "sidecarSha256": "036ed8273ae0347399374f06f3f14231ab2ed631a74be36c6907e7ca56c49011",
+    "collectorSha256": "3bce3d4c05514accf9839d93f2adaae61c94d5595611124749afccb630fcfe6a",
+    "helperSha256": "bb60800dfae4f6ebf74eafe00d5e7ce41bb2fa4441e535bd9dd4a5517d3d0c4f"
+  },
+  "runs": [
+    {
+      "file": "real-openai-form-observation-current-1.json",
+      "sha256": "840f1a47db93607e71b94dc853ed3f352665a9062c2a89f627d58223b9e4665a",
+      "collectorStatus": "failed",
+      "terminalOutcome": null,
+      "lastObservedAfterMs": 120235.5,
+      "fieldCorrect": true,
+      "decoyUnchanged": true,
+      "inputEvents": 1,
+      "formApprovals": 1,
+      "textTransportSamples": 18
+    },
+    {
+      "file": "real-openai-form-observation-current-2.json",
+      "sha256": "63aab51c4992b674cc53fe1d35e6c2dc5b7b84769ab7da66151871e7bd942a6f",
+      "collectorStatus": "failed",
+      "terminalOutcome": null,
+      "lastObservedAfterMs": 120090.39999997616,
+      "fieldCorrect": true,
+      "decoyUnchanged": true,
+      "inputEvents": 1,
+      "formApprovals": 1,
+      "textTransportSamples": 17
+    },
+    {
+      "file": "real-openai-form-observation-current-3.json",
+      "sha256": "0c50f181f3e24abebbc2e0cf264d9bac0b88869c497d1bfa618687899b8e886d",
+      "collectorStatus": "failed",
+      "terminalOutcome": null,
+      "lastObservedAfterMs": 120221.70000004768,
+      "fieldCorrect": true,
+      "decoyUnchanged": true,
+      "inputEvents": 1,
+      "formApprovals": 1,
+      "textTransportSamples": 15
+    }
+  ],
+  "completedDeliveriesObserved": 0,
+  "terminalDeliveryMs": null
+}

@@ -1,0 +1,38 @@
+{
+  "date": "2026-11-30T23:45:48Z",
+  "target": "darwin-arm64",
+  "build": "20261130.234354.987",
+  "package": {
+    "path": "/Applications/Oyvyo.app",
+    "appAsarSha256": "0784eea9fcd525b300322653551025bd489a7b945ef164878b686d3534d3167b",
+    "sidecarSha256": "105a0b471acd434bf91268d7775555f975e0f863eac438d6202eba52a1a7c3a1",
+    "signature": "ad-hoc; no valid Developer ID identity was available"
+  },
+  "sbom": {
+    "format": "CycloneDX 1.6",
+    "path": "current-installed-build-20261130T234548Z.cdx.json",
+    "sha256": "844613b5ac1a8cff590c273f014c4b699328cb079b7b95e014a7d01adb45d489",
+    "components": 865,
+    "applicationLicense": "MIT",
+    "sidecarVersion": "0.1.0",
+    "sidecarLicense": "MIT",
+    "sidecarHashMatchesInstalledBinary": true
+  },
+  "buildCommand": "npm run package:dir:mac",
+  "verification": {
+    "packagedResourceGate": "passed",
+    "sidecarProductionDependencyGate": "passed",
+    "installedHashesMatchBuiltCandidate": true,
+    "applicationProcessObserved": true,
+    "visibleApplicationUIObserved": true,
+    "persistedPinnedAndOpenTabsRestored": true,
+    "profileDataCopiedOrModifiedByInstaller": false
+  },
+  "recovery": {
+    "previousApplicationBackup": "/Applications/Oyvyo.app.backup-20261130-current",
+    "profilePath": "~/Library/Application Support/Oyvyo"
+  },
+  "limits": [
+    "This verifies package installation and visible startup on macOS arm64, not provider-backed agent quality, filesystem access tracing, native Windows/Linux behavior, signing/notarization, or a full upgrade/rollback lifecycle."
+  ]
+}

@@ -9,15 +9,61 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aether-package-resource-test
 try {
   const bin = path.join(root, 'mac-arm64', 'Oyvyo.app', 'Contents', 'Resources', 'bin');
   fs.mkdirSync(bin, { recursive: true });
+  const resources = path.dirname(bin), archiveSource = path.join(root, 'archive-fixture');
+  fs.mkdirSync(archiveSource);
+  fs.writeFileSync(path.join(archiveSource, 'package.json'), JSON.stringify({ license: 'MIT' }));
+  const licensePath = path.join(archiveSource, 'LICENSE');
+  fs.copyFileSync(path.resolve('LICENSE'), licensePath);
+  const pack = () => {
+    const result = spawnSync(process.execPath, ['node_modules/@electron/asar/bin/asar.mjs', 'pack', archiveSource, path.join(resources, 'app.asar')], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  pack();
   fs.copyFileSync(source, path.join(bin, 'oyvyo-agent')); fs.chmodSync(path.join(bin, 'oyvyo-agent'), 0o755);
   const verify = () => spawnSync(process.execPath, ['src/scripts/verify_packaged_resources.cjs', 'darwin', 'arm64', root], { encoding: 'utf8' });
   const good = verify(); assert.equal(good.status, 0, good.stderr);
+  fs.unlinkSync(licensePath); pack();
+  const missingLicense = verify(); assert.notEqual(missingLicense.status, 0); assert.match(missingLicense.stderr, /Packaged LICENSE text is missing/);
+  fs.copyFileSync(path.resolve('LICENSE'), licensePath); pack();
+  fs.writeFileSync(licensePath, fs.readFileSync(licensePath, 'utf8') + '\n'); pack();
+  const mismatchedLicense = verify(); assert.notEqual(mismatchedLicense.status, 0); assert.match(mismatchedLicense.stderr, /LICENSE text does not match/);
+  fs.copyFileSync(path.resolve('LICENSE'), licensePath); pack();
+  fs.writeFileSync(path.join(archiveSource, 'package.json'), JSON.stringify({ license: 'Apache-2.0' })); pack();
+  const mismatchedDeclaration = verify(); assert.notEqual(mismatchedDeclaration.status, 0); assert.match(mismatchedDeclaration.stderr, /license declaration does not match/);
+  fs.writeFileSync(path.join(archiveSource, 'package.json'), JSON.stringify({ license: 'MIT' })); pack();
+  const realArchive = path.join(root, 'detached.asar');
+  fs.renameSync(path.join(resources, 'app.asar'), realArchive);
+  fs.symlinkSync(realArchive, path.join(resources, 'app.asar'));
+  const linkedArchive = verify(); assert.notEqual(linkedArchive.status, 0); assert.match(linkedArchive.stderr, /archive must be a regular file/);
+  fs.unlinkSync(path.join(resources, 'app.asar')); fs.renameSync(realArchive, path.join(resources, 'app.asar'));
+  const realBin = path.join(resources, 'bin-real');
+  fs.renameSync(bin, realBin); fs.symlinkSync(realBin, bin);
+  const linkedBin = verify(); assert.notEqual(linkedBin.status, 0); assert.match(linkedBin.stderr, /bin directory must be a real directory/);
+  fs.unlinkSync(bin); fs.renameSync(realBin, bin);
   for (const runtime of ['llama', 'onnxruntime']) {
     const directory = path.join(bin, runtime); fs.mkdirSync(directory);
     const invalid = verify(); assert.notEqual(invalid.status, 0); assert.match(invalid.stderr, /Disabled runtime directory/);
     fs.rmSync(directory, { recursive: true });
   }
+  fs.writeFileSync(path.join(bin, 'onnxruntime_binding.node'), 'fixture');
+  const binBinding = verify(); assert.notEqual(binBinding.status, 0); assert.match(binBinding.stderr, /in bin/);
+  fs.unlinkSync(path.join(bin, 'onnxruntime_binding.node'));
+  fs.writeFileSync(path.join(archiveSource, 'synthetic-model.onnx'), 'fixture'); pack();
+  const archiveWeight = verify(); assert.notEqual(archiveWeight.status, 0); assert.match(archiveWeight.stderr, /in app\.asar/);
+  fs.unlinkSync(path.join(archiveSource, 'synthetic-model.onnx')); pack();
+  const unpackedWeight = path.join(resources, 'synthetic-model.gguf'); fs.writeFileSync(unpackedWeight, 'fixture');
+  const externalWeight = verify(); assert.notEqual(externalWeight.status, 0); assert.match(externalWeight.stderr, /in resources/);
+  fs.unlinkSync(unpackedWeight);
+  fs.symlinkSync('package.json', path.join(archiveSource, 'archive-link')); pack();
+  const archiveLink = verify(); assert.notEqual(archiveLink.status, 0); assert.match(archiveLink.stderr, /symbolic link/);
+  fs.unlinkSync(path.join(archiveSource, 'archive-link')); pack();
+  fs.mkdirSync(path.join(resources, 'onnxruntime-node'));
+  const externalRuntime = verify(); assert.notEqual(externalRuntime.status, 0); assert.match(externalRuntime.stderr, /in resources/);
+  fs.rmdirSync(path.join(resources, 'onnxruntime-node'));
+  fs.unlinkSync(path.join(resources, 'app.asar'));
+  const missingArchive = verify(); assert.notEqual(missingArchive.status, 0); assert.match(missingArchive.stderr, /archive is missing/);
+  pack();
   fs.rmSync(path.join(bin, 'oyvyo-agent'));
   const missing = verify(); assert.notEqual(missing.status, 0); assert.match(missing.stderr, /sidecar is missing/);
-  console.log(JSON.stringify({ passed: true, nativeSidecar: true, disabledRuntimeDirectoriesRejected: 2, missingSidecarRejected: true, packagedApp: false }));
+  console.log(JSON.stringify({ passed: true, nativeSidecar: true, packagedLicenseIncluded: true, missingLicenseRejected: true, changedLicenseRejected: true, mismatchedLicenseDeclarationRejected: true, linkedArchiveRejected: true, linkedBinRejected: true, disabledRuntimeDirectoriesRejected: 2, archiveWeightRejected: true, archiveLinkRejected: true, externalWeightRejected: true, externalRuntimeRejected: true, missingArchiveRejected: true, missingSidecarRejected: true, packagedApp: false }));
 } finally { fs.rmSync(root, { recursive: true, force: true }); }

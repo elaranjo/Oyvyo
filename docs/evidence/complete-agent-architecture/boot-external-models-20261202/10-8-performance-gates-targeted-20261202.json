@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "task": "10.8",
+  "scope": "Focused local contract tests for performance budgets, queue/cancel assertions, and prolonged-release evidence; no native benchmark or soak measurement.",
+  "command": "npx vitest run src/tests/agent_candidate_gate.test.ts src/tests/agent_performance_evidence.test.ts -t 'performance|queues-cancel|prolonged-release' --reporter=dot",
+  "testFiles": 2,
+  "passed": 30,
+  "skipped": 62,
+  "status": "passed",
+  "behaviors": [
+    "candidate performance regressions produce failed/blocked receipts",
+    "queue cancellation and continuation assertions are required and false assertions remain failures",
+    "prolonged-release evidence rejects insufficient duration, release cycles, sample count, sampling gaps, and missing release confirmation",
+    "budgets must derive from a clean, frozen, matching native baseline"
+  ],
+  "limitations": [
+    "unit fixtures do not prove native measurement provenance",
+    "no native performance baseline was created or changed",
+    "no queue/cancel benchmark or 20-minute soak was run; task 10.8 remains open"
+  ],
+  "sourceSha256": {
+    "src/scripts/agent_candidate_gate.cjs": "f6704bc1b503d05a288ec0f2616a2ea130348ccc1e7c960385c34b964be82af4",
+    "src/scripts/agent_performance_evidence.cjs": "318352665e3a41bd32d5534fb1e70b8d008823e2e5b33113e791312adfe2f47f",
+    "src/tests/agent_candidate_gate.test.ts": "032b6c8ce5ee64eb251dda2a204373982c0c99de0c6a86cb918c0f6dfc9c3c29",
+    "src/tests/agent_performance_evidence.test.ts": "30f1378805270a9473cc3652c8e907b461dbd57690d91b0343263eb1350fdb20"
+  }
+}

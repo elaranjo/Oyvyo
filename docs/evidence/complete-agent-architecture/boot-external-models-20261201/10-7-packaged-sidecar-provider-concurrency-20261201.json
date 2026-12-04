@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-01",
+  "objective": "Confirm the bounded MacroPlan worker lane in the installed macOS arm64 package without using the normal user profile or external provider.",
+  "package": {
+    "application": "/Applications/Oyvyo.app",
+    "version": "0.1.0",
+    "build": "20261201.211659.169",
+    "architecture": "arm64",
+    "appAsarSha256": "d4c650b3fa134ba3813cf6b47892c55a440f56aee0e86b04b88a90587057140a",
+    "sidecarSha256": "8f66145a2ebd5ba7e60a6e2b292b9a092fd6c3ae8bacb540eb4914ddc2833d40",
+    "installedHashesMatchPackagedArtifact": true,
+    "signature": "ad-hoc/unsigned; local Developer ID certificate unavailable"
+  },
+  "smoke": {
+    "outcome": "passed",
+    "transport": "JSONL to packaged sidecar; synthetic Ollama-compatible provider bound to 127.0.0.1",
+    "requests": 2,
+    "responses": 2,
+    "responseContent": "synthetic answer",
+    "providerRequests": 2,
+    "maxConcurrentProviderRequests": 2,
+    "fixtureDelayMs": 250,
+    "externalNetworkUsed": false,
+    "normalUserProfileTouched": false,
+    "temporaryProfileRemoved": true,
+    "sidecarExitCode": 0,
+    "capturedStderrBytes": 180,
+    "latencyClaim": "none; this verifies overlap, not end-to-end task latency"
+  },
+  "focusedSourceVerification": {
+    "command": "cargo test -p oyvyo-agent-sidecar --bin oyvyo-agent independent_macro_plan_requests_reach_provider_concurrently -- --nocapture",
+    "result": "passed: 1 test, 652 filtered",
+    "fixtureReliability": "A rerun exposed a partial-request read race in the synthetic HTTP fixture; the fixture now reads headers and the declared body before responding, and the focused test passed after that correction.",
+    "productionCodeChangedByFixtureFix": false
+  },
+  "limits": [
+    "Only standalone MacroPlan requests use this two-worker lane; stateful browser and agent requests remain serialized.",
+    "Queue saturation, cancellation races, sustained provider load, RSS/CPU, and end-to-end task impact are not qualified by this smoke.",
+    "This evidence does not close OpenSpec task 10.7."
+  ],
+  "comparison": {
+    "method": "One paired run per sidecar against the same 127.0.0.1 synthetic Ollama-compatible HTTP fixture, two independent MacroPlan requests, 350 ms fixture response delay, isolated temporary profile per run.",
+    "baselineSidecarSha256": "0c4974d7c53b6f5bbfd772b82623747a94c5ae7f1225deb3e79327d9ac141139",
+    "baselinePreservedBundle": "/Applications/Oyvyo.pre-bounded-provider-lane-20261201.app",
+    "results": [
+      {
+        "candidate": "pre-change preserved bundle",
+        "responses": 2,
+        "maxConcurrentProviderRequests": 1,
+        "pairWallTimeMs": 727,
+        "exitCode": 0
+      },
+      {
+        "candidate": "installed bounded-worker bundle",
+        "responses": 2,
+        "maxConcurrentProviderRequests": 2,
+        "pairWallTimeMs": 361,
+        "exitCode": 0
+      }
+    ],
+    "interpretation": "In this controlled single run the new sidecar overlapped both synthetic provider calls; paired response time was 366 ms lower (about 50.3%). This establishes removal of the measured serial wait in this synthetic case only.",
+    "limits": [
+      "n=1 per build; no statistical distribution or causal claim for real providers/tasks.",
+      "The fixture delay is controlled localhost latency and does not model network/provider computation.",
+      "No CPU/RAM, queue saturation, cancellation, or browser action was measured."
+    ]
+  }
+}

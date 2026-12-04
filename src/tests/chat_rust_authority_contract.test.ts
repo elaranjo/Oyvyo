@@ -20,6 +20,8 @@ describe('production chat Rust authority', () => {
     // Objective selection is covered by behavior tests and native host continuation.
     // This structural guard checks that every route still enters the single Rust runtime.
     expect(options.properties.some(property => ts.isShorthandPropertyAssignment(property) && property.name.text === 'privateInputs')).toBe(true);
+    // The text-only external adapter rejects images; do not trigger a screenshot before that rejection.
+    expect(options.properties.some(property => (ts.isPropertyAssignment(property) || ts.isShorthandPropertyAssignment(property)) && property.name.getText(source) === 'vision')).toBe(false);
     expect(chat).not.toContain('OYVYO_AGENT_RUNTIME_LEGACY');
     expect(chat).not.toContain('runAssistantInteraction');
   });
@@ -45,6 +47,8 @@ describe('production chat Rust authority', () => {
     expect(settings).not.toContain('new OllamaClient(');
     expect(settings).not.toContain("require('../ai/anthropic_client')");
     expect(settings).not.toContain("require('../ai/gemini_client')");
-    expect(main).toContain('new EmbeddedModels({ getSidecar: () => rustSidecar })');
+    expect(main).not.toContain('new EmbeddedModels(');
+    expect(main).not.toContain('new RustLayaDecisionClient(');
+    expect(main).not.toContain('new DecisionGate(');
   });
 });

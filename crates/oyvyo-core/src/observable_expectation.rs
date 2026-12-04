@@ -3,7 +3,9 @@
 use serde::{Deserialize, Serialize};
 
 pub const CAPABILITY: &str = "agent.typed-effect-expectation.v1";
-fn object_fields<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<T, D::Error> {
+fn object_fields<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> Result<T, D::Error> {
     struct Object<T>(std::marker::PhantomData<T>);
     impl<'de, T: Deserialize<'de>> serde::de::Visitor<'de> for Object<T> {
         type Value = T;
@@ -181,9 +183,16 @@ fn identifier(s: &str) -> bool {
 // Existing Electron-owned private inputs are opaque bracketed handles. Shape
 // recognition grants no access: Host must still attest the live reference.
 fn private_reference_shape(value: &str) -> bool {
-    identifier(value) || value.strip_prefix("[private-input:v1:")
-        .and_then(|suffix| suffix.strip_suffix(']'))
-        .is_some_and(|id| id.len() == 32 && id.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
+    identifier(value)
+        || value
+            .strip_prefix("[private-input:v1:")
+            .and_then(|suffix| suffix.strip_suffix(']'))
+            .is_some_and(|id| {
+                id.len() == 32
+                    && id
+                        .bytes()
+                        .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+            })
 }
 fn text_shape(v: &TextValue, allow_empty: bool) -> bool {
     match v {
@@ -347,7 +356,9 @@ impl Proposal {
 }
 impl Validated {
     /// Read-only proposal; this view carries no binding authority.
-    pub fn proposal(&self) -> &Proposal { &self.proposal }
+    pub fn proposal(&self) -> &Proposal {
+        &self.proposal
+    }
     pub fn bind(
         self,
         host: &impl Host,
@@ -556,14 +567,27 @@ mod tests {
     }
     #[test]
     fn private_input_handle_shape_never_proves_host_registration() {
-        let token=format!("[private-input:v1:{}]", "a".repeat(32));
-        let mut proposal=proposal();
-        proposal.predicate=Predicate::TextAppears { value:TextValue::ProtectedReference { reference_id:token.clone() } };
-        let bytes=serde_json::to_vec(&proposal).unwrap();
+        let token = format!("[private-input:v1:{}]", "a".repeat(32));
+        let mut proposal = proposal();
+        proposal.predicate = Predicate::TextAppears {
+            value: TextValue::ProtectedReference {
+                reference_id: token.clone(),
+            },
+        };
+        let bytes = serde_json::to_vec(&proposal).unwrap();
         assert!(Proposal::parse(&bytes).is_ok());
-        assert_eq!(proposal.clone().validate(&Witness::current()).err(),Some(Rejection::MissingPrivateReference));
-        for bad in [format!("[private-input:v1:{}]", "A".repeat(32)),format!("[private-input:v1:{}]", "a".repeat(31)),format!("{token}suffix")] {
-            proposal.predicate=Predicate::TextAppears { value:TextValue::ProtectedReference { reference_id:bad } };
+        assert_eq!(
+            proposal.clone().validate(&Witness::current()).err(),
+            Some(Rejection::MissingPrivateReference)
+        );
+        for bad in [
+            format!("[private-input:v1:{}]", "A".repeat(32)),
+            format!("[private-input:v1:{}]", "a".repeat(31)),
+            format!("{token}suffix"),
+        ] {
+            proposal.predicate = Predicate::TextAppears {
+                value: TextValue::ProtectedReference { reference_id: bad },
+            };
             assert!(Proposal::parse(&serde_json::to_vec(&proposal).unwrap()).is_err());
         }
     }
@@ -764,11 +788,20 @@ mod tests {
     }
     #[test]
     fn cloneable_wire_receipt_preserves_binding_without_cloning_native_authority() {
-        let host=Witness::current();let bound=proposal().validate(&host).unwrap().bind(&host,||"native-action".into()).unwrap();
-        let mut receipt=bound.receipt();let expected:Value=serde_json::from_str(include_str!("../../../src/tests/fixtures/typed_effect_receipt.v1.json")).unwrap();
-        assert_eq!(serde_json::to_value(receipt.clone()).unwrap(),expected);
-        receipt.context.tab_id="other".into();assert_eq!(bound.context.tab_id,"tab");
+        let host = Witness::current();
+        let bound = proposal()
+            .validate(&host)
+            .unwrap()
+            .bind(&host, || "native-action".into())
+            .unwrap();
+        let mut receipt = bound.receipt();
+        let expected: Value = serde_json::from_str(include_str!(
+            "../../../src/tests/fixtures/typed_effect_receipt.v1.json"
+        ))
+        .unwrap();
+        assert_eq!(serde_json::to_value(receipt.clone()).unwrap(), expected);
+        receipt.context.tab_id = "other".into();
+        assert_eq!(bound.context.tab_id, "tab");
         assert!(serde_json::from_value::<Proposal>(expected).is_err());
     }
-
 }

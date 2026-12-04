@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-01",
+  "scope": "Focused Rust unit test of the bounded MacroPlan provider worker queue.",
+  "command": "cargo test -p oyvyo-agent-sidecar --bin oyvyo-agent queued_macro_plan_cancellation_skips_provider_and_preserves_following_request -- --nocapture",
+  "result": {
+    "passed": 1,
+    "failed": 0,
+    "filtered": 653
+  },
+  "scenario": {
+    "activeProviderRequests": 2,
+    "cancelledWhileQueued": "queued-cancelled",
+    "followingRequest": "queued-following",
+    "providerRequestsObserved": 3,
+    "expectedProviderRequests": 3,
+    "cancelledJobReachedProvider": false,
+    "activeAndFollowingRequestsCompleted": true,
+    "cancelledJobReportedAsSuccess": false,
+    "externalNetworkUsed": false,
+    "profileDataUsed": false
+  },
+  "implementation": "The canceled job retains its cancellation token while queued; a worker observes it before provider transport, emits a non-success response, and continues to the next bounded job.",
+  "limits": [
+    "Unit test uses a synthetic loopback provider, not the installed application or OpenAI.",
+    "Does not measure UI cancellation ACK, queue saturation, latency under load, or long-session resource release.",
+    "OpenSpec task 10.8 remains open."
+  ]
+}

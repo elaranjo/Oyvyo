@@ -1,0 +1,30 @@
+{
+  "date": "2026-11-30",
+  "scope": "unlabelled CPF, CNPJ, payment-card, IBAN, formatted SSN, and Brazilian phone values inside URL components",
+  "finding": "Sensitive values without credential-like parameter names could remain in URL path or ordinary query values even when text projections now redacted the recognized values.",
+  "change": "URL component minimization now detects checksum-valid CPF/CNPJ/IBAN, Luhn-valid 13-19 digit payment-card values, and formatted Brazilian numbers after bounded URL decoding; the affected component is replaced while unrelated public query parameters remain intact.",
+  "verification": {
+    "targeted_test": {
+      "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'formatted US SSN|mod-97-valid unlabelled IBANs|recognizable unlabelled PII embedded in URL' --reporter=dot",
+      "passed": 3,
+      "filtered_out": 184,
+      "failed": 0,
+      "assertions": [
+        "synthetic Luhn-valid card absent from URL path projection",
+        "synthetic checksum-valid CNPJ and mod-97-valid IBAN absent from URL path projection",
+        "formatted synthetic SSN absent from URL path projection",
+        "synthetic formatted phone absent from decoded query projection",
+        "unrelated public query parameter preserved"
+      ]
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    }
+  },
+  "limits": [
+    "URL path/query values that do not match recognized high-confidence formats or known private values are not semantically classified.",
+    "The test uses synthetic data and makes no provider request.",
+    "No installed build contains this source change."
+  ]
+}

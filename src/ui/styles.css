@@ -1003,16 +1003,10 @@ body {
 
 .agent-toggle-btn .spark-icon {
   color: var(--accent);
-  animation: pulse-glow 2s infinite ease-in-out;
 }
 
 .agent-toggle-btn.active .spark-icon {
   color: #ffffff;
-}
-
-@keyframes pulse-glow {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.7; transform: scale(1.15); }
 }
 
 /* Windows & Linux Embedded Window Controls */

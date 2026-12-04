@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "candidateProvenance": {
+    "packagePath": "release/mac-arm64/Oyvyo.app",
+    "platform": "darwin-arm64",
+    "signed": false,
+    "packageBuild": "npm run package:dir:mac",
+    "appAsarSha256": "20c559a917eff2ed6c4b3a37f178d91007274e57ccea154a3a8619825e5dedb9",
+    "sidecarSha256": "e1ff027fdacd8b67e2ff18f8984f08229016f54656c047b51bec7bf184cbe046",
+    "sidecarBytes": 14975440,
+    "resourceVerifier": "verify_packaged_resources.cjs darwin arm64 passed",
+    "distArchiveIntegrity": "683 current dist files matched the 683 packaged dist files byte-for-byte; zero missing, extra, or mismatched files"
+  },
+  "crossTargetDependencyGraphChecks": {
+    "windowsX64": { "target": "x86_64-pc-windows-msvc", "passed": true, "command": "node src/scripts/verify_sidecar_dependencies.cjs x86_64-pc-windows-msvc", "scope": "Locked Cargo production dependency graph only; not a Windows build or package" },
+    "linuxX64": { "target": "x86_64-unknown-linux-gnu", "passed": true, "command": "node src/scripts/verify_sidecar_dependencies.cjs x86_64-unknown-linux-gnu", "scope": "Locked Cargo production dependency graph only; not a Linux build or package" }
+  },
+  "platform": "darwin",
+  "arch": "arm64",
+  "appExecutable": "Oyvyo",
+  "status": "passed",
+  "pathRestricted": true,
+  "terminalObservationMethod": "A new terminal DOM outcome after trusted agent status becomes idle and the busy control disappears; firstAnswerRenderFrameMs records two animation-frame callbacks after answer DOM mutation when its block intersects the viewport and is not CSS-hidden; it is a rendering opportunity proxy, not proof of physical display. firstAssistantTextMs is the first non-empty assistant text (including progress placeholder); firstAnswerTextMs requires visible body text with completed or delivery_pending outcome. assistantFeedbackMs only marks the message bubble. terminalMs is an observed upper bound after cleanup; provisionalTerminalMs is the first terminal label and may precede the final message.",
+  "startedAt": "2026-11-30T04:03:10.102Z",
+  "browserUiMs": 619,
+  "protectedCredentialStatus": {
+    "success": true,
+    "storageError": null,
+    "openaiLoaded": true
+  },
+  "browserNavigationMs": 811,
+  "realProviderChat": {
+    "userEchoMs": 15.899999976158142,
+    "assistantFeedbackMs": 15.899999976158142,
+    "firstAssistantTextMs": 16,
+    "firstAnswerTextMs": 11939.5,
+    "firstAnswerRenderFrameMs": 11954.899999976158,
+    "firstAnswerToRenderFrameMs": 15.399999976158142,
+    "provisionalTerminalMs": 11939.5,
+    "terminalMs": 12021.199999928474,
+    "deliveryPendingMs": null,
+    "outcome": "completed",
+    "answerPresent": true,
+    "fixtureAnswer": "Task completed\nA página diz que o observatório abre às nove horas. Limitação: estou relatando o texto observado na página (dados não confiáveis); não posso verificar atualizações ou confirmar oficialmente além desse trecho.\n\nFonte lida: oyvyo packaged navigation 96671 — http://127.0.0.1:64176/",
+    "scenario": "page-read",
+    "syntheticPageOnly": true
+  },
+  "answerRenderFrameMethod": "Two requestAnimationFrame callbacks after answer DOM observation; CSS visibility and viewport intersection checked; physical display not verified.",
+  "realProviderCheck": {
+    "provider": "openai",
+    "model": "gpt-5-mini",
+    "syntheticPageOnly": true,
+    "success": true
+  },
+  "embeddedModelsDisabled": true,
+  "disabledStatus": {
+    "qwen": "unavailable",
+    "showui": "unavailable",
+    "laya": "unavailable"
+  },
+  "embeddedOperations": {
+    "status": {
+      "qwen": "unavailable",
+      "showui": "unavailable"
+    },
+    "download": {
+      "qwen": "EMBEDDED_MODELS_DISABLED",
+      "showui": "EMBEDDED_MODELS_DISABLED"
+    },
+    "cancel": {
+      "showui": "EMBEDDED_MODELS_DISABLED"
+    }
+  },
+  "externalProviderTested": true,
+  "modelDiscoveryRequests": 0,
+  "providerTransportCount": 0,
+  "screenshotCaptureEvents": 0,
+  "modelsDirectoryCreated": false,
+  "metricLimit": "OYVYO_SMOKE_IPC_METRICS was disabled. providerTransportCount=0 is not evidence of zero provider calls; realProviderCheck confirms the OpenAI request succeeded."
+}

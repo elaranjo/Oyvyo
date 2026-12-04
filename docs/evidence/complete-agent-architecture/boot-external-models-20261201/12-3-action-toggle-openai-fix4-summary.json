@@ -1,0 +1,128 @@
+{
+  "change": "complete-agent-architecture",
+  "task": "12.3",
+  "status": "partial_real_provider_run",
+  "date": "2026-12-01",
+  "syntheticOnly": true,
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "endpointClass": "fixed_remote",
+  "candidate": {
+    "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "asarSha256": "32d5e142793bbbd5b0ddcefaee5d6d008e8fb41a104060070aa2ba3d4153b751",
+    "appAsarSha256": "32d5e142793bbbd5b0ddcefaee5d6d008e8fb41a104060070aa2ba3d4153b751",
+    "sidecarSha256": "04efef8c5a5091bbca40ac5af90cc6319fc2d6febd2725f619950b363c8090a1"
+  },
+  "appAsarSha256": "32d5e142793bbbd5b0ddcefaee5d6d008e8fb41a104060070aa2ba3d4153b751",
+  "sidecarSha256": "04efef8c5a5091bbca40ac5af90cc6319fc2d6febd2725f619950b363c8090a1",
+  "requestCount": 8,
+  "screenshotCaptureEvents": 0,
+  "actionOutcome": {
+    "detailPanelVisible": true,
+    "targetClicks": 1,
+    "decoyClicks": 0,
+    "irrelevantMutationCount": 480
+  },
+  "chatOutcome": {
+    "observedAfterMs": 120160.10000000149,
+    "userEchoMs": 12.300000000745058,
+    "assistantFeedbackMs": 12.300000000745058,
+    "firstAssistantTextMs": 12.399999998509884,
+    "firstAnswerTextMs": null,
+    "firstAnswerRenderFrameMs": null,
+    "deliveryPendingMs": null,
+    "terminalMs": null,
+    "observedOutcome": null,
+    "terminalOutcome": null,
+    "roleTaggedAssistantCount": 1,
+    "unscopedOutcomeCount": 0,
+    "statusBusy": true,
+    "statusHasError": false,
+    "busyControlVisible": true
+  },
+  "sanitizedTaskEvents": [
+    {
+      "event": "completion-decision-diagnostic",
+      "eventSequence": 9,
+      "generation": 1,
+      "phase": "completion",
+      "decision": "pending",
+      "reason": "confidence_below_threshold"
+    },
+    {
+      "event": "agent-action-authorization",
+      "eventSequence": 20,
+      "generation": 1,
+      "reason": "approved",
+      "risk": "mutating",
+      "permission": "allow"
+    },
+    {
+      "event": "rust-task-step",
+      "eventSequence": 27,
+      "generation": 1,
+      "decision": "operation_reported",
+      "reason": "operation_result_acknowledged",
+      "executionStatus": "succeeded"
+    },
+    {
+      "event": "completion-decision-diagnostic",
+      "eventSequence": 44,
+      "generation": 4,
+      "phase": "completion",
+      "decision": "complete",
+      "reason": "confidence_at_least_threshold"
+    },
+    {
+      "event": "completion-source-binding",
+      "eventSequence": 46,
+      "generation": 4,
+      "phase": "completion",
+      "reason": "source_binding_not_read_only"
+    },
+    {
+      "event": "completion-review-step",
+      "eventSequence": 47,
+      "generation": 4,
+      "phase": "completion",
+      "stage": "completion_review_intent",
+      "outcome": "resolved"
+    }
+  ],
+  "independentReviewEvidenceCompleted": false,
+  "harnessTimeoutMs": 120000,
+  "rawReport": {
+    "path": "docs/evidence/complete-agent-architecture/boot-external-models-20261201/12-3-action-toggle-openai-fix4-20261201.json",
+    "sha256": "e6d75e7c375427134a56e1fbdc0d75bc6dddbfe4a57d6e144875e9c0bd15ae6d"
+  },
+  "focusedValidation": {
+    "command": "npx vitest run src/tests/browser_task_runtime.test.ts -t 'keeps requested consent|cancels pending consent|verified action effect|runs an independent review before accepting external completion'",
+    "result": "passed",
+    "passed": 4,
+    "skipped": 660
+  },
+  "typecheck": "passed",
+  "diffCheck": "passed",
+  "openSpecValidation": "passed",
+  "sourceSha256": {
+    "src/core/browser_task_runtime.ts": "271075606179f8f305abba4c1b72f2e30b6516acc808abb9ba9836aa53abd12e",
+    "src/tests/browser_task_runtime.test.ts": "cddae9ec1068e6dca58242c941d0851ec4270e5a22fd11ef0eff518dbb727fd6"
+  },
+  "limitations": [
+    "The correct disclosure button was clicked once and the synthetic panel became visible; the decoy remained unchanged.",
+    "The task did not deliver a final chat answer before the 120 second smoke deadline.",
+    "The completed completion assessor required an independent review because the task included an action; the review intent completed, but the evidence review had not produced a terminal result at timeout.",
+    "This is one run, does not qualify the scenario, and does not satisfy three-run or holdout requirements. Task 12.3 remains open."
+  ],
+  "installedBuild": {
+    "platform": "macOS arm64",
+    "command": "npm run package:dir:mac",
+    "resourceVerification": "passed",
+    "appAsarSha256": "d64d0e461c6682081d770313dff58066d78c33bee0c486df65f4dcc2efea565f",
+    "sidecarSha256": "04efef8c5a5091bbca40ac5af90cc6319fc2d6febd2725f619950b363c8090a1",
+    "installedPath": "/Applications/Oyvyo.app",
+    "rollbackBundle": "/Applications/Oyvyo.app.previous-20261201-effectfix",
+    "launchObserved": true,
+    "codeSigning": "skipped; no valid Developer ID certificate is installed"
+  }
+}

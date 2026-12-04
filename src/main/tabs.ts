@@ -17,7 +17,7 @@ import {
 import type { ProfileContext } from '../profiles/schemas';
 import { windowContextRegistry } from '../profiles/window_context_registry';
 import { isGoogleAuthUrl, isProtectedAuthUrl } from '../security/protected_auth';
-import { sanitizeUrlForLog } from '../security/log_redaction';
+import { safeErrorNameForLog, sanitizeUrlForLog } from '../security/log_redaction';
 import type {
   CommandExecutionSummary,
   PlanStep,
@@ -54,6 +54,7 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   text: string;
   thinking?: string;
+  progressLog?: import('../agents/task_contracts').AgentProgressSummary[];
   plan?: PlanStep[];
   currentStep?: number;
   mode?: string;
@@ -280,7 +281,7 @@ export async function navigateTab(tabId: string, url: string): Promise<{ success
     await wc.loadURL(targetUrl);
     return { success: true };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : String(error) };
+    return { success: false, error: `Navigation failed (${safeErrorNameForLog(error)}).` };
   }
 }
 
@@ -519,7 +520,7 @@ function syncTabDomain(tab: BrowserTab): void {
     isLoading: Boolean(tab.isLoading),
     errorCategory: tab.errorCategory,
   });
-  if (!result.success) console.warn('[Tabs] Failed to sync tab domain:', result.error);
+  if (!result.success) console.warn('[Tabs] Failed to sync tab domain:', safeErrorNameForLog(result.error));
 }
 
 export function getTabDomainSnapshot(profileId?: string, partition?: string): TabDomainSnapshot {
@@ -595,7 +596,7 @@ export function transferTabToWindow(tabId: string, targetWindowId: string, expec
         if (!sourceWindow.isDestroyed()) sourceWindow.contentView.addChildView(tab.view);
         tab.view.setBounds(sourceWindow.getContentBounds());
       } catch (restoreError) {
-        console.error('[Tabs] WebContentsView transfer failed and source restore failed:', restoreError);
+        console.error('[Tabs] WebContentsView transfer failed and source restore failed:', safeErrorNameForLog(restoreError));
       }
     }
     tab.windowId = sourceWindowId;
@@ -604,7 +605,7 @@ export function transferTabToWindow(tabId: string, targetWindowId: string, expec
     tabWindowInput.get(tab)?.retire(tab.view.webContents.id);
     tabWindowInput.set(tab, ensureWindowInput(sourceWindow));
     windowContextRegistry.bindWebContents(tab.view.webContents, sourceContext);
-    console.warn('[Tabs] WebContentsView transfer failed; ownership restored:', error);
+    console.warn('[Tabs] WebContentsView transfer failed; ownership restored:', safeErrorNameForLog(error));
     return false;
   }
 }
@@ -1227,7 +1228,7 @@ export function suspendInactiveTabs(activeId?: string): number {
           console.log(`[TabSleeper] 💤 Aba inativa suspensa (${id}: ${sanitizeUrlForLog(tab.url, { privateContext: tab.partition?.startsWith('private:') })})`);
         }
       } catch (err) {
-        console.warn(`[TabSleeper] Erro ao suspender aba ${id}:`, err);
+        console.warn('[TabSleeper] Erro ao suspender aba:', safeErrorNameForLog(err));
       }
     }
   }
@@ -1331,7 +1332,7 @@ export function setOverlayState(id: string, active: boolean, windowId = getTabWi
         try {
           capture = activeTab.view.webContents.capturePage();
         } catch (err) {
-          console.warn('[Tabs] Failed to start page capture for overlay:', err);
+          console.warn('[Tabs] Failed to start page capture for overlay:', safeErrorNameForLog(err));
         }
       }
 
@@ -1367,7 +1368,7 @@ export function setOverlayState(id: string, active: boolean, windowId = getTabWi
               hideWebContentsViews();
             })
             .catch((err) => {
-              console.warn('[Tabs] Failed to capture page for overlay:', err);
+              console.warn('[Tabs] Failed to capture page for overlay:', safeErrorNameForLog(err));
               hideWebContentsViews();
             });
       } else {
@@ -1492,7 +1493,7 @@ export function updateAllTabsBounds(targetWindowId?: string): void {
         }
       }
     } catch (err) {
-      console.warn('[Tabs] Failed to set bounds on tab:', tab.id, err);
+      console.warn('[Tabs] Failed to set bounds on tab:', safeErrorNameForLog(err));
     }
   }
 
@@ -1976,8 +1977,21 @@ export function createTab(
       };
   view.setBounds(initialBounds);
 
+  const navigationDiagnostics = process.env.OYVYO_BROWSER_NAV_DIAGNOSTICS === '1';
+  let mainFrameNavigationStartedAt: number | undefined;
+  let loadingStartedAt: number | undefined;
+  const navigationTarget = (value: string): string => {
+    try {
+      const parsed = new URL(value);
+      return parsed.host || parsed.protocol;
+    } catch {
+      return 'invalid-url';
+    }
+  };
+
   // Listen for loading events
   view.webContents.on('did-start-loading', () => {
+    loadingStartedAt = performance.now();
     tab.isLoading = true;
     tab.rendererState = undefined;
     syncTabDomain(tab);
@@ -1991,6 +2005,10 @@ export function createTab(
   // Listen for navigation start
   view.webContents.on('did-start-navigation', (_event, navUrl, _isInPlace, isMainFrame) => {
     if (isMainFrame !== false) {
+      mainFrameNavigationStartedAt = performance.now();
+      if (navigationDiagnostics) {
+        console.info('[NavigationDiagnostics] started', { tabId, target: navigationTarget(navUrl) });
+      }
       clearAgentPointerInput(view.webContents);
       recordTabInteraction(tabId, 'unknown');
       const media = tabDomain.markNavigation(tabId);
@@ -2011,6 +2029,17 @@ export function createTab(
         void bm?.detachFromTab?.(tabId);
       }
     }
+  });
+
+  view.webContents.on('did-redirect-navigation', (_event, redirectUrl, _isInPlace, isMainFrame) => {
+    if (isMainFrame === false) return;
+    tab.pendingUrl = redirectUrl;
+    tab.isLoading = true;
+    updateTabSnapshot(tab);
+    if (navigationDiagnostics) {
+      console.info('[NavigationDiagnostics] redirected', { tabId, target: navigationTarget(redirectUrl) });
+    }
+    if (getActiveTabIdForWindow(windowId) === tabId) notifyNavigationState(tabId);
   });
 
   // Intercept keyboard shortcuts even when focus is inside the web content
@@ -2152,6 +2181,13 @@ export function createTab(
   immunizeWebContents(view.webContents, url, targetWindow);
 
   view.webContents.on('did-stop-loading', () => {
+    if (navigationDiagnostics && loadingStartedAt !== undefined) {
+      console.info('[NavigationDiagnostics] stopped', {
+        tabId,
+        durationMs: Math.round(performance.now() - loadingStartedAt),
+      });
+    }
+    loadingStartedAt = undefined;
     tab.isLoading = false;
     syncTabDomain(tab);
     updateTabSnapshot(tab);
@@ -2181,8 +2217,21 @@ export function createTab(
   });
 
   view.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    if (navigationDiagnostics) {
+      console.warn('[NavigationDiagnostics] failed', {
+        tabId,
+        target: navigationTarget(validatedURL || tab.pendingUrl || tab.url),
+        isMainFrame: isMainFrame !== false,
+        errorCode,
+        error: /^[A-Z0-9_]+$/.test(String(errorDescription || '')) ? String(errorDescription) : 'other',
+        durationMs: mainFrameNavigationStartedAt === undefined
+          ? undefined
+          : Math.round(performance.now() - mainFrameNavigationStartedAt),
+      });
+    }
     tab.isLoading = false;
     if (isMainFrame !== false) {
+      mainFrameNavigationStartedAt = undefined;
       tab.errorCategory = categorizeErrorCode(errorCode, errorDescription);
       tab.attemptedUrl = validatedURL || tab.url;
       updateTabSnapshot(tab);
@@ -2281,6 +2330,17 @@ export function createTab(
 
   // Listen for navigation events
   view.webContents.on('did-navigate', (_event, url, httpResponseCode) => {
+    if (navigationDiagnostics) {
+      console.info('[NavigationDiagnostics] committed', {
+        tabId,
+        target: navigationTarget(url),
+        httpResponseCode,
+        durationMs: mainFrameNavigationStartedAt === undefined
+          ? undefined
+          : Math.round(performance.now() - mainFrameNavigationStartedAt),
+      });
+    }
+    mainFrameNavigationStartedAt = undefined;
     tab.documentResponseStatus = httpResponseCode;
     tab.url = url;
     tab.pendingUrl = undefined;
@@ -2317,7 +2377,7 @@ export function createTab(
         title: tab.title,
         favicon: tab.favicon,
       }).catch((err: unknown) => {
-        console.warn('[Tabs] Failed to record history navigation:', err);
+        console.warn('[Tabs] Failed to record history navigation:', safeErrorNameForLog(err));
       });
     }
     notifySessionChanged();
@@ -2356,7 +2416,7 @@ export function createTab(
         title: tab.title,
         favicon: tab.favicon,
       }).catch((err: unknown) => {
-        console.warn('[Tabs] Failed to record history in-page navigation:', err);
+        console.warn('[Tabs] Failed to record history in-page navigation:', safeErrorNameForLog(err));
       });
     }
     notifySessionChanged();
@@ -2390,7 +2450,7 @@ export function createTab(
         title,
         favicon: tab.favicon,
       }).catch((err: unknown) => {
-        console.warn('[Tabs] Failed to update history title:', err);
+        console.warn('[Tabs] Failed to update history title:', safeErrorNameForLog(err));
       });
     }
     notifySessionChanged();
@@ -2472,7 +2532,7 @@ export function createTab(
   // Load URL
   view.webContents.loadURL(url).catch((err) => {
     // eslint-disable-next-line no-console
-    console.error('[Tab] Failed to load URL:', err instanceof Error ? err.name : 'unknown error');
+    console.error('[Tab] Failed to load URL:', safeErrorNameForLog(err));
   });
 
   // eslint-disable-next-line no-console
@@ -2583,7 +2643,7 @@ export function setTabMuted(tabId: string, muted: boolean, expectedRevision?: nu
     }
     wc.setAudioMuted(muted);
   } catch (error) {
-    console.warn('[Tabs] Failed to apply mute to WebContentsView:', error);
+    console.warn('[Tabs] Failed to apply mute to WebContentsView:', safeErrorNameForLog(error));
     // Keep the domain and runtime in lockstep if Chromium rejects the native
     // operation.  A later retry can then use the same expected revision.
     if (previousMedia) {

@@ -57,7 +57,15 @@ export class BoundedCapture {
     // Observe both late values and errors; neither can escape the public race.
     const settled = work.then(async value => {
       startCleanup();
-      await Promise.allSettled(receipts);
+      // A cleanup can discover another owned resource while it is running.
+      // Drain all receipts registered by the current batch before admitting a
+      // replacement, rather than snapshotting the initial array once.
+      let completed = 0;
+      while (completed < receipts.length) {
+        const end = receipts.length;
+        await Promise.allSettled(receipts.slice(completed, end));
+        completed = end;
+      }
       retireIfExpired();
       this.pending = false;
       return !retired && !signal?.aborted ? value : undefined;

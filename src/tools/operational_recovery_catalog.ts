@@ -3,6 +3,7 @@ import type { OperationalRecoveryEntry } from '../core/operational_recovery';
 export interface OperationalRecoveryDestination {profile_id:string;window_id:string;tab_id:string;origin:string}
 export interface OperationalRecoveryReference {taskId:string;revision:number;recordSha256:string}
 export type OperationalRecoveryResumeResponse={success:boolean;error?:string};
+export type OperationalRecoveryDiscardResponse={success:boolean;error?:string;profileId?:string;partition?:string};
 export type OperationalRecoveryListResponse={success:true;profileId:string;partition:string;availability:'available'|'private_context';reentryAvailable?:boolean;fieldReentryAvailable?:boolean;entries:OperationalRecoveryEntry[];destination:OperationalRecoveryDestination|null}|{success:false;error:string;code?:string};
 
 export interface RecoveryFieldValues { id: string; values: string[] }

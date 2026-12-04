@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Icon from './Icon';
+import { logUiError } from './safe_error_log';
 
 export interface HistoryItem {
   id: string;
@@ -81,7 +82,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
           setTotalCount(res.result.totalCount);
         }
       } catch (err) {
-        console.error('[HistoryPanel] Error querying history:', err);
+        logUiError('[HistoryPanel] Error querying history', err);
       } finally {
         setIsLoading(false);
       }
@@ -106,7 +107,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
         setTotalCount((prev) => Math.max(0, prev - 1));
       }
     } catch (err) {
-      console.error('[HistoryPanel] Failed to delete history item:', err);
+        logUiError('[HistoryPanel] Failed to delete history item', err);
     }
   };
 
@@ -132,7 +133,7 @@ export const HistoryPanel: React.FC<HistoryPanelProps> = ({
       setShowClearModal(false);
       loadHistory();
     } catch (err) {
-      console.error('[HistoryPanel] Failed to clear history:', err);
+        logUiError('[HistoryPanel] Failed to clear history', err);
     } finally {
       setIsClearing(false);
     }

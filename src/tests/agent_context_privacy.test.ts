@@ -1,11 +1,155 @@
 import { describe, expect, it } from 'vitest';
-import { agentPageSourceAllowed,agentClipboardUrlAllowed,agentShareUrlAllowed, agentPdfSourceAllowed, isSensitiveAgentField, redactAgentText, redactAgentUrl, sanitizeAgentMarks, sanitizeAgentObservation, interactionContextMatches } from '../security/agent_context_privacy';
+import { agentPageSourceAllowed,agentClipboardUrlAllowed,agentShareUrlAllowed, agentPdfSourceAllowed, isSensitiveAgentField, redactKnownValues, redactAgentText, redactAgentUrl, sanitizeAgentEvidence, sanitizeAgentMarks, sanitizeAgentObservation, interactionContextMatches } from '../security/agent_context_privacy';
+
+it('keeps redaction placeholders stable when the protected character occurs in the marker', () => {
+ const once=redactKnownValues('here',['e']);
+ expect(once).toBe('h[redacted]r[redacted]'); expect(redactKnownValues(once,['e'])).toBe(once);
+});
+
+it('withholds a string instead of expanding thousands of short-secret matches', () => {
+ const unsafe = 'Q'.repeat(50_000);
+ expect(redactKnownValues(unsafe, ['Q'])).toBe('[redacted]');
+ expect(redactKnownValues('Q'.repeat(4096), ['Q']).length).toBe(4096 * '[redacted]'.length);
+ expect(redactKnownValues('[redacted]'.repeat(5000), ['e'])).toBe('[redacted]'.repeat(5000));
+});
+
+it.each(['x123y', 'xMTIzy', 'x313233y'])('redacts an embedded short protected value in observed text: %s', text => {
+ const safe=sanitizeAgentObservation({ ...page(), text, fields:[{ name:'cvv',type:'text',value:'123' }] });
+ expect(safe.text).toBe('x[redacted]y'); expect(safe.privacy.imageBlocked).toBe(true);
+});
+
+it.each(['xQy', 'xUQy', 'x51y'])('redacts an embedded one-character protected value in observed text: %s', text => {
+ const safe=sanitizeAgentObservation({ ...page(), text, fields:[{ name:'pin',type:'text',value:'Q' }] });
+ expect(safe.text).toBe('x[redacted]y'); expect(safe.privacy.imageBlocked).toBe(true);
+});
+
+it.each(['https://example.test/?q=x123y', 'https://example.test/x123y', 'https://example.test/?q=x%2531%2532%2533y', 'https://example.test/?q=xMTIzy', 'https://example.test/?q=x313233y', 'https://x123y.example.test/'])
+('blocks URL export when a short protected value is embedded in %s', url => {
+ const safe=sanitizeAgentObservation({ ...page(), url, fields:[{ name:'cvv',type:'text',value:'123' }] });
+ expect(safe.privacy.urlRedacted).toBe(true);
+ expect(agentClipboardUrlAllowed(safe)).toBe(false); expect(agentShareUrlAllowed(safe)).toBe(false);
+});
+
+it('minimizes sensitive property names in extra evidence without colliding with public fields',()=>{
+ const value='PrivateEvidenceKey957',encoded=Buffer.from(value).toString('hex');
+ const safe=sanitizeAgentEvidence({nested:{[value]:'one',[encoded]:'two',_a0_:'public'}},[{name:'apiToken',value}]);
+ expect(JSON.stringify(safe)).not.toContain(value);expect(JSON.stringify(safe)).not.toContain(encoded);
+ expect(Object.values(safe.nested).sort()).toEqual(['one','public','two']);expect(safe.nested._a0_).toBe('public');
+});
+
+it('minimizes repeatedly URL-encoded sensitive property names in extra evidence', () => {
+ const value = 'Synthetic&private_827', encoded = encodeURIComponent(encodeURIComponent(value));
+ const safe = sanitizeAgentEvidence({ [encoded]: 'public' }, [{ name: 'password', value }]);
+ expect(JSON.stringify(safe)).not.toContain(encoded);
+ expect(Object.values(safe)).toEqual(['public']);
+});
+
+it('redacts known private values embedded in case-normalized and encoded hostnames', () => {
+ const secret='PrivateUser947';
+ const encoded=Buffer.from(secret).toString('hex');
+ for(const host of [`${secret}.example.test`,`${encoded}.example.test`]){
+  const raw=`https://${host}/public`;
+  const safe=redactAgentUrl(raw,[secret]);
+  expect(new URL(safe).hostname).toBe('redacted.invalid');
+ }
+ expect(redactAgentUrl('https://public.example.test/path',[secret])).toBe('https://public.example.test/path');
+ const international='José947';
+ expect(new URL(redactAgentUrl(`https://${international}.example.test/public`,[international])).hostname).toBe('redacted.invalid');
+ expect(new URL(redactAgentUrl(`https://prefix${international}suffix.example.test/public`,[international])).hostname).toBe('redacted.invalid');
+});
 
 const completeInspection=(text:string)=>({mutationEpoch:0,sourceTextUnits:text.length,inaccessibleFrames:0,shadowRoots:0,possibleVirtualization:false,documentId:'a'.repeat(32),documentRoots:['a'.repeat(32)]});
 const exportInspection=(markup='<html><body>Public receipt</body></html>',metadata:any[]=[])=>({schemaVersion:1,documentId:'a'.repeat(32),mutationEpoch:0,markup,sourceUtf16Units:markup.length,metadata,metadataComplete:true,stylesText:'',stylesComplete:true});
 const page = (value = 'orchid-lantern-sensitive-value') => ({ url: 'https://example.test/path', title: 'Account',
   text: `Account token: ${value}`, fields: [{ id: 'apiToken', name: 'API token', type: 'text', value, autocomplete: value, role: value }],
   width: 1000, height: 800, scrollY: 0, scrollHeight: 800 });
+
+it('redacts valid unlabelled Brazilian CPFs from page text but preserves invalid lookalikes', () => {
+ const safe = sanitizeAgentObservation({ ...page(), text: 'CPF 123.456.789-09; invalid number 123.456.789-00', fields: [] });
+ expect(safe.text).toBe('CPF [redacted]; invalid number 123.456.789-00');
+});
+
+it('redacts checksum-valid unlabelled Brazilian CNPJs but preserves invalid lookalikes', () => {
+ const safe = sanitizeAgentObservation({ ...page(), text: 'CNPJ 04.252.011/0001-10; invalid 04.252.011/0001-11', fields: [] });
+ expect(safe.text).toBe('CNPJ [redacted]; invalid 04.252.011/0001-11');
+});
+
+it('redacts mod-97-valid unlabelled IBANs but preserves invalid check digits', () => {
+ expect(redactAgentText('Bank GB82 WEST 1234 5698 7654 32; invalid GB82 WEST 1234 5698 7654 33'))
+   .toBe('Bank [redacted]; invalid GB82 WEST 1234 5698 7654 33');
+});
+
+it('redacts formatted US SSN values while preserving invalid issuance ranges', () => {
+ expect(redactAgentText('SSN 123-45-6789; invalid 666-45-6789 and 123456789'))
+   .toBe('SSN [redacted]; invalid 666-45-6789 and 123456789');
+});
+
+it('redacts unlabelled Luhn-valid payment cards but preserves invalid lookalikes', () => {
+ expect(redactAgentText('Card 4111 1111 1111 1111 and number 4111 1111 1111 1112'))
+   .toBe('Card [redacted] and number 4111 1111 1111 1112');
+ const observation = sanitizeAgentObservation({ ...page(), text: 'Card 4111 1111 1111 1111', fields: [] });
+ expect(observation.text).toBe('Card [redacted]');
+});
+
+it('redacts formatted Brazilian phone numbers without treating ambiguous digit strings as private', () => {
+ const text = 'Call (11) 91234-5678 or +55 21 3333-4444; reference 11912345678';
+ expect(redactAgentText(text)).toBe('Call [redacted] or [redacted]; reference 11912345678');
+});
+
+it.each([
+ ['Email: private.person@example.test; public reference 37', 'Email=[redacted]; public reference 37'],
+ ['E-mail: "private.person@example.test"; public reference 37', 'E-mail=[redacted]; public reference 37'],
+])('redacts an explicitly labeled email address in free page text: %s', (text, expected) => {
+ expect(redactAgentText(text)).toBe(expected);
+ expect(sanitizeAgentObservation({ ...page(), text, fields: [] }).text).toBe(expected);
+ expect(redactAgentText('Contact: public@example.test')).toBe('Contact: public@example.test');
+});
+
+it.each([
+ ['CEP: 01310-100; neighborhood public', 'CEP=[redacted]; neighborhood public'],
+ ['postalCode=02139', 'postalCode=[redacted]'],
+ ['ZIP Code: 02139-4307', 'ZIP Code=[redacted]'],
+])('redacts a labeled postal location from free page text: %s', (text, expected) => {
+ const result = sanitizeAgentObservation({ ...page(), text, fields: [] });
+ expect(redactAgentText(text)).toBe(expected);
+ expect(result.text).toBe(expected);
+ expect(result.privacy.imageBlocked).toBe(true);
+});
+
+it.each([
+ ['Address: 123 Synthetic Main Street, Apt 4; Status: public', 'Address: [redacted]; Status: public'],
+ ['Endereço=Rua Sintética, 123, Bloco B\nStatus: público', 'Endereço=[redacted]\nStatus: público'],
+ ['Shipping address: 1 Private Lane; delivery: tomorrow', 'Shipping address: [redacted]; delivery: tomorrow'],
+])('redacts labeled residential address text through its line delimiter: %s', (text, expected) => {
+ const result = sanitizeAgentObservation({ ...page(), text, fields: [] });
+ expect(redactAgentText(text)).toBe(expected);
+ expect(result.text).toBe(expected);
+ expect(result.privacy.imageBlocked).toBe(true);
+});
+
+it.each([
+ ['DOB: 12/10/1980 | Age: 46', 'DOB: [redacted] | Age: 46'],
+ ['Data de nascimento: 10/12/1980; faixa etária: 46', 'Data de nascimento: [redacted]; faixa etária: 46'],
+ ['Passport Number: P123456; status: valid', 'Passport Number: [redacted]; status: valid'],
+ ['Prontuário: HOSP-8834\nDepartment: public', 'Prontuário: [redacted]\nDepartment: public'],
+ ['Allergy: synthetic-allergen-947 | note: public', 'Allergy: [redacted] | note: public'],
+])('redacts labeled identity, birth, or health data in free text: %s', (text, expected) => {
+ const result = sanitizeAgentObservation({ ...page(), text, fields: [] });
+ expect(redactAgentText(text)).toBe(expected);
+ expect(result.text).toBe(expected);
+ expect(result.privacy.imageBlocked).toBe(true);
+});
+
+it('redacts recognizable unlabelled PII embedded in URL path or query components', () => {
+ const source = 'https://example.test/search/4111111111111111/04252011000110/GB82WEST12345698765432/123-45-6789?q=phone%20(11)%2091234-5678&other=public';
+ const safe = redactAgentUrl(source);
+ expect(safe).not.toContain('4111111111111111');
+ expect(safe).not.toContain('04252011000110');
+ expect(safe).not.toContain('GB82WEST12345698765432');
+ expect(safe).not.toContain('123-45-6789');
+ expect(safe).not.toContain('91234-5678');
+ expect(new URL(safe).searchParams.get('other')).toBe('public');
+});
 
 describe('query occurrence privacy',()=>{
  const secret='opaque_private_4931';
@@ -31,6 +175,82 @@ describe('query occurrence privacy',()=>{
 });
 
 describe('encoded URL privacy',()=>{
+ it.each(['emailAddress','email_address','phoneNumber','phone_number','addressLine1','street_address','homeAddress'])('redacts compound PII query parameter %s',name=>{
+  const secret='synthetic-contact-value-947';const url=new URL('https://example.test/profile?tab=public');url.searchParams.append(name,secret);
+  const safe=sanitizeAgentObservation({url:url.href,title:'Public',text:'Profile page',fields:[]});
+  expect(safe.url).not.toContain(secret);expect(safe.privacy.urlRedacted).toBe(true);
+  expect(agentClipboardUrlAllowed(safe)).toBe(false);expect(agentShareUrlAllowed(safe)).toBe(false);
+  expect(new URL(safe.url).searchParams.get('tab')).toBe('public');
+ });
+ it.each(['postalCode','postal_code','postcode','zipCode','CEP'])('redacts %s query data and withholds raw URL copy/share',name=>{
+  const secret='synthetic-postal-location-947';const url=new URL('https://example.test/delivery?tab=public');url.searchParams.append(name,secret);
+  const safe=sanitizeAgentObservation({url:url.href,title:'Public',text:'Delivery page',fields:[]});
+  expect(safe.url).not.toContain(secret);expect(safe.privacy.urlRedacted).toBe(true);
+  expect(agentClipboardUrlAllowed(safe)).toBe(false);expect(agentShareUrlAllowed(safe)).toBe(false);
+  expect(new URL(safe.url).searchParams.get('tab')).toBe('public');
+ });
+ it.each(['passportNumber','passaporte','document_number','nationalId','identityNumber','taxId','dob','date_of_birth','data_de_nascimento',
+   'bankAccount','account_number','routingNumber','IBAN','medicalRecord','healthInsurance','diagnosis','allergy'])
+ ('redacts %s query data and withholds raw URL copy/share',name=>{
+  const secret='synthetic-private-value-947';const url=new URL('https://example.test/lookup?tab=public');url.searchParams.set(name,secret);
+  const safe=sanitizeAgentObservation({url:url.href,title:'Public',text:'Lookup page',fields:[]});
+  expect(safe.url).not.toContain(secret);expect(safe.privacy.urlRedacted).toBe(true);
+  expect(agentClipboardUrlAllowed(safe)).toBe(false);expect(agentShareUrlAllowed(safe)).toBe(false);
+  expect(new URL(safe.url).searchParams.get('tab')).toBe('public');
+ });
+ it.each(['username','user_name','user-id','login','usuário'])('redacts %s query and prevents raw URL copy and sharing',name=>{
+  const secret='synthetic-login-opaque-947';const url=new URL('https://example.test/account?tab=profile');url.searchParams.append(name,secret);
+  const safe=sanitizeAgentObservation({url:url.href,title:'Public',text:'Public page',fields:[]});
+  expect(safe.url).not.toContain(secret);expect(safe.privacy.urlRedacted).toBe(true);
+  expect(agentClipboardUrlAllowed(safe)).toBe(false);expect(agentShareUrlAllowed(safe)).toBe(false);
+  expect(new URL(safe.url).searchParams.get('tab')).toBe('profile');
+ });
+ it('redacts nested and fragment login identifiers without a value dictionary',()=>{
+  const secret='synthetic-login-opaque-947';
+  for(const url of [`https://example.test/#/route?username=${secret}`,`https://example.test/?next=${encodeURIComponent('/login?user_id='+secret)}`]){
+   expect(redactAgentUrl(url)).not.toContain(secret);expect(redactAgentUrl(url)).toMatch(/redacted/i);
+  }
+  expect(redactAgentUrl('https://example.test/?userguide=public')).toBe('https://example.test/?userguide=public');
+ });
+ it.each([1,2,3])('redacts a credential query inside a nested URL encoded %s times', depth=>{
+  const secret='synthetic-nested-token-947'; let nested=`https://source.test/document?token=${secret}`;
+  for(let i=0;i<depth;i++)nested=encodeURIComponent(nested);
+  const raw=`https://example.test/view?source=${nested}`;
+  expect(redactAgentUrl(raw)).not.toContain(secret);
+  expect(redactAgentUrl(raw)).toMatch(/redacted/i);
+ });
+ it('preserves a public nested URL rather than attributing it as the observed source',()=>{
+  const raw='https://example.test/view?source=https%3A%2F%2Fsource.test%2Fdocument%3Fid%3D37';
+  expect(redactAgentUrl(raw)).toBe(raw);
+ });
+ it.each(['https://example.test/#access_token=secret-fragment-947',
+  'https://example.test/#/route?token=secret-fragment-947',
+  'https://example.test/?source=https%3A%2F%2Fsource.test%2F%23token%3Dsecret-fragment-947'])
+ ('redacts credential parameters in direct or nested URL fragments', raw=>{
+  expect(redactAgentUrl(raw)).not.toContain('secret-fragment-947');
+  expect(redactAgentUrl(raw)).toMatch(/redacted/i);
+ });
+ it.each(['/record?token=secret-relative-947','record?token=secret-relative-947','?token=secret-relative-947','#token=secret-relative-947','token=secret-relative-947'])
+ ('redacts credentials in nested relative URL %s', nested=>{
+  const raw=`https://example.test/view?next=${encodeURIComponent(nested)}`;
+  expect(redactAgentUrl(raw)).not.toContain('secret-relative-947');
+  expect(redactAgentUrl(raw)).toMatch(/redacted/i);
+ });
+ it('preserves a nested public relative route',()=>{
+  const raw=`https://example.test/view?next=${encodeURIComponent('/record?id=37#details')}`;
+  expect(redactAgentUrl(raw)).toBe(raw);
+ });
+ it('redacts credentials in a nested scheme-relative URL',()=>{
+  const raw=`https://example.test/view?next=${encodeURIComponent('//user:SECRET_947@source.test/record')}`;
+  expect(redactAgentUrl(raw)).not.toContain('SECRET_947');
+  expect(redactAgentUrl(raw)).toMatch(/redacted/i);
+ });
+ it.each([2,4])('redacts a relative credential after %s encoding layers', depth=>{
+  let nested='/record?token=secret-layered-relative-947';
+  for(let i=0;i<depth;i++)nested=encodeURIComponent(nested);
+  expect(redactAgentUrl(`https://example.test/view?next=${nested}`)).not.toContain('secret-layered-relative-947');
+  expect(redactAgentUrl(`https://example.test/view?next=${nested}`)).toMatch(/redacted/i);
+ });
  const secret='opaque +/á private_4931';
  const encoded=(value:string,depth:number)=>{let result=[...Buffer.from(value)].map(byte=>'%'+byte.toString(16).padStart(2,'0')).join('');for(let i=1;i<depth;i++)result=result.replace(/%/g,'%25');return result;};
  it.each(['query','name','path','fragment'].flatMap(part=>[2,4].map(depth=>({part,depth}))))('redacts a known private $part through $depth percent layers',({part,depth})=>{
@@ -65,7 +285,9 @@ describe('encoded URL privacy',()=>{
 });
 
 describe('agent observation privacy before reasoning', () => {
-  it.each(['apiToken', 'clientSecret', 'senha', 'Código OTP', 'cc-number', 'CPF', 'Telefone', 'endereço', 'email', 'passcode'])
+  it.each(['apiToken', 'clientSecret', 'senha', 'Código OTP', 'cc-number', 'CPF', 'CNPJ', 'Telefone', 'endereço', 'email', 'passcode',
+    'postalCode', 'postcode', 'zipCode', 'CEP',
+    'date of birth', 'birthDate', 'dob', 'data de nascimento', 'bankAccountNumber', 'routing number', 'IBAN', 'medical record', 'healthInsurance', 'diagnóstico', 'CNH', 'PIS/PASEP'])
     ('recognizes sensitive %s metadata without type=password', name => {
       expect(isSensitiveAgentField({ name, type: 'text' })).toBe(true);
     });
@@ -75,6 +297,18 @@ describe('agent observation privacy before reasoning', () => {
     const result = sanitizeAgentObservation(input);
     expect(result.fields[0].value).toBe('São Paulo');
     expect(result.privacy).toMatchObject({ redactedFieldCount: 0, textRedacted: false, urlRedacted: false });
+  });
+  it('redacts a postal location from text fields without relying on password type', () => {
+    const value = 'synthetic-residential-location-cep-947';
+    const result = sanitizeAgentObservation({
+      ...page(),
+      text: `Delivery address: ${value}`,
+      fields: [{ name: 'postalCode', type: 'text', value }],
+    });
+    expect(result.fields[0].value).toBe('[redacted]');
+    expect(result.text).not.toContain(value);
+    expect(result.privacy.imageBlocked).toBe(true);
+    expect(JSON.stringify(result)).not.toContain(value);
   });
   it('removes sensitive values and echoes while retaining a private identity that changes with the hidden value', () => {
     const original = page();
@@ -86,6 +320,23 @@ describe('agent observation privacy before reasoning', () => {
     expect(sanitizeAgentObservation(page('another-hidden-value')).privacy?.stateToken).not.toBe(result.privacy?.stateToken);
     expect(sanitizeAgentObservation(result)).toBe(result);
     expect(original.fields[0].value).toBe('orchid-lantern-sensitive-value');
+  });
+  it('protects login identifiers declared by autocomplete or label without hiding a public display name', () => {
+    const privateValue = 'synthetic-login-orchid-947';
+    for (const field of [
+      { type: 'text', name: 'account', autocomplete: 'username', value: privateValue },
+      { type: 'text', name: 'identificador', ariaLabel: 'Nome de usuário', value: privateValue },
+      { type: 'text', name: 'userId', value: privateValue },
+    ]) {
+      const result = sanitizeAgentObservation({ url: 'https://example.test/', title: 'Public', text: `Account: ${privateValue}`, fields: [field] });
+      expect(result.fields[0].value).toBe('[redacted]');
+      expect(result.text).not.toContain(privateValue);
+      expect(result.privacy.imageBlocked).toBe(true);
+      expect(JSON.stringify(sanitizeAgentMarks([field]))).not.toContain(privateValue);
+    }
+    const publicField = { type: 'text', name: 'Nome público', value: 'Ada' };
+    expect(isSensitiveAgentField(publicField)).toBe(false);
+    expect(sanitizeAgentObservation({ url: 'https://example.test/', title: 'Public', text: 'Public form', fields: [publicField] }).fields[0].value).toBe('Ada');
   });
   it('does not trust a page-supplied claim that it was already sanitized', () => {
     const input = { ...page(), privacy: { redactedFieldCount: 0, textRedacted: false, urlRedacted: false } };
@@ -105,11 +356,12 @@ describe('agent observation privacy before reasoning', () => {
     expect(result.fields[0].value).toBe('[redacted]');
     expect(result.privacy?.imageBlocked).toBe(false);
   });
-  it('does not corrupt a public host or unrelated identifiers because of a one-digit protected value', () => {
+  it('withholds an ambiguous host, port and identifier containing a one-digit protected value', () => {
     const result = sanitizeAgentObservation({ ...page(), url: 'http://127.0.0.1:12345/form?tab=profile', text: 'Choice 1; identifier 12345',
       fields: [{ name: 'PIN', type: 'text', value: '1' }] });
-    expect(result.url).toBe('http://127.0.0.1:12345/form?tab=profile');
-    expect(result.text).toBe('Choice [redacted]; identifier 12345');
+    expect(result.privacy.urlRedacted).toBe(true); expect(result.privacy.originRedacted).toBe(true);
+    expect(result.url).not.toContain('12345');
+    expect(result.text).toBe('Choice [redacted]; identifier [redacted]2345');
   });
   it('explicitly identifies a concealed origin rather than presenting its replacement as an authority', () => {
     const result = sanitizeAgentObservation({ ...page('private-origin-value'), url: 'https://private-origin-value.example/' });
@@ -129,6 +381,26 @@ describe('agent observation privacy before reasoning', () => {
     const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzeW50aGV0aWMifQ.signature';
     const result = redactAgentText(`Log: ${key}; Bearer synthetic_access_token_123 ${jwt} api_key=private-material`);
     for (const value of [key, jwt, 'synthetic_access_token_123', 'private-material']) expect(result).not.toContain(value);
+  });
+  it.each([
+    ['Google API', 'AIzaSyB8lV9Q2wR6tY3uI7oP1aS5dF8gH2jK4mN'],
+    ['Slack', 'xoxb-123456789012-123456789012-abcdefABCDEF1234567890'],
+    ['Stripe', 'sk_live_1234567890abcdefghijklmnop'],
+    ['npm', 'npm_1234567890abcdefghijklmnopqrstuvXYZ'],
+  ])('redacts a recognizable %s credential from page text and blocks raw export', (_label, secret) => {
+    const text = `Public receipt. Credential: ${secret}`;
+    const markup = `<html><body>${text}</body></html>`;
+    const raw = { url: 'https://example.test/public', title: 'Public', text, fields: [],
+      documentStats: completeInspection(text),
+      rawExportInspection: { schemaVersion: 1 as const, documentId: 'a'.repeat(32), mutationEpoch: 0,
+        markup, sourceUtf16Units: markup.length, metadata: [], metadataComplete: true,
+        sensitiveMetadataComplete: true, stylesText: '', stylesComplete: true } };
+    const safe = sanitizeAgentObservation(raw);
+    expect(safe.text).not.toContain(secret);
+    expect(JSON.stringify(safe)).not.toContain(secret);
+    expect(safe.privacy.imageBlocked).toBe(true);
+    expect(agentPageSourceAllowed(safe)).toBe(false);
+    expect(agentPdfSourceAllowed(safe)).toBe(false);
   });
   it('sanitizes values, echoed labels and form context before marks can become model context', () => {
     const value = 'orchid-lantern-sensitive-value';
@@ -161,6 +433,28 @@ describe('private interaction destination witnesses', () => {
 
 describe('raw PDF export privacy qualification',()=>{
  const publicPage=()=>({url:'https://example.test/public',title:'Public',text:'Public receipt',fields:[],documentStats:completeInspection('Public receipt'),rawExportInspection:exportInspection()});
+ it.each(['x123y', 'x%2531%2532%2533y', 'xMTIzy', 'x313233y'])('blocks raw exports containing an embedded short private value: %s', value=>{
+  const source={...publicPage(),rawExportInspection:exportInspection(`<html><body data-info="${value}">Public receipt</body></html>`)};
+  const safe=sanitizeAgentObservation(source,['123']);
+  expect(agentPdfSourceAllowed(safe)).toBe(false);expect(agentPageSourceAllowed(safe)).toBe(false);
+ });
+ it('blocks raw PDF and page export when an encoded known private value appears in markup',()=>{
+  const value='Synthetic&RawExport_4831',encoded=encodeURIComponent(encodeURIComponent(value));
+  const source={...publicPage(),rawExportInspection:exportInspection(`<html><body data-info="${encoded}">Public receipt</body></html>`)};
+  const safe=sanitizeAgentObservation(source,[value]);
+  expect(agentPdfSourceAllowed(safe)).toBe(false);expect(agentPageSourceAllowed(safe)).toBe(false);
+  expect(agentClipboardUrlAllowed(safe)).toBe(true);expect(agentShareUrlAllowed(safe)).toBe(true);
+  expect(JSON.stringify(safe)).not.toContain(encoded);
+ });
+ it('blocks raw exports containing a username in metadata while preserving public pixels',()=>{
+  const value='synthetic-login-orchid-947';
+  const raw={...publicPage(),rawExportInspection:exportInspection(`<html><head><meta name="username" content="${value}"></head><body>Public receipt</body></html>`,[{name:'username',value,type:'meta',visible:false}])};
+  const safe=sanitizeAgentObservation(raw);
+  expect(JSON.stringify(safe)).not.toContain(value);
+  expect(safe.privacy.imageBlocked).toBe(false);
+  expect(agentPageSourceAllowed(safe)).toBe(false);
+  expect(agentPdfSourceAllowed(safe)).toBe(false);
+ });
  it('requires host-sanitized provenance and refuses a forged or cloned privacy declaration',()=>{
   const safe=sanitizeAgentObservation(publicPage());expect(agentPdfSourceAllowed(safe)).toBe(true);
   expect(agentPdfSourceAllowed({...safe})).toBe(false);expect(agentPdfSourceAllowed(publicPage())).toBe(false);
@@ -227,7 +521,7 @@ describe('known private values in reversible encodings', () => {
   const encoded = Buffer.from('publicly available brochure').toString('base64url');
   const url = 'https://example.test/?q=' + encoded + '&q=public%20value';
   expect(redactAgentUrl(url, [secret])).toBe(url); expect(redactAgentText(encoded, [secret])).toBe(encoded);
-  expect(redactAgentText('QQ== 41', ['A'])).toBe('QQ== 41');
+  expect(redactAgentText('QQ== 41', ['A'])).toBe('[redacted] [redacted]');
  });
 });
 
@@ -277,8 +571,17 @@ describe('transient hidden export inspection',()=>{
   ['metadata','<html><meta name="csrf-token" content="SYNTHETIC_META_4931"></html>',[{name:'csrf-token',value:'SYNTHETIC_META_4931',type:'meta',visible:false}],'SYNTHETIC_META_4931'],
   ['quoted-json','<html><script>config={"api_key":"SYNTHETIC_JSON_4931"}</script></html>',[],'SYNTHETIC_JSON_4931'],
   ['single-quoted-json',"<html><script>config={'client_secret':'SYNTHETIC_SINGLE_4931'}</script></html>",[],'SYNTHETIC_SINGLE_4931'],
+  ['hidden-login','<html><script>config={"username":"SYNTHETIC_LOGIN_4931"}</script></html>',[],'SYNTHETIC_LOGIN_4931'],
  ]as const)('withholds raw exports and never emits the %s inspection material',(_kind,markup,metadata,secret)=>{
   const safe=sanitizeAgentObservation(raw(markup,[...metadata]));expect(agentPdfSourceAllowed(safe)).toBe(false);expect(agentPageSourceAllowed(safe)).toBe(false);expect(Object.hasOwn(safe,'rawExportInspection')).toBe(false);expect(JSON.stringify(safe)).not.toContain(secret);expect(JSON.stringify(safe)).not.toContain('<script>');expect(agentClipboardUrlAllowed(safe)).toBe(true);
+ });
+ it.each(['username','user_id','login','usuário'])('redacts labeled %s in visible text without relying on fields',label=>{
+  const secret='synthetic-login-orchid-947';
+  const source=raw('<html><body>Public receipt</body></html>');
+  source.text=`${label}: ${secret}`;
+  const safe=sanitizeAgentObservation(source);
+  expect(safe.text).not.toContain(secret);expect(safe.privacy.textRedacted).toBe(true);
+  expect(safe.privacy.imageBlocked).toBe(true);expect(agentPageSourceAllowed(safe)).toBe(false);
  });
  it('keeps the public control eligible and removes even a clean reserved packet',()=>{const safe=sanitizeAgentObservation(raw('<html><p>Public receipt</p></html>'));expect(agentPdfSourceAllowed(safe)).toBe(true);expect(agentPageSourceAllowed(safe)).toBe(true);expect(Object.hasOwn(safe,'rawExportInspection')).toBe(false);});
  it.each(['missing','truncated','wrong-document','wrong-epoch'])('does not qualify %s raw inspection',kind=>{

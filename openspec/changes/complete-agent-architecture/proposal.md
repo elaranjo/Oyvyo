@@ -7,6 +7,7 @@ A primeira versão deve funcionar para conversa, leitura da página e ações si
 ## What Changes
 
 - Entregar primeiro entendimento da intenção e conversa; em seguida leitura e resposta sobre a página; depois ações simples, sempre com testes pela entrada real de chat e navegador.
+- Fazer triagem sem página para conversa claramente independente; em pedidos possíveis de navegador, observar e sanitizar a aba ativa antes da decisão de destino, priorizando o site já aberto e mantendo destino externo explícito. Revalidar o documento e apresentar falhas com etapa/categoria segura; medir a chamada de triagem separadamente.
 - Validar o fluxo de referência solicitado: pesquisar no Google, escolher e acessar uma página pertinente, ler seu conteúdo e responder com um resumo fundamentado na página efetivamente acessada. Não tratar snippet ou clique como resumo; informar bloqueio, acesso parcial ou indisponibilidade.
 - Organizar entregas, provas locais e limitações por marco. Preservar todos os 60 itens atuais, suas marcações, critérios e referências; alocar exigências amplas às fases adequadas sem considerá-las concluídas ou eliminadas.
 - Incorporar os critérios restantes de `rust-agent-sidecar-architecture`, `unify-agent-verification-and-recovery` e `agent-proactive-task-completion`, com um proprietário por tarefa e rastreabilidade das origens.
@@ -16,6 +17,8 @@ A primeira versão deve funcionar para conversa, leitura da página e ações si
 - Completar adaptadores e seleção por capacidade efetiva, avaliações independentes, entrega de respostas/sínteses, intervenção humana, memória verificada e recuperação durável sem replay incerto.
 - Integrar ferramentas nativas autorizadas, eventos/UI e trilha sanitizada à entrada real de chat, preservando isolamento normal/privado e concorrência.
 - Comprovar qualidade com a OpenAI e gpt-5-mini em cenários sintéticos e páginas holdout; manter testes dos demais provedores fora desta rodada e os gates de segurança, desempenho e distribuição aplicáveis pendentes até haver evidência.
+
+Após o marco 0.7, o próximo incremento da edição com provedores externos começa pelo boot do navegador e do chat ocioso (10.1). Em seguida, medir o percurso do pedido até a entrega correta no chat (10.7) e usar essa linha de base para restringir capturas de tela às tarefas que exigem pixels (4.7). A fila e os critérios verificáveis estão em [tasks.md](tasks.md). Experimentos de transporte, protocolo por turno e UX seguem a ordem e as condições de comparação descritas em [design.md](design.md).
 
 ## Decisões e limites preservados
 
@@ -29,7 +32,7 @@ O escopo é o desenho agêntico. Não inclui trocar Electron, criar multiagentes
 
 **Prioridade revista:** intenção e conversa → leitura e resposta → ações simples → busca, acesso a fonte e resumo → evolução e aceite ampliados. A primeira versão compreende as três primeiras capacidades e inclui o fluxo de referência como integração entre elas. A segurança proporcional a cada operação permanece desde o início; visão, recuperação avançada e distribuição completa evoluem segundo seus próprios requisitos.
 
-A fila única proposta registra **35/68 tarefas marcadas e 33 abertas**, incluindo oito marcos de entrega novos, nove deltas, **133 cenários ativos** e **63 critérios de origem**. Na auditoria conservadora após a mudança de modelos, **1 origem permanece implementada, 49 parciais e 13 sem prova**; o aceite permanece **not-attested**. A matriz anterior foi preservada; as medições históricas não são atribuídas ao candidato atual. Essas unidades não representam porcentagem de produto pronto.
+Na revisão histórica da proposta, a fila registrava **35/68 tarefas marcadas e 33 abertas**, incluindo oito marcos de entrega novos, nove deltas, **133 cenários ativos** e **63 critérios de origem**. Na auditoria conservadora após a mudança de modelos, **1 origem permanece implementada, 49 parciais e 13 sem prova**; o aceite permanece **not-attested**. A matriz anterior foi preservada; as medições históricas não são atribuídas ao candidato atual. Essas unidades não representam porcentagem de produto pronto.
 
 Já existem contratos e integrações de recuperação 6.1–6.5, ferramentas 8.1, busca/zoom, criação/ativação/fechamento de abas e transições de escopo. A rota terminal opt-in já inclui finalizador, journal/worker, publicação/inbox e continuação explícita na sessão. O fechamento físico padrão segue desabilitado no main (`terminalWindowCloseEnabled: false`); não reconstruir essas peças iniciais como ausentes, nem habilitar a capacidade com base somente em fixtures.
 

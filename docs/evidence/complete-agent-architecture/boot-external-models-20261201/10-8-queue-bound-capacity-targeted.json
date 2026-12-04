@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "scope": "targeted queue-capacity unit tests",
+  "checks": [
+    {
+      "runner": "Vitest",
+      "command": "npx vitest run src/tests/rust_sidecar_client.test.ts -t \"reserves bounded cancellation and shutdown capacity when the ordinary queue is saturated\"",
+      "executed": 1,
+      "passed": 1,
+      "skipped": 1056,
+      "assertions": [
+        "32 ordinary requests admitted and the next rejected",
+        "32 cancellation requests admitted from reserved capacity and the next rejected",
+        "shutdown remained admissible",
+        "pending requests drained on stop"
+      ]
+    },
+    {
+      "runner": "Cargo",
+      "command": "cargo test --locked --manifest-path crates/oyvyo-agent-sidecar/Cargo.toml ipc_inbox::tests::controls_and_shutdown_remain_admissible_when_data_and_rejections_are_full -- --exact",
+      "executed": 1,
+      "passed": 1,
+      "filtered": 642,
+      "assertions": [
+        "32 data slots admitted and the next data request rejected",
+        "control and shutdown slots remained available at data/rejection capacity",
+        "FIFO order preserved"
+      ]
+    }
+  ],
+  "sourceSha256": {
+    "src/core/rust_sidecar_client.ts": "2621d64784f3a6e13de916cab74ad0dba0a92942eccf8c152952d3aad3ef9dfb",
+    "src/tests/rust_sidecar_client.test.ts": "bbeea8898784a05d5c0764b8399959fe16c73bd6436402a24e4efb466679f2b9",
+    "crates/oyvyo-agent-sidecar/src/ipc_inbox.rs": "e6f1fba599cffbc755278c6d14f83176cdf5b978c793836431331beee5ff535a"
+  },
+  "limitations": [
+    "Unit-level capacity proof only; it does not establish queue-wait latency under app load.",
+    "Not a release performance receipt and not comparable to a clean baseline."
+  ]
+}

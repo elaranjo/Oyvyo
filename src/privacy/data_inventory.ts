@@ -5,6 +5,7 @@ import type {
   PrivacyInventoryResult,
 } from './types';
 import { canonicalizeOrigin, validatePartition } from '../permissions/origin_resolver';
+import { safeErrorNameForLog } from '../security/log_redaction';
 
 export class DataInventoryService {
   /**
@@ -45,7 +46,7 @@ export class DataInventoryService {
           entry.sizeBytes += (cookie.name?.length || 0) + (cookie.value?.length || 0);
         }
       } catch (cookieErr) {
-        console.warn('[DataInventoryService] Failed to read cookies:', cookieErr);
+        console.warn('[DataInventoryService] Failed to read cookies:', safeErrorNameForLog(cookieErr));
       }
     }
 

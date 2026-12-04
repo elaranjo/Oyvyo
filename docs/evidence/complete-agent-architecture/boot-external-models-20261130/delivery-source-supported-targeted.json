@@ -1,0 +1,28 @@
+{
+  "date": "2026-11-30",
+  "scope": "source-backed answers and synthesis after web search or opening a result",
+  "verification": [
+    {
+      "command": "npx vitest run src/tests/browser_task_runtime.test.ts -t 'searches, opens a pertinent source|reports a source access limit|does not accept an unsupported numeric claim|swaps two source-bound values|does not complete when an extract omits|does not deliver an extractive synthesis from a page changed'",
+      "passed": 6,
+      "failed": 0,
+      "filtered_out": 649
+    },
+    {
+      "command": "npx vitest run src/tests/source_readings.test.ts src/tests/extractive_synthesis.test.ts",
+      "passed": 15,
+      "failed": 0
+    }
+  ],
+  "covered_cases": [
+    "search result snippet is insufficient; the opened article must contain the requested answer",
+    "inaccessible source does not produce an invented summary",
+    "a valid quote cannot support an unrelated or swapped numeric answer",
+    "omitting a relevant qualification or delivering from a page changed during assessment is rejected",
+    "each selected source requires its own fresh observation and a contiguous supporting quote"
+  ],
+  "limits": [
+    "Reasoning/provider responses are deterministic fixtures; this is not a semantic provider-quality or holdout evaluation.",
+    "The full runtime suite and real-provider rounds remain in tasks 9.2 through 9.6."
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "kind": "provider-planning-transient-retry-targeted-evidence",
+  "date": "2026-12-01",
+  "source": {
+    "path": "crates/oyvyo-agent-sidecar/src/providers.rs",
+    "sha256": "d4de8acebbf85faaa645f8b3d343496dec248c97ee05d9fee0506661c425ee61"
+  },
+  "implementation": {
+    "maxAutomaticRetries": 1,
+    "backoffMs": 150,
+    "retries": [
+      "timeout",
+      "connection failure",
+      "HTTP 408",
+      "HTTP 425",
+      "HTTP 429",
+      "HTTP 5xx"
+    ],
+    "doesNotRetry": [
+      "HTTP 4xx except 408/425/429",
+      "invalid JSON",
+      "authentication failure",
+      "request cancellation"
+    ],
+    "retryRequestPayloadIsCloned": true,
+    "errorBodyReadLimitBytes": 16384
+  },
+  "checks": [
+    {
+      "test": "retries_one_transient_text_provider_failure_with_the_exact_same_request",
+      "result": "passed",
+      "provider": "local synthetic HTTP stub",
+      "firstResponse": "HTTP 503",
+      "attempts": 2,
+      "requestBodyIdentical": true
+    },
+    {
+      "test": "retries_one_text_provider_timeout_within_the_same_task_request",
+      "result": "passed",
+      "provider": "local synthetic HTTP stub",
+      "attempts": 2
+    },
+    {
+      "test": "does_not_retry_nontransient_provider_rejection",
+      "result": "passed",
+      "provider": "local synthetic HTTP stub",
+      "firstResponse": "HTTP 401",
+      "attempts": 1
+    },
+    {
+      "test": "retries_one_transient_vision_failure_but_classifies_auth_and_capability_errors_as_final",
+      "result": "passed"
+    },
+    {
+      "test": "openai_retries_the_same_request_once_after_response_format_rejection",
+      "result": "passed"
+    }
+  ],
+  "externalProviderCallsMade": false,
+  "limitations": [
+    "does not exercise a real OpenAI or other hosted provider",
+    "does not exercise full browser-task identity and checkpoint integration",
+    "cancellation during backoff is implemented but not separately tested",
+    "does not establish latency or quality improvement"
+  ]
+}

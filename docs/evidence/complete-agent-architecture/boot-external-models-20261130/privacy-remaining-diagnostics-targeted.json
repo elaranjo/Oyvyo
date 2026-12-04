@@ -1,0 +1,31 @@
+{
+  "date": "2026-11-30",
+  "scope": "CDP, session-restore, and history diagnostic logs",
+  "findings": [
+    "BrowserManager logged a raw CDP exception and configured host when connection attempts failed.",
+    "Session restoration trusted a custom exception name, which could contain untrusted text.",
+    "History diagnostics wrote profile identifiers to the console."
+  ],
+  "change": "CDP failures now log attempt count and an allowlisted error name only; session restore uses the same allowlist; history diagnostics retain profile IDs in the local event record but omit them from console output.",
+  "verification": {
+    "targeted_tests": {
+      "command": "npx vitest run src/tests/browser_manager.test.ts src/tests/history_diagnostics.test.ts -t 'does not log raw CDP connection errors|does not write profile identifiers'",
+      "passed": 2,
+      "skipped_by_filter": 104,
+      "failed": 0,
+      "assertions": [
+        "synthetic CDP error and host marker are absent from log arguments",
+        "synthetic profile ID remains available in local diagnostic state but is absent from console output"
+      ]
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    },
+    "diff_check": "git diff --check passed"
+  },
+  "limits": [
+    "Session restore behavior uses the shared allowlisted error-name helper; this verification did not exercise a full restore session.",
+    "The evidence covers these log paths only, not the complete application log surface."
+  ]
+}

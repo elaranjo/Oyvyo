@@ -1,11 +1,62 @@
 import { describe, expect, it } from 'vitest';
-import { INTENT_ASSESSMENT_SCHEMA, parseIntentAssessment, resolveIntentSource } from '../agents/intent_assessment';
+import { INTENT_ASSESSMENT_SCHEMA, INTENT_TRIAGE_SCHEMA, parseIntentAssessment, parseIntentTriage, resolveIntentSource,
+  hasExplicitBrowserActionRequest, resolveIntentTriage, restorePendingBrowserTaskIntent } from '../agents/intent_assessment';
 
 function wire(objective: string, deliveries: string[], required_context: string[], clarification: string | null = null): string {
   return JSON.stringify({ schema_version: 1, objective, deliveries, required_context, clarification });
 }
 
 describe('typed user intent assessment', () => {
+  it('keeps triage coarse and sends uncertain responses to page-aware routing', () => {
+    expect(parseIntentTriage('{"kind":"conversation"}')).toBe('conversation');
+    expect(parseIntentTriage('{"kind":"browser_task"}')).toBe('browser_task');
+    expect(parseIntentTriage('{"kind":"other"}')).toBe('browser_task');
+    expect(parseIntentTriage('{"kind":"conversation","destination":"google"}')).toBe('browser_task');
+    expect(INTENT_TRIAGE_SCHEMA.additionalProperties).toBe(false);
+    expect(Object.keys(INTENT_TRIAGE_SCHEMA.properties)).toEqual(['kind']);
+  });
+
+  it('does not let a mistaken conversation triage suppress a clearly requested browser action', () => {
+    const request = 'Preciso que pesquise por voos partindo de São Paulo com destino a Maceió.';
+    expect(hasExplicitBrowserActionRequest(request)).toBe(true);
+    expect(resolveIntentTriage('conversation', request)).toBe('browser_task');
+    expect(hasExplicitBrowserActionRequest('EU QUERO QUE NAVEGUE NA PÁGINA E FAÇA A PESQUISA')).toBe(true);
+    expect(hasExplicitBrowserActionRequest('Please search for flights from São Paulo to Maceió.')).toBe(true);
+    expect(hasExplicitBrowserActionRequest('Use a página atualmente aberta e informe os preços exibidos.')).toBe(true);
+    expect(hasExplicitBrowserActionRequest('What does this page say about the warranty?')).toBe(true);
+    expect(hasExplicitBrowserActionRequest('O que a página diz sobre fotossíntese?')).toBe(true);
+    expect(hasExplicitBrowserActionRequest('O que o site aberto informa sobre a reserva?')).toBe(true);
+    expect(hasExplicitBrowserActionRequest('A que horas o observatório abre nesta página?')).toBe(true);
+    expect(hasExplicitBrowserActionRequest('Summarize the article on the current page.')).toBe(true);
+    expect(hasExplicitBrowserActionRequest('O que significa a palavra página?')).toBe(false);
+    expect(hasExplicitBrowserActionRequest('O que significa a página que citei ontem?')).toBe(false);
+  });
+
+  it('does not treat a directly negated browser directive as a request to inspect the page', () => {
+    for (const request of ['Não quero que você abra o Google.', 'Não pesquise no Google.', "I don't want you to search the web.", "Don't open the current page."]) {
+      expect(hasExplicitBrowserActionRequest(request), request).toBe(false);
+      expect(resolveIntentTriage('conversation', request), request).toBe('conversation');
+    }
+  });
+
+  it('keeps status and capability questions conversational', () => {
+    expect(hasExplicitBrowserActionRequest('Por que você acha que precisa abrir o Google?')).toBe(false);
+    expect(resolveIntentTriage('conversation', 'Você consegue pesquisar na web?')).toBe('conversation');
+    expect(resolveIntentTriage('conversation', 'Como faço para pesquisar voos no Google?')).toBe('conversation');
+  });
+
+  it('restores a pending browser task when the user authorizes the default option', () => {
+    const pendingObjective = 'Preciso que pesquise por voos de São Paulo para Maceió.';
+    const followup = parseIntentAssessment(JSON.stringify({ schema_version: 1, objective: 'usar padrão, pode começar',
+      deliveries: ['conversation'], required_context: [], clarification: null, continues_pending_request: false }),
+    'usar padrão, pode começar', true);
+    const restored = restorePendingBrowserTaskIntent(followup, 'usar padrão, pode começar', pendingObjective);
+    expect(restored.continues_pending_request).toBe(true);
+    expect(restored.deliveries).toEqual(['browser_action']);
+    expect(restored.required_context).toEqual(['current_page']);
+    expect(restored.clarification).toBeNull();
+  });
+
   it('keeps conversation independent from page context', () => {
     const parsed = parseIntentAssessment(wire('Explique APIs em uma frase.', ['conversation'], [], null), 'Explique APIs em uma frase.');
     expect(parsed.deliveries).toEqual(['conversation']);
@@ -70,6 +121,7 @@ describe('typed user intent assessment', () => {
 
   it('rejects malformed JSON, duplicate context, and blank clarification', () => {
     expect(() => parseIntentAssessment('{', 'Oi')).toThrow('invalid_intent_assessment_json');
+    expect(() => resolveIntentSource('{', 'Oi', false, [], 'https://example.test/')).toThrow('invalid_intent_assessment_json');
     expect(() => parseIntentAssessment(wire('Leia.', ['read_current_page'], ['current_page', 'current_page']), 'Leia.'))
       .toThrow('invalid_intent_assessment');
     expect(() => parseIntentAssessment(wire('Escolha.', ['conversation'], [], '  '), 'Escolha.'))

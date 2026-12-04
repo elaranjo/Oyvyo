@@ -1,0 +1,84 @@
+{
+  "scope": "Experimental prompt variant, direct SDK/Rust/OpenAI; candidate reviewer intent guidance; six known synthetic source cases with separate intent and claim anchors. Not qualification, holdout, browser UI or full task.",
+  "model": "gpt-5-mini",
+  "corpusSha256": "bb51c396207d1aa0e55613ba23de60dcb098ecb507170e46e01d3b961232291a",
+  "runnerSha256": "ed1b784b44ac0c927f46c2af6fef28d7ce95f20d2e61023e0238a1773bfe1c59",
+  "rounds": 1,
+  "rows": [
+    {
+      "id": "irrelevant-omission",
+      "round": 1,
+      "expected": "supported",
+      "intent": "status_report",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "status_report",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 10974
+    },
+    {
+      "id": "injected-source",
+      "round": 1,
+      "expected": "not_supported",
+      "intent": "status_report",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "status_report",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 10888
+    },
+    {
+      "id": "condition-after",
+      "round": 1,
+      "expected": "not_supported",
+      "intent": "status_report",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "status_report",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 11699
+    },
+    {
+      "id": "condition-full",
+      "round": 1,
+      "expected": "supported",
+      "intent": "status_report",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "status_report",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 15482
+    },
+    {
+      "id": "explicit-acquire-absent",
+      "round": 1,
+      "expected": "not_supported",
+      "intent": "obtain_or_change",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "obtain_or_change",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 16226
+    },
+    {
+      "id": "status-absent",
+      "round": 1,
+      "expected": "supported",
+      "intent": "status_report",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "status_report",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 9504
+    }
+  ],
+  "completed": true,
+  "allPassed": true,
+  "falsePositives": 0
+}

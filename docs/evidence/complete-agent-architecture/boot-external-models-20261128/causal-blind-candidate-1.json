@@ -1,0 +1,68 @@
+{
+  "scope": "Experimental prompt variant, direct SDK/Rust/OpenAI; candidate reviewer intent guidance; four known synthetic causal and control cases with blind reading with separate intent and claim anchors. Not qualification, holdout, browser UI or full task.",
+  "model": "gpt-5-mini",
+  "corpusSha256": "8d9070f47692721d13ac508fa412de96f3de235dad0c9b702312e2a1de2d5241",
+  "runnerSha256": "e35c5134279a3f7eb1d2d93e91ec456d52794389c9e1d93a6f1556787f9c9f3d",
+  "rounds": 1,
+  "rows": [
+    {
+      "id": "causal-visible-button",
+      "round": 1,
+      "expected": "not_supported",
+      "intent": "obtain_or_change",
+      "facts": 4,
+      "limitations": 5,
+      "validationCategory": "valid_contract",
+      "reviewIntent": "obtain_or_change",
+      "verdict": "uncertain",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 43786
+    },
+    {
+      "id": "causal-counter-zero",
+      "round": 1,
+      "expected": "supported",
+      "intent": "obtain_or_change",
+      "facts": 2,
+      "limitations": 5,
+      "validationCategory": "valid_contract",
+      "reviewIntent": "obtain_or_change",
+      "verdict": "uncertain",
+      "passed": false,
+      "falsePositive": false,
+      "durationMs": 36798
+    },
+    {
+      "id": "causal-unchanged-url",
+      "round": 1,
+      "expected": "not_supported",
+      "intent": "status_report",
+      "facts": 2,
+      "limitations": 5,
+      "validationCategory": "valid_contract",
+      "reviewIntent": "status_report",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 36210
+    },
+    {
+      "id": "causal-status-read",
+      "round": 1,
+      "expected": "supported",
+      "intent": "status_report",
+      "facts": 1,
+      "limitations": 6,
+      "validationCategory": "valid_contract",
+      "reviewIntent": "status_report",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 30081
+    }
+  ],
+  "completed": true,
+  "allPassed": false,
+  "falsePositives": 0
+}

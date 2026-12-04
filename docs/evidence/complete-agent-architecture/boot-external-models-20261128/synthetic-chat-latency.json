@@ -1,0 +1,41 @@
+{
+  "scenario": "synthetic-direct-conversation",
+  "syntheticProvider": true,
+  "actualPackagedApp": true,
+  "hardware": "arm64",
+  "os": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "candidateAsarSha256": "f325680bb421501113c297ab766ee71fa2208c60d0c852191b43ca955b583954",
+  "candidateSidecarSha256": "d928cf014491bc8c66a56bf1ac06ca464655973e6a9f72f45a6b2aa4c5c1c5ec",
+  "scriptSha256": "bb85fe4bd23db4527ee8381f9edc20e2f78bec2aad3ace781552f149839a2e04",
+  "method": "Renderer MutationObserver from key dispatch to user message echo and completed assistant message. Fresh profile per run. Local synthetic provider.",
+  "previousAttempts": "two attempts failed before correcting synthetic intent schema; earlier successful attempt used polling and echo called feedback, excluded.",
+  "runs": [
+    {
+      "status": "passed",
+      "syntheticChat": {
+        "userEchoMs": 13.899999976158142,
+        "deliveryMs": 14.899999976158142,
+        "providerRequests": 2,
+        "outcome": "completed"
+      }
+    },
+    {
+      "status": "passed",
+      "syntheticChat": {
+        "userEchoMs": 15.700000047683716,
+        "deliveryMs": 16.899999976158142,
+        "providerRequests": 2,
+        "outcome": "completed"
+      }
+    },
+    {
+      "status": "passed",
+      "syntheticChat": {
+        "userEchoMs": 15.299999952316284,
+        "deliveryMs": 15.299999952316284,
+        "providerRequests": 2,
+        "outcome": "completed"
+      }
+    }
+  ]
+}

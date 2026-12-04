@@ -1,0 +1,225 @@
+[
+  {
+    "timestamp": "2026-12-01T11:07:47.693Z",
+    "schemaVersion": 1,
+    "event": "session-start"
+  },
+  {
+    "timestamp": "2026-12-01T11:07:47.694Z",
+    "schemaVersion": 1,
+    "event": "status",
+    "modeId": "4b67d32a7ec54f6cbc6222bfb253f722",
+    "busy": false
+  },
+  {
+    "timestamp": "2026-12-01T11:07:49.463Z",
+    "schemaVersion": 1,
+    "event": "diagnostic-event",
+    "eventId": "5dbc32b3179a3ca226c879a103caea6b",
+    "tabId": "aeb804a7b07179429f527d1fcc2d18ba"
+  },
+  {
+    "timestamp": "2026-12-01T11:07:49.463Z",
+    "schemaVersion": 1,
+    "event": "diagnostic-event",
+    "eventId": "ac183b8809ef40baf6e23c4e93372b6f",
+    "phaseId": "070441d93824ee262b524ba0f3087714",
+    "outcome": "started",
+    "tabId": "aeb804a7b07179429f527d1fcc2d18ba"
+  },
+  {
+    "timestamp": "2026-12-01T11:07:49.465Z",
+    "schemaVersion": 1,
+    "event": "diagnostic-event",
+    "eventId": "ac183b8809ef40baf6e23c4e93372b6f",
+    "phaseId": "070441d93824ee262b524ba0f3087714",
+    "outcomeId": "938c1ee56bab1f77ab61b173ae8cad47",
+    "tabId": "aeb804a7b07179429f527d1fcc2d18ba"
+  },
+  {
+    "timestamp": "2026-12-01T11:07:49.466Z",
+    "schemaVersion": 1,
+    "event": "diagnostic-event",
+    "eventId": "ac183b8809ef40baf6e23c4e93372b6f",
+    "phase": "observation",
+    "outcome": "started",
+    "tabId": "aeb804a7b07179429f527d1fcc2d18ba"
+  },
+  {
+    "timestamp": "2026-12-01T11:07:49.473Z",
+    "schemaVersion": 1,
+    "event": "diagnostic-event",
+    "eventId": "ac183b8809ef40baf6e23c4e93372b6f",
+    "phase": "observation",
+    "outcomeId": "938c1ee56bab1f77ab61b173ae8cad47",
+    "tabId": "aeb804a7b07179429f527d1fcc2d18ba"
+  },
+  {
+    "timestamp": "2026-12-01T11:07:49.475Z",
+    "schemaVersion": 1,
+    "event": "chat-intent-assessment",
+    "deliveries": [
+      "browser_action"
+    ],
+    "requiredContext": [
+      "current_page"
+    ],
+    "needsClarification": false,
+    "tabId": "aeb804a7b07179429f527d1fcc2d18ba"
+  },
+  {
+    "timestamp": "2026-12-01T11:07:49.485Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 1,
+    "taskId": "0b15681a8a1e89b7ce2146745a4f9334",
+    "profileId": "ce09dc1183cbc1acf9dbc6c7767ec85e",
+    "tabId": "aeb804a7b07179429f527d1fcc2d18ba",
+    "objectiveRevision": 1,
+    "source": "rust_runtime",
+    "phase": "admission"
+  },
+  {
+    "timestamp": "2026-12-01T11:07:49.486Z",
+    "schemaVersion": 1,
+    "event": "rust-task-start",
+    "eventSequence": 2,
+    "taskId": "0b15681a8a1e89b7ce2146745a4f9334",
+    "profileId": "ce09dc1183cbc1acf9dbc6c7767ec85e",
+    "tabId": "aeb804a7b07179429f527d1fcc2d18ba",
+    "objectiveRevision": 1,
+    "source": "rust_runtime",
+    "generation": 0,
+    "decision": "start",
+    "reason": "task_admitted",
+    "taskStatus": "Planning",
+    "stepCount": 0
+  },
+  {
+    "timestamp": "2026-12-01T11:07:49.488Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 3,
+    "taskId": "0b15681a8a1e89b7ce2146745a4f9334",
+    "profileId": "ce09dc1183cbc1acf9dbc6c7767ec85e",
+    "tabId": "aeb804a7b07179429f527d1fcc2d18ba",
+    "objectiveRevision": 1,
+    "source": "rust_runtime",
+    "phaseId": "f9d84beae14853bd9206bdbdce21802c"
+  },
+  {
+    "timestamp": "2026-12-01T11:07:49.528Z",
+    "schemaVersion": 1,
+    "event": "agent-observation-window",
+    "eventSequence": 4,
+    "taskId": "0b15681a8a1e89b7ce2146745a4f9334",
+    "profileId": "ce09dc1183cbc1acf9dbc6c7767ec85e",
+    "tabId": "aeb804a7b07179429f527d1fcc2d18ba",
+    "objectiveRevision": 1,
+    "source": "rust_runtime",
+    "statusId": "77b311793ac840da535e7aecd3314392",
+    "reasonId": "db62f28fcf01f2dd92c9f01d0d00205c",
+    "attempt": 1
+  },
+  {
+    "timestamp": "2026-12-01T11:07:49.538Z",
+    "schemaVersion": 1,
+    "event": "agent-observation-rejected",
+    "eventSequence": 5,
+    "taskId": "0b15681a8a1e89b7ce2146745a4f9334",
+    "profileId": "ce09dc1183cbc1acf9dbc6c7767ec85e",
+    "tabId": "aeb804a7b07179429f527d1fcc2d18ba",
+    "objectiveRevision": 1,
+    "source": "rust_runtime",
+    "generation": 1,
+    "phase": "observation",
+    "reason": "privacy_classification_changed",
+    "retryCount": 1
+  },
+  {
+    "timestamp": "2026-12-01T11:07:49.553Z",
+    "schemaVersion": 1,
+    "event": "agent-observation-window",
+    "eventSequence": 6,
+    "taskId": "0b15681a8a1e89b7ce2146745a4f9334",
+    "profileId": "ce09dc1183cbc1acf9dbc6c7767ec85e",
+    "tabId": "aeb804a7b07179429f527d1fcc2d18ba",
+    "objectiveRevision": 1,
+    "source": "rust_runtime",
+    "statusId": "77b311793ac840da535e7aecd3314392",
+    "reasonId": "db62f28fcf01f2dd92c9f01d0d00205c",
+    "attempt": 1
+  },
+  {
+    "timestamp": "2026-12-01T11:07:49.558Z",
+    "schemaVersion": 1,
+    "event": "agent-observation-rejected",
+    "eventSequence": 7,
+    "taskId": "0b15681a8a1e89b7ce2146745a4f9334",
+    "profileId": "ce09dc1183cbc1acf9dbc6c7767ec85e",
+    "tabId": "aeb804a7b07179429f527d1fcc2d18ba",
+    "objectiveRevision": 1,
+    "source": "rust_runtime",
+    "generation": 1,
+    "phase": "observation",
+    "reason": "privacy_classification_changed",
+    "retryCount": 2
+  },
+  {
+    "timestamp": "2026-12-01T11:07:49.573Z",
+    "schemaVersion": 1,
+    "event": "agent-observation-window",
+    "eventSequence": 8,
+    "taskId": "0b15681a8a1e89b7ce2146745a4f9334",
+    "profileId": "ce09dc1183cbc1acf9dbc6c7767ec85e",
+    "tabId": "aeb804a7b07179429f527d1fcc2d18ba",
+    "objectiveRevision": 1,
+    "source": "rust_runtime",
+    "statusId": "77b311793ac840da535e7aecd3314392",
+    "reasonId": "db62f28fcf01f2dd92c9f01d0d00205c",
+    "attempt": 1
+  },
+  {
+    "timestamp": "2026-12-01T11:07:49.578Z",
+    "schemaVersion": 1,
+    "event": "agent-observation-rejected",
+    "eventSequence": 9,
+    "taskId": "0b15681a8a1e89b7ce2146745a4f9334",
+    "profileId": "ce09dc1183cbc1acf9dbc6c7767ec85e",
+    "tabId": "aeb804a7b07179429f527d1fcc2d18ba",
+    "objectiveRevision": 1,
+    "source": "rust_runtime",
+    "generation": 1,
+    "phase": "observation",
+    "reason": "privacy_classification_changed",
+    "retryCount": 3
+  },
+  {
+    "timestamp": "2026-12-01T11:07:49.581Z",
+    "schemaVersion": 1,
+    "event": "agent-operational-checkpoint-committed",
+    "eventSequence": 10,
+    "taskId": "0b15681a8a1e89b7ce2146745a4f9334",
+    "profileId": "ce09dc1183cbc1acf9dbc6c7767ec85e",
+    "tabId": "aeb804a7b07179429f527d1fcc2d18ba",
+    "objectiveRevision": 1,
+    "source": "rust_runtime",
+    "phaseId": "52ec1fe59b1f344394da6510588c58fb"
+  },
+  {
+    "timestamp": "2026-12-01T11:07:49.581Z",
+    "schemaVersion": 1,
+    "event": "agent-task-suspended",
+    "taskId": "0b15681a8a1e89b7ce2146745a4f9334",
+    "stepCount": 0,
+    "reason": "resource_unavailable",
+    "tabId": "aeb804a7b07179429f527d1fcc2d18ba"
+  },
+  {
+    "timestamp": "2026-12-01T11:07:49.582Z",
+    "schemaVersion": 1,
+    "event": "chat",
+    "role": "assistant",
+    "tabId": "aeb804a7b07179429f527d1fcc2d18ba"
+  }
+]

@@ -1,14 +1,15 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { ProfileStorageFactory } from '../profiles/storage_factory';
+import { ProfileStoreWriteOutcomeUnknownError } from '../profiles/profile_store_outcome';
 import { storeManifestRegistry } from '../profiles/store_manifest_registry';
 import { createProfileContext } from '../profiles/schemas';
 import { SessionStore, registerSessionStoreManifests } from '../session/session_store';
 import { serializeWindowSnapshots } from '../session/session_serializer';
 import { SessionCoordinator } from '../session/session_coordinator';
-import { migrateSessionSnapshot } from '../session/types';
+import { migrateSessionSnapshot, SESSION_STORE_KIND } from '../session/types';
 
 describe('Session Serialization and Atomic Snapshots (Group 4)', () => {
   let tmpDir: string;
@@ -40,6 +41,21 @@ describe('Session Serialization and Atomic Snapshots (Group 4)', () => {
     try {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
+  });
+
+  it('does not write raw session persistence errors to the console', async () => {
+    const secret = 'PRIVATE_SESSION_ERROR_7166';
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const store = new SessionStore({ storageFactory, profileContext: profileContext1,
+      persistence: { read: async () => { throw new Error(secret); }, write: async () => { throw new Error(secret); } } });
+    try {
+      await store.initialize();
+      await store.saveSnapshot([{ id: 'window-test', tabs: [], activeTabIndex: 0 }]);
+      expect(warning).toHaveBeenCalled();
+      expect(JSON.stringify(warning.mock.calls)).not.toContain(secret);
+    } finally {
+      store.close(); warning.mockRestore();
+    }
   });
 
   it('4.1: Serializes windows and tabs while sanitizing credentials and excluding private partitions', () => {
@@ -169,6 +185,22 @@ describe('Session Serialization and Atomic Snapshots (Group 4)', () => {
     await reopened.initialize();
     expect((await reopened.getLatestSnapshot())?.windows[0].id).toBe('win-rust');
     expect(records.has('another-profile:session')).toBe(false);
+    reopened.close();
+  });
+
+  it('does not rewrite SQLite when the session and fallback are identical', async () => {
+    const seed = new SessionStore({ storageFactory, profileContext: profileContext1 });
+    await seed.initialize();
+    await seed.saveSnapshot([{ id: 'win-same', tabs: [{ id: 'tab-same', url: 'https://example.com/', title: 'Same' }], activeTabIndex: 0 }]);
+    const snapshot = await seed.getLatestSnapshot();
+    seed.close();
+    let writes = 0;
+    const persistence = { read: async (_profileId: string, kind: 'session' | 'recently_closed') => kind === 'session' ? { schemaVersion: 2, data: snapshot } : null,
+      write: async () => { writes++; } };
+    const reopened = new SessionStore({ storageFactory, profileContext: profileContext1, persistence });
+    await reopened.initialize();
+    expect((await reopened.getLatestSnapshot())?.windows[0].id).toBe('win-same');
+    expect(writes).toBe(0);
     reopened.close();
   });
 
@@ -326,6 +358,21 @@ describe('Session Serialization and Atomic Snapshots (Group 4)', () => {
     expect((await nextRun.getLatestSnapshot())?.windows[0].id).toBe('win-fallback');
     expect(records.get(`${profileContext1.id}:session`)).toMatchObject({ data: { windows: [{ id: 'win-fallback' }] } });
     await nextRun.close();
+  });
+
+  it('does not retry or write a fallback when the primary write outcome is unknown', async () => {
+    let writes = 0;
+    const persistence = { read: async () => null, write: async () => { writes++; throw new ProfileStoreWriteOutcomeUnknownError(); } };
+    const store = new SessionStore({ storageFactory, profileContext: profileContext1, persistence });
+    await store.initialize();
+    const fallback = storageFactory.getStoreFilePath(profileContext1.id, SESSION_STORE_KIND);
+    const before = fs.existsSync(fallback) ? fs.readFileSync(fallback, 'utf8') : null;
+    const windows = [{ id: 'win-unknown', tabs: [{ id: 'tab-unknown', url: 'https://example.com/', title: 'Example' }], activeTabIndex: 0 }];
+    await expect(store.saveSnapshot(windows)).rejects.toMatchObject({ name: 'ProfileStoreWriteOutcomeUnknownError' });
+    await expect(store.saveSnapshot(windows)).rejects.toThrow('reconciliation is required');
+    expect(writes).toBe(1);
+    expect(fs.existsSync(fallback) ? fs.readFileSync(fallback, 'utf8') : null).toBe(before);
+    await store.close();
   });
 
   it('ignores an interrupted temporary snapshot and recovers the last committed revision', async () => {

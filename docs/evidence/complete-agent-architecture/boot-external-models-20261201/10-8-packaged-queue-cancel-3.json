@@ -1,0 +1,142 @@
+{
+  "passed": true,
+  "sdkRustHttp": true,
+  "fixtureProvider": true,
+  "realModel": false,
+  "browserUi": false,
+  "cancellationAcknowledged": true,
+  "holdCancellation": false,
+  "queuedCancelledReachedProvider": false,
+  "secondArrivedBeforeAbort": false,
+  "peerClosed": true,
+  "exactCorrelation": true,
+  "candidateSha256": "33fcd91617e5a02cd73269820d7a662ad546ffe759b41ce3dcc957760e0249de",
+  "requests": [
+    {
+      "category": "other",
+      "requestSequence": 1,
+      "requestBytes": 101,
+      "responseBytes": 3656,
+      "durationMs": 149.13225,
+      "outcome": "resolved"
+    },
+    {
+      "category": "other",
+      "requestSequence": 4,
+      "requestBytes": 110,
+      "responseBytes": 144,
+      "durationMs": 278.39700000000005,
+      "outcome": "resolved"
+    },
+    {
+      "category": "provider",
+      "purpose": "task_effect",
+      "provider": "ollama",
+      "model": "queued-cancelled-fixture",
+      "endpointClass": "loopback",
+      "endpointFingerprint": "a594cf64e5c21d5cc5a8f4f43be3ad9ea82da465d645e67b640e8f6a58020d0b",
+      "processing": "unverified",
+      "schemaConfigured": false,
+      "requestTimeoutMs": 90000,
+      "requestSequence": 3,
+      "requestBytes": 236,
+      "responseBytes": 0,
+      "cancelAckMs": 278.646125,
+      "durationMs": 381.28137499999997,
+      "outcome": "rejected"
+    },
+    {
+      "category": "provider",
+      "purpose": "conversation",
+      "provider": "ollama",
+      "model": "next-fixture",
+      "endpointClass": "loopback",
+      "endpointFingerprint": "6c855ee34e475cba9aec51d8d7331242536b0fbc1c5a44e4bf1289db308b78cc",
+      "processing": "unverified",
+      "schemaConfigured": false,
+      "requestTimeoutMs": 90000,
+      "requestSequence": 5,
+      "requestBytes": 221,
+      "responseBytes": 176,
+      "durationMs": 289.28820800000005,
+      "outcome": "resolved"
+    },
+    {
+      "category": "other",
+      "requestSequence": 6,
+      "requestBytes": 110,
+      "responseBytes": 144,
+      "durationMs": 37.135625000000005,
+      "outcome": "resolved"
+    },
+    {
+      "category": "provider",
+      "purpose": "task_reasoning",
+      "provider": "ollama",
+      "model": "stalled-fixture",
+      "endpointClass": "loopback",
+      "endpointFingerprint": "2a2696bb0591e1ceae7ab2527fec9ddfbff560228cd8d74d8cd6c768254f33ed",
+      "processing": "unverified",
+      "schemaConfigured": false,
+      "requestTimeoutMs": 90000,
+      "requestSequence": 2,
+      "requestBytes": 224,
+      "responseBytes": 0,
+      "cancelAckMs": 37.189166,
+      "durationMs": 542.180333,
+      "outcome": "rejected"
+    }
+  ],
+  "transport": [
+    {
+      "durationMs": 389,
+      "outcome": "cancelled",
+      "requestSequence": 2,
+      "requestBodyBytes": 931,
+      "responseBodyBytes": 0,
+      "imageCount": 0,
+      "imageBase64Bytes": 0,
+      "providerHttpTimeoutMs": 85000,
+      "temperatureMilli": 0,
+      "maxOutputTokens": 256
+    },
+    {
+      "durationMs": 10,
+      "outcome": "ok",
+      "requestSequence": 5,
+      "requestBodyBytes": 928,
+      "responseBodyBytes": 67,
+      "imageCount": 0,
+      "imageBase64Bytes": 0,
+      "providerHttpTimeoutMs": 85000,
+      "temperatureMilli": 0,
+      "maxOutputTokens": 256
+    }
+  ],
+  "queue": [
+    {
+      "durationMs": 1,
+      "requestSequence": 1
+    },
+    {
+      "durationMs": 0,
+      "requestSequence": 2
+    },
+    {
+      "durationMs": 377,
+      "requestSequence": 3
+    },
+    {
+      "durationMs": 272,
+      "requestSequence": 4
+    },
+    {
+      "durationMs": 276,
+      "requestSequence": 5
+    },
+    {
+      "durationMs": 36,
+      "requestSequence": 6
+    }
+  ]
+}

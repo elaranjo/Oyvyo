@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "point": "after-effect",
+  "fixtureFocusAndOcclusionControl": true,
+  "backgroundThrottlingDisabledForProbe": true,
+  "debuggerExceptionObservation": false,
+  "platform": "darwin",
+  "arch": "arm64",
+  "frozenSha256": {
+    "src/main.ts": "07ada703d98a1d0484c0a0a83235bb3e89c40f0f688076f0ecad15362bfb9223",
+    "src/main/chat.ts": "ed4d7b0fc0b757241b14e2a7893b4f9612e72669d912f89ddaabf05918449c13",
+    "src/main/operational_recovery_ipc.ts": "4255333e5c14310a3d488d499eddfc3adb335646c056b842b5c3486877b91de0",
+    "src/main/recovered_task_delivery.ts": "96813df207c4e3b52667704d31148d4b958506b4c310648858270656a335533e",
+    "src/core/browser_task_runtime.ts": "8eb2f2bf5928d9c479db837d5653c1cd452f92e636cd08f3897148ef9cb7dc23",
+    "src/core/rust_sidecar_client.ts": "2621d64784f3a6e13de916cab74ad0dba0a92942eccf8c152952d3aad3ef9dfb",
+    "src/ui/ChatPanel.tsx": "52d064c3dbc63c3a575011962cf34f36dfce448577e68422e000754f09fa8109",
+    "src/preload_api.ts": "602696db82bc0e3f81e4b99894c8dbf3b1c059e84c751d136a3b7bcf5603be16",
+    "dist/electron-main.js": "797f36e1cfe0b03bb794b435e991b40a23c6bf67df4aa932f928e010b5caaddc",
+    "dist/main.js": "49d1a08d35fad8e59489db37b1af605f30e3064f39c86c2cd98175ef3cb64e3e",
+    "dist/main/chat.js": "a26c7713e8708878e23718ee1014b9758508f0df67e62b2925946ca6f8b18c52",
+    "dist/main/operational_recovery_ipc.js": "4f3fd392b011fcde3792bf61bdf09fc126cca6d4f980eb3589447fa803c34020",
+    "dist/main/recovered_task_delivery.js": "705f1f1dde384ee1abd1da9c44b49aa0c809f1e78948afcdf7057cc71194e8fa",
+    "dist/core/browser_task_runtime.js": "5b5293dca2d475186957d18740180c62fd0574767b17dced7ccc2eab37bb5ad9",
+    "dist/core/rust_sidecar_client.js": "c5862724867651d2bb63624a97a02ee7e0e30b9325c1a87734a385149f0c9d1c",
+    "dist/preload.js": "1b3a86ac0fcc6870d29ea132c808eebbb4b6769b481c3f7981ac445bbeb4720d",
+    "dist/ui/bundle.js": "c9d75af089bce1331326e5130bafb410c72d927aba0efef2b3a2f10708c0291e",
+    "target/release/oyvyo-agent": "c5aa82a56e0850443895e71c74e5a7e2b034ae5a3fbb7f88b07af1979eb8b908",
+    "docs/evidence/complete-agent-architecture/whole-app-recovery/smoke_whole_app_recovery.cjs": "04a44a9db3e8da45ab5e9302afb0ac0ed4d26c7046346145850c876ee8c23712"
+  },
+  "actualWholeAppCrash": false,
+  "actualChatIpc": true,
+  "fixturePlannerAssessorsAndConsent": true,
+  "actualModelInference": false,
+  "packagedApp": false,
+  "acceptance": "not-attested",
+  "passed": false,
+  "fixtureNativeAppFocus": true,
+  "actualReactSurfaceAndPreload": true,
+  "failure": "Error: Observation timed out: not ready\n    at waitFor (/Users/ernanelaranjo/Projects/Aether-Browser/docs/evidence/complete-agent-architecture/whole-app-recovery/smoke_whole_app_recovery.cjs:17:316)\n    at async /Users/ernanelaranjo/Projects/Aether-Browser/docs/evidence/complete-agent-architecture/whole-app-recovery/smoke_whole_app_recovery.cjs:65:2",
+  "effects": 0,
+  "serverPaths": [
+    {
+      "url": "/fixture",
+      "method": "GET"
+    },
+    {
+      "url": "/api/chat",
+      "method": "POST"
+    }
+  ],
+  "plannerCalls": 0,
+  "providerRequests": [
+    {
+      "phase": "initial",
+      "kind": "Clique em Open panel e confirme o recibo público."
+    }
+  ]
+}

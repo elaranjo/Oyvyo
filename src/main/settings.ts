@@ -1,10 +1,12 @@
 import fs from 'fs';
 import path from 'path';
+import { createHash } from 'crypto';
 import { app, nativeTheme, safeStorage } from 'electron';
 import type { ModelProvider } from '../ai/model_client';
 import type { LayaSettings, SettingsState } from '../ui/SettingsPanel';
 import { t } from '../i18n/i18n';
 import { getAgentDataPolicies } from '../security/agent_data_policy';
+import { safeErrorNameForLog } from '../security/log_redaction';
 // Type-only import: resolves the circular reference main.ts <-> settings.ts at
 // compile time only; no runtime `require('../main')` is emitted.
 import type { AgentExtensions } from '../main';
@@ -19,7 +21,7 @@ export const DEFAULT_AGENT_SETTINGS: SettingsState = {
     planning: 'llama3.2',
   },
   laya: {
-    mode: 'active',
+    mode: 'off',
     checkpoint: 'laya-english',
     thresholds: { preExecution: 0.8, postObservation: 0.85, loopRecovery: 0.9 },
   },
@@ -58,6 +60,7 @@ export function getSettingsRuntime(): SettingsRuntime {
 
 // --- Core settings + model clients --------------------------------------
 export let settingsCache: SettingsState = { ...DEFAULT_AGENT_SETTINGS };
+let settingsRevision = 0;
 
 export function getSettingsCache(): SettingsState {
   return settingsCache;
@@ -105,10 +108,55 @@ function writePrivateUserDataFile(destination: string, contents: string): void {
   if (process.platform !== 'win32') fs.chmodSync(destination, 0o600);
 }
 
+/** Migration must not retire the only old copy before the new file is flushed. */
+function writeMigratedCredentials(destination: string, contents: string): void {
+  secureUserDataDirectory(destination);
+  const temporary = `${destination}.${process.pid}.tmp`;
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(temporary, 'w', 0o600);
+    fs.writeFileSync(fd, contents);
+    if (process.platform !== 'win32') fs.fchmodSync(fd, 0o600);
+    fs.fsyncSync(fd);
+    fs.closeSync(fd); fd = undefined;
+    fs.renameSync(temporary, destination);
+    if (process.platform !== 'win32') {
+      const directory = fs.openSync(path.dirname(destination), 'r');
+      try { fs.fsyncSync(directory); } finally { fs.closeSync(directory); }
+    }
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+    try { fs.unlinkSync(temporary); } catch { /* No temporary file remains. */ }
+  }
+}
+
 // Ciphertexts que não conseguimos descriptografar nesta sessão (ex.: keyring
 // bloqueado). Preservados no arquivo para não destruir chaves recuperáveis
 // numa sessão futura.
 const unreadableApiKeys: Partial<Record<ApiKeyField, string>> = {};
+const clearedApiKeys = new Set<ApiKeyField>();
+function parsedClearedApiKeys(value: unknown): ApiKeyField[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.some(field => !API_KEY_FIELDS.includes(field)) || new Set(value).size !== value.length) {
+    throw new ProtectedCredentialStorageError();
+  }
+  return value as ApiKeyField[];
+}
+const verifiedApiKeys: Partial<Record<ApiKeyField, { valueHash: string; ciphertext: string; file: string }>> = {};
+const keyHash = (value: string): string => createHash('sha256').update(value).digest('hex');
+
+/** Return only fields whose current in-memory value was successfully loaded
+ * or saved and whose ciphertext is still present in the same file. */
+export function verifiedPersistedApiKeyFields(): ApiKeyField[] {
+  try {
+    const file = apiKeysFilePath();
+    const payload = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>;
+    return API_KEY_FIELDS.filter(field => {
+      const proof = verifiedApiKeys[field], value = settingsCache[field];
+      return Boolean(proof && value && proof.file === file && proof.valueHash === keyHash(value) && payload[field] === proof.ciphertext);
+    });
+  } catch { return []; }
+}
 let apiKeysSaveQueue: Promise<void> = Promise.resolve();
 let apiKeysLoadInFlight: Promise<boolean> | null = null;
 let apiKeysLoadFailed = false;
@@ -120,25 +168,32 @@ export class ProtectedCredentialStorageError extends Error {
   }
 }
 
-export function saveApiKeys(): Promise<void> {
+export function saveApiKeys(explicitClears: readonly ApiKeyField[] = []): Promise<void> {
   if (!app || typeof app.isReady !== 'function' || !app.isReady()) return Promise.resolve();
   const persist = async (): Promise<void> => {
     const loaded = apiKeysLoadInFlight ? await apiKeysLoadInFlight : !apiKeysLoadFailed;
     const hasUnreadableCredentials = API_KEY_FIELDS.some((field) => Boolean(unreadableApiKeys[field]));
     if (!loaded && !hasUnreadableCredentials && !await loadApiKeys()) throw new ProtectedCredentialStorageError();
     const values = Object.fromEntries(API_KEY_FIELDS.map((field) => [field, settingsCache[field]])) as Record<ApiKeyField, string | undefined>;
+    const nextCleared = new Set(clearedApiKeys);
+    for (const field of API_KEY_FIELDS) {
+      if (values[field]) nextCleared.delete(field);
+      else if (explicitClears.includes(field)) nextCleared.add(field);
+    }
     const hasPlaintextCredentials = API_KEY_FIELDS.some((field) => Boolean(values[field]));
-    const hasUnreadableValues = API_KEY_FIELDS.some((field) => Boolean(unreadableApiKeys[field]));
+    const hasUnreadableValues = API_KEY_FIELDS.some((field) => Boolean(unreadableApiKeys[field]) && !nextCleared.has(field));
     const file = apiKeysFilePath();
     if (!hasPlaintextCredentials && !hasUnreadableValues) {
-      if (fs.existsSync(file)) writePrivateUserDataFile(file, '{}');
+      if (fs.existsSync(file) || nextCleared.size) writeMigratedCredentials(file, JSON.stringify(nextCleared.size ? { clearedApiKeys: [...nextCleared] } : {}));
+      clearedApiKeys.clear(); for (const field of nextCleared) { clearedApiKeys.add(field); delete unreadableApiKeys[field]; }
+      for (const field of API_KEY_FIELDS) delete verifiedApiKeys[field];
       return;
     }
     if (!await hasProtectedCredentialStorage()) {
       console.warn('[Main] Armazenamento protegido de credenciais indisponível; chaves de API permanecerão apenas em memória.');
       throw new ProtectedCredentialStorageError();
     }
-    const payload: Record<string, string> = {};
+    const payload: Record<string, string | string[]> = {};
     for (const field of API_KEY_FIELDS) {
       const value = values[field];
       if (value) {
@@ -150,15 +205,66 @@ export function saveApiKeys(): Promise<void> {
           // platform error through the settings IPC response.
           throw new ProtectedCredentialStorageError();
         }
-        delete unreadableApiKeys[field];
-      } else if (unreadableApiKeys[field]) {
+      } else if (unreadableApiKeys[field] && !nextCleared.has(field)) {
         payload[field] = unreadableApiKeys[field]!;
       }
     }
-    writePrivateUserDataFile(file, JSON.stringify(payload));
+    if (nextCleared.size) payload.clearedApiKeys = [...nextCleared];
+    writeMigratedCredentials(file, JSON.stringify(payload));
+    clearedApiKeys.clear(); for (const field of nextCleared) { clearedApiKeys.add(field); delete unreadableApiKeys[field]; }
+    for (const field of API_KEY_FIELDS) {
+      const value = values[field];
+      if (value && payload[field]) {
+        verifiedApiKeys[field] = { valueHash: keyHash(value), ciphertext: payload[field] as string, file };
+        delete unreadableApiKeys[field];
+      } else delete verifiedApiKeys[field];
+    }
   };
   apiKeysSaveQueue = apiKeysSaveQueue.then(persist, persist);
   return apiKeysSaveQueue;
+}
+
+/** Import only missing credentials; never replace an existing or unreadable key. */
+export async function migrateLegacyApiKeys(candidates: Partial<Record<ApiKeyField, string>>, isCurrent: () => boolean): Promise<ApiKeyField[]> {
+  let migrated: ApiKeyField[] = [];
+  const persist = async () => {
+    if (!app?.isReady?.() || !isCurrent() || !await waitForApiKeysLoaded()) return;
+    const revision = settingsRevision;
+    const file = apiKeysFilePath();
+    const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+    const payload: unknown = before === null ? {} : JSON.parse(before);
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return;
+    const records = payload as Record<string, unknown>;
+    const cleared = parsedClearedApiKeys(records.clearedApiKeys);
+    const fields = API_KEY_FIELDS.filter(field => typeof candidates[field] === 'string' && candidates[field]!.length > 0 &&
+      !settingsCache[field] && !Object.hasOwn(records, field) && !cleared.includes(field) && !unreadableApiKeys[field]);
+    if (!fields.length || !await hasProtectedCredentialStorage()) return;
+    const encrypted: Partial<Record<ApiKeyField, string>> = {};
+    for (const field of fields) {
+      const value = candidates[field]!;
+      const ciphertext = await safeStorage.encryptStringAsync(value);
+      const checked = await safeStorage.decryptStringAsync(ciphertext);
+      if (checked.result !== value) return;
+      encrypted[field] = ciphertext.toString('base64');
+    }
+    if (!isCurrent() || revision !== settingsRevision || fields.some(field => Boolean(settingsCache[field]) || Boolean(unreadableApiKeys[field])) ||
+      (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null) !== before) return;
+    for (const field of fields) records[field] = encrypted[field];
+    writeMigratedCredentials(file, JSON.stringify(records));
+    for (const field of fields) {
+      const value = candidates[field]!;
+      settingsCache[field] = value;
+      verifiedApiKeys[field] = { valueHash: keyHash(value), ciphertext: encrypted[field]!, file };
+    }
+    settingsRevision++;
+    migrated = fields;
+    getAgentDataPolicies().invalidateModelConfiguration();
+    settingsRuntime.onProviderCredentialsChanged?.();
+  };
+  const operation = apiKeysSaveQueue.then(persist, persist);
+  apiKeysSaveQueue = operation;
+  await operation;
+  return migrated;
 }
 
 export function loadApiKeys(): Promise<boolean> {
@@ -179,38 +285,48 @@ export async function waitForApiKeysLoaded(): Promise<boolean> {
 }
 
 async function loadApiKeysFromDisk(): Promise<boolean> {
+  for (const field of API_KEY_FIELDS) delete verifiedApiKeys[field];
   try {
     const file = apiKeysFilePath();
     // Avoid touching the OS credential store for profiles that have never
     // persisted provider credentials. On macOS this can otherwise wake the
     // Keychain and display a native access prompt during ordinary startup.
-    if (!fs.existsSync(file)) return true;
-    if (!await hasProtectedCredentialStorage()) return false;
-    const payload = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, string>;
+    if (!fs.existsSync(file)) { clearedApiKeys.clear(); return true; }
+    const payload = JSON.parse(fs.readFileSync(file, 'utf-8')) as Record<string, any>;
+    const cleared = parsedClearedApiKeys(payload.clearedApiKeys);
+    if (cleared.some(field => Object.hasOwn(payload, field))) throw new ProtectedCredentialStorageError();
+    if (API_KEY_FIELDS.some(field => Boolean(payload[field])) && !await hasProtectedCredentialStorage()) return false;
+    clearedApiKeys.clear(); for (const field of cleared) clearedApiKeys.add(field);
     let reencrypted = false;
     let decryptionFailed = false;
+    const loaded: Partial<Record<ApiKeyField, string>> = {};
     for (const field of API_KEY_FIELDS) {
       const encrypted = payload[field];
       if (encrypted && !settingsCache[field]) {
         try {
           const decrypted = await safeStorage.decryptStringAsync(Buffer.from(encrypted, 'base64'));
           (settingsCache as Record<ApiKeyField, string | undefined>)[field] = decrypted.result;
+          loaded[field] = decrypted.result;
           if (decrypted.shouldReEncrypt) {
             payload[field] = (await safeStorage.encryptStringAsync(decrypted.result)).toString('base64');
             reencrypted = true;
           }
           delete unreadableApiKeys[field];
         } catch (error) {
-          console.warn(`[Main] Não foi possível descriptografar ${field}:`, error);
+          console.warn(`[Main] Não foi possível descriptografar ${field}:`, safeErrorNameForLog(error));
           unreadableApiKeys[field] = encrypted;
           decryptionFailed = true;
         }
       }
     }
-    if (reencrypted) writePrivateUserDataFile(file, JSON.stringify(payload));
+    if (reencrypted) writeMigratedCredentials(file, JSON.stringify(payload));
+    for (const field of API_KEY_FIELDS) {
+      const value = loaded[field];
+      if (value && payload[field]) verifiedApiKeys[field] = { valueHash: keyHash(value), ciphertext: payload[field], file };
+    }
     return !decryptionFailed;
   } catch (error) {
-    console.error('[Main] Falha ao carregar chaves de API:', error);
+    console.error('[Main] Falha ao carregar chaves de API:', safeErrorNameForLog(error));
     return false;
   }
 }
@@ -232,8 +348,10 @@ export function saveMainSettings(): void {
     void geminiApiKey;
     void openaiApiKey;
     writePrivateUserDataFile(settingsFilePath(), JSON.stringify(persistable));
-  } catch (error) {
-    console.error('[Main] Falha ao salvar settings:', error);
+  } catch {
+    // Disk errors can contain paths or other user data. Propagate a closed
+    // error so the caller cannot report successful persistence.
+    throw new Error('Settings persistence unavailable');
   }
 }
 
@@ -253,14 +371,17 @@ export function loadMainSettings(): void {
       } catch {
         // Ignore in unit test environments without Electron nativeTheme.
       }
-      if (stored.laya?.mode !== 'active' || stored.ollamaUrl !== parsed.ollamaUrl) saveMainSettings();
+      if (stored.ollamaUrl !== parsed.ollamaUrl) saveMainSettings();
     }
   } catch (error) {
-    console.error('[Main] Falha ao carregar settings:', error);
+    console.error('[Main] Falha ao carregar settings:', safeErrorNameForLog(error));
   }
 }
 
-export async function applyAgentSettings(next: SettingsState): Promise<void> {
+export async function applyAgentSettings(next: SettingsState, explicitClears: readonly ApiKeyField[] = []): Promise<void> {
+  const credentialsChanged = settingsCache.ollamaUrl !== next.ollamaUrl || settingsCache.apiKey !== next.apiKey ||
+    settingsCache.anthropicApiKey !== next.anthropicApiKey || settingsCache.geminiApiKey !== next.geminiApiKey ||
+    settingsCache.openaiApiKey !== next.openaiApiKey;
   const invalidatesImageExposure = settingsCache.provider !== next.provider ||
     settingsCache.ollamaUrl !== next.ollamaUrl ||
     settingsCache.useEmbeddedModels !== next.useEmbeddedModels ||
@@ -270,18 +391,20 @@ export async function applyAgentSettings(next: SettingsState): Promise<void> {
     settingsCache.openaiApiKey !== next.openaiApiKey ||
     (Object.keys(next.models) as Array<keyof SettingsState['models']>)
       .some(role => settingsCache.models[role] !== next.models[role]);
+  settingsRevision++;
   settingsCache = {
     ...next,
     models: { ...next.models },
     laya: {
       ...(next.laya ?? DEFAULT_AGENT_SETTINGS.laya!),
-      mode: 'active',
     },
   };
   // Synchronous publication precedes credential persistence and worker restart.
   // Settings are global, so a change in one window invalidates other profiles too.
   if (invalidatesImageExposure) getAgentDataPolicies().invalidateModelConfiguration();
-  await saveApiKeys();
+  // Block/cancel old-credential provider requests before any disk await.
+  if (credentialsChanged) settingsRuntime.onProviderCredentialsChanged?.();
+  await saveApiKeys(explicitClears);
   saveMainSettings();
   try {
     if (nativeTheme && typeof nativeTheme === 'object' && 'themeSource' in nativeTheme) {
@@ -397,7 +520,7 @@ export function coerceSettings(payload: unknown): SettingsState | null {
   const layaInput = candidate.laya;
   const requestedLayaMode = layaInput?.mode ?? DEFAULT_AGENT_SETTINGS.laya!.mode;
   if (requestedLayaMode !== 'off' && requestedLayaMode !== 'shadow' && requestedLayaMode !== 'active') return null;
-  const layaMode = 'active' as const;
+  const layaMode = requestedLayaMode;
   const layaThresholds: Partial<LayaSettings['thresholds']> = layaInput?.thresholds ?? {};
   const laya = {
     mode: layaMode,
@@ -458,7 +581,7 @@ export function coerceSettings(payload: unknown): SettingsState | null {
 
 // Auto-configure models on startup if defaults are missing
 export async function configureModelsOnStartup(listModels: () => Promise<string[]>): Promise<void> {
-  console.log(`[Main] Tentando conectar ao Ollama em ${settingsCache.ollamaUrl}...`);
+  console.log('[Main] Tentando conectar ao Ollama...');
 
   try {
     const availableModels = await listModels();
@@ -505,14 +628,16 @@ export async function configureModelsOnStartup(listModels: () => Promise<string[
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : String(err);
     if (errorMessage.toLowerCase().includes('rust sidecar')) {
-      console.warn(`[Main] Descoberta de modelos adiada: ${errorMessage}`);
+      console.warn('[Main] Descoberta de modelos adiada:', safeErrorNameForLog(err));
       return;
     }
-    console.error(`[Main] ❌ Falha ao conectar com Ollama: ${errorMessage}`);
+    console.error('[Main] Falha ao conectar com Ollama:', safeErrorNameForLog(err));
     console.error('[Main] Certifique-se de que o Ollama está rodando: ollama serve');
   }
 }
 
 // Reflect default settings onto the clients on module load (matches the
 // original `applyAgentSettings(settingsCache)` call in main.ts).
-void applyAgentSettings(getSettingsCache());
+void applyAgentSettings(getSettingsCache()).catch(() => {
+  console.error('[Main] Não foi possível persistir as configurações iniciais.');
+});

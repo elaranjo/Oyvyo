@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "runDate": "2026-11-29",
+  "change": "Opt-in provider HTTP body-byte diagnostics",
+  "implementation": {
+    "rust": "crates/oyvyo-agent-sidecar/src/providers.rs",
+    "rustSha256": "368e72744f1842c3803989032c3f924355a134bab7491838055bdc69205163ad",
+    "sidecarClient": "src/core/rust_sidecar_client.ts",
+    "sidecarClientSha256": "728f5fc082020983106e6c293e4d318d7570deb31136850bd4ae013b30969c31",
+    "main": "src/main.ts",
+    "mainSha256": "a797376796bfbf466bf0ab1936cdb55a95d9bc8d78d6f822ecbe287a5a23b32f",
+    "test": "src/tests/rust_sidecar_client.test.ts",
+    "testSha256": "0544b6abd8a37b1c9bdca4f4a1bfed1f76564862e1f0cbe8d1e9627e838cb114"
+  },
+  "tests": [
+    {
+      "command": "npx vitest run src/tests/rust_sidecar_client.test.ts",
+      "passed": 1054,
+      "failed": 0
+    },
+    {
+      "command": "cargo test -p oyvyo-agent-sidecar request_body_metric_counts_serialized_body_without_exposing_its_content",
+      "passed": 1,
+      "failed": 0,
+      "filtered": 636
+    },
+    {
+      "command": "npm run build",
+      "passed": true
+    },
+    {
+      "command": "node src/scripts/verify_packaged_resources.cjs darwin arm64 /private/tmp/oyvyo-task-10-7-network-metrics",
+      "passed": true,
+      "disabledInferenceArtifacts": 0
+    }
+  ],
+  "integration": {
+    "evidence": "provider-http-body-byte-comparison.json",
+    "appAsarSha256": "98a9a9915042f7782aff210a2b5dc41427bfa47a47e6243f479136369393771c",
+    "sidecarSha256": "f84748c0f5a89cb20b06de0b4777e913606ceb6956d3bf10e8fbd53891aa2127",
+    "consentedVisual": {
+      "capturedBytes": 16489,
+      "providerHttpRequestBodyBytes": 36761,
+      "providerHttpResponseBodyBytes": 1324,
+      "visionOutcome": "resolved"
+    },
+    "deniedVisual": {
+      "screenshots": 0,
+      "visionOperations": 0,
+      "visionProviderCalls": 0,
+      "explicitDenial": true
+    }
+  },
+  "metricPrivacy": "Opt-in metrics report only duration, closed outcome, bounded request sequence and HTTP body byte counts. They do not report body contents, prompt, completion, URL, headers or credentials.",
+  "formatCheck": {
+    "command": "rustfmt --edition 2021 --check crates/oyvyo-agent-sidecar/src/providers.rs",
+    "result": "existing file-wide formatting differences; no whole-file reformat applied to avoid unrelated churn"
+  },
+  "limits": [
+    "Request body bytes exclude TLS and lower-level network framing.",
+    "The visual task suspended at independent completion review; a resolved vision transport is not a correct task delivery.",
+    "The no-consent request still made text-only provider calls for intent and refusal explanation."
+  ]
+}

@@ -1,4 +1,5 @@
 import { NEXT_REQUIREMENT_SCHEMA } from './goal_reconciliation';
+import { STRUCTURE_READ_SCHEMA, STRUCTURE_REFERENCE_PATTERN } from './structure_read';
 
 export const COMPLETION_DECISION_SCHEMA = {
   type: "object",
@@ -20,19 +21,30 @@ export const COMPLETION_ANSWER_SCHEMA = {
   required: ['schema_version', 'text'], additionalProperties: false,
 } as const;
 
-export function completionDecisionSchema(withAnswer = false, sourceCount = 0): Record<string, unknown> {
+export function completionDecisionSchema(withAnswer = false, sourceCount = 0, observedReferences?: readonly string[]): Record<string, unknown> {
   const schema = withAnswer ? { ...COMPLETION_DECISION_SCHEMA,
     properties: { ...COMPLETION_DECISION_SCHEMA.properties, answer: { anyOf: [COMPLETION_ANSWER_SCHEMA, { type: 'null' }] } },
     required: [...COMPLETION_DECISION_SCHEMA.required, 'answer'],
   } : COMPLETION_DECISION_SCHEMA;
-  if (!sourceCount) return schema;
+  const references = observedReferences === undefined ? undefined : [...new Set(observedReferences)]
+    .filter(reference => new RegExp(STRUCTURE_REFERENCE_PATTERN).test(reference)).slice(0, 16);
+  const observationRead = references === undefined ? STRUCTURE_READ_SCHEMA : references.length === 0 ? { type: 'null' } : {
+    anyOf: [{ type: 'null' }, { ...STRUCTURE_READ_SCHEMA, type: 'object', properties: { ...STRUCTURE_READ_SCHEMA.properties,
+      reference: { ...STRUCTURE_READ_SCHEMA.properties.reference, enum: references } } }],
+  };
+  const requirement = (kind: 'action' | 'observation') => ({
+    type: 'object', properties: { ...NEXT_REQUIREMENT_SCHEMA.properties, kind: { type: 'string', const: kind },
+      read: kind === 'action' ? { type: 'null' } : observationRead,
+      ...(sourceCount ? { source_id: { type: ['integer', 'null'], minimum: 1, maximum: sourceCount,
+        description: 'Select the ID of the historical document to visit when visiting it is the next step. For all other steps use null.' } } : {}) },
+    required: [...NEXT_REQUIREMENT_SCHEMA.required, ...(sourceCount ? ['source_id'] : [])], additionalProperties: false,
+  });
   return { ...schema, properties: { ...schema.properties,
-    next_requirement: { ...NEXT_REQUIREMENT_SCHEMA, properties: { ...NEXT_REQUIREMENT_SCHEMA.properties,
-      source_id: { type: ['integer', 'null'], minimum: 1, maximum: sourceCount,
-        description: 'Select the ID of the historical document to visit when visiting it is the next step. For all other steps use null.' } },
-      required: [...NEXT_REQUIREMENT_SCHEMA.required, 'source_id'] }, source_quotes: { type: 'array', maxItems: sourceCount,
-    items: { type: 'object', properties: { id: { type: 'integer', minimum: 1, maximum: sourceCount }, quote: { type: 'string' } },
-      required: ['id', 'quote'], additionalProperties: false } } }, required: [...schema.required, 'source_quotes'] };
+    next_requirement: { anyOf: [{ type: 'null' }, requirement('action'), requirement('observation')] },
+    ...(sourceCount ? { source_quotes: { type: 'array', maxItems: sourceCount,
+      items: { type: 'object', properties: { id: { type: 'integer', minimum: 1, maximum: sourceCount }, quote: { type: 'string' } },
+        required: ['id', 'quote'], additionalProperties: false } } } : {}) },
+    required: [...schema.required, ...(sourceCount ? ['source_quotes'] : [])] };
 }
 
 /** Local generation shapes. Answer-bearing output is selected only after

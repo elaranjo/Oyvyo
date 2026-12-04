@@ -17,6 +17,104 @@ export const INTENT_ASSESSMENT_SCHEMA = {
   additionalProperties: false,
 } as const;
 
+export const INTENT_TRIAGE_SCHEMA = {
+  type: 'object',
+  properties: { kind: { type: 'string', enum: ['conversation', 'browser_task'] } },
+  required: ['kind'],
+  additionalProperties: false,
+} as const;
+
+/** Coarse triage is deliberately unable to choose a destination or authorize an action. */
+export function parseIntentTriage(response: string): 'conversation' | 'browser_task' {
+  try {
+    const value: unknown = JSON.parse(response);
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      const record = value as Record<string, unknown>;
+      if (Object.keys(record).length === 1 && (record.kind === 'conversation' || record.kind === 'browser_task')) {
+        return record.kind;
+      }
+      // Compatibility for strict provider adapters that return the older
+      // intent shape in tests or during schema negotiation. Only the exact
+      // no-page conversation shape can short-circuit observation.
+      if (Array.isArray(record.deliveries) && record.deliveries.length === 1 && record.deliveries[0] === 'conversation' &&
+          Array.isArray(record.required_context) && record.required_context.length === 0) return 'conversation';
+    }
+  } catch { /* Ambiguous or malformed triage takes the page-aware path. */ }
+  return 'browser_task';
+}
+
+function normalizeIntentText(value: string): string {
+  return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+/** High-confidence action phrasing must not be turned into a plain chat answer
+ * by a single mistaken provider triage/classification response. This only
+ * selects the browser-task route; it does not choose a destination or grant
+ * permission. */
+export function hasExplicitBrowserActionRequest(value: string): boolean {
+  const text = normalizeIntentText(value);
+  const portuguese = '(?:pesquise|pesquisar|procure|procurar|busque|buscar|navegue|navegar|abra|abrir|acesse|acessar|clique|clicar|preencha|preencher|digite|digitar|selecione|selecionar|leia|ler|resuma|resumir|consulte|consultar|reserve|reservar|compre|comprar|envie|enviar|poste|postar|submeta|submeter|pesquisa|busca|faca a pesquisa|faca a busca)';
+  const english = '(?:search(?: for)?|find|open|visit|navigate(?: to)?|go to|click|fill|type|select|read|summarize|book|buy|send|post|submit)';
+  const spanish = '(?:busca|busque|investiga|investigue|abre|abrir|accede|acceder|navega|navegue|haz la busqueda|realiza la busqueda|rellena|escribe|selecciona|lee|resume|reserva|compra|envia)';
+  const directlyNegated = new RegExp(`^(?:por favor[, ]*)?(?:nao\\s+(?:(?:quero|preciso|gostaria|necessito)\\s+que\\s+(?:voce\\s+)?)?${portuguese}|(?:please\\s+)?(?:do not|don't|never)\\s+${english}|(?:no|nunca)\\s+${spanish})\\b`).test(text) ||
+    new RegExp(`\\b(?:i do not|i don't)\\s+want you to\\s+${english}\\b`).test(text) ||
+    new RegExp(`\\b(?:nao|não)\\s+(?:quero|preciso|gostaria|necessito)\\s+que\\s+(?:voce\\s+)?${portuguese}\\b`).test(text) ||
+    new RegExp(`\\b(?:no quiero|no necesito)\\s+que\\s+(?:tu\\s+)?${spanish}\\b`).test(text);
+  if (directlyNegated) return false;
+  const explicitPageUse = /^(?:use|utilize|consulte|leia|veja|inspect|check|read|look at)\s+(?:(?:a|the|esta|essa)\s+)?(?:pagina|page)\b/.test(text) ||
+    /^(?:what (?:does|is on)|o que (?:diz|tem|aparece em))\s+(?:(?:this|the|current|active)\s+|(?:esta|a|na|nessa|nesta)\s+)?(?:pagina|page)\b/.test(text) ||
+    /^o que (?:a|o|esta|este|essa|esse|na|no|nesta|neste|nessa|nesse)\s+(?:pagina|aba|site)(?:\s+(?:atual|aberto|aberta|current|open))?\s+(?:diz|tem|mostra|exibe|informa|apresenta|contem|aparece)\b/.test(text);
+  const explicitCurrentPageReference = /\b(?:nesta|nessa|desta|dessa)\s+(?:pagina|aba|site)\b|\b(?:na|no)\s+(?:pagina|aba|site)\s+atual\b|\b(?:pagina|aba|site)\s+(?:atual|aberta?|open|current)\b|\b(?:this|that|current|open)\s+(?:page|tab|site)\b/.test(text);
+  if (explicitPageUse || explicitCurrentPageReference) return true;
+  return new RegExp(`^(?:por favor[, ]*)?${portuguese}\\b`).test(text) ||
+    new RegExp(`\\b(?:preciso|quero|gostaria|necessito)\\s+que\\s+(?:voce\\s+)?${portuguese}\\b`).test(text) ||
+    new RegExp(`^(?:(?:i need|i want) you to|please|go ahead and)\\s+${english}\\b`).test(text) ||
+    new RegExp(`^${english}\\b`).test(text) ||
+    new RegExp(`^(?:por favor[, ]*)?${spanish}\\b`).test(text) ||
+    new RegExp(`\\b(?:necesito|quiero)\\s+que\\s+(?:tu\\s+)?${spanish}\\b`).test(text);
+}
+
+function isAffirmativeTaskStart(value: string): boolean {
+  const text = normalizeIntentText(value);
+  return /^(?:sim\b|isso\b|pode\s+(?:comecar|iniciar|seguir|prosseguir)\b|(?:usar|use)\s+(?:o\s+)?padrao\b|pode\s+comecar\b|comece\b|inicie\b|continue\b|yes\b|yeah\b|go ahead\b|start\b|proceed\b|use\s+(?:the\s+)?defaults?\b|that works\b|vale\b|adelante\b)/.test(text);
+}
+
+/** A high-confidence route override, still bounded to explicit browser requests
+ * or a clear start signal for an already classified browser clarification. */
+export function resolveIntentTriage(
+  modelRoute: 'conversation' | 'browser_task',
+  latestRequest: string,
+  pendingObjective?: string,
+): 'conversation' | 'browser_task' {
+  if (hasExplicitBrowserActionRequest(latestRequest) ||
+      Boolean(pendingObjective && hasExplicitBrowserActionRequest(pendingObjective) && isAffirmativeTaskStart(latestRequest))) {
+    return 'browser_task';
+  }
+  return modelRoute;
+}
+
+/** Preserve a pending browser task if the user clearly authorizes it and the
+ * follow-up classifier mistakenly returns conversation-only. */
+export function restorePendingBrowserTaskIntent<T extends IntentAssessment>(
+  assessment: T,
+  latestRequest: string,
+  pendingObjective?: string,
+): T {
+  const continuation = Boolean(pendingObjective && hasExplicitBrowserActionRequest(pendingObjective) &&
+    isAffirmativeTaskStart(latestRequest));
+  const explicitRequest = hasExplicitBrowserActionRequest(latestRequest);
+  if (!continuation && !explicitRequest) return assessment;
+  if (continuation && assessment.continues_pending_request === false) assessment.continues_pending_request = true;
+  if (assessment.deliveries.every(delivery => delivery === 'conversation')) {
+    assessment.deliveries = ['browser_action'];
+    const context = new Set<IntentContext>(assessment.required_context);
+    context.add('current_page');
+    assessment.required_context = [...context];
+    assessment.clarification = null;
+  }
+  return assessment;
+}
+
 export const FOLLOWUP_INTENT_SCHEMA = {
   ...INTENT_ASSESSMENT_SCHEMA,
   properties: { ...INTENT_ASSESSMENT_SCHEMA.properties, continues_pending_request: { type: 'boolean' } },
@@ -133,7 +231,9 @@ export function intentSchemaForSources(pending: boolean, sources: ConversationSo
 }
 
 export function resolveIntentSource(response: string, objective: string, pending: boolean, sources: ConversationSource[], currentUrl: string, withSearch = false) {
-  const parsed = JSON.parse(response);
+  let parsed: any;
+  try { parsed = JSON.parse(response); }
+  catch { throw new Error('invalid_intent_assessment_json'); }
   let search: InitialWebSearch | undefined;
   let wholeSource = false;
   if (withSearch) {

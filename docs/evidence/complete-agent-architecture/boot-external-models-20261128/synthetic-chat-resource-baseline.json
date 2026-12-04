@@ -1,0 +1,223 @@
+{
+  "createdAt": "2026-11-28T14:46:21.562819+00:00",
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "architecture": "arm64",
+  "cpu": "Apple M2 Pro",
+  "scriptSha256": "fba2121e0a0e4511aad3156103d57b087916fb87fd9011c3cdc9c15335b7cf32",
+  "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+  "asarSha256": "118153a22a718783da2a3fb7b37f84b9e89884261972159eff8b80ee472078ad",
+  "sidecarSha256": "d928cf014491bc8c66a56bf1ac06ca464655973e6a9f72f45a6b2aa4c5c1c5ec",
+  "scope": "macOS packaged app; loopback synthetic provider; 400ms delay per call; ps CPU and RSS boundary snapshots include polling; no real model/network; RSS is not peak and sums shared pages; background activity uncontrolled",
+  "runs": [
+    {
+      "exitCode": 0,
+      "status": "passed",
+      "chat": {
+        "userEchoMs": 7.700000047683716,
+        "assistantFeedbackMs": 7.700000047683716,
+        "terminalMs": 811.8999999761581,
+        "outcome": "completed",
+        "answerPresent": true,
+        "providerRequests": 2,
+        "providerDelayMs": 400,
+        "providerCalls": [
+          {
+            "phase": "intent",
+            "status": 200,
+            "requestBytes": 5985,
+            "responseBytes": 258,
+            "serviceMs": 400.9593339999999
+          },
+          {
+            "phase": "answer",
+            "status": 200,
+            "requestBytes": 1150,
+            "responseBytes": 76,
+            "serviceMs": 402.0193330000002
+          }
+        ],
+        "scenario": "conversation"
+      },
+      "resources": {
+        "method": "ps snapshots bracketing chat including polling delay; CPU covers matched processes only",
+        "sampleSeconds": 1.0655134169999998,
+        "beforeRssMb": 649.296875,
+        "afterRssMb": 665.046875,
+        "beforeRssMbByProcessType": {
+          "main": 217.828125,
+          "gpu-process": 130.90625,
+          "utility": 51.859375,
+          "native-sidecar": 9.8125,
+          "renderer": 238.890625
+        },
+        "afterRssMbByProcessType": {
+          "main": 222.765625,
+          "gpu-process": 135.40625,
+          "utility": 52.03125,
+          "native-sidecar": 11.828125,
+          "renderer": 243.015625
+        },
+        "cpuPercent": 82.58929319516962,
+        "cpuPercentByProcessType": {
+          "main": 5.6310881723979325,
+          "gpu-process": 63.81899928717652,
+          "utility": 0,
+          "native-sidecar": 0,
+          "renderer": 13.139205735595164
+        },
+        "cpuCoverage": {
+          "matchedProcesses": 6,
+          "observedProcesses": 6,
+          "unmatchedProcesses": 0,
+          "chromiumCounters": 0,
+          "osCounters": 6,
+          "counterRegressions": 0
+        },
+        "cpuSampleSeconds": {
+          "osSeconds": 1.0655134169999998,
+          "chromiumSeconds": 1.0655134169999998
+        }
+      }
+    },
+    {
+      "exitCode": 0,
+      "status": "passed",
+      "chat": {
+        "userEchoMs": 9.199999928474426,
+        "assistantFeedbackMs": 9.199999928474426,
+        "terminalMs": 815,
+        "outcome": "completed",
+        "answerPresent": true,
+        "providerRequests": 2,
+        "providerDelayMs": 400,
+        "providerCalls": [
+          {
+            "phase": "intent",
+            "status": 200,
+            "requestBytes": 5985,
+            "responseBytes": 258,
+            "serviceMs": 401.0305830000001
+          },
+          {
+            "phase": "answer",
+            "status": 200,
+            "requestBytes": 1150,
+            "responseBytes": 76,
+            "serviceMs": 401.0725
+          }
+        ],
+        "scenario": "conversation"
+      },
+      "resources": {
+        "method": "ps snapshots bracketing chat including polling delay; CPU covers matched processes only",
+        "sampleSeconds": 1.057745958,
+        "beforeRssMb": 638.671875,
+        "afterRssMb": 665.84375,
+        "beforeRssMbByProcessType": {
+          "main": 203.484375,
+          "gpu-process": 127.546875,
+          "utility": 51.9375,
+          "native-sidecar": 9.734375,
+          "renderer": 245.96875
+        },
+        "afterRssMbByProcessType": {
+          "main": 211.78125,
+          "gpu-process": 133.9375,
+          "utility": 52.109375,
+          "native-sidecar": 11.8125,
+          "renderer": 256.203125
+        },
+        "cpuPercent": 90.7590327090619,
+        "cpuPercentByProcessType": {
+          "main": 9.454065907193945,
+          "gpu-process": 63.34224157819945,
+          "utility": 0,
+          "native-sidecar": 0,
+          "renderer": 17.962725223668496
+        },
+        "cpuCoverage": {
+          "matchedProcesses": 6,
+          "observedProcesses": 6,
+          "unmatchedProcesses": 0,
+          "chromiumCounters": 0,
+          "osCounters": 6,
+          "counterRegressions": 0
+        },
+        "cpuSampleSeconds": {
+          "osSeconds": 1.057745958,
+          "chromiumSeconds": 1.057745958
+        }
+      }
+    },
+    {
+      "exitCode": 0,
+      "status": "passed",
+      "chat": {
+        "userEchoMs": 11.5,
+        "assistantFeedbackMs": 16.899999976158142,
+        "terminalMs": 819.1000000238419,
+        "outcome": "completed",
+        "answerPresent": true,
+        "providerRequests": 2,
+        "providerDelayMs": 400,
+        "providerCalls": [
+          {
+            "phase": "intent",
+            "status": 200,
+            "requestBytes": 5985,
+            "responseBytes": 258,
+            "serviceMs": 401.1574589999999
+          },
+          {
+            "phase": "answer",
+            "status": 200,
+            "requestBytes": 1150,
+            "responseBytes": 76,
+            "serviceMs": 401.95120799999995
+          }
+        ],
+        "scenario": "conversation"
+      },
+      "resources": {
+        "method": "ps snapshots bracketing chat including polling delay; CPU covers matched processes only",
+        "sampleSeconds": 1.068167625,
+        "beforeRssMb": 639.921875,
+        "afterRssMb": 673.21875,
+        "beforeRssMbByProcessType": {
+          "main": 203.40625,
+          "gpu-process": 129.984375,
+          "utility": 51.9375,
+          "native-sidecar": 9.75,
+          "renderer": 244.84375
+        },
+        "afterRssMbByProcessType": {
+          "main": 212.71875,
+          "gpu-process": 140.84375,
+          "utility": 52.125,
+          "native-sidecar": 11.8125,
+          "renderer": 255.71875
+        },
+        "cpuPercent": 80.5117080757807,
+        "cpuPercentByProcessType": {
+          "main": 11.23419182452754,
+          "gpu-process": 54.29859381854978,
+          "utility": 0,
+          "native-sidecar": 0,
+          "renderer": 14.978922432703387
+        },
+        "cpuCoverage": {
+          "matchedProcesses": 6,
+          "observedProcesses": 6,
+          "unmatchedProcesses": 0,
+          "chromiumCounters": 0,
+          "osCounters": 6,
+          "counterRegressions": 0
+        },
+        "cpuSampleSeconds": {
+          "osSeconds": 1.068167625,
+          "chromiumSeconds": 1.068167625
+        }
+      }
+    }
+  ]
+}

@@ -25,6 +25,32 @@ describe('trusted-shell operational recovery catalog',()=>{
  it.each(['corrupt','wrong-profile','offline'])('does not turn %s into an empty catalog',async mutation=>{const f=fixture();if(mutation==='corrupt')f.sidecar.listOperationalRecovery.mockRejectedValue(new Error('Corrupt journal'));if(mutation==='wrong-profile')f.sidecar.listOperationalRecovery.mockResolvedValue({...f.catalog,profile_id:'other'});if(mutation==='offline')f.sidecar.status.state='error';expect(await f.call()).toMatchObject({success:false,error:'recovery_catalog_unavailable'});});
 });
 
+describe('explicit suspended task discard',()=>{
+ const discard=(f:ReturnType<typeof fixture>,payload:unknown={taskId:'task',revision:2,recordSha256:'a'.repeat(64)},event=f.event)=>handlers.get('agent-operational-recovery-discard')(event,payload);
+ function enableDiscard(f:ReturnType<typeof fixture>){
+  f.sidecar.status.capabilities=['profile.operational-recovery-discard.v1'];
+  f.sidecar.discardOperationalRecovery=vi.fn(async()=>{});
+ }
+ it('rechecks the selected suspended checkpoint and discards only its current profile/revision/hash',async()=>{
+  const f=fixture();enableDiscard(f);
+  expect(await discard(f)).toEqual({success:true,profileId:'profile',partition:'persist:profile-profile'});
+  expect(f.sidecar.listOperationalRecovery).toHaveBeenCalledWith('profile');
+  expect(f.sidecar.discardOperationalRecovery).toHaveBeenCalledWith('profile',f.catalog.entries[0]);
+ });
+ it.each(['active-owner','changed-revision','changed-hash','wrong-profile','terminal','private','unsupported'])('rejects %s before checkpoint deletion',async mode=>{
+  const f=fixture();enableDiscard(f);
+  if(mode==='active-owner')f.catalog.entries[0].active_owner=true;
+  if(mode==='changed-revision')f.catalog.entries[0].revision++;
+  if(mode==='changed-hash')f.catalog.entries[0].record_sha256='b'.repeat(64);
+  if(mode==='wrong-profile')f.catalog.profile_id='other';
+  if(mode==='terminal')f.catalog.entries[0].disposition='completed' as any;
+  if(mode==='private')f.context.partition='private:session';
+  if(mode==='unsupported')f.sidecar.status.capabilities=[];
+  expect((await discard(f)).success).toBe(false);
+  expect(f.sidecar.discardOperationalRecovery).not.toHaveBeenCalled();
+ });
+});
+
 
 describe('explicit recovery selection at the profile boundary',()=>{
  const reference={taskId:'task',revision:2,recordSha256:'a'.repeat(64)};

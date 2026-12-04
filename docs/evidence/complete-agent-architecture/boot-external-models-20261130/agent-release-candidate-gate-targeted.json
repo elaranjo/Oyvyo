@@ -1,0 +1,35 @@
+{
+  "change": "complete-agent-architecture",
+  "task": "11.2",
+  "date": "2026-11-30",
+  "scope": "Local admission contract and workflow definition; no remote release workflow executed",
+  "command": "npx vitest run src/tests/agent_candidate_gate.test.ts src/tests/candidate_evidence_bundle.test.ts src/tests/candidate_provenance.test.ts",
+  "result": {
+    "testFilesPassed": 3,
+    "testsPassed": 124,
+    "testsFailed": 0
+  },
+  "verified": [
+    "candidate artifacts and source fingerprint are frozen and rechecked before admission",
+    "security, quality, performance, signing, installation, rollback, and capability reports are mandatory and bound to the exact candidate",
+    "missing, synthetic, tampered, stale, or unproven reports block admission with closed diagnostic codes",
+    "only referenced evidence is assembled; unrelated files are excluded",
+    "manual workflows build signed candidates for all three targets and admit the same artifacts without rebuilding",
+    "admission does not publish automatically; publication remains a separate explicit action"
+  ],
+  "limitations": [
+    "GitHub-hosted workflow execution and signature credentials were not exercised in this local run.",
+    "No release was published; no automatic rollback was invoked because publication is intentionally outside the workflow.",
+    "The gate verifies report integrity and provenance, not the truth of report producers or real product acceptance."
+  ],
+  "source_sha256": {
+    ".github/workflows/release-validation.yml": "2a1735ba74c5c44aa1fd0ee3be707c4b8e752017410e2d272c1a951f2d663b50",
+    ".github/workflows/release.yml": "2bb74b93175f45e0e8675133090771e1ec82a65b1a0039d9b83afb063e99407b",
+    "src/scripts/agent_candidate_gate.cjs": "505855b25a9dfb86f4d83e0b77bbf410563efaf4e2aa3092430d8e18bfe53649",
+    "src/scripts/candidate_evidence_bundle.cjs": "4401d7a3768c38b952ba79f38ba154b21b3f0c86d4645eb2306be6518da7e771",
+    "src/scripts/candidate_provenance.cjs": "8aa4263eb91b1304e7a35d24882af2697e24b227df663278e92876314d490d96",
+    "src/tests/agent_candidate_gate.test.ts": "99388a2a8ca09801d0e610235445dc72ad4055fd142c2f900e6b6b4bac85edf9",
+    "src/tests/candidate_evidence_bundle.test.ts": "0a73fef12e177cde31d085a3a42b583b6ecb19ac09b3ed36cd8356e460b0411f",
+    "src/tests/candidate_provenance.test.ts": "f6b38745a31c0ce7bacbf393aad9d5dacab2d4ac9ce95070219e0dee07eca472"
+  }
+}

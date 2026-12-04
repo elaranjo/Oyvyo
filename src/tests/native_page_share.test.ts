@@ -21,7 +21,8 @@ it('does not time a human menu interaction as native work',async()=>{
  const menu={popup:(o:{callback:()=>void})=>{dismiss=o.callback;},closePopup:()=>{}};
  const pending=openNativePageShare(url,owner,()=>menu,lease);await vi.waitFor(()=>expect(dismiss).toBeTypeOf('function'));expect(beginNative).not.toHaveBeenCalled();dismiss();expect((await pending).deliveryConfirmed).toBe(false);
 });
-it.each(['file:///private/page','data:text/plain,private','', 'https://public.test/\nprivate','https://public.test/'+'x'.repeat(8192)])('does not construct a menu for unsupported source %s',async invalid=>{
+it.each(['file:///private/page','data:text/plain,private','', 'https://public.test/\nprivate','https://public.test/'+'x'.repeat(8192),
+ 'https://user:password@private.test/article','https://private.test/article?access_token=SYNTHETIC_SHARE_TOKEN_488','https://redacted.invalid/private'])('does not construct a menu for unsupported source %s',async invalid=>{
  const f=setup();const result=await f.capture.run(f.target,scope,lease=>openNativePageShare(invalid,owner,f.create,lease),()=>true);expect(result).toMatchObject({status:'completed',value:{state:'context_changed',menuOpened:false,deliveryConfirmed:false}});expect(f.create).not.toHaveBeenCalled();
 });
 it('keeps native ownership after source invalidation until the menu callback settles',async()=>{

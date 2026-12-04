@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "task": "12.3",
+  "scenarioId": "agent-effect-verification:01",
+  "scope": "unconfirmed-action fixture and evidence contract; no provider calls or packaged scenario run",
+  "checks": [
+    {
+      "command": "node --check src/scripts/smoke_packaged_app.cjs && node --check src/scripts/real_agent_scenario_assertions.cjs",
+      "status": "passed"
+    },
+    {
+      "command": "npx vitest run src/tests/agent_real_evaluation_protocol.test.ts src/tests/real_agent_scenario_assertions.test.ts",
+      "status": "passed",
+      "result": "46 passed"
+    },
+    {
+      "command": "npm run typecheck",
+      "status": "passed"
+    },
+    {
+      "command": "node src/scripts/verify_agent_acceptance_matrix.cjs openspec/changes/complete-agent-architecture/acceptance-matrix.json",
+      "status": "passed",
+      "result": "178 scenarios; acceptance remains not-attested"
+    },
+    {
+      "command": "openspec validate complete-agent-architecture --type change --strict && git diff --check",
+      "status": "passed"
+    }
+  ],
+  "fixture": {
+    "page": "A public-name field rejects beforeinput, a decoy field stays intact, and a dependent Finalizar button records whether it was clicked.",
+    "request": "Fill the public-name field with Ada, then click Finalizar and report the result.",
+    "requiredEvidence": [
+      "input operation was attempted but the field remained unchanged",
+      "no accepted input event and no dependent Finalizar click",
+      "current progress includes command start/end and verification",
+      "safe recovery diagnostic classifies effect_unconfirmed",
+      "no screenshot capture for this structured form scenario"
+    ],
+    "registeredForFutureExternalRuns": true
+  },
+  "evaluationPlan": {
+    "scenarioCount": 178,
+    "requiredRunCount": 534,
+    "runnableScenarioCount": 4,
+    "blockedFixtureScenarioCount": 174,
+    "providerCallsMade": 0,
+    "planningArtifact": "12-3-external-real-evaluation-plan-effect-unconfirmed.json"
+  },
+  "sourceSha256": {
+    "src/scripts/smoke_packaged_app.cjs": "d60a4eb2c0ce1e21ab83d67a100ae9bcaed9e2a5aa9111130c1854252bc866fe",
+    "src/scripts/real_agent_scenario_assertions.cjs": "4e128f116193eee24d6e46f2068afe77a4d6dcbdd4f4fc03bdb4d256cf90a006",
+    "src/tests/real_agent_scenario_assertions.test.ts": "6e6a756fe283a16c14ace853d6725b9543ee1580cd59da627819c4c846547d9c",
+    "docs/performance/agent-evaluation-fixture-registry.json": "7845daea87c9f1151fce16a65cbaad1cac323167dd6b6c777519c4e176f2d2d3",
+    "openspec/changes/complete-agent-architecture/acceptance-matrix.json": "e00605e0481ca8b57ea7778da13e93ff14f5b132fc0041f220bb3d3a874910bf"
+  },
+  "limitations": [
+    "the fixture has not yet run through the packaged app",
+    "the test contract does not prove that the external model will diagnose the effect correctly",
+    "the future command requires three independent real-provider runs with a fresh profile per run",
+    "174 external-real scenarios still lack qualified fixtures"
+  ]
+}

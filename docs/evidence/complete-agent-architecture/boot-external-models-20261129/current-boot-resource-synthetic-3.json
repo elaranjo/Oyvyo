@@ -1,0 +1,415 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Current-source packaged boot and synthetic-chat resource sample for OpenSpec 10.1 follow-up; not a pre/post correction comparison or 10.7 acceptance.",
+  "createdAt": "2026-11-30T00:13:50.257Z",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "macOS": "26.6.2",
+    "cpu": "Apple M2 Pro",
+    "memoryBytes": 17179869184,
+    "provider": "Ollama loopback synthetic fixture",
+    "model": "fixture",
+    "remoteCredentialsUsed": false,
+    "applicationUserData": "isolated mktemp profiles",
+    "inheritedEnvironment": "env -i; only PATH, HOME, TMPDIR and smoke controls; no provider credentials"
+  },
+  "candidate": {
+    "path": "/private/tmp/oyvyo-task-10-1-current-source/mac-arm64/Oyvyo.app",
+    "signed": false,
+    "appAsarSha256": "98a9a9915042f7782aff210a2b5dc41427bfa47a47e6243f479136369393771c",
+    "sidecarSha256": "f84748c0f5a89cb20b06de0b4777e913606ceb6956d3bf10e8fbd53891aa2127",
+    "resourceVerifier": "passed for macOS arm64; one sidecar and no ONNX/llama runtime or weights"
+  },
+  "method": {
+    "runner": "src/scripts/smoke_packaged_app.cjs",
+    "runnerSha256": "85271d0e8f2cc8cd38ab3ff2a744fa33a30f5255490a77443087ebe6f68147d0",
+    "resourceSamplerSha256": "8ce0d7fd9711992b35da71f2d340747ee31d471a568d99fde158e9f41d252251",
+    "sampling": "100 ms target for spawn-to-CDP-ready process-tree RSS/CPU; 200 ms target plus chat boundaries for synthetic chat; three independent new profiles",
+    "browserUi": "CDP page target ready; does not establish first paint or visual readiness",
+    "rss": "process RSS summed across descendants; shared pages may be counted more than once",
+    "cpu": "ps per-process cumulative CPU deltas; aggregate percentage can exceed 100% across cores; processes count only after at least two samples"
+  },
+  "runs": [
+    {
+      "report": "final-1.json",
+      "browserUiMs": 523,
+      "browserNavigationMs": 971,
+      "chatTerminalMs": 291.7999999523163,
+      "providerFixtureRequests": 2,
+      "syntheticProviderServiceMs": [
+        1.9019160000000284,
+        1.5752919999999904
+      ],
+      "discoveryRequests": {
+        "idle": 0,
+        "settings": 1
+      },
+      "screenshotCaptureEvents": 0,
+      "startup": {
+        "method": "ps process-tree samples at approximately 100ms from app spawn until CDP page readiness; CPU covers matched processes only; RSS sums shared pages and is not image retention",
+        "sampleCount": 6,
+        "sampleIntervalTargetMs": 100,
+        "sampleSeconds": 0.4627229580000001,
+        "beforeRssMb": 32.203125,
+        "afterRssMb": 571.03125,
+        "observedPeakRssMb": 571.03125,
+        "observedPeakRssMbByProcessType": {
+          "main": 183.0625,
+          "gpu-process": 110.46875,
+          "utility": 48.21875,
+          "native-sidecar": 9.625,
+          "renderer": 219.65625
+        },
+        "beforeRssMbByProcessType": {
+          "main": 32.203125
+        },
+        "afterRssMbByProcessType": {
+          "main": 183.0625,
+          "gpu-process": 110.46875,
+          "utility": 48.21875,
+          "native-sidecar": 9.625,
+          "renderer": 219.65625
+        },
+        "cpuPercent": 194.5008313160031,
+        "cpuPercentByProcessType": {
+          "main": 92.92817496209037,
+          "gpu-process": 49.705768002978566,
+          "utility": 4.322240695911178,
+          "native-sidecar": 0,
+          "renderer": 47.544647655022985
+        },
+        "cpuCoverage": {
+          "observedProcessPids": 6,
+          "measuredProcessPids": 6,
+          "unmatchedOrShortLivedPids": 0
+        },
+        "cpuSampleSeconds": 0.4627229580000001,
+        "cpuSource": "ps per-process cumulative CPU time; process contributes only after it appears in at least two samples"
+      },
+      "chat": {
+        "method": "ps snapshots at approximately 200ms and boundaries including polling delay; CPU covers matched processes only; RSS sums shared pages and is not image retention",
+        "sampleSeconds": 0.3328180829999999,
+        "beforeRssMb": 623.03125,
+        "afterRssMb": 644.609375,
+        "observedSampleCount": 3,
+        "sampleIntervalTargetMs": 200,
+        "observedPeakRssMb": 644.609375,
+        "observedPeakRssMbByProcessType": {
+          "main": 199.734375,
+          "gpu-process": 136.234375,
+          "utility": 51.765625,
+          "native-sidecar": 11.9375,
+          "renderer": 244.9375
+        },
+        "beforeRssMbByProcessType": {
+          "main": 194.265625,
+          "gpu-process": 129.71875,
+          "utility": 51.59375,
+          "native-sidecar": 9.90625,
+          "renderer": 237.546875
+        },
+        "afterRssMbByProcessType": {
+          "main": 199.734375,
+          "gpu-process": 136.234375,
+          "utility": 51.765625,
+          "native-sidecar": 11.9375,
+          "renderer": 244.9375
+        },
+        "cpuPercent": 153.2368660389166,
+        "cpuPercentByProcessType": {
+          "main": 18.02786659281373,
+          "gpu-process": 90.13933296406859,
+          "utility": 0,
+          "native-sidecar": 0,
+          "renderer": 45.06966648203428
+        },
+        "cpuCoverage": {
+          "matchedProcesses": 6,
+          "observedProcesses": 6,
+          "unmatchedProcesses": 0,
+          "chromiumCounters": 0,
+          "osCounters": 6,
+          "counterRegressions": 0
+        },
+        "cpuSampleSeconds": {
+          "osSeconds": 0.3328180829999999,
+          "chromiumSeconds": 0.3328180829999999
+        }
+      }
+    },
+    {
+      "report": "final-2.json",
+      "browserUiMs": 520,
+      "browserNavigationMs": 1017,
+      "chatTerminalMs": 287.89999997615814,
+      "providerFixtureRequests": 2,
+      "syntheticProviderServiceMs": [
+        2.2810420000000704,
+        1.7222089999997934
+      ],
+      "discoveryRequests": {
+        "idle": 0,
+        "settings": 1
+      },
+      "screenshotCaptureEvents": 0,
+      "startup": {
+        "method": "ps process-tree samples at approximately 100ms from app spawn until CDP page readiness; CPU covers matched processes only; RSS sums shared pages and is not image retention",
+        "sampleCount": 6,
+        "sampleIntervalTargetMs": 100,
+        "sampleSeconds": 0.47600287499999994,
+        "beforeRssMb": 36.125,
+        "afterRssMb": 576.328125,
+        "observedPeakRssMb": 576.328125,
+        "observedPeakRssMbByProcessType": {
+          "main": 182.953125,
+          "gpu-process": 111.5,
+          "utility": 48.203125,
+          "native-sidecar": 9.640625,
+          "renderer": 224.03125
+        },
+        "beforeRssMbByProcessType": {
+          "main": 36.125
+        },
+        "afterRssMbByProcessType": {
+          "main": 182.953125,
+          "gpu-process": 111.5,
+          "utility": 48.203125,
+          "native-sidecar": 9.640625,
+          "renderer": 224.03125
+        },
+        "cpuPercent": 195.3769712000164,
+        "cpuPercentByProcessType": {
+          "main": 94.5372441290402,
+          "gpu-process": 48.3190358881761,
+          "utility": 4.201655294624007,
+          "native-sidecar": 0,
+          "renderer": 48.3190358881761
+        },
+        "cpuCoverage": {
+          "observedProcessPids": 6,
+          "measuredProcessPids": 6,
+          "unmatchedOrShortLivedPids": 0
+        },
+        "cpuSampleSeconds": 0.47600287499999994,
+        "cpuSource": "ps per-process cumulative CPU time; process contributes only after it appears in at least two samples"
+      },
+      "chat": {
+        "method": "ps snapshots at approximately 200ms and boundaries including polling delay; CPU covers matched processes only; RSS sums shared pages and is not image retention",
+        "sampleSeconds": 0.32803774999999996,
+        "beforeRssMb": 608.359375,
+        "afterRssMb": 627.28125,
+        "observedSampleCount": 3,
+        "sampleIntervalTargetMs": 200,
+        "observedPeakRssMb": 627.28125,
+        "observedPeakRssMbByProcessType": {
+          "main": 196.375,
+          "gpu-process": 128.90625,
+          "utility": 51.765625,
+          "native-sidecar": 11.953125,
+          "renderer": 238.28125
+        },
+        "beforeRssMbByProcessType": {
+          "main": 191.140625,
+          "gpu-process": 124.609375,
+          "utility": 51.59375,
+          "native-sidecar": 9.921875,
+          "renderer": 231.09375
+        },
+        "afterRssMbByProcessType": {
+          "main": 196.375,
+          "gpu-process": 128.90625,
+          "utility": 51.765625,
+          "native-sidecar": 11.953125,
+          "renderer": 238.28125
+        },
+        "cpuPercent": 152.42148197882716,
+        "cpuPercentByProcessType": {
+          "main": 18.290577837459274,
+          "gpu-process": 91.45288918729626,
+          "utility": 0,
+          "native-sidecar": 0,
+          "renderer": 42.67801495407161
+        },
+        "cpuCoverage": {
+          "matchedProcesses": 6,
+          "observedProcesses": 6,
+          "unmatchedProcesses": 0,
+          "chromiumCounters": 0,
+          "osCounters": 6,
+          "counterRegressions": 0
+        },
+        "cpuSampleSeconds": {
+          "osSeconds": 0.32803774999999996,
+          "chromiumSeconds": 0.32803774999999996
+        }
+      }
+    },
+    {
+      "report": "final-3.json",
+      "browserUiMs": 525,
+      "browserNavigationMs": 1081,
+      "chatTerminalMs": 290.5,
+      "providerFixtureRequests": 2,
+      "syntheticProviderServiceMs": [
+        2.142708000000084,
+        1.607582999999977
+      ],
+      "discoveryRequests": {
+        "idle": 0,
+        "settings": 1
+      },
+      "screenshotCaptureEvents": 0,
+      "startup": {
+        "method": "ps process-tree samples at approximately 100ms from app spawn until CDP page readiness; CPU covers matched processes only; RSS sums shared pages and is not image retention",
+        "sampleCount": 6,
+        "sampleIntervalTargetMs": 100,
+        "sampleSeconds": 0.5208363750000001,
+        "beforeRssMb": 44.359375,
+        "afterRssMb": 503.640625,
+        "observedPeakRssMb": 503.640625,
+        "observedPeakRssMbByProcessType": {
+          "main": 180.609375,
+          "gpu-process": 112.375,
+          "utility": 48.265625,
+          "native-sidecar": 9.65625,
+          "renderer": 153.296875
+        },
+        "beforeRssMbByProcessType": {
+          "main": 44.359375
+        },
+        "afterRssMbByProcessType": {
+          "main": 180.609375,
+          "gpu-process": 112.375,
+          "utility": 47.703125,
+          "native-sidecar": 9.65625,
+          "renderer": 153.296875
+        },
+        "cpuPercent": 186.23891236475174,
+        "cpuPercentByProcessType": {
+          "main": 88.31948421421218,
+          "gpu-process": 47.999719681637046,
+          "utility": 5.759966361796446,
+          "native-sidecar": 0,
+          "renderer": 44.159742107106084
+        },
+        "cpuCoverage": {
+          "observedProcessPids": 6,
+          "measuredProcessPids": 6,
+          "unmatchedOrShortLivedPids": 0
+        },
+        "cpuSampleSeconds": 0.5208363750000001,
+        "cpuSource": "ps per-process cumulative CPU time; process contributes only after it appears in at least two samples"
+      },
+      "chat": {
+        "method": "ps snapshots at approximately 200ms and boundaries including polling delay; CPU covers matched processes only; RSS sums shared pages and is not image retention",
+        "sampleSeconds": 0.33293775000000003,
+        "beforeRssMb": 605.6875,
+        "afterRssMb": 627.078125,
+        "observedSampleCount": 3,
+        "sampleIntervalTargetMs": 200,
+        "observedPeakRssMb": 627.078125,
+        "observedPeakRssMbByProcessType": {
+          "main": 196.328125,
+          "gpu-process": 129.671875,
+          "utility": 51.328125,
+          "native-sidecar": 11.9375,
+          "renderer": 237.875
+        },
+        "beforeRssMbByProcessType": {
+          "main": 190.609375,
+          "gpu-process": 123.5,
+          "utility": 51.140625,
+          "native-sidecar": 9.96875,
+          "renderer": 230.46875
+        },
+        "afterRssMbByProcessType": {
+          "main": 196.296875,
+          "gpu-process": 129.640625,
+          "utility": 51.328125,
+          "native-sidecar": 11.9375,
+          "renderer": 237.875
+        },
+        "cpuPercent": 165.19604640807475,
+        "cpuPercentByProcessType": {
+          "main": 21.024951361027682,
+          "gpu-process": 99.11762784484488,
+          "utility": 0,
+          "native-sidecar": 0,
+          "renderer": 45.0534672022022
+        },
+        "cpuCoverage": {
+          "matchedProcesses": 6,
+          "observedProcesses": 6,
+          "unmatchedProcesses": 0,
+          "chromiumCounters": 0,
+          "osCounters": 6,
+          "counterRegressions": 0
+        },
+        "cpuSampleSeconds": {
+          "osSeconds": 0.33293775000000003,
+          "chromiumSeconds": 0.33293775000000003
+        }
+      }
+    }
+  ],
+  "summary": {
+    "browserUiMs": {
+      "p50": 523,
+      "p95": 525,
+      "min": 520,
+      "max": 525,
+      "n": 3
+    },
+    "browserNavigationMs": {
+      "p50": 1017,
+      "p95": 1081,
+      "min": 971,
+      "max": 1081,
+      "n": 3
+    },
+    "chatTerminalMs": {
+      "p50": 290.5,
+      "p95": 291.7999999523163,
+      "min": 287.89999997615814,
+      "max": 291.7999999523163,
+      "n": 3
+    },
+    "startupPeakRssMb": {
+      "p50": 571.03125,
+      "p95": 576.328125,
+      "min": 503.640625,
+      "max": 576.328125,
+      "n": 3
+    },
+    "startupCpuPercent": {
+      "p50": 194.5008313160031,
+      "p95": 195.3769712000164,
+      "min": 186.23891236475174,
+      "max": 195.3769712000164,
+      "n": 3
+    },
+    "chatPeakRssMb": {
+      "p50": 627.28125,
+      "p95": 644.609375,
+      "min": 627.078125,
+      "max": 644.609375,
+      "n": 3
+    },
+    "chatCpuPercent": {
+      "p50": 153.2368660389166,
+      "p95": 165.19604640807475,
+      "min": 152.42148197882716,
+      "max": 165.19604640807475,
+      "n": 3
+    }
+  },
+  "limitations": [
+    "Only three macOS arm64 unsigned candidate runs; p95 is the maximum order statistic with n=3 and is not a stable percentile estimate.",
+    "The startup samples do not provide an equivalent pre-correction candidate run, so no causal before/after claim is made.",
+    "Synthetic loopback provider has millisecond service time and no external network/model inference latency.",
+    "RSS sums process RSS and can double-count shared pages; short sampling may miss transient peaks.",
+    "CPU is coarse ps cumulative process time over approximately 0.46-0.52 seconds and does not isolate the browser from the smoke/CDP load.",
+    "The task remains open for matched pre/post comparison, signed/installed candidate, Windows/Linux native validation, and broader task/resource scenarios."
+  ]
+}

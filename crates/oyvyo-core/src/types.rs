@@ -500,10 +500,16 @@ impl TaskCompletionAssessment {
                 .map(str::trim)
                 .filter(|quote| !quote.is_empty())
             {
-                let exact_metadata_answer = self.answer.as_ref().is_some_and(|answer| answer.text.trim() == quote)
-                    && context.document_metadata.is_some_and(|values| values.contains(&quote));
+                let exact_metadata_answer = self
+                    .answer
+                    .as_ref()
+                    .is_some_and(|answer| answer.text.trim() == quote)
+                    && context
+                        .document_metadata
+                        .is_some_and(|values| values.contains(&quote));
                 if quote.chars().count() < 3
-                    || !(exact_metadata_answer || page_text.to_lowercase().contains(&quote.to_lowercase())
+                    || !(exact_metadata_answer
+                        || page_text.to_lowercase().contains(&quote.to_lowercase())
                         || context.structural_read_text.is_some_and(|text| {
                             text.to_lowercase().contains(&quote.to_lowercase())
                         }))
@@ -755,7 +761,9 @@ mod tests {
         assert!(valid(&goal, Some("Cobalto 38 café")).is_err());
         let mut metadata = goal.clone();
         metadata.quote = Some("Atlas".into());
-        metadata.answer = Some(serde_json::from_value(serde_json::json!({"schema_version":1,"text":"Atlas"})).unwrap());
+        metadata.answer = Some(
+            serde_json::from_value(serde_json::json!({"schema_version":1,"text":"Atlas"})).unwrap(),
+        );
         assert!(valid(&metadata, None).is_ok());
         metadata.answer.as_mut().unwrap().text = "An unsupported summary".into();
         assert!(valid(&metadata, None).is_err());

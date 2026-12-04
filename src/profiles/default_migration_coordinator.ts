@@ -3,6 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 import type { ProfileContext, ProfileMigrationState, MigrationCheckpoint } from './schemas';
 import type { ProfileStorageFactory } from './storage_factory';
+import { safeErrorNameForLog } from '../security/log_redaction';
 
 export interface LegacyStoreAdapter {
   domain: string;
@@ -55,7 +56,7 @@ export class DefaultMigrationCoordinator {
       const raw = fs.readFileSync(filePath, 'utf-8');
       return JSON.parse(raw) as ProfileMigrationState;
     } catch (err) {
-      console.warn('[DefaultMigrationCoordinator] Failed to read migration state:', err);
+      console.warn('[DefaultMigrationCoordinator] Failed to read migration state:', safeErrorNameForLog(err));
       return null;
     }
   }

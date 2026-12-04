@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-02T19:53:28.936Z",
+  "change": "complete-agent-architecture",
+  "task": "10.5-linux-signature-verification-implementation",
+  "scope": "Synthetic GPG status fixtures only; no Linux package build or real signing key used.",
+  "checks": {
+    "targetedNodeTests": {
+      "command": "node --test src/scripts/verify_linux_signatures.test.cjs",
+      "passed": 5,
+      "failed": 0
+    },
+    "syntax": {
+      "command": "node --check verifier and test scripts",
+      "passed": true
+    },
+    "packageJson": {
+      "command": "JSON.parse(package.json)",
+      "passed": true
+    },
+    "diffCheck": {
+      "command": "git diff --check",
+      "passed": true
+    },
+    "openSpec": {
+      "command": "openspec validate complete-agent-architecture --strict",
+      "passed": true
+    }
+  },
+  "filesSha256": {
+    "src/scripts/verify_linux_signatures.cjs": "700ecf21c9dbfa7d0e6e0dee419ff42a4da3fc8222d4573a4ac8aa967dde47bc",
+    "src/scripts/verify_linux_signatures.test.cjs": "e934b9dd7f9f2086b291439a672d9a82b312edb631648a34c6141e6d4e71e639",
+    "package.json": "4d0148f9764a6a04688d02f87774ae6d4d76818375f7d4150d492377be9531a9",
+    ".github/workflows/release-validation.yml": "89140255cc1192d0f620981bda139cd8fa86a3c0b8b1bf754abe5138d2927151"
+  },
+  "nativeSigningVerified": false
+}

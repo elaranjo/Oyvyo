@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 1,
+  "candidate": {
+    "appAsarSha256": "af475b3523edbc3431f7c01a31e2af28ed863de93ea3d9fd2b37b677b7a8b2db",
+    "platform": "macOS",
+    "arch": "arm64",
+    "provider": "openai",
+    "model": "gpt-5-mini",
+    "syntheticOnly": true
+  },
+  "measurementEnvironment": {
+    "platform": "macOS",
+    "osVersion": "26.6.2",
+    "machineModel": "Mac14,9",
+    "logicalCpuCount": 10,
+    "physicalMemoryBytes": 17179869184
+  },
+  "totals": {
+    "attempts": 15,
+    "correctVisibleDeliveries": 6,
+    "screenshotEvents": 3,
+    "providerTransports": 60
+  },
+  "cohorts": [
+    {
+      "name": "page-read",
+      "evidence": "real-openai-page-read-current-distribution.json",
+      "sha256": "6367b5eb512f614e97b913ead437e6c50bc3bed50f2a65835a9ec4befcbee7ed",
+      "attempts": 3,
+      "correctVisibleDeliveries": 3,
+      "outcomes": {
+        "completed": 3,
+        "failed": 0,
+        "suspended": 0,
+        "cancelled": 0,
+        "awaiting_clarification": 0
+      },
+      "screenshotEvents": 0,
+      "providerTransports": 6,
+      "latency": {
+        "samples": 3,
+        "p50Ms": 12430.899999976158,
+        "p95Ms": 13117.699999928474,
+        "minMs": 8027.699999928474,
+        "maxMs": 13117.699999928474,
+        "standardDeviationMs": 2255.0674904991306
+      },
+      "counts": {
+        "completed": 3
+      }
+    },
+    {
+      "name": "conversation",
+      "evidence": "real-openai-conversation-current-distribution.json",
+      "sha256": "48e215a7da30137501ed3d4236c273597ce208bb194a7101f58baea55df6e76f",
+      "attempts": 3,
+      "correctVisibleDeliveries": 3,
+      "outcomes": {
+        "completed": 3,
+        "failed": 0,
+        "suspended": 0,
+        "cancelled": 0,
+        "awaiting_clarification": 0
+      },
+      "screenshotEvents": 0,
+      "providerTransports": 6,
+      "latency": {
+        "samples": 3,
+        "p50Ms": 6170.200000047684,
+        "p95Ms": 7505.899999976158,
+        "minMs": 4821.399999976158,
+        "maxMs": 7505.899999976158,
+        "standardDeviationMs": 1095.9468853716241
+      },
+      "counts": {
+        "completed": 3
+      }
+    },
+    {
+      "name": "form",
+      "evidence": "real-openai-form-current-distribution.json",
+      "sha256": "16b9a4d7e02437b2a294c6bbae742bb7712db908aba83dc54fbf1aef8b063433",
+      "attempts": 3,
+      "correctVisibleDeliveries": 0,
+      "outcomes": {
+        "completed": 0,
+        "failed": 0,
+        "suspended": 3,
+        "cancelled": 0,
+        "awaiting_clarification": 0
+      },
+      "screenshotEvents": 0,
+      "providerTransports": 16,
+      "latency": null,
+      "counts": {
+        "suspended": 3
+      }
+    },
+    {
+      "name": "navigation",
+      "evidence": "real-openai-navigation-current-distribution.json",
+      "sha256": "62d7ba3c0c363cf1c30a1bd63ec6a02fb7079214555bc7b9c714d56af7e376b5",
+      "attempts": 3,
+      "correctVisibleDeliveries": 0,
+      "outcomes": {
+        "completed": 0,
+        "failed": 0,
+        "suspended": 3,
+        "cancelled": 0,
+        "awaiting_clarification": 0
+      },
+      "screenshotEvents": 0,
+      "providerTransports": 15,
+      "latency": null,
+      "counts": {
+        "suspended": 3
+      }
+    },
+    {
+      "name": "visual",
+      "evidence": "real-openai-visual-current-distribution.json",
+      "sha256": "05ef5a0d5ec86f2030938213b2490343f43cb30c4bb7ae5870eeeb98bd28b8fd",
+      "attempts": 3,
+      "correctVisibleDeliveries": 0,
+      "outcomes": {
+        "completed": 0,
+        "failed": 0,
+        "suspended": 2,
+        "cancelled": 0,
+        "awaiting_clarification": 0,
+        "collectorTimeoutWithoutTerminal": 1
+      },
+      "screenshotEvents": 3,
+      "providerTransports": 17,
+      "latency": {
+        "samples": 2,
+        "p50Ms": 50424.60000002384,
+        "p95Ms": 51485.89999997616,
+        "minMs": 50424.60000002384,
+        "maxMs": 51485.89999997616,
+        "standardDeviationMs": 530.6499999761581
+      },
+      "counts": {
+        "suspended": 2,
+        "not_terminal_observed": 1
+      }
+    }
+  ],
+  "limits": [
+    "scenarios are reported separately; do not pool latency distributions across tasks",
+    "only six of fifteen attempts delivered an adjudicated correct visible answer; remaining terminal outcomes were suspensions and one visual collector timeout",
+    "sample count is three per scenario; p95 is the maximum observed in each cohort, not a tail estimate",
+    "metrics are from one Mac host and an unsigned packaged candidate with synthetic pages only",
+    "request-to-terminal is an upper bound after collector cleanup, not verified first paint",
+    "The original 15-run cohort had no provider-boundary body-byte metric. One follow-up visual control now records the prepared HTTP request body and a successful vision response; it still does not count TLS framing or prove provider-side image semantics.",
+    "CPU/RSS are sampled; shared pages are counted in RSS and image retained-memory peak is not proven"
+  ],
+  "controls": {
+    "noConsentVisual": {
+      "evidence": "real-openai-visual-no-consent-current-distribution.json",
+      "attempts": 3,
+      "explicitDenials": 3,
+      "screenshots": 0,
+      "visionOperations": 0,
+      "scope": "separate security control; excluded from delivery latency cohorts"
+    }
+  },
+  "followUpNetworkByteComparison": {
+    "evidence": "provider-http-body-byte-comparison.json",
+    "candidateAppAsarSha256": "98a9a9915042f7782aff210a2b5dc41427bfa47a47e6243f479136369393771c",
+    "consentEnabled": {
+      "capturedScreenshotBytes": 16489,
+      "visionHttpRequestBodyBytes": 36761,
+      "visionHttpResponseBodyBytes": 1324,
+      "visionOperationResolved": true,
+      "taskOutcome": "suspended"
+    },
+    "consentDisabled": {
+      "explicitDenial": true,
+      "screenshots": 0,
+      "visionOperations": 0,
+      "visionHttpTransports": 0
+    },
+    "scope": "One run per consent state; separate candidate and add-on to original 15 attempts."
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-01",
+  "scope": "One packaged-app smoke with a local synthetic Ollama endpoint; the provider returned HTTP 503 once for the current-page answer request and then accepted its exact retry.",
+  "result": {
+    "status": "passed",
+    "outcome": "completed",
+    "answerPresent": true,
+    "pageAnswerProviderStatuses": [503, 200],
+    "sameRequestPayload": true,
+    "logicalProviderRequests": 1,
+    "transportAttempts": 2,
+    "requestSequence": 7,
+    "screenshots": 0,
+    "sourceNavigations": 0,
+    "timingMs": {
+      "firstAnswerText": 185.8,
+      "firstAnswerRenderOpportunity": 215.3,
+      "terminalObservation": 315
+    },
+    "isolatedProfileRemoved": true
+  },
+  "candidate": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "appAsarSha256": "0283e0d33178c15c380cd42cb3c02c45115c567809e428e0da1e47c183bbdf65",
+    "sidecarSha256": "6f79480adbd2380e7199ef0c1b7864e6472040b2f4a3a2a54e37f5da71dfa006"
+  },
+  "sources": {
+    "smokeRunner": {
+      "path": "src/scripts/smoke_packaged_app.cjs",
+      "sha256": "467f33125f1b7f390e769361855a20ba5c17afdb70f7fde8b8b691c3ef7425a7"
+    },
+    "assertions": {
+      "path": "src/scripts/real_agent_scenario_assertions.cjs",
+      "sha256": "27c677d418cc3e43c0f6514e253f3f31efad002462ff48e8cc6044f7d51ea8fa"
+    },
+    "assertionTests": {
+      "path": "src/tests/real_agent_scenario_assertions.test.ts",
+      "sha256": "ceb86dc41a3a0d47106bd68c7c20e088c32b26e60cadbc734cf0870da7367d7d"
+    },
+    "packagedSmokeReport": {
+      "path": "docs/evidence/complete-agent-architecture/boot-external-models-20261201/12-3-page-answer-retry-packaged-smoke.json",
+      "sha256": "b7b8ea6f2bd7fba737dea534771632fdd0cbc9b7c612f0176f649159709fcea5"
+    }
+  },
+  "checks": {
+    "packageSmoke": "passed",
+    "boundedRetryAssertionCases": "8 passed",
+    "runnerSyntax": "passed",
+    "diffCheck": "passed"
+  },
+  "limitations": [
+    "This exercised a current-page answer provider call, not the browser-task planner's durable task-budget reservation; task scenario agent-loop-runtime:72 remains unqualified.",
+    "The endpoint was a local synthetic fixture, not OpenAI or another external provider.",
+    "One run is a request-to-delivery diagnostic sample, not a p50/p95 baseline or performance acceptance."
+  ]
+}

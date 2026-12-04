@@ -1,0 +1,47 @@
+{
+  "recordedAt": "2026-12-01T10:07:58Z",
+  "scope": "macOS arm64 package and installed-process smoke for budgeted repeated-action recovery with a maximum of three corrections",
+  "build": {
+    "command": "npm run package:dir:mac",
+    "packageResourcesVerified": true,
+    "codeSigning": "not signed; available local certificates are expired"
+  },
+  "artifacts": {
+    "candidateAppAsarSha256": "d933f6bfc1db96edae33dc04cc7ca130ee486a3629d7af9f1a2289a5f280aa0d",
+    "installedAppAsarSha256": "d933f6bfc1db96edae33dc04cc7ca130ee486a3629d7af9f1a2289a5f280aa0d",
+    "candidateSidecarSha256": "bd45fa85aa39f85dc0b6bc51cb2e4c141d9a9e8731f9731a8373fbd59a878028",
+    "installedSidecarSha256": "bd45fa85aa39f85dc0b6bc51cb2e4c141d9a9e8731f9731a8373fbd59a878028"
+  },
+  "installation": {
+    "path": "/Applications/Oyvyo.app",
+    "previousVersionBackup": "/Applications/Oyvyo.pre-recovery-20261201-0704.app",
+    "previousVersionClosedGracefully": true,
+    "profileFilesReadOrModifiedByInstaller": false,
+    "processStarted": true,
+    "processId": 11033,
+    "visibleSmoke": {
+      "windowOpened": true,
+      "selectedTab": "Nova Aba",
+      "pinnedTabsObserved": 4,
+      "pinnedTabTitles": [
+        "All Mail - elaranjo@gmail.com - Gmail",
+        "Gennera",
+        "Instagram",
+        "(7) Messaging | LinkedIn"
+      ],
+      "otherOpenTabsObserved": true,
+      "profileComparedToPreInstallSnapshot": false
+    }
+  },
+  "focusedChecks": {
+    "vitest": "9 focused recovery, progress, and suspension presentation checks passed",
+    "typecheck": "passed",
+    "openspecStrictValidation": "passed",
+    "gitDiffCheck": "passed"
+  },
+  "limitations": [
+    "the UI check confirmed the app window, four pinned tabs, other open tabs, and new-tab selection, but no pre-install snapshot was captured to prove the complete session was unchanged",
+    "provider inference and full chat-to-browser recovery were not exercised in the installed smoke",
+    "macOS package is unsigned because local signing certificates are expired"
+  ]
+}

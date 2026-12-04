@@ -139,6 +139,10 @@ export class ProfileStorageFactory {
           if (!envelope || typeof envelope !== 'object' || envelope.schemaVersion === undefined) {
             throw new Error('Invalid envelope structure.');
           }
+          if (manifest.requireMatchingEnvelopeIdentity && (envelope.kind !== storeKind || envelope.profileId !== context.id ||
+              !Number.isSafeInteger(envelope.schemaVersion) || envelope.schemaVersion < 1)) {
+            throw new Error('Store envelope identity does not match the requested profile and kind.');
+          }
 
           if (envelope.schemaVersion > manifest.version) {
             throw new StoreIncompatibleVersionError(storeKind, envelope.schemaVersion, manifest.version);
@@ -168,7 +172,7 @@ export class ProfileStorageFactory {
             throw error;
           }
           // Attempt backup recovery if available
-          if (fs.existsSync(backupPath)) {
+          if (manifest.recoverFromBackup !== false && fs.existsSync(backupPath)) {
             try {
               const backupContent = fs.readFileSync(backupPath, 'utf-8');
               const backupEnvelope = JSON.parse(backupContent) as StoreFileEnvelope<T>;
@@ -195,7 +199,7 @@ export class ProfileStorageFactory {
                 };
                 this.writeAtomic(filePath, upgraded);
               }
-              console.warn(`[ProfileStorageFactory] Recovered '${storeKind}' from backup for profile '${context.id}'.`);
+              console.warn(`[ProfileStorageFactory] Recovered '${storeKind}' from backup.`);
               return recoveredData as T;
             } catch {
               // Ignore corrupt backup and throw

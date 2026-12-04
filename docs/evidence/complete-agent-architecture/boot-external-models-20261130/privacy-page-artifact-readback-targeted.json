@@ -1,0 +1,53 @@
+{
+  "date": "2026-11-30",
+  "scope": "post-capture verification of agent HTML, HTMLComplete, and MHTML artifacts",
+  "implementation": {
+    "boundary": "The verifier runs on the staged document and related files after Chromium capture and before related assets or the selected document are published.",
+    "html": "Strict bounded UTF-8 scan detects recognized credentials and sensitive URLs; blocks rendered-media elements, CSS URL resources, and custom elements whose rendered content is not inspectable.",
+    "html_complete_resources": "All related files are read for verification under a 2 MiB per-file and 8 MiB aggregate inspection budget; unreadable, oversized, binary, or credential-bearing resources fail closed.",
+    "mhtml": "Bounded multipart parser inspects each supported textual part; malformed boundaries, unsupported encodings/charsets, excess parts, binary parts, or credential-bearing text fail closed.",
+    "bounds": {
+      "artifact_bytes": 33554432,
+      "text_part_bytes": 2097152,
+      "resources": 4096,
+      "mhtml_parts": 256
+    },
+    "scope": "The additional guard is supplied only to agent-authorized page exports. Manual user page exports retain existing behavior."
+  },
+  "verification": {
+    "targeted_tests": [
+      {
+        "command": "npx vitest run src/tests/native_page_privacy.test.ts src/tests/native_page_delivery.test.ts -t 'agent native page artifact privacy|withholds agent page delivery|executes authorized .* while retaining manual control guard'",
+        "passed": 17,
+        "filtered_out": 89
+      },
+      {
+        "command": "npx vitest run src/tests/native_page_privacy.test.ts src/tests/native_page_delivery.test.ts",
+        "passed": 58,
+        "failed": 0
+      }
+    ],
+    "dispatcher_binding": "The authorized page task fixture confirms the production dispatcher passes the artifact verifier into the capture/publish service for html_only, html_complete, and mhtml.",
+    "typecheck": "npm run typecheck -- --pretty false: passed",
+    "build_compile": "npx tsc -p tsconfig.build.json --pretty false: passed",
+    "actual_chromium_mhtml": {
+      "command": "node -e invoking dist/tools/native_page_privacy.js on docs/evidence/complete-agent-architecture/native-page-file-delivery/native-final-1/MHTML/selected.mhtml",
+      "result": "Parsed the saved Chromium MHTML and rejected it because its image part is not text-verifiable."
+    },
+    "actual_chromium_html_complete": {
+      "source": "docs/evidence/complete-agent-architecture/native-export-capture/page-final-1/HTMLComplete/selected.html and its staged _files resources",
+      "result": "Rejected the saved Chromium HTMLComplete artifact because its related image is binary and not text-verifiable; CSS/text resources were included in the bounded readback."
+    },
+    "actual_chromium_mhtml_current_capture": {
+      "source": "docs/evidence/complete-agent-architecture/native-export-capture/page-final-1/MHTML/selected.mhtml",
+      "result": "Rejected the saved Chromium MHTML because it contains an image MIME part; the actual browser-produced MIME structure was parsed by the current compiled verifier."
+    }
+  },
+  "limits": [
+    "No new live Electron page-export session was run in this turn; the Chromium MHTML came from existing synthetic capture evidence.",
+    "Agent page exports containing raster/binary resources, SVG/media, CSS url(), custom elements, or unsupported MIME parts are withheld until those contents can be verified.",
+    "The text scanner detects recognized secret patterns and current host-known secrets; it cannot prove that arbitrary unlabeled prose is not sensitive.",
+    "Prompt and diagnostic coverage is not yet an exhaustive audit; task 2.6 remains open.",
+    "The installed Oyvyo build predates these source changes."
+  ]
+}

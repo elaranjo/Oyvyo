@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Packaged verification of fail-closed legacy embedded model status/download/cancel IPC for OpenSpec task 4.7.",
+  "createdAt": "2026-11-30T00:56:34.782Z",
+  "candidate": {
+    "platform": "macOS arm64",
+    "signed": false,
+    "appAsarSha256": "bc400602cf9d9b3e06ae9909266248e0f13a049582be7b062efba08d19955577",
+    "sidecarSha256": "f84748c0f5a89cb20b06de0b4777e913606ceb6956d3bf10e8fbd53891aa2127"
+  },
+  "test": {
+    "profileProvider": "embedded",
+    "layaMode": "off",
+    "legacyEmbeddedPreference": true,
+    "result": "passed",
+    "operations": {
+      "status": {
+        "qwen": "unavailable",
+        "showui": "unavailable"
+      },
+      "download": {
+        "qwen": "EMBEDDED_MODELS_DISABLED",
+        "showui": "EMBEDDED_MODELS_DISABLED"
+      },
+      "cancel": {
+        "showui": "EMBEDDED_MODELS_DISABLED"
+      }
+    },
+    "chatReportedUnavailable": true,
+    "embeddedProfileProviderTransports": 0,
+    "embeddedProfileDiscoveryRequests": 0,
+    "allProfileDiscoveryRequests": 0,
+    "allProviderTransports": 0,
+    "screenshotCaptureEvents": 0,
+    "modelsDirectoryCreated": false
+  },
+  "report": "packaged-embedded-cancel-ipc-current.json",
+  "limits": [
+    "One run on a single macOS arm64 host; app is unsigned because available developer certificates are expired.",
+    "Synthetic local page and isolated embedded legacy profile; no external provider inference or user page data.",
+    "No models directory creation was observed in this profile; other platforms and all possible model storage locations were not exercised."
+  ]
+}

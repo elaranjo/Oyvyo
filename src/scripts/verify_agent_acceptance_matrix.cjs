@@ -6,6 +6,29 @@ const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '../../openspec/changes/complete-agent-architecture');
 const digest = data => crypto.createHash('sha256').update(data).digest('hex');
 
+function parseSpec(capability, file) {
+  const result = [];
+  let requirement;
+  let scenario;
+  for (const line of file.toString('utf8').split('\n')) {
+    if (line.startsWith('### Requirement: ')) { requirement = line.slice(17); scenario = undefined; }
+    if (line.startsWith('#### Scenario: ')) {
+      scenario = { capability, requirement, scenario: line.slice(15), specSha256: digest(file) };
+      result.push(scenario);
+    }
+    if (line.startsWith('- **WHEN** ')) {
+      assert(scenario && scenario.trigger === undefined, `Multiple or unscoped WHEN clauses in ${capability}`);
+      scenario.trigger = line.slice(11);
+    }
+    if (line.startsWith('- **THEN** ')) {
+      assert(scenario && scenario.trigger !== undefined && scenario.groundTruth === undefined, `Multiple or unscoped THEN clauses in ${capability}`);
+      scenario.groundTruth = line.slice(11);
+    }
+  }
+  for (const row of result) assert(row.requirement && row.trigger && row.groundTruth, `Incomplete scenario in ${capability}`);
+  return result;
+}
+
 function verify(matrixPath = path.join(root, 'acceptance-matrix.json')) {
   const matrix = JSON.parse(fs.readFileSync(matrixPath, 'utf8'));
   const baseline = JSON.parse(fs.readFileSync(path.join(root, 'baseline-inventory.json'), 'utf8'));
@@ -13,16 +36,10 @@ function verify(matrixPath = path.join(root, 'acceptance-matrix.json')) {
   const normative = new Map();
   for (const capability of fs.readdirSync(path.join(root, 'specs'))) {
     const file = fs.readFileSync(path.join(root, 'specs', capability, 'spec.md'));
-    let requirement;
-    let scenario;
-    for (const line of file.toString('utf8').split('\n')) {
-      if (line.startsWith('### Requirement: ')) requirement = line.slice(17);
-      if (line.startsWith('#### Scenario: ')) {
-        scenario = { capability, requirement, scenario: line.slice(15), specSha256: digest(file) };
-        normative.set(JSON.stringify([capability, requirement, scenario.scenario]), scenario);
-      }
-      if (line.startsWith('- **WHEN** ')) scenario.trigger = line.slice(11);
-      if (line.startsWith('- **THEN** ')) scenario.groundTruth = line.slice(11);
+    for (const scenario of parseSpec(capability, file)) {
+      const key = JSON.stringify([capability, scenario.requirement, scenario.scenario]);
+      assert(!normative.has(key), `Duplicate normative scenario in ${capability}`);
+      normative.set(key, scenario);
     }
   }
   const seen = new Set();
@@ -67,4 +84,4 @@ if (require.main === module) {
   try { console.log(JSON.stringify(verify(process.argv[2]))); }
   catch (error) { console.error(`Invalid acceptance planning matrix: ${error.message}`); process.exitCode = 1; }
 }
-module.exports = { verify };
+module.exports = { verify, parseSpec };

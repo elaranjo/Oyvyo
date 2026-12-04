@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { reduceAgentActivity, type AgentActivity } from '../ui/agent_activity';
+import { recoveryQuestionKey } from '../agents/agent_activity';
 import { ChatPanel, type ChatPanelProps } from '../ui/ChatPanel';
 import { I18nProvider, type Locale } from '../ui/i18n';
 
@@ -15,6 +16,13 @@ beforeEach(() => vi.stubGlobal('window', { electronBrowser: { isMac: true } }));
 afterEach(() => vi.unstubAllGlobals());
 
 describe('agent activity presentation', () => {
+  it('asks for issue-specific evidence after bounded recovery, using only closed issue codes', () => {
+    expect(recoveryQuestionKey('repeated_action')).toBe('chat.recovery.waiting.question.repeated_action');
+    expect(recoveryQuestionKey('effect_not_confirmed')).toBe('chat.recovery.waiting.question.effect_not_confirmed');
+    expect(recoveryQuestionKey('effect_uncertain')).toBe('chat.recovery.waiting.question.effect_uncertain');
+    expect(recoveryQuestionKey('invalid_model_output')).toBe('chat.recovery.waiting.question.invalid_model_output');
+    expect(recoveryQuestionKey('PRIVATE_PROMPT')).toBeUndefined();
+  });
   it('replaces an old executing label with the actual verification and recovery phases in both locales', () => {
     const verification = reduceAgentActivity('execution', { busy: true, progress: { type: 'phase', phase: 'verification', round: 2 } });
     expect(header(verification)).toBe('Checking the result…');
@@ -39,6 +47,40 @@ describe('agent activity presentation', () => {
   it('never presents the complete phase as verified task success', () => {
     expect(header('complete')).toBe('Finalizing delivery…');
     expect(header('complete', 'pt-BR')).toBe('Finalizando a entrega…');
+  });
+  it('shows recoverable waiting separately from suspension and exposes only safe progress categories', () => {
+    const activity = reduceAgentActivity('recovery', { busy: true, progress: { type: 'waitingForRecovery', issue: 'invalid_model_output', waitFor: 'page_change_or_guidance' } });
+    expect(activity).toBe('waiting');
+    expect(header(activity)).toBe('Waiting for new evidence…');
+    expect(header(activity, 'pt-BR')).toBe('Aguardando nova evidência…');
+    const props: ChatPanelProps = { messages: [{ id: 'task', role: 'assistant', text: 'Waiting', taskOutcome: 'waiting', progressLog: [
+      { stage: 'recovery', issue: 'invalid_model_output' }, { stage: 'waiting', issue: 'new_evidence_required' },
+      { stage: 'execution', action: 'fill', result: 'failed' }, { stage: 'recovery', issue: 'completion_assessment_inconclusive' },
+      { stage: 'planning', issue: 'external_model_request' }
+    ] }], onSendMessage: () => {}, connectionStatus: 'open', agentBusy: true, lastAction: null, lastThinking: null,
+    thinkingOpen: false, onToggleThinking: () => {}, activity };
+    const html = renderToStaticMarkup(React.createElement(I18nProvider, { locale: 'en', children: React.createElement(ChatPanel, props) }));
+    expect(html).toContain('Waiting for new evidence');
+    expect(html).toContain('Steps (5)');
+    expect(html).toContain('The model response did not contain a usable action');
+    expect(html).toContain('Fill a field');
+    expect(html).toContain('The action could not run; diagnosing the page');
+    expect(html).toContain('The current evidence did not support a confident completion check');
+    expect(html).toContain('Waiting for the configured external model to choose a grounded next step');
+    expect(html).not.toContain('PRIVATE_TARGET');
+  });
+  it.each([
+    ['en', 'Checking the result', 'Checking whether the configured model can safely inspect a page image'],
+    ['pt-BR', 'Verificando o resultado', 'Verificando se o modelo configurado consegue analisar uma imagem da página com segurança'],
+  ] as const)('renders the visual-capability wait in %s', (locale, stage, issue) => {
+    const props: ChatPanelProps = { messages: [{ id: 'visual-check', role: 'assistant', text: 'Working', progressLog: [
+      { stage: 'verification', issue: 'visual_capability_check' },
+    ] }], onSendMessage: () => {}, connectionStatus: 'open', agentBusy: true,
+    lastAction: null, lastThinking: null, thinkingOpen: false, onToggleThinking: () => {}, activity: 'verification' };
+    const html = renderToStaticMarkup(React.createElement(I18nProvider, { locale, children: React.createElement(ChatPanel, props) }));
+    expect(html).toContain(stage);
+    expect(html).toContain(issue);
+    expect(html).toContain('aria-live="polite"');
   });
   it('prioritizes native interaction and inactive-tab waiting over an old phase or permission', () => {
     expect(header('execution', 'en', { interactionWaitReason: 'native_input_active', permissionRequest: { id: 'a', command: { type: 'click' }, risk: 'mutating', description: 'Confirm', expiresAt: 100 } })).toBe('Waiting for your interaction');

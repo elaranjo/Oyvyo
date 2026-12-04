@@ -1,0 +1,28 @@
+{
+  "change": "complete-agent-architecture",
+  "task": "12.3",
+  "scenarioId": "agent-loop-runtime:72",
+  "kind": "targeted-local-transport-evidence",
+  "source": {
+    "path": "crates/oyvyo-agent-sidecar/src/providers.rs",
+    "sha256": "8ce06bd435264d6e6d3730aa5d3dc3d54d7004efc25f1466c3b8a45e9a4acbee"
+  },
+  "checks": [
+    {
+      "test": "providers::tests::retries_one_transient_text_provider_failure_with_the_exact_same_request",
+      "result": "passed",
+      "observation": "The loopback provider received the exact same request body after HTTP 503 and returned a valid plan."
+    },
+    {
+      "test": "providers::tests::cancellation_after_transient_text_failure_prevents_the_retry_request",
+      "result": "passed",
+      "observation": "Cancellation after HTTP 503 ended the retry wait and no second provider connection was accepted."
+    }
+  ],
+  "command": "cargo test --locked --manifest-path crates/oyvyo-agent-sidecar/Cargo.toml <test-name> -- --nocapture (run separately for each test)",
+  "scope": "Synthetic loopback transport only; no browser, real provider, external evaluation, or holdout page was used.",
+  "limitations": [
+    "This does not prove end-to-end task identity or durable budget behavior through the packaged browser runtime.",
+    "No external-real evaluation runs were performed; acceptance scenario agent-loop-runtime:72 remains not-run and its fixture remains planned-not-implemented."
+  ]
+}

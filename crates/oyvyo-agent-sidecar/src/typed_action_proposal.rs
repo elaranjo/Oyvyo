@@ -2,7 +2,9 @@
 //! does not enqueue, dispatch, authorize or advertise the unfinished capability.
 #![allow(dead_code)] // Activated only after wire/runtime/history migration.
 use crate::{effect_expectation, AgentTask};
-use oyvyo_core::action::{evaluate_protected_action_permission_for_intent, ActionRisk, PermissionDecision};
+use oyvyo_core::action::{
+    evaluate_protected_action_permission_for_intent, ActionRisk, PermissionDecision,
+};
 use oyvyo_core::observable_expectation::{BoundExpectation, Host, Proposal, Rejection, Validated};
 use oyvyo_core::types::{ActionEffectDependency, AgentActionCommand};
 use serde::Deserialize;
@@ -28,9 +30,13 @@ fn permission_denial_reason_code(reason: Option<&str>) -> &'static str {
         Some("unsupported_action_destination_scheme") => "unsupported_action_destination_scheme",
         Some("action_destination_host_missing") => "action_destination_host_missing",
         Some("action_destination_credentials_present") => "action_destination_credentials_present",
-        Some("action_destination_contains_control_characters") => "action_destination_contains_control_characters",
+        Some("action_destination_contains_control_characters") => {
+            "action_destination_contains_control_characters"
+        }
         Some("redacted_destination_is_not_authority") => "redacted_destination_is_not_authority",
-        Some("private_reference_destination_is_not_authority") => "private_reference_destination_is_not_authority",
+        Some("private_reference_destination_is_not_authority") => {
+            "private_reference_destination_is_not_authority"
+        }
         Some("opaque_action_destination") => "opaque_action_destination",
         Some("private_input_purpose_unsupported") => "private_input_purpose_unsupported",
         Some("native_tool_denied") => "native_tool_denied",
@@ -91,24 +97,47 @@ pub enum Decision {
 }
 /// Parse the complete typed planning envelope. Null is explicit only for
 /// completion/help; effects cannot turn absent/null predicates into thought.
-pub fn prepare_decision(task: &AgentTask, raw: &str, peer_supports_typed: bool, cancelled: &AtomicBool) -> Result<Decision, Error> {
-    if !peer_supports_typed { return Err(Error::MissingCapability); }
-    if cancelled.load(Ordering::Acquire) { return Err(Error::Cancelled); }
-    let envelope=decode(raw)?;
-    if ["finish","request_help"].contains(&envelope.action.action_type.as_str()) {
-        if envelope.expectation.is_some() { return Err(Error::Schema); }
-        let stamp=task.stamp();
-        if stamp.before_generation==0 || stamp.window_id.is_empty() { return Err(Error::Expectation(Rejection::InvalidContext)); }
-        let raw=serde_json::to_string(&envelope.action).map_err(|_|Error::Schema)?;
-        let action=crate::parse_action_response(&raw).map_err(|_|Error::ActionShape)?.action;
-        if action.action_type=="finish" { Ok(Decision::CompletionProposal(action)) }
-        else { Ok(Decision::AssistanceProposal(action)) }
+pub fn prepare_decision(
+    task: &AgentTask,
+    raw: &str,
+    peer_supports_typed: bool,
+    cancelled: &AtomicBool,
+) -> Result<Decision, Error> {
+    if !peer_supports_typed {
+        return Err(Error::MissingCapability);
+    }
+    if cancelled.load(Ordering::Acquire) {
+        return Err(Error::Cancelled);
+    }
+    let envelope = decode(raw)?;
+    if ["finish", "request_help"].contains(&envelope.action.action_type.as_str()) {
+        if envelope.expectation.is_some() {
+            return Err(Error::Schema);
+        }
+        let stamp = task.stamp();
+        if stamp.before_generation == 0 || stamp.window_id.is_empty() {
+            return Err(Error::Expectation(Rejection::InvalidContext));
+        }
+        let raw = serde_json::to_string(&envelope.action).map_err(|_| Error::Schema)?;
+        let action = crate::parse_action_response(&raw)
+            .map_err(|_| Error::ActionShape)?
+            .action;
+        if action.action_type == "finish" {
+            Ok(Decision::CompletionProposal(action))
+        } else {
+            Ok(Decision::AssistanceProposal(action))
+        }
     } else {
-        let (action,expectation)=effect_command(envelope)?;
-        policy(task,&action)?;
-        if !native_expectation_compatible(task, &action, &expectation) { return Err(Error::ActionShape); }
-        let expectation=expectation.validate(task).map_err(Error::Expectation)?;
-        Ok(Decision::Effect(Prepared { action,expectation }))
+        let (action, expectation) = effect_command(envelope)?;
+        policy(task, &action)?;
+        if !native_expectation_compatible(task, &action, &expectation) {
+            return Err(Error::ActionShape);
+        }
+        let expectation = expectation.validate(task).map_err(Error::Expectation)?;
+        Ok(Decision::Effect(Prepared {
+            action,
+            expectation,
+        }))
     }
 }
 /// Private fields prevent replacing the command after expectation validation.
@@ -135,7 +164,9 @@ impl Bound {
     }
 }
 fn decode(raw: &str) -> Result<Envelope, Error> {
-    if raw.is_empty() || raw.len() > 16384 { return Err(Error::Bounds); }
+    if raw.is_empty() || raw.len() > 16384 {
+        return Err(Error::Bounds);
+    }
     let mut decoder = serde_json::Deserializer::from_str(raw);
     let envelope: Envelope = object(&mut decoder).map_err(|_| Error::Schema)?;
     decoder.end().map_err(|_| Error::Schema)?;
@@ -178,9 +209,11 @@ fn effect_command(envelope: Envelope) -> Result<(AgentActionCommand, Proposal), 
     }
     // Re-parse through the bounded proposal contract: Deserialize alone does
     // not assert subject/predicate compatibility or version/size bounds.
-    let expectation =
-        Proposal::parse(&serde_json::to_vec(&envelope.expectation.ok_or(Error::Schema)?).map_err(|_| Error::Schema)?)
-            .map_err(Error::Expectation)?;
+    let expectation = Proposal::parse(
+        &serde_json::to_vec(&envelope.expectation.ok_or(Error::Schema)?)
+            .map_err(|_| Error::Schema)?,
+    )
+    .map_err(Error::Expectation)?;
     let mut action = AgentActionCommand {
         action_id: String::new(),
         action_type: fields.action_type,
@@ -201,38 +234,99 @@ fn effect_command(envelope: Envelope) -> Result<(AgentActionCommand, Proposal), 
     }
     Ok((action, expectation))
 }
-fn native_expectation_compatible(task: &AgentTask, action: &AgentActionCommand, proposal: &Proposal) -> bool {
-    use oyvyo_core::observable_expectation::{Subject, Predicate, NativePredicate};
+fn native_expectation_compatible(
+    task: &AgentTask,
+    action: &AgentActionCommand,
+    proposal: &Proposal,
+) -> bool {
     use oyvyo_core::browser_tools::BrowserToolCommand;
+    use oyvyo_core::observable_expectation::{NativePredicate, Predicate, Subject};
     match (&proposal.subject, &proposal.predicate) {
-        (Subject::NativeResource { resource_id }, Predicate::NativeState { state: NativePredicate::ZoomEquals { factor } }) if resource_id == "zoom" => {
-            match oyvyo_core::browser_tools::action_command(action) {
-                Ok(BrowserToolCommand::ZoomSet { factor: target }) => (target - factor).abs() <= 0.00001,
-                Ok(BrowserToolCommand::ZoomReset {}) => task.observation.as_ref().and_then(|o| crate::typed_expectation_host::trusted_zoom(task, o, true)).is_some_and(|(_, default_factor)| (default_factor - factor).abs() <= 0.00001),
-                _ => false,
+        (
+            Subject::NativeResource { resource_id },
+            Predicate::NativeState {
+                state: NativePredicate::ZoomEquals { factor },
+            },
+        ) if resource_id == "zoom" => match oyvyo_core::browser_tools::action_command(action) {
+            Ok(BrowserToolCommand::ZoomSet { factor: target }) => {
+                (target - factor).abs() <= 0.00001
             }
-        }
-        (Subject::NativeResource { resource_id }, Predicate::NativeState { state: NativePredicate::TabAbsent { tab_id } }) if resource_id == "tabs" => {
+            Ok(BrowserToolCommand::ZoomReset {}) => task
+                .observation
+                .as_ref()
+                .and_then(|o| crate::typed_expectation_host::trusted_zoom(task, o, true))
+                .is_some_and(|(_, default_factor)| (default_factor - factor).abs() <= 0.00001),
+            _ => false,
+        },
+        (
+            Subject::NativeResource { resource_id },
+            Predicate::NativeState {
+                state: NativePredicate::TabAbsent { tab_id },
+            },
+        ) if resource_id == "tabs" => {
             matches!(oyvyo_core::browser_tools::action_command(action), Ok(BrowserToolCommand::TabClose { tab_id: ref target }) if target == tab_id)
         }
-        (Subject::NativeResource { resource_id }, Predicate::NativeState { state: NativePredicate::TabActive { tab_id } }) if resource_id == "tabs" => {
-            tab_id != &task.tab_id && matches!(oyvyo_core::browser_tools::action_command(action), Ok(BrowserToolCommand::TabActivate { tab_id: ref target }) if target == tab_id)
+        (
+            Subject::NativeResource { resource_id },
+            Predicate::NativeState {
+                state: NativePredicate::TabActive { tab_id },
+            },
+        ) if resource_id == "tabs" => {
+            tab_id != &task.tab_id
+                && matches!(oyvyo_core::browser_tools::action_command(action), Ok(BrowserToolCommand::TabActivate { tab_id: ref target }) if target == tab_id)
         }
         _ => true,
     }
 }
 fn known_incompatible_control(action: &str, kind: &str) -> bool {
     let kind = kind.to_ascii_lowercase();
-    let cannot_select = ["checkbox", "radio", "text", "password", "email", "search", "url", "tel", "number", "date", "datetime-local", "month", "week", "time", "file", "image", "submit", "button", "reset", "hidden", "range", "color"];
-    let cannot_type = ["checkbox", "radio", "file", "image", "submit", "button", "reset", "hidden", "range", "color", "select-one", "select-multiple"];
-    action == "select" && cannot_select.contains(&kind.as_str()) || action == "type" && cannot_type.contains(&kind.as_str())
+    let cannot_select = [
+        "checkbox",
+        "radio",
+        "text",
+        "password",
+        "email",
+        "search",
+        "url",
+        "tel",
+        "number",
+        "date",
+        "datetime-local",
+        "month",
+        "week",
+        "time",
+        "file",
+        "image",
+        "submit",
+        "button",
+        "reset",
+        "hidden",
+        "range",
+        "color",
+    ];
+    let cannot_type = [
+        "checkbox",
+        "radio",
+        "file",
+        "image",
+        "submit",
+        "button",
+        "reset",
+        "hidden",
+        "range",
+        "color",
+        "select-one",
+        "select-multiple",
+    ];
+    action == "select" && cannot_select.contains(&kind.as_str())
+        || action == "type" && cannot_type.contains(&kind.as_str())
 }
 fn explicitly_editable(node: &oyvyo_core::types::DOMNodePayload) -> bool {
-    let Some(description) = node.description.as_deref() else { return false; };
+    let Some(description) = node.description.as_deref() else {
+        return false;
+    };
     let facts: Vec<_> = description.split(';').map(str::trim).collect();
-    facts.contains(&"editable=true")
-        && !facts.contains(&"readonly")
-        && !facts.contains(&"disabled")
+    facts.contains(&"editable=true") && !facts.contains(&"readonly") && !facts.contains(&"disabled")
 }
 fn policy(
     task: &AgentTask,
@@ -246,9 +340,17 @@ fn policy(
     // records native control.type, independent of an ARIA label. Reject only
     // known incompatible types; unknown types still reach the existing live
     // target/actionability guard, never an inferred permission.
-    if let Some(kind)=action.target_id.and_then(|id|task.core.current_nodes().iter()
-        .find(|node|node.target_id==id)).and_then(|node|node.interaction_context.as_ref())
-        .map(|context|context.control_type.as_str()) {
+    if let Some(kind) = action
+        .target_id
+        .and_then(|id| {
+            task.core
+                .current_nodes()
+                .iter()
+                .find(|node| node.target_id == id)
+        })
+        .and_then(|node| node.interaction_context.as_ref())
+        .map(|context| context.control_type.as_str())
+    {
         if known_incompatible_control(&action.action_type, kind) {
             return Err(Error::ActionShape);
         }
@@ -267,7 +369,9 @@ fn policy(
         task.requests_navigation(),
     );
     if permission == PermissionDecision::Deny {
-        return Err(Error::PermissionDenied(permission_denial_reason_code(reason.as_deref())));
+        return Err(Error::PermissionDenied(permission_denial_reason_code(
+            reason.as_deref(),
+        )));
     }
     Ok((risk, permission))
 }
@@ -278,9 +382,9 @@ pub fn prepare(
     peer_supports_typed: bool,
     cancelled: &AtomicBool,
 ) -> Result<Prepared, Error> {
-    match prepare_decision(task,raw,peer_supports_typed,cancelled)? {
-        Decision::Effect(prepared)=>Ok(prepared),
-        _=>Err(Error::UnsupportedDecision),
+    match prepare_decision(task, raw, peer_supports_typed, cancelled)? {
+        Decision::Effect(prepared) => Ok(prepared),
+        _ => Err(Error::UnsupportedDecision),
     }
 }
 // Commit the sequence only after the native witness was captured. An
@@ -294,7 +398,9 @@ pub(super) fn capture_and_commit(
     if task.action_sequence.checked_add(1) != Some(next) {
         return Err(Error::CounterExhausted);
     }
-    if cancelled.load(Ordering::Acquire) { return Err(Error::Cancelled); }
+    if cancelled.load(Ordering::Acquire) {
+        return Err(Error::Cancelled);
+    }
     let pending = crate::typed_expectation_host::PendingTypedExpectation::capture(task, bound)
         .map_err(Error::Expectation)?;
     if cancelled.load(Ordering::Acquire) || task.cancelled.load(Ordering::Acquire) {
@@ -305,7 +411,9 @@ pub(super) fn capture_and_commit(
 }
 
 impl Prepared {
-    pub fn action(&self) -> &AgentActionCommand { &self.action }
+    pub fn action(&self) -> &AgentActionCommand {
+        &self.action
+    }
     pub fn expectation_fingerprint(&self) -> String {
         crate::typed_attempt_history::proposal_fingerprint(self.expectation.proposal())
     }
@@ -317,7 +425,9 @@ impl Prepared {
             return Err(Error::Cancelled);
         }
         let (risk, permission) = policy(task, &self.action)?;
-        if !native_expectation_compatible(task, &self.action, self.expectation.proposal()) { return Err(Error::ActionShape); }
+        if !native_expectation_compatible(task, &self.action, self.expectation.proposal()) {
+            return Err(Error::ActionShape);
+        }
         let next = task
             .action_sequence
             .checked_add(1)
@@ -395,15 +505,24 @@ pub fn schema(nodes: &[oyvyo_core::types::DOMNodePayload]) -> serde_json::Value 
         native.push(closed(properties, &["kind", field]));
     }
     let document = closed(json!({"kind":{"const":"document"}}), &["kind"]);
-    let control = closed(json!({"kind":{"const":"control"},"target_id":{"type":"integer","minimum":0,"maximum":4294967295u64}}), &["kind","target_id"]);
-    let resource = closed(json!({"kind":{"const":"native_resource"},"resource_id":{"type":"string","minLength":1,"maxLength":160,"pattern":"^[A-Za-z0-9_.:-]+$"}}), &["kind","resource_id"]);
+    let control = closed(
+        json!({"kind":{"const":"control"},"target_id":{"type":"integer","minimum":0,"maximum":4294967295u64}}),
+        &["kind", "target_id"],
+    );
+    let resource = closed(
+        json!({"kind":{"const":"native_resource"},"resource_id":{"type":"string","minLength":1,"maxLength":160,"pattern":"^[A-Za-z0-9_.:-]+$"}}),
+        &["kind", "resource_id"],
+    );
     let document_predicate = json!({"anyOf":[
         closed(json!({"kind":{"const":"text_appears"},"value":text.clone()}), &["kind","value"]),
         closed(json!({"kind":{"const":"navigation_matches"},"url":{"type":"string","maxLength":2048}}), &["kind","url"])]});
     let control_predicate = json!({"anyOf":[
         closed(json!({"kind":{"const":"control_property_equals"},"property":{"type":"string","enum":["visible","enabled","expanded","checked","selected"]},"value":closed(json!({"kind":{"const":"boolean"},"value":{"type":"boolean"}}), &["kind","value"])}), &["kind","property","value"]),
         closed(json!({"kind":{"const":"control_property_equals"},"property":{"type":"string","enum":["value","text"]},"value":closed(json!({"kind":{"const":"text"},"value":text}), &["kind","value"])}), &["kind","property","value"])]});
-    let native_predicate = closed(json!({"kind":{"const":"native_state"},"state":{"anyOf":native}}), &["kind","state"]);
+    let native_predicate = closed(
+        json!({"kind":{"const":"native_state"},"state":{"anyOf":native}}),
+        &["kind", "state"],
+    );
     let expectation = json!({"anyOf":[
         closed(json!({"schema_version":{"const":1},"subject":document,"predicate":document_predicate}), &["schema_version","subject","predicate"]),
         closed(json!({"schema_version":{"const":1},"subject":control,"predicate":control_predicate}), &["schema_version","subject","predicate"]),
@@ -425,12 +544,19 @@ pub fn schema(nodes: &[oyvyo_core::types::DOMNodePayload]) -> serde_json::Value 
     // Reuse the native planner's action-shape grammar. Its refs resolve at the
     // document root, so hoist definitions when nesting the action schema.
     let mut constrained = crate::proposal_grammar::constrain(&action);
-    constrained["anyOf"].as_array_mut().unwrap().retain(|branch| {
-        let kinds=branch["properties"]["action_type"]["enum"].as_array().unwrap();
-        !kinds.iter().any(|kind|kind=="finish"||kind=="request_help")
-            && branch["properties"]["x"]["type"]=="null"
-            && branch["properties"]["y"]["type"]=="null"
-    });
+    constrained["anyOf"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|branch| {
+            let kinds = branch["properties"]["action_type"]["enum"]
+                .as_array()
+                .unwrap();
+            !kinds
+                .iter()
+                .any(|kind| kind == "finish" || kind == "request_help")
+                && branch["properties"]["x"]["type"] == "null"
+                && branch["properties"]["y"]["type"] == "null"
+        });
     // A type proposal must target a control the host explicitly observed as
     // editable. Unknown controls remain usable when that fact is present;
     // missing control metadata must not make buttons or arbitrary nodes
@@ -440,11 +566,17 @@ pub fn schema(nodes: &[oyvyo_core::types::DOMNodePayload]) -> serde_json::Value 
     for branch in branches.drain(..) {
         if branch["properties"]["action_type"]["enum"] == json!(["type", "select"]) {
             for action_type in ["type", "select"] {
-                let ids: Vec<_> = nodes.iter().filter(|node| node.is_actionable
-                    && (action_type != "type" || explicitly_editable(node))
-                    && node.interaction_context.as_ref()
-                        .is_none_or(|context| !known_incompatible_control(action_type, &context.control_type)))
-                    .map(|node| node.target_id).collect();
+                let ids: Vec<_> = nodes
+                    .iter()
+                    .filter(|node| {
+                        node.is_actionable
+                            && (action_type != "type" || explicitly_editable(node))
+                            && node.interaction_context.as_ref().is_none_or(|context| {
+                                !known_incompatible_control(action_type, &context.control_type)
+                            })
+                    })
+                    .map(|node| node.target_id)
+                    .collect();
                 if !ids.is_empty() {
                     let mut next = branch.clone();
                     next["properties"]["action_type"]["enum"] = json!([action_type]);
@@ -452,12 +584,21 @@ pub fn schema(nodes: &[oyvyo_core::types::DOMNodePayload]) -> serde_json::Value 
                     refined.push(next);
                 }
             }
-        } else { refined.push(branch); }
+        } else {
+            refined.push(branch);
+        }
     }
     *branches = refined;
-    let definitions=constrained.as_object_mut().unwrap().remove("$defs").unwrap();
-    let mut schema=closed(json!({"action":constrained,"expectation":expectation}), &["action","expectation"]);
-    schema["$defs"]=definitions;
+    let definitions = constrained
+        .as_object_mut()
+        .unwrap()
+        .remove("$defs")
+        .unwrap();
+    let mut schema = closed(
+        json!({"action":constrained,"expectation":expectation}),
+        &["action", "expectation"],
+    );
+    schema["$defs"] = definitions;
     schema
 }
 
@@ -465,15 +606,25 @@ pub fn schema(nodes: &[oyvyo_core::types::DOMNodePayload]) -> serde_json::Value 
 /// its focused diagnostics; no fallback from one envelope to another occurs.
 pub fn decision_schema(nodes: &[oyvyo_core::types::DOMNodePayload]) -> serde_json::Value {
     use serde_json::json;
-    let mut effect=schema(nodes);
-    let definitions=effect.as_object_mut().unwrap().remove("$defs").unwrap();
-    let mut branches=vec![effect];
-    for kind in ["finish","request_help"] {
-        let mut action=crate::action_proposal_schema(nodes);
-        action["properties"]["action_type"]=json!({"const":kind});
-        for field in ["target_id","x","y"] { action["properties"][field]=json!({"type":"null"}); }
-        action["properties"]["value"]=if kind=="finish" {json!({"type":"string","minLength":3})}else{json!({"type":"string","minLength":8,"maxLength":400})};
-        action["properties"]["thought"]=if kind=="finish" {json!({"type":"string","minLength":1})}else{json!({"type":"string","minLength":8,"maxLength":400})};
+    let mut effect = schema(nodes);
+    let definitions = effect.as_object_mut().unwrap().remove("$defs").unwrap();
+    let mut branches = vec![effect];
+    for kind in ["finish", "request_help"] {
+        let mut action = crate::action_proposal_schema(nodes);
+        action["properties"]["action_type"] = json!({"const":kind});
+        for field in ["target_id", "x", "y"] {
+            action["properties"][field] = json!({"type":"null"});
+        }
+        action["properties"]["value"] = if kind == "finish" {
+            json!({"type":"string","minLength":3})
+        } else {
+            json!({"type":"string","minLength":8,"maxLength":400})
+        };
+        action["properties"]["thought"] = if kind == "finish" {
+            json!({"type":"string","minLength":1})
+        } else {
+            json!({"type":"string","minLength":8,"maxLength":400})
+        };
         branches.push(json!({"type":"object","properties":{"action":action,"expectation":{"type":"null"}},"required":["action","expectation"],"additionalProperties":false}));
     }
     json!({"anyOf":branches,"$defs":definitions})
@@ -486,28 +637,106 @@ mod tests {
     #[test]
     fn typed_generation_constrains_only_known_incompatible_control_operations() {
         use oyvyo_core::types::{DOMNodePayload, InteractionContext};
-        let make = |id, kind: Option<&str>| DOMNodePayload { target_id:id, node_id:format!("node-{id}"), role:"control".into(), name:None,
-            description:matches!(kind, Some("text" | "custom-unknown")).then(|| "editable=true".into()), value:None, is_actionable:true, bounding_box:None,
-            interaction_context:kind.map(|kind| InteractionContext { document_origin:None, active:false, control_type:kind.into(), destination:None, form_action:None, form_method:None, form_role:None, form_name:None, form_fields:vec![] }) };
-        let mut inactive = make(6,Some("text")); inactive.is_actionable = false;
-        let nodes = vec![make(1,Some("checkbox")), make(2,Some("select-one")), make(3,Some("text")), make(4,None), make(5,Some("custom-unknown")), inactive];
+        let make = |id, kind: Option<&str>| DOMNodePayload {
+            target_id: id,
+            node_id: format!("node-{id}"),
+            role: "control".into(),
+            name: None,
+            description: matches!(kind, Some("text" | "custom-unknown"))
+                .then(|| "editable=true".into()),
+            value: None,
+            is_actionable: true,
+            bounding_box: None,
+            interaction_context: kind.map(|kind| InteractionContext {
+                document_origin: None,
+                active: false,
+                control_type: kind.into(),
+                destination: None,
+                form_action: None,
+                form_method: None,
+                form_role: None,
+                form_name: None,
+                form_fields: vec![],
+            }),
+        };
+        let mut inactive = make(6, Some("text"));
+        inactive.is_actionable = false;
+        let nodes = vec![
+            make(1, Some("checkbox")),
+            make(2, Some("select-one")),
+            make(3, Some("text")),
+            make(4, None),
+            make(5, Some("custom-unknown")),
+            inactive,
+        ];
         let generated = schema(&nodes);
-        let branches = generated["properties"]["action"]["anyOf"].as_array().unwrap();
-        let target_ids = |action: &str| branches.iter().find(|branch| branch["properties"]["action_type"]["enum"] == json!([action])).unwrap()["properties"]["target_id"]["enum"].clone();
-        assert_eq!(target_ids("type"),json!([3,5]));
-        assert_eq!(target_ids("select"),json!([2,4,5]));
-        assert!(branches.iter().any(|branch| branch["properties"]["action_type"]["enum"] == json!(["click"])));
-        let unknown = schema(&[make(4,None)]);
-        assert!(!unknown["properties"]["action"]["anyOf"].as_array().unwrap().iter().any(|branch| branch["properties"]["action_type"]["enum"] == json!(["type"])));
-        let blocked = schema(&[make(1,Some("checkbox"))]);
-        assert!(!blocked["properties"]["action"]["anyOf"].as_array().unwrap().iter().any(|branch| [json!(["type"]),json!(["select"])].contains(&branch["properties"]["action_type"]["enum"])));
+        let branches = generated["properties"]["action"]["anyOf"]
+            .as_array()
+            .unwrap();
+        let target_ids = |action: &str| {
+            branches
+                .iter()
+                .find(|branch| branch["properties"]["action_type"]["enum"] == json!([action]))
+                .unwrap()["properties"]["target_id"]["enum"]
+                .clone()
+        };
+        assert_eq!(target_ids("type"), json!([3, 5]));
+        assert_eq!(target_ids("select"), json!([2, 4, 5]));
+        assert!(branches
+            .iter()
+            .any(|branch| branch["properties"]["action_type"]["enum"] == json!(["click"])));
+        let unknown = schema(&[make(4, None)]);
+        assert!(!unknown["properties"]["action"]["anyOf"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|branch| branch["properties"]["action_type"]["enum"] == json!(["type"])));
+        let blocked = schema(&[make(1, Some("checkbox"))]);
+        assert!(!blocked["properties"]["action"]["anyOf"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|branch| [json!(["type"]), json!(["select"])]
+                .contains(&branch["properties"]["action_type"]["enum"])));
         if let Some(directory) = std::env::var_os("OYVYO_TYPED_CONTROL_SCHEMA_DIR") {
             let base = json!({"action":{"action_type":"type","target_id":3,"x":null,"y":null,"value":"public","thought":"Update control","effect_dependency":"independent"},"expectation":{"schema_version":1,"subject":{"kind":"document"},"predicate":{"kind":"text_appears","value":{"kind":"public","text":"Result"}}}});
-            let mut valid = vec![base.clone()]; let mut select=base.clone();select["action"]["action_type"]="select".into();select["action"]["target_id"]=2.into();valid.push(select);
-            for id in [4,5] { for action in ["type","select"] { let mut row=base.clone();row["action"]["action_type"]=action.into();row["action"]["target_id"]=id.into();valid.push(row); } }
-            let mut invalid=Vec::new(); for (id, action) in [(1,"type"),(1,"select"),(2,"type"),(3,"select"),(6,"type"),(6,"select")] { let mut row=base.clone();row["action"]["action_type"]=action.into();row["action"]["target_id"]=id.into();invalid.push(row); }
-            let file=std::fs::OpenOptions::new().write(true).create_new(true).open(std::path::Path::new(&directory).join("schema-fixture.json")).unwrap();
-            serde_json::to_writer_pretty(file,&json!({"schema":generated,"valid":valid,"invalid":invalid})).unwrap();
+            let mut valid = vec![base.clone()];
+            let mut select = base.clone();
+            select["action"]["action_type"] = "select".into();
+            select["action"]["target_id"] = 2.into();
+            valid.push(select);
+            for id in [4, 5] {
+                for action in ["type", "select"] {
+                    let mut row = base.clone();
+                    row["action"]["action_type"] = action.into();
+                    row["action"]["target_id"] = id.into();
+                    valid.push(row);
+                }
+            }
+            let mut invalid = Vec::new();
+            for (id, action) in [
+                (1, "type"),
+                (1, "select"),
+                (2, "type"),
+                (3, "select"),
+                (6, "type"),
+                (6, "select"),
+            ] {
+                let mut row = base.clone();
+                row["action"]["action_type"] = action.into();
+                row["action"]["target_id"] = id.into();
+                invalid.push(row);
+            }
+            let file = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(std::path::Path::new(&directory).join("schema-fixture.json"))
+                .unwrap();
+            serde_json::to_writer_pretty(
+                file,
+                &json!({"schema":generated,"valid":valid,"invalid":invalid}),
+            )
+            .unwrap();
         }
     }
     #[test]
@@ -531,9 +760,12 @@ mod tests {
             make(4, None),
         ]);
         let type_targets = generated["properties"]["action"]["anyOf"]
-            .as_array().unwrap().iter()
+            .as_array()
+            .unwrap()
+            .iter()
             .find(|branch| branch["properties"]["action_type"]["enum"] == json!(["type"]))
-            .unwrap()["properties"]["target_id"]["enum"].clone();
+            .unwrap()["properties"]["target_id"]["enum"]
+            .clone();
         assert_eq!(type_targets, json!([1]));
     }
     #[test]
@@ -576,11 +808,12 @@ mod tests {
             row["expectation"]["predicate"] = json!({"kind":"native_state","state":state});
             valid.push(row);
         }
-        let mut private_handle=base.clone();
-        private_handle["expectation"]["predicate"]["value"]=json!({"kind":"protected_reference","reference_id":format!("[private-input:v1:{}]","a".repeat(32))});
+        let mut private_handle = base.clone();
+        private_handle["expectation"]["predicate"]["value"] = json!({"kind":"protected_reference","reference_id":format!("[private-input:v1:{}]","a".repeat(32))});
         valid.push(private_handle.clone());
         let mut invalid = Vec::new();
-        private_handle["expectation"]["predicate"]["value"]["reference_id"]=json!(format!("[private-input:v1:{}]","A".repeat(32)));
+        private_handle["expectation"]["predicate"]["value"]["reference_id"] =
+            json!(format!("[private-input:v1:{}]", "A".repeat(32)));
         invalid.push(private_handle);
         for field in ["action", "expectation"] {
             let mut row = base.clone();
@@ -622,11 +855,13 @@ mod tests {
         mismatch["expectation"]["subject"] = json!({"kind":"control","target_id":7});
         mismatch["expectation"]["predicate"] = json!({"kind":"control_property_equals","property":"checked","value":{"kind":"text","value":{"kind":"public","text":"true"}}});
         invalid.push(mismatch);
-        let mut invented_coordinates=base.clone();invented_coordinates["action"]["x"]=json!(100);invented_coordinates["action"]["y"]=json!(100);
+        let mut invented_coordinates = base.clone();
+        invented_coordinates["action"]["x"] = json!(100);
+        invented_coordinates["action"]["y"] = json!(100);
         // Parsing retains coordinate support for other grounded execution paths;
         // this DOM-only generation schema must not propose unauthenticated pixels.
         assert!(command(&invented_coordinates.to_string()).is_ok());
-        let generation_invalid=vec![invented_coordinates];
+        let generation_invalid = vec![invented_coordinates];
         for row in &valid {
             assert!(
                 command(&row.to_string()).is_ok(),
@@ -656,10 +891,22 @@ mod tests {
 
     #[test]
     fn permission_denial_diagnostics_use_closed_codes() {
-        assert_eq!(permission_denial_reason_code(Some("unsupported_action_destination")), "unsupported_action_destination");
-        assert_eq!(permission_denial_reason_code(Some("unsupported_action_destination_scheme")), "unsupported_action_destination_scheme");
-        assert_eq!(permission_denial_reason_code(Some("action_destination_credentials_present")), "action_destination_credentials_present");
-        assert_eq!(permission_denial_reason_code(Some("private user rule text")), "configured_permission_rule_denied");
+        assert_eq!(
+            permission_denial_reason_code(Some("unsupported_action_destination")),
+            "unsupported_action_destination"
+        );
+        assert_eq!(
+            permission_denial_reason_code(Some("unsupported_action_destination_scheme")),
+            "unsupported_action_destination_scheme"
+        );
+        assert_eq!(
+            permission_denial_reason_code(Some("action_destination_credentials_present")),
+            "action_destination_credentials_present"
+        );
+        assert_eq!(
+            permission_denial_reason_code(Some("private user rule text")),
+            "configured_permission_rule_denied"
+        );
         assert_eq!(permission_denial_reason_code(None), "native_policy_denied");
     }
 }

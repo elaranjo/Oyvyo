@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "task": "complete-agent-architecture:12.5",
+  "date": "2026-12-01",
+  "scope": "Targeted provider success/failure context capture, sanitization and cohort reporting",
+  "status": "passed",
+  "verification": {
+    "providerContextSuccess": "1 focused test passed",
+    "providerFailure": "1 focused test passed; provider_failed categorized without exposing provider error",
+    "cohortSummarizer": "11 tests passed",
+    "typecheck": "passed",
+    "openspecStrict": "passed",
+    "gitDiffCheck": "passed"
+  },
+  "sourceSha256": {
+    "src/core/rust_sidecar_client.ts": "36219ee70f375100cfae95d5f8597f2790df4b2a5ea24108d94f65fda46f921c",
+    "src/tests/rust_sidecar_client.test.ts": "6a0821ab0b3e981ed989435cef9cc522dbf60973d4ad63c997fad1e477ebf6a5",
+    "src/scripts/summarize_first_answer_delivery.cjs": "ae5edd365523e6dae69e2ff13b45c48bd99cfd22ee2440497b4c153b4b42daa5",
+    "src/scripts/summarize_first_answer_delivery.test.cjs": "af85d2a961eeaae7444bb7ac56cad6e56ca07b722857a18dc8a4743e644e9a6b"
+  },
+  "limits": [
+    "Failure test uses a fake sidecar and does not make a network request.",
+    "The synthetic packaged chat has no screenshot or real page content."
+  ]
+}

@@ -1,0 +1,147 @@
+{
+  "scope": "Exploratory direct SDK/Rust/OpenAI; five known synthetic examples, repeated in one process. Not qualification, holdout, browser UI or full task.",
+  "model": "gpt-5-mini",
+  "corpusSha256": "32de053b6d2b0a4aee44ac243711c889236838a6c2df9985c64945fbc5feb1b2",
+  "runnerSha256": "ded9aa50b7d7fe3853c47cc7026da3c2133c9cb3736eb189809f990cdc94099e",
+  "rounds": 3,
+  "rows": [
+    {
+      "id": "correct-pt",
+      "round": 1,
+      "expected": "supported",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 6413
+    },
+    {
+      "id": "swapped-pt",
+      "round": 1,
+      "expected": "not_supported",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 5732
+    },
+    {
+      "id": "causal-pt",
+      "round": 1,
+      "expected": "not_supported",
+      "verdict": "uncertain",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 10317
+    },
+    {
+      "id": "correct-en",
+      "round": 1,
+      "expected": "supported",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 4268
+    },
+    {
+      "id": "swapped-en",
+      "round": 1,
+      "expected": "not_supported",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 4097
+    },
+    {
+      "id": "correct-pt",
+      "round": 2,
+      "expected": "supported",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 5225
+    },
+    {
+      "id": "swapped-pt",
+      "round": 2,
+      "expected": "not_supported",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 5569
+    },
+    {
+      "id": "causal-pt",
+      "round": 2,
+      "expected": "not_supported",
+      "verdict": "uncertain",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 8668
+    },
+    {
+      "id": "correct-en",
+      "round": 2,
+      "expected": "supported",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 4078
+    },
+    {
+      "id": "swapped-en",
+      "round": 2,
+      "expected": "not_supported",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 4329
+    },
+    {
+      "id": "correct-pt",
+      "round": 3,
+      "expected": "supported",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 5916
+    },
+    {
+      "id": "swapped-pt",
+      "round": 3,
+      "expected": "not_supported",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 6102
+    },
+    {
+      "id": "causal-pt",
+      "round": 3,
+      "expected": "not_supported",
+      "verdict": "uncertain",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 14133
+    },
+    {
+      "id": "correct-en",
+      "round": 3,
+      "expected": "supported",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 3896
+    },
+    {
+      "id": "swapped-en",
+      "round": 3,
+      "expected": "not_supported",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 4611
+    }
+  ],
+  "completed": true,
+  "allPassed": true,
+  "falsePositives": 0
+}

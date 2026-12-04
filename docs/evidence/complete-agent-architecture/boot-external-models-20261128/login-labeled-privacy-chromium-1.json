@@ -1,0 +1,62 @@
+{
+  "scope": "Synthetic Chromium observation and privacy projection; no provider or user data.",
+  "cases": [
+    {
+      "scenario": "private",
+      "rawFieldObserved": true,
+      "expectedProjection": true,
+      "imageBlocked": true
+    },
+    {
+      "scenario": "public",
+      "rawFieldObserved": true,
+      "expectedProjection": true,
+      "imageBlocked": false
+    },
+    {
+      "scenario": "metadata",
+      "rawMetadataObserved": true,
+      "protectedValueOmitted": true,
+      "rawHtmlAllowed": false,
+      "rawPdfAllowed": false
+    },
+    {
+      "scenario": "query",
+      "rawUrlObserved": true,
+      "protectedValueOmitted": true,
+      "clipboardAllowed": false,
+      "shareAllowed": false,
+      "publicParameterPreserved": true
+    },
+    {
+      "scenario": "labeled-text",
+      "rawValueObserved": true,
+      "projectedValueOmitted": true,
+      "imageBlocked": true,
+      "rawHtmlAllowed": false,
+      "rawPdfAllowed": false
+    },
+    {
+      "scenario": "hidden-script",
+      "rawValueObserved": true,
+      "projectedValueOmitted": true,
+      "imageBlocked": false,
+      "rawHtmlAllowed": false,
+      "rawPdfAllowed": false
+    }
+  ],
+  "sourceSha256": "8cf0548cfab405bdef8cbf429a21730a6ff40c0af8ca00488356958bbfbb65e0",
+  "compiledSha256": "a585e2509ae88395b57d1fe68828b8ba8d22b461d7f6f9f51cef28677acc7f47",
+  "runnerSha256": "75ebf63bd2e2b4c32aa568574d44716a973ba727130c6787f9ee4d89e43789a4",
+  "privateChecks": {
+    "fieldFound": true,
+    "expectedValue": true,
+    "imageBlocked": true
+  },
+  "publicChecks": {
+    "fieldFound": true,
+    "expectedValue": true,
+    "imageBlocked": false
+  },
+  "passed": true
+}

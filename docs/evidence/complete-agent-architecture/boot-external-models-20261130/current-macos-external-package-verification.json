@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-11-30T03:09:44.213Z",
+  "status": "passed",
+  "platform": "darwin-arm64",
+  "signed": false,
+  "electronVersion": "45.1.0",
+  "packageBuild": "npm run package:dir:mac",
+  "candidate": {
+    "appAsarSha256": "dce2d03c7705ebb8c1bfbc6d00acdaed0c96903208a6c3f52f5b3e3070afb2f2",
+    "sidecarSha256": "743c5635d19a3e0a7528e6e9db3ec508e6f23c83f34971160d5b6c0dfc0597e6",
+    "sidecarBytes": 14975440,
+    "binFiles": [
+      "oyvyo-agent"
+    ]
+  },
+  "checks": {
+    "packagedResources": {
+      "exitCode": 0,
+      "passed": true,
+      "output": "Packaged sidecar verified for darwin-arm64 (1 bin files; checked app.asar and external resources for disabled inference artifacts)."
+    },
+    "sidecarProductionDependencies": {
+      "exitCode": 0,
+      "passed": true,
+      "output": "Sidecar production dependency graph excludes disabled inference packages."
+    },
+    "embeddedRuntimeOrWeightsAbsent": true,
+    "externalProviderPageRead": {
+      "evidence": "macos-current-external-page-read.json",
+      "sha256": "3868cd6661fbc4c8a11351ae255f7318d6e9d52944d2dd5d607e446f48cefba5",
+      "collectorStatus": "passed",
+      "provider": "openai",
+      "model": "gpt-5-mini",
+      "outcome": "completed",
+      "answerPresent": true,
+      "screenshotCaptures": 0,
+      "modelsDirectoryCreated": false,
+      "transportImageMetrics": [
+        {
+          "requestSequence": 9,
+          "imageCount": 0,
+          "imageBase64Bytes": 0
+        },
+        {
+          "requestSequence": 14,
+          "imageCount": 0,
+          "imageBase64Bytes": 0
+        }
+      ]
+    },
+    "externalProviderVisual": {
+      "evidence": "macos-current-external-visual.json",
+      "sha256": "b716cfb507a9e789ce56c63a82c61382a2e2837e328e9eb33e8742437db5bd99",
+      "collectorStatus": "passed",
+      "provider": "openai",
+      "model": "gpt-5-mini",
+      "outcome": "suspended",
+      "answerPresent": false,
+      "screenshotCaptures": 2,
+      "modelsDirectoryCreated": false,
+      "transportImageMetrics": [
+        {
+          "requestSequence": 26,
+          "requestBodyBytes": 3125,
+          "imageCount": 2,
+          "imageBase64Bytes": 564
+        },
+        {
+          "requestSequence": 26,
+          "requestBodyBytes": 3133,
+          "imageCount": 2,
+          "imageBase64Bytes": 572
+        },
+        {
+          "requestSequence": 26,
+          "requestBodyBytes": 3145,
+          "imageCount": 2,
+          "imageBase64Bytes": 584
+        },
+        {
+          "requestSequence": 32,
+          "requestBodyBytes": 37284,
+          "imageCount": 1,
+          "imageBase64Bytes": 22508
+        }
+      ]
+    },
+    "dependencySbom": {
+      "path": "docs/evidence/complete-agent-architecture/boot-external-models-20261130/current-macos-dependency-sbom.cdx.json",
+      "sha256": "219878e76b1afb367efbdf6ed36a4d246dbbe28c1cc0d52709396253a56a893d",
+      "format": "CycloneDX",
+      "specVersion": "1.6",
+      "componentCount": 865,
+      "unspecifiedDeclaredLicenses": [],
+      "ownRustComponents": [
+        {
+          "name": "oyvyo-agent-sidecar",
+          "version": "0.1.0",
+          "license": "MIT",
+          "licenseFile": "unspecified",
+          "classification": "runtime"
+        },
+        {
+          "name": "oyvyo-core",
+          "version": "0.1.0",
+          "license": "MIT",
+          "licenseFile": "unspecified",
+          "classification": "runtime"
+        }
+      ],
+      "disabledInferencePackages": [
+        {
+          "name": "ort-sys",
+          "classification": "test",
+          "dependencyScope": null,
+          "license": "MIT OR Apache-2.0"
+        },
+        {
+          "name": "ort",
+          "classification": "test",
+          "dependencyScope": null,
+          "license": "MIT OR Apache-2.0"
+        },
+        {
+          "name": "onnxruntime-node",
+          "classification": "build",
+          "dependencyScope": "excluded",
+          "license": "MIT"
+        }
+      ],
+      "includedInAppResources": false,
+      "licenseTextPresent": false
+    }
+  },
+  "limits": [
+    "single native macOS arm64 candidate, unsigned; no Windows/Linux artifact verification",
+    "page-read is one synthetic delivery and visual scenario suspended without a correct delivered answer",
+    "image counts/encoded bytes describe prepared HTTP request bodies, not endpoint receipt or pixel retention; no capture-sequence-to-transport identity was established",
+    "no cold/warm distributions or resource measurements in this package run"
+  ]
+}

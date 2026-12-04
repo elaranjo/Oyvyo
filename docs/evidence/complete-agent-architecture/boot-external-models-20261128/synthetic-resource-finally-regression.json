@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "appExecutable": "Oyvyo",
+  "status": "passed",
+  "pathRestricted": true,
+  "startedAt": "2026-11-28T16:45:36.806Z",
+  "browserUiMs": 970,
+  "browserNavigationMs": 1524,
+  "syntheticChatResources": {
+    "method": "ps snapshots at approximately 200ms and boundaries including polling delay; CPU covers matched processes only; RSS sums shared pages and is not image retention",
+    "sampleSeconds": 1.138379458,
+    "beforeRssMb": 642.078125,
+    "afterRssMb": 603.53125,
+    "observedSampleCount": 7,
+    "sampleIntervalTargetMs": 200,
+    "observedPeakRssMb": 649.765625,
+    "observedPeakRssMbByProcessType": {
+      "main": 206.453125,
+      "gpu-process": 139.546875,
+      "utility": 52.109375,
+      "native-sidecar": 11.671875,
+      "renderer": 242.515625
+    },
+    "beforeRssMbByProcessType": {
+      "main": 206.453125,
+      "gpu-process": 134.921875,
+      "utility": 51.9375,
+      "native-sidecar": 9.78125,
+      "renderer": 238.984375
+    },
+    "afterRssMbByProcessType": {
+      "main": 195.203125,
+      "gpu-process": 120.625,
+      "utility": 46.9375,
+      "native-sidecar": 11.046875,
+      "renderer": 229.71875
+    },
+    "cpuPercent": 78.18131236869176,
+    "cpuPercentByProcessType": {
+      "main": 10.541300544093279,
+      "gpu-process": 53.584944432474124,
+      "utility": 0,
+      "native-sidecar": 0.8784417120077723,
+      "renderer": 13.176625680116587
+    },
+    "cpuCoverage": {
+      "matchedProcesses": 6,
+      "observedProcesses": 6,
+      "unmatchedProcesses": 0,
+      "chromiumCounters": 0,
+      "osCounters": 6,
+      "counterRegressions": 0
+    },
+    "cpuSampleSeconds": {
+      "osSeconds": 1.138379458,
+      "chromiumSeconds": 1.138379458
+    }
+  },
+  "syntheticChat": {
+    "userEchoMs": 66.5,
+    "assistantFeedbackMs": 66.5,
+    "terminalMs": 842,
+    "deliveryPendingMs": null,
+    "outcome": "completed",
+    "answerPresent": true,
+    "providerRequests": 2,
+    "providerDelayMs": 400,
+    "providerCalls": [
+      {
+        "phase": "intent",
+        "status": 200,
+        "requestBytes": 6002,
+        "responseBytes": 312,
+        "serviceMs": 401.1902500000001
+      },
+      {
+        "phase": "answer",
+        "status": 200,
+        "requestBytes": 2769,
+        "responseBytes": 134,
+        "serviceMs": 401.32433400000036
+      }
+    ],
+    "scenario": "page-read"
+  },
+  "embeddedModelsDisabled": true,
+  "disabledStatus": {
+    "qwen": "unavailable",
+    "showui": "unavailable",
+    "laya": "unavailable"
+  },
+  "externalProviderTested": false
+}

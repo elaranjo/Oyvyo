@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import type { RustSidecarClient } from './core/rust_sidecar_client';
+import { safeErrorNameForLog } from './security/log_redaction';
 
 export interface BrowserProfile {
   browser: string;
@@ -129,7 +130,7 @@ export function detectBrowsers(): BrowserProfile[] {
               }
             }
           } catch (error) {
-            console.error('Error reading Firefox profiles:', error);
+            console.error('Error reading Firefox profiles:', safeErrorNameForLog(error));
           }
         }
       } else if (browser === 'safari') {
@@ -160,7 +161,7 @@ export function detectBrowsers(): BrowserProfile[] {
             }
           }
         } catch (error) {
-          console.error(`Error reading ${browser} profiles:`, error);
+          console.error(`Error reading ${browser} profiles:`, safeErrorNameForLog(error));
         }
       }
     }
@@ -202,7 +203,7 @@ function importChromiumBookmarks(profilePath: string): Bookmark[] {
 
     return bookmarks;
   } catch (error) {
-    console.error('Error importing Chromium bookmarks:', error);
+    console.error('Error importing Chromium bookmarks:', safeErrorNameForLog(error));
     return [];
   }
 }
@@ -219,7 +220,7 @@ async function importSafariBookmarks(profilePath: string): Promise<Bookmark[]> {
     const mod = await (Function('return import("plist")')() as Promise<{ parse: (input: Buffer | string) => any }>);
     parse = mod.parse;
   } catch (error) {
-    console.error('plist unavailable, Safari bookmark import disabled:', error);
+    console.error('plist unavailable, Safari bookmark import disabled:', safeErrorNameForLog(error));
     return [];
   }
   if (!parse) return [];
@@ -260,7 +261,7 @@ async function importSafariBookmarks(profilePath: string): Promise<Bookmark[]> {
 
     return bookmarks;
   } catch (error) {
-    console.error('Error importing Safari bookmarks:', error);
+    console.error('Error importing Safari bookmarks:', safeErrorNameForLog(error));
     return [];
   }
 }
@@ -312,7 +313,7 @@ export async function importAndPersistBrowserData(
     try {
       historySummary = await historyStore.importBatch(data.history);
     } catch (err) {
-      console.warn('[BrowserImporter] Failed to persist imported history to store:', err);
+      console.warn('[BrowserImporter] Failed to persist imported history to store:', safeErrorNameForLog(err));
       historySummary = {
         added: 0,
         merged: 0,

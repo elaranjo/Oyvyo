@@ -1,0 +1,56 @@
+{
+  "date": "2026-11-30",
+  "scope": "unlabelled Brazilian CNPJ minimization",
+  "finding": "A checksum-valid CNPJ can appear in page text, conversation context, URLs, and exported page/PDF content without a sensitive field label.",
+  "change": "A two-digit CNPJ checksum validator now redacts valid identifiers from observed/free text and bounded URL components, prepares conversation values as host-only private references, and causes PDF/HTML artifact readback to reject them. Invalid checksum lookalikes remain visible.",
+  "verification": {
+    "observation": {
+      "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'checksum-valid unlabelled Brazilian CNPJs' --reporter=dot",
+      "passed": 1,
+      "filtered_out": 171,
+      "failed": 0,
+      "assertion": "valid CNPJ removed from observed text; invalid checksum preserved"
+    },
+    "private_input": {
+      "command": "npx vitest run src/tests/agent_private_input.test.ts -t 'checksum-valid unlabelled CNPJs' --reporter=dot",
+      "passed": 1,
+      "filtered_out": 106,
+      "failed": 0,
+      "assertion": "valid CNPJ replaced with host-only private reference"
+    },
+    "runtime_egress": {
+      "command": "npx vitest run src/tests/browser_task_runtime.test.ts -t 'uses the configured action model for each decision and the controller model for macro planning' --reporter=dot",
+      "passed": 1,
+      "filtered_out": 653,
+      "failed": 0,
+      "assertions": [
+        "synthetic CNPJ in page and conversation absent from planner messages",
+        "synthetic CNPJ absent from Rust task strategy state"
+      ]
+    },
+    "url": {
+      "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'recognizable unlabelled PII embedded in URL' --reporter=dot",
+      "passed": 1,
+      "filtered_out": 171,
+      "failed": 0
+    },
+    "artifacts": {
+      "html_command": "npx vitest run src/tests/native_page_privacy.test.ts -t 'unlabelled' --reporter=dot",
+      "html_passed": 3,
+      "html_failed": 0,
+      "pdf_command": "npx vitest run src/tests/agent_pdf_export_privacy.test.ts -t 'unlabelled' --reporter=dot",
+      "pdf_passed": 3,
+      "pdf_failed": 0
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    }
+  },
+  "limits": [
+    "Provider dispatch is fixture-backed; no external network request was made.",
+    "Artifact checks exercise readback validators with synthetic extracted content, not a new Chromium capture in this slice.",
+    "This does not classify all identifiers or semantically sensitive information.",
+    "No installed build contains this source change."
+  ]
+}

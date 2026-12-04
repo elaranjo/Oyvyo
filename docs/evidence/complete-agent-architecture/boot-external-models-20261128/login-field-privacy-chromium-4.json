@@ -1,0 +1,31 @@
+{
+  "scope": "Synthetic Chromium observation and privacy projection; no provider or user data.",
+  "cases": [
+    {
+      "scenario": "private",
+      "rawFieldObserved": true,
+      "expectedProjection": true,
+      "imageBlocked": true
+    },
+    {
+      "scenario": "public",
+      "rawFieldObserved": true,
+      "expectedProjection": true,
+      "imageBlocked": false
+    }
+  ],
+  "sourceSha256": "9f09e0f907cd2899e1d3faafbf40503e9bad72a64c21ffce7f8e3a1d8173989b",
+  "compiledSha256": "77bab0d933345428badbfa2c1a473f36df2fa5dd3fe4811788a406048b05d2b6",
+  "runnerSha256": "7f96cfb40dea5ee4a4ad48ee8d0e1ba653ac02e77f53afabcf9fae2439e7121e",
+  "privateChecks": {
+    "fieldFound": true,
+    "expectedValue": true,
+    "imageBlocked": true
+  },
+  "publicChecks": {
+    "fieldFound": true,
+    "expectedValue": true,
+    "imageBlocked": false
+  },
+  "passed": true
+}

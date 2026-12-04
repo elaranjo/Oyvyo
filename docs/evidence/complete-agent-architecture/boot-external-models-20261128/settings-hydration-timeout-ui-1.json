@@ -1,0 +1,54 @@
+{
+  "passed": true,
+  "actualElectronChromium": true,
+  "actualReactBundle": true,
+  "syntheticValuesOnly": true,
+  "settingsIpcAndSecureStore": "fixtures",
+  "realKeychain": false,
+  "packagedApp": false,
+  "scenarios": {
+    "same": {
+      "rendered": true,
+      "legacyPreserved": false
+    },
+    "different": {
+      "rendered": true,
+      "legacyPreserved": true
+    },
+    "unverified": {
+      "rendered": true,
+      "legacyPreserved": true
+    },
+    "migrate": {
+      "rendered": true,
+      "legacyPreserved": false
+    },
+    "failed": {
+      "rendered": true,
+      "legacyPreserved": true
+    },
+    "loading": {
+      "rendered": true,
+      "legacyPreserved": false,
+      "editingBlockedUntilHydrated": true,
+      "failedReadRetry": false,
+      "timedOutReadRetry": false
+    },
+    "retry": {
+      "rendered": true,
+      "legacyPreserved": false,
+      "editingBlockedUntilHydrated": true,
+      "failedReadRetry": true,
+      "timedOutReadRetry": false
+    },
+    "timeout": {
+      "rendered": true,
+      "legacyPreserved": false,
+      "editingBlockedUntilHydrated": true,
+      "failedReadRetry": false,
+      "timedOutReadRetry": true
+    }
+  },
+  "sourceSha256": "61851d4cf4b1ad003d87f715f2bbd380849c7f43273846e5eaaf47c78c6e9fa6",
+  "bundleSha256": "7d8d2d49e84fc9cb1688506acfe84e649ec2811f497c93aa0583cf6c618db698"
+}

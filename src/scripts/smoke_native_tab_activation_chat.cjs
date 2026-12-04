@@ -1,10 +1,19 @@
 /* Production chat/native tab activation and actual registered target lifecycle.
- * Planner, assessor, consent and pinned flag are fixtures; both tabs use production services. No installed-release
- * attestation, rendered panel, real model quality or installed release claim. */
+ * Default mode fixtures planner, assessor, consent and pinned flag. Opt-in real-provider mode
+ * uses OpenAI for planning while keeping the page, destination and consent synthetic. No
+ * installed-release attestation, rendered panel or real model quality claim. */
 require('ts-node/register/transpile-only');
 const { app, BrowserWindow, WebContentsView, clipboard, dialog, session } = require('electron');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), http = require('node:http');
 const assert = require('node:assert/strict');
+const realOpenAI = process.env.OYVYO_NATIVE_REAL_OPENAI === '1';
+const providerCalls = [];
+let fixtureProviderCalls = 0;
+if (realOpenAI) {
+  assert.ok(process.env.OYVYO_NATIVE_CREDENTIAL_SOURCE, 'Real OpenAI evaluation requires an encrypted credential source');
+  assert.ok(process.env.OYVYO_TAB_ACTIVATION_CHAT_REPORT, 'Real OpenAI evaluation requires a fresh report path');
+  assert.ok(!fs.existsSync(path.resolve(process.env.OYVYO_TAB_ACTIVATION_CHAT_REPORT)), 'Report path must be fresh');
+}
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-native-tab-activation-chat-')); app.setPath('userData', temp);
 const { pageToolsDispatcher } = require('../../dist/tools/page_tools_dispatcher');
 const { getBrowserTabs, registerTabsRuntime, createTab, switchToTab, closeTab, activateTabForTask, closeTabAndWait, getActiveTabIdForWindow, getTabDomainWindowId } = require('../../dist/main/tabs');
@@ -15,7 +24,8 @@ const { VisualPerceptionLayer } = require('../../dist/ai/visual_perception');
 const { PageUnderstandingService } = require('../../dist/ai/page_understanding_service');
 const { handleChatInput, registerChatRuntime } = require('../../dist/main/chat');
 const { sharedPermissionManager } = require('../../dist/agents/agent_permissions');
-const { settingsCache } = require('../../dist/main/settings');
+const { settingsCache, loadApiKeys } = require('../../dist/main/settings');
+const { providerCredentialEnvironment } = require('../../dist/security/provider_credentials');
 const { abortCurrentChat } = require('../../dist/main/chat');
 const { AgentPrivateInputs } = require('../../dist/security/agent_private_input');
 const { TASK_OBSERVATION } = require('../../dist/core/browser_task_runtime');
@@ -32,8 +42,18 @@ process.on('uncaughtException', failFixture); process.on('unhandledRejection', f
 (async () => {
   try {
     await app.whenReady();
+    if (realOpenAI) {
+      const credentialSource = path.resolve(process.env.OYVYO_NATIVE_CREDENTIAL_SOURCE);
+      assert.notEqual(path.dirname(credentialSource), temp, 'Credential source must be outside the isolated profile');
+      const isolatedCredentials = path.join(temp, 'api-keys.json');
+      fs.copyFileSync(credentialSource, isolatedCredentials, fs.constants.COPYFILE_EXCL);
+      if (process.platform !== 'win32') fs.chmodSync(isolatedCredentials, 0o600);
+      assert.equal(await loadApiKeys(), true, 'Encrypted provider credentials must decrypt in the isolated profile');
+      assert.ok(settingsCache.openaiApiKey, 'The isolated profile must contain a stored OpenAI key');
+    }
     server = http.createServer((request, response) => {
       if (request.url !== '/api/chat') { response.setHeader('content-type', 'text/html; charset=utf-8'); response.end(`<title>${request.url === '/' ? 'Native fixture' : 'Other controlled target'}</title><p>Public receipt</p><p>Public receipt</p><p>${request.url === "/" ? "" : secretSeed}</p>`); return; }
+      if (realOpenAI) { fixtureProviderCalls++; response.writeHead(503, { 'content-type': 'application/json' }); response.end('{"error":"fixture provider disabled in real-model mode"}'); return; }
       let body = ''; request.on('data', chunk => { body += chunk; }); request.on('end', () => {
         try {
           const input = JSON.parse(body), prompt = input.messages.at(-1).content;
@@ -72,7 +92,12 @@ process.on('uncaughtException', failFixture); process.on('unhandledRejection', f
     dialog.showSaveDialog = () => { dialogs++; throw new Error('Save dialog is outside this smoke scope'); };
     view.webContents.savePage = () => { fileExports++; throw new Error('Export is outside this smoke scope'); };
     view.webContents.printToPDF = () => { fileExports++; throw new Error('PDF is outside this smoke scope'); };
-    client = new RustSidecarClient({ executablePath: path.resolve(process.env.OYVYO_SIDECAR_PATH), env: { ...process.env, OYVYO_USER_DATA_DIR: temp } });
+    client = new RustSidecarClient({ executablePath: path.resolve(process.env.OYVYO_SIDECAR_PATH),
+      env: { ...process.env, ...(realOpenAI ? { OYVYO_BENCHMARK_NETWORK_METRICS: '1' } : {}),
+        ...providerCredentialEnvironment(settingsCache), OYVYO_USER_DATA_DIR: temp },
+      ...(realOpenAI ? { onProviderTransportMetrics: metric => providerCalls.push({ outcome: metric.outcome,
+        durationMs: metric.durationMs, requestBodyBytes: metric.requestBodyBytes ?? null,
+        responseBodyBytes: metric.responseBodyBytes ?? null, imageCount: metric.imageCount ?? 0 }) } : {}) });
     assert.equal((await client.start()).state, 'ready');
     const beginNative = client.beginNativeToolAction.bind(client);
     client.beginNativeToolAction = async (...args) => { const receipt = await beginNative(...args); admittedReceipt = structuredClone(receipt); nativeReceipts.push(structuredClone(receipt)); return receipt; };
@@ -126,7 +151,10 @@ process.on('uncaughtException', failFixture); process.on('unhandledRejection', f
         scheduleCursorDismissal: async () => {} } };
     activeExtensions = extensions;
     assert.equal(pageToolsDispatcher.isAgentControlActive(), false);
-    settingsCache.provider = 'ollama'; settingsCache.ollamaUrl = endpoint; settingsCache.models.controller = 'native-chat-fixture'; settingsCache.models.action = 'native-chat-fixture';
+    settingsCache.provider = realOpenAI ? 'openai' : 'ollama'; settingsCache.ollamaUrl = endpoint;
+    settingsCache.models.controller = realOpenAI ? 'gpt-5-mini' : 'native-chat-fixture';
+    settingsCache.models.planning = settingsCache.models.controller; settingsCache.models.action = settingsCache.models.controller;
+    settingsCache.models.perception = settingsCache.models.controller;
     registerChatRuntime({ operationalCheckpointsEnabled:process.env.OYVYO_AUTO_CAPTURE_FIXTURE==='1', getExtensions: () => extensions, getSidecar: () => client, appendSessionLog: item => diagnostics.push(item) });
     let approved = true, approvalRequests = 0, manualCloseBlocks = 0;
     sharedPermissionManager.setRequestHandler(request => {
@@ -139,7 +167,8 @@ process.on('uncaughtException', failFixture); process.on('unhandledRejection', f
       sharedPermissionManager.resolve(request.id, approved);
     });
     const results = [];
-    for (const variant of ['approved', 'declined', 'uncertain-attribution', 'pinned', 'post-activation-navigation', 'cdp-unavailable', 'cancel-after-transfer', 'close-origin']) {
+    const variants = realOpenAI ? ['approved'] : ['approved', 'declined', 'uncertain-attribution', 'pinned', 'post-activation-navigation', 'cdp-unavailable', 'cancel-after-transfer', 'close-origin'];
+    for (const variant of variants) {
       currentVariant = variant; approved = variant !== 'declined'; uncertainAttribution = variant === 'uncertain-attribution';
       nextOccurrenceMode = variant === 'close-origin'; goalChecks = 0;
       const targetId = createTab(endpoint + '/other', profile, { targetWindowId: windowId, activation: 'background' });
@@ -160,8 +189,9 @@ process.on('uncaughtException', failFixture); process.on('unhandledRejection', f
       const expectedSuccess = !['declined', 'cdp-unavailable', 'cancel-after-transfer'].includes(variant);
       const result = await handleChatInput(nextOccurrenceMode ? 'Ative a outra aba e feche a aba anterior' : 'Ative a outra aba desta janela', tabId);
       assert.equal(result.success, expectedSuccess, JSON.stringify(getBrowserTabs().get(targetId)?.messages.at(-1) ?? getBrowserTabs().get(tabId)?.messages.at(-1)));
-      if (modelCalls - beforeCalls !== (nextOccurrenceMode ? 2 : 1)) console.error('Controlled activation mismatch', JSON.stringify({ variant, nextOccurrenceMode, calls: modelCalls - beforeCalls, evaluations: evaluations.slice(beforeEval), selectedEvents: diagnostics.slice(beforeDiagnostics), finalText: getBrowserTabs().get(targetId)?.messages.at(-1)?.text }));
-      assert.equal(modelCalls - beforeCalls, nextOccurrenceMode ? 2 : 1);
+      if (!realOpenAI && modelCalls - beforeCalls !== (nextOccurrenceMode ? 2 : 1)) console.error('Controlled activation mismatch', JSON.stringify({ variant, nextOccurrenceMode, calls: modelCalls - beforeCalls, evaluations: evaluations.slice(beforeEval), selectedEvents: diagnostics.slice(beforeDiagnostics) }));
+      if (realOpenAI) assert.ok(providerCalls.slice(beforeProviderCalls).some(metric => metric.outcome === 'ok'), 'Tab activation must receive a successful response from the configured real provider');
+      else assert.equal(modelCalls - beforeCalls, nextOccurrenceMode ? 2 : 1);
       assert.equal(extensions.isBusy, false); assert.equal(pageToolsDispatcher.isAgentControlActive(), false); assert.equal(manager.getCurrentTabId(), undefined);
       assert.equal(getActiveTabIdForWindow(windowId), variant === 'declined' ? tabId : targetId);
       assert.equal(targetContents.isDestroyed(), false);
@@ -196,12 +226,15 @@ process.on('uncaughtException', failFixture); process.on('unhandledRejection', f
     }
     assert.equal(genericExecutions, 0); assert.equal(pins, unpins); assert.equal(clipboardWrites, 0); assert.equal(fileExports, 0); assert.equal(dialogs, 0);
     if(process.env.OYVYO_AUTO_CAPTURE_FIXTURE==='1')assert.ok(diagnostics.some(item=>item.event==='agent-operational-checkpoint-committed'));
+    if (realOpenAI) { assert.ok(providerCalls.some(metric => metric.outcome === 'ok'), 'Real OpenAI provider must return a successful response'); assert.equal(fixtureProviderCalls, 0); }
     const report = { passed: true, automaticOperationalCapture:process.env.OYVYO_AUTO_CAPTURE_FIXTURE==='1', productionChatRuntime: true, actualSharedActivationAndCloseServices: true, actualDestinationIsolatedCdp: true, actualRustScopeAuthority: true,
-      fixturePlanner: true, fixtureAssessor: true, fixtureConsent: true, inheritedPrivateSurfaceSeededHostOnly: true, targetDomSecretEchoRedacted: true,
+      provider: realOpenAI ? 'openai' : 'ollama-fixture', model: realOpenAI ? 'gpt-5-mini' : 'native-chat-fixture', processing: realOpenAI ? 'remote' : 'local-fixture',
+      realProviderInference: realOpenAI, providerTransport: providerCalls, fixtureProviderCalls,
+      fixturePlanner: !realOpenAI, fixtureAssessor: true, fixtureConsent: true, inheritedPrivateSurfaceSeededHostOnly: true, targetDomSecretEchoRedacted: true,
       anchorTabRegisteredByFixture: false, sourceAndTargetTabsCreatedByProductionService: true, pinnedFlagIsFixture: true,
       renderedUiVerified: false, realModelQualityAttested: false, createAndSelfClosePending: true, platform: process.platform, arch: process.arch,
       results, approvalRequests, manualCloseBlocks, modelCalls, externalEffectAssessments, maxPromptBytes, genericExecutions, clipboardWrites, fileExports, dialogs };
-    if (process.env.OYVYO_TAB_ACTIVATION_CHAT_REPORT) fs.writeFileSync(process.env.OYVYO_TAB_ACTIVATION_CHAT_REPORT, JSON.stringify(report, null, 2) + '\n');
+    if (process.env.OYVYO_TAB_ACTIVATION_CHAT_REPORT) fs.writeFileSync(process.env.OYVYO_TAB_ACTIVATION_CHAT_REPORT, JSON.stringify(report, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
     console.log(JSON.stringify(report));
   } catch (error) { console.error('Native tab activation chat smoke failed:', error); process.exitCode = 1; }
   finally {

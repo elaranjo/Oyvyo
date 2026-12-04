@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "scenario": "synthetic-page-read",
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "attempts": 3,
+  "correctVisibleDeliveries": 3,
+  "outcomes": {
+    "completed": 3
+  },
+  "collectorStatuses": {
+    "passed": 3
+  },
+  "firstAssistantFeedback": {
+    "samples": 3,
+    "p50Ms": 11.399999976158142,
+    "p95Ms": 16.899999976158142,
+    "minMs": 8.700000047683716,
+    "maxMs": 16.899999976158142,
+    "standardDeviationMs": 3.4120700533505155
+  },
+  "firstCorrectAnswerText": {
+    "samples": 3,
+    "p50Ms": 13169.600000023842,
+    "p95Ms": 13958.899999976158,
+    "minMs": 10614.199999928474,
+    "maxMs": 13958.899999976158,
+    "standardDeviationMs": 1427.510721529346
+  },
+  "firstCorrectAnswerRenderOpportunity": {
+    "samples": 3,
+    "p50Ms": 13185.600000023842,
+    "p95Ms": 13972,
+    "minMs": 10625.5,
+    "maxMs": 13972,
+    "standardDeviationMs": 1428.7367854967617
+  },
+  "answerTextToRenderOpportunity": {
+    "samples": 3,
+    "p50Ms": 13.100000023841858,
+    "p95Ms": 16,
+    "minMs": 11.300000071525574,
+    "maxMs": 16,
+    "standardDeviationMs": 1.9362047360096406
+  },
+  "terminalObservationUpperBound": {
+    "samples": 3,
+    "p50Ms": 13352.200000047684,
+    "p95Ms": 14155.299999952316,
+    "minMs": 10683.599999904633,
+    "maxMs": 14155.299999952316,
+    "standardDeviationMs": 1483.954793446717
+  },
+  "answerToTerminalObservation": {
+    "samples": 3,
+    "p50Ms": 182.60000002384186,
+    "p95Ms": 196.39999997615814,
+    "minMs": 69.39999997615814,
+    "maxMs": 196.39999997615814,
+    "standardDeviationMs": 56.89530346705988
+  },
+  "records": [
+    {
+      "evidence": "macos-current-external-page-read.json",
+      "sha256": "3868cd6661fbc4c8a11351ae255f7318d6e9d52944d2dd5d607e446f48cefba5",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "validCorrectDelivery": true,
+      "firstAssistantTextMs": 8.700000047683716,
+      "firstAnswerTextMs": 13169.600000023842,
+      "firstAnswerRenderFrameMs": 13185.600000023842,
+      "answerTextToRenderFrameMs": 16,
+      "terminalObservationUpperBoundMs": 13352.200000047684,
+      "answerToTerminalMs": 182.60000002384186,
+      "providerCallCount": 2,
+      "screenshotEvents": 0
+    },
+    {
+      "evidence": "macos-current-external-page-read-2.json",
+      "sha256": "0be44e552e77be7e92604d2df40a7f37b202d3342d32ee8c9fd5450240892943",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "validCorrectDelivery": true,
+      "firstAssistantTextMs": 16.899999976158142,
+      "firstAnswerTextMs": 13958.899999976158,
+      "firstAnswerRenderFrameMs": 13972,
+      "answerTextToRenderFrameMs": 13.100000023841858,
+      "terminalObservationUpperBoundMs": 14155.299999952316,
+      "answerToTerminalMs": 196.39999997615814,
+      "providerCallCount": 2,
+      "screenshotEvents": 0
+    },
+    {
+      "evidence": "macos-current-external-page-read-3.json",
+      "sha256": "f17a786202d3ddfbdd9e1b94681ca1efc60b7a078e6ee3c7cf5cde2746ca289b",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "validCorrectDelivery": true,
+      "firstAssistantTextMs": 11.399999976158142,
+      "firstAnswerTextMs": 10614.199999928474,
+      "firstAnswerRenderFrameMs": 10625.5,
+      "answerTextToRenderFrameMs": 11.300000071525574,
+      "terminalObservationUpperBoundMs": 10683.599999904633,
+      "answerToTerminalMs": 69.39999997615814,
+      "providerCallCount": 2,
+      "screenshotEvents": 0
+    }
+  ],
+  "limits": [
+    "three samples from one task on one host; p95 is the maximum observed, not a tail estimate",
+    "firstAssistantTextMs includes the progress placeholder and is not answer latency",
+    "firstAnswerTextMs is a DOM mutation observation after a completed outcome; it does not prove physical display or first paint",
+    "firstAnswerRenderFrameMs is recorded after two requestAnimationFrame callbacks when CSS and viewport checks pass; it is a rendering opportunity proxy, not physical display or pixel-presentation proof",
+    "terminal observation includes bounded render scheduling and cleanup; provider durations include setup, network and parsing",
+    "one synthetic page-read task on one unsigned macOS arm64 candidate; three sequential fresh app/profile runs on the same host",
+    "OS, filesystem and network/provider caches were not reset or stratified; no idle-without-agent or concurrent-load control, CPU/RAM series or Windows/Linux results",
+    "firstAnswerRenderFrameMs remains a two-animation-frame rendering opportunity proxy, not physical display or pixel proof"
+  ],
+  "candidate": {
+    "platform": "darwin arm64",
+    "signed": false,
+    "appAsarSha256": "dce2d03c7705ebb8c1bfbc6d00acdaed0c96903208a6c3f52f5b3e3070afb2f2",
+    "sidecarSha256": "743c5635d19a3e0a7528e6e9db3ec508e6f23c83f34971160d5b6c0dfc0597e6"
+  },
+  "excludedPriorRuns": [],
+  "environment": {
+    "hostModel": "Mac14,9",
+    "cpu": "Apple M2 Pro",
+    "logicalCpuCount": 10,
+    "memoryBytes": 17179869184,
+    "osVersion": "26.6.2",
+    "freshApplicationProcesses": true,
+    "freshUserDataProfiles": true,
+    "osAndNetworkCachesReset": false,
+    "coldWarmClassification": "not measured"
+  }
+}

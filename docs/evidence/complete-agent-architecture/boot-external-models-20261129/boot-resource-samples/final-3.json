@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "appExecutable": "Oyvyo",
+  "status": "passed",
+  "pathRestricted": true,
+  "terminalObservationMethod": "A new terminal DOM outcome after trusted agent status becomes idle and the busy control disappears; paint scheduling is bounded and may fall back to a timer, so visibility on screen is not established. terminalMs is an observed upper bound after cleanup; provisionalTerminalMs is the first terminal label and may precede the final message.",
+  "startedAt": "2026-11-30T00:11:59.555Z",
+  "browserUiMs": 525,
+  "startupResourceMetrics": {
+    "method": "ps process-tree samples at approximately 100ms from app spawn until CDP page readiness; CPU covers matched processes only; RSS sums shared pages and is not image retention",
+    "sampleCount": 6,
+    "sampleIntervalTargetMs": 100,
+    "sampleSeconds": 0.5208363750000001,
+    "beforeRssMb": 44.359375,
+    "afterRssMb": 503.640625,
+    "observedPeakRssMb": 503.640625,
+    "observedPeakRssMbByProcessType": {
+      "main": 180.609375,
+      "gpu-process": 112.375,
+      "utility": 48.265625,
+      "native-sidecar": 9.65625,
+      "renderer": 153.296875
+    },
+    "beforeRssMbByProcessType": {
+      "main": 44.359375
+    },
+    "afterRssMbByProcessType": {
+      "main": 180.609375,
+      "gpu-process": 112.375,
+      "utility": 47.703125,
+      "native-sidecar": 9.65625,
+      "renderer": 153.296875
+    },
+    "cpuPercent": 186.23891236475174,
+    "cpuPercentByProcessType": {
+      "main": 88.31948421421218,
+      "gpu-process": 47.999719681637046,
+      "utility": 5.759966361796446,
+      "native-sidecar": 0,
+      "renderer": 44.159742107106084
+    },
+    "cpuCoverage": {
+      "observedProcessPids": 6,
+      "measuredProcessPids": 6,
+      "unmatchedOrShortLivedPids": 0
+    },
+    "cpuSampleSeconds": 0.5208363750000001,
+    "cpuSource": "ps per-process cumulative CPU time; process contributes only after it appears in at least two samples"
+  },
+  "settingsSavedOffViaIpc": true,
+  "browserNavigationMs": 1081,
+  "syntheticChatResources": {
+    "method": "ps snapshots at approximately 200ms and boundaries including polling delay; CPU covers matched processes only; RSS sums shared pages and is not image retention",
+    "sampleSeconds": 0.33293775000000003,
+    "beforeRssMb": 605.6875,
+    "afterRssMb": 627.078125,
+    "observedSampleCount": 3,
+    "sampleIntervalTargetMs": 200,
+    "observedPeakRssMb": 627.078125,
+    "observedPeakRssMbByProcessType": {
+      "main": 196.328125,
+      "gpu-process": 129.671875,
+      "utility": 51.328125,
+      "native-sidecar": 11.9375,
+      "renderer": 237.875
+    },
+    "beforeRssMbByProcessType": {
+      "main": 190.609375,
+      "gpu-process": 123.5,
+      "utility": 51.140625,
+      "native-sidecar": 9.96875,
+      "renderer": 230.46875
+    },
+    "afterRssMbByProcessType": {
+      "main": 196.296875,
+      "gpu-process": 129.640625,
+      "utility": 51.328125,
+      "native-sidecar": 11.9375,
+      "renderer": 237.875
+    },
+    "cpuPercent": 165.19604640807475,
+    "cpuPercentByProcessType": {
+      "main": 21.024951361027682,
+      "gpu-process": 99.11762784484488,
+      "utility": 0,
+      "native-sidecar": 0,
+      "renderer": 45.0534672022022
+    },
+    "cpuCoverage": {
+      "matchedProcesses": 6,
+      "observedProcesses": 6,
+      "unmatchedProcesses": 0,
+      "chromiumCounters": 0,
+      "osCounters": 6,
+      "counterRegressions": 0
+    },
+    "cpuSampleSeconds": {
+      "osSeconds": 0.33293775000000003,
+      "chromiumSeconds": 0.33293775000000003
+    }
+  },
+  "syntheticChat": {
+    "userEchoMs": 10.299999952316284,
+    "assistantFeedbackMs": 10.299999952316284,
+    "provisionalTerminalMs": 17.299999952316284,
+    "terminalMs": 290.5,
+    "deliveryPendingMs": null,
+    "outcome": "completed",
+    "answerPresent": true,
+    "fixtureAnswer": "Task completed\nOlá, estou pronto.",
+    "providerRequests": 2,
+    "providerDelayMs": 0,
+    "providerCalls": [
+      {
+        "phase": "intent",
+        "status": 200,
+        "requestBytes": 6592,
+        "responseBytes": 258,
+        "serviceMs": 2.142708000000084
+      },
+      {
+        "phase": "answer",
+        "status": 200,
+        "requestBytes": 1150,
+        "responseBytes": 76,
+        "serviceMs": 1.607582999999977
+      }
+    ],
+    "scenario": "conversation"
+  },
+  "idleDiscoveryRequests": 0,
+  "settingsDiscoveryRequests": 1,
+  "embeddedModelsDisabled": true,
+  "disabledStatus": {
+    "qwen": "unavailable",
+    "showui": "unavailable",
+    "laya": "unavailable"
+  },
+  "externalProviderTested": false,
+  "modelDiscoveryRequests": 1,
+  "providerTransportCount": 0,
+  "screenshotCaptureEvents": 0,
+  "syntheticProviderObservation": {
+    "requestsAccepted": 2,
+    "requestsRejected": 0,
+    "responsesSent": 2,
+    "calls": [
+      {
+        "phase": "intent",
+        "status": 200,
+        "requestBytes": 6592,
+        "responseBytes": 258,
+        "serviceMs": 2.142708000000084
+      },
+      {
+        "phase": "answer",
+        "status": 200,
+        "requestBytes": 1150,
+        "responseBytes": 76,
+        "serviceMs": 1.607582999999977
+      }
+    ]
+  }
+}

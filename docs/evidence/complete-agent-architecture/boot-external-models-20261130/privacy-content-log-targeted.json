@@ -1,0 +1,30 @@
+{
+  "date": "2026-11-30",
+  "scope": "browser and profile diagnostics containing page or exception content",
+  "finding": "A transfer recovery log emitted the native exception object, profile recovery logs emitted exception objects and interpolated one into a fatal error, selector diagnostics logged a selector that may contain page-derived text, and chat debug logs included free-form plan fields.",
+  "change": {
+    "tab_transfer": "Source-view restoration failures now log only the safe built-in error category.",
+    "profile_recovery": "Primary and backup recovery logs now log safe categories and fatal recovery errors no longer include the underlying exception text.",
+    "selector_diagnostic": "A failed selector lookup emits a fixed message without the selector value.",
+    "chat_debug": "Chat debug output retains only the number of plan steps and no longer logs plan mode or current-step text."
+  },
+  "verification": {
+    "targeted_test": {
+      "command": "npx vitest run src/tests/profile_registry.test.ts -t 'redacts registry exception details' --reporter=dot",
+      "passed": 1,
+      "filtered_out": 5,
+      "failed": 0,
+      "assertion": "synthetic exception marker is absent from primary/backup recovery logs and public fatal error"
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    },
+    "diff_check": "passed"
+  },
+  "limits": [
+    "The test exercises profile recovery logging; transfer, selector, and chat changes are code-reviewed but have no separate behavior regression in this evidence.",
+    "This is not a complete audit of all diagnostics or exported artifacts.",
+    "No installed build contains these source changes."
+  ]
+}

@@ -45,6 +45,16 @@ describe('TabDomain', () => {
     expect(after.windows[0].activeTabId).toBe('tab-2');
   });
 
+  it('returns stable error categories without echoing caller supplied identifiers', () => {
+    const { tabs } = domain();
+    const marker = 'SYNTHETIC_PRIVATE_TAB_ID_8472';
+    expect(tabs.duplicateTab('tab-1', marker).success).toBe(true);
+    const failed = tabs.duplicateTab('tab-1', marker);
+    expect(failed).toMatchObject({ success: false, error: { code: 'INVALID_ARGUMENT' } });
+    expect(JSON.stringify(failed)).not.toContain(marker);
+    expect(failed.error?.message).toBe('The tab command contains invalid data.');
+  });
+
   it('creates groups, prevents pinned membership and removes empty groups', () => {
     const { tabs } = domain();
     expect(tabs.createGroup('window-a', 'group-1', 'Research', 'blue').success).toBe(true);

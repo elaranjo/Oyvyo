@@ -1,0 +1,904 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-02T13:30:57.436Z",
+  "sourceRevision": "32c719e9aae078b8996557378a59b5d8611b10f7",
+  "sourceDirty": true,
+  "candidate": {
+    "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "asarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+    "appAsarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+    "sidecarSha256": "05aa5bc845a61cb5b53ae8ff23426cf1f12524b72991d31e1ac8e20e77f7fb95"
+  },
+  "packagedAsarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+  "packagedExecutableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+  "platform": "darwin",
+  "architecture": "arm64",
+  "host": {
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMb": 16384
+  },
+  "operatingSystem": {
+    "name": "macOS",
+    "version": "26.6.2",
+    "build": "25G83"
+  },
+  "osRelease": "25.6.0",
+  "cpuModel": "Apple M2 Pro",
+  "cpuLogicalCores": 10,
+  "memoryTotalMb": 16384,
+  "browserBuild": {
+    "product": "Chrome/156.0.8078.49",
+    "protocolVersion": "1.3",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.8078.49 Safari/537.36 Oyvyo/0.1.0"
+  },
+  "repetitions": 3,
+  "processShutdowns": [
+    {
+      "targetCount": 5,
+      "exitConfirmed": true,
+      "forced": false,
+      "exitCode": 0,
+      "signalCode": null,
+      "observedProcessesExited": 10,
+      "temporaryProfileRemovedAfterExit": true
+    },
+    {
+      "targetCount": 5,
+      "exitConfirmed": true,
+      "forced": false,
+      "exitCode": 0,
+      "signalCode": null,
+      "observedProcessesExited": 10,
+      "temporaryProfileRemovedAfterExit": true
+    },
+    {
+      "targetCount": 5,
+      "exitConfirmed": true,
+      "forced": false,
+      "exitCode": 0,
+      "signalCode": null,
+      "observedProcessesExited": 10,
+      "temporaryProfileRemovedAfterExit": true
+    },
+    {
+      "targetCount": 15,
+      "exitConfirmed": true,
+      "forced": false,
+      "exitCode": 0,
+      "signalCode": null,
+      "observedProcessesExited": 20,
+      "temporaryProfileRemovedAfterExit": true
+    },
+    {
+      "targetCount": 15,
+      "exitConfirmed": true,
+      "forced": false,
+      "exitCode": 0,
+      "signalCode": null,
+      "observedProcessesExited": 20,
+      "temporaryProfileRemovedAfterExit": true
+    },
+    {
+      "targetCount": 15,
+      "exitConfirmed": true,
+      "forced": false,
+      "exitCode": 0,
+      "signalCode": null,
+      "observedProcessesExited": 20,
+      "temporaryProfileRemovedAfterExit": true
+    },
+    {
+      "targetCount": 30,
+      "exitConfirmed": true,
+      "forced": false,
+      "exitCode": 0,
+      "signalCode": null,
+      "observedProcessesExited": 35,
+      "temporaryProfileRemovedAfterExit": true
+    },
+    {
+      "targetCount": 30,
+      "exitConfirmed": true,
+      "forced": false,
+      "exitCode": 0,
+      "signalCode": null,
+      "observedProcessesExited": 35,
+      "temporaryProfileRemovedAfterExit": true
+    },
+    {
+      "targetCount": 30,
+      "exitConfirmed": true,
+      "forced": false,
+      "exitCode": 0,
+      "signalCode": null,
+      "observedProcessesExited": 35,
+      "temporaryProfileRemovedAfterExit": true
+    }
+  ],
+  "methodology": {
+    "app": "packaged production build",
+    "fixture": "deterministic loopback HTTP page; no external network or user data",
+    "agent": "agent panel closed; no model inference requested; browser tab workload is measured separately from chat delivery",
+    "startup": "spawn to first packaged index.html CDP target",
+    "modelProfile": "Fresh profile without staged models",
+    "cacheState": "Fresh process and profile; OS file cache is uncontrolled, not a cold operating-system boot",
+    "tabOpen": "preload createTab invocation through fixture DOM ready",
+    "tabSwitch": "preload switchTab invocation round trip",
+    "tabClose": "preload closeTab invocation through tab list count update",
+    "resourceSampling": "Five-second settle after tab creation and closure; three 3-second idle samples and one post-close sample. RSS/process count/handles cover the OS descendant tree; shared RSS pages may be counted more than once. CPU sums per-PID deltas, using Chromium high-resolution counters where available and OS counters for native sidecar/workers, with separate elapsed clocks for each counter source. CPU is percent of one logical core and may exceed 100. Endpoint sampling can miss short-lived processes; raw coverage is retained in the progress report.",
+    "processProfiles": "RSS and CPU share OS-derived labels, including native-sidecar and native-model-worker. OS CPU precision and classification depend on host; process churn/counter resets are reported rather than imputed.",
+    "reportPrivacy": "No fixture URL, profile identifier, credentials, or page content is recorded."
+  },
+  "scenarios": [
+    {
+      "tabs": 5,
+      "startupMs": {
+        "samples": 3,
+        "p50": 390.432208000002,
+        "p95": 843.3881660000001,
+        "mean": 540.079888666667,
+        "stddev": 214.47759665116752,
+        "min": 386.4192919999987,
+        "max": 843.3881660000001
+      },
+      "tabOpenMs": {
+        "samples": 12,
+        "p50": 92.4774169999946,
+        "p95": 198.31145800000013,
+        "mean": 108.19755908333407,
+        "stddev": 33.43229558541894,
+        "min": 80.32320900000195,
+        "max": 198.31145800000013
+      },
+      "tabSwitchMs": {
+        "samples": 12,
+        "p50": 3.889374999998836,
+        "p95": 7.664791999999579,
+        "mean": 3.9502639999998146,
+        "stddev": 1.3056667123715673,
+        "min": 2.7894169999999576,
+        "max": 7.664791999999579
+      },
+      "tabCloseMs": {
+        "samples": 12,
+        "p50": 4.857167000001937,
+        "p95": 9.131416999996873,
+        "mean": 5.625510416666354,
+        "stddev": 2.0991048328172046,
+        "min": 2.6526669999948354,
+        "max": 9.131416999996873
+      },
+      "rssMb": {
+        "samples": 9,
+        "p50": 887.484375,
+        "p95": 1016.78125,
+        "mean": 922.7430555555555,
+        "stddev": 75.4974385858533,
+        "min": 821.53125,
+        "max": 1016.78125
+      },
+      "cpuPercent": {
+        "samples": 9,
+        "p50": 0.1886927861309453,
+        "p95": 0.802783725701548,
+        "mean": 0.2959257297194259,
+        "stddev": 0.24955912814371173,
+        "min": 0.02824978532405066,
+        "max": 0.802783725701548
+      },
+      "processCount": {
+        "samples": 9,
+        "p50": 10,
+        "p95": 10,
+        "mean": 10,
+        "stddev": 0,
+        "min": 10,
+        "max": 10
+      },
+      "openHandles": {
+        "samples": 9,
+        "p50": 479,
+        "p95": 479,
+        "mean": 479,
+        "stddev": 0,
+        "min": 479,
+        "max": 479
+      },
+      "processProfiles": {
+        "rssMbByProcessType": {
+          "gpu-process": {
+            "samples": 9,
+            "p50": 97.96875,
+            "p95": 133.1875,
+            "mean": 109.32118055555556,
+            "stddev": 19.270622339936025,
+            "min": 85.4375,
+            "max": 133.1875
+          },
+          "main": {
+            "samples": 9,
+            "p50": 184.53125,
+            "p95": 201.203125,
+            "mean": 185.15451388888889,
+            "stddev": 9.642085092376366,
+            "min": 173.1875,
+            "max": 201.203125
+          },
+          "native-sidecar": {
+            "samples": 9,
+            "p50": 8.953125,
+            "p95": 9.921875,
+            "mean": 9.210069444444445,
+            "stddev": 0.4904198920564819,
+            "min": 8.78125,
+            "max": 9.921875
+          },
+          "renderer": {
+            "samples": 9,
+            "p50": 559.671875,
+            "p95": 634.140625,
+            "mean": 571.1597222222222,
+            "stddev": 51.07981874389288,
+            "min": 496.21875,
+            "max": 634.140625
+          },
+          "utility:network": {
+            "samples": 9,
+            "p50": 47.234375,
+            "p95": 51.84375,
+            "mean": 47.89756944444444,
+            "stddev": 1.4216767854650532,
+            "min": 47.078125,
+            "max": 51.84375
+          }
+        },
+        "cpuPercentByProcessType": {
+          "gpu-process": {
+            "samples": 9,
+            "p50": 0.0023675321261216863,
+            "p95": 0.056329226913523704,
+            "mean": 0.009899063352626816,
+            "stddev": 0.01673285250086921,
+            "min": 0.0011411569803946168,
+            "max": 0.056329226913523704
+          },
+          "main": {
+            "samples": 9,
+            "p50": 0.16431958421326495,
+            "p95": 0.7040230942352589,
+            "mean": 0.18276808325271895,
+            "stddev": 0.1963912281034391,
+            "min": 0.011123507266426049,
+            "max": 0.7040230942352589
+          },
+          "native-sidecar": {
+            "samples": 9,
+            "p50": 0,
+            "p95": 0,
+            "mean": 0,
+            "stddev": 0,
+            "min": 0,
+            "max": 0
+          },
+          "renderer": {
+            "samples": 9,
+            "p50": 0.022776972069165843,
+            "p95": 0.2150764574314599,
+            "mean": 0.07468596093497648,
+            "stddev": 0.08488402285521085,
+            "min": 0.00542820617700388,
+            "max": 0.2150764574314599
+          },
+          "utility:network": {
+            "samples": 9,
+            "p50": 0,
+            "p95": 0.08978173776981688,
+            "mean": 0.028572622179103637,
+            "stddev": 0.04045108649853235,
+            "min": 0,
+            "max": 0.08978173776981688
+          }
+        }
+      },
+      "afterClosingTabs": {
+        "rssMb": {
+          "samples": 3,
+          "p50": 558.234375,
+          "p95": 656.484375,
+          "mean": 589.0677083333334,
+          "stddev": 47.728543754119386,
+          "min": 552.484375,
+          "max": 656.484375
+        },
+        "cpuPercent": {
+          "samples": 3,
+          "p50": 0.03110982938753857,
+          "p95": 0.21887653134013177,
+          "mean": 0.08980946757995106,
+          "stddev": 0.09138841839939764,
+          "min": 0.019442042012182865,
+          "max": 0.21887653134013177
+        },
+        "processCount": {
+          "samples": 3,
+          "p50": 6,
+          "p95": 6,
+          "mean": 6,
+          "stddev": 0,
+          "min": 6,
+          "max": 6
+        },
+        "openHandles": {
+          "samples": 3,
+          "p50": 351,
+          "p95": 351,
+          "mean": 351,
+          "stddev": 0,
+          "min": 351,
+          "max": 351
+        },
+        "rssMbByProcessType": {
+          "gpu-process": {
+            "samples": 3,
+            "p50": 96.71875,
+            "p95": 130.609375,
+            "mean": 106.33854166666667,
+            "stddev": 17.284547668586498,
+            "min": 91.6875,
+            "max": 130.609375
+          },
+          "main": {
+            "samples": 3,
+            "p50": 188.921875,
+            "p95": 193.625,
+            "mean": 185.71875,
+            "stddev": 8.086758965921803,
+            "min": 174.609375,
+            "max": 193.625
+          },
+          "native-sidecar": {
+            "samples": 3,
+            "p50": 9.078125,
+            "p95": 10.25,
+            "mean": 9.411458333333334,
+            "stddev": 0.5970758460800624,
+            "min": 8.90625,
+            "max": 10.25
+          },
+          "renderer": {
+            "samples": 3,
+            "p50": 230.53125,
+            "p95": 275.4375,
+            "mean": 239.828125,
+            "stddev": 26.120280300348043,
+            "min": 213.515625,
+            "max": 275.4375
+          },
+          "utility:network": {
+            "samples": 3,
+            "p50": 47.734375,
+            "p95": 48.109375,
+            "mean": 47.770833333333336,
+            "stddev": 0.262801579407143,
+            "min": 47.46875,
+            "max": 48.109375
+          }
+        }
+      }
+    },
+    {
+      "tabs": 15,
+      "startupMs": {
+        "samples": 3,
+        "p50": 395.4073750000098,
+        "p95": 424.49212500001886,
+        "mean": 401.56141666667344,
+        "stddev": 16.784379225428054,
+        "min": 384.7847499999916,
+        "max": 424.49212500001886
+      },
+      "tabOpenMs": {
+        "samples": 42,
+        "p50": 87.38054199999897,
+        "p95": 115.32258300000103,
+        "mean": 90.29895640476094,
+        "stddev": 9.531787428074619,
+        "min": 80.7723330000008,
+        "max": 122.23149999999441
+      },
+      "tabSwitchMs": {
+        "samples": 42,
+        "p50": 3.4746659999946132,
+        "p95": 5.853499999997439,
+        "mean": 3.814412714283251,
+        "stddev": 1.2796727212520511,
+        "min": 2.450250000008964,
+        "max": 8.877542000001995
+      },
+      "tabCloseMs": {
+        "samples": 42,
+        "p50": 3.8416250000009313,
+        "p95": 6.905792000005022,
+        "mean": 4.129597238092434,
+        "stddev": 1.4025882542973651,
+        "min": 2.345000000001164,
+        "max": 7.955249999999069
+      },
+      "rssMb": {
+        "samples": 9,
+        "p50": 1697.09375,
+        "p95": 1723.3125,
+        "mean": 1702.0069444444443,
+        "stddev": 11.952615755108782,
+        "min": 1687.265625,
+        "max": 1723.3125
+      },
+      "cpuPercent": {
+        "samples": 9,
+        "p50": 0.25501648209850175,
+        "p95": 0.8040053209555027,
+        "mean": 0.3314911690624568,
+        "stddev": 0.2597614484196536,
+        "min": 0.05632377947969397,
+        "max": 0.8040053209555027
+      },
+      "processCount": {
+        "samples": 9,
+        "p50": 20,
+        "p95": 20,
+        "mean": 20,
+        "stddev": 0,
+        "min": 20,
+        "max": 20
+      },
+      "openHandles": {
+        "samples": 9,
+        "p50": 799,
+        "p95": 799,
+        "mean": 799,
+        "stddev": 0,
+        "min": 799,
+        "max": 799
+      },
+      "processProfiles": {
+        "rssMbByProcessType": {
+          "gpu-process": {
+            "samples": 9,
+            "p50": 99.03125,
+            "p95": 116.453125,
+            "mean": 102.48611111111111,
+            "stddev": 9.45067100965816,
+            "min": 91.734375,
+            "max": 116.453125
+          },
+          "main": {
+            "samples": 9,
+            "p50": 172.265625,
+            "p95": 200.359375,
+            "mean": 181.19444444444446,
+            "stddev": 13.216981164305563,
+            "min": 170.3125,
+            "max": 200.359375
+          },
+          "native-sidecar": {
+            "samples": 9,
+            "p50": 8.953125,
+            "p95": 10.15625,
+            "mean": 9.338541666666666,
+            "stddev": 0.5636562191028617,
+            "min": 8.921875,
+            "max": 10.15625
+          },
+          "renderer": {
+            "samples": 9,
+            "p50": 1366.828125,
+            "p95": 1377.421875,
+            "mean": 1361.3836805555557,
+            "stddev": 18.03841283554032,
+            "min": 1321.65625,
+            "max": 1377.421875
+          },
+          "utility:network": {
+            "samples": 9,
+            "p50": 45.78125,
+            "p95": 51.9375,
+            "mean": 47.604166666666664,
+            "stddev": 3.00907373448763,
+            "min": 45.21875,
+            "max": 51.9375
+          }
+        },
+        "cpuPercentByProcessType": {
+          "gpu-process": {
+            "samples": 9,
+            "p50": 0.0018498305399886927,
+            "p95": 0.07393352018867964,
+            "mean": 0.014222622009823497,
+            "stddev": 0.023286980466199883,
+            "min": 0.0006917966773356672,
+            "max": 0.07393352018867964
+          },
+          "main": {
+            "samples": 9,
+            "p50": 0.10871526580074593,
+            "p95": 0.5734431819273,
+            "mean": 0.18833953926843738,
+            "stddev": 0.1812777304697445,
+            "min": 0.04554328125788982,
+            "max": 0.5734431819273
+          },
+          "native-sidecar": {
+            "samples": 9,
+            "p50": 0,
+            "p95": 0,
+            "mean": 0,
+            "stddev": 0,
+            "min": 0,
+            "max": 0
+          },
+          "renderer": {
+            "samples": 9,
+            "p50": 0.07085472918216881,
+            "p95": 0.33383682418495186,
+            "mean": 0.10809211491356215,
+            "stddev": 0.11049571987812888,
+            "min": 0.004228865066297366,
+            "max": 0.33383682418495186
+          },
+          "utility:network": {
+            "samples": 9,
+            "p50": 0.0021685225891103933,
+            "p95": 0.0686613964535942,
+            "mean": 0.020836892870633755,
+            "stddev": 0.02815892110049663,
+            "min": 0,
+            "max": 0.0686613964535942
+          }
+        }
+      },
+      "afterClosingTabs": {
+        "rssMb": {
+          "samples": 3,
+          "p50": 576.09375,
+          "p95": 635.359375,
+          "mean": 591.8333333333334,
+          "stddev": 31.168028776217767,
+          "min": 564.046875,
+          "max": 635.359375
+        },
+        "cpuPercent": {
+          "samples": 3,
+          "p50": 0.056518938792267596,
+          "p95": 0.06836597926781166,
+          "mean": 0.05174184061647261,
+          "stddev": 0.01588705542898795,
+          "min": 0.030340603789338574,
+          "max": 0.06836597926781166
+        },
+        "processCount": {
+          "samples": 3,
+          "p50": 6,
+          "p95": 6,
+          "mean": 6,
+          "stddev": 0,
+          "min": 6,
+          "max": 6
+        },
+        "openHandles": {
+          "samples": 3,
+          "p50": 351,
+          "p95": 351,
+          "mean": 351,
+          "stddev": 0,
+          "min": 351,
+          "max": 351
+        },
+        "rssMbByProcessType": {
+          "gpu-process": {
+            "samples": 3,
+            "p50": 97.1875,
+            "p95": 116.328125,
+            "mean": 102.58854166666667,
+            "stddev": 9.789087093721877,
+            "min": 94.25,
+            "max": 116.328125
+          },
+          "main": {
+            "samples": 3,
+            "p50": 179.421875,
+            "p95": 201.421875,
+            "mean": 185.22395833333334,
+            "stddev": 11.606176890513469,
+            "min": 174.828125,
+            "max": 201.421875
+          },
+          "native-sidecar": {
+            "samples": 3,
+            "p50": 9.265625,
+            "p95": 10.40625,
+            "mean": 9.630208333333334,
+            "stddev": 0.5490779044351438,
+            "min": 9.21875,
+            "max": 10.40625
+          },
+          "renderer": {
+            "samples": 3,
+            "p50": 244.40625,
+            "p95": 254.3125,
+            "mean": 246.08854166666666,
+            "stddev": 6.144292709442279,
+            "min": 239.546875,
+            "max": 254.3125
+          },
+          "utility:network": {
+            "samples": 3,
+            "p50": 46.15625,
+            "p95": 52.890625,
+            "mean": 48.302083333333336,
+            "stddev": 3.2468517737913785,
+            "min": 45.859375,
+            "max": 52.890625
+          }
+        }
+      }
+    },
+    {
+      "tabs": 30,
+      "startupMs": {
+        "samples": 3,
+        "p50": 427.78958400001284,
+        "p95": 493.1848330000066,
+        "mean": 441.54615300000296,
+        "stddev": 37.81909040247449,
+        "min": 403.6640419999894,
+        "max": 493.1848330000066
+      },
+      "tabOpenMs": {
+        "samples": 87,
+        "p50": 84.97108299998217,
+        "p95": 102.59029100000043,
+        "mean": 89.10294108045984,
+        "stddev": 9.824208191869921,
+        "min": 80.3657499999972,
+        "max": 150.46516699998756
+      },
+      "tabSwitchMs": {
+        "samples": 87,
+        "p50": 3.8158330000005662,
+        "p95": 6.406749999994645,
+        "mean": 4.200740494251843,
+        "stddev": 1.2122700616141087,
+        "min": 2.960292000003392,
+        "max": 10.696500000020023
+      },
+      "tabCloseMs": {
+        "samples": 87,
+        "p50": 3.3669579999987036,
+        "p95": 6.895332999993116,
+        "mean": 3.952269114941645,
+        "stddev": 1.9173853511253578,
+        "min": 2.064959000010276,
+        "max": 14.265291999996407
+      },
+      "rssMb": {
+        "samples": 9,
+        "p50": 2986.03125,
+        "p95": 3053.828125,
+        "mean": 2999.4461805555557,
+        "stddev": 29.368137968375738,
+        "min": 2974.203125,
+        "max": 3053.828125
+      },
+      "cpuPercent": {
+        "samples": 9,
+        "p50": 1.0302533834047138,
+        "p95": 3.7909051028994947,
+        "mean": 1.129220884148196,
+        "stddev": 1.1894004561390368,
+        "min": 0.03791982407261145,
+        "max": 3.7909051028994947
+      },
+      "processCount": {
+        "samples": 9,
+        "p50": 35,
+        "p95": 35,
+        "mean": 35,
+        "stddev": 0,
+        "min": 35,
+        "max": 35
+      },
+      "openHandles": {
+        "samples": 9,
+        "p50": 1280,
+        "p95": 1280,
+        "mean": 1279.6666666666667,
+        "stddev": 0.4714045207910317,
+        "min": 1279,
+        "max": 1280
+      },
+      "processProfiles": {
+        "rssMbByProcessType": {
+          "gpu-process": {
+            "samples": 9,
+            "p50": 98.9375,
+            "p95": 108.875,
+            "mean": 99.56944444444444,
+            "stddev": 3.816845706822763,
+            "min": 95.953125,
+            "max": 108.875
+          },
+          "main": {
+            "samples": 9,
+            "p50": 200.875,
+            "p95": 201.53125,
+            "mean": 197.14236111111111,
+            "stddev": 5.790427421209354,
+            "min": 187.609375,
+            "max": 201.53125
+          },
+          "native-sidecar": {
+            "samples": 9,
+            "p50": 9.046875,
+            "p95": 9.15625,
+            "mean": 9.067708333333334,
+            "stddev": 0.06546773484362779,
+            "min": 9,
+            "max": 9.15625
+          },
+          "renderer": {
+            "samples": 9,
+            "p50": 2640.859375,
+            "p95": 2689.15625,
+            "mean": 2646.9791666666665,
+            "stddev": 24.365251344697388,
+            "min": 2617.546875,
+            "max": 2689.15625
+          },
+          "utility:network": {
+            "samples": 9,
+            "p50": 46.703125,
+            "p95": 46.75,
+            "mean": 46.6875,
+            "stddev": 0.05155986946151909,
+            "min": 46.609375,
+            "max": 46.75
+          }
+        },
+        "cpuPercentByProcessType": {
+          "gpu-process": {
+            "samples": 9,
+            "p50": 0.0016323885328016522,
+            "p95": 1.8181409077257655,
+            "mean": 0.26815610353067015,
+            "stddev": 0.5613136720110089,
+            "min": 0.0005599203170690765,
+            "max": 1.8181409077257655
+          },
+          "main": {
+            "samples": 9,
+            "p50": 0.20853032379938682,
+            "p95": 0.3151375947225519,
+            "mean": 0.183190590925541,
+            "stddev": 0.10310034618274616,
+            "min": 0.024809104857062732,
+            "max": 0.3151375947225519
+          },
+          "native-sidecar": {
+            "samples": 9,
+            "p50": 0,
+            "p95": 0,
+            "mean": 0,
+            "stddev": 0,
+            "min": 0,
+            "max": 0
+          },
+          "renderer": {
+            "samples": 9,
+            "p50": 0.7646645130088949,
+            "p95": 1.695982005577264,
+            "mean": 0.6567439870011025,
+            "stddev": 0.6611863457116839,
+            "min": 0.004423535345083065,
+            "max": 1.695982005577264
+          },
+          "utility:network": {
+            "samples": 9,
+            "p50": 0,
+            "p95": 0.07479199976914278,
+            "mean": 0.021130202690882387,
+            "stddev": 0.028937429832789126,
+            "min": 0,
+            "max": 0.07479199976914278
+          }
+        }
+      },
+      "afterClosingTabs": {
+        "rssMb": {
+          "samples": 3,
+          "p50": 632.53125,
+          "p95": 642.171875,
+          "mean": 629.1354166666666,
+          "stddev": 12.267859624820687,
+          "min": 612.703125,
+          "max": 642.171875
+        },
+        "cpuPercent": {
+          "samples": 3,
+          "p50": 0.09131173898488743,
+          "p95": 0.6685148027856543,
+          "mean": 0.27383084134170615,
+          "stddev": 0.279346009802472,
+          "min": 0.06166598225457677,
+          "max": 0.6685148027856543
+        },
+        "processCount": {
+          "samples": 3,
+          "p50": 6,
+          "p95": 6,
+          "mean": 6,
+          "stddev": 0,
+          "min": 6,
+          "max": 6
+        },
+        "openHandles": {
+          "samples": 3,
+          "p50": 352,
+          "p95": 352,
+          "mean": 351.6666666666667,
+          "stddev": 0.4714045207910317,
+          "min": 351,
+          "max": 352
+        },
+        "rssMbByProcessType": {
+          "gpu-process": {
+            "samples": 3,
+            "p50": 98.765625,
+            "p95": 100.265625,
+            "mean": 99.02604166666667,
+            "stddev": 0.9243287729782924,
+            "min": 98.046875,
+            "max": 100.265625
+          },
+          "main": {
+            "samples": 3,
+            "p50": 199.546875,
+            "p95": 206.296875,
+            "mean": 197.39583333333334,
+            "stddev": 8.286617102501612,
+            "min": 186.34375,
+            "max": 206.296875
+          },
+          "native-sidecar": {
+            "samples": 3,
+            "p50": 9.5,
+            "p95": 9.5625,
+            "mean": 9.520833333333334,
+            "stddev": 0.02946278254943948,
+            "min": 9.5,
+            "max": 9.5625
+          },
+          "renderer": {
+            "samples": 3,
+            "p50": 271.46875,
+            "p95": 285.484375,
+            "mean": 275.5260416666667,
+            "stddev": 7.081720864260718,
+            "min": 269.625,
+            "max": 285.484375
+          },
+          "utility:network": {
+            "samples": 3,
+            "p50": 47.375,
+            "p95": 48.28125,
+            "mean": 47.666666666666664,
+            "stddev": 0.43476326572310847,
+            "min": 47.34375,
+            "max": 48.28125
+          }
+        }
+      }
+    }
+  ]
+}

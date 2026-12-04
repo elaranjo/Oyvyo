@@ -1,0 +1,320 @@
+{
+  "scope": "Synthetic local HTTP fixture, SDK and packaged Rust sidecar; no browser UI or real model.",
+  "initialAttempt": "Waiting for cancellation acknowledgement while the actor remained blocked produced PlanningReconciliationError; the successful attempts release the stalled first request before awaiting the queued cancellation.",
+  "scriptSha256": "e4016fa4a9fe90261fd586b9eacca07f4bdfbfdb196a776ee9722a7c4cce8242",
+  "sdkSha256": "1b6432fd9b68355daa0c46ce602514108c2599f46642a55b37a771ae9a560aa4",
+  "runs": [
+    {
+      "passed": true,
+      "sdkRustHttp": true,
+      "fixtureProvider": true,
+      "realModel": false,
+      "browserUi": false,
+      "cancellationAcknowledged": true,
+      "queuedCancelledReachedProvider": false,
+      "secondArrivedBeforeAbort": false,
+      "peerClosed": true,
+      "exactCorrelation": true,
+      "candidateSha256": "ac750fce3f7dc5dcb638f36c42b8fbce81023fb76d672dbf1a069bd60151c4f6",
+      "requests": [
+        {
+          "category": "other",
+          "requestSequence": 1,
+          "requestBytes": 101,
+          "responseBytes": 3614,
+          "durationMs": 40.70795799999999,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestSequence": 4,
+          "requestBytes": 110,
+          "responseBytes": 144,
+          "durationMs": 259.473834,
+          "outcome": "resolved"
+        },
+        {
+          "category": "provider",
+          "purpose": "task_effect",
+          "requestSequence": 3,
+          "requestBytes": 236,
+          "responseBytes": 0,
+          "durationMs": 362.555666,
+          "outcome": "rejected"
+        },
+        {
+          "category": "provider",
+          "purpose": "conversation",
+          "requestSequence": 5,
+          "requestBytes": 221,
+          "responseBytes": 176,
+          "durationMs": 262.40666699999997,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestSequence": 6,
+          "requestBytes": 110,
+          "responseBytes": 144,
+          "durationMs": 9.946792000000016,
+          "outcome": "resolved"
+        },
+        {
+          "category": "provider",
+          "purpose": "task_reasoning",
+          "requestSequence": 2,
+          "requestBytes": 224,
+          "responseBytes": 0,
+          "durationMs": 382.008167,
+          "outcome": "rejected"
+        }
+      ],
+      "transport": [
+        {
+          "durationMs": 365,
+          "outcome": "cancelled",
+          "requestSequence": 2
+        },
+        {
+          "durationMs": 2,
+          "outcome": "ok",
+          "requestSequence": 5
+        }
+      ],
+      "queue": [
+        {
+          "durationMs": 0,
+          "requestSequence": 1
+        },
+        {
+          "durationMs": 0,
+          "requestSequence": 2
+        },
+        {
+          "durationMs": 362,
+          "requestSequence": 3
+        },
+        {
+          "durationMs": 258,
+          "requestSequence": 4
+        },
+        {
+          "durationMs": 258,
+          "requestSequence": 5
+        },
+        {
+          "durationMs": 9,
+          "requestSequence": 6
+        }
+      ]
+    },
+    {
+      "passed": true,
+      "sdkRustHttp": true,
+      "fixtureProvider": true,
+      "realModel": false,
+      "browserUi": false,
+      "cancellationAcknowledged": true,
+      "queuedCancelledReachedProvider": false,
+      "secondArrivedBeforeAbort": false,
+      "peerClosed": true,
+      "exactCorrelation": true,
+      "candidateSha256": "ac750fce3f7dc5dcb638f36c42b8fbce81023fb76d672dbf1a069bd60151c4f6",
+      "requests": [
+        {
+          "category": "other",
+          "requestSequence": 1,
+          "requestBytes": 101,
+          "responseBytes": 3614,
+          "durationMs": 10.913000000000011,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestSequence": 4,
+          "requestBytes": 110,
+          "responseBytes": 144,
+          "durationMs": 260.233875,
+          "outcome": "resolved"
+        },
+        {
+          "category": "provider",
+          "purpose": "task_effect",
+          "requestSequence": 3,
+          "requestBytes": 236,
+          "responseBytes": 0,
+          "durationMs": 363.368333,
+          "outcome": "rejected"
+        },
+        {
+          "category": "provider",
+          "purpose": "conversation",
+          "requestSequence": 5,
+          "requestBytes": 221,
+          "responseBytes": 176,
+          "durationMs": 272.965208,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestSequence": 6,
+          "requestBytes": 110,
+          "responseBytes": 144,
+          "durationMs": 19.945334000000003,
+          "outcome": "resolved"
+        },
+        {
+          "category": "provider",
+          "purpose": "task_reasoning",
+          "requestSequence": 2,
+          "requestBytes": 224,
+          "responseBytes": 0,
+          "durationMs": 378.46049999999997,
+          "outcome": "rejected"
+        }
+      ],
+      "transport": [
+        {
+          "durationMs": 360,
+          "outcome": "cancelled",
+          "requestSequence": 2
+        },
+        {
+          "durationMs": 14,
+          "outcome": "ok",
+          "requestSequence": 5
+        }
+      ],
+      "queue": [
+        {
+          "durationMs": 0,
+          "requestSequence": 1
+        },
+        {
+          "durationMs": 0,
+          "requestSequence": 2
+        },
+        {
+          "durationMs": 359,
+          "requestSequence": 3
+        },
+        {
+          "durationMs": 256,
+          "requestSequence": 4
+        },
+        {
+          "durationMs": 256,
+          "requestSequence": 5
+        },
+        {
+          "durationMs": 18,
+          "requestSequence": 6
+        }
+      ]
+    },
+    {
+      "passed": true,
+      "sdkRustHttp": true,
+      "fixtureProvider": true,
+      "realModel": false,
+      "browserUi": false,
+      "cancellationAcknowledged": true,
+      "queuedCancelledReachedProvider": false,
+      "secondArrivedBeforeAbort": false,
+      "peerClosed": true,
+      "exactCorrelation": true,
+      "candidateSha256": "ac750fce3f7dc5dcb638f36c42b8fbce81023fb76d672dbf1a069bd60151c4f6",
+      "requests": [
+        {
+          "category": "other",
+          "requestSequence": 1,
+          "requestBytes": 101,
+          "responseBytes": 3614,
+          "durationMs": 10.54258399999999,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestSequence": 4,
+          "requestBytes": 110,
+          "responseBytes": 144,
+          "durationMs": 261.977666,
+          "outcome": "resolved"
+        },
+        {
+          "category": "provider",
+          "purpose": "task_effect",
+          "requestSequence": 3,
+          "requestBytes": 236,
+          "responseBytes": 0,
+          "durationMs": 365.097375,
+          "outcome": "rejected"
+        },
+        {
+          "category": "provider",
+          "purpose": "conversation",
+          "requestSequence": 5,
+          "requestBytes": 221,
+          "responseBytes": 176,
+          "durationMs": 272.81345799999997,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestSequence": 6,
+          "requestBytes": 110,
+          "responseBytes": 144,
+          "durationMs": 19.843083000000036,
+          "outcome": "resolved"
+        },
+        {
+          "category": "provider",
+          "purpose": "task_reasoning",
+          "requestSequence": 2,
+          "requestBytes": 224,
+          "responseBytes": 0,
+          "durationMs": 378.20020800000003,
+          "outcome": "rejected"
+        }
+      ],
+      "transport": [
+        {
+          "durationMs": 362,
+          "outcome": "cancelled",
+          "requestSequence": 2
+        },
+        {
+          "durationMs": 12,
+          "outcome": "ok",
+          "requestSequence": 5
+        }
+      ],
+      "queue": [
+        {
+          "durationMs": 0,
+          "requestSequence": 1
+        },
+        {
+          "durationMs": 0,
+          "requestSequence": 2
+        },
+        {
+          "durationMs": 360,
+          "requestSequence": 3
+        },
+        {
+          "durationMs": 258,
+          "requestSequence": 4
+        },
+        {
+          "durationMs": 257,
+          "requestSequence": 5
+        },
+        {
+          "durationMs": 18,
+          "requestSequence": 6
+        }
+      ]
+    }
+  ]
+}

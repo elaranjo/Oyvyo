@@ -1,3 +1,5 @@
+import { logUiError } from './safe_error_log';
+
 export interface Bookmark {
   id: string;
   title: string;
@@ -71,7 +73,7 @@ export class BookmarkManager {
         }
       }
     } catch (err) {
-      console.warn('[BookmarkManager] Legacy migration check failed:', err);
+      logUiError('[BookmarkManager] Legacy migration check failed', err, 'warn');
     }
   }
 

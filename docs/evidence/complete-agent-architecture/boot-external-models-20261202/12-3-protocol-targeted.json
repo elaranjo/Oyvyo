@@ -1,0 +1,35 @@
+{
+  "change": "complete-agent-architecture",
+  "task": "12.3",
+  "check": "independent external-real evaluation protocol generator",
+  "testCommand": "npm test -- --run src/tests/agent_real_evaluation_protocol.test.ts",
+  "tests": {
+    "passed": 7,
+    "failed": 0
+  },
+  "scope": {
+    "externalRealScenarios": 178,
+    "registeredFixtures": 7,
+    "runnableScenarios": 7,
+    "blockedFixtureScenarios": 171,
+    "requiredIndependentRuns": 534
+  },
+  "fixtureSourceHashRefresh": {
+    "updatedReferences": 11,
+    "sourceFiles": [
+      "src/scripts/smoke_packaged_app.cjs",
+      "src/scripts/completion_diagnostics.cjs",
+      "src/scripts/completion_diagnostics.test.cjs"
+    ],
+    "protocolPlanGeneratedInMemory": true,
+    "planFileWritten": false
+  },
+  "providerCallsMade": 0,
+  "candidateFrozen": false,
+  "taskStatus": "open",
+  "limitations": [
+    "171 scenarios do not yet have a qualified fixture registration",
+    "no OpenAI runs were started; the 534 independent runs remain deferred",
+    "the passing tests validate planning and source-hash checks, not agent quality or delivery"
+  ]
+}

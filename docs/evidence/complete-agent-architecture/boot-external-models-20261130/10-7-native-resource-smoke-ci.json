@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-30",
+  "scope": "native packaged resource sampling in the three-target CI matrix",
+  "change": "The package-native matrix now runs the packaged browser smoke with a synthetic Ollama-compatible fixture, startup and idle CPU/RAM sampling, a five-second idle window, and a synthetic chat measurement. Each target uploads its own report artifact.",
+  "verification": {
+    "local_resource_tests": {
+      "command": "node --test src/scripts/browser_benchmark_process.test.cjs",
+      "passed": 5,
+      "failed": 0
+    },
+    "runner_syntax": {
+      "command": "node --check src/scripts/smoke_packaged_app.cjs && node --check src/scripts/browser_benchmark_process.cjs",
+      "result": "passed"
+    },
+    "workflow_review": {
+      "file": ".github/workflows/ci.yml",
+      "result": "the new metric step uses the existing macOS, Windows, and Linux package matrix and uploads one report per target"
+    },
+    "diff_check": "git diff --check passed"
+  },
+  "limits": [
+    "The workflow has not run after this change; no native Windows or Linux metrics are claimed.",
+    "The synthetic provider measures local fixture behavior and must remain separate from real-provider latency.",
+    "One CI sample per target is a smoke measurement, not the repeated distributions required to close 10.7."
+  ]
+}

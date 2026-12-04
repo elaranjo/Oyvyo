@@ -1,0 +1,22 @@
+{
+  "date": "2026-11-30",
+  "scope": "opt-in sidecar network metrics for visual provider requests",
+  "finding": "The opt-in metric omitted prompt, body, headers and URL but still emitted the capture identifier, which was unnecessary correlation data at the diagnostic sink.",
+  "change": "Metrics now record only whether a visual capture identifier was present (`present`/`none`); image count and encoded-byte totals remain available.",
+  "verification": {
+    "command": "cargo test --locked -p oyvyo-agent-sidecar visual_capture_metric_never_emits_the_capture_identifier",
+    "passed": 1,
+    "failed": 0,
+    "filtered_out": 641,
+    "format": "cargo fmt --all --check passed",
+    "diff_check": "git diff --check passed"
+  },
+  "source_sha256": {
+    "crates/oyvyo-agent-sidecar/src/providers.rs": "d03019e85d70fb169e856a2c733dd6da661a2311dbf930739fec1a4f1b0ae37d"
+  },
+  "limits": [
+    "The metric is emitted only when OYVYO_BENCHMARK_NETWORK_METRICS=1.",
+    "No provider request was made; the regression tests the value projected into the diagnostic metric.",
+    "Task 2.6 still requires end-to-end adversarial coverage across all egress and artifact boundaries."
+  ]
+}

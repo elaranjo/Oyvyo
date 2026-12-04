@@ -1,0 +1,490 @@
+{
+  "schemaVersion": 1,
+  "task": "complete-agent-architecture:10.7",
+  "date": "2026-11-30",
+  "scope": "reanalysis of the preserved 15-run macOS arm64 synthetic-page OpenAI delivery cohort using exact request-sequence joins",
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "candidate": {
+    "platform": "macOS arm64",
+    "signed": false,
+    "appAsarSha256": "98a9a9915042f7782aff210a2b5dc41427bfa47a47e6243f479136369393771c",
+    "sidecarSha256": "f84748c0f5a89cb20b06de0b4777e913606ceb6956d3bf10e8fbd53891aa2127"
+  },
+  "totals": {
+    "attempts": 15,
+    "correctVisibleDeliveries": 6,
+    "logicalProviderRequestSequences": 64,
+    "providerHttpTransportAttempts": 75,
+    "unmatchedTransportMetrics": {
+      "missingSequence": 0,
+      "noRequestRecord": 0,
+      "ambiguousRequestRecord": 0
+    },
+    "queueWaitCoverage": {
+      "unique": 64,
+      "missing": 0,
+      "ambiguous": 0
+    },
+    "answerLatencySamples": 0,
+    "additionalTransportsSharingRequestSequence": 11
+  },
+  "providerRequestsByPurpose": {
+    "conversation": {
+      "logicalRequestSequences": 3,
+      "transportAttempts": 3,
+      "outcomes": {
+        "ok": 3
+      },
+      "queueWaitCoverage": {
+        "unique": 3,
+        "missing": 0,
+        "ambiguous": 0
+      }
+    },
+    "intent": {
+      "logicalRequestSequences": 15,
+      "transportAttempts": 15,
+      "outcomes": {
+        "ok": 15
+      },
+      "queueWaitCoverage": {
+        "unique": 15,
+        "missing": 0,
+        "ambiguous": 0
+      }
+    },
+    "page_answer": {
+      "logicalRequestSequences": 6,
+      "transportAttempts": 6,
+      "outcomes": {
+        "ok": 6
+      },
+      "queueWaitCoverage": {
+        "unique": 6,
+        "missing": 0,
+        "ambiguous": 0
+      }
+    },
+    "planning": {
+      "logicalRequestSequences": 8,
+      "transportAttempts": 13,
+      "outcomes": {
+        "ok": 13
+      },
+      "queueWaitCoverage": {
+        "unique": 8,
+        "missing": 0,
+        "ambiguous": 0
+      }
+    },
+    "task_completion": {
+      "logicalRequestSequences": 17,
+      "transportAttempts": 17,
+      "outcomes": {
+        "ok": 17
+      },
+      "queueWaitCoverage": {
+        "unique": 17,
+        "missing": 0,
+        "ambiguous": 0
+      }
+    },
+    "task_effect": {
+      "logicalRequestSequences": 6,
+      "transportAttempts": 6,
+      "outcomes": {
+        "ok": 6
+      },
+      "queueWaitCoverage": {
+        "unique": 6,
+        "missing": 0,
+        "ambiguous": 0
+      }
+    },
+    "provider": {
+      "logicalRequestSequences": 6,
+      "transportAttempts": 12,
+      "outcomes": {
+        "ok": 12
+      },
+      "queueWaitCoverage": {
+        "unique": 6,
+        "missing": 0,
+        "ambiguous": 0
+      }
+    },
+    "task_visual_triage": {
+      "logicalRequestSequences": 3,
+      "transportAttempts": 3,
+      "outcomes": {
+        "ok": 3
+      },
+      "queueWaitCoverage": {
+        "unique": 3,
+        "missing": 0,
+        "ambiguous": 0
+      }
+    }
+  },
+  "scenarios": {
+    "conversation": {
+      "attempts": 3,
+      "correctVisibleDeliveries": 3,
+      "outcomes": {
+        "completed": 3
+      },
+      "correctAnswerTextLatency": null,
+      "terminalObservationUpperBound": {
+        "samples": 3,
+        "p50Ms": 6159.899999976158,
+        "p95Ms": 7224.799999952316,
+        "minMs": 4553.5,
+        "maxMs": 7224.799999952316,
+        "standardDeviationMs": 1097.996997547902
+      },
+      "providerActivity": {
+        "logicalRequestSequences": 6,
+        "transportAttempts": 6,
+        "unmatched": {
+          "missingSequence": 0,
+          "noRequestRecord": 0,
+          "ambiguousRequestRecord": 0
+        },
+        "byPurpose": {
+          "conversation": {
+            "logicalRequestSequences": 3,
+            "transportAttempts": 3,
+            "outcomes": {
+              "ok": 3
+            },
+            "queueWaitCoverage": {
+              "unique": 3,
+              "missing": 0,
+              "ambiguous": 0
+            }
+          },
+          "intent": {
+            "logicalRequestSequences": 3,
+            "transportAttempts": 3,
+            "outcomes": {
+              "ok": 3
+            },
+            "queueWaitCoverage": {
+              "unique": 3,
+              "missing": 0,
+              "ambiguous": 0
+            }
+          }
+        }
+      }
+    },
+    "page-read": {
+      "attempts": 3,
+      "correctVisibleDeliveries": 3,
+      "outcomes": {
+        "completed": 3
+      },
+      "correctAnswerTextLatency": null,
+      "terminalObservationUpperBound": {
+        "samples": 3,
+        "p50Ms": 9889.899999976158,
+        "p95Ms": 10155.399999976158,
+        "minMs": 8287.899999976158,
+        "maxMs": 10155.399999976158,
+        "standardDeviationMs": 824.9209052994111
+      },
+      "providerActivity": {
+        "logicalRequestSequences": 6,
+        "transportAttempts": 6,
+        "unmatched": {
+          "missingSequence": 0,
+          "noRequestRecord": 0,
+          "ambiguousRequestRecord": 0
+        },
+        "byPurpose": {
+          "intent": {
+            "logicalRequestSequences": 3,
+            "transportAttempts": 3,
+            "outcomes": {
+              "ok": 3
+            },
+            "queueWaitCoverage": {
+              "unique": 3,
+              "missing": 0,
+              "ambiguous": 0
+            }
+          },
+          "page_answer": {
+            "logicalRequestSequences": 3,
+            "transportAttempts": 3,
+            "outcomes": {
+              "ok": 3
+            },
+            "queueWaitCoverage": {
+              "unique": 3,
+              "missing": 0,
+              "ambiguous": 0
+            }
+          }
+        }
+      }
+    },
+    "form": {
+      "attempts": 3,
+      "correctVisibleDeliveries": 0,
+      "outcomes": {
+        "suspended": 3
+      },
+      "correctAnswerTextLatency": null,
+      "terminalObservationUpperBound": null,
+      "providerActivity": {
+        "logicalRequestSequences": 19,
+        "transportAttempts": 24,
+        "unmatched": {
+          "missingSequence": 0,
+          "noRequestRecord": 0,
+          "ambiguousRequestRecord": 0
+        },
+        "byPurpose": {
+          "intent": {
+            "logicalRequestSequences": 3,
+            "transportAttempts": 3,
+            "outcomes": {
+              "ok": 3
+            },
+            "queueWaitCoverage": {
+              "unique": 3,
+              "missing": 0,
+              "ambiguous": 0
+            }
+          },
+          "planning": {
+            "logicalRequestSequences": 5,
+            "transportAttempts": 10,
+            "outcomes": {
+              "ok": 10
+            },
+            "queueWaitCoverage": {
+              "unique": 5,
+              "missing": 0,
+              "ambiguous": 0
+            }
+          },
+          "task_completion": {
+            "logicalRequestSequences": 8,
+            "transportAttempts": 8,
+            "outcomes": {
+              "ok": 8
+            },
+            "queueWaitCoverage": {
+              "unique": 8,
+              "missing": 0,
+              "ambiguous": 0
+            }
+          },
+          "task_effect": {
+            "logicalRequestSequences": 3,
+            "transportAttempts": 3,
+            "outcomes": {
+              "ok": 3
+            },
+            "queueWaitCoverage": {
+              "unique": 3,
+              "missing": 0,
+              "ambiguous": 0
+            }
+          }
+        }
+      }
+    },
+    "navigation": {
+      "attempts": 3,
+      "correctVisibleDeliveries": 0,
+      "outcomes": {
+        "suspended": 3
+      },
+      "correctAnswerTextLatency": null,
+      "terminalObservationUpperBound": null,
+      "providerActivity": {
+        "logicalRequestSequences": 15,
+        "transportAttempts": 15,
+        "unmatched": {
+          "missingSequence": 0,
+          "noRequestRecord": 0,
+          "ambiguousRequestRecord": 0
+        },
+        "byPurpose": {
+          "intent": {
+            "logicalRequestSequences": 3,
+            "transportAttempts": 3,
+            "outcomes": {
+              "ok": 3
+            },
+            "queueWaitCoverage": {
+              "unique": 3,
+              "missing": 0,
+              "ambiguous": 0
+            }
+          },
+          "planning": {
+            "logicalRequestSequences": 3,
+            "transportAttempts": 3,
+            "outcomes": {
+              "ok": 3
+            },
+            "queueWaitCoverage": {
+              "unique": 3,
+              "missing": 0,
+              "ambiguous": 0
+            }
+          },
+          "task_completion": {
+            "logicalRequestSequences": 6,
+            "transportAttempts": 6,
+            "outcomes": {
+              "ok": 6
+            },
+            "queueWaitCoverage": {
+              "unique": 6,
+              "missing": 0,
+              "ambiguous": 0
+            }
+          },
+          "task_effect": {
+            "logicalRequestSequences": 3,
+            "transportAttempts": 3,
+            "outcomes": {
+              "ok": 3
+            },
+            "queueWaitCoverage": {
+              "unique": 3,
+              "missing": 0,
+              "ambiguous": 0
+            }
+          }
+        }
+      }
+    },
+    "visual": {
+      "attempts": 3,
+      "correctVisibleDeliveries": 0,
+      "outcomes": {
+        "suspended": 3
+      },
+      "correctAnswerTextLatency": null,
+      "terminalObservationUpperBound": null,
+      "providerActivity": {
+        "logicalRequestSequences": 18,
+        "transportAttempts": 24,
+        "unmatched": {
+          "missingSequence": 0,
+          "noRequestRecord": 0,
+          "ambiguousRequestRecord": 0
+        },
+        "byPurpose": {
+          "intent": {
+            "logicalRequestSequences": 3,
+            "transportAttempts": 3,
+            "outcomes": {
+              "ok": 3
+            },
+            "queueWaitCoverage": {
+              "unique": 3,
+              "missing": 0,
+              "ambiguous": 0
+            }
+          },
+          "page_answer": {
+            "logicalRequestSequences": 3,
+            "transportAttempts": 3,
+            "outcomes": {
+              "ok": 3
+            },
+            "queueWaitCoverage": {
+              "unique": 3,
+              "missing": 0,
+              "ambiguous": 0
+            }
+          },
+          "provider": {
+            "logicalRequestSequences": 6,
+            "transportAttempts": 12,
+            "outcomes": {
+              "ok": 12
+            },
+            "queueWaitCoverage": {
+              "unique": 6,
+              "missing": 0,
+              "ambiguous": 0
+            }
+          },
+          "task_completion": {
+            "logicalRequestSequences": 3,
+            "transportAttempts": 3,
+            "outcomes": {
+              "ok": 3
+            },
+            "queueWaitCoverage": {
+              "unique": 3,
+              "missing": 0,
+              "ambiguous": 0
+            }
+          },
+          "task_visual_triage": {
+            "logicalRequestSequences": 3,
+            "transportAttempts": 3,
+            "outcomes": {
+              "ok": 3
+            },
+            "queueWaitCoverage": {
+              "unique": 3,
+              "missing": 0,
+              "ambiguous": 0
+            }
+          }
+        }
+      }
+    }
+  },
+  "correlationReconciliation": {
+    "method": "Each transport is joined to request entries by exact numeric requestSequence within its source run; one unique matching request row is required.",
+    "result": "All 75 transport records in the 15 preserved reports matched exactly one request row; there were no missing, absent, or ambiguous sequence matches.",
+    "priorClassification": "An earlier summary reported 59 correlated and 16 excluded/unmatched transports. That split is not reproduced by this exact-sequence join; its original calculation is preserved and no cause is inferred here.",
+    "multipleAttempts": "64 unique request sequences have 75 physical transport attempts; 11 additional transports share an existing request sequence. This indicates multiple HTTP attempts within some SDK requests but does not establish why."
+  },
+  "measurementLimits": [
+    "This reprocesses existing evidence only; no provider calls were made during this analysis.",
+    "The Nov 29 conversation and page-read reports have terminal times and assistant feedback but no firstAnswerTextMs; answer-text latency is unavailable, while terminal observation is only an upper bound after cleanup.",
+    "Three samples per scenario are not a stable p95 tail estimate; the cohort uses one unsigned macOS arm64 candidate and synthetic pages.",
+    "All transports in this cohort were successful at the HTTP metric layer; that does not prove task correctness. Delivery correctness and outcome are separately recorded."
+  ],
+  "sourceSha256": {
+    "src/scripts/summarize_first_answer_delivery.cjs": "773bb0d6cb92a130e6eefa5f6d8709aea4f1296c977d4384bb51f98035dd69d6",
+    "src/scripts/summarize_first_answer_delivery.test.cjs": "e86af664aa8aae681043eabd6759160c0f6668607ea7e6bad03386a7765daeed"
+  },
+  "scenarioReportSha256": {
+    "macos-current-provider-activity-conversation.json": "b7d770039814a6a96790599e8e3609cf725a72abe7df45b81814746f95c7d7f5",
+    "macos-current-provider-activity-page-read.json": "06c6574b252f156f2667a5c4317904b6a66565ad0a61e1e943558598270cd427",
+    "macos-current-provider-activity-form.json": "cf2ac365ff09cbb1bfea947f8729c0da92bed024755dac0a6e6d5d5af304410e",
+    "macos-current-provider-activity-navigation.json": "136a7e1adef5548ea6d93429f557732c680d20078bc4e034d39e0afbaddd1f3e",
+    "macos-current-provider-activity-visual.json": "7677c1e57dfee7bc0de47b07b531bd7a12f27bd82bc5f7a57544b3e739c3ed18"
+  },
+  "inputRunSha256": {
+    "current-conversation-run-1.json": "4faee6a3f4eb4d23c0ec24845eef5d69b8c11ca8ccf5ffa139f90a3a9be38711",
+    "current-conversation-run-2.json": "b566586ca0bbd8a82bbc8cc18f547e5d7829112e459debb2c42fb319f19e667f",
+    "current-conversation-run-3.json": "609d7789c22d544b08a31eb219a327577d8f67e3656fb2c0027078f27ebc4341",
+    "current-page-read-run-1.json": "c36942d9ee8929304b77ebe2d53a990fbea23393976ac0263c2a1a29f680c759",
+    "current-page-read-run-2.json": "795cdc00b47b8c6face06b367919d8035d230fba6c08d44c3bd51a9d8e24a236",
+    "current-page-read-run-3.json": "c855a47a598dd60c715766774a34af68093ce4477d62d4b8dac85ad22161a9fd",
+    "current-form-run-1.json": "c7989122c116a080cedf08c81fd08d23d1f57d20b352e7e9ea2eba3559714111",
+    "current-form-run-2.json": "9bea490fe4693bb2d27e407457ef7ebd68f4f759d243995ff212a038c2bfe56b",
+    "current-form-run-3.json": "cc9c2087c2285ab482e129cee4c27cea8cfe92b1fa9df3226950c603dc6d4cb8",
+    "current-navigation-run-1.json": "19a070624e2d7ff7192dc4e7a81ca703a330496452d6ce2448ab32db301ec3da",
+    "current-navigation-run-2.json": "1b42e96fe2f66f69d4b4af9ff65c5b145706f95cdbc423670fdf42d2cd18eae1",
+    "current-navigation-run-3.json": "ea9793dd73d079f6d9564785102e78b9360adc9e2a583fec7489e43aad96f81e",
+    "current-visual-run-1.json": "0f5a4dc1ff844f33810a02681ee5fff2dd84f7c5feed8d080112645cd8025b1e",
+    "current-visual-run-2.json": "e97d1e40338e0c46a07fce70e2919dcb40e39ff2cc80f33a49504adcfb21d291",
+    "current-visual-run-3.json": "e9590db98db678c230868019f959c1ed812d2308beebca48574befb5e9170d94"
+  }
+}

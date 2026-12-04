@@ -1,0 +1,20 @@
+{
+  "check": "10.7 metric log marker parsing",
+  "date": "2026-12-01",
+  "commands": [
+    "node --test src/scripts/bounded_metric_capture.test.cjs src/scripts/summarize_first_answer_delivery.test.cjs",
+    "node --check src/scripts/smoke_packaged_app.cjs",
+    "node --check src/scripts/bounded_metric_capture.cjs",
+    "git diff --check"
+  ],
+  "result": "passed",
+  "tests": {
+    "passed": 27,
+    "failed": 0
+  },
+  "assertion": "Metric log lines are identified by their category marker before JSON parsing. Oversized lines are discarded with bounded memory, counted once in the matching invalid counter, and do not prevent capture of the next valid line.",
+  "limits": [
+    "Synthetic parser/capture tests only; no packaged browser run was repeated.",
+    "Oversized records are counted as invalid but their missing or discarded values cannot be reconstructed."
+  ]
+}

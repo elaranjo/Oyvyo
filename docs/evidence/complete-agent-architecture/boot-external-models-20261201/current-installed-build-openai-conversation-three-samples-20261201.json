@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "provider": "OpenAI",
+  "model": "gpt-5-mini",
+  "task": "conversation",
+  "syntheticPageOnly": true,
+  "candidate": {
+    "platform": "darwin-arm64",
+    "appAsarSha256": "b52d170c76b45e887c65574b202085e5423c622bc8eeef01366422aae1dca9f3",
+    "sidecarSha256": "bd45fa85aa39f85dc0b6bc51cb2e4c141d9a9e8731f9731a8373fbd59a878028",
+    "signed": false
+  },
+  "hardware": {
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMb": 16384
+  },
+  "attempts": 3,
+  "outcomes": {
+    "completed": 3
+  },
+  "deliveriesCorrectPerHarnessAssertion": 3,
+  "firstAnswerText": {
+    "n": 3,
+    "minMs": 3559.9000000001397,
+    "p50Ms": 5162.199999999953,
+    "p95Ms": 5167.5,
+    "maxMs": 5167.5,
+    "sdMs": 756.5837796010693
+  },
+  "renderOpportunity": {
+    "n": 3,
+    "minMs": 3581.100000000093,
+    "p50Ms": 5188.100000000093,
+    "p95Ms": 5190.5,
+    "maxMs": 5190.5,
+    "sdMs": 758.1133834870539
+  },
+  "terminalObservation": {
+    "n": 3,
+    "minMs": 3714.9000000001397,
+    "p50Ms": 5422.300000000047,
+    "p95Ms": 5423.600000000093,
+    "maxMs": 5423.600000000093,
+    "sdMs": 805.1826666456586
+  },
+  "httpAttemptsPerRun": [
+    2,
+    2,
+    2
+  ],
+  "httpOutcomes": [
+    [
+      "ok",
+      "ok"
+    ],
+    [
+      "ok",
+      "ok"
+    ],
+    [
+      "ok",
+      "ok"
+    ]
+  ],
+  "screenshotCountPerRun": [
+    0,
+    0,
+    0
+  ],
+  "records": [
+    {
+      "file": "current-installed-build-openai-conversation-smoke-20261201.json",
+      "sha256": "027077cf14acedd1cf68ca7f2b886107c90857dc28b71f18884908612e61eca3",
+      "firstAnswerTextMs": 5167.5,
+      "renderOpportunityMs": 5188.100000000093,
+      "terminalObservationMs": 5422.300000000047,
+      "httpAttempts": 2,
+      "httpOutcomes": [
+        "ok",
+        "ok"
+      ],
+      "screenshots": 0,
+      "outcome": "completed"
+    },
+    {
+      "file": "current-installed-build-openai-conversation-smoke-20261201-2.json",
+      "sha256": "c67d6e7cddd5c17f8aa3311cd9f5566c83959568686f51ce4e22cd4aa1a2eabf",
+      "firstAnswerTextMs": 5162.199999999953,
+      "renderOpportunityMs": 5190.5,
+      "terminalObservationMs": 5423.600000000093,
+      "httpAttempts": 2,
+      "httpOutcomes": [
+        "ok",
+        "ok"
+      ],
+      "screenshots": 0,
+      "outcome": "completed"
+    },
+    {
+      "file": "current-installed-build-openai-conversation-smoke-20261201-3.json",
+      "sha256": "6565a06bb5b3aef2fe54788503c56deaa2ef8f98d644bfec9d022cba4614e124",
+      "firstAnswerTextMs": 3559.9000000001397,
+      "renderOpportunityMs": 3581.100000000093,
+      "terminalObservationMs": 3714.9000000001397,
+      "httpAttempts": 2,
+      "httpOutcomes": [
+        "ok",
+        "ok"
+      ],
+      "screenshots": 0,
+      "outcome": "completed"
+    }
+  ],
+  "limits": [
+    "Three fresh processes and temporary profiles on one host; p95 is the maximum observed, not a tail estimate.",
+    "The smoke asserts the expected synthetic answer; no independent semantic evaluator was used.",
+    "Render metric is a two-requestAnimationFrame opportunity, not proof of physical display.",
+    "Operating system caches and network conditions were not controlled; no cold/warm comparison or concurrent load.",
+    "Conversation only; no page-read/action/visual task or other platform."
+  ]
+}

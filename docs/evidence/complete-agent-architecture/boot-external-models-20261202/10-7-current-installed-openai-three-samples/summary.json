@@ -1,0 +1,347 @@
+{
+  "schemaVersion": 1,
+  "check": "Installed macOS arm64 real-provider page-read sample with synthetic localhost page",
+  "date": "2026-12-02",
+  "status": "passed",
+  "platform": "darwin",
+  "arch": "arm64",
+  "host": {
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMb": 16384
+  },
+  "candidate": {
+    "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "asarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+    "appAsarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+    "sidecarSha256": "05aa5bc845a61cb5b53ae8ff23426cf1f12524b72991d31e1ac8e20e77f7fb95"
+  },
+  "provider": {
+    "provider": "openai",
+    "model": "gpt-5-mini",
+    "endpointClass": "fixed_remote",
+    "credentialSource": "existing encrypted credential copied into isolated temporary profiles; no secret persisted in report"
+  },
+  "scenario": "page-read on generated localhost page; installed user app profile untouched",
+  "sampleCount": 6,
+  "processAndProfileIsolation": "one app process and fresh temporary profile per run",
+  "outcomes": {
+    "completed": 6,
+    "failed": 0,
+    "suspended": 0,
+    "cancelled": 0,
+    "answerPresent": 6,
+    "answerMentionsExpectedGroundTruth": 6,
+    "screenshotCaptures": 0,
+    "providerTransportCount": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "embeddedModelsDisabled": true,
+    "modelsDirectoryCreated": false
+  },
+  "groundingReview": "All six answers included the expected page fact. One answer added a qualified morning interpretation that the page did not establish; tracked as a quality observation separate from latency success.",
+  "visibleRender": {
+    "eligibleRuns": 2,
+    "requestToRenderFrameMs": {
+      "samples": 2,
+      "p50": 10519.90000000596,
+      "p95Observed": 12149.70000000298,
+      "min": 10519.90000000596,
+      "max": 12149.70000000298,
+      "populationStddev": 814.8999999985099
+    },
+    "answerToRenderFrameMs": {
+      "samples": 2,
+      "p50": 13.450000002980232,
+      "p95Observed": 25.400000005960464,
+      "min": 1.5,
+      "max": 25.400000005960464
+    },
+    "limit": "Only two windows remained visible through answer delivery. Four runs became hidden before terminal observation; no render opportunity was credited. A frame callback is not proof of physical pixels."
+  },
+  "metrics": {
+    "browserUiMs": {
+      "samples": 6,
+      "p50": 527,
+      "p95Observed": 743,
+      "min": 395,
+      "max": 743,
+      "populationStddev": 102.77159140540736
+    },
+    "browserNavigationMs": {
+      "samples": 6,
+      "p50": 1697,
+      "p95Observed": 3231,
+      "min": 1207,
+      "max": 3231,
+      "populationStddev": 671.4175096184357
+    },
+    "firstAssistantTextMs": {
+      "samples": 6,
+      "p50": 7.300000011920929,
+      "p95Observed": 14.299999997019768,
+      "min": 6.700000002980232,
+      "max": 14.299999997019768,
+      "populationStddev": 2.9373551944681275
+    },
+    "firstAnswerTextMs": {
+      "samples": 6,
+      "p50": 13082,
+      "p95Observed": 23041.09999999404,
+      "min": 10494.5,
+      "max": 23041.09999999404,
+      "populationStddev": 4027.7177977156352
+    },
+    "firstAnswerRenderFrameMs": {
+      "samples": 2,
+      "p50": 10519.90000000596,
+      "p95Observed": 12149.70000000298,
+      "min": 10519.90000000596,
+      "max": 12149.70000000298,
+      "populationStddev": 814.8999999985099
+    },
+    "terminalMs": {
+      "samples": 6,
+      "p50": 14576.70000000298,
+      "p95Observed": 24009.20000000298,
+      "min": 10719.90000000596,
+      "max": 24009.20000000298,
+      "populationStddev": 4221.732088451176
+    },
+    "startupPeakRssMb": {
+      "samples": 3,
+      "p50": 510.515625,
+      "p95Observed": 577.90625,
+      "min": 389.1875,
+      "max": 577.90625,
+      "populationStddev": 78.08597601751316
+    },
+    "startupProcessTreeCpuPercent": {
+      "samples": 3,
+      "p50": 170.7345862721388,
+      "p95Observed": 171.78520991743585,
+      "min": 162.56992725951673,
+      "max": 171.78520991743585,
+      "populationStddev": 4.1188847101800246
+    },
+    "chatPeakRssMb": {
+      "samples": 3,
+      "p50": 780.25,
+      "p95Observed": 783.453125,
+      "min": 773.40625,
+      "max": 783.453125,
+      "populationStddev": 4.190420571490673
+    },
+    "chatProcessTreeCpuPercent": {
+      "samples": 3,
+      "p50": 3.8996689078474382,
+      "p95Observed": 3.992390802559631,
+      "min": 2.411722004385047,
+      "max": 3.992390802559631,
+      "populationStddev": 0.7242695313827904
+    },
+    "userMessageEchoMs": {
+      "samples": 6,
+      "p50": 6.300000011920929,
+      "p95Observed": 14.299999997019768,
+      "min": 5.799999997019768,
+      "max": 14.299999997019768,
+      "populationStddev": 3.3579507609727433
+    },
+    "assistantBubbleFeedbackMs": {
+      "samples": 6,
+      "p50": 7.200000002980232,
+      "p95Observed": 14.299999997019768,
+      "min": 6.600000008940697,
+      "max": 14.299999997019768,
+      "populationStddev": 2.967275215639897
+    }
+  },
+  "perRun": [
+    {
+      "report": "run-1.json",
+      "reportSha256": "6e80599646f1f40a19e9c27d3cb361f43d399f65fc55ee6b3019a461f2215a4c",
+      "browserUiMs": 743,
+      "browserNavigationMs": 3231,
+      "firstAnswerTextMs": 14565.29999999702,
+      "renderFrameMs": null,
+      "renderEligible": false,
+      "terminalMs": 16230.20000000298,
+      "outcome": "completed",
+      "providerTransports": 2,
+      "screenshotCaptures": 0,
+      "userMessageEchoMs": 9.299999997019768,
+      "assistantBubbleFeedbackMs": 10.5
+    },
+    {
+      "report": "run-2.json",
+      "reportSha256": "486c64d993ca41112c2da3bdcd6207870b17ddbecea70e4f4364bff6f6766c16",
+      "browserUiMs": 580,
+      "browserNavigationMs": 2440,
+      "firstAnswerTextMs": 10494.5,
+      "renderFrameMs": 10519.90000000596,
+      "renderEligible": true,
+      "terminalMs": 10719.90000000596,
+      "outcome": "completed",
+      "providerTransports": 2,
+      "screenshotCaptures": 0,
+      "userMessageEchoMs": 6,
+      "assistantBubbleFeedbackMs": 7.0999999940395355
+    },
+    {
+      "report": "run-3.json",
+      "reportSha256": "a11c4d4bffadd3027e14ef5e20345bb8a3f7aa00c7a8c88414610ae7ea631619",
+      "browserUiMs": 556,
+      "browserNavigationMs": 1207,
+      "firstAnswerTextMs": 12148.20000000298,
+      "renderFrameMs": 12149.70000000298,
+      "renderEligible": true,
+      "terminalMs": 12331.90000000596,
+      "outcome": "completed",
+      "providerTransports": 2,
+      "screenshotCaptures": 0,
+      "userMessageEchoMs": 5.799999997019768,
+      "assistantBubbleFeedbackMs": 6.600000008940697
+    },
+    {
+      "report": "run-4.json",
+      "reportSha256": "2ce5f5046d99c8b195387f3013af2dd94ba663cb7426582525834c4030b5c039",
+      "browserUiMs": 523,
+      "browserNavigationMs": 1697,
+      "firstAnswerTextMs": 13082,
+      "renderFrameMs": null,
+      "renderEligible": false,
+      "terminalMs": 14576.70000000298,
+      "outcome": "completed",
+      "providerTransports": 2,
+      "screenshotCaptures": 0,
+      "startupPeakRssMb": 510.515625,
+      "startupCpuPercent": 170.7345862721388,
+      "chatPeakRssMb": 780.25,
+      "chatCpuPercent": 3.8996689078474382,
+      "userMessageEchoMs": 6.300000011920929,
+      "assistantBubbleFeedbackMs": 7.200000002980232
+    },
+    {
+      "report": "run-5.json",
+      "reportSha256": "045805ac7fe8aa7d16b1bd7d7841715f565cb3aced0c97f56fe8bae61eebaf1e",
+      "browserUiMs": 527,
+      "browserNavigationMs": 1959,
+      "firstAnswerTextMs": 23041.09999999404,
+      "renderFrameMs": null,
+      "renderEligible": false,
+      "terminalMs": 24009.20000000298,
+      "outcome": "completed",
+      "providerTransports": 2,
+      "screenshotCaptures": 0,
+      "startupPeakRssMb": 577.90625,
+      "startupCpuPercent": 171.78520991743585,
+      "chatPeakRssMb": 783.453125,
+      "chatCpuPercent": 2.411722004385047,
+      "userMessageEchoMs": 14.299999997019768,
+      "assistantBubbleFeedbackMs": 14.299999997019768
+    },
+    {
+      "report": "run-6.json",
+      "reportSha256": "cb0e2c27bdf65d661280d7dac957df0170ee6759b7d3ea0cfbf1b0bbf9ee65b4",
+      "browserUiMs": 395,
+      "browserNavigationMs": 1477,
+      "firstAnswerTextMs": 13608.20000000298,
+      "renderFrameMs": null,
+      "renderEligible": false,
+      "terminalMs": 14986.90000000596,
+      "outcome": "completed",
+      "providerTransports": 2,
+      "screenshotCaptures": 0,
+      "startupPeakRssMb": 389.1875,
+      "startupCpuPercent": 162.56992725951673,
+      "chatPeakRssMb": 773.40625,
+      "chatCpuPercent": 3.992390802559631,
+      "userMessageEchoMs": 12.599999994039536,
+      "assistantBubbleFeedbackMs": 12.599999994039536
+    }
+  ],
+  "methodLimits": [
+    "n=6 covers one task type, provider, platform, host and package; p95 is maximum observed, not a stable tail estimate.",
+    "n=3 resource samples; p95 is maximum. Startup CPU/RSS windows are sub-second.",
+    "Fresh process/profile per run; operating-system cache is uncontrolled, so this is not a cold/warm comparison.",
+    "Remote latency includes model and network variance; these are not split.",
+    "RSS includes shared pages and does not measure image retention. CPU is sampled process-tree CPU and can exceed 100% during multi-core startup.",
+    "No action, failure, suspension, cancellation, visual-policy, idle-load, prolonged-session, Windows or Linux scenario is represented."
+  ],
+  "feedbackTimingMethod": {
+    "userMessageEchoMs": "renderer observation of the user message bubble after submission",
+    "assistantBubbleFeedbackMs": "renderer observation of the first assistant message bubble/progress feedback",
+    "limit": "Neither metric measures completed answer delivery; firstAnswerTextMs and firstAnswerRenderFrameMs remain separate."
+  },
+  "selectiveScreenshotComparison": {
+    "sameCandidate": true,
+    "candidate": {
+      "appAsarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+      "sidecarSha256": "05aa5bc845a61cb5b53ae8ff23426cf1f12524b72991d31e1ac8e20e77f7fb95"
+    },
+    "textualCohort": {
+      "scenario": "page-read",
+      "samples": 6,
+      "correctVisibleDeliveries": 6,
+      "screenshotCaptures": 0,
+      "providerTransportsPerRun": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "visualCohort": {
+      "scenario": "visual",
+      "samples": 1,
+      "provider": "openai",
+      "model": "gpt-5-mini",
+      "syntheticPageOnly": true,
+      "outcome": "completed",
+      "expectedColorMentioned": true,
+      "independentVisualAccuracy": "not measured",
+      "triage": [
+        {
+          "decision": "unavailable",
+          "reason": "unavailable",
+          "latencyMs": 5004
+        },
+        {
+          "decision": "pixels_needed",
+          "reason": "applied",
+          "latencyMs": 3844
+        }
+      ],
+      "capturesByRole": {
+        "provider_evidence": [
+          {
+            "outcome": "captured",
+            "base64Bytes": 22132,
+            "retentionMs": 44564
+          }
+        ],
+        "local_freshness_check": [
+          {
+            "outcome": "captured",
+            "base64Bytes": 22132,
+            "retentionMs": 1
+          }
+        ]
+      },
+      "httpImageAttempts": 5,
+      "httpImageParts": 8,
+      "clientPreparedImageBase64Bytes": 62784,
+      "transportStageAttribution": "missing in this historical run"
+    },
+    "interpretation": "Same app/sidecar hashes, different task cohorts: the six textual page reads captured no screenshots, while the single visual task recorded an explicit pixels_needed decision before one provider_evidence capture; one additional local freshness frame was not sent. This demonstrates selective behavior in these observations, not a controlled same-task A/B or a general rate. HTTP image counters are client-side prepared payload metrics, not proof of provider receipt."
+  }
+}

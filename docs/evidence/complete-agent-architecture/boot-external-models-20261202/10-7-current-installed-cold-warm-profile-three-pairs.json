@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "check": "Installed macOS arm64 app startup with fresh versus previously initialized isolated profile",
+  "date": "2026-12-02",
+  "status": "passed",
+  "platform": "darwin",
+  "arch": "arm64",
+  "host": {
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMb": 16384
+  },
+  "candidate": {
+    "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "asarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+    "appAsarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+    "sidecarSha256": "05aa5bc845a61cb5b53ae8ff23426cf1f12524b72991d31e1ac8e20e77f7fb95"
+  },
+  "providerUsed": false,
+  "agentTaskDispatched": false,
+  "modelsDirectoryCreated": false,
+  "profilePolicy": "three independent temporary profile pairs; first launch uses new profile; second launches a new app process with the same profile after prior smoke shutdown; all profiles removed after each pair",
+  "warmDefinition": "profile-warm restart only; not a warm process and not controlled OS file-cache state",
+  "metrics": {
+    "freshProfile": {
+      "browserUiMs": {
+        "samples": 3,
+        "p50": 423,
+        "p95Observed": 519,
+        "min": 373,
+        "max": 519,
+        "populationStddev": 60.58235900179377
+      },
+      "browserNavigationMs": {
+        "samples": 3,
+        "p50": 686,
+        "p95Observed": 775,
+        "min": 659,
+        "max": 775,
+        "populationStddev": 49.56028876249837
+      }
+    },
+    "reusedProfile": {
+      "browserUiMs": {
+        "samples": 3,
+        "p50": 389,
+        "p95Observed": 403,
+        "min": 373,
+        "max": 403,
+        "populationStddev": 12.256517540566822
+      },
+      "browserNavigationMs": {
+        "samples": 3,
+        "p50": 668,
+        "p95Observed": 735,
+        "min": 599,
+        "max": 735,
+        "populationStddev": 55.52376868413103
+      }
+    }
+  },
+  "pairs": [
+    {
+      "pair": 1,
+      "condition": "fresh_profile",
+      "browserUiMs": 519,
+      "browserNavigationMs": 775,
+      "startupPeakRssMb": 449.6875,
+      "startupCpuPercent": 153.45439562122112,
+      "startupResourceSamples": 6
+    },
+    {
+      "pair": 1,
+      "condition": "reused_profile",
+      "browserUiMs": 373,
+      "browserNavigationMs": 599,
+      "startupPeakRssMb": 385.46875,
+      "startupCpuPercent": 131.91886958970596,
+      "startupResourceSamples": 4
+    },
+    {
+      "pair": 2,
+      "condition": "fresh_profile",
+      "browserUiMs": 423,
+      "browserNavigationMs": 686,
+      "startupPeakRssMb": 432.6875,
+      "startupCpuPercent": 182.8533974714307,
+      "startupResourceSamples": 5
+    },
+    {
+      "pair": 2,
+      "condition": "reused_profile",
+      "browserUiMs": 403,
+      "browserNavigationMs": 735,
+      "startupPeakRssMb": 373.828125,
+      "startupCpuPercent": 90.8090182323278,
+      "startupResourceSamples": 4
+    },
+    {
+      "pair": 3,
+      "condition": "fresh_profile",
+      "browserUiMs": 373,
+      "browserNavigationMs": 659,
+      "startupPeakRssMb": 369.09375,
+      "startupCpuPercent": 142.2377184340539,
+      "startupResourceSamples": 4
+    },
+    {
+      "pair": 3,
+      "condition": "reused_profile",
+      "browserUiMs": 389,
+      "browserNavigationMs": 668,
+      "startupPeakRssMb": 389.171875,
+      "startupCpuPercent": 137.63817793465185,
+      "startupResourceSamples": 4
+    }
+  ],
+  "methodLimits": [
+    "n=3 profile pairs; p95 is the maximum observed, not a stable tail estimate.",
+    "A reused profile is not equivalent to a warm OS cache; OS cache state was not controlled.",
+    "Startup time is spawn until the packaged UI CDP target is ready; it does not measure first-page paint.",
+    "CPU/RSS are short startup-window process-tree samples; RSS includes shared pages and may miss short-lived processes.",
+    "No provider call, agent task, concurrent browser load or other platform is included."
+  ],
+  "processCleanup": {
+    "temporaryProfilesRemoved": 3,
+    "profileScopedProcessesRemainingAtVerification": 0,
+    "method": "ps command-line scan after all six smoke subprocesses exited"
+  },
+  "resourceDistributions": {
+    "freshProfile": {
+      "startupPeakRssMb": {
+        "samples": 3,
+        "p50": 432.6875,
+        "p95Observed": 449.6875,
+        "min": 369.09375,
+        "max": 449.6875,
+        "populationStddev": 34.686721087350804
+      },
+      "startupCpuPercent": {
+        "samples": 3,
+        "p50": 153.45439562122112,
+        "p95Observed": 182.8533974714307,
+        "min": 142.2377184340539,
+        "max": 182.8533974714307,
+        "populationStddev": 17.126161081732214
+      }
+    },
+    "reusedProfile": {
+      "startupPeakRssMb": {
+        "samples": 3,
+        "p50": 385.46875,
+        "p95Observed": 389.171875,
+        "min": 373.828125,
+        "max": 389.171875,
+        "populationStddev": 6.5374812446618575
+      },
+      "startupCpuPercent": {
+        "samples": 3,
+        "p50": 131.91886958970596,
+        "p95Observed": 137.63817793465185,
+        "min": 90.8090182323278,
+        "max": 137.63817793465185,
+        "populationStddev": 20.85851961561794
+      }
+    }
+  }
+}

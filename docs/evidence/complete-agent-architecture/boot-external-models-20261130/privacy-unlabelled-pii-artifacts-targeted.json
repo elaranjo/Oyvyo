@@ -1,0 +1,43 @@
+{
+  "date": "2026-11-30",
+  "scope": "unlabelled payment-card, CNPJ, IBAN, SSN, and Brazilian phone values in agent-generated artifacts",
+  "finding": "PDF and HTML/MHTML readback validators use the shared text privacy detector, so recognized unlabelled payment-card, formatted Brazilian phone, CNPJ, IBAN, and formatted SSN values block publishing artifacts.",
+  "change": "Added explicit artifact-readback regressions for all five values. The existing validators refuse the artifact before destination publication when any appears in extracted PDF text or captured page markup.",
+  "verification": {
+    "html_mhtml": {
+      "command": "npx vitest run src/tests/native_page_privacy.test.ts -t 'unlabelled' --reporter=dot",
+      "passed": 5,
+      "filtered_out": 13,
+      "failed": 0,
+      "assertions": [
+        "HTML artifact with unlabelled Luhn-valid payment card rejected",
+        "HTML artifact with formatted Brazilian phone rejected",
+        "HTML artifact with unlabelled CNPJ rejected",
+        "HTML artifact with unlabelled IBAN rejected",
+        "HTML artifact with formatted SSN rejected"
+      ]
+    },
+    "pdf": {
+      "command": "npx vitest run src/tests/agent_pdf_export_privacy.test.ts -t 'unlabelled' --reporter=dot",
+      "passed": 5,
+      "filtered_out": 10,
+      "failed": 0,
+      "assertions": [
+        "PDF readback with unlabelled Luhn-valid payment card rejected",
+        "PDF readback with formatted Brazilian phone rejected",
+        "PDF readback with unlabelled CNPJ rejected",
+        "PDF readback with unlabelled IBAN rejected",
+        "PDF readback with formatted SSN rejected"
+      ]
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    }
+  },
+  "limits": [
+    "Tests cover readback validators with synthetic extracted content, not a new Chromium-generated artifact in this run.",
+    "Unknown binary/media and semantic PII handling still fail closed or remain outside the recognizer, as described by the existing export evidence.",
+    "No installed build contains this source change."
+  ]
+}

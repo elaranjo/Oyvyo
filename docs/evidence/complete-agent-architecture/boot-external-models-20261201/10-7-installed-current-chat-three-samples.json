@@ -1,0 +1,126 @@
+{
+  "recordedAt": "2026-12-01",
+  "scope": "three independent packaged no-page chat runs; fresh temporary profile per process",
+  "provider": {
+    "name": "openai",
+    "model": "gpt-5-mini",
+    "realProvider": true,
+    "pageObservation": false
+  },
+  "host": {
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMb": 16384
+  },
+  "package": {
+    "version": "0.1.0",
+    "platform": "darwin",
+    "appAsarSha256": "a4fcc0d43d43ba464595bc0a5deca2016eba013c53c95434145712e5e54520f8",
+    "sidecarSha256": "bd45fa85aa39f85dc0b6bc51cb2e4c141d9a9e8731f9731a8373fbd59a878028"
+  },
+  "result": {
+    "smokePassed": 3,
+    "completed": 3,
+    "answerPresent": 3,
+    "semanticCorrectnessIndependentlyScored": false,
+    "screenshotCaptureEvents": [
+      0,
+      0,
+      0
+    ],
+    "providerTransportRequests": [
+      2,
+      2,
+      2
+    ]
+  },
+  "timingMs": {
+    "browserUiReady": {
+      "n": 3,
+      "p50": 340,
+      "p95": 349,
+      "min": 334,
+      "max": 349,
+      "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+    },
+    "navigation": {
+      "n": 3,
+      "p50": 514,
+      "p95": 518,
+      "min": 510,
+      "max": 518,
+      "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+    },
+    "firstAnswerDomAfterSend": {
+      "n": 3,
+      "p50": 5019.800000071526,
+      "p95": 6069,
+      "min": 4549.299999952316,
+      "max": 6069,
+      "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+    },
+    "firstAnswerRenderOpportunity": {
+      "n": 3,
+      "p50": 5048.300000071526,
+      "p95": 6087,
+      "min": 4574,
+      "max": 6087,
+      "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+    },
+    "terminal": {
+      "n": 3,
+      "p50": 5131.300000071526,
+      "p95": 6270.100000023842,
+      "min": 4857.299999952316,
+      "max": 6270.100000023842,
+      "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+    }
+  },
+  "resources": {
+    "observedPeakRssMb": {
+      "n": 3,
+      "p50": 733.65625,
+      "p95": 734.859375,
+      "min": 733.125,
+      "max": 734.859375,
+      "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+    },
+    "cpuPercentDuringTask": {
+      "n": 3,
+      "p50": 37.85871068251666,
+      "p95": 38.4132795085733,
+      "min": 36.8142266218894,
+      "max": 38.4132795085733,
+      "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+    },
+    "cpuIntervalSeconds": [
+      5.177144083,
+      6.356238375,
+      4.946206167000001
+    ]
+  },
+  "samples": [
+    {
+      "file": "docs/evidence/complete-agent-architecture/boot-external-models-20261201/10-7-installed-current-chat-sample-1.json",
+      "sha256": "07a987f3f7b88d364beeb60233380d57015fac6d40777a2ded3af446432dd690"
+    },
+    {
+      "file": "docs/evidence/complete-agent-architecture/boot-external-models-20261201/10-7-installed-current-chat-sample-2.json",
+      "sha256": "84e646cdff88a437c5c30e35830a28b3cf38be355b848cc18ac029817a8e7672"
+    },
+    {
+      "file": "docs/evidence/complete-agent-architecture/boot-external-models-20261201/10-7-installed-current-chat-sample-3.json",
+      "sha256": "2663517541090db1758e46dcd2bfd9652f0567504d0d3073f8961fa9e132f2d9"
+    }
+  ],
+  "method": "Fresh app process/profile per run, same installed macOS arm64 candidate, no page observation, real provider. Render is a two-requestAnimationFrame opportunity, not physical-display proof; CPU/RSS are approximate process-tree samples.",
+  "limitations": [
+    "three samples on one host do not establish general performance",
+    "p95 is the maximum observed with n=3",
+    "OS file cache is uncontrolled",
+    "delivery outcome is observed, semantic correctness is not independently scored",
+    "no screenshots in these no-page conversations",
+    "no action, concurrent-load, or other-platform samples"
+  ]
+}

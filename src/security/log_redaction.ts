@@ -1,3 +1,6 @@
+import { redactAgentText } from './agent_context_privacy';
+export { safeErrorNameForLog } from './safe_error_name';
+
 /**
  * Reduces a URL to a non-path web origin before it reaches application logs.
  * This deliberately drops userinfo, path, query, and fragment because OAuth
@@ -10,6 +13,7 @@ export function sanitizeUrlForLog(rawUrl: unknown, options: { privateContext?: b
   try {
     const parsed = new URL(rawUrl);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '[non-web-url-redacted]';
+    if (redactAgentText(parsed.hostname) !== parsed.hostname) return '[sensitive-host-redacted]';
     return `${parsed.origin}/`;
   } catch {
     return '[invalid-url-redacted]';

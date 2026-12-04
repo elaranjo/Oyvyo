@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "runDate": "2026-11-29",
+  "command": "cargo test -p oyvyo-agent-sidecar visual_transport_cancels_a_stalled_response_without_retrying",
+  "package": "oyvyo-agent-sidecar",
+  "test": "providers::tests::visual_transport_cancels_a_stalled_response_without_retrying",
+  "result": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0,
+    "filtered": 635
+  },
+  "toolchain": {
+    "cargo": "1.93.1",
+    "rustc": "1.93.1"
+  },
+  "source": {
+    "file": "crates/oyvyo-agent-sidecar/src/providers.rs",
+    "sha256": "159eb7ad26d354b66e4a4013884fb7646f479e116f9d4c6bab0694ffee146026"
+  },
+  "environment": {
+    "platform": "macOS",
+    "machineModel": "Mac14,9",
+    "availableDiskGiBApprox": 4.3
+  },
+  "scope": "This test verifies a stalled visual-provider response is cancelled without retry; it does not measure process RSS or prove all image copies are released in a real provider session."
+}

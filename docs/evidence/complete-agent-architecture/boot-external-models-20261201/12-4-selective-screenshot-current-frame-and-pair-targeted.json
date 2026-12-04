@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "kind": "selective-screenshot-current-frame-and-pair-targeted-evidence",
+  "date": "2026-12-01",
+  "scenarios": {
+    "agent-loop-runtime:83": {
+      "test": "uses only a current frame when after-state needs pixels but the planner suppressed a before/after comparison",
+      "result": "passed",
+      "providerEvidenceFrames": 1,
+      "localFreshnessFrames": 1,
+      "beforeImageAttached": false,
+      "effect": "confirmed by synthetic assessment"
+    },
+    "agent-loop-runtime:84": {
+      "test": "keeps a required visual comparison uncertain when before capture fails",
+      "result": "passed",
+      "effect": "uncertain",
+      "comparisonConclusionAccepted": false
+    }
+  },
+  "execution": {
+    "command": "npx vitest run src/tests/browser_task_runtime.test.ts -t 'uses only a current frame when after-state needs pixels|keeps a required visual comparison uncertain when before capture fails' --reporter=dot",
+    "testsPassed": 2,
+    "testsSkippedByFilter": 657,
+    "durationSeconds": 1.02
+  },
+  "source": {
+    "path": "src/core/browser_task_runtime.ts",
+    "sha256": "c2e93869435db807acc355b5e703aab1f364bf007a3cb33772e51c7e80410621"
+  },
+  "testSource": {
+    "path": "src/tests/browser_task_runtime.test.ts",
+    "sha256": "45137102c6f9ec4735d6d0cfc54ac385d9799eb956727c8487daec5636c9fa9f"
+  },
+  "externalProviderCallsMade": false,
+  "limitations": [
+    "mocked browser, screenshot and vision boundaries; no installed-app or hosted-provider run",
+    "one current provider frame is distinct from the additional local freshness capture; physical buffer release was not measured",
+    "these targeted tests do not satisfy the three independent real runs required by the acceptance matrix"
+  ]
+}

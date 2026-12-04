@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "task": "complete-agent-architecture:2.6",
+  "date": "2026-11-30",
+  "scope": "active PDF content checks before agent-authorized PDF delivery",
+  "result": "passed",
+  "verification": {
+    "command": "npx vitest run src/tests/agent_pdf_export_privacy.test.ts src/tests/pdf_active_content.test.ts --reporter=dot",
+    "testsPassed": 26,
+    "testsFailed": 0,
+    "typecheck": "passed under Node 24.22.1",
+    "productionTypeScriptCompile": "npx tsc -p tsconfig.build.json --noEmit: passed under Node 24.22.1",
+    "diffCheck": "passed"
+  },
+  "checks": [
+    "PDF catalog open actions allow only passive destination maps",
+    "PDF catalog attachments and document JavaScript actions fail closed",
+    "page JavaScript actions and annotations with JavaScript actions fail closed",
+    "inspection errors and unsupported result shapes fail closed",
+    "agent-facing failure maps active content to a safe Portuguese explanation"
+  ],
+  "limitations": [
+    "PDF.js methods are tested through mocked adapter calls; no native PDF fixture containing active content was opened in this verification.",
+    "No packaged Electron print/export flow or operating-system behavior was exercised.",
+    "This adds a gate to agent-authorized PDF delivery and does not complete the broader privacy audit in task 2.6.",
+    "The currently installed Oyvyo build predates these source changes."
+  ],
+  "sha256": {
+    "src/core/agent_pdf.ts": "148368db10f03cf074ac7b21406767d3ff0d2f7d0431991466177a42e9f31750",
+    "src/pdf_reader/reader.mjs": "876f3d44bf605ddfc7de61418361d99010cf98f25a4216d448bc97ebbe4c204b",
+    "src/pdf_reader/active_content.mjs": "14080e37239c8064f963627dfa29b5a1b0565fbad31a4122aa17ffb46b6b1076",
+    "src/pdf_reader/active_content.d.mts": "f3cba1ddfc8b01d9999b7abf59be66715e21169711115b3ea561bcd9edb2b535",
+    "src/main/chat.ts": "db5b004074a957458f08b659fa7d658bfda6db496554310a1c6640276e3b3237",
+    "src/tests/agent_pdf_export_privacy.test.ts": "db1e44640e8216ac6d6367025cd017deb58dcebed737601702abb8d1b887fe68",
+    "src/tests/pdf_active_content.test.ts": "49d960335b71e27979ea50464650c869defacd2c44a388719924b10f522063ea"
+  },
+  "packaging": {
+    "command": "npm run package:dir:mac",
+    "target": "macOS arm64",
+    "packagedResourcesVerification": "passed",
+    "installedAt": "/Applications/Oyvyo.app",
+    "installedAppLaunched": "confirmed process running",
+    "bundleVersion": "20261201.002731.177",
+    "appAsarSha256": "c92092c9d6472ee688d939c6952ba944121b3bb4894438e44bb51ed359f01800",
+    "codeSigning": "unsigned; available local Developer ID identities are expired"
+  }
+}

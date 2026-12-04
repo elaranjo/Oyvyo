@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-01",
+  "scope": "Capture accounting increment for OpenSpec 4.7. No provider call, app build or installation was performed.",
+  "change": {
+    "behavior": "The screenshot captured after a visual provider assessment for freshness validation is now logged separately from a frame intended as provider evidence. The event contains only phase, generation, sequence, opaque capture ID, closed capture role, outcome, latency and byte count; image/page content and URL are excluded.",
+    "safety": "The local frame fingerprint check remains in place. Existing page, tab, objective revision, user activity, provider identity and image-consent checks still gate accepting the visual assessment. The temporary local frame reference is cleared after fingerprinting.",
+    "files": {
+      "src/core/browser_task_runtime.ts": "c2e93869435db807acc355b5e703aab1f364bf007a3cb33772e51c7e80410621",
+      "src/tests/browser_task_runtime.test.ts": "45137102c6f9ec4735d6d0cfc54ac385d9799eb956727c8487daec5636c9fa9f",
+      "src/scripts/completion_diagnostics.cjs": "e7f70c53578111e9e407a8c02a20d47d11298910760e50124e8f88a1982cd855",
+      "src/scripts/completion_diagnostics.test.cjs": "a6dbf474613b682796522b54e72d8c48841dd6b6812afd9b8f78ac72b765bfc3"
+    }
+  },
+  "checks": {
+    "runtimeTest": "npx vitest run src/tests/browser_task_runtime.test.ts -t 'uses only a current frame when after-state needs pixels'",
+    "runtimeTestResult": "1 passed; 658 skipped by name filter",
+    "diagnosticSelectorTests": "node --test src/scripts/completion_diagnostics.test.cjs",
+    "diagnosticSelectorResult": "18 passed",
+    "typecheck": "npm run typecheck -- --pretty false passed",
+    "openspecStrict": "openspec validate complete-agent-architecture --type change --strict passed",
+    "gitDiffCheck": "passed"
+  },
+  "limitations": [
+    "This verifies accounting in targeted fixtures, not screenshot release/zeroization or actual remote receipt.",
+    "The local freshness screenshot is intentionally retained because structured DOM checks cannot detect canvas/video repainting during provider latency.",
+    "A paired packaged visual run and comparison with its prior baseline are still required; 4.7 remains open."
+  ]
+}

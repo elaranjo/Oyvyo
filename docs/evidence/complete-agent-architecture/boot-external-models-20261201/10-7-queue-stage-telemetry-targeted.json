@@ -1,0 +1,66 @@
+{
+  "change": "complete-agent-architecture",
+  "task": "10.7",
+  "date": "2026-12-01",
+  "scope": "targeted source-level telemetry validation",
+  "result": "passed_with_runtime_follow_up_required",
+  "instrumentation": {
+    "stages": ["inbox", "provider_worker"],
+    "correlation": "numeric request sequence",
+    "enabledBy": "OYVYO_BENCHMARK_IPC_METRICS=1",
+    "providerWorkerWait": "MacroPlan worker-channel enqueue until worker dequeue",
+    "legacyRecords": "stage-less rows remain inbox observations",
+    "privacy": "metrics contain bounded durations, numeric sequence, and closed stage labels only"
+  },
+  "checks": [
+    {
+      "command": "cargo test -p oyvyo-agent-sidecar --bin oyvyo-agent independent_macro_plan_requests_reach_provider_concurrently -- --nocapture",
+      "result": "passed_on_retry",
+      "detail": "The first run returned model_failed from the synthetic fixture; an immediate rerun passed 1/1. Cause of the first result was not established."
+    },
+    {
+      "command": "node --test src/scripts/analyze_queue_observations.test.cjs",
+      "result": "passed",
+      "passed": 8,
+      "failed": 0
+    },
+    {
+      "command": "npx vitest run src/tests/rust_sidecar_client.test.ts -t 'queue'",
+      "result": "passed",
+      "passed": 138,
+      "skipped": 920,
+      "failed": 0
+    },
+    {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    },
+    {
+      "command": "rustfmt --edition 2021 --check crates/oyvyo-agent-sidecar/src/main.rs",
+      "result": "passed"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    },
+    {
+      "command": "openspec validate complete-agent-architecture --strict",
+      "result": "passed"
+    }
+  ],
+  "runtimeEvidence": {
+    "newPackageBuilt": false,
+    "installedPackageObserved": false,
+    "limitation": "No claim is made that stage-tagged records were observed from a rebuilt packaged app."
+  },
+  "sha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "b4a63c2c568070a530efdb1829eb618450c61417a0a97acb6ea0763036abea10",
+    "src/core/rust_sidecar_client.ts": "765847d0688351a80827f8f06aaaacc927d1173f0d72e3a62af7ffe7be6c1149",
+    "src/main.ts": "42ce3d9313730413f55a822f91cf97946545d44a8adf1317abec79126e0cd697",
+    "src/scripts/analyze_queue_observations.cjs": "f88c1a8ddb6052df8df99a174a882bf84215bcdfc1ca1ff62ae54f32e1a07997",
+    "src/scripts/analyze_queue_observations.test.cjs": "1f21e23b298ba3d063607c9c6659223e42ffe73982ed5727ead2856f37ebdef6",
+    "src/tests/rust_sidecar_client.test.ts": "28c240fad6411a894d1a27427f803cadaeb87f87795688b58bdd6ba1cb872ac6",
+    "docs/performance/agent-performance-evidence.md": "aa49065d525a5e40f530ff489fc5fa6990a14ed493c75ebd369fe70351e720d0",
+    "openspec/changes/complete-agent-architecture/tasks.md": "2c70a304ef922f9730e62bbe3c79baf675f5a1d65bf2434bfa09ed479f159b15"
+  }
+}

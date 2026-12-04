@@ -1,0 +1,91 @@
+{
+  "recordedAt": "2026-12-01T09:23:36.241Z",
+  "sampleScope": "single packaged real-provider page-read sample; synthetic localhost page and isolated profile",
+  "package": {
+    "version": "0.1.0",
+    "platform": "darwin",
+    "architecture": "arm64",
+    "candidate": {
+      "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+      "asarSha256": "a4fcc0d43d43ba464595bc0a5deca2016eba013c53c95434145712e5e54520f8",
+      "appAsarSha256": "a4fcc0d43d43ba464595bc0a5deca2016eba013c53c95434145712e5e54520f8",
+      "sidecarSha256": "bd45fa85aa39f85dc0b6bc51cb2e4c141d9a9e8731f9731a8373fbd59a878028"
+    }
+  },
+  "host": {
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMb": 16384
+  },
+  "provider": {
+    "provider": "openai",
+    "model": "gpt-5-mini",
+    "syntheticPageOnly": true,
+    "success": true
+  },
+  "scenario": {
+    "name": "page-read",
+    "outcome": "completed",
+    "answerPresent": true,
+    "rendererBusy": false,
+    "rendererHasError": false
+  },
+  "timingsMs": {
+    "browserUiReady": 386,
+    "navigation": 615,
+    "userEcho": 9.200000047683716,
+    "assistantFeedback": 9.200000047683716,
+    "firstAssistantTextIncludesProgressPlaceholder": 9.200000047683716,
+    "firstAnswerDom": 23331.200000047684,
+    "firstAnswerRenderOpportunity": 23355.200000047684,
+    "firstAnswerToRenderOpportunity": 24,
+    "terminal": 23555.100000023842
+  },
+  "resourceSample": {
+    "method": "ps snapshots at approximately 200ms and boundaries including polling delay; CPU covers matched processes only; RSS sums shared pages and is not image retention",
+    "sampleSeconds": 23.606849542,
+    "sampleIntervalTargetMs": 200,
+    "beforeRssMb": 711.21875,
+    "observedPeakRssMb": 728.671875,
+    "afterRssMb": 640.09375,
+    "observedPeakRssMbByProcessType": {
+      "main": 193.6875,
+      "gpu-process": 130.8125,
+      "utility": 52.203125,
+      "renderer": 344.171875,
+      "native-sidecar": 15.484375
+    },
+    "cpuPercent": 26.3059244265166,
+    "cpuPercentByProcessType": {
+      "main": 0.5506876288964828,
+      "gpu-process": 22.959438066299512,
+      "utility": 0,
+      "renderer": 2.58399579712965,
+      "native-sidecar": 0.21180293419095492
+    },
+    "cpuCoverage": {
+      "matchedProcesses": 7,
+      "observedProcesses": 7,
+      "unmatchedProcesses": 0,
+      "chromiumCounters": 0,
+      "osCounters": 7,
+      "counterRegressions": 0
+    }
+  },
+  "providerAndCapture": {
+    "transportRequests": 3,
+    "screenshotCaptureEvents": 0,
+    "modelDiscoveryRequests": 0,
+    "modelsDirectoryCreated": false
+  },
+  "smokeStatus": "passed",
+  "limitations": [
+    "one sample; no p50/p95 or dispersion claimed",
+    "smoke observed terminal delivery but did not independently score semantic answer correctness",
+    "render timing is a two-requestAnimationFrame opportunity, not physical display proof",
+    "resource sampling is approximate; RSS sums shared pages",
+    "fresh app process/profile; OS file cache is uncontrolled",
+    "page content, fixture URL, profile identifier, credential values, and raw provider payloads intentionally omitted"
+  ]
+}

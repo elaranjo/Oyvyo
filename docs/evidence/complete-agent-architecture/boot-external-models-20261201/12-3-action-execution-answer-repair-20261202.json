@@ -1,0 +1,51 @@
+{
+  "task": "12.3",
+  "scenarioId": "action-execution:01",
+  "date": "2026-12-02",
+  "implementation": {
+    "behavior": "When a non-visual public status answer has an observed delivery but an independent review finds the answer inaccurate or partly uncertain, perform one response-only repair from current evidence and independently review the replacement.",
+    "safety": "The repair cannot dispatch browser actions, navigate, take screenshots, use prior knowledge, or accept an answer without a fresh independent review and a grounded quote.",
+    "userProgress": "The chat reports that it is revising the answer from confirmed page evidence.",
+    "privacy": "Diagnostics preserve only closed outcome/reason codes, attempt, latency, and review counts; candidate answer and evidence text are excluded."
+  },
+  "focusedVerification": {
+    "runtimeRepairScenario": "passed",
+    "completionReviewAndDiagnosticsUnitTests": "77 passed",
+    "completionDiagnosticsScriptTests": "24 passed",
+    "typecheck": "passed as part of packaged build",
+    "acceptanceMatrix": {
+      "scenarios": 178,
+      "sourceTasks": 63,
+      "acceptance": "not-attested"
+    }
+  },
+  "packagedSmoke": {
+    "report": "12-3-action-execution-01-run-08-20261202.json",
+    "platform": "darwin-arm64",
+    "provider": "openai",
+    "model": "gpt-5-mini",
+    "syntheticPageOnly": true,
+    "outcome": "completed",
+    "targetClicks": 1,
+    "decoyClicks": 0,
+    "panelVisible": true,
+    "screenshots": 0,
+    "credentialCopyRemoved": true,
+    "reviewSequence": ["intent_resolved", "evidence_invalid", "intent_resolved", "evidence_supported"],
+    "answerRepairEvent": false,
+    "interpretation": "The candidate completed the task after a later completion review supported the answer; the smoke did not exercise the new answer-repair branch."
+  },
+  "installedBuild": {
+    "path": "/Applications/Oyvyo.app",
+    "version": "20261202.111729.447",
+    "appAsarSha256": "9b0635c45cc7e2b09641269c1b5e926a2dd8a0d2a9772f3e7ced7ca7381e5575",
+    "previousBundleBackup": "/tmp/Oyvyo.pre-answer-repair-20261202.app",
+    "signed": false,
+    "runningProcessRestarted": false
+  },
+  "limits": [
+    "One provider smoke is not three independent runs and does not qualify action-execution:01 or a holdout scenario.",
+    "The external smoke passed through the existing bounded review-retry path; only the focused runtime test exercised answer-only repair.",
+    "The installed bundle is current on disk, but the already-running browser process remains on its previous loaded code to preserve the user's open session."
+  ]
+}

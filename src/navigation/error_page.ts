@@ -1,5 +1,6 @@
 import { internalPageRegistry } from '../security/internal_page_registry';
 import type { ErrorCategory } from './types';
+import { safeErrorNameForLog } from '../security/log_redaction';
 
 export interface NavigationErrorRecord {
   token: string;
@@ -209,6 +210,6 @@ export function registerNavigationErrorPage(): void {
     });
   } catch (err) {
     // If already registered, ignore
-    console.log('[Navigation] net-error page already registered or skipped:', err);
+    console.log('[Navigation] net-error page already registered or skipped:', safeErrorNameForLog(err));
   }
 }

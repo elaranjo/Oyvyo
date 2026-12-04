@@ -4,11 +4,20 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 
 const requireLocal = createRequire(path.join(process.cwd(), 'package.json'));
-const { verifyAudit, retiredConsumers } = requireLocal('./src/scripts/verify_agent_baseline_audit.cjs');
+const { verifyAudit, verifyAuditPlanningLinks, retiredConsumers } = requireLocal('./src/scripts/verify_agent_baseline_audit.cjs');
 const auditPath = path.resolve('openspec/changes/complete-agent-architecture/baseline-audit.json');
 const current = () => JSON.parse(fs.readFileSync(auditPath, 'utf8'));
 
 describe('current agent baseline audit provenance', () => {
+  it('separately checks source-to-scenario planning links without attesting stale evidence', () => {
+    const matrix = JSON.parse(fs.readFileSync('openspec/changes/complete-agent-architecture/acceptance-matrix.json', 'utf8'));
+    expect(verifyAuditPlanningLinks(current(), matrix)).toEqual({ sourceCriteria: 63, scope: 'planning-links-only', acceptance: 'not-attested' });
+    const changed = current();
+    changed.items[0].requirements[0].requirement = 'altered';
+    expect(() => verifyAuditPlanningLinks(changed, matrix)).toThrow('Requirement mapping changed');
+    changed.items[0].scenarioRefs = [];
+    expect(() => verifyAuditPlanningLinks(changed, matrix)).toThrow('Source scenario mapping changed');
+  });
   it('maps all original criteria to current owners, requirements, scenarios and scoped evidence', () => {
     expect(verifyAudit(current())).toMatchObject({ originalCriteria: 63, classifications: { implemented: 1, partial: 49, unproved: 13 }, acceptance: 'not-attested' });
   });

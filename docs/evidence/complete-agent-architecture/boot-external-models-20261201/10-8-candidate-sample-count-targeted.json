@@ -1,0 +1,27 @@
+{
+  "check": "10.8 candidate metric sample-count guard",
+  "date": "2026-12-01",
+  "command": "npx vitest run src/tests/browser_runtime_regression_gate.test.ts",
+  "result": "passed",
+  "tests": {
+    "passed": 7,
+    "failed": 0
+  },
+  "assertions": [
+    "A candidate declaring three independent repetitions is blocked if any scenario metric contains fewer than three samples.",
+    "A candidate with a different repetition count or per-metric sample count from the baseline is blocked as incomparable."
+  ],
+  "diagnostics": [
+    "metric_samples_missing_5_rssmb",
+    "comparison_incompatible_repetitions",
+    "comparison_incompatible_sample_count_5_tabopenms"
+  ],
+  "additional_checks": {
+    "node_check": "passed",
+    "git_diff_check": "passed"
+  },
+  "limits": [
+    "Synthetic unit fixture only; no benchmark or release candidate was measured.",
+    "The existing macOS baseline is marked sourceDirty and clean native baselines for the other targets are unavailable; no performance budget was accepted or changed."
+  ]
+}

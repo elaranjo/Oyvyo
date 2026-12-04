@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "task": "10.7",
+  "result": "fast_path_missed",
+  "scenario": "page-read",
+  "syntheticRequest": "A que horas o observatório abre nesta página?",
+  "candidate": {
+    "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "asarSha256": "28b54083307a30ae4c28326fcc9f75745e184400875800747443004b53aefbdf",
+    "appAsarSha256": "28b54083307a30ae4c28326fcc9f75745e184400875800747443004b53aefbdf",
+    "sidecarSha256": "d2e102a88b420faeff804c5b0c8b4be6413165b3fca5ddd0723462682259719f"
+  },
+  "observed": {
+    "outcome": "completed",
+    "firstAnswerTextMs": 16082.5,
+    "terminalMs": 17375.80000000447,
+    "intentTriageMs": 4138.59125,
+    "providerPurposes": [
+      "intent_triage",
+      "intent",
+      "page_answer",
+      "terminal_review"
+    ],
+    "screenshots": 0
+  },
+  "diagnosis": "The first fast path matched page references at the beginning of the sentence but missed an explicit current-page reference at the end (“nesta página”). The task still completed correctly with triage; the expected optimization did not apply.",
+  "correction": "Recognize explicit current-page, current-tab, or open-site references wherever they occur, while leaving historical page references to triage.",
+  "checksBeforeCorrection": [
+    "69 focused tests passed",
+    "typecheck passed"
+  ],
+  "limits": [
+    "One packaged request only; no performance distribution.",
+    "No user page content or images; the app profile used by the user was not used."
+  ]
+}

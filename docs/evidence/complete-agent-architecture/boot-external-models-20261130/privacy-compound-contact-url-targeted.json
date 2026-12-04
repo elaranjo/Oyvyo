@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-30",
+  "scope": "compound email and phone URL parameter names",
+  "finding": "The URL privacy guards recognized email and phone parameter names but missed common compound names such as emailAddress and phoneNumber.",
+  "change": {
+    "typescript": "emailAddress/email_address and phoneNumber/phone_number query values are redacted; raw URL clipboard/share export is blocked while unrelated public parameters remain available.",
+    "rust": "The authoritative destination classifier recognizes the normalized emailaddress and phonenumber keys and requires data-purpose consent."
+  },
+  "verification": {
+    "typescript_tests": {
+      "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'compound PII query'",
+      "passed": 4,
+      "failed": 0,
+      "filtered_out": 202
+    },
+    "rust_test": {
+      "command": "cargo test -p oyvyo-core sensitive_url_parameters_and_encoded_values_require_data_purpose_consent",
+      "passed": 1,
+      "failed": 0
+    },
+    "typecheck": { "command": "npm run typecheck", "result": "passed" },
+    "source_sha256": {
+      "crates/oyvyo-core/src/action_destination.rs": "596fd2418e895f96cb4399cbb38c5ec1b6846377528c10be86fc1fde2cbbc421",
+      "src/security/agent_context_privacy.ts": "bc929594aadbf486780e4fc6ab3c35291fd2c54f720405bd106ae76b622a5634",
+      "src/tests/agent_context_privacy.test.ts": "3429398a147903fdd1670fab7ca6e528a1cfaf2f10f41ff1d8e2179d27b021b1"
+    }
+  },
+  "limits": [
+    "Synthetic URLs only; no provider request or browser interaction.",
+    "The guards remain label-based and do not infer all possible PII parameter names.",
+    "This is one incremental URL privacy improvement; OpenSpec task 2.6 remains open."
+  ]
+}

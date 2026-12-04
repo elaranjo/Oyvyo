@@ -483,7 +483,10 @@ impl CheckpointRecord for NativeCheckpoint {
                     "native_tool",
                 ]
                 .contains(&attempt.action_type.as_str())
-                || attempt.typed_expectation.as_ref().is_some_and(|history| !history.validate(attempt))
+                || attempt
+                    .typed_expectation
+                    .as_ref()
+                    .is_some_and(|history| !history.validate(attempt))
                 || attempt.target_id.is_some()
                 || attempt.retry_justification.is_some()
                 || !bounded_text(&attempt.hypothesis, true)
@@ -672,7 +675,13 @@ fn project_mode(
     let pending_text = task
         .pending_effect_expectation
         .as_ref()
-        .map(|e| safe(if task.pending_typed_expectation.is_some() { super::TYPED_HISTORY_HYPOTHESIS } else { &e.expected_effect }))
+        .map(|e| {
+            safe(if task.pending_typed_expectation.is_some() {
+                super::TYPED_HISTORY_HYPOTHESIS
+            } else {
+                &e.expected_effect
+            })
+        })
         .transpose()?;
     let mut attempts = Vec::new();
     for original in &task.attempt_ledger {
@@ -1208,7 +1217,9 @@ mod tests {
         original.conversation_references = Some(r#"["session-only-excerpt"]"#.into());
         assert!(super::super::reconciliation_context(&original).contains("session-only-excerpt"));
         let record = project(&original, minimize).unwrap();
-        assert!(!serde_json::to_string(&record).unwrap().contains("session-only-excerpt"));
+        assert!(!serde_json::to_string(&record)
+            .unwrap()
+            .contains("session-only-excerpt"));
     }
 
     fn task() -> AgentTask {
@@ -1658,8 +1669,22 @@ mod tests {
     fn typed_history_roundtrips_without_recreating_authority_or_exposing_literals() {
         use oyvyo_core::observable_expectation::{Predicate, Proposal, Subject, TextValue};
         let mut original = task();
-        let proposal = Proposal { schema_version: 1, subject: Subject::Document {}, predicate: Predicate::TextAppears { value: TextValue::Public { text: "private-history-sentinel".into() } } };
-        original.attempt_ledger.back_mut().unwrap().typed_expectation = Some(crate::typed_attempt_history::History::capture(&proposal, None));
+        let proposal = Proposal {
+            schema_version: 1,
+            subject: Subject::Document {},
+            predicate: Predicate::TextAppears {
+                value: TextValue::Public {
+                    text: "private-history-sentinel".into(),
+                },
+            },
+        };
+        original
+            .attempt_ledger
+            .back_mut()
+            .unwrap()
+            .typed_expectation = Some(crate::typed_attempt_history::History::capture(
+            &proposal, None,
+        ));
         let record = project(&original, minimize).unwrap();
         let wire = serde_json::to_string(&record).unwrap();
         assert!(!wire.contains("private-history-sentinel"));
@@ -1670,8 +1695,14 @@ mod tests {
         assert!(recovered.task.last_confirmed_effect.is_none());
         assert!(recovered.task.pending_action.is_none());
         assert!(recovered.task.requires_independent_recovery);
-        assert!(recovered.task.attempt_ledger.back().unwrap().typed_expectation.is_some());
-        let advisory=compact_attempt_ledger(&recovered.task.attempt_ledger,850);
+        assert!(recovered
+            .task
+            .attempt_ledger
+            .back()
+            .unwrap()
+            .typed_expectation
+            .is_some());
+        let advisory = compact_attempt_ledger(&recovered.task.attempt_ledger, 850);
         assert!(advisory.contains("typed predicate (historical only)=document text appears"));
         assert!(advisory.contains("observed result=not recorded"));
         assert!(!advisory.contains("private-history-sentinel"));
@@ -1684,12 +1715,34 @@ mod tests {
     fn typed_native_history_recovers_as_advice_without_resource_or_predicate_authority() {
         use oyvyo_core::observable_expectation::{NativePredicate, Predicate, Proposal, Subject};
         for (resource, state, withheld) in [
-            ("zoom", NativePredicate::ZoomEquals { factor: 1.375 }, "1.375"),
-            ("tabs", NativePredicate::TabAbsent { tab_id: "private-tab-sentinel".into() }, "private-tab-sentinel"),
+            (
+                "zoom",
+                NativePredicate::ZoomEquals { factor: 1.375 },
+                "1.375",
+            ),
+            (
+                "tabs",
+                NativePredicate::TabAbsent {
+                    tab_id: "private-tab-sentinel".into(),
+                },
+                "private-tab-sentinel",
+            ),
         ] {
             let mut original = task();
-            let proposal = Proposal { schema_version: 1, subject: Subject::NativeResource { resource_id: resource.into() }, predicate: Predicate::NativeState { state } };
-            original.attempt_ledger.back_mut().unwrap().typed_expectation = Some(crate::typed_attempt_history::History::capture(&proposal, None));
+            let proposal = Proposal {
+                schema_version: 1,
+                subject: Subject::NativeResource {
+                    resource_id: resource.into(),
+                },
+                predicate: Predicate::NativeState { state },
+            };
+            original
+                .attempt_ledger
+                .back_mut()
+                .unwrap()
+                .typed_expectation = Some(crate::typed_attempt_history::History::capture(
+                &proposal, None,
+            ));
             let record = project(&original, minimize).unwrap();
             let wire = serde_json::to_string(&record).unwrap();
             assert!(!wire.contains(withheld));
@@ -1708,46 +1761,102 @@ mod tests {
     #[test]
     fn old_typed_history_blocks_uncomparable_legacy_retry_after_recovery() {
         use oyvyo_core::observable_expectation::{Predicate, Proposal, Subject, TextValue};
-        let mut original=task();
-        let proposal=Proposal { schema_version:1, subject:Subject::Document {}, predicate:Predicate::TextAppears { value:TextValue::Public { text:"result".into() } } };
-        original.attempt_ledger.back_mut().unwrap().typed_expectation=Some(crate::typed_attempt_history::History::capture(&proposal,None));
-        let action=original.pending_action.as_ref().unwrap().0.clone();
-        let key=repetition_gate::action_key(&action,original.core.current_nodes());
-        let checkpoint=project(&original,minimize).unwrap();
-        let recovered=reconstruct(&load_memory(&checkpoint),&destination(),false).unwrap();
-        assert!(recovered.task.repetition_gate.repeated_with_states(1,&"f".repeat(64),None,&key,None,None,None,None).is_some());
+        let mut original = task();
+        let proposal = Proposal {
+            schema_version: 1,
+            subject: Subject::Document {},
+            predicate: Predicate::TextAppears {
+                value: TextValue::Public {
+                    text: "result".into(),
+                },
+            },
+        };
+        original
+            .attempt_ledger
+            .back_mut()
+            .unwrap()
+            .typed_expectation = Some(crate::typed_attempt_history::History::capture(
+            &proposal, None,
+        ));
+        let action = original.pending_action.as_ref().unwrap().0.clone();
+        let key = repetition_gate::action_key(&action, original.core.current_nodes());
+        let checkpoint = project(&original, minimize).unwrap();
+        let recovered = reconstruct(&load_memory(&checkpoint), &destination(), false).unwrap();
+        assert!(recovered
+            .task
+            .repetition_gate
+            .repeated_with_states(1, &"f".repeat(64), None, &key, None, None, None, None)
+            .is_some());
     }
 
     #[test]
     fn typed_history_accepts_older_boolean_value_without_exposing_it_to_planner() {
-        use oyvyo_core::observable_expectation::{ControlProperty,ControlValue,Predicate,Proposal,Subject};
-        let mut original=task();
-        let proposal=Proposal {schema_version:1,subject:Subject::Control{target_id:7},
-            predicate:Predicate::ControlPropertyEquals{property:ControlProperty::Checked,value:ControlValue::Boolean{value:true}}};
-        original.attempt_ledger.back_mut().unwrap().typed_expectation=Some(crate::typed_attempt_history::History::capture(&proposal,Some("synthetic-node-identity")));
-        let record=project(&original,minimize).unwrap();
-        let mut wire=serde_json::to_value(&record).unwrap();
-        wire["history"]["attempts"][0]["typed_expectation"]["predicate"]["boolean"]=true.into();
-        wire["history"]["attempts"][0]["typed_expectation"]["proposal_sha256"]="a".repeat(64).into();
-        let decoded:NativeCheckpoint=serde_json::from_value(wire.clone()).unwrap();
+        use oyvyo_core::observable_expectation::{
+            ControlProperty, ControlValue, Predicate, Proposal, Subject,
+        };
+        let mut original = task();
+        let proposal = Proposal {
+            schema_version: 1,
+            subject: Subject::Control { target_id: 7 },
+            predicate: Predicate::ControlPropertyEquals {
+                property: ControlProperty::Checked,
+                value: ControlValue::Boolean { value: true },
+            },
+        };
+        original
+            .attempt_ledger
+            .back_mut()
+            .unwrap()
+            .typed_expectation = Some(crate::typed_attempt_history::History::capture(
+            &proposal,
+            Some("synthetic-node-identity"),
+        ));
+        let record = project(&original, minimize).unwrap();
+        let mut wire = serde_json::to_value(&record).unwrap();
+        wire["history"]["attempts"][0]["typed_expectation"]["predicate"]["boolean"] = true.into();
+        wire["history"]["attempts"][0]["typed_expectation"]["proposal_sha256"] =
+            "a".repeat(64).into();
+        let decoded: NativeCheckpoint = serde_json::from_value(wire.clone()).unwrap();
         decoded.validate_record().unwrap();
-        let recovered=reconstruct(&load_memory(&decoded),&destination(),false).unwrap();
-        let advisory=compact_attempt_ledger(&recovered.task.attempt_ledger,850);
+        let recovered = reconstruct(&load_memory(&decoded), &destination(), false).unwrap();
+        let advisory = compact_attempt_ledger(&recovered.task.attempt_ledger, 850);
         assert!(advisory.contains("control checked equals a withheld boolean"));
         assert!(!advisory.contains("boolean=true"));
-        original.attempt_ledger.back_mut().unwrap().typed_expectation = decoded.history.attempts[0].typed_expectation.clone();
-        original.attempt_ledger.back_mut().unwrap().hypothesis = "sensitive-hypothesis-sentinel".into();
-        original.attempt_ledger.back_mut().unwrap().expected_effect = "sensitive-effect-sentinel".into();
-        assert!(!compact_attempt_ledger(&original.attempt_ledger, 850).contains("sensitive-hypothesis-sentinel"));
+        original
+            .attempt_ledger
+            .back_mut()
+            .unwrap()
+            .typed_expectation = decoded.history.attempts[0].typed_expectation.clone();
+        original.attempt_ledger.back_mut().unwrap().hypothesis =
+            "sensitive-hypothesis-sentinel".into();
+        original.attempt_ledger.back_mut().unwrap().expected_effect =
+            "sensitive-effect-sentinel".into();
+        assert!(!compact_attempt_ledger(&original.attempt_ledger, 850)
+            .contains("sensitive-hypothesis-sentinel"));
         let projected = serde_json::to_value(project(&original, minimize).unwrap()).unwrap();
         let history = &projected["history"]["attempts"][0]["typed_expectation"];
         assert!(history.get("proposal_sha256").is_none());
         assert!(history["predicate"]["boolean"].is_null());
-        assert!(!projected.to_string().contains("sensitive-hypothesis-sentinel"));
+        assert!(!projected
+            .to_string()
+            .contains("sensitive-hypothesis-sentinel"));
         assert!(!projected.to_string().contains("sensitive-effect-sentinel"));
-        assert_eq!(decoded.history.attempts[0].typed_expectation.as_ref().unwrap(), original.attempt_ledger.back().unwrap().typed_expectation.as_ref().unwrap());
-        wire["history"]["attempts"][0]["typed_expectation"]["predicate"]["property"]="value".into();
-        let invalid:NativeCheckpoint=serde_json::from_value(wire).unwrap();
+        assert_eq!(
+            decoded.history.attempts[0]
+                .typed_expectation
+                .as_ref()
+                .unwrap(),
+            original
+                .attempt_ledger
+                .back()
+                .unwrap()
+                .typed_expectation
+                .as_ref()
+                .unwrap()
+        );
+        wire["history"]["attempts"][0]["typed_expectation"]["predicate"]["property"] =
+            "value".into();
+        let invalid: NativeCheckpoint = serde_json::from_value(wire).unwrap();
         assert!(invalid.validate_record().is_err());
     }
 
@@ -1755,11 +1864,26 @@ mod tests {
     fn typed_history_rejects_forged_after_status_and_unknown_fields() {
         use oyvyo_core::observable_expectation::{Predicate, Proposal, Subject, TextValue};
         let mut original = task();
-        let proposal = Proposal { schema_version: 1, subject: Subject::Document {}, predicate: Predicate::TextAppears { value: TextValue::Public { text: "result".into() } } };
-        original.attempt_ledger.back_mut().unwrap().typed_expectation = Some(crate::typed_attempt_history::History::capture(&proposal, None));
+        let proposal = Proposal {
+            schema_version: 1,
+            subject: Subject::Document {},
+            predicate: Predicate::TextAppears {
+                value: TextValue::Public {
+                    text: "result".into(),
+                },
+            },
+        };
+        original
+            .attempt_ledger
+            .back_mut()
+            .unwrap()
+            .typed_expectation = Some(crate::typed_attempt_history::History::capture(
+            &proposal, None,
+        ));
         let record = project(&original, minimize).unwrap();
         let mut forged = serde_json::to_value(&record).unwrap();
-        forged["history"]["attempts"][0]["typed_expectation"]["after"] = serde_json::json!({"generation":6,"fingerprint":"a".repeat(64),"status":"satisfied"});
+        forged["history"]["attempts"][0]["typed_expectation"]["after"] =
+            serde_json::json!({"generation":6,"fingerprint":"a".repeat(64),"status":"satisfied"});
         let decoded: NativeCheckpoint = serde_json::from_value(forged).unwrap();
         assert!(decoded.validate_record().is_err());
         let mut forged = serde_json::to_value(&record).unwrap();

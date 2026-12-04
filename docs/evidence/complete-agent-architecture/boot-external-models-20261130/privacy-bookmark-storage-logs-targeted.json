@@ -1,0 +1,24 @@
+{
+  "date": "2026-11-30",
+  "scope": "bookmark and profile-store recovery logs",
+  "finding": "Bookmark store fallback logged raw storage errors and profile identifiers; profile-store backup recovery also logged profile IDs.",
+  "change": "Bookmark fallback now emits only a built-in error name, and profile-store recovery omits the profile identifier. Debugger detach logging was also reduced to a fixed message rather than interpolating the native reason or tab ID. The main-process legacy migration catch now emits only the allowlisted error name.",
+  "verification": {
+    "targeted_test": {
+      "command": "npx vitest run src/tests/bookmarks_store_and_tree.test.ts -t 'does not log raw store errors or profile IDs'",
+      "passed": 1,
+      "skipped_by_filter": 4,
+      "failed": 0,
+      "assertion": "synthetic URL token and profile ID are absent from fallback log arguments"
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    },
+    "diff_check": "git diff --check passed"
+  },
+  "limits": [
+    "The bookmark test exercises fallback logging; profile-store recovery, debugger detach, and bootstrap migration changes were not driven through their full native events in this check.",
+    "This is a targeted slice, not a complete application log audit."
+  ]
+}

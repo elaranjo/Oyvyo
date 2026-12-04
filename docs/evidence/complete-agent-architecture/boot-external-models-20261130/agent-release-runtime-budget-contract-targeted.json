@@ -1,0 +1,31 @@
+{
+  "change": "complete-agent-architecture",
+  "task": "11.2",
+  "date": "2026-11-30",
+  "scope": "Local candidate admission and evidence-bundle contract; synthetic fixtures only",
+  "checks": [
+    {
+      "command": "npx vitest run src/tests/agent_candidate_gate.test.ts src/tests/candidate_evidence_bundle.test.ts",
+      "result": "95 passed, 0 failed"
+    },
+    { "command": "npm run typecheck", "result": "passed" },
+    { "command": "openspec validate complete-agent-architecture --strict", "result": "passed" },
+    { "command": "git diff --check", "result": "passed" }
+  ],
+  "verified": [
+    "performance admission requires a browser-runtime-regression check",
+    "the referenced receipt must be within-budget, match the candidate target, include baseline/candidate/policy hashes, contain no regressions, and deny publication/release authorization",
+    "the evidence bundler copies the referenced receipt transitively and includes it under the attested bundle",
+    "mutated or incompatible receipts block admission"
+  ],
+  "limits": [
+    "Tests use synthetic report fixtures and do not attest producer truth.",
+    "No GitHub workflow was run and no signed candidate or release was produced.",
+    "The current macOS baseline is dirty; Windows and Linux baselines are absent, so real release admission remains blocked."
+  ],
+  "source_sha256": {
+    "src/scripts/agent_candidate_gate.cjs": "7a0612a500ee508cd8392a41dfc60196fa540fe8c8cdc52effdb67cd752e92c1",
+    "src/tests/agent_candidate_gate.test.ts": "547b83d07d477ba727244c4fa2e4ec335e05881c16e4c1b2edc41cc3b56ad139",
+    "src/tests/candidate_evidence_bundle.test.ts": "519cb799caad76a84612aaa827dba9d3a57c20e9adc882dcd54ce9e4aee9313d"
+  }
+}

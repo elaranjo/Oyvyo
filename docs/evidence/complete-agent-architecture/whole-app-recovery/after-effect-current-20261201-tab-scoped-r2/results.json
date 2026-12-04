@@ -1,0 +1,271 @@
+{
+  "schemaVersion": 1,
+  "point": "after-effect",
+  "fixtureFocusAndOcclusionControl": true,
+  "backgroundThrottlingDisabledForProbe": true,
+  "debuggerExceptionObservation": false,
+  "platform": "darwin",
+  "arch": "arm64",
+  "frozenSha256": {
+    "src/main.ts": "07ada703d98a1d0484c0a0a83235bb3e89c40f0f688076f0ecad15362bfb9223",
+    "src/main/chat.ts": "ed4d7b0fc0b757241b14e2a7893b4f9612e72669d912f89ddaabf05918449c13",
+    "src/main/operational_recovery_ipc.ts": "4255333e5c14310a3d488d499eddfc3adb335646c056b842b5c3486877b91de0",
+    "src/main/recovered_task_delivery.ts": "96813df207c4e3b52667704d31148d4b958506b4c310648858270656a335533e",
+    "src/core/browser_task_runtime.ts": "8eb2f2bf5928d9c479db837d5653c1cd452f92e636cd08f3897148ef9cb7dc23",
+    "src/core/rust_sidecar_client.ts": "2621d64784f3a6e13de916cab74ad0dba0a92942eccf8c152952d3aad3ef9dfb",
+    "src/ui/ChatPanel.tsx": "52d064c3dbc63c3a575011962cf34f36dfce448577e68422e000754f09fa8109",
+    "src/preload_api.ts": "602696db82bc0e3f81e4b99894c8dbf3b1c059e84c751d136a3b7bcf5603be16",
+    "dist/electron-main.js": "797f36e1cfe0b03bb794b435e991b40a23c6bf67df4aa932f928e010b5caaddc",
+    "dist/main.js": "49d1a08d35fad8e59489db37b1af605f30e3064f39c86c2cd98175ef3cb64e3e",
+    "dist/main/chat.js": "a26c7713e8708878e23718ee1014b9758508f0df67e62b2925946ca6f8b18c52",
+    "dist/main/operational_recovery_ipc.js": "4f3fd392b011fcde3792bf61bdf09fc126cca6d4f980eb3589447fa803c34020",
+    "dist/main/recovered_task_delivery.js": "705f1f1dde384ee1abd1da9c44b49aa0c809f1e78948afcdf7057cc71194e8fa",
+    "dist/core/browser_task_runtime.js": "5b5293dca2d475186957d18740180c62fd0574767b17dced7ccc2eab37bb5ad9",
+    "dist/core/rust_sidecar_client.js": "c5862724867651d2bb63624a97a02ee7e0e30b9325c1a87734a385149f0c9d1c",
+    "dist/preload.js": "1b3a86ac0fcc6870d29ea132c808eebbb4b6769b481c3f7981ac445bbeb4720d",
+    "dist/ui/bundle.js": "c9d75af089bce1331326e5130bafb410c72d927aba0efef2b3a2f10708c0291e",
+    "target/release/oyvyo-agent": "c5aa82a56e0850443895e71c74e5a7e2b034ae5a3fbb7f88b07af1979eb8b908",
+    "docs/evidence/complete-agent-architecture/whole-app-recovery/smoke_whole_app_recovery.cjs": "7f84e069da69615a10ad2107674cd23667024bbf2594e65d515bdba7473ea469"
+  },
+  "actualWholeAppCrash": false,
+  "actualChatIpc": true,
+  "fixturePlannerAssessorsAndConsent": true,
+  "actualModelInference": false,
+  "packagedApp": false,
+  "acceptance": "not-attested",
+  "passed": false,
+  "fixtureNativeAppFocus": true,
+  "actualReactSurfaceAndPreload": true,
+  "failure": "Error: Observation timed out: not ready\n    at waitFor (/Users/ernanelaranjo/Projects/Aether-Browser/docs/evidence/complete-agent-architecture/whole-app-recovery/smoke_whole_app_recovery.cjs:17:316)\n    at async /Users/ernanelaranjo/Projects/Aether-Browser/docs/evidence/complete-agent-architecture/whole-app-recovery/smoke_whole_app_recovery.cjs:69:2",
+  "failedCheckpoint": {
+    "taskId": "task-1796113560590-zqouoa",
+    "revision": 7,
+    "payload": {
+      "schema_version": 1,
+      "objective_input_coverage": true,
+      "input_requirements": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "state": {
+        "schema_version": 1,
+        "profile_id": "prof_1ef4151576963ca1411350f376f62788",
+        "task_id": "task-1796113560590-zqouoa",
+        "objective_revision": 1,
+        "disposition": "failed",
+        "objective": {
+          "text": "Clique em Open panel e confirme o recibo público.",
+          "needs_user_input": false
+        },
+        "strategy": {
+          "text": "Clique em Open panel e confirme o recibo público.\nLATEST RECOVERY FEEDBACK: A entrega solicitada ainda não foi verificada (Local completion assessment failed: Error.). Continue a partir do objetivo original e da observação atual; investigue ou escale antes de pedir ajuda.",
+          "needs_user_input": false
+        },
+        "budget": {
+          "action_used": 0,
+          "action_limit": 1000,
+          "planning_used": 1,
+          "planning_limit": 8000
+        },
+        "action_sequence": 1,
+        "stage": "proposed",
+        "pending_action_id": "action-1-1",
+        "pending_expectation": {
+          "text": "The public action receipt becomes visible",
+          "needs_user_input": false
+        },
+        "counters": {
+          "inference": {
+            "local_attempts": 0,
+            "local_failures": 0,
+            "external_attempts": 1,
+            "external_failures": 0,
+            "invalid_outputs": 0
+          },
+          "recovery_round": 0,
+          "round_local_failures": 0,
+          "round_external_attempts": 1,
+          "round_external_failures": 0,
+          "total_provider_failures": 0,
+          "round_provider_failures": 0,
+          "total_proposal_rejections": 0,
+          "round_proposal_rejections": 0,
+          "signal_sequence": 1,
+          "external_status": "proposal_received"
+        },
+        "attempts": [],
+        "last_delivery": null
+      },
+      "history": {
+        "navigation_requested": false,
+        "storage_scope": {
+          "kind": "normal",
+          "profile_id": "prof_1ef4151576963ca1411350f376f62788"
+        },
+        "tab_id": "tab-1796113560333-ic9iwzwnc",
+        "window_id": "window-1",
+        "observation_generation": 1,
+        "observation_fingerprint": "cb9b5d383e184e4c8306a0481e0a6bbb9681a2ba9a3eb3f7e882db222ad1b930",
+        "verification_limits": {
+          "max_capture_bytes": 3145728,
+          "max_payload_bytes": 5242880,
+          "max_capture_width": 1920,
+          "max_capture_height": 1200,
+          "inference_timeout_ms": 30000,
+          "stabilization_window_ms": 800
+        },
+        "failures": 0,
+        "repeated_without_progress": 1,
+        "last_effect_changed": false,
+        "last_effect_oscillated": false,
+        "last_inference_failure": null,
+        "requires_independent_recovery": false,
+        "user_assisted": false,
+        "recent_observations": [
+          "cb9b5d383e184e4c8306a0481e0a6bbb9681a2ba9a3eb3f7e882db222ad1b930"
+        ],
+        "attempts": [
+          {
+            "evidence": {
+              "operation_sha256": "a106332c48398f4841f0a57f770120aa8c5c9610b740f42d65efb07eea50a25d",
+              "material_state_sha256": "36d85f5da225f17f0f4aeb2e335ea69ed19f5d0ccc37b6456af26c44d31a68d1",
+              "prior_action_id": null,
+              "material_changed": null,
+              "visual_changed": null,
+              "basis": null
+            },
+            "action_id": "action-1-1",
+            "objective_revision": 1,
+            "profile_id": "prof_1ef4151576963ca1411350f376f62788",
+            "tab_id": "tab-1796113560333-ic9iwzwnc",
+            "observation_generation": 1,
+            "observation_fingerprint": "cb9b5d383e184e4c8306a0481e0a6bbb9681a2ba9a3eb3f7e882db222ad1b930",
+            "hypothesis": "The public action receipt becomes visible",
+            "action_type": "click",
+            "target_id": null,
+            "expected_effect": "The public action receipt becomes visible",
+            "strategy": "external_recovery",
+            "prior_failure_code": null,
+            "proposed_at_ms": 1796113560642,
+            "operational_status": null,
+            "result_at_ms": null,
+            "result_generation": null,
+            "result_observation_fingerprint": null,
+            "effect": null,
+            "impact": null,
+            "completion_status": null,
+            "assessed_at_ms": null,
+            "close_reason": null
+          }
+        ],
+        "repetition": [
+          {
+            "action_id": "action-1-1",
+            "revision": 1,
+            "state": "36d85f5da225f17f0f4aeb2e335ea69ed19f5d0ccc37b6456af26c44d31a68d1",
+            "action": "a106332c48398f4841f0a57f770120aa8c5c9610b740f42d65efb07eea50a25d",
+            "stable_action": "12b0963c00c3d825b8d85f03c001ed9d34b86aad5c89edb8aaf081ee7a85138a",
+            "expectation": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+            "requirement": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+            "visual_pixels_sha256": null
+          }
+        ],
+        "signals": [
+          {
+            "sequence": 1,
+            "objective_revision": 1,
+            "generation": 1,
+            "observation_fingerprint": "cb9b5d383e184e4c8306a0481e0a6bbb9681a2ba9a3eb3f7e882db222ad1b930",
+            "kind": "GoalAssessmentUnavailable",
+            "route": "local",
+            "operation_sha256": null,
+            "expectation_sha256": null
+          }
+        ],
+        "goal": null,
+        "pending_expectation": {
+          "task_id": "task-1796113560590-zqouoa",
+          "objective_revision": 1,
+          "action_id": "action-1-1",
+          "observation_generation": 1,
+          "observation_fingerprint": "cb9b5d383e184e4c8306a0481e0a6bbb9681a2ba9a3eb3f7e882db222ad1b930",
+          "expected_effect": "The public action receipt becomes visible",
+          "required_evidence": [
+            "page_observation"
+          ]
+        },
+        "experience_outcomes": []
+      }
+    },
+    "checksum": "8aa20a22434f7d18315775cccab1908030bde9bf513df0d096b13521da92bb73"
+  },
+  "shellAtFailure": {
+    "text": "Search or command…\n⌘T\nABAS ABERTAS\nApp crash fixture\nNova Aba\nD\nDefault\nAgente Oyvyo\nAgente Oyvyo\nAutonomous copilot\nTasks\nOnline\nClique em Open panel e confirme o recibo público.\nTask failed\nChoosing the next step\nShow steps (4)\nFalha na etapa planejamento: [permission_denied] Recusado: a operação não foi autorizada.\nollama: llama3.2\nShift+Enter para nova linha\nConfigurações — Oyvyo Browser\nAgente Oyvyo & IA\nNavegador & Geral\nMecanismos de Busca\nDownloads\nPerfis & Espaços\nSegurança & Decision Gate\nAgente Oyvyo & Modelos de IA\n\nConfigure provedores neurais, orquestração por papéis e limites do Decision Gate.\n\nProvedor de Inteligência Artificial\nOllama Conectado\n\nSelecione o motor neural padrão para raciocínio multimodal e ações agênticas no navegador.\n\nOllama (Local)\nAnthropic (Claude)\nOpenAI\nGoogle Gemini\nURL do Endpoint Ollama\nPorta padrão 11434\nChave API (obrigatória para Ollama Cloud; opcional no servidor local)\nPermitir análise remota de screenshots\nDesligado por padrão. Quando ativado, imagens da página podem ser enviadas ao provider configurado para análise visual.\nRoteamento de Modelos por Papel\nNenhum modelo detectado\nAtualizar Modelos\n\nEspecialize qual modelo executa cada responsabilidade crítica no ciclo agêntico.\n\n1. Controller (Orquestrador / Chat)\n2. Perception (Visão & DOM)\n3. Action (Execução de Interações)\n4. Planning (Decomposição)\nParâmetros de Automação & Segurança\nSimular Comportamento Humano\nAplica curvas Bézier de aceleração de cursor e intervalos naturais de digitação.\nControle do Sistema por IA (AI Control Mode)\nPermite que o agente controle o cursor e teclado do sistema operacional via robotjs.",
+    "consents": [
+      {
+        "id": "permission-1796113560648-8gtqicvb",
+        "approved": false
+      }
+    ]
+  },
+  "pageAtFailure": {
+    "text": "Open panelAwaiting action",
+    "html": "<button id=\"open\">Open panel</button><output id=\"receipt\">Awaiting action</output><script>document.getElementById(\"open\").onclick=async e=>{document.body.dataset.clicked=String(e.isTrusted);const r=await fetch(\"/effect\",{method:\"POST\",body:JSON.stringify({trusted:e.isTrusted})});document.getElementById(\"receipt\").textContent=await r.text()}</script>",
+    "visible": "visible",
+    "script": "function"
+  },
+  "effects": 0,
+  "serverPaths": [
+    {
+      "url": "/fixture",
+      "method": "GET"
+    },
+    {
+      "url": "/api/chat",
+      "method": "POST"
+    },
+    {
+      "url": "/api/chat",
+      "method": "POST"
+    },
+    {
+      "url": "/api/chat",
+      "method": "POST"
+    },
+    {
+      "url": "/api/chat",
+      "method": "POST"
+    },
+    {
+      "url": "/api/chat",
+      "method": "POST"
+    }
+  ],
+  "plannerCalls": 1,
+  "providerRequests": [
+    {
+      "phase": "initial",
+      "kind": "Clique em Open panel e confirme o recibo público."
+    },
+    {
+      "phase": "initial",
+      "kind": "Clique em Open panel e confirme o recibo público."
+    },
+    {
+      "phase": "initial",
+      "kind": "TASK COMPLETION ASSESSMENT: decide what the user still needs. Compare requested browser actions with"
+    },
+    {
+      "phase": "initial",
+      "kind": "TASK COMPLETION ASSESSMENT: decide what the user still needs. Compare requested browser actions with"
+    },
+    {
+      "phase": "initial",
+      "kind": "Plan one action as a single JSON object matching the schema. Use current IDs and null coordinates. F"
+    }
+  ]
+}

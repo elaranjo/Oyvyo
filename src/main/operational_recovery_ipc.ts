@@ -13,7 +13,7 @@ import { windowContextRegistry } from '../profiles/window_context_registry';
 import { resolveTrustedBrowserCaller,isTrustedBrowserCallerCurrent } from '../security/trusted_browser_caller';
 
 /** Read-only shell endpoint. Profile/partition never come from renderer payload. */
-export function registerOperationalRecoveryIpc(getSidecar:()=>Pick<RustSidecarClient,'listOperationalRecovery'|'status'> & Partial<Pick<RustSidecarClient,'getOperationalRecoveryInputs'>>|null,inspectDestination?:(context:ProfileContext,owner:BrowserWindow,current:()=>boolean)=>OperationalRecoveryDestination|null,
+export function registerOperationalRecoveryIpc(getSidecar:()=>Pick<RustSidecarClient,'listOperationalRecovery'|'status'> & Partial<Pick<RustSidecarClient,'getOperationalRecoveryInputs'|'discardOperationalRecovery'>>|null,inspectDestination?:(context:ProfileContext,owner:BrowserWindow,current:()=>boolean)=>OperationalRecoveryDestination|null,
   recover?:(context:ProfileContext,entry:OperationalRecoveryEntry,owner:BrowserWindow,current:()=>boolean,reentry?:OperationalRecoveryReentryInput)=>Promise<OperationalRecoveryResumeResponse>):void {
   profileIpcManager.registerProfileScopedHandler<unknown,OperationalRecoveryListResponse>('agent-operational-recovery-list',async(context,payload,event,isCallerCurrent)=>{
     if(payload!==undefined&&payload!==null)return {success:false,error:'invalid_argument'};
@@ -32,6 +32,27 @@ export function registerOperationalRecoveryIpc(getSidecar:()=>Pick<RustSidecarCl
       if(!current())return {success:false,error:'unavailable'};
       return {success:true,profileId:context.id,partition:context.partition,availability:'available',fieldReentryAvailable:RECOVERY_FIELD_CAPABILITIES.every(cap=>sidecar.status.capabilities?.includes(cap))&&typeof sidecar.getOperationalRecoveryInputs==='function',reentryAvailable:RECOVERY_INPUT_CAPABILITIES.every(cap=>sidecar.status.capabilities?.includes(cap)),entries:checked.entries,destination};
     }catch{return {success:false,error:'recovery_catalog_unavailable'};}
+  });
+  profileIpcManager.registerProfileScopedHandler<unknown,{success:boolean;error?:string;profileId?:string;partition?:string}>('agent-operational-recovery-discard',async(context,payload,event,isCallerCurrent)=>{
+    const p=payload as Record<string,unknown>;
+    if(!p||typeof p!=='object'||Array.isArray(p)||Object.keys(p).length!==3||!['taskId','revision','recordSha256'].every(k=>Object.hasOwn(p,k))||
+      typeof p.taskId!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(p.taskId)||!Number.isSafeInteger(p.revision)||(p.revision as number)<1||
+      typeof p.recordSha256!=='string'||!/^[a-f0-9]{64}$/.test(p.recordSha256))return {success:false,error:'invalid_argument'};
+    const caller=resolveTrustedBrowserCaller(event),lifecycle=caller&&windowContextRegistry.getWindowLifecycle(caller.window),sidecar=getSidecar();
+    const current=()=>Boolean(caller&&isCallerCurrent()&&isTrustedBrowserCallerCurrent(event,caller)&&context.status==='active'&&caller.context.id===context.id&&
+      caller.context.partition===context.partition&&lifecycle?.state==='active'&&windowContextRegistry.getWindowLifecycle(caller.window)?.state==='active'&&
+      windowContextRegistry.getWindowLifecycle(caller.window)?.revision===lifecycle.revision&&getSidecar()===sidecar&&sidecar?.status.state==='ready');
+    try{
+      if(!current()||taskStorageForProfile(context).kind!=='normal'||!sidecar?.discardOperationalRecovery||!sidecar.status.capabilities.includes('profile.operational-recovery-discard.v1'))
+        return {success:false,error:'recovery_discard_unavailable'};
+      const catalog=parseOperationalRecoveryCatalog(await sidecar.listOperationalRecovery(context.id),context.id);
+      if(!current())return {success:false,error:'unavailable'};
+      const entry=catalog.entries.find(item=>item.task_id===p.taskId&&item.revision===p.revision&&item.record_sha256===p.recordSha256);
+      if(!entry||entry.disposition!=='suspended'||entry.active_owner)return {success:false,error:'recovery_selection_stale'};
+      await sidecar.discardOperationalRecovery(context.id,entry);
+      if(!current())return {success:false,error:'unavailable'};
+      return {success:true,profileId:context.id,partition:context.partition};
+    }catch{return {success:false,error:'recovery_discard_rejected'};}
   });
   profileIpcManager.registerProfileScopedHandler<unknown,import('../tools/operational_recovery_catalog').OperationalRecoveryInputsResponse>('agent-operational-recovery-inputs',async(context,payload,event,isCallerCurrent)=>{
     const p=payload as Record<string,unknown>;

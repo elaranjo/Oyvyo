@@ -4,6 +4,8 @@ import { parseNextRequirement } from '../core/goal_reconciliation';
 import { parseStructureRead } from '../core/structure_read';
 import { structureSnapshot } from './fixtures/page_structure_fixture';
 import { sanitizeAgentEvidence } from '../security/agent_context_privacy';
+import { completionQuoteSource } from '../core/verification_evidence';
+import { selectPageContent } from '../core/agent_page_content';
 const hash = 'a'.repeat(64), context = JSON.stringify(['profile', 'tab', 1, 3, 'document', ['root']]);
 const source = () => { const snapshot = structureSnapshot('Public table'); snapshot.contentBlocks[0].text = 'Common row.\n'.repeat(120) + 'Hidden-in-excerpt row: Cobalto 37 café 😀'; return snapshot; };
 const project = (snapshot = source(), read?: Parameters<typeof pageStructureEvidence>[7], scope = context, epoch = 7) =>
@@ -23,6 +25,10 @@ describe('Scoped read-only structural reference lookup', () => {
     const after = project(source(), { previous: before, request: request(ref) });
     expect(after.blocks).toHaveLength(1);
     expect(after.blocks[0].text).toBe('Hidden-in-excerpt row: Cobalto 37 café 😀');
+    const page = { ...selectPageContent('Public page', ''), url: 'https://example.test/', title: 'Public', fields: [], width: 800, height: 600, scrollY: 0, scrollHeight: 600 };
+    page.content.structure = after;
+    expect(completionQuoteSource(page, 'Cobalto 37 café', true)).toBe('structure_read');
+    expect(completionQuoteSource(page, 'cobalto 37 café', true)).toBeUndefined();
     expect(after.blocks[0].reference).not.toBe(ref);
     expect(after.read).toMatchObject({ status: 'available', source_reference: ref, result_reference: after.blocks[0].reference,
       start_utf16: 1440, read_utf16: after.blocks[0].text.length, total_utf16: source().contentBlocks[0].text.length, reason: null });

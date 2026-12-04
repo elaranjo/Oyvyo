@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "actualChromiumObservation": true,
+  "actualDispatcherAndFiles": true,
+  "authorityFixture": true,
+  "saveDialogFixture": true,
+  "clipboardFixture": true,
+  "shareMenuFixture": true,
+  "actualOsClipboard": false,
+  "documentWitnessFixture": true,
+  "actualChatOrModel": false,
+  "shortFixture": true,
+  "cases": [
+    {
+      "tool": "save_pdf",
+      "kind": "public",
+      "status": "dispatched",
+      "policyCalls": 31,
+      "authorityCalls": 1,
+      "pickerCalls": 1,
+      "fileCreated": true,
+      "clipboardFixtureWrites": 0,
+      "shareFixtureMenus": 0
+    },
+    {
+      "tool": "save_pdf",
+      "kind": "protected",
+      "status": "denied",
+      "policyCalls": 1,
+      "authorityCalls": 0,
+      "pickerCalls": 0,
+      "fileCreated": false,
+      "clipboardFixtureWrites": 0,
+      "shareFixtureMenus": 0
+    },
+    {
+      "tool": "save_pdf",
+      "kind": "late-protected",
+      "status": "failed",
+      "policyCalls": 5,
+      "authorityCalls": 1,
+      "pickerCalls": 1,
+      "fileCreated": false,
+      "clipboardFixtureWrites": 0,
+      "shareFixtureMenus": 0
+    },
+    {
+      "tool": "save_page",
+      "kind": "public",
+      "status": "dispatched",
+      "policyCalls": 46,
+      "authorityCalls": 1,
+      "pickerCalls": 1,
+      "fileCreated": true,
+      "clipboardFixtureWrites": 0,
+      "shareFixtureMenus": 0
+    },
+    {
+      "tool": "save_page",
+      "kind": "protected",
+      "status": "denied",
+      "policyCalls": 1,
+      "authorityCalls": 0,
+      "pickerCalls": 0,
+      "fileCreated": false,
+      "clipboardFixtureWrites": 0,
+      "shareFixtureMenus": 0
+    },
+    {
+      "tool": "save_page",
+      "kind": "late-protected",
+      "status": "failed",
+      "policyCalls": 5,
+      "authorityCalls": 1,
+      "pickerCalls": 1,
+      "fileCreated": false,
+      "clipboardFixtureWrites": 0,
+      "shareFixtureMenus": 0
+    },
+    {
+      "tool": "copy_url",
+      "kind": "public",
+      "status": "dispatched",
+      "policyCalls": 10,
+      "authorityCalls": 1,
+      "pickerCalls": 0,
+      "fileCreated": false,
+      "clipboardFixtureWrites": 1,
+      "shareFixtureMenus": 0
+    },
+    {
+      "tool": "copy_url",
+      "kind": "protected",
+      "status": "denied",
+      "policyCalls": 1,
+      "authorityCalls": 0,
+      "pickerCalls": 0,
+      "fileCreated": false,
+      "clipboardFixtureWrites": 0,
+      "shareFixtureMenus": 0
+    },
+    {
+      "tool": "copy_url",
+      "kind": "late-protected",
+      "status": "denied",
+      "policyCalls": 1,
+      "authorityCalls": 1,
+      "pickerCalls": 0,
+      "fileCreated": false,
+      "clipboardFixtureWrites": 0,
+      "shareFixtureMenus": 0
+    },
+    {
+      "tool": "share_page",
+      "kind": "public",
+      "status": "unknown",
+      "policyCalls": 5,
+      "authorityCalls": 1,
+      "pickerCalls": 0,
+      "fileCreated": false,
+      "clipboardFixtureWrites": 0,
+      "shareFixtureMenus": 1
+    },
+    {
+      "tool": "share_page",
+      "kind": "protected",
+      "status": "denied",
+      "policyCalls": 1,
+      "authorityCalls": 0,
+      "pickerCalls": 0,
+      "fileCreated": false,
+      "clipboardFixtureWrites": 0,
+      "shareFixtureMenus": 0
+    },
+    {
+      "tool": "share_page",
+      "kind": "late-protected",
+      "status": "denied",
+      "policyCalls": 1,
+      "authorityCalls": 1,
+      "pickerCalls": 0,
+      "fileCreated": false,
+      "clipboardFixtureWrites": 0,
+      "shareFixtureMenus": 0
+    }
+  ],
+  "sourceSha256": {
+    "src/scripts/verify_encoded_export_dispatch.cjs": "015d0d0ad74f3c72fc89f5ca5aeba393d50fd5aef1cfc463ff919b68c8a2f45d",
+    "src/security/agent_context_privacy.ts": "e66d3713288b6ffa2d9032e7fc0ab1d17b5f63529578217a7385611c5ad70523",
+    "src/core/browser_task_runtime.ts": "a20d6f7ee81344cd0a58bbbd19e110ce1dd27985a19ab1a9e6087b2dd9bdd5fd",
+    "src/tools/page_tools_dispatcher.ts": "26a9d6856c9f8d45e361dbb9ec00c004da7a1dd9efaf3e58574204cba9cd19aa"
+  }
+}

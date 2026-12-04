@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-01",
+  "task": "complete-agent-architecture:12.4",
+  "scope": "Focused selective screenshot policy for pre-action comparison and after-only visual verification",
+  "status": "passed",
+  "implementation": [
+    "Pre-action screenshot is captured only when triage explicitly selects before_after.",
+    "structured_or_current suppresses pre-action capture; uncertain, invalid, malformed, unavailable or failed triage cannot authorize a screenshot.",
+    "A later effect assessment may capture a current frame if structured evidence requires pixels; absence of an explicitly requested before frame does not invalidate after-only evidence.",
+    "An explicit before_after request remains uncertain when a consistent before frame is unavailable."
+  ],
+  "verification": {
+    "command": "npx vitest run src/tests/browser_task_runtime.test.ts -t 'captures a pre-action frame only when triage explicitly requires comparison|uses only a current frame when after-state needs pixels'",
+    "result": "5 passed; 651 skipped by focused filter",
+    "typecheck": "passed",
+    "diffCheck": "passed",
+    "openspecStrict": "passed",
+    "acceptanceMatrix": "passed; 178 scenarios, 63 source tasks; acceptance not-attested"
+  },
+  "sourceSha256": {
+    "src/core/browser_task_runtime.ts": "199b6dda3ead74a9ca9a3d2987f18c42c5fe28ba0ff2351a540f7e2ef6063f2d",
+    "src/tests/browser_task_runtime.test.ts": "435ee45c1be5b6452d8f40a1a25a1b4334d9b7fd0daefa4d127082ac4c70622a",
+    "openspec/changes/complete-agent-architecture/specs/agent-loop-runtime/spec.md": "35139031e881054d7f2bdde368de8441775365f144ec40c307dec94bae36e3f8",
+    "openspec/changes/complete-agent-architecture/acceptance-matrix.json": "5ad3c86095feaa8e0bc3bcc2551899700f3dcc314b367bc21c8b3e40852b8bee"
+  },
+  "limits": [
+    "The targeted tests use mocked provider/page capture; they do not send an image to a real provider.",
+    "No packaged visual-flow or profile-consent end-to-end verification was run in this increment.",
+    "12.4 remains open for actual visual-provider assessment, negative controls and per-profile authorization proof."
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "date": "2026-11-30",
+  "scope": "postal and ZIP field privacy without password input metadata",
+  "finding": "Postal/ZIP fields can contain residential location data while using ordinary text input types. The shared redactor recognized addresses generally, but did not consistently recognize postalCode/zipCode camelCase metadata; Rust's authoritative target classifier also lacked these location labels.",
+  "change": {
+    "typescript_redaction": "postal, postal code, postcode, zip/zip code, zipcode, and CEP metadata mark fields sensitive; observed field values and matching text echoes are redacted, and visible-field screenshots are withheld by the existing privacy policy.",
+    "typescript_permission": "The matching labels are sensitive targets even when their input type is text.",
+    "rust_permission": "The authoritative sidecar classifier recognizes postal/ZIP/CEP fields and splits camelCase metadata before applying word-boundary matching."
+  },
+  "verification": {
+    "privacy_tests": {
+      "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'recognizes sensitive|postal location'",
+      "passed": 28,
+      "failed": 0,
+      "filtered_out": 166,
+      "assertions": ["postalCode text input is classified as sensitive", "synthetic value and text echo are removed", "visible private field blocks screenshot exposure"]
+    },
+    "typescript_permission_tests": {
+      "command": "npx vitest run src/tests/agent_permissions.test.ts",
+      "passed": 41,
+      "failed": 0
+    },
+    "rust_permission_test": {
+      "command": "cargo test -p oyvyo-core policy_is_authoritative_and_uses_word_boundaries_for_sensitive_targets",
+      "passed": 1,
+      "failed": 0,
+      "assertions": ["postalCode, postcode, zipCode, and CEP fields classify as sensitive without password type"]
+    },
+    "typecheck": { "command": "npm run typecheck", "result": "passed" },
+    "source_sha256": {
+      "crates/oyvyo-core/src/action.rs": "1fb5d06a14a8ec2bb60181416d0caac4187a44c17f59c2f5d8f68f70c93845ab",
+      "src/security/agent_context_privacy.ts": "8b820b2a5ac1d5ffda5ea8552ae45d03c43a76a5d12b8e97af2b9cca433cc704",
+      "src/agents/agent_permissions.ts": "0517f7a6fbf0e2354738b7cd0361c774a19bcedc5f9a1f6d3643aed3d4b87bf0",
+      "src/tests/agent_context_privacy.test.ts": "d8596d2bd1a0538bd7482a48ec217303b30058e26f237383d1bb657599062d0e",
+      "src/tests/agent_permissions.test.ts": "0099ac7f0959576ff88a317e3f4f8bbdbcd9bc3d825698ccc741228009955ae1"
+    }
+  },
+  "limits": [
+    "Synthetic local fixtures only; no provider request, real user data, clipboard dispatch, or browser UI interaction was performed.",
+    "Label-based classification can hide public postal references and does not identify arbitrary residential locations without recognizable field metadata.",
+    "This closes one sensitive-data class only. The broader adversarial exfiltration and prompt/log/export audit in OpenSpec task 2.6 remains open."
+  ]
+}

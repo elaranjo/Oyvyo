@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Icon from './Icon';
 import type { ProfileContext, ProfileMetadata } from '../profiles/schemas';
+import { logUiError } from './safe_error_log';
 
 export interface ProfileSelectorProps {
   currentProfile?: ProfileContext;
@@ -46,7 +47,7 @@ export const ProfileSelector: React.FC<ProfileSelectorProps> = ({
         }
       }
     } catch (err: any) {
-      console.warn('[ProfileSelector] Failed to load profile list:', err);
+      logUiError('[ProfileSelector] Failed to load profile list', err, 'warn');
     }
   }, []);
 

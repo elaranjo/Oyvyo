@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "scope": "Independent named runs; no pooling or provider attestation for incomplete collectors. An observation bound is not delivery latency.",
+  "groups": [
+    {
+      "scenario": "revocation-ui-timeout-single-run",
+      "attempts": 1,
+      "outcomes": {
+        "collector_failed": 1
+      },
+      "correctVisibleDeliveries": 0,
+      "correctVisibleMs": null,
+      "records": [
+        {
+          "evidence": "real-revocation-planning-phases-1.json",
+          "sha256": "cacea4a4546cb6d334f62bb5c55d3412ea6edc3966236793570634f38da37a54",
+          "outcome": "collector_failed",
+          "observedOutcome": "not_terminal_observed",
+          "elapsedMs": null,
+          "elapsedKind": null,
+          "observedAfterMs": 120146.10000002384,
+          "expectedTokenPresent": false,
+          "checkedNavigation": false,
+          "screenshotCount": 1
+        }
+      ]
+    },
+    {
+      "scenario": "capability-suspension-collector-failed-single-run",
+      "attempts": 1,
+      "outcomes": {
+        "collector_failed": 1
+      },
+      "correctVisibleDeliveries": 0,
+      "correctVisibleMs": null,
+      "records": [
+        {
+          "evidence": "real-revocation-settings-current-2.json",
+          "sha256": "a8402f6506d91584018036e26e0af690c5e1078e1a5bdfb052a246d37e34a713",
+          "outcome": "collector_failed",
+          "observedOutcome": "suspended",
+          "elapsedMs": 112264.79999995232,
+          "elapsedKind": "terminal_observation_upper_bound",
+          "observedAfterMs": null,
+          "expectedTokenPresent": false,
+          "checkedNavigation": false,
+          "screenshotCount": 0
+        }
+      ]
+    }
+  ]
+}

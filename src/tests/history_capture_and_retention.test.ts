@@ -1,8 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { ProfileStorageFactory } from '../profiles/storage_factory';
+import { ProfileStoreWriteOutcomeUnknownError } from '../profiles/profile_store_outcome';
+import { HistoryIndexRepository } from '../history/history_index_repository';
 import { storeManifestRegistry } from '../profiles/store_manifest_registry';
 import { createProfileContext } from '../profiles/schemas';
 import { HistoryStore, registerHistoryStoreManifest } from '../history/history_store';
@@ -121,6 +123,30 @@ describe('Browser History Capture and Retention (Group 2)', () => {
     service.close();
   });
 
+  it('releases profile handles if history initialization fails', async () => {
+    const service = new HistoryService({ storageFactory,
+      persistence: { read: async () => { throw new ProfileStoreWriteOutcomeUnknownError(); }, write: async () => {} } });
+    await expect(service.initializeForProfile(profileContext1)).rejects.toMatchObject({ name: 'ProfileStoreWriteOutcomeUnknownError' });
+    expect((storageFactory as any).openHandles.has(profileContext1.id)).toBe(false);
+    service.close();
+  });
+
+  it('does not write raw history persistence errors to the console', async () => {
+    const secret = 'PRIVATE_HISTORY_ERROR_7165';
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const store = new HistoryStore({ storageFactory, profileContext: profileContext1,
+      persistence: { read: async () => { throw new Error(secret); }, write: async () => { throw new Error(secret); } } });
+    try {
+      await store.initialize();
+      await store.recordVisit({ url: 'https://example.com/public', title: 'Public' });
+      await store.flush();
+      expect(warning).toHaveBeenCalled();
+      expect(JSON.stringify(warning.mock.calls)).not.toContain(secret);
+    } finally {
+      store.close(); warning.mockRestore();
+    }
+  });
+
   it('2.2: Aggregates visits for repeated URLs with transition and visit count increment', async () => {
     const store = new HistoryStore({ storageFactory, profileContext: profileContext1 });
     await store.initialize();
@@ -149,6 +175,233 @@ describe('Browser History Capture and Retention (Group 2)', () => {
     expect(queryRes.items[0].firstVisitTime).toBe(100000);
 
     store.close();
+  });
+
+  it('does not retry or write the JSON fallback after an unknown history write outcome', async () => {
+    let writes = 0;
+    let failWrite = false;
+    const persistence = { read: async () => null, write: async () => { if (failWrite) { writes++; throw new ProfileStoreWriteOutcomeUnknownError(); } } };
+    const store = new HistoryStore({ storageFactory, profileContext: profileContext1, persistence });
+    await store.initialize();
+    failWrite = true;
+    const fallback = storageFactory.getStoreFilePath(profileContext1.id, HISTORY_STORE_KIND);
+    const before = fs.existsSync(fallback) ? fs.readFileSync(fallback, 'utf8') : null;
+    await store.recordVisit({ url: 'https://example.com/unknown', title: 'Example', transition: 'typed', timestamp: Date.now() });
+    await expect(store.flush()).rejects.toMatchObject({ name: 'ProfileStoreWriteOutcomeUnknownError' });
+    await expect(store.flush()).rejects.toMatchObject({ name: 'ProfileStoreWriteOutcomeUnknownError' });
+    expect(writes).toBe(1);
+    expect(fs.existsSync(fallback) ? fs.readFileSync(fallback, 'utf8') : null).toBe(before);
+    await expect(store.close()).rejects.toMatchObject({ name: 'ProfileStoreWriteOutcomeUnknownError' });
+    expect((store as any).isClosed).toBe(true);
+    expect((store as any).indexRepository).toBeNull();
+    expect((store as any).handle).toBeNull();
+  });
+
+  it('does not replace existing SQLite history with a new empty fallback', async () => {
+    const old = Date.now() - 60_000;
+    const url = 'https://example.com/preserved';
+    const primary = { schemaVersion: 1, profileId: profileContext1.id, lastUpdated: old,
+      visits: { [url]: { id: 'visit-1', url, title: 'Preserved', firstVisitTime: old, lastVisitTime: old, visitCount: 1, transition: 'typed' } } };
+    let writes = 0;
+    const persistence = { read: async () => ({ schemaVersion: 1, data: primary }), write: async () => { writes++; } };
+    const store = new HistoryStore({ storageFactory, profileContext: profileContext1, persistence });
+    await store.initialize();
+    expect(store.query().items.map(item => item.url)).toContain(url);
+    expect(writes).toBe(0);
+    await store.close();
+  });
+
+  it('preserves existing SQLite history when the fallback is corrupt', async () => {
+    const old = Date.now() - 60_000, url = 'https://example.com/preserved';
+    const primary = { schemaVersion: 1, profileId: profileContext1.id, lastUpdated: old,
+      visits: { [url]: { id: 'visit-1', url, title: 'Preserved', firstVisitTime: old, lastVisitTime: old, visitCount: 1, transition: 'typed' } } };
+    const fallback = storageFactory.getStoreFilePath(profileContext1.id, HISTORY_STORE_KIND);
+    fs.mkdirSync(path.dirname(fallback), { recursive: true }); fs.writeFileSync(fallback, '{broken');
+    let writes = 0;
+    const store = new HistoryStore({ storageFactory, profileContext: profileContext1,
+      persistence: { read: async () => ({ schemaVersion: 1, data: primary }), write: async () => { writes++; } } });
+    await store.initialize();
+    expect(store.query().items.map(item => item.url)).toContain(url);
+    expect(writes).toBe(0);
+    await store.close();
+  });
+
+  it('uses an existing index when the fallback is missing and primary storage is unavailable', async () => {
+    const seed = new HistoryStore({ storageFactory, profileContext: profileContext1 });
+    await seed.initialize();
+    await seed.recordVisit({ url: 'https://example.com/indexed', title: 'Indexed', transition: 'typed', timestamp: Date.now() - 60_000 });
+    await seed.flush(); await seed.close();
+    const fallback = storageFactory.getStoreFilePath(profileContext1.id, HISTORY_STORE_KIND);
+    fs.unlinkSync(fallback);
+    const store = new HistoryStore({ storageFactory, profileContext: profileContext1,
+      persistence: { read: async () => { throw new Error('unavailable'); }, write: async () => { throw new Error('unavailable'); } } });
+    await store.initialize();
+    expect(store.query().items.map(item => item.url)).toContain('https://example.com/indexed');
+    await store.close();
+  });
+
+  it('does not rewrite SQLite when primary and fallback history are identical', async () => {
+    const seed = new HistoryStore({ storageFactory, profileContext: profileContext1 });
+    await seed.initialize();
+    await seed.recordVisit({ url: 'https://example.com/same', title: 'Same', transition: 'typed', timestamp: Date.now() });
+    await seed.flush(); await seed.close();
+    const fallback = storageFactory.getStoreFilePath(profileContext1.id, HISTORY_STORE_KIND);
+    const snapshot = JSON.parse(fs.readFileSync(fallback, 'utf8')).data;
+    let writes = 0;
+    const store = new HistoryStore({ storageFactory, profileContext: profileContext1,
+      persistence: { read: async () => ({ schemaVersion: 1, data: snapshot }), write: async () => { writes++; } } });
+    await store.initialize();
+    expect(store.query().items.map(item => item.url)).toContain('https://example.com/same');
+    expect(writes).toBe(0);
+    await store.close();
+  });
+
+  it('does not report a conflict solely because import receipts have a different order', async () => {
+    const now = Date.now(), a = 'a'.repeat(64), b = 'b'.repeat(64);
+    const data = { schemaVersion: 1, profileId: profileContext1.id, visits: {}, lastUpdated: now, importBatchReceipts: [a, b] };
+    const fallback = storageFactory.getStoreFilePath(profileContext1.id, HISTORY_STORE_KIND);
+    fs.mkdirSync(path.dirname(fallback), { recursive: true });
+    fs.writeFileSync(fallback, JSON.stringify({ schemaVersion: 1, kind: HISTORY_STORE_KIND, profileId: profileContext1.id, updatedAt: new Date(now).toISOString(), data }));
+    let writes = 0;
+    const store = new HistoryStore({ storageFactory, profileContext: profileContext1,
+      persistence: { read: async () => ({ schemaVersion: 1, data: { ...data, importBatchReceipts: [b, a] } }), write: async () => { writes++; } } });
+    await store.initialize();
+    expect(writes).toBe(0);
+    await store.close();
+  });
+
+  it('fails without overwriting either copy when equal timestamps have different history', async () => {
+    const timestamp = Date.now();
+    const seed = new HistoryStore({ storageFactory, profileContext: profileContext1 });
+    await seed.initialize();
+    await seed.recordVisit({ url: 'https://example.com/legacy', title: 'Legacy', timestamp, transition: 'typed' });
+    await seed.flush(); await seed.close();
+    const url = 'https://example.com/primary';
+    const primary = { schemaVersion: 1, profileId: profileContext1.id, lastUpdated: timestamp,
+      visits: { [url]: { id: 'primary', url, title: 'Primary', firstVisitTime: timestamp, lastVisitTime: timestamp, visitCount: 1, transition: 'typed' } } };
+    let writes = 0;
+    const store = new HistoryStore({ storageFactory, profileContext: profileContext1,
+      persistence: { read: async () => ({ schemaVersion: 1, data: primary }), write: async () => { writes++; } } });
+    const fallback = storageFactory.getStoreFilePath(profileContext1.id, HISTORY_STORE_KIND);
+    const before = fs.readFileSync(fallback, 'utf8');
+    await expect(store.initialize()).rejects.toThrow('HISTORY_SNAPSHOT_CONFLICT');
+    expect(writes).toBe(0);
+    expect(fs.readFileSync(fallback, 'utf8')).toBe(before);
+    await store.close();
+  });
+
+  it('fails when the index and SQLite have different history at the same timestamp', async () => {
+    const timestamp = Date.now();
+    const seed = new HistoryStore({ storageFactory, profileContext: profileContext1 });
+    await seed.initialize();
+    await seed.recordVisit({ url: 'https://example.com/index', title: 'Index', timestamp, transition: 'typed' });
+    await seed.flush(); await seed.close();
+    const fallback = storageFactory.getStoreFilePath(profileContext1.id, HISTORY_STORE_KIND);
+    fs.unlinkSync(fallback);
+    const url = 'https://example.com/primary';
+    const primary = { schemaVersion: 1, profileId: profileContext1.id, lastUpdated: timestamp,
+      visits: { [url]: { id: 'primary', url, title: 'Primary', firstVisitTime: timestamp, lastVisitTime: timestamp, visitCount: 1, transition: 'typed' } } };
+    let writes = 0;
+    const store = new HistoryStore({ storageFactory, profileContext: profileContext1,
+      persistence: { read: async () => ({ schemaVersion: 1, data: primary }), write: async () => { writes++; } } });
+    await expect(store.initialize()).rejects.toThrow('HISTORY_SNAPSHOT_CONFLICT');
+    expect(writes).toBe(0);
+    expect(fs.existsSync(fallback)).toBe(false);
+    await store.close();
+  });
+
+  it('does not update the fallback if another connection changes the index during primary synchronization', async () => {
+    const timestamp = Date.now();
+    const seed = new HistoryStore({ storageFactory, profileContext: profileContext1 });
+    await seed.initialize();
+    await seed.recordVisit({ url: 'https://example.com/legacy', title: 'Legacy', timestamp, transition: 'typed' });
+    await seed.flush(); await seed.close();
+    const fallback = storageFactory.getStoreFilePath(profileContext1.id, HISTORY_STORE_KIND);
+    const before = fs.readFileSync(fallback, 'utf8');
+    const indexPath = path.join(storageFactory.getProfileDirectory(profileContext1.id), 'history-index.sqlite3');
+    let writes = 0;
+    const store = new HistoryStore({ storageFactory, profileContext: profileContext1, persistence: {
+      read: async () => ({ schemaVersion: 1, data: { schemaVersion: 1, profileId: profileContext1.id, visits: {}, lastUpdated: timestamp - 1 } }),
+      write: async () => {
+        writes++;
+        const other = new HistoryIndexRepository(indexPath, profileContext1.id);
+        try { other.apply([{ kind: 'upsert', visit: { id: 'concurrent', url: 'https://example.com/concurrent', title: 'Concurrent',
+          firstVisitTime: timestamp + 1, lastVisitTime: timestamp + 1, visitCount: 1, transition: 'typed' } }], timestamp + 1); }
+        finally { other.close(); }
+      },
+    } });
+    await expect(store.initialize()).rejects.toThrow('HISTORY_SNAPSHOT_CHANGED');
+    expect(writes).toBe(1); // The earlier primary write cannot be rolled back here.
+    expect(fs.readFileSync(fallback, 'utf8')).toBe(before);
+    await store.close();
+  });
+
+  it('does not synchronize when the index changes during its initial read', async () => {
+    const timestamp = Date.now();
+    const seed = new HistoryStore({ storageFactory, profileContext: profileContext1 });
+    await seed.initialize();
+    await seed.recordVisit({ url: 'https://example.com/legacy', title: 'Legacy', timestamp, transition: 'typed' });
+    await seed.flush(); await seed.close();
+    const fallback = storageFactory.getStoreFilePath(profileContext1.id, HISTORY_STORE_KIND);
+    const before = fs.readFileSync(fallback, 'utf8');
+    const indexPath = path.join(storageFactory.getProfileDirectory(profileContext1.id), 'history-index.sqlite3');
+    const originalLoad = HistoryIndexRepository.prototype.loadSnapshot;
+    const spy = vi.spyOn(HistoryIndexRepository.prototype, 'loadSnapshot').mockImplementationOnce(function (this: HistoryIndexRepository) {
+      const snapshot = originalLoad.call(this);
+      const other = new HistoryIndexRepository(indexPath, profileContext1.id);
+      try { other.apply([{ kind: 'upsert', visit: { id: 'concurrent', url: 'https://example.com/concurrent', title: 'Concurrent',
+        firstVisitTime: timestamp + 1, lastVisitTime: timestamp + 1, visitCount: 1, transition: 'typed' } }], timestamp + 1); }
+      finally { other.close(); }
+      return snapshot;
+    });
+    let writes = 0;
+    const store = new HistoryStore({ storageFactory, profileContext: profileContext1, persistence: {
+      read: async () => ({ schemaVersion: 1, data: { schemaVersion: 1, profileId: profileContext1.id, visits: {}, lastUpdated: timestamp - 1 } }),
+      write: async () => { writes++; },
+    } });
+    try {
+      await expect(store.initialize()).rejects.toThrow('HISTORY_SNAPSHOT_CHANGED');
+      expect(writes).toBe(0);
+      expect(fs.readFileSync(fallback, 'utf8')).toBe(before);
+    } finally { spy.mockRestore(); await store.close(); }
+  });
+
+  it('does not synchronize snapshots when an existing index cannot be inspected', async () => {
+    const timestamp = Date.now(), url = 'https://example.com/primary';
+    const indexPath = path.join(storageFactory.getProfileDirectory(profileContext1.id), 'history-index.sqlite3');
+    fs.mkdirSync(path.dirname(indexPath), { recursive: true }); fs.writeFileSync(indexPath, 'not a sqlite database');
+    const primary = { schemaVersion: 1, profileId: profileContext1.id, lastUpdated: timestamp,
+      visits: { [url]: { id: 'primary', url, title: 'Primary', firstVisitTime: timestamp, lastVisitTime: timestamp, visitCount: 1, transition: 'typed' } } };
+    const fallback = storageFactory.getStoreFilePath(profileContext1.id, HISTORY_STORE_KIND);
+    let writes = 0;
+    const store = new HistoryStore({ storageFactory, profileContext: profileContext1,
+      persistence: { read: async () => ({ schemaVersion: 1, data: primary }), write: async () => { writes++; } } });
+    await expect(store.initialize()).rejects.toThrow('HISTORY_SNAPSHOT_CHANGED');
+    expect(writes).toBe(0);
+    expect(fs.existsSync(fallback)).toBe(false);
+    await store.close();
+  });
+
+  it('selects a newer index before synchronizing the primary and fallback', async () => {
+    const timestamp = Date.now();
+    const seed = new HistoryStore({ storageFactory, profileContext: profileContext1 });
+    await seed.initialize();
+    await seed.recordVisit({ url: 'https://example.com/newer-index', title: 'Newer', timestamp, transition: 'typed' });
+    await seed.flush(); await seed.close();
+    const fallback = storageFactory.getStoreFilePath(profileContext1.id, HISTORY_STORE_KIND);
+    const envelope = JSON.parse(fs.readFileSync(fallback, 'utf8'));
+    envelope.data = { schemaVersion: 1, profileId: profileContext1.id, visits: {}, lastUpdated: timestamp - 1000 };
+    fs.writeFileSync(fallback, JSON.stringify(envelope));
+    const writes: any[] = [];
+    const store = new HistoryStore({ storageFactory, profileContext: profileContext1, persistence: {
+      read: async () => ({ schemaVersion: 1, data: envelope.data }),
+      write: async (_profileId, _kind, _version, data) => { writes.push(data); },
+    } });
+    await store.initialize();
+    expect(writes).toHaveLength(1);
+    expect(writes[0].visits['https://example.com/newer-index']).toBeDefined();
+    expect(JSON.parse(fs.readFileSync(fallback, 'utf8')).data.visits['https://example.com/newer-index']).toBeDefined();
+    await store.close();
   });
 
   it('2.3: Excludes internal schemes, error pages, and private partition contexts', async () => {

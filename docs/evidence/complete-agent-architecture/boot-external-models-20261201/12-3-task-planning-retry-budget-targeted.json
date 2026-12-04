@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "kind": "task-planner-transient-retry-budget-targeted-evidence",
+  "date": "2026-12-01",
+  "source": {
+    "path": "crates/oyvyo-agent-sidecar/src/main.rs",
+    "sha256": "592bcc4c4de6f9b375df791615710cb2a7cc75d5c95d6fb1c007d2f495036ca6"
+  },
+  "scenario": {
+    "test": "transient_provider_retry_preserves_one_task_planning_reservation_and_exact_observation",
+    "result": "passed",
+    "provider": "local synthetic HTTP stub",
+    "responses": [503, 200],
+    "transportAttempts": 2,
+    "requestBodiesIdentical": true,
+    "logicalPlanningCallsReserved": 1,
+    "externalAttempts": 1,
+    "externalFailures": 0,
+    "acceptedActionBudgetSteps": 1,
+    "browserActionExecuted": false,
+    "objectiveAndObservedPageIncluded": true
+  },
+  "command": "cargo test --locked --manifest-path crates/oyvyo-agent-sidecar/Cargo.toml transient_provider_retry_preserves_one_task_planning_reservation_and_exact_observation -- --nocapture",
+  "checks": {
+    "targetedRustTest": "passed (1 test)",
+    "rustfmtMainSource": "passed",
+    "openspecStrictValidation": "passed",
+    "gitDiffCheck": "passed"
+  },
+  "externalProviderCallsMade": false,
+  "limitations": [
+    "uses a local HTTP stub, not OpenAI or another hosted provider",
+    "exercises the in-memory AgentService planning budget, not durable checkpoint enrollment or restart recovery",
+    "confirms that the accepted proposal reserves one action-budget step; it does not execute the browser action",
+    "does not qualify agent-loop-runtime:72 or the full task recovery flow"
+  ]
+}

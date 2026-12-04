@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-30",
+  "scope": "targeted completion-review diagnosis and bounded continuation; implementation slice of OpenSpec task 12.3",
+  "result": "passed",
+  "behavior": {
+    "safeFailureCategories": [
+      "completion_review_unqualified",
+      "completion_review_unavailable",
+      "completion_review_intent_mismatch",
+      "completion_review_invalid",
+      "completion_review_provider_failure"
+    ],
+    "continuation": "When independent review is unqualified or unavailable, the runtime submits an uncertain assessment to Rust and continues through the existing planner/recovery loop instead of immediately pausing the task.",
+    "userVisibleProgress": "The chat progress trail records a localized, safe review failure category while the agent rechecks the task.",
+    "qualificationGateChanged": false,
+    "rawProviderErrorsOrPageContentExposed": false
+  },
+  "verification": {
+    "focusedCommand": "npx vitest run src/tests/completion_review.test.ts src/tests/browser_task_runtime.test.ts -t 'classifies review failures|explains review failure to the recovery planner|escalates an inconclusive local task-completion assessment'",
+    "focusedTestsPassed": 3,
+    "focusedTestsSkipped": 681,
+    "typecheckCommand": "npm run typecheck",
+    "typecheckPassed": true,
+    "diffCheckPassed": true
+  },
+  "sha256": {
+    "src/core/completion_review.ts": "47a69b1f4d5e049e589bf6c2c5d4f831ac91f899350c74a60d3462cbed7eaa08",
+    "src/core/browser_task_runtime.ts": "593aaad5c61d3e3876a64b9ba3ab17c950ed77230c0ba385916cef2abc194a60",
+    "src/agents/task_contracts.ts": "fbca65e7de6888f121237df9729999e123ad421e010f8e728336aac24ab33c97",
+    "src/main/chat.ts": "539f82e245477e8fd8aa23dc98d78f4f16a002111a43b15e442ebd907d15233b",
+    "src/ui/i18n.tsx": "d1d539ab2c444ed28872f67605a323de79c85d108f57899b5be5f474ee391510",
+    "src/tests/completion_review.test.ts": "472030b2f8cda4d6d6420ed324c13f824f3b36fcf0b241a02be550bbc1e0752e",
+    "src/tests/browser_task_runtime.test.ts": "dacde91863449ad8a847df09794a2aa705460d1566ff6df4957177f736500842"
+  },
+  "limits": [
+    "This is a focused contract test, not a real-provider qualification.",
+    "No new OpenAI evaluation rounds or browser package were run.",
+    "Task 12.3 remains open until the independent protocol and required repeated real-provider scenarios pass."
+  ]
+}

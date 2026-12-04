@@ -1,5 +1,6 @@
 import React, { useCallback, useState, useEffect } from 'react';
 import Icon from './Icon';
+import { logUiError } from './safe_error_log';
 
 
 interface SitePermissionRecord {
@@ -43,7 +44,7 @@ export const SitePermissionsPanel: React.FC<SitePermissionsPanelProps> = ({
         setPermissions(map);
       }
     } catch (err) {
-      console.warn('[SitePermissionsPanel] Failed to load permissions:', err);
+      logUiError('[SitePermissionsPanel] Failed to load permissions', err, 'warn');
     } finally {
       setLoading(false);
     }
@@ -92,7 +93,7 @@ export const SitePermissionsPanel: React.FC<SitePermissionsPanelProps> = ({
         }));
       }
     } catch (err) {
-      console.error('[SitePermissionsPanel] Failed to update permission:', err);
+      logUiError('[SitePermissionsPanel] Failed to update permission', err);
     }
   };
 

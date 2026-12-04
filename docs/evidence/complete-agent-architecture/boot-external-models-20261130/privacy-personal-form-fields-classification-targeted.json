@@ -1,0 +1,34 @@
+{
+  "date": "2026-11-30",
+  "scope": "sensitive personal form fields in TypeScript and Rust authorization",
+  "finding": "Rust's authoritative form classifier recognized password/card/CPF classes but not email, telephone, residential address, postal, passport, date-of-birth, or login identifiers. A search-labeled GET form containing such fields could be treated as benign. TypeScript's matching target classifier also omitted several of these labels, including userId.",
+  "change": {
+    "rust": "Sensitive form context now includes common contact, address, postal, passport and birth-date labels, with camelCase splitting and userId/userName token-pair recognition. Search is still allowed for a public q-only GET form; adding a sensitive field requires ask.",
+    "typescript": "Element risk classification now aligns on email/phone/address/postal/passport/birth-date and login identifiers even when the element uses inputType=text."
+  },
+  "verification": {
+    "typescript_tests": {
+      "command": "npx vitest run src/tests/agent_permissions.test.ts -t 'personal field|postal location'",
+      "passed": 5,
+      "failed": 0,
+      "filtered_out": 40
+    },
+    "rust_test": {
+      "command": "cargo test -p oyvyo-core google_query_button_accepts_public_get_and_rechecks_sensitive_fields",
+      "passed": 1,
+      "failed": 0,
+      "assertions": ["public q-only Google GET form remains allowed", "email, phoneNumber, addressLine1, userId, and postalCode form fields require ask"]
+    },
+    "typecheck": { "command": "npm run typecheck", "result": "passed" },
+    "source_sha256": {
+      "crates/oyvyo-core/src/action.rs": "ebdf74b5acb65fbb8d269b3a563c59b81c1ffd1d9905a4e64ed526707c8037de",
+      "src/agents/agent_permissions.ts": "2c29623f01d4c0f093fc3460ac5770a75bc5bd0138844b56f099b77909e61e87",
+      "src/tests/agent_permissions.test.ts": "4bd5b057ecbcc2e2742d9379bbe03f8139e8363bfade2aac3fbcbe95afcbafd7"
+    }
+  },
+  "limits": [
+    "Synthetic target/form fixtures only; no browser UI, provider, or user data was used.",
+    "Classification remains label-based; fields with missing or misleading metadata may not be recognized.",
+    "This closes an identified form-classification gap, not the whole adversarial egress/log/prompt/export audit required by task 2.6."
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "scenario": "synthetic-current-page-read",
+  "syntheticProvider": true,
+  "actualPackagedApp": true,
+  "hardware": "arm64",
+  "os": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "candidateAsarSha256": "118153a22a718783da2a3fb7b37f84b9e89884261972159eff8b80ee472078ad",
+  "candidateSidecarSha256": "d928cf014491bc8c66a56bf1ac06ca464655973e6a9f72f45a6b2aa4c5c1c5ec",
+  "scriptSha256": "f9480845002252f7a8fa2595685e675bb58839d4352f0fe5eea0e4d1b0502b56",
+  "method": "Three fresh profiles. Page contains a fixed opening time. The synthetic provider refuses the answer if supplied messages omit that sentence. Renderer MutationObserver tracks user echo, first assistant message and completed response. Loopback adds 400ms per call.",
+  "runs": [
+    {
+      "status": "passed",
+      "syntheticChat": {
+        "userEchoMs": 6.100000023841858,
+        "assistantFeedbackMs": 7,
+        "deliveryMs": 823,
+        "providerRequests": 2,
+        "providerDelayMs": 400,
+        "providerCalls": [
+          {
+            "phase": "intent",
+            "requestBytes": 6002,
+            "responseBytes": 312,
+            "serviceMs": 400.99079200000006
+          },
+          {
+            "phase": "answer",
+            "requestBytes": 1793,
+            "responseBytes": 93,
+            "serviceMs": 401.90195900000003
+          }
+        ],
+        "scenario": "page-read",
+        "outcome": "completed"
+      }
+    },
+    {
+      "status": "passed",
+      "syntheticChat": {
+        "userEchoMs": 4.399999976158142,
+        "assistantFeedbackMs": 5.100000023841858,
+        "deliveryMs": 834.5,
+        "providerRequests": 2,
+        "providerDelayMs": 400,
+        "providerCalls": [
+          {
+            "phase": "intent",
+            "requestBytes": 6002,
+            "responseBytes": 312,
+            "serviceMs": 402.3202919999999
+          },
+          {
+            "phase": "answer",
+            "requestBytes": 1793,
+            "responseBytes": 93,
+            "serviceMs": 401.89741700000013
+          }
+        ],
+        "scenario": "page-read",
+        "outcome": "completed"
+      }
+    },
+    {
+      "status": "passed",
+      "syntheticChat": {
+        "userEchoMs": 14.300000071525574,
+        "assistantFeedbackMs": 14.300000071525574,
+        "deliveryMs": 837,
+        "providerRequests": 2,
+        "providerDelayMs": 400,
+        "providerCalls": [
+          {
+            "phase": "intent",
+            "requestBytes": 6002,
+            "responseBytes": 312,
+            "serviceMs": 402.051959
+          },
+          {
+            "phase": "answer",
+            "requestBytes": 1793,
+            "responseBytes": 93,
+            "serviceMs": 402.5943749999999
+          }
+        ],
+        "scenario": "page-read",
+        "outcome": "completed"
+      }
+    }
+  ]
+}

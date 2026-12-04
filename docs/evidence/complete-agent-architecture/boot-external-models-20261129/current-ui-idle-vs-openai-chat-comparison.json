@@ -1,0 +1,257 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Same-candidate repeated UI-without-agent and real-provider conversation resource/delivery comparison for OpenSpec task 10.7.",
+  "candidate": {
+    "platform": "macOS arm64",
+    "signed": false,
+    "appAsarSha256": "bc400602cf9d9b3e06ae9909266248e0f13a049582be7b062efba08d19955577",
+    "sidecarSha256": "f84748c0f5a89cb20b06de0b4777e913606ceb6956d3bf10e8fbd53891aa2127"
+  },
+  "environment": {
+    "macOS": "26.6.2",
+    "machineModel": "Mac14,9",
+    "cpu": "Apple M2 Pro",
+    "logicalCpuCount": 10,
+    "physicalMemoryBytes": 17179869184,
+    "provider": "OpenAI",
+    "model": "gpt-5-mini",
+    "pageData": "synthetic only"
+  },
+  "method": {
+    "uiWithoutAgent": "Three fresh processes and profiles; synthetic page loaded; agent panel verified closed; no task dispatched; 10-second post-navigation process-tree window sampled every ~2 seconds. Sidecar remains running and is included in the process tree.",
+    "conversation": "Three additional fresh processes/profiles on the same packaged candidate; each had the same 10-second idle window, then one synthetic chat request; provider real. Resource metrics span task request/cleanup at ~200ms sampling; latency ends at terminal observation after cleanup.",
+    "statistics": "Across-run p50 is the median; nearest-rank p95 with n=3 equals the maximum and is unstable. Per-run window distributions are preserved; caches were not flushed.",
+    "limits": "RSS sums process RSS and can count shared pages; ps CPU is interval sampled and can omit short-lived/unmatched processes. UI-ready is not first paint; first assistant message is not necessarily useful streamed feedback. No Windows/Linux, signed install, UI-only-without-sidecar control or provider-less cold-cache control."
+  },
+  "uiWithoutAgent": {
+    "runs": [
+      {
+        "report": "current-ui-idle-run-1.json",
+        "sha256": "91e4648a0ba43314bc23a73591614fb7c386a19e478d1208fd755374db2747fd",
+        "browserUiReadyMs": 609,
+        "navigationMs": 1511,
+        "windowSeconds": 10.036852125,
+        "sampleCount": 6,
+        "rssMiB": {
+          "samples": 6,
+          "p50": 543.3828125,
+          "p95": 558.46875,
+          "min": 538.015625,
+          "max": 562.046875,
+          "standardDeviation": 8.503669295842563
+        },
+        "cpuPercent": {
+          "samples": 5,
+          "p50": 63.839630948454015,
+          "p95": 65.35543735252149,
+          "min": 53.527033067723686,
+          "max": 65.44550697004955,
+          "standardDeviation": 4.963059783293686
+        }
+      },
+      {
+        "report": "current-ui-idle-run-2.json",
+        "sha256": "513eeb69aed54c5ee9b807d530dff40cec8f905e9f48340dec5f91c5994bd547",
+        "browserUiReadyMs": 524,
+        "navigationMs": 1017,
+        "windowSeconds": 10.045695375,
+        "sampleCount": 6,
+        "rssMiB": {
+          "samples": 6,
+          "p50": 614.7890625,
+          "p95": 625.38671875,
+          "min": 546.765625,
+          "max": 628.890625,
+          "standardDeviation": 26.901978066350036
+        },
+        "cpuPercent": {
+          "samples": 5,
+          "p50": 60.78996313939795,
+          "p95": 63.49075131686603,
+          "min": 52.69975648364776,
+          "max": 63.49115777790654,
+          "standardDeviation": 4.045400130351725
+        }
+      },
+      {
+        "report": "current-ui-idle-run-3.json",
+        "sha256": "9aa7af2cb0e25d5d3890afe8bdf1fe797772c1716cb8689ec368a095557c1e77",
+        "browserUiReadyMs": 513,
+        "navigationMs": 971,
+        "windowSeconds": 10.054673125,
+        "sampleCount": 6,
+        "rssMiB": {
+          "samples": 6,
+          "p50": 616.140625,
+          "p95": 625.96484375,
+          "min": 616.0625,
+          "max": 629.15625,
+          "standardDeviation": 4.843699596511947
+        },
+        "cpuPercent": {
+          "samples": 5,
+          "p50": 64.87953100875868,
+          "p95": 66.3971107750764,
+          "min": 54.62917308808411,
+          "max": 66.68442484257669,
+          "standardDeviation": 4.339969212310861
+        }
+      }
+    ],
+    "rssP50AcrossRunMediansMiB": {
+      "samples": 3,
+      "p50": 614.7890625,
+      "p95": 616.140625,
+      "min": 543.3828125,
+      "max": 616.140625,
+      "standardDeviation": 33.984275023799306
+    },
+    "rssPeakAcrossRunsMiB": {
+      "samples": 3,
+      "p50": 628.890625,
+      "p95": 629.15625,
+      "min": 562.046875,
+      "max": 629.15625,
+      "standardDeviation": 31.5732405748809
+    },
+    "cpuP50AcrossRunIntervalMediansPercent": {
+      "samples": 3,
+      "p50": 63.839630948454015,
+      "p95": 64.87953100875868,
+      "min": 60.78996313939795,
+      "max": 64.87953100875868,
+      "standardDeviation": 1.7354612335733088
+    },
+    "cpuP95AcrossRunIntervalP95Percent": {
+      "samples": 3,
+      "p50": 65.35543735252149,
+      "p95": 66.3971107750764,
+      "min": 63.49075131686603,
+      "max": 66.3971107750764,
+      "standardDeviation": 1.2022692816851985
+    }
+  },
+  "conversation": {
+    "attempts": 3,
+    "correctVisibleDeliveries": 3,
+    "terminalLatencyMs": {
+      "samples": 3,
+      "p50": 8413.800000071526,
+      "p95": 8760.800000071526,
+      "min": 6423.600000023842,
+      "max": 8760.800000071526,
+      "standardDeviation": 1029.7685220158673
+    },
+    "firstAssistantMessageMs": {
+      "samples": 3,
+      "p50": 9.5,
+      "p95": 60.89999997615814,
+      "min": 8.600000023841858,
+      "max": 60.89999997615814,
+      "standardDeviation": 24.4450858331677
+    },
+    "idleRssP50MiB": {
+      "samples": 3,
+      "p50": 605.734375,
+      "p95": 610.21875,
+      "min": 597.0703125,
+      "max": 610.21875,
+      "standardDeviation": 5.4574821915110014
+    },
+    "idleCpuP50Percent": {
+      "samples": 3,
+      "p50": 57.107928790055965,
+      "p95": 62.176667907891066,
+      "min": 56.084129264380714,
+      "max": 62.176667907891066,
+      "standardDeviation": 2.6637339881391973
+    },
+    "chatPeakRssMiB": {
+      "samples": 3,
+      "p50": 643.90625,
+      "p95": 645.78125,
+      "min": 618.0,
+      "max": 645.78125,
+      "standardDeviation": 12.677395743890866
+    },
+    "chatAverageCpuPercent": {
+      "samples": 3,
+      "p50": 55.55600785106866,
+      "p95": 55.73763145705284,
+      "min": 53.84621002290335,
+      "max": 55.73763145705284,
+      "standardDeviation": 0.8520479113426025
+    },
+    "providerTransports": 6,
+    "providerPurposes": {
+      "intent": 3,
+      "conversation": 3
+    },
+    "screenshotCaptureEvents": 0,
+    "runs": [
+      {
+        "report": "current-ui-chat-run-1.json",
+        "sha256": "30a3d00d85a511fe9e671ba45812dbcc74f57932fec19e7030ab4a8f2f340aa7",
+        "outcome": "completed",
+        "correctExpectedDelivery": true,
+        "terminalMs": 8760.800000071526,
+        "firstAssistantMessageMs": 60.89999997615814,
+        "idleWindowSeconds": 10.050486416000002,
+        "idleRssP50MiB": 597.0703125,
+        "idleCpuP50Percent": 62.176667907891066,
+        "chatWindowSeconds": 8.802847959000001,
+        "chatObservedPeakRssMiB": 618,
+        "chatAverageCpuPercent": 53.84621002290335,
+        "providerTransports": 2,
+        "providerPurposes": {
+          "unknown": 2
+        },
+        "screenshotCaptureEvents": 0
+      },
+      {
+        "report": "current-ui-chat-run-2.json",
+        "sha256": "f04503001b6910c9049a8af363521218f6b2d90ae1e42b808ffc4d217b0a0679",
+        "outcome": "completed",
+        "correctExpectedDelivery": true,
+        "terminalMs": 8413.800000071526,
+        "firstAssistantMessageMs": 8.600000023841858,
+        "idleWindowSeconds": 10.052002375,
+        "idleRssP50MiB": 605.734375,
+        "idleCpuP50Percent": 57.107928790055965,
+        "chatWindowSeconds": 8.459931124999999,
+        "chatObservedPeakRssMiB": 643.90625,
+        "chatAverageCpuPercent": 55.55600785106866,
+        "providerTransports": 2,
+        "providerPurposes": {
+          "unknown": 2
+        },
+        "screenshotCaptureEvents": 0
+      },
+      {
+        "report": "current-ui-chat-run-3.json",
+        "sha256": "7f918f1c130b6d243b233ca91b28d755c6ded9f4d1b19f72d7d7fe0e67ccd34e",
+        "outcome": "completed",
+        "correctExpectedDelivery": true,
+        "terminalMs": 6423.600000023842,
+        "firstAssistantMessageMs": 9.5,
+        "idleWindowSeconds": 10.03405375,
+        "idleRssP50MiB": 610.21875,
+        "idleCpuP50Percent": 56.084129264380714,
+        "chatWindowSeconds": 6.458832041999998,
+        "chatObservedPeakRssMiB": 645.78125,
+        "chatAverageCpuPercent": 55.73763145705284,
+        "providerTransports": 2,
+        "providerPurposes": {
+          "unknown": 2
+        },
+        "screenshotCaptureEvents": 0
+      }
+    ]
+  },
+  "limitsOfInterpretation": [
+    "The p95 across three independent runs is a weak tail estimate, reported for comparability only.",
+    "The three idle runs preceded the three chat runs, so cohort order and OS cache warming are confounded; do not interpret their differences as a causal agent cost.",
+    "The idle control has the sidecar active but no agent task; it does not isolate browser-only resource cost.",
+    "A correct conversation is not evidence of form/navigation/visual correctness. This report is a narrow resource/delivery slice, not 10.7 acceptance."
+  ]
+}

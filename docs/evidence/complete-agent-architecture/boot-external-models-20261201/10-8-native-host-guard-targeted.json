@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "task": "10.8",
+  "date": "2026-12-01",
+  "scope": "native-target derivation in performance evidence normalization",
+  "result": "passed",
+  "behavior": {
+    "nativeTarget": "derived from the normalizer process platform and architecture",
+    "crossHostLabel": "rejected even when candidate and measurement input labels agree",
+    "numericMeasurementProvenance": "still requires reviewed hash-bound evidence; not authenticated by this host check"
+  },
+  "checks": [
+    {
+      "command": "npx vitest run src/tests/agent_performance_evidence.test.ts",
+      "result": "passed",
+      "passed": 12,
+      "failed": 0
+    },
+    {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    },
+    {
+      "command": "openspec validate complete-agent-architecture --strict",
+      "result": "passed"
+    }
+  ],
+  "sha256": {
+    "src/scripts/agent_performance_evidence.cjs": "a54221673a97d6374018f3fceb839d19fc68ee6083aad6b114a30719a399b85e",
+    "src/tests/agent_performance_evidence.test.ts": "d2f377a411c8e72f1d88036cd82ea1ef6c170734cba809a98b0b5a29dffa4c4d",
+    "docs/performance/agent-performance-evidence.md": "9c3c51c2d8118d2b47e1b5cac7e6ae2393cc24d12dc131a45a17625fe8b81498"
+  },
+  "limits": [
+    "The fixture test exercises a target mismatch on this host; no Windows or Linux build was run.",
+    "This guard does not verify whether numeric samples came from a real workload or synthetic fixture.",
+    "No baseline or prolonged-release soak was collected."
+  ]
+}

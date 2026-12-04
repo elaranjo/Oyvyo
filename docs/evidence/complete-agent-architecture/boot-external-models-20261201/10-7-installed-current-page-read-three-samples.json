@@ -1,0 +1,126 @@
+{
+  "recordedAt": "2026-12-01",
+  "scope": "three independent packaged page-read runs against synthetic localhost content, each in a fresh temporary profile",
+  "provider": {
+    "name": "openai",
+    "model": "gpt-5-mini",
+    "realProvider": true,
+    "syntheticPageOnly": true
+  },
+  "host": {
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMb": 16384
+  },
+  "package": {
+    "version": "0.1.0",
+    "platform": "darwin",
+    "appAsarSha256": "a4fcc0d43d43ba464595bc0a5deca2016eba013c53c95434145712e5e54520f8",
+    "sidecarSha256": "bd45fa85aa39f85dc0b6bc51cb2e4c141d9a9e8731f9731a8373fbd59a878028"
+  },
+  "result": {
+    "smokePassed": 3,
+    "completed": 3,
+    "answerPresent": 3,
+    "semanticCorrectnessIndependentlyScored": false,
+    "screenshotCaptureEvents": [
+      0,
+      0,
+      0
+    ],
+    "transportRequests": [
+      3,
+      3,
+      3
+    ]
+  },
+  "timingMs": {
+    "browserUiReady": {
+      "n": 3,
+      "p50": 386,
+      "p95": 393,
+      "min": 322,
+      "max": 393,
+      "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+    },
+    "navigation": {
+      "n": 3,
+      "p50": 615,
+      "p95": 620,
+      "min": 513,
+      "max": 620,
+      "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+    },
+    "firstAnswerDomAfterSend": {
+      "n": 3,
+      "p50": 19519,
+      "p95": 23331.200000047684,
+      "min": 15151.5,
+      "max": 23331.200000047684,
+      "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+    },
+    "firstAnswerRenderOpportunity": {
+      "n": 3,
+      "p50": 19537.299999952316,
+      "p95": 23355.200000047684,
+      "min": 15168.700000047684,
+      "max": 23355.200000047684,
+      "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+    },
+    "terminal": {
+      "n": 3,
+      "p50": 19588.699999928474,
+      "p95": 23555.100000023842,
+      "min": 15335.200000047684,
+      "max": 23555.100000023842,
+      "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+    }
+  },
+  "resources": {
+    "observedPeakRssMb": {
+      "n": 3,
+      "p50": 728.671875,
+      "p95": 735.59375,
+      "min": 703.265625,
+      "max": 735.59375,
+      "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+    },
+    "cpuPercentDuringTask": {
+      "n": 3,
+      "p50": 26.3059244265166,
+      "p95": 32.03053681657637,
+      "min": 26.0516424549642,
+      "max": 32.03053681657637,
+      "p95Interpretation": "maximum observed for n=3; not a tail estimate"
+    },
+    "cpuIntervalSeconds": [
+      19.653271416,
+      23.606849542,
+      15.391562209
+    ]
+  },
+  "samples": [
+    {
+      "file": "docs/evidence/complete-agent-architecture/boot-external-models-20261201/10-7-installed-current-page-read-sample.json",
+      "sha256": "9d4cf9858a0de0a5a8130de3693000b3194fb2824b2897918b19b40d7a7c488b"
+    },
+    {
+      "file": "docs/evidence/complete-agent-architecture/boot-external-models-20261201/10-7-installed-current-page-read-sample-2.json",
+      "sha256": "3a9f81f53897ef11c328c2cb06862fe14ae6b356ee72f68ddd6ca0f912871e76"
+    },
+    {
+      "file": "docs/evidence/complete-agent-architecture/boot-external-models-20261201/10-7-installed-current-page-read-sample-3.json",
+      "sha256": "3de41323caa01a3cb7b12e7b726776e2a366e2c1e7a12fd9269bcd284999c1b5"
+    }
+  ],
+  "method": "Fresh app process/profile per run, same installed macOS arm64 candidate, synthetic page only, real provider; UI render is inferred from two requestAnimationFrame callbacks with visibility/intersection checks, not a physical-display measurement. CPU/RSS are approximate process-tree samples; RSS sums shared pages.",
+  "limitations": [
+    "three runs on one host do not establish general performance or stable tail latency",
+    "p95 is the maximum observed with n=3",
+    "no cold OS cache or concurrent-load control",
+    "completed/answerPresent are delivery observations; semantic answer correctness was not independently scored",
+    "text-only page-read produced zero screenshot captures in all three runs",
+    "synthetic page content, URLs, credentials, prompts, and provider payloads are omitted"
+  ]
+}

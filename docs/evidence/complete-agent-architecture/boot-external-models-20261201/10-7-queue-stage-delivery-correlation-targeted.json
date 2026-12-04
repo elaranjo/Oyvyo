@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "task": "10.7",
+  "date": "2026-12-01",
+  "scope": "queue-stage correlation in request-to-delivery summaries",
+  "result": "passed",
+  "behavior": {
+    "inboxAndProviderWorker": "summed as one sequential queue wait per request",
+    "stageAttribution": "reported separately as distributions by queue stage",
+    "legacyStageLessRows": "treated as inbox",
+    "duplicatesUnknownStagesOrInvalidDurations": "marked ambiguous"
+  },
+  "checks": [
+    {
+      "command": "node --test src/scripts/summarize_first_answer_delivery.test.cjs",
+      "result": "passed",
+      "passed": 16,
+      "failed": 0
+    },
+    {
+      "command": "node --check src/scripts/summarize_first_answer_delivery.cjs",
+      "result": "passed"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    },
+    {
+      "command": "openspec validate complete-agent-architecture --strict",
+      "result": "passed"
+    }
+  ],
+  "existingSidecarSmoke": {
+    "path": "10-7-queue-stage-sidecar-smoke.json",
+    "sha256": "50c0d08d3eba6d3db1b389a7bcc56032a8b4843f1ea68c3cae694f1400a4b9a1",
+    "interpretation": "One source-built macOS arm64 sidecar, synthetic loopback provider, three requests. Confirms metric wiring only; not packaged-browser performance or provider latency."
+  },
+  "sha256": {
+    "src/scripts/summarize_first_answer_delivery.cjs": "e8e70c8d852659b36703d2b6f9d6af9ac4cad4050df41def2a9c709a6c8f5e2b",
+    "src/scripts/summarize_first_answer_delivery.test.cjs": "8f369faafd135de36d64a72e277ea5032005a736d7181d1a1fa50f0c0e77eaaf"
+  },
+  "limits": [
+    "The smoke was not repeated after this summarizer change; the summarized behavior is tested with synthetic metric rows.",
+    "No native request-to-correct-delivery cohort, p50/p95, CPU/RAM, or release budget is established by this result."
+  ]
+}

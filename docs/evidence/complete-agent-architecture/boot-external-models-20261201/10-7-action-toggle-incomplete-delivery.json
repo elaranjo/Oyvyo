@@ -1,0 +1,42 @@
+{
+  "change": "complete-agent-architecture",
+  "task": "10.7",
+  "sourceReport": "12-3-action-execution-01-parallel-review-smoke-20261201.json",
+  "sourceReportSha256": "926114aedb6fd3151019a58de0031eb00347ca769e8824c4246f67431f71470a",
+  "candidate": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "appAsarSha256": "f86aba062f304ae2d6ffa1bf0d3d48163d7586c8787ac74543deb177b0de0ab8",
+    "sidecarSha256": "04efef8c5a5091bbca40ac5af90cc6319fc2d6febd2725f619950b363c8090a1"
+  },
+  "host": {
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMb": 16384
+  },
+  "scenario": "action-toggle",
+  "delivery": {
+    "requestToObservationMs": 225280.5,
+    "firstAssistantTextMs": 11.5,
+    "firstCorrectAnswerMs": null,
+    "terminalOutcome": null,
+    "busyAtTimeout": true
+  },
+  "action": {
+    "targetClicks": 1,
+    "decoyClicks": 0,
+    "screenshots": 0
+  },
+  "provider": {
+    "model": "gpt-5-mini",
+    "wholeChatTransportCount": 11,
+    "correlatedPlanningRequestMs": 103409.095083,
+    "correlatedPlanningTransportCount": 5,
+    "transportDurationSumMs": 103367,
+    "allFiveTransportOutcomes": "ok",
+    "imageTransportCount": 0
+  },
+  "interpretation": "The browser action succeeded on the synthetic target, but no terminal answer was observed by the harness deadline. Five successful HTTP transports occurred inside one 103.4-second planning IPC request. Existing telemetry does not correlate these transports with internal planning/review phases, so it cannot identify the cause or support a claim of a provider failure or infinite loop.",
+  "acceptance": "incomplete_sample; retain as a failed-delivery observation, not a successful latency sample or regression baseline"
+}

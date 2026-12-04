@@ -1,0 +1,24 @@
+{
+  "date": "2026-11-30",
+  "scope": "provider credential signatures in page observations and raw PDF/page export eligibility",
+  "finding": "The private-input prompt preparer recognized Google API, Slack, Stripe, and npm token signatures, but the shared page sanitizer did not. A matching secret rendered in a non-password text node could therefore remain in observation text and visible pixels.",
+  "change": "The shared credential-pattern redactor now recognizes the same signatures. A match is removed from page text and serialized observation; it marks image evidence private and prevents raw PDF/page export qualification.",
+  "verification": {
+    "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'recognizable .* credential from page text and blocks raw export'",
+    "passed": 4,
+    "failed": 0,
+    "filtered_out": 217,
+    "typecheck": "npm run typecheck passed",
+    "diff_check": "git diff --check passed"
+  },
+  "source_sha256": {
+    "src/security/agent_context_privacy.ts": "00e12bb085f7715da0f6cb05f88d4864af4399fd9a3bb9feb1ba65040b31192d",
+    "src/tests/agent_context_privacy.test.ts": "c7f847db8e3d5635151a4028adc618a7c7fa45acf00bfc9aeca7706df2216f8b"
+  },
+  "limits": [
+    "Only four known credential signatures were covered; arbitrary and novel secrets remain outside signature detection.",
+    "Fixtures are synthetic; no provider request or real credential was used.",
+    "No raw PDF/archive was generated; the test verifies the host gate refuses export qualification.",
+    "The installed macOS package predates this increment; broader task 2.6 audit remains open."
+  ]
+}

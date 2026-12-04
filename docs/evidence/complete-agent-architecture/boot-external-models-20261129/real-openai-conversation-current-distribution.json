@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "scenario": "synthetic-conversation",
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "currentPackagedCandidate": true,
+  "attempts": 3,
+  "outcomes": {
+    "completed": 3,
+    "failed": 0,
+    "suspended": 0,
+    "cancelled": 0,
+    "awaiting_clarification": 0
+  },
+  "correctVisibleDeliveries": 3,
+  "terminalObservationUpperBound": {
+    "samples": 3,
+    "p50Ms": 6170.200000047684,
+    "p95Ms": 7505.899999976158,
+    "minMs": 4821.399999976158,
+    "maxMs": 7505.899999976158,
+    "standardDeviationMs": 1095.9468853716241
+  },
+  "providerCallsPerTask": {
+    "samples": 3,
+    "p50Ms": 2,
+    "p95Ms": 2,
+    "minMs": 2,
+    "maxMs": 2,
+    "standardDeviationMs": 0
+  },
+  "providerTransportMsPerTask": [
+    {
+      "evidence": "real-openai-conversation-current-1.json",
+      "totalMs": 6051
+    },
+    {
+      "evidence": "real-openai-conversation-current-2.json",
+      "totalMs": 4606
+    },
+    {
+      "evidence": "real-openai-conversation-current-3.json",
+      "totalMs": 7285
+    }
+  ],
+  "screenshotCaptureEvents": 0,
+  "records": [
+    {
+      "evidence": "real-openai-conversation-current-1.json",
+      "sha256": "9726315a568400e3b05dabf5a03b51971f20898631b7295f502b48c21878b128",
+      "outcome": "completed",
+      "correctVisibleDelivery": true,
+      "terminalObservationUpperBoundMs": 6170.200000047684,
+      "provisionalTerminalMs": 6079.700000047684,
+      "uiReadyMs": 750,
+      "navigationReadyMs": 1041,
+      "providerCalls": [
+        {
+          "requestSequence": 8,
+          "durationMs": 4714,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 13,
+          "durationMs": 1337,
+          "outcome": "ok"
+        }
+      ],
+      "providerCallCount": 2,
+      "screenshotCaptureEvents": 0,
+      "observedPeakRssMb": 611.3125,
+      "cpuPercentMatchedProcesses": 69.23684490910597,
+      "matchedProcesses": 6,
+      "sampleSeconds": 6.22500925,
+      "answer": "Task completed\n12",
+      "credentialCopyRemoved": true
+    },
+    {
+      "evidence": "real-openai-conversation-current-2.json",
+      "sha256": "d91ca38df9c3394e6a0ba53aa0a900f3fddf7edbc66037b7d8c68e9f25422fb0",
+      "outcome": "completed",
+      "correctVisibleDelivery": true,
+      "terminalObservationUpperBoundMs": 4821.399999976158,
+      "provisionalTerminalMs": 4628.5,
+      "uiReadyMs": 722,
+      "navigationReadyMs": 1255,
+      "providerCalls": [
+        {
+          "requestSequence": 8,
+          "durationMs": 3408,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 9,
+          "durationMs": 1198,
+          "outcome": "ok"
+        }
+      ],
+      "providerCallCount": 2,
+      "screenshotCaptureEvents": 0,
+      "observedPeakRssMb": 637.375,
+      "cpuPercentMatchedProcesses": 70.97001160621211,
+      "matchedProcesses": 6,
+      "sampleSeconds": 4.875298624999999,
+      "answer": "Task completed\n12",
+      "credentialCopyRemoved": true
+    },
+    {
+      "evidence": "real-openai-conversation-current-3.json",
+      "sha256": "b0aed859c50e14acacd831bc3323ca06dd126220b05bff6d24124e5fbcb73685",
+      "outcome": "completed",
+      "correctVisibleDelivery": true,
+      "terminalObservationUpperBoundMs": 7505.899999976158,
+      "provisionalTerminalMs": 7310.600000023842,
+      "uiReadyMs": 798,
+      "navigationReadyMs": 1099,
+      "providerCalls": [
+        {
+          "requestSequence": 8,
+          "durationMs": 5494,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 13,
+          "durationMs": 1791,
+          "outcome": "ok"
+        }
+      ],
+      "providerCallCount": 2,
+      "screenshotCaptureEvents": 0,
+      "observedPeakRssMb": 591.546875,
+      "cpuPercentMatchedProcesses": 67.84268872859974,
+      "matchedProcesses": 6,
+      "sampleSeconds": 7.576350667000001,
+      "answer": "Task completed\n12",
+      "credentialCopyRemoved": true
+    }
+  ],
+  "method": {
+    "request": "\"Quanto é sete mais cinco? Responda apenas com o resultado.\" sent in a new isolated profile",
+    "correctness": "rendered terminal answer is exactly 12 for the stated arithmetic prompt; no website context or screenshot is involved",
+    "terminal": "trusted idle status, new terminal DOM and busy control disappearance; terminalMs is an observed upper bound after cleanup, not a paint-confirmed time",
+    "providerTransport": "two correlated OpenAI calls per run; each duration includes client setup, network and response parsing",
+    "resources": "macOS process snapshots approximately every 200ms; CPU covers matched Oyvyo processes; RSS sums shared pages"
+  },
+  "limits": [
+    "three samples from one synthetic task type cannot establish a tail percentile or general answer quality",
+    "single simple arithmetic exchange does not evaluate conversation continuity or real-world knowledge",
+    "observed peak RSS and CPU are sampled and environment-specific",
+    "no screenshot capture is expected for this scenario"
+  ],
+  "measurementEnvironment": {
+    "platform": "macOS",
+    "osVersion": "26.6.2",
+    "machineModel": "Mac14,9",
+    "logicalCpuCount": 10,
+    "physicalMemoryBytes": 17179869184
+  },
+  "candidate": {
+    "appAsarSha256": "af475b3523edbc3431f7c01a31e2af28ed863de93ea3d9fd2b37b677b7a8b2db"
+  }
+}

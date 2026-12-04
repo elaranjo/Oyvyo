@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Current-source macOS packaged boot and disabled embedded inference proof",
+  "build": {
+    "command": "npm run build",
+    "result": "passed",
+    "platform": "darwin",
+    "arch": "arm64",
+    "signed": false,
+    "output": "/private/tmp/oyvyo-task-10-1-current-source/mac-arm64/Oyvyo.app",
+    "appAsarSha256": "af475b3523edbc3431f7c01a31e2af28ed863de93ea3d9fd2b37b677b7a8b2db",
+    "sidecarSha256": "b0e440faf11689693a59184bdde54c6fea1db60f4b529f3ac58428362d695f0c",
+    "currentDistFiles": 683,
+    "archiveDistFiles": 683,
+    "distFilesByteIdentical": true,
+    "resourceVerifier": "passed; one sidecar, no ONNX/llama runtime or weights"
+  },
+  "runs": [
+    {
+      "report": "packaged-new-profile-3.json",
+      "status": "passed",
+      "profile": "new",
+      "browserUiMs": 770,
+      "browserNavigationMs": 1154,
+      "settingsSavedOffViaIpc": true,
+      "idleModelDiscoveryRequests": 0,
+      "settingsModelDiscoveryRequests": 1,
+      "syntheticChatOutcome": "completed",
+      "syntheticChatProviderRequests": 2,
+      "screenshotCaptureEvents": 0,
+      "embeddedModels": "unavailable",
+      "laya": "unavailable"
+    },
+    {
+      "report": "packaged-embedded-profile-1.json",
+      "status": "passed",
+      "profile": "legacy embedded",
+      "browserUiMs": 782,
+      "browserNavigationMs": 1424,
+      "embeddedChatUnavailableMessage": true,
+      "modelDiscoveryRequests": 0,
+      "providerTransportCount": 0,
+      "screenshotCaptureEvents": 0,
+      "modelsDirectoryCreated": false,
+      "embeddedModels": "unavailable",
+      "laya": "unavailable"
+    }
+  ],
+  "runnerCorrection": {
+    "failedReport": "packaged-new-profile-1.json",
+    "cause": "The discovery check toggled an already open chat panel closed after the synthetic chat had completed.",
+    "fix": "Make the discovery check open the panel only when it is hidden.",
+    "reruns": ["packaged-new-profile-2.json", "packaged-new-profile-3.json"],
+    "rerunsPassed": true
+  },
+  "limitations": [
+    "One unsigned macOS arm64 candidate; Windows and Linux native builds/installations remain unverified.",
+    "Ollama chat and discovery used a loopback synthetic provider; this is not a real-provider quality or latency measurement.",
+    "browserUiMs is a CDP readiness observation, not first paint or visual smoothness.",
+    "Zero screenshot events are limited to these instrumented runs and are not a universal proof of no capture path."
+  ]
+}

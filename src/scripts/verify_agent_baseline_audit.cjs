@@ -46,6 +46,30 @@ function sourceFiles(directory) {
   });
 }
 
+// This check is deliberately narrower than verifyAudit: it reconciles planning
+// links only and cannot attest stale source snapshots, evidence or behavior.
+function verifyAuditPlanningLinks(audit, matrix) {
+  const seen = new Set();
+  assert.equal(audit.items.length, matrix.sourceCoverage.length, 'Source coverage size differs from audit');
+  for (const item of audit.items) {
+    assert(!seen.has(item.source), `Duplicate audit source: ${item.source}`);
+    seen.add(item.source);
+    const matches = matrix.sourceCoverage.filter(row => row.source === item.source);
+    assert.equal(matches.length, 1, `Missing or duplicate source coverage: ${item.source}`);
+    assert.deepEqual(item.consolidatedTasks, matches[0].consolidatedTasks, `Source task mapping changed: ${item.source}`);
+    assert.deepEqual(item.scenarioRefs, matches[0].scenarioRefs, `Source scenario mapping changed: ${item.source}`);
+    const requirements = [];
+    for (const id of item.scenarioRefs) {
+      const scenario = matrix.scenarios.find(row => row.id === id);
+      assert(scenario && scenario.sourceTaskRefs.includes(item.source), `Scenario without source: ${item.source}/${id}`);
+      const requirement = { capability: scenario.capability, requirement: scenario.requirement };
+      if (!requirements.some(row => row.capability === requirement.capability && row.requirement === requirement.requirement)) requirements.push(requirement);
+    }
+    assert.deepEqual(item.requirements, requirements, `Requirement mapping changed: ${item.source}`);
+  }
+  return { sourceCriteria: seen.size, scope: 'planning-links-only', acceptance: 'not-attested' };
+}
+
 function verifyAudit(input = path.join(change, 'baseline-audit.json')) {
   const audit = typeof input === 'string' ? json(input) : input;
   assert.equal(audit.baselineRevision, baselineRevision, 'Wrong baseline revision');
@@ -113,4 +137,4 @@ if (require.main === module) {
   try { console.log(JSON.stringify(verifyAudit(process.argv[2]))); }
   catch (error) { console.error(`Invalid baseline audit: ${error.message}`); process.exitCode = 1; }
 }
-module.exports = { verifyAudit, retiredConsumers };
+module.exports = { verifyAudit, verifyAuditPlanningLinks, retiredConsumers };

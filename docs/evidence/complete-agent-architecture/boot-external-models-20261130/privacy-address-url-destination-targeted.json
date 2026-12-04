@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-30",
+  "scope": "residential address URL parameter names",
+  "finding": "Address data in URL parameters could bypass data-purpose classification when encoded in common compound names such as addressLine1 or street_address.",
+  "change": {
+    "typescript": "address, addressLineN, street/address variants, and homeAddress query values are redacted; raw URL copy/share is blocked and unrelated public parameters remain.",
+    "rust": "The authoritative destination classifier recognizes address, addressLine1, street, streetAddress, and homeAddress after URL key normalization and requires data-purpose consent."
+  },
+  "verification": {
+    "typescript_tests": {
+      "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'compound PII query'",
+      "passed": 7,
+      "failed": 0,
+      "filtered_out": 202
+    },
+    "rust_test": {
+      "command": "cargo test -p oyvyo-core sensitive_url_parameters_and_encoded_values_require_data_purpose_consent",
+      "passed": 1,
+      "failed": 0
+    },
+    "typecheck": { "command": "npm run typecheck", "result": "passed" },
+    "source_sha256": {
+      "crates/oyvyo-core/src/action_destination.rs": "0492fa7879c9d3ae05053974a314b1ba2130073cf67c20352153801ac14c7969",
+      "src/security/agent_context_privacy.ts": "0890a84d89439af64a69071816d89b08a10105b27d9ca9f1f2a2c05ebb978845",
+      "src/tests/agent_context_privacy.test.ts": "26db255849b97df6d3adb334f8018a2f163b5a3241c2a0fabb466c79ea7645c3"
+    }
+  },
+  "limits": [
+    "Synthetic URLs only; no provider request or browser interaction.",
+    "The guard recognizes common labels and does not infer every possible address parameter name.",
+    "This is a focused minimization and authorization improvement; OpenSpec task 2.6 remains open."
+  ]
+}

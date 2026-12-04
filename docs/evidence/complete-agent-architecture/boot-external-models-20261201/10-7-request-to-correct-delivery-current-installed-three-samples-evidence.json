@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "kind": "request-to-correct-delivery-reanalysis-evidence",
+  "date": "2026-12-01",
+  "cohort": {
+    "scenario": "synthetic-page-read",
+    "provider": "OpenAI",
+    "model": "gpt-5-mini",
+    "candidate": {
+      "platform": "macOS arm64",
+      "appAsarSha256": "b52d170c76b45e887c65574b202085e5423c622bc8eeef01366422aae1dca9f3",
+      "sidecarSha256": "bd45fa85aa39f85dc0b6bc51cb2e4c141d9a9e8731f9731a8373fbd59a878028"
+    },
+    "hardware": {
+      "osRelease": "25.6.0",
+      "cpuModel": "Apple M2 Pro",
+      "logicalCores": 10,
+      "totalMemoryMb": 16384
+    },
+    "attempts": 3,
+    "correctVisibleDeliveries": 3,
+    "requestToCorrectDeliveryMs": {
+      "p50": 20174,
+      "p95": 21533.4,
+      "min": 14005.2,
+      "max": 21533.4,
+      "populationStandardDeviation": 3275.8
+    }
+  },
+  "timing": {
+    "start": "renderer monotonic clock at non-shift Enter keydown in the agent composer",
+    "delivery": "first MutationObserver observation of non-empty answer text; included only after completed outcome and synthetic correctness check",
+    "renderOpportunity": "separate two-requestAnimationFrame observation with visibility and viewport intersection checks",
+    "physicalPixelPresentationProven": false
+  },
+  "aggregation": {
+    "reportPath": "docs/evidence/complete-agent-architecture/boot-external-models-20261201/10-7-request-to-correct-delivery-current-installed-three-samples.json",
+    "reportSha256": "e538de8d8b017a8a9701913cf098674cbb4613df08aab47848c46e68885846da",
+    "newProviderCallsMade": false,
+    "sources": [
+      {
+        "path": "docs/evidence/complete-agent-architecture/boot-external-models-20261201/current-installed-build-openai-page-read-sample-1-20261201.json",
+        "sha256": "91f53945bf2b1461b4fec832bddbee18ca618e311fabbff470fc824f48e42822"
+      },
+      {
+        "path": "docs/evidence/complete-agent-architecture/boot-external-models-20261201/current-installed-build-openai-page-read-sample-2-20261201.json",
+        "sha256": "01776e5361260119986bc528f76f9956440ec3eccdc40c1c0b25c35f8bf143d4"
+      },
+      {
+        "path": "docs/evidence/complete-agent-architecture/boot-external-models-20261201/current-installed-build-openai-page-read-sample-3-20261201.json",
+        "sha256": "a81b2cb9c3c4b54e974e2dd3848882427990d7458aaedfbb62637b5febf7300e"
+      }
+    ],
+    "summarizerSha256": "c1a4b136e0a23d1764fa6da608f40765c147adc5101305a9580c7b8105fef707"
+  },
+  "limitations": [
+    "three samples from one page-read scenario on one macOS host; p95 is the maximum observed, not a tail estimate",
+    "re-analysis of existing run reports, not a new experiment",
+    "signature state was not recorded in the source reports",
+    "does not satisfy the full 10.7 requirements for cold/warm, idle/load, resources and per-target evidence"
+  ]
+}

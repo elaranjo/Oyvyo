@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { logUiError } from './safe_error_log';
 
 export interface WindowControlsProps {
   style?: React.CSSProperties;
@@ -30,7 +31,7 @@ export const WindowControls: React.FC<WindowControlsProps> = ({ style, className
   }, []);
 
   const handleMinimize = () => {
-    window.electronBrowser?.minimizeWindow?.().catch(console.error);
+    window.electronBrowser?.minimizeWindow?.().catch(error => logUiError('[WindowControls] Minimize failed', error));
   };
 
   const handleMaximize = () => {
@@ -38,11 +39,11 @@ export const WindowControls: React.FC<WindowControlsProps> = ({ style, className
       if (res?.isMaximized !== undefined) {
         setIsMaximized(res.isMaximized);
       }
-    }).catch(console.error);
+    }).catch(error => logUiError('[WindowControls] Window state update failed', error));
   };
 
   const handleClose = () => {
-    window.electronBrowser?.closeWindow?.().catch(console.error);
+    window.electronBrowser?.closeWindow?.().catch(error => logUiError('[WindowControls] Close failed', error));
   };
 
   return (

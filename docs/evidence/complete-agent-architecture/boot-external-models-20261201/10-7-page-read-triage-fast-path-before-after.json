@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "task": "10.7",
+  "result": "passed_diagnostic",
+  "scenario": "page-read",
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "syntheticPageOnly": true,
+  "before": {
+    "candidate": {
+      "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+      "asarSha256": "c071c82a42fa7a21c2e52251162dbd9b7c6e0132eb52da24be3aee27661e9ebe",
+      "appAsarSha256": "c071c82a42fa7a21c2e52251162dbd9b7c6e0132eb52da24be3aee27661e9ebe",
+      "sidecarSha256": "d2e102a88b420faeff804c5b0c8b4be6413165b3fca5ddd0723462682259719f"
+    },
+    "answerMs": 20448.29999999702,
+    "terminalMs": 20618.79999999702,
+    "outcome": "completed",
+    "answerPresent": true,
+    "providerTransportCount": 3,
+    "triageMs": 4711.864125,
+    "intentMs": 8174.458667,
+    "pageAnswerMs": 7533.623499999998,
+    "screenshots": 0,
+    "renderOpportunityMs": 20452
+  },
+  "firstFastPathBuild": {
+    "candidate": {
+      "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+      "asarSha256": "28b54083307a30ae4c28326fcc9f75745e184400875800747443004b53aefbdf",
+      "appAsarSha256": "28b54083307a30ae4c28326fcc9f75745e184400875800747443004b53aefbdf",
+      "sidecarSha256": "d2e102a88b420faeff804c5b0c8b4be6413165b3fca5ddd0723462682259719f"
+    },
+    "answerMs": 16082.5,
+    "terminalMs": 17375.80000000447,
+    "outcome": "completed",
+    "answerPresent": true,
+    "providerTransportCount": 3,
+    "triageMs": 4138.59125,
+    "intentMs": 6117.179416999999,
+    "pageAnswerMs": 5792.608917,
+    "screenshots": 0,
+    "renderOpportunityMs": null
+  },
+  "finalFastPathBuild": {
+    "candidate": {
+      "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+      "asarSha256": "c738353042b9b046c5fad47a31e5574fcd59a400c8b4f32089eb244c965694bb",
+      "appAsarSha256": "c738353042b9b046c5fad47a31e5574fcd59a400c8b4f32089eb244c965694bb",
+      "sidecarSha256": "d2e102a88b420faeff804c5b0c8b4be6413165b3fca5ddd0723462682259719f"
+    },
+    "answerMs": 13776.69999999553,
+    "terminalMs": 14607.39999999851,
+    "outcome": "completed",
+    "answerPresent": true,
+    "providerTransportCount": 2,
+    "triageMs": null,
+    "intentMs": 8916.260666,
+    "pageAnswerMs": 4831.916291,
+    "screenshots": 0,
+    "renderOpportunityMs": null
+  },
+  "checks": [
+    {
+      "command": "npx vitest run src/tests/intent_assessment.test.ts src/tests/chat_abort_and_ui_feedback.test.ts",
+      "result": "passed",
+      "tests": 69
+    },
+    {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    },
+    {
+      "command": "npm run package:dir:mac",
+      "result": "passed"
+    },
+    {
+      "command": "npm run verify_packaged_resources.cjs darwin arm64",
+      "result": "passed"
+    }
+  ],
+  "sha256": {
+    "src/agents/intent_assessment.ts": "cebbe22981a9ba3591adf8c93d71280033aba708d531d0c1516e903ee346f16a",
+    "src/main/chat.ts": "7aa220dc62485593fb80052b1be3e59367bdfb0b2856383534edc191528370be",
+    "src/tests/intent_assessment.test.ts": "0f0ddfbe9f94ba4974abae6a793aef78247e989b77532d18c97afa7d9e335302",
+    "src/tests/chat_abort_and_ui_feedback.test.ts": "b3c4ccd74b86fd475f7cabbeb14d53b9805002d964e6bc82536b6cbd02184703"
+  },
+  "limits": [
+    "One provider run per candidate; not a baseline or a causal latency estimate.",
+    "Final answer appeared in the chat DOM and task completed, but the final run did not record a render opportunity; physical presentation is not proven.",
+    "No cross-platform test, load test, or repeated cohort was run.",
+    "The first fast-path package still made intent_triage; that miss is preserved in 10-7-fast-path-page-reference-position-miss.json."
+  ]
+}

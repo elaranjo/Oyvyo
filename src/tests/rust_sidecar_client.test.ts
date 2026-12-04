@@ -15,6 +15,54 @@ import { RustSidecarClient, providerModelFingerprint, AGENT_PROTOCOL_VERSION } f
 import { DEFAULT_EFFECT_VERIFICATION_LIMITS } from '../core/rust_sidecar_client';
 
 describe('wire payload retirement preserves the public request contract', () => {
+  it('exposes sanitized queue counters for local resource instrumentation', async () => {
+    const child = new FakeSidecarProcess();
+    const client = new RustSidecarClient({ executablePath: '/unused-fixture', spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any });
+    await client.start();
+    let held: any;
+    child.deferResponse = (envelope, request) => { if (request.type === 'macro_plan') { held = envelope; return true; } return false; };
+    try {
+      expect(client.getResourceDiagnostics()).toEqual({ state: 'ready', pendingRequestCount: 0, pendingTaskRequestCount: 0, activeProviderRequestCount: 0 });
+      const pending = client.planWithProvider('ollama', 'fixture', [{ role: 'user', content: 'Public fixture' }]);
+      await vi.waitFor(() => expect(held).toBeDefined());
+      expect(client.getResourceDiagnostics()).toEqual({ state: 'ready', pendingRequestCount: 1, pendingTaskRequestCount: 1, activeProviderRequestCount: 1 });
+      expect(JSON.stringify(client.getResourceDiagnostics())).not.toMatch(/Public fixture|ollama|fixture/);
+      child.stdout.write(`${JSON.stringify(held)}\n`);
+      await expect(pending).resolves.toContain('Inspect');
+      expect(client.getResourceDiagnostics()).toEqual({ state: 'ready', pendingRequestCount: 0, pendingTaskRequestCount: 0, activeProviderRequestCount: 0 });
+    } finally { await client.stop(); }
+    expect(client.getResourceDiagnostics()).toEqual({ state: 'stopped', pendingRequestCount: 0, pendingTaskRequestCount: 0, activeProviderRequestCount: 0 });
+  });
+
+  it('cancels in-flight provider work and blocks new provider calls while credentials refresh', async () => {
+    const child = new FakeSidecarProcess(); child.textCancellation = true;
+    const client = new RustSidecarClient({ executablePath: '/unused-fixture', spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any });
+    await client.start();
+    child.deferResponse = (_envelope, request) => request.type === 'macro_plan';
+    try {
+      const pending = client.planWithProvider('ollama', 'fixture', [{ role: 'user', content: 'Public fixture' }]);
+      const rejected = expect(pending).rejects.toMatchObject({ name: 'ProviderCredentialsChangedError' });
+      await vi.waitFor(() => expect(child.requests.some(request => request.type === 'macro_plan')).toBe(true));
+      client.suspendProviderRequests(); await rejected;
+      await vi.waitFor(() => expect(child.requests.some(request => request.type === 'cancel')).toBe(true));
+      const before = child.requests.length;
+      await expect(client.request('macro_plan', {})).rejects.toThrow('credentials are being refreshed');
+      await expect(client.request('agent_next_action', { action_planner: { provider: 'ollama' } })).rejects.toThrow('credentials are being refreshed');
+      expect(child.requests.length).toBe(before);
+      await expect(client.request('ping')).resolves.toBeTruthy();
+      child.deferResponse = undefined; client.resumeProviderRequests();
+      await expect(client.planWithProvider('ollama', 'fixture', [{ role: 'user', content: 'Public fixture' }])).resolves.toContain('Inspect');
+    } finally { await client.stop(); }
+  });
+  it('discards a provider reply that arrives just as credentials are invalidated', async () => {
+    const child = new FakeSidecarProcess(); child.textCancellation = true;
+    const client = new RustSidecarClient({ executablePath: '/unused-fixture', spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any });
+    await client.start();
+    child.afterResponse = request => { if (request.type === 'macro_plan') client.suspendProviderRequests(); };
+    try {
+      await expect(client.planWithProvider('ollama', 'fixture', [{ role: 'user', content: 'Public fixture' }])).rejects.toMatchObject({ name: 'ProviderCredentialsChangedError' });
+    } finally { child.afterResponse = undefined; await client.stop(); }
+  });
   it('returns a rejected promise rather than throwing synchronously on admission failure', async () => {
     const client = new RustSidecarClient({ executablePath: '/unused-fixture' });
     let result: Promise<unknown> | undefined;
@@ -72,6 +120,7 @@ class FakeSidecarProcess extends EventEmitter {
   ordinaryDelivery = false;
   completionAnswer = false;
   operationalCapture = false;
+  observationSuspension = false;
   storageRelease = false;
   textCancellation = false;
   checkpointDispatch = false;
@@ -114,7 +163,7 @@ class FakeSidecarProcess extends EventEmitter {
               protocol_version: helloProtocolVersion,
               build_version: 'test',
               readiness: 'ready',
-              capabilities: ['protocol.v2', ...(this.ordinaryDelivery?['agent.operational-completion-delivery.v1','agent.recovered-completion-delivery.v1','agent.operational-recovery-delivery.v1']:[]), ...(this.recoveryAbandon ? ['profile.operational-recovery-abandon.v1','agent.operational-recovery-attempt-id.v1'] : []), ...(this.recoveryAdmission ? ['agent.operational-recovery-admission.v1'] : []), ...(this.recoveryObservation ? ['agent.operational-recovery-observation.v1'] : []), ...(this.recoveryGoal ? ['agent.operational-recovery-goal-assessment.v1'] : []), ...(this.recoveryEffect ? ['agent.operational-recovery-effect-assessment.v1'] : []), ...(this.recoveryFinalization ? ['agent.operational-recovery-finalization.v1'] : []), ...(this.recoveryDelivery ? ['agent.operational-recovery-delivery.v1'] : []), ...(this.continuedRecoveryDelivery ? ['agent.recovered-completion-delivery.v1'] : []), ...(this.recoveryRelease ? ['profile.operational-recovery-release.v1'] : []), ...(this.recoveredDeliveryRelease ? ['profile.recovered-delivery-release.v1'] : []), ...(this.textCancellation ? ['providers.text-cancellation.v1'] : []), ...(this.storageRelease ? ['profile.operational-release.v1'] : []), ...(this.operationalCapture ? ['agent.operational-capture.v1'] : []), ...(this.checkpointDispatch ? ['agent.checkpoint-dispatch.v1'] : []), ...(this.taskStorage ? ['agent.task-storage.v1'] : []), ...(this.checkpointWrites ? ['agent.checkpoint-write.v1'] : []), ...(this.nativeTabTransition ? ['agent.native-tab-transition.v1', 'agent.native-tab-observation.v1'] : []), ...(this.nativeObservation ? ['agent.native-tool-observation.v1'] : []), ...(this.nativeDispatch ? ['agent.native-tool-dispatch.v1'] : []), ...(this.nativeActions ? ['agent.native-tool-actions.v1'] : []), ...(this.nativeTools ? ['agent.native-tool-contract.v1'] : []), ...(this.protectedData ? ['agent.protected-data.v1'] : []), 'agent.page-content.v1', 'agent.observation-window.v1', 'agent.target-identity.v1', 'agent.page-structure.v1', 'agent.request-cancellation.v1', ...(this.undeliveredPlanning ? ['agent.undelivered-planning.v1'] : []), ...(this.recoveryImages ? ['agent.recovery-image.v1', 'agent.recovery-image-pair.v1', 'agent.recovery-evidence.v1'] : []), ...(this.beforeFrameWitness ? ['agent.before-frame-witness.v1'] : []), 'agent.intent-routing', 'agent.task-state', 'agent.action-loop', 'agent.contextual-permissions.v1', 'agent.destination-authorization.v1', ...(reasoningAuthority ? ['agent.reasoning-authority.v1'] : []), ...(effectVerification ? ['agent.effect-verification.v1'] : []), ...(objectiveRevision ? ['agent.objective-revision.v1'] : []), 'agent.completion-assessment.v1', 'agent.completion-assessment.v2', ...(this.completionAnswer ? ['agent.completion-answer.v1'] : []), ...(assessmentCorrelation ? ['agent.assessment-correlation.v1'] : []), ...(goalReconciliation ? ['agent.goal-reconciliation.v1'] : []), ...(this.acknowledgeOperations ? ['agent.operation-ack.v1'] : []), ...(this.recoveryContext ? ['agent.recovery-context.v1'] : []), ...(this.recoveryCounters ? ['agent.recovery-counters.v1'] : []), ...(this.planningBudget ? ['agent.planning-budget.v1'] : []), ...(this.strictActionResults ? ['agent.action-result.v2'] : []), ...(this.commonRecovery ? ['agent.common-recovery.v1'] : []), ...(this.commonRecoveryV2 ? ['agent.common-recovery.v2'] : []), 'agent.task-suspension.v1', 'models.qwen-chat', 'models.verified-load.v1', 'models.verified-runtime.v1', 'models.showui-vision', 'models.catalog-downloads', 'providers.macro-planning', 'providers.action-planning', 'providers.external-only-planning.v1', 'providers.vision-assessment', 'providers.vision-assessment.v2', 'providers.image-exposure.v1', 'providers.image-egress.v2', 'models.effective-capabilities.v1', 'laya.permanent-decision', 'profile.storage', 'browser.import'],
+              capabilities: ['protocol.v2', ...(this.ordinaryDelivery?['agent.operational-completion-delivery.v1','agent.recovered-completion-delivery.v1','agent.operational-recovery-delivery.v1']:[]), ...(this.recoveryAbandon ? ['profile.operational-recovery-abandon.v1','agent.operational-recovery-attempt-id.v1'] : []), ...(this.recoveryAdmission ? ['agent.operational-recovery-admission.v1'] : []), ...(this.recoveryObservation ? ['agent.operational-recovery-observation.v1'] : []), ...(this.recoveryGoal ? ['agent.operational-recovery-goal-assessment.v1'] : []), ...(this.recoveryEffect ? ['agent.operational-recovery-effect-assessment.v1'] : []), ...(this.recoveryFinalization ? ['agent.operational-recovery-finalization.v1'] : []), ...(this.recoveryDelivery ? ['agent.operational-recovery-delivery.v1'] : []), ...(this.continuedRecoveryDelivery ? ['agent.recovered-completion-delivery.v1'] : []), ...(this.recoveryRelease ? ['profile.operational-recovery-release.v1'] : []), ...(this.recoveredDeliveryRelease ? ['profile.recovered-delivery-release.v1'] : []), ...(this.textCancellation ? ['providers.text-cancellation.v1'] : []), ...(this.storageRelease ? ['profile.operational-release.v1'] : []), ...(this.operationalCapture ? ['agent.operational-capture.v1'] : []), ...(this.observationSuspension ? ['agent.observation-suspension.v1'] : []), ...(this.checkpointDispatch ? ['agent.checkpoint-dispatch.v1'] : []), ...(this.taskStorage ? ['agent.task-storage.v1'] : []), ...(this.checkpointWrites ? ['agent.checkpoint-write.v1'] : []), ...(this.nativeTabTransition ? ['agent.native-tab-transition.v1', 'agent.native-tab-observation.v1'] : []), ...(this.nativeObservation ? ['agent.native-tool-observation.v1'] : []), ...(this.nativeDispatch ? ['agent.native-tool-dispatch.v1'] : []), ...(this.nativeActions ? ['agent.native-tool-actions.v1'] : []), ...(this.nativeTools ? ['agent.native-tool-contract.v1'] : []), ...(this.protectedData ? ['agent.protected-data.v1'] : []), 'agent.page-content.v1', 'agent.observation-window.v1', 'agent.target-identity.v1', 'agent.page-structure.v1', 'agent.request-cancellation.v1', ...(this.undeliveredPlanning ? ['agent.undelivered-planning.v1'] : []), ...(this.recoveryImages ? ['agent.recovery-image.v1', 'agent.recovery-image-pair.v1', 'agent.recovery-evidence.v1'] : []), ...(this.beforeFrameWitness ? ['agent.before-frame-witness.v1'] : []), 'agent.intent-routing', 'agent.task-state', 'agent.action-loop', 'agent.contextual-permissions.v1', 'agent.destination-authorization.v1', ...(reasoningAuthority ? ['agent.reasoning-authority.v1'] : []), ...(effectVerification ? ['agent.effect-verification.v1'] : []), ...(objectiveRevision ? ['agent.objective-revision.v1'] : []), 'agent.completion-assessment.v1', 'agent.completion-assessment.v2', ...(this.completionAnswer ? ['agent.completion-answer.v1'] : []), ...(assessmentCorrelation ? ['agent.assessment-correlation.v1'] : []), ...(goalReconciliation ? ['agent.goal-reconciliation.v1'] : []), ...(this.acknowledgeOperations ? ['agent.operation-ack.v1'] : []), ...(this.recoveryContext ? ['agent.recovery-context.v1'] : []), ...(this.recoveryCounters ? ['agent.recovery-counters.v1'] : []), ...(this.planningBudget ? ['agent.planning-budget.v1'] : []), ...(this.strictActionResults ? ['agent.action-result.v2'] : []), ...(this.commonRecovery ? ['agent.common-recovery.v1'] : []), ...(this.commonRecoveryV2 ? ['agent.common-recovery.v2'] : []), 'agent.task-suspension.v1', 'models.qwen-chat', 'models.verified-load.v1', 'models.verified-runtime.v1', 'models.showui-vision', 'models.catalog-downloads', 'providers.macro-planning', 'providers.action-planning', 'providers.external-only-planning.v1', 'providers.vision-assessment', 'providers.vision-assessment.v2', 'providers.image-exposure.v1', 'providers.image-egress.v2', 'models.effective-capabilities.v1', 'laya.permanent-decision', 'profile.storage', 'profile.storage-write-cancellation.v1', 'browser.import'],
             },
           };
         } else if (request.type === 'cancel') {
@@ -208,9 +257,9 @@ class FakeSidecarProcess extends EventEmitter {
         } else if (request.type === 'agent_next_action') {
           response = this.nextActionResponse ?? { type: 'agent_action', payload: { action: { action_id: 'a-1', action_type: 'click', target_id: 4, x: null, y: null, value: null, thought: 'click continue', effect_dependency: 'independent' }, expected_outcome: 'click continue', objective_revision: 1, profile_id: 'profile-test', tab_id: 'tab-test', page_origin: 'https://example.test', observed_at_ms: 100, observation_fingerprint: 'a'.repeat(64), generation: 3, latency_ms: 8, risk: 'reversible', permission: 'allow' } };
         } else if (request.type === 'agent_pause' || request.type === 'agent_intervention' || request.type === 'agent_request_help') {
-          response = { type: request.type === 'agent_pause' && request.payload.operational_failure ? 'agent_suspended' : request.type === 'agent_request_help' ? 'agent_help_required' : 'agent_action_result_accepted', payload: {
+          response = { type: request.type === 'agent_pause' && (request.payload.operational_failure || request.payload.observation_only) ? 'agent_suspended' : request.type === 'agent_request_help' ? 'agent_help_required' : 'agent_action_result_accepted', payload: {
             ...(request.type === 'agent_request_help' ? { message: request.payload.message } : {}),
-            state: { task_id: request.payload.task_id, ...(request.type === 'agent_pause' && request.payload.operational_failure ? { suspension_reason: 'resource_unavailable' } : {}), status: request.type === 'agent_pause' ? request.payload.operational_failure ? 'Suspended' : 'Paused' : request.type === 'agent_request_help' ? 'WaitingForHelp' : 'Planning',
+            state: { task_id: request.payload.task_id, ...(request.type === 'agent_pause' && (request.payload.operational_failure || request.payload.observation_only) ? { suspension_reason: 'resource_unavailable' } : {}), status: request.type === 'agent_pause' ? (request.payload.operational_failure || request.payload.observation_only) ? 'Suspended' : 'Paused' : request.type === 'agent_request_help' ? 'WaitingForHelp' : 'Planning',
               step_count: 1, active_url: '', last_action: null, error_message: null } } };
         } else if (request.type === 'agent_resume') {
           response = { type: 'agent_resumed', payload: { state: { task_id: request.payload.task_id, status: 'Planning', step_count: 7, active_url: 'https://example.test', last_action: null, error_message: null }, objective_revision: 3, observation_generation: 11 } };
@@ -387,6 +436,418 @@ class FakeSidecarProcess extends EventEmitter {
     return true;
   }
 }
+
+describe('optional sidecar request metrics', () => {
+  it('binds provider, processing class, model and bounded request settings without logging endpoint or prompt', async () => {
+    const child = new FakeSidecarProcess();
+    const metrics: Array<Record<string, unknown>> = [];
+    const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent',
+      spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any,
+      onRequestMetrics: metric => metrics.push(metric as unknown as Record<string, unknown>) });
+    await client.start();
+    try {
+      await client.planWithProvider('ollama', 'gemma4:31b-cloud', [{ role: 'user', content: 'PRIVATE_PROMPT_MARKER' }], {
+        endpoint: 'http://127.0.0.1:11434/api/PRIVATE_ENDPOINT_MARKER',
+        schema: { type: 'object', properties: { ok: { type: 'boolean' } } }, metricPurpose: 'task_reasoning',
+      });
+      const metric = metrics.find(item => item.category === 'provider');
+      expect(metric).toMatchObject({ category: 'provider', purpose: 'task_reasoning', provider: 'ollama', model: 'gemma4:31b-cloud',
+        endpointClass: 'loopback', processing: 'unverified', schemaConfigured: true, requestTimeoutMs: 90_000, outcome: 'resolved' });
+      expect(metric?.endpointFingerprint).toMatch(/^[a-f\d]{64}$/);
+      expect(JSON.stringify(metric)).not.toContain('PRIVATE_ENDPOINT_MARKER');
+      expect(JSON.stringify(metric)).not.toContain('PRIVATE_PROMPT_MARKER');
+    } finally { await client.stop(100); }
+  });
+  it('retains provider context and a closed rejection outcome when the provider fails', async () => {
+    const child = new FakeSidecarProcess();
+    child.mutateEnvelope = (envelope, request) => request.type === 'macro_plan'
+      ? { ...envelope, response: { type: 'model_failed', payload: { message: 'PRIVATE_PROVIDER_ERROR' } } }
+      : envelope;
+    const metrics: Array<Record<string, unknown>> = [];
+    const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent',
+      spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any,
+      onRequestMetrics: metric => metrics.push(metric as unknown as Record<string, unknown>) });
+    await client.start();
+    try {
+      await expect(client.planWithProvider('openai', 'gpt-5-mini', [{ role: 'user', content: 'Private task text' }], {
+        metricPurpose: 'conversation', timeoutMs: 12_000,
+      })).rejects.toThrow('PRIVATE_PROVIDER_ERROR');
+      const metric = metrics.find(item => item.category === 'provider');
+      expect(metric).toMatchObject({ provider: 'openai', model: 'gpt-5-mini', endpointClass: 'fixed_remote', processing: 'remote',
+        schemaConfigured: false, requestTimeoutMs: 12_000, outcome: 'provider_failed' });
+      expect(metric?.endpointFingerprint).toMatch(/^[a-f\d]{64}$/);
+      expect(JSON.stringify(metric)).not.toContain('PRIVATE_PROVIDER_ERROR');
+      expect(JSON.stringify(metric)).not.toContain('Private task text');
+    } finally { await client.stop(100); }
+  });
+  it('reports an unconfirmed cancellation without claiming an unrelated planning task is blocked', async () => {
+    const child = new FakeSidecarProcess();
+    const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent',
+      spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any });
+    await client.start();
+    child.deferResponse = (_envelope, request) => request.type === 'ping' || request.type === 'cancel';
+    vi.useFakeTimers();
+    try {
+      const controller = new AbortController();
+      const pending = expect(client.request('ping', undefined, 10_000, controller.signal)).rejects.toMatchObject({
+        name: 'RequestCancellationUnconfirmedError', message: 'The interrupted request could not be confirmed cancelled.',
+      });
+      controller.abort();
+      await vi.advanceTimersByTimeAsync(1000);
+      await pending;
+      child.deferResponse = undefined;
+      await expect(client.request('ping')).resolves.toMatchObject({ type: 'pong' });
+    } finally { vi.useRealTimers(); await client.stop(100); }
+  });
+  it('measures confirmed cancellation acknowledgment separately from request duration', async () => {
+    const child = new FakeSidecarProcess();
+    const metrics: Array<Record<string, unknown>> = [];
+    const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent',
+      spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any,
+      onRequestMetrics: metric => metrics.push(metric as unknown as Record<string, unknown>) });
+    await client.start();
+    child.deferResponse = (_envelope, request) => request.type === 'ping';
+    const controller = new AbortController();
+    const pending = expect(client.request('ping', undefined, 1000, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    controller.abort();
+    await pending;
+    const metric = metrics.find(item => item.category === 'other' && typeof item.cancelAckMs === 'number');
+    expect(metric?.cancelAckMs).toEqual(expect.any(Number));
+    expect(metric?.outcome).toBe('rejected');
+    expect(metric?.durationMs).toBeGreaterThanOrEqual(metric?.cancelAckMs as number);
+    expect(metrics.filter(item => item.category === 'other' && item.outcome === 'resolved').every(item => !('cancelAckMs' in item))).toBe(true);
+    await client.stop(100);
+  });
+  it('keeps a late queue metric separate from a cancelled request and its response', async () => {
+    const child = new FakeSidecarProcess();
+    const metrics: Array<{ durationMs: number; requestSequence: number; stage: 'inbox' | 'provider_worker' }> = [];
+    const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent',
+      spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any,
+      onQueueMetrics: metric => metrics.push(metric) });
+    await client.start();
+    let held: any;
+    child.deferResponse = (envelope, request) => {
+      if (request.type !== 'ping') return false;
+      held = envelope;
+      return true;
+    };
+    const controller = new AbortController();
+    const pending = expect(client.request('ping', undefined, 1000, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    const request = [...child.requests].reverse().find(item => item.type === 'ping');
+    const sequence = Number(request.request_id.replace('electron-', ''));
+    controller.abort();
+    await pending;
+    expect(child.requests.some(item => item.type === 'cancel' && item.payload.target_request_id === request.request_id)).toBe(true);
+    child.stderr.write(`OYVYO_QUEUE_METRIC 37 ${sequence}\n`);
+    child.stdout.write(`${JSON.stringify(held)}\n`);
+    expect(metrics).toEqual([{ durationMs: 37, requestSequence: sequence, stage: 'inbox' }]);
+    child.deferResponse = undefined;
+    await expect(client.request('ping')).resolves.toMatchObject({ type: 'pong' });
+    await client.stop(100);
+  });
+  it('accepts only bounded numeric queue frames and isolates queue observers', async () => {
+    const child = new FakeSidecarProcess();
+    const metrics: Array<Record<string, unknown>> = [];
+    const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent',
+      spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any,
+      onQueueMetrics: metric => { metrics.push(metric); throw new Error('observer failure'); } });
+    await client.start();
+    child.stderr.write('OYVYO_QUEUE_');
+    child.stderr.write('METRIC 12 42\nOYVYO_QUEUE_METRIC 900001 1\n');
+    child.stderr.write('PRIVATE OYVYO_QUEUE_METRIC 3 2\nOYVYO_QUEUE_METRIC 3 secret\nOYVYO_QUEUE_METRIC 4 1234567890123\n');
+    child.stderr.write('x'.repeat(193) + 'OYVYO_QUEUE_METRIC 1 2\nOYVYO_QUEUE_METRIC 0 7\nOYVYO_QUEUE_METRIC 5 8 provider_worker\nOYVYO_QUEUE_METRIC 6 9 unknown\n');
+    expect(metrics).toEqual([
+      { durationMs: 12, requestSequence: 42, stage: 'inbox' },
+      { durationMs: 0, requestSequence: 7, stage: 'inbox' },
+      { durationMs: 5, requestSequence: 8, stage: 'provider_worker' },
+    ]);
+    await expect(client.request('ping')).resolves.toMatchObject({ type: 'pong' });
+    await client.stop(100);
+  });
+  it('accepts only bounded transport metric frames and isolates observers', async () => {
+    const child = new FakeSidecarProcess();
+    const metrics: Array<Record<string, unknown>> = [];
+    const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent',
+      spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any,
+      onProviderTransportMetrics: metric => { metrics.push(metric); throw new Error('observer failure'); } });
+    await client.start();
+    child.stderr.write('OYVYO_NETWORK_');
+    child.stderr.write('METRIC 123 ok\nOYVYO_NETWORK_METRIC 900001 ok\n');
+    child.stderr.write('PRIVATE_TEXT OYVYO_NETWORK_METRIC 4 ok\nOYVYO_NETWORK_METRIC 12 error extra\n');
+    child.stderr.write('x'.repeat(193) + 'OYVYO_NETWORK_METRIC 1 ok\nOYVYO_NETWORK_METRIC 8 error\n');
+    child.stderr.write('OYVYO_NETWORK_METRIC 12 format_rejected\nOYVYO_NETWORK_METRIC 4 http_error\nOYVYO_NETWORK_METRIC 5 timeout\nOYVYO_NETWORK_METRIC 6 cancelled\nOYVYO_NETWORK_METRIC 7 other\nOYVYO_NETWORK_METRIC 9 private_secret\n');
+    child.stderr.write('OYVYO_NETWORK_METRIC 11 ok 42\nOYVYO_NETWORK_METRIC 10 ok none\nOYVYO_NETWORK_METRIC 3 ok 1234567890123\n');
+    child.stderr.write('OYVYO_NETWORK_METRIC 13 ok 7 2048 512\nOYVYO_NETWORK_METRIC 14 ok 8 67108865 1\nOYVYO_NETWORK_METRIC 15 ok 9 10 1048577\n');
+    child.stderr.write('OYVYO_NETWORK_METRIC 16 ok 10 40000 256 1 16000\nOYVYO_NETWORK_METRIC 17 ok 11 40000 256 3 16000\nOYVYO_NETWORK_METRIC 18 ok 12 40000 256 2 67108865\n');
+    child.stderr.write('OYVYO_NETWORK_METRIC 19 ok 13 40000 256 1 16000 550e8400-e29b-41d4-a716-446655440000\n');
+    child.stderr.write('OYVYO_NETWORK_METRIC 20 ok 14 40000 256 1 16000 550e8400-e29b-11d4-a716-446655440000\n');
+    child.stderr.write('OYVYO_NETWORK_METRIC 21 ok 15 40000 256 1 16000 550e8400-e29b-41d4-a716-446655440000 85000 700 256\n');
+    child.stderr.write('OYVYO_NETWORK_METRIC 22 ok 16 4096 512 0 0 none 85000 none none external_assistance_review\n');
+    child.stderr.write('OYVYO_NETWORK_METRIC 24 ok 18 4096 512 1 16000 none 85000 none none none independent_visual_reading\n');
+    child.stderr.write('OYVYO_NETWORK_METRIC 26 ok 20 40000 256 1 16000 0123456789abcdef0123456789abcdef 85000 none none none primary_assessment matched\n');
+    child.stderr.write('OYVYO_NETWORK_METRIC 25 ok 19 4096 512 1 16000 none 85000 none none none PRIVATE_STAGE\n');
+    child.stderr.write('OYVYO_NETWORK_METRIC 23 ok 17 4096 512 0 0 none 85000 none none PRIVATE_PHASE\n');
+    expect(metrics).toEqual([{ durationMs: 123, outcome: 'ok' }, { durationMs: 8, outcome: 'error' },
+      { durationMs: 12, outcome: 'format_rejected' }, { durationMs: 4, outcome: 'http_error' },
+      { durationMs: 5, outcome: 'timeout' }, { durationMs: 6, outcome: 'cancelled' }, { durationMs: 7, outcome: 'other' },
+      { durationMs: 11, outcome: 'ok', requestSequence: 42 }, { durationMs: 10, outcome: 'ok' },
+      { durationMs: 13, outcome: 'ok', requestSequence: 7, requestBodyBytes: 2048, responseBodyBytes: 512 },
+      { durationMs: 16, outcome: 'ok', requestSequence: 10, requestBodyBytes: 40000, responseBodyBytes: 256, imageCount: 1, imageBase64Bytes: 16000 },
+      { durationMs: 19, outcome: 'ok', requestSequence: 13, requestBodyBytes: 40000, responseBodyBytes: 256, imageCount: 1, imageBase64Bytes: 16000, visualCaptureId: '550e8400-e29b-41d4-a716-446655440000', visualCapturePresent: true },
+      { durationMs: 21, outcome: 'ok', requestSequence: 15, requestBodyBytes: 40000, responseBodyBytes: 256, imageCount: 1, imageBase64Bytes: 16000, visualCaptureId: '550e8400-e29b-41d4-a716-446655440000', visualCapturePresent: true, providerHttpTimeoutMs: 85000, temperatureMilli: 700, maxOutputTokens: 256 },
+      { durationMs: 22, outcome: 'ok', requestSequence: 16, requestBodyBytes: 4096, responseBodyBytes: 512, imageCount: 0, imageBase64Bytes: 0, providerHttpTimeoutMs: 85000, planningPhase: 'external_assistance_review' },
+      { durationMs: 24, outcome: 'ok', requestSequence: 18, requestBodyBytes: 4096, responseBodyBytes: 512, imageCount: 1, imageBase64Bytes: 16000, providerHttpTimeoutMs: 85000, visualRequestStage: 'independent_visual_reading' },
+      { durationMs: 26, outcome: 'ok', requestSequence: 20, requestBodyBytes: 40000, responseBodyBytes: 256, imageCount: 1, imageBase64Bytes: 16000, visualCaptureId: '0123456789abcdef0123456789abcdef', visualCapturePresent: true, providerHttpTimeoutMs: 85000, visualRequestStage: 'primary_assessment', visualPayloadMatchesFrame: true }]);
+    expect(metrics.at(-1)).toEqual({ durationMs: 26, outcome: 'ok', requestSequence: 20, requestBodyBytes: 40000,
+      responseBodyBytes: 256, imageCount: 1, imageBase64Bytes: 16000, visualCaptureId: '0123456789abcdef0123456789abcdef', visualCapturePresent: true,
+      providerHttpTimeoutMs: 85000, visualRequestStage: 'primary_assessment', visualPayloadMatchesFrame: true });
+    expect(JSON.stringify(metrics)).not.toContain('PRIVATE_TEXT');
+    await expect(client.request('ping')).resolves.toMatchObject({ type: 'pong' });
+    await client.stop(100);
+  });
+  it('accepts only closed synthetic visual probe metrics and isolates observer failures', async () => {
+    const child = new FakeSidecarProcess();
+    const metrics: Array<Record<string, unknown>> = [];
+    const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent',
+      spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any,
+      onVisualProbeMetrics: metric => { metrics.push(metric); throw new Error('observer failure'); } });
+    await client.start();
+    child.stderr.write('OYVYO_VISUAL_PROBE_');
+    child.stderr.write('METRIC 0 matched\nOYVYO_VISUAL_PROBE_METRIC 1 visual_mismatch\n');
+    child.stderr.write('OYVYO_VISUAL_PROBE_METRIC 2 invalid_format\nOYVYO_VISUAL_PROBE_METRIC 2 invalid_shape\n');
+    child.stderr.write('OYVYO_VISUAL_PROBE_METRIC 1 nonce_mismatch\nOYVYO_VISUAL_PROBE_METRIC 3 matched\n');
+    child.stderr.write('OYVYO_VISUAL_PROBE_METRIC 0 PRIVATE\nPRIVATE OYVYO_VISUAL_PROBE_METRIC 0 matched\n');
+    expect(metrics).toEqual([{ index: 0, outcome: 'matched' }, { index: 1, outcome: 'visual_mismatch' },
+      { index: 2, outcome: 'invalid_format' }, { index: 2, outcome: 'invalid_shape' }, { index: 1, outcome: 'nonce_mismatch' }]);
+    expect(JSON.stringify(metrics)).not.toContain('PRIVATE');
+    await expect(client.request('ping')).resolves.toMatchObject({ type: 'pong' });
+    await client.stop(100);
+  });
+  it('reports bounded metadata without request contents and isolates observer errors', async () => {
+    const child = new FakeSidecarProcess();
+    const metrics: Array<Record<string, unknown>> = [];
+    const client = new RustSidecarClient({
+      executablePath: '/bundled/oyvyo-agent',
+      spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any,
+      onRequestMetrics: metric => {
+        metrics.push(metric);
+        if (metric.category === 'other') throw new Error('observer failure');
+      },
+    });
+    await client.start();
+    metrics.length = 0;
+    const secret = 'PRIVATE_METRICS_SENTINEL';
+    await expect(client.request('ping', { text: secret })).resolves.toMatchObject({ type: 'pong' });
+    expect(metrics).toHaveLength(1);
+    expect(metrics[0]).toMatchObject({ category: 'other', outcome: 'resolved' });
+    expect(metrics[0].requestBytes).toBeGreaterThan(secret.length);
+    expect(metrics[0].responseBytes).toBeGreaterThan(0);
+    expect(metrics[0].durationMs).toBeGreaterThanOrEqual(0);
+    expect(JSON.stringify(metrics)).not.toContain(secret);
+    await client.stop(100);
+  });
+
+  it('correlates response byte counts when replies arrive out of order', async () => {
+    const child = new FakeSidecarProcess();
+    const metrics: Array<Record<string, unknown>> = [];
+    const client = new RustSidecarClient({
+      executablePath: '/bundled/oyvyo-agent',
+      spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any,
+      onRequestMetrics: metric => metrics.push(metric),
+    });
+    await client.start();
+    metrics.length = 0;
+    const held: any[] = [];
+    child.deferResponse = (envelope, request) => {
+      if (request.type !== 'ping') return false;
+      held.push(envelope);
+      return true;
+    };
+    const first = client.request('ping', { label: 'small' });
+    const second = client.request('ping', { label: 'larger-value' });
+    expect(held).toHaveLength(2);
+    const secondWire = JSON.stringify(held[1]) + '\n';
+    const firstWire = JSON.stringify(held[0]) + '\n';
+    child.stdout.write(secondWire);
+    child.stdout.write(firstWire);
+    await Promise.all([first, second]);
+    expect(metrics).toHaveLength(2);
+    expect(metrics[0].responseBytes).toBe(Buffer.byteLength(secondWire));
+    expect(metrics[1].responseBytes).toBe(Buffer.byteLength(firstWire));
+    expect(metrics[0].requestBytes).toBeGreaterThan(metrics[1].requestBytes as number);
+    child.deferResponse = undefined;
+    await client.stop(100);
+  });
+
+  it('records preflight rejection without retaining a payload', async () => {
+    const metrics: Array<Record<string, unknown>> = [];
+    const client = new RustSidecarClient({ executablePath: '/unused', onRequestMetrics: metric => metrics.push(metric) });
+    await expect(client.request('agent_observe', { text: 'PRIVATE_REJECTION' })).rejects.toThrow('not running');
+    expect(metrics).toEqual([expect.objectContaining({ category: 'observation', requestBytes: 0, responseBytes: 0, outcome: 'rejected' })]);
+    expect(JSON.stringify(metrics)).not.toContain('PRIVATE_REJECTION');
+  });
+
+  it('distinguishes attempted visual assessment from capability probing without retaining images', async () => {
+    const metrics: Array<Record<string, unknown>> = [];
+    const client = new RustSidecarClient({ executablePath: '/unused', onRequestMetrics: metric => metrics.push(metric) });
+    await expect(client.request('provider_vision_assessment', { image: 'PRIVATE_IMAGE' })).rejects.toThrow();
+    await expect(client.request('provider_model_capabilities', { text: 'PRIVATE_PROBE' })).rejects.toThrow();
+    expect(metrics.map(metric => metric.providerOperation)).toEqual(['vision_assessment', 'capability']);
+    expect(JSON.stringify(metrics)).not.toMatch(/PRIVATE_IMAGE|PRIVATE_PROBE/);
+  });
+
+  it('records only allowlisted provider purposes outside the wire payload', async () => {
+    const child = new FakeSidecarProcess();
+    const metrics: Array<Record<string, unknown>> = [];
+    const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent',
+      spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any,
+      onRequestMetrics: metric => metrics.push(metric) });
+    await client.start();
+    metrics.length = 0;
+    await client.planWithProvider('ollama', 'fixture', [{ role: 'user', content: 'private text' }], { metricPurpose: 'task_reasoning' });
+    await client.planWithProvider('ollama', 'fixture', [{ role: 'user', content: 'private text' }], { metricPurpose: 'PRIVATE_PURPOSE' as any });
+    for (const metricPurpose of ['intent_repair', 'intent_triage', 'task_effect', 'task_completion', 'task_review_intent', 'task_review', 'task_visual_triage'] as const) {
+      await client.planWithProvider('ollama', 'fixture', [{ role: 'user', content: 'private text' }], { metricPurpose });
+    }
+    for (const metricPurpose of ['task_visual_assessment', 'task_visual_reading', 'task_visual_review'] as const) {
+      await client.request('provider_vision_assessment', { image_base64: 'PRIVATE_IMAGE' }, undefined, undefined, metricPurpose);
+    }
+    expect(metrics).toHaveLength(12);
+    expect(metrics[0]).toMatchObject({ category: 'provider', purpose: 'task_reasoning', outcome: 'resolved' });
+    expect(metrics[0].requestSequence).toEqual(expect.any(Number));
+    expect(metrics[1].requestSequence).not.toEqual(metrics[0].requestSequence);
+    expect(metrics[1]).not.toHaveProperty('purpose');
+    expect(metrics.slice(2, 9).map(metric => metric.purpose)).toEqual(['intent_repair', 'intent_triage', 'task_effect', 'task_completion', 'task_review_intent', 'task_review', 'task_visual_triage']);
+    expect(metrics.slice(9).map(metric => metric.purpose)).toEqual(['task_visual_assessment', 'task_visual_reading', 'task_visual_review']);
+    expect(metrics.slice(9).every(metric => metric.providerOperation === 'vision_assessment')).toBe(true);
+    expect(JSON.stringify(metrics)).not.toMatch(/private text|PRIVATE_PURPOSE|PRIVATE_IMAGE/);
+    expect(child.requests.filter(request => request.type === 'macro_plan')).toHaveLength(9);
+    expect(child.requests.filter(request => request.type === 'macro_plan').every(request => !('metricPurpose' in request.payload))).toBe(true);
+    expect(child.requests.filter(request => request.type === 'provider_vision_assessment')).toHaveLength(3);
+    expect(child.requests.filter(request => request.type === 'provider_vision_assessment').every(request => !('metricPurpose' in request.payload))).toBe(true);
+    await client.stop(100);
+  });
+
+  it('does not count an oversized frame rejected before the stdin write', async () => {
+    const child = new FakeSidecarProcess();
+    const metrics: Array<Record<string, unknown>> = [];
+    const client = new RustSidecarClient({
+      executablePath: '/bundled/oyvyo-agent',
+      spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any,
+      onRequestMetrics: metric => metrics.push(metric),
+    });
+    await client.start();
+    metrics.length = 0;
+    const write = vi.spyOn(child.stdin, 'write');
+    await expect(client.request('ping', { text: 'x'.repeat(8 * 1024 * 1024) })).rejects.toThrow('exceeds protocol limit');
+    expect(write).not.toHaveBeenCalled();
+    expect(metrics).toEqual([expect.objectContaining({ requestBytes: 0, responseBytes: 0, outcome: 'rejected' })]);
+    write.mockRestore();
+    await client.stop(100);
+  });
+});
+
+describe('profile write timeout reconciliation', () => {
+  it.each(['committed', 'cancelled'])('waits for the original %s result after requesting cancellation', async mode => {
+    const child = new FakeSidecarProcess();
+    let held: any;
+    child.deferResponse = (envelope, request) => {
+      if (request.type === 'profile_store_write') { held = envelope; return true; }
+      return false;
+    };
+    const client = new RustSidecarClient({ executablePath: '/fixture', spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any });
+    await client.start();
+    let settled = false;
+    const write = client.request('profile_store_write', { profile_id: 'profile-test', kind: 'history', schema_version: 1, data: {} }, 40)
+      .then(value => { settled = true; return value; }, error => { settled = true; throw error; });
+    await vi.waitFor(() => expect(child.requests.some(request => request.type === 'cancel')).toBe(true));
+    expect(settled).toBe(false);
+    if (mode === 'cancelled') held.response = { type: 'agent_rejected', payload: { code: 'profile_store_write_cancelled_or_untracked', message: 'cancelled' } };
+    child.stdout.write(`${JSON.stringify(held)}\n`);
+    const response = await write;
+    expect(response.type).toBe(mode === 'committed' ? 'profile_store_written' : 'agent_rejected');
+    await client.stop(100);
+  });
+
+  it('refuses an old sidecar before dispatching a profile write', async () => {
+    const child = new FakeSidecarProcess();
+    child.mutateEnvelope = (envelope, request) => {
+      if (request.type === 'hello') envelope.response.payload.capabilities = envelope.response.payload.capabilities.filter((cap: string) => cap !== 'profile.storage-write-cancellation.v1');
+      return envelope;
+    };
+    const client = new RustSidecarClient({ executablePath: '/fixture', spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any });
+    await client.start();
+    await expect(client.writeProfileStore('profile-test', 'history', 1, {})).rejects.toThrow('safe profile write cancellation');
+    expect(child.requests.some(request => request.type === 'profile_store_write')).toBe(false);
+    await client.stop(100);
+  });
+
+  it('reports an unknown outcome if the sidecar exits before the write receipt', async () => {
+    const child = new FakeSidecarProcess();
+    child.deferResponse = (_envelope, request) => request.type === 'profile_store_write';
+    const client = new RustSidecarClient({ executablePath: '/fixture', spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any });
+    await client.start();
+    const write = client.request('profile_store_write', { profile_id: 'profile-test', kind: 'history', schema_version: 1, data: {} }, 40);
+    const rejected = expect(write).rejects.toThrow('outcome is unknown');
+    await vi.waitFor(() => expect(child.requests.some(request => request.type === 'cancel')).toBe(true));
+    child.emit('exit', null, 'SIGKILL');
+    await rejected;
+    await client.stop(100);
+  });
+  it('does not treat a malformed write receipt as proof of failure', async () => {
+    const child = new FakeSidecarProcess();
+    child.mutateEnvelope = (envelope, request) => {
+      if (request.type === 'profile_store_write') envelope.response.payload.profile_id = 'different-profile';
+      return envelope;
+    };
+    const client = new RustSidecarClient({ executablePath: '/fixture', spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any });
+    await client.start();
+    await expect(client.writeProfileStore('profile-test', 'history', 1, {})).rejects.toMatchObject({ name: 'ProfileStoreWriteOutcomeUnknownError' });
+    await client.stop(100);
+  });
+  it('serializes writes to the same store and blocks a queued retry after an unknown receipt', async () => {
+    const child = new FakeSidecarProcess();
+    let held: any;
+    child.deferResponse = (envelope, request) => {
+      if (request.type === 'profile_store_write' && request.payload.kind === 'history') { held = envelope; return true; }
+      return false;
+    };
+    const client = new RustSidecarClient({ executablePath: '/fixture', spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any });
+    await client.start();
+    const first = client.writeProfileStore('profile-test', 'history', 1, { version: 1 });
+    const second = client.writeProfileStore('profile-test', 'history', 1, { version: 2 });
+    const firstRejected = expect(first).rejects.toMatchObject({ name: 'ProfileStoreWriteOutcomeUnknownError' });
+    const secondRejected = expect(second).rejects.toMatchObject({ name: 'ProfileStoreWriteOutcomeUnknownError' });
+    await vi.waitFor(() => expect(held).toBeDefined());
+    await client.writeProfileStore('profile-test', 'session', 1, {});
+    expect(child.requests.filter(request => request.type === 'profile_store_write' && request.payload.kind === 'history')).toHaveLength(1);
+    held.response.payload.profile_id = 'wrong-profile';
+    child.stdout.write(`${JSON.stringify(held)}\n`);
+    await Promise.all([firstRejected, secondRejected]);
+    expect(child.requests.filter(request => request.type === 'profile_store_write' && request.payload.kind === 'history')).toHaveLength(1);
+    await client.stop(100);
+  });
+  it('preserves the submitted snapshot while a prior write settles', async () => {
+    const child = new FakeSidecarProcess();
+    let held: any, seen = 0;
+    child.deferResponse = (envelope, request) => {
+      if (request.type === 'profile_store_write' && ++seen === 1) { held = envelope; return true; }
+      return false;
+    };
+    const client = new RustSidecarClient({ executablePath: '/fixture', spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any });
+    await client.start();
+    const first = client.writeProfileStore('profile-test', 'history', 1, { version: 1 });
+    const snapshot = { version: 2 };
+    const second = client.writeProfileStore('profile-test', 'history', 1, snapshot);
+    snapshot.version = 3;
+    await vi.waitFor(() => expect(held).toBeDefined());
+    child.stdout.write(`${JSON.stringify(held)}\n`);
+    await Promise.all([first, second]);
+    const writes = child.requests.filter(request => request.type === 'profile_store_write');
+    expect(writes.map(request => request.payload.data.version)).toEqual([1, 2]);
+    await client.stop(100);
+  });
+});
 
 describe('RustSidecarClient', () => {
   describe('confirmed shutdown', () => {
@@ -594,7 +1055,7 @@ describe('RustSidecarClient', () => {
           : operation === 'showui-load' ? client.loadModel('showui-2b')
           : operation === 'text' ? client.chatWithModel([{ role: 'user', content: 'fixture' }])
           : operation === 'vision' ? client.analyzeWithVision('fixture', 'fixture')
-          : client.nextTaskAction('legacy', { profileId: 'profile-test', tabId: 'tab-test' }, operation === 'external-planner' ? { provider: 'ollama', model: 'fixture' } : undefined);
+          : client.nextTaskAction('legacy', { profileId: 'profile-test', tabId: 'tab-test' });
         await expect(result).rejects.toThrow('models.verified-load.v1');
         expect(child.requests).toHaveLength(before);
       } finally { await client.stop(100); }
@@ -674,12 +1135,15 @@ describe('RustSidecarClient', () => {
   });
 
   it('reports a missing packaged or development executable without throwing into browser startup', async () => {
+    const secret = 'PRIVATE_SIDECAR_STARTUP_PATH_7021';
     const client = new RustSidecarClient({
       executablePath: '/missing/oyvyo-agent',
-      spawnProcess: (() => { throw Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' }); }) as any,
+      spawnProcess: (() => { throw Object.assign(new Error(`spawn ENOENT ${secret}`), { code: 'ENOENT' }); }) as any,
     });
 
-    await expect(client.start()).resolves.toMatchObject({ state: 'error', error: expect.stringContaining('ENOENT') });
+    const status = await client.start();
+    expect(status).toMatchObject({ state: 'error', error: '[operation_failed]' });
+    expect(JSON.stringify(status)).not.toContain(secret);
     expect(client.status.state).toBe('error');
   });
 
@@ -700,7 +1164,7 @@ describe('RustSidecarClient', () => {
 
     await expect(client.start()).resolves.toMatchObject({
       state: 'error',
-      error: expect.stringContaining('ENOENT'),
+      error: '[operation_failed]',
     });
     expect(client.status.state).toBe('error');
   });
@@ -717,7 +1181,7 @@ describe('RustSidecarClient', () => {
 
     const status = await client.start();
     expect(spawnProcess).toHaveBeenCalledWith('/bundled/oyvyo-agent', [], expect.objectContaining({ stdio: ['pipe', 'pipe', 'pipe'] }));
-    expect(status).toMatchObject({ state: 'ready', buildVersion: 'test', capabilities: expect.arrayContaining(['protocol.v2', 'agent.intent-routing', 'agent.task-state', 'agent.action-loop', 'agent.contextual-permissions.v1', 'agent.destination-authorization.v1', 'agent.reasoning-authority.v1', 'agent.assessment-correlation.v1', 'agent.effect-verification.v1', 'agent.objective-revision.v1', 'agent.completion-assessment.v1', 'agent.completion-assessment.v2', 'agent.task-suspension.v1', 'models.qwen-chat', 'models.verified-load.v1', 'models.verified-runtime.v1', 'models.showui-vision', 'models.catalog-downloads', 'providers.macro-planning', 'providers.action-planning', 'providers.vision-assessment', 'providers.vision-assessment.v2', 'providers.image-exposure.v1', 'providers.image-egress.v2', 'models.effective-capabilities.v1', 'laya.permanent-decision', 'profile.storage', 'browser.import']) });
+    expect(status).toMatchObject({ state: 'ready', buildVersion: 'test', capabilities: expect.arrayContaining(['protocol.v2', 'agent.intent-routing', 'agent.task-state', 'agent.action-loop', 'agent.contextual-permissions.v1', 'agent.destination-authorization.v1', 'agent.reasoning-authority.v1', 'agent.assessment-correlation.v1', 'agent.effect-verification.v1', 'agent.objective-revision.v1', 'agent.completion-assessment.v1', 'agent.completion-assessment.v2', 'agent.task-suspension.v1', 'models.qwen-chat', 'models.verified-load.v1', 'models.verified-runtime.v1', 'models.showui-vision', 'models.catalog-downloads', 'providers.macro-planning', 'providers.action-planning', 'providers.vision-assessment', 'providers.vision-assessment.v2', 'providers.image-exposure.v1', 'providers.image-egress.v2', 'models.effective-capabilities.v1', 'laya.permanent-decision', 'profile.storage', 'profile.storage-write-cancellation.v1', 'browser.import']) });
     await expect(client.request('ping')).resolves.toMatchObject({ type: 'pong' });
     await expect(client.classifyInstruction('Oi', false)).resolves.toBe('direct_chat');
     await expect(client.startTask('task-1', 'Clique em continuar', false, 'profile-test', 'tab-test')).resolves.toMatchObject({ route: 'direct_local_action', state: { status: 'Planning' } });
@@ -814,7 +1278,7 @@ describe('RustSidecarClient', () => {
       await expect(client.start()).resolves.toMatchObject({ state: 'ready' });
       await vi.advanceTimersByTimeAsync(33_000);
       expect(child.requests.filter(request => request.type === 'ping')).toHaveLength(2);
-      expect(client.status).toMatchObject({ state: 'error', error: expect.stringContaining('missed 2 heartbeats') });
+      expect(client.status).toMatchObject({ state: 'error', error: '[timeout]' });
     } finally {
       const stopping = client.stop(100);
       await vi.advanceTimersByTimeAsync(100);
@@ -1442,6 +1906,49 @@ describe('RustSidecarClient', () => {
     child.mutateEnvelope = undefined; await client.stop(100);
   });
 
+  it.each(['structured_or_current', 'before_after', 'uncertain'] as const)(
+    'negotiates and accepts the advisory planner visual hint %s', async hint => {
+      const child = new FakeSidecarProcess();
+      child.mutateEnvelope = (envelope, request) => {
+        if (request.type === 'hello') envelope.response.payload.capabilities.push('agent.visual-comparison-hint.v1');
+        if (request.type === 'agent_next_action') envelope.response.payload.visual_comparison_hint = hint;
+        return envelope;
+      };
+      const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent', spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any });
+      await client.start();
+      await expect(client.nextTaskAction('task', { profileId: 'profile-test', tabId: 'tab-test' })).resolves.toMatchObject({ visualComparisonHint: hint });
+      expect(child.requests.find(request => request.type === 'agent_next_action').payload.visual_hint_contract).toBe('agent.visual-comparison-hint.v1');
+      await client.stop(100);
+    });
+
+  it.each(['unnegotiated', 'invalid'] as const)('rejects %s planner visual hints', async mode => {
+    const child = new FakeSidecarProcess();
+    child.mutateEnvelope = (envelope, request) => {
+      if (request.type === 'hello' && mode === 'invalid') envelope.response.payload.capabilities.push('agent.visual-comparison-hint.v1');
+      if (request.type === 'agent_next_action') envelope.response.payload.visual_comparison_hint = mode === 'invalid' ? 'allow' : 'structured_or_current';
+      return envelope;
+    };
+    const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent', spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any });
+    await client.start();
+    await expect(client.nextTaskAction('task', { profileId: 'profile-test', tabId: 'tab-test' })).rejects.toThrow();
+    await client.stop(100);
+  });
+
+  it.each([true, false])('sends grounding availability only when negotiated (capability=%s)', async enabled => {
+    const child = new FakeSidecarProcess();
+    if (enabled) child.mutateEnvelope = (envelope, request) => {
+      if (request.type === 'hello') envelope.response.payload.capabilities.push('agent.grounding-availability.v1');
+      return envelope;
+    };
+    const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent', spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any });
+    await client.start();
+    await client.nextTaskAction('task', { profileId: 'profile-test', tabId: 'tab-test' }, undefined, undefined, undefined, undefined, undefined, undefined, false);
+    const payload = child.requests.find(request => request.type === 'agent_next_action').payload;
+    if (enabled) expect(payload.grounding_available).toBe(false);
+    else expect(payload).not.toHaveProperty('grounding_available');
+    await client.stop(100);
+  });
+
   it('rejects a foreign missing-task result rather than reporting the requested task absent', async () => {
     const child = new FakeSidecarProcess();
     const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent', spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any });
@@ -1730,6 +2237,43 @@ describe('RustSidecarClient', () => {
     await client.stop(100);
   });
 
+  it('reuses a fresh incompatible visual probe without repeating it immediately', async () => {
+    const child = new FakeSidecarProcess();
+    child.mutateCapabilities = caps => {
+      caps.visual_reasoning = false; caps.image_input = false; caps.proof_id = null;
+      caps.roles = ['text_output']; caps.evidence = 'probe_output_incompatible';
+      caps.checked_at_ms = Date.now(); caps.expires_at_ms = caps.checked_at_ms + 5000;
+    };
+    const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent', spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any });
+    await client.start();
+    const exposure = { profileId: 'profile', revision: 'grant', allowRemoteScreenshots: true };
+    const first = await client.resolveModelCapabilities('ollama', 'vision', 'profile', exposure);
+    const second = await client.resolveModelCapabilities('ollama', 'vision', 'profile', exposure);
+    expect(first.visual_reasoning).toBe(false);
+    expect(second.evidence).toBe('probe_output_incompatible');
+    expect(child.requests.filter(request => request.type === 'provider_model_capabilities')).toHaveLength(1);
+    await client.stop(100);
+  });
+
+  it('keeps cached capabilities bound to the validated profile and unambiguous policy revision', async () => {
+    const child = new FakeSidecarProcess();
+    const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent', spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any });
+    await client.start();
+    const first = { profileId: 'profile:variant', revision: 'grant', allowRemoteScreenshots: true };
+    const second = { profileId: 'profile', revision: 'variant:grant', allowRemoteScreenshots: true };
+    await client.resolveModelCapabilities('ollama', 'vision', first.profileId, first);
+    await expect(client.resolveModelCapabilities('ollama', 'vision', first.profileId, { ...first, profileId: 'foreign' }))
+      .rejects.toThrow('Invalid model capability request');
+    await expect(client.resolveModelCapabilities('ollama', 'vision', first.profileId, first, { timeoutMs: 0 }))
+      .rejects.toThrow('Invalid model capability request');
+    expect(client.getCachedModelCapabilities('ollama', 'vision', second.profileId, second)).toBeUndefined();
+    const resolved = await client.resolveModelCapabilities('ollama', 'vision', second.profileId, second);
+    expect(resolved.profile_id).toBe(second.profileId);
+    expect(resolved.authorization_revision).toBe(second.revision);
+    expect(child.requests.filter(request => request.type === 'provider_model_capabilities')).toHaveLength(2);
+    await client.stop(100);
+  });
+
   it('returns defensive capability snapshots from resolution, reuse and the cache accessor', async () => {
     const child = new FakeSidecarProcess();
     const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent', spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any });
@@ -1951,21 +2495,29 @@ describe('RustSidecarClient', () => {
 
   it('transports generation-bound before and after frames to external visual reasoning', async () => {
     const child = new FakeSidecarProcess();
-    const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent', spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any });
+    const metrics: Array<Record<string, unknown>> = [];
+    const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent', spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any,
+      onRequestMetrics: metric => metrics.push(metric as unknown as Record<string, unknown>) });
     await client.start();
     await expect(client.assessWithProviderVision(
       'anthropic', 'claude-sonnet',
       { taskId: 'task-1', profileId: 'profile-1', tabId: 'tab-1', objectiveRevision: 4, actionId: 'action-2', generation: 9, beforeGeneration: 8, beforeFingerprint: 'a'.repeat(64) },
       'Compare the frames against the expected effect.', 'after-image-base64',
-      { beforeImageBase64: 'before-image-base64', timeoutMs: 5_000, imageExposure: { profileId: 'profile-1', revision: 'explicit-grant', allowRemoteScreenshots: true } }
+      { beforeImageBase64: 'before-image-base64', timeoutMs: 5_000, visualCaptureId: '550e8400-e29b-41d4-a716-446655440000',
+        visualRequestStage: 'independent_visual_reading',
+        imageExposure: { profileId: 'profile-1', revision: 'explicit-grant', allowRemoteScreenshots: true } }
     )).resolves.toContain('confirmed');
     expect(child.requests.find(request => request.type === 'provider_vision_assessment')?.payload).toMatchObject({
       provider: 'anthropic', model: 'claude-sonnet', task_id: 'task-1',
       profile_id: 'profile-1', tab_id: 'tab-1',
       objective_revision: 4, action_id: 'action-2', generation: 9,
       before_generation: 8, before_fingerprint: 'a'.repeat(64),
+      visual_capture_id: '550e8400-e29b-41d4-a716-446655440000', visual_request_stage: 'independent_visual_reading',
       prompt: 'Compare the frames against the expected effect.',
       image_base64: 'after-image-base64', before_image_base64: 'before-image-base64'
+    });
+    expect(metrics.find(metric => metric.providerOperation === 'vision_assessment')).toMatchObject({
+      purpose: 'task_visual_reading', providerOperation: 'vision_assessment', category: 'provider', outcome: 'resolved',
     });
     await expect(client.assessWithProviderVision(
       'ollama', 'vision-model',
@@ -2108,7 +2660,7 @@ describe('RustSidecarClient', () => {
     const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent', spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any });
     const status = await client.start();
     expect(status.state).toBe('error');
-    expect(status.error).toContain('protocol limit');
+    expect(status.error).toBe('[operation_failed]');
   });
   it.each(['valid','missing-capability','foreign-action','foreign-dom','wrong-hash','authority','missing'])(
     'checks native before-frame witness before caching it: %s',async mode=>{
@@ -3107,6 +3659,33 @@ describe('operational failure suspension preserves task identity', () => {
       expect(child.requests.at(-1).payload.operational_failure).toBe(true); expect(child.requests.some(r => r.type === 'agent_cancel')).toBe(false);
     } finally { await client.stop(100); }
   });
+  it('accepts a negotiated observation-only suspension without requiring operational recovery', async () => {
+    const child = new FakeSidecarProcess(); child.observationSuspension = true; child.acknowledgeOperations = true;
+    const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent', spawnProcess: (() => child) as any });
+    await client.start(); await client.startTask('suspend', 'Inspect', false, 'profile', 'tab');
+    try {
+      expect((await client.pauseTask('suspend', 'Observation unstable', 'observation')).status).toBe('Suspended');
+      expect(child.requests.at(-1).payload).toMatchObject({ observation_only: true });
+      expect(child.requests.at(-1).payload.operational_failure).toBeUndefined();
+    } finally { await client.stop(100); }
+  });
+  it.each(['wrong-family', 'wrong-reason', 'wrong-status'])('rejects %s observation suspension before promoting state', async mutation => {
+    const child = new FakeSidecarProcess(); child.observationSuspension = true; child.acknowledgeOperations = true;
+    const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent', spawnProcess: (() => child) as any });
+    await client.start(); await client.startTask('suspend', 'Inspect', false, 'profile', 'tab');
+    const before = structuredClone((client as any).taskContexts.get('suspend'));
+    child.mutateEnvelope = (envelope, request) => {
+      if (request.type !== 'agent_pause') return envelope;
+      if (mutation === 'wrong-family') envelope.response.type = 'agent_action_result_accepted';
+      if (mutation === 'wrong-reason') envelope.response.payload.state.suspension_reason = 'global_action_budget';
+      if (mutation === 'wrong-status') envelope.response.payload.state.status = 'Paused';
+      return envelope;
+    };
+    try {
+      await expect(client.pauseTask('suspend', 'Observation unstable', 'observation')).rejects.toThrow();
+      expect((client as any).taskContexts.get('suspend')).toEqual(before);
+    } finally { await client.stop(100); }
+  });
   it('refuses operational suspension without capability before transport', async () => {
     const { child, client } = await setup(false);
     try { await expect(client.pauseTask('suspend', 'Persistence unconfirmed', true)).rejects.toThrow(); expect(child.requests.some(r => r.type === 'agent_pause')).toBe(false); }
@@ -3337,6 +3916,13 @@ describe('goal assessment while operational recovery remains gated', () => {
     const {client,child,assessment}=await setup();const result=await client.assessRecoveredTaskGoal('fresh-window',assessment);
     expect(result.status).toBe('pending');expect(result.state.status).toBe('Suspended');expect(result.assessmentSha256).toMatch(/^[a-f0-9]{64}$/);
     expect(child.requests.filter(r=>r.type==='agent_completion_assessment')).toHaveLength(1);expect((client as any).taskContexts.get('goal-recovery').observation_generation).toBe(6);await client.stop(100);
+  });
+  it('accepts an uncertain recovered assessment without inventing an actionable next step',async()=>{
+    const {client,child,assessment}=await setup(false);
+    const result=await client.assessRecoveredTaskGoal('fresh-window',{...assessment,status:'uncertain',completed:false,nextRequirement:undefined});
+    const wire=child.requests.find(r=>r.type==='agent_completion_assessment').payload.assessment;
+    expect(wire).toMatchObject({status:'uncertain',completed:false,next_requirement:null});
+    expect(result.status).toBe('uncertain');await client.stop(100);
   });
   it.each(['claim','generation','fingerprint','digest','status','executing','budget','url','old-action','ack-generation','legacy-type'])('rejects %s before accepting events or context',async mutation=>{
     const {client,child,assessment}=await setup();

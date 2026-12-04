@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "outcome": "passed",
+  "target": "darwin-arm64",
+  "sidecarBuildCommand": "cargo build --release -p oyvyo-agent-sidecar --bin oyvyo-agent",
+  "sidecarSha256": "d2e102a88b420faeff804c5b0c8b4be6413165b3fca5ddd0723462682259719f",
+  "smokeScript": "src/scripts/smoke_queue_stage_metrics.cjs",
+  "smokeScriptSha256": "bed53f7f466db561877b7d0615da5d15d4b15f38b95a87da792de6a422930d8d",
+  "provider": "synthetic Ollama-compatible HTTP fixture on loopback",
+  "externalNetworkUsed": false,
+  "normalProfileTouched": false,
+  "providerRequests": 3,
+  "maxConcurrentProviderRequests": 2,
+  "fixtureDelayMs": 300,
+  "queueMetrics": [
+    {
+      "durationMs": 0,
+      "requestSequence": 1,
+      "stage": "inbox"
+    },
+    {
+      "durationMs": 0,
+      "requestSequence": 1,
+      "stage": "provider_worker"
+    },
+    {
+      "durationMs": 0,
+      "requestSequence": 2,
+      "stage": "inbox"
+    },
+    {
+      "durationMs": 0,
+      "requestSequence": 2,
+      "stage": "provider_worker"
+    },
+    {
+      "durationMs": 0,
+      "requestSequence": 3,
+      "stage": "inbox"
+    },
+    {
+      "durationMs": 309,
+      "requestSequence": 3,
+      "stage": "provider_worker"
+    }
+  ],
+  "assertions": {
+    "allRequestsCorrelatedBySequence": true,
+    "inboxAndWorkerStagesObserved": true,
+    "queuedWorkerDelayObserved": true,
+    "gracefulShutdown": true
+  }
+}

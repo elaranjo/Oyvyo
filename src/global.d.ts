@@ -80,12 +80,13 @@ declare global {
             getRustSidecarStatus?: () => Promise<{ state: string; error?: string; capabilities: string[] }>;
             onRustSidecarStatus?: (callback: (status: { state: string; error?: string; capabilities: string[] }) => void) => () => void;
             getSettings: () => Promise<{ success: boolean; settings?: any; error?: string }>;
+            migrateLegacyCredentials?: (values: Record<string, string>) => Promise<{ success: boolean; migrated?: string[] }>;
             updateSettings: (settings: any) => Promise<{ success: boolean; settings?: any; error?: string }>;
             setChatOpen?: (isOpen: boolean) => Promise<{ success: boolean }>;
 
             // Browser Default Settings & Profiles
             getBrowserSettings?: () => Promise<{ success: boolean; settings?: BrowserDefaultSettings; error?: string }>;
-            updateBrowserSettings?: (settings: Partial<BrowserDefaultSettings>) => Promise<{ success: boolean; settings?: BrowserDefaultSettings; error?: string }>;
+            updateBrowserSettings?: (settings: Omit<Partial<BrowserDefaultSettings>, 'appearance'> & { appearance?: Partial<BrowserDefaultSettings['appearance']> }) => Promise<{ success: boolean; settings?: BrowserDefaultSettings; error?: string }>;
             getCurrentProfile?: () => Promise<{ success: boolean; profile?: ProfileContext; error?: string }>;
             listProfiles?: () => Promise<{ success: boolean; profiles?: ProfileMetadata[]; error?: string }>;
             createProfile?: (data: { name: string; color?: string; avatar?: string }) => Promise<{ success: boolean; profile?: ProfileContext; error?: string }>;
@@ -106,6 +107,7 @@ declare global {
             continueTerminalTaskResult?:(reference:import('./tools/terminal_task_results').TerminalResultAcknowledgement)=>Promise<{success:boolean;error?:string}>;
             getOperationalRecoveryInputs?:(reference:import('./tools/operational_recovery_catalog').OperationalRecoveryReference)=>Promise<import('./tools/operational_recovery_catalog').OperationalRecoveryInputsResponse>;
             listOperationalRecoveryTasks?:()=>Promise<import('./tools/operational_recovery_catalog').OperationalRecoveryListResponse>;
+            discardOperationalRecoveryTask?:(reference:import('./tools/operational_recovery_catalog').OperationalRecoveryReference)=>Promise<import('./tools/operational_recovery_catalog').OperationalRecoveryDiscardResponse>;
             resumeOperationalRecoveryTask?:(reference:import('./tools/operational_recovery_catalog').OperationalRecoveryReference)=>Promise<import('./tools/operational_recovery_catalog').OperationalRecoveryResumeResponse>;
             reenterOperationalRecoveryTask?:(request:import('./tools/operational_recovery_catalog').OperationalRecoveryReentryRequest)=>Promise<import('./tools/operational_recovery_catalog').OperationalRecoveryResumeResponse>;
             confirmRecoveredTaskDelivery?:(reference:import('./tools/recovered_task_delivery').RecoveredTaskDeliveryReference)=>Promise<{success:boolean}>;

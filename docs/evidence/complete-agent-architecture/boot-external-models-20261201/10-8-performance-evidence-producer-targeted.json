@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "task": "10.8",
+  "scope": "targeted performance-evidence producer contract; no native benchmark measurements",
+  "checks": [
+    {
+      "command": "npx vitest run src/tests/agent_performance_evidence.test.ts",
+      "status": "passed",
+      "result": "3 tests passed"
+    },
+    {
+      "command": "npm run typecheck",
+      "status": "passed"
+    },
+    {
+      "command": "git diff --check",
+      "status": "passed"
+    },
+    {
+      "command": "openspec validate complete-agent-architecture --strict",
+      "status": "passed"
+    }
+  ],
+  "behaviors": [
+    "baseline fingerprint is derived from immutable git revision",
+    "candidate measurements are bound to manifest and worktree fingerprint",
+    "budgets are derived from baseline distributions",
+    "queue and prolonged-release assertions have exact schemas",
+    "over-budget measurement yields failed receipt"
+  ],
+  "limitations": [
+    "synthetic unit fixtures do not prove benchmark provenance",
+    "native repeated baseline and candidate measurements remain required",
+    "task 10.8 remains open"
+  ],
+  "sourceSha256": {
+    "src/scripts/agent_performance_evidence.cjs": "5ba6142dae5f2b5648f966412c2ff885a60ba42bf578ef21a45000394d1350bf",
+    "src/scripts/agent_candidate_gate.cjs": "74a6157cbbace4f55a845ecaf0e3b7708eef106cec8626502a995395851fa971",
+    "src/tests/agent_performance_evidence.test.ts": "32a9421d406389a40078d62717e611c561216a1c45e6ad3703a777883b92de53",
+    "package.json": "099e011f48946a421aa349097ca1a32692ef3af0e9ca4f695c245fea0046a34c",
+    "openspec/changes/complete-agent-architecture/tasks.md": "7b88bfc36461ee755ef13292bf43bbb8e417d3d7214aab28b904f57d21836839",
+    "docs/performance/agent-performance-evidence.md": "948d120a5f23403fb00dca8e32fabf66939f4b9c0fa1cefb40163f35495c4cd1"
+  }
+}

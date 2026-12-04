@@ -1,0 +1,313 @@
+{
+  "schemaVersion": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "appExecutable": "Oyvyo",
+  "status": "passed",
+  "pathRestricted": true,
+  "terminalObservationMethod": "A new terminal DOM outcome after trusted agent status becomes idle and the busy control disappears; paint scheduling is bounded and may fall back to a timer, so visibility on screen is not established. terminalMs is an observed upper bound after cleanup; provisionalTerminalMs is the first terminal label and may precede the final message.",
+  "startedAt": "2026-11-28T23:10:43.159Z",
+  "browserUiMs": 794,
+  "browserNavigationMs": 1570,
+  "syntheticChat": {
+    "userEchoMs": 60.5,
+    "assistantFeedbackMs": 60.5,
+    "provisionalTerminalMs": 60.5,
+    "terminalMs": 372.8000000715256,
+    "deliveryPendingMs": null,
+    "outcome": "completed",
+    "answerPresent": true,
+    "fixtureAnswer": "Task completed\nOlá, estou pronto.",
+    "providerRequests": 2,
+    "providerDelayMs": 0,
+    "providerCalls": [
+      {
+        "phase": "intent",
+        "status": 200,
+        "requestBytes": 5985,
+        "responseBytes": 258,
+        "serviceMs": 2.1295000000000073
+      },
+      {
+        "phase": "answer",
+        "status": 200,
+        "requestBytes": 1150,
+        "responseBytes": 76,
+        "serviceMs": 1.3769159999999374
+      }
+    ],
+    "scenario": "conversation"
+  },
+  "embeddedModelsDisabled": true,
+  "disabledStatus": {
+    "qwen": "unavailable",
+    "showui": "unavailable",
+    "laya": "unavailable"
+  },
+  "externalProviderTested": false,
+  "syntheticProviderObservation": {
+    "requestsAccepted": 2,
+    "requestsRejected": 0,
+    "responsesSent": 2,
+    "calls": [
+      {
+        "phase": "intent",
+        "status": 200,
+        "requestBytes": 5985,
+        "responseBytes": 258,
+        "serviceMs": 2.1295000000000073
+      },
+      {
+        "phase": "answer",
+        "status": 200,
+        "requestBytes": 1150,
+        "responseBytes": 76,
+        "serviceMs": 1.3769159999999374
+      }
+    ]
+  },
+  "sidecarRequestMetrics": {
+    "entries": [
+      {
+        "category": "other",
+        "requestSequence": 1,
+        "requestBytes": 101,
+        "responseBytes": 3614,
+        "durationMs": 232.55570900000004,
+        "outcome": "resolved",
+        "observedAtMs": 866.513833
+      },
+      {
+        "category": "other",
+        "requestSequence": 2,
+        "requestBytes": 159,
+        "responseBytes": 218,
+        "durationMs": 5.071582999999919,
+        "outcome": "resolved",
+        "observedAtMs": 908.659042
+      },
+      {
+        "category": "other",
+        "requestSequence": 3,
+        "requestBytes": 167,
+        "responseBytes": 226,
+        "durationMs": 4.634416999999985,
+        "outcome": "resolved",
+        "observedAtMs": 1171.97125
+      },
+      {
+        "category": "other",
+        "requestSequence": 4,
+        "requestBytes": 406,
+        "responseBytes": 187,
+        "durationMs": 29.940791999999874,
+        "outcome": "resolved",
+        "observedAtMs": 1300.685792
+      },
+      {
+        "category": "other",
+        "requestSequence": 5,
+        "requestBytes": 159,
+        "responseBytes": 218,
+        "durationMs": 2.4819159999999556,
+        "outcome": "resolved",
+        "observedAtMs": 1352.179208
+      },
+      {
+        "category": "other",
+        "requestSequence": 6,
+        "requestBytes": 563,
+        "responseBytes": 187,
+        "durationMs": 0.8270840000000135,
+        "outcome": "resolved",
+        "observedAtMs": 1617.87125
+      },
+      {
+        "category": "other",
+        "requestSequence": 7,
+        "requestBytes": 149,
+        "responseBytes": 221,
+        "durationMs": 1.5775830000000042,
+        "outcome": "resolved",
+        "observedAtMs": 1687.095792
+      },
+      {
+        "category": "provider",
+        "purpose": "intent",
+        "requestSequence": 8,
+        "requestBytes": 3311,
+        "responseBytes": 362,
+        "durationMs": 20.893583000000035,
+        "outcome": "resolved",
+        "observedAtMs": 1716.723708
+      },
+      {
+        "category": "provider",
+        "purpose": "conversation",
+        "requestSequence": 9,
+        "requestBytes": 443,
+        "responseBytes": 180,
+        "durationMs": 3.3140829999999823,
+        "outcome": "resolved",
+        "observedAtMs": 1720.580167
+      },
+      {
+        "category": "other",
+        "requestSequence": 10,
+        "requestBytes": 773,
+        "responseBytes": 188,
+        "durationMs": 2.3413329999998496,
+        "outcome": "resolved",
+        "observedAtMs": 1721.71925
+      },
+      {
+        "category": "other",
+        "requestSequence": 11,
+        "requestBytes": 150,
+        "responseBytes": 222,
+        "durationMs": 0.5272910000001048,
+        "outcome": "resolved",
+        "observedAtMs": 1751.591083
+      },
+      {
+        "category": "provider",
+        "requestSequence": 12,
+        "requestBytes": 148,
+        "responseBytes": 162,
+        "durationMs": 3.959542000000056,
+        "outcome": "resolved",
+        "observedAtMs": 2070.205417
+      },
+      {
+        "category": "other",
+        "requestSequence": 13,
+        "requestBytes": 526,
+        "responseBytes": 196,
+        "durationMs": 23.85225000000014,
+        "outcome": "resolved",
+        "observedAtMs": 2203.697542
+      },
+      {
+        "category": "other",
+        "requestSequence": 14,
+        "requestBytes": 820,
+        "responseBytes": 188,
+        "durationMs": 23.558957999999848,
+        "outcome": "resolved",
+        "observedAtMs": 2203.701792
+      },
+      {
+        "category": "other",
+        "requestSequence": 15,
+        "requestBytes": 819,
+        "responseBytes": 188,
+        "durationMs": 14.626207999999679,
+        "outcome": "resolved",
+        "observedAtMs": 2323.776833
+      },
+      {
+        "category": "other",
+        "requestSequence": 16,
+        "requestBytes": 819,
+        "responseBytes": 188,
+        "durationMs": 1.34637500000008,
+        "outcome": "resolved",
+        "observedAtMs": 2326.956542
+      },
+      {
+        "category": "other",
+        "requestSequence": 17,
+        "requestBytes": 68,
+        "responseBytes": 102,
+        "durationMs": 0.47220900000002075,
+        "outcome": "resolved",
+        "observedAtMs": 2331.207292
+      }
+    ],
+    "transport": [
+      {
+        "durationMs": 4,
+        "outcome": "ok",
+        "requestSequence": 8
+      },
+      {
+        "durationMs": 2,
+        "outcome": "ok",
+        "requestSequence": 9
+      }
+    ],
+    "queue": [
+      {
+        "durationMs": 1,
+        "requestSequence": 1
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 2
+      },
+      {
+        "durationMs": 2,
+        "requestSequence": 3
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 4
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 5
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 6
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 7
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 8
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 9
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 10
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 11
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 12
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 13
+      },
+      {
+        "durationMs": 5,
+        "requestSequence": 14
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 15
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 16
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 17
+      }
+    ],
+    "screenshots": [],
+    "cappedAt": 1000,
+    "scope": "Whole app process; request durations include queue and provider; observedAtMs is collector receipt time and includes log delivery delay; optional numeric requestSequence correlates text transport within one client process; transport includes client setup, network and response parsing; no visual transport"
+  }
+}

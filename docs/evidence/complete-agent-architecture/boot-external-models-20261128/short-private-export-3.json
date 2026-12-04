@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "actualChromiumObservation": true,
+  "actualDispatcherAndFiles": true,
+  "authorityFixture": true,
+  "saveDialogFixture": true,
+  "clipboardFixture": true,
+  "actualOsClipboard": false,
+  "documentWitnessFixture": true,
+  "actualChatOrModel": false,
+  "shortFixture": true,
+  "cases": [
+    {
+      "tool": "save_pdf",
+      "kind": "public",
+      "status": "dispatched",
+      "policyCalls": 32,
+      "authorityCalls": 1,
+      "pickerCalls": 1,
+      "fileCreated": true,
+      "clipboardFixtureWrites": 0
+    },
+    {
+      "tool": "save_pdf",
+      "kind": "protected",
+      "status": "denied",
+      "policyCalls": 1,
+      "authorityCalls": 0,
+      "pickerCalls": 0,
+      "fileCreated": false,
+      "clipboardFixtureWrites": 0
+    },
+    {
+      "tool": "save_pdf",
+      "kind": "late-protected",
+      "status": "failed",
+      "policyCalls": 5,
+      "authorityCalls": 1,
+      "pickerCalls": 1,
+      "fileCreated": false,
+      "clipboardFixtureWrites": 0
+    },
+    {
+      "tool": "save_page",
+      "kind": "public",
+      "status": "dispatched",
+      "policyCalls": 46,
+      "authorityCalls": 1,
+      "pickerCalls": 1,
+      "fileCreated": true,
+      "clipboardFixtureWrites": 0
+    },
+    {
+      "tool": "save_page",
+      "kind": "protected",
+      "status": "denied",
+      "policyCalls": 1,
+      "authorityCalls": 0,
+      "pickerCalls": 0,
+      "fileCreated": false,
+      "clipboardFixtureWrites": 0
+    },
+    {
+      "tool": "save_page",
+      "kind": "late-protected",
+      "status": "failed",
+      "policyCalls": 5,
+      "authorityCalls": 1,
+      "pickerCalls": 1,
+      "fileCreated": false,
+      "clipboardFixtureWrites": 0
+    },
+    {
+      "tool": "copy_url",
+      "kind": "public",
+      "status": "dispatched",
+      "policyCalls": 10,
+      "authorityCalls": 1,
+      "pickerCalls": 0,
+      "fileCreated": false,
+      "clipboardFixtureWrites": 1
+    },
+    {
+      "tool": "copy_url",
+      "kind": "protected",
+      "status": "denied",
+      "policyCalls": 1,
+      "authorityCalls": 0,
+      "pickerCalls": 0,
+      "fileCreated": false,
+      "clipboardFixtureWrites": 0
+    },
+    {
+      "tool": "copy_url",
+      "kind": "late-protected",
+      "status": "denied",
+      "policyCalls": 1,
+      "authorityCalls": 1,
+      "pickerCalls": 0,
+      "fileCreated": false,
+      "clipboardFixtureWrites": 0
+    }
+  ],
+  "sourceSha256": {
+    "src/scripts/verify_encoded_export_dispatch.cjs": "eea3a822d83cacf4a530ac4a555defd4ac7e037cba8a7e743bbc5bbb4595c860",
+    "src/security/agent_context_privacy.ts": "41834e3d45e7ed372c9b24215d1c45b0f63c6a4b75b4deebebd726cd73d2b455",
+    "src/core/browser_task_runtime.ts": "caaef9c272cd253ffc95c80259838d2271e0860415394a8cfc5e59aeabd1389d",
+    "src/tools/page_tools_dispatcher.ts": "26a9d6856c9f8d45e361dbb9ec00c004da7a1dd9efaf3e58574204cba9cd19aa"
+  }
+}

@@ -2,6 +2,7 @@ import { assertAgentActionCommandCurrent, createAgentInputGuard } from './agent_
 import { EventEmitter } from 'events';
 import { beginAgentPointerInput, clearAgentPointerInput } from './agent_pointer_input';
 import type { WebContents } from 'electron';
+import { safeErrorNameForLog } from '../security/log_redaction';
 
 export interface DebuggerAdapterOptions {
   protocolVersion?: string;
@@ -121,9 +122,9 @@ export class WebContentsDebuggerAdapter extends EventEmitter {
         if (['Page.frameNavigated', 'Page.frameDetached', 'Runtime.executionContextsCleared'].includes(method)) { ++this.inputDocumentEpoch; clearAgentPointerInput(webContents); this.directInputGuard = createAgentInputGuard(webContents, false); }
         this.emit(method, params); this.emit('message', { method, params });
       };
-      const onDetach = (_event: unknown, reason: string) => {
+      const onDetach = (_event: unknown, _reason: string) => {
         if (!current()) return;
-        console.warn(`[DebuggerAdapter] Debugger detached for tab ${this.activeTabId}: ${reason}`);
+        console.warn('[DebuggerAdapter] Debugger detached from the active target.');
         ++this.sessionEpoch; this.handleDetach();
       };
       const onDestroyed = () => { if (current()) { ++this.sessionEpoch; this.handleDetach(); } };
@@ -142,7 +143,7 @@ export class WebContentsDebuggerAdapter extends EventEmitter {
 
       return epoch === this.sessionEpoch && this.activeWebContents === webContents && this.isAttached();
     } catch (error) {
-      console.warn(`[DebuggerAdapter] Failed to attach debugger to tab ${tabId}:`, error);
+      console.warn('[DebuggerAdapter] Failed to attach debugger:', safeErrorNameForLog(error));
       if (epoch === this.sessionEpoch) this.handleDetach();
       return false;
     }
@@ -214,7 +215,7 @@ export class WebContentsDebuggerAdapter extends EventEmitter {
           this.activeWebContents.debugger.detach();
         }
       } catch (err) {
-        console.warn('[DebuggerAdapter] Error during detach:', err);
+        console.warn('[DebuggerAdapter] Error during detach:', safeErrorNameForLog(err));
       }
     }
     this.handleDetach();

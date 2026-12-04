@@ -2,19 +2,37 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct NativeZoomBaseline { pub factor: f64, pub default_factor: f64 }
+pub struct NativeZoomBaseline {
+    pub factor: f64,
+    pub default_factor: f64,
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct NativeTabsBaseline { pub tab_ids: Vec<String>, pub active_tab_id: String }
-fn present_tabs<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<NativeTabsBaseline>, D::Error> {
-    let value = serde_json::Value::deserialize(d)?;
-    if !value.is_object() { return Err(serde::de::Error::custom("invalid tabs baseline")); }
-    serde_json::from_value(value).map(Some).map_err(serde::de::Error::custom)
+pub struct NativeTabsBaseline {
+    pub tab_ids: Vec<String>,
+    pub active_tab_id: String,
 }
-fn present_zoom<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<NativeZoomBaseline>, D::Error> {
+fn present_tabs<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<NativeTabsBaseline>, D::Error> {
     let value = serde_json::Value::deserialize(d)?;
-    if !value.is_object() { return Err(serde::de::Error::custom("invalid zoom baseline")); }
-    serde_json::from_value(value).map(Some).map_err(serde::de::Error::custom)
+    if !value.is_object() {
+        return Err(serde::de::Error::custom("invalid tabs baseline"));
+    }
+    serde_json::from_value(value)
+        .map(Some)
+        .map_err(serde::de::Error::custom)
+}
+fn present_zoom<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<NativeZoomBaseline>, D::Error> {
+    let value = serde_json::Value::deserialize(d)?;
+    if !value.is_object() {
+        return Err(serde::de::Error::custom("invalid zoom baseline"));
+    }
+    serde_json::from_value(value)
+        .map(Some)
+        .map_err(serde::de::Error::custom)
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -30,9 +48,17 @@ pub struct Viewport {
 pub struct PageContentEvidence {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub viewport: Option<Viewport>,
-    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present_tabs")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_tabs"
+    )]
     pub native_tabs_baseline: Option<NativeTabsBaseline>,
-    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present_zoom")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present_zoom"
+    )]
     pub native_zoom_baseline: Option<NativeZoomBaseline>,
     #[serde(
         default,
@@ -96,21 +122,42 @@ impl PageContentEvidence {
             window.validate(None)?;
         }
         if let Some(viewport) = &self.viewport {
-            if viewport.height == 0 || viewport.offset_y > viewport.document_height ||
-                self.window.as_ref().is_none_or(|window| window.status != "consistent") {
+            if viewport.height == 0
+                || viewport.offset_y > viewport.document_height
+                || self
+                    .window
+                    .as_ref()
+                    .is_none_or(|window| window.status != "consistent")
+            {
                 return Err("invalid observed viewport");
             }
         }
         if let Some(zoom) = &self.native_zoom_baseline {
-            if self.window.as_ref().is_none_or(|window| window.status != "consistent") ||
-                ![zoom.factor, zoom.default_factor].iter().all(|n| n.is_finite() && (0.25..=5.0).contains(n)) {
+            if self
+                .window
+                .as_ref()
+                .is_none_or(|window| window.status != "consistent")
+                || ![zoom.factor, zoom.default_factor]
+                    .iter()
+                    .all(|n| n.is_finite() && (0.25..=5.0).contains(n))
+            {
                 return Err("invalid scoped native zoom baseline");
             }
         }
         if let Some(tabs) = &self.native_tabs_baseline {
-            if self.window.as_ref().is_none_or(|window| window.status != "consistent") || tabs.tab_ids.len() > 128 ||
-                !tabs.tab_ids.contains(&tabs.active_tab_id) || tabs.tab_ids.iter().enumerate().any(|(i, id)|
-                    id.trim().is_empty() || id.len() > 128 || id.chars().any(char::is_control) || tabs.tab_ids[..i].contains(id)) {
+            if self
+                .window
+                .as_ref()
+                .is_none_or(|window| window.status != "consistent")
+                || tabs.tab_ids.len() > 128
+                || !tabs.tab_ids.contains(&tabs.active_tab_id)
+                || tabs.tab_ids.iter().enumerate().any(|(i, id)| {
+                    id.trim().is_empty()
+                        || id.len() > 128
+                        || id.chars().any(char::is_control)
+                        || tabs.tab_ids[..i].contains(id)
+                })
+            {
                 return Err("invalid scoped native tabs baseline");
             }
         }

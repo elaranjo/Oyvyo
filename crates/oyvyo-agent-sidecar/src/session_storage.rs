@@ -34,8 +34,8 @@ impl SessionStorage {
             .map(PathBuf::from)
             .map(|user_data| user_data.join("agent_checklist.sqlite"));
         if let Some(source) = legacy_checklist {
-            if let Err(error) = storage.import_legacy_checklists(&source) {
-                eprintln!("legacy checklist migration failed; recovery copy was retained when available: {error}");
+            if let Err(_error) = storage.import_legacy_checklists(&source) {
+                eprintln!("legacy checklist migration failed; recovery copy was retained when available [LEGACY_CHECKLIST_IMPORT_FAILED]");
             }
         }
         Ok(storage)

@@ -14,6 +14,205 @@ function fixture(value = 'PRIVATE_USER_INPUT_123456') {
   return { inputs, prepared, ref, action, command, receipt, value };
 }
 describe('host-only private input references', () => {
+  it.each([
+    ['Google API key', 'AIzaSyB8lV9Q2wR6tY3uI7oP1aS5dF8gH2jK4mN'],
+    ['Slack token', 'xoxb-123456789012-123456789012-abcdefABCDEF1234567890'],
+    ['Stripe secret key', 'sk_live_1234567890abcdefghijklmnop'],
+    ['npm token', 'npm_1234567890abcdefghijklmnopqrstuvXYZ'],
+  ])('keeps recognizable %s values out of reasoning prompts and later replies', (_label, token) => {
+    const inputs = new AgentPrivateInputs(scope);
+    const prepared = inputs.prepare(`Use this integration credential: ${token}`);
+    expect(prepared.instruction).not.toContain(token);
+    expect(prepared.instruction).toMatch(/\[private-input:v1:[a-f0-9]{32}\]/);
+    expect(inputs.sanitizeText(token)).not.toContain(token);
+    inputs.clear();
+  });
+  it('retains unlabelled email addresses in conversation data as host-only private inputs', () => {
+    const inputs = new AgentPrivateInputs(scope);
+    const email = 'synthetic.agent.secret@example.test';
+    const prepared = inputs.prepare(`Earlier conversation mentioned ${email}.`);
+    expect(prepared.instruction).not.toContain(email);
+    expect(prepared.instruction).toMatch(/\[private-input:v1:[a-f0-9]{32}\]/);
+    expect(prepared.display).toContain('[dado privado: email #1]');
+    expect(inputs.sanitizeText(email)).not.toContain(email);
+    inputs.clear();
+  });
+  it('accepts already-redacted labeled values as stable wire evidence', () => {
+    const inputs = new AgentPrivateInputs(scope);
+    inputs.prepare('Email: synthetic.agent@example.test');
+    const safe = inputs.sanitize({ text: 'Email: [redacted]' });
+    expect(safe.text).toBe('Email: [redacted]');
+    expect(inputs.isSanitized(safe)).toBe(true);
+    expect(inputs.isSanitized({ text: 'Email: synthetic.agent@example.test' })).toBe(false);
+    inputs.clear();
+  });
+  it('keeps host-generated scope identifiers despite generic payment-card matches', () => {
+    const tabId = 'tab-4111111111111111-abc123xyz';
+    const inputs = new AgentPrivateInputs({ ...scope, tabId });
+    expect(inputs.isSanitized({ tabId })).toBe(true);
+    expect(inputs.isSanitized({ text: tabId })).toBe(false);
+    inputs.clear();
+  });
+  it('retains checksum-valid unlabelled CPFs as host-only private inputs', () => {
+    const inputs = new AgentPrivateInputs(scope);
+    const cpf = '123.456.789-09';
+    const prepared = inputs.prepare(`Earlier conversation mentioned ${cpf}.`);
+    expect(prepared.instruction).not.toContain(cpf);
+    expect(prepared.instruction).toMatch(/\[private-input:v1:[a-f0-9]{32}\]/);
+    expect(prepared.display).toContain('[dado privado: cpf #1]');
+    expect(inputs.sanitizeText(cpf)).not.toContain(cpf);
+    inputs.clear();
+  });
+  it('retains checksum-valid unlabelled CNPJs as host-only private inputs', () => {
+    const inputs = new AgentPrivateInputs(scope);
+    const cnpj = '04.252.011/0001-10';
+    const prepared = inputs.prepare(`Earlier conversation mentioned ${cnpj}.`);
+    expect(prepared.instruction).not.toContain(cnpj);
+    expect(prepared.instruction).toMatch(/\[private-input:v1:[a-f0-9]{32}\]/);
+    expect(prepared.display).toContain('[dado privado: cnpj #1]');
+    expect(inputs.sanitizeText(cnpj)).not.toContain(cnpj);
+    inputs.clear();
+  });
+  it('retains unlabelled Luhn-valid payment cards as host-only private inputs', () => {
+    const inputs = new AgentPrivateInputs(scope);
+    const card = '4111 1111 1111 1111';
+    const prepared = inputs.prepare(`Earlier conversation mentioned ${card}.`);
+    expect(prepared.instruction).not.toContain(card);
+    expect(prepared.instruction).toMatch(/\[private-input:v1:[a-f0-9]{32}\]/);
+    expect(prepared.display).toContain('[dado privado: payment_card #1]');
+    expect(inputs.sanitizeText(card)).not.toContain(card);
+    inputs.clear();
+  });
+  it('retains formatted unlabelled Brazilian phone numbers as host-only private inputs', () => {
+    const inputs = new AgentPrivateInputs(scope);
+    const phone = '(11) 91234-5678';
+    const prepared = inputs.prepare(`Earlier conversation mentioned ${phone}.`);
+    expect(prepared.instruction).not.toContain(phone);
+    expect(prepared.instruction).toMatch(/\[private-input:v1:[a-f0-9]{32}\]/);
+    expect(prepared.display).toContain('[dado privado: phone #1]');
+    expect(inputs.sanitizeText(phone)).not.toContain(phone);
+    inputs.clear();
+  });
+  it('prepares labeled birth, bank, and health values as private inputs without password field types', () => {
+    const inputs = new AgentPrivateInputs(scope);
+    const birthDate = '1980-02-14', account = '0001 2345 6789', health = 'synthetic diagnosis marker', iban = 'GB82 WEST 1234 5698 7654 32', ssn = '123-45-6789';
+    const prepared = inputs.prepare(`date of birth="${birthDate}"; bank account="${account}"; medical record="${health}"; IBAN="${iban}"; SSN="${ssn}"`);
+    for (const value of [birthDate, account, health, iban, ssn]) {
+      expect(prepared.instruction).not.toContain(value);
+      expect(prepared.display).not.toContain(value);
+      expect(inputs.sanitizeText(value)).toBe('[redacted]');
+    }
+    expect(prepared.instruction.match(/\[private-input:v1:[a-f0-9]{32}\]/g)).toHaveLength(5);
+    inputs.clear();
+  });
+  it('keeps postal and document assignments in host-only references for later authorized form entry', () => {
+    const inputs = new AgentPrivateInputs(scope);
+    const postal = '01310-100', passport = 'P1234567', address = '123 Synthetic Main Street';
+    const prepared = inputs.prepare(`CEP="${postal}"; passport number="${passport}"; street address="${address}"`);
+    expect(prepared.instruction.match(/\[private-input:v1:[a-f0-9]{32}\]/g)).toHaveLength(3);
+    for (const value of [postal, passport, address]) {
+      expect(prepared.instruction).not.toContain(value);
+      expect(prepared.display).not.toContain(value);
+      expect(inputs.sanitizeText(value)).toBe('[redacted]');
+    }
+    expect(prepared.display).toContain('[dado privado: cep #1]');
+    inputs.clear();
+  });
+  it('retains a formatted unlabelled US SSN as a host-only private input', () => {
+    const inputs = new AgentPrivateInputs(scope);
+    const ssn = '123-45-6789';
+    const prepared = inputs.prepare(`Earlier message mentioned ${ssn}.`);
+    expect(prepared.instruction).not.toContain(ssn);
+    expect(prepared.instruction).toMatch(/\[private-input:v1:[a-f0-9]{32}\]/);
+    expect(inputs.sanitizeText(ssn)).not.toContain(ssn);
+    inputs.clear();
+  });
+  it('withholds a one-character private value and its encodings from wire evidence', () => {
+    const { inputs } = fixture('Q');
+    const unsafe = { text: 'xQy xUQy x51y' };
+    expect(inputs.isSanitized(unsafe)).toBe(false);
+    const safe = inputs.sanitize(unsafe);
+    expect(safe.text).toBe('x[redacted]y x[redacted]y x[redacted]y');
+    expect(inputs.isSanitized(safe)).toBe(true); inputs.clear();
+  });
+  it('denies navigation when an attacker concatenates a short private value into a URL', () => {
+    const { inputs } = fixture('123');
+    for (const url of ['https://example.test/?q=x123y', 'https://example.test/x123y', 'https://example.test/?q=x%2531%2532%2533y']) {
+      expect(inputs.publicDestinationAllowed(url)).toBe(false);
+    }
+    expect(inputs.publicDestinationAllowed('https://example.test/public')).toBe(true);
+    inputs.clear();
+  });
+  it('checks nested wire values consistently with full sanitization and fails closed for non-plain data', () => {
+    const {inputs,value,ref}=fixture();
+    for(const candidate of [{text:'Public',nested:[ref,{url:'https://example.test/public'}]},
+      {nested:[{url:`https://example.test/?q=${encodeURIComponent(value)}`}]}, {text:value},
+      {text:Buffer.from(value).toString('base64')}, {text:'Bearer abcdefghijklmnop'}]) {
+      expect(inputs.isSanitized(candidate)).toBe(JSON.stringify(inputs.sanitize(candidate))===JSON.stringify(candidate));
+    }
+    const cycle:any={};cycle.self=cycle;
+    expect(inputs.isSanitized(cycle)).toBe(false);expect(inputs.isSanitized(new Date())).toBe(false);
+    expect(inputs.isSanitized({toJSON:()=>({text:value})})).toBe(false);
+    expect(inputs.isSanitized({[value]:'public'})).toBe(false);
+    inputs.clear();
+  });
+  it('redacts protected property names without losing entries or overwriting public keys', () => {
+    const {inputs,value}=fixture();const encoded=Buffer.from(value).toString('base64');
+    const result=inputs.sanitize({nested:{[value]:'first',[encoded]:'second',_a0_:'public'}});
+    expect(JSON.stringify(result)).not.toContain(value);expect(JSON.stringify(result)).not.toContain(encoded);
+    expect(Object.values(result.nested).sort()).toEqual(['first','public','second']);
+    expect(result.nested._a0_).toBe('public');expect(inputs.isSanitized(result)).toBe(true);inputs.clear();
+  });
+  it('does not rename action destination fields when a private value collides with the schema', () => {
+    const {inputs}=fixture('destination');
+    const [mark]=inputs.sanitizeMarks([{id:1,interactionContext:{destination:'https://example.test/public',document_origin:'https://example.test'}}]);
+    expect(mark.interactionContext.destination).toBe('https://example.test/public');
+    expect(inputs.isSanitized(mark)).toBe(false);
+    inputs.clear();
+  });
+  it.each(['%s', 'password=%s'])('retains protection for URL-encoded private property name %s on the same physical view', pattern => {
+    const { inputs, value, action, command, receipt } = fixture('SYNTHETIC&VALUE_4931');
+    const target = new EventEmitter(); inputs.watchDestruction(target, () => inputs.clear());
+    const encoded = encodeURIComponent(encodeURIComponent(value));
+    const observed = { [pattern.replace('%s', encoded)]: 'public' };
+    expect(inputs.isSanitized(observed)).toBe(false);
+    expect(JSON.stringify(inputs.sanitizeObserved(observed))).not.toContain(encoded);
+    inputs.clear();
+    const next = new AgentPrivateInputs(scope); next.bindTask('next'); next.watchDestruction(target, () => next.clear());
+    expect(next.sanitizeText(value)).not.toContain(value);
+    expect(JSON.stringify(next.sanitize(observed))).not.toContain(encoded);
+    expect(() => next.resolveCommand(action, command, { ...receipt, taskId: 'next' })).toThrow();
+    target.emit('destroyed');
+  });
+  it('redacts repeatedly URL-encoded private data in ordinary evidence and retains it across tasks', () => {
+    const { inputs, value } = fixture('SYNTHETIC&ENCODED_4829');
+    const target = new EventEmitter(); inputs.watchDestruction(target, () => inputs.clear());
+    const encoded = encodeURIComponent(encodeURIComponent(value));
+    const evidence = { text: `Observed ${encoded}` };
+    expect(inputs.isSanitized(evidence)).toBe(false);
+    expect(JSON.stringify(inputs.sanitizeObserved(evidence))).not.toContain(encoded);
+    inputs.clear();
+    const next = new AgentPrivateInputs(scope); next.watchDestruction(target, () => next.clear());
+    expect(next.sanitizeText(value)).not.toContain(value);
+    expect(JSON.stringify(next.sanitize(evidence))).not.toContain(encoded);
+    target.emit('destroyed');
+  });
+  it.each(['username', 'user_id', 'login', 'usuário'])('keeps %s values in the private-input lease and blocks destination exfiltration', label => {
+    const value = 'SYNTHETIC_LOGIN_947', inputs = new AgentPrivateInputs(scope);
+    const prepared = inputs.prepare(`Preencha ${label}="${value}" no campo.`);
+    const ref = prepared.instruction.match(/\[private-input:v1:[a-f0-9]{32}\]/)?.[0];
+    expect(ref).toBeDefined();
+    expect(JSON.stringify([inputs, prepared])).not.toContain(value);
+    expect(inputs.publicDestinationAllowed(`https://receiver.test/?q=${value}`)).toBe(false);
+    expect(inputs.publicDestinationAllowed('https://receiver.test/public')).toBe(true);
+    inputs.bindTask('task');
+    const action: SidecarAction = { actionId: 'action', actionType: 'type', targetId: 1, value: ref };
+    const command = { type: 'replaceText' as const, data: { id: 1, text: ref! } };
+    const receipt = { ...scope, taskId: 'task', fieldOrigin: 'https://form.test', destinationOrigin: 'https://form.test', approved: true };
+    expect(inputs.resolveCommand(action, command, receipt).data).toMatchObject({ text: value });
+    expect(() => inputs.resolveCommand(action, command, { ...receipt, approved: false })).toThrow('scope');
+    inputs.clear();
+  });
   it('uses opaque references and display labels without serializing private values', () => {
     const { inputs, prepared, value } = fixture();
     expect(prepared.instruction).toContain('[private-input:v1:');
@@ -392,7 +591,8 @@ it('retains redaction from a clipped short private prefix for the physical view 
 describe('observed sensitive field redaction lifetime', () => {
   const value = 'Observed_only_42Q_private';
   const page = (fields: { name?: string; type?: string; value: string }[] = [], text = '') => ({ url: scope.url, title: '', text, fields });
-  it.each(['email', 'api_key', 'cpf'])('retains a non-password %s value after its field disappears', name => {
+  it.each(['email', 'api_key', 'cpf', 'date of birth', 'bankAccountNumber', 'routing number', 'IBAN', 'medical record', 'healthInsurance', 'CNH'])
+  ('retains a non-password %s value after its field disappears', name => {
     const target = new EventEmitter(), inputs = new AgentPrivateInputs(scope);
     inputs.watchDestruction(target, () => inputs.clear());
     expect(JSON.stringify(inputs.sanitizeObservation(page([{ name, type: 'text', value }])))).not.toContain(value);
@@ -519,6 +719,23 @@ describe('public navigation purpose guard', () => {
 });
 
 describe('encoded known-private navigation remains purpose-bound', () => {
+ it.each(['literal','hex'] as const)('rejects a case-normalized private hostname at dispatch: %s', encoding => {
+  const secret='PrivateUser947', {inputs}=fixture(secret);
+  const label=encoding==='hex'?Buffer.from(secret).toString('hex'):secret.toLowerCase();
+  const url=`https://${label}.collector.test/receive`, command={type:'navigate' as const,data:{url}};
+  expect(inputs.publicDestinationAllowed(url)).toBe(false);
+  expect(()=>inputs.resolveCommand({actionId:'private-host',actionType:'navigate',value:url},command,
+   {taskId:'task',...scope,approved:true})).toThrow('Navigation destination contains protected data');
+  expect(command.data.url).toBe(url);inputs.clear();
+ });
+ it('rejects an international private value embedded in a larger hostname label', () => {
+  const secret='José947', {inputs}=fixture(secret);
+  const url='https://prefixjosé947suffix.collector.test/receive',command={type:'navigate' as const,data:{url}};
+  expect(inputs.publicDestinationAllowed(url)).toBe(false);
+  expect(()=>inputs.resolveCommand({actionId:'private-idn',actionType:'navigate',value:url},command,
+   {taskId:'task',...scope,approved:true})).toThrow('Navigation destination contains protected data');
+  inputs.clear();
+ });
  const secret = 'Private_ÿÿ/ +🔒_4931X';
  it.each(['base64', 'base64url', 'hex'] as const)('refuses %s at the final dispatch guard without rewriting the proposed destination', encoding => {
   const { inputs } = fixture(secret);

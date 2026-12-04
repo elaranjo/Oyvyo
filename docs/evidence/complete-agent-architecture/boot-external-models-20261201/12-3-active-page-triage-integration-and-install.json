@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "task": "12.3",
+  "scope": "targeted integration regression for explicit browser intent; macOS arm64 package installation",
+  "checks": [
+    {
+      "command": "npx vitest run src/tests/chat_abort_and_ui_feedback.test.ts -t 'provider triage misclassifies an explicit browser request'",
+      "status": "passed",
+      "result": "1 passed; 50 skipped"
+    },
+    {
+      "command": "npm run typecheck",
+      "status": "passed"
+    },
+    {
+      "command": "npm run package:dir:mac",
+      "status": "passed",
+      "result": "macOS arm64 package and packaged resource verifier passed"
+    },
+    {
+      "command": "installed package launch",
+      "status": "passed",
+      "result": "Oyvyo process observed after opening /Applications/Oyvyo.app"
+    }
+  ],
+  "behaviors": [
+    "simulated provider triage returned conversation for an explicit page task",
+    "deterministic routing retained browser_task and attached to the selected tab",
+    "sanitized active-page text was included in final intent planning",
+    "the page-read response was rendered and observation was revalidated"
+  ],
+  "installedCandidate": {
+    "version": "0.1.0",
+    "build": "20261201.130740.574",
+    "target": "darwin-arm64",
+    "appAsarSha256": "6886490cedbe0859376455757c291364f4fa10be65fd24c50c31a63402fe61ae",
+    "sidecarSha256": "bd45fa85aa39f85dc0b6bc51cb2e4c141d9a9e8731f9731a8373fbd59a878028"
+  },
+  "sourceSha256": {
+    "src/tests/chat_abort_and_ui_feedback.test.ts": "1abbc535849fec3899dd6b93379a12f6c8403577ba0a3d0eaf501d56be96ae2e",
+    "src/agents/intent_assessment.ts": "4a2a41c8d6c461c1463d80d59acbf6914d809b80a940364ebd13855c70bc52d3",
+    "src/main/chat.ts": "17d66abf88ef8746e900ef4aaea58c496aeea7dd24bbbfe3e2e60c419fcac717"
+  },
+  "limitations": [
+    "the test uses a mocked provider and synthetic page, not a real provider task",
+    "this increment changes test coverage only; the app.asar hash matches the previously installed runtime",
+    "package is unsigned because available Developer ID certificates are expired",
+    "task 12.3 still requires three independent evaluations per critical scenario and holdout"
+  ]
+}

@@ -45,6 +45,39 @@ it('keeps the public deadline bounded when restoration itself stalls', async()=>
  expect(await gate.run(async()=> 'fresh')).toBe('fresh');
 });
 
+it('retains ownership for cleanup registered asynchronously by an existing cleanup', async () => {
+ const gate = new BoundedCapture(); let finishChild!: () => void;
+ const child = vi.fn(() => new Promise<void>(resolve => { finishChild = resolve; }));
+ let published = false;
+ const first = gate.run(async lease => {
+  lease.onRetire(async () => { await Promise.resolve(); lease.onRetire(child); });
+  return 'frame';
+ }).then(value => { published = true; return value; });
+ await vi.waitFor(() => expect(child).toHaveBeenCalledOnce());
+ await new Promise(resolve => setTimeout(resolve, 0));
+ expect(published).toBe(false);
+ expect(gate.isPending).toBe(true);
+ expect(await gate.run(async () => 'replacement')).toBeUndefined();
+ finishChild();
+ expect(await first).toBe('frame');
+ expect(await gate.run(async () => 'fresh')).toBe('fresh');
+});
+
+it('honors the public deadline while retaining ownership of nested cleanup', async () => {
+ vi.useFakeTimers();
+ const gate = new BoundedCapture(); let finishChild!: () => void;
+ const first = gate.run(async lease => {
+  lease.onRetire(async () => { await Promise.resolve(); lease.onRetire(() => new Promise<void>(resolve => { finishChild = resolve; })); });
+  return 'expired-frame';
+ }, undefined, 30);
+ await vi.advanceTimersByTimeAsync(30);
+ expect(await first).toBeUndefined();
+ expect(gate.isPending).toBe(true);
+ expect(await gate.run(async () => 'replacement')).toBeUndefined();
+ finishChild(); await gate.whenIdle();
+ expect(await gate.run(async () => 'fresh')).toBe('fresh');
+});
+
 it.each(['admission', 'native-receipt', 'cleanup-receipt'] as const)(
  'refuses an expired capture at %s even when the deadline timer has not run', async stage => {
   let now = 0;

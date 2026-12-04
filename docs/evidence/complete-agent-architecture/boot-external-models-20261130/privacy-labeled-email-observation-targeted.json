@@ -1,0 +1,28 @@
+{
+  "date": "2026-11-30",
+  "scope": "labeled email values in browser page observations",
+  "finding": "The shared text sanitizer left an explicitly labeled `Email: address` value intact, even though email-named form fields were treated as sensitive.",
+  "change": "The sanitizer now redacts values following `email:` and `e-mail:` labels in text. Unlabeled email addresses remain unchanged to preserve public contact information when page context does not mark it private.",
+  "verification": {
+    "reproduction": {
+      "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'explicitly labeled email address' (before the fix)",
+      "result": "failed as expected: the personal address remained in the sanitizer output"
+    },
+    "targeted_test": {
+      "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'explicitly labeled email address'",
+      "passed": 2,
+      "skipped_by_filter": 187,
+      "failed": 0,
+      "assertion": "labeled plain and quoted email values are redacted in direct text and sanitized observations; an unlabeled public contact address is preserved"
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    }
+  },
+  "limits": [
+    "This recognizes explicitly labeled email values only; unmarked personal email addresses are not classified by this rule.",
+    "The provider boundary is covered through the shared observation sanitizer, not a live external provider request.",
+    "The full 2.6 audit and installed build remain outstanding."
+  ]
+}

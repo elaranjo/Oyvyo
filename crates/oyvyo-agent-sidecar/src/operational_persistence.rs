@@ -4,6 +4,8 @@ use super::*;
 use operational_task::{NativeCheckpoint, NativeJournal};
 use oyvyo_core::operational_checkpoint::RecoveryText;
 
+const MAX_RECOVERABLE_TASKS: usize = 128;
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum StorageScope {
@@ -151,6 +153,29 @@ pub(crate) struct RecoveryCatalog {
     schema_version: u8,
     profile_id: String,
     entries: Vec<RecoveryEntry>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RecoveryDiscardSelection {
+    pub profile_id: String,
+    pub task_id: String,
+    pub revision: u64,
+    pub record_sha256: String,
+}
+
+impl RecoveryDiscardSelection {
+    pub fn validate(&self) -> Result<(), &'static str> {
+        if !id(&self.profile_id)
+            || !id(&self.task_id)
+            || self.revision == 0
+            || self.revision >= i64::MAX as u64
+            || !hash(&self.record_sha256)
+        {
+            return Err("invalid recovery discard selection");
+        }
+        Ok(())
+    }
 }
 
 // Expired private references must never become usable after restart, even if a
@@ -386,6 +411,44 @@ impl CheckpointService {
         Ok(catalog)
     }
 
+    pub fn discard_recovery_task(
+        &self,
+        selection: &RecoveryDiscardSelection,
+        live_tasks: &HashMap<String, AgentTask>,
+    ) -> Result<(), &'static str> {
+        selection.validate()?;
+        if live_tasks.contains_key(&selection.task_id) {
+            return Err("active recovery task cannot be discarded");
+        }
+        let catalog = self.recovery_catalog(&selection.profile_id, live_tasks)?;
+        let entry = catalog
+            .entries
+            .iter()
+            .find(|entry| entry.task_id == selection.task_id)
+            .ok_or("recovery discard source absent")?;
+        if entry.active_owner
+            || entry.disposition
+                != oyvyo_core::operational_checkpoint::CheckpointDisposition::Suspended
+            || entry.revision != selection.revision
+            || entry.record_sha256 != selection.record_sha256
+        {
+            return Err("recovery discard source changed or is active");
+        }
+        let file = self
+            .root
+            .as_ref()
+            .ok_or("recovery root unavailable")?
+            .join("profiles")
+            .join(&selection.profile_id)
+            .join("agent-operational.sqlite3");
+        let mut journal = NativeJournal::open_normal_existing(&file, &selection.profile_id)?;
+        journal.discard_task(
+            &selection.task_id,
+            selection.revision,
+            &selection.record_sha256,
+        )
+    }
+
     pub fn recovery_inputs(
         &self,
         selection: operational_recovery_inputs::InputSelection,
@@ -524,7 +587,7 @@ impl CheckpointService {
         {
             return Err("task storage binding mismatch");
         }
-        if !self.bindings.contains_key(task_id) && self.bindings.len() >= 32 {
+        if !self.bindings.contains_key(task_id) && self.bindings.len() >= MAX_RECOVERABLE_TASKS {
             return Err("task storage binding capacity reached");
         }
         self.bindings.insert(task_id.into(), storage.clone());
@@ -663,7 +726,7 @@ impl CheckpointService {
         {
             return Err("task checkpoint storage is immutable");
         }
-        if !self.bindings.contains_key(&task_id) && self.bindings.len() >= 32 {
+        if !self.bindings.contains_key(&task_id) && self.bindings.len() >= MAX_RECOVERABLE_TASKS {
             return Err("checkpoint task binding capacity reached");
         }
         if !self.journals.contains_key(storage) && self.journals.len() >= 32 {
@@ -766,7 +829,9 @@ impl CheckpointService {
             if matches!(&request, CheckpointRequest::Prepare { .. })
                 && task.pending_dispatch_reserved
             {
-                return Err("dispatch checkpoint already reserved; metadata-only retry requires the exact prior commit");
+                return Err(
+                    "dispatch checkpoint already reserved; metadata-only retry requires the exact prior commit",
+                );
             }
         }
         let storage = request.storage().clone();
@@ -1694,7 +1759,8 @@ impl AgentService {
             // This operation currently binds page text only. Unbound image/native hashes cannot attest recovery.
             assessment.evidence.iter().any(|evidence|evidence.source!="page_observation") ||
             (assessment.completed && (context.receipt.needs_user_input || assessment.quote.as_ref().is_none_or(|quote|quote.trim().is_empty()))) ||
-            (!assessment.completed && assessment.next_requirement.is_none())
+            (assessment.status == Some(TaskCompletionStatus::Pending)
+                && assessment.next_requirement.is_none())
         {
             return Err(
                 "recovery assessment requires current supported evidence and unresolved input",
@@ -2266,7 +2332,7 @@ impl AgentService {
         {
             return Err("stale recovery source");
         }
-        if self.tasks.len() >= 32
+        if self.tasks.len() >= MAX_RECOVERABLE_TASKS
             || self.tasks.values().any(|task| {
                 task.profile_id == request.profile_id
                     && task.tab_id == request.target.tab_id
@@ -2279,7 +2345,7 @@ impl AgentService {
             return Err("recovery destination or capacity already owned");
         }
         if self.operational_checkpoints.bindings.contains_key(task_id)
-            || self.operational_checkpoints.bindings.len() >= 32
+            || self.operational_checkpoints.bindings.len() >= MAX_RECOVERABLE_TASKS
             || (!self.operational_checkpoints.journals.contains_key(&storage)
                 && self.operational_checkpoints.journals.len() >= 32)
         {
@@ -2851,7 +2917,7 @@ mod tests {
                 root: Some(root.clone()),
                 ..Default::default()
             };
-            for n in 0..32 {
+            for n in 0..128 {
                 let task = retention_task(&format!("row-{n:02}"), n < 2);
                 let request = prepare(&mut broker, &task, storage.clone());
                 broker.handle(&task, request).unwrap();
@@ -2871,7 +2937,7 @@ mod tests {
             assert!(journal.load("row-00").unwrap().is_some());
             assert!(journal.load("row-01").unwrap().is_none());
             assert!(journal.load("row-02").unwrap().is_some());
-            assert_eq!(journal.task_ids().unwrap().len(), 32);
+            assert_eq!(journal.task_ids().unwrap().len(), 128);
             let overflow = retention_task("overflow", false);
             let request = prepare(&mut broker, &overflow, storage.clone());
             assert!(broker.handle(&overflow, request).is_err());
@@ -2882,7 +2948,7 @@ mod tests {
                     "profile",
                 )
                 .unwrap();
-                assert_eq!(journal.task_ids().unwrap().len(), 32);
+                assert_eq!(journal.task_ids().unwrap().len(), 128);
                 assert!(journal.load("row-01").unwrap().is_none());
             } else {
                 assert_eq!(
@@ -3890,6 +3956,162 @@ mod tests {
     }
 
     #[test]
+    fn transient_planner_retry_keeps_one_durable_planning_reservation_after_restart() {
+        const PROPOSAL: &str = r#"{"action_type":"scroll","target_id":null,"x":null,"y":null,"value":"400","thought":"Reveal the next public details","effect_dependency":"independent"}"#;
+        let root = root();
+        std::fs::create_dir_all(root.join("profiles/profile")).unwrap();
+        let storage = normal();
+        let captured = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let (endpoint, server) = crate::tests::spawn_action_planner_sequence_recording(
+            vec!["__HTTP_503__", PROPOSAL],
+            Some(std::sync::Arc::clone(&captured)),
+        );
+        let mut service = crate::AgentService {
+            operational_checkpoints: CheckpointService {
+                root: Some(root.clone()),
+                ..Default::default()
+            },
+            ..crate::AgentService::default()
+        };
+        assert!(matches!(
+            service.start_task_with_limits(
+                "durable-transient-retry".into(),
+                "Inspect current details".into(),
+                false,
+                "profile".into(),
+                "tab".into(),
+                Some("direct_local_action".into()),
+                Some(20),
+                vec![],
+                crate::EffectVerificationLimits::default(),
+                Some(storage.clone()),
+            ),
+            crate::Response::AgentStarted { .. }
+        ));
+        assert!(matches!(
+            service.observe(
+                "durable-transient-retry".into(),
+                "profile".into(),
+                "tab".into(),
+                3,
+                "https://example.test".into(),
+                "Details".into(),
+                "Public details".into(),
+                vec![],
+                vec![],
+            ),
+            crate::Response::AgentObserved { .. }
+        ));
+
+        let initial_commit = prepare(
+            &mut service.operational_checkpoints,
+            &service.tasks["durable-transient-retry"],
+            storage,
+        );
+        assert!(matches!(
+            service
+                .operational_checkpoints
+                .handle(&service.tasks["durable-transient-retry"], initial_commit),
+            Ok(CheckpointReply::Committed { .. })
+        ));
+
+        let planned = service.next_action_with_planner(
+            "durable-transient-retry".into(),
+            Some(crate::ActionPlannerConfig {
+                provider: "ollama".into(),
+                endpoint: Some(endpoint),
+                model: "synthetic".into(),
+                recovery_model: None,
+            }),
+        );
+        server.join().unwrap();
+        assert!(
+            matches!(planned, crate::Response::AgentAction { .. }),
+            "{planned:?}"
+        );
+
+        let requests = captured.lock().unwrap();
+        assert_eq!(
+            requests.len(),
+            2,
+            "one transient transport failure gets one retry"
+        );
+        assert_eq!(
+            requests[0], requests[1],
+            "retry keeps the same request payload"
+        );
+        drop(requests);
+        assert_eq!(
+            service.tasks["durable-transient-retry"].planning_calls_used,
+            1
+        );
+        let planning_limit = service.tasks["durable-transient-retry"].planning_calls_limit;
+        let active_catalog = service
+            .operational_checkpoints
+            .recovery_catalog("profile", &service.tasks)
+            .unwrap();
+        assert_eq!(active_catalog.entries.len(), 1);
+        assert_eq!(active_catalog.entries[0].budget.planning_used, 1);
+
+        drop(service);
+        let reopened = CheckpointService {
+            root: Some(root.clone()),
+            ..Default::default()
+        };
+        let mut recovered_service = crate::AgentService {
+            operational_checkpoints: reopened,
+            ..crate::AgentService::default()
+        };
+        let recovered = recovered_service
+            .operational_checkpoints
+            .recovery_catalog("profile", &recovered_service.tasks)
+            .unwrap();
+        assert_eq!(recovered.entries.len(), 1);
+        assert_eq!(recovered.entries[0].budget.planning_used, 1);
+        assert_eq!(recovered.entries[0].budget.planning_limit, planning_limit);
+        let entry = &recovered.entries[0];
+        let request = operational_recovery_admission::AdmissionRequest {
+            attempt_id: None,
+            reentry: None,
+            profile_id: "profile".into(),
+            objective_revision: entry.objective_revision,
+            revision: entry.revision,
+            record_sha256: entry.record_sha256.clone(),
+            target: oyvyo_core::terminal_task_continuation::TerminalContinuationTarget {
+                profile_id: "profile".into(),
+                tab_id: "recovered-tab".into(),
+                window_id: "recovered-window".into(),
+            },
+            cloud_enabled: false,
+            decision: operational_recovery_admission::AdmissionDecision::Recover,
+            expected_budget: entry.budget.clone(),
+            expected_stage: entry.stage,
+            expected_missing_input: entry.needs_user_input,
+        };
+        let receipt = recovered_service
+            .admit_operational_recovery("durable-transient-retry", request, None)
+            .unwrap();
+        assert_eq!(receipt.budget.planning_used, 1);
+        assert_eq!(
+            recovered_service.tasks["durable-transient-retry"].planning_calls_used,
+            1
+        );
+        assert_eq!(
+            recovered_service.tasks["durable-transient-retry"]
+                .core
+                .state()
+                .status,
+            "Suspended"
+        );
+        assert_eq!(
+            recovered.entries[0].disposition,
+            oyvyo_core::operational_checkpoint::CheckpointDisposition::Suspended
+        );
+        drop(recovered_service);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn recovery_catalog_has_no_private_records_or_side_effects_for_an_empty_profile() {
         let root = root();
         let directory = root.join("profiles/profile");
@@ -4571,7 +4793,11 @@ mod tests {
     fn recovery_goal_with_input(
         public: bool,
         reenter: bool,
-    ) -> (PathBuf, AgentService, operational_recovery_admission::AdmissionReceipt) {
+    ) -> (
+        PathBuf,
+        AgentService,
+        operational_recovery_admission::AdmissionReceipt,
+    ) {
         recovery_goal_with_typed_input(public, reenter, false)
     }
     fn recovery_goal_with_typed_input(
@@ -4601,8 +4827,18 @@ mod tests {
         }
         if typed {
             use oyvyo_core::observable_expectation::{Predicate, Proposal, Subject, TextValue};
-            let proposal = Proposal { schema_version: 1, subject: Subject::Document {}, predicate: Predicate::TextAppears { value: TextValue::Public { text: "typed-journal-sentinel".into() } } };
-            task.attempt_ledger.back_mut().unwrap().typed_expectation = Some(crate::typed_attempt_history::History::capture(&proposal, None));
+            let proposal = Proposal {
+                schema_version: 1,
+                subject: Subject::Document {},
+                predicate: Predicate::TextAppears {
+                    value: TextValue::Public {
+                        text: "typed-journal-sentinel".into(),
+                    },
+                },
+            };
+            task.attempt_ledger.back_mut().unwrap().typed_expectation = Some(
+                crate::typed_attempt_history::History::capture(&proposal, None),
+            );
         }
         let write = prepare(&mut broker, &task, normal());
         broker.handle(&task, write).unwrap();
@@ -4851,6 +5087,33 @@ mod tests {
             .unwrap()
             .goal_assessment
             .is_none());
+        drop(service);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn recovery_goal_accepts_uncertainty_without_an_actionable_next_step() {
+        let (root, mut service, receipt) = recovery_observation_fixture();
+        submit_recovery_value(
+            &mut service,
+            recovered_observation(&receipt, receipt.observation_floor + 1),
+        );
+        let mut value = recovered_goal(&service, &receipt, false);
+        value["payload"]["assessment"]["status"] = "uncertain".into();
+        value["payload"]["assessment"]["next_requirement"] = serde_json::Value::Null;
+
+        let response = submit_recovery_value(&mut service, value);
+        assert!(
+            matches!(response.response, Response::AgentRecoveryGoalAssessed {
+            status: TaskCompletionStatus::Uncertain, ref state, ..
+        } if state.status == "Suspended" && state.active_url.is_empty() && state.last_action.is_none())
+        );
+        assert!(service
+            .tasks
+            .get_mut("checkpoint")
+            .unwrap()
+            .core
+            .transition(AgentState::Planning)
+            .is_err());
         drop(service);
         std::fs::remove_dir_all(root).unwrap();
     }
@@ -6050,36 +6313,67 @@ mod tests {
     #[test]
     fn typed_history_survives_journal_restart_claim_and_fresh_reconciliation() {
         let (root, mut service, receipt) = recovery_goal_with_typed_input(true, false, true);
-        let task=&service.tasks["checkpoint"];
+        let task = &service.tasks["checkpoint"];
         assert!(task.pending_action.is_none() && task.pending_typed_expectation.is_none());
         assert!(task.requires_independent_recovery);
-        assert!(task.attempt_ledger.back().unwrap().typed_expectation.is_some());
-        let initial = service.operational_checkpoints.journals[&normal()].load("checkpoint").unwrap().unwrap();
+        assert!(task
+            .attempt_ledger
+            .back()
+            .unwrap()
+            .typed_expectation
+            .is_some());
+        let initial = service.operational_checkpoints.journals[&normal()]
+            .load("checkpoint")
+            .unwrap()
+            .unwrap();
         let initial_json = serde_json::to_string(&initial.checkpoint).unwrap();
         assert!(initial_json.contains("historical_only"));
         assert!(!initial_json.contains("typed-journal-sentinel"));
-        submit_recovery_value(&mut service, recovered_observation(&receipt, receipt.observation_floor+1));
-        let effect=recovered_effect(&service,&receipt);
-        assert!(matches!(submit_recovery_value(&mut service,effect).response,Response::AgentRecoveryEffectAssessed{..}));
-        let goal=recovered_goal(&service,&receipt,false);
-        assert!(matches!(submit_recovery_value(&mut service,goal).response,Response::AgentRecoveryGoalAssessed{..}));
-        let task=&service.tasks["checkpoint"];
-        let context=task.recovery_admission.as_ref().unwrap();
-        let selection=operational_recovery_finalization::Selection {
-            binding:recovery_binding(&receipt), generation:task.observation.as_ref().unwrap().generation,
-            observation_fingerprint:task.observation.as_ref().unwrap().fingerprint.clone(),
-            goal_assessment_sha256:digest(context.goal_assessment.as_ref().unwrap()).unwrap(),
-            goal_status:context.goal_assessment.as_ref().unwrap().status.unwrap(),
-            effect_assessment_sha256:Some(digest(context.effect_assessment.as_ref().unwrap()).unwrap()),
+        submit_recovery_value(
+            &mut service,
+            recovered_observation(&receipt, receipt.observation_floor + 1),
+        );
+        let effect = recovered_effect(&service, &receipt);
+        assert!(matches!(
+            submit_recovery_value(&mut service, effect).response,
+            Response::AgentRecoveryEffectAssessed { .. }
+        ));
+        let goal = recovered_goal(&service, &receipt, false);
+        assert!(matches!(
+            submit_recovery_value(&mut service, goal).response,
+            Response::AgentRecoveryGoalAssessed { .. }
+        ));
+        let task = &service.tasks["checkpoint"];
+        let context = task.recovery_admission.as_ref().unwrap();
+        let selection = operational_recovery_finalization::Selection {
+            binding: recovery_binding(&receipt),
+            generation: task.observation.as_ref().unwrap().generation,
+            observation_fingerprint: task.observation.as_ref().unwrap().fingerprint.clone(),
+            goal_assessment_sha256: digest(context.goal_assessment.as_ref().unwrap()).unwrap(),
+            goal_status: context.goal_assessment.as_ref().unwrap().status.unwrap(),
+            effect_assessment_sha256: Some(
+                digest(context.effect_assessment.as_ref().unwrap()).unwrap(),
+            ),
         };
-        let commit=recovery_finalization_commit(&mut service,&selection);
-        assert!(service.finalize_operational_recovery("checkpoint",selection,commit,None).is_ok());
-        let row=service.operational_checkpoints.journals[&normal()].load("checkpoint").unwrap().unwrap();
-        let json=serde_json::to_value(&row.checkpoint).unwrap();
-        let attempt=json["history"]["attempts"].as_array().unwrap().last().unwrap();
-        assert_eq!(attempt["effect"],"uncertain");
+        let commit = recovery_finalization_commit(&mut service, &selection);
+        assert!(service
+            .finalize_operational_recovery("checkpoint", selection, commit, None)
+            .is_ok());
+        let row = service.operational_checkpoints.journals[&normal()]
+            .load("checkpoint")
+            .unwrap()
+            .unwrap();
+        let json = serde_json::to_value(&row.checkpoint).unwrap();
+        let attempt = json["history"]["attempts"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap();
+        assert_eq!(attempt["effect"], "uncertain");
         assert!(attempt["typed_expectation"]["after"].is_null());
-        assert!(service.tasks["checkpoint"].pending_typed_expectation.is_none());
+        assert!(service.tasks["checkpoint"]
+            .pending_typed_expectation
+            .is_none());
         drop(service);
         std::fs::remove_dir_all(root).unwrap();
     }
@@ -6089,22 +6383,57 @@ mod tests {
         use oyvyo_core::observable_expectation::{Predicate, Proposal, Subject, TextValue};
         let (root, mut service, selection) = ready_recovery_finalization(false);
         let task = service.tasks.get_mut("checkpoint").unwrap();
-        let action_id = task.recovery_admission.as_ref().unwrap().effect_assessment.as_ref().unwrap().action_id.clone();
-        let attempt = task.attempt_ledger.iter_mut().find(|a| a.action_id == action_id).unwrap();
+        let action_id = task
+            .recovery_admission
+            .as_ref()
+            .unwrap()
+            .effect_assessment
+            .as_ref()
+            .unwrap()
+            .action_id
+            .clone();
+        let attempt = task
+            .attempt_ledger
+            .iter_mut()
+            .find(|a| a.action_id == action_id)
+            .unwrap();
         assert!(attempt.effect.is_none());
-        let proposal = Proposal { schema_version: 1, subject: Subject::Document {}, predicate: Predicate::TextAppears { value: TextValue::Public { text: "private-proposal-sentinel".into() } } };
-        attempt.typed_expectation = Some(crate::typed_attempt_history::History::capture(&proposal, None));
+        let proposal = Proposal {
+            schema_version: 1,
+            subject: Subject::Document {},
+            predicate: Predicate::TextAppears {
+                value: TextValue::Public {
+                    text: "private-proposal-sentinel".into(),
+                },
+            },
+        };
+        attempt.typed_expectation = Some(crate::typed_attempt_history::History::capture(
+            &proposal, None,
+        ));
         let commit = recovery_finalization_commit(&mut service, &selection);
-        assert!(service.finalize_operational_recovery("checkpoint", selection, commit, None).is_ok());
-        let row = service.operational_checkpoints.journals[&normal()].load("checkpoint").unwrap().unwrap();
+        assert!(service
+            .finalize_operational_recovery("checkpoint", selection, commit, None)
+            .is_ok());
+        let row = service.operational_checkpoints.journals[&normal()]
+            .load("checkpoint")
+            .unwrap()
+            .unwrap();
         let json = serde_json::to_value(&row.checkpoint).unwrap();
         let history = &json["history"]["attempts"];
-        let attempt = history.as_array().unwrap().iter().find(|a| a["action_id"] == action_id).unwrap();
+        let attempt = history
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|a| a["action_id"] == action_id)
+            .unwrap();
         assert_eq!(attempt["effect"], "uncertain");
-        assert_eq!(attempt["close_reason"], "operational_recovery_effect_uncertain");
+        assert_eq!(
+            attempt["close_reason"],
+            "operational_recovery_effect_uncertain"
+        );
         assert!(attempt["typed_expectation"]["after"].is_null());
         assert!(!json.to_string().contains("private-proposal-sentinel"));
-        let task=&service.tasks["checkpoint"];
+        let task = &service.tasks["checkpoint"];
         assert!(task.pending_typed_expectation.is_none());
         assert!(task.pending_action.is_none());
         drop(service);

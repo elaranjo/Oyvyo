@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "scope": "V8 heap string prefixes of synthetic PNG, explicit GC; includes fixture server, excludes native, Rust and GPU; not zeroization",
+  "prefixCharacters": 1024,
+  "snapshots": [
+    {
+      "name": "caller-owned-positive",
+      "bytes": 19612692,
+      "sha256": "87e0cb13417cd66d177824d5681bebbb06006d7242c03b5e458121e1b1fd0567",
+      "matchingStringsByCapture": {
+        "capture-1": 1,
+        "capture-2": 1,
+        "capture-3": 0,
+        "capture-4": 0,
+        "capture-5": 0
+      }
+    },
+    {
+      "name": "effect-http-received",
+      "bytes": 20527500,
+      "sha256": "762646a1afdb51f4140b51b21fd4108b550ddb8f1419e1454d11d295bbaef292",
+      "matchingStringsByCapture": {
+        "capture-1": 1,
+        "capture-2": 1,
+        "capture-3": 1,
+        "capture-4": 1,
+        "capture-5": 1
+      }
+    },
+    {
+      "name": "after-task",
+      "bytes": 20542525,
+      "sha256": "cfe180714af98980a449824e5468b9414001fda952ccdf4d81dfac0f9c262247",
+      "matchingStringsByCapture": {
+        "capture-1": 0,
+        "capture-2": 0,
+        "capture-3": 0,
+        "capture-4": 0,
+        "capture-5": 0
+      }
+    },
+    {
+      "name": "after-teardown",
+      "bytes": 20567597,
+      "sha256": "15bf08b1f9e1b92a7b60dd8af082117e31a9683141ca69a25b19b2e2543d412f",
+      "matchingStringsByCapture": {
+        "capture-1": 0,
+        "capture-2": 0,
+        "capture-3": 0,
+        "capture-4": 0,
+        "capture-5": 0
+      }
+    }
+  ],
+  "sourceResultsSha256": "a9848c03dea13bbf180041376c42ef1ea74da51c055df965a48ddddc5570e9c9",
+  "processPassed": true,
+  "closedNativeSurfaces": true,
+  "http503EffectResponses": 2,
+  "http503LaterResponses": 7,
+  "acceptedEffect": "uncertain",
+  "taskOutcome": "suspended",
+  "passed": true
+}

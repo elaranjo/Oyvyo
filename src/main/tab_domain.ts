@@ -990,9 +990,21 @@ export class TabDomain {
   }
 
   private fail(error: unknown): TabCommandResult<never> {
-    if (error instanceof TabDomainError) return { success: false, revision: this.revision, error: { code: error.code, message: error.message } };
-    const message = error instanceof Error ? error.message : String(error);
-    return { success: false, revision: this.revision, error: { code: 'INVALID_ARGUMENT', message } };
+    const code = error instanceof TabDomainError ? error.code : 'INVALID_ARGUMENT';
+    const messages: Record<TabDomainErrorCode, string> = {
+      INVALID_ARGUMENT: 'The tab command contains invalid data.',
+      NOT_FOUND: 'The requested tab resource was not found.',
+      UNAUTHORIZED_CONTEXT: 'The tab operation is outside the active window or profile.',
+      STALE_REVISION: 'The tab collection changed; refresh it and retry.',
+      INVARIANT_VIOLATION: 'The tab collection could not be updated safely.',
+      LAST_TAB_POLICY: 'The final tab cannot be closed under the current window policy.',
+      PRIVATE_CONTEXT: 'The operation is unavailable in this private context.',
+      PERSISTENCE_REJECTED: 'The tab change could not be saved.',
+    };
+    const message = messages[code];
+    // Error messages can contain caller supplied IDs, names, or native details.
+    // The stable code remains available to the UI while raw details stay local.
+    return { success: false, revision: this.revision, error: { code, message } };
   }
 
   private validateAll(): void {

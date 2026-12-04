@@ -3,7 +3,9 @@
 use crate::observation_window::ObservationWindowEvidence;
 use oyvyo_core::types::DOMNodePayload;
 use serde::{Deserialize, Serialize};
-fn object_fields<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<T, D::Error> {
+fn object_fields<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> Result<T, D::Error> {
     struct Object<T>(std::marker::PhantomData<T>);
     impl<'de, T: Deserialize<'de>> serde::de::Visitor<'de> for Object<T> {
         type Value = T;

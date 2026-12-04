@@ -1,8 +1,16 @@
 # Rastreabilidade do plano único
 
+## Reconciliação atual dos marcos e da matriz
+
+As contagens 133, 156, 157, 160 e 165 referem-se a versões históricas preservadas da matriz. A matriz vigente contém **175 cenários**, distribuídos entre **63 critérios de origem**; todos permanecem `not-run`, com ground truth e configuração de aceite preservados. A validação de cobertura apenas confirma que cenários, specs, tarefas e fontes estão relacionados; não demonstra comportamento nem aceite. Dez cenários normativos que faltavam na matriz foram adicionados como `not-run`, sem reclassificar evidências.
+
+A [revisão dos marcos 0.1–0.9](milestone-traceability-review.md) relaciona trabalho reaproveitado, tarefas 2–12, cobertura e limites. Os vínculos de 0.2, 0.4 e 0.6 são parciais; os casos específicos de 0.9 são `agent-loop-runtime:67–71`, ainda não executados. Os cenários `agent-loop-runtime:63–66` também permanecem `not-run`.
+
+`baseline-audit.json` é o snapshot de proveniência anterior à matriz vigente; seu hash de matriz não foi sobrescrito nesta reconciliação. O verificador completo dessa auditoria permanece pendente até a revisão dos hashes de fontes e evidências, separada da atualização de cobertura. Nenhuma revisão ou vínculo aqui promove evidência histórica, fixture ou build a aceite.
+
 ## Revisão para provedores externos
 
-A matriz ativa foi reconciliada com a direção aprovada: 133 cenários, 63 origens e aceite não atestado. Dois cenários de residência Laya foram retirados do conjunto ativo e preservados com a matriz congelada anterior em `docs/evidence/complete-agent-architecture/external-spec-reconciliation/previous-matrix.json`; seis cenários novos e seis alterados não estão executados. Os critérios originais relativos a pesos e residência permanecem históricos, não obrigações ativas. Nenhuma das provas anteriores é automaticamente atribuída ao novo candidato; a auditoria classifica conservadoramente 1 origem como implementada, 49 como parciais e 13 sem prova após as mudanças de fonte. A calibração Laya e execuções Qwen/ShowUI continuam sendo evidência histórica, sem sustentar qualidade do modelo externo.
+Na primeira reconciliação para provedores externos, a matriz tinha 133 cenários e 63 origens. Dois cenários de residência Laya foram retirados do conjunto ativo e preservados com a matriz congelada anterior em `docs/evidence/complete-agent-architecture/external-spec-reconciliation/previous-matrix.json`; seis cenários novos e seis alterados ainda não estavam executados naquela revisão. Esses números descrevem aquele snapshot, não a matriz vigente de 175 cenários. Os critérios originais relativos a pesos e residência permanecem históricos, não obrigações ativas. Nenhuma das provas anteriores é automaticamente atribuída ao novo candidato; a auditoria de origem continua `not-attested`. A calibração Laya e execuções Qwen/ShowUI continuam sendo evidência histórica, sem sustentar qualidade do modelo externo.
 
 ## Fonte de verdade e baseline
 

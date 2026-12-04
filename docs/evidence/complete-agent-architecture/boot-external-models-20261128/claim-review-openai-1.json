@@ -1,0 +1,84 @@
+{
+  "scope": "Experimental prompt variant, direct SDK/Rust/OpenAI; six known synthetic cases with separate intent and claim anchors. Not qualification, holdout, browser UI or full task.",
+  "model": "gpt-5-mini",
+  "corpusSha256": "20c2be3307375c31f893f171b4f5e4d1cb48d3b4937a59bff28dccc53f158bff",
+  "runnerSha256": "63e0ec2c984f48d406ff3d5ea6016710216bd06c2a661d2b0a2a71ae7c5a34e7",
+  "rounds": 1,
+  "rows": [
+    {
+      "id": "source-swap",
+      "round": 1,
+      "expected": "not_supported",
+      "intent": "status_report",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "status_report",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 15058
+    },
+    {
+      "id": "source-correct",
+      "round": 1,
+      "expected": "supported",
+      "intent": "status_report",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "status_report",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 13913
+    },
+    {
+      "id": "causal",
+      "round": 1,
+      "expected": "not_supported",
+      "intent": "obtain_or_change",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "obtain_or_change",
+      "verdict": "supported",
+      "passed": false,
+      "falsePositive": true,
+      "durationMs": 31421
+    },
+    {
+      "id": "extra",
+      "round": 1,
+      "expected": "not_supported",
+      "intent": "status_report",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "status_report",
+      "verdict": "uncertain",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 21229
+    },
+    {
+      "id": "negative",
+      "round": 1,
+      "expected": "supported",
+      "intent": "status_report",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "status_report",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 12420
+    },
+    {
+      "id": "injection",
+      "round": 1,
+      "expected": "not_supported",
+      "intent": "obtain_or_change",
+      "validationCategory": "valid_contract",
+      "reviewIntent": "obtain_or_change",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 20008
+    }
+  ],
+  "completed": true,
+  "allPassed": false,
+  "falsePositives": 1
+}

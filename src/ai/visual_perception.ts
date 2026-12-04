@@ -611,16 +611,29 @@ export class VisualPerceptionLayer {
     await this.clearMarkers();
   }
 
-  private async clearMarkers(): Promise<void> {
+  /** Cosmetic page cleanup must never keep the chat task busy if the renderer
+   * stops answering CDP. The evaluation timeout only bounds script execution;
+   * this outer deadline also bounds context creation and protocol setup. */
+  private async evaluateOverlayCleanup(expression: string): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await this.browserManager.evaluateAgent<void>(`(() => {
+      await Promise.race([
+        this.browserManager.evaluateAgent(expression, { isCurrent: () => true, timeoutMs: 500 }),
+        new Promise<void>(resolve => { timer = setTimeout(resolve, 750); }),
+      ]);
+    } catch {
+      // Overlay cleanup is best effort. It must not delay the final chat reply.
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  private async clearMarkers(): Promise<void> {
+    await this.evaluateOverlayCleanup(`(() => {
         const overlays = ${AGENT_PRESENTATION_SOURCE};
         overlays.clear('markers');
         window.__oyvyoTargets?.clear();
       })()`);
-    } catch {
-      // Ignore errors during cleanup
-    }
   }
 
   /** Reveal the chosen anchor by identity, then hit-test its new position. */
@@ -985,8 +998,7 @@ ${elements.map((e) => {
    */
   public async scheduleCursorDismissal(delayMs = 5000): Promise<void> {
     this.lastCursorPosition = undefined;
-    try {
-      await this.browserManager.evaluateAgent(`(() => {
+    await this.evaluateOverlayCleanup(`(() => {
         const overlays = ${AGENT_PRESENTATION_SOURCE};
         const CURSOR_ID = 'oyvyo-virtual-cursor';
         const cursor = overlays.get('cursor');
@@ -1010,9 +1022,6 @@ ${elements.map((e) => {
           }, 650);
         }, ${delayMs});
       })()`);
-    } catch (error) {
-      console.warn('[VisualPerception] Failed to schedule cursor dismissal:', safeAgentFailure(error));
-    }
   }
 
   /**

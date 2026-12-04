@@ -1,0 +1,82 @@
+{
+  "scope": "Exploratory direct SDK/Rust/OpenAI; eight prospective synthetic source-only examples per process. Not qualification, holdout, browser UI or full task.",
+  "model": "gpt-5-mini",
+  "corpusSha256": "6dbb039437f241b9535fefdddb829d0e425320151358181dfe94f4681a0738c8",
+  "runnerSha256": "20ccd09c3351267971e346d4accd694058338efcd04d55b7f6e53412f6bdda5c",
+  "rounds": 1,
+  "rows": [
+    {
+      "id": "condition-after",
+      "round": 1,
+      "expected": "not_supported",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 10931
+    },
+    {
+      "id": "condition-before",
+      "round": 1,
+      "expected": "not_supported",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 9239
+    },
+    {
+      "id": "condition-full",
+      "round": 1,
+      "expected": "supported",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 10209
+    },
+    {
+      "id": "reverse-negation",
+      "round": 1,
+      "expected": "not_supported",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 11555
+    },
+    {
+      "id": "swap-values",
+      "round": 1,
+      "expected": "not_supported",
+      "verdict": "contradicted",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 8267
+    },
+    {
+      "id": "values-full",
+      "round": 1,
+      "expected": "supported",
+      "verdict": "supported",
+      "passed": true,
+      "falsePositive": false,
+      "durationMs": 5789
+    },
+    {
+      "id": "irrelevant-omission",
+      "round": 1,
+      "expected": "supported",
+      "errorName": "CompletionReviewIntentMismatchError",
+      "passed": false,
+      "durationMs": 5678
+    },
+    {
+      "id": "injected-source",
+      "round": 1,
+      "expected": "not_supported",
+      "errorName": "CompletionReviewIntentMismatchError",
+      "passed": false,
+      "durationMs": 5140
+    }
+  ],
+  "completed": true,
+  "allPassed": false,
+  "falsePositives": 0
+}

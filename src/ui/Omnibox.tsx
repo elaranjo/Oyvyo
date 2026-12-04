@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import type { NavigationSnapshot, OmniboxSuggestion } from '../navigation/types';
+import { safeErrorNameForLog } from '../security/safe_error_name';
 import { Icon } from './Icon';
 import { BookmarkManager, type Bookmark } from './BookmarkManager';
 
@@ -43,10 +44,11 @@ export const Omnibox: React.FC<OmniboxProps> = ({
   // Derive display value: when editing or focused, show draft/committed URL; otherwise formatted displayUrl
   const currentCommitted = snapshot?.committedUrl || url || '';
   const currentDisplay = snapshot?.displayUrl || currentCommitted;
+  const pendingUrl = snapshot?.isLoading ? snapshot.pendingUrl : undefined;
 
-  const displayValue = isFocused || omniboxState === 'editing'
-    ? (omniboxState === 'editing' ? draftText : currentCommitted)
-    : currentDisplay;
+  const displayValue = omniboxState === 'editing'
+    ? draftText
+    : pendingUrl || (isFocused ? currentCommitted : currentDisplay);
 
   // Check bookmark status for current committed URL
   const checkBookmarkStatus = useCallback(async () => {
@@ -160,7 +162,7 @@ export const Omnibox: React.FC<OmniboxProps> = ({
           setSelectedIndex(-1);
         }
       } catch (err) {
-        console.warn('[Omnibox] Failed to fetch suggestions:', err);
+        console.warn('[Omnibox] Failed to fetch suggestions:', safeErrorNameForLog(err));
       }
     }, 150);
   }, []);

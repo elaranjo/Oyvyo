@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "task": "complete-agent-architecture:10.7, 12.3",
+  "change": "parallelize independent final intent and evidence reviews",
+  "candidate": {
+    "revision": "20261201.191651.715",
+    "platform": "darwin-arm64",
+    "signed": false,
+    "appAsarSha256": "f86aba062f304ae2d6ffa1bf0d3d48163d7586c8787ac74543deb177b0de0ab8",
+    "sidecarSha256": "04efef8c5a5091bbca40ac5af90cc6319fc2d6febd2725f619950b363c8090a1",
+    "installedAppAsarSha256": "f86aba062f304ae2d6ffa1bf0d3d48163d7586c8787ac74543deb177b0de0ab8",
+    "installedSidecarSha256": "04efef8c5a5091bbca40ac5af90cc6319fc2d6febd2725f619950b363c8090a1",
+    "installedPath": "/Applications/Oyvyo.app"
+  },
+  "implementation": {
+    "summary": "Dispatch text completion intent classification and independent evidence review concurrently. For visual completion, overlap intent classification with independent image reading/review. Prompts and results remain separate; both results are required before completion.",
+    "sourceSha256": {
+      "src/core/browser_task_runtime.ts": "9201dd5a99c03642c56278476c9c27e9fbf7e2d1943ab94cbdefa75e2cf2c67d",
+      "src/tests/browser_task_runtime.test.ts": "c830dc2ca0b6fb4739175da4791c6eaab6f8fcf58d7128d2e16f83957be30884"
+    }
+  },
+  "verification": {
+    "focusedTests": "2 passed: independent reviewers run concurrently and completion intent mismatch remains fail-closed",
+    "typecheck": "passed",
+    "diffCheck": "passed",
+    "packageBuild": "passed including packaged-resource verification",
+    "smoke": {
+      "report": "12-3-action-execution-01-parallel-review-smoke-20261201.json",
+      "reportSha256": "926114aedb6fd3151019a58de0031eb00347ca769e8824c4246f67431f71470a",
+      "provider": "openai",
+      "model": "gpt-5-mini",
+      "syntheticPageOnly": true,
+      "outcome": "timed_out",
+      "error": "synthetic_chat_delivery_timed_out",
+      "observedAfterMs": 225280.5,
+      "terminalOutcome": null,
+      "targetClicks": 1,
+      "decoyClicks": 0,
+      "screenshotCaptureEvents": 0,
+      "sidecarPlanningDurationMs": 6439.260917,
+      "maxIpcQueueMs": 4497,
+      "providerTransportCount": 11,
+      "providerTransportDurationMs": 206610,
+      "providerTransports": [
+        {
+          "requestSequence": 7,
+          "purpose": "intent_triage",
+          "category": "provider",
+          "durationMs": 4601,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 12,
+          "purpose": "intent",
+          "category": "provider",
+          "durationMs": 13279,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 22,
+          "purpose": "task_completion",
+          "category": "provider",
+          "durationMs": 13828,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 29,
+          "purpose": null,
+          "category": "planning",
+          "durationMs": 6433,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 51,
+          "purpose": "task_effect",
+          "category": "provider",
+          "durationMs": 21163,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 58,
+          "purpose": "task_completion",
+          "category": "provider",
+          "durationMs": 43939,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 65,
+          "purpose": null,
+          "category": "planning",
+          "durationMs": 9652,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 65,
+          "purpose": null,
+          "category": "planning",
+          "durationMs": 27049,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 65,
+          "purpose": null,
+          "category": "planning",
+          "durationMs": 8522,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 65,
+          "purpose": null,
+          "category": "planning",
+          "durationMs": 16142,
+          "outcome": "ok"
+        },
+        {
+          "requestSequence": 65,
+          "purpose": null,
+          "category": "planning",
+          "durationMs": 42002,
+          "outcome": "ok"
+        }
+      ],
+      "reviewStageReached": false
+    }
+  },
+  "limitations": [
+    "The smoke timed out before final completion review; it does not verify runtime benefit from parallel review dispatch.",
+    "The correct synthetic control was clicked once, but no final answer was delivered.",
+    "One run only; no p50/p95 or cross-host baseline.",
+    "App is unsigned because available Developer ID certificates are expired."
+  ],
+  "externalRealEvaluationPlan": {
+    "path": "external-real-evaluation-plan-20261201.191651.715.json",
+    "scenarioCount": 178,
+    "requiredRunCount": 534,
+    "runnableScenarioCount": 7,
+    "blockedFixtureScenarioCount": 171,
+    "planStatus": "blocked_on_fixture_qualification"
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "date": "2026-11-30",
+  "scope": "agent prompt egress and unlabelled email/CPF data in conversation and page context",
+  "finding": "A focused runtime test showed an unlabelled email in conversationReferences reached both the external macro planner request and the Rust task strategy state. A follow-up review found checksum-valid unlabelled CPF values were also not recognized in free page text.",
+  "change": {
+    "private_input_preparation": "Recognizable email addresses and checksum-valid Brazilian CPFs are retained as host-only private input values and replaced with opaque references during preparation, including when they have no field label. Conversation references are prepared before capability negotiation and task admission.",
+    "page_observation": "Valid unlabelled Brazilian CPFs in observed free text are redacted using checksum validation; invalid lookalike numbers remain unchanged.",
+    "provider_prompt_boundary": "The browser task runtime sanitizes text-provider messages at dispatch and sanitizes visual-assessment prompts before egress, while preserving the separately authorized screenshot bytes.",
+    "conversation_context": "Conversation references are prepared before being included in task strategy or provider context.",
+    "chat_provider_boundary": "The external reasoning client sanitizes messages immediately before dispatch to the provider sidecar."
+  },
+  "verification": {
+    "private_input_test": {
+      "command": "npx vitest run src/tests/agent_private_input.test.ts -t 'unlabelled email addresses'",
+      "passed": 1,
+      "filtered_out": 103,
+      "failed": 0
+    },
+    "cpf_private_input_test": {
+      "command": "npx vitest run src/tests/agent_private_input.test.ts -t 'checksum-valid unlabelled CPFs'",
+      "passed": 1,
+      "filtered_out": 103,
+      "failed": 0
+    },
+    "cpf_observation_test": {
+      "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'valid unlabelled Brazilian CPFs'",
+      "passed": 1,
+      "filtered_out": 167,
+      "failed": 0,
+      "assertions": [
+        "valid CPF removed from page text with no labeled control",
+        "invalid CPF checksum lookalike remains unchanged"
+      ]
+    },
+    "runtime_egress_test": {
+      "command": "npx vitest run src/tests/browser_task_runtime.test.ts -t 'uses the configured action model for each decision and the controller model for macro planning'",
+      "passed": 1,
+      "filtered_out": 653,
+      "failed": 0,
+      "assertions": [
+        "synthetic unlabelled email absent from external provider request messages",
+        "synthetic unlabelled email absent from Rust task strategy state",
+        "valid unlabelled CPF from current page absent from external provider requests"
+      ]
+    },
+    "capability_gate_test": {
+      "command": "npx vitest run src/tests/browser_task_runtime.test.ts -t 'negotiates private-input capability'",
+      "passed": 1,
+      "result": "task admission and provider dispatch are withheld if private-input capability is missing"
+    },
+    "chat_history_boundary_test": {
+      "command": "npx vitest run src/tests/chat_abort_and_ui_feedback.test.ts -t 'answers ordinary conversational messages with history and no page observation'",
+      "passed": 1,
+      "filtered_out": 49,
+      "assertion": "an unlabelled synthetic email in stored conversation history is absent from every provider request"
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    }
+  },
+  "limits": [
+    "The tests use synthetic data and a provider fixture; no external model request was made.",
+    "Recognition covers unlabelled emails and checksum-valid Brazilian CPFs. Other unlabelled personal data formats still require systematic review.",
+    "No installed build contains this source change."
+  ]
+}

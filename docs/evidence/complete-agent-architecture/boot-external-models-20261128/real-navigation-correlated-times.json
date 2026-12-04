@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "scope": "Selected HTTPS synthetic navigation runs on one macOS candidate with real OpenAI. Request IDs are local to each process. Transport duration includes client setup, network, provider and parsing; outside-transport duration includes queue, IPC, local work and transport millisecond truncation. Totals are sums of durations, not proven non-overlapping wall time. Missing, duplicate, rejected and anomalous records are excluded.",
+  "runs": [
+    {
+      "evidence": "real-openai-navigation-https-2.json",
+      "sha256": "0bf3ef3adf681aa9dec03a0450388936ca101c32e3c60306403c92127d3c6ebe",
+      "deliveryMs": 63400.10000002384,
+      "transportRecords": 6,
+      "matched": [
+        {
+          "requestSequence": 9,
+          "category": "provider",
+          "purpose": "intent",
+          "transportMs": 6433,
+          "requestMs": 6461.224209,
+          "outsideTransportMs": 28.224208999999973
+        },
+        {
+          "requestSequence": 21,
+          "category": "provider",
+          "purpose": "task_reasoning",
+          "transportMs": 16463,
+          "requestMs": 16465.552959,
+          "outsideTransportMs": 2.5529590000005555
+        },
+        {
+          "requestSequence": 22,
+          "category": "provider",
+          "purpose": "task_reasoning",
+          "transportMs": 13224,
+          "requestMs": 13226.650332999998,
+          "outsideTransportMs": 2.6503329999977723
+        },
+        {
+          "requestSequence": 26,
+          "category": "planning",
+          "purpose": null,
+          "transportMs": 5216,
+          "requestMs": 5232.339249999997,
+          "outsideTransportMs": 16.339249999997264
+        },
+        {
+          "requestSequence": 65,
+          "category": "provider",
+          "purpose": "task_reasoning",
+          "transportMs": 7414,
+          "requestMs": 7416.244125000005,
+          "outsideTransportMs": 2.244125000004715
+        },
+        {
+          "requestSequence": 72,
+          "category": "provider",
+          "purpose": "task_reasoning",
+          "transportMs": 10715,
+          "requestMs": 10717.946541999998,
+          "outsideTransportMs": 2.946541999997862
+        }
+      ],
+      "excluded": [],
+      "sumMatchedTransportMs": 59465,
+      "sumMatchedOutsideTransportMs": 54.95741799999814
+    },
+    {
+      "evidence": "real-openai-navigation-https-3.json",
+      "sha256": "ed1f282db4c4b2cee2db6c2564759ec7371c5b45a34099ec51a101da7318b920",
+      "deliveryMs": 49301.39999997616,
+      "transportRecords": 5,
+      "matched": [
+        {
+          "requestSequence": 9,
+          "category": "provider",
+          "purpose": "intent",
+          "transportMs": 7512,
+          "requestMs": 7537.026250000001,
+          "outsideTransportMs": 25.0262500000008
+        },
+        {
+          "requestSequence": 21,
+          "category": "provider",
+          "purpose": "task_reasoning",
+          "transportMs": 12365,
+          "requestMs": 12367.140749999999,
+          "outsideTransportMs": 2.1407499999986612
+        },
+        {
+          "requestSequence": 28,
+          "category": "planning",
+          "purpose": null,
+          "transportMs": 4282,
+          "requestMs": 4292.624,
+          "outsideTransportMs": 10.623999999999796
+        },
+        {
+          "requestSequence": 62,
+          "category": "provider",
+          "purpose": "task_reasoning",
+          "transportMs": 11143,
+          "requestMs": 11147.475583,
+          "outsideTransportMs": 4.47558299999946
+        },
+        {
+          "requestSequence": 69,
+          "category": "provider",
+          "purpose": "task_reasoning",
+          "transportMs": 10021,
+          "requestMs": 10023.817791999994,
+          "outsideTransportMs": 2.8177919999943697
+        }
+      ],
+      "excluded": [],
+      "sumMatchedTransportMs": 45323,
+      "sumMatchedOutsideTransportMs": 45.08437499999309
+    },
+    {
+      "evidence": "real-openai-navigation-https-4.json",
+      "sha256": "4d505bf35c7e791351e71d1b8ed2f41edc1c9bf8dc4212acc276094c8b400433",
+      "deliveryMs": 47768.60000002384,
+      "transportRecords": 5,
+      "matched": [
+        {
+          "requestSequence": 11,
+          "category": "provider",
+          "purpose": "intent",
+          "transportMs": 10104,
+          "requestMs": 10120.549291,
+          "outsideTransportMs": 16.549290999999357
+        },
+        {
+          "requestSequence": 22,
+          "category": "provider",
+          "purpose": "task_reasoning",
+          "transportMs": 12705,
+          "requestMs": 12707.15675,
+          "outsideTransportMs": 2.156750000000102
+        },
+        {
+          "requestSequence": 30,
+          "category": "planning",
+          "purpose": null,
+          "transportMs": 4800,
+          "requestMs": 4814.942125000001,
+          "outsideTransportMs": 14.942125000001397
+        },
+        {
+          "requestSequence": 68,
+          "category": "provider",
+          "purpose": "task_reasoning",
+          "transportMs": 5288,
+          "requestMs": 5289.482292000001,
+          "outsideTransportMs": 1.482292000000598
+        },
+        {
+          "requestSequence": 72,
+          "category": "provider",
+          "purpose": "task_reasoning",
+          "transportMs": 11283,
+          "requestMs": 11284.830209,
+          "outsideTransportMs": 1.8302089999997406
+        }
+      ],
+      "excluded": [],
+      "sumMatchedTransportMs": 44180,
+      "sumMatchedOutsideTransportMs": 36.960667000001195
+    }
+  ]
+}

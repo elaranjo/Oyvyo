@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
@@ -53,6 +53,23 @@ describe('BookmarksStore and Tree Operations (Tasks 1.3 & 1.4)', () => {
 
     storeA.close();
     storeB.close();
+  });
+
+  it('does not log raw store errors or profile IDs when falling back to default bookmarks', async () => {
+    const marker = 'SYNTHETIC_PRIVATE_BOOKMARK_URL_TOKEN_554';
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(storageFactory, 'openStore').mockResolvedValue({
+      read: async () => { throw new Error(`https://private.test/?token=${marker}`); },
+      write: async () => {},
+    } as any);
+    const store = new BookmarksStore({ storageFactory, profileContext: profileA });
+
+    try {
+      await store.initialize();
+      expect(warning).toHaveBeenCalledWith('[BookmarksStore] Failed to read store; resetting to default:', 'Error');
+      expect(JSON.stringify(warning.mock.calls)).not.toContain(marker);
+      expect(JSON.stringify(warning.mock.calls)).not.toContain(profileA.id);
+    } finally { warning.mockRestore(); }
   });
 
   it('persists changes and reloads correctly on restart', async () => {

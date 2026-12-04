@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "kind": "durable-task-planner-transient-retry-targeted-evidence",
+  "date": "2026-12-01",
+  "source": {
+    "path": "crates/oyvyo-agent-sidecar/src/operational_persistence.rs",
+    "sha256": "495333d923cb68b958c5bd280799b26feda1c45836b9f32847a35a992f8e1e17"
+  },
+  "scenario": {
+    "test": "operational_persistence::tests::transient_planner_retry_keeps_one_durable_planning_reservation_after_restart",
+    "result": "passed",
+    "provider": "local synthetic HTTP stub",
+    "responses": [503, 200],
+    "transportAttempts": 2,
+    "requestBodiesIdentical": true,
+    "logicalPlanningCallsReserved": 1,
+    "planningBudgetAfterRestart": 1,
+    "planningLimitAfterRestartMatchesTask": true,
+    "planningBudgetRestoredOnTaskAdmission": 1,
+    "checkpointAfterRestart": "suspended",
+    "browserActionExecuted": false
+  },
+  "command": "cargo test --locked --manifest-path crates/oyvyo-agent-sidecar/Cargo.toml operational_persistence::tests::transient_planner_retry_keeps_one_durable_planning_reservation_after_restart -- --exact --nocapture",
+  "checks": {
+    "targetedRustTest": "passed (1 test)",
+    "rustfmtOperationalPersistence": "passed"
+  },
+  "externalProviderCallsMade": false,
+  "limitations": [
+    "uses a local HTTP stub, not OpenAI or another hosted provider",
+    "proves budget restoration during operational task admission after restart, not task continuation through browser execution",
+    "does not execute the accepted browser action",
+    "does not qualify agent-loop-runtime:72 or the full task recovery flow"
+  ]
+}

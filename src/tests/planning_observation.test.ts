@@ -14,6 +14,19 @@ describe('host-only planning observation lease', () => {
     expect(await watch.check()).toBe('current');
     current = raw('Public receipt'); expect(await watch.check(true)).toBe('changed'); watch.close();
   });
+  it('ignores unrelated rendered text churn during planning but invalidates task-relevant changes', async () => {
+    const query = 'Abra detalhes do observatório e confira Safira azul';
+    const initial = raw('Abrir detalhes\nAtualização de fundo: 0\nDetalhes do observatório\nSafira azul');
+    const f = { page: {}, owner: {}, isCurrent: () => true };
+    rememberPlanningObservation(f.page, initial, query);
+    let current = { ...initial };
+    const watch = watchPlanningObservation({ ...f, query, read: async () => current });
+    current = { ...initial, text: 'Abrir detalhes\nAtualização de fundo: 1\nDetalhes do observatório\nSafira azul' };
+    expect(await watch.check()).toBe('current');
+    current = { ...current, text: 'Abrir detalhes\nAtualização de fundo: 2\nDetalhes do observatório\nSafira verde' };
+    expect(await watch.check(true)).toBe('changed');
+    watch.close();
+  });
   it('recognizes private field changes without exporting values or fingerprints', async () => {
     const f = fixture(), original = { ...raw(), fields: [{ type: 'password', value: 'PRIVATE_A_4839' }] };
     rememberPlanningObservation(f.page, original);

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Icon from './Icon';
 import { useTranslation } from './i18n';
 import type { DownloadItemRecord, DownloadCommand } from '../downloads/types';
+import { logUiError } from './safe_error_log';
 
 export interface DownloadsPanelProps {
   isOpen: boolean;
@@ -41,7 +42,7 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
         setItems(res.result.items);
       }
     } catch (err) {
-      console.error('[DownloadsPanel] Error loading downloads:', err);
+      logUiError('[DownloadsPanel] Error loading downloads', err);
     } finally {
       setIsLoading(false);
     }
@@ -91,7 +92,7 @@ export const DownloadsPanel: React.FC<DownloadsPanelProps> = ({ isOpen, onClose 
         alert(`Erro: ${res.error}`);
       }
     } catch (err) {
-      console.error(`[DownloadsPanel] Failed to execute ${command}:`, err);
+      logUiError('[DownloadsPanel] Download command failed', err);
     }
   };
 

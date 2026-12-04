@@ -1,0 +1,398 @@
+{
+  "scenario": "synthetic-zoom-suspension",
+  "syntheticProvider": true,
+  "actualPackagedApp": false,
+  "packagedSidecar": true,
+  "renderedUiVerified": false,
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "sidecarSha256": "d928cf014491bc8c66a56bf1ac06ca464655973e6a9f72f45a6b2aa4c5c1c5ec",
+  "scriptSha256": "7eaec8339d10999aa9f072cec1cd3789a79ff7a974d7ac199ceaa634653cb697",
+  "runtimeSha256": "7d3af6b6db8f0a159c0268c9fb6b7fc03e2f62281af5dc03651ca9fb6f8ae4a4",
+  "method": "Three independent Electron processes, real host and packaged sidecar; fixture provider and assessor. Duration from handleChatInput invocation until suspended return. Native zoom checked independently. Request durations include queue and provider.",
+  "runs": [
+    {
+      "syntheticProvider": true,
+      "timingIncludesQueueAndProvider": true,
+      "testPassed": true,
+      "scenario": {
+        "outcome": "suspended",
+        "accepted": true,
+        "completed": false,
+        "durationMs": 896.6943749999999,
+        "zoomWrites": 1,
+        "zoomFactor": 1.25,
+        "plannerCalls": 1
+      },
+      "requests": [
+        {
+          "category": "other",
+          "requestBytes": 101,
+          "responseBytes": 3506,
+          "durationMs": 35.369917000000044,
+          "outcome": "resolved"
+        },
+        {
+          "category": "provider",
+          "requestBytes": 2370,
+          "responseBytes": 356,
+          "durationMs": 13.889374999999973,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestBytes": 745,
+          "responseBytes": 1775,
+          "durationMs": 5.063292000000047,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestBytes": 314,
+          "responseBytes": 1177,
+          "durationMs": 0.3694999999999027,
+          "outcome": "resolved"
+        },
+        {
+          "category": "observation",
+          "requestBytes": 2851,
+          "responseBytes": 1690,
+          "durationMs": 1.9427499999999327,
+          "outcome": "resolved"
+        },
+        {
+          "category": "provider",
+          "requestBytes": 9556,
+          "responseBytes": 581,
+          "durationMs": 1.2272090000000162,
+          "outcome": "resolved"
+        },
+        {
+          "category": "assessment",
+          "requestBytes": 954,
+          "responseBytes": 1733,
+          "durationMs": 0.6682080000000497,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestBytes": 633,
+          "responseBytes": 1239,
+          "durationMs": 0.16658299999994597,
+          "outcome": "resolved"
+        },
+        {
+          "category": "planning",
+          "requestBytes": 823,
+          "responseBytes": 2336,
+          "durationMs": 5.465041000000042,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestBytes": 719,
+          "responseBytes": 1692,
+          "durationMs": 0.33395899999993617,
+          "outcome": "resolved"
+        },
+        {
+          "category": "action",
+          "requestBytes": 763,
+          "responseBytes": 1916,
+          "durationMs": 1.0309160000000475,
+          "outcome": "resolved"
+        },
+        {
+          "category": "observation",
+          "requestBytes": 3362,
+          "responseBytes": 1789,
+          "durationMs": 0.7156669999999394,
+          "outcome": "resolved"
+        },
+        {
+          "category": "provider",
+          "requestBytes": 7599,
+          "responseBytes": 311,
+          "durationMs": 1.234666999999945,
+          "outcome": "resolved"
+        },
+        {
+          "category": "assessment",
+          "requestBytes": 871,
+          "responseBytes": 1852,
+          "durationMs": 0.21220900000002985,
+          "outcome": "resolved"
+        },
+        {
+          "category": "provider",
+          "requestBytes": 10294,
+          "responseBytes": 565,
+          "durationMs": 1.128957999999784,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestBytes": 308,
+          "responseBytes": 1749,
+          "durationMs": 0.12954199999990124,
+          "outcome": "resolved"
+        }
+      ]
+    },
+    {
+      "syntheticProvider": true,
+      "timingIncludesQueueAndProvider": true,
+      "testPassed": true,
+      "scenario": {
+        "outcome": "suspended",
+        "accepted": true,
+        "completed": false,
+        "durationMs": 911.292833,
+        "zoomWrites": 1,
+        "zoomFactor": 1.25,
+        "plannerCalls": 1
+      },
+      "requests": [
+        {
+          "category": "other",
+          "requestBytes": 101,
+          "responseBytes": 3506,
+          "durationMs": 7.113541000000055,
+          "outcome": "resolved"
+        },
+        {
+          "category": "provider",
+          "requestBytes": 2370,
+          "responseBytes": 356,
+          "durationMs": 1.71470800000003,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestBytes": 745,
+          "responseBytes": 1775,
+          "durationMs": 2.2204999999999586,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestBytes": 314,
+          "responseBytes": 1177,
+          "durationMs": 0.2232089999999971,
+          "outcome": "resolved"
+        },
+        {
+          "category": "observation",
+          "requestBytes": 2851,
+          "responseBytes": 1690,
+          "durationMs": 0.5151250000000118,
+          "outcome": "resolved"
+        },
+        {
+          "category": "provider",
+          "requestBytes": 9556,
+          "responseBytes": 581,
+          "durationMs": 1.26887499999998,
+          "outcome": "resolved"
+        },
+        {
+          "category": "assessment",
+          "requestBytes": 954,
+          "responseBytes": 1733,
+          "durationMs": 0.2925000000000182,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestBytes": 633,
+          "responseBytes": 1239,
+          "durationMs": 0.18020899999999074,
+          "outcome": "resolved"
+        },
+        {
+          "category": "planning",
+          "requestBytes": 823,
+          "responseBytes": 2336,
+          "durationMs": 2.1048749999999927,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestBytes": 719,
+          "responseBytes": 1692,
+          "durationMs": 0.33404200000001083,
+          "outcome": "resolved"
+        },
+        {
+          "category": "action",
+          "requestBytes": 763,
+          "responseBytes": 1916,
+          "durationMs": 0.46845799999999826,
+          "outcome": "resolved"
+        },
+        {
+          "category": "observation",
+          "requestBytes": 3362,
+          "responseBytes": 1789,
+          "durationMs": 1.4001250000001164,
+          "outcome": "resolved"
+        },
+        {
+          "category": "provider",
+          "requestBytes": 7599,
+          "responseBytes": 311,
+          "durationMs": 2.633624999999938,
+          "outcome": "resolved"
+        },
+        {
+          "category": "assessment",
+          "requestBytes": 871,
+          "responseBytes": 1852,
+          "durationMs": 0.3909169999999449,
+          "outcome": "resolved"
+        },
+        {
+          "category": "provider",
+          "requestBytes": 10294,
+          "responseBytes": 565,
+          "durationMs": 1.7819580000000315,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestBytes": 308,
+          "responseBytes": 1749,
+          "durationMs": 0.26237500000002,
+          "outcome": "resolved"
+        }
+      ]
+    },
+    {
+      "syntheticProvider": true,
+      "timingIncludesQueueAndProvider": true,
+      "testPassed": true,
+      "scenario": {
+        "outcome": "suspended",
+        "accepted": true,
+        "completed": false,
+        "durationMs": 910.9340829999999,
+        "zoomWrites": 1,
+        "zoomFactor": 1.25,
+        "plannerCalls": 1
+      },
+      "requests": [
+        {
+          "category": "other",
+          "requestBytes": 101,
+          "responseBytes": 3506,
+          "durationMs": 6.773167000000001,
+          "outcome": "resolved"
+        },
+        {
+          "category": "provider",
+          "requestBytes": 2370,
+          "responseBytes": 356,
+          "durationMs": 1.7167500000000473,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestBytes": 745,
+          "responseBytes": 1775,
+          "durationMs": 2.1753329999999664,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestBytes": 314,
+          "responseBytes": 1177,
+          "durationMs": 0.19741700000002993,
+          "outcome": "resolved"
+        },
+        {
+          "category": "observation",
+          "requestBytes": 2851,
+          "responseBytes": 1690,
+          "durationMs": 0.4853750000000332,
+          "outcome": "resolved"
+        },
+        {
+          "category": "provider",
+          "requestBytes": 9556,
+          "responseBytes": 581,
+          "durationMs": 1.221749999999986,
+          "outcome": "resolved"
+        },
+        {
+          "category": "assessment",
+          "requestBytes": 954,
+          "responseBytes": 1733,
+          "durationMs": 0.29716700000000174,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestBytes": 633,
+          "responseBytes": 1239,
+          "durationMs": 0.17679200000003448,
+          "outcome": "resolved"
+        },
+        {
+          "category": "planning",
+          "requestBytes": 823,
+          "responseBytes": 2336,
+          "durationMs": 1.8357920000000263,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestBytes": 719,
+          "responseBytes": 1692,
+          "durationMs": 0.3235000000000241,
+          "outcome": "resolved"
+        },
+        {
+          "category": "action",
+          "requestBytes": 763,
+          "responseBytes": 1916,
+          "durationMs": 0.7970420000000331,
+          "outcome": "resolved"
+        },
+        {
+          "category": "observation",
+          "requestBytes": 3362,
+          "responseBytes": 1789,
+          "durationMs": 1.3700839999999062,
+          "outcome": "resolved"
+        },
+        {
+          "category": "provider",
+          "requestBytes": 7599,
+          "responseBytes": 311,
+          "durationMs": 2.9397500000000036,
+          "outcome": "resolved"
+        },
+        {
+          "category": "assessment",
+          "requestBytes": 871,
+          "responseBytes": 1852,
+          "durationMs": 0.42533300000013696,
+          "outcome": "resolved"
+        },
+        {
+          "category": "provider",
+          "requestBytes": 10294,
+          "responseBytes": 565,
+          "durationMs": 1.7869580000001406,
+          "outcome": "resolved"
+        },
+        {
+          "category": "other",
+          "requestBytes": 308,
+          "responseBytes": 1749,
+          "durationMs": 0.22808400000008078,
+          "outcome": "resolved"
+        }
+      ]
+    }
+  ]
+}

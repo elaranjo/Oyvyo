@@ -3,6 +3,7 @@ import type { SearchProvider } from '../profiles/settings_schemas';
 import type { OmniboxSuggestion, SuggestionQueryRequest, SuggestionQueryResponse, SuggestionSource } from './types';
 import { formatDisplayUrl } from './origin_security';
 import { formatSearchUrl } from './input_resolver';
+import { safeErrorNameForLog } from '../security/log_redaction';
 
 export interface SuggestionCandidate {
   source: SuggestionSource;
@@ -151,7 +152,7 @@ export class OmniboxSuggestionService {
         }
       } catch (err) {
         // Source failure should not break whole suggestion service
-        console.warn('[Omnibox] Open tabs suggestion query failed:', err);
+        console.warn('[Omnibox] Open tabs suggestion query failed:', safeErrorNameForLog(err));
       }
     }
 
@@ -170,7 +171,7 @@ export class OmniboxSuggestionService {
           }
         }
       } catch (err) {
-        console.warn('[Omnibox] Bookmarks suggestion query failed:', err);
+        console.warn('[Omnibox] Bookmarks suggestion query failed:', safeErrorNameForLog(err));
       }
     }
 
@@ -189,7 +190,7 @@ export class OmniboxSuggestionService {
           });
         }
       } catch (err) {
-        console.warn('[Omnibox] History suggestion query failed:', err);
+        console.warn('[Omnibox] History suggestion query failed:', safeErrorNameForLog(err));
       }
     }
 

@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "change": "complete-agent-architecture",
+  "task": "10.7",
+  "result": "partial measurement evidence; acceptance remains open",
+  "sourceReport": {
+    "path": "10-7-current-installed-page-read-three-samples-20261201.json",
+    "sha256": "5d515548370b55e66c1412b2b10184580289753c2be438dff30e3f2deb01c8aa"
+  },
+  "candidate": {
+    "platform": "darwin-arm64",
+    "signed": false,
+    "appAsarSha256": "053af90249f124c30688894dfc65727b9cc009a22a55185d6fa0e78fa405a036",
+    "sidecarSha256": "04efef8c5a5091bbca40ac5af90cc6319fc2d6febd2725f619950b363c8090a1"
+  },
+  "scenario": {
+    "provider": "OpenAI",
+    "model": "gpt-5-mini",
+    "task": "synthetic current-page read",
+    "samples": 3,
+    "correctDeliveries": 3,
+    "screenshots": 0,
+    "providerTransportsPerSample": 3
+  },
+  "requestToCorrectDeliveryMs": {
+    "p50": 18825.4,
+    "p95Observed": 24340.2,
+    "range": [18697.7, 24340.2],
+    "method": "Enter keydown to first MutationObserver observation of correct answer text in DOM"
+  },
+  "firstFeedbackMs": {
+    "p50": 8.9,
+    "p95Observed": 16.8
+  },
+  "answerToRenderOpportunityMs": {
+    "p50": 14.6,
+    "p95Observed": 17.1,
+    "method": "Two requestAnimationFrame callbacks; not physical pixel presentation"
+  },
+  "terminalObservationMs": {
+    "p50": 19006.2,
+    "p95Observed": 24604.8
+  },
+  "host": {
+    "model": "Apple M2 Pro",
+    "logicalCores": 10,
+    "memoryMiB": 16384,
+    "macOS": "25.6.0"
+  },
+  "rawSamples": [
+    {
+      "path": "10-7-current-installed-page-read-smoke-20261201.json",
+      "sha256": "88cf7e48a354ca9557f8187884b6b265485984a9ca7d0a9534ad56d114febe8f"
+    },
+    {
+      "path": "10-7-current-installed-page-read-smoke-20261201-2-retry.json",
+      "sha256": "33d7f5f7f94ce65da53db5d8cbcd1784b3ca50662c5bfa1ecbfb152762704c9b"
+    },
+    {
+      "path": "10-7-current-installed-page-read-smoke-20261201-3.json",
+      "sha256": "7642f76a8c3df8e3067cb764e5f503efb571ad96a2f6119bb45e954990763caf"
+    }
+  ],
+  "excludedAttempt": "A profile-reuse attempt was rejected before app launch because settings.json already existed; it produced no provider request and is excluded.",
+  "limitations": [
+    "n=3 for one scenario and one host; p95 is the maximum observed, not a tail estimate",
+    "DOM and render-opportunity timings do not prove physical display",
+    "No cold/warm, idle/agent-load, CPU/RAM, sustained-session, Windows, or Linux measurements",
+    "The candidate was unsigned"
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "appExecutable": "Oyvyo",
+  "status": "failed",
+  "pathRestricted": true,
+  "startedAt": "2026-11-28T17:59:48.771Z",
+  "browserUiMs": 1054,
+  "browserNavigationMs": 1570,
+  "error": "Timed out waiting for synthetic chat delivery",
+  "lastObservedChat": {
+    "observedAfterMs": 30094.5,
+    "userEchoMs": 24.799999952316284,
+    "assistantFeedbackMs": null,
+    "deliveryPendingMs": null,
+    "terminalMs": null,
+    "observedOutcome": null,
+    "terminalOutcome": null
+  },
+  "syntheticProviderObservation": {
+    "requestsAccepted": 2,
+    "requestsRejected": 0,
+    "responsesSent": 2,
+    "calls": [
+      {
+        "phase": "intent",
+        "status": 200,
+        "requestBytes": 3668,
+        "responseBytes": 209,
+        "serviceMs": 200.83458299999984
+      },
+      {
+        "phase": "answer",
+        "status": 200,
+        "requestBytes": 1150,
+        "responseBytes": 76,
+        "serviceMs": 201.14145899999994
+      }
+    ]
+  },
+  "sidecarRequestMetrics": {
+    "entries": [],
+    "transport": [],
+    "queue": [],
+    "screenshots": [],
+    "cappedAt": 1000,
+    "scope": "Whole app process; request durations include queue and provider; optional numeric requestSequence correlates text transport within one client process; transport includes client setup, network and response parsing; no visual transport"
+  }
+}

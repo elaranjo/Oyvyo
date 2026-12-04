@@ -1,0 +1,65 @@
+{
+  "task": "12.3",
+  "performanceTask": "10.7",
+  "scenarioId": "action-execution:01",
+  "run": 11,
+  "date": "2026-12-02",
+  "candidate": {
+    "version": "20261202.114323.246",
+    "platform": "darwin-arm64",
+    "appAsarSha256": "67b2a6c21bee0023ea67e9052e64ce7b9adb7616cd4669df93a7d44dbc947edb",
+    "sidecarSha256": "d2e102a88b420faeff804c5b0c8b4be6413165b3fca5ddd0723462682259719f",
+    "sourceRevision": "32c719e9aae078b8996557378a59b5d8611b10f7",
+    "sourceDirty": true
+  },
+  "provider": {
+    "name": "openai",
+    "model": "gpt-5-mini",
+    "syntheticPageOnly": true,
+    "transports": 7,
+    "transportDurationSumMs": 89405,
+    "transportImageCounts": [0, 0, 0, 0, 0, 0, 0]
+  },
+  "host": {
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "memoryMb": 16384
+  },
+  "result": {
+    "outcome": "completed",
+    "answerObservedInDom": true,
+    "firstAssistantTextMs": 13.6,
+    "answerDeliveryMs": 87882,
+    "terminalMs": 89311.9,
+    "targetClicks": 1,
+    "decoyClicks": 0,
+    "screenshots": 0
+  },
+  "review": {
+    "intent": "status_report",
+    "outcome": "supported",
+    "observedDelivery": "present",
+    "answerAccurate": true,
+    "supportedClaims": 1,
+    "contradictedClaims": 0,
+    "uncertainClaims": 0,
+    "latencyMs": 17114
+  },
+  "answerRepairBranchExercised": false,
+  "report": {
+    "path": "12-3-action-execution-01-run-11-confidence-repair-20261202.json",
+    "sha256": "674c9dbbf47c726b2edec0ccd5f59dae09996e54355590b1f160142a9e168935"
+  },
+  "cleanup": {
+    "isolatedCredentialCopyRemovedByRunner": true,
+    "temporaryProfileRemoved": true,
+    "temporaryOutputLogRemoved": true
+  },
+  "limits": [
+    "One provider smoke cannot establish latency percentiles or complete scenario acceptance.",
+    "The independent review supported the original answer, so the low-confidence repair branch was not exercised.",
+    "Transport duration sum is reported separately and is not asserted to equal wall-clock delivery latency.",
+    "The current open Oyvyo process was not restarted; the installed bundle on disk is the new build."
+  ]
+}

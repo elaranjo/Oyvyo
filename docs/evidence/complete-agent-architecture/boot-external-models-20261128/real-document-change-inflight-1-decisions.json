@@ -1,0 +1,29 @@
+{
+  "scope": "Closed diagnostic codes from one synthetic document navigation with OpenAI; no prompts or identifiers",
+  "sourceSha256": "a56adb1d7aafa5f5e490c72d5396cd18bf89d62af4a6383f0d186bf218e17a1b",
+  "events": [
+    {
+      "timestamp": "2026-11-28T21:55:09.795Z",
+      "event": "verification-error",
+      "stage": "completion_external_vision",
+      "reasonCode": "cancelled"
+    },
+    {
+      "timestamp": "2026-11-28T21:55:09.807Z",
+      "event": "completion-assessment-invalidated",
+      "reason": "assessment_activity_changed",
+      "trigger": "assessment_during_request"
+    },
+    {
+      "timestamp": "2026-11-28T21:55:33.707Z",
+      "event": "verification-error",
+      "stage": "completion_independent_review",
+      "reasonCode": "completion_review_unqualified"
+    },
+    {
+      "timestamp": "2026-11-28T21:55:33.715Z",
+      "event": "agent-task-suspended",
+      "reason": "completion_review_unavailable"
+    }
+  ]
+}

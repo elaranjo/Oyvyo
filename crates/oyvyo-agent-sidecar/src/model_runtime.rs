@@ -21,9 +21,13 @@ thread_local! {
     static ACTOR_FIXTURE_CAPTURE: std::cell::RefCell<Option<Vec<serde_json::Value>>> = const { std::cell::RefCell::new(None) };
 }
 #[cfg(test)]
-pub(crate) fn start_actor_fixture_capture() { ACTOR_FIXTURE_CAPTURE.with(|capture| *capture.borrow_mut() = Some(Vec::new())); }
+pub(crate) fn start_actor_fixture_capture() {
+    ACTOR_FIXTURE_CAPTURE.with(|capture| *capture.borrow_mut() = Some(Vec::new()));
+}
 #[cfg(test)]
-pub(crate) fn take_actor_fixture_capture() -> Vec<serde_json::Value> { ACTOR_FIXTURE_CAPTURE.with(|capture| capture.borrow_mut().take().unwrap_or_default()) }
+pub(crate) fn take_actor_fixture_capture() -> Vec<serde_json::Value> {
+    ACTOR_FIXTURE_CAPTURE.with(|capture| capture.borrow_mut().take().unwrap_or_default())
+}
 const VISION_MODEL_FILE: &str = "showui-2b-q4_k_m.gguf";
 const VISION_PROJECTOR_FILE: &str = "mmproj-Qwen2-VL-2B-Instruct-f16.gguf";
 const SERVER_START_TIMEOUT: Duration = Duration::from_secs(180);
@@ -325,7 +329,9 @@ impl LlamaWorker {
                     if self.child.try_wait().map_err(|e| e.to_string())?.is_some() {
                         return Err("local model worker exited".into());
                     }
-                    if std::time::Instant::now() >= deadline { return Err(error); }
+                    if std::time::Instant::now() >= deadline {
+                        return Err(error);
+                    }
                     thread::sleep(Duration::from_millis(10));
                 }
             }
@@ -466,7 +472,8 @@ impl ModelRuntime {
         if cancelled.load(Ordering::Relaxed) {
             return Err("model inference cancelled".into());
         }
-        let result = self.reasoning
+        let result = self
+            .reasoning
             .as_mut()
             .ok_or_else(|| "reasoning model is not loaded".to_string())?
             .complete(

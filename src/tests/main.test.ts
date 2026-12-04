@@ -94,7 +94,7 @@ vi.mock('electron', () => ({
   },
 }));
 
-import { coerceSettings, applyAgentSettings, registerSettingsRuntime, getSettingsCache, configureModelsOnStartup, canPersistApiKeys, isProtectedCredentialStorageBackend, loadApiKeys, saveApiKeys, saveMainSettings } from '../main/settings';
+import { coerceSettings, applyAgentSettings, registerSettingsRuntime, getSettingsCache, configureModelsOnStartup, canPersistApiKeys, isProtectedCredentialStorageBackend, loadApiKeys, saveApiKeys, saveMainSettings, loadMainSettings, verifiedPersistedApiKeyFields, migrateLegacyApiKeys, DEFAULT_AGENT_SETTINGS } from '../main/settings';
 import {
   createTab,
   switchToTab,
@@ -134,6 +134,15 @@ describe('settings.coerceSettings', () => {
     expect(coerceSettings(42)).toBeNull();
   });
 
+  it('distinguishes an omitted credential from an explicit empty credential', () => {
+    const before = getSettingsCache().openaiApiKey;
+    getSettingsCache().openaiApiKey = 'synthetic-current';
+    try {
+      expect(coerceSettings({ ...DEFAULT_AGENT_SETTINGS, openaiApiKey: undefined })?.openaiApiKey).toBe('synthetic-current');
+      expect(coerceSettings({ ...DEFAULT_AGENT_SETTINGS, openaiApiKey: '' })?.openaiApiKey).toBeUndefined();
+    } finally { getSettingsCache().openaiApiKey = before; }
+  });
+
   it('rejects payloads missing required fields', () => {
     expect(coerceSettings({})).toBeNull();
     expect(coerceSettings({ ollamaUrl: 'http://x', models: {} })).toBeNull();
@@ -167,7 +176,7 @@ describe('settings.coerceSettings', () => {
     expect(result!.language).toBe('pt-BR');
     expect(result!.theme).toBe('dark');
     expect(result!.models.controller).toBe('m1');
-    expect(result!.laya).toMatchObject({ mode: 'active', checkpoint: 'laya-english' });
+    expect(result!.laya).toMatchObject({ mode: 'off', checkpoint: 'laya-english' });
     expect(result!.allowRemoteScreenshotAnalysis).toBe(false);
     expect(coerceSettings({
       ollamaUrl: 'http://localhost:11434',
@@ -221,7 +230,7 @@ describe('settings.coerceSettings', () => {
     expect(result?.ollamaUrl).toBe('https://ollama.com');
   });
 
-  it('forces Laya active for legacy off/shadow settings and rejects invalid thresholds', () => {
+  it('preserves legacy off/shadow Laya modes and rejects invalid thresholds', () => {
     const base = {
       ollamaUrl: 'http://localhost:11434',
       models: { controller: 'a', perception: 'b', action: 'c', planning: 'd' },
@@ -229,8 +238,8 @@ describe('settings.coerceSettings', () => {
       aiControlEnabled: false,
       provider: 'ollama',
     };
-    expect(coerceSettings({ ...base, laya: { mode: 'shadow', checkpoint: 'laya-english', thresholds: { preExecution: 0.7 } } })!.laya?.mode).toBe('active');
-    expect(coerceSettings({ ...base, laya: { mode: 'off' } })!.laya?.mode).toBe('active');
+    expect(coerceSettings({ ...base, laya: { mode: 'shadow', checkpoint: 'laya-english', thresholds: { preExecution: 0.7 } } })!.laya?.mode).toBe('shadow');
+    expect(coerceSettings({ ...base, laya: { mode: 'off' } })!.laya?.mode).toBe('off');
     expect(coerceSettings({ ...base, laya: { mode: 'active', thresholds: { postObservation: 2 } } })).toBeNull();
   });
 
@@ -241,13 +250,70 @@ describe('settings.coerceSettings', () => {
       simulateHuman: false,
       aiControlEnabled: false,
       useEmbeddedModels: true,
+      laya: { mode: 'off' },
     });
     expect(result!.provider).toBe('embedded');
     expect(result!.useEmbeddedModels).toBe(true);
+    expect(result!.laya?.mode).toBe('off');
   });
 });
 
 describe('provider credential storage', () => {
+  it('persists explicit deletion and prevents legacy migration from restoring the removed key', async () => {
+    const directory = fs.mkdtempSync(path.join('/tmp', 'oyvyo-key-clear-'));
+    const file = path.join(directory, 'api-keys.json');
+    const prior = getSettingsCache().openaiApiKey;
+    mockApp.getPath.mockReturnValue(directory); mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(true);
+    mockSafeStorage.encryptStringAsync.mockResolvedValue(Buffer.from('synthetic-ciphertext'));
+    try {
+      expect(await loadApiKeys()).toBe(true);
+      getSettingsCache().openaiApiKey = 'synthetic-old'; await saveApiKeys();
+      getSettingsCache().openaiApiKey = undefined; await saveApiKeys(['openaiApiKey']);
+      const deleted = JSON.parse(fs.readFileSync(file, 'utf8'));
+      expect(deleted).not.toHaveProperty('openaiApiKey'); expect(deleted.clearedApiKeys).toEqual(['openaiApiKey']);
+      expect(await loadApiKeys()).toBe(true);
+      expect(await migrateLegacyApiKeys({ openaiApiKey: 'synthetic-old' }, () => true)).toEqual([]);
+      const staleClear = saveApiKeys(['openaiApiKey']);
+      getSettingsCache().openaiApiKey = 'synthetic-new'; await staleClear;
+      const replaced = JSON.parse(fs.readFileSync(file, 'utf8'));
+      expect(replaced).toHaveProperty('openaiApiKey'); expect(replaced).not.toHaveProperty('clearedApiKeys');
+    } finally {
+      getSettingsCache().openaiApiKey = prior; mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(false);
+      mockApp.getPath.mockReturnValue('/tmp/fake-user-data'); fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+  it('preserves an unreadable key if explicit deletion fails and removes it after a successful retry', async () => {
+    const directory = fs.mkdtempSync(path.join('/tmp', 'oyvyo-unreadable-clear-'));
+    const file = path.join(directory, 'api-keys.json'), oldCiphertext = Buffer.from('unreadable-ciphertext').toString('base64');
+    const prior = getSettingsCache().openaiApiKey;
+    mockApp.getPath.mockReturnValue(directory); getSettingsCache().openaiApiKey = undefined;
+    fs.writeFileSync(file, JSON.stringify({ openaiApiKey: oldCiphertext }));
+    mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(true);
+    const secret = 'synthetic-cipher-error-secret';
+    mockSafeStorage.decryptStringAsync.mockRejectedValue(new Error(`decrypt failed: ${secret}`));
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      expect(await loadApiKeys()).toBe(false);
+      expect(warning).toHaveBeenCalledWith('[Main] Não foi possível descriptografar openaiApiKey:', 'Error');
+      expect(JSON.stringify(warning.mock.calls)).not.toContain(secret);
+      const rename = vi.spyOn(fs, 'renameSync').mockImplementationOnce(() => { throw new Error('disk failure'); });
+      try { await expect(saveApiKeys(['openaiApiKey'])).rejects.toThrow(); } finally { rename.mockRestore(); }
+      expect(JSON.parse(fs.readFileSync(file, 'utf8')).openaiApiKey).toBe(oldCiphertext);
+      await saveApiKeys(['openaiApiKey']);
+      const deleted = JSON.parse(fs.readFileSync(file, 'utf8'));
+      expect(deleted).not.toHaveProperty('openaiApiKey'); expect(deleted.clearedApiKeys).toEqual(['openaiApiKey']);
+      expect(await loadApiKeys()).toBe(true);
+      expect(await migrateLegacyApiKeys({ openaiApiKey: 'old' }, () => true)).toEqual([]);
+      getSettingsCache().openaiApiKey = 'synthetic-cleanup';
+      mockSafeStorage.encryptStringAsync.mockResolvedValue(Buffer.from('synthetic-ciphertext'));
+      await saveApiKeys();
+    } finally {
+      warning.mockRestore();
+      getSettingsCache().openaiApiKey = prior; mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(false);
+      mockSafeStorage.decryptStringAsync.mockResolvedValue({ result: 'cipher', shouldReEncrypt: false });
+      mockApp.getPath.mockReturnValue('/tmp/fake-user-data'); fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
   it('rejects plaintext Linux storage and accepts OS keyring backends', () => {
     expect(isProtectedCredentialStorageBackend('linux', 'basic_text')).toBe(false);
     expect(isProtectedCredentialStorageBackend('linux', 'unknown')).toBe(false);
@@ -279,6 +345,12 @@ describe('provider credential storage', () => {
       expect(serialized).toContain(Buffer.from('encrypted-sentinel').toString('base64'));
       expect(serialized).not.toContain('plaintext-sentinel');
       expect(JSON.parse(serialized).openaiApiKey).toBe(Buffer.from('encrypted-sentinel').toString('base64'));
+      expect(verifiedPersistedApiKeyFields()).toContain('openaiApiKey');
+      getSettingsCache().openaiApiKey = 'unsaved-other-key';
+      expect(verifiedPersistedApiKeyFields()).not.toContain('openaiApiKey');
+      getSettingsCache().openaiApiKey = 'openai-plaintext-sentinel';
+      fs.writeFileSync(file, '{}');
+      expect(verifiedPersistedApiKeyFields()).not.toContain('openaiApiKey');
       saveMainSettings();
       expect(fs.readFileSync(path.join(directory, 'settings.json'), 'utf8')).not.toContain('openai-plaintext-sentinel');
       expect(fs.statSync(file).mode & 0o777).toBe(0o600);
@@ -358,6 +430,37 @@ describe('provider credential storage', () => {
     }
   });
 
+  it('keeps unreadable ciphertext recoverable if replacement encryption succeeds but the disk write fails', async () => {
+    const directory = fs.mkdtempSync(path.join('/tmp', 'oyvyo-credentials-write-failure-'));
+    const file = path.join(directory, 'api-keys.json');
+    const oldCiphertext = Buffer.from('old-protected').toString('base64');
+    const priorKey = getSettingsCache().openaiApiKey;
+    mockApp.getPath.mockReturnValue(directory);
+    getSettingsCache().openaiApiKey = undefined;
+    fs.writeFileSync(file, JSON.stringify({ openaiApiKey: oldCiphertext }));
+    mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(true);
+    mockSafeStorage.decryptStringAsync.mockRejectedValue(new Error('locked'));
+    mockSafeStorage.encryptStringAsync.mockResolvedValue(Buffer.from('replacement-protected'));
+    try {
+      expect(await loadApiKeys()).toBe(false);
+      getSettingsCache().openaiApiKey = 'synthetic-replacement';
+      const rename = vi.spyOn(fs, 'renameSync').mockImplementationOnce(() => { throw new Error('disk failure'); });
+      try { await expect(saveApiKeys()).rejects.toThrow(); } finally { rename.mockRestore(); }
+      expect(verifiedPersistedApiKeyFields()).not.toContain('openaiApiKey');
+      getSettingsCache().openaiApiKey = undefined;
+      await saveApiKeys();
+      expect(JSON.parse(fs.readFileSync(file, 'utf8')).openaiApiKey).toBe(oldCiphertext);
+      getSettingsCache().openaiApiKey = 'synthetic-cleanup';
+      await saveApiKeys();
+    } finally {
+      getSettingsCache().openaiApiKey = priorKey;
+      mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(false);
+      mockSafeStorage.decryptStringAsync.mockResolvedValue({ result: 'cipher', shouldReEncrypt: false });
+      mockApp.getPath.mockReturnValue('/tmp/fake-user-data');
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it('loads legacy safeStorage ciphertext asynchronously and rotates it when requested', async () => {
     const directory = fs.mkdtempSync(path.join('/tmp', 'oyvyo-credentials-'));
     mockApp.getPath.mockReturnValue(directory);
@@ -375,6 +478,9 @@ describe('provider credential storage', () => {
       expect(getSettingsCache().apiKey).toBe('restored-secret');
       expect(mockSafeStorage.decryptStringAsync).toHaveBeenCalledWith(Buffer.from('legacy-ciphertext'));
       expect(JSON.parse(fs.readFileSync(file, 'utf8')).apiKey).toBe(Buffer.from('rotated-ciphertext').toString('base64'));
+      expect(verifiedPersistedApiKeyFields()).toContain('apiKey');
+      fs.writeFileSync(file, '{broken');
+      expect(verifiedPersistedApiKeyFields()).toEqual([]);
     } finally {
       getSettingsCache().apiKey = priorKey;
       mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(false);
@@ -395,6 +501,106 @@ describe('provider credential storage', () => {
       await loadApiKeys();
       expect(mockSafeStorage.isAsyncEncryptionAvailable).not.toHaveBeenCalled();
       expect(mockSafeStorage.getSelectedStorageBackend).not.toHaveBeenCalled();
+    } finally {
+      mockApp.getPath.mockReturnValue('/tmp/fake-user-data');
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('migrates only a missing legacy key after an encrypted round trip and preserves existing ciphertext', async () => {
+    const directory = fs.mkdtempSync(path.join('/tmp', 'oyvyo-legacy-key-'));
+    const file = path.join(directory, 'api-keys.json');
+    const priorOpenai = getSettingsCache().openaiApiKey, priorGemini = getSettingsCache().geminiApiKey;
+    mockApp.getPath.mockReturnValue(directory);
+    getSettingsCache().openaiApiKey = undefined; getSettingsCache().geminiApiKey = undefined;
+    fs.writeFileSync(file, JSON.stringify({ geminiApiKey: 'existing-unreadable-ciphertext' }));
+    mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(true);
+    mockSafeStorage.encryptStringAsync.mockResolvedValue(Buffer.from('synthetic-ciphertext'));
+    mockSafeStorage.decryptStringAsync.mockResolvedValue({ result: 'synthetic-old', shouldReEncrypt: false });
+    try {
+      expect(await migrateLegacyApiKeys({ openaiApiKey: 'synthetic-old', geminiApiKey: 'synthetic-conflict' }, () => true)).toEqual(['openaiApiKey']);
+      expect(getSettingsCache().openaiApiKey).toBe('synthetic-old');
+      expect(verifiedPersistedApiKeyFields()).toContain('openaiApiKey');
+      const disk = fs.readFileSync(file, 'utf8');
+      expect(disk).not.toContain('synthetic-old');
+      expect(JSON.parse(disk).geminiApiKey).toBe('existing-unreadable-ciphertext');
+    } finally {
+      getSettingsCache().openaiApiKey = priorOpenai; getSettingsCache().geminiApiKey = priorGemini;
+      mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(false);
+      mockSafeStorage.encryptStringAsync.mockResolvedValue(Buffer.from('cipher'));
+      mockSafeStorage.decryptStringAsync.mockResolvedValue({ result: 'cipher', shouldReEncrypt: false });
+      mockApp.getPath.mockReturnValue('/tmp/fake-user-data'); fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('does not import on failed verification, revoked caller, or concurrent settings change', async () => {
+    const directory = fs.mkdtempSync(path.join('/tmp', 'oyvyo-legacy-race-'));
+    const file = path.join(directory, 'api-keys.json');
+    const prior = getSettingsCache().openaiApiKey;
+    mockApp.getPath.mockReturnValue(directory); getSettingsCache().openaiApiKey = undefined;
+    fs.writeFileSync(file, '{}'); mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(true);
+    mockSafeStorage.encryptStringAsync.mockResolvedValue(Buffer.from('synthetic-ciphertext'));
+    mockSafeStorage.decryptStringAsync.mockResolvedValue({ result: 'wrong-value', shouldReEncrypt: false });
+    try {
+      expect(await migrateLegacyApiKeys({ openaiApiKey: 'old' }, () => true)).toEqual([]);
+      expect(fs.readFileSync(file, 'utf8')).toBe('{}');
+      mockSafeStorage.decryptStringAsync.mockResolvedValue({ result: 'old', shouldReEncrypt: false });
+      let authorized = true, release: (() => void) | undefined;
+      mockSafeStorage.encryptStringAsync.mockClear();
+      mockSafeStorage.encryptStringAsync.mockReturnValueOnce(new Promise(resolve => { release = () => resolve(Buffer.from('synthetic-ciphertext')); }));
+      const pending = migrateLegacyApiKeys({ openaiApiKey: 'old' }, () => authorized);
+      await vi.waitFor(() => expect(mockSafeStorage.encryptStringAsync).toHaveBeenCalled());
+      authorized = false; release!();
+      expect(await pending).toEqual([]); expect(fs.readFileSync(file, 'utf8')).toBe('{}');
+      release = undefined;
+      mockSafeStorage.encryptStringAsync.mockClear();
+      mockSafeStorage.encryptStringAsync.mockReturnValueOnce(new Promise(resolve => { release = () => resolve(Buffer.from('synthetic-ciphertext')); }));
+      const racing = migrateLegacyApiKeys({ openaiApiKey: 'old' }, () => true);
+      await vi.waitFor(() => expect(mockSafeStorage.encryptStringAsync).toHaveBeenCalled());
+      getSettingsCache().openaiApiKey = 'new-user-key'; release!();
+      expect(await racing).toEqual([]); expect(fs.readFileSync(file, 'utf8')).toBe('{}');
+      expect(getSettingsCache().openaiApiKey).toBe('new-user-key');
+      getSettingsCache().openaiApiKey = undefined;
+      const rename = vi.spyOn(fs, 'renameSync').mockImplementationOnce(() => { throw new Error('disk failure'); });
+      try { await expect(migrateLegacyApiKeys({ openaiApiKey: 'old' }, () => true)).rejects.toThrow(); } finally { rename.mockRestore(); }
+      expect(fs.readFileSync(file, 'utf8')).toBe('{}'); expect(getSettingsCache().openaiApiKey).toBeUndefined();
+      const failedSync = vi.spyOn(fs, 'fsyncSync').mockImplementationOnce(() => { throw new Error('file sync failed'); });
+      try { await expect(migrateLegacyApiKeys({ openaiApiKey: 'old' }, () => true)).rejects.toThrow(); } finally { failedSync.mockRestore(); }
+      expect(fs.readFileSync(file, 'utf8')).toBe('{}'); expect(getSettingsCache().openaiApiKey).toBeUndefined();
+      if (process.platform !== 'win32') {
+        const actualSync = fs.fsyncSync;
+        const directorySync = vi.spyOn(fs, 'fsyncSync').mockImplementationOnce(fd => actualSync(fd)).mockImplementationOnce(() => { throw new Error('directory sync failed'); });
+        try { await expect(migrateLegacyApiKeys({ openaiApiKey: 'old' }, () => true)).rejects.toThrow(); } finally { directorySync.mockRestore(); }
+        expect(JSON.parse(fs.readFileSync(file, 'utf8')).openaiApiKey).toBeTruthy();
+        expect(getSettingsCache().openaiApiKey).toBeUndefined();
+        expect(verifiedPersistedApiKeyFields()).not.toContain('openaiApiKey');
+      }
+    } finally {
+      getSettingsCache().openaiApiKey = prior; mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(false);
+      mockSafeStorage.encryptStringAsync.mockResolvedValue(Buffer.from('cipher'));
+      mockSafeStorage.decryptStringAsync.mockResolvedValue({ result: 'cipher', shouldReEncrypt: false });
+      mockApp.getPath.mockReturnValue('/tmp/fake-user-data'); fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('loads an off-mode legacy profile without rewriting its settings', () => {
+    const directory = fs.mkdtempSync(path.join('/tmp', 'oyvyo-settings-off-'));
+    const file = path.join(directory, 'settings.json');
+    const original = JSON.stringify({
+      ...getSettingsCache(),
+      provider: 'embedded',
+      useEmbeddedModels: true,
+      ollamaUrl: 'http://localhost:11434',
+      laya: { mode: 'off' },
+      legacySentinel: 'preserve',
+    });
+    fs.writeFileSync(file, original);
+    mockApp.getPath.mockReturnValue(directory);
+    try {
+      loadMainSettings();
+      expect(getSettingsCache().provider).toBe('embedded');
+      expect(getSettingsCache().laya?.mode).toBe('off');
+      expect(fs.readFileSync(file, 'utf8')).toBe(original);
     } finally {
       mockApp.getPath.mockReturnValue('/tmp/fake-user-data');
       fs.rmSync(directory, { recursive: true, force: true });
@@ -424,7 +630,59 @@ describe('settings.applyAgentSettings', () => {
     resetMocks();
   });
 
-  it('replaces provider settings without initializing or updating Node model clients', async () => {
+  it('schedules worker credential reconciliation when an explicit removal cannot be persisted', async () => {
+    const directory = fs.mkdtempSync(path.join('/tmp', 'oyvyo-clear-worker-'));
+    const prior = { ...getSettingsCache(), models: { ...getSettingsCache().models } };
+    const changed = vi.fn(); mockApp.getPath.mockReturnValue(directory); mockApp.isReady.mockReturnValue(true);
+    registerSettingsRuntime({ getExtensions: () => null, onProviderCredentialsChanged: changed });
+    getSettingsCache().openaiApiKey = 'synthetic-old';
+    const rename = vi.spyOn(fs, 'renameSync').mockImplementationOnce(() => { throw new Error('disk failure'); });
+    try {
+      await expect(applyAgentSettings({ ...getSettingsCache(), openaiApiKey: undefined }, ['openaiApiKey'])).rejects.toThrow();
+      expect(getSettingsCache().openaiApiKey).toBeUndefined(); expect(changed).toHaveBeenCalledOnce();
+    } finally {
+      rename.mockRestore(); Object.assign(getSettingsCache(), prior); mockApp.getPath.mockReturnValue('/tmp/fake-user-data');
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('notifies the worker before waiting for credential persistence after removal', async () => {
+    const directory = fs.mkdtempSync(path.join('/tmp', 'oyvyo-clear-before-write-'));
+    const prior = { ...getSettingsCache(), models: { ...getSettingsCache().models } };
+    const changed = vi.fn(); mockApp.getPath.mockReturnValue(directory); mockApp.isReady.mockReturnValue(true);
+    mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(true);
+    getSettingsCache().openaiApiKey = 'synthetic-old'; getSettingsCache().anthropicApiKey = 'synthetic-other';
+    let release!: () => void;
+    mockSafeStorage.encryptStringAsync.mockReturnValueOnce(new Promise(resolve => { release = () => resolve(Buffer.from('synthetic-ciphertext')); }));
+    registerSettingsRuntime({ getExtensions: () => null, onProviderCredentialsChanged: changed });
+    try {
+      const pending = applyAgentSettings({ ...getSettingsCache(), openaiApiKey: undefined }, ['openaiApiKey']);
+      expect(changed).toHaveBeenCalledOnce();
+      await vi.waitFor(() => expect(mockSafeStorage.encryptStringAsync).toHaveBeenCalled());
+      release(); await pending;
+    } finally {
+      Object.assign(getSettingsCache(), prior); mockSafeStorage.isAsyncEncryptionAvailable.mockResolvedValue(false);
+      mockSafeStorage.encryptStringAsync.mockResolvedValue(Buffer.from('cipher'));
+      fs.rmSync(directory, { recursive: true, force: true }); await loadApiKeys(); mockApp.getPath.mockReturnValue('/tmp/fake-user-data');
+    }
+  });
+
+  it('reports a settings write failure without overwriting the previous file or exposing the filesystem error', async () => {
+    const directory = fs.mkdtempSync(path.join('/tmp', 'oyvyo-settings-write-failure-'));
+    const file = path.join(directory, 'settings.json'), original = '{"synthetic":"original"}';
+    fs.writeFileSync(file, original); mockApp.getPath.mockReturnValue(directory); mockApp.isReady.mockReturnValue(true);
+    const rename = vi.spyOn(fs, 'renameSync').mockImplementation(() => { throw new Error('SYNTHETIC_PRIVATE_PATH'); });
+    try {
+      const next = { ...DEFAULT_AGENT_SETTINGS, models: { ...DEFAULT_AGENT_SETTINGS.models } };
+      await expect(applyAgentSettings(next)).rejects.toThrow('Settings persistence unavailable');
+      expect(fs.readFileSync(file, 'utf8')).toBe(original);
+    } finally {
+      rename.mockRestore(); mockApp.getPath.mockReturnValue('/tmp/fake-user-data');
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it.each(['off', 'shadow', 'active'] as const)('preserves Laya mode %s when applying settings', async mode => {
     const decisionGate = { updateOptions: vi.fn() };
     registerSettingsRuntime({
       getExtensions: () => ({ decisionGate }) as any,
@@ -438,7 +696,7 @@ describe('settings.applyAgentSettings', () => {
       aiControlEnabled: false,
       language: 'en',
       laya: {
-        mode: 'shadow',
+        mode,
         checkpoint: 'laya-english',
         thresholds: { preExecution: 0.8, postObservation: 0.85, loopRecovery: 0.9 },
       },
@@ -446,8 +704,32 @@ describe('settings.applyAgentSettings', () => {
 
     const cached = getSettingsCache();
     expect(cached.ollamaUrl).toBe('http://localhost:1234');
-    expect(cached.laya?.mode).toBe('active');
-    expect(decisionGate.updateOptions).toHaveBeenCalledWith(expect.objectContaining({ mode: 'active' }));
+    expect(cached.laya?.mode).toBe(mode);
+    expect(decisionGate.updateOptions).toHaveBeenCalledWith(expect.objectContaining({ mode }));
+  });
+
+  it('persists off through settings save and reload', async () => {
+    const directory = fs.mkdtempSync(path.join('/tmp', 'oyvyo-settings-apply-off-'));
+    mockApp.getPath.mockReturnValue(directory);
+    try {
+      await applyAgentSettings({ ...DEFAULT_AGENT_SETTINGS, models: { ...DEFAULT_AGENT_SETTINGS.models },
+        laya: { ...DEFAULT_AGENT_SETTINGS.laya!, mode: 'off' } });
+      const saved = JSON.parse(fs.readFileSync(path.join(directory, 'settings.json'), 'utf8'));
+      expect(saved.laya.mode).toBe('off');
+      loadMainSettings();
+      expect(getSettingsCache().laya?.mode).toBe('off');
+    } finally {
+      mockApp.getPath.mockReturnValue('/tmp/fake-user-data');
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('defaults an omitted Laya configuration to off', async () => {
+    const decisionGate = { updateOptions: vi.fn() };
+    registerSettingsRuntime({ getExtensions: () => ({ decisionGate }) as any });
+    await applyAgentSettings({ ...DEFAULT_AGENT_SETTINGS, models: { ...DEFAULT_AGENT_SETTINGS.models }, laya: undefined });
+    expect(getSettingsCache().laya?.mode).toBe('off');
+    expect(decisionGate.updateOptions).toHaveBeenCalledWith(expect.objectContaining({ mode: 'off' }));
   });
 });
 
@@ -455,6 +737,16 @@ describe('settings.configureModelsOnStartup', () => {
   beforeEach(() => {
     resetMocks();
     registerSettingsRuntime({ getExtensions: () => null });
+  });
+
+  it('does not write a configured endpoint with embedded credentials to startup logs', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      await applyAgentSettings({ ...getSettingsCache(), ollamaUrl: 'http://user:synthetic-secret@localhost:11434/?token=synthetic-query' });
+      await configureModelsOnStartup(async () => []);
+      const output = JSON.stringify(log.mock.calls);
+      expect(output).not.toContain('synthetic-secret'); expect(output).not.toContain('synthetic-query');
+    } finally { log.mockRestore(); }
   });
 
   it('resolves Ollama defaults per role and preserves custom or cloud selections', async () => {
@@ -492,6 +784,23 @@ describe('settings.configureModelsOnStartup', () => {
 
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('Descoberta de modelos adiada'));
       expect(error).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+    }
+  });
+
+  it('does not write provider error details or endpoint secrets to startup logs', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const secret = 'synthetic-startup-token';
+    try {
+      await applyAgentSettings({ ...getSettingsCache(), ollamaUrl: `http://user:${secret}@localhost:11434/?token=${secret}` });
+      await configureModelsOnStartup(async () => { throw new Error(`request failed for http://user:${secret}@localhost:11434/?token=${secret}`); });
+      const output = JSON.stringify([...warn.mock.calls, ...error.mock.calls]);
+      expect(output).not.toContain(secret);
+      expect(output).not.toContain('localhost:11434');
+      expect(output).toContain('Error');
     } finally {
       warn.mockRestore();
       error.mockRestore();

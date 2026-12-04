@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "scenario": "synthetic-page-read",
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "currentPackagedCandidate": true,
+  "attempts": 3,
+  "outcomes": {
+    "completed": 3,
+    "failed": 0,
+    "suspended": 0,
+    "cancelled": 0,
+    "awaiting_clarification": 0
+  },
+  "correctVisibleDeliveries": 3,
+  "terminalObservationUpperBound": {
+    "samples": 3,
+    "p50Ms": 12430.899999976158,
+    "p95Ms": 13117.699999928474,
+    "minMs": 8027.699999928474,
+    "maxMs": 13117.699999928474,
+    "standardDeviationMs": 2255.0674904991306
+  },
+  "providerCallsPerTask": {
+    "samples": 3,
+    "p50Ms": 2,
+    "p95Ms": 2,
+    "minMs": 2,
+    "maxMs": 2,
+    "standardDeviationMs": 0
+  },
+  "screenshotCaptureEvents": 0,
+  "records": [
+    {
+      "evidence": "real-openai-page-read-current-1.json",
+      "sha256": "971448a434351a18f24eff13041ebe85257b0b03b9d57cfed67b0250d63684a0",
+      "outcome": "completed",
+      "correctVisibleDelivery": true,
+      "terminalObservationUpperBoundMs": 12430.899999976158,
+      "provisionalTerminalMs": 12250,
+      "uiReadyMs": 591,
+      "navigationReadyMs": 1229,
+      "providerCalls": [
+        {
+          "requestSequence": 10,
+          "durationMs": 6777,
+          "outcome": "ok",
+          "purpose": "intent"
+        },
+        {
+          "requestSequence": 11,
+          "durationMs": 5442,
+          "outcome": "ok",
+          "purpose": "page_answer"
+        }
+      ],
+      "providerCallCount": 2,
+      "screenshotCaptureEvents": 0,
+      "observedPeakRssMb": 639.671875,
+      "cpuPercentMatchedProcesses": 56.03393473189503,
+      "matchedProcesses": 6,
+      "sampleSeconds": 12.474583542,
+      "answer": "Task completed\nO observatório abre às nove horas. Limitação: esta resposta baseia‑se no texto fornecido da página; a página pode estar desatualizada ou conter imprecisões.\n\nFonte lida: oyvyo packaged navigation 9689 — http://127.0.0.1:61725/"
+    },
+    {
+      "evidence": "real-openai-page-read-current-2.json",
+      "sha256": "17667accdcb41cfd7cf74e19a55eeeba95d0d769cbb751b5c0d8dd35cbcb85b6",
+      "outcome": "completed",
+      "correctVisibleDelivery": true,
+      "terminalObservationUpperBoundMs": 13117.699999928474,
+      "provisionalTerminalMs": 13002.099999904633,
+      "uiReadyMs": 660,
+      "navigationReadyMs": 1087,
+      "providerCalls": [
+        {
+          "requestSequence": 8,
+          "durationMs": 7836,
+          "outcome": "ok",
+          "purpose": "intent"
+        },
+        {
+          "requestSequence": 13,
+          "durationMs": 5118,
+          "outcome": "ok",
+          "purpose": "page_answer"
+        }
+      ],
+      "providerCallCount": 2,
+      "screenshotCaptureEvents": 0,
+      "observedPeakRssMb": 671.09375,
+      "cpuPercentMatchedProcesses": 60.274967531748146,
+      "matchedProcesses": 6,
+      "sampleSeconds": 13.172964375,
+      "answer": "Task completed\nDe acordo com o texto da página, o observatório abre às nove horas (09:00).\n\nFonte lida: oyvyo packaged navigation 11415 — http://127.0.0.1:62065/"
+    },
+    {
+      "evidence": "real-openai-page-read-current-3.json",
+      "sha256": "9147ad5f5a28790684b2b31ebabc477537fe6b801dbae18ed091e059cb98c298",
+      "outcome": "completed",
+      "correctVisibleDelivery": true,
+      "terminalObservationUpperBoundMs": 8027.699999928474,
+      "provisionalTerminalMs": 7903.600000023842,
+      "uiReadyMs": 686,
+      "navigationReadyMs": 1191,
+      "providerCalls": [
+        {
+          "requestSequence": 10,
+          "durationMs": 4910,
+          "outcome": "ok",
+          "purpose": "intent"
+        },
+        {
+          "requestSequence": 11,
+          "durationMs": 2957,
+          "outcome": "ok",
+          "purpose": "page_answer"
+        }
+      ],
+      "providerCallCount": 2,
+      "screenshotCaptureEvents": 0,
+      "observedPeakRssMb": 662.734375,
+      "cpuPercentMatchedProcesses": 67.35477042187728,
+      "matchedProcesses": 6,
+      "sampleSeconds": 8.076636541,
+      "answer": "Task completed\nO observatório abre às nove horas.\n\nFonte lida: oyvyo packaged navigation 13446 — http://127.0.0.1:62329/"
+    }
+  ],
+  "method": {
+    "start": "Chat submit action in an isolated packaged-app profile",
+    "terminal": "new terminal DOM outcome after trusted agent status becomes idle and busy control disappears; terminalMs is sampled after cleanup and is an upper bound, not a paint-confirmed timestamp",
+    "correctness": "manual fixture-grounded adjudication: each rendered answer contains the synthetic page fact and citation to the matching local navigation fixture; answer token presence alone is insufficient",
+    "providerTransport": "two correlated OpenAI transports per run (intent and page_answer); duration includes client setup, network and response parsing",
+    "resources": "macOS process snapshots approximately every 200ms during chat; CPU only matched Oyvyo processes; RSS sums shared pages and is not image retention"
+  },
+  "limits": [
+    "three samples from one synthetic task type cannot establish p95 tail/general quality",
+    "not a real website, private data, production usage, or visual task",
+    "feedback timestamp may only indicate early UI status/echo, not first model token",
+    "observed peak RSS and CPU are sampled and environment-specific",
+    "no screenshot capture occurred; this cohort does not test when screenshots are needed"
+  ],
+  "measurementEnvironment": {
+    "platform": "macOS",
+    "osVersion": "26.6.2",
+    "machineModel": "Mac14,9",
+    "logicalCpuCount": 10,
+    "physicalMemoryBytes": 17179869184
+  },
+  "candidate": {
+    "appAsarSha256": "af475b3523edbc3431f7c01a31e2af28ed863de93ea3d9fd2b37b677b7a8b2db"
+  }
+}

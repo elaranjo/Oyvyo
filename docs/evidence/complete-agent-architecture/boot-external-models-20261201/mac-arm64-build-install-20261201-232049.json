@@ -1,0 +1,27 @@
+{
+  "check": "Current macOS arm64 build installed at user request",
+  "date": "2026-12-01",
+  "buildVersion": "20261201.232049.740",
+  "command": "npm run package:dir:mac",
+  "result": "passed",
+  "installedPath": "/Applications/Oyvyo.app",
+  "previousBundlePreservedAt": "/Applications/Oyvyo.previous-codex-20261201.app",
+  "profile": "/Users/ernanelaranjo/Library/Application Support/oyvyo",
+  "profileHandling": "Existing profile path was left untouched; the newly launched app process uses this same path.",
+  "candidate": {
+    "platform": "darwin-arm64",
+    "version": "0.1.0",
+    "appAsarSha256": "29b9a2a57c8ec97667e8f0b14263346c6df1c4e2217eb0757395392fe82a49b8",
+    "sidecarSha256": "d2e102a88b420faeff804c5b0c8b4be6413165b3fca5ddd0723462682259719f"
+  },
+  "verification": [
+    "Packaged-resource verifier passed for darwin-arm64.",
+    "Installed app.asar and sidecar matched the packaged candidate byte-for-byte.",
+    "Oyvyo and oyvyo-agent processes were observed after opening the installed app with the existing profile path."
+  ],
+  "limitations": [
+    "Build is unsigned: available Apple Development and Developer ID certificates are expired; no notarization or signature acceptance is claimed.",
+    "This is a local install/open check, not an end-to-end browser or agent acceptance run.",
+    "The previous 328 MB app bundle remains at the rollback path."
+  ]
+}

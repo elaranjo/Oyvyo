@@ -164,6 +164,26 @@ describe('VisualPerceptionLayer', () => {
     expect(vp.getElementById(2)).toBeUndefined();
   });
 
+  it('bounds best-effort overlay cleanup when the renderer never answers', async () => {
+    vi.useFakeTimers();
+    try {
+      const bm = makeBrowserManagerMock();
+      bm.evaluate.mockReturnValue(new Promise(() => {}));
+      const layer = new VisualPerceptionLayer(isolatedFixture(bm) as never);
+      const unmark = layer.unmarkElements();
+      await vi.advanceTimersByTimeAsync(750);
+      await expect(unmark).resolves.toBeUndefined();
+      expect(bm.evaluate).toHaveBeenCalledWith(expect.any(String), { isCurrent: expect.any(Function), timeoutMs: 500 });
+
+      const dismiss = layer.scheduleCursorDismissal();
+      await vi.advanceTimersByTimeAsync(750);
+      await expect(dismiss).resolves.toBeUndefined();
+      expect(bm.evaluate).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('resets IDs for each remarking generation', async () => {
     const browser = { evaluate: vi.fn()
       .mockResolvedValueOnce(undefined)

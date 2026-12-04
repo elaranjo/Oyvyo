@@ -58,8 +58,14 @@ pub fn evaluate_contextual_action_permission(
     rules: &[PermissionRule],
     objective: &str,
 ) -> (ActionRisk, PermissionDecision, Option<String>) {
-    evaluate_contextual_action_permission_for_intent(action, nodes, current_url, rules, objective,
-        false)
+    evaluate_contextual_action_permission_for_intent(
+        action,
+        nodes,
+        current_url,
+        rules,
+        objective,
+        false,
+    )
 }
 
 pub fn evaluate_contextual_action_permission_for_intent(
@@ -130,8 +136,8 @@ pub fn evaluate_contextual_action_permission_for_intent(
                 && form.form_action.is_some()
         });
         let cross_origin = context
-                .and_then(|form| form.form_action.as_deref().or(form.destination.as_deref()))
-                .is_some_and(|destination| {
+            .and_then(|form| form.form_action.as_deref().or(form.destination.as_deref()))
+            .is_some_and(|destination| {
                 let current = url::Url::parse(current_url).ok();
                 let destination = current
                     .as_ref()
@@ -139,12 +145,17 @@ pub fn evaluate_contextual_action_permission_for_intent(
                 current
                     .zip(destination)
                     .is_none_or(|(current, destination)| current.origin() != destination.origin())
-                });
+            });
         let generic_button = target.is_some_and(|node| node.role.eq_ignore_ascii_case("button"));
-        let requested_link =
-            crate::action_destination::requested_link_navigation(action, target, navigation_requested);
+        let requested_link = crate::action_destination::requested_link_navigation(
+            action,
+            target,
+            navigation_requested,
+        );
         if (cross_origin && !requested_link)
-            || (enter && (!search || context.is_none_or(|form| form.form_action.is_none())) && !requested_link)
+            || (enter
+                && (!search || context.is_none_or(|form| form.form_action.is_none()))
+                && !requested_link)
             || (submits && !search)
             || (generic_button && !search)
         {
@@ -160,7 +171,12 @@ pub fn evaluate_contextual_action_permission_for_intent(
         return policy;
     }
     if let Some((destination_risk, permission, reason)) =
-        crate::action_destination::destination_boundary(action, target, current_url, navigation_requested)
+        crate::action_destination::destination_boundary(
+            action,
+            target,
+            current_url,
+            navigation_requested,
+        )
     {
         let risk = if policy.0 == ActionRisk::Sensitive {
             policy.0
@@ -212,8 +228,15 @@ pub fn evaluate_protected_action_permission(
     objective: &str,
     protected_data: bool,
 ) -> (ActionRisk, PermissionDecision, Option<String>) {
-    evaluate_protected_action_permission_for_intent(action, nodes, current_url, rules, objective, protected_data,
-        false)
+    evaluate_protected_action_permission_for_intent(
+        action,
+        nodes,
+        current_url,
+        rules,
+        objective,
+        protected_data,
+        false,
+    )
 }
 
 pub fn evaluate_protected_action_permission_for_intent(
@@ -225,8 +248,14 @@ pub fn evaluate_protected_action_permission_for_intent(
     protected_data: bool,
     navigation_requested: bool,
 ) -> (ActionRisk, PermissionDecision, Option<String>) {
-    let policy =
-        evaluate_contextual_action_permission_for_intent(action, nodes, current_url, rules, objective, navigation_requested);
+    let policy = evaluate_contextual_action_permission_for_intent(
+        action,
+        nodes,
+        current_url,
+        rules,
+        objective,
+        navigation_requested,
+    );
     if !protected_data || policy.1 == PermissionDecision::Deny {
         return policy;
     }
@@ -343,7 +372,11 @@ pub fn classify_action(
         "visual_ground" => ActionRisk::Mutating,
         "back" | "navigate" => ActionRisk::Reversible,
         "click" if sensitive => ActionRisk::Sensitive,
-        "click" if target.is_some_and(|node| node.role.eq_ignore_ascii_case("button")) && !search => ActionRisk::Mutating,
+        "click"
+            if target.is_some_and(|node| node.role.eq_ignore_ascii_case("button")) && !search =>
+        {
+            ActionRisk::Mutating
+        }
         "click" if target.is_none() => ActionRisk::Mutating,
         "click" => ActionRisk::Reversible,
         "key"
@@ -379,21 +412,108 @@ pub fn classify_action(
 }
 
 fn is_search_control(node: &DOMNodePayload) -> bool {
-    node.role.eq_ignore_ascii_case("searchbox") || node.interaction_context.as_ref().is_some_and(|form| {
-        form.control_type == "search" || form.form_role.as_deref() == Some("search")
-    })
+    node.role.eq_ignore_ascii_case("searchbox")
+        || node.interaction_context.as_ref().is_some_and(|form| {
+            form.control_type == "search" || form.form_role.as_deref() == Some("search")
+        })
 }
 
 // Data categories used by privacy policy. The goal and action labels cannot grant authority.
 fn has_protected_field(text: &str) -> bool {
-    normalized_words(text).iter().any(|word| matches!(word.as_str(),
-        "password" | "passcode" | "senha" | "pwd" | "pass" | "secret" | "segredo" | "token" |
-        "card" | "cartao" | "credit" | "creditcard" | "cardnumber" | "cc" | "cvv" | "cvc" |
-        "cpf" | "ssn" | "payment" | "pagamento" | "checkout" | "pix"))
+    normalized_words(text).iter().any(|word| {
+        matches!(
+            word.as_str(),
+            "password"
+                | "passcode"
+                | "senha"
+                | "pwd"
+                | "pass"
+                | "secret"
+                | "segredo"
+                | "token"
+                | "card"
+                | "cartao"
+                | "credit"
+                | "creditcard"
+                | "cardnumber"
+                | "cc"
+                | "cvv"
+                | "cvc"
+                | "cpf"
+                | "ssn"
+                | "email"
+                | "phone"
+                | "telephone"
+                | "tel"
+                | "telefone"
+                | "celular"
+                | "address"
+                | "addressline1"
+                | "street"
+                | "streetaddress"
+                | "homeaddress"
+                | "passport"
+                | "passaporte"
+                | "dob"
+                | "birthdate"
+                | "birthday"
+                | "nascimento"
+                | "national"
+                | "identity"
+                | "document"
+                | "rg"
+                | "cnh"
+                | "pis"
+                | "pasep"
+                | "nit"
+                | "medical"
+                | "health"
+                | "bank"
+                | "account"
+                | "routing"
+                | "iban"
+                | "swift"
+                | "tax"
+                | "taxpayer"
+                | "insurance"
+                | "patient"
+                | "diagnosis"
+                | "diagnostico"
+                | "prontuario"
+                | "saude"
+                | "doenca"
+                | "allergy"
+                | "allergies"
+                | "alergia"
+                | "postal"
+                | "postcode"
+                | "zipcode"
+                | "zip"
+                | "cep"
+                | "payment"
+                | "pagamento"
+                | "checkout"
+                | "pix"
+        )
+    }) || normalized_words(text)
+        .windows(2)
+        .any(|pair| matches!(pair, [first, second] if first == "user" && (second == "id" || second == "name")))
 }
 
 fn normalized_words(value: &str) -> Vec<String> {
-    value
+    let mut camel_case_separated = String::with_capacity(value.len());
+    let mut previous = None;
+    for ch in value.chars() {
+        if ch.is_uppercase()
+            && previous
+                .is_some_and(|previous: char| previous.is_lowercase() || previous.is_numeric())
+        {
+            camel_case_separated.push(' ');
+        }
+        camel_case_separated.push(ch);
+        previous = Some(ch);
+    }
+    camel_case_separated
         .to_lowercase()
         .chars()
         .map(|ch| match ch {
@@ -870,7 +990,8 @@ mod tests {
             std::slice::from_ref(&link),
             "https://www.google.com/search?q=jwst",
             &[],
-            objective, true,
+            objective,
+            true,
         );
         assert_eq!(
             (risk, decision),
@@ -890,7 +1011,8 @@ mod tests {
                 &[link],
                 "https://www.google.com/search?q=jwst",
                 &[deny],
-                objective, true,
+                objective,
+                true,
             )
             .1,
             PermissionDecision::Deny
@@ -915,7 +1037,8 @@ mod tests {
                 &[ask_link],
                 "https://www.google.com/search?q=jwst",
                 &[ask],
-                objective, true,
+                objective,
+                true,
             )
             .1,
             PermissionDecision::Ask
@@ -941,11 +1064,42 @@ mod tests {
                 &[],
                 "Pesquise no Google por coalas",
                 false,
-            ).1
+            )
+            .1
         };
         assert_eq!(decide(&node), PermissionDecision::Allow);
-        node.interaction_context.as_mut().unwrap().form_fields.push("password".into());
+        node.interaction_context
+            .as_mut()
+            .unwrap()
+            .form_fields
+            .push("password".into());
         assert_eq!(decide(&node), PermissionDecision::Ask);
+        for field in [
+            "email",
+            "phoneNumber",
+            "addressLine1",
+            "userId",
+            "postalCode",
+            "passportNumber",
+            "nationalId",
+            "medicalRecord",
+            "dob",
+            "bankAccountNumber",
+            "accountNumber",
+            "routingNumber",
+            "IBAN",
+            "swiftCode",
+            "taxId",
+            "taxpayerId",
+            "insuranceNumber",
+        ] {
+            node.interaction_context.as_mut().unwrap().form_fields = vec!["q".into(), field.into()];
+            assert_eq!(
+                decide(&node),
+                PermissionDecision::Ask,
+                "field {field} must require consent"
+            );
+        }
     }
 
     #[test]
@@ -1268,8 +1422,10 @@ mod tests {
         );
         for label in ["Excluir conta", "Arquivar definitivamente", "Δ", "実行"] {
             let button = target(label, "button", None);
-            assert_eq!(classify_action(&action("click", Some(7), None), Some(&button)),
-                (ActionRisk::Mutating, PermissionDecision::Ask));
+            assert_eq!(
+                classify_action(&action("click", Some(7), None), Some(&button)),
+                (ActionRisk::Mutating, PermissionDecision::Ask)
+            );
         }
         let archive = target("Δ", "button", None);
         let archive_link = target("Archive", "link", None);
@@ -1298,6 +1454,17 @@ mod tests {
             classify_action(&action("type", Some(7), Some("secret")), Some(&password)),
             (ActionRisk::Sensitive, PermissionDecision::Ask)
         );
+        for field_name in ["postalCode", "postcode", "zipCode", "CEP"] {
+            let postal_field = target(field_name, "textbox", None);
+            assert_eq!(
+                classify_action(
+                    &action("type", Some(7), Some("synthetic-value")),
+                    Some(&postal_field)
+                ),
+                (ActionRisk::Sensitive, PermissionDecision::Ask),
+                "field {field_name} must be protected without type=password"
+            );
+        }
         let search = target("Site search", "searchbox", None);
         assert_eq!(
             classify_action(&action("type", Some(7), Some("cats")), Some(&search)),

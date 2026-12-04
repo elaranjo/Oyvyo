@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "scenario": "synthetic-page-read",
+  "provider": "openai",
+  "model": "gpt-5-mini",
+  "attempts": 3,
+  "correctVisibleDeliveries": 3,
+  "outcomes": {
+    "completed": 3
+  },
+  "collectorStatuses": {
+    "passed": 3
+  },
+  "firstAssistantFeedback": {
+    "samples": 3,
+    "p50Ms": 17.200000047683716,
+    "p95Ms": 17.40000009536743,
+    "minMs": 13.600000023841858,
+    "maxMs": 17.40000009536743,
+    "standardDeviationMs": 1.7461068038585228
+  },
+  "firstCorrectAnswerText": {
+    "samples": 3,
+    "p50Ms": 9964,
+    "p95Ms": 10143.399999976158,
+    "minMs": 9057.799999952316,
+    "maxMs": 10143.399999976158,
+    "standardDeviationMs": 475.1502873512329
+  },
+  "firstCorrectAnswerRenderOpportunity": {
+    "samples": 3,
+    "p50Ms": 9980.700000047684,
+    "p95Ms": 10172.300000071526,
+    "minMs": 9076.299999952316,
+    "maxMs": 10172.300000071526,
+    "standardDeviationMs": 477.9430371036726
+  },
+  "answerTextToRenderOpportunity": {
+    "samples": 3,
+    "p50Ms": 18.5,
+    "p95Ms": 28.90000009536743,
+    "minMs": 16.700000047683716,
+    "maxMs": 28.90000009536743,
+    "standardDeviationMs": 5.37731865209443
+  },
+  "terminalObservationUpperBound": {
+    "samples": 3,
+    "p50Ms": 10231.5,
+    "p95Ms": 10255.600000023842,
+    "minMs": 9092.399999976158,
+    "maxMs": 10255.600000023842,
+    "standardDeviationMs": 542.7464990589168
+  },
+  "answerToTerminalObservation": {
+    "samples": 3,
+    "p50Ms": 112.20000004768372,
+    "p95Ms": 267.5,
+    "minMs": 34.60000002384186,
+    "maxMs": 267.5,
+    "standardDeviationMs": 96.82874916159064
+  },
+  "records": [
+    {
+      "evidence": "page-read-4.json",
+      "sha256": "a08e326a270f85916e55478eb5958285a23f52ae7cc94ce65b499c68b0f28ca7",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "validCorrectDelivery": true,
+      "firstAssistantTextMs": 13.600000023841858,
+      "firstAnswerTextMs": 9057.799999952316,
+      "firstAnswerRenderFrameMs": 9076.299999952316,
+      "answerTextToRenderFrameMs": 18.5,
+      "terminalObservationUpperBoundMs": 9092.399999976158,
+      "answerToTerminalMs": 34.60000002384186,
+      "providerCallCount": 2,
+      "screenshotEvents": 0
+    },
+    {
+      "evidence": "page-read-5.json",
+      "sha256": "69f40fb9a0a77cf9d2690317f1ef98c062ec6a736949eb0ab5ae3f5f13f7458e",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "validCorrectDelivery": true,
+      "firstAssistantTextMs": 17.40000009536743,
+      "firstAnswerTextMs": 9964,
+      "firstAnswerRenderFrameMs": 9980.700000047684,
+      "answerTextToRenderFrameMs": 16.700000047683716,
+      "terminalObservationUpperBoundMs": 10231.5,
+      "answerToTerminalMs": 267.5,
+      "providerCallCount": 2,
+      "screenshotEvents": 0
+    },
+    {
+      "evidence": "page-read-6.json",
+      "sha256": "55e0a4362f48fcd1ee3f731781d205567cbf1c65e5d40654cda07d977b1d30f2",
+      "collectorStatus": "passed",
+      "outcome": "completed",
+      "answerPresent": true,
+      "validCorrectDelivery": true,
+      "firstAssistantTextMs": 17.200000047683716,
+      "firstAnswerTextMs": 10143.399999976158,
+      "firstAnswerRenderFrameMs": 10172.300000071526,
+      "answerTextToRenderFrameMs": 28.90000009536743,
+      "terminalObservationUpperBoundMs": 10255.600000023842,
+      "answerToTerminalMs": 112.20000004768372,
+      "providerCallCount": 2,
+      "screenshotEvents": 0
+    }
+  ],
+  "limits": [
+    "three samples from one task on one host; p95 is the maximum observed, not a tail estimate",
+    "firstAssistantTextMs includes the progress placeholder and is not answer latency",
+    "firstAnswerTextMs is a DOM mutation observation after a completed outcome; it does not prove physical display or first paint",
+    "firstAnswerRenderFrameMs is recorded after two requestAnimationFrame callbacks when CSS and viewport checks pass; it is a rendering opportunity proxy, not physical display or pixel-presentation proof",
+    "terminal observation includes bounded render scheduling and cleanup; provider durations include setup, network and parsing"
+  ],
+  "candidate": {
+    "platform": "darwin arm64",
+    "signed": false,
+    "appAsarSha256": "17846a13d27331b0d48c2173c4364e5a98ce3a2c177e83bc10c246319929dcdc",
+    "sidecarSha256": "e1ff027fdacd8b67e2ff18f8984f08229016f54656c047b51bec7bf184cbe046"
+  },
+  "excludedPriorRuns": []
+}

@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "appExecutable": "Oyvyo",
+  "status": "failed",
+  "pathRestricted": true,
+  "terminalObservationMethod": "A new terminal DOM outcome after trusted agent status becomes idle and the busy control disappears; paint scheduling is bounded and may fall back to a timer, so visibility on screen is not established. terminalMs is an observed upper bound after cleanup; provisionalTerminalMs is the first terminal label and may precede the final message.",
+  "startedAt": "2026-11-29T12:05:33.880Z",
+  "syntheticHttps": {
+    "pinnedTestCertificate": true,
+    "note": "Isolated Chromium trusts only the generated fixture key via a test-only SPKI exception; does not test normal certificate trust."
+  },
+  "browserUiMs": 3416,
+  "protectedCredentialStatus": {
+    "success": true,
+    "storageError": null,
+    "openaiLoaded": true
+  },
+  "browserNavigationMs": 4138,
+  "realProviderChat": {
+    "userEchoMs": 60.60000002384186,
+    "assistantFeedbackMs": 60.60000002384186,
+    "provisionalTerminalMs": 14525.800000071526,
+    "terminalMs": 15963.700000047684,
+    "deliveryPendingMs": null,
+    "outcome": "awaiting_clarification",
+    "answerPresent": false,
+    "fixtureAnswer": "Waiting for your answer\nQual ficha do observatório devo abrir? Forneça o link ou o nome do observatório, ou diga se quer que eu procure a ficha online.",
+    "scenario": "navigation",
+    "syntheticPageOnly": true
+  },
+  "realProviderCheck": {
+    "provider": "openai",
+    "model": "gpt-5-mini",
+    "syntheticPageOnly": true,
+    "sourceRequests": 0,
+    "sourceTabVisible": false,
+    "expectedExtractMentioned": false,
+    "outcome": "awaiting_clarification",
+    "note": "Requests or color mentions alone do not prove source reading or a correct answer"
+  },
+  "error": "Extractive navigation requires a completed delivery; a suspended excerpt is not success\n+ actual - expected\n\n+ 'awaiting_clarification'\n- 'completed'\n",
+  "lastObservedChat": {
+    "observedAfterMs": 15972,
+    "userEchoMs": 60.60000002384186,
+    "assistantFeedbackMs": 60.60000002384186,
+    "deliveryPendingMs": null,
+    "terminalMs": 15963.700000047684,
+    "observedOutcome": "awaiting_clarification",
+    "terminalOutcome": "awaiting_clarification",
+    "roleTaggedAssistantCount": 1,
+    "unscopedOutcomeCount": 1,
+    "statusBusy": false,
+    "statusHasError": false,
+    "busyControlVisible": false,
+    "fixtureAnswer": "Waiting for your answer\nQual ficha do observatório devo abrir? Forneça o link ou o nome do observatório, ou diga se quer que eu procure a ficha online."
+  },
+  "formPhaseTrace": [],
+  "completionDiagnostics": {
+    "files": 1,
+    "events": [
+      {
+        "event": "chat-intent-assessment",
+        "timestamp": "2026-11-29T12:05:52.682Z",
+        "deliveries": [
+          "open_source",
+          "read_current_page"
+        ],
+        "requiredContext": [
+          "external_sources"
+        ],
+        "needsClarification": true
+      }
+    ]
+  },
+  "recoveryDiagnostics": {
+    "files": 1,
+    "events": [],
+    "scope": "Closed Rust decision codes and controller timestamps; timestamps establish event order, not individual provider call boundaries."
+  },
+  "planningActivity": {
+    "events": [],
+    "scope": "Sampled phase changes at host receipt time, not exact inference boundaries; phases can be missed between polls."
+  },
+  "syntheticSourceRequests": 0,
+  "sidecarRequestMetrics": {
+    "entries": [
+      {
+        "category": "other",
+        "requestSequence": 1,
+        "requestBytes": 101,
+        "responseBytes": 3506,
+        "durationMs": 161.736125,
+        "outcome": "resolved",
+        "observedAtMs": 3607.748792
+      },
+      {
+        "category": "other",
+        "requestSequence": 2,
+        "requestBytes": 67,
+        "responseBytes": 101,
+        "durationMs": 4.044542000000035,
+        "outcome": "resolved",
+        "observedAtMs": 3607.764
+      },
+      {
+        "category": "other",
+        "requestSequence": 3,
+        "requestBytes": 101,
+        "responseBytes": 3506,
+        "durationMs": 25.77716700000002,
+        "outcome": "resolved",
+        "observedAtMs": 3629.724584
+      },
+      {
+        "category": "other",
+        "requestSequence": 4,
+        "requestBytes": 159,
+        "responseBytes": 218,
+        "durationMs": 0.507000000000005,
+        "outcome": "resolved",
+        "observedAtMs": 3661.497834
+      },
+      {
+        "category": "other",
+        "requestSequence": 5,
+        "requestBytes": 167,
+        "responseBytes": 226,
+        "durationMs": 0.5636250000000018,
+        "outcome": "resolved",
+        "observedAtMs": 3661.9015
+      },
+      {
+        "category": "other",
+        "requestSequence": 6,
+        "requestBytes": 159,
+        "responseBytes": 218,
+        "durationMs": 6.101125000000025,
+        "outcome": "resolved",
+        "observedAtMs": 3982.8025
+      },
+      {
+        "category": "other",
+        "requestSequence": 7,
+        "requestBytes": 149,
+        "responseBytes": 221,
+        "durationMs": 3.877291000000014,
+        "outcome": "resolved",
+        "observedAtMs": 4344.174084
+      },
+      {
+        "category": "provider",
+        "purpose": "intent",
+        "requestSequence": 8,
+        "requestBytes": 3973,
+        "responseBytes": 640,
+        "durationMs": 14512.036458999999,
+        "outcome": "resolved",
+        "observedAtMs": 18868.143042
+      },
+      {
+        "category": "other",
+        "requestSequence": 9,
+        "requestBytes": 149,
+        "responseBytes": 221,
+        "durationMs": 0.4451250000001892,
+        "outcome": "resolved",
+        "observedAtMs": 18890.384709
+      },
+      {
+        "category": "other",
+        "requestSequence": 10,
+        "requestBytes": 68,
+        "responseBytes": 102,
+        "durationMs": 13.712541000000783,
+        "outcome": "resolved",
+        "observedAtMs": 20570.866125
+      }
+    ],
+    "transport": [],
+    "queue": [],
+    "screenshots": [],
+    "visualProbes": [],
+    "cappedAt": 1000,
+    "scope": "Whole app process; request durations include queue and provider; observedAtMs is collector receipt time and includes log delivery delay; optional numeric requestSequence correlates text transport within one client process; transport includes client setup, network and response parsing; no visual transport"
+  }
+}

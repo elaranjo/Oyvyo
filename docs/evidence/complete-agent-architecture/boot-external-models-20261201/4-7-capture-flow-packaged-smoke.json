@@ -1,0 +1,357 @@
+{
+  "schemaVersion": 1,
+  "platform": "darwin",
+  "arch": "arm64",
+  "appExecutable": "Oyvyo",
+  "candidate": {
+    "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "asarSha256": "0283e0d33178c15c380cd42cb3c02c45115c567809e428e0da1e47c183bbdf65",
+    "appAsarSha256": "0283e0d33178c15c380cd42cb3c02c45115c567809e428e0da1e47c183bbdf65",
+    "sidecarSha256": "bd45fa85aa39f85dc0b6bc51cb2e4c141d9a9e8731f9731a8373fbd59a878028"
+  },
+  "host": {
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMb": 16384
+  },
+  "cacheMethod": "fresh app process and profile; operating-system file caches are uncontrolled",
+  "status": "failed",
+  "pathRestricted": true,
+  "terminalObservationMethod": "A new terminal DOM outcome after trusted agent status becomes idle and the busy control disappears; firstAnswerRenderFrameMs records two animation-frame callbacks after answer DOM mutation when its block intersects the viewport and is not CSS-hidden; it is a rendering opportunity proxy, not proof of physical display. firstAssistantTextMs is the first non-empty assistant text (including progress placeholder); firstAnswerTextMs requires visible body text with completed or delivery_pending outcome. assistantFeedbackMs only marks the message bubble. terminalMs is an observed upper bound after cleanup; provisionalTerminalMs is the first terminal label and may precede the final message.",
+  "startedAt": "2026-12-01T13:50:00.738Z",
+  "browserUiMs": 2817,
+  "syntheticImageConsent": true,
+  "browserNavigationMs": 3083,
+  "syntheticChat": {
+    "userEchoMs": 7.5,
+    "assistantFeedbackMs": 19.800000000745058,
+    "firstAssistantTextMs": 19.90000000037253,
+    "firstAnswerTextMs": null,
+    "firstAnswerRenderFrameMs": null,
+    "firstAnswerRenderFrameCheck": {
+      "eligible": true,
+      "sampledAtTerminalFallback": true,
+      "documentVisible": true,
+      "connected": true,
+      "rect": {
+        "left": 869,
+        "top": 140.6875,
+        "right": 1138.265625,
+        "bottom": 254,
+        "width": 269.265625,
+        "height": 113.3125
+      },
+      "viewport": {
+        "width": 1200,
+        "height": 800
+      },
+      "clipRect": {
+        "left": 853,
+        "top": 57,
+        "right": 1191,
+        "bottom": 697
+      },
+      "scrollTop": 0,
+      "scrollHeight": 640,
+      "clientHeight": 640
+    },
+    "firstAnswerToRenderFrameMs": null,
+    "provisionalTerminalMs": 19.90000000037253,
+    "terminalMs": 317.5,
+    "rendererBusy": false,
+    "rendererHasError": false,
+    "cancelControlVisible": false,
+    "deliveryPendingMs": null,
+    "outcome": "failed",
+    "answerPresent": false,
+    "fixtureAnswer": "Task failed\nFalha na etapa triagem: [operation_failed] A operação falhou. Observe e reconcilie o estado atual antes de continuar. (HTTP 503)",
+    "providerRequests": 1,
+    "providerDelayMs": 0,
+    "providerCalls": [
+      {
+        "phase": "other",
+        "status": 503,
+        "requestBytes": 1742,
+        "responseBytes": 38,
+        "serviceMs": 0.25408299999980954
+      }
+    ],
+    "scenario": "visual"
+  },
+  "error": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'failed'\n- 'suspended'\n",
+  "lastObservedChat": {
+    "observedAfterMs": 320.5,
+    "userEchoMs": 7.5,
+    "assistantFeedbackMs": 19.800000000745058,
+    "firstAssistantTextMs": 19.90000000037253,
+    "firstAnswerTextMs": null,
+    "firstAnswerRenderFrameMs": null,
+    "deliveryPendingMs": null,
+    "terminalMs": 317.5,
+    "observedOutcome": "failed",
+    "terminalOutcome": "failed",
+    "roleTaggedAssistantCount": 1,
+    "unscopedOutcomeCount": 1,
+    "statusBusy": false,
+    "statusHasError": false,
+    "busyControlVisible": false,
+    "fixtureAnswer": "Task failed\nFalha na etapa triagem: [operation_failed] A operação falhou. Observe e reconcilie o estado atual antes de continuar. (HTTP 503)"
+  },
+  "formPhaseTrace": [],
+  "modelDiscoveryRequests": 0,
+  "providerTransportCount": 1,
+  "screenshotCaptureEvents": 0,
+  "syntheticProviderObservation": {
+    "requestsAccepted": 1,
+    "requestsRejected": 0,
+    "responsesSent": 1,
+    "calls": [
+      {
+        "phase": "other",
+        "status": 503,
+        "requestBytes": 1742,
+        "responseBytes": 38,
+        "serviceMs": 0.25408299999980954
+      }
+    ]
+  },
+  "modelsDirectoryCreated": false,
+  "completionDiagnostics": {
+    "files": 1,
+    "events": []
+  },
+  "recoveryDiagnostics": {
+    "files": 1,
+    "events": [],
+    "scope": "Closed Rust decision codes and controller timestamps; timestamps establish event order, not individual provider call boundaries."
+  },
+  "taskFailureDiagnostics": {
+    "files": 1,
+    "events": [],
+    "scope": "Closed failure phase, planning substage and reason code only; error text, page content, prompt and provider response are excluded."
+  },
+  "planningActivity": {
+    "events": [],
+    "scope": "Sampled phase changes at host receipt time, not exact inference boundaries; phases can be missed between polls."
+  },
+  "visualEvidenceTriage": {
+    "events": [],
+    "scope": "Closed decision/reason categories and measured triage duration; prompt, response, page content and image are excluded."
+  },
+  "visualFrameCaptures": {
+    "events": [],
+    "scope": "Phase/generation/sequence and bounded capture metadata only; image, page content and URL are excluded. Capture outcome does not prove provider receipt or buffer release."
+  },
+  "visualProviderAssessments": {
+    "events": [],
+    "scope": "Call-site start/result correlated to accepted capture sequence; this is not proof of endpoint receipt."
+  },
+  "visualCaptureFlow": {
+    "capturesByRole": {},
+    "localFreshness": {
+      "captured": 0,
+      "purpose": "Local frame fingerprint check after provider latency; not sent to the provider."
+    },
+    "providerBinding": {
+      "providerStarts": 0,
+      "matchedStarts": 0,
+      "unmatchedStarts": 0,
+      "ambiguousStarts": 0,
+      "uncorrelatedStarts": 0,
+      "unmatchedSettlements": 0,
+      "uncorrelatedSettlements": 0,
+      "malformedCaptureEvents": 0
+    },
+    "releaseMeasurement": "not_instrumented",
+    "scope": "Aggregated event counts, capture roles and byte totals only. Captured provider frames are evidence candidates, not proof of endpoint receipt. Local freshness frames are excluded from provider frame counts."
+  },
+  "sidecarRequestMetrics": {
+    "entries": [
+      {
+        "category": "other",
+        "requestSequence": 1,
+        "requestBytes": 101,
+        "responseBytes": 3656,
+        "durationMs": 12.408541999999954,
+        "outcome": "resolved",
+        "observedAtMs": 2676.033
+      },
+      {
+        "category": "other",
+        "requestSequence": 2,
+        "requestBytes": 159,
+        "responseBytes": 218,
+        "durationMs": 0.8118339999999762,
+        "outcome": "resolved",
+        "observedAtMs": 2906.690167
+      },
+      {
+        "category": "other",
+        "requestSequence": 3,
+        "requestBytes": 167,
+        "responseBytes": 226,
+        "durationMs": 0.34987499999999727,
+        "outcome": "resolved",
+        "observedAtMs": 2907.212917
+      },
+      {
+        "category": "other",
+        "requestSequence": 4,
+        "requestBytes": 159,
+        "responseBytes": 218,
+        "durationMs": 3.1326669999999694,
+        "outcome": "resolved",
+        "observedAtMs": 3081.587875
+      },
+      {
+        "category": "provider",
+        "purpose": "intent_triage",
+        "provider": "ollama",
+        "model": "fixture",
+        "endpointClass": "loopback",
+        "endpointFingerprint": "3aaab52f1cec2a02242c1b921bd36bbab0b041ee8426bbf5a785445d48b4c83b",
+        "processing": "unverified",
+        "schemaConfigured": true,
+        "requestTimeoutMs": 90000,
+        "requestSequence": 5,
+        "requestBytes": 735,
+        "responseBytes": 147,
+        "durationMs": 4.23479199999997,
+        "outcome": "provider_failed",
+        "observedAtMs": 3226.408834
+      },
+      {
+        "category": "other",
+        "requestSequence": 6,
+        "requestBytes": 563,
+        "responseBytes": 187,
+        "durationMs": 0.66112499999997,
+        "outcome": "resolved",
+        "observedAtMs": 3336.906584
+      },
+      {
+        "category": "other",
+        "requestSequence": 7,
+        "requestBytes": 773,
+        "responseBytes": 187,
+        "durationMs": 0.6614579999998114,
+        "outcome": "resolved",
+        "observedAtMs": 3481.013417
+      },
+      {
+        "category": "other",
+        "requestSequence": 8,
+        "requestBytes": 525,
+        "responseBytes": 195,
+        "durationMs": 9.39083400000004,
+        "outcome": "resolved",
+        "observedAtMs": 3656.120625
+      },
+      {
+        "category": "other",
+        "requestSequence": 9,
+        "requestBytes": 820,
+        "responseBytes": 187,
+        "durationMs": 8.937832999999955,
+        "outcome": "resolved",
+        "observedAtMs": 3656.123417
+      },
+      {
+        "category": "other",
+        "requestSequence": 10,
+        "requestBytes": 820,
+        "responseBytes": 188,
+        "durationMs": 14.998334000000114,
+        "outcome": "resolved",
+        "observedAtMs": 3779.405
+      },
+      {
+        "category": "other",
+        "requestSequence": 11,
+        "requestBytes": 820,
+        "responseBytes": 188,
+        "durationMs": 2.70308399999999,
+        "outcome": "resolved",
+        "observedAtMs": 3783.457542
+      },
+      {
+        "category": "other",
+        "requestSequence": 12,
+        "requestBytes": 68,
+        "responseBytes": 102,
+        "durationMs": 0.5440000000000964,
+        "outcome": "resolved",
+        "observedAtMs": 3786.107709
+      }
+    ],
+    "transport": [
+      {
+        "durationMs": 1,
+        "outcome": "http_error",
+        "requestSequence": 5,
+        "requestBodyBytes": 1742,
+        "responseBodyBytes": 38,
+        "imageCount": 0,
+        "imageBase64Bytes": 0,
+        "providerHttpTimeoutMs": 85000,
+        "temperatureMilli": 0,
+        "maxOutputTokens": 256
+      }
+    ],
+    "queue": [
+      {
+        "durationMs": 0,
+        "requestSequence": 1
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 2
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 3
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 4
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 5
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 6
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 7
+      },
+      {
+        "durationMs": 1,
+        "requestSequence": 8
+      },
+      {
+        "durationMs": 6,
+        "requestSequence": 9
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 10
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 11
+      },
+      {
+        "durationMs": 0,
+        "requestSequence": 12
+      }
+    ],
+    "screenshots": [],
+    "visualProbes": [],
+    "cappedAt": 1000,
+    "scope": "Whole app process; request durations include queue and provider; observedAtMs is collector receipt time and includes log delivery delay; optional numeric requestSequence correlates text transport within one client process; transport includes client setup, network and response parsing; no visual transport"
+  }
+}

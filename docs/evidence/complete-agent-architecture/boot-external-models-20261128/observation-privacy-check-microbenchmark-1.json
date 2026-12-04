@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "synthetic": true,
+  "scope": "One Node process, alternating order, 10 warmups and 60 measured calls per method; no browser, provider, task latency or memory peak.",
+  "platform": "darwin",
+  "arch": "arm64",
+  "node": "v25.8.1",
+  "cpu": "Apple M2 Pro",
+  "sourceSha256": "98777dafd765088e66d9697296f3ea0a626d48c81842e44422470ec333a0fb97",
+  "compiledSha256": "d0b5ca18c68215c7de2158acf00f26daaa35a6d47ab02f1c64e304d1b55b0d1a",
+  "scriptSha256": "af5397d31e2b394f76fcc5fafba79fbe27eba15942fb2fe18771e274ac117499",
+  "cases": [
+    {
+      "secretCount": 0,
+      "unsafe": false,
+      "nodes": 120,
+      "textUtf16": 26013,
+      "fullCopy": {
+        "samples": 60,
+        "p50Ms": 0.7988330000000019,
+        "p95Ms": 0.9167499999999933,
+        "minMs": 0.673624999999987,
+        "maxMs": 0.9633750000000134
+      },
+      "shortCircuit": {
+        "samples": 60,
+        "p50Ms": 0.7310000000000088,
+        "p95Ms": 0.9793339999999944,
+        "minMs": 0.6219999999999857,
+        "maxMs": 1.076915999999997
+      }
+    },
+    {
+      "secretCount": 1,
+      "unsafe": false,
+      "nodes": 120,
+      "textUtf16": 26013,
+      "fullCopy": {
+        "samples": 60,
+        "p50Ms": 1.7909999999999968,
+        "p95Ms": 3.0744169999999826,
+        "minMs": 1.5995419999999854,
+        "maxMs": 5.5212080000000014
+      },
+      "shortCircuit": {
+        "samples": 60,
+        "p50Ms": 1.73033300000003,
+        "p95Ms": 2.8560830000000124,
+        "minMs": 1.5323339999999916,
+        "maxMs": 5.622917000000001
+      }
+    },
+    {
+      "secretCount": 1,
+      "unsafe": true,
+      "nodes": 120,
+      "textUtf16": 26030,
+      "fullCopy": {
+        "samples": 60,
+        "p50Ms": 1.6878339999999525,
+        "p95Ms": 1.753500000000031,
+        "minMs": 1.54099999999994,
+        "maxMs": 1.792082999999991
+      },
+      "shortCircuit": {
+        "samples": 60,
+        "p50Ms": 0.0912089999999921,
+        "p95Ms": 0.10199999999997544,
+        "minMs": 0.08587499999998727,
+        "maxMs": 0.11887500000000273
+      }
+    },
+    {
+      "secretCount": 10,
+      "unsafe": false,
+      "nodes": 120,
+      "textUtf16": 26013,
+      "fullCopy": {
+        "samples": 60,
+        "p50Ms": 7.166292000000112,
+        "p95Ms": 7.76583299999993,
+        "minMs": 7.0750000000000455,
+        "maxMs": 9.312832999999955
+      },
+      "shortCircuit": {
+        "samples": 60,
+        "p50Ms": 7.0555000000001655,
+        "p95Ms": 7.626083000000108,
+        "minMs": 6.974958000000015,
+        "maxMs": 8.914875000000052
+      }
+    },
+    {
+      "secretCount": 10,
+      "unsafe": true,
+      "nodes": 120,
+      "textUtf16": 26030,
+      "fullCopy": {
+        "samples": 60,
+        "p50Ms": 7.103749999999991,
+        "p95Ms": 8.140542000000096,
+        "minMs": 7.0157500000000255,
+        "maxMs": 11.074750000000222
+      },
+      "shortCircuit": {
+        "samples": 60,
+        "p50Ms": 0.1822909999998501,
+        "p95Ms": 0.23691699999994853,
+        "minMs": 0.17845899999997528,
+        "maxMs": 0.26333400000021356
+      }
+    }
+  ]
+}

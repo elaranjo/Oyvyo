@@ -1,0 +1,46 @@
+{
+  "date": "2026-11-30",
+  "scope": "unlabelled payment-card number minimization",
+  "finding": "Checksum-valid Brazilian CPFs and unlabelled emails were already retained/redacted, but an unlabelled payment-card number in page text or conversation context could bypass the sensitive-field labels.",
+  "change": "Text redaction and host-only private-input preparation now recognize 13-19 digit Luhn-valid sequences, including common space/hyphen formatting. Checksum-invalid lookalikes remain unchanged.",
+  "verification": {
+    "observation_redaction": {
+      "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'Luhn-valid payment cards' --reporter=dot",
+      "passed": 1,
+      "filtered_out": 168,
+      "failed": 0,
+      "assertions": [
+        "valid synthetic card absent from sanitized observation and text projection",
+        "invalid Luhn lookalike preserved"
+      ]
+    },
+    "private_input_preparation": {
+      "command": "npx vitest run src/tests/agent_private_input.test.ts -t 'Luhn-valid payment cards' --reporter=dot",
+      "passed": 1,
+      "filtered_out": 104,
+      "failed": 0,
+      "assertion": "valid synthetic card replaced with a host-only private reference before provider context preparation"
+    },
+    "runtime_egress": {
+      "command": "npx vitest run src/tests/browser_task_runtime.test.ts -t 'uses the configured action model for each decision and the controller model for macro planning' --reporter=dot",
+      "passed": 1,
+      "filtered_out": 653,
+      "failed": 0,
+      "assertions": [
+        "unlabelled synthetic card from current page and prior conversation is absent from macro-planner messages",
+        "unlabelled synthetic card is absent from Rust task strategy state",
+        "existing email and CPF assertions remain passing in the same runtime flow"
+      ]
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    }
+  },
+  "limits": [
+    "Recognition is high-confidence format detection, not universal payment-data or PII classification.",
+    "The fixture uses a synthetic test number and mocked provider boundary; no external provider network request was made.",
+    "Other unlabelled personal data, semantic disclosures, and destinations remain part of the broader 2.6 audit.",
+    "No installed build contains this source change."
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "task": "12.3",
+  "result": "protocol strengthened and candidate frozen; real scenario runs remain pending",
+  "candidateManifest": {
+    "path": "external-real-candidate-freeze-20261201.182928.392.json",
+    "sha256": "67a9983414d53919a5327c4c624b158430df3bb0dc0eefd27044c0a74d7c91ba",
+    "revision": "20261201.182928.392",
+    "platform": "darwin-arm64",
+    "signed": false,
+    "appAsarSha256": "4942972fe540b847f9ec3cdc35e263d45ad349259d58f97421b2507eacf86bb6",
+    "sidecarSha256": "04efef8c5a5091bbca40ac5af90cc6319fc2d6febd2725f619950b363c8090a1"
+  },
+  "plan": {
+    "path": "external-real-evaluation-plan-20261201.182928.392.json",
+    "sha256": "0238d938e9424c99cf462961307bf19a5a3901fe0b160f20b122bcaf3e92fc02",
+    "provider": "openai",
+    "model": "gpt-5-mini",
+    "processing": "remote",
+    "scenarios": 178,
+    "minimumIndependentRuns": 3,
+    "requiredRunSlots": 534,
+    "fixtureQualifiedScenarios": 7,
+    "blockedFixtureScenarios": 171,
+    "status": "blocked_on_fixture_qualification"
+  },
+  "implementation": {
+    "protocolSourceSha256": "9d5b41d1c478915595bd2666d45d19b4884779d507096ce8eb7121dde31e84f6",
+    "focusedTestSourceSha256": "63d44decf134e3463fc8250c0a4647c0013c0a1d031b7a5994f9df290f557444",
+    "fixtureRegistrySha256": "d9647ada7940493f0f7a5e79378110bf17c6314fb0d2c59778db1e6369c88033",
+    "acceptanceMatrixSha256": "c3c175647f7dbe964467815521010615c6116977fc9c22889da814d5d9ae07a1"
+  },
+  "checks": [
+    "Focused Vitest suite: 7 passed",
+    "Node syntax check passed",
+    "OpenSpec strict validation passed",
+    "git diff --check passed"
+  ],
+  "limitations": [
+    "No provider calls or scenario runs were made in this step",
+    "The candidate is unsigned and is not acceptable as signed distribution evidence",
+    "Only seven matrix scenarios have a registered fixture whose source hashes validate",
+    "The 534 run slots remain a later evaluation phase as requested by the user"
+  ]
+}

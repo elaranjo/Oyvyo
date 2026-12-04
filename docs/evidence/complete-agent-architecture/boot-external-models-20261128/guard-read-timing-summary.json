@@ -1,0 +1,156 @@
+{
+  "scope": "Synthetic page with 500 ms HTTP fixture delay; host timers around isCurrent only. Per-run correlated samples, not independent tasks. No CPU saturation, production provider, realistic sites or release evidence. Percentiles use nearest-rank and cannot establish tail reliability.",
+  "platform": "darwin",
+  "arch": "arm64",
+  "cpu": "Apple M2 Pro",
+  "runs": [
+    {
+      "scenario": "guard-read-timing",
+      "runs": [
+        {
+          "evidence": "guard-read-timing-1/results.json",
+          "sha256": "5cecd350c8d394d8a2188d9d427edd3f0ad9abfcf91056df2ca31530ce8e4354",
+          "nodes": 0,
+          "categories": [
+            {
+              "kind": "capability",
+              "samples": 6,
+              "p50Ms": 0.0052080000004934845,
+              "p95Ms": 0.0317920000002232,
+              "maxMs": 0.0317920000002232,
+              "nonCurrent": 0
+            },
+            {
+              "kind": "assessment",
+              "samples": 34,
+              "p50Ms": 3.3505409999997937,
+              "p95Ms": 4.850000000000364,
+              "maxMs": 4.920541999999841,
+              "nonCurrent": 0
+            }
+          ]
+        },
+        {
+          "evidence": "guard-read-timing-2/results.json",
+          "sha256": "25e1d586ae947ad72f18e69661283ee4aabc15d5eec46557d28c4c6f19bebdaf",
+          "nodes": 0,
+          "categories": [
+            {
+              "kind": "capability",
+              "samples": 6,
+              "p50Ms": 0.007834000000002561,
+              "p95Ms": 0.027916000000004715,
+              "maxMs": 0.027916000000004715,
+              "nonCurrent": 0
+            },
+            {
+              "kind": "assessment",
+              "samples": 34,
+              "p50Ms": 4.3457909999997355,
+              "p95Ms": 4.9308340000006865,
+              "maxMs": 5.639624999999796,
+              "nonCurrent": 0
+            }
+          ]
+        },
+        {
+          "evidence": "guard-read-timing-3/results.json",
+          "sha256": "e2db0bf07cfbc453e0baf02afa488a0ff73b5aecb089795fe58ba662b2bf6b6a",
+          "nodes": 0,
+          "categories": [
+            {
+              "kind": "capability",
+              "samples": 6,
+              "p50Ms": 0.007583000000522588,
+              "p95Ms": 0.030708000000004176,
+              "maxMs": 0.030708000000004176,
+              "nonCurrent": 0
+            },
+            {
+              "kind": "assessment",
+              "samples": 34,
+              "p50Ms": 2.634334000000308,
+              "p95Ms": 5.202541999999994,
+              "maxMs": 5.522667000000183,
+              "nonCurrent": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "guard-read-large-dom-verified",
+      "runs": [
+        {
+          "evidence": "guard-read-large-dom-verified-1/results.json",
+          "sha256": "da89853d275c5ab32809ca13e2bba5ae26cc67612c72e42c5832297fca96eab7",
+          "nodes": 2500,
+          "categories": [
+            {
+              "kind": "capability",
+              "samples": 6,
+              "p50Ms": 0.003374999999323336,
+              "p95Ms": 0.018500000000130967,
+              "maxMs": 0.018500000000130967,
+              "nonCurrent": 0
+            },
+            {
+              "kind": "assessment",
+              "samples": 36,
+              "p50Ms": 14.059582999999748,
+              "p95Ms": 27.87133300000005,
+              "maxMs": 31.69816600000013,
+              "nonCurrent": 0
+            }
+          ]
+        },
+        {
+          "evidence": "guard-read-large-dom-verified-2/results.json",
+          "sha256": "f6460853f1626d8d3d3eefa3a78d7e4c1e6159e5bcecbe16a824a11f53fccfdd",
+          "nodes": 2500,
+          "categories": [
+            {
+              "kind": "capability",
+              "samples": 6,
+              "p50Ms": 0.0032499999997526174,
+              "p95Ms": 0.018416999999772088,
+              "maxMs": 0.018416999999772088,
+              "nonCurrent": 0
+            },
+            {
+              "kind": "assessment",
+              "samples": 36,
+              "p50Ms": 14.110792000000401,
+              "p95Ms": 26.647875000000568,
+              "maxMs": 28.191542000000027,
+              "nonCurrent": 0
+            }
+          ]
+        },
+        {
+          "evidence": "guard-read-large-dom-verified-3/results.json",
+          "sha256": "083c59a617ac92a99cfcf26c144a7f4871ba6e7844008f0039f7b407d1a429a3",
+          "nodes": 2500,
+          "categories": [
+            {
+              "kind": "capability",
+              "samples": 6,
+              "p50Ms": 0.0033329999996567494,
+              "p95Ms": 0.0185830000000351,
+              "maxMs": 0.0185830000000351,
+              "nonCurrent": 0
+            },
+            {
+              "kind": "assessment",
+              "samples": 36,
+              "p50Ms": 14.288416999999754,
+              "p95Ms": 25.663040999999794,
+              "maxMs": 31.044790999999805,
+              "nonCurrent": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

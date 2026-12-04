@@ -1,0 +1,28 @@
+{
+  "date": "2026-11-30",
+  "scope": "labeled postal data in free page text",
+  "finding": "Postal codes without a corresponding DOM field were not covered by the private-field known-value redactor. A visible label and value in page text could remain in external reasoning context and leave an eligible screenshot.",
+  "change": {
+    "labels": ["postal", "postal code", "post code", "postcode", "zip", "zip code", "zipcode", "CEP"],
+    "behavior": "Labeled values are replaced with a redaction marker in text. Because the observation text changed during sanitization, the existing privacy policy withholds its screenshot and raw exports."
+  },
+  "verification": {
+    "focused_tests": {
+      "command": "npx vitest run src/tests/agent_context_privacy.test.ts -t 'labeled postal location|postal location|recognizes sensitive'",
+      "passed": 31,
+      "failed": 0,
+      "filtered_out": 166,
+      "assertions": ["CEP, postalCode, and ZIP Code free-text labels redact their value", "public neighboring text remains", "screenshot eligibility is blocked after text redaction"]
+    },
+    "typecheck": { "command": "npm run typecheck", "result": "passed" },
+    "source_sha256": {
+      "src/security/agent_context_privacy.ts": "d0f7e90680821618c77fd91ab718bb6e4d57e076fc917b8599110206b902a2a3",
+      "src/tests/agent_context_privacy.test.ts": "50970c1f8fbd9f529d1a2383c630a351141f2ff14885a23427065e33091efd66"
+    }
+  },
+  "limits": [
+    "The patterns are synthetic and label-based; unlabelled location values are not inferred from arbitrary numbers.",
+    "No browser UI, provider, or real user data was used.",
+    "This closes one text-only exposure path and does not complete OpenSpec task 2.6."
+  ]
+}

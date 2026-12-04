@@ -1,0 +1,41 @@
+{
+  "change": "complete-agent-architecture",
+  "task": "10.7",
+  "sourceReport": "12-3-action-execution-01-parallel-review-smoke-20261201.json",
+  "sourceReportSha256": "926114aedb6fd3151019a58de0031eb00347ca769e8824c4246f67431f71470a",
+  "scenario": "action-toggle",
+  "deliveryOutcome": "no_terminal_answer_at_225280ms",
+  "candidate": {
+    "executableSha256": "9ccaad650e2ab38fed4a8faf8d491962da098c4c6793580bdd64c102ca4d124c",
+    "asarSha256": "f86aba062f304ae2d6ffa1bf0d3d48163d7586c8787ac74543deb177b0de0ab8",
+    "appAsarSha256": "f86aba062f304ae2d6ffa1bf0d3d48163d7586c8787ac74543deb177b0de0ab8",
+    "sidecarSha256": "04efef8c5a5091bbca40ac5af90cc6319fc2d6febd2725f619950b363c8090a1"
+  },
+  "host": {
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMb": 16384
+  },
+  "aggregate": {
+    "requestSequence": 65,
+    "category": "planning",
+    "purpose": null,
+    "requestOutcome": "resolved",
+    "requestMs": 103409.095083,
+    "transportCount": 5,
+    "transportDurationSumMs": 103367,
+    "longestTransportMs": 42002,
+    "outcomes": [
+      "ok",
+      "ok",
+      "ok",
+      "ok",
+      "ok"
+    ],
+    "phaseDurationSumsMs": {},
+    "unclassifiedTransportCount": 5,
+    "durationSumExceedsRequest": false
+  },
+  "meaning": "Transport durations are summed for attribution to one sidecar request; the sum is not asserted to be non-overlapping wall time. No prompt, response, page content, URL, or image is retained."
+}

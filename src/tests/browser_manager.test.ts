@@ -148,6 +148,18 @@ describe('BrowserManager', () => {
     connectMock.mockReset();
   });
 
+  it('does not log raw CDP connection errors or host details', async () => {
+    const marker = 'SYNTHETIC_PRIVATE_CDP_ERROR_628';
+    listMock.mockRejectedValue(new Error(`target URL contains ${marker}`));
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const manager = new BrowserManager({ host: marker, maxConnectAttempts: 1 });
+    try {
+      expect(await manager.connect()).toBeUndefined();
+      expect(warning).toHaveBeenCalledWith('[BrowserManager] Failed to connect to CDP.', { attempts: 1, errorName: 'Error' });
+      expect(JSON.stringify(warning.mock.calls)).not.toContain(marker);
+    } finally { warning.mockRestore(); }
+  });
+
   it('preserves the debugger when an invalidated input fence interrupts its health check', async () => {
     const client = makeClient();
     client.Runtime.evaluate.mockRejectedValueOnce(new AgentInputInterruptedError());
@@ -385,6 +397,68 @@ describe('BrowserManager', () => {
     const provider=vi.fn(async()=>fakePngBase64(320,200));manager.setScreenshotProvider(provider);
     expect(await manager.captureScreenshot('tab-2')).toBeUndefined();expect(provider).not.toHaveBeenCalled();
     expect(client.Runtime.evaluate.mock.calls.filter(([r]:any[])=>r.expression.includes('.beginCapture('))).toHaveLength(0);
+  });
+
+  it('reports unavailable and failed screenshot attempts without changing their results', async () => {
+    const metrics: Array<Record<string, unknown>> = [];
+    const manager = new BrowserManager({ onScreenshotMetrics: metric => metrics.push(metric) });
+    const run = vi.spyOn((manager as any).screenshotCapture, 'run');
+    run.mockResolvedValueOnce(undefined);
+    await expect(manager.captureScreenshot('tab')).resolves.toBeUndefined();
+    run.mockRejectedValueOnce(new Error('fixture failure'));
+    await expect(manager.captureScreenshot('tab')).rejects.toThrow('fixture failure');
+    expect(metrics).toEqual([
+      expect.objectContaining({ outcome: 'unavailable', bytes: 0 }),
+      expect.objectContaining({ outcome: 'failed', bytes: 0 }),
+    ]);
+  });
+
+  it.each([false, true])('never starts capture with an already aborted signal, metrics enabled: %s', async metricsEnabled => {
+    const metrics: Array<Record<string, unknown>> = [];
+    const manager = new BrowserManager(metricsEnabled ? { onScreenshotMetrics: metric => metrics.push(metric) } : {});
+    const capture = vi.spyOn(manager as any, 'captureScreenshotCurrent');
+    const controller = new AbortController();
+    controller.abort();
+    await expect(manager.captureScreenshot('tab', { signal: controller.signal })).resolves.toBeUndefined();
+    expect(capture).not.toHaveBeenCalled();
+    expect((manager as any).screenshotCapture.isPending).toBe(false);
+    if (metricsEnabled) expect(metrics).toEqual([expect.objectContaining({ outcome: 'unavailable', bytes: 0 })]);
+  });
+
+  it('does not start native capture if cancelled before the queued microtask', async () => {
+    const manager = new BrowserManager();
+    const capture = vi.spyOn(manager as any, 'captureScreenshotCurrent');
+    const controller = new AbortController();
+    const result = manager.captureScreenshot('tab', { signal: controller.signal });
+    controller.abort();
+    await expect(result).resolves.toBeUndefined();
+    await (manager as any).screenshotCapture.whenIdle();
+    expect(capture).not.toHaveBeenCalled();
+    expect((manager as any).screenshotCapture.isPending).toBe(false);
+  });
+
+  it('reports screenshot size without retaining image data or affecting capture', async () => {
+    const client = makeClient();
+    captureWorld(client);
+    listMock.mockResolvedValue([pageTarget2]);
+    connectMock.mockResolvedValue(client);
+    const metrics: Array<Record<string, unknown>> = [];
+    const manager = new BrowserManager({
+      maxConnectAttempts: 1,
+      onScreenshotMetrics: metric => {
+        metrics.push(metric);
+        throw new Error('observer failure');
+      },
+    });
+    const frame = fakePngBase64(320, 200);
+    manager.setScreenshotProvider(async () => frame);
+    await manager.attachToTab('tab-2', { url: pageTarget2.url });
+    await expect(manager.captureScreenshot('tab-2')).resolves.toBe(frame);
+    expect(metrics).toHaveLength(1);
+    expect(metrics[0]).toMatchObject({ outcome: 'captured', bytes: Buffer.byteLength(frame, 'base64') });
+    expect(metrics[0].durationMs).toBeGreaterThanOrEqual(0);
+    expect(JSON.stringify(metrics)).not.toContain(frame);
+    expect(Object.keys(metrics[0]).sort()).toEqual(['bytes', 'durationMs', 'outcome']);
   });
 
   it('captures screenshots for the explicitly requested task tab', async () => {
@@ -687,6 +761,25 @@ describe('CSS mutation capture retirement',()=>{
  it.each(['missing','rejected'])('fails closed before capture when CSS monitoring is %s',async mode=>{
   const {client,manager}=await setupCapture();if(mode==='missing')client.CSS=undefined;else client.CSS!.enable.mockRejectedValue(new Error('CSS unavailable'));
   const provider=vi.fn(async()=>fakePngBase64(320,200));manager.setScreenshotProvider(provider);expect(await manager.captureScreenshot('tab-2')).toBeUndefined();expect(provider).not.toHaveBeenCalled();
+ });
+ it('logs only a safe error category when a screenshot provider fails',async()=>{
+  const {manager}=await setupCapture(),warning=vi.spyOn(console,'warn').mockImplementation(()=>undefined);
+  const secret='synthetic-private-token-7f3a';manager.setScreenshotProvider(async()=>{throw new Error(`capture failed for https://example.test/?token=${secret}`);});
+  try{
+   expect(await manager.captureScreenshot('tab-2')).toBeUndefined();
+   expect(warning).toHaveBeenCalledWith('[BrowserManager] screenshotProvider falhou:','Error');
+   expect(JSON.stringify(warning.mock.calls)).not.toContain(secret);
+  }finally{warning.mockRestore();}
+ });
+ it('does not log page data returned in a CDP evaluation error',async()=>{
+  const {client,manager}=await setupCapture(),errorLog=vi.spyOn(console,'error').mockImplementation(()=>undefined);
+  const secret='synthetic-private-token-cdp-91bd';vi.spyOn(manager as any,'ensureConnection').mockResolvedValue(client);
+  client.Runtime.evaluate.mockRejectedValueOnce(new Error(`Evaluation failed at https://example.test/?token=${secret}`));
+  try{
+   expect(await manager.evaluate('document.title')).toBeUndefined();
+   expect(errorLog).toHaveBeenCalledWith('[BrowserManager] evaluate failed:','Error');
+   expect(JSON.stringify(errorLog.mock.calls)).not.toContain(secret);
+  }finally{errorLog.mockRestore();}
  });
  it('arms after initial stylesheet enumeration and preserves an unchanged public frame',async()=>{
   const {client,manager}=await setupCapture(),frame=fakePngBase64(320,200);client.CSS!.enable.mockImplementation(async()=>{for(const [name,handler]of client.on.mock.calls)if(name==='CSS.styleSheetAdded')handler({header:{styleSheetId:'initial'}});});manager.setScreenshotProvider(async()=>frame);

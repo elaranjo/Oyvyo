@@ -1,0 +1,38 @@
+{
+  "task": "12.3",
+  "scenarioId": "action-execution:01",
+  "date": "2026-12-02",
+  "change": "Preserve closed review intent, observed delivery, answer accuracy, claim counts, and attempt through runtime diagnostic filtering.",
+  "privacy": "Only closed enum values, booleans, bounded counters, timing, and stage are recorded; answer text and page evidence remain excluded.",
+  "verification": {
+    "focusedRuntimeReviewTest": "passed",
+    "agentDiagnosticsTests": "44 passed",
+    "typecheck": "passed",
+    "gitDiffCheck": "passed",
+    "macArm64Package": "passed",
+    "packagedResourceVerification": "passed"
+  },
+  "installedBuild": {
+    "path": "/Applications/Oyvyo.app",
+    "version": "20261202.105737.009",
+    "appAsarSha256": "9b701b2667fd4219aac4714e36d668223ccf33cadb77f6cb8671b5d32e87b4a3",
+    "previousBundleBackup": "/tmp/Oyvyo.pre-diagnostics-20261202.app",
+    "opened": true,
+    "signed": false
+  },
+  "behaviorEvidence": {
+    "sourceRun": "12-3-action-execution-01-run-06-20261202.json",
+    "targetClick": 1,
+    "decoyClick": 0,
+    "panelVisible": true,
+    "screenshots": 0,
+    "terminalReview": "uncertain",
+    "qualification": "not-qualified"
+  },
+  "limits": [
+    "The source run predates the diagnostic allowlist fix, so it cannot verify the newly added fields in a packaged provider run.",
+    "No new provider smoke was run after this diagnostic-only fix.",
+    "The independent review remained uncertain; no completion or delivery is claimed.",
+    "This increment does not qualify a repeated scenario or a holdout run."
+  ]
+}

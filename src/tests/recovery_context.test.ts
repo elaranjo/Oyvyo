@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateRecoveryContext, type SidecarRecoveryContext } from '../core/recovery_context';
+import { latestFailureIsRepeatedAction, validateRecoveryContext, type RecoveryDiagnosticTrace, type SidecarRecoveryContext } from '../core/recovery_context';
 import type { TaskAcknowledgement } from '../core/task_acknowledgement';
 
 const ack: TaskAcknowledgement = { operation: 'agent_next_action', task_id: 'task', profile_id: 'profile', tab_id: 'tab',
@@ -86,6 +86,15 @@ describe('negotiated closed recovery diagnostics', () => {
     expect(result.failure_breakdown?.diagnostic_trace).toEqual(trace);
     expect(() => validateRecoveryContext(packet(), ack, {step_count:2}, undefined, true)).toThrow();
     expect(() => validateRecoveryContext(packet(), {...ack,operation:'agent_get_state'}, {step_count:2}, undefined, true, true)).toThrow();
+  });
+  it('attributes the current repeated-action failure only from the final event of a complete trace', () => {
+    const event = (sequence: number, reason: RecoveryDiagnosticTrace['events'][number]['reason'], decision: RecoveryDiagnosticTrace['events'][number]['decision'] = 'reject') =>
+      ({ sequence, at_ms: sequence, reason, decision });
+    const repeated = event(1, 'repeated_action');
+    expect(latestFailureIsRepeatedAction({ schema_version: 1, events: [repeated], omitted: 0 })).toBe(true);
+    expect(latestFailureIsRepeatedAction({ schema_version: 1, events: [repeated, event(2, 'provider_error')], omitted: 0 })).toBe(false);
+    expect(latestFailureIsRepeatedAction({ schema_version: 1, events: [repeated], omitted: 1 })).toBe(false);
+    expect(latestFailureIsRepeatedAction({ schema_version: 1, events: [], omitted: 0 })).toBe(false);
   });
   it.each([
     { decision: 'reject', reason: 'action_effect_invalid' },

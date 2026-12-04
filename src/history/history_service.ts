@@ -64,6 +64,11 @@ export class HistoryService {
       initialization = store.initialize().then(() => {
         this.stores.set(profileId, store);
         return store;
+      }).catch(async error => {
+        // Initialization can fail after opening the profile/index handles.
+        // Do not retain them while allowing a later attempt to start.
+        await store.close().catch(() => {});
+        throw error;
       });
       this.storeInitializations.set(profileId, initialization);
     }

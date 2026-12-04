@@ -60,7 +60,36 @@ export interface InteractionWaitProgress {
 }
 
 export type AssistantPhase = 'observation' | 'planning' | 'verification' | 'recovery' | 'escalation' | 'complete';
-export type AgentActivity = AssistantPhase | 'execution' | 'assistance' | 'suspended';
+export type AgentActivity = AssistantPhase | 'execution' | 'assistance' | 'suspended' | 'waiting';
+export type AgentProgressIssue =
+  | 'effect_not_confirmed'
+  | 'effect_uncertain'
+  | 'repeated_action'
+  | 'invalid_model_output'
+  | 'provider_unavailable'
+  | 'provider_timeout'
+  | 'navigation_timeout'
+  | 'new_evidence_required'
+  | 'completion_review_unqualified'
+  | 'completion_review_unavailable'
+  | 'completion_review_intent_mismatch'
+  | 'completion_review_invalid'
+  | 'completion_review_provider_failure'
+  | 'completion_review_uncertain'
+  | 'completion_review_pending'
+  | 'completion_answer_repair'
+  | 'completion_assessment_inconclusive'
+  | 'visual_capability_check'
+  | 'visual_capability_unavailable'
+  | 'external_model_request';
+export type AgentProgressAction = 'click' | 'fill' | 'select' | 'scroll' | 'navigate' | 'key_press' | 'pointer' | 'browser_tool' | 'visual_check';
+export type AgentProgressResult = 'started' | 'sent' | 'operation_checked' | 'not_confirmed' | 'uncertain' | 'failed' | 'blocked';
+export interface AgentProgressSummary {
+  stage: Exclude<AgentActivity, 'assistance' | 'suspended'>;
+  issue?: AgentProgressIssue;
+  action?: AgentProgressAction;
+  result?: AgentProgressResult;
+}
 /** Main-owned, ephemeral presentation snapshot; never task authority. */
 export type AgentStatusProgress = InteractionWaitProgress | { type: 'activity'; activity: AgentActivity };
 
@@ -76,6 +105,8 @@ export type AssistantProgressEvent =
   | { type: 'stepCompleted'; step: number; total: number; evidence: ToolResult[] }
   | { type: 'nextStepRequested'; step: number; total: number }
   | { type: 'waitingForHelp'; message: string }
+  | { type: 'narration'; stage: AgentProgressSummary['stage']; issue?: AgentProgressIssue; waitFor?: 'page_change_or_guidance' | 'provider_retry' | 'planning_correction_retry' }
+  | { type: 'waitingForRecovery'; issue: AgentProgressIssue; waitFor: 'page_change_or_guidance' | 'provider_retry' | 'planning_correction_retry' }
   | { type: 'suspended'; taskId: string; objective: string; strategy: string; objectiveRevision: number; stepCount: number; reason: string }
   | { type: 'aborted'; reason: 'fallback' | 'no-commands'; raw: string };
 
@@ -98,6 +129,7 @@ export interface AssistantInteractionResult {
   mode: 'parsed' | 'aborted' | 'none' | 'analyze' | 'execute_plan' | 'verify_result' | 'suspended';
   execution: CommandExecutionSummary[];
   success: boolean;
+  authorizationDenied?: boolean;
   taskId?: string;
   suspended?: boolean;
   plan?: PlanStep[];

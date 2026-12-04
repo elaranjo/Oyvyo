@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { verificationPageContext, compactEffectPage, completionQuoteSource, effectTriageRequest, completionTriageRequest, typedControlAssessmentEvidence } from '../core/verification_evidence';
+import { verificationPageContext, compactEffectPage, completionQuoteSource, confirmedPublicFieldWriteSource, effectTriageRequest, completionTriageRequest, typedControlAssessmentEvidence } from '../core/verification_evidence';
 import { selectPageContent } from '../core/agent_page_content';
 const page = (text: string) => ({ ...selectPageContent(text, ''), url: 'https://example.test', title: 'Public', fields: [], width: 800, height: 600, scrollY: 0, scrollHeight: 600 });
 describe('Explicit verifier projection coverage', () => {
@@ -37,6 +37,7 @@ describe('Explicit verifier projection coverage', () => {
     expect(result).toEqual({ property: 'checked', before: false, after: true, sameControlObserved: true, evidenceOnly: true });
     expect(JSON.stringify(result)).not.toContain(identity);
     const { checked: _checked, ...unobserved } = after.facts.controls[0];
+    void _checked;
     after.facts.controls[0] = unobserved as any;
     expect(typedControlAssessmentEvidence(proposal, before, after)).toMatchObject({ after: null, sameControlObserved: true });
     after.facts.controls[0] = { ...after.facts.controls[0], node_id: `agent-element-v1:${doc}:${'c'.repeat(32)}` };
@@ -92,6 +93,7 @@ describe('Explicit verifier projection coverage', () => {
       expect(triage.instructions).toContain('Prefer current DOM, accessibility, layout, and structured control evidence');
       expect(triage.instructions).toContain('only when the original');
       expect(triage.instructions).toContain('not by itself a reason to request vision');
+      if (triage.type !== 'choice') throw new Error('Expected a choice question');
       expect(triage.options.visual_needed).toContain('specific required state');
     }
   });
@@ -101,6 +103,20 @@ describe('Explicit verifier projection coverage', () => {
     expect(completionQuoteSource(source, quote)).toBeUndefined();
     expect(completionQuoteSource(source, quote, false, 'Cobalto amount')).toBe('page_text');
     expect(completionQuoteSource(source, 'Cobalto amount: 99.', false, 'Cobalto amount')).toBeUndefined();
+    expect(completionQuoteSource(source, 'cobalto amount: 37.', false, 'Cobalto amount')).toBeUndefined();
+    expect(completionQuoteSource(source, quote, false, '', undefined, 'cobalto amount: 37.')).toBeUndefined();
+  });
+  it('accepts a public field projection only after a matching confirmed type effect in the same observation', () => {
+    const source = { ...page('A public form.'), fields: [
+      { name: 'Public name', value: 'Ada' },
+      { name: 'password', type: 'password', value: 'PRIVATE_FIXTURE' },
+    ] };
+    const effect = { objectiveRevision: 2, afterGeneration: 8, actionType: 'type', executionStatus: 'succeeded', effect: 'confirmed', impact: 'nonblocking' } as const;
+    expect(confirmedPublicFieldWriteSource(source, 'Public name=Ada', 'Public name Ada', effect, 2, 8)).toBe('public_field');
+    expect(confirmedPublicFieldWriteSource(source, 'Public name=Ada', 'Public name Ada', undefined, 2, 8)).toBeUndefined();
+    expect(confirmedPublicFieldWriteSource(source, 'Public name=Ada', 'Public name Ada', { ...effect, afterGeneration: 7 }, 2, 8)).toBeUndefined();
+    expect(confirmedPublicFieldWriteSource(source, 'Public name=Ada', 'Public name Ada', { ...effect, actionType: 'click' }, 2, 8)).toBeUndefined();
+    expect(confirmedPublicFieldWriteSource(source, 'password=PRIVATE_FIXTURE', 'password', effect, 2, 8)).toBeUndefined();
   });
   it('declares omitted fields, names and values, preserving redaction without exposing private lengths', () => {
     const source = { ...page('Public'), fields: Array.from({ length: 15 }, (_, index) => ({ name: index === 0 ? 'n'.repeat(200) : index === 1 ? 'apiToken' : `public-${index}`, value: index === 1 ? 'SYNTHETIC_PRIVATE' : index === 2 ? '[redacted]' : 'á'.repeat(100) })) };
@@ -146,6 +162,23 @@ describe('Explicit verifier projection coverage', () => {
     expect(result.summaryCoverage.fields.items.map(item => item.index)).not.toContain(19);
     expect(result.summaryCoverage.fields).toMatchObject({ selection: 'prefix', omitted: 8 });
     expect(JSON.stringify(result)).not.toContain('Cobalto_SECRET_SYNTHETIC');
+  });
+  it.each([
+    { name: 'public', placeholder: 'Digite sua senha' },
+    { name: 'public', autocomplete: 'cc-number' },
+    { name: 'public', id: 'cpf' },
+    { name: 'public', type: 'email' },
+    { name: 'passwordfield' },
+  ])('redacts and excludes sensitive values from relevance using metadata: %o', metadata => {
+    const fields = Array.from({ length: 20 }, (_, index) => ({ name: `public-${index}`, value: 'Unrelated public fact' }));
+    fields[19] = { ...metadata, value: 'Cobalto_SECRET_SYNTHETIC' };
+    const late = verificationPageContext({ ...page('Public'), fields }, 'Cobalto_SECRET_SYNTHETIC');
+    expect(late.summaryCoverage.fields.items.map(item => item.index)).not.toContain(19);
+    expect(JSON.stringify(late)).not.toContain('Cobalto_SECRET_SYNTHETIC');
+    const visible = verificationPageContext({ ...page('Public'), fields: [fields[19]] }, 'Cobalto_SECRET_SYNTHETIC');
+    expect(visible.fields[0]).toContain('[redacted]');
+    expect(visible.summaryCoverage.fields.items[0].redacted).toBe(true);
+    expect(JSON.stringify(visible)).not.toContain('Cobalto_SECRET_SYNTHETIC');
   });
   it('normalizes accents while choosing late names and preserves prefix order without matches', () => {
     const fields = Array.from({ length: 15 }, (_, index) => ({ name: `unrelated-${index}`, value: 'Public' }));

@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "status": "passed",
+  "startedAt": "2026-12-01T05:50:13.846Z",
+  "command": "OYVYO_SMOKE_CHAT_METRICS=1 OYVYO_SMOKE_RESOURCE_METRICS=1 OYVYO_SMOKE_POST_TASK_RELEASE_MS=4000 node src/scripts/smoke_packaged_app.cjs release/mac-arm64/Oyvyo.app/Contents/MacOS/Oyvyo <isolated-profile>",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "totalMemoryMb": 16384
+  },
+  "candidate": {
+    "appAsarSha256": "7494caef9d23b857af7dfa2522d631ba509443d9d3987a8a7cff2ba91f8eb247",
+    "sidecarSha256": "33fcd91617e5a02cd73269820d7a662ad546ffe759b41ce3dcc957760e0249de"
+  },
+  "runner": {
+    "smokePackagedAppSha256": "b57bab1017cd847d9666851b5b89db7225082283b3c58994e432e0629dd38b56",
+    "chatBenchmarkObservationSha256": "d9fd78231acf9bf7ab52bf76a10ba0f8bff0896e56a343d0092098974e9e9a13"
+  },
+  "syntheticChat": {
+    "outcome": "completed",
+    "terminalMs": 322.7
+  },
+  "postTaskReleaseResourceMetrics": {
+    "terminalStateConfirmed": true,
+    "terminalOutcome": "completed",
+    "rendererBusy": false,
+    "rendererHasError": false,
+    "cancelControlVisible": false,
+    "targetWindowMs": 4000,
+    "targetSampleIntervalMs": 1000,
+    "windowSeconds": 4.062458458,
+    "sampleCount": 5,
+    "intervalCount": 4,
+    "beforeRssMb": 733.46875,
+    "afterRssMb": 730.203125,
+    "endMinusStartRssMb": -3.265625,
+    "nativeSidecarPresentAtStart": true,
+    "nativeSidecarPresentAtEnd": true,
+    "rssMb": {
+      "p50": 730.203125,
+      "p95": 734.74375,
+      "min": 730.140625,
+      "max": 735.0625,
+      "standardDeviation": 2.070453415
+    },
+    "cpuPercent": {
+      "samples": 4,
+      "p50": 50.544872364,
+      "p95": 52.394333969,
+      "min": 44.280303745,
+      "max": 52.661873532,
+      "standardDeviation": 3.14834288
+    }
+  },
+  "limits": [
+    "One synthetic task and a four-second post-terminal window only.",
+    "RSS sums process-tree resident pages and does not prove object or buffer release.",
+    "This run does not establish repeated release cycles, a prolonged soak, or a baseline-derived budget."
+  ]
+}

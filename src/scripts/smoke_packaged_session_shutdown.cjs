@@ -7,17 +7,23 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const CDP = require('chrome-remote-interface');
+const { rendererProbeExpression } = require('./profile_continuity_probe.cjs');
 
 const executable = process.argv[2];
 const host = '127.0.0.1';
 const port = Number(process.env.OYVYO_SESSION_SHUTDOWN_CDP_PORT || 19413);
-const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-session-shutdown-smoke-'));
+const suppliedUserData = process.env.OYVYO_SESSION_SMOKE_USER_DATA_DIR;
+const userData = suppliedUserData
+  ? path.resolve(suppliedUserData)
+  : fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-session-shutdown-smoke-'));
+if (suppliedUserData) fs.mkdirSync(userData, { recursive: true });
 const logs = [];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let app;
 let server;
 let client;
 let smokeSucceeded = false;
+let seededFromEarlierPackage = false;
 
 function launch() {
   const env = { ...process.env, OYVYO_BROWSER_SMOKE_DIAGNOSTICS: '1' };
@@ -112,12 +118,15 @@ async function countSessionEndEvents() {
 
 async function main() {
   assert.ok(executable && fs.existsSync(executable), `Packaged executable not found: ${executable || '(missing)'}`);
+  const fixturePort = Number(process.env.OYVYO_SESSION_SMOKE_FIXTURE_PORT || 0);
+  assert.ok(Number.isSafeInteger(fixturePort) && fixturePort >= 0 && fixturePort <= 65535, 'Invalid session fixture port');
   server = http.createServer((_request, response) => {
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
     response.end('<!doctype html><title>Clean shutdown restore fixture</title><main>shutdown fixture</main>');
   });
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, host, resolve); });
-  const fixtureUrl = `http://${host}:${server.address().port}/shutdown-${Date.now()}`;
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(fixturePort, host, resolve); });
+  const fixtureUrl = `http://${host}:${server.address().port}/complete-agent-architecture-session`;
+  const bookmarkTitle = 'Oyvyo installation continuity fixture';
 
   app = launch();
   const first = await waitUntil('first packaged window', () => findMainTarget(), 45000);
@@ -127,12 +136,23 @@ async function main() {
     return result?.success && result.profile?.id ? result : undefined;
   });
   const profileId = profileResult.profile.id;
+  const sessionEndEventsBefore = await countSessionEndEvents();
   const startupSettings = await evaluate(client,
     "window.electronBrowser.updateBrowserSettings({ startup: { mode: 'restore' } }).then(value => value)");
   assert.equal(startupSettings?.success, true, 'could not enable session restore for the next launch');
-  const opened = await evaluate(client,
-    `window.electronBrowser.createTab(${JSON.stringify(fixtureUrl)}).then(value => value)`);
-  assert.equal(opened?.success, true, 'could not create the shutdown restore tab');
+  const initialTabs = await evaluate(client, 'window.electronBrowser.getTabList().then(value => value)');
+  const alreadyRestored = initialTabs?.tabs?.find((tab) => tab.url === fixtureUrl);
+  if (alreadyRestored) {
+    assert.equal(alreadyRestored.isPinned, true, 'session marker tab lost its pinned state during version change');
+    seededFromEarlierPackage = true;
+  } else {
+    const opened = await evaluate(client,
+      `window.electronBrowser.createTab(${JSON.stringify(fixtureUrl)}, { pinned: true, activation: 'foreground' }).then(value => value)`);
+    assert.equal(opened?.success, true, 'could not create the pinned shutdown restore tab');
+  }
+  const bookmarkPreserved = await evaluate(client,
+    rendererProbeExpression(fixtureUrl, bookmarkTitle, seededFromEarlierPackage));
+  assert.equal(bookmarkPreserved, true, 'normal-profile bookmark was missing or changed after a package transition');
   const fixtureTarget = await waitForFixture(fixtureUrl);
   const fixtureClient = await CDP({ host, port, target: fixtureTarget });
   assert.equal(await evaluate(fixtureClient, 'document.title'), 'Clean shutdown restore fixture');
@@ -152,7 +172,7 @@ async function main() {
   const savedWindow = snapshot.windows.find((window) => window.tabs.some((tab) => tab.url === fixtureUrl));
   assert.ok(savedWindow, 'shutdown snapshot omitted the fixture tab');
   assert.equal(savedWindow.tabs[savedWindow.activeTabIndex].url, fixtureUrl, 'shutdown snapshot lost the selected tab');
-  assert.equal(await countSessionEndEvents(), 1, 'shutdown operation was finalized more than once');
+  assert.equal(await countSessionEndEvents(), sessionEndEventsBefore + 1, 'shutdown operation was not finalized exactly once');
 
   app = launch();
   const restarted = await waitUntil('window after clean restart', async () => {
@@ -166,22 +186,27 @@ async function main() {
   const restored = await waitUntil('restored tab in domain snapshot', async () => {
     const result = await evaluate(client, 'window.electronBrowser.getTabDomainSnapshot().then(value => value)');
     const hasFixture = result?.snapshot?.windows?.some((window) =>
-      window.tabs?.some((tab) => tab.url === fixtureUrl));
+      window.tabs?.some((tab) => tab.url === fixtureUrl && tab.pinned === true));
     return hasFixture ? result : undefined;
   });
   assert.equal(restored.success, true, 'restart did not expose the restored fixture tab');
   const restoredWindow = restored.snapshot.windows.find((window) => window.tabs.some((tab) => tab.url === fixtureUrl));
   const restoredActiveTab = restoredWindow.tabs.find((tab) => tab.id === restoredWindow.activeTabId);
   assert.equal(restoredActiveTab?.url, fixtureUrl, 'restart did not restore the previously selected tab');
+  assert.equal(restoredActiveTab?.pinned, true, 'restart did not restore the pinned state');
+  const restoredBookmark = await evaluate(client,
+    `window.electronBrowser.findBookmarkByUrl(${JSON.stringify(fixtureUrl)}).then(value => value)`);
+  assert.equal(restoredBookmark?.success, true, 'bookmark lookup failed after package restart');
+  assert.equal(restoredBookmark?.isBookmarked, true, 'normal-profile bookmark was lost across package restart');
+  assert.equal(restoredBookmark?.bookmark?.title, bookmarkTitle, 'normal-profile bookmark metadata changed across package restart');
 
   console.log(JSON.stringify({
     status: 'passed',
-    profileId,
-    fixtureUrl,
     cleanExit: snapshot.cleanExit,
-    sessionEndEvents: 1,
-    restoredSelectedTab: fixtureUrl,
-    artifact: snapshotPath,
+    sessionEndEvents: sessionEndEventsBefore + 1,
+    seededFromEarlierPackage,
+    restoredPinnedTab: true,
+    restoredBookmark: true,
   }, null, 2));
 
   await closeClientWindow(client);
@@ -205,7 +230,7 @@ main().catch(async (error) => {
 }).finally(async () => {
   await new Promise((resolve) => server?.close(resolve));
   if (app?.exitCode === null) app.kill('SIGKILL');
-  if (process.env.OYVYO_KEEP_SMOKE_DATA !== '1' && smokeSucceeded) {
+  if (!suppliedUserData && process.env.OYVYO_KEEP_SMOKE_DATA !== '1' && smokeSucceeded) {
     try { fs.rmSync(userData, { recursive: true, force: true }); } catch { /* keep temp evidence if cleanup fails */ }
   } else {
     console.error(`[packaged-shutdown-smoke] retained user data: ${userData}`);

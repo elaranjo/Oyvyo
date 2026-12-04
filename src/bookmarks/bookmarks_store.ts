@@ -18,6 +18,7 @@ import {
   type BookmarksData,
 } from './types';
 import { createDefaultBookmarksData, validateBookmarksData } from './schemas';
+import { safeErrorNameForLog } from '../security/log_redaction';
 import {
   addBookmarkNode,
   updateBookmarkNode,
@@ -92,10 +93,7 @@ export class BookmarksStore {
         await this.handle.write(this.inMemoryData);
       }
     } catch (err) {
-      console.warn(
-        `[BookmarksStore] Failed to read store for profile '${this.profileContext.id}', resetting to default:`,
-        err
-      );
+      console.warn('[BookmarksStore] Failed to read store; resetting to default:', safeErrorNameForLog(err));
       this.inMemoryData = createDefaultBookmarksData(this.profileContext.id, false);
       try {
         await this.handle.write(this.inMemoryData);

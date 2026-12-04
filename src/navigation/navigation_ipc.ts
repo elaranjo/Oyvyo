@@ -2,6 +2,7 @@ import { ipcMain } from 'electron';
 import type { IpcMainInvokeEvent } from 'electron';
 import { windowContextRegistry } from '../profiles/window_context_registry';
 import { resolveTrustedBrowserCaller } from '../security/trusted_browser_caller';
+import { safeErrorNameForLog } from '../security/log_redaction';
 import { ProfileSettingsService, ProfileStorageFactory, ProfileRegistry } from '../profiles';
 import {
   BUILTIN_SEARCH_PROVIDERS,
@@ -130,7 +131,7 @@ export class NavigationIpcManager {
           }
           return await this.options.suggestionService.getSuggestions(context, request, effectiveSearch);
         } catch (err) {
-          console.warn('[NavigationIPC] Failed to fetch suggestions:', err);
+          console.warn('[NavigationIPC] Failed to fetch suggestions:', safeErrorNameForLog(err));
           return {
             query: request.query,
             sequenceId: request.sequenceId,

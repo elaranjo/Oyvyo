@@ -1,4 +1,5 @@
-import { protocol, type Session } from 'electron';
+import { protocol, session, type Session } from 'electron';
+import { safeAgentFailure } from './agent_failure';
 
 export const INTERNAL_SCHEME = 'oyvyo';
 
@@ -20,6 +21,7 @@ class InternalPageRegistry {
   private pages = new Map<string, InternalPageDefinition>();
   private isSchemeRegistered = false;
   private isProtocolHandled = false;
+  private isDefaultProtocolHandled = false;
   private initializedSessions = new WeakSet<Session>();
   private allowLateRegistration = false;
 
@@ -48,7 +50,7 @@ class InternalPageRegistry {
       this.isSchemeRegistered = true;
       return true;
     } catch (error) {
-      console.error('[InternalPageRegistry] Failed to register privileged scheme:', error);
+      console.error('[InternalPageRegistry] Failed to register privileged scheme:', safeAgentFailure(error));
       return false;
     }
   }
@@ -204,24 +206,28 @@ class InternalPageRegistry {
    * Initializes protocol handlers with Electron.
    */
   public initializeProtocolHandler(targetSession?: Session): void {
-    if (targetSession ? this.initializedSessions.has(targetSession) : this.isProtocolHandled) return;
+    const defaultSession = !targetSession || targetSession === session?.defaultSession;
+    if (defaultSession ? this.isDefaultProtocolHandled : this.initializedSessions.has(targetSession!)) return;
+    const previouslyHandled = this.isProtocolHandled;
     this.isProtocolHandled = true;
     try {
-      const protocolHandler = targetSession?.protocol ?? protocol;
-      if (typeof protocolHandler !== 'undefined' && typeof protocolHandler.handle === 'function') {
-        protocolHandler.handle(INTERNAL_SCHEME, async (request) => {
-          return this.handleRequest(request.url);
-        });
-        if (targetSession) this.initializedSessions.add(targetSession);
-      }
+      const protocolHandler = targetSession ? targetSession.protocol : protocol;
+      if (!protocolHandler || typeof protocolHandler.handle !== 'function') throw new Error('Internal protocol handler unavailable');
+      protocolHandler.handle(INTERNAL_SCHEME, async (request) => {
+        return this.handleRequest(request.url);
+      });
+      if (targetSession) this.initializedSessions.add(targetSession);
+      if (defaultSession) this.isDefaultProtocolHandled = true;
     } catch (error) {
-      console.error('[InternalPageRegistry] Failed to initialize protocol handler:', error);
+      this.isProtocolHandled = previouslyHandled;
+      console.error('[InternalPageRegistry] Failed to initialize protocol handler:', safeAgentFailure(error));
     }
   }
 
   public reset(): void {
     this.pages.clear();
     this.isProtocolHandled = false;
+    this.isDefaultProtocolHandled = false;
     this.initializedSessions = new WeakSet<Session>();
     this.allowLateRegistration = false;
   }

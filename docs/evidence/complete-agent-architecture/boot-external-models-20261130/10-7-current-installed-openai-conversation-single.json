@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "change": "complete-agent-architecture",
+  "task": "10.7",
+  "evidenceType": "single installed-package synthetic conversation observation",
+  "date": "2026-12-01",
+  "status": "passed",
+  "candidate": {
+    "version": "20261201.042837.116",
+    "platform": "darwin-arm64",
+    "signed": false,
+    "appAsarSha256": "74d5b7fe884150aa96e3d7f4a59bbc2cd09cace578e3a9fb02bf4c591c47e400",
+    "sidecarSha256": "33fcd91617e5a02cd73269820d7a662ad546ffe759b41ce3dcc957760e0249de"
+  },
+  "host": {
+    "macOSBuild": "25.6.0",
+    "cpu": "Apple M2 Pro",
+    "logicalCores": 10,
+    "memoryMiB": 16384
+  },
+  "scenario": {
+    "provider": "openai",
+    "model": "gpt-5-mini",
+    "page": "synthetic local fixture only",
+    "terminalOutcome": "completed",
+    "answerPresent": true,
+    "expectedSyntheticAnswerObserved": true,
+    "remoteTransports": 2,
+    "transportOutcomes": ["ok", "ok"],
+    "screenshots": 0
+  },
+  "timingMs": {
+    "browserUiReady": 822,
+    "syntheticNavigation": 1208,
+    "firstAssistantText": 10.3,
+    "intentTriage": 3928.1,
+    "conversationProviderRequest": 2386.5,
+    "correctAnswerTextInDom": 6325.4,
+    "renderOpportunityAfterTwoAnimationFrames": 6355.5,
+    "terminalObservation": 6555.4
+  },
+  "privacy": {
+    "userPageDataSent": false,
+    "encryptedCredentialValueStoredInReport": false,
+    "temporaryCredentialCopyCleanedByHarness": true
+  },
+  "rawReportSha256": "7bd6152e546085dead7dd135e4117cc54f40f42971756db512b89789360649ae",
+  "limitations": [
+    "One execution is an observation, not a latency distribution, baseline or p95 estimate.",
+    "Operating-system and network caches were uncontrolled; cold/warm behavior was not separated.",
+    "Two animation-frame callbacks are a render opportunity proxy, not proof of physical display.",
+    "This scenario does not measure page reading, browser actions, idle UI, concurrent load or another target.",
+    "The result does not complete task 10.7 or authorize release acceptance."
+  ]
+}

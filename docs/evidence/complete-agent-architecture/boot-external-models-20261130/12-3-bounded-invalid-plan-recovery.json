@@ -1,0 +1,37 @@
+{
+  "evidenceType": "targeted synthetic runtime test",
+  "scenario": "first invalid external plan receives one bounded correction; a second invalid plan suspends with a user-visible explanation, preserving the task and releasing the chat",
+  "syntheticOnly": true,
+  "providerCalls": "mocked",
+  "browserFixture": "example.com runtime fixture; no real site or user data",
+  "result": {
+    "passed": true,
+    "targetedTestsPassed": 1,
+    "unrelatedTestsSkipped": 656,
+    "rejectedPlanExecuted": false,
+    "automaticCorrectionAttempts": 1,
+    "secondInvalidPlanWaitedIndefinitely": false,
+    "checkpointPreservedAndSuspended": true
+  },
+  "checks": {
+    "command": "npx vitest run src/tests/browser_task_runtime.test.ts -t \"corrects one invalid model plan automatically\"",
+    "targetedTest": "passed",
+    "typecheck": "passed",
+    "gitDiffCheck": "passed",
+    "openSpecStrictValidation": "passed"
+  },
+  "sourceSha256": {
+    "src/core/browser_task_runtime.ts": "cd13641cd6a9c824e68f2c59a6f6e2f2c89469cb1500c22a024034cf6ccdb68e",
+    "src/main/chat.ts": "66d14e7e23d7a2d493a0356eedb2d4dcc2708dd556c364099ac085d3688e80ff",
+    "src/agents/task_contracts.ts": "0063426cb7fde8f90848fc6b8fd91f349212d36c05f4b61c3c3f5962de4f0e5e",
+    "src/tests/browser_task_runtime.test.ts": "d0e745ace58aa764e391549e71772e51ee58b31c3a8d653d88357b524ab180d5",
+    "src/i18n/en.json": "b9ca5713369e85c703651ba9aa3b0bb53c0a87addadf0acb934dd72dade3c89a",
+    "src/i18n/pt-BR.json": "ad3b3d4787924e68f730419c0ee3b842b0e9a4fd3c50dc55098bebce83ff999f",
+    "openspec/changes/complete-agent-architecture/specs/agent-loop-runtime/spec.md": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+    "openspec/changes/complete-agent-architecture/tasks.md": "b21c5c667202e36369d5d988c304aaf2f7de9606e5766da6f577eeb4e287133f"
+  },
+  "limitations": [
+    "This fixture verifies runtime retry bounds and chat-release behavior, not semantic quality of a real provider.",
+    "No packaged build or cross-platform acceptance is covered by this evidence."
+  ]
+}

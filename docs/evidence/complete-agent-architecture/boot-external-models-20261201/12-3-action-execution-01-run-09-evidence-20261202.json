@@ -1,0 +1,60 @@
+{
+  "task": "12.3",
+  "scenarioId": "action-execution:01",
+  "run": 9,
+  "date": "2026-12-02",
+  "candidate": {
+    "version": "20261202.111729.447",
+    "platform": "darwin-arm64",
+    "appAsarSha256": "9b0635c45cc7e2b09641269c1b5e926a2dd8a0d2a9772f3e7ced7ca7381e5575",
+    "sidecarSha256": "d2e102a88b420faeff804c5b0c8b4be6413165b3fca5ddd0723462682259719f",
+    "sourceRevision": "32c719e9aae078b8996557378a59b5d8611b10f7",
+    "sourceDirty": true
+  },
+  "provider": {
+    "name": "openai",
+    "model": "gpt-5-mini",
+    "syntheticPageOnly": true
+  },
+  "host": {
+    "osRelease": "25.6.0",
+    "cpuModel": "Apple M2 Pro",
+    "logicalCores": 10,
+    "memoryMb": 16384
+  },
+  "result": {
+    "outcome": "completed",
+    "answerObservedInDom": true,
+    "answerDeliveryMs": 80223.9,
+    "terminalMs": 81820.1,
+    "targetClicks": 1,
+    "decoyClicks": 0,
+    "screenshots": 0,
+    "approvalCount": 1
+  },
+  "independentReview": {
+    "expectedIntent": "status_report",
+    "reviewedIntent": "status_report",
+    "observedDelivery": "present",
+    "answerAccurate": true,
+    "supportedClaims": 2,
+    "contradictedClaims": 0,
+    "uncertainClaims": 0,
+    "latencyMs": 11804
+  },
+  "answerRepairBranchExercised": false,
+  "report": {
+    "path": "12-3-action-execution-01-run-09-20261202.json",
+    "sha256": "e0869cad3b87091f811d031984a535dec280c6f44ac7ee423b8f60ab660e064a"
+  },
+  "cleanup": {
+    "isolatedCredentialCopyRemovedByRunner": true,
+    "temporaryProfileRemoved": true,
+    "temporaryOutputLogRemoved": true
+  },
+  "limits": [
+    "Single independent smoke; not a stable latency percentile or broad acceptance result.",
+    "The independent review supported the original answer, so this run did not exercise answer-only repair.",
+    "The packaged app bundle is installed, but the pre-existing Oyvyo process was not restarted."
+  ]
+}

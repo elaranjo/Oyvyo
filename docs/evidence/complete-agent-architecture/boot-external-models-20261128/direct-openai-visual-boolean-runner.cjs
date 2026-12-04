@@ -1,0 +1,31 @@
+const {app,safeStorage}=require('electron');
+const fs=require('fs'),os=require('os'),path=require('path'),crypto=require('crypto');
+const root=process.cwd(), {RustSidecarClient}=require(path.join(root,'dist/core/rust_sidecar_client'));
+const reportPath=path.join(root,'docs/evidence/complete-agent-architecture/boot-external-models-20261128/direct-openai-visual-boolean-1.json');
+const imagePath=path.join(root,'crates/oyvyo-agent-sidecar/tests/fixtures/showui-red-action-button.png');
+const binary=path.join(root,'target/release/oyvyo-agent');
+const hash=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const schema={type:'object',properties:{red_on_right:{type:'boolean'},red_on_left:{type:'boolean'}},required:['red_on_right','red_on_left'],additionalProperties:false};
+const report={scope:'Direct SDK and sidecar; one known synthetic image, no browser capture or chat; not holdout or qualification.',model:'gpt-5-mini',provider:'openai',imageSha256:hash(imagePath),sidecarSha256:hash(binary),scriptSha256:hash(__filename),startedAt:new Date().toISOString(),rounds:[]};
+fs.writeFileSync(reportPath,JSON.stringify(report,null,2)+'\n',{flag:'wx'});
+let client,temp,stage="credential_read";
+app.whenReady().then(async()=>{try{
+ const encrypted=JSON.parse(fs.readFileSync(process.env.OYVYO_CREDENTIAL_SOURCE,'utf8')).openaiApiKey;
+ if(typeof encrypted!=='string')throw Error('Protected OpenAI credential unavailable');
+ stage="credential_decrypt";
+ const key=(await safeStorage.decryptStringAsync(Buffer.from(encrypted,'base64'))).result;
+ if(!key)throw Error('Protected OpenAI credential unavailable');
+ stage="sidecar_start";
+ temp=fs.mkdtempSync(path.join(os.tmpdir(),'oyvyo-direct-synthetic-'));
+ client=new RustSidecarClient({executablePath:binary,env:{...process.env,OYVYO_USER_DATA_DIR:temp,OYVYO_OPENAI_API_KEY:key}});
+ if((await client.start()).state!=='ready')throw Error('Sidecar unavailable');
+ stage='task_start';
+ await client.startTask('visual-fixture','Inspect synthetic image',false,'visual-profile','visual-tab');
+ await client.observeTask('visual-fixture',{profileId:'visual-profile',tabId:'visual-tab',generation:1,url:'https://synthetic.invalid',title:'Synthetic',pageText:'Synthetic frame',fields:[],nodes:[]});
+ const scope={taskId:'visual-fixture',profileId:'visual-profile',tabId:'visual-tab',objectiveRevision:1,actionId:'visual-probe',generation:1};
+ const prompt='Look only at the attached original image. Return exactly one JSON object matching the supplied schema. Is the large red rectangular shape on the right half? Is it on the left half?';
+ const image=fs.readFileSync(imagePath).toString('base64'),options={schema,timeoutMs:90000,imageExposure:{profileId:'visual-profile',revision:'synthetic-grant',allowRemoteScreenshots:true}};
+ let denied=false;try{await client.assessWithProviderVision('openai','gpt-5-mini',scope,prompt,image,{...options,imageExposure:{profileId:'visual-profile',revision:'denied',allowRemoteScreenshots:false}})}catch(e){denied=String(e.message).includes('not authorized')};report.noConsentRejected=denied;
+ for(let i=0;i<3;i++){const start=Date.now(),row={round:i+1};try{const result=JSON.parse(await client.assessWithProviderVision('openai','gpt-5-mini',scope,prompt,image,options));row.correct=result.red_on_right===true&&result.red_on_left===false&&Object.keys(result).sort().join(',')==='red_on_left,red_on_right'}catch(e){row.error='assessment_failed'}row.durationMs=Date.now()-start;report.rounds.push(row);fs.writeFileSync(reportPath,JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(row))}
+ report.completed=true;
+ }catch(e){report.error='setup_or_runtime_failed';report.failureStage=stage;console.error('Synthetic evaluation failed at',stage,e.name)}finally{await client?.stop(1500).catch(()=>{});if(temp)fs.rmSync(temp,{recursive:true,force:true});fs.writeFileSync(reportPath,JSON.stringify(report,null,2)+'\n');app.quit()}});

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readRenderedText } from '../core/rendered_text_reading';
+import { completionQuoteSource, verificationPageContext } from '../core/verification_evidence';
 
 describe('reading an ordered rendered snapshot', () => {
   it('gives the answer the entire short source, including its last paragraph', async () => {
@@ -27,7 +28,6 @@ describe('reading an ordered rendered snapshot', () => {
 });
 
 it('accepts a quote outside the action preview only with a supplied reading and native page evidence', async () => {
-  const { completionQuoteSource, verificationPageContext } = await import('../core/verification_evidence');
   const text = 'intro '.repeat(2000) + 'The final independent finding.';
   const page = { url: 'https://example.org/report', title: 'Report', text, fields: [], width: 600, height: 600, scrollY: 0, scrollHeight: 900 };
   const quote = 'The final independent finding.';

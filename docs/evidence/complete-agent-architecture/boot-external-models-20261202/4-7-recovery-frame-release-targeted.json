@@ -1,0 +1,52 @@
+{
+  "check": "Selective recovery screenshot reference retirement",
+  "date": "2026-12-02",
+  "result": "passed",
+  "scope": "Targeted host and sidecar cleanup regression coverage; no broad suite or provider call",
+  "commands": [
+    "npx vitest run src/tests/browser_task_runtime.test.ts -t \"keeps only the last correlated failed-grounding recovery frame\"",
+    "node --test src/scripts/visual_capture_flow.test.cjs",
+    "npm run typecheck",
+    "cargo test --locked --manifest-path crates/oyvyo-agent-sidecar/Cargo.toml recovery_image_frame_data_can_be_wiped_in_place",
+    "rustfmt --edition 2021 --check crates/oyvyo-agent-sidecar/src/main.rs crates/oyvyo-agent-sidecar/src/protocol.rs"
+  ],
+  "testResults": {
+    "recoveryRuntime": { "passed": 3, "failed": 0, "skipped": 666 },
+    "captureFlow": { "passed": 6, "failed": 0 },
+    "typecheck": "passed",
+    "sidecarWipe": { "passed": 1, "failed": 0, "filtered": 654 },
+    "rustfmt": "passed"
+  },
+  "installedCandidate": {
+    "buildVersion": "20261202.125953.508",
+    "appAsarSha256": "b0f36ece55f3bc2cd4662cb44743206062c2386f4b0585601b14a62fd973dfdc",
+    "sidecarSha256": "05aa5bc845a61cb5b53ae8ff23426cf1f12524b72991d31e1ac8e20e77f7fb95",
+    "receipt": "4-7-recovery-frame-release-installed.json"
+  },
+  "coveredCases": [
+    "recovery frame pair retained only for matching capability and proof",
+    "recovery frame released when pair capability is absent",
+    "recovery frame released when screenshot consent is revoked"
+  ],
+  "assertions": [
+    "Every accepted recovery capture has a release event with matching capture sequence and ID.",
+    "Host-held current and previous image fields are cleared after the planning lifecycle ends.",
+    "Rust RecoveryImage/PreviousRecoveryFrame drops zeroize their Base64 fields; PNG validation wraps its decoded buffer in Zeroizing.",
+    "The recovery-frame report path counts release correlation without treating it as an effect assessment."
+  ],
+  "sourceSha256": {
+    "crates/oyvyo-agent-sidecar/src/main.rs": "20b28484cdaea5fab97828a034bdf903cc971c112d453ac2bc97b2b45ca994b7",
+    "crates/oyvyo-agent-sidecar/src/protocol.rs": "84327009fe54d9000c275ddf4052a7c6a6c7c9b7c3a5197a5bf7bca3319383c0",
+    "src/core/browser_task_runtime.ts": "7e34e4330a7c1a0662b9adff7c870b2dfe40029b328785b1af04563da8a4760f",
+    "src/tests/browser_task_runtime.test.ts": "5ee42b8a139dac01eec6c02ad0ff04dd3c20e7897ffa7a56f301ff8c6ca226d3",
+    "src/scripts/visual_capture_flow.cjs": "912597d0486190a955e41464737463763e547b2dbcc7d4f9b4ed90593341f410",
+    "src/scripts/visual_capture_flow.test.cjs": "5c3b24e3be08bf68a547fd72acb6117224c54f54586e052f842786ad68b887db",
+    "src/core/visual_frame_lease.ts": "c3089ce2590141edf42f0be4ff7d6f77421882a58faaaa657fba6722005229ed",
+    "src/tests/visual_frame_lease.test.ts": "c8f1aa4ff4afafbebdb209a2a4fdef29462fcee301d2ce93b57ea361a4cb4563"
+  },
+  "limitations": [
+    "JavaScript assignment clears host references but cannot zeroize an immutable JavaScript string; this does not prove every allocator, decoder, TLS or provider copy was erased.",
+    "The Rust unit test directly exercises the wipe helper; no heap inspection or transport-level memory audit was performed.",
+    "The updated package was installed and opened, but no end-to-end screenshot/provider task was run; the build is unsigned and not notarized."
+  ]
+}

@@ -125,6 +125,28 @@ describe('Profile Foundation - ProfileIpcManager (Tasks 5.1, 5.2, 5.3, 5.4)', ()
     expect(response.result).toBe(42);
   });
 
+  it('does not echo thrown profile or global handler details to renderer or console', async () => {
+    const secret = 'PRIVATE_IPC_FAILURE_7167';
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const sender = makeMockSender(507);
+    const ownerWindow = { id: 507, webContents: sender, isDestroyed: () => false } as any;
+    windowContextRegistry.bindWindow(ownerWindow, profileContext);
+    try {
+      manager.registerProfileScopedHandler('private-profile-error', async () => { throw new Error(secret); });
+      manager.registerGlobalHandler('private-global-error', async () => { throw new Error(secret); });
+
+      const profileResult = await handleMap.get('private-profile-error')!({ sender, senderFrame: sender.mainFrame }, {});
+      const globalResult = await handleMap.get('private-global-error')!({ sender }, {});
+
+      expect(profileResult).toEqual({ success: false, error: 'Profile request failed.', code: 'PROFILE_HANDLER_ERROR' });
+      expect(globalResult).toEqual({ success: false, error: 'Global request failed.', code: 'GLOBAL_HANDLER_ERROR' });
+      expect(JSON.stringify(log.mock.calls)).not.toContain(secret);
+    } finally {
+      log.mockRestore();
+      windowContextRegistry.clear();
+    }
+  });
+
   it('classifies channels and lists them with their scopes', () => {
     manager.registerProfileScopedHandler('profile-action', async () => {});
     manager.registerGlobalHandler('global-action', async () => {});

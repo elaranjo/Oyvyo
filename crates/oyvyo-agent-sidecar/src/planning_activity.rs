@@ -1,6 +1,10 @@
 //! Bounded request-local display metadata. The ordered actor is the only writer;
 //! the control reader never reads task/model state or grants transition authority.
 use serde::Serialize;
+use std::cell::RefCell;
+use std::marker::PhantomData;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
@@ -10,6 +14,21 @@ pub enum Phase {
     ExternalPlanning,
     LocalAssistanceReview,
     ExternalAssistanceReview,
+}
+impl Phase {
+    pub fn metric_label(self) -> &'static str {
+        match self {
+            Self::LocalPlanning => "local_planning",
+            Self::ExternalPlanning => "external_planning",
+            Self::LocalAssistanceReview => "local_assistance_review",
+            Self::ExternalAssistanceReview => "external_assistance_review",
+        }
+    }
+}
+thread_local! { static CURRENT_METRIC_PHASES: RefCell<Vec<(u64, Phase)>> = const { RefCell::new(Vec::new()) }; }
+static NEXT_METRIC_PHASE_TOKEN: AtomicU64 = AtomicU64::new(1);
+pub fn current_metric_phase() -> Option<Phase> {
+    CURRENT_METRIC_PHASES.with(|phases| phases.borrow().last().map(|(_, phase)| *phase))
 }
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Snapshot {
@@ -48,8 +67,8 @@ struct State {
     request_id: Option<String>,
     snapshot: Option<Snapshot>,
 }
-#[derive(Clone, Default)]
-pub struct Reporter(Arc<Mutex<State>>);
+#[derive(Clone)]
+pub struct Reporter(Arc<Mutex<State>>, bool);
 #[derive(Clone)]
 pub struct Reader(Arc<Mutex<State>>);
 pub struct RequestLease {
@@ -59,8 +78,13 @@ pub struct RequestLease {
 pub struct ActivityLease {
     reporter: Reporter,
     identity: Option<(u64, u64)>,
+    metric_phase_token: Option<u64>,
+    _thread_bound: PhantomData<Rc<()>>,
 }
 impl Reporter {
+    pub fn with_metric_tracking(enabled: bool) -> Self {
+        Self(Arc::new(Mutex::new(State::default())), enabled)
+    }
     pub fn reader(&self) -> Reader {
         Reader(Arc::clone(&self.0))
     }
@@ -82,6 +106,7 @@ impl Reporter {
         }
     }
     pub fn inference(&self, snapshot: Snapshot) -> ActivityLease {
+        let phase = snapshot.phase;
         let identity = self.0.lock().ok().and_then(|mut s| {
             s.snapshot = None;
             if s.request_id.is_none() || !snapshot.valid() {
@@ -91,13 +116,25 @@ impl Reporter {
             s.snapshot = Some(snapshot);
             Some((s.epoch, s.step))
         });
+        let metric_phase_token = (self.1 && identity.is_some()).then(|| {
+            let token = NEXT_METRIC_PHASE_TOKEN.fetch_add(1, Ordering::Relaxed);
+            CURRENT_METRIC_PHASES.with(|phases| phases.borrow_mut().push((token, phase)));
+            token
+        });
         ActivityLease {
             reporter: self.clone(),
             identity,
+            metric_phase_token,
+            _thread_bound: PhantomData,
         }
     }
     pub fn read(&self, request_id: &str) -> Option<Snapshot> {
         self.reader().read(request_id)
+    }
+}
+impl Default for Reporter {
+    fn default() -> Self {
+        Self::with_metric_tracking(false)
     }
 }
 impl Reader {
@@ -121,6 +158,9 @@ impl Drop for RequestLease {
 }
 impl Drop for ActivityLease {
     fn drop(&mut self) {
+        if let Some(token) = self.metric_phase_token {
+            CURRENT_METRIC_PHASES.with(|phases| phases.borrow_mut().retain(|(id, _)| *id != token));
+        }
         if let Ok(mut s) = self.reporter.0.lock() {
             if self.identity == Some((s.epoch, s.step)) {
                 s.snapshot = None;
@@ -213,5 +253,33 @@ mod tests {
         for forbidden in ["prompt", "image", "model", "endpoint", "approval", "state"] {
             assert!(value.get(forbidden).is_none());
         }
+    }
+    #[test]
+    fn metric_phase_is_scoped_and_restores_after_out_of_order_lease_drop() {
+        let disabled = Reporter::default();
+        let disabled_request = disabled.begin("disabled");
+        let disabled_activity = disabled.inference(snapshot());
+        assert_eq!(current_metric_phase(), None);
+        drop(disabled_activity);
+        drop(disabled_request);
+
+        let r = Reporter::with_metric_tracking(true);
+        let request = r.begin("request");
+        assert_eq!(current_metric_phase(), None);
+        let old = r.inference(snapshot());
+        assert_eq!(current_metric_phase(), Some(Phase::ExternalPlanning));
+        let current = r.inference(snapshot().with_phase(Phase::ExternalAssistanceReview));
+        assert_eq!(
+            current_metric_phase(),
+            Some(Phase::ExternalAssistanceReview)
+        );
+        drop(old);
+        assert_eq!(
+            current_metric_phase(),
+            Some(Phase::ExternalAssistanceReview)
+        );
+        drop(current);
+        assert_eq!(current_metric_phase(), None);
+        drop(request);
     }
 }

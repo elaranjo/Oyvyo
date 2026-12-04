@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "task": "complete-agent-architecture:12.5",
+  "date": "2026-12-01",
+  "scope": "Sanitized opt-in request context instrumentation and cohort summarization contract",
+  "status": "partial",
+  "implemented": [
+    "Provider requests record provider/model, endpoint class, and local/remote/unverified processing classification without raw endpoint values.",
+    "Request diagnostics include only caller-visible schema presence, bounded temperature/output-token settings when supplied, request timeout, purpose, sequence, and outcome.",
+    "Cohort summarization validates and preserves closed metadata fields, counts provider requests with missing context, and excludes prompts, schema bodies, endpoint strings, credentials, page content, and images.",
+    "Ollama processing is explicitly classified as unverified, including loopback destinations."
+  ],
+  "verification": {
+    "command": "npx vitest run src/tests/rust_sidecar_client.test.ts -t 'binds provider, processing class, model and bounded request settings without logging endpoint or prompt'",
+    "result": "1 passed; 1054 skipped by focused name filter"
+  },
+  "additionalChecks": [
+    { "command": "node --test src/scripts/summarize_first_answer_delivery.test.cjs", "result": "11 passed, 0 failed" },
+    { "command": "npm run typecheck", "result": "passed" },
+    { "command": "node --check src/scripts/summarize_first_answer_delivery.cjs", "result": "passed" },
+    { "command": "git diff --check", "result": "passed" }
+  ],
+  "limits": [
+    "No provider request or full packaged-agent evaluation was run in this increment.",
+    "requestTimeoutMs is the caller-to-sidecar IPC deadline, not a claim about the provider HTTP timeout.",
+    "Provider model names can be aliases; immutable upstream model revisions are not available from every adapter.",
+    "The instrumentation does not retrofit endpoint/model settings into preserved historical runs; a new candidate-bound cohort is still required.",
+    "This is collection/reporting support, not evidence of full flow acceptance or quality."
+  ],
+  "sourceSha256": {
+    "src/core/rust_sidecar_client.ts": "97f99848d67abbd49b37873f4d282e8036f97b071eff920ec7b5572168fe709e",
+    "src/tests/rust_sidecar_client.test.ts": "7a9723f662f6eb94622c652b5ab957e75217b87375fe458020ec0e6aedad1a34",
+    "src/scripts/summarize_first_answer_delivery.cjs": "3d181a9345709788506489f8356ce7b42e9f0a5573c0ba268ab16527ea899631",
+    "src/scripts/summarize_first_answer_delivery.test.cjs": "af85d2a961eeaae7444bb7ac56cad6e56ca07b722857a18dc8a4743e644e9a6b"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "change": "complete-agent-architecture",
+  "task": "12.3",
+  "kind": "focused_harness_change",
+  "behavior": "Chat smoke reports automatically include projected completion, recovery, failure, planning, and visual diagnostics. Projection retains closed categories and bounded metadata only; prompts, page content, provider responses, and images are excluded.",
+  "verification": {
+    "command": "node --test src/scripts/completion_diagnostics.test.cjs",
+    "passed": 20,
+    "failed": 0,
+    "syntaxCheck": "node --check src/scripts/smoke_packaged_app.cjs && node --check src/scripts/completion_diagnostics.cjs",
+    "syntaxCheckPassed": true
+  },
+  "priorSmoke": "12-3-action-execution-01-parallel-review-smoke-20261201.json",
+  "priorSmokeStatus": "timed_out_without_terminal_delivery",
+  "providerSmokeRepeated": false,
+  "acceptance": "not_attested; this change improves failure diagnosis but does not prove provider behavior or qualify an evaluation scenario"
+}

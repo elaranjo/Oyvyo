@@ -1,0 +1,39 @@
+{
+  "scope": "sanitized diagnosis of the whole-app recovery fixture; no page text, URL, profile ID, or prompt included",
+  "sourceReport": "results.json",
+  "providerInference": "fixture only; no real model inference",
+  "completionReviewerQualified": false,
+  "checkpoint": {
+    "crashObserved": true,
+    "mainAndSidecarRestarted": true,
+    "recoveredTaskDisposition": "suspended",
+    "operationStageAtCrash": "operation_reported",
+    "actionBudgetUsedAtCrash": 1,
+    "physicalEffectCountAtCrash": 1,
+    "physicalEffectCountAfterRecovery": 1,
+    "physicalActionReplayed": false
+  },
+  "recovery": {
+    "plannerCalls": 5,
+    "externalAttemptsTotal": 7,
+    "externalFailuresTotal": 6,
+    "proposalRejectionsTotal": 6,
+    "providerTransportFailures": 0,
+    "invalidOutputs": 6,
+    "recoveryRoundOne": {
+      "externalAttempts": 4,
+      "externalFailures": 3,
+      "repeatedActionRejections": 2,
+      "assistanceProposalRejectedAsUnprovenHumanDependency": true
+    },
+    "oneBoundedCorrectionRetryOccurred": true,
+    "recoveryRoundTwo": {
+      "externalAttemptsTotal": 7,
+      "externalFailuresTotal": 6,
+      "repeatedActionRejections": 2,
+      "assistanceProposalRejectedAsUnprovenHumanDependency": true
+    }
+  },
+  "cause": "After recovery, the synthetic planner kept proposing the already executed click. Rust rejected the repeats. The assistance fixture proposed an unproven human dependency and was rejected. The independent completion reviewer is deliberately unqualified, so the runtime could not authorize completion from the visible receipt and preserved the task as uncertain.",
+  "interpretation": "Crash recovery, checkpoint persistence, one bounded correction attempt, and no-replay behavior were demonstrated. Successful completion was not demonstrated. This result does not evaluate a real model's ability to adapt its plan."
+}

@@ -1,0 +1,34 @@
+{
+  "date": "2026-11-30",
+  "scope": "navigation and tab debugger error result redaction",
+  "finding": "Native navigation failures returned their raw exception message, and debugger attach failures returned raw exception details to callers.",
+  "change": {
+    "navigation": "Failed loadURL calls now return only the safe built-in error category.",
+    "debugger": "Failed tab debugger attachment now returns the stable CDP_ATTACH_FAILED category."
+  },
+  "verification": {
+    "navigation_test": {
+      "command": "npx vitest run src/tests/tabs_navigation_history.test.ts -t 'safe navigation failure category' --reporter=dot",
+      "passed": 1,
+      "filtered_out": 18,
+      "failed": 0,
+      "assertion": "synthetic URL token is absent from the returned navigation error"
+    },
+    "debugger_test": {
+      "command": "npx vitest run src/tests/tab_cdp_coordinator.test.ts -t 'debugger exception details' --reporter=dot",
+      "passed": 1,
+      "filtered_out": 6,
+      "failed": 0,
+      "assertion": "synthetic debugger marker is absent from the returned attach error"
+    },
+    "typecheck": {
+      "command": "npm run typecheck -- --pretty false",
+      "result": "passed"
+    }
+  },
+  "limits": [
+    "This covers the two identified error-return boundaries, not every IPC result or diagnostic channel.",
+    "Tests use synthetic failures and make no external provider request.",
+    "No installed build contains this source change."
+  ]
+}

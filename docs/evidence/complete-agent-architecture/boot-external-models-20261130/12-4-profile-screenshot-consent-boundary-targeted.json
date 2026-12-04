@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-11-30",
+  "scope": "targeted profile-level remote screenshot consent check for OpenSpec task 12.4",
+  "result": "partial",
+  "verified": {
+    "command": "npx vitest run src/tests/chat_image_exposure.test.ts -t 'passes the profile denial through the real chat entry despite a global legacy grant'",
+    "testsPassed": 1,
+    "testsSkipped": 76,
+    "legacyGlobalGrantOverridesProfileDenial": false,
+    "profilePolicyAtChatBoundary": "allowRemoteScreenshots=false"
+  },
+  "unverified": {
+    "fullChatToRuntimeDeniedFrameFlow": "A separate targeted integration case stopped during active-page observation with safe category operation_failed before the browser task runtime was entered.",
+    "screenshotCaptureOrProviderEgressInThatCase": "Not reached; this result cannot establish screenshot rejection in the runtime.",
+    "realProviderVisualQuality": "Not run in this focused check."
+  },
+  "verification": {
+    "typecheckPassed": true,
+    "diffCheckPassed": true
+  },
+  "sha256": {
+    "src/main/chat.ts": "539f82e245477e8fd8aa23dc98d78f4f16a002111a43b15e442ebd907d15233b",
+    "src/core/browser_task_runtime.ts": "593aaad5c61d3e3876a64b9ba3ab17c950ed77230c0ba385916cef2abc194a60",
+    "src/tests/chat_image_exposure.test.ts": "64950da1ea80b1edf8826e1d0296bff98c2860af8ddea6979d9d739caec313d2"
+  },
+  "limits": [
+    "This one-case policy check does not prove end-to-end screenshot non-egress.",
+    "No remote image was sent and no new provider evaluation was run.",
+    "Task 12.4 remains open pending end-to-end consent and real visual qualification on synthetic holdout cases."
+  ]
+}

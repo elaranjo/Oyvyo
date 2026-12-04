@@ -10,7 +10,7 @@ const field = (value = '', placeholder = '') => ({ id: '', name: '', value, plac
 function read(fields: ReturnType<typeof field>[], childFields: ReturnType<typeof field>[] = [], metadata: { name: string; content: string }[] = []) {
   const root = (items: ReturnType<typeof field>[], children: any[] = []) => ({
     querySelectorAll: (selector: string) => selector.startsWith('input,') ? items : selector === '*' ? children : selector === 'meta' ? metadata.map(meta => ({ getAttribute: (key: string) => meta[key as keyof typeof meta] })) : [] });
-  const child = root(childFields), host = { shadowRoot: child, getClientRects: () => [] };
+  const child = root(childFields), host = { shadowRoot: child, getClientRects: () => [], matches: () => false };
   const document = { ...root(fields, childFields.length ? [host] : []), body: { innerText: 'Public receipt' }, title: 'Public',
     documentElement: { outerHTML: '<html>Public receipt</html>', scrollHeight: 800 } };
   return vm.runInNewContext(TASK_OBSERVATION, { document, location: { href: 'https://public.test/' }, innerWidth: 900, innerHeight: 700, scrollY: 0,

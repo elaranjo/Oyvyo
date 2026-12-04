@@ -1,0 +1,24 @@
+{
+  "date": "2026-11-30",
+  "scope": "Windows process-tree CPU and memory sampling for the packaged benchmark",
+  "finding": "The benchmark's resource collector rejected Windows outright because it relied only on `ps`, leaving 10.7 unable to collect native Windows samples.",
+  "change": "The collector now uses PowerShell/CIM on Windows to obtain process IDs, parent IDs, working set, cumulative CPU time, executable name, and a transient process type hint. Reports contain only numeric counters and closed process-type labels; command lines are never copied into the snapshot.",
+  "verification": {
+    "targeted_test": {
+      "command": "node --test src/scripts/browser_benchmark_process.test.cjs",
+      "passed": 5,
+      "failed": 0,
+      "assertion": "synthetic browser, renderer, sidecar, and unrelated process rows produce an aggregate tree snapshot with CPU/RSS units and no command-line data"
+    },
+    "syntax_check": {
+      "command": "node --check src/scripts/smoke_packaged_app.cjs && node --check src/scripts/browser_benchmark_process.cjs",
+      "result": "passed"
+    },
+    "diff_check": "git diff --check passed"
+  },
+  "limits": [
+    "The PowerShell/CIM branch was not run on a native Windows host in this increment; the parser was tested with synthetic CIM output on macOS.",
+    "CIM sampling overhead and permissions can vary by Windows version and process; this change does not establish Windows benchmark percentiles.",
+    "10.7 remains open pending native repeated cold/warm, idle, and loaded measurements."
+  ]
+}

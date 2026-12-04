@@ -105,6 +105,7 @@ export function createPreloadApi(ipcRenderer: IpcRendererApi, allowSmokeDiagnost
     return () => ipcRenderer.removeListener('rust-sidecar-status', handler);
   },
   getSettings: () => ipcRenderer.invoke('settings-get'),
+  migrateLegacyCredentials: (values: Record<string, string>) => ipcRenderer.invoke('settings-migrate-legacy-credentials', values),
   updateSettings: (settings: any) => ipcRenderer.invoke('settings-update', settings),
   setChatOpen: (isOpen: boolean) => ipcRenderer.invoke('agent-chat-open-state', isOpen),
 
@@ -170,6 +171,7 @@ export function createPreloadApi(ipcRenderer: IpcRendererApi, allowSmokeDiagnost
   continueTerminalTaskResult:(reference:import('./tools/terminal_task_results').TerminalResultAcknowledgement)=>ipcRenderer.invoke('agent-terminal-result-continue',reference),
   getOperationalRecoveryInputs:(reference:import('./tools/operational_recovery_catalog').OperationalRecoveryReference)=>ipcRenderer.invoke('agent-operational-recovery-inputs',{...reference}),
   listOperationalRecoveryTasks:()=>ipcRenderer.invoke('agent-operational-recovery-list'),
+  discardOperationalRecoveryTask:(reference:import('./tools/operational_recovery_catalog').OperationalRecoveryReference)=>ipcRenderer.invoke('agent-operational-recovery-discard',{...reference}),
   resumeOperationalRecoveryTask:(reference:import('./tools/operational_recovery_catalog').OperationalRecoveryReference)=>ipcRenderer.invoke('agent-operational-recovery-resume',reference),
   reenterOperationalRecoveryTask:(request:import('./tools/operational_recovery_catalog').OperationalRecoveryReentryRequest)=>ipcRenderer.invoke('agent-operational-recovery-reenter',{...request,values:[...request.values],...(request.fields?{fields:request.fields.map(field=>({id:field.id,values:[...field.values]}))}:{}),destination:{...request.destination}}),
   confirmRecoveredTaskDelivery:(reference:import('./tools/recovered_task_delivery').RecoveredTaskDeliveryReference)=>ipcRenderer.invoke('agent-recovered-delivery-confirm',reference),

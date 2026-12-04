@@ -1,0 +1,23 @@
+{
+  "check": "10.7 request-to-delivery timestamp ordering",
+  "date": "2026-12-01",
+  "command": "node --test src/scripts/summarize_first_answer_delivery.test.cjs",
+  "result": "passed",
+  "tests": {
+    "passed": 17,
+    "failed": 0
+  },
+  "assertion": "A semantically correct delivery remains counted when timestamps contradict each other, while invalid answer/render latency samples are excluded and closed timing diagnostics identify the contradiction.",
+  "diagnostics": [
+    "answer_after_terminal",
+    "render_before_answer"
+  ],
+  "additional_checks": {
+    "node_check": "passed",
+    "git_diff_check": "passed"
+  },
+  "limits": [
+    "Synthetic summarizer fixture only; no provider request or browser benchmark was run.",
+    "This validates report consistency handling, not physical pixel presentation or performance distribution."
+  ]
+}

@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { mockDialog, mockFileDelivery } = vi.hoisted(() => ({
+const { mockDialog, mockFileDelivery, mockPdfArtifactSafe } = vi.hoisted(() => ({
   mockFileDelivery: vi.fn(),
+  mockPdfArtifactSafe: vi.fn(),
   mockDialog: {
     showSaveDialog: vi.fn(),
   },
@@ -22,6 +23,7 @@ vi.mock('electron', () => ({
 }));
 
 vi.mock('../tools/native_file_delivery', async importOriginal => ({ ...await importOriginal<typeof import('../tools/native_file_delivery')>(), writeVerifiedNativeFile: mockFileDelivery }));
+vi.mock('../core/agent_pdf', async importOriginal => ({ ...await importOriginal<typeof import('../core/agent_pdf')>(), isAgentPdfExportArtifactSafe: mockPdfArtifactSafe }));
 
 import { pageToolsDispatcher } from '../tools/page_tools_dispatcher';
 import * as tabsModule from '../main/tabs';
@@ -35,6 +37,7 @@ describe('Print and PDF Page Tools (Task 5)', () => {
     pageToolsDispatcher.setAgentStatus(false, 'USER');
     vi.spyOn(windowContextRegistry, 'getWindowLifecycle').mockReturnValue({state:'active',revision:1,ownerProfileId:'default',partition:'persist:default'});
     mockFileDelivery.mockResolvedValue({status:'delivered',schemaVersion:1,bytes:24,sha256:'a'.repeat(64)});
+    mockPdfArtifactSafe.mockResolvedValue(true);
   });
 
   it('5.1: triggers silent/standard print via active tab webContents', async () => {
@@ -263,7 +266,7 @@ describe('PDF document and lifecycle scope', () => {
 
 
 describe('authorized task PDF service',()=>{
- beforeEach(()=>{vi.restoreAllMocks();vi.clearAllMocks();});
+ beforeEach(()=>{vi.restoreAllMocks();vi.clearAllMocks();mockPdfArtifactSafe.mockResolvedValue(true);});
  async function fixture(){
   const {PageToolsDispatcher}=await import('../tools/page_tools_dispatcher.js');
   const {browserToolCommandDigest}=await import('../tools/browser_task_contracts.js');
@@ -293,6 +296,13 @@ describe('authorized task PDF service',()=>{
   const result=await f.dispatcher.executeTaskTool(f.request);expect(result.executionStatus).toBe('dispatched');expect(result.tool).toBe('save_pdf');
   expect(f.authority.beginNativeToolAction).toHaveBeenCalledOnce();expect(mockDialog.showSaveDialog).toHaveBeenCalledOnce();expect(mockFileDelivery).toHaveBeenCalledOnce();
   expect(JSON.stringify(result)).not.toContain('/tmp/task-selected.pdf');expect(f.dispatcher.isAgentControlActive()).toBe(true);
+ });
+ it('does not write a generated task PDF when artifact privacy inspection fails',async()=>{
+  const f=await fixture();mockPdfArtifactSafe.mockResolvedValue(false);
+  const result=await f.dispatcher.executeTaskTool(f.request);
+  expect(mockPdfArtifactSafe).toHaveBeenCalledOnce();expect(mockPdfArtifactSafe).toHaveBeenCalledWith(Buffer.from('%PDF-1.7 public'));
+  expect(result.executionStatus).toBe('failed');expect(mockFileDelivery).not.toHaveBeenCalled();
+  expect(JSON.stringify(result)).not.toContain('/tmp/task-selected.pdf');
  });
  it.each(['missing-signal','missing-policy','missing-document','policy-denied','policy-error','context','authority'])('does not open a picker or write on %s',async kind=>{
   const f=await fixture();const request:any={...f.request};
