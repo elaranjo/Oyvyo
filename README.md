@@ -72,3 +72,7 @@ The browser smoke uses an isolated local fixture and real Electron/CDP/Rust exec
 ## OS input
 
 RobotJS can produce real OS input and remains subject to explicit user consent. Disabling OS input does not disable authorized CDP browser actions. Native HID drivers (`uinput`, `IOHIDFamily`, `ViGEm`) are not implemented and require separate review before integration.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for the selected private reporting channel and the setting maintainers must enable and verify before inviting external security reports.
