@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, feature/*, fix/**]
+    branches: [main, development, feature/*, fix/**]
   pull_request:
-    branches: [main]
+    branches: [main, development]
 
 jobs:
   native-rust:
