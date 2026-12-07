@@ -31,6 +31,10 @@
 | npm run build | Passou no clone temporário. rust-objcopy não conseguiu carregar libLLVM.dylib para strip; o build release terminou mesmo assim. |
 | git diff --check e validação OpenSpec estrita | Passaram. Clone final ficou limpo no SHA registrado. |
 
+## Evidência empacotada adicional da tarefa 3.5
+
+Após registrar o recibo, foi gerado no clone limpo do mesmo SHA b9ae912967315ffa59fb5ed5f61be91827d938ee um pacote macOS arm64 por npm run package:dir:mac. A verificação de recursos passou; o app.asar tem SHA-256 04d6d4ecaa334bbef56a71d8086ebe2f6df5541c4537d5c188f193740a434e15. Os smokes base de isolamento de perfil e histórico privado passaram. Com opções adicionais, o PDF temporário de uma página passou a validação de cabeçalho e o fechamento de abas sujas preservou a aba cuja navegação foi cancelada; a mesma execução falhou depois ao aguardar o estado progressing de um download privado prolongado; a repetição isolada sem PDF reproduziu o timeout. O diálogo nativo de salvamento exibido durante o teste foi cancelado; nenhum arquivo foi salvo fora do diretório temporário. Consentimento real do macOS, indicação nativa do sistema, fim real de stream, corrida de diálogo de download, matriz completa de navegação entre janelas e Windows/Linux continuam sem prova. O crosswalk detalha cada cenário.
+
 ## Estado de aceite
 
 Tarefa 5.6 concluída com recibo reproduzível no SHA b9ae912967315ffa59fb5ed5f61be91827d938ee. A tarefa 3.5 continua explicitamente aberta; este recibo não a promove nem altera status das changes de origem. O change não foi arquivado. Nenhuma alteração foi enviada a main, publicada ou enviada ao remoto.
