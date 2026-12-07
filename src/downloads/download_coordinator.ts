@@ -50,6 +50,7 @@ interface ActiveDownloadRuntime {
   record: DownloadItemRecord;
   downloadItem?: DownloadItem;
   context: ProfileContext;
+  requiresNativeSaveDialog: boolean;
   lastBytes: number;
   lastTime: number;
   speedSamples: number[];
@@ -189,8 +190,10 @@ export class DownloadCoordinator {
     }
 
     let resolvedSavePath = resolveNonCollidingPath(defaultDir, sanitizedName);
+    let requiresNativeSaveDialog = false;
 
     if (askEveryTime && !app?.commandLine?.hasSwitch?.('headless')) {
+      requiresNativeSaveDialog = true;
       const saveDialogOptions: Electron.SaveDialogOptions = {
         title: 'Salvar arquivo',
         defaultPath: resolvedSavePath,
@@ -224,6 +227,7 @@ export class DownloadCoordinator {
       record,
       downloadItem: item,
       context,
+      requiresNativeSaveDialog,
       lastBytes: item.getReceivedBytes(),
       lastTime: Date.now(),
       speedSamples: [],
@@ -240,6 +244,12 @@ export class DownloadCoordinator {
       this.handleItemDone(downloadId, state);
     });
 
+    if (requiresNativeSaveDialog) {
+      const cancelUnselectedSaveDialog = () => this.cancelPendingSaveDialog(downloadId);
+      webContents.once('destroyed', cancelUnselectedSaveDialog);
+      item.once('done', () => webContents.removeListener('destroyed', cancelUnselectedSaveDialog));
+    }
+
     if (isPrivate) {
       this.inMemoryPrivateDownloads.set(downloadId, record);
     } else {
@@ -247,6 +257,23 @@ export class DownloadCoordinator {
     }
 
     this.emitEvent(record);
+  }
+
+  private cancelPendingSaveDialog(downloadId: string): void {
+    const runtime = this.activeRuntimes.get(downloadId);
+    const item = runtime?.downloadItem;
+    if (!runtime?.requiresNativeSaveDialog || !item) return;
+
+    // Closing the initiating tab/window dismisses Electron's native save panel
+    // without reliably completing its DownloadItem. Only cancel while Electron
+    // has no selected save path; an accepted download must continue in the
+    // background when its page or window is closed.
+    try {
+      if (item.getSavePath()) return;
+      item.cancel();
+    } catch (error) {
+      console.warn('[DownloadCoordinator] Could not cancel a pending native save dialog:', safeErrorNameForLog(error));
+    }
   }
 
   private queuePersist(runtime: ActiveDownloadRuntime, context: ProfileContext): void {

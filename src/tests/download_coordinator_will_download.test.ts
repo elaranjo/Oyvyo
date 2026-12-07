@@ -44,9 +44,9 @@ function createDownloadItem(savePath = '/tmp/chosen-file.zip') {
   return item;
 }
 
-function createWebContents() {
+function createWebContents(id = 8801) {
   const contents = Object.assign(new EventEmitter(), {
-    id: 8801,
+    id,
     isDestroyed: () => false,
   });
   windowContextRegistry.bindWebContents(contents as any, context);
@@ -97,6 +97,47 @@ describe('DownloadCoordinator will-download event timing', () => {
     });
     expect(item.setSavePath).not.toHaveBeenCalled();
     await handling;
+  });
+
+  it('cancels only native save dialogs owned by the WebContents being destroyed', async () => {
+    const firstItem = createDownloadItem('');
+    const secondItem = createDownloadItem('');
+    const firstContents = createWebContents(8803);
+    const secondContents = createWebContents(8804);
+    const events: Array<{ item: { state: string } }> = [];
+    const coordinator = new DownloadCoordinator({
+      getDefaultDownloadDirectory: () => ({ downloadDirectory: '/tmp', askEveryTime: true }),
+      onDownloadEvent: (event) => events.push(event as { item: { state: string } }),
+    });
+    firstItem.cancel.mockImplementation(() => firstItem.emit('done', {}, 'cancelled'));
+    secondItem.cancel.mockImplementation(() => secondItem.emit('done', {}, 'cancelled'));
+
+    await coordinator.handleWillDownload({} as Electron.Event, firstItem as any, firstContents as any);
+    await coordinator.handleWillDownload({} as Electron.Event, secondItem as any, secondContents as any);
+    firstContents.emit('destroyed');
+
+    expect(firstItem.cancel).toHaveBeenCalledOnce();
+    expect(secondItem.cancel).not.toHaveBeenCalled();
+    expect(events.at(-1)?.item.state).toBe('cancelled');
+
+    secondContents.emit('destroyed');
+    expect(secondItem.cancel).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a native-dialog download when its owner closes after choosing a save path', async () => {
+    let selectedPath = '';
+    const item = createDownloadItem(selectedPath);
+    item.getSavePath = () => selectedPath;
+    const contents = createWebContents(8805);
+    const coordinator = new DownloadCoordinator({
+      getDefaultDownloadDirectory: () => ({ downloadDirectory: '/tmp', askEveryTime: true }),
+    });
+
+    await coordinator.handleWillDownload({} as Electron.Event, item as any, contents as any);
+    selectedPath = '/tmp/user-selected.zip';
+    contents.emit('destroyed');
+
+    expect(item.cancel).not.toHaveBeenCalled();
   });
 
   it('does not delete an existing default-path file when the native save dialog is cancelled', async () => {
