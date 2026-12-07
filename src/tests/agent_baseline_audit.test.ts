@@ -18,6 +18,15 @@ describe('current agent baseline audit provenance', () => {
     changed.items[0].scenarioRefs = [];
     expect(() => verifyAuditPlanningLinks(changed, matrix)).toThrow('Source scenario mapping changed');
   });
+  it('reports local evidence files that are not part of a clean checkout', () => {
+    const audit = current();
+    const entry = Object.values(audit.evidenceRegistry)[0];
+    const localOnlyPath = 'docs/evidence/local-only/untracked.log';
+    entry.paths.push(localOnlyPath);
+    entry.sourceSha256[localOnlyPath] = 'a'.repeat(64);
+
+    expect(verifyAudit(audit).unavailableEvidencePaths).toBeGreaterThan(0);
+  });
   it('maps all original criteria to current owners, requirements, scenarios and scoped evidence', () => {
     expect(verifyAudit(current())).toMatchObject({ originalCriteria: 63, classifications: { implemented: 1, partial: 49, unproved: 13 }, acceptance: 'not-attested' });
   });

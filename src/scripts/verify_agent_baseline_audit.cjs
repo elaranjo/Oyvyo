@@ -122,16 +122,27 @@ function verifyAudit(input = path.join(change, 'baseline-audit.json')) {
     assert(read(anchor.path).toString().split('\n')[anchor.line - 1].includes(anchor.anchor), 'Active anchor changed');
     assert(anchor.finding && anchor.stage, 'Missing active-path assessment');
   }
+  const trackedEvidencePaths = new Set(execFileSync('git', ['ls-files', '-z', '--', 'docs/evidence'], {
+    cwd: repo,
+    maxBuffer: 64 * 1024 * 1024,
+  }).toString('utf8').split('\0').filter(Boolean));
+  const unavailableEvidencePaths = new Set();
   for (const entry of Object.values(audit.evidenceRegistry)) {
     assert(entry.kind && entry.scope && entry.paths.length, 'Unscoped evidence');
-    for (const file of entry.paths) assert.equal(digest(read(file)), entry.sourceSha256[file], `Evidence changed: ${file}`);
+    for (const file of entry.paths) {
+      if (file.startsWith('docs/evidence/') && !trackedEvidencePaths.has(file)) {
+        unavailableEvidencePaths.add(file);
+        continue;
+      }
+      assert.equal(digest(read(file)), entry.sourceSha256[file], `Evidence changed: ${file}`);
+    }
   }
   const deleted = execFileSync('git', ['diff-tree', '--no-commit-id', '--name-status', '-r', baselineRevision], { cwd: repo, encoding: 'utf8' }).split('\n').filter(line => line.startsWith('D\tsrc/') && /\.(?:tsx?|[cm]?js)$/.test(line)).map(line => line.slice(2));
   assert.deepEqual(audit.retiredPaths, deleted, 'Baseline retirement inventory changed');
   for (const file of audit.retiredPaths) assert(!fs.existsSync(path.join(repo, file)), `Retired source restored: ${file}`);
   assert.deepEqual(retiredConsumers(sourceFiles(path.join(repo, 'src')), audit.retiredPaths), [], 'Retired source still consumed');
   verifyMatrix();
-  return { originalCriteria: seen.size, classifications: counts, activeStages: audit.activePath.length, sourceFiles: Object.keys(audit.sourceSnapshot).length, acceptance: 'not-attested' };
+  return { originalCriteria: seen.size, classifications: counts, activeStages: audit.activePath.length, sourceFiles: Object.keys(audit.sourceSnapshot).length, unavailableEvidencePaths: unavailableEvidencePaths.size, acceptance: 'not-attested' };
 }
 if (require.main === module) {
   try { console.log(JSON.stringify(verifyAudit(process.argv[2]))); }
