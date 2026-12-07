@@ -20,7 +20,7 @@ describe('current agent baseline audit provenance', () => {
   });
   it('reports local evidence files that are not part of a clean checkout', () => {
     const audit = current();
-    const entry = Object.values(audit.evidenceRegistry)[0];
+    const entry = Object.values(audit.evidenceRegistry)[0] as { paths: string[]; sourceSha256: Record<string, string> };
     const localOnlyPath = 'docs/evidence/local-only/untracked.log';
     entry.paths.push(localOnlyPath);
     entry.sourceSha256[localOnlyPath] = 'a'.repeat(64);
