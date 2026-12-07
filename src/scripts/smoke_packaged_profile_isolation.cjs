@@ -13,6 +13,7 @@ const port = Number(process.env.OYVYO_PROFILE_WINDOWS_CDP_PORT || 19341);
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-profile-windows-smoke-'));
 const logs = [];
 const fixtureRequestCounts = new Map();
+const mediaLifecycleSignals = [];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function withTimeout(promise, timeoutMs, label) {
   return Promise.race([
@@ -130,6 +131,20 @@ function launchApp(executable, userData, port) {
 async function main() {
   if (!executable || !fs.existsSync(executable)) throw new Error(`Packaged app executable not found: ${executable || '(none)'}`);
   server = http.createServer((request, response) => {
+    if (request.url === '/_smoke/media-lifecycle' && request.method === 'POST') {
+      const chunks = [];
+      request.on('data', (chunk) => chunks.push(chunk));
+      request.on('end', () => {
+        try {
+          mediaLifecycleSignals.push(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+          response.writeHead(204);
+        } catch {
+          response.writeHead(400);
+        }
+        response.end();
+      });
+      return;
+    }
     const downloadName = /^\/download\/([a-zA-Z0-9_.-]+)$/.exec(request.url || '')?.[1];
     if (downloadName) {
       response.writeHead(200, {
@@ -535,6 +550,10 @@ async function main() {
   if (sourceMediaState?.readyState !== 'live' || sourceMediaState?.kind !== 'video') {
     throw new Error(`Allowed source-profile camera request did not produce a live fake video track: ${JSON.stringify(sourceMediaState)}`);
   }
+  const mediaLifecycleEndpoint = `${fixtureBase}/_smoke/media-lifecycle`;
+  const mediaLifecycleObserverInstalled = await evaluate(sourceMediaClient,
+    `(() => { const track = window.__profileIsolationStream?.getVideoTracks()[0]; if (!track) return false; const report = event => { try { navigator.sendBeacon(${JSON.stringify(mediaLifecycleEndpoint)}, JSON.stringify({ event, readyState: track.readyState, enabled: track.enabled, muted: track.muted })); } catch {} }; track.addEventListener('ended', () => report('ended'), { once: true }); window.addEventListener('pagehide', () => report('pagehide'), { once: true }); return true; })()`);
+  if (!mediaLifecycleObserverInstalled) throw new Error('Could not install the media lifecycle observer on the synthetic camera track.');
   const sourceMicrophoneState = await evaluate(sourceMediaClient,
     "navigator.mediaDevices.getUserMedia({ video: false, audio: true }).then(() => ({ granted: true })).catch(error => ({ error: error.name }))");
   if (sourceMicrophoneState?.error !== 'NotAllowedError') {
@@ -566,6 +585,10 @@ async function main() {
     const type = await evaluate(sourceMediaClient, "performance.getEntriesByType('navigation')[0]?.type");
     return type === 'reload' ? type : undefined;
   });
+  await waitUntil('media lifecycle beacon delivery', async () => mediaLifecycleSignals.some((signal) =>
+    signal?.event === 'ended' || signal?.event === 'pagehide'), 5000).catch(() => undefined);
+  const mediaTrackEndedDuringRevocation = mediaLifecycleSignals.some((signal) => signal?.event === 'ended'
+    && signal.readyState === 'ended');
   await sleep(250);
   if (sourceNavigationAfterRevoke !== 'reload' || targetNavigationCount !== targetNavigationCountBeforeSourceRevoke) {
     throw new Error(`Camera revocation was not limited to its profile partition: ${JSON.stringify({
@@ -1203,6 +1226,8 @@ async function main() {
     privateWindowIndicatorVisible: true,
     sitePermissionDecisionsScopedByProfileAndPartition: true,
     independentCameraGrantAndMicrophoneDenyWorkAndRevocationReloadsOnlyOwningPartition: true,
+    mediaTrackEndedDuringRevocation,
+    mediaLifecycleSignals,
     sitePermissionPromptRoutedToOwnerAndAllowOnceRemainsTransient: true,
     pendingSitePermissionPromptDismissedOnNavigation: true,
     packagedPrintToPdf: Boolean(pdfOutputPath),
