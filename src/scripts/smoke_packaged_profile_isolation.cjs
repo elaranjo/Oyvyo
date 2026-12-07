@@ -147,6 +147,8 @@ async function main() {
         'content-length': '65536',
         'cache-control': 'no-store',
       });
+      // Send an initial chunk so Chromium reports the held download as progressing.
+      response.write(Buffer.alloc(1024, 0x41));
       heldDownloadResponses.set(heldName, response);
       return;
     }
@@ -778,10 +780,12 @@ async function main() {
   if (activePrivateDownloadName) {
     const response = heldDownloadResponses.get(activePrivateDownloadName);
     if (!response) throw new Error('Active private download response disappeared before background continuation.');
-    response.end(Buffer.alloc(65536, 0x42));
+    response.end(Buffer.alloc(65536 - 1024, 0x42));
     heldDownloadResponses.delete(activePrivateDownloadName);
-    await waitUntil('continued private download file completion', async () =>
-      fs.existsSync(path.join(targetDownloads, activePrivateDownloadName)), 15000);
+    await waitUntil('continued private download file completion', async () => {
+      const output = path.join(targetDownloads, activePrivateDownloadName);
+      return fs.existsSync(output) && fs.statSync(output).size === 65536;
+    }, 15000);
     const completedDownload = fs.statSync(path.join(targetDownloads, activePrivateDownloadName));
     if (completedDownload.size !== 65536) {
       throw new Error(`Continued private download has unexpected size ${completedDownload.size}.`);
