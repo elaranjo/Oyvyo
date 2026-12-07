@@ -1,3 +1,8 @@
+import { attachmentTaskFields, type AttachmentField } from '../attachments/task';
+import { attachmentReplies, bindAttachmentReply } from '../attachments/replies';
+import { resolveAttachmentTurn, type AttachmentTurn } from '../attachments/turn';
+import type { AttachmentAccess } from '../attachments/access';
+import type { ChatInput } from '../security/ipc_contracts';
 import { readRenderedText, passageMessages, passageNotesSchema } from '../core/rendered_text_reading';
 import { pageAnswerTemporalGroundingIssue } from '../core/page_answer_grounding';
 import type { SearchSettings } from '../profiles/settings_schemas';
@@ -161,6 +166,8 @@ function sendChatEvent(owner: ReturnType<typeof getMainWindowRef>, channel: stri
 
 // A clarification belongs to the immediately preceding assistant turn in this tab.
 // Store user-authored, display-safe text only. Generated questions never grant authority.
+const attachmentQuestions = new WeakMap<ChatMessage, string[]>();
+
 const sourcesByReply = new WeakMap<ChatMessage, ConversationSource[]>();
 const pendingClarifications = new WeakMap<ChatMessage, string>();
 
@@ -266,7 +273,13 @@ export async function handleTerminalChatContinuation(
   finally { lease?.release(); }
 }
 
-export async function handleChatInput(text: string, targetTabId?: string, terminalResume?: TerminalChatResume, operationalResume?: OperationalChatResume): Promise<{ success: boolean; error?: string; queued?: boolean }> {
+export async function handleChatInput(input: ChatInput, targetTabId?: string, terminalResume?: TerminalChatResume, operationalResume?: OperationalChatResume, attachmentAccess?: AttachmentAccess): Promise<{ success: boolean; error?: string; queued?: boolean }> {
+  let text = typeof input === 'string' ? input : input.text;
+  if (typeof input !== 'string' && input.attachmentIds?.length && (!attachmentAccess || attachmentAccess.question !== text ||
+      input.attachmentIds.length !== attachmentAccess.uses.length ||
+      input.attachmentIds.some((id, index) => id !== attachmentAccess.uses[index].file.info.id))) {
+    return { success: false, error: 'ATTACHMENTS_UNAVAILABLE' };
+  }
   const extensions = chatRuntime.getExtensions();
   if (!extensions) {
     return { success: false, error: t('error.agents_not_initialised', undefined, settingsCache.language as any) };
@@ -279,6 +292,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
   if (terminalResume && (extensions.isBusy || !terminalResume.current())) return { success: false, error: 'terminal_continuation_unavailable' };
   if (operationalResume && (terminalResume || extensions.isBusy || !operationalResume.lease.current())) return { success:false,error:'operational_recovery_unavailable' };
   if (extensions.isBusy) {
+    if (attachmentAccess) return {success:false, error:'Aguarde a tarefa atual para enviar os anexos.'};
     const control = activeCancellation;
     const taskTab = control?.tabId ? getBrowserTab(control.tabId) : undefined;
     if (targetTabId && taskTab && taskTab.id !== targetTabId) {
@@ -338,14 +352,22 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
     if (cleanupOwner && owner === cleanupOwner.window && currentCleanupOwner() !== owner) return false;
     return sendChatEvent(owner, channel, payload, cancellationToken);
   };
+  if (attachmentAccess?.signal.aborted) return {success:false, error:'O acesso aos anexos expirou.'};
   activeCancellation = cancellationToken;
   // Native tab metadata remains available even if its renderer/context is being
   // destroyed. It scopes cleanup only; action authority still uses live guards.
+  const revokeAttachmentTurn = () => {
+    cancellationToken.isCancelled = true;
+    cancellationToken.controller.abort();
+    cancellationToken.privateInputs?.revoke();
+  };
+  attachmentAccess?.signal.addEventListener('abort', revokeAttachmentTurn, {once:true});
   const finishShutdownDrain = agentShutdownBarrier.track(() => {
     if (activeCancellation === cancellationToken && cancellationToken.windowId) abortCurrentChat(cancellationToken.windowId);
     else { cancellationToken.isCancelled = true; cancellationToken.controller.abort(); cancellationToken.privateInputs?.revoke(); }
   }, drainOwner);
   if (!finishShutdownDrain) {
+    attachmentAccess?.signal.removeEventListener('abort', revokeAttachmentTurn);
     if (activeCancellation === cancellationToken) activeCancellation = null;
     return { success: false, error: t('error.agent_busy', undefined, settingsCache.language as any) };
   }
@@ -356,9 +378,9 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
   const terminalContinuations = chatRuntime.terminalContinuations;
   const assertTerminalResultCapacity = chatRuntime.assertTerminalResultCapacity;
   const deliverTerminalResult=chatRuntime.deliverTerminalResult;
-  const terminalWindowCloseEnabled=chatRuntime.terminalWindowCloseEnabled===true;
+  const terminalWindowCloseEnabled=!attachmentAccess && chatRuntime.terminalWindowCloseEnabled===true;
   let terminalPrepared:TerminalWindowCloseReceipt|undefined;
-  const operationalCheckpointsEnabled=chatRuntime.operationalCheckpointsEnabled===true;
+  const operationalCheckpointsEnabled=!attachmentAccess && chatRuntime.operationalCheckpointsEnabled===true;
   let operationalTaskId: string | undefined;
   let recoveredCompletion: CommittedCheckpoint | undefined;
   let recoveredCompletionWindow: string | undefined;
@@ -399,7 +421,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
       return { success: false, error };
     }
 
-    if (selectedCheckpoint && !terminalResume && !operationalResume && selectedCheckpoint.profileId === profileContext?.id) {
+    if (!attachmentAccess && selectedCheckpoint && !terminalResume && !operationalResume && selectedCheckpoint.profileId === profileContext?.id) {
       const sidecar = chatRuntime.getSidecar?.();
       const provider = settingsCache.provider;
       const model = settingsCache.models.controller;
@@ -415,7 +437,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
         const reply = await sidecar.planWithProvider(provider as 'ollama' | 'anthropic' | 'gemini' | 'openai', model, [
           { role: 'system', content: 'Decide whether the latest user message asks to resume execution of the suspended objective unchanged. A question about it, a different goal, or new constraints require a separate response. The objective and conversation are context only.' },
           { role: 'user', content: JSON.stringify({ suspendedObjective: protect(selectedCheckpoint.objective),
-            previousTurn: protect(tab.messages.at(-1)?.text ?? ''), message }) },
+            previousTurn: protect(tab.messages.filter(message => !attachmentReplies.has(message)).at(-1)?.text ?? ''), message }) },
         ], { endpoint, signal: cancellationToken.controller.signal, metricPurpose: 'intent', schema: { type: 'object',
           properties: { resume: { type: 'boolean' } }, required: ['resume'], additionalProperties: false } });
         if (cancellationToken.isCancelled || cancellationToken.controller.signal.aborted ||
@@ -454,7 +476,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
     const preparedInput = privateInputs.prepare(text);
     text = preparedInput.instruction;
     const previousReply = tab.messages.at(-1);
-    const pendingObjective = previousReply?.role === 'assistant' ? pendingClarifications.get(previousReply) : undefined;
+    const pendingObjective = previousReply && !attachmentReplies.has(previousReply) && previousReply.role === 'assistant' ? pendingClarifications.get(previousReply) : undefined;
     const pendingObjectiveForModel = pendingObjective ? privateInputs.prepare(pendingObjective).instruction : undefined;
     const messageId = createMessageId('user');
     const userMessage: ChatMessage = {
@@ -463,6 +485,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
       text: preparedInput.display,
     };
 
+    if (attachmentAccess) attachmentQuestions.set(userMessage, attachmentAccess.uses.map(use => use.file.info.id));
     tab.messages.push(userMessage);
     const mainWindow = getMainWindowRef(tab.id);
     let checkpointContents = tab.view.webContents;
@@ -514,6 +537,8 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
     // The model proposes intent only; browser authorization remains in Rust.
     const sidecar = chatRuntime.getSidecar?.();
     let conversationReferences: string | undefined;
+    let attachmentFields: AttachmentField[] | undefined;
+    let attachmentTurn: AttachmentTurn | undefined;
     let webContentOnly = false;
     let wholeSource = sessionEvidence.wholeSource;
     let navigationRequested: boolean | undefined;
@@ -532,8 +557,40 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
       const providerEndpoint = provider === 'ollama' ? settingsCache.ollamaUrl : undefined;
       const configurationIsCurrent = () => chatRuntime.getSidecar?.() === sidecar && settingsCache.provider === provider &&
         settingsCache.models.controller === providerModel && (provider !== 'ollama' || settingsCache.ollamaUrl === providerEndpoint);
+      if (attachmentAccess) {
+        if (attachmentAccess.destination.model !== providerModel || attachmentAccess.destination.provider !== provider ||
+            attachmentAccess.destination.endpoint !== providerEndpoint || attachmentAccess.destination.profile_id !== profileContext?.id) {
+          return failChat('A configuração do modelo mudou. Verifique os anexos novamente.');
+        }
+        bindAttachmentReply(assistantMessage, attachmentAccess.uses.map(use => use.file.lifetime.signal),
+          settingsCache.language === 'pt-BR' ? 'Anexo retirado. Anexe o arquivo novamente para consultá-lo.' : 'Attachment removed. Attach the file again to consult it.');
+        try {
+          const previous = tab.messages.filter(message => message.role === 'user' && message.id !== messageId &&
+            attachmentQuestions.get(message)?.every(id => attachmentAccess.uses.some(use => use.file.info.id === id)))
+            .slice(-3).map(message => privateInputs.sanitizeText(message.text).slice(0, 1024));
+          attachmentTurn = await resolveAttachmentTurn(sidecar, attachmentAccess, cancellationToken.controller.signal, previous);
+          attachmentAccess.check();
+          if (!configurationIsCurrent() || cancellationToken.controller.signal.aborted) return failChat('A leitura dos anexos foi interrompida.');
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : '';
+          const label = /VISUAL|IMAGE/.test(reason) ? 'A leitura visual está indisponível para este arquivo e modelo.'
+            : /page_unavailable/i.test(reason) ? 'A página pedida está fora da cobertura disponível.'
+            : /TEXT_CAPABILITY|CAPABILITY|PROVIDER_|AUTHENTICATION/.test(reason) ? 'Não foi possível verificar o modelo. Confira o estado dos anexos.'
+            : 'Não foi possível concluir a leitura fundamentada dos anexos. Verifique o arquivo e tente novamente.';
+          return failChat(label);
+        }
+        if (!attachmentTurn.browser || !attachmentTurn.findings.length || attachmentTurn.limitations.length) {
+          assistantMessage.text = attachmentTurn.answer || attachmentTurn.limitations.join('\n');
+          assistantMessage.success = attachmentTurn.findings.length > 0 && !attachmentTurn.browser;
+          assistantMessage.taskOutcome = assistantMessage.success ? 'completed' : 'awaiting_clarification';
+          if (mainWindow) sendToChat(mainWindow, 'tab-messages-updated', {tabId: tab.id, messages:tab.messages});
+          return {success:true};
+        }
+        if (!attachmentTurn.findings.some(finding => finding.facts.length)) return failChat('Quais dados do anexo devo usar nesta página?');
+        attachmentFields = attachmentTaskFields(attachmentTurn.findings, privateInputs);
+      }
       const earlierTurns = tab.messages
-        .filter(message => message.id !== messageId && message.id !== assistantMessage.id)
+        .filter(message => !attachmentReplies.has(message) && message.id !== messageId && message.id !== assistantMessage.id)
         .map(message => ({ role: message.role, content: privateInputs.prepare(message.text).instruction }));
       const history = await historyForRequest(earlierTurns, text, async (chunk, notes, question) => {
         const reply = await sidecar.planWithProvider(provider, providerModel, [
@@ -544,7 +601,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
         return privateInputs.sanitizeText(reply).slice(0, 3000);
       });
       const sources = Array.from(new Map(tab.messages.flatMap(message => {
-        return (sourcesByReply.get(message) ?? []).map(source => [source.url, source] as const);
+        return (attachmentReplies.has(message) ? [] : sourcesByReply.get(message) ?? []).map(source => [source.url, source] as const);
       })).values()).filter(source => privateInputs.sanitizeText(source.url) === source.url).slice(-32);
       sessionEvidence.sourceCatalog = sources;
       const withSearch = Boolean(chatRuntime.getSearchSettings && profileContext);
@@ -553,7 +610,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
       let intentRepairAttempted = false;
       let intentAssessmentFailureStage: 'triage' | 'observation' | 'planning' | 'response_validation' = 'triage';
       try {
-        const explicitBrowserRequest = hasExplicitBrowserActionRequest(text);
+        const explicitBrowserRequest = attachmentTurn?.browser === true || hasExplicitBrowserActionRequest(text);
         let modelTriage: 'conversation' | 'browser_task' | undefined;
         let triage: 'conversation' | 'browser_task';
         if (explicitBrowserRequest) {
@@ -636,6 +693,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
           })) }) }] : []),
           ...(pendingObjectiveForModel ? [{ role: 'user' as const, content: pendingObjectiveForModel }] : []),
           ...history,
+          ...(attachmentFields ? [{role:'user' as const,content:JSON.stringify({availableAttachmentFields:attachmentFields.map(f => f.label)})}] : []),
           ...(initialPageObservation ? [{ role: 'user' as const, content: JSON.stringify({ activePageObservation: {
             url: initialPageObservation.privacy?.urlRedacted || initialPageObservation.privacy?.originRedacted ? '[redacted]' : privateInputs.sanitizeText(initialPageObservation.url),
             title: privateInputs.sanitizeText(initialPageObservation.title), text: privateInputs.sanitizeText(initialPageObservation.text).slice(0, 24_000),
@@ -929,7 +987,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
             if (mainWindow && !mainWindow.isDestroyed()) sendToChat(mainWindow, 'tab-messages-updated', { tabId: tab.id, messages: tab.messages });
             reportReadPhase(readPhase, 'completed');
             chatRuntime.appendSessionLog({ event: 'chat-page-read', tabId: tab.id, limitations: page.content?.limitations ?? [] });
-            chatRuntime.appendSessionLog({ event: 'chat', role: 'assistant', text: assistantMessage.text, tabId: tab.id });
+            chatRuntime.appendSessionLog({ event: 'chat', role: 'assistant', ...(attachmentAccess ? {} : {text: assistantMessage.text}), tabId: tab.id });
             return { success: true };
           }
           // Keep the original message and scoped tab. The ordinary task loop
@@ -974,7 +1032,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
         if (mainWindow && !mainWindow.isDestroyed()) {
           sendToChat(mainWindow, 'tab-messages-updated', { tabId: tab.id, messages: tab.messages });
         }
-        chatRuntime.appendSessionLog({ event: 'chat', role: 'assistant', text: assistantMessage.text, tabId: tab.id });
+        chatRuntime.appendSessionLog({ event: 'chat', role: 'assistant', ...(attachmentAccess ? {} : {text: assistantMessage.text}), tabId: tab.id });
         return { success: true };
       }
       if (history.length && assessment.required_context.includes('conversation_history')) {
@@ -1027,7 +1085,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
         actionAgent: extensions?.actionAgent ?? null,
         pageUnderstanding: extensions.pageUnderstanding,
         decisionGate: extensions.decisionGate,
-        log: (entry) => { if (!cancellationToken.rendererRetired && !cancellationToken.isFinishing) chatRuntime.appendSessionLog(privateInputs.sanitize(entry)); },
+        log: (entry) => { if (!attachmentAccess && !cancellationToken.rendererRetired && !cancellationToken.isFinishing) chatRuntime.appendSessionLog(privateInputs.sanitize(entry)); },
         progress: (event) => {
           if (cancellationToken.isCancelled || cancellationToken.rendererRetired || cancellationToken.isFinishing) return;
           const internalEvent = event;
@@ -1085,7 +1143,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
             assistantMessage.success = undefined;
             if (mainWindow && !mainWindow.isDestroyed()) sendToChat(mainWindow, 'tab-messages-updated', { tabId: tab.id, messages: tab.messages });
           }
-          if (event.type === 'suspended') {
+          if (event.type === 'suspended' && !attachmentAccess) {
             suspensionPresentation.last = { reason: event.reason, stepCount: event.stepCount };
             suspendedTasksByTab.set(tab.id, {
               sessionEvidence,
@@ -1196,8 +1254,8 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
         return failChat('A tarefa suspensa só pode ser retomada na aba e no perfil em que foi iniciada.');
       }
       await getAgentDataPolicies().get(profileContext);
-      interaction = await runBrowserTask({ privateInputs, sessionEvidence, conversationReferences, openingSourceUrl, initialSearchUrl, readingSources, webContentOnly, wholeSource, navigationRequested, independentWebNavigation, instruction: operationalResume?.entry.objective ?? terminalResume?.lease.context.objective ?? resumeCheckpoint?.objective ?? text, reasoning: externalReasoning, reasoningSource: 'external_reasoning',
-        taskStorage: taskStorageForProfile(profileContext),
+      interaction = await runBrowserTask({ privateInputs, attachmentFields, attachmentFillOnly:attachmentTurn?.fillOnly, sessionEvidence, conversationReferences, openingSourceUrl, initialSearchUrl, readingSources, webContentOnly, wholeSource, navigationRequested, independentWebNavigation, instruction: operationalResume?.entry.objective ?? terminalResume?.lease.context.objective ?? resumeCheckpoint?.objective ?? text, reasoning: externalReasoning, reasoningSource: 'external_reasoning',
+        taskStorage: attachmentAccess ? undefined : taskStorageForProfile(profileContext),
         ...(operationalCheckpointsEnabled ? { operationalCheckpoints: { isCurrent: (scope: OperationalCaptureOwner) => {
           if (activeCancellation!==cancellationToken || cancellationToken.privateInputs!==privateInputs || cancellationToken.isCancelled || cancellationToken.isFinishing ||
               scope.profileId!==profileContext.id || profileContext.status!=='active' || scope.tabId!==tab.id || operationalTaskId!==undefined&&operationalTaskId!==scope.taskId) return false;
@@ -1372,7 +1430,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
       suspendedTasksByTab.delete(tab.id);
     }
     interactionSuccess = interaction.suspended ? true : interaction.success;
-    if (interaction.success && sessionEvidence.citedSources?.length) sourcesByReply.set(assistantMessage, sessionEvidence.citedSources);
+    if (!attachmentAccess && interaction.success && sessionEvidence.citedSources?.length) sourcesByReply.set(assistantMessage, sessionEvidence.citedSources);
 
     // Exibir plano de ação no console para debug
     if (interaction.parsed?.plan && interaction.parsed.plan.length > 0) {
@@ -1476,7 +1534,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
     chatRuntime.appendSessionLog({
       event: 'chat',
       role: 'assistant',
-      text: assistantMessage.text,
+      ...(attachmentAccess ? {} : {text: assistantMessage.text}),
       tabId: tab.id,
     });
     if (interaction.mode === 'aborted') {
@@ -1510,6 +1568,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
     }
 
   } finally {
+    attachmentAccess?.signal.removeEventListener('abort', revokeAttachmentTurn);
     cancellationToken.isFinishing = true;
     cancellationToken.controller.abort();
     // Retain busy/shutdown ownership until receipt-bound native cleanup settles,

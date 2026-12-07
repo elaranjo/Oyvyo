@@ -1,3 +1,5 @@
+import { ChatComposer } from './ChatComposer';
+import type { ChatInput } from '../security/ipc_contracts';
 import { visibleChatTaskOutcome, type ChatTaskOutcome } from '../agents/chat_outcome';
 import { agentActivityLabelKey, type AgentActivity } from './agent_activity';
 import type { InteractionWaitProgress } from '../agents/task_contracts';
@@ -60,7 +62,9 @@ export interface AgentPermissionRequest {
 export interface ChatPanelProps {
   profileKey?:string|null;
   messages: ChatMessage[];
-  onSendMessage: (message: string) => void;
+  onSendMessage: (message: ChatInput) => void | Promise<boolean | void>;
+  conversationKey?: string;
+  onModelSettings?: () => void;
   onAbortAgent?: () => void;
   connectionStatus: 'connecting' | 'open' | 'closed' | 'error';
   agentBusy: boolean;
@@ -72,7 +76,7 @@ export interface ChatPanelProps {
   onToggleThinking: () => void;
   permissionRequest?: AgentPermissionRequest | null;
   onPermissionDecision?: (requestId: string, approved: boolean) => void;
-  currentModel?: { provider: string; model: string };
+  currentModel?: { provider: string; model: string; endpoint?: string };
 }
 
 export function getActivePlanMessage(messages: ChatMessage[]): ChatMessage | undefined {
@@ -93,7 +97,7 @@ export function getPlanCompletionState(message: ChatMessage): ChatTaskOutcome | 
 export const ChatPanel: React.FC<ChatPanelProps> = ({
   messages,
   profileKey=null,
-  onSendMessage,
+  onSendMessage, conversationKey, onModelSettings,
   onAbortAgent,
   connectionStatus,
   agentBusy,
@@ -117,9 +121,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   };
   const permissionRisk = permissionRequest && typeof permissionRequest.risk === 'string' && Object.hasOwn(permissionRiskLabels, permissionRequest.risk)
     ? permissionRequest.risk as keyof typeof permissionRiskLabels : 'unknown';
-  const [message, setMessage] = useState('');
   const [savedTasksOpen, setSavedTasksOpen] = useState(false);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const followLatest = useRef(true);
   useEffect(()=>{
@@ -137,46 +139,6 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const trackScroll = () => {
     const scroll = scrollRef.current;
     if (scroll) followLatest.current = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight <= 48;
-  };
-
-  const adjustTextareaHeight = () => {
-    const el = textareaRef.current;
-    if (el) {
-      el.style.height = 'auto';
-      const newHeight = Math.min(Math.max(el.scrollHeight, 28), 120);
-      el.style.height = `${newHeight}px`;
-    }
-  };
-
-  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setMessage(e.target.value);
-    adjustTextareaHeight();
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      if (message.trim()) {
-        followLatest.current = true;
-        onSendMessage(message);
-        setMessage('');
-        if (textareaRef.current) {
-          textareaRef.current.style.height = 'auto';
-        }
-      }
-    }
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (message.trim()) {
-      followLatest.current = true;
-      onSendMessage(message);
-      setMessage('');
-      if (textareaRef.current) {
-        textareaRef.current.style.height = 'auto';
-      }
-    }
   };
 
   // Plans belong to the latest assistant turn. Falling back to an older plan
@@ -467,36 +429,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
       {/* Docked Agent Input Box */}
       <div className="agent-input-dock">
-        <form onSubmit={handleSubmit} className="agent-input-box">
-          <textarea
-            ref={textareaRef}
-            value={message}
-            placeholder={agentBusy ? t('chat.guide.placeholder') : "Instrua o agente Oyvyo sobre esta aba..."}
-            onChange={handleChange}
-            onKeyDown={handleKeyDown}
-            rows={1}
-          />
-          <button
-            type="submit"
-            className="btn btn-primary btn-icon"
-            disabled={!message.trim()}
-            title={agentBusy ? t('chat.guide.send') : t('chat.send')}
-          >
-            <Icon name="send" size={12} />
-          </button>
-          {agentBusy && (
-            <button
-              type="button"
-              className="btn btn-abort btn-icon"
-              onClick={onAbortAgent}
-              title={t('chat.abort.button')}
-            >
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
-                <rect x="4" y="4" width="16" height="16" rx="2" />
-              </svg>
-            </button>
-          )}
-        </form>
+        <ChatComposer key={JSON.stringify([profileKey, conversationKey])} modelKey={JSON.stringify([currentModel?.provider, currentModel?.model, currentModel?.endpoint ?? ''])}
+          busy={agentBusy} abort={onAbortAgent} settings={onModelSettings}
+          send={input => { followLatest.current = true; return onSendMessage(input); }}/>
         <div className="agent-input-meta">
           <div className="model-selector" title="Modelo de IA ativo">
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

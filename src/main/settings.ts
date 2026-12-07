@@ -61,6 +61,10 @@ export function getSettingsRuntime(): SettingsRuntime {
 // --- Core settings + model clients --------------------------------------
 export let settingsCache: SettingsState = { ...DEFAULT_AGENT_SETTINGS };
 let settingsRevision = 0;
+let attachmentSettings = { revision: 0, controller: new AbortController() };
+export function attachmentConfiguration() {
+  return { revision: String(attachmentSettings.revision), signal: attachmentSettings.controller.signal };
+}
 
 export function getSettingsCache(): SettingsState {
   return settingsCache;
@@ -401,7 +405,11 @@ export async function applyAgentSettings(next: SettingsState, explicitClears: re
   };
   // Synchronous publication precedes credential persistence and worker restart.
   // Settings are global, so a change in one window invalidates other profiles too.
-  if (invalidatesImageExposure) getAgentDataPolicies().invalidateModelConfiguration();
+  if (invalidatesImageExposure) {
+    attachmentSettings.controller.abort();
+    attachmentSettings = { revision: attachmentSettings.revision + 1, controller: new AbortController() };
+    getAgentDataPolicies().invalidateModelConfiguration();
+  }
   // Block/cancel old-credential provider requests before any disk await.
   if (credentialsChanged) settingsRuntime.onProviderCredentialsChanged?.();
   await saveApiKeys(explicitClears);

@@ -1,3 +1,4 @@
+import { chatAttachments } from '../attachments/store';
 import type { HumanActivitySnapshot } from '../core/human_quiet';
 import path from 'node:path';
 import { WindowInputActivity } from './window_input_activity';
@@ -377,12 +378,18 @@ export const tabDomain = new TabDomain();
 // The individual conversation lives exactly as long as its tab. A grouped
 // conversation is owned by its live members, never by a session or URL.
 const individualChats = new WeakMap<BrowserTab, ChatMessage[]>();
+function releaseTabAttachments(tab: BrowserTab): void {
+  const individual = individualChats.get(tab);
+  if (individual && individual !== tab.messages) chatAttachments.dispose(individual);
+  if (![...browserTabs.values()].some(other => other !== tab && other.messages === tab.messages)) chatAttachments.dispose(tab.messages);
+}
 function bindTabChat(tab: BrowserTab, groupId?: string): void {
   const individual = individualChats.get(tab) ?? tab.messages;
   individualChats.set(tab, individual);
   const member = groupId && [...browserTabs.values()].find(other =>
     other !== tab && other.groupId === groupId && other.windowId === tab.windowId &&
     other.profileId === tab.profileId && other.partition === tab.partition);
+  if (tab.groupId && ![...browserTabs.values()].some(other => other !== tab && other.messages === tab.messages)) chatAttachments.dispose(tab.messages);
   tab.messages = groupId ? (member ? member.messages : []) : individual;
   tab.groupId = groupId;
 }
@@ -581,6 +588,7 @@ export function transferTabToWindow(tabId: string, targetWindowId: string, expec
     removedFromSource = true;
     if (targetWindow.isDestroyed()) throw new Error('Target window closed during transfer.');
     targetWindow.contentView.addChildView(tab.view);
+    releaseTabAttachments(tab);
     tab.windowId = targetWindowId;
     tabWindowInput.get(tab)?.retire(tab.view.webContents.id);
     tabWindowInput.set(tab, ensureWindowInput(targetWindow));
@@ -781,6 +789,7 @@ export function notifySessionChanged(): void {
           pinned: Boolean(t.isPinned),
           groupId: t.groupId,
           muted: Boolean(t.muted),
+          ...(chatAttachments.hasFiles(t.messages) ? {reattachFiles: true} : {}),
           lastAccessed: t.lastAccessed,
           partition: t.partition ?? ownerContext?.partition ?? context.partition,
         })),
@@ -2335,6 +2344,7 @@ export function createTab(
     const wasActive = getActiveTabIdForWindow(windowId) === tabId;
     void tabCdpCoordinator.detach(tabsRuntime.getBrowserManager?.(), tabId).catch(() => {});
     const domainResult = tabDomain.removeTab(tabId, true);
+    releaseTabAttachments(tab);
     browserTabs.delete(tabId);
     tabInteractions.delete(tabId);
     if (wasActive && activeTabId === tabId) activeTabId = null;
@@ -3364,6 +3374,7 @@ export function closeTab(tabId: string, options: TabMutationOptions & { skipDoma
       }
     }
 
+    releaseTabAttachments(tab);
     browserTabs.delete(tabId);
     tabInteractions.delete(tabId);
 

@@ -231,6 +231,8 @@ pub enum Request {
         #[serde(default)]
         conversation_references: Option<String>,
         #[serde(default)]
+        attachment_fields: Option<Vec<crate::attachment_capabilities::TaskField>>,
+        #[serde(default)]
         opening_source_url: Option<String>,
         #[serde(default)]
         initial_search_url: Option<String>,
@@ -396,6 +398,18 @@ pub enum Request {
         model: String,
         messages: Vec<ChatMessage>,
         schema: Option<serde_json::Value>,
+    },
+    AttachmentRead {
+        grant: crate::attachment_capabilities::Grant,
+        destination: crate::attachment_capabilities::Destination,
+        proof_id: String,
+        question: String,
+        part: crate::attachment_capabilities::Part,
+    },
+    AttachmentProbe {
+        destination: crate::attachment_capabilities::Destination,
+        mode: crate::attachment_capabilities::Mode,
+        timeout_ms: u32,
     },
     ProviderModelCapabilities {
         provider: String,
@@ -766,6 +780,10 @@ pub enum Response {
         before_generation: Option<u64>,
         before_fingerprint: Option<String>,
         text: String,
+    },
+    AttachmentReading { source_id: String, page: Option<u16>, text: String },
+    AttachmentCapability {
+        capability: crate::attachment_capabilities::Capability,
     },
     ProviderModelCapabilitiesOutput {
         capabilities: crate::model_capabilities::ModelCapabilities,
@@ -1968,6 +1986,7 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
     if let Request::AgentSetStrategy {
         strategy,
         conversation_references,
+        attachment_fields,
         opening_source_url,
         initial_search_url,
         reading_source_urls,
@@ -1975,6 +1994,9 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
         ..
     } = &envelope.request
     {
+        if attachment_fields.as_ref().is_some_and(|f| f.is_empty() || f.len()>32 || f.iter().any(|field| !field.valid())) {
+            return Err(ErrorEnvelope::new(Some(envelope.request_id.clone()), "invalid_attachment_fields", "invalid attachment field references"));
+        }
         if let Some(search) = initial_search_url {
             if opening_source_url.is_some()
                 || *navigation_requested != Some(true)
@@ -2514,6 +2536,17 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
                 "invalid_provider_vision_request",
                 "vision assessment requires bounded task provenance, optional before and after base64 images, schema and timeout",
             ));
+        }
+    }
+    if let Request::AttachmentRead { destination, proof_id, question, part, grant } = &envelope.request {
+        if destination.validate().is_err() || proof_id.len() != 64 || !proof_id.bytes().all(|b| b.is_ascii_hexdigit()) ||
+            part.mode().and_then(|mode| grant.check(destination, mode, question, part)).is_err() || question.trim().is_empty() || question.len() > 8192 {
+            return Err(ErrorEnvelope::new(Some(envelope.request_id.clone()), "invalid_attachment_read", "Invalid attachment input"));
+        }
+    }
+    if let Request::AttachmentProbe { destination, timeout_ms, .. } = &envelope.request {
+        if destination.validate().is_err() || !(1000..=90_000).contains(timeout_ms) {
+            return Err(ErrorEnvelope::new(Some(envelope.request_id.clone()), "invalid_attachment_probe", "Invalid attachment probe"));
         }
     }
     if let Request::ProviderModelCapabilities {

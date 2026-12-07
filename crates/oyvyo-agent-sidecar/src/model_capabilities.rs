@@ -264,7 +264,7 @@ pub struct VisualProbe {
     expected: Value,
 }
 impl VisualProbe {
-    fn new(index: u32, unchanged_index: u32) -> Self {
+    pub(crate) fn new(index: u32, unchanged_index: u32) -> Self {
         let seed = Sha256::digest(format!(
             "{}:{}:{index}",
             SystemTime::now()
@@ -304,7 +304,7 @@ impl VisualProbe {
         "after_blue_count":{"type":"integer","minimum":0,"maximum":4},"changed":{"type":"boolean"},"nonce":{"type":"string"}},
         "required":["before_left","after_left","after_blue_count","changed","nonce"] })
     }
-    fn classify(&self, raw: &str) -> &'static str {
+    pub(crate) fn classify(&self, raw: &str) -> &'static str {
         // Some providers wrap the entire JSON response in a Markdown fence.
         // Accept only this exact enclosing form; never extract an embedded
         // object from surrounding prose or weaken the exact semantic match.

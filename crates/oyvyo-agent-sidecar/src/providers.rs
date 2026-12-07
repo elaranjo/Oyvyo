@@ -63,6 +63,27 @@ fn zeroizing_json_request(
         .body(body))
 }
 
+thread_local! {
+    static ATTACHMENT_DEADLINE: std::cell::Cell<Option<std::time::Instant>> = const { std::cell::Cell::new(None) };
+}
+
+// Each attachment call owns the worker thread until the synchronous adapter returns.
+// The HTTP sink checks this same deadline on every retry and during response polling.
+pub(crate) fn with_attachment_deadline<T>(duration: Duration, send: impl FnOnce() -> T) -> T {
+    struct Restore(Option<std::time::Instant>);
+    impl Drop for Restore {
+        fn drop(&mut self) { ATTACHMENT_DEADLINE.set(self.0); }
+    }
+    let _restore = Restore(ATTACHMENT_DEADLINE.replace(Some(std::time::Instant::now() + duration)));
+    send()
+}
+
+fn check_attachment_deadline() -> Result<(), String> {
+    if ATTACHMENT_DEADLINE.get().is_some_and(|until| std::time::Instant::now() >= until) {
+        Err("attachment transfer expired".into())
+    } else { Ok(()) }
+}
+
 thread_local! { static METRIC_REQUEST_SEQUENCE: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) }; }
 
 pub(crate) fn metric_request_sequence(request_id: &str) -> Option<u64> {
@@ -303,7 +324,42 @@ fn transport_images(
     visual_request_stage: Option<&str>,
     cancelled: Arc<AtomicBool>,
 ) -> Result<String, String> {
-    authorization.validate()?;
+    let authorize = || {
+        authorization.validate()?;
+        if let Some(proof) = capability {
+            proof.validate(provider, endpoint, model, authorization)?;
+        }
+        Ok(())
+    };
+    transport_authorized_images(authorize, provider, endpoint, model, messages, schema,
+        image_base64, before_image_base64, timeout_ms, visual_capture_id, visual_request_stage, cancelled)
+}
+
+pub(crate) fn synthetic_attachment_image_probe(
+    provider: &str, endpoint: Option<&str>, model: &str, probe: &VisualProbe,
+    timeout_ms: u32, cancelled: Arc<AtomicBool>,
+) -> Result<String, String> {
+    // VisualProbe owns only synthetic pixels generated inside the worker.
+    transport_authorized_images(|| Ok(()), provider, endpoint, model,
+        &[ChatMessage { role: "user".into(), content: probe.prompt() }], Some(&probe.schema()),
+        probe.after(), Some(probe.before()), timeout_ms, None, None, cancelled)
+}
+
+pub(crate) fn transport_authorized_images(
+    authorize: impl Fn() -> Result<(), String>,
+    provider: &str,
+    endpoint: Option<&str>,
+    model: &str,
+    messages: &[ChatMessage],
+    schema: Option<&Value>,
+    image_base64: &str,
+    before_image_base64: Option<&str>,
+    timeout_ms: u32,
+    visual_capture_id: Option<&str>,
+    visual_request_stage: Option<&str>,
+    cancelled: Arc<AtomicBool>,
+) -> Result<String, String> {
+    authorize()?;
     let _destination = classify_destination(provider, endpoint)?;
     let phase_diagnostics = visual_request_stage.is_some();
     if phase_diagnostics { emit_visual_assessment_phase("image_context_validation", "started"); }
@@ -327,10 +383,7 @@ fn transport_images(
     let started = std::time::Instant::now();
     let mut last_error = "provider request timed out".to_string();
     for attempt in 0..2 {
-        authorization.validate()?;
-        if let Some(capability) = capability {
-            capability.validate(provider, endpoint, model, authorization)?;
-        }
+        authorize()?;
         if cancelled.load(Ordering::Relaxed) {
             return Err("provider request cancelled".into());
         }
@@ -345,6 +398,7 @@ fn transport_images(
         };
         if phase_diagnostics { emit_visual_assessment_phase("provider_client_init", "started"); }
         let client = reqwest::blocking::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
             .timeout(attempt_timeout.max(Duration::from_millis(1)))
             .build()
             .map_err(|_| "provider client initialization failed".to_string());
@@ -453,7 +507,7 @@ fn macro_plan_with_timeout(
     text_complete_with_timeout(provider, endpoint, model, messages, schema, timeout, None)
 }
 
-fn text_complete_with_timeout(
+pub(crate) fn text_complete_with_timeout(
     provider: &str,
     endpoint: Option<&str>,
     model: &str,
@@ -568,7 +622,7 @@ pub fn list_models(provider: &str, endpoint: Option<&str>) -> Result<Vec<String>
                 .collect())
         }
         "anthropic" => {
-            let key = std::env::var("OYVYO_ANTHROPIC_API_KEY").unwrap_or_default();
+            let key = visual_api_key("OYVYO_ANTHROPIC_API_KEY");
             if key.is_empty() {
                 return Err("Anthropic API key is not configured".into());
             }
@@ -591,7 +645,7 @@ pub fn list_models(provider: &str, endpoint: Option<&str>) -> Result<Vec<String>
                 .collect())
         }
         "gemini" => {
-            let key = std::env::var("OYVYO_GEMINI_API_KEY").unwrap_or_default();
+            let key = visual_api_key("OYVYO_GEMINI_API_KEY");
             if key.is_empty() {
                 return Err("Gemini API key is not configured".into());
             }
@@ -889,6 +943,7 @@ fn send_prepared_json_cancellable_with_visual_payload(
     cancelled: &Arc<AtomicBool>,
     visual_payload: Option<(usize, usize, Option<String>, Option<String>, bool)>,
 ) -> Result<Value, String> {
+    check_attachment_deadline()?;
     if cancelled.load(Ordering::Relaxed) {
         return Err("provider request cancelled".into());
     }
@@ -939,6 +994,7 @@ fn send_prepared_json_cancellable_with_visual_payload(
                 );
             }
             let network = async {
+                check_attachment_deadline()?;
                 if phase_diagnostics { emit_visual_assessment_phase("http_send", "started"); }
                 let mut response = match outgoing.send().await {
                     Ok(response) => {
@@ -997,6 +1053,7 @@ fn send_prepared_json_cancellable_with_visual_payload(
             };
             let mut network = std::pin::pin!(network);
             loop {
+                check_attachment_deadline()?;
                 if cancelled.load(Ordering::Relaxed) {
                     return Err("provider request cancelled".into());
                 }
@@ -1508,7 +1565,7 @@ fn anthropic(
     schema: Option<&Value>,
     cancellation: Option<(&Arc<AtomicBool>, Duration)>,
 ) -> Result<String, String> {
-    let key = std::env::var("OYVYO_ANTHROPIC_API_KEY").unwrap_or_default();
+    let key = visual_api_key("OYVYO_ANTHROPIC_API_KEY");
     if key.is_empty() {
         return Err("Anthropic API key is not configured".into());
     }
@@ -1653,7 +1710,7 @@ fn gemini(
     schema: Option<&Value>,
     cancellation: Option<(&Arc<AtomicBool>, Duration)>,
 ) -> Result<String, String> {
-    let key = std::env::var("OYVYO_GEMINI_API_KEY").unwrap_or_default();
+    let key = visual_api_key("OYVYO_GEMINI_API_KEY");
     if key.is_empty() {
         return Err("Gemini API key is not configured".into());
     }

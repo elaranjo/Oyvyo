@@ -1,3 +1,4 @@
+import type { ChatInput } from './security/ipc_contracts';
 import { Tab } from './ui/TabBar';
 import type { ProfileContext, ProfileMetadata } from './profiles/schemas';
 import type { BrowserDefaultSettings } from './profiles/settings_schemas';
@@ -114,7 +115,12 @@ declare global {
             getTerminalTaskResults?:()=>Promise<import('./tools/terminal_task_results').TerminalResultsResponse>;
             acknowledgeTerminalTaskResult?:(reference:import('./tools/terminal_task_results').TerminalResultAcknowledgement)=>Promise<{success:boolean;error?:string}>;
             onTerminalTaskResultsChanged?:(callback:()=>void)=>()=>void;
-            sendChat: (text: string) => Promise<{ success: boolean; error?: string; queued?: boolean }>;
+            selectChatAttachments: () => Promise<({success: true} & import('./attachments/contracts').AttachmentSelection) | {success: false; error: string}>;
+            reviewChatAttachments: (verify?: boolean) => Promise<import('./attachments/contracts').AttachmentReviewResult>;
+            setAttachmentPdfMode: (id: string, mode: 'text' | 'visual') => Promise<boolean>;
+            listChatAttachments: () => Promise<import('./attachments/contracts').AttachmentInfo[]>;
+            removeChatAttachment: (id: string) => Promise<boolean>;
+            sendChat: (input: ChatInput) => Promise<{ success: boolean; error?: string; queued?: boolean }>;
             abortAgent: () => Promise<{ success: boolean }>;
             checkCDP: () => Promise<{ connected: boolean }>;
             getAgentStatus: () => Promise<{ busy: boolean; mode: string; progress?: import('./agents/task_contracts').AgentStatusProgress }>;

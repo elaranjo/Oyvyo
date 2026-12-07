@@ -1,3 +1,6 @@
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
@@ -6,16 +9,18 @@ const mocks = vi.hoisted(() => {
   const frame = { id: 8 };
   const window = { id: 1, webContents: sender };
   const context = { id: 'profile-test', partition: 'persist:profile-test' };
-  const tab = { id: 'tab-test', windowId: 'window-1', view: { webContents: { isDestroyed: () => false } } };
+  const tab = { messages: [], id: 'tab-test', windowId: 'window-1', view: { webContents: { isDestroyed: () => false } } };
+  const showOpenDialog = vi.fn();
+  const showMessageBox = vi.fn();
   const handleChatInput = vi.fn();
   const navigateTab = vi.fn();
   const getSidecar = vi.fn();
   const detectBrowsers = vi.fn();
   const importAndPersistBrowserData = vi.fn();
-  return { handlers, sender, frame, window, context, tab, handleChatInput, navigateTab, getSidecar, detectBrowsers, importAndPersistBrowserData };
+  return { showMessageBox, showOpenDialog, handlers, sender, frame, window, context, tab, handleChatInput, navigateTab, getSidecar, detectBrowsers, importAndPersistBrowserData };
 });
 
-vi.mock('electron', () => ({ ipcMain: { handle: (channel: string, handler: (...args: any[]) => any) => mocks.handlers.set(channel, handler) } }));
+vi.mock('electron', () => ({ dialog: { showOpenDialog: mocks.showOpenDialog, showMessageBox: mocks.showMessageBox }, ipcMain: { handle: (channel: string, handler: (...args: any[]) => any) => mocks.handlers.set(channel, handler) } }));
 vi.mock('../security/trusted_browser_caller', () => ({
   resolveTrustedBrowserCaller: () => ({ sender: mocks.sender, frame: mocks.frame, window: mocks.window, context: mocks.context }),
   isTrustedBrowserCallerCurrent: () => true,
@@ -37,10 +42,6 @@ vi.mock('../main/tabs', () => ({
   navigateTab: mocks.navigateTab,
   getWindowRefForTab: () => null,
 }));
-vi.mock('../security/ipc_contracts', () => ({
-  validateChatPayload: (payload: any) => ({ valid: true, text: payload?.text, requestId: payload?.requestId }),
-  streamLifecycleManager: { startStream: vi.fn(), terminateStream: vi.fn() },
-}));
 vi.mock('./window_ipc', () => ({ registerWindowIpcHandlers: vi.fn() }));
 
 import { registerIpcHandlers } from '../main/ipc';
@@ -54,6 +55,58 @@ describe('chat IPC failure boundary', () => {
     mocks.detectBrowsers.mockReset();
     mocks.importAndPersistBrowserData.mockReset();
     registerIpcHandlers({ getMainWindow: () => null, getExtensions: () => null, getSidecar: mocks.getSidecar as any });
+  });
+
+  it('opens a multi-file picker on the trusted owner and discards canceled selections', async () => {
+    mocks.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: ['/ignored/path'] });
+    const result = await mocks.handlers.get('agent-select-attachments')!({ sender: mocks.sender, senderFrame: mocks.frame });
+    expect(result).toEqual({ success: true, files: [], errors: [] });
+    expect(mocks.showOpenDialog).toHaveBeenCalledWith(mocks.window, expect.objectContaining({
+      properties: ['openFile', 'multiSelections'],
+    }));
+  });
+
+  it('forwards plain chat and validated attachment references through the registered handler', async () => {
+    const handler = mocks.handlers.get('agent-send-chat')!;
+    const event = { sender: mocks.sender, senderFrame: mocks.frame };
+    const root = await mkdtemp(join(tmpdir(), 'oyvyo-chat-ipc-'));
+    try {
+      const path = join(root, 'ficha.txt');
+      await writeFile(path, 'inscrição A19');
+      mocks.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [path] });
+      const { files } = await mocks.handlers.get('agent-select-attachments')!(event);
+      const input = { text: 'Leia a ficha', attachmentIds: [files[0].id] };
+      mocks.handleChatInput.mockResolvedValue({ success: true });
+      await expect(handler(event, 'Olá')).resolves.toMatchObject({ success: true });
+      mocks.showMessageBox.mockResolvedValueOnce({ response: 1 });
+      await expect(handler(event, input)).resolves.toMatchObject({ success: false, error: 'ATTACHMENT_ACCESS_DECLINED' });
+      expect(mocks.handleChatInput).toHaveBeenCalledTimes(1);
+      mocks.showMessageBox.mockResolvedValueOnce({ response: 0 });
+      await expect(handler(event, input)).resolves.toMatchObject({ success: true });
+      expect(mocks.handleChatInput.mock.calls[0]).toEqual(['Olá', mocks.tab.id]);
+      expect(mocks.handleChatInput.mock.calls[1]).toMatchObject([input, mocks.tab.id, undefined, undefined, {question: input.text}]);
+      await expect(handler(event, { ...input, attachmentIds: ['/tmp/ficha.pdf'] })).resolves.toMatchObject({
+        success: false, error: 'INVALID_ATTACHMENT_REFERENCES',
+      });
+      expect(mocks.handleChatInput).toHaveBeenCalledTimes(2);
+    } finally { await rm(root, {recursive: true, force: true}); }
+  });
+
+  it('reports failed capability verification per file without sending attachment bytes', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'oyvyo-chat-review-'));
+    const event = { sender: mocks.sender, senderFrame: mocks.frame };
+    try {
+      const filename = join(root, 'test.txt');
+      await writeFile(filename, 'FIXTURE_PRIVATE_VALUE');
+      mocks.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [filename] });
+      const { files } = await mocks.handlers.get('agent-select-attachments')!(event);
+      const probe = vi.fn(async () => { throw new Error('provider returned HTTP 401'); });
+      mocks.getSidecar.mockReturnValue({getAttachmentCapability: () => undefined, probeAttachmentCapability: probe});
+      const result = await mocks.handlers.get('agent-review-attachments')!(event, true);
+      expect(result.files).toContainEqual(expect.objectContaining({ id: files[0].id, state: 'unknown', reason: 'PROVIDER_AUTHENTICATION' }));
+      expect(JSON.stringify(probe.mock.calls)).not.toContain('FIXTURE_PRIVATE_VALUE');
+      expect(mocks.handleChatInput).not.toHaveBeenCalled();
+    } finally { await rm(root, {recursive: true, force: true}); }
   });
 
   it('does not return an unexpected private exception to the renderer', async () => {

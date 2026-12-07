@@ -155,7 +155,7 @@ impl Drop for Server {
     }
 }
 
-fn read(stream: &mut TcpStream) -> (String, serde_json::Value) {
+pub(super) fn read(stream: &mut TcpStream) -> (String, serde_json::Value) {
     stream.set_nonblocking(false).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(2)))

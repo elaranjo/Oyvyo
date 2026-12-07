@@ -1,3 +1,4 @@
+import type { ChatInput } from '../security/ipc_contracts';
 import { reduceAgentActivity, type AgentActivity } from './agent_activity';
 import { logUiError } from './safe_error_log';
 import { observeAgentStatus, parseInteractionWaitProgress, reduceInteractionWait } from './interaction_wait';
@@ -766,8 +767,8 @@ export const App: React.FC = () => {
     });
   };
 
-  const handleSendMessage = async (text: string) => {
-    if (!activeTabId) return;
+  const handleSendMessage = async (input: ChatInput) => {
+    if (!activeTabId) return false;
     const alreadyBusy = agentBusy;
     const sendingTab = activeTabId;
     const sendingGroup = chatSelection.current.groups.get(sendingTab);
@@ -784,7 +785,7 @@ export const App: React.FC = () => {
     if (window.electronBrowser?.sendChat) {
       let queuedSteering = false;
       try {
-        const res = await window.electronBrowser.sendChat(text);
+        const res = await window.electronBrowser.sendChat(input);
         queuedSteering = Boolean(res?.queued);
         if (res && !res.success && res.error && stillInChat()) {
           setMessages((prev) => [
@@ -792,16 +793,19 @@ export const App: React.FC = () => {
             { id: `system-${Date.now()}`, role: 'assistant', content: res.error ?? 'Erro ao processar mensagem.', text: res.error ?? 'Erro ao processar mensagem.' },
           ]);
         }
+        return res?.success === true;
       } catch (err) {
         if (stillInChat()) setMessages((prev) => [
           ...prev,
           { id: `system-${Date.now()}`, role: 'assistant', content: `Erro ao enviar: ${String(err)}`, text: `Erro ao enviar: ${String(err)}` },
         ]);
+        return false;
       } finally {
         if (!queuedSteering) setAgentBusy(false);
       }
     } else {
       setAgentBusy(false);
+      return false;
     }
   };
 
@@ -1038,6 +1042,8 @@ export const App: React.FC = () => {
           {isAgentPanelOpen && (
             <ChatPanel
               profileKey={currentProfile?`${currentProfile.id}:${currentProfile.partition}`:null}
+              conversationKey={activeTabId ? chatSelection.current.groups.get(activeTabId) ?? activeTabId : undefined}
+              onModelSettings={() => openSettings()}
               messages={messages}
               onSendMessage={handleSendMessage}
               onAbortAgent={handleAbortAgent}
@@ -1057,6 +1063,7 @@ export const App: React.FC = () => {
               )}
               currentModel={{
                 provider: settings.provider,
+                endpoint: settings.provider === 'ollama' ? settings.ollamaUrl : undefined,
                 model: settings.models.controller,
               }}
             />

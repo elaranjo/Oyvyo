@@ -1,3 +1,4 @@
+import { chatAttachments } from './attachments/store';
 import { agentRuntimePaths } from './main/agent_runtime_paths';
 import { startSidecarAndDeferCredentialSync } from './main/sidecar_startup';
 import { RecoveredTaskDeliveryStore, registerRecoveredTaskDeliveryIpc } from './main/recovered_task_delivery';
@@ -299,6 +300,7 @@ function getWindowSessionInput(ownerWindow: BrowserWindow, context: ProfileConte
     tabs: orderedTabs.map((tab) => ({
       id: tab.id, url: tab.url, title: tab.title, favicon: tab.favicon,
       pinned: Boolean(tab.isPinned), groupId: tab.groupId, muted: Boolean(tab.muted),
+      ...(chatAttachments.hasFiles(tab.messages) ? {reattachFiles: true} : {}),
       lastAccessed: tab.lastAccessed, partition: tab.partition,
     })),
     activeTabIndex: Math.max(0, orderedTabs.findIndex((tab) => tab.id === activeTabId)),
@@ -867,6 +869,10 @@ async function bootstrap(): Promise<void> {
         });
         const tab = getBrowserTabs().get(tabId);
         if (tab) {
+          if (options?.reattachFiles && !tab.messages.some(message => message.id === 'attachment-restore')) {
+            tab.messages.push({id:'attachment-restore', role:'assistant', text:
+              settingsCache.language === 'pt-BR' ? 'Para voltar a usar os arquivos desta conversa, anexe-os novamente.' : 'Attach the files again to use them in this conversation.'});
+          }
           if (options?.title) tab.title = options.title;
           if (options?.favicon) tab.favicon = options.favicon;
         }

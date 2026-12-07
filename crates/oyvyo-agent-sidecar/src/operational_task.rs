@@ -1114,6 +1114,7 @@ pub(super) fn reconstruct(
         objective_revision: state.objective_revision,
         instruction: state.strategy.text.clone(),
         conversation_references: None,
+        attachment_fields: Vec::new(),
         initial_search_url: None,
         opening_source_url: None,
         reading_source_urls: Vec::new(),

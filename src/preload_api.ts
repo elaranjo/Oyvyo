@@ -1,3 +1,4 @@
+import type { ChatInput } from './security/ipc_contracts';
 type IpcRendererApi = Pick<Electron.IpcRenderer, 'invoke' | 'on' | 'removeListener'>;
 
 export function createPreloadApi(ipcRenderer: IpcRendererApi, allowSmokeDiagnostics = false) {
@@ -181,7 +182,12 @@ export function createPreloadApi(ipcRenderer: IpcRendererApi, allowSmokeDiagnost
     const handler=()=>callback();ipcRenderer.on('agent-terminal-results-changed',handler);
     return()=>ipcRenderer.removeListener('agent-terminal-results-changed',handler);
   },
-  sendChat: (text: string) => ipcRenderer.invoke('agent-send-chat', text),
+  selectChatAttachments: () => ipcRenderer.invoke('agent-select-attachments'),
+  reviewChatAttachments: (verify = false) => ipcRenderer.invoke('agent-review-attachments', verify),
+  setAttachmentPdfMode: (id: string, mode: 'text' | 'visual') => ipcRenderer.invoke('agent-attachment-pdf-mode', id, mode),
+  listChatAttachments: () => ipcRenderer.invoke('agent-list-attachments'),
+  removeChatAttachment: (id: string) => ipcRenderer.invoke('agent-remove-attachment', id),
+  sendChat: (input: ChatInput) => ipcRenderer.invoke('agent-send-chat', input),
   abortAgent: () => ipcRenderer.invoke('agent-abort'),
   checkCDP: () => ipcRenderer.invoke('agent-check-cdp'),
   getAgentStatus: () => ipcRenderer.invoke('agent-get-status'),

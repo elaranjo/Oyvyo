@@ -14,6 +14,7 @@ export interface SerializableTab {
   groupId?: string;
   muted?: boolean;
   lastAccessed?: number;
+  reattachFiles?: boolean;
 }
 
 export interface SerializableGroup {
@@ -109,6 +110,7 @@ export function validateSerializableTab(data: unknown): SerializableTab {
     pinned: Boolean(t.pinned),
     groupId: typeof t.groupId === 'string' && t.groupId.trim() ? t.groupId.trim() : undefined,
     muted: Boolean(t.muted),
+    ...(t.reattachFiles === true ? {reattachFiles:true} : {}),
     lastAccessed: typeof t.lastAccessed === 'number' ? t.lastAccessed : undefined,
   };
 }

@@ -183,12 +183,22 @@ export class AgentPrivateInputs {
     if (this.#taskId && this.#taskId !== taskId) throw new Error('Private input task scope changed');
     this.#taskId = taskId;
   }
-  #add(value: string, kind: string, literal = false): void {
+  #add(value: string, kind: string, literal = false, distinct = false): string | undefined {
     if (!value || (!literal && REFERENCE.test(value) && this.#entries.has(value))) return;
     if (Buffer.byteLength(value, 'utf8') > 4096 || this.#closed) throw new Error('Private input is unavailable or exceeds its bound');
-    if ([...this.#entries.values()].some(entry => entry.value === value && entry.scope.profileId === this.#scope.profileId && entry.scope.tabId === this.#scope.tabId && entry.scope.origin === this.#scope.origin)) return;
+    if (!distinct) {
+      const existing = [...this.#entries].find(([, entry]) => entry.value === value && entry.scope.profileId === this.#scope.profileId && entry.scope.tabId === this.#scope.tabId && entry.scope.origin === this.#scope.origin);
+      if (existing) return existing[0];
+    }
     if (this.#entries.size >= 32) throw new Error('Private input capacity exceeded');
-    this.#entries.set(`[private-input:v1:${randomUUID().replace(/-/g, '')}]`, { value, kind, ordinal: this.#entries.size + 1, scope: { ...this.#scope } });
+    const reference = `[private-input:v1:${randomUUID().replace(/-/g, '')}]`;
+    this.#entries.set(reference, { value, kind, ordinal: this.#entries.size + 1, scope: { ...this.#scope } });
+    return reference;
+  }
+  registerAttachmentValue(value: string): string {
+    const reference = this.#add(value, 'attachment', true, true);
+    if (!reference) throw new Error('Private attachment value is unavailable');
+    return reference;
   }
   prepare(text: string): { instruction: string; display: string } {
     if (this.#closed || Buffer.byteLength(text) > 64 * 1024) throw new Error('Private input is unavailable or exceeds its bound');

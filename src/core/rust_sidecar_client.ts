@@ -1,3 +1,4 @@
+import type { AttachmentDestination, AttachmentCapability, AttachmentMode, AttachmentPart, AttachmentEgressGrant } from '../attachments/contracts';
 import { TYPED_EFFECT_CAPABILITY, validateBoundEffectExpectation, type BoundEffectExpectation } from './typed_effect_expectation';
 import { CONTROL_FACTS_CAPABILITY, validateControlFacts } from './agent_control_facts';
 import { observePlanningActivity, type PlanningActivity } from './planning_activity';
@@ -50,7 +51,7 @@ const MAX_PENDING_REQUESTS = 32;
 // Native planning may use Qwen for retries/review, including when an external
 // planner was supplied. Guard the public transport as well as model APIs.
 const VERIFIED_LOCAL_MODEL_OPERATIONS = new Set(['model_load', 'model_chat', 'vision_analyze', 'agent_next_action']);
-const CREDENTIALLED_PROVIDER_OPERATIONS = new Set(['macro_plan', 'provider_model_capabilities', 'provider_vision_assessment', 'provider_list_models']);
+const CREDENTIALLED_PROVIDER_OPERATIONS = new Set(['macro_plan', 'attachment_read', 'attachment_probe', 'provider_model_capabilities', 'provider_vision_assessment', 'provider_list_models']);
 const HEARTBEAT_INTERVAL_MS = 15_000;
 const HEARTBEAT_TIMEOUT_MS = 3_000;
 const MAX_MISSED_HEARTBEATS = 2;
@@ -524,6 +525,7 @@ export class RustSidecarClient {
   private readonly interruptedPlanning = new Set<string>();
   private readonly recoveryContexts = new Map<string, SidecarRecoveryContext>();
   private readonly beforeFrameWitnesses = new Map<string, BeforeFrameWitness>();
+  private readonly attachmentProofs = new Map<string, AttachmentCapability>();
   private readonly modelCapabilityCache = new Map<string, SidecarModelCapabilities>();
   private child: ChildProcessWithoutNullStreams | null = null;
   private modelProcessToken?: symbol;
@@ -767,7 +769,7 @@ export class RustSidecarClient {
     if (signal && !signal.aborted) signal.addEventListener('abort', onAbort, { once: true });
     const categories: Record<string, 'observation' | 'planning' | 'provider' | 'assessment' | 'action'> = {
       agent_observe: 'observation', agent_next_action: 'planning',
-      macro_plan: 'provider', provider_vision_assessment: 'provider', provider_model_capabilities: 'provider', provider_list_models: 'provider',
+      macro_plan: 'provider', attachment_read: 'provider', attachment_probe: 'provider', provider_vision_assessment: 'provider', provider_model_capabilities: 'provider', provider_list_models: 'provider',
       agent_effect_assessment: 'assessment', agent_completion_assessment: 'assessment',
       agent_action_result: 'action',
     };
@@ -1036,7 +1038,7 @@ export class RustSidecarClient {
       if (taskId) this.interruptedPlanning.add(taskId);
       const supportsCancel = this.status.capabilities.includes('agent.request-cancellation.v1');
       const cancel = (error.name === 'AbortError' && type !== 'agent_next_action') ||
-        supportsCancel && ((type === 'agent_observe' && recoveryObservation !== undefined) || recoveryGoal !== undefined || recoveryEffect !== undefined || recoveryFinalization !== undefined || ['agent_next_action', 'agent_recovery_admit', 'operational_recovery_release', 'operational_recovery_delivery_release', 'operational_recovery_abandon', 'agent_begin_native_tool', 'provider_vision_assessment', 'provider_model_capabilities'].includes(type));
+        supportsCancel && ((type === 'agent_observe' && recoveryObservation !== undefined) || recoveryGoal !== undefined || recoveryEffect !== undefined || recoveryFinalization !== undefined || ['agent_next_action', 'agent_recovery_admit', 'operational_recovery_release', 'operational_recovery_delivery_release', 'operational_recovery_abandon', 'agent_begin_native_tool', 'attachment_read', 'attachment_probe', 'provider_vision_assessment', 'provider_model_capabilities'].includes(type));
       void (async () => {
         try {
           if (this.child !== child || this.protocolFault) throw new Error('Interrupted request connection changed');
@@ -1757,7 +1759,7 @@ export class RustSidecarClient {
     return { bookmarks: payload.bookmarks, history: payload.history };
   }
 
-  async setTaskStrategy(taskId: string, strategy: string, recoveryFailure?: RecoveryFailureReport, conversationReferences?: string, navigationRequested?: boolean, openingSourceUrl?: string, readingSourceUrls?: string[], initialSearchUrl?: string): Promise<void> {
+  async setTaskStrategy(taskId: string, strategy: string, recoveryFailure?: RecoveryFailureReport, conversationReferences?: string, navigationRequested?: boolean, openingSourceUrl?: string, readingSourceUrls?: string[], initialSearchUrl?: string, attachmentFields?: import('../attachments/task').AttachmentField[]): Promise<void> {
     this.requireAgentLoop();
     if (recoveryFailure && (!this.status.capabilities.includes('agent.common-recovery.v1') || !this.status.capabilities.includes('agent.operation-ack.v1'))) throw new Error('Rust sidecar does not provide correlated common recovery');
     if (recoveryFailure) {
@@ -1769,7 +1771,7 @@ export class RustSidecarClient {
       if (recoveryFailure.dispatched !== false || !['completion_unavailable', 'grounding_unavailable', 'incompatible_target', 'target_deferred', 'goal_assessment_unavailable'].includes(recoveryFailure.kind) || !validActionReference || !known || recoveryFailure.objectiveRevision !== known.objective_revision || recoveryFailure.generation !== known.observation_generation ||
           recoveryFailure.observationFingerprint !== known.observation_fingerprint) throw new Error('Recovery failure report does not match the accepted task observation');
     }
-    const result = await this.request('agent_set_strategy', { task_id: taskId, strategy, ...(initialSearchUrl ? { initial_search_url: initialSearchUrl } : {}), ...(readingSourceUrls ? { reading_source_urls: readingSourceUrls } : {}), ...(openingSourceUrl ? { opening_source_url: openingSourceUrl } : {}), ...(navigationRequested !== undefined ? { navigation_requested: navigationRequested } : {}), ...(conversationReferences ? { conversation_references: conversationReferences } : {}), ...(recoveryFailure ? { recovery_failure: {
+    const result = await this.request('agent_set_strategy', { task_id: taskId, strategy, ...(attachmentFields?.length ? {attachment_fields: attachmentFields} : {}), ...(initialSearchUrl ? { initial_search_url: initialSearchUrl } : {}), ...(readingSourceUrls ? { reading_source_urls: readingSourceUrls } : {}), ...(openingSourceUrl ? { opening_source_url: openingSourceUrl } : {}), ...(navigationRequested !== undefined ? { navigation_requested: navigationRequested } : {}), ...(conversationReferences ? { conversation_references: conversationReferences } : {}), ...(recoveryFailure ? { recovery_failure: {
       kind: recoveryFailure.kind, dispatched: false, action_id: recoveryFailure.actionId ?? null, objective_revision: recoveryFailure.objectiveRevision, generation: recoveryFailure.generation, observation_fingerprint: recoveryFailure.observationFingerprint
     } } : {}) });
     if (result?.type === 'agent_rejected') throw new Error(result.payload?.message ?? 'Rust rejected the task strategy');
@@ -2582,6 +2584,54 @@ export class RustSidecarClient {
       throw new Error('Rust sidecar returned an invalid macro-planning response');
     }
     return text;
+  }
+
+  getAttachmentCapability(destination: AttachmentDestination, mode: AttachmentMode): AttachmentCapability | undefined {
+    const key = JSON.stringify([providerModelFingerprint(destination.provider, destination.model, destination.endpoint),
+      destination.profile_id, destination.revision, mode]);
+    const value = this.attachmentProofs.get(key);
+    return value && value.expires_at_ms > Date.now() + 1000 ? { ...value } : undefined;
+  }
+
+  async readAttachmentPart(destination: AttachmentDestination, capability: AttachmentCapability, question: string,
+    part: AttachmentPart, grant: AttachmentEgressGrant, signal: AbortSignal): Promise<string> {
+    if (!this.status.capabilities.includes('models.attachment-capabilities.v1') || capability.state !== 'verified' ||
+        capability.mode !== (part.png ? 'visual' : 'text') || !capability.proof_id || capability.expires_at_ms <= Date.now() ||
+        capability.profile_id !== destination.profile_id || capability.revision !== destination.revision ||
+        capability.fingerprint !== providerModelFingerprint(destination.provider, destination.model, destination.endpoint)) {
+      throw new Error('Attachment capability expired or incompatible');
+    }
+    const result = await this.request('attachment_read', { destination, proof_id: capability.proof_id, question, part, grant }, 61_000, signal);
+    if (result?.type === 'model_failed') throw new Error(result.payload?.message ?? 'Attachment reading failed');
+    const reading = result?.payload;
+    if (result?.type !== 'attachment_reading' || reading?.source_id !== part.source_id || reading.page !== (part.page ?? null) ||
+        typeof reading.text !== 'string' || !reading.text.trim() || Buffer.byteLength(reading.text) > 64 * 1024) {
+      throw new Error('Invalid attachment reading');
+    }
+    return reading.text;
+  }
+
+  async probeAttachmentCapability(destination: AttachmentDestination, mode: AttachmentMode,
+    signal?: AbortSignal, timeoutMs = 60_000): Promise<AttachmentCapability> {
+    if (!this.status.capabilities.includes('models.attachment-capabilities.v1')) throw new Error('Attachment model verification unavailable');
+    const fingerprint = providerModelFingerprint(destination.provider, destination.model, destination.endpoint);
+    const reply = await this.request('attachment_probe', { destination, mode, timeout_ms: timeoutMs }, timeoutMs + 1000, signal);
+    if (reply?.type === 'model_failed') throw new Error(reply.payload?.message ?? 'Attachment probe failed');
+    const cap = reply?.payload?.capability as AttachmentCapability | undefined;
+    if (reply?.type !== 'attachment_capability' || !cap || cap.mode !== mode || cap.fingerprint !== fingerprint ||
+        cap.profile_id !== destination.profile_id || cap.revision !== destination.revision ||
+        !Number.isSafeInteger(cap.expires_at_ms) || cap.expires_at_ms <= Date.now() || cap.expires_at_ms > Date.now() + 121_000 ||
+        !['verified', 'incompatible', 'unknown'].includes(cap.state)) throw new Error('Invalid attachment capability');
+    if (cap.state === 'verified') {
+      if (cap.reason !== 'synthetic_probe_matched' || typeof cap.proof_id !== 'string' || !/^[a-f0-9]{64}$/.test(cap.proof_id)) {
+        throw new Error('Invalid attachment proof');
+      }
+    } else if (cap.proof_id !== null || (cap.state === 'unknown' ? cap.reason !== 'probe_inconclusive' :
+        mode !== 'native_pdf' || cap.reason !== 'adapter_has_no_pdf_transport')) throw new Error('Invalid attachment capability state');
+    const key = JSON.stringify([fingerprint, destination.profile_id, destination.revision, mode]);
+    if (this.attachmentProofs.size >= 64) this.attachmentProofs.delete(this.attachmentProofs.keys().next().value!);
+    this.attachmentProofs.set(key, { ...cap });
+    return cap;
   }
 
   getCachedModelCapabilities(provider: 'embedded' | 'ollama' | 'anthropic' | 'gemini' | 'openai', model: string,
@@ -3416,7 +3466,7 @@ export class RustSidecarClient {
   }
 
   private setStatus(status: SidecarStatus): void {
-    if (['starting', 'stopping', 'stopped', 'error'].includes(status.state)) { this.beforeFrameWitnesses.clear(); this.modelCapabilityCache.clear(); this.taskContexts.clear();this.taskOwnerTokens.clear();this.recoveryAttempts.clear();this.recoveryInputCatalogs.clear();this.recoveryInputCatalogEpoch++; this.taskStorageScopes.clear(); this.recoveryAdmissions.clear(); this.recoveryFinalizationReceipts.clear(); this.recoveryDeliveryCommits.clear(); this.recoveredTaskWindows.clear();this.ordinaryTaskWindows.clear();this.typedTaskWindows.clear(); this.recoveredCompletionReceipts.clear();this.recoveredDeliveryReleases.clear(); this.terminalStages.clear(); this.nativeTabTransitions.clear(); this.nativeObservationContexts.clear(); this.recoveryContexts.clear(); this.interruptedPlanning.clear(); }
+    if (['starting', 'stopping', 'stopped', 'error'].includes(status.state)) { this.beforeFrameWitnesses.clear(); this.modelCapabilityCache.clear(); this.attachmentProofs.clear(); this.taskContexts.clear();this.taskOwnerTokens.clear();this.recoveryAttempts.clear();this.recoveryInputCatalogs.clear();this.recoveryInputCatalogEpoch++; this.taskStorageScopes.clear(); this.recoveryAdmissions.clear(); this.recoveryFinalizationReceipts.clear(); this.recoveryDeliveryCommits.clear(); this.recoveredTaskWindows.clear();this.ordinaryTaskWindows.clear();this.typedTaskWindows.clear(); this.recoveredCompletionReceipts.clear();this.recoveredDeliveryReleases.clear(); this.terminalStages.clear(); this.nativeTabTransitions.clear(); this.nativeObservationContexts.clear(); this.recoveryContexts.clear(); this.interruptedPlanning.clear(); }
     this.currentStatus = status.state === 'error' && status.error
       ? { ...status, error: `[${safeAgentFailure(status.error).code}]` }
       : status;

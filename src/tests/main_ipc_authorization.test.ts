@@ -151,6 +151,14 @@ describe('tab IPC owner checks', () => {
     });
   });
 
+  it('rejects a chat attachment request from a page subframe before parsing or dispatch', async () => {
+    mocks.frame.parent = {};
+    const handler = mocks.handlers.get('agent-send-chat')!;
+    await expect(handler(event(), { text: 'Leia', attachmentIds: [] })).resolves.toEqual({
+      success: false, error: 'UNAUTHORIZED_SENDER',
+    });
+  });
+
   it('keeps a legitimate switch scoped to the caller window', async () => {
     const handler = mocks.handlers.get('tab-switch')!;
     await expect(handler(event(), 'tab-a')).resolves.toEqual({ success: true });

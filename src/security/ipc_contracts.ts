@@ -1,9 +1,16 @@
+import { attachmentLimits } from '../attachments/limits';
 import type { WebContents } from 'electron';
 
 export const MAX_CHAT_PAYLOAD_BYTES = 64 * 1024; // 64 KB limit
 
+const attachmentIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+export type ChatInput = string | ChatMessagePayload;
+
 export interface ChatMessagePayload {
   text: string;
+  attachmentIds?: string[];
+  attachmentRevision?: string;
   requestId?: string;
 }
 
@@ -24,12 +31,14 @@ export interface StreamSession {
 /**
  * Validates chat message payload structure and size bounds.
  */
-export function validateChatPayload(payload: unknown): { valid: boolean; error?: string; text?: string; requestId?: string } {
+export function validateChatPayload(payload: unknown): { valid: boolean; error?: string; text?: string; attachmentIds?: string[]; attachmentRevision?: string; requestId?: string } {
   if (!payload || typeof payload !== 'object' && typeof payload !== 'string') {
     return { valid: false, error: 'INVALID_PAYLOAD_TYPE' };
   }
 
   let text = '';
+  let attachmentIds: string[] | undefined;
+  let attachmentRevision: string | undefined;
   let requestId: string | undefined;
 
   if (typeof payload === 'string') {
@@ -40,6 +49,19 @@ export function validateChatPayload(payload: unknown): { valid: boolean; error?:
       return { valid: false, error: 'MISSING_TEXT_FIELD' };
     }
     text = obj.text;
+    if (obj.attachmentIds !== undefined) {
+      const ids = obj.attachmentIds;
+      if (!Array.isArray(ids) || ids.length > attachmentLimits.count ||
+          Array.from(ids).some(id => typeof id !== 'string' || !attachmentIdPattern.test(id)) ||
+          new Set(ids).size !== ids.length) {
+        return { valid: false, error: 'INVALID_ATTACHMENT_REFERENCES' };
+      }
+      attachmentIds = [...ids];
+    }
+    if (obj.attachmentRevision !== undefined) {
+      if (!attachmentIds?.length || typeof obj.attachmentRevision !== 'string' || !/^\d{1,16}$/.test(obj.attachmentRevision)) return {valid:false,error:'INVALID_ATTACHMENT_REVISION'};
+      attachmentRevision = obj.attachmentRevision;
+    }
     if (typeof obj.requestId === 'string') {
       requestId = obj.requestId;
     }
@@ -54,7 +76,7 @@ export function validateChatPayload(payload: unknown): { valid: boolean; error?:
     return { valid: false, error: 'PAYLOAD_OVERSIZED' };
   }
 
-  return { valid: true, text, requestId: requestId || `req-${Date.now()}-${Math.random().toString(36).substr(2, 6)}` };
+  return { valid: true, text, attachmentIds, ...(attachmentRevision ? {attachmentRevision} : {}), requestId: requestId || `req-${Date.now()}-${Math.random().toString(36).substr(2, 6)}` };
 }
 
 /**

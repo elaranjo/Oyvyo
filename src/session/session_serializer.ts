@@ -10,6 +10,7 @@ export interface TabInput {
   groupId?: string;
   muted?: boolean;
   lastAccessed?: number;
+  reattachFiles?: boolean;
   partition?: string;
 }
 
@@ -62,6 +63,7 @@ export function serializeSessionWindows(windows: WindowInput[]): SerializableWin
         pinned: tab.pinned,
         groupId: tab.groupId,
         muted: Boolean(tab.muted),
+        ...(tab.reattachFiles === true ? {reattachFiles:true} : {}),
         lastAccessed: tab.lastAccessed,
       });
     }
