@@ -12,6 +12,7 @@ const host = '127.0.0.1';
 const port = Number(process.env.OYVYO_PROFILE_WINDOWS_CDP_PORT || 19341);
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-profile-windows-smoke-'));
 const logs = [];
+const fixtureRequestCounts = new Map();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function withTimeout(promise, timeoutMs, label) {
   return Promise.race([
@@ -157,8 +158,11 @@ async function main() {
       response.end('<!doctype html><title>Dirty close fixture</title><input id="unsaved" value="saved" style="position:fixed;top:10px;left:10px"><script>window.__dirty = false; document.querySelector("#unsaved").addEventListener("input", () => { window.__dirty = true; }); window.addEventListener("beforeunload", event => { if (!window.__dirty) return; event.preventDefault(); event.returnValue = "Unsaved changes"; });</script>');
       return;
     }
+    const fixtureKey = request.url || '/';
+    const fixtureRequestCount = (fixtureRequestCounts.get(fixtureKey) || 0) + 1;
+    fixtureRequestCounts.set(fixtureKey, fixtureRequestCount);
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-    response.end('<!doctype html><title>Oyvyo profile isolation fixture</title><main>local fixture</main>');
+    response.end(`<!doctype html><title>Oyvyo profile isolation fixture</title><main>local fixture</main><script>window.__fixtureRequestCount=${fixtureRequestCount}</script>`);
   });
   await new Promise((resolve, reject) => {
     server.once('error', reject);
@@ -170,6 +174,10 @@ async function main() {
   const sourceUrl = `${fixtureBase}/${sourcePathCanary}?token=${sourceQueryCanary}`;
   const sourceHistoryUrl = `${fixtureBase}/${sourcePathCanary}`;
   const targetUrl = `${fixtureBase}/target-${Date.now()}`;
+  const sourceNavigationA = `${fixtureBase}/navigation-source-a-${Date.now()}`;
+  const sourceNavigationB = `${fixtureBase}/navigation-source-b-${Date.now()}`;
+  const targetNavigationA = `${fixtureBase}/navigation-target-a-${Date.now()}`;
+  const targetNavigationB = `${fixtureBase}/navigation-target-b-${Date.now()}`;
 
   app = launchApp(executable, userData, port);
 
@@ -278,6 +286,78 @@ async function main() {
   if (targetCookies.cookies?.some((cookie) => cookie.name === 'oyvyo-profile-isolation')) {
     throw new Error('Target profile received a cookie created in the source profile.');
   }
+
+  const navigateOwnedTab = async (client, url, label) => {
+    const result = await evaluate(client, `window.electronBrowser.navigate(${JSON.stringify(url)}).then(value => value)`);
+    if (!result?.success) throw new Error(`Could not navigate the ${label} window fixture: ${JSON.stringify(result)}`);
+    await waitUntil(`${label} window navigation`, async () => {
+      const current = await evaluate(client, 'window.electronBrowser.getURL().then(value => value)');
+      return current?.url === url;
+    });
+  };
+  await navigateOwnedTab(sourceClient, sourceNavigationA, 'source');
+  await navigateOwnedTab(sourceClient, sourceNavigationB, 'source');
+  await navigateOwnedTab(targetClient, targetNavigationA, 'target');
+  await navigateOwnedTab(targetClient, targetNavigationB, 'target');
+
+  // Keep the target window globally focused while issuing every navigation
+  // command through the source window's renderer. The target tab must not move.
+  await targetClient.Page.bringToFront();
+  const targetNavigationBefore = await evaluate(targetClient,
+    'window.electronBrowser.getNavigationState().then(value => value)');
+  const sourceBack = await evaluate(sourceClient, 'window.electronBrowser.goBack().then(value => value)');
+  if (!sourceBack?.success) throw new Error(`Source-window back navigation failed: ${JSON.stringify(sourceBack)}`);
+  await waitUntil('source window back navigation', async () =>
+    (await evaluate(sourceClient, 'window.electronBrowser.getURL().then(value => value)'))?.url === sourceNavigationA);
+  const sourceForward = await evaluate(sourceClient, 'window.electronBrowser.goForward().then(value => value)');
+  if (!sourceForward?.success) throw new Error(`Source-window forward navigation failed: ${JSON.stringify(sourceForward)}`);
+  await waitUntil('source window forward navigation', async () =>
+    (await evaluate(sourceClient, 'window.electronBrowser.getURL().then(value => value)'))?.url === sourceNavigationB);
+  const sourceNavigationState = await evaluate(sourceClient,
+    'window.electronBrowser.getNavigationState().then(value => value)');
+  const sourceIndexA = sourceNavigationState?.state?.activeIndex - 1;
+  if (!Number.isSafeInteger(sourceIndexA) || sourceIndexA < 0) {
+    throw new Error(`Source window did not expose a usable Electron history index: ${JSON.stringify(sourceNavigationState)}`);
+  }
+  const sourceIndexNavigation = await evaluate(sourceClient,
+    `window.electronBrowser.goToHistoryIndex(${sourceIndexA}).then(value => value)`);
+  if (!sourceIndexNavigation?.success) throw new Error(`Source-window indexed navigation failed: ${JSON.stringify(sourceIndexNavigation)}`);
+  await waitUntil('source window indexed navigation', async () =>
+    (await evaluate(sourceClient, 'window.electronBrowser.getURL().then(value => value)'))?.url === sourceNavigationA);
+  const sourceNavigationAfterIndex = await evaluate(sourceClient,
+    'window.electronBrowser.getNavigationState().then(value => value)');
+  if (sourceNavigationAfterIndex?.state?.activeIndex !== sourceIndexA) {
+    throw new Error(`Source-window history index was not selected: ${JSON.stringify(sourceNavigationAfterIndex)}`);
+  }
+  const sourceReloadCountBefore = fixtureRequestCounts.get(new URL(sourceNavigationA).pathname) || 0;
+  const sourceReload = await evaluate(sourceClient, 'window.electronBrowser.reload().then(value => value)');
+  if (!sourceReload?.success) throw new Error(`Source-window reload failed: ${JSON.stringify(sourceReload)}`);
+  await waitUntil('source window reload request', async () =>
+    (fixtureRequestCounts.get(new URL(sourceNavigationA).pathname) || 0) > sourceReloadCountBefore);
+  const [sourceNavigationAfterMatrix, targetNavigationAfterMatrix] = await Promise.all([
+    evaluate(sourceClient, 'window.electronBrowser.getURL().then(value => value)'),
+    evaluate(targetClient, 'window.electronBrowser.getNavigationState().then(value => value)'),
+  ]);
+  const targetUrlAfterMatrix = await evaluate(targetClient, 'window.electronBrowser.getURL().then(value => value)');
+  if (sourceNavigationAfterMatrix?.url !== sourceNavigationA
+    || targetUrlAfterMatrix?.url !== targetNavigationB
+    || JSON.stringify(targetNavigationAfterMatrix?.state) !== JSON.stringify(targetNavigationBefore?.state)) {
+    throw new Error(`A source-window navigation command affected the wrong window: ${JSON.stringify({
+      sourceUrl: sourceNavigationAfterMatrix?.url,
+      expectedSourceUrl: sourceNavigationA,
+      targetUrl: targetUrlAfterMatrix?.url,
+      expectedTargetUrl: targetNavigationB,
+      targetStateUnchanged: JSON.stringify(targetNavigationAfterMatrix?.state) === JSON.stringify(targetNavigationBefore?.state),
+    })}`);
+  }
+  progress('cross-window-navigation-matrix', {
+    sourceWindowCommands: ['back', 'forward', 'history-index', 'reload'],
+    targetWindowWasForeground: true,
+    targetWindowStateUnchanged: true,
+    reloadRequestCount: fixtureRequestCounts.get(new URL(sourceNavigationA).pathname),
+  });
+  await navigateOwnedTab(sourceClient, sourceUrl, 'source reset');
+  await navigateOwnedTab(targetClient, targetUrl, 'target reset');
 
   const pdfOutputPath = process.env.OYVYO_PROFILE_SMOKE_PRINT_PDF_PATH
     ? path.resolve(process.env.OYVYO_PROFILE_SMOKE_PRINT_PDF_PATH)
@@ -480,6 +560,8 @@ async function main() {
   }
   await waitUntil('source-profile media revocation event', async () => evaluate(sourceClient,
     `window.__revokedSiteStreams.some(event => event.origin === ${JSON.stringify(fixtureBase)} && event.capability === 'camera')`));
+  await waitUntil('visible source-profile media revocation fallback', async () => evaluate(sourceClient,
+    `(() => { const toast = document.querySelector('.success-toast.show')?.textContent || ''; return toast.includes('A permissão da câmera foi revogada') && toast.includes('a página foi recarregada para interromper o stream'); })()`));
   const sourceNavigationAfterRevoke = await waitUntil('source-profile camera stream teardown reload', async () => {
     const type = await evaluate(sourceMediaClient, "performance.getEntriesByType('navigation')[0]?.type");
     return type === 'reload' ? type : undefined;
@@ -534,6 +616,7 @@ async function main() {
   const downloadsRoot = path.join(userData, 'downloads');
   const sourceDownloads = path.join(downloadsRoot, 'source-profile');
   const targetDownloads = path.join(downloadsRoot, 'target-profile');
+  const cancelSourceDownloadFromNativeDialog = process.env.OYVYO_PROFILE_SMOKE_CANCEL_DOWNLOAD_DIALOG === '1';
   fs.mkdirSync(sourceDownloads, { recursive: true });
   fs.mkdirSync(targetDownloads, { recursive: true });
   for (const [client, directory] of [
@@ -541,9 +624,11 @@ async function main() {
     [targetClient, targetDownloads],
     [privateClient, targetDownloads],
   ]) {
+    const askEveryTime = cancelSourceDownloadFromNativeDialog && client === sourceClient;
     const updated = await evaluate(client,
-      `window.electronBrowser.updateBrowserSettings({ downloads: { downloadDirectory: ${JSON.stringify(directory)}, askEveryTime: false } }).then(value => value)`);
-    if (!updated?.success || updated.settings?.downloads?.downloadDirectory !== directory) {
+      `window.electronBrowser.updateBrowserSettings({ downloads: { downloadDirectory: ${JSON.stringify(directory)}, askEveryTime: ${JSON.stringify(askEveryTime)} } }).then(value => value)`);
+    if (!updated?.success || updated.settings?.downloads?.downloadDirectory !== directory
+      || updated.settings?.downloads?.askEveryTime !== askEveryTime) {
       throw new Error(`Could not configure isolated download destination ${directory}: ${JSON.stringify(updated)}`);
     }
   }
@@ -566,18 +651,33 @@ async function main() {
 
   const sourceDownloadName = `source-${Date.now()}.txt`;
   await triggerDownload(sourceFixtureTarget, sourceDownloadName);
-  await waitForOwnedDownload(sourceClient, sourceDownloadName);
+  if (cancelSourceDownloadFromNativeDialog) {
+    await waitUntil('native save dialog cancellation event', async () => evaluate(sourceClient,
+      `window.__profileDownloadEvents.some(event => event.filename === ${JSON.stringify(sourceDownloadName)} && event.state === 'cancelled')`));
+    if (fs.existsSync(path.join(sourceDownloads, sourceDownloadName))) {
+      throw new Error('Cancelling the native save dialog left a file in the isolated downloads directory.');
+    }
+    const resetSettings = await evaluate(sourceClient,
+      `window.electronBrowser.updateBrowserSettings({ downloads: { downloadDirectory: ${JSON.stringify(sourceDownloads)}, askEveryTime: false } }).then(value => value)`);
+    if (!resetSettings?.success) throw new Error('Could not restore the temporary profile download settings after native dialog cancellation.');
+    progress('native-download-dialog-cancelled', { fileCreated: false, isolatedUserData: true });
+  } else {
+    await waitForOwnedDownload(sourceClient, sourceDownloadName);
+  }
   await sleep(250);
   const [sourceDownloadEvents, targetDownloadEvents, privateDownloadEvents] = await Promise.all([
     evaluate(sourceClient, 'window.__profileDownloadEvents'),
     evaluate(targetClient, 'window.__profileDownloadEvents'),
     evaluate(privateClient, 'window.__profileDownloadEvents'),
   ]);
-  if (!fs.existsSync(path.join(sourceDownloads, sourceDownloadName)) ||
-      !sourceDownloadEvents?.some((event) => event.filename === sourceDownloadName) ||
+  const sourceDownloadWasCancelled = cancelSourceDownloadFromNativeDialog
+    ? sourceDownloadEvents?.some((event) => event.filename === sourceDownloadName && event.state === 'cancelled')
+    : fs.existsSync(path.join(sourceDownloads, sourceDownloadName))
+      && sourceDownloadEvents?.some((event) => event.filename === sourceDownloadName && event.state === 'completed');
+  if (!sourceDownloadWasCancelled ||
       targetDownloadEvents?.some((event) => event.filename === sourceDownloadName) ||
       privateDownloadEvents?.some((event) => event.filename === sourceDownloadName)) {
-    throw new Error('Source-profile download was missing or crossed into another profile/private window.');
+    throw new Error('Source-profile download did not reach the expected state or crossed into another profile/private window.');
   }
 
   const targetDownloadName = `target-${Date.now()}.txt`;
@@ -596,6 +696,7 @@ async function main() {
     evaluate(targetClient, 'window.electronBrowser.queryDownloads().then(value => value)'),
   ]);
   if (!sourceDownloadQuery?.success || !sourceDownloadQuery.result?.items?.some((item) => item.filename === sourceDownloadName) ||
+      sourceDownloadQuery.result.items.find((item) => item.filename === sourceDownloadName)?.state !== (cancelSourceDownloadFromNativeDialog ? 'cancelled' : 'completed') ||
       sourceDownloadQuery.result.items.some((item) => item.filename === targetDownloadName) ||
       !targetDownloadQuery?.success || !targetDownloadQuery.result?.items?.some((item) => item.filename === targetDownloadName) ||
       targetDownloadQuery.result.items.some((item) => item.filename === sourceDownloadName)) {
