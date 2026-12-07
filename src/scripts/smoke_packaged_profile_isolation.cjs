@@ -636,6 +636,7 @@ async function main() {
   await targetMediaClient.close();
 
   let mediaCaptureTabTeardownVerified = false;
+  let mediaCaptureWindowTeardownVerified = false;
   if (process.env.OYVYO_PROFILE_SMOKE_MEDIA_CAPTURE_TAB_CLOSE === '1') {
     const allowMediaForTeardown = await evaluate(sourceClient,
       `window.electronBrowser.setSitePermission(${JSON.stringify(fixtureBase)}, 'camera', 'allow-always').then(value => value)`);
@@ -670,6 +671,56 @@ async function main() {
       trackWasLiveBeforeClose: true,
       pagehideReported: true,
       rendererTargetDestroyed: true,
+    });
+  }
+  if (process.env.OYVYO_PROFILE_SMOKE_MEDIA_CAPTURE_WINDOW_CLOSE === '1') {
+    const allowMediaForWindowTeardown = await evaluate(sourceClient,
+      `window.electronBrowser.setSitePermission(${JSON.stringify(fixtureBase)}, 'camera', 'allow-always').then(value => value)`);
+    if (!allowMediaForWindowTeardown?.success) {
+      throw new Error(`Could not allow the synthetic camera for the window-close teardown scenario: ${JSON.stringify(allowMediaForWindowTeardown)}`);
+    }
+    const mediaCloseUrl = `${fixtureBase}/media-capture-window-close-${Date.now()}`;
+    const mediaCloseTab = await evaluate(sourceClient,
+      `window.electronBrowser.createTab(${JSON.stringify(mediaCloseUrl)}).then(value => value)`);
+    if (!mediaCloseTab?.success || !mediaCloseTab.tabId) {
+      throw new Error(`Could not create the media-capture window teardown tab: ${JSON.stringify(mediaCloseTab)}`);
+    }
+    const mediaCloseTarget = await waitForFixture(mediaCloseUrl);
+    const movedToWindow = await evaluate(sourceClient,
+      `window.electronBrowser.openTabInNewWindow(${JSON.stringify(mediaCloseTab.tabId)}).then(value => value)`);
+    if (!movedToWindow?.success) {
+      throw new Error('Could not move the media-capture fixture into its disposable profile window.');
+    }
+    const excludedWindows = new Set([sourceTarget.id, targetResult.target.id, privateTargetId]);
+    const mediaOwnerWindow = await waitUntil('media-capture owner profile window', () =>
+      findProfileClient((current) => current?.success && current.profile?.id === sourceProfile.id, excludedWindows));
+    const mediaOwnerWindowClient = mediaOwnerWindow.client;
+    const mediaOwnerFixture = await CDP({ host, port, target: mediaCloseTarget });
+    const liveMediaState = await evaluate(mediaOwnerFixture,
+      `navigator.mediaDevices.getUserMedia({ video: true, audio: false }).then(stream => { window.__mediaCloseStream = stream; const track = stream.getVideoTracks()[0]; const report = event => { try { navigator.sendBeacon(${JSON.stringify(`${fixtureBase}/_smoke/media-lifecycle`)}, JSON.stringify({ scenario: 'window-close', event, readyState: track.readyState, enabled: track.enabled, muted: track.muted })); } catch {} }; track.addEventListener('ended', () => report('ended'), { once: true }); window.addEventListener('pagehide', () => report('pagehide'), { once: true }); return { readyState: track.readyState, kind: track.kind }; }).catch(error => ({ error: error.name }))`);
+    if (liveMediaState?.readyState !== 'live' || liveMediaState?.kind !== 'video') {
+      throw new Error(`Synthetic camera was not live before closing its owner window: ${JSON.stringify(liveMediaState)}`);
+    }
+    const closeOwnerWindow = await withTimeout(
+      evaluate(mediaOwnerWindowClient, 'window.electronBrowser.closeWindow().then(value => value)')
+        .catch(() => ({ transportClosed: true })),
+      10000,
+      'closing the media-capture owner window',
+    );
+    if (closeOwnerWindow?.success === false) {
+      throw new Error(`The media-capture owner window refused to close: ${JSON.stringify(closeOwnerWindow)}`);
+    }
+    try { await mediaOwnerWindowClient.close(); } catch { /* the owner target may detach during close */ }
+    await waitUntil('media capture owner window renderer teardown', async () =>
+      !(await CDP.List({ host, port })).some((target) => target.id === mediaOwnerWindow.target.id || target.id === mediaCloseTarget.id), 15000);
+    await waitUntil('media capture window-close pagehide beacon', async () => mediaLifecycleSignals.some((signal) =>
+      signal?.scenario === 'window-close' && signal?.event === 'pagehide'), 5000);
+    try { await mediaOwnerFixture.close(); } catch { /* the fixture target is destroyed with its owner window */ }
+    mediaCaptureWindowTeardownVerified = true;
+    progress('media-capture-window-close-renderer-teardown-verified', {
+      trackWasLiveBeforeClose: true,
+      pagehideReported: true,
+      ownerWindowAndRendererDestroyed: true,
     });
   }
 
@@ -1266,6 +1317,7 @@ async function main() {
     mediaTrackEndedDuringRevocation,
     mediaLifecycleSignals,
     mediaCaptureTabTeardownVerified,
+    mediaCaptureWindowTeardownVerified,
     sitePermissionPromptRoutedToOwnerAndAllowOnceRemainsTransient: true,
     pendingSitePermissionPromptDismissedOnNavigation: true,
     packagedPrintToPdf: Boolean(pdfOutputPath),
