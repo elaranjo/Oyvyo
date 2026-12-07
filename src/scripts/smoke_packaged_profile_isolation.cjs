@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-var-requires */
 // Exercise independent profile windows and a private window in the packaged app.
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -636,6 +635,44 @@ async function main() {
   await sourceMediaClient.close();
   await targetMediaClient.close();
 
+  let mediaCaptureTabTeardownVerified = false;
+  if (process.env.OYVYO_PROFILE_SMOKE_MEDIA_CAPTURE_TAB_CLOSE === '1') {
+    const allowMediaForTeardown = await evaluate(sourceClient,
+      `window.electronBrowser.setSitePermission(${JSON.stringify(fixtureBase)}, 'camera', 'allow-always').then(value => value)`);
+    if (!allowMediaForTeardown?.success) {
+      throw new Error(`Could not allow the synthetic camera for the tab-close teardown scenario: ${JSON.stringify(allowMediaForTeardown)}`);
+    }
+    const mediaCloseUrl = `${fixtureBase}/media-capture-tab-close-${Date.now()}`;
+    const mediaCloseTab = await evaluate(sourceClient,
+      `window.electronBrowser.createTab(${JSON.stringify(mediaCloseUrl)}).then(value => value)`);
+    if (!mediaCloseTab?.success || !mediaCloseTab.tabId) {
+      throw new Error(`Could not create the media-capture teardown tab: ${JSON.stringify(mediaCloseTab)}`);
+    }
+    const mediaCloseTarget = await waitForFixture(mediaCloseUrl);
+    const mediaCloseClient = await CDP({ host, port, target: mediaCloseTarget });
+    const liveMediaState = await evaluate(mediaCloseClient,
+      `navigator.mediaDevices.getUserMedia({ video: true, audio: false }).then(stream => { window.__mediaCloseStream = stream; const track = stream.getVideoTracks()[0]; const report = event => { try { navigator.sendBeacon(${JSON.stringify(`${fixtureBase}/_smoke/media-lifecycle`)}, JSON.stringify({ scenario: 'tab-close', event, readyState: track.readyState, enabled: track.enabled, muted: track.muted })); } catch {} }; track.addEventListener('ended', () => report('ended'), { once: true }); window.addEventListener('pagehide', () => report('pagehide'), { once: true }); return { readyState: track.readyState, kind: track.kind }; }).catch(error => ({ error: error.name }))`);
+    if (liveMediaState?.readyState !== 'live' || liveMediaState?.kind !== 'video') {
+      throw new Error(`Synthetic camera was not live before closing its tab: ${JSON.stringify(liveMediaState)}`);
+    }
+    const closeMediaTabResult = await evaluate(sourceClient,
+      `window.electronBrowser.closeTab(${JSON.stringify(mediaCloseTab.tabId)}).then(value => value)`);
+    if (!closeMediaTabResult?.success) {
+      throw new Error(`Could not close the active media-capture tab: ${JSON.stringify(closeMediaTabResult)}`);
+    }
+    await waitUntil('media capture tab renderer teardown', async () =>
+      !(await CDP.List({ host, port })).some((target) => target.id === mediaCloseTarget.id), 15000);
+    await waitUntil('media capture tab pagehide beacon', async () => mediaLifecycleSignals.some((signal) =>
+      signal?.scenario === 'tab-close' && signal?.event === 'pagehide'), 5000);
+    await mediaCloseClient.close().catch(() => undefined);
+    mediaCaptureTabTeardownVerified = true;
+    progress('media-capture-tab-close-renderer-teardown-verified', {
+      trackWasLiveBeforeClose: true,
+      pagehideReported: true,
+      rendererTargetDestroyed: true,
+    });
+  }
+
   const downloadsRoot = path.join(userData, 'downloads');
   const sourceDownloads = path.join(downloadsRoot, 'source-profile');
   const targetDownloads = path.join(downloadsRoot, 'target-profile');
@@ -1228,6 +1265,7 @@ async function main() {
     independentCameraGrantAndMicrophoneDenyWorkAndRevocationReloadsOnlyOwningPartition: true,
     mediaTrackEndedDuringRevocation,
     mediaLifecycleSignals,
+    mediaCaptureTabTeardownVerified,
     sitePermissionPromptRoutedToOwnerAndAllowOnceRemainsTransient: true,
     pendingSitePermissionPromptDismissedOnNavigation: true,
     packagedPrintToPdf: Boolean(pdfOutputPath),
