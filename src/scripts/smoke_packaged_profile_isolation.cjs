@@ -740,6 +740,94 @@ async function main() {
     throw new Error('Clearing persistent download history altered private download history.');
   }
 
+  let nativeDownloadDialogWindowCloseRace = false;
+  if (process.env.OYVYO_PROFILE_SMOKE_CLOSE_WINDOW_DURING_DOWNLOAD_DIALOG === '1') {
+    const raceSettings = await evaluate(sourceClient,
+      `window.electronBrowser.updateBrowserSettings({ downloads: { downloadDirectory: ${JSON.stringify(sourceDownloads)}, askEveryTime: true } }).then(value => value)`);
+    if (!raceSettings?.success || raceSettings.settings?.downloads?.askEveryTime !== true) {
+      throw new Error(`Could not enable the native save dialog for the close-race scenario: ${JSON.stringify(raceSettings)}`);
+    }
+
+    const raceUrl = `${fixtureBase}/download-dialog-window-close-${Date.now()}`;
+    const raceTab = await evaluate(sourceClient,
+      `window.electronBrowser.createTab(${JSON.stringify(raceUrl)}).then(value => value)`);
+    if (!raceTab?.success || !raceTab.tabId) {
+      throw new Error(`Could not create the disposable download-dialog window tab: ${JSON.stringify(raceTab)}`);
+    }
+    await waitForFixture(raceUrl);
+    const movedToWindow = await evaluate(sourceClient,
+      `window.electronBrowser.openTabInNewWindow(${JSON.stringify(raceTab.tabId)}).then(value => value)`);
+    if (!movedToWindow?.success) throw new Error('Could not create a disposable same-profile window for the download-dialog race.');
+    const raceWindowResult = await waitUntil('disposable same-profile window', () =>
+      findProfileClient((current) => current?.success && current.profile?.id === sourceProfile.id,
+        new Set([sourceTarget.id, targetResult.target.id, privateTargetId])));
+    const raceWindowClient = raceWindowResult.client;
+    const raceWindowTabState = await evaluate(raceWindowClient,
+      'window.electronBrowser.getTabDomainSnapshot().then(value => value)');
+    if (!raceWindowTabState?.snapshot?.windows?.some((window) => window.tabs?.some((tab) => tab.url === raceUrl))) {
+      throw new Error('The disposable same-profile window did not own the download fixture tab.');
+    }
+    await evaluate(raceWindowClient,
+      'window.__profileDownloadEvents = []; window.electronBrowser.onDownloadUpdated(event => window.__profileDownloadEvents.push({ filename: event.item.filename, state: event.item.state })); true');
+    const raceDownloadName = `window-close-race-${Date.now()}.txt`;
+    await raceWindowClient.Page.bringToFront();
+    const racePageTarget = await waitForFixture(raceUrl);
+    await triggerDownload(racePageTarget, raceDownloadName);
+    await waitUntil('native-dialog download entering the owner profile', async () => evaluate(raceWindowClient,
+      `window.__profileDownloadEvents.some(event => event.filename === ${JSON.stringify(raceDownloadName)} && event.state === 'progressing')`));
+    progress('native-download-dialog-close-race-pending', { ownerProfile: sourceProfile.id, ownerWindowTarget: raceWindowResult.target.id });
+    const closeDelayMs = Math.min(30000, Math.max(1000,
+      Number(process.env.OYVYO_PROFILE_SMOKE_DIALOG_CLOSE_DELAY_MS) || 3000));
+    await sleep(closeDelayMs);
+    const raceWindowClose = await withTimeout(
+      evaluate(raceWindowClient, 'window.electronBrowser.closeWindow().then(value => value)')
+        .catch(() => ({ transportClosed: true })),
+      10000,
+      'closing the owner window while the native save dialog is open',
+    );
+    if (raceWindowClose?.success === false) {
+      throw new Error(`The disposable dialog owner window refused to close: ${JSON.stringify(raceWindowClose)}`);
+    }
+    try { await raceWindowClient.close(); } catch { /* the owner target may detach during close */ }
+    await waitUntil('download-dialog owner window teardown', async () =>
+      !(await CDP.List({ host, port })).some((target) => target.id === raceWindowResult.target.id), 15000);
+
+    let cancelledRaceDownload;
+    try {
+      cancelledRaceDownload = await waitUntil('download cancellation after owner window teardown', async () => {
+        const query = await evaluate(sourceClient, 'window.electronBrowser.queryDownloads().then(value => value)');
+        return query?.success && query.result?.items?.find((item) => item.filename === raceDownloadName)?.state === 'cancelled'
+          ? query.result.items.find((item) => item.filename === raceDownloadName)
+          : undefined;
+      }, 15000);
+    } catch (error) {
+      const [query, remainingWindows] = await Promise.all([
+        evaluate(sourceClient, 'window.electronBrowser.queryDownloads().then(value => value)'),
+        CDP.List({ host, port }),
+      ]);
+      const observedDownload = query?.result?.items?.find((item) => item.filename === raceDownloadName);
+      throw new Error(`${error.message}; close-race observation: ${JSON.stringify({ success: query?.success, download: observedDownload, ownerTargetPresent: remainingWindows.some((target) => target.id === raceWindowResult.target.id), remainingProfileTargets: remainingWindows.filter((target) => target.type === 'page' && /index\\.html/.test(target.url)).map((target) => ({ id: target.id, title: target.title })) })}`);
+    }
+    if (fs.existsSync(path.join(sourceDownloads, raceDownloadName))) {
+      throw new Error('Closing the native save-dialog owner window left a download file behind.');
+    }
+    const [sourceStillResponsive, targetStillResponsive, targetRaceDownloadQuery] = await Promise.all([
+      evaluate(sourceClient, 'window.electronBrowser.getTabDomainSnapshot().then(value => value)'),
+      evaluate(targetClient, 'window.electronBrowser.getTabDomainSnapshot().then(value => value)'),
+      evaluate(targetClient, 'window.electronBrowser.queryDownloads().then(value => value)'),
+    ]);
+    if (!sourceStillResponsive?.success || !targetStillResponsive?.success ||
+        !targetRaceDownloadQuery?.success ||
+        targetRaceDownloadQuery.result?.items?.some((item) => item.filename === raceDownloadName)) {
+      throw new Error(`Closing the dialog owner disturbed another profile window or exposed its download: ${JSON.stringify({ source: sourceStillResponsive?.success, target: targetStillResponsive?.success, targetHasDownload: targetRaceDownloadQuery?.result?.items?.some((item) => item.filename === raceDownloadName) })}`);
+    }
+    const resetRaceSettings = await evaluate(sourceClient,
+      `window.electronBrowser.updateBrowserSettings({ downloads: { downloadDirectory: ${JSON.stringify(sourceDownloads)}, askEveryTime: false } }).then(value => value)`);
+    if (!resetRaceSettings?.success) throw new Error('Could not restore temporary download settings after the window-close race.');
+    nativeDownloadDialogWindowCloseRace = cancelledRaceDownload.state === 'cancelled';
+    progress('native-download-dialog-window-close-race-verified', { state: cancelledRaceDownload.state, fileCreated: false, otherProfileWindowsResponsive: true });
+  }
+
   let multiDirtyTabClosePreservedCancelledTab = false;
   if (process.env.OYVYO_PROFILE_SMOKE_DIRTY_CLOSE === '1') {
     const dirtyUrls = [
@@ -1123,6 +1211,7 @@ async function main() {
     privateDownloadsScopedByPartition: true,
     privateWindowClosedWithoutBlockingPersistentWindows: true,
     privateDownloadContinuedInBackground,
+    nativeDownloadDialogWindowCloseRace,
     secondaryProfileWindowClosedWithoutBlockingSourceWindow: true,
     secondaryProfileSnapshotPersistedBeforeTeardown: true,
     installedCleanShutdownAndSessionRestore: true,
